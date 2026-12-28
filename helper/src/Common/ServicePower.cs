@@ -85,9 +85,10 @@ namespace RegulatedSpace
                     Stopwatch time = Stopwatch.StartNew();
                     while (wanted())
                     {
-                        uint state = ServiceControl.Status(s).State;
-                        if (state == ServiceControl.STOPPED) return null;
-                        if (!asked && state != ServiceControl.STOP_PENDING)
+                        SERVICE_STATUS_PROCESS now = ServiceControl.Status(s);
+                        if (now.State == ServiceControl.STOPPED) return null;
+                        // One that is just starting may take the order and forget it, as every service in .NET does.
+                        if (!asked && Up(now))
                         {
                             string needed = Needed(manager, key);
                             if (needed != null) return needed;
@@ -96,12 +97,12 @@ namespace RegulatedSpace
                             {
                                 int e = Marshal.GetLastWin32Error();
                                 if (e == ERROR_SERVICE_NOT_ACTIVE) return null;
-                                // One that has just started takes no orders yet, and one that needs it may start in between.
+                                // Some take no orders for a moment, and one that needs it may start in between.
                                 if (e != ERROR_SERVICE_CANNOT_ACCEPT_CTRL && e != ERROR_DEPENDENT_SERVICES_RUNNING) return WhyRuns(e);
                             }
                         }
                         if (time.ElapsedMilliseconds > WaitMs)
-                            return asked || state == ServiceControl.STOP_PENDING ? "Usługa dostała polecenie zatrzymania, ale po 30 sekundach nadal działa." : "Usługa nadal działa, bo nie przyjmuje teraz polecenia zatrzymania.";
+                            return asked || now.State == ServiceControl.STOP_PENDING ? "Usługa dostała polecenie zatrzymania, ale po 30 sekundach nadal działa." : "Usługa nadal działa, bo nie przyjmuje teraz polecenia zatrzymania.";
                         Thread.Sleep(100);
                     }
                     return NotWanted;

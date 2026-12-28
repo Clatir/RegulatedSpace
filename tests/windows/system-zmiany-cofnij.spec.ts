@@ -100,7 +100,7 @@ function giveBack(name: string): void {
   expect(run('sc.exe', ['config', name, 'start=', 'auto'])).toMatchObject({ code: 0 })
   raw('set', 'HKLM', `${SERVICES}\\${name}`, 'DelayedAutostart', '-')
 }
-/** One that is just starting: it takes no order to stop yet. The answer is its process. */
+/** One that is just starting: an order to stop would be lost on it. The answer is its process. */
 function starting(name: string): number {
   run('sc.exe', ['start', name])
   const s = service(named(name))
@@ -245,7 +245,7 @@ test('przerwane „Cofnij” za zgodą Windowsa: to samo zdanie, a reszta znowu 
 })
 
 test('„Cofnij” w trakcie zatrzymywania: usługa na końcu działa, a obie odpowiedzi mówią to samo', async () => {
-  // It takes the order only once it has started: by then nobody wants it stopped any more, and it is the same process.
+  // It can be stopped only once it has started: by then nobody wants that any more, and it is the same process.
   const slow = await make(SLOW, 'slow 10000'), pid = starting(SLOW)
   const set = ask('service.set', { target: slow, ...OFF })
   const c = await inForce(slow)

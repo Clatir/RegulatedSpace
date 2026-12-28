@@ -26,6 +26,7 @@ function placeReason(segments: string[]): string | null {
 /** Why this place cannot be removed, null = it may be offered. */
 export function blockReason(row: NodeRow, volume: ScanVolume): string | null {
   if (row.inBin) return 'Już jest w kwarantannie.'
+  if (row.gone) return 'Usunięte trwale po tym skanie. Nowy skan pokaże obecny stan.'
   if (row.keep) return 'Oznaczone „nie ruszać”. Zdejmij oznaczenie, jeśli chcesz to usunąć.'
   if (volume.kind === 'network') return 'To dysk sieciowy: kwarantanna na nim nie działa, więc usunięcie byłoby ostateczne.'
   if (volume.fs.toUpperCase() !== 'NTFS') return 'Ten dysk nie ma systemu plików NTFS, więc kwarantanna na nim nie działa.'
@@ -38,12 +39,17 @@ export function blockReason(row: NodeRow, volume: ScanVolume): string | null {
   return null
 }
 
-const inside = (path: string, folder: string): boolean => path.toLowerCase().startsWith(`${folder.toLowerCase().replace(/\\+$/, '')}\\`)
-
 /** The chosen places without those that lie in another chosen folder: each thing goes, and counts, once. */
 export function outermost(rows: readonly NodeRow[]): NodeRow[] {
   const unique = [...new Map(rows.map((r) => [r.id, r])).values()]
-  return unique.filter((r) => !unique.some((other) => other.dir && other.id !== r.id && inside(r.path, other.path)))
+  const bare = (path: string): string => path.toLowerCase().replace(/\\+$/, '')
+  // Thousands may be chosen at once: each looks up its own folders instead of all the others.
+  const folders = new Set(unique.filter((r) => r.dir).map((r) => bare(r.path)))
+  const within = (path: string): boolean => {
+    for (let cut = path.lastIndexOf('\\'); cut > 0; cut = path.lastIndexOf('\\', cut - 1)) if (folders.has(path.slice(0, cut))) return true
+    return false
+  }
+  return unique.filter((r) => !within(bare(r.path)))
 }
 
 /** The same sum the main process makes of these places, from the same numbers of the scan. */

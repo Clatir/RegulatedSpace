@@ -77,6 +77,8 @@ export interface NodeRow {
   keep: boolean
   /** Moved to the quarantine after this scan, itself or with a folder above it. */
   inBin: boolean
+  /** Removed for good after this scan: it is not there any more, though the numbers of the scan still have it. */
+  gone: boolean
 }
 
 export interface Page<T> {
@@ -207,6 +209,8 @@ export interface OldFiles {
   alloc: number
   /** What the days were counted from. */
   date: 'otwarcie' | 'zmiana'
+  /** False = the list of programs could not be read, so files of programs may be among them. */
+  programsKnown: boolean
 }
 
 export interface RsApi {

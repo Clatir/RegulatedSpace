@@ -99,7 +99,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
   }
 
   const add = (i: number): void => {
-    if (v.isInBin(i)) return
+    if (v.isAway(i)) return
     for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) if (named.has(up)) return
     const { newest, why } = v.isKept(i) ? { newest: 0, why: 'nie ruszać' as const } : inspect(i)
     if (why) {

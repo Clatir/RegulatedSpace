@@ -137,6 +137,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       try {
         const [item] = await d.engine.items(scanId, [node])
         if (!item || node === 0) return { ok: false, code: 'argument', error: 'Całego dysku nie da się przenieść.' }
+        if (item.gone) return { ok: false, code: 'brak', error: 'Usunięte trwale po tym skanie.' }
         if (item.inBin) return { ok: false, code: 'brak', error: 'Już jest w kwarantannie.' }
         const no = refusal(item.path, item.keep)
         if (no) return no

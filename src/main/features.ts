@@ -4,6 +4,7 @@
  */
 import { powerSaveBlocker } from 'electron'
 import type { RsApi } from '@shared/api'
+import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
 import { createAwake } from './awake'
@@ -79,12 +80,12 @@ const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
-  let moved: () => { path: string; movedAt: number }[] = () => []
-  const { engine, ...scan } = createScan(deps, helper.link, () => moved())
+  let moved: () => AwayPlace[] = () => []
+  const { engine, ...scan } = createScan(deps, helper.link, () => moved(), () => folders())
   const awake = createAwake(powerSaveBlocker)
   const { moved: content, putFor, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
-  const programs = createPrograms({
+  const { folders, ...programs } = createPrograms({
     link: helper.link,
     engine,
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),

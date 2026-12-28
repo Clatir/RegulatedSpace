@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test'
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
+import type { InstalledPart, ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
 import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService } from './tools'
 
 const APPS = `${ROOT}\\aplikacje`
@@ -23,12 +23,12 @@ test.afterAll(async () => {
   ps(`Remove-Item '${UNINSTALL}\\Rs*' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'HKCU:\\Software\\Valve' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'C:\\ProgramData\\Epic' -Recurse -Force -ErrorAction SilentlyContinue`)
 })
 
-const programs = async (): Promise<{ entries: ProgramEntry[]; gaps: string[] }> => {
+const programs = async (): Promise<{ entries: ProgramEntry[]; gaps: string[]; hidden: InstalledPart[] }> => {
   const from = Date.now()
   const r = await agent.ask('programs.list')
   expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true })
   console.log(`programs.list: ${Date.now() - from} ms, ${(r.entries as unknown[]).length}`)
-  return r as unknown as { entries: ProgramEntry[]; gaps: string[] }
+  return r as unknown as { entries: ProgramEntry[]; gaps: string[]; hidden: InstalledPart[] }
 }
 interface Usage {
   traces: UsageTrace[]
@@ -53,12 +53,14 @@ test('the list has the programs of Windows’ own list, and only those', async (
     Add RsEdytor @{ DisplayName = 'Edytor próbny'; Publisher = 'Wydawca'; DisplayVersion = '1.2'; InstallDate = '20250301'; EstimatedSize = 2048; InstallLocation = '"${APPS}\\Edytor\\"'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" /x' }
     Add RsIkona @{ DisplayName = 'Tylko ikona'; DisplayIcon = '"${APPS}\\Edytor\\edytor.exe",0'; UninstallString = 'MsiExec.exe /X{00000000-0000-0000-0000-000000000000}' }
     Add RsSzeroki @{ DisplayName = 'Szeroki folder'; InstallLocation = 'C:\\Program Files'; UninstallString = 'x' }
-    Add RsUkryty @{ DisplayName = 'Ukryty'; SystemComponent = 1 }
+    Add RsUkryty @{ DisplayName = 'Ukryty'; Publisher = 'Wydawca'; SystemComponent = 1; InstallLocation = '${APPS}\\Edytor' }
     Add RsCzesc @{ DisplayName = 'Poprawka'; ParentKeyName = 'RsEdytor' }
     Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
     Add RsPusty @{ Publisher = 'bez nazwy' }`)
-  const { entries, gaps } = await programs()
+  const { entries, gaps, hidden } = await programs()
   expect(gaps).toEqual(storeGaps())
+  // Not a row, but still installed: what it could be using is not left behind.
+  expect(hidden).toContainEqual({ name: 'Ukryty', publisher: 'Wydawca', folder: `${APPS}\\Edytor` })
   const one = (id: string): ProgramEntry | undefined => entries.find((e) => e.id === `hkcu:${id}`)
   expect(one('RsEdytor')).toMatchObject({ name: 'Edytor próbny', publisher: 'Wydawca', version: '1.2', source: 'windows', folder: `${APPS}\\Edytor`, claimedBytes: 2048 * 1024, canUninstall: true, essential: null, installedAt: new Date(2025, 2, 1).getTime() })
   expect(one('RsEdytor')!.executables.map((e) => e.toLowerCase()).sort()).toEqual([`${APPS}\\Edytor\\bin\\pomoc.exe`, `${APPS}\\Edytor\\edytor.exe`].map((e) => e.toLowerCase()))

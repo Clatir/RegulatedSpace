@@ -21,6 +21,9 @@ export interface ProgramEntry {
   essential: 'sterownik' | 'zabezpieczenia' | 'skladnik' | 'w-tle' | null
 }
 
+/** Installed, but without a row on Windows' own list. */
+export type InstalledPart = Pick<ProgramEntry, 'name' | 'publisher' | 'folder'>
+
 export type UsageSource = 'userassist' | 'prefetch' | 'bam' | 'srum' | 'launcher' | 'historia'
 
 export interface UsageTrace {
@@ -90,4 +93,6 @@ export interface ProgramsApi {
   keep(id: string, reason: KeepReason | null): Promise<Outcome>
   /** Resolves when the uninstaller and everything it opened have ended. */
   uninstall(id: string): Promise<Outcome<UninstallResult>>
+  /** What a game left whose removal was finished in the window of its library: asked once it is off the list. */
+  leftovers(id: string): Promise<Outcome<UninstallResult>>
 }

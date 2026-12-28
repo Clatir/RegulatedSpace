@@ -54,6 +54,14 @@ describe('usageOf', () => {
     expect(run(t).state).toBe('uzywany')
     expect(run(t, { ambiguous: ambiguousNames([program(), program({ id: 'q', executables: ['D:\\Inny\\edytor.exe'] })]) }).lastUsed).toBeNull()
   })
+  it('a folder right under the root of a disk is a folder of a program like any other', () => {
+    const t = [seen(ago(9), { program: 'C:\\Gra\\start.exe' }), seen(ago(1), { program: 'C:\\Gra\\wersja 2\\gra.exe' })]
+    expect(run(t, { p: program({ folder: 'C:\\Gra', executables: ['C:\\Gra\\start.exe'] }) }).state).toBe('uzywany')
+    for (const folder of ['C:\\', 'C:', 'C:\\Program Files (x86)', 'C:\\Program Files\\Common Files\\', 'C:\\ProgramData', 'C:\\Users', 'C:\\Users\\Test', 'C:\\Windows']) {
+      expect(run([seen(ago(1), { program: `${folder.replace(/\\$/, '')}\\Inny\\inny.exe` })], { p: program({ folder, executables: [] }) }).lastUsed, folder).toBeNull()
+    }
+  })
+
   it('counts any program in its folder, but never a folder as wide as Program Files', () => {
     const t = [seen(ago(1), { program: 'C:\\Program Files\\Edytor\\bin\\inny.exe' })]
     expect(run(t).state).toBe('uzywany')

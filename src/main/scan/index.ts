@@ -6,6 +6,7 @@ import type { Outcome, RsApi, ScanProgress, ScanSummary, Settings, SilentVolume,
 import type { HelperEvent, HelperReply, ScanEvent } from '@shared/protocol'
 import { errorSentence as text } from '@shared/systemErrors'
 import type { Busy } from '../features'
+import type { ProgramFolders } from '@scan/old'
 import type { RemoteEngine } from './engine'
 
 export interface ScanDeps {
@@ -23,6 +24,7 @@ export interface ScanDeps {
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   shell: { showItemInFolder(path: string): void; openPath(path: string): Promise<string> }
   progress(p: ScanProgress | null): void
+  programFolders(): Promise<ProgramFolders>
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
   /** Without any sign of life for so long the service is asked whether it still works. */
   silentMs?: number
@@ -171,7 +173,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     cloud: (id) => d.engine.cloud(id),
     names: (id, node) => d.engine.names(id, node),
     growth: (id, older) => d.engine.growth(id, older),
-    old: (id, o) => d.engine.old(id, { ...o, now: Date.now() }),
+    old: async (id, o) => d.engine.old(id, { ...o, now: Date.now(), programs: await d.programFolders() }),
 
     reveal: async (id, node) => {
       const { path } = await d.engine.row(id, node)

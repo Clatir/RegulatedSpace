@@ -1,5 +1,6 @@
 /** The main process's end of the scan thread. A thread that ended (out of memory) starts again with the next question. */
 import { Worker } from 'node:worker_threads'
+import type { AwayPlace } from '@shared/bin'
 import type { EngineCall, EngineReply, RemoteEngine } from './engine'
 
 const METHODS: (keyof RemoteEngine)[] = ['take', 'save', 'list', 'damaged', 'removeDamaged', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'old', 'clean', 'items', 'places', 'row']
@@ -9,7 +10,7 @@ export interface EngineThread {
   stop(): Promise<void>
 }
 
-export function startEngine(o: { file: string; dir: string; keep: () => string[]; bin?: () => { path: string; movedAt: number }[]; log: (msg: string, e?: unknown) => void }): EngineThread {
+export function startEngine(o: { file: string; dir: string; keep: () => string[]; bin?: () => AwayPlace[]; log: (msg: string, e?: unknown) => void }): EngineThread {
   let worker: Worker | null = null
   let clean = true
   let nextId = 1

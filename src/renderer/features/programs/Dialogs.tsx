@@ -16,7 +16,8 @@ import { ESSENTIAL_WORDS, SOURCE_LABEL } from './words'
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
 
 export function UninstallDialog({ program, onClose }: { program: ProgramRow; onClose: () => void }) {
-  const library = program.source !== 'windows' && program.source !== 'store'
+  // Only Steam is asked to do it itself; the others have an ordinary uninstaller.
+  const library = program.source === 'steam'
   return (
     <Dialog
       title={`Odinstalować „${program.name}”?`}
@@ -44,9 +45,8 @@ export function UninstallDialog({ program, onClose }: { program: ProgramRow; onC
       <p className="leading-snug font-medium">Bez cofnięcia. Odinstalowanego programu nie da się przywrócić z kwarantanny.</p>
       <p className="leading-snug">
         {library
-          ? `Otworzy się ${SOURCE_LABEL[program.source]} i tam dokończysz odinstalowanie.`
-          : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania.'}{' '}
-        Potem RegulatedSpace pokaże foldery, które po nim zostały.
+          ? `Otworzy się ${SOURCE_LABEL[program.source]} i tam dokończysz odinstalowanie. Gdy gra zniknie z listy, RegulatedSpace pokaże foldery, które po niej zostały.`
+          : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże foldery, które po nim zostały.'}
       </p>
       {program.builtIn && <p className="leading-snug">{BUILT_IN_WORDS}</p>}
       {program.essential && <p className="leading-snug text-warn">{ESSENTIAL_WORDS[program.essential]}</p>}
@@ -99,7 +99,7 @@ const under = (path: string, folder: string): boolean => path.toLowerCase() === 
 
 export function FinishedDialog() {
   const finished = usePrograms((s) => s.finished)
-  return finished ? <Finished key={finished.program.id} {...finished} /> : null
+  return finished ? <Finished key={`${finished.program.id} ${finished.result.gone}`} {...finished} /> : null
 }
 
 function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms.getState>['finished']>) {
@@ -162,7 +162,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         {result.gone
           ? 'Programu nie ma już na liście zainstalowanych.'
           : result.launcher
-            ? `Resztę zrobisz w oknie programu ${SOURCE_LABEL[program.source]}. Potem odśwież listę.`
+            ? `Resztę zrobisz w oknie programu ${SOURCE_LABEL[program.source]}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się foldery, które po niej zostały.`
             : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
       </p>
       {result.gone && !result.leftovers.length && !result.gaps.length && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}

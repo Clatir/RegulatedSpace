@@ -9,6 +9,7 @@ export const isCloud = (row: NodeRow): boolean => (row.flags & (F.CLOUD | F.RECA
 
 /** Only the user's own files: a program or Windows would stop working (docs/specyfikacja.md 12). */
 export function moveReason(row: NodeRow, volume: ScanVolume): string | null {
+  if (row.gone) return 'Usunięte trwale po tym skanie.'
   if (row.inBin) return 'Już jest w kwarantannie.'
   if (row.keep) return 'Oznaczone „nie ruszać”.'
   if (row.flags & F.SURROGATE) return 'To dowiązanie do innego miejsca.'

@@ -7,7 +7,7 @@ import { buildScan, type TestScan } from '../../helpers/rsscan'
 const MB = 1024 * 1024
 const DAY = 24 * 60 * 60
 const NOW = 1000 * DAY
-const ask = (v: ScanView, o: Partial<Parameters<typeof oldFiles>[1]> = {}) => oldFiles(v, { minBytes: 100 * MB, days: 180, offset: 0, limit: 100, now: NOW * 1000, ...o })
+const ask = (v: ScanView, o: Partial<Parameters<typeof oldFiles>[1]> = {}) => oldFiles(v, { minBytes: 100 * MB, days: 180, offset: 0, limit: 100, now: NOW * 1000, programs: { folders: [], whole: true }, ...o })
 const open = (tree: TestScan['tree'], lastAccessOn: boolean | null = null): ScanView => new ScanView('t', buildScan({ tree, header: { lastAccessOn } }))
 const home = (tree: TestScan['tree']): TestScan['tree'] => ({ Users: { Test: { Videos: tree } } })
 const names = (r: { rows: { name: string }[] }): string[] => r.rows.map((x) => x.name)
@@ -45,5 +45,28 @@ describe('large files not opened for long', () => {
     })
     v.setKeep(['C:\\Users\\Test\\Videos\\Zostaw'])
     expect(names(ask(v))).toEqual(['raz.mkv'])
+  })
+
+  it('knows a file of a program by its place, not by its extension', () => {
+    const f = { alloc: 500 * MB, mtime: old }
+    const v = open({ Users: { Test: { Downloads: { 'sterownik.exe': f, 'eksport.json': f, projekt: { '.git': {}, 'dane.json': f } } } } })
+    expect(names(ask(v)).sort()).toEqual(['eksport.json', 'sterownik.exe'])
+  })
+
+  it('leaves out the folders of installed programs and games wherever they are, and says when it does not know them all', () => {
+    const f = { alloc: 500 * MB, mtime: old }
+    const v = open({ Gry: { Kosmos: { 'swiat.pak': f }, 'Kosmos – nagrania': { 'film.mkv': f } } })
+    expect(ask(v)).toMatchObject({ total: 2, programsKnown: true })
+    const r = ask(v, { programs: { folders: ['c:\\gry\\kosmos', 'D:\\Nie ma'], whole: false } })
+    expect(names(r)).toEqual(['film.mkv'])
+    expect(r).toMatchObject({ total: 1, alloc: 500 * MB, programsKnown: false })
+  })
+
+  it('counts all of them, however many there are', () => {
+    const tree: TestScan['tree'] = {}
+    for (let i = 0; i < 6000; i++) tree[`${i}.mkv`] = { alloc: (1 + (i % 3)) * MB, mtime: old }
+    const r = ask(open(home(tree)), { minBytes: MB, offset: 5999, limit: 10 })
+    expect(r).toMatchObject({ total: 6000, alloc: 12_000 * MB })
+    expect(names(r)).toHaveLength(1)
   })
 })

@@ -23,11 +23,11 @@ function List({ overview }: { overview: ScanOverview }) {
   const selected = useDisk((s) => s.selected)
   const marked = useDisk((s) => s.marked)
   const [cursor, setCursor] = useState(-1)
-  const [sum, setSum] = useState<Pick<OldFiles, 'total' | 'alloc'> | null>(null)
+  const [sum, setSum] = useState<Pick<OldFiles, 'total' | 'alloc' | 'programsKnown'> | null>(null)
   const source = useCallback(
     async (offset: number, limit: number) => {
       const r = await window.rs.scan.old(scanId, { minBytes, days, offset, limit })
-      setSum({ total: r.total, alloc: r.alloc })
+      setSum({ total: r.total, alloc: r.alloc, programsKnown: r.programsKnown })
       return r
     },
     [scanId, minBytes, days]
@@ -77,6 +77,7 @@ function List({ overview }: { overview: ScanOverview }) {
           ? 'Liczy się data ostatniego otwarcia albo zmiany, zależnie od tego, co było później.'
           : 'Windows na tym komputerze nie zapisuje, kiedy plik był otwarty, więc liczy się data ostatniej zmiany. Film oglądany wczoraj też może tu być.'}{' '}
         Bez plików Windowsa, programów, gier, kodu i Kosza.
+        {sum && !sum.programsKnown && <span className="text-warn"> Lista programów jest niepełna, więc mogą tu być też pliki programów i gier.</span>}
         {sum && sum.total > 0 && (
           <span className="num ml-2 font-medium text-fg" data-testid="old-sum">
             {counted(sum.total, 'plik', 'pliki', 'plików')}, {formatSize(sum.alloc)}

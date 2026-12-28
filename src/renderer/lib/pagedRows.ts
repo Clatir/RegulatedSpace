@@ -8,6 +8,24 @@ import { errorText } from './errors'
 
 export type FetchPage<R> = (offset: number, limit: number) => Promise<Page<R>>
 
+/** Asks for the rows `first` … `last − 1` and resolves when all are here, or when the list says that they will not come. */
+export async function wholeRange(list: { ensure(first: number, last: number): void; subscribe(cb: () => void): () => void; readonly error: string | null }, first: number, last: number, has: (index: number) => boolean): Promise<void> {
+  const missing = (): boolean => {
+    for (let i = first; i < last; i++) if (!has(i)) return true
+    return false
+  }
+  while (!list.error && missing()) {
+    const changed = new Promise<void>((done) => {
+      const off = list.subscribe(() => {
+        off()
+        done()
+      })
+    })
+    list.ensure(first, last)
+    await changed
+  }
+}
+
 export class PageCache<R> {
   /** Null until the first page is here. */
   total: number | null = null
@@ -102,6 +120,8 @@ export interface PagedRows<R> {
   error: string | null
   rowAt: (index: number) => R | undefined
   ensure: (first: number, last: number) => void
+  /** Resolves when all of them are here, or the list has an error. */
+  whole: (first: number, last: number) => Promise<void>
   reload: () => void
 }
 
@@ -126,6 +146,7 @@ export function usePagedRows<R>(source: FetchPage<R>, key: string, rev = 0): Pag
       error: cache.error,
       rowAt: (i: number) => cache.rowAt(i),
       ensure: (first: number, last: number) => cache.ensure(first, last),
+      whole: (first: number, last: number) => wholeRange(cache, first, last, (i) => i >= (cache.total ?? Infinity) || cache.rowAt(i) !== undefined),
       reload: () => {
         cache.reset()
         setRound((n) => n + 1)

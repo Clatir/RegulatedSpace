@@ -42,6 +42,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
     settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
     shell: { showItemInFolder: (p) => opened.push(`show ${p}`), openPath: async (p) => (opened.push(`open ${p}`), '') },
     progress: (p) => progress.push(p),
+    programFolders: async () => ({ folders: [], whole: true }),
     log: () => undefined,
     ...(o.silentMs ? { silentMs: o.silentMs } : {})
   }

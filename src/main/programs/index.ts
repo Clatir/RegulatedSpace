@@ -3,10 +3,11 @@ import { readdir } from 'node:fs/promises'
 import type { Outcome, Settings } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
 import { type FolderAt, leftoversOf } from '@shared/leftovers'
-import type { Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
+import type { InstalledPart, Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { ambiguousNames, usageOf } from '@shared/usage'
 import type { Busy } from '../features'
+import type { ProgramFolders } from '@scan/old'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
 
@@ -41,15 +42,21 @@ export async function foldersOf(roots: readonly string[], installation: string |
   return out
 }
 
-export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null } {
+export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; folders(): Promise<ProgramFolders> } {
+  /** As the last reading gave them. */
+  let folders: ProgramFolders | null = null
   /** The program whose own uninstaller works now. */
   let going: string | null = null
+  /** Games whose libraries were opened to remove them, as the list had them. */
+  const waiting = new Map<string, ProgramEntry>()
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
-  const installed = async (): Promise<Outcome<{ entries: ProgramEntry[]; gaps: string[] }>> => {
+  const installed = async (): Promise<Outcome<{ entries: ProgramEntry[]; hidden: InstalledPart[]; blind: boolean; gaps: string[] }>> => {
     const r = await d.link.agent('programs.list', {}, 120_000)
     if (!r.ok || !Array.isArray(r.entries)) return said(r, 'Nie udało się odczytać listy programów.')
-    return { ok: true, value: { entries: (r.entries as Omit<ProgramEntry, 'builtIn'>[]).map((e) => ({ ...e, builtIn: builtInNote(e.id) !== null })), gaps: texts(r.gaps) } }
+    const at = [...(r.entries as { folder: string | null }[]), ...(Array.isArray(r.hidden) ? (r.hidden as InstalledPart[]) : [])]
+    folders = { folders: at.flatMap((e) => (e.folder ? [e.folder] : [])), whole: r.blind !== true }
+    return { ok: true, value: { entries: (r.entries as Omit<ProgramEntry, 'builtIn'>[]).map((e) => ({ ...e, builtIn: builtInNote(e.id) !== null })), hidden: Array.isArray(r.hidden) ? (r.hidden as InstalledPart[]) : [], blind: r.blind === true, gaps: texts(r.gaps) } }
   }
 
   const list = async (): Promise<Outcome<ProgramsList>> => {
@@ -93,11 +100,12 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     return { ok: true, value: { rows, gaps, months: o.months, historySince: own.coverage.since } }
   }
 
-  const leftovers = async (gone: ProgramEntry): Promise<{ leftovers: Leftover[]; gaps: string[] }> => {
+  const leftoversAfter = async (gone: ProgramEntry): Promise<{ leftovers: Leftover[]; gaps: string[] }> => {
     const left = await installed()
-    // Without the list nobody knows whose the folders are.
+    // Without the list, or with a hole in it, nobody knows whose the folders are.
     if (!left.ok) return { leftovers: [], gaps: [`Nie udało się sprawdzić, czy coś zostało. ${left.error}`] }
-    const found = leftoversOf(gone, left.value.entries, await foldersOf(d.dataFolders, gone.folder))
+    if (left.value.blind) return { leftovers: [], gaps: [`Lista programów jest niepełna, więc nie wiadomo, do kogo należą pozostałe foldery. ${left.value.gaps.join(' ')}`] }
+    const found = leftoversOf(gone, left.value.entries, await foldersOf(d.dataFolders, gone.folder), left.value.hidden)
     if (!found.length) return { leftovers: [], gaps: [] }
     const r = await d.link.agent('files.measure', { paths: found.map((f) => f.path) }, 120_000)
     if (!r.ok || !Array.isArray(r.items)) return { leftovers: [], gaps: [`Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim()] }
@@ -114,6 +122,10 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
 
   return {
     list,
+    folders: async () => {
+      if (!folders) await installed()
+      return folders ?? { folders: [], whole: false }
+    },
     busy: () => (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
     keep: async (id, reason) => {
       await d.settings.update((s) => {
@@ -131,7 +143,17 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS).finally(() => (going = null))
       if (!r.ok) return said(r, 'Nie udało się uruchomić deinstalatora.')
       const gone = r.gone === true
-      return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftovers(program) : { leftovers: [], gaps: [] }) } }
+      if (r.launcher === true && !gone) waiting.set(id, program)
+      return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftoversAfter(program) : { leftovers: [], gaps: [] }) } }
+    },
+    leftovers: async (id): Promise<Outcome<UninstallResult>> => {
+      const program = waiting.get(id)
+      if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }
+      const now = await installed()
+      if (!now.ok) return now
+      if (now.value.entries.some((e) => e.id === id)) return { ok: true, value: { gone: false, launcher: true, leftovers: [], gaps: [] } }
+      waiting.delete(id)
+      return { ok: true, value: { gone: true, launcher: true, ...(await leftoversAfter(program)) } }
     }
   }
 }

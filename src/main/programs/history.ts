@@ -11,6 +11,7 @@ const LIMIT = 20_000
 const Kept = z.strictObject({
   /** From when on every start left a trace here; null = not known yet. */
   since: z.number().nullable(),
+  /** The last reading whose traces were whole. */
   readAt: z.number(),
   /** Program, in lower case → its last start. */
   last: z.record(z.string(), z.number())
@@ -31,7 +32,9 @@ export function createHistory(d: HistoryDeps) {
       const whole = coverage.find((c) => c.source === 'prefetch')?.since ?? null
       // A hole between the last reading and the oldest trace: a start could have been missed, so the history begins anew.
       const was = kept.get()
-      const since = whole === null ? null : was.since === null || whole > was.readAt ? whole : Math.min(was.since, whole)
+      // A reading that failed says nothing about the time before it: the next one closes the hole or finds it.
+      const since = whole === null ? was.since : was.since === null || whole > was.readAt ? whole : Math.min(was.since, whole)
+      const readAt = whole === null ? was.readAt : now
       const last = { ...was.last }
       for (const t of traces) {
         if (t.at <= 0 || t.at > now) continue
@@ -39,8 +42,8 @@ export function createHistory(d: HistoryDeps) {
         if (!(last[key]! >= t.at)) last[key] = t.at
       }
       const rows = Object.entries(last).sort((a, b) => b[1] - a[1]).slice(0, LIMIT)
-      await kept.change(() => ({ since, readAt: now, last: Object.fromEntries(rows) })).catch((e: unknown) => d.log('warn', 'nie udało się zapisać historii uruchomień', e))
-      return { traces: rows.map(([program, at]) => ({ source: 'historia', program, at })), coverage: { source: 'historia', since } }
+      await kept.change(() => ({ since, readAt, last: Object.fromEntries(rows) })).catch((e: unknown) => d.log('warn', 'nie udało się zapisać historii uruchomień', e))
+      return { traces: rows.map(([program, at]) => ({ source: 'historia', program, at })), coverage: { source: 'historia', since: whole === null ? null : since } }
     }
   }
 }

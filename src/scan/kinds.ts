@@ -72,9 +72,12 @@ export interface Kinds {
   kind: Uint8Array
   /** The kind of the whole subtree, or MIXED. */
   pure: Uint8Array
+  /** The kind that comes from where the node lies, never from its extension; NO_PLACE = the place says nothing. */
+  place: Uint8Array
 }
 
 export const MIXED = 255
+export const NO_PLACE = 255
 
 export function buildKinds(s: Scan, t: Tree): Kinds {
   const { n, flags, parent } = s
@@ -102,7 +105,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
       }
     }
   }
-  const PLACE = 255
+  const PLACE = NO_PLACE
   const from = new Uint8Array(n).fill(PLACE)
   for (let k = 0; k < n; k++) {
     const i = t.order[k]!
@@ -121,13 +124,13 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
           }
         }
       }
-      from[i] = mine
       kind[i] = mine === PLACE ? K.inne : mine
     } else {
       // A virtual disk is one wherever it lies: Docker and WSL keep theirs in AppData.
       const byExt = extKind(s, i)
       kind[i] = byExt === K.maszyny && mine !== K.system && mine !== K.kosz ? byExt : mine !== PLACE ? mine : byExt
     }
+    from[i] = mine
   }
   const pure = kind.slice()
   const seen = new Uint8Array(n).fill(MIXED)
@@ -142,7 +145,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
     if (seen[p] === MIXED) seen[p] = pure[i] === MIXED ? MIXED - 1 : pure[i]!
     else if (seen[p] !== pure[i]) seen[p] = MIXED - 1
   }
-  return { kind, pure }
+  return { kind, pure, place: from }
 }
 
 const DOT = 46

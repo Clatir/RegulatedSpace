@@ -27,6 +27,8 @@ export const ESSENTIAL_WORDS: Record<NonNullable<ProgramEntry['essential']>, str
 }
 
 export const monthsWords = (n: number): string => counted(n, 'miesiąc', 'miesiące', 'miesięcy')
+/** After „po”. */
+export const afterMonths = (n: number): string => `${n}\u00a0${n === 1 ? 'miesiącu' : 'miesiącach'}`
 
 export function filterPrograms(rows: readonly ProgramRow[], filter: ProgramFilter, query: string): ProgramRow[] {
   const q = query.trim().toLocaleLowerCase('pl')

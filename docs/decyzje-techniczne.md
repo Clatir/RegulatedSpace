@@ -148,6 +148,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T364 | Niewidoczne znaki i zmiana kierunku pisma w nazwie są pokazane jako `[U+202E]`, żeby nazwa nie udawała innej. |
 | T365 | Drugie kliknięcie dwukliku i przytrzymany klawisz nie potwierdzają okna. |
 | T366 | Pomocnika nie da się usunąć, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić na którymś dysku. |
+| T367 | Co zostało usunięte trwale, okno wie z dziennika pomocnika: skan sprzed usunięcia pokazuje „usunięte” także po ponownym uruchomieniu. |
+| T368 | Po usuwaniu, które się zaczęło i nie skończyło, okno pyta kwarantannę, co zostało, i niczego nie przywraca: połowa folderu to nie folder. |
+| T369 | „Cofnij” czeka na swoją kolej i nigdy nie przepada; dwa dymki z „Cofnij” nie łączą się w jeden. |
+| T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
+| T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
+| T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |

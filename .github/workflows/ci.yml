@@ -4,7 +4,7 @@ name: CI
 on:
   # A branch is tested through its pull request (one run per change, not two); main also at the push (publishing).
   push:
-    branches: [main, claude/w-ci] # TYMCZASOWE: claude/w-ci
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

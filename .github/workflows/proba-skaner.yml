@@ -74,3 +74,4 @@ jobs:
           print(len(d['bledy']), ascii(d['bledy'][:20]))
           '@ | Out-File D:\p.py -Encoding utf8
           python D:\p.py
+# 3

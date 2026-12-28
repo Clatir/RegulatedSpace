@@ -53,7 +53,7 @@ function Zbuduj {
   function Przypadek([string]$nazwa, [scriptblock]$zrob) {
     try { & $zrob | Out-Null; $wyniki[$nazwa] = 'OK' } catch { $wyniki[$nazwa] = "$_" -replace '\s+', ' ' }
     Write-Host ('{0,-34} {1}' -f $nazwa, $wyniki[$nazwa])
-    if ($wyniki[$nazwa] -ne 'OK') { Write-Host "::warning::Dysk testowy bez przypadku „$nazwa”: $($wyniki[$nazwa])" }
+    if ($wyniki[$nazwa] -ne 'OK') { Write-Host "::warning::Dysk testowy bez przypadku $nazwa. Powód: $($wyniki[$nazwa])" }
   }
   function Nazwa([string]$nowa, [string]$stara) {
     if (-not [Rs.Kernel]::CreateHardLinkW($nowa, $stara, [IntPtr]::Zero)) { throw "CreateHardLink: błąd $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }

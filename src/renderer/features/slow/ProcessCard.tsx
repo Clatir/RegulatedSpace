@@ -174,7 +174,7 @@ function Starters({ name, starters }: { name: string; starters: readonly Starter
       <p className="leading-snug text-muted">
         {stage === 'koniec'
           ? 'Każdą zmianę cofniesz tutaj albo potem w zakładce „Zmiany”.'
-          : 'Program nie będzie ruszał sam. To, co działa teraz, działa dalej; usługi zatrzymają się od razu. Każdą zmianę da się cofnąć.'}
+          : `Program nie będzie przez to ruszał sam. To, co działa teraz, działa dalej${starters.some((s) => s.kind === 'service') ? ', tylko usługi zatrzymają się od razu' : ''}. Każdą zmianę da się cofnąć.`}
       </p>
       <ul className="shrink-0 rounded-lg border border-line" aria-label="Co go uruchamia">
         {shown.map((s) => {

@@ -42,7 +42,7 @@ export function useNow(): Now {
 
 /** A reason that stays on view: a disabled button says nothing by itself. */
 export const Why = ({ children }: { children: ReactNode }) => (
-  <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted" data-testid="slow-why">
+  <p className="min-w-0 grow basis-[320px] text-[12px] leading-snug text-muted" data-testid="slow-why">
     {children}
   </p>
 )

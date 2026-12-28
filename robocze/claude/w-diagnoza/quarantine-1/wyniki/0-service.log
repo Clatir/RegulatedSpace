@@ -1,12 +1,1 @@
-2026-12-28T21:35:53.453Z INFO start 0.4.0, proces 1212
-2026-12-28T21:35:53.532Z INFO zatrzymanie na polecenie Windowsa
-2026-12-28T21:35:53.685Z INFO start 0.4.0, proces 2168
-2026-12-28T21:37:37.124Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-28T21:37:37.162Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-28T21:37:37.189Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-42bda326
-2026-12-28T21:37:37.611Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-28T21:37:37.641Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-28T21:37:37.670Z WARN cudzy folder kwarantanny na T (dowiązanie) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-bb9832c4
-2026-12-28T21:37:38.145Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-28T21:37:38.175Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-28T21:37:38.204Z WARN cudzy folder kwarantanny na T (plik zamiast folderu) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-bfd673d4
+2026-12-28T23:16:40.578Z INFO start 0.5.0, proces 8100

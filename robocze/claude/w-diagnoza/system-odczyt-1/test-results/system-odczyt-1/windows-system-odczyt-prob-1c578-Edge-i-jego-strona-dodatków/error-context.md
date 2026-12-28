@@ -6,18 +6,68 @@
 
 # Test info
 
-- Name: windows\system-czyszczenie.spec.ts >> the previous Windows goes through the tool of Windows, or it is said that it stayed
-- Location: tests\windows\system-czyszczenie.spec.ts:118:1
+- Name: windows\system-odczyt-proba.spec.ts >> próba: Edge i jego strona dodatków
+- Location: tests\windows\system-odczyt-proba.spec.ts:8:1
 
 # Error details
 
 ```
-Error: brak odpowiedzi: [{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"}]
+Error: PowerShell (1): Get-Process msedge -ErrorAction SilentlyContinue | % { "$($_.Id) okno $($_.MainWindowHandle) „$($_.MainWindowTitle)”" }; (Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | ? CommandLine -notmatch 'type=').CommandLine; exit 0
+
+#< CLIXML
+<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="Error">At line:2 char:95_x000D__x000A_</S><S S="Error">+ ... entlyContinue | % { "$($_.Id) okno $($_.MainWindowHandle) „$($_.MainW ..._x000D__x000A_</S><S S="Error">+                                                                ~~_x000D__x000A_</S><S S="Error">Unexpected token '$(' in expression or statement._x000D__x000A_</S><S S="Error">At line:2 char:116_x000D__x000A_</S><S S="Error">+ ... $($_.Id) okno $($_.MainWindowHandle) „$($_.MainWindowTitle)”" }; (Get ..._x000D__x000A_</S><S S="Error">+                                                                ~~_x000D__x000A_</S><S S="Error">Unexpected token '”"' in expression or statement._x000D__x000A_</S><S S="Error">    + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException_x000D__x000A_</S><S S="Error">    + FullyQualifiedErrorId : UnexpectedToken_x000D__x000A_</S><S S="Error"> _x000D__x000A_</S></Objs>
 ```
 
 # Test source
 
 ```ts
+  1   | /** Hands and eyes of the Windows tests: PowerShell, other accounts, the service, its pipe. Windows CI only. */
+  2   | import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+  3   | import { randomBytes } from 'node:crypto'
+  4   | import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+  5   | import { connect, type Socket } from 'node:net'
+  6   | import { join, resolve } from 'node:path'
+  7   | import { createInterface } from 'node:readline'
+  8   | 
+  9   | export const ROOT = 'C:\\rs-test'
+  10  | export const PLACE = `${ROOT}\\miejsce`
+  11  | export const SHARED = `${ROOT}\\konta`
+  12  | export const PROGRAMS = `${ROOT}\\programy`
+  13  | 
+  14  | export interface Names {
+  15  |   service: string
+  16  |   pipe: string
+  17  |   programs: string
+  18  |   data: string
+  19  |   /** The folder of the build. */
+  20  |   build: string
+  21  | }
+  22  | export const TEST: Names = { service: 'RegulatedSpaceHelperTest', pipe: 'RegulatedSpace.Helper.Test', programs: 'C:\\Program Files\\RegulatedSpace Test', data: 'C:\\ProgramData\\RegulatedSpace Test', build: 'helper-test' }
+  23  | export const REAL: Names = { service: 'RegulatedSpaceHelper', pipe: 'RegulatedSpace.Helper', programs: 'C:\\Program Files\\RegulatedSpace', data: 'C:\\ProgramData\\RegulatedSpace', build: 'helper' }
+  24  | 
+  25  | export const exe = (build: string, name: string): string => join(PROGRAMS, build, `${name}.exe`)
+  26  | export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+  27  | 
+  28  | export interface Ran {
+  29  |   code: number | null
+  30  |   out: string
+  31  | }
+  32  | 
+  33  | /** PowerShell 7, which starts the steps of CI, hands down its own modules; Windows PowerShell cannot load them. */
+  34  | const PLAIN = { ...process.env, PSModulePath: undefined }
+  35  | 
+  36  | const encoded = (script: string): string[] => [
+  37  |   '-NoProfile', '-OutputFormat', 'Text', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
+  38  |   Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false\n${script}\nexit 0`, 'utf16le').toString('base64')
+  39  | ]
+  40  | 
+  41  | /** Windows PowerShell 5.1 as this account (an elevated administrator in CI); throws when the script fails. */
+  42  | export function ps(script: string): string {
+  43  |   const r = spawnSync('powershell.exe', encoded(script), { encoding: 'utf8', timeout: 180_000, env: PLAIN })
+  44  |   // The log of CI is public: not even a password that dies with the machine belongs there.
+> 45  |   if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`.replace(/Rs1!\w+/g, '***'))
+      |                             ^ Error: PowerShell (1): Get-Process msedge -ErrorAction SilentlyContinue | % { "$($_.Id) okno $($_.MainWindowHandle) „$($_.MainWindowTitle)”" }; (Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | ? CommandLine -notmatch 'type=').CommandLine; exit 0
+  46  |   return r.stdout.trim()
   47  | }
   48  | 
   49  | export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {
@@ -117,107 +167,4 @@ Error: brak odpowiedzi: [{"type":"alive"},{"type":"alive"},{"type":"alive"},{"ty
   143 |     const end = Date.now() + ms
   144 |     for (;;) {
   145 |       const found = this.lines.find(what)
-  146 |       if (found) return found
-> 147 |       if (this.closed || Date.now() > end) throw new Error(`${this.closed ? 'połączenie zamknięte' : 'brak odpowiedzi'}: ${JSON.stringify(this.lines.slice(-5))}`)
-      |                                                  ^ Error: brak odpowiedzi: [{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"}]
-  148 |       await Promise.race([new Promise<void>((r) => this.wake.push(r)), sleep(500)])
-  149 |     }
-  150 |   }
-  151 |   ask(cmd: string, args: Record<string, unknown> = {}, ms?: number): Promise<Line> {
-  152 |     const id = this.next++
-  153 |     this.write(`${JSON.stringify({ ...args, cmd, id })}\n`)
-  154 |     return this.until((l) => l.re === id, ms)
-  155 |   }
-  156 |   async gone(ms = 20_000): Promise<boolean> {
-  157 |     for (const end = Date.now() + ms; !this.closed && Date.now() < end; ) await sleep(100)
-  158 |     return this.closed
-  159 |   }
-  160 | }
-  161 | 
-  162 | export class Pipe extends Talk {
-  163 |   private constructor(readonly socket: Socket) {
-  164 |     super((t) => void socket.write(t))
-  165 |     socket.on('error', () => undefined)
-  166 |     socket.on('close', () => this.end())
-  167 |     createInterface({ input: socket }).on('line', (l) => this.take(l))
-  168 |   }
-  169 |   static open(names: Names): Promise<Pipe> {
-  170 |     return new Promise((done, fail) => {
-  171 |       const socket = connect(`\\\\.\\pipe\\${names.pipe}`)
-  172 |       socket.once('error', fail)
-  173 |       socket.once('connect', () => done(new Pipe(socket)))
-  174 |     })
-  175 |   }
-  176 |   close(): void {
-  177 |     this.socket.destroy()
-  178 |   }
-  179 | }
-  180 | 
-  181 | export class Agent extends Talk {
-  182 |   private constructor(readonly child: ChildProcess) {
-  183 |     super((t) => void child.stdin!.write(t))
-  184 |     child.on('exit', () => this.end())
-  185 |     createInterface({ input: child.stdout! }).on('line', (l) => this.take(l))
-  186 |   }
-  187 |   static open(build: string): Agent {
-  188 |     return new Agent(spawn(exe(build, 'rs-agent'), [], { stdio: ['pipe', 'pipe', 'inherit'] }))
-  189 |   }
-  190 |   service(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  191 |     return this.ask('svc', { call: { ...args, cmd } })
-  192 |   }
-  193 |   async close(): Promise<void> {
-  194 |     this.child.stdin!.end()
-  195 |     await this.gone()
-  196 |   }
-  197 | }
-  198 | 
-  199 | // ------------------------------------------------------------------ the service
-  200 | 
-  201 | export interface Service {
-  202 |   exists: boolean
-  203 |   /** 1 stopped, 3 stopping, 4 running */
-  204 |   state: number
-  205 |   pid: number
-  206 |   win32: number
-  207 |   specific: number
-  208 | }
-  209 | 
-  210 | export function service(names: Names): Service {
-  211 |   const r = run('sc.exe', ['queryex', names.service])
-  212 |   const n = (label: string): number => Number(new RegExp(`${label}\\s*:\\s*(\\d+)`).exec(r.out)?.[1] ?? -1)
-  213 |   return { exists: r.code === 0, state: n('STATE'), pid: n('PID'), win32: n('WIN32_EXIT_CODE'), specific: n('SERVICE_EXIT_CODE') }
-  214 | }
-  215 | 
-  216 | export async function untilState(names: Names, state: number, ms = 30_000): Promise<Service> {
-  217 |   for (const end = Date.now() + ms; ; await sleep(250)) {
-  218 |     const s = service(names)
-  219 |     if (s.state === state || Date.now() > end) return s
-  220 |   }
-  221 | }
-  222 | 
-  223 | export async function startService(names: Names): Promise<Service> {
-  224 |   await untilState(names, 1, 1000)
-  225 |   const s = service(names)
-  226 |   if (s.state !== 4) run('sc.exe', ['start', names.service])
-  227 |   return untilState(names, 4)
-  228 | }
-  229 | 
-  230 | export async function stopService(names: Names): Promise<void> {
-  231 |   if (service(names).state === 1) return
-  232 |   run('sc.exe', ['stop', names.service])
-  233 |   await untilState(names, 1)
-  234 | }
-  235 | 
-  236 | // ------------------------------------------------------------------ the machine
-  237 | 
-  238 | const BUILDS: [string, string[]][] = [
-  239 |   ['helper', []],
-  240 |   ['helper-test', ['--test']],
-  241 |   ['helper-test-next', ['--test', '--version', '9.9.9', '--out', 'build/helper-test-next']]
-  242 | ]
-  243 | 
-  244 | /** Programs in a folder every account can read, and a folder every account can write to. Builds what CI has not built. */
-  245 | export function prepare(): void {
-  246 |   // A failed test starts the file anew (a new worker): the machine is ready then.
-  247 |   if (existsSync(join(PROGRAMS, 'node.exe'))) return
 ```

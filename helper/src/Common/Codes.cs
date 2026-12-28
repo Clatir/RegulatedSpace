@@ -14,6 +14,10 @@ namespace RegulatedSpace
         public const string Missing = "brak";
         public const string Consent = "zgoda";
         public const string Failed = "blad";
+        /// <summary>A protected program: the sentence says what stops working, and the command waits for `ack`.</summary>
+        public const string Warning = "ostrzezenie";
+        /// <summary>The thing is no longer as this program left it, so nothing was touched.</summary>
+        public const string Changed = "zmienione";
     }
 
     /// <summary>A refusal with a code and a sentence the window may show.</summary>
@@ -52,6 +56,9 @@ namespace RegulatedSpace
         public const int UnknownKind = 33;
         public const int NotFromService = 34;
         public const int OtherVersion = 35;
+        public const int ChangedMeanwhile = 36;
+        public const int NotAllowed = 37;
+        public const int ServiceChange = 38;
 
         /// <summary>The service's own exit codes (ERROR_SERVICE_SPECIFIC_ERROR).</summary>
         public const int ServiceFolder = 40;
@@ -82,6 +89,9 @@ namespace RegulatedSpace
                 case UnknownKind: return "Nieznany rodzaj operacji. Nic nie zostało zmienione.";
                 case NotFromService: return "Operacja nie pochodzi od usługi RegulatedSpace. Nic nie zostało zmienione.";
                 case OtherVersion: return "Pomocnik jest w połowie aktualizacji. Zainstaluj go jeszcze raz.";
+                case ChangedMeanwhile: return "Ustawienie zmieniło się od przygotowania operacji. Nic nie zostało zmienione.";
+                case NotAllowed: return "Tej usługi program nie zmienia. Nic nie zostało zmienione.";
+                case ServiceChange: return "Windows nie pozwolił zmienić ustawień tej usługi. Zostały takie, jakie były.";
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
                 case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
@@ -94,6 +104,8 @@ namespace RegulatedSpace
             switch (code)
             {
                 case NoTicket: return Codes.Missing;
+                case ChangedMeanwhile: return Codes.Changed;
+                case NotAllowed:
                 case Expired:
                 case OtherSummary:
                 case UnknownKind:

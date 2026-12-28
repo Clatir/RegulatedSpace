@@ -28,11 +28,11 @@ export function TasksTab() {
         filters={
           <>
             <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={atStart} onChange={(e) => filter({ tasksAtStart: e.target.checked })} data-testid="tasks-at-start" />
+              <input type="checkbox" className="accent-accent" checked={atStart} onChange={(e) => filter({ tasksAtStart: e.target.checked })} data-testid="tasks-at-start" />
               Tylko te, które ruszają przy logowaniu lub starcie
             </label>
             <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={windows} onChange={(e) => filter({ tasksOfWindows: e.target.checked })} data-testid="tasks-windows" />
+              <input type="checkbox" className="accent-accent" checked={windows} onChange={(e) => filter({ tasksOfWindows: e.target.checked })} data-testid="tasks-windows" />
               Także zadania Windowsa
             </label>
           </>

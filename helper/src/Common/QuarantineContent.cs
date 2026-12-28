@@ -34,15 +34,18 @@ namespace RegulatedSpace
         /// Two counts of a thing nobody changed between them have the same: made of the name, number, dates (not that of the last
         /// reading), attributes and last change of everything in it. No content is read for it.
         /// </summary>
-        public string Stamp { get { return top.Substring(0, StampTop) + Below; } }
-        /// <summary>The same without the thing itself, which its own rename changes.</summary>
-        public string Below;
-        /// <summary>When something last came into the counted folder or left it.</summary>
-        public long Written;
+        public string Stamp { get { return top + inside; } }
+        /// <summary>The same without what a rename changes in the thing itself: what is the same after one, only got another name.</summary>
+        public string Kept { get { return kept + inside; } }
+        /// <summary>The same without the one file `Count` was told to leave out; null = none was.</summary>
+        public string Rest;
+        /// <summary>The number of the last change of the thing itself, and the newest one of what lies in it (DiskLog).</summary>
+        public long Last, Newest;
 
         const int StampTop = 16, StampBelow = 32;
-        string top;
-        System.Security.Cryptography.SHA256 below = System.Security.Cryptography.SHA256.Create();
+        string top, kept, inside;
+        long except;
+        System.Security.Cryptography.SHA256 below = System.Security.Cryptography.SHA256.Create(), rest = System.Security.Cryptography.SHA256.Create();
 
         public static bool ValidStamp(string text)
         {
@@ -59,7 +62,20 @@ namespace RegulatedSpace
         {
             long written = f.Written, changed = f.Changed;
             if (folder != null) Dates(folder, out written, out changed);
-            long[] numbers = { reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length };
+            return Joined(path, reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length);
+        }
+
+        /// <summary>What a rename leaves as it is. The date of its creation is not there: a new name may take that over from the file that had it before.</summary>
+        static byte[] Lasting(RecordFacts f, long reference, SafeFileHandle folder)
+        {
+            const uint archive = 0x20;
+            long written = f.Written, changed;
+            if (folder != null) Dates(folder, out written, out changed);
+            return Joined("", reference, written, f.Attributes & ~archive, f.Tag, f.Names.Count, f.Security);
+        }
+
+        static byte[] Joined(string path, params long[] numbers)
+        {
             byte[] b = new byte[numbers.Length * 8 + path.Length * 2];
             for (int i = 0; i < numbers.Length; i++) BitConverter.GetBytes(numbers[i]).CopyTo(b, i * 8);
             // Not through Encoding: half of a surrogate pair must stay what it is.
@@ -76,9 +92,26 @@ namespace RegulatedSpace
             changed = times[3];
         }
 
-        void Note(byte[] trace) { below.TransformBlock(trace, 0, trace.Length, trace, 0); }
+        void Note(RecordFacts f, long reference, string path, SafeFileHandle folder)
+        {
+            byte[] trace = Trace(f, reference, path, folder);
+            below.TransformBlock(trace, 0, trace.Length, trace, 0);
+            if (reference != except) rest.TransformBlock(trace, 0, trace.Length, trace, 0);
+            Newest = Math.Max(Newest, f.Usn);
+        }
 
         static string Hex(byte[] hash) { return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant(); }
+
+        static string Mark(byte[] of)
+        {
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) return Hex(h.ComputeHash(of)).Substring(0, StampTop);
+        }
+
+        static string Ended(System.Security.Cryptography.SHA256 h)
+        {
+            h.TransformFinalBlock(new byte[0], 0, 0);
+            return Hex(h.Hash).Substring(0, StampBelow);
+        }
 
         static Refusal Changing()
         {
@@ -163,9 +196,11 @@ namespace RegulatedSpace
             public string Inside(string below) { return Path.Substring(Path.LastIndexOf('\\') + 1) + below; }
         }
 
-        public static QuarantineContent Count(SafeFileHandle top, long reference, string path, long parent, QuarantineVolume volume, Func<FolderItem, RecordFacts, string> check)
+        /// <summary>`except`: the number of a file that is left out of `Rest`; 0 = none.</summary>
+        public static QuarantineContent Count(SafeFileHandle top, long reference, string path, long parent, QuarantineVolume volume, Func<FolderItem, RecordFacts, string> check, long except)
         {
             QuarantineContent c = new QuarantineContent();
+            c.except = except;
             Asked asked = new Asked();
             asked.Path = path;
             asked.Parent = parent;
@@ -174,14 +209,15 @@ namespace RegulatedSpace
             RecordFacts facts = Facts(asked, reference, "");
             c.Add(asked, facts, reference, "");
             bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
-            long changed;
-            if (walk) Dates(top, out c.Written, out changed);
-            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) c.top = Hex(h.ComputeHash(Trace(facts, reference, "", walk ? top : null)));
+            c.Last = facts.Usn;
+            c.top = Mark(Trace(facts, reference, "", walk ? top : null));
+            c.kept = Mark(Lasting(facts, reference, walk ? top : null));
             using (c.below)
+            using (c.rest)
             {
                 if (walk) c.Walk(asked, top, facts);
-                c.below.TransformFinalBlock(new byte[0], 0, 0);
-                c.Below = Hex(c.below.Hash).Substring(0, StampBelow);
+                c.inside = Ended(c.below);
+                c.Rest = except == 0 ? null : (reference == except ? "" : c.top) + Ended(c.rest);
             }
             c.Finish(asked);
             return c;
@@ -227,7 +263,7 @@ namespace RegulatedSpace
                     if (ReferenceOf(below.Handle) != item.Reference) throw Changing();
                     below.Path = f.Path + "\\" + item.Name;
                     asked.Folders.Add(item.Reference & NumberMask);
-                    Note(Trace(known, item.Reference, below.Path, below.Handle));
+                    Note(known, item.Reference, below.Path, below.Handle);
                     Look(asked, below);
                 }
             }
@@ -252,7 +288,7 @@ namespace RegulatedSpace
                     f.Items.Add(item);
                     f.Facts.Add(facts);
                 }
-                else Note(Trace(facts, item.Reference, below, null));
+                else Note(facts, item.Reference, below, null);
             }
         }
 
@@ -305,7 +341,10 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>The full paths of the names that do not lie in the counted thing.</summary>
+        /// <summary>
+        /// The full paths of the names that do not lie in the counted thing; one that lies in the quarantine as it was before, so
+        /// that a file is counted at the same name wherever its names went.
+        /// </summary>
         static List<string> Outside(Asked asked, ManyNames m, SafeFileHandle root)
         {
             List<string> all = new List<string>();
@@ -321,7 +360,7 @@ namespace RegulatedSpace
                 {
                     if (h == null) throw new Refusal(Codes.Refused, "Plik „" + n.Name + "” ma jeszcze inną nazwę, której folderu nie udało się sprawdzić.");
                     string full = PathGuard.PathOnVolume(h, asked.Volume.Volume).TrimEnd('\\') + "\\" + n.Name;
-                    if (!(alone && full == asked.Path)) all.Add(full);
+                    if (!(alone && full == asked.Path)) all.Add(asked.Volume.Origin == null ? full : asked.Volume.Origin(full));
                 }
             }
             return all;

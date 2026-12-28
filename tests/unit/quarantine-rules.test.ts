@@ -295,6 +295,8 @@ describe.skipIf(!able)('description beside the thing', () => {
     const shared = { ...good, shared: true }
     expect(JSON.parse(parse(shared).json as string)).toEqual(shared)
     expect(parse({ ...good, shared: 'tak' }).error).toMatch(/shared/)
+    expect(JSON.parse(parse({ ...good, noLog: true }).json as string)).toEqual({ ...good, noLog: true })
+    expect(parse({ ...good, noLog: 1 }).error).toMatch(/noLog/)
   })
 
   it('is ready to be removed after 14 days, not a moment sooner', () => {
@@ -351,6 +353,11 @@ describe.skipIf(!able)('description of a consent to take what belongs to an admi
     expect(said(many('C:\\App', 4)).text).toBe(`${start}C:\\App\\ (4\u00a0rzeczy)`)
     // Names there is no room for: the number is always there.
     expect(said(['a', 'b'].map((n) => `C:\\App\\${n.repeat(100)}`)).text).toBe(`${start}C:\\App\\ (2\u00a0rzeczy)`)
+    // A gap that looks like the end of a name, and signs nobody sees.
+    for (const c of '\u00a0\u2003\u2009\u202f\u3000\u3164\u115f\u1160\uffa0\u2800\u034f\u17b4\u180b\ufe0f\u200b\u2060\ufeff\u00ad') {
+      const r = said([`C:\\App\\version.dll${c}; D`, `C:\\Ap${c}p\\x`])
+      expect(r, c.charCodeAt(0).toString(16)).toMatchObject({ text: `${start}C:\\App\\version.dll?; D; C:\\Ap?p\\x`, valid: true })
+    }
     // Nothing that could turn the text around or end it.
     expect(said(['C:\\a\u202Egpj\ud83d\ude00\u0007\u2028.txt', 'C:\\b\\c'])).toMatchObject({ text: `${start}C:\\a?gpj????.txt; C:\\b\\c`, valid: true })
   })

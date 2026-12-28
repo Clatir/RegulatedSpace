@@ -90,7 +90,6 @@ static class Tool {
   static SafeFileHandle Open(string path, uint access) { SafeFileHandle h = CreateFileW("\\\\?\\" + path, access, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero); if (h.IsInvalid) throw new System.ComponentModel.Win32Exception(); return h; }
   static long Asked(SafeFileHandle h, uint code, int at) { byte[] b = new byte[1024]; int n; if (!DeviceIoControl(h, code, null, 0, b, b.Length, out n, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception(); return BitConverter.ToInt64(b, at); }
   static long Usn(SafeFileHandle h) { return Asked(h, 0x900eb, 24); }
-  static long UsnOf(string path) { using (SafeFileHandle h = Open(path, 0x80)) return Usn(h); }
   static string Hash(byte[] b, int most) { using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(b)).Replace("-", "").ToLowerInvariant().Substring(0, most); }
   // The mark of one file as the helper counts it (QuarantineContent.Trace): anybody can.
   static string Stamp(string path) {
@@ -103,21 +102,8 @@ static class Tool {
     }
   }
   static void Rights(SafeFileHandle h, string sddl) { RawSecurityDescriptor sd = new RawSecurityDescriptor(sddl); byte[] b = new byte[sd.BinaryLength]; sd.GetBinaryForm(b, 0); if (!SetKernelObjectSecurity(h, 4, b)) throw new System.ComponentModel.Win32Exception(); }
-  static void Probe(string folder) {
-    string f = folder + "\\proba.txt", d = folder + "\\Wpis"; File.WriteAllText(f, "x"); Directory.CreateDirectory(d);
-    using (SafeFileHandle second = Open(f, 0x80)) {
-      long a, b, c; using (SafeFileHandle h = Open(f, 0x50080)) { Rights(h, "D:P(A;;FA;;;SY)(A;;FA;;;BA)"); a = Usn(h); b = Asked(h, 0x900ef, 0); c = Usn(h); }
-      Console.WriteLine("po zmianie praw " + a + ", zamkniecie na zadanie " + b + ", zaraz potem " + c + ", po zamknieciu uchwytu " + Usn(second));
-    }
-    Console.WriteLine("po zamknieciu wszystkich " + UsnOf(f));
-    using (SafeFileHandle h = Open(f, 0x50080)) { Rights(h, "D:P(A;;FA;;;BA)"); Console.WriteLine("bez zadania: po zmianie praw " + Usn(h)); }
-    Console.WriteLine("bez zadania: po zamknieciu " + UsnOf(f));
-    using (SafeFileHandle h = Open(f, 0x80)) Console.WriteLine("zadanie bez zmian " + Asked(h, 0x900ef, 0) + ", drugie " + Asked(h, 0x900ef, 0));
-    Console.WriteLine("folder: " + UsnOf(d)); File.WriteAllText(d + "\\w srodku", "x"); Console.WriteLine("po pliku w srodku " + UsnOf(d)); File.Delete(d + "\\w srodku"); Console.WriteLine("po usunieciu go " + UsnOf(d)); File.Move(f, d + "\\item"); Console.WriteLine("po przeniesieniu do niego " + UsnOf(d));
-  }
   static int Main(string[] a) {
     if (a[0] == "stamp") { Console.WriteLine(Stamp(a[1])); return 0; }
-    if (a[0] == "probe") { Probe(a[1]); return 0; }
     // Backup: also what an administrator has no right to look at.
     bool before; RtlAdjustPrivilege(17, true, false, out before);
     if (a[0] == "half") { using (SafeFileHandle h = CreateFileW("\\\\?\\" + a[1] + "\\pol\ud800znaku.txt", 0x40000000, 0, IntPtr.Zero, 1, 0x80, IntPtr.Zero)) return h.IsInvalid ? Marshal.GetLastWin32Error() : 0; }
@@ -850,7 +836,7 @@ test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wra
 
   // It cannot go back, because its place is a link now: the answer says where it is.
   const target = fresh('Cel')
-  const stays = await paused('put.compare', () => {
+  const stays = await paused('put.count', () => {
     writeFileSync(`${itemOf(held()[0]!)}\\plik.txt`, 'treść 2')
     renameSync(dir, `${dir} inna`)
     symlinkSync(target, dir, 'junction')
@@ -1722,10 +1708,6 @@ test('zgoda na powrót nie obejmuje więcej, niż zmieści jedna odpowiedź: wsz
   }
   expect(rounds).toBeGreaterThan(1)
   expect(held()).toEqual([])
-})
-
-test('próba: numery w dzienniku zmian', async () => {
-  say(run(TOOL, ['probe', fresh('Próba')]).out)
 })
 
 test('jedna zgoda na 1200 rzeczy z jednego folderu, w obie strony, i mały folder obok nie znika w jej opisie', async () => {

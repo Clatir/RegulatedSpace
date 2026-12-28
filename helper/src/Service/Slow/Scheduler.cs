@@ -99,6 +99,20 @@ namespace RegulatedSpace
             return f;
         }
 
+        /// <summary>
+        /// Whether the caller, impersonated, may see this task: its file has the rights of the task. A task hidden from the
+        /// account is not on the agent's list, so nobody can ask for it in good faith.
+        /// </summary>
+        public static bool Visible(string path)
+        {
+            try
+            {
+                using (new FileStream(Places.System32 + "\\Tasks" + path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) return true;
+            }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return false; }
+        }
+
         public static void Switch(string path, bool on)
         {
             object task = Find(path);

@@ -123,7 +123,9 @@ namespace RegulatedSpace
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, id);
                 TaskFacts t = Scheduler.Read(path);
-                if (t == null) throw new Refusal(Codes.Missing, "Nie ma już takiego zadania.");
+                bool seen = false;
+                if (t != null) c.As(delegate(ClientAccount who) { seen = Scheduler.Visible(t.Path); });
+                if (!seen) throw new Refusal(Codes.Missing, "Nie ma już takiego zadania.");
                 // The scheduler's own name of the task decides, not the text the client has sent.
                 if (!string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka zadania.");
                 if (t.Path.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "To zadanie Windowsa. Program nigdy ich nie zmienia.");

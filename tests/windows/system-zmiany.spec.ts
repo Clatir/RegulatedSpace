@@ -5,12 +5,12 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { expect, test } from '@playwright/test'
 import type { BootRow, Change, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, TaskEntry } from '../../src/shared/slow'
-import { Agent, PLACE, PROGRAMS, SHARED, TEST, exe, makeAccount, prepare, ps, run, service, sleep, startService, stopService, untilState, type Account, type Line } from './tools'
+import { Agent, agentAs, PLACE, PROGRAMS, SHARED, TEST, exe, makeAccount, prepare, ps, run, service, sleep, startService, stopService, untilState, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -90,7 +90,7 @@ const command = (args: string): string => `"${PROGRAM}" ${args}`
 const switchOf = (p: Place): string => get(p.hive, p.switches, p.name)
 
 function shortcut(file: string, target: string, args: string): void {
-  ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${file}'); $s.TargetPath = '${target}'; $s.Arguments = '${args}'; $s.Save()`)
+  raw('shortcut', file, target, args, HERE)
 }
 function makeEntries(): void {
   for (const p of PLACES) {
@@ -103,15 +103,18 @@ const TASKS = '\\RS zmiany'
 const taskFile = (path: string): string => `C:\\Windows\\System32\\Tasks${path}`
 const taskXml = (body: string, settings: string): string => `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers><LogonTrigger><Enabled>false</Enabled></LogonTrigger></Triggers>${settings}<Actions><Exec><Command>${body}</Command></Exec></Actions></Task>`
-function makeTask(name: string, program: string, settings = '<Settings><Enabled>true</Enabled></Settings>'): string {
+function makeTask(name: string, program: string, settings = '<Settings><Enabled>true</Enabled></Settings>', rights = '-'): string {
   writeFileSync(`${HERE}\\zadanie.xml`, `\ufeff${taskXml(program, settings)}`, 'utf16le')
-  const r = run('schtasks.exe', ['/create', '/tn', `${TASKS}\\${name}`, '/xml', `${HERE}\\zadanie.xml`, '/f'])
-  if (r.code !== 0) throw new Error(r.out)
+  raw('task-make', `${TASKS}\\${name}`, `${HERE}\\zadanie.xml`, rights)
   return `${TASKS}\\${name}`
 }
-const dropTasks = (folder: string): string => ps(`
-  $s = New-Object -ComObject Schedule.Service; $s.Connect()
-  try { $f = $s.GetFolder('${folder}'); foreach ($t in @($f.GetTasks(1))) { $f.DeleteTask($t.Name, 0) }; $s.GetFolder('\\').DeleteFolder('${folder.slice(1)}', 0) } catch { }`)
+/** Written once by Windows itself: it puts a definition in its own words when it switches a task. */
+function settled(path: string): string {
+  raw('task-switch', path, 'off')
+  raw('task-switch', path, 'on')
+  return path
+}
+const dropTasks = (folder: string): string => raw('tasks-drop', folder)
 function makeService(name: string, program: string, start: string, delayed = '-'): string {
   run('sc.exe', ['delete', name])
   const r = run('sc.exe', ['create', name, 'binPath=', `"${program}" service`, 'start=', start, 'DisplayName=', `RS usługa ${name}`])
@@ -120,7 +123,8 @@ function makeService(name: string, program: string, start: string, delayed = '-'
   return `service:${name}`
 }
 const OURS = ['RsZmianyAuto', 'RsZmianyZero', 'RsZmianyPozno', 'RsZmianyReczna', 'RsZmianyStraz']
-const startOf = (name: string): string => ps(`$s = Get-CimInstance Win32_Service -Filter "Name='${name}'"; "$($s.StartMode) $($s.DelayedAutoStart)"`)
+/** As Windows' service manager has it in its memory. */
+const startOf = (name: string): string => /START_TYPE\s*: \d\s+(.+)/.exec(run('sc.exe', ['qc', name]).out)![1]!.replace(/\s+/g, ' ').trim()
 
 function clean(): void {
   for (const p of PLACES) {
@@ -145,8 +149,8 @@ test.beforeAll(async () => {
   }
   for (const f of [PROGRAM, GUARDED]) if (!existsSync(f)) copyFileSync(RAW, f)
   owner = makeAccount('rs-wlasciciel')
-  const [sid, mine, common] = ps("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; [Environment]::GetFolderPath('Startup'); [Environment]::GetFolderPath('CommonStartup')").split(/\r?\n/) as [string, string, string]
-  me = sid
+  me = /S-1-5-21-[\d-]+/.exec(run('whoami.exe', ['/user']).out)![0]
+  const [mine, common] = [process.env.APPDATA, process.env.ProgramData].map((d) => `${d}\\Microsoft\\Windows\\Start Menu\\Programs\\Startup`) as [string, string]
   const link = 'RS skrót.lnk'
   PLACES = [
     { id: 'run-user:RS wpis', hive: 'HKCU', run: RUN, switches: `${SWITCH}\\Run`, name: 'RS wpis' },
@@ -221,7 +225,7 @@ test('aplikacja ze Sklepu: wyłączona przez swój stan i przywrócona', async (
 test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia program, „Cofnij” nie zostawia śladu', async () => {
   const wpis = PLACES[0]!, skrot = PLACES[3]!
   const file = `${HERE}\\ślad.txt`
-  ps(`[Environment]::SetEnvironmentVariable('RS_ZMIANY', '${HERE}', 'User')`)
+  set('HKCU', 'Environment', 'RS_ZMIANY', text(HERE))
   try {
     for (const p of [wpis, skrot]) {
       if (p.run) set(p.hive, p.run, p.name, text(`"${PROGRAM}" touch "${file}" "a & b" <ż>`))
@@ -245,9 +249,9 @@ test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia prog
       expect(xml).not.toContain('HighestAvailable')
       await refused('task.set', { target: made[0]!.id, enabled: false }, 'odmowa', 'na liście autostartu')
 
-      ps(`Start-ScheduledTask -TaskPath '\\RegulatedSpace Test\\' -TaskName '${made[0]!.name}'`)
+      raw('task-run', made[0]!.path)
       for (let i = 0; i < 60 && !existsSync(file); i++) await sleep(500)
-      expect(existsSync(file), ps(`(Get-ScheduledTaskInfo -TaskPath '\\RegulatedSpace Test\\' -TaskName '${made[0]!.name}').LastTaskResult`)).toBe(true)
+      expect(existsSync(file), `${p.id}: ${raw('task-result', made[0]!.path)} ${existsSync(`${PROGRAM}.txt`) ? readFileSync(`${PROGRAM}.txt`, 'utf8') : ''}`).toBe(true)
       expect(readFileSync(file, 'utf8')).toMatch(p.run ? /^a & b\|<ż>\|/ : /^skrot\|/)
 
       expect(await done('change.undo', { changeId: c.id })).toMatchObject({ state: 'undone' })
@@ -262,7 +266,7 @@ test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia prog
     expect(t.command).toBe(`${PROGRAM} touch ${process.env.USERPROFILE}`)
     await done('change.undo', { changeId: c.id })
   } finally {
-    ps("[Environment]::SetEnvironmentVariable('RS_ZMIANY', $null, 'User')")
+    set('HKCU', 'Environment', 'RS_ZMIANY', '-')
   }
   set(wpis.hive, wpis.run!, wpis.name, text(`"${HERE}\\nie ma.exe" /x`))
   await refused('startup.set', { target: wpis.id, state: 'delay', minutes: 3 }, 'odmowa', 'Nie ma pliku')
@@ -270,40 +274,65 @@ test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia prog
   makeEntries()
 })
 
-test('zadanie: wyłączone i przywrócone z tą samą definicją', async () => {
+/** Every value of a definition with the place it stands in, in no order. */
+function leaves(xml: string): string[] {
+  const path: string[] = [], all: string[] = []
+  for (const m of xml.matchAll(/<(\/?)(\w+)[^>]*?(\/?)>([^<]*)/g)) {
+    if (m[1]) { path.pop(); continue }
+    path.push(m[2]!)
+    if (m[3]) path.pop()
+    else if (m[4]!.trim()) all.push(`${path.slice(1).join('/')}=${m[4]!.trim()}`)
+  }
+  return all.sort()
+}
+
+test('zadanie: wyłączone i przywrócone z tą samą definicją i prawami', async () => {
   const settings = [
     '<Settings><Enabled>true</Enabled><Hidden>true</Hidden></Settings>',
     '<Settings><Hidden>false</Hidden></Settings>',
     '<Settings><Priority>4</Priority><Enabled>true</Enabled><RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable></Settings>'
   ]
   for (const [i, s] of settings.entries()) {
-    const path = makeTask(`zadanie ${i}`, PROGRAM, s), id = `task:${path}`
-    const before = fingerprint(taskFile(path)), xml = readFileSync(taskFile(path), 'utf16le')
-    const rights = ps(`$s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').GetTask('${path}').GetSecurityDescriptor(7)`)
-    const c = await done('task.set', { target: id, enabled: false })
-    expect(c).toMatchObject({ what: 'task', target: id, name: `zadanie ${i}`, state: 'active', delayMinutes: null })
-    expect((await list<TaskEntry>('tasks.list')).find((t) => t.id === id)).toMatchObject({ enabled: false })
-    await done('change.undo', { changeId: c.id })
-    expect((await list<TaskEntry>('tasks.list')).find((t) => t.id === id)).toMatchObject({ enabled: true })
-    expect(readFileSync(taskFile(path), 'utf16le')).toBe(xml)
-    expect(fingerprint(taskFile(path))).toBe(before)
-    expect(ps(`$s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').GetTask('${path}').GetSecurityDescriptor(7)`)).toBe(rights)
+    for (const already of [false, true]) {
+      const path = makeTask(`zadanie ${i}`, PROGRAM, s), id = `task:${path}`
+      if (already) settled(path)
+      const before = readFileSync(taskFile(path), 'utf16le'), rights = raw('task-rights', path)
+      const c = await done('task.set', { target: id, enabled: false })
+      expect(c).toMatchObject({ what: 'task', target: id, name: `zadanie ${i}`, state: 'active', delayMinutes: null })
+      expect((await list<TaskEntry>('tasks.list')).find((t) => t.id === id)).toMatchObject({ enabled: false })
+      await done('change.undo', { changeId: c.id })
+      expect((await list<TaskEntry>('tasks.list')).find((t) => t.id === id)).toMatchObject({ enabled: true })
+      expect(raw('task-rights', path)).toBe(rights)
+      const after = readFileSync(taskFile(path), 'utf16le')
+      if (already) {
+        expect(after).toBe(before)
+        continue
+      }
+      // Windows switches a task by writing its definition anew: the account as a number, what was left out by its name.
+      const left = ['Settings/DisallowStartIfOnBatteries=true', 'Settings/StopIfGoingOnBatteries=true', 'Settings/MultipleInstancesPolicy=IgnoreNew', 'Settings/IdleSettings/StopOnIdleEnd=true', 'Settings/IdleSettings/RestartOnIdle=false', 'Settings/Enabled=true', 'Principals/Principal/RunLevel=LeastPrivilege']
+      const said = (xml: string): string[] => leaves(xml).filter((l) => !left.includes(l) && !l.startsWith('Principals/Principal/UserId='))
+      expect(said(after)).toEqual(said(before))
+      expect(said(after).length).toBeGreaterThan(4)
+      expect(after).toContain(`<UserId>${me}</UserId>`)
+      // The very words Windows' own „Wyłącz” and „Włącz” leave.
+      expect(after).toBe(readFileSync(taskFile(settled(makeTask(`zadanie ${i}`, PROGRAM, s))), 'utf16le'))
+    }
   }
 })
 
 test('usługa: start zmieniony w Windowsie i w rejestrze, przywrócony co do bajtu', async () => {
   const cases: [string, string, string, string, string][] = [
-    ['RsZmianyAuto', '-', 'manual', 'Manual False', 'Auto False'],
-    ['RsZmianyAuto', '-', 'delayed', 'Auto True', 'Auto False'],
-    ['RsZmianyZero', '4:00000000', 'delayed', 'Auto True', 'Auto False'],
-    ['RsZmianyPozno', '4:01000000', 'manual', 'Manual', 'Auto True']
+    ['RsZmianyAuto', '-', 'manual', 'DEMAND_START', 'AUTO_START'],
+    ['RsZmianyAuto', '-', 'delayed', 'AUTO_START (DELAYED)', 'AUTO_START'],
+    ['RsZmianyZero', '4:00000000', 'delayed', 'AUTO_START (DELAYED)', 'AUTO_START'],
+    ['RsZmianyPozno', '4:01000000', 'manual', 'DEMAND_START', 'AUTO_START (DELAYED)']
   ]
   for (const [name, delayed, start, during, after] of cases) {
     const id = makeService(name, PROGRAM, name === 'RsZmianyPozno' ? 'delayed-auto' : 'auto', delayed)
     const before = raw('dump', 'HKLM', `${SERVICES}\\${name}`)
     const c = await done('service.set', { target: id, start })
     expect(c).toMatchObject({ what: 'service', target: id, name: `RS usługa ${name}`, state: 'active', delayMinutes: null })
-    expect(startOf(name)).toContain(during)
+    expect(startOf(name)).toBe(during)
     expect((await list<ServiceEntry>('services.list')).find((s) => s.id === id)).toMatchObject({ start })
     await done('change.undo', { changeId: c.id })
     expect(raw('dump', 'HKLM', `${SERVICES}\\${name}`), name).toBe(before)
@@ -474,7 +503,7 @@ test('dowiązania: rejestr i folder Autostart nie zaprowadzą usługi gdzie indz
     raw('unlink', 'HKCU', key)
   }
   const file = `${dirname(PLACES[3]!.file!)}\\RS dowiązanie.lnk`
-  ps(`New-Item -ItemType SymbolicLink '${file}' -Value '${PLACES[3]!.file}' | Out-Null`)
+  symlinkSync(PLACES[3]!.file!, file)
   try {
     await refused('startup.set', { target: 'folder-user:RS dowiązanie.lnk', state: 'off' }, 'odmowa', 'dowiązanie')
     expect(get('HKCU', `${SWITCH}\\StartupFolder`, 'RS dowiązanie.lnk')).toBe('-')
@@ -526,7 +555,7 @@ test('przerwane między dziennikiem a systemem: wpis dostaje prawdziwy stan', as
   expect(switchOf(p)).toBe('-')
   expect(existsSync(taskFile('\\RegulatedSpace Test'))).toBe(false)
 
-  const path = makeTask('przerwane', PROGRAM), xml = fingerprint(taskFile(path))
+  const path = settled(makeTask('przerwane', PROGRAM)), xml = fingerprint(taskFile(path))
   const id = makeService('RsZmianyAuto', PROGRAM, 'auto'), dump = raw('dump', 'HKLM', `${SERVICES}\\RsZmianyAuto`)
   const now = (what: string): string => (what === 'task' ? fingerprint(taskFile(path)) : raw('dump', 'HKLM', `${SERVICES}\\RsZmianyAuto`))
   for (const [what, cmd, args, before] of [['task', 'task.set', { target: `task:${path}`, enabled: false }, xml], ['service', 'service.set', { target: id, start: 'manual' }, dump]] as const) {
@@ -589,7 +618,7 @@ test('usługa z listy chronionej: ostrzeżenie, bilet, zgoda Windowsa i cofnięc
   expect(await consent(second)).toMatchObject({ ok: true })
   const c = (await changes()).find((x) => x.id === second.changeId)!
   expect(c).toMatchObject({ what: 'service', target: id, state: 'active' })
-  expect(startOf('RsZmianyStraz')).toContain('Manual')
+  expect(startOf('RsZmianyStraz')).toBe('DEMAND_START')
   await refused('service.set', { target: id, start: 'delayed', ack: true }, 'odmowa', 'cofnij poprzednią')
 
   const back = await wait('change.undo', { changeId: c.id })
@@ -604,6 +633,7 @@ test('usługa z listy chronionej: ostrzeżenie, bilet, zgoda Windowsa i cofnięc
   run('sc.exe', ['config', 'RsZmianyStraz', 'start=', 'delayed-auto'])
   const theirs = dump()
   expect(await consent(late)).toMatchObject({ ok: false, code: 'zmienione' })
+  expect(await stateOf(late.changeId)).toBeUndefined()
   expect(dump()).toBe(theirs)
   // rs-admin broken off long ago: the service looks for itself.
   const broken = await wait('service.set', { target: id, start: 'manual', ack: true })
@@ -677,6 +707,22 @@ test('zwykłe konto zmienia tylko swoje, a cudzych zmian nie widzi', async () =>
   await done('change.undo', { changeId: own.id })
 })
 
+test('zadanie, którego konto nie widzi, dla usługi nie istnieje; każde z listy agenta jest widoczne', async () => {
+  const hidden = `task:${makeTask('niewidoczne', PROGRAM, undefined, 'D:P(A;;FA;;;SY)(A;;FA;;;BA)')}`, shown = `task:${makeTask('widoczne', PROGRAM, undefined, 'D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;BU)')}`
+  const svc = (cmd: string, args: Record<string, unknown>): { send: Record<string, unknown> } => ({ send: { cmd: 'svc', call: { ...args, cmd } } })
+  const off = (target: string): { send: Record<string, unknown> } => svc('task.set', { target, enabled: false })
+  const theirs = agentAs(owner, 'helper-test', [{ send: { cmd: 'tasks.list' } }]).answers[0]!.entries as TaskEntry[]
+  expect(theirs.map((t) => t.id)).toContain(shown)
+  expect(theirs.map((t) => t.id)).not.toContain(hidden)
+  const others = theirs.filter((t) => t.id !== shown && !t.microsoft)
+  const [no, yes, ...rest] = agentAs(owner, 'helper-test', [off(hidden), off(shown), ...others.map((t) => off(t.id))]).answers
+  expect(no).toMatchObject({ ok: false, code: 'brak' })
+  expect(yes).toMatchObject({ ok: true })
+  for (const [i, r] of rest.entries()) expect(['odmowa-test', 'odmowa', 'ostrzezenie'], others[i]!.id).toContain(r.code)
+  // Whoever may use the helper may undo what is changed for the whole computer.
+  await done('change.undo', { changeId: (yes!.change as Change).id })
+})
+
 // ------------------------------------------------------------------ the three readings
 
 test('historia startu, wpływ programów i stan dysków', async () => {
@@ -692,6 +738,7 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   expect(rows.some((r) => Math.abs(r.at - last) < 2000 && r.kind !== null)).toBe(true)
   // No time without a measurement, and then a sentence.
   expect(rows.every((r) => r.ms === null || r.ms > 0)).toBe(true)
+  console.log(run('wevtutil.exe', ['gl', 'Microsoft-Windows-Diagnostics-Performance/Operational']).out.slice(0, 200))
   if (rows.every((r) => r.ms === null)) expect(gaps.join(' ')).toMatch(/pomiar|ile trwał/)
 
   const folder = 'C:\\Windows\\System32\\wdi\\LogFiles\\StartupInfo'
@@ -772,4 +819,21 @@ test('podstawiony potok nie dostaje ani bajtu i nie może się podszyć pod agen
     fake.kill()
     await stopService(TEST)
   }
+})
+
+test('rozpoznanie', async () => {
+  const file = `${HERE}\\co.txt`
+  const lnk = `${HERE}\\ż skrót.lnk`, plain = `${HERE}\\plain.lnk`, bat = `${HERE}\\b a.bat`
+  raw('shortcut', lnk, PROGRAM, `touch "${file}" z-lnk`, HERE)
+  raw('shortcut', plain, 'C:\\Windows\\System32\\cmd.exe', `/c echo z-lnk-cmd> "${file}"`, HERE)
+  writeFileSync(bat, `@echo z-bat> "${file}"\r\n`)
+  for (const c of [PROGRAM, lnk, plain, bat]) {
+    rmSync(file, { force: true })
+    const path = makeTask('co', c)
+    raw('task-run', path)
+    for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(500)
+    console.log(`${c}: ${existsSync(file) ? readFileSync(file, 'utf8') : 'nic'} wynik ${raw('task-result', path)}`)
+  }
+  console.log(existsSync(`${PROGRAM}.txt`) ? readFileSync(`${PROGRAM}.txt`, 'utf8') : 'bez błędów programu')
+  dropTasks(TASKS)
 })

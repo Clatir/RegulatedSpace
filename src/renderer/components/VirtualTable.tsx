@@ -2,7 +2,7 @@
  * A table of any length that draws only the rows on view (lib/virtual) and asks for those it does not have yet
  * (lib/pagedRows). One stop of Tab: ↑ ↓ Page Up, Page Down, Home and End move the chosen row, Enter opens it,
  * Shift+F10 or the menu key opens its menu; `onKey` gets the rest (a tree's ← →). With `marks` several rows can be
- * chosen as in Windows: Ctrl and Shift with the mouse or the arrows, and Space.
+ * chosen as in Windows: Ctrl and Shift with the mouse or the arrows, Space, and a click on a box in the row.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { scrollToShow, spacerHeight, virtualRows } from '../lib/virtual'
@@ -243,7 +243,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
               onClick={(e) => {
                 if (p.marks && e.shiftKey) rangeTo(i)
                 else {
-                  if (p.marks && (e.ctrlKey || e.metaKey)) p.marks.toggle(i)
+                  if (p.marks && (e.ctrlKey || e.metaKey || (e.target as Element).closest('input[type=checkbox]'))) p.marks.toggle(i)
                   else p.marks?.clear()
                   anchor.current = i
                 }

@@ -4,7 +4,7 @@ import { formatNumber } from '@shared/format'
 import { ProgressBar } from '../../components/ui'
 import { listenToBin, useBin } from './store'
 
-const WORDS = { przeniesienie: 'Przenoszę do kwarantanny', przywrocenie: 'Przywracam', zgoda: 'Czekam na odpowiedź w oknie zgody Windowsa…' } as const
+const WORDS = { przeniesienie: 'Przenoszę do kwarantanny', przywrocenie: 'Przywracam', pozwolenie: 'Czekam na odpowiedź w oknie zgody Windowsa…', zgoda: 'Czekam na odpowiedź w oknie zgody Windowsa…' } as const
 
 export function BinProgress({ or }: { or: keyof typeof WORDS }) {
   const p = useBin((s) => s.progress)
@@ -13,13 +13,14 @@ export function BinProgress({ or }: { or: keyof typeof WORDS }) {
   // It can be asked for on a page that never opened the quarantine.
   useEffect(listenToBin, [])
   useEffect(() => setStopping(false), [what])
-  const counts = p && what !== 'zgoda' && p.total > 1
-  const text = what === 'zgoda' ? WORDS.zgoda : counts ? `${WORDS[what]}: ${formatNumber(p.done)} z ${formatNumber(p.total)}` : `${WORDS[what]}…`
+  const asks = what === 'zgoda' || what === 'pozwolenie'
+  const counts = p && !asks && p.total > 1
+  const text = asks ? WORDS[what] : counts ? `${WORDS[what]}: ${formatNumber(p.done)} z ${formatNumber(p.total)}` : `${WORDS[what]}…`
   return (
     <div role="status" className="flex items-end gap-3" data-testid="bin-progress">
       <div className="min-w-0 flex-1">
         <ProgressBar value={counts ? (100 * p.done) / p.total : null} label={WORDS[what]} />
-        <p className="num mt-1 text-[12px] text-muted">{stopping && what !== 'zgoda' ? 'Kończę bieżącą część…' : text}</p>
+        <p className="num mt-1 text-[12px] text-muted">{stopping && !asks ? 'Kończę bieżącą część…' : text}</p>
       </div>
       {counts && (
         <button

@@ -69,7 +69,7 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
     if (lost) out.push({ ...base, id: `nieotwarty-${v.serial}`, title: `Nie udało się otworzyć skanu ${diskOf(v)}`, detail: lost.error, bytes: null, open: { scanId: last.id } })
     if (!last.balance.complete) out.push({ ...base, id: `niepelny-${v.serial}`, title: `Skan ${diskOf(v)} jest niepełny`, detail: last.balance.reasons.join(' '), bytes: null, open: { scanId: last.id } })
     for (const p of o.overviews.find((x) => x.id === last.id)?.places ?? []) {
-      if (p.keep || p.inBin) continue
+      if (p.keep || p.inBin || p.gone) continue
       out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail: p.note ?? p.path, bytes: p.alloc, open: { scanId: last.id, node: p.id } })
     }
   }

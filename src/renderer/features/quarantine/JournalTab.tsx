@@ -1,5 +1,5 @@
 /** The journal: what happened, when, from where, how much space it was about and whether it can be taken back. */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { counted, formatDateTime, shownName } from '@shared/format'
 import type { JournalEntry } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
@@ -37,11 +37,16 @@ export function JournalTab() {
 function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number }) {
   const items = useBin((s) => s.items)
   // A new entry on top moves the others down: the chosen one is known by its number, not by its place.
-  const [chosen, setChosen] = useState<{ at: number; id: string } | null>(null)
+  // `id` null: End went to an entry that is still on its way, and it is chosen once it comes.
+  const [chosen, setChosen] = useState<{ at: number; id: string | null } | null>(null)
   const bar = useToastLift<HTMLElement>()
   const here = items ? new Set(items.map((i) => i.id)) : null
-  const selected = chosen && rows.rowAt(chosen.at)?.id === chosen.id ? chosen.at : -1
+  const there = chosen ? rows.rowAt(chosen.at)?.id : undefined
+  const selected = chosen && (chosen.id === null || there === chosen.id) ? chosen.at : -1
   const row = rows.rowAt(selected)
+  useEffect(() => {
+    if (chosen?.id === null && there) setChosen({ at: chosen.at, id: there })
+  }, [chosen, there])
 
   const columns: Column<JournalEntry>[] = [
     {
@@ -86,10 +91,7 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
   return (
     <>
       <div className="flex min-h-[160px] flex-1 flex-col">
-        <VirtualTable label="Dziennik" data-testid="journal-table" columns={columns} total={total} rowAt={rows.rowAt} onRange={rows.ensure} rowHeight={44} selected={selected} onSelect={(at) => {
-            const id = rows.rowAt(at)?.id
-            if (id) setChosen({ at, id })
-          }} />
+        <VirtualTable label="Dziennik" data-testid="journal-table" columns={columns} total={total} rowAt={rows.rowAt} onRange={rows.ensure} rowHeight={44} selected={selected} onSelect={(at) => setChosen({ at, id: rows.rowAt(at)?.id ?? null })} />
       </div>
       <section ref={bar} className="flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5" aria-label="Zaznaczony wpis" data-testid="journal-details">
         {row ? (

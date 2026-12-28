@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Toasts } from '../components/Toasts'
 import { NewsDialog, tellAboutUpdate } from '../features/news/News'
+import { StayedDialog } from '../features/quarantine/StayedDialog'
 import { isEditable, modalOpen } from '../lib/escape'
 import { useApp } from '../store/app'
 import { go, START_PAGE, useNav } from '../store/nav'
@@ -53,6 +54,7 @@ export function App() {
         </ErrorBoundary>
       </main>
       <NewsDialog />
+      <StayedDialog />
       <Toasts />
     </div>
   )

@@ -1,6 +1,7 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
 import type { CloudPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
 import { findPath, fold } from '@scan/tree'
@@ -17,6 +18,7 @@ export interface ScanItem {
   files: number
   keep: boolean
   inBin: boolean
+  gone: boolean
 }
 
 export interface ScanPlace {
@@ -35,7 +37,7 @@ export class ScanEngine {
   private readonly history: ScanHistory
   private views: ScanView[] = []
   private keepPaths: string[] = []
-  private binned: { path: string; movedAt: number }[] = []
+  private binned: AwayPlace[] = []
   /** The last scan that could not be written to the disk: shown until the program ends. */
   private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array } | null = null
 
@@ -115,8 +117,8 @@ export class ScanEngine {
     this.unsaved?.view.setKeep(paths)
   }
 
-  /** The content of the quarantine: the same places in a scan from before the move are marked. */
-  bin(moved: { path: string; movedAt: number }[]): void {
+  /** What lies in the quarantine or was removed from it: the same places in a scan from before the move are marked. */
+  bin(moved: AwayPlace[]): void {
     this.binned = moved
     for (const v of this.views) v.setBin(moved)
     this.unsaved?.view.setBin(moved)
@@ -181,7 +183,7 @@ export class ScanEngine {
     const v = this.view(id)
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
-      return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin }
+      return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin, gone: r.gone }
     })
   }
 

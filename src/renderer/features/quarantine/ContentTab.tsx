@@ -2,8 +2,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { counted, formatDate, formatDateTime, formatSize, shownName } from '@shared/format'
 import { QUARANTINE_DAYS, type QuarantineItem } from '@shared/quarantine'
-import { Dialog } from '../../components/Dialog'
-import { PathList } from '../../components/PathList'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { useToastLift } from '../../lib/useToastLift'
@@ -74,8 +72,8 @@ function List({ items }: { items: QuarantineItem[] }) {
           className="accent-accent"
           aria-label={`Zaznacz: ${r.path}`}
           checked={ticked.has(r.id)}
-          onClick={(e) => e.stopPropagation()}
-          onChange={() => tick(r.id)}
+          // The row takes the click, so that a range with Shift starts here.
+          readOnly
           data-testid="bin-tick"
         />
       )
@@ -224,38 +222,7 @@ function Gaps({ gaps }: { gaps: readonly string[] }) {
   )
 }
 
-function StayedDialog() {
-  const stayed = useBin((s) => s.stayed)
-  const close = () => useBin.setState({ stayed: [] })
-  if (!stayed.length) return null
-  return (
-    <Dialog
-      title="Nie wszystko udało się przywrócić"
-      wide
-      onClose={close}
-      data-testid="stayed-dialog"
-      actions={
-        <button type="button" className="btn" onClick={close} data-autofocus="">
-          Zamknij
-        </button>
-      }
-    >
-      <p className="leading-snug">Te pozycje nadal leżą w kwarantannie.</p>
-      <PathList label="Czego nie udało się przywrócić" testId="stayed-paths" rows={stayed.map((r) => ({ path: r.path ?? 'Pozycja bez ścieżki', note: r.error, bad: true }))} />
-    </Dialog>
-  )
-}
-
 export function ContentTab() {
-  return (
-    <>
-      <Content />
-      <StayedDialog />
-    </>
-  )
-}
-
-function Content() {
   const gaps = useBin((s) => s.gaps)
   const items = useBin((s) => s.items)
   const error = useBin((s) => s.error)

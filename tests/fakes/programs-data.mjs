@@ -154,12 +154,14 @@ export function createProgramsData(env) {
     tickets.delete(m.ticketId)
     if (env.RS_FAKE_CONSENT === 'deny') return no('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic nie zostało usunięte.')
     version++
-    for (const id of t.ids) {
+    // Half of the work: a file held by another program stays.
+    const all = env.RS_FAKE_CONSENT !== 'part'
+    for (const id of all ? t.ids : t.ids.slice(0, 1)) {
       const item = bin.get(id)
       bin.delete(id)
       note('usuniecie', 'Usunięto trwale.', { path: item.path, files: item.files, bytes: item.bytes })
     }
-    return ok()
+    return all ? ok() : no('blad', 'Części rzeczy nie udało się usunąć.')
   }
 
   /** The reply to a command of the agent, null when it is none of these. */
@@ -176,7 +178,11 @@ export function createProgramsData(env) {
         return {
           delay: Number(env.RS_FAKE_UNINSTALL_MS ?? 200),
           reply: () => {
-            if (entry.source !== 'windows' && entry.source !== 'store') return ok({ gone: false, launcher: true })
+            if (entry.source === 'steam') {
+              // The person removes it there a moment later.
+              if (env.RS_FAKE_UNINSTALL !== 'stays') setTimeout(() => (pc.entries = pc.entries.filter((e) => e !== entry)), 600)
+              return ok({ gone: false, launcher: true })
+            }
             if (env.RS_FAKE_UNINSTALL === 'stays') return ok({ gone: false, launcher: false })
             pc.entries = pc.entries.filter((e) => e !== entry)
             note('odinstalowanie', `Odinstalowano „${entry.name}”.`)

@@ -14,7 +14,7 @@ const summary = (id: string, letter: string, finishedAt: number): ScanSummary =>
   folders: 1,
   balance: { usedByWindows: 1, files: 1, accounts: 0, unexplained: 0, changedDuring: 0, complete: true, reasons: [] }
 })
-const row = (id: number): NodeRow => ({ id, name: 'A', path: 'C:\\A', dir: true, alloc: 1, size: 1, files: 1, mtime: 0, atime: 0, flags: 0, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false })
+const row = (id: number): NodeRow => ({ id, name: 'A', path: 'C:\\A', dir: true, alloc: 1, size: 1, files: 1, mtime: 0, atime: 0, flags: 0, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false })
 
 /** A promise answered by the test. */
 function later<T>() {

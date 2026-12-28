@@ -35,7 +35,7 @@ export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offse
       // A file copied yesterday keeps the old date of its change: it is not old here yet.
       const date = Math.max(opened ? s.atime[i]! : 0, s.mtime[i]!, s.ctime[i]!)
       // No date at all is „nie wiadomo”, not „very old”.
-      return date > 0 && date <= before && !v.isKept(i) && !v.isInBin(i)
+      return date > 0 && date <= before && !v.isKept(i) && !v.isAway(i)
     },
     OLD_LIMIT
   )

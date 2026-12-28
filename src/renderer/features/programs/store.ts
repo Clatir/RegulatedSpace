@@ -21,9 +21,11 @@ export interface ProgramsState {
   uninstalling: ProgramRow | null
   /** The answer of the last uninstall until its window is closed. */
   finished: { program: ProgramRow; result: UninstallResult } | null
+  /** Games whose removal the person finishes in the window of their library. */
+  waiting: ProgramRow[]
 }
 
-export const usePrograms = create<ProgramsState>(() => ({ data: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, uninstalling: null, finished: null }))
+export const usePrograms = create<ProgramsState>(() => ({ data: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, uninstalling: null, finished: null, waiting: [] }))
 
 const set = usePrograms.setState
 
@@ -39,13 +41,42 @@ export async function reloadPrograms(): Promise<void> {
   } catch (e) {
     next = { data: null, error: errorText(e) }
   }
-  if (mine === round) set({ ...next, loading: false })
+  if (mine !== round) return
+  set({ ...next, loading: false })
+  if (next.data) await lookForWaited(next.data.rows)
+}
+
+/** A game that left the list since its library was opened: now what it left behind can be looked for. */
+async function lookForWaited(rows: readonly ProgramRow[]): Promise<void> {
+  for (const program of usePrograms.getState().waiting) {
+    if (rows.some((r) => r.id === program.id)) continue
+    const open = usePrograms.getState().finished
+    // The window of another program is being read: this one waits for the next look.
+    if (open && open.program.id !== program.id) return
+    set((s) => ({ waiting: s.waiting.filter((w) => w.id !== program.id) }))
+    try {
+      const r = await window.rs.programs.leftovers(program.id)
+      if (r.ok && r.value.gone) tellFinished(program, r.value)
+      else if (!r.ok) toastError(`Nie udało się sprawdzić, co zostało po „${program.name}”. ${r.error}`)
+    } catch (e) {
+      toastError(e)
+    }
+  }
+}
+
+function tellFinished(program: ProgramRow, result: UninstallResult): void {
+  set({ finished: { program, result } })
+  if (useNav.getState().page !== 'programs') toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
 }
 
 let started = false
 export function loadPrograms(): void {
   if (!started) {
     started = true
+    // Back from the window of the library: the game may be gone.
+    window.addEventListener('focus', () => {
+      if (usePrograms.getState().waiting.length) void reloadPrograms()
+    })
     useApp.subscribe((now, was) => {
       if ((now.helper?.agent === 'running' && was.helper?.agent !== 'running') || (now.helper?.helper?.state === 'ready' && was.helper?.helper?.state !== 'ready')) void reloadPrograms()
     })
@@ -89,8 +120,8 @@ export async function uninstall(row: ProgramRow): Promise<void> {
     const r = await window.rs.programs.uninstall(row.id)
     if (!r.ok) toastError(`Nie udało się odinstalować „${row.name}”. ${r.error}`)
     else {
-      set({ finished: { program: row, result: r.value } })
-      if (useNav.getState().page !== 'programs') toast(`Deinstalator „${row.name}” skończył. Wynik jest na ekranie „Programy”.`)
+      if (r.value.launcher && !r.value.gone) set((s) => ({ waiting: [...s.waiting.filter((w) => w.id !== row.id), row] }))
+      tellFinished(row, r.value)
     }
   } catch (e) {
     toastError(e)

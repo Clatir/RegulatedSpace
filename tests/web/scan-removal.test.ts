@@ -6,7 +6,7 @@ import { blockReason, outermost, removalTotals } from '../../src/renderer/featur
 
 const GB = 1024 ** 3
 const volume: ScanVolume = { letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 500 * GB, kind: 'internal', system: true }
-const row = (path: string, o: Partial<NodeRow> = {}): NodeRow => ({ id: 7, name: path.split('\\').at(-1)!, path, dir: true, alloc: GB, size: GB, files: 3, mtime: 0, atime: 0, flags: F.DIR, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, ...o })
+const row = (path: string, o: Partial<NodeRow> = {}): NodeRow => ({ id: 7, name: path.split('\\').at(-1)!, path, dir: true, alloc: GB, size: GB, files: 3, mtime: 0, atime: 0, flags: F.DIR, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false, ...o })
 const why = (path: string, o: Partial<NodeRow> = {}, v: Partial<ScanVolume> = {}) => blockReason(row(path, o), { ...volume, ...v })
 
 describe('blockReason', () => {

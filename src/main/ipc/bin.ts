@@ -31,6 +31,7 @@ export function registerBin(d: BinIpcDeps): void {
   d.handle(CH.programsList, z.tuple([]), () => programs.list())
   d.handle(CH.programsKeep, z.tuple([ProgramId, z.enum(KEEP_REASONS).nullable()]), (id, reason) => programs.keep(id, reason))
   d.handle(CH.programsUninstall, z.tuple([ProgramId]), (id) => programs.uninstall(id))
+  d.handle(CH.programsLeftovers, z.tuple([ProgramId]), (id) => programs.leftovers(id))
   d.handle(CH.binStop, z.tuple([]), () => bin.stop())
   bin.onChange(() => d.send(CH.binChanged, null))
   bin.onProgress((p) => d.send(CH.binProgress, p))

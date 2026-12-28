@@ -104,7 +104,8 @@ const api: RsApi = {
   programs: {
     list: call(CH.programsList),
     keep: call(CH.programsKeep),
-    uninstall: call(CH.programsUninstall)
+    uninstall: call(CH.programsUninstall),
+    leftovers: call(CH.programsLeftovers)
   }
 }
 

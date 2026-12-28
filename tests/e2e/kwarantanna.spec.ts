@@ -96,6 +96,8 @@ test('bez zgody Windowsa nic nie znika; zajęta stara nazwa jest powiedziana', a
   await page.getByTestId('bin-empty-ready').click()
   await page.getByTestId('purge-confirm').click()
   await expect(page.getByTestId('purge-error')).toContainText('zgod')
+  // The button that had the focus is gone: the next Enter closes the window.
+  await expect(page.getByTestId('purge-dialog').getByRole('button', { name: 'Zamknij' })).toBeFocused()
   await shot(page, 'kwarantanna-bez-zgody')
   await page.getByTestId('purge-dialog').getByRole('button', { name: 'Zamknij' }).click()
   await expect(rows(page)).toHaveCount(3)
@@ -163,7 +165,32 @@ test('dziennik: co, skąd, ile miejsca, czy da się cofnąć, i dalsze strony', 
   await table.getByTestId('table-row').first().click()
   await page.keyboard.press('End')
   await expect(line('stary plik 450.txt')).toBeVisible()
+  await expect(page.getByTestId('journal-details')).toContainText('stary plik 450.txt')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.getByTestId('journal-details')).toContainText('stary plik 449.txt')
   expect(errors).toEqual([])
+  await app.close()
+})
+
+test('pole wyboru jest początkiem zakresu z Shiftem', async () => {
+  const { app, page, errors } = await openBin({ RS_FAKE_BIN_MANY: '20' })
+  await page.getByTestId('bin-tick').nth(3).click()
+  await expect(page.getByTestId('bin-chosen')).toContainText('Zaznaczone: 1 pozycja')
+  await rows(page).nth(5).click({ modifiers: ['Shift'] })
+  await expect(page.getByTestId('bin-chosen')).toContainText('Zaznaczone: 3 pozycje')
+  await page.getByTestId('bin-tick').nth(4).click()
+  await expect(page.getByTestId('bin-chosen')).toContainText('Zaznaczone: 2 pozycje')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('„Do zrobienia” mówi, czego nie udało się sprawdzić', async () => {
+  const { app, page } = await launch({ env: { RS_FAKE_PROGRAMS: 'fail', RS_FAKE_BIN_FAIL: '1' } })
+  await page.getByTestId('nav-todo').click()
+  const said = page.getByTestId('todo-unchecked')
+  await expect(said).toContainText('Nie udało się sprawdzić programów. Lista programów Windowsa nie odpowiada.')
+  await expect(said).toContainText('Nie udało się sprawdzić kwarantanny. Folderu kwarantanny na dysku D: nie da się odczytać.')
+  await shot(page, 'do-zrobienia-niesprawdzone')
   await app.close()
 })
 

@@ -30,6 +30,7 @@ export interface PutItem {
 export interface PutResult {
   path: string
   id?: string
+  /** `uprawnienia` = the account itself could not move it, so Windows has to be asked (`q.allow`). */
   code?: string
   error?: string
   /** The program that has it open. */

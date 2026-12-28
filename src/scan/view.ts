@@ -1,5 +1,6 @@
 /** One opened scan and everything the window asks about it. Every number on the screen comes from here (RS-3). */
 import type { CloudPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { AwayPlace } from '@shared/bin'
 import { F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
 import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
@@ -22,6 +23,7 @@ export class ScanView {
   private readonly notes: Map<number, string>
   private keepRoots = new Set<number>()
   private binRoots = new Set<number>()
+  private goneRoots = new Set<number>()
   private sorted: { key: string; ids: Uint32Array } | null = null
   private largestIds = new Map<string, number[]>()
 
@@ -50,8 +52,15 @@ export class ScanView {
   }
 
   /** What went to the quarantine after this scan; an older move says nothing about a file that is there again. */
-  setBin(moved: readonly { path: string; movedAt: number }[]): void {
-    this.binRoots = new Set(moved.filter((m) => m.movedAt >= this.s.header.startedAt).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
+  setBin(away: readonly AwayPlace[]): void {
+    const rootsOf = (gone: boolean): Set<number> => new Set(away.filter((m) => m.gone === gone && m.movedAt >= this.s.header.startedAt).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
+    this.binRoots = rootsOf(false)
+    this.goneRoots = rootsOf(true)
+  }
+
+  /** In the quarantine or removed for good: nothing here can be done with it any more. */
+  isAway(i: number): boolean {
+    return this.isInBin(i) || this.under(this.goneRoots, i)
   }
 
   isInBin(i: number): boolean {
@@ -86,7 +95,8 @@ export class ScanView {
       otherNames: main < 0 ? 0 : this.namesOf(main).length - 1,
       note: this.notes.get(i) ?? null,
       keep: this.isKept(i),
-      inBin: this.isInBin(i)
+      inBin: this.isInBin(i),
+      gone: this.under(this.goneRoots, i)
     }
   }
 

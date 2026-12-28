@@ -3,6 +3,7 @@
  * (src/main/update), the scans (src/main/scan) and „Co zamula” (src/main/slow). This is the only place that names them.
  */
 import type { RsApi } from '@shared/api'
+import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
 import { createBin } from './quarantine'
@@ -69,7 +70,7 @@ const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
-  let moved: () => { path: string; movedAt: number }[] = () => []
+  let moved: () => AwayPlace[] = () => []
   const { engine, ...scan } = createScan(deps, helper.link, () => moved())
   const { moved: content, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), log: deps.log })
   moved = content

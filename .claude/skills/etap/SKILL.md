@@ -30,7 +30,7 @@ Wiadomości po polsku. Co pytać, a co rozstrzygać samemu: skill `profil-decyzj
 2. `/code-review`: **xhigh** – silnik skanu, pomocnik z uprawnieniami, kwarantanna, trwałe usuwanie, zmiany w systemie;
    **high** – reszta kodu; **medium** – dokumenty. Najwyżej trzy rundy: druga i trzecia tylko na poprawkach. Brak
    `/code-review` → świeży subagent tylko do odczytu. Critical i high zawsze z testem; medium, gdy da się napisać test;
-   reszta → „Uwagi na później”. Wiersz rund → `docs/pomiar-przegladow.md`.
+   reszta → „Uwagi na później”. Gdy druga runda poprawia poprawkę z pierwszej, nie łataj dalej: uprość to miejsce. Wiersz rund → `docs/pomiar-przegladow.md`.
 3. Commit, push, wpis w `docs/postep.md`, reguła modułu → `.claude/rules/`, zmiany dla użytkownika → `CHANGELOG.md`.
 4. Punkty, których nie sprawdzi CI → `docs/odbior.md` (jak sprawdzić, oczekiwany efekt, co oznacza błąd). Nie wstrzymują pracy.
 5. Punkt w `docs/gotowe.json` zamykasz tylko z wynikiem polecenia, biegu CI albo obejrzanym zrzutem.

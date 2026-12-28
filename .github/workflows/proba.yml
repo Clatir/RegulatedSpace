@@ -1,0 +1,45 @@
+# A one-off look at what the Windows runner can do (deleted once the contracts are settled).
+name: Próba Windowsa
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/proba.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  proba:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rozpoznanie
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force wyniki | Out-Null
+          $o = "$PWD\wyniki\proba.txt"
+          function S($t, [scriptblock]$b) { "=== $t" | Out-File $o -Append -Encoding utf8; try { & $b 2>&1 | Out-String -Width 220 | Out-File $o -Append -Encoding utf8 } catch { "BLAD: $_" | Out-File $o -Append -Encoding utf8 } }
+          S 'system' { (Get-CimInstance Win32_OperatingSystem | Select Caption,Version,BuildNumber | fl); whoami /groups | Select-String 'Mandatory|Admin'; Get-CimInstance Win32_Processor | Select Name,NumberOfCores,NumberOfLogicalProcessors | fl; (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory }
+          S 'UAC' { Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' | Select EnableLUA,ConsentPromptBehaviorAdmin,PromptOnSecureDesktop | fl }
+          S 'dyski' { Get-Volume | ft -AutoSize; Get-Disk | ft -AutoSize; Get-PhysicalDisk | Select FriendlyName,BusType,MediaType,Size | ft }
+          S 'fsutil C' { fsutil volume diskfree C: ; fsutil fsinfo ntfsinfo C: ; fsutil storagereserve query C: ; fsutil behavior query disablelastaccess; vssadmin list shadowstorage }
+          S 'csc' { Get-Item C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe | fl FullName; (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release }
+          S 'sterowniki cldflt wof' { sc.exe query cldflt; sc.exe query wof; fltmc filters; Test-Path C:\Windows\System32\cldapi.dll }
+          S 'vhdx' { 'create vdisk file=C:\t.vhdx maximum=300 type=expandable','select vdisk file=C:\t.vhdx','attach vdisk','create partition primary','format fs=ntfs quick label=TEST','assign letter=T' | Out-File C:\dp.txt -Encoding ascii; diskpart /s C:\dp.txt; Get-Volume T; fsutil fsinfo ntfsinfo T: }
+          S 'wof' { Copy-Item C:\Windows\System32\shell32.dll T:\a.dll; compact /c /exe:lzx T:\a.dll; Copy-Item C:\Windows\System32\shell32.dll T:\b.dll; compact /c T:\b.dll; fsutil file layout T:\a.dll }
+          S 'siec' { net share TT=T:\ ; net use Z: \\localhost\TT; Get-PSDrive -PSProvider FileSystem | ft; net use Z: /delete; net share TT /delete }
+          S 'zwykle konto' { net user zwykly 'Pr0ba!2345xyz' /add; $p = ConvertTo-SecureString 'Pr0ba!2345xyz' -AsPlainText -Force; $c = New-Object PSCredential('zwykly', $p); $r = Start-Process whoami.exe '/groups' -Credential $c -Wait -PassThru -RedirectStandardOutput C:\Users\Public\w.txt -WorkingDirectory C:\Users\Public; $r.ExitCode; Get-Content C:\Users\Public\w.txt }
+          S 'usluga' { Get-Service | Measure-Object | % Count; sc.exe sdshow Spooler }
+          S 'etw' { logman create trace rsprobe -p "Microsoft-Windows-Kernel-Process" 0x10 -o C:\rs.etl -ets; logman stop rsprobe -ets; wevtutil gl Microsoft-Windows-Diagnostics-Performance/Operational; wevtutil qe Microsoft-Windows-Diagnostics-Performance/Operational /c:2 /rd:true /f:text }
+          S 'autostart' { Get-CimInstance Win32_StartupCommand | ft Name,Command,Location -AutoSize; Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved' ; Get-ChildItem 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved' }
+          S 'slady' { Get-ChildItem C:\Windows\Prefetch | select -First 5; Test-Path C:\Windows\System32\sru\SRUDB.dat; Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings' ; Get-ChildItem 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\UserAssist' }
+          S 'sesja' { query session; [Environment]::UserInteractive; (Get-Process -Id $PID).SessionId; Get-Process explorer }
+          S 'narzedzia' { node -v; Get-Command signtool,makensis,dotnet -ErrorAction SilentlyContinue | ft Name,Source }
+          S 'perf' { Get-Counter '\Processor Information(_Total)\% Interrupt Time','\PhysicalDisk(_Total)\Current Disk Queue Length' ; Get-CimInstance -Namespace root\wmi MSStorageDriver_FailurePredictStatus; Get-PhysicalDisk | Get-StorageReliabilityCounter | fl }
+          Write-Output "::notice::Próba skończona, $((Get-Item $o).Length) bajtów"
+      - name: Wyniki na gałąź ci-wyniki
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci-wyniki.sh wyniki proba

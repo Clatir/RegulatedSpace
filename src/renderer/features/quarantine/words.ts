@@ -1,0 +1,45 @@
+/** Words, order and sums of the page „Kwarantanna”. */
+import type { BinTotals } from '@shared/bin'
+import { counted, formatSize, plural, UNKNOWN } from '@shared/format'
+import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
+
+const DAY = 24 * 60 * 60_000
+export const NOT_APPLICABLE = 'nie dotyczy'
+
+const deadline = (i: QuarantineItem): number => i.movedAt + QUARANTINE_DAYS * DAY
+
+/** `expired` is the service's word; the count of days is only for what it has not called ready yet. */
+export function leftWords(item: QuarantineItem, now: number): string {
+  if (item.expired) return 'gotowe do usunięcia'
+  const days = Math.min(QUARANTINE_DAYS, Math.max(1, Math.ceil((deadline(item) - now) / DAY)))
+  return `${plural(days, 'został', 'zostały', 'zostało')} ${counted(days, 'dzień', 'dni', 'dni')}`
+}
+
+/** What is ready on top, the longest waiting first; then what ends soonest. */
+export const sortQuarantine = (items: readonly QuarantineItem[]): QuarantineItem[] => [...items].sort((a, b) => Number(b.expired) - Number(a.expired) || a.movedAt - b.movedAt)
+
+export const totalsOf = (items: readonly QuarantineItem[]): BinTotals => items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
+
+export const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {
+  przeniesienie: 'Do kwarantanny',
+  przywrocenie: 'Przywrócenie',
+  usuniecie: 'Usunięcie na stałe',
+  zmiana: 'Zmiana w systemie',
+  cofniecie: 'Cofnięcie zmiany',
+  odinstalowanie: 'Odinstalowanie',
+  czyszczenie: 'Czyszczenie'
+}
+
+/** How much space an entry is about; a change of a setting is about none, and no number is never written as 0. */
+export function journalRoom(e: JournalEntry): string {
+  if (e.files || e.bytes) return formatSize(e.bytes)
+  return e.what === 'zmiana' || e.what === 'cofniecie' ? NOT_APPLICABLE : UNKNOWN
+}
+
+/** `inQuarantine`: the ids lying there now; null = the quarantine could not be read. */
+export function journalUndo(e: JournalEntry, inQuarantine: ReadonlySet<string> | null): string {
+  if (!e.undo) return 'nie'
+  if (e.undo.kind === 'zmiana') return 'tak, w „Co zamula”'
+  if (!inQuarantine) return UNKNOWN
+  return inQuarantine.has(e.undo.id) ? 'tak, z kwarantanny' : 'już nie'
+}

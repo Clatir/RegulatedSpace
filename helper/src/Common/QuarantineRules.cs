@@ -122,10 +122,10 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// The rules that hold whenever something is put at this place, also when it comes back from the quarantine; null =
+        /// The places where this program never puts and never takes anything, so also not back from the quarantine; null =
         /// nothing against it, otherwise a sentence for the window.
         /// </summary>
-        public static string PlaceReason(string path, QuarantineFacts f)
+        public static string SystemReason(string path, QuarantineFacts f)
         {
             if (path == null || path.Length <= 3) return "To cały dysk. Program nigdy nie rusza korzenia dysku.";
             string[] parts = path.Substring(3).Split('\\');
@@ -144,6 +144,18 @@ namespace RegulatedSpace
                 if (Same(Folder(path), f.Profile + "\\AppData\\Local\\Packages")) return "To dane zainstalowanej aplikacji ze Sklepu. Znikną razem z nią, gdy ją odinstalujesz.";
                 if (Same(Folder(path), f.Profile) && parts[parts.Length - 1].StartsWith("ntuser.", StringComparison.OrdinalIgnoreCase)) return "To ustawienia Twojego konta Windowsa. Bez nich się nie zalogujesz.";
             }
+            return null;
+        }
+
+        /// <summary>
+        /// The places nothing is taken from, whoever uses it. A thing that comes back does not ask here: the folder of a cloud
+        /// may have grown around its place meanwhile, and that is no reason to keep it.
+        /// </summary>
+        public static string PlaceReason(string path, QuarantineFacts f)
+        {
+            string why = SystemReason(path, f);
+            if (why != null) return why;
+            string[] parts = path.Substring(3).Split('\\');
             Guarded guarded = Guarded.Find(null, path + "\\", null, null);
             if (guarded != null) return "To folder programu z listy chronionej. " + guarded.Warning;
             foreach (string s in f.Synced) if (Touches(path, s)) return SyncedWhy;
@@ -222,7 +234,7 @@ namespace RegulatedSpace
             string start = dot > 0 ? name.Substring(0, dot) : name;
             string mark = " (przywrócone" + (attempt == 1 ? "" : " " + attempt.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
             int room = 255 - mark.Length - end.Length;
-            if (room < 1) { end = ""; room = 255 - mark.Length; }
+            if (room < 1) { start = name; end = ""; room = 255 - mark.Length; }
             if (start.Length > room) start = start.Substring(0, char.IsHighSurrogate(start[room - 1]) ? room - 1 : room);
             return start + mark + end;
         }

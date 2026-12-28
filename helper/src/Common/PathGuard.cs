@@ -141,7 +141,7 @@ namespace RegulatedSpace
             FILE_ID_DESCRIPTOR d = new FILE_ID_DESCRIPTOR();
             d.Size = Marshal.SizeOf(typeof(FILE_ID_DESCRIPTOR));
             d.FileId = id;
-            SafeFileHandle h = OpenFileById(root, ref d, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.FILE_FLAG_BACKUP_SEMANTICS);
+            SafeFileHandle h = OpenFileById(root, ref d, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.FILE_FLAG_BACKUP_SEMANTICS | 0x200000);
             if (!h.IsInvalid) return h;
             h.Dispose();
             return null;

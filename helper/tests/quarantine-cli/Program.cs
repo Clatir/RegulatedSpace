@@ -1,0 +1,153 @@
+// One question per line of stdin (JSON), one answer per line: tests/unit/quarantine-rules.test.ts and quarantine-record.test.ts.
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace RegulatedSpace.QuarantineCli
+{
+    static class Program
+    {
+        static int Main()
+        {
+            string line;
+            while ((line = Console.ReadLine()) != null)
+            {
+                Dictionary<string, object> q = Json.ParseObject(line);
+                JObj a = new JObj();
+                try { Answer(Json.Str(q, "of"), q, a); }
+                catch (FormatException e) { a.Set("error", e.Message); }
+                catch (BadRecord e) { a.Set("error", e.Message); }
+                Console.WriteLine(Json.Write(a));
+            }
+            return 0;
+        }
+
+        static void Answer(string of, Dictionary<string, object> q, JObj a)
+        {
+            switch (of)
+            {
+                case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
+                case "system": a.Set("why", QuarantineRules.SystemReason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")))); break;
+                case "inside": a.Set("why", QuarantineRules.InsideReason(Json.Str(q, "name"), Json.Bool(q, "dir", false), (uint)Json.Long(q, "attributes", 0), (uint)Json.Long(q, "tag", 0))); break;
+                case "next": a.Set("name", QuarantineRules.NextName(Json.Str(q, "name"), Json.Bool(q, "dir", false), (int)Json.Long(q, "attempt", 0))); break;
+                case "state": a.Set("state", QuarantineMeta.StateOf(Json.Bool(q, "item", false), Json.Bool(q, "meta", false), Json.Bool(q, "restoring", false), Json.Bool(q, "purging", false)).ToString()); break;
+                case "summary": a.Set("text", QuarantineWords.Summary(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0))); break;
+                case "meta":
+                    QuarantineMeta m = QuarantineMeta.Parse(Json.Str(q, "json"), Json.Str(q, "id"));
+                    a.Set("json", m.ToJson()).Set("name", m.Name).Set("expired", m.Expired(Json.Long(q, "now", 0)));
+                    break;
+                case "content":
+                    List<long> numbers = new List<long>();
+                    foreach (string s in Texts(q, "references")) numbers.Add(long.Parse(s));
+                    byte[] b = QuarantineMeta.WriteContent(numbers);
+                    Array.Resize(ref b, b.Length - (int)Json.Long(q, "cut", 0));
+                    a.Set("count", QuarantineMeta.ReadContent(b).Count).Set("same", QuarantineMeta.ReadContent(b).SetEquals(numbers));
+                    break;
+                case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
+                default: throw new FormatException(of);
+            }
+        }
+
+        static List<string> Texts(Dictionary<string, object> q, string key)
+        {
+            List<string> all = new List<string>();
+            object v;
+            if (q != null && q.TryGetValue(key, out v) && v is List<object>) foreach (object o in (List<object>)v) all.Add((string)o);
+            return all;
+        }
+
+        static void Places(Dictionary<string, object> q, string key, List<QuarantinePlace> into)
+        {
+            foreach (string s in Texts(q, key)) into.Add(new QuarantinePlace(s.Split('|')[0], s.Split('|')[1]));
+        }
+
+        static QuarantineFacts Facts(Dictionary<string, object> q)
+        {
+            QuarantineFacts f = new QuarantineFacts();
+            f.Windows = "C:\\Windows";
+            f.ProgramData = "C:\\ProgramData";
+            f.Users = "C:\\Users";
+            f.Profile = Json.Bool(q, "noProfile", false) ? null : "C:\\Users\\Test";
+            f.ProgramFiles.Add("C:\\Program Files");
+            f.ProgramFiles.Add("C:\\Program Files (x86)");
+            f.OtherProfiles.Add("C:\\Users\\Obcy");
+            f.OtherProfiles.Add("D:\\Profil trzeciego");
+            f.Own.Add("C:\\Program Files\\RegulatedSpace");
+            f.Own.Add("C:\\ProgramData\\RegulatedSpace");
+            f.Synced.AddRange(Texts(q, "synced"));
+            Places(q, "programs", f.Programs);
+            Places(q, "services", f.Services);
+            Places(q, "running", f.Running);
+            return f;
+        }
+
+        static void Records(string image, List<string> table, List<string> numbers, JObj a)
+        {
+            List<object> all = new List<object>();
+            using (ImageRecords source = new ImageRecords(image, table))
+            {
+                RecordReader reader = new RecordReader(source);
+                foreach (string n in numbers)
+                {
+                    RecordFacts f = reader.Read(long.Parse(n));
+                    if (f == null) { all.Add(null); continue; }
+                    List<object> names = new List<object>();
+                    foreach (RecordName name in f.Names) names.Add(name.Parent + "|" + name.Name);
+                    all.Add(new JObj().Set("record", f.Number).Set("seq", f.Sequence).Set("dir", f.Directory).Set("attributes", f.Attributes).Set("tag", f.Tag).Set("bytes", f.Bytes).Set("names", names));
+                }
+            }
+            a.Set("records", all);
+        }
+    }
+
+    /// <summary>The records of a small image of a disk, in place of the question to Windows.</summary>
+    sealed class ImageRecords : IRecordSource, IDisposable
+    {
+        readonly FileStream file;
+        readonly int recordBytes, clusterBytes;
+        readonly long clusters;
+        /// <summary>Pairs: the first cluster of a piece of the file table and its length.</summary>
+        readonly List<long[]> table = new List<long[]>();
+
+        public ImageRecords(string path, List<string> pieces)
+        {
+            file = File.OpenRead(path);
+            byte[] boot = At(0, 512);
+            int sector = BitConverter.ToUInt16(boot, 0x0b);
+            clusterBytes = sector * (boot[0x0d] > 128 ? 1 << 256 - boot[0x0d] : boot[0x0d]);
+            clusters = BitConverter.ToInt64(boot, 0x28) * sector / clusterBytes;
+            sbyte r = (sbyte)boot[0x40];
+            recordBytes = r > 0 ? r * clusterBytes : 1 << -r;
+            foreach (string piece in pieces) table.Add(new[] { long.Parse(piece.Split('|')[0]), long.Parse(piece.Split('|')[1]) });
+        }
+
+        byte[] At(long offset, int count)
+        {
+            byte[] b = new byte[count];
+            file.Position = offset;
+            for (int at = 0, n; at < count; at += n) if ((n = file.Read(b, at, count - at)) == 0) throw new EndOfStreamException();
+            return b;
+        }
+
+        public int ClusterBytes { get { return clusterBytes; } }
+        public long Clusters { get { return clusters; } }
+        public byte[] Read(long cluster, int count) { return At(cluster * clusterBytes, count * clusterBytes); }
+
+        public byte[] Record(long number)
+        {
+            long offset = number * recordBytes;
+            foreach (long[] piece in table)
+            {
+                if (offset < piece[1] * clusterBytes)
+                {
+                    byte[] b = At(piece[0] * clusterBytes + offset, recordBytes);
+                    return (BitConverter.ToUInt16(b, 0x16) & 1) == 0 ? null : b;
+                }
+                offset -= piece[1] * clusterBytes;
+            }
+            return null;
+        }
+
+        public void Dispose() { file.Dispose(); }
+    }
+}

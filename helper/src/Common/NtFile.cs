@@ -62,6 +62,14 @@ namespace RegulatedSpace
         [DllImport("ntdll.dll")]
         static extern int RtlNtStatusToDosError(int status);
 
+        /// <summary>The name as it is: half of a surrogate pair is a legal name for NTFS, but not for Encoding.</summary>
+        static byte[] Raw(string name)
+        {
+            byte[] b = new byte[name.Length * 2];
+            Buffer.BlockCopy(name.ToCharArray(), 0, b, 0, b.Length);
+            return b;
+        }
+
         /// <summary>
         /// Opens or creates `name` below `root` (null = `name` is a full NT path). A link anywhere on the way ends with
         /// STATUS_REPARSE_POINT_ENCOUNTERED; the last one is opened itself with FILE_OPEN_REPARSE_POINT.
@@ -79,7 +87,7 @@ namespace RegulatedSpace
 
         static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, uint letterCase, out SafeFileHandle handle)
         {
-            byte[] text = Encoding.Unicode.GetBytes(name);
+            byte[] text = Raw(name);
             if (text.Length > 65532) { handle = null; return STATUS_OBJECT_NAME_INVALID; }
             GCHandle textPin = GCHandle.Alloc(text, GCHandleType.Pinned);
             GCHandle namePin = new GCHandle();
@@ -141,7 +149,7 @@ namespace RegulatedSpace
         /// </summary>
         public static int Move(SafeFileHandle file, SafeFileHandle folder, string newName)
         {
-            byte[] name = Encoding.Unicode.GetBytes(newName);
+            byte[] name = Raw(newName);
             int lengthAt = IntPtr.Size * 2;
             byte[] info = new byte[lengthAt + 4 + name.Length + 8];
             BitConverter.GetBytes(name.Length).CopyTo(info, lengthAt);
@@ -192,7 +200,7 @@ namespace RegulatedSpace
         /// <summary>Needs SeRestorePrivilege and a handle with DELETE.</summary>
         public static int SetShortName(SafeFileHandle file, string name)
         {
-            byte[] text = Encoding.Unicode.GetBytes(name);
+            byte[] text = Raw(name);
             byte[] info = new byte[4 + text.Length + 4];
             BitConverter.GetBytes(text.Length).CopyTo(info, 0);
             text.CopyTo(info, 4);

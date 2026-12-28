@@ -170,7 +170,10 @@ namespace RegulatedSpace
                     if (b[valueAt + 0x41] == 2) break;
                     RecordName n = new RecordName();
                     n.Parent = I64(b, valueAt) & NumberMask;
-                    n.Name = Encoding.Unicode.GetString(b, valueAt + 0x42, b[valueAt + 0x40] * 2);
+                    // Not through Encoding, which would replace half of a surrogate pair.
+                    char[] name = new char[b[valueAt + 0x40]];
+                    Buffer.BlockCopy(b, valueAt + 0x42, name, 0, name.Length * 2);
+                    n.Name = new string(name);
                     facts.Names.Add(n);
                     break;
                 case ReparsePoint:

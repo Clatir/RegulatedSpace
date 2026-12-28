@@ -13,6 +13,8 @@ namespace RegulatedSpace
     {
         public string Id, Kind, Summary, Version;
         public long CreatedAtMs;
+        /// <summary>The whole ticket as read, with what the operation added to it.</summary>
+        public Dictionary<string, object> Body;
     }
 
     public static class Tickets
@@ -50,6 +52,12 @@ namespace RegulatedSpace
         /// <summary>The service's side; the owner of the file (LocalSystem) is the proof that it came from there.</summary>
         public static Ticket Create(string kind, string summary)
         {
+            return Create(kind, summary, new JObj());
+        }
+
+        /// <summary>`body` = what the operation needs beside its description; its keys must not be those of the ticket itself.</summary>
+        public static Ticket Create(string kind, string summary, JObj body)
+        {
             if (!ValidSummary(summary)) throw new Refusal(Codes.Argument, "Nieprawidłowy opis operacji.");
             DropExpired();
             Ticket t = new Ticket();
@@ -58,7 +66,7 @@ namespace RegulatedSpace
             t.Summary = summary;
             t.Version = Build.Version;
             t.CreatedAtMs = NowMs();
-            byte[] b = Lines.Bytes(Json.Write(new JObj().Set("id", t.Id).Set("kind", kind).Set("summary", summary).Set("version", t.Version).Set("createdAt", t.CreatedAtMs)));
+            byte[] b = Lines.Bytes(Json.Write(body.Set("id", t.Id).Set("kind", kind).Set("summary", summary).Set("version", t.Version).Set("createdAt", t.CreatedAtMs)));
             using (SafeFileHandle folder = Folders.Look(Places.Tickets))
             {
                 SafeFileHandle h;
@@ -74,7 +82,10 @@ namespace RegulatedSpace
             return t;
         }
 
-        /// <summary>rs-admin's side: reads and removes the ticket, then checks it. Throws Stop; a taken ticket never comes back.</summary>
+        /// <summary>
+        /// rs-admin's side: reads and removes the ticket, then checks it. Throws Stop; a taken ticket never comes back.
+        /// `summary` null = the command line has numbers instead, and the caller compares them.
+        /// </summary>
         public static Ticket Take(string id, string summary)
         {
             if (!ValidId(id)) throw new Stop(ExitCode.Arguments, "numer biletu");
@@ -102,6 +113,7 @@ namespace RegulatedSpace
                 }
             }
             Ticket t = new Ticket();
+            t.Body = o;
             t.Id = Json.Str(o, "id");
             t.Kind = Json.Str(o, "kind");
             t.Summary = Json.Str(o, "summary");
@@ -111,7 +123,7 @@ namespace RegulatedSpace
             if (t.Version != Build.Version) throw new Stop(ExitCode.OtherVersion, "bilet wersji " + t.Version);
             long age = NowMs() - t.CreatedAtMs;
             if (age < 0 || age > ValidMs) throw new Stop(ExitCode.Expired, "wiek biletu " + age + " ms");
-            if (!string.Equals(t.Summary, summary, StringComparison.Ordinal)) throw new Stop(ExitCode.OtherSummary, "opis z wiersza poleceń");
+            if (summary != null && !string.Equals(t.Summary, summary, StringComparison.Ordinal)) throw new Stop(ExitCode.OtherSummary, "opis z wiersza poleceń");
             return t;
         }
 

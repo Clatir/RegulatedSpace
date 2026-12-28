@@ -91,6 +91,13 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>Whatever has this number now; null = nothing.</summary>
+        public RecordFacts FactsNow(long number)
+        {
+            try { return reader.Read(number); }
+            catch (BadRecord) { return null; }
+        }
+
         public void Dispose()
         {
             handle.Dispose();

@@ -27,7 +27,7 @@ namespace RegulatedSpace
             }
             try
             {
-                byte[] b = Lines.Bytes(Json.Write(new JObj().Set("code", code).Set("text", ExitCode.Text(code))));
+                byte[] b = Lines.Bytes(Json.Write(new JObj().Set("code", code).Set("text", QuarantineExit.Text(code) ?? ExitCode.Text(code))));
                 using (Stream o = Console.OpenStandardOutput()) o.Write(b, 0, b.Length);
             }
             catch (IOException) { }
@@ -37,14 +37,17 @@ namespace RegulatedSpace
         static int Run(string[] args)
         {
             if (!Hardening.Elevated()) return ExitCode.NotElevated;
-            if (args.Length != 5 || args[0] != "run" || args[1] != "--ticket" || args[3] != "--summary") return ExitCode.Arguments;
+            bool purge = args.Length > 0 && args[0] == QuarantinePurge.Kind;
+            if (!purge && (args.Length != 5 || args[0] != "run" || args[1] != "--ticket" || args[3] != "--summary")) return ExitCode.Arguments;
             string why = Folders.DistrustData();
             if (why != null) return ExitCode.NotFromService;
             Log.Init(Places.LogFolder + "\\admin.log");
+            if (purge) return QuarantinePurge.Run(args);
             Ticket ticket = Tickets.Take(args[2], args[4]);
             Log.Info("bilet " + ticket.Id + ", rodzaj " + ticket.Kind);
             switch (ticket.Kind)
             {
+                case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

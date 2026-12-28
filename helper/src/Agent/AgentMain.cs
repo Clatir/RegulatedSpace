@@ -83,6 +83,10 @@ namespace RegulatedSpace
                     // One queue, because a cancel must not overtake the start it belongs to.
                     link.Post(id, Json.Obj(m, "call"));
                     break;
+                case "files.measure":
+                    // The sizes of the scan are in the file table, and an ordinary account cannot read that: the service does.
+                    link.Post(id, m);
+                    break;
                 case "volumes":
                     Later(id, delegate(JObj r) { DiskList.Fill(r); });
                     break;

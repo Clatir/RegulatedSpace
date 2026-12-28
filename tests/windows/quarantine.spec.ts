@@ -11,7 +11,7 @@ import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, SHARED, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -219,6 +219,9 @@ const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.t
 const ADMIN = `${TEST.programs}\\rs-admin.exe`
 const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
 const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
+
+/** One command of the service, sent by the agent on the ordinary account the helper works for. */
+const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
 
 /** A fresh folder on the test disk. */
 function fresh(name: string): string {
@@ -484,6 +487,39 @@ test('straż miejsc: system, programy, usługi, działające, repozytoria, „ni
     rmSync(epicThere ? `${epic}\\rs-test.item` : 'C:\\ProgramData\\Epic', { recursive: true, force: true })
     await sleep(500)
     for (const d of ['Windows', 'Program Files', 'Users', 'ProgramData', '$Recycle.Bin\\x', 'Boot', 'bootmgr', 'Programy', 'Uslugi', 'Dziala', 'Kod', 'Dropbox', 'Synchro', 'Riot Vanguard', 'inetpub', 'Goly', 'Google', 'Gry', 'Steam', 'Biblioteka', 'Programy z nazwą']) rmSync(DRIVE + d, { recursive: true, force: true })
+  }
+})
+
+test('program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje', async () => {
+  const dir = fresh('Dowiazane')
+  for (const d of ['Program', 'Serwer\\bin', 'Trzeci\\w środku', 'Skróty']) mkdirSync(`${dir}\\${d}`, { recursive: true })
+  file(`${dir}\\Serwer\\bin\\serwer.exe`)
+  file(`${dir}\\Program\\p.dll`)
+  symlinkSync(`${dir}\\Program`, `${dir}\\Skróty\\Program`, 'junction')
+  symlinkSync(`${dir}\\Serwer`, `${dir}\\Skróty\\Serwer`, 'junction')
+  // A link to a link, and one written from where it lies.
+  symlinkSync('..\\Trzeci', `${dir}\\Skróty\\Trzeci`, 'dir')
+  symlinkSync(`${dir}\\Skróty\\Trzeci`, `${dir}\\Skróty\\Czwarty`, 'junction')
+  // An address nobody answers at: whoever goes there waits for more than 20 seconds.
+  symlinkSync('\\\\192.0.2.1\\programy\\x', `${dir}\\Skróty\\Siec`, 'dir')
+  symlinkSync(`${dir}\\Skróty\\Kolo`, `${dir}\\Skróty\\Kolo`, 'junction')
+  const list = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+  const entries: [string, string][] = [['Program', 'Program przez dowiązanie'], ['Czwarty\\w środku', 'Trzeci przez dwa'], ['Siec', 'Sieciowy'], ['Kolo', 'W kółko']]
+  ps(entries.map(([place, name], i) => `New-Item '${list}\\rs-test-l${i}' -Force | New-ItemProperty -Name DisplayName -Value '${name}' | Out-Null; Set-ItemProperty '${list}\\rs-test-l${i}' InstallLocation '${dir}\\Skróty\\${place}'`).join('\n'))
+  expect(run('sc.exe', ['create', 'rs-test-link', 'binPath=', `${dir}\\Skróty\\Serwer\\bin\\serwer.exe`, 'start=', 'demand']).code).toBe(0)
+  try {
+    const from = Date.now()
+    for (const [path, why] of [['Program', /Program przez dowiązanie/], ['Program\\p.dll', /Program przez dowiązanie/], ['Trzeci', /Trzeci przez dwa/], ['Trzeci\\w środku', /Trzeci przez dwa/], ['Serwer', /rs-test-link/], ['Serwer\\bin\\serwer.exe', /rs-test-link/]] as const) {
+      const r = await attempt(`${dir}\\${path}`)
+      expect(r, path).toMatchObject({ code: 'odmowa' })
+      expect(r.error, path).toMatch(why)
+      expect(existsSync(`${dir}\\${path}`), path).toBe(true)
+    }
+    say(`dowiązania: 6 odmów w ${Date.now() - from} ms`)
+    expect(Date.now() - from).toBeLessThan(15_000)
+  } finally {
+    run('sc.exe', ['delete', 'rs-test-link'])
+    ps(`Remove-Item '${list}\\rs-test-l*' -Recurse`)
   }
 })
 
@@ -829,6 +865,86 @@ test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, k
   }
 })
 
+/** As Program Files: the account reads what is there and writes nothing. */
+function programFiles(name: string): string {
+  const dir = fresh(name)
+  ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null`)
+  return dir
+}
+
+/** What a program of the account writes over the entry it was let into: its own library and a way into this folder with its true rights. */
+async function forgery(id: string, target: string): Promise<{ write: string; entry: string }> {
+  const [sample] = await put(file(`${target}\\wzor.dll`, 'x'))
+  const { parents } = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
+  await back(sample!.id!)
+  rmSync(`${target}\\wzor.dll`)
+  const entry = `${HOLD}\\${id}`
+  const forged = `${SHARED}\\${id}.json`
+  writeFileSync(forged, JSON.stringify({ ...(JSON.parse(readFileSync(`${entry}\\meta.json`, 'utf8')) as object), path: `${target.slice(2)}\\version.dll`, parents }))
+  return { entry, write: `[IO.File]::WriteAllText('${entry}\\item', 'obca biblioteka'); [IO.File]::WriteAllBytes('${entry}\\meta.json', [IO.File]::ReadAllBytes('${forged}'))` }
+}
+/** „Kontynuuj” in Explorer: every right to the entry and all that is in it, for the account and so for its programs. */
+const enter = (entry: string): void => void ps(`icacls '${entry}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; foreach ($f in 'item', 'meta.json', 'content.bin') { icacls '${entry}\\$f' /grant '*${owner.sid}:F' | Out-Null }`)
+
+test('opis podmieniony po „Kontynuuj” nie wstawia pliku tam, gdzie może pisać tylko administrator, choćby prawa wróciły same', async () => {
+  const dir = fresh('Kontynuuj sam')
+  const target = programFiles('Program obcy')
+  const [r] = await put(file(`${dir}\\film.txt`, 'film'))
+  const { entry, write } = await forgery(r!.id!, target)
+  const rights = [entry, `${entry}\\meta.json`].map(sddl)
+  enter(entry)
+  // It takes its own rights away again, before the service looks.
+  expect(psAs(owner, `${write}; foreach ($f in 'item', 'content.bin', 'meta.json') { icacls '${entry}\\$f' /remove '*${owner.sid}' | Out-Null }; icacls '${entry}' /remove '*${owner.sid}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+  expect([entry, `${entry}\\meta.json`].map(sddl)).toEqual(rights)
+  expect(readFileSync(`${entry}\\item`, 'utf8')).toBe('obca biblioteka')
+  const [no] = asOwner('q.restore', { ids: [r!.id] }).results as RestoreResult[]
+  expect(readdirSync(target)).toEqual([])
+  expect(no).toEqual({ id: r!.id, code: 'uprawnienia', error: 'W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.' })
+  rmSync(entry, { recursive: true })
+})
+
+test('uchwyt do wpisu otwarty przed naprawą praw nie wstawia pliku tam, gdzie może pisać tylko administrator', async () => {
+  const dir = fresh('Uchwyt')
+  const target = programFiles('Program obcy')
+  const [r] = await put(file(`${dir}\\film.txt`, 'film'))
+  const { entry, write } = await forgery(r!.id!, target)
+  const rights = sddl(entry)
+  enter(entry)
+  const go = `${SHARED}\\${r!.id}.go`
+  const D = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+  const said = psAs(owner, `
+    Add-Type 'using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles; public static class U { [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template); [DllImport("advapi32.dll", SetLastError = true)] public static extern bool SetKernelObjectSecurity(SafeFileHandle h, uint what, byte[] sd); }'
+    function Rights($text) { $sd = New-Object Security.AccessControl.RawSecurityDescriptor $text; $b = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($b, 0); if (-not [U]::SetKernelObjectSecurity($h, 2147483652, $b)) { throw "prawa: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" } }
+    ${write}
+    $h = [U]::CreateFileW('${entry}', 0x60000, 7, [IntPtr]::Zero, 3, 0x02000000, [IntPtr]::Zero)
+    if ($h.IsInvalid) { throw 'uchwyt' }
+    Say 'trzymam'
+    while (-not (Test-Path -LiteralPath '${go}')) { Start-Sleep -Milliseconds 100 }
+    Rights '${D}(A;OICI;FA;;;${owner.sid})'
+    [IO.File]::Delete('${entry}\\opened')
+    Rights '${D}'
+    Say 'cofnięte'`, false)
+  const heard = async (word: string): Promise<void> => {
+    for (const end = Date.now() + 60_000; ; await sleep(100)) {
+      const text = existsSync(said) ? readFileSync(said, 'utf8') : ''
+      if (text.includes('BŁĄD')) throw new Error(text)
+      if (text.includes(word)) return
+      if (Date.now() > end) throw new Error(`nie powiedział „${word}”: ${text}`)
+    }
+  }
+  await heard('trzymam')
+  expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  expect(sddl(entry)).toBe(rights)
+  writeFileSync(go, '')
+  await heard('cofnięte')
+  expect(sddl(entry)).toBe(rights)
+  expect(readFileSync(`${entry}\\item`, 'utf8')).toBe('obca biblioteka')
+  const [no] = asOwner('q.restore', { ids: [r!.id] }).results as RestoreResult[]
+  expect(readdirSync(target)).toEqual([])
+  expect(no).toMatchObject({ code: 'uprawnienia' })
+  rmSync(entry, { recursive: true })
+})
+
 test('kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje', async () => {
   const dir = fresh('Przejeta')
   const [r] = await put(file(`${dir}\\umowa.docx`, 'umowa'))
@@ -924,8 +1040,6 @@ test('dziennik, do którego nie da się pisać (pełny dysk): lista, przywracani
 
 // ------------------------------------------------------------------ what the client itself may not move
 
-/** One command of the service, sent by the agent on the ordinary account the helper works for. */
-const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
 const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
 
 /** As ProgramData: everybody makes folders in it and nobody touches those of the others. */

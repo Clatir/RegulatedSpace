@@ -111,14 +111,18 @@ namespace RegulatedSpace
         }
 
         /// <summary>What NTFS holds back for Windows: counted as used, though no file has it. Opened for reading, because a
-        /// volume opened only for its attributes is answered by the disk, not by NTFS.</summary>
+        /// volume opened only for its attributes is answered by the disk, not by NTFS. −1 = Windows did not say.</summary>
         public static long Reserved(string letter)
         {
             using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", Native.GENERIC_READ, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
             {
                 byte[] b = new byte[128];
                 int got;
-                if (h.IsInvalid || !Native.DeviceIoControl(h, FSCTL_GET_NTFS_VOLUME_DATA, null, 0, b, b.Length, out got, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception();
+                if (h.IsInvalid || !Native.DeviceIoControl(h, FSCTL_GET_NTFS_VOLUME_DATA, null, 0, b, b.Length, out got, IntPtr.Zero))
+                {
+                    Log.Warn("zarezerwowane miejsce dysku " + letter + ": " + new System.ComponentModel.Win32Exception().Message);
+                    return -1;
+                }
                 // NTFS_VOLUME_DATA_BUFFER: TotalReserved, BytesPerCluster.
                 return BitConverter.ToInt64(b, 32) * BitConverter.ToUInt32(b, 44);
             }

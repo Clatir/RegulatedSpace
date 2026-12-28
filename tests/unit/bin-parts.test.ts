@@ -23,7 +23,7 @@ const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true,
 const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function bin(o: { consent?: () => HelperReply; put?: (path: string) => { code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[] } = {}) {
+function bin(o: { consent?: () => HelperReply; put?: (path: string) => { code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -63,7 +63,7 @@ function bin(o: { consent?: () => HelperReply; put?: (path: string) => { code?: 
     if (r.ok) lying = []
     return r
   }
-  const b = createBin({ link: { service, consent }, engine: later(engine), keep: () => o.keep ?? [], log: () => undefined })
+  const b = createBin({ link: { service, consent }, engine: later(engine), settings: () => ({ keep: o.keep ?? [], problem: o.problem }), log: () => undefined })
   const node = (path: string): number => engine.places([path])[0]!.node
   return { b, engine, calls, node, lying: () => lying, names: () => calls.map(([c]) => c) }
 }
@@ -88,6 +88,16 @@ describe('the quarantine', () => {
     const r = await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])
     expect(r).toMatchObject({ ok: true, value: [{ path: 'C:\\d', id: 'q1' }, { path: 'C:\\a\\b', code: 'odmowa' }] })
     expect(JSON.stringify(t.calls.find(([c]) => c === 'q.put'))).not.toContain('C:\\\\a\\\\b')
+  })
+  it('takes nothing while the list „nie ruszać” is unknown, and nothing for good while it may lack an entry', async () => {
+    const lost = bin({ problem: 'unreadable' })
+    expect(await lost.b.put(S, [lost.node('C:\\d')])).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await lost.b.erase(S, [lost.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(lost.names()).toEqual([])
+    const damaged = bin({ problem: 'damaged' })
+    expect(await damaged.b.erase(S, [damaged.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(damaged.names()).toEqual([])
+    expect(await damaged.b.put(S, [damaged.node('C:\\d')])).toMatchObject({ ok: true, value: [{ id: 'q1' }] })
   })
   it('removes for good only what the button said, with the service’s own words in the consent', async () => {
     const t = bin()

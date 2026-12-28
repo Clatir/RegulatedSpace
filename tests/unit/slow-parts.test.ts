@@ -28,7 +28,7 @@ function api(answers: Answers) {
     return Promise.resolve(typeof a === 'function' ? a(args ?? {}) : a)
   }
   const s = createSlowApi({
-    link: { agent: ask, service: ask },
+    link: { agent: ask, service: ask, consent: (ticketId, summary) => ask('zgoda', { ticketId, summary }) },
     browsers: () => ({ entries: [], gaps: ['Profil Edge jest zajęty.'] }),
     measure: (take) => createMeasure({ file: join(dir, 'pomiary.json'), sample: take, bootedAt: () => 0, now: () => 5000, log: () => undefined })
   })
@@ -72,8 +72,25 @@ describe('changes', () => {
     const { s, asked } = api({ 'startup.set': (a) => (a.ack ? reply({ change: change('c1', 'run-user:A') }) : no('ostrzezenie', 'OneDrive przestanie działać.')), 'processes.sample': reply({ ...sample(1100) }) })
     expect(await s.setStartup('run-user:A', { state: 'delay', minutes: 3 }, false)).toEqual({ ok: false, code: 'ostrzezenie', error: 'OneDrive przestanie działać.' })
     expect(await s.setStartup('run-user:A', { state: 'delay', minutes: 3 }, true)).toMatchObject({ ok: true, value: { id: 'c1' } })
-    expect(asked.filter(([c]) => c === 'startup.set').map(([, a]) => a)).toEqual([{ id: 'run-user:A', state: 'delay', minutes: 3, ack: false }, { id: 'run-user:A', state: 'delay', minutes: 3, ack: true }])
+    expect(asked.filter(([c]) => c === 'startup.set').map(([, a]) => a)).toEqual([{ target: 'run-user:A', state: 'delay', minutes: 3, ack: false }, { target: 'run-user:A', state: 'delay', minutes: 3, ack: true }])
     await vi.waitFor(async () => expect(await s.effect('c1')).toMatchObject({ ok: false }))
+  })
+
+  it('a change with a consent happens after it, and not at all without it', async () => {
+    const prepared = reply({ ticketId: 't1', summary: 'Usługa „Test”: start ręczny', changeId: 'c7' })
+    const list = reply({ entries: [change('c7', 'service:Test', { what: 'service' })] })
+    const yes = api({ 'service.set': prepared, zgoda: reply({}), 'changes.list': list, 'processes.sample': reply({ ...sample(1100) }), 'change.undo': reply({ ticketId: 't2', summary: 'Cofnij', changeId: 'c7' }) })
+    expect(await yes.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: true, value: { id: 'c7' } })
+    expect(yes.asked).toContainEqual(['service.set', { target: 'service:Test', start: 'manual', ack: true }])
+    expect(yes.asked).toContainEqual(['zgoda', { ticketId: 't1', summary: 'Usługa „Test”: start ręczny' }])
+    expect(await yes.s.undo('c7')).toEqual({ ok: true, value: undefined })
+    expect(yes.asked).toContainEqual(['zgoda', { ticketId: 't2', summary: 'Cofnij' }])
+    const refused = api({ 'service.set': prepared, zgoda: no('zgoda', 'Okno zgody zostało odrzucone.'), 'changes.list': list, 'change.undo': prepared })
+    expect(await refused.s.setService('service:Test', 'manual', true)).toEqual({ ok: false, code: 'zgoda', error: 'Okno zgody zostało odrzucone.' })
+    expect(await refused.s.undo('c7')).toMatchObject({ ok: false, code: 'zgoda' })
+    // Said to be done, but the list does not have it: never „done”.
+    const lost = api({ 'service.set': prepared, zgoda: reply({}), 'changes.list': reply({ entries: [] }) })
+    expect(await lost.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: false })
   })
 
   it('without measured starts the effect says nothing', async () => {

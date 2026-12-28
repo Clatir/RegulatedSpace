@@ -23,11 +23,17 @@ import { createMainWindow } from './windows/mainWindow'
 
 /** How long the end of the program waits for the parts to close what they started. */
 const DISPOSE_LIMIT_MS = 5000
+/** A page that dies again sooner than this is left as it is. */
+const RELOAD_PAUSE_MS = 60_000
 
 let win: BrowserWindow | null = null
 let features: Features | null = null
+let disposed = false
+/** Someone started the program while this one was ending: it is opened again once everything is closed. */
+let wanted = false
 
 function showWindow(): void {
+  if (disposed) wanted = true
   if (!win || win.isDestroyed()) return
   if (win.isMinimized()) win.restore()
   win.show()
@@ -43,7 +49,15 @@ async function main(): Promise<void> {
   const logsDir = initLog(userData)
   process.on('uncaughtException', (e) => log('error', 'nieobsłużony wyjątek w procesie głównym', e))
   process.on('unhandledRejection', (reason) => log('error', 'nieobsłużone odrzucenie w procesie głównym', reason))
-  app.on('render-process-gone', (_e, _contents, details) => log('error', 'proces okna zakończył się', details))
+  let reloadedAt = 0
+  app.on('render-process-gone', (_e, contents, details) => {
+    log('error', 'proces okna zakończył się', details)
+    if (details.reason === 'clean-exit' || contents.isDestroyed()) return
+    // An empty window helps nobody: the page is loaded again, but not over and over.
+    if (Date.now() - reloadedAt < RELOAD_PAUSE_MS) return
+    reloadedAt = Date.now()
+    contents.reload()
+  })
   app.on('second-instance', showWindow)
   // Nothing works in the background: the window closed is the program ended.
   app.on('window-all-closed', () => app.quit())
@@ -99,13 +113,13 @@ async function main(): Promise<void> {
   win.on('closed', () => void (win = null))
 }
 
-let disposed = false
 app.on('will-quit', (e) => {
   if (disposed) return
   disposed = true
   const end = (): void => {
     log('info', 'koniec pracy')
     flushLog()
+    if (wanted) app.relaunch()
   }
   const parts = features ? [features.slow, features.helper, features.updates, features.scan] : []
   const closing = parts.flatMap((part) => (part.dispose ? [async () => part.dispose?.()] : []))

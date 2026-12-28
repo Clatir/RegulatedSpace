@@ -36,6 +36,11 @@ export interface Settings {
   recording: { shortcut: string }
   /** After how many months without a trace a program is „nieużywany”, and the ones left alone with the reason. */
   programs: { months: number; keep: Record<string, KeepReason> }
+  /**
+   * What is wrong with the file, never written to it: `unreadable` = it cannot be read now, so what it holds is unknown;
+   * `damaged` = parts of it were lost at this start.
+   */
+  problem?: 'unreadable' | 'damaged'
 }
 
 export type UpdateStatus =
@@ -197,7 +202,9 @@ export interface RsApi {
   }
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: Partial<Omit<Settings, 'problem'>>): Promise<Settings>
+    /** One path put on „nie ruszać” (at its former place, null = at the end) or taken off it. */
+    keep(path: string, on: boolean, at: number | null): Promise<Settings>
     onChange(cb: (s: Settings) => void): () => void
   }
   helper: {

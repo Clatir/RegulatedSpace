@@ -1,8 +1,8 @@
 /** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
 import type { NodeRow, ScanOverview } from '@shared/api'
-import { useEffect, useRef } from 'react'
 import { counted, formatDate, formatSize } from '@shared/format'
 import { menuPoint } from '../../components/ContextMenu'
+import { useToastLift } from '../../lib/useToastLift'
 import { keepLabel, revealLabel } from './itemMenu'
 import { flagWords, warningFor } from './words'
 import { copyPath, revealInExplorer, setKeep, useDisk } from './store'
@@ -52,7 +52,7 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
           type="button"
           className="btn"
           aria-haspopup="menu"
-          onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path } })}
+          onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path, scanId } })}
           data-testid="detail-more"
         >
           Więcej
@@ -68,17 +68,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
   const node = selected && 'node' in selected ? selected.node : null
   const row = useAsked(node === null ? null : `row ${overview.id} ${node}`, rev, async () => (await window.rs.scan.trail(overview.id, node!)).at(-1)!)
 
-  // The bar has its buttons where the messages appear: they are lifted above it, however tall it is.
-  const bar = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const root = document.documentElement.style
-    const watch = new ResizeObserver(() => root.setProperty('--toast-lift', `${bar.current?.offsetHeight ?? 0}px`))
-    watch.observe(bar.current!)
-    return () => {
-      watch.disconnect()
-      root.removeProperty('--toast-lift')
-    }
-  }, [])
+  const bar = useToastLift<HTMLElement>()
 
   let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć jej pełną ścieżkę i to, co można z nią zrobić.</p>
   if (node !== null) {

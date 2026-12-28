@@ -36,6 +36,15 @@ interface Usage {
   gaps: string[]
 }
 
+/** The image of the test machine has packages without their manifest. Each has to be named, and nothing else may be. */
+const storeGaps = (): string[] =>
+  ps(`Get-ChildItem 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages' | ForEach-Object {
+    $root = $_.GetValue('PackageRootFolder')
+    if ($root -and $_.PSChildName.Split('_').Count -eq 5 -and -not $root.StartsWith($env:windir, 'OrdinalIgnoreCase') -and (Test-Path -LiteralPath $root) -and -not (Test-Path -LiteralPath (Join-Path $root 'AppxManifest.xml'))) { $_.PSChildName.Split('_')[0] } }`)
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((name) => `Aplikacja ze Sklepu „${name}” nie ma swojego opisu.`)
+
 test('the list has the programs of Windows’ own list, and only those', async () => {
   mkdirSync(`${APPS}\\Edytor\\bin`, { recursive: true })
   for (const f of ['edytor.exe', 'bin\\pomoc.exe', 'unins000.exe']) copyFileSync('C:\\Windows\\System32\\where.exe', `${APPS}\\Edytor\\${f}`)
@@ -49,7 +58,7 @@ test('the list has the programs of Windows’ own list, and only those', async (
     Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
     Add RsPusty @{ Publisher = 'bez nazwy' }`)
   const { entries, gaps } = await programs()
-  expect(gaps).toEqual([])
+  expect(gaps).toEqual(storeGaps())
   const one = (id: string): ProgramEntry | undefined => entries.find((e) => e.id === `hkcu:${id}`)
   expect(one('RsEdytor')).toMatchObject({ name: 'Edytor próbny', publisher: 'Wydawca', version: '1.2', source: 'windows', folder: `${APPS}\\Edytor`, claimedBytes: 2048 * 1024, canUninstall: true, essential: null, installedAt: new Date(2025, 2, 1).getTime() })
   expect(one('RsEdytor')!.executables.map((e) => e.toLowerCase()).sort()).toEqual([`${APPS}\\Edytor\\bin\\pomoc.exe`, `${APPS}\\Edytor\\edytor.exe`].map((e) => e.toLowerCase()))
@@ -95,7 +104,7 @@ test('games come from the libraries of Steam and Epic, with the day of the last 
   writeFileSync('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests\\b.item', '{ zepsuty')
   ps(`New-Item 'HKCU:\\Software\\Valve\\Steam' -Force | Out-Null; Set-ItemProperty 'HKCU:\\Software\\Valve\\Steam' SteamPath '${steam.replace(/\\/g, '/').toLowerCase()}'`)
   const { entries, gaps } = await programs()
-  expect(gaps).toEqual(['Jedna z gier Epic Games ma nieczytelny opis.'])
+  expect(gaps).toEqual([...storeGaps(), 'Jedna z gier Epic Games ma nieczytelny opis.'])
   expect(entries.find((e) => e.id === 'steam:10')).toMatchObject({ name: 'Gra pierwsza', source: 'steam', canUninstall: true })
   expect(entries.find((e) => e.id === 'steam:20')!.folder!.toLowerCase()).toBe(`${second}\\steamapps\\common\\Druga`.toLowerCase())
   expect(entries.find((e) => e.id === 'epic:abc')).toMatchObject({ name: 'Gra Epic', source: 'epic', version: '3', folder: `${APPS}\\EpicGra`, canUninstall: false })
@@ -141,16 +150,16 @@ test('an uninstaller is waited for to its end, and only an entry that is gone co
     Set-ItemProperty "${UNINSTALL}\\RsBezPliku" DisplayName 'Bez pliku'
     Set-ItemProperty "${UNINSTALL}\\RsBezPliku" UninstallString '"${dir}\\nie-ma.exe" /x'`)
   const from = Date.now()
-  const both = await Promise.all([agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' }), agent.ask('programs.uninstall', { id: 'hkcu:RsAnuluj' })])
+  const both = await Promise.all([agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' }), agent.ask('programs.uninstall', { program: 'hkcu:RsAnuluj' })])
   expect(both.filter((r) => r.code === 'zajete'), JSON.stringify(both)).toHaveLength(1)
   const first = both.find((r) => r.ok)!
   // Whichever came first; the other one is asked for again.
-  const usun = both[0]!.ok ? first : await agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' })
+  const usun = both[0]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' })
   expect(usun).toMatchObject({ ok: true, gone: true, launcher: false })
   expect(Date.now() - from).toBeGreaterThan(4000)
-  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { id: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false })
-  expect(await agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' })).toMatchObject({ ok: false, code: 'brak' })
-  expect(await agent.ask('programs.uninstall', { id: 'hkcu:RsBezPliku' })).toMatchObject({ ok: false, code: 'brak' })
+  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false })
+  expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' })).toMatchObject({ ok: false, code: 'brak' })
+  expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsBezPliku' })).toMatchObject({ ok: false, code: 'brak' })
   // What the program left stays until it is chosen by hand.
   expect(existsSync(`${dir}\\unins000.exe`)).toBe(true)
 })

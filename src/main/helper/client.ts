@@ -8,11 +8,13 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import type { AgentState } from '@shared/api'
-import type { HelperEvent, HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperEvent, HelperReply } from '@shared/protocol'
 import type { LogLevel } from '../log'
 
 export const AGENT_ALIVE_MS = 2000
 export const AGENT_SILENT_MS = 10_000
+/** An agent that worked this long is not one that cannot start. */
+export const AGENT_STEADY_MS = 60_000
 export const AGENT_RESTART_MIN_MS = 5000
 export const AGENT_RESTART_MAX_MS = 5 * 60_000
 export const AGENT_CRASH_WINDOW_MS = 10 * 60_000
@@ -37,6 +39,8 @@ export interface AgentDeps {
   cwd: string
   log: (level: LogLevel, message: string, detail?: unknown) => void
   now?: () => number
+  /** How long the first answer may take (AGENT_SILENT_MS). */
+  silentMs?: number
 }
 
 export interface AgentStatus {
@@ -63,6 +67,8 @@ export class AgentClient {
   private nextId = 1
   private crashTimes: number[] = []
   private crashesInRow = 0
+  /** When the agent on duty began to answer, null = it has not yet. */
+  private runningSince: number | null = null
   private lastAlive = 0
   private lastLook = 0
   private watchdog: NodeJS.Timeout | null = null
@@ -138,9 +144,11 @@ export class AgentClient {
       if (child.pid === undefined) this.onExit(child, null, null)
     })
     child.on('exit', (code, signal) => this.onExit(child, code, signal))
-    void this.ask('init', {}, AGENT_SILENT_MS).then((r) => {
-      if (this.child !== child || !r.ok) return
-      this.crashesInRow = 0
+    void this.ask('init', {}, this.d.silentMs ?? AGENT_SILENT_MS).then((r) => {
+      if (this.child !== child) return
+      // Alive but without its first answer it would be „starting” for ever; its end brings the next start.
+      if (!r.ok) return void child.kill()
+      this.runningSince = this.now
       this.setStatus('running')
       this.d.log('info', `rs-agent działa (wersja ${String(r.version ?? '?')}, proces ${child.pid})`)
     })
@@ -201,6 +209,9 @@ export class AgentClient {
 
   /** A crash (an end not asked for, or a start that failed): counted, and the next start after its delay. */
   private crashed(what: string): void {
+    // Only one that worked for a while starts the delays anew, not one that dies right after its first answer.
+    if (this.runningSince !== null && this.now - this.runningSince >= AGENT_STEADY_MS) this.crashesInRow = 0
+    this.runningSince = null
     this.crashTimes = [...this.crashTimes.filter((t) => this.now - t < AGENT_CRASH_WINDOW_MS), this.now]
     this.crashesInRow++
     const delay = restartDelay(this.crashesInRow)
@@ -214,7 +225,7 @@ export class AgentClient {
     this.restartTimer.unref()
   }
 
-  private ask(cmd: string, args: Record<string, unknown>, timeoutMs: number): Promise<HelperReply> {
+  private ask(cmd: string, args: CommandArgs, timeoutMs: number): Promise<HelperReply> {
     const stdin = this.child?.stdin
     if (!stdin || stdin.destroyed) return Promise.resolve(noReply(this.state.note ?? 'Program pomocniczy rs-agent.exe nie działa.'))
     const id = this.nextId++
@@ -244,7 +255,7 @@ export class AgentClient {
   }
 
   /** A command and its answer. Never rejects: no agent, its crash and its silence are answers with `ok: false` too. */
-  async request(cmd: string, args: Record<string, unknown> = {}, timeoutMs = 30_000): Promise<HelperReply> {
+  async request(cmd: string, args: CommandArgs = {}, timeoutMs = 30_000): Promise<HelperReply> {
     await this.ready()
     return this.ask(cmd, args, timeoutMs)
   }

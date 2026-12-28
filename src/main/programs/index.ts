@@ -4,7 +4,7 @@ import type { Outcome, Settings } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
 import { type FolderAt, leftoversOf } from '@shared/leftovers'
 import type { Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
-import type { HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { ambiguousNames, usageOf } from '@shared/usage'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
@@ -14,8 +14,8 @@ const UNINSTALL_MS = 65 * 60_000
 
 export interface ProgramsDeps {
   link: {
-    agent(cmd: string, args?: Record<string, unknown>, ms?: number): Promise<HelperReply>
-    service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+    agent(cmd: string, args?: CommandArgs, ms?: number): Promise<HelperReply>
+    service(cmd: string, args?: CommandArgs): Promise<HelperReply>
   }
   engine: Pick<RemoteEngine, 'places'>
   history: ReturnType<typeof createHistory>
@@ -123,7 +123,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi {
       if (!before.ok) return before
       const program = before.value.entries.find((e) => e.id === id)
       if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
-      const r = await d.link.agent('programs.uninstall', { id }, UNINSTALL_MS)
+      const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS)
       if (!r.ok) return said(r, 'Nie udało się uruchomić deinstalatora.')
       const gone = r.gone === true
       return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftovers(program) : { leftovers: [], gaps: [] }) } }

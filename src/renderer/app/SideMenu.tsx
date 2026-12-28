@@ -1,11 +1,14 @@
 // adapted from RD src/renderer/app/SideMenu.tsx @ 36452d6
 import { go } from '../store/nav'
 import { cx } from '../components/ui'
+import { useApp } from '../store/app'
 import { PAGES, pageKeys } from './pages'
 
 const ITEM = 'flex h-[32px] w-full shrink-0 items-center gap-2 rounded-lg px-2.5 text-left transition-colors duration-100'
 
 export function SideMenu({ page }: { page: string }) {
+  const updates = useApp((s) => s.updates)
+  const version = updates?.state === 'available' || updates?.state === 'ready' ? updates.version : null
   return (
     <nav
       aria-label="Menu programu"
@@ -36,6 +39,12 @@ export function SideMenu({ page }: { page: string }) {
               <p.icon />
             </span>
             <span className="min-w-0 flex-1 truncate">{p.name}</span>
+            {p.id === 'settings' && version && (
+              <span className="num shrink-0 rounded-full bg-accent px-1.5 text-[11px] leading-[17px] text-on-accent" title={`Jest nowa wersja ${version}`} data-testid="nav-update">
+                <span className="sr-only">nowa wersja </span>
+                {version}
+              </span>
+            )}
           </button>
         )
       })}

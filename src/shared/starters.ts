@@ -16,8 +16,10 @@ export type StarterHow = 'plik' | 'wspolny' | 'program'
 export type Starter = { how: StarterHow } & ({ kind: 'startup'; entry: StartupEntry } | { kind: 'task'; entry: TaskEntry } | { kind: 'service'; entry: ServiceEntry })
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1).toLowerCase()
-/** Their file says nothing about what they run. */
-const RUNS_ANYTHING = new Set(['rundll32.exe', 'dllhost.exe', 'regsvr32.exe', 'cmd.exe', 'conhost.exe', 'powershell.exe', 'pwsh.exe', 'wscript.exe', 'cscript.exe', 'mshta.exe', 'msiexec.exe', 'explorer.exe', 'java.exe', 'javaw.exe', 'python.exe', 'pythonw.exe', 'node.exe'])
+/** Their file says nothing about what they run. Python and AutoHotkey carry their version in the name. */
+const RUNS_ANYTHING = new Set(['rundll32.exe', 'dllhost.exe', 'regsvr32.exe', 'cmd.exe', 'conhost.exe', 'powershell.exe', 'pwsh.exe', 'wscript.exe', 'cscript.exe', 'mshta.exe', 'msiexec.exe', 'explorer.exe', 'java.exe', 'javaw.exe', 'py.exe', 'pyw.exe', 'node.exe', 'dotnet.exe', 'wsl.exe', 'bash.exe'])
+const RUNS_SCRIPTS = /^(pythonw?|autohotkey)[\w.]*\.exe$/
+const runsAnything = (file: string): boolean => RUNS_ANYTHING.has(nameOf(file)) || RUNS_SCRIPTS.test(nameOf(file))
 /** Holds most services of Windows at once. */
 const SERVICES_HOST = 'svchost.exe'
 const ORDER: readonly StarterHow[] = ['plik', 'wspolny', 'program']
@@ -31,7 +33,7 @@ export function startersOf(of: { program: string | null; service?: string | null
   const mine = of.program ? owner(of.program) : null
   const how = (program: string | null): StarterHow | null => {
     if (!file || !program) return null
-    if (program.toLowerCase() === file) return nameOf(file) === SERVICES_HOST ? null : RUNS_ANYTHING.has(nameOf(file)) ? 'wspolny' : 'plik'
+    if (program.toLowerCase() === file) return nameOf(file) === SERVICES_HOST ? null : runsAnything(file) ? 'wspolny' : 'plik'
     return mine !== null && owner(program) === mine ? 'program' : null
   }
   const found: Starter[] = []
@@ -50,14 +52,7 @@ export function startersOf(of: { program: string | null; service?: string | null
   return found.sort((a, b) => ORDER.indexOf(a.how) - ORDER.indexOf(b.how))
 }
 
-/** The file of a program known only by its name; null when no known file or more than one is called so. */
-export function fileNamed(name: string, known: Iterable<string | null>): string | null {
-  const wanted = name.toLowerCase()
-  let found: string | null = null
-  for (const path of known) {
-    if (!path || nameOf(path) !== wanted) continue
-    if (found && found.toLowerCase() !== path.toLowerCase()) return null
-    found ??= path
-  }
-  return found
-}
+const bare = (name: string): string => name.toLowerCase().replace(/\.exe$/, '')
+
+/** Whether a process has the file of this name (with or without „.exe”); of one whose file is unknown only the name can tell. */
+export const hasFileName = (row: { name: string; program: string | null }, name: string): boolean => bare(row.program ? nameOf(row.program) : row.name) === bare(name)

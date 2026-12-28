@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import type { AddonEntry, ProcessRow, ServiceEntry, StartupEntry, TaskEntry } from '@shared/slow'
 import type { Starter } from '@shared/starters'
 import type { ProgramRow } from '@shared/programs'
+import type { Moment } from '@shared/recording'
 import { addonOffer, offerMenu, processOffer, serviceOffer, startersAction, startupOffer, taskOffer, uninstallActions, type Offer } from '../../src/renderer/features/slow/offers'
-import { culpritNow, startersWords } from '../../src/renderer/features/slow/words'
+import { culpritNow, culpritsOf, startersWords, switchBlock, unreadWords, type Blamed } from '../../src/renderer/features/slow/words'
 
 const free = { block: null, told: null }
 const base = { program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, changeId: null }
@@ -17,6 +18,12 @@ const can = (o: Offer): string[] => o.actions.filter((a) => !a.off).map((a) => a
 const security = { id: 'zabezpieczenia', warning: 'Bez niej wirusy…' } as const
 const argus = { id: 'argus', warning: 'Wentylatory.' } as const
 
+/** A process that runs. */
+const live = (o: Partial<ProcessRow> = {}, closing: ProcessRow | null = null) => {
+  const running = process(o)
+  return processOffer({ running, service: running.service }, closing)
+}
+
 describe('every thing has an action or a reason', () => {
   const offers: [string, Offer][] = [
     ['wyłączony gdzie indziej', startupOffer(startup({ enabled: false }), free, 3)],
@@ -27,9 +34,9 @@ describe('every thing has an action or a reason', () => {
     ['usługa wyłączona gdzie indziej', serviceOffer(service({ start: 'disabled', running: false }), free)],
     ['dodatek nieznany', addonOffer(addon({ enabled: null, changeable: 'nie', why: 'Nie wiadomo, czy działa.' }), free)],
     ['dodatek wyłączony gdzie indziej', addonOffer(addon({ enabled: false }), free)],
-    ['część Windowsa', processOffer(process({ endable: 'nie', why: 'To część Windowsa.' }), null)],
-    ['zabezpieczenia', processOffer(process({ endable: 'nie', protected: security }), null)],
-    ['proces, którego już nie ma', processOffer(null, null)],
+    ['część Windowsa', live({ endable: 'nie', why: 'To część Windowsa.' })],
+    ['zabezpieczenia', live({ endable: 'nie', protected: security })],
+    ['proces, którego już nie ma', processOffer({ running: null, service: null }, null)],
     ['bez pomocnika', startupOffer(startup(), { block: 'Nie ma pomocnika.', told: 'Nie ma pomocnika.' }, 3)]
   ]
   it.each(offers)('%s', (_, offer) => {
@@ -58,31 +65,86 @@ describe('services', () => {
   })
 })
 
+describe('an approved service of Windows', () => {
+  // As the helper's list gives it once the owner has approved it (`approved: true` in WindowsServices.cs).
+  const effect = 'Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.'
+  const search = (o: Partial<ServiceEntry> = {}) => service({ windows: true, changeable: 'zgoda', why: effect, only: 'delayed', ...o })
+
+  it('offers the one change that was checked, with its effect, and nothing else', () => {
+    const offer = serviceOffer(search(), free)
+    expect(offer.actions.map((a) => [a.label, a.off, a.note])).toEqual([['Uruchamiaj z opóźnieniem', null, effect]])
+    expect(offer.why).toBe(`${effect} Windows zapyta o zgodę.`)
+    expect(serviceOffer(search({ only: 'manual' }), free).actions.map((a) => a.label)).toEqual(['Tylko na żądanie'])
+  })
+  it('has nothing to do when it already starts so, and only „Cofnij” when it was changed here', () => {
+    expect(serviceOffer(search({ start: 'delayed' }), free)).toMatchObject({ actions: [{ off: 'Ta usługa już rusza z opóźnieniem.' }], why: 'Ta usługa już rusza z opóźnieniem.' })
+    expect(can(serviceOffer(search({ start: 'manual' }), free))).toEqual([])
+    expect(can(serviceOffer(search({ start: 'delayed', changeId: 'c' }), free))).toEqual(['Cofnij'])
+    expect(can(serviceOffer(search({ start: 'disabled' }), free))).toEqual([])
+  })
+  it('is not switched off as what starts a program', () => expect(switchBlock({ kind: 'service', entry: search() })).toContain('w zakładce „Usługi”'))
+})
+
 describe('processes', () => {
   it('a protected one can be asked to close, but only when it has a window', () => {
-    const asked = process({ protected: argus, endable: 'nie', why: 'Można go tylko poprosić o zamknięcie.' })
-    expect(can(processOffer(asked, null))).toEqual(['Zakończ'])
-    expect(processOffer(asked, null).why).toBe('Można go tylko poprosić o zamknięcie.')
-    const windowless = processOffer({ ...asked, windows: 0 }, null)
+    const asked = { protected: argus, endable: 'nie', why: 'Można go tylko poprosić o zamknięcie.' } as const
+    expect(can(live(asked))).toEqual(['Zakończ'])
+    expect(live(asked).why).toBe('Można go tylko poprosić o zamknięcie.')
+    const windowless = live({ ...asked, windows: 0 })
     expect(can(windowless)).toEqual([])
     expect(windowless.why).toContain('nie kończy siłą')
   })
   it('the process of a service leads to the service', () => {
-    const offer = processOffer(process({ endable: 'nie', why: 'To proces usługi „Gra”.', service: 'service:gra' }), null)
+    const offer = live({ endable: 'nie', why: 'To proces usługi „Gra”.', service: 'service:gra' })
     expect(can(offer)).toEqual(['Pokaż usługę'])
     expect(offer.why).toBe('To proces usługi „Gra”.')
   })
   it('Windows’ question is announced; while one closes, no other is asked', () => {
-    expect(processOffer(process({ endable: 'zgoda' }), null).why).toContain('Windows zapyta o zgodę.')
-    expect(can(processOffer(process(), process()))).toEqual([])
-    expect(processOffer(process(), process({ born: '2', name: 'inny.exe' })).why).toContain('inny.exe')
+    expect(live({ endable: 'zgoda' }).why).toContain('Windows zapyta o zgodę.')
+    expect(can(live({}, process()))).toEqual([])
+    expect(live({}, process({ born: '2', name: 'inny.exe' })).why).toContain('inny.exe')
   })
-  it('the culprit is the process with its number and name, else the only one of the name', () => {
-    const rows = [process({ pid: 5 }), process({ pid: 6 }), process({ pid: 9, name: 'inny.exe' })]
-    expect(culpritNow({ pid: 6, name: 'gra.exe' }, rows)).toEqual({ row: rows[1], others: 0 })
-    expect(culpritNow({ pid: 9, name: 'gra.exe' }, rows)).toEqual({ row: null, others: 2 })
-    expect(culpritNow({ pid: 1, name: 'INNY.exe' }, rows)).toEqual({ row: rows[2], others: 0 })
-    expect(culpritNow({ pid: 9, name: 'gra.exe' }, [rows[2]!])).toEqual({ row: null, others: 0 })
+  it('one that ended keeps its place: „Zakończ” is off there, and nothing moves under the next click', () => {
+    const offer = processOffer({ running: null, service: 'service:gra' }, null)
+    expect(offer.actions.map((a) => [a.label, a.off])).toEqual([['Zakończ', 'Ten proces już nie działa.'], ['Pokaż usługę', null]])
+    expect(offer.actions.map((a) => a.testId)).toEqual(live({ endable: 'nie', service: 'service:gra' }).actions.map((a) => a.testId))
+    expect(processOffer({ running: null, service: null }, null, 'Sprawdzam…')).toMatchObject({ actions: [{ off: 'Sprawdzam…' }], why: 'Sprawdzam…' })
+  })
+})
+
+describe('the culprit of a recording among what runs', () => {
+  const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
+  const blamed = (pid: number, name: string, o: { born?: string; program?: string } = {}): Blamed => ({ name, program: o.program ?? null, seen: [{ pid, ...(o.born && { born: o.born }) }] })
+  const chrome = process({ pid: 640, name: 'Google Chrome', program: CHROME })
+  const sure = (row: ProcessRow) => ({ row, sure: true, others: 0 })
+
+  it('is found by its file, though the recording and the list call it differently', () => {
+    expect(culpritNow(blamed(640, 'chrome'), [chrome])).toEqual(sure(chrome))
+    expect(culpritNow(blamed(640, 'chrome', { born: '1', program: CHROME.toUpperCase() }), [chrome])).toEqual(sure(chrome))
+    const system = process({ pid: 4, name: 'System' })
+    expect(culpritNow(blamed(4, 'System'), [chrome, system])).toEqual(sure(system))
+  })
+
+  it('the same number is not enough: neither another file nor another time of birth is it', () => {
+    expect(culpritNow(blamed(640, 'gra'), [chrome])).toEqual({ row: null, sure: false, others: 0 })
+    expect(culpritNow(blamed(640, 'chrome', { born: '2' }), [chrome])).toEqual({ row: chrome, sure: false, others: 0 })
+  })
+
+  it('the only one of the name is a guess, of several nobody knows which', () => {
+    const update = process({ pid: 90, name: 'Update', program: 'C:\\Users\\Test\\AppData\\Local\\Inny\\Update.exe' })
+    expect(culpritNow(blamed(5, 'Update'), [update])).toEqual({ row: update, sure: false, others: 0 })
+    expect(culpritNow(blamed(5, 'Update'), [update, { ...update, pid: 91 }])).toEqual({ row: null, sure: false, others: 2 })
+    // With its file in the recording it is known not to be it.
+    expect(culpritNow(blamed(5, 'Update', { program: 'C:\\Users\\Test\\AppData\\Local\\Gra\\Update.exe' }), [update])).toEqual({ row: null, sure: false, others: 0 })
+  })
+
+  it('blamed twice under two numbers, the one that still runs is found', () => {
+    const moment = (pid: number, o: { born?: string; program?: string } = {}) => ({ culprits: [{ pid, name: 'chrome', value: 1, usual: 0, ...o }] }) as unknown as Moment
+    const both = culpritsOf([moment(1), moment(640), moment(640)])
+    expect(both).toEqual([{ name: 'chrome', program: null, seen: [{ pid: 1 }, { pid: 640 }] }])
+    expect(culpritNow(both[0]!, [chrome, { ...chrome, pid: 700 }])).toEqual(sure(chrome))
+    // Two files of one name are two programs.
+    expect(culpritsOf([moment(1, { born: '1', program: 'C:\\A\\chrome.exe' }), moment(2, { born: '2', program: CHROME })])).toHaveLength(2)
   })
 })
 
@@ -91,9 +153,20 @@ describe('what starts it', () => {
   const other: Starter = { kind: 'service', how: 'program', entry: service({ name: 'Pomoc', start: 'manual' }) }
   it('is said with its kind, and the uncertain apart', () => {
     expect(startersWords('x', [s, other], null)).toBe('Uruchamia go: autostart „Gra”. Może go też uruchamiać: usługa „Pomoc” (na żądanie).')
-    expect(startersWords('x', [], null)).toContain('ruszył od Ciebie')
+    expect(startersWords('x', [], null)).toMatch(/^Nie znaleziono wpisu.*Mógł ruszyć od Ciebie/)
     expect(startersWords(null, [], null)).toContain('Nie wiadomo, z którego pliku')
     expect(startersWords('x', [], 'Harmonogram nie odpowiada.')).toBe('Nie wiadomo, co go uruchamia. Harmonogram nie odpowiada.')
+  })
+  it('a gap in a list counts as what was not read; many gaps are counted, not all said', () => {
+    const list = (...gaps: string[]) => ({ data: { gaps }, error: null })
+    expect(unreadWords([list(), list(), list()])).toBeNull()
+    expect(unreadWords([list('A.'), { data: null, error: 'B.' }, list('A.')])).toBe('A. B.')
+    expect(unreadWords([list('A.', 'B.', 'C.'), list('D.')])).toBe('A. B. Takich braków jest jeszcze 2: są nad listami „Autostart”, „Zadania” i „Usługi”.')
+  })
+  it('the task behind „Opóźnij” is taken back as a change, not switched off as a task', () => {
+    expect(switchBlock({ kind: 'task', entry: task({ path: '\\RegulatedSpace\\Gra (01234567)' }) })).toContain('Cofniesz go w zakładce „Zmiany”')
+    expect(can(taskOffer(task({ path: '\\RegulatedSpace\\Gra (01234567)' }), free))).toEqual([])
+    expect(switchBlock({ kind: 'task', entry: task() })).toBeNull()
   })
   it('has a button only when something is there, off when none of it may be changed', () => {
     const open = () => undefined

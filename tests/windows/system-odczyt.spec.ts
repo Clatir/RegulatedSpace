@@ -103,7 +103,7 @@ test('services have the names, the start and the state Windows gives them', asyn
   expect(ours.get('windefend')).toMatchObject({ changeable: 'nie', protected: { id: 'zabezpieczenia' } })
   expect(ours.get('wuauserv')).toMatchObject({ windows: true, changeable: 'nie' })
   // Waiting for the owner's word (D20): every one of the short list is still refused.
-  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', why: expect.stringContaining('czeka na zatwierdzenie') })
+  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', only: null, why: expect.stringContaining('czeka na zatwierdzenie') })
 })
 
 test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {
@@ -278,4 +278,10 @@ test('the recording finds the program that slowed the computer down', async () =
   const cpu = found.find((m) => m.cause === 'procesor' || m.also.includes('procesor'))
   expect(cpu, JSON.stringify(rec.samples.map((s) => s.cpu))).toBeTruthy()
   expect(found.flatMap((m) => m.culprits.map((c) => c.pid))).toContain(load.pid)
+  // The recording says which process each number was, also of one that ended before it was saved.
+  expect(rec.origins![load.pid!]).toMatchObject({ born: expect.stringMatching(/^\d+$/) as unknown })
+  const now = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+  const same = now.filter((r) => rec.origins![r.pid]?.born === r.born && rec.origins![r.pid]!.program)
+  expect(same.length).toBeGreaterThan(0)
+  for (const r of same) expect(rec.origins![r.pid]!.program, r.name).toBe(r.program)
 })

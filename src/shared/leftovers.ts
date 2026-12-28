@@ -82,7 +82,7 @@ export function leftoversOf(gone: ProgramEntry, left: readonly ProgramEntry[], f
   for (const f of folders) {
     if (gone.folder && fold(f.path) === fold(gone.folder)) {
       // An entry may name any folder, also one with a person's own files.
-      if (at) add(f.path, 'Tu był zainstalowany.')
+      if (at) add(f.path, `Tu był zainstalowany.${holdsData(f.path) ? '' : ' Mogą tu być też Twoje pliki, jeśli program trzymał je u siebie.'}`)
       continue
     }
     const name = simple(last(f.path))

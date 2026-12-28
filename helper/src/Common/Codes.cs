@@ -53,6 +53,8 @@ namespace RegulatedSpace
         public const int TestRoot = 22;
         public const int Undo = 23;
         public const int LeftoversKept = 24;
+        /// <summary>The helper is gone, its journal stays, and nobody can say how many changes are in force.</summary>
+        public const int KeptUnknown = 25;
 
         public const int NoTicket = 30;
         public const int Expired = 31;
@@ -113,6 +115,7 @@ namespace RegulatedSpace
                 case Quarantine: return "W kwarantannie coś leży albo nie da się tego sprawdzić na którymś dysku. Pomocnik zostaje: najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
                 case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
+                case KeptUnknown: return "Pomocnik jest odinstalowany. Część zmian w starcie Windowsa mogła zostać w mocy, ale ich zapisu nie da się odczytać.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";
                 case TestRoot: return "Miejsce testu nie jest zwykłym folderem na stałym dysku NTFS.";
                 case NoTicket: return "Nie ma takiej operacji albo została już wykonana.";

@@ -24,6 +24,14 @@ export interface AppInfo {
 /** The agent: the user's own small program beside the window. */
 export type AgentState = 'starting' | 'running' | 'missing' | 'unavailable'
 
+/** What is still there without the helper. */
+export interface HelperRemoved {
+  /** What the program changed in Windows and what stays changed; the way back waits for the next helper. null = some may, but their record cannot be read. */
+  activeChanges: number | null
+  /** Folders of the helper it had set aside, because somebody had changed their rights. */
+  left: string[]
+}
+
 export interface HelperStatus {
   agent: AgentState
   helper: HelperInstallStatus | null
@@ -229,8 +237,7 @@ export interface RsApi {
   helper: {
     status(): Promise<HelperStatus>
     install(): Promise<Outcome>
-    /** `activeChanges`: what the program changed in Windows and what stays changed; the way back waits for the next helper. */
-    remove(): Promise<Outcome<{ activeChanges: number }>>
+    remove(): Promise<Outcome<HelperRemoved>>
     onStatus(cb: (s: HelperStatus) => void): () => void
   }
   updates: {

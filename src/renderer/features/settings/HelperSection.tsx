@@ -8,12 +8,9 @@ import { toast, toastError } from '../../store/toasts'
 import { totalsOf } from '../quarantine/words'
 import { useAsked } from '../scan/useAsked'
 import { StateLine } from './StateLine'
-import { helperView } from './texts'
+import { helperView, removedWords, stayWords } from './texts'
 
 const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie', remove: 'Usuń pomocnika' } as const
-
-/** The changes themselves are Windows' settings: they stay without the helper, only the way back waits for it. */
-const stayWords = (n: number): string => `${plural(n, 'Zostaje', 'Zostają', 'Zostaje')} w mocy ${counted(n, 'zmiana', 'zmiany', 'zmian')} z „Co zamula”.`
 
 /** The answers are kept by their subject, and this one has to be new each time. */
 let askings = 0
@@ -93,10 +90,7 @@ export function HelperSection() {
       // A refused consent window is your choice, not a failure.
       if (!done.ok) (done.code === 'zgoda' ? toast : toastError)(done.error)
       else if (what === 'install') toast('Pomocnik został zainstalowany.')
-      else {
-        const left = done.value?.activeChanges ?? 0
-        toast(`Pomocnik został usunięty.${left ? ` ${stayWords(left)}` : ''}`)
-      }
+      else if (done.value) toast(removedWords(done.value))
       useApp.setState({ helper: await window.rs.helper.status() })
     } catch (e) {
       toastError(e)

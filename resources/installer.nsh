@@ -337,18 +337,33 @@ Var rsModules
         ${endIf}
         ClearErrors
       ${else}
-        ; The folder stays only with the journal of changes that are still in force (rs-setup, „remove”).
+        ; rs-setup („remove”) leaves here what this program has no right to look for in the journal: how many changes stay in
+        ; force, or that nobody can count them. The registry is the 64-bit one since un.onInit (electron-builder).
+        StrCpy $R0 ""
+        ReadRegDWORD $R1 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "ActiveChanges"
+        ReadRegDWORD $R2 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "UnknownChanges"
+        ${if} $R2 > 0
+          StrCpy $R0 "Część zmian wprowadzonych w „Co zamula” (autostart, zadania, usługi) mogła zostać w mocy, ale ich zapisu nie da się odczytać.$\r$\n$\r$\n"
+        ${elseIf} $R1 > 0
+          StrCpy $R0 "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy, a ich poprzednie ustawienia są zapisane na tym komputerze. Żeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”.$\r$\n$\r$\n"
+        ${endIf}
         SetShellVarContext all
-        ${if} ${FileExists} "$APPDATA\${RS_HELPER_FOLDER}"
-          DetailPrint "Zmiany wprowadzone w „Co zamula” zostają w mocy."
+        FindFirst $R1 $R2 "$APPDATA\${RS_HELPER_FOLDER}.obcy-*"
+        FindClose $R1
+        ${if} $R2 != ""
+          StrCpy $R0 "$R0Na dysku zostaje folder, który pomocnik odłożył, bo ktoś zmienił jego uprawnienia:$\r$\n$APPDATA\$R2"
+        ${endIf}
+        SetShellVarContext current
+        ${if} $R0 != ""
+          DetailPrint "Po pomocniku zostają zmiany z „Co zamula” albo odłożony folder."
+          ClearErrors
           ${GetParameters} $R1
           ${GetOptions} $R1 "/S" $R2
           ${if} ${Errors}
-            MessageBox MB_OK|MB_ICONINFORMATION "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy. Ich poprzednie ustawienia są w folderze:$\r$\n$APPDATA\${RS_HELPER_FOLDER}$\r$\n$\r$\nŻeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”."
+            MessageBox MB_OK|MB_ICONINFORMATION "$R0"
           ${endIf}
-          ClearErrors
         ${endIf}
-        SetShellVarContext current
+        ClearErrors
       ${endIf}
     ${endIf}
     Pop $R2

@@ -6,9 +6,12 @@ using System.IO;
 using System.IO.Pipes;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.ServiceProcess;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 [assembly: AssemblyTitle("RS program testowy")]
@@ -35,6 +38,13 @@ static class Raw
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string name, uint access, int share, IntPtr security, int how, uint flags, IntPtr template);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool ImpersonateNamedPipeClient(SafePipeHandle pipe);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool RevertToSelf();
+
+    [StructLayout(LayoutKind.Sequential)] struct Counted { public ushort Length, Max; public IntPtr Text; }
+    [StructLayout(LayoutKind.Sequential)] struct Named { public int Length; public IntPtr Root, Name; public int Attributes; public IntPtr Security, Quality; }
+    [DllImport("ntdll.dll")] static extern int NtCreateSymbolicLinkObject(out IntPtr link, int access, ref Named name, ref Counted target);
+    [DllImport("ntdll.dll")] static extern int NtClose(IntPtr h);
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern int QueryDosDevice(string name, StringBuilder target, int size);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(SafeFileHandle h, uint code, IntPtr i, int isize, IntPtr o, int osize, IntPtr got, IntPtr overlapped);
 
     sealed class Quiet : ServiceBase
     {
@@ -100,6 +110,47 @@ static class Raw
         RevertToSelf();
         return 0;
     }
+
+    static string Line(Stream s)
+    {
+        List<byte> b = new List<byte>();
+        for (int c = s.ReadByte(); c >= 0 && c != '\n'; c = s.ReadByte()) b.Add((byte)c);
+        return Encoding.UTF8.GetString(b.ToArray());
+    }
+
+    static void Say(Stream s, string line)
+    {
+        byte[] b = Encoding.UTF8.GetBytes(line.Trim() + "\n");
+        s.Write(b, 0, b.Length);
+    }
+
+    /// <summary>A line sent to the service while the letter C: of this sign-in leads to another folder. `there`: a file only that folder has.</summary>
+    static void Remap(string pipe, string folder, string line, string there)
+    {
+        StringBuilder device = new StringBuilder(1024);
+        if (QueryDosDevice(folder.Substring(0, 2), device, device.Capacity) == 0) throw new Exception("litera " + Marshal.GetLastWin32Error());
+        string target = device + folder.Substring(2).TrimEnd('\\');
+        using (NamedPipeClientStream s = new NamedPipeClientStream(".", pipe, PipeAccessRights.ReadData | PipeAccessRights.WriteData | PipeAccessRights.ReadAttributes | PipeAccessRights.WriteAttributes | PipeAccessRights.ReadPermissions | PipeAccessRights.Synchronize, PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation, HandleInheritability.None))
+        {
+            s.Connect(20000);
+            // Once without it: everything this program needs from the real C: is loaded then.
+            Say(s, "{\"id\":1,\"cmd\":\"hello\"}");
+            Line(s);
+            // Among the letters of this sign-in, which come before those of the computer. (DefineDosDevice refuses the disk of Windows.)
+            Counted letter = Of("\\??\\C:"), to = Of(target);
+            Named n = new Named { Length = Marshal.SizeOf(typeof(Named)), Attributes = 0x40, Name = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(Counted))) };
+            Marshal.StructureToPtr(letter, n.Name, false);
+            IntPtr link;
+            string answer;
+            int status = NtCreateSymbolicLinkObject(out link, 0xF0001, ref n, ref to);
+            if (status != 0) throw new Exception("C: 0x" + status.ToString("x"));
+            try { Say(s, line); answer = File.Exists(there) + "\n" + Line(s); }
+            finally { NtClose(link); }
+            Console.WriteLine(answer);
+        }
+    }
+
+    static Counted Of(string s) { return new Counted { Length = (ushort)(2 * s.Length), Max = (ushort)(2 * s.Length + 2), Text = Marshal.StringToHGlobalUni(s) }; }
 
     // The scheduler and the shell by name, as any script would use them.
     static object Com(object o, string name, BindingFlags how, params object[] args)
@@ -218,6 +269,43 @@ static class Raw
                 Put(link, "Arguments", a[3]);
                 if (a.Length > 4) Put(link, "WorkingDirectory", a[4]);
                 Call(link, "Save");
+                return 0;
+            case "remap":
+                // pipe, folder that C: becomes, file with the line, file to look for
+                Remap(a[1], a[2], File.ReadAllText(a[3]), a[4]);
+                return 0;
+            case "hold":
+                // Nobody can replace or remove the file meanwhile; „alone”: nor read it. The lock too, because rs-setup has been
+                // seen to open and read a file that was only not shared.
+                using (FileStream held = new FileStream(a[1], FileMode.Open, FileAccess.Read, a.Length > 3 ? FileShare.None : FileShare.ReadWrite))
+                {
+                    if (a.Length > 3) held.Lock(0, long.MaxValue);
+                    Console.WriteLine("trzyma");
+                    Thread.Sleep(int.Parse(a[2]));
+                }
+                return 0;
+            case "oplock":
+                // Whoever opens the file waits until this program lets go: it never does, until it is ended.
+                using (SafeFileHandle o = CreateFile(a[1], 0x80000000, 7, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero))
+                {
+                    if (o.IsInvalid) throw new Exception("plik " + Marshal.GetLastWin32Error());
+                    IntPtr overlapped = Marshal.AllocHGlobal(64);
+                    for (int i = 0; i < 64; i++) Marshal.WriteByte(overlapped, i, 0);
+                    // FSCTL_REQUEST_OPLOCK_LEVEL_1, answered only when somebody comes: ERROR_IO_PENDING until then.
+                    if (DeviceIoControl(o, 0x90000, IntPtr.Zero, 0, IntPtr.Zero, 0, IntPtr.Zero, overlapped) || Marshal.GetLastWin32Error() != 997) throw new Exception("oplock " + Marshal.GetLastWin32Error());
+                    Console.WriteLine("trzyma");
+                    Thread.Sleep(Timeout.Infinite);
+                }
+                return 0;
+            case "key-deny":
+                // This account cannot read the values of a key it has made: on | off
+                using (RegistryKey denied = Registry.CurrentUser.OpenSubKey(a[2], RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.ReadPermissions | RegistryRights.ChangePermissions))
+                {
+                    RegistrySecurity s = denied.GetAccessControl(AccessControlSections.Access);
+                    RegistryAccessRule no = new RegistryAccessRule(WindowsIdentity.GetCurrent().User, RegistryRights.QueryValues, AccessControlType.Deny);
+                    if (a[3] == "on") s.AddAccessRule(no); else s.RemoveAccessRule(no);
+                    denied.SetAccessControl(s);
+                }
                 return 0;
             case "pipe":
                 Server(a[1]);

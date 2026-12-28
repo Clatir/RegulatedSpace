@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace RegulatedSpace.Ntfs
@@ -10,6 +11,23 @@ namespace RegulatedSpace.Ntfs
         long Length { get; }
         int SectorBytes { get; }
         void Read(long offset, byte[] buffer, int index, int count);
+    }
+
+    /// <summary>What Windows itself knows about the volume at this moment: the disk can be over half a minute behind it, because
+    /// NTFS writes its changes down later. A source that can ask has this too. A refused question throws IOException.</summary>
+    public interface ILiveVolume
+    {
+        /// <summary>Numbers of the files changed since the time, of their folders, and of the files that are still open for a change
+        /// begun earlier: those change without another word. A file with parts in other records comes with its first record only.
+        /// Throws when nobody can say that these are all.</summary>
+        ICollection<long> Changed(long sinceMs);
+        /// <summary>How many records the file table has.</summary>
+        long CountRecords();
+        /// <summary>Gives the record with this number or, when that one is not in use, the nearest lower one that is, and returns its
+        /// number. The real ends of its sectors are already in place.</summary>
+        long ReadRecord(long number, byte[] record);
+        /// <summary>A part of the allocation map; the offset is in bytes.</summary>
+        void ReadBitmap(long offset, byte[] buffer, int count);
     }
 
     public interface IScanProgress

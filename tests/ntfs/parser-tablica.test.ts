@@ -1,5 +1,5 @@
 /** The file table itself: in many pieces, unreadable in places, changing while it is read. */
-import { linkSync, mkdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, linkSync, mkdirSync, renameSync, statSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -230,23 +230,107 @@ describe('dysk zmienia się w trakcie skanu', () => {
     raw.close()
   })
 
-  it('drugi odczyt czeka, aż mapa dysku zgodzi się z Windowsem, a nie tylko pierwsze sekundy', () => {
-    const { disk, raw } = setup()
-    disk.mounted((root) => writeFileSync(join(root, 'skasowany w trakcie'), randomBytes(MIB)))
-    const { record } = view(disk.scan(), '\\skasowany w trakcie')
-    const b = raw.record(record)
-    const run = raw.runs(b, raw.find(b, ATTR.data)!)[0]!
-    const bitmap = raw.record(6)
-    const bits = raw.runs(bitmap, raw.find(bitmap, ATTR.data)!)[0]!.lcn * raw.clusterBytes + (run.lcn >> 3)
-    const late = (place: number, bytes: Buffer): string => `700ms@${place}:${bytes.toString('hex')}`
-    // Windows has already forgotten the file; the table and the map on the disk are written down only later.
-    const seen = [late(raw.place(record), raw.packed(b)), late(bits, raw.read(bits, run.length >> 3))].join(',')
-    disk.mounted((root) => unlinkSync(join(root, 'skasowany w trakcie')))
-    const whole = disk.scan()
-    const again = disk.scan('--first', seen, '--used', String(whole.total), '--free', '0', '--reserved', '0', '--settle', '200')
-    expect(again.byPath.has('\\skasowany w trakcie')).toBe(false)
-    same(again, whole)
-    raw.close()
+  describe('Windows wie więcej, niż zdążył zapisać na dysku', () => {
+    /** The disk stays as it was before the work; what Windows says about itself is in the second file. */
+    const behind = (disk: Image, work: (root: string) => void): { live: string; now: Scan; ask: (...more: string[]) => Scan } => {
+      const live = join(disk.folder, 'teraz.img')
+      copyFileSync(disk.file, live)
+      disk.mounted(work, undefined, live)
+      const now = disk.scanFile(live)
+      return { live, now, ask: (...more) => disk.scan('--used', String(now.total), '--free', '0', '--reserved', '0', '--settle', '50', '--live', live, ...more) }
+    }
+    const sizes = (s: Scan): string[] => s.paths.map((path, i) => `${path} ${s.alloc[i]} ${s.size[i]}`).sort()
+    const change = (root: string): void => {
+      unlinkSync(join(root, 'skasowany'))
+      writeFileSync(join(root, 'nowy'), randomBytes(3 * MIB))
+      appendFileSync(join(root, 'folder', 'plik 3'), randomBytes(2 * MIB))
+      mkdirSync(join(root, 'inny'))
+      renameSync(join(root, 'przeniesiony'), join(root, 'inny', 'przeniesiony'))
+      renameSync(join(root, 'z zawartością'), join(root, 'inny', 'pod nową nazwą'))
+      for (let i = 0; i < 300; i++) writeFileSync(join(root, 'inny', `${i}`), '')
+      unlinkSync(join(root, 'dowiązanie z długą nazwą 7'))
+    }
+    const started = (): Image => {
+      const { disk, raw } = setup()
+      raw.close()
+      disk.mounted((root) => {
+        mkdirSync(join(root, 'z zawartością', 'głębiej'), { recursive: true })
+        for (const name of ['skasowany', 'przeniesiony', 'z zawartością/głębiej/plik']) writeFileSync(join(root, name), randomBytes(MIB))
+      })
+      return disk
+    }
+
+    it('drugi odczyt pyta Windowsa: pliki usunięty, dodany, większy, przeniesiony i folder z zawartością są takie jak teraz', () => {
+      const disk = started()
+      const old = disk.scan()
+      const { now, ask } = behind(disk, change)
+      expect(Math.abs(old.total - now.total)).toBeGreaterThan(MIB)
+      const asked = ask()
+      expect(asked.byPath.has('\\skasowany')).toBe(false)
+      expect(asked.byPath.has('\\przeniesiony')).toBe(false)
+      expect(asked.byPath.has('\\inny\\pod nową nazwą\\głębiej\\plik')).toBe(true)
+      expect(sizes(asked)).toEqual(sizes(now))
+      expect(asked.header.windows).toMatchObject({ usedAfter: now.total })
+      expect(asked.header.bitmapUsed).toBe(now.header.bitmapUsed)
+      same(asked, now)
+    })
+
+    it('gdy Windows odmówi od razu albo w połowie, dysk jest czytany drugi raz jak dotąd', () => {
+      const disk = started()
+      const old = disk.scan()
+      const { ask } = behind(disk, change)
+      for (const answers of ['0', '100']) expect(sizes(ask('--answers', answers))).toEqual(sizes(old))
+    })
+
+    it('gdy suma się zgadza albo wpis na dysku jest uszkodzony, Windows nie jest pytany', () => {
+      const disk = started()
+      const { live, now } = behind(disk, change)
+      const asked = (used: number): string => cli('scan', disk.file, join(disk.folder, 'w'), '--used', String(used), '--free', '0', '--reserved', '0', '--settle', '50', '--live', live).out
+      expect(asked(now.total)).toMatch(/pytania [1-9]\d*$/m)
+      expect(asked(disk.scan().total)).toMatch(/pytania 0$/m)
+      const raw = new Disk(disk.file)
+      raw.write(raw.place(view(now, '\\folder\\plik 9').record), Buffer.from('BAAD'))
+      raw.close()
+      expect(asked(now.total)).toMatch(/pytania 0$/m)
+    })
+
+    describe('pofragmentowany plik ma części w innych wpisach, a dziennik podaje tylko główny', () => {
+      const broken = (bytes: number, work: (file: string) => void): { disk: Image; now: Scan; asked: Scan; parts: number[] } => {
+        const disk = image({ cluster: 1024, bytes: 24 * MIB })
+        disk.mounted((root) => { makeHoles(root, 1024); writeFileSync(join(root, 'A'), randomBytes(bytes)) })
+        const { record } = view(disk.scan(), '\\A')
+        const { live, now, ask } = behind(disk, (root) => work(join(root, 'A')))
+        const parts = [disk.file, live].map((file) => {
+          const raw = new Disk(file)
+          const found = raw.list(raw.record(record)).filter((e) => e.record !== record).length
+          raw.close()
+          return found
+        })
+        return { disk, now, asked: ask(), parts }
+      }
+
+      it('usunięty: znikają też jego części', () => {
+        const { now, asked, parts } = broken(2_500_000, unlinkSync)
+        expect(parts[0]).toBeGreaterThan(2)
+        expect(sizes(asked)).toEqual(sizes(now))
+        same(asked, now)
+      })
+
+      it('skrócony: zostają tylko te części, które ma teraz', () => {
+        const { now, asked, parts } = broken(2_500_000, (file) => truncateSync(file, 900_000))
+        expect(parts[1]).toBeGreaterThan(0)
+        expect(parts[1]).toBeLessThan(parts[0]!)
+        expect(sizes(asked)).toEqual(sizes(now))
+        same(asked, now)
+      })
+
+      it('dłuższy, a spis jego części na dysku jest jeszcze stary: ma miejsce i powód, a nie po cichu zły rozmiar', () => {
+        const { now, asked, parts } = broken(1_200_000, (file) => appendFileSync(file, randomBytes(1_300_000)))
+        expect(parts[1]).toBeGreaterThan(parts[0]!)
+        expect(asked.header.skipped).toEqual([expect.objectContaining({ path: 'T:\\A', reason: 'damaged', detail: expect.stringContaining('rozmiar może być błędny') })])
+        expect(sizes(asked).filter((line) => !line.startsWith('\\A '))).toEqual(sizes(now).filter((line) => !line.startsWith('\\A ')))
+      })
+    })
   })
 
   describe('plik, którego części zmieniają miejsce', () => {

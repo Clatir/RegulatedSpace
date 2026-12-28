@@ -9,7 +9,7 @@ namespace RegulatedSpace.NtfsCli
     internal static class Program
     {
         private const string Usage =
-            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@|CZASms@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--room BAJTY]\n" +
+            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--live OBRAZ [--answers N]] [--room BAJTY]\n" +
             "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
             "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
 
@@ -73,7 +73,8 @@ namespace RegulatedSpace.NtfsCli
             long used = Number(options, "--used", -1);
             long free = Number(options, "--free", -1);
             long reserved = Number(options, "--reserved", -1);
-            using (FileSource source = new FileSource(image, (int)Number(options, "--sector", 512)))
+            string live;
+            using (FileSource source = options.TryGetValue("--live", out live) ? new LiveSource(image, live, Number(options, "--answers", long.MaxValue)) : new FileSource(image, (int)Number(options, "--sector", 512)))
             {
                 string fail;
                 if (options.TryGetValue("--fail", out fail))
@@ -105,7 +106,8 @@ namespace RegulatedSpace.NtfsCli
                     }, output, watch);
                     watch.Finish();
                     if (watch.Promised != output.Length) throw new InvalidOperationException("Wynik ma " + output.Length + " B, a miał mieć " + watch.Promised);
-                    Console.WriteLine(watch.Summary());
+                    LiveSource asked = source as LiveSource;
+                    Console.WriteLine(watch.Summary() + (asked == null ? "" : ", pytania " + asked.Questions));
                 }
             }
             return 0;

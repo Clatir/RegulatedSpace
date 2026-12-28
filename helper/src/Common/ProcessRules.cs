@@ -33,6 +33,8 @@ namespace RegulatedSpace
         public string Endable, Why;
         /// <summary>Its windows may be asked to close; also those of a protected program, once its warning was read.</summary>
         public bool Askable;
+        /// <summary>Of the refusal, for `nie`.</summary>
+        public string Code = Codes.Refused;
 
         public ProcessAnswer(string endable, string why, bool askable)
         {
@@ -58,7 +60,7 @@ namespace RegulatedSpace
             "dwm.exe", "fontdrvhost.exe", "LogonUI.exe", "userinit.exe", "consent.exe", "LockApp.exe", "sihost.exe", "explorer.exe", "ShellHost.exe",
             "taskhostw.exe", "ctfmon.exe", "conhost.exe", "RuntimeBroker.exe", "ApplicationFrameHost.exe", "ShellExperienceHost.exe",
             "StartMenuExperienceHost.exe", "SearchHost.exe", "SearchApp.exe", "TextInputHost.exe", "UserOOBEBroker.exe", "WUDFHost.exe",
-            "WUDFCompanionHost.exe", "dasHost.exe", "audiodg.exe", "rdpclip.exe", "AtBroker.exe", "SecurityHealthSystray.exe"
+            "WUDFCompanionHost.exe", "dasHost.exe", "audiodg.exe", "atieclxx.exe", "rdpclip.exe", "AtBroker.exe", "SecurityHealthSystray.exe"
         };
 
         static bool Among(string[] list, string name) { return Array.Exists(list, delegate(string x) { return string.Equals(x, name, StringComparison.OrdinalIgnoreCase); }); }
@@ -73,10 +75,12 @@ namespace RegulatedSpace
             bool windows = f.Program != null && f.Program.StartsWith(f.Windows + "\\", StringComparison.OrdinalIgnoreCase);
             if (f.Services.Count > 0) return No(OfServices(f.Services));
             if ((windows || f.Program == null) && Among(OfSession, f.Name)) return No("To część Windowsa, od której zależy pulpit, logowanie albo sprzęt. Program jej nie kończy.");
+            if (windows && f.Program.IndexOf("\\DriverStore\\", StringComparison.OrdinalIgnoreCase) > 0) return No("To część sterownika, na przykład karty graficznej. Program jej nie kończy.");
             if (f.Critical) return No("Bez tego procesu Windows przestaje działać i komputer uruchamia się ponownie.");
             if (f.Shielded) return No("Windows chroni ten proces i nikomu nie pozwala go zakończyć.");
             if (f.Program == null) return No("Windows nie podał pliku tego procesu, więc nie wiadomo, co przestałoby działać.");
             if (windows && f.Session == 0) return No("To część Windowsa, która działa w tle. Program jej nie kończy.");
+            if (f.Guard != null && f.Guard.IsUnknown) return new ProcessAnswer(ProcessAnswer.Never, f.Guard.Warning, false) { Code = Codes.Busy };
             if (f.Guard != null) return new ProcessAnswer(ProcessAnswer.Never, "Tego programu RegulatedSpace nie kończy na siłę. Możesz go tylko poprosić o zamknięcie.", true);
             if (f.Allowed) return new ProcessAnswer(ProcessAnswer.Yes, null, true);
             return new ProcessAnswer(ProcessAnswer.Consent, "Ten proces działa z prawami administratora albo na innym koncie, więc Windows zapyta o zgodę.", true);

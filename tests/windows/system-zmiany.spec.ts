@@ -742,11 +742,13 @@ test('niczego z tej maszyny nie da się zmienić, a powody zgadzają się z list
   dropTasks(TASKS)
   for (const p of PLACES) if (p.run) set(p.hive, p.run, p.name, '-')
   for (const p of PLACES) if (p.file) rmSync(p.file, { force: true })
-  const all = async (): Promise<string> => JSON.stringify([
-    (await list<StartupEntry>('startup.list')).map((e) => [e.id, e.enabled]),
-    (await list<TaskEntry>('tasks.list')).map((e) => [e.id, e.enabled]),
-    (await list<ServiceEntry>('services.list')).map((e) => [e.id, e.start])
-  ])
+  // Windows itself switches this one on and off, also while nobody changes anything. That it is refused is still checked below.
+  const itsOwn = '\\Microsoft\\Windows\\Printing\\PrintJobCleanupTask'
+  const all = async (): Promise<unknown[][]> => [
+    ...(await list<StartupEntry>('startup.list')).map((e) => [e.id, e.enabled]),
+    ...(await list<TaskEntry>('tasks.list')).filter((e) => e.path !== itsOwn).map((e) => [e.id, e.enabled]),
+    ...(await list<ServiceEntry>('services.list')).map((e) => [e.id, e.start])
+  ]
   const before = await all()
   const outside = (guard: { id: string } | null, on: boolean): string => (guard?.id === 'zabezpieczenia' || !on ? 'odmowa' : guard ? 'ostrzezenie' : 'odmowa-test')
   const seen: Record<string, number> = {}
@@ -765,7 +767,7 @@ test('niczego z tej maszyny nie da się zmienić, a powody zgadzają się z list
     await check('service.stop', { target: e.id }, may(true))
   }
   console.log(JSON.stringify(seen))
-  expect(await all()).toBe(before)
+  expect(await all()).toEqual(before)
   makeEntries()
 })
 

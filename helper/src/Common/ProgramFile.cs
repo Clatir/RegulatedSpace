@@ -9,6 +9,9 @@ namespace RegulatedSpace
 {
     public static class ProgramFile
     {
+        /// <summary>ERROR_CANT_ACCESS_FILE.</summary>
+        const int CantAccessFile = unchecked((int)0x80070780);
+
         [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
         static extern int SHLoadIndirectString(string source, StringBuilder text, int size, IntPtr reserved);
 
@@ -80,11 +83,27 @@ namespace RegulatedSpace
 
         static string Clean(string s) { return s == null || s.Trim().Length == 0 ? null : s.Trim(); }
 
-        /// <summary>What the file says about its maker; not proof (no signature is checked), so it only describes and warns.</summary>
-        public static string Publisher(string file)
+        public static Maker MakerOf(string file)
         {
-            FileVersionInfo i = Info(file);
-            return i == null ? null : Clean(i.CompanyName);
+            if (file == null) return Maker.Nobody;
+            try
+            {
+                // Windows calls a file it could not open one without a version. Held like this, it can be opened to the end of this,
+                // and nobody is writing it.
+                using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                {
+                    FileVersionInfo i = FileVersionInfo.GetVersionInfo(file);
+                    return new Maker(Clean(i.CompanyName), i.FileVersion);
+                }
+            }
+            catch (FileNotFoundException) { return Maker.Nobody; }
+            catch (DirectoryNotFoundException) { return Maker.Nobody; }
+            catch (DriveNotFoundException) { return Maker.Nobody; }
+            // The name by which an app of the Store is started from outside: a sign to its package, with no content anybody can read.
+            catch (IOException e) { return e.HResult == CantAccessFile ? Maker.Nobody : Maker.Unread; }
+            catch (UnauthorizedAccessException) { return Maker.Unread; }
+            catch (ArgumentException) { return Maker.Nobody; }
+            catch (NotSupportedException) { return Maker.Nobody; }
         }
 
         public static string Title(string file)

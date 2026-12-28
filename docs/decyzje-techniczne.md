@@ -259,3 +259,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
 | T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
 | T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |
+| T490 | Grupa duplikatów obiecuje tylko tyle, ile da się w niej zaznaczyć. Plik oznaczony „nie ruszać” zostaje zawsze, według listy z tej chwili. |
+| T491 | Pliki w koszu i w kwarantannie nie są porównywane. Mają własny wiersz w „Czego nie porównano”. |
+| T492 | „Wszystkie dyski” sumują tylko dyski obecne. Przycisk jest, gdy skan ma co najmniej jeden obecny dysk, a wszystkich razem jest co najmniej dwa. |
+| T493 | Plik z wieloma nazwami liczy się przy głównej nazwie. „Szukaj” mówi to przy pozostałych. |

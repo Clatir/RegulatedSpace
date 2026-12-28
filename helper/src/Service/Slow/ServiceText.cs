@@ -1,4 +1,5 @@
-// The sentence Windows' consent window shows about a change of a service.
+// The sentence Windows' consent window shows about a change of a service, and the one about a damaged journal.
+using System.Globalization;
 using System.Text;
 
 namespace RegulatedSpace
@@ -9,6 +10,13 @@ namespace RegulatedSpace
         public static string Ticket(string what, string name, string key, string change)
         {
             return what + " " + Plain(name, 70) + " (" + Plain(key, 60) + ")" + (change == null ? "" : ": " + change);
+        }
+
+        public static string Unreadable(int entries)
+        {
+            return entries == 1
+                ? "Jednego wpisu w dzienniku zmian nie da się odczytać. Nie wiadomo, co wtedy zmieniono, więc nie ma tego na liście i nie da się tego stąd cofnąć."
+                : "Nieczytelne wpisy w dzienniku zmian: " + entries.ToString(CultureInfo.InvariantCulture) + ". Nie wiadomo, co wtedy zmieniono, więc nie ma ich na liście i nie da się ich stąd cofnąć.";
         }
 
         static string Plain(string text, int longest)

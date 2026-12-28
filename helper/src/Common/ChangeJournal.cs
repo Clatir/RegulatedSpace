@@ -19,6 +19,8 @@ namespace RegulatedSpace
         public const string Active = "active";
         public const string Undone = "undone";
         public const string Elsewhere = "changed-elsewhere";
+
+        public static bool Known(string s) { return s == Waiting || s == Pending || s == Undoing || s == Active || s == Undone || s == Elsewhere; }
     }
 
     /// <summary>One place in the system. Before and After: null = there was or is nothing.</summary>
@@ -43,6 +45,8 @@ namespace RegulatedSpace
     public sealed class ChangeRecord
     {
         public string Id, Account, What, Target, Name, Summary, State;
+        /// <summary>What the system showed the last time somebody asked about a change in force, when it was something else; null = still in force.</summary>
+        public string Seen;
         /// <summary>The sentence for when only the first part got through: a program delayed without its task is switched off.</summary>
         public string FirstPartSummary;
         public long At, TouchedAt;
@@ -86,7 +90,7 @@ namespace RegulatedSpace
             foreach (ChangePart p in r.Parts)
                 parts.Add(new JObj().Set("kind", p.Kind).Set("place", p.Place).Set("key", p.Key).Set("name", p.Name).Set("before", p.Before).Set("after", p.After));
             JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
-                .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State)
+                .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
                 .Set("consent", r.Consent).Set("ticket", r.Ticket).Set("parts", parts);
             byte[] b = Lines.Bytes(Json.Write(o));
             Directory.CreateDirectory(Folder);
@@ -114,14 +118,16 @@ namespace RegulatedSpace
             r.FirstPartSummary = Json.Str(o, "firstPartSummary");
             r.Delay = (int)Json.Long(o, "delay", 0);
             r.State = Json.Str(o, "state");
+            r.Seen = Json.Str(o, "seen");
             r.Consent = Json.Bool(o, "consent", false);
             r.Ticket = Json.Str(o, "ticket");
             object parts;
             List<object> list = o.TryGetValue("parts", out parts) ? parts as List<object> : null;
-            if (r.Id == null || r.Target == null || r.State == null || list == null || list.Count == 0) throw new FormatException("wpis zmiany");
+            if (r.Id == null || r.Target == null || !ChangeState.Known(r.State) || list == null || list.Count == 0) throw new FormatException("wpis zmiany");
             foreach (object x in list)
             {
                 Dictionary<string, object> p = x as Dictionary<string, object>;
+                if (p == null) throw new FormatException("część zmiany");
                 ChangePart part = new ChangePart();
                 part.Kind = Json.Str(p, "kind");
                 part.Place = Json.Str(p, "place");
@@ -139,12 +145,21 @@ namespace RegulatedSpace
         public static ChangeRecord Load(string id)
         {
             if (!Tickets.ValidId(id) || !File.Exists(PathOf(id))) return null;
-            return Parse(File.ReadAllText(PathOf(id), new UTF8Encoding(false, true)));
+            ChangeRecord r = Parse(File.ReadAllText(PathOf(id), new UTF8Encoding(false, true)));
+            if (r.Id != id) throw new FormatException("wpis innej zmiany");
+            return r;
         }
 
-        /// <summary>All that can be read, the newest first; one broken file does not hide the others.</summary>
         public static List<ChangeRecord> All()
         {
+            int unreadable;
+            return All(out unreadable);
+        }
+
+        /// <summary>All that can be read, the newest first, and the number of those that cannot: one broken file does not hide the others.</summary>
+        public static List<ChangeRecord> All(out int unreadable)
+        {
+            unreadable = 0;
             List<ChangeRecord> all = new List<ChangeRecord>();
             if (!Directory.Exists(Folder)) return all;
             foreach (string f in Directory.GetFiles(Folder, "*.json"))
@@ -153,10 +168,13 @@ namespace RegulatedSpace
                 {
                     ChangeRecord r = Load(Path.GetFileNameWithoutExtension(f));
                     if (r != null) all.Add(r);
+                    else if (File.Exists(f)) throw new FormatException("obca nazwa pliku");
                 }
-                catch (FormatException e) { Log.Error("dziennik zmian, " + Path.GetFileName(f) + ": " + e.Message); }
-                catch (DecoderFallbackException e) { Log.Error("dziennik zmian, " + Path.GetFileName(f) + ": " + e.Message); }
-                catch (IOException e) { Log.Error("dziennik zmian, " + Path.GetFileName(f) + ": " + e.Message); }
+                catch (Exception e)
+                {
+                    unreadable++;
+                    Log.Error("dziennik zmian, " + Path.GetFileName(f) + ": " + e.Message);
+                }
             }
             all.Sort(delegate(ChangeRecord a, ChangeRecord b) { return b.At.CompareTo(a.At); });
             return all;
@@ -172,6 +190,20 @@ namespace RegulatedSpace
         {
             try { File.Delete(PathOf(id)); }
             catch (IOException e) { Log.Warn("dziennik zmian: " + e.Message); }
+        }
+
+        /// <summary>
+        /// Before the helper goes: how many changes are in force, as changes.list last had them. The system is not asked again: a
+        /// user's registry is open only to that user. An interrupted change may have got through, so it counts.
+        /// `keep`: the journal has something nobody can get back once it is gone; an unreadable entry may be a change in force.
+        /// </summary>
+        public static int InForce(out bool keep)
+        {
+            int unreadable, n = 0;
+            foreach (ChangeRecord r in All(out unreadable))
+                if ((r.State == ChangeState.Active && r.Seen == null) || r.State == ChangeState.Pending || r.State == ChangeState.Undoing) n++;
+            keep = n > 0 || unreadable > 0;
+            return n;
         }
 
         /// <summary>At the start of the service: consents nobody gave in time and the oldest finished changes.</summary>

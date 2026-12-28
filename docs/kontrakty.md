@@ -164,7 +164,7 @@ nigdy zgadnięta wartość.
 | `task.set` | `id`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `id`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
 | `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
-| `changes.list` | – | `entries: Change[]` |
+| `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać) |
 
 Odpowiedź każdej zmiany ma `change: Change`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
 `{id: 'dysk:<numer>', celsius, health, detail}[]`). Okno łączy listy agenta ze zmianami usługi po `target` = `id` wpisu.

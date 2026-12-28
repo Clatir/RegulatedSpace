@@ -30,7 +30,7 @@ namespace RegulatedSpace
             table("task.set", SetTask);
             table("service.set", SetService);
             table("change.undo", Undo);
-            table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { r.Set("entries", changes.List(c)); });
+            table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { changes.List(c, r); });
             table("boot.history", delegate(Client c, Dictionary<string, object> a, JObj r) { BootHistory.Fill(r); });
             table("startup.impact", StartupImpact.Fill);
             table("disks.health", delegate(Client c, Dictionary<string, object> a, JObj r) { DiskHealth.Fill(r); });

@@ -112,25 +112,49 @@ namespace RegulatedSpace
         /// <summary>The changes this client may know of, each with its true state; the interrupted ones are settled on the way.</summary>
         static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid)
         {
+            int unreadable;
+            return Seen(c, sid, out unreadable);
+        }
+
+        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid, out int unreadable)
+        {
             List<KeyValuePair<ChangeRecord, string>> seen = new List<KeyValuePair<ChangeRecord, string>>();
-            foreach (ChangeRecord r in ChangeJournal.All())
+            foreach (ChangeRecord r in ChangeJournal.All(out unreadable))
             {
                 if (r.State == ChangeState.Waiting || (r.OfUser && r.Account != sid)) continue;
                 string state = r.State;
                 if (WithAdmin(r)) state = StateOf(c, r, false);
                 else if (Unfinished(r)) { Settle(c, r); state = r.State; }
-                else if (state == ChangeState.Active) state = StateOf(c, r, false);
+                else if (state == ChangeState.Active)
+                {
+                    state = StateOf(c, r, false);
+                    Note(r, state);
+                }
                 seen.Add(new KeyValuePair<ChangeRecord, string>(r, state));
             }
             return seen;
         }
 
-        public List<object> List(Client c)
+        /// <summary>For the removal of the helper, which cannot look into a user's registry (ChangeJournal.InForce).</summary>
+        static void Note(ChangeRecord r, string state)
         {
-            List<object> entries = new List<object>();
+            string seen = state == ChangeState.Active ? null : state;
+            // Not read this time is not known, so the change goes on being in force.
+            foreach (ChangePart p in r.Parts) if (p.Trouble != null) seen = null;
+            if (r.Seen == seen) return;
+            r.Seen = seen;
+            try { ChangeJournal.Save(r); }
+            catch (Exception e) { Log.Warn("zmiana " + r.Id + ": " + e.Message); }
+        }
+
+        public void List(Client c, JObj r)
+        {
+            List<object> entries = new List<object>(), gaps = new List<object>();
+            int unreadable;
             using (Alone())
-                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, SidOf(c))) entries.Add(x.Key.ToJson(x.Value));
-            return entries;
+                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, SidOf(c), out unreadable)) entries.Add(x.Key.ToJson(x.Value));
+            if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
+            r.Set("entries", entries).Set("gaps", gaps);
         }
 
         public List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid)

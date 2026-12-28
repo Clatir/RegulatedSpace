@@ -88,7 +88,7 @@ export class Updater {
   private installing = false
   /** What is under way; the switch aborts it. A new one for every stretch of time the updates are on. */
   private running = new AbortController()
-  private busy: { work: Promise<void>; signal: AbortSignal } | null = null
+  private busy: { kind: 'check' | 'download'; work: Promise<void>; signal: AbortSignal } | null = null
 
   constructor(private readonly d: UpdaterDeps) {}
 
@@ -173,17 +173,18 @@ export class Updater {
   }
 
   /**
-   * One thing at a time: a second click joins what is under way. `task` learns through `on` whether the updates are still
-   * on – after the switch it changes nothing any more.
+   * One thing at a time: a second click joins what is under way, but a download only waits for a check – joined to it, the
+   * click would end without a download. `task` learns through `on` whether the updates are still on – after the switch it
+   * changes nothing any more.
    */
-  private async run(task: (on: () => boolean, signal: AbortSignal) => Promise<void>): Promise<UpdateStatus> {
+  private async run(kind: 'check' | 'download', task: (on: () => boolean, signal: AbortSignal) => Promise<void>): Promise<UpdateStatus> {
     // Off and on again: the end of what the switch has cut short, never its result.
-    while (this.busy?.signal.aborted) await this.busy.work
+    while (this.busy && (this.busy.signal.aborted || (kind === 'download' && this.busy.kind === 'check'))) await this.busy.work
     if (!this.busy) {
       const { signal } = this.running
       if (signal.aborted) return this.status()
       const work = task(() => !signal.aborted, signal).finally(() => (this.busy = null))
-      this.busy = { work, signal }
+      this.busy = { kind, work, signal }
     }
     await this.busy.work
     return this.status()
@@ -191,12 +192,12 @@ export class Updater {
 
   async check(byUser = true): Promise<UpdateStatus> {
     if (!this.enabled || this.installing) return this.status()
-    return this.run((on, signal) => this.doCheck(byUser, on, signal))
+    return this.run('check', (on, signal) => this.doCheck(byUser, on, signal))
   }
 
   async download(): Promise<UpdateStatus> {
     if (!this.enabled || this.installing) return this.status()
-    return this.run(async (on, signal) => {
+    return this.run('download', async (on, signal) => {
       if (!this.found && !this.ready) await this.doCheck(true, on, signal)
       if (on() && this.found && !(this.ready && compareVersions(this.ready.version, this.found.version) >= 0)) await this.doDownload(this.found, on, signal)
       else if (on() && this.phase !== 'failed') this.settle()

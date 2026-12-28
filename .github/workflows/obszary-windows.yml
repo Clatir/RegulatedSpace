@@ -59,7 +59,7 @@ jobs:
       - name: Wyniki na gałąź ci-wyniki
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: ./.github/actions/zapisz-wyniki
         with:
           nazwa: ${{ inputs.wyniki }}/${{ matrix.obszar }}
           blad: ${{ steps.bieg.outcome == 'failure' }}

@@ -207,7 +207,7 @@ jobs:
       - name: Wyniki na gałąź ci-wyniki
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: ./.github/actions/zapisz-wyniki
         with:
           nazwa: ci/e2e
           blad: ${{ steps.bieg.outcome == 'failure' }}
@@ -376,7 +376,7 @@ jobs:
       - name: Wyniki na gałąź ci-wyniki
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: ./.github/actions/zapisz-wyniki
         with:
           nazwa: ci/instalacja
           blad: ${{ steps.instalacja.outcome == 'failure' || steps.aktualizacja.outcome == 'failure' }}

@@ -77,13 +77,13 @@ namespace RegulatedSpace
                 return k == null ? null : k.GetValue(name) as byte[];
         }
 
-        static JObj Row(string source, string name, string shown, string command, string program, bool on)
+        static JObj Row(string source, string name, string shown, string command, string program, bool on, bool gone)
         {
             string publisher = ProgramFile.Publisher(program);
             Guarded guard = Guarded.Find(null, program, command, publisher);
             return new JObj().Set("id", source + ":" + name).Set("name", shown).Set("program", program).Set("publisher", publisher)
                 .Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
-                .Set("source", source).Set("command", command).Set("enabled", on).Set("delayMinutes", null);
+                .Set("source", source).Set("command", command).Set("enabled", on).Set("delayMinutes", null).Set("gone", gone);
         }
 
         static void FromKey(StartupPlace p, List<object> entries)
@@ -98,7 +98,7 @@ namespace RegulatedSpace
                     // Windows runs neither the default value nor an empty one.
                     if (name.Length == 0 || command == null || command.Trim().Length == 0) continue;
                     string program = ProgramFile.Of(command);
-                    entries.Add(Row(p.Source, name, ProgramFile.Title(program) ?? name, command, program, StartupPlace.On(Switch(p, name))));
+                    entries.Add(Row(p.Source, name, ProgramFile.Title(program) ?? name, command, program, StartupPlace.On(Switch(p, name)), ProgramFile.Gone(command)));
                 }
             }
         }
@@ -118,7 +118,7 @@ namespace RegulatedSpace
                     target = file;
                 }
                 string program = File.Exists(target) ? target : null;
-                entries.Add(Row(p.Source, name, ProgramFile.Title(program) ?? Path.GetFileNameWithoutExtension(name), arguments.Length == 0 ? target : target + " " + arguments, program, StartupPlace.On(Switch(p, name))));
+                entries.Add(Row(p.Source, name, ProgramFile.Title(program) ?? Path.GetFileNameWithoutExtension(name), arguments.Length == 0 ? target : target + " " + arguments, program, StartupPlace.On(Switch(p, name)), ProgramFile.Gone("\"" + target + "\"")));
             }
         }
 
@@ -186,7 +186,7 @@ namespace RegulatedSpace
                             {
                                 object state = k == null ? null : k.GetValue("State");
                                 // StartupTaskState: 0 off, 1 off by the user, 2 on, 3 off by policy, 4 on by policy.
-                                if (state is int) entries.Add(Row("store", family + "\\" + task, shown, family + "!" + task, null, (int)state == 2 || (int)state == 4));
+                                if (state is int) entries.Add(Row("store", family + "\\" + task, shown, family + "!" + task, null, (int)state == 2 || (int)state == 4, false));
                             }
                         }
                     }

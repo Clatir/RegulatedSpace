@@ -11,6 +11,10 @@ namespace RegulatedSpace
     {
         [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
         static extern int SHLoadIndirectString(string source, StringBuilder text, int size, IntPtr reserved);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern uint GetFileAttributes(string path);
+
+        const int FileNotFound = 2, PathNotFound = 3;
 
         /// <summary>The program of a command line; null = not a file that is there. Unquoted paths with spaces are tried the way Windows tries them.</summary>
         public static string Of(string command)
@@ -54,6 +58,26 @@ namespace RegulatedSpace
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
             catch (PathTooLongException) { return null; }
+        }
+
+        /// <summary>
+        /// The command names a file of a disk of this computer and Windows says that the file is not there. false also when nobody
+        /// knows: a network, a disk that is not plugged in now, a folder this account may not look into.
+        /// </summary>
+        public static bool Gone(string command)
+        {
+            if (string.IsNullOrWhiteSpace(command) || Of(command) != null) return false;
+            string c = Environment.ExpandEnvironmentVariables(command.Trim());
+            string named = CommandLine.Named(c);
+            if (named.Length < 4 || named[1] != ':' || named[2] != '\\' || Native.GetDriveType(named.Substring(0, 3)) != Native.DRIVE_FIXED) return false;
+            foreach (string path in new[] { named, named + ".exe", c })
+            {
+                if (GetFileAttributes(path) != uint.MaxValue) return false;
+                int why = Marshal.GetLastWin32Error();
+                // 123: the whole command with its switches is not a name at all.
+                if (why != FileNotFound && why != PathNotFound && !(why == 123 && path == c)) return false;
+            }
+            return true;
         }
 
         static FileVersionInfo Info(string file)

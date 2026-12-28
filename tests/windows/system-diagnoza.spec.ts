@@ -74,7 +74,18 @@ test('troubles.list: a real crash and what the drivers and Windows write', async
     Wpis 'stornvme' 129 @('\\Device\\RaidPort1')
     Wpis 'Display' 4101 @('rsproba', '')
     # New-WinEvent takes at most 32 values and spoils some types: the event is written as the bytes its template describes.
-    Add-Type -ReferencedAssemblies System.Core -TypeDefinition 'using System; using System.Diagnostics.Eventing; using System.Runtime.InteropServices; public class Pisarz : EventProvider { public Pisarz(Guid g) : base(g) { } public bool Pisz(EventDescriptor d, byte[] b) { GCHandle h = GCHandle.Alloc(b, GCHandleType.Pinned); try { return WriteEvent(ref d, b.Length, h.AddrOfPinnedObject()); } finally { h.Free(); } } }'
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class Pisarz {
+      [StructLayout(LayoutKind.Sequential)] struct D { public ushort Id; public byte Version, Channel, Level, Opcode; public ushort Task; public long Keywords; }
+      [StructLayout(LayoutKind.Sequential)] struct B { public IntPtr At; public int Size, Kind; }
+      [DllImport("advapi32.dll")] static extern int EventRegister(ref Guid provider, IntPtr told, IntPtr context, out long handle);
+      [DllImport("advapi32.dll")] static extern int EventWrite(long handle, ref D what, int count, ref B data);
+      [DllImport("advapi32.dll")] static extern int EventUnregister(long handle);
+      public static string Pisz(Guid provider, int id, int version, int channel, int level, int opcode, int task, long keywords, byte[] bytes) {
+        long h; int r = EventRegister(ref provider, IntPtr.Zero, IntPtr.Zero, out h); if (r != 0) return "rejestracja: " + r;
+        D d = new D(); d.Id = (ushort)id; d.Version = (byte)version; d.Channel = (byte)channel; d.Level = (byte)level; d.Opcode = (byte)opcode; d.Task = (ushort)task; d.Keywords = keywords;
+        B b = new B(); b.At = Marshal.AllocHGlobal(bytes.Length); b.Size = bytes.Length; Marshal.Copy(bytes, 0, b.At, bytes.Length);
+        r = EventWrite(h, ref d, 1, ref b); Marshal.FreeHGlobal(b.At); EventUnregister(h);
+        return "wynik " + r + ", kanał " + channel + ", poziom " + level + ", słowa 0x" + keywords.ToString("X") + ", bajtów " + bytes.Length; } }'
     function Prawdziwy($provider, $id, $say) {
       $p = Get-WinEvent -ListProvider $provider
       $v = $p.Events | Where-Object Id -eq $id | Sort-Object Version | Select-Object -Last 1
@@ -93,13 +104,12 @@ test('troubles.list: a real crash and what the drivers and Windows write', async
         } }
       $channel = @($p.LogLinks | ForEach-Object LogName).IndexOf($v.LogLink.LogName)
       $keywords = [long]0; foreach ($k in $v.Keywords) { $keywords = $keywords -bor $k.Value }
-      $d = New-Object Diagnostics.Eventing.EventDescriptor ([int]$v.Id), ([byte]$v.Version), ([byte]$channel), ([byte]$v.Level.Value), ([byte]$v.Opcode.Value), ([int]$v.Task.Value), $keywords
-      "$provider $id v$($v.Version): $((New-Object Pisarz $p.Id).Pisz($d, $bytes.ToArray()))"
+      "$provider $id v$($v.Version): $([Pisarz]::Pisz($p.Id, $v.Id, $v.Version, $channel, [int]$v.Level.Value, [int]$v.Opcode.Value, [int]$v.Task.Value, $keywords, $bytes.ToArray()))"
     }
     Prawdziwy 'Microsoft-Windows-Kernel-Power' 41 @{ BugcheckCode = 159 }
     Prawdziwy 'Microsoft-Windows-Kernel-Power' 41 @{ SleepInProgress = 4; LongPowerButtonPressDetected = $true }
     Prawdziwy 'Microsoft-Windows-Resource-Exhaustion-Detector' 2004 @{ Process_1_Name = 'rs-a.exe'; Process_1_CommitCharge = 9000; Process_2_Name = 'rs-b.exe'; Process_2_CommitCharge = 8000 }
-    Get-WinEvent -LogName System -MaxEvents 3 | ForEach-Object { $_.ToXml() }
+    Start-Sleep 1; Get-WinEvent -LogName System -MaxEvents 3 | ForEach-Object { $_.ToXml() }
     Add-Type -TypeDefinition 'public static class P { public static void Main() { System.Runtime.InteropServices.Marshal.WriteInt32(System.IntPtr.Zero, 1); } }' -OutputAssembly '${PROGRAMS}\\rs-awaria.exe' -OutputType ConsoleApplication
     $p = Start-Process '${PROGRAMS}\\rs-awaria.exe' -PassThru -WindowStyle Hidden; "koniec programu: $($p.WaitForExit(60000))"`)
   console.log(wrote)

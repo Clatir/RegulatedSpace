@@ -64,8 +64,20 @@ const ROOT_FILES = new Set(['pagefile.sys', 'swapfile.sys', 'hiberfil.sys', 'dum
 /** Where launchers keep games, below a known folder. */
 const GAMES_UNDER_PROGRAMS = ['steam\\steamapps', 'epic games', 'gog galaxy\\games', 'ea games', 'electronic arts', 'origin games', 'ubisoft\\ubisoft game launcher\\games', 'rockstar games', 'riot games', 'battle.net\\games', 'modifiablewindowsapps']
 
-/** A folder of code is known by what lies in it. */
-const CODE_MARKS = new Set(['.git', 'node_modules', '.venv', '__pycache__'])
+/** A folder with one of these in it is code. In a second working copy that git itself made `.git` is a file. */
+const REPOSITORY = new Set(['.git', '.hg', '.svn'])
+const PROJECT = new Set(['node_modules', '.venv', '__pycache__'])
+/** Folders of Windows and of programs: what lies in them came with a program, whoever has a repository around them. */
+const OF_PROGRAMS = new Set(['windows', 'program files', 'program files (x86)', 'programdata', 'appdata'])
+export const ofPrograms = (s: Scan, i: number): boolean => (s.flags[i]! & F.DIR) !== 0 && OF_PROGRAMS.has(fold(nameOf(s, i)))
+
+/** Whether this node makes the folder it lies in one of code; the only definition, for the kinds here and for the cleaning. */
+export function codeMark(s: Scan, i: number): 'repozytorium' | 'projekt' | null {
+  const len = s.nameLen[i]!
+  if (len < 3 || len > 12 || (len > 5 && len < 11)) return null
+  const name = fold(nameOf(s, i))
+  return REPOSITORY.has(name) ? 'repozytorium' : s.flags[i]! & F.DIR && PROJECT.has(name) ? 'projekt' : null
+}
 
 export interface Kinds {
   /** The kind of every node; a folder of mixed content is `inne`. */
@@ -112,10 +124,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
       if (own.get(i) === undefined && s.nameLen[i]! === 9 && fold(nameOf(s, i)) === 'steamapps') mine = K.gry
       if (mine === PLACE || mine === K.programy) {
         for (const c of childrenOf(t, i)) {
-          if ((flags[c]! & F.DIR) === 0) continue
-          const len = s.nameLen[c]!
-          if ((len === 4 || len === 5 || len === 11 || len === 12) && CODE_MARKS.has(fold(nameOf(s, c)))) {
-            // An installed program may ship node_modules; only a folder outside the program folders is the user's code.
+          if (codeMark(s, c)) {
             if (mine === PLACE) mine = K.kod
             break
           }

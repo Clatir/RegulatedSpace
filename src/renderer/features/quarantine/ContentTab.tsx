@@ -210,7 +210,7 @@ function Gaps({ gaps }: { gaps: readonly string[] }) {
   if (!gaps.length) return null
   return (
     <div className="shrink-0 border-b border-line px-5 py-1.5 text-warn" role="status" data-testid="bin-gaps">
-      <p className="font-medium">To nie jest cała kwarantanna. Tego nie da się teraz pokazać, a nadal tam leży:</p>
+      <p className="font-medium">Lista nie obejmuje wszystkiego. Tego nie da się stąd przywrócić ani usunąć:</p>
       <ul className="max-h-[72px] overflow-y-auto text-[12px] leading-snug">
         {gaps.map((g) => (
           <li key={g} className="break-words">

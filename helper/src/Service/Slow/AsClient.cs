@@ -24,8 +24,39 @@ namespace RegulatedSpace
         [DllImport("userenv.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool ExpandEnvironmentStringsForUser(IntPtr token, string source, StringBuilder target, int size);
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct GENERIC_MAPPING { public uint Read, Write, Execute, All; }
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        static extern bool AccessCheck(byte[] descriptor, IntPtr token, uint access, ref GENERIC_MAPPING mapping, byte[] privileges, ref int size, out uint granted, out bool allowed);
+
+        /// <summary>Whether Windows would give the client this right to a file or folder with this owner and these rights; `error` = Windows did not answer.</summary>
+        public bool May(byte[] descriptor, uint access, ref int error)
+        {
+            GENERIC_MAPPING files = new GENERIC_MAPPING();
+            files.Read = 0x120089;
+            files.Write = 0x120116;
+            files.Execute = 0x1200A0;
+            files.All = 0x1F01FF;
+            byte[] privileges = new byte[256];
+            int size = privileges.Length;
+            uint granted;
+            bool allowed;
+            if (AccessCheck(descriptor, token, access, ref files, privileges, ref size, out granted, out allowed)) return allowed && (granted & access) == access;
+            error = Marshal.GetLastWin32Error();
+            return false;
+        }
+
         /// <summary>%APPDATA% of the client, not of the service.</summary>
-        public string Expand(string text)
+        public string Expand(string text) { return Expand(token, text); }
+
+        /// <summary>
+        /// With the variables of the computer alone, as they are now: the service keeps those from the start of Windows. Outside
+        /// the client's rights.
+        /// </summary>
+        public static string OfComputer(string text) { return Expand(IntPtr.Zero, text); }
+
+        static string Expand(IntPtr token, string text)
         {
             if (text == null || text.IndexOf('%') < 0) return text;
             StringBuilder sb = new StringBuilder(32 * 1024);

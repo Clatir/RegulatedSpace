@@ -57,6 +57,7 @@ const api: RsApi = {
     trail: call(CH.scanTrail),
     map: call(CH.scanMap),
     largest: call(CH.scanLargest),
+    crowds: call(CH.scanCrowds),
     kinds: call(CH.scanKinds),
     cloud: call(CH.scanCloud),
     names: call(CH.scanNames),
@@ -109,7 +110,10 @@ const api: RsApi = {
   clean: {
     list: call(CH.cleanList),
     places: call(CH.cleanPlaces),
+    measure: call(CH.cleanMeasure),
     run: call(CH.cleanRun),
+    crowds: call(CH.cleanCrowds),
+    onStep: listen(CH.cleanStep),
     close: call(CH.cleanClose)
   },
   programs: {

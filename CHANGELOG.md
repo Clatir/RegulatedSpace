@@ -1,5 +1,18 @@
 # Zmiany
 
+## 0.5.0
+
+Dlaczego komputer zwalnia: co zmierzono, co to znaczy i gdzie to zmienić.
+
+- „Diagnoza” w „Co zamula”: monitor, pamięć, dysk z Windowsem, tryb zasilania, temperatura, ostatni pełny restart i data BIOS-u. „W normie” też jest wynikiem.
+- Kto opóźnił start, zamykanie i wybudzenie, tak jak zapisał to Windows.
+- Awarie i zawieszenia z 30 dni, nagłe wyłączenia i chwile, gdy zabrakło pamięci.
+- Dyski w czasie: program zapamiętuje liczniki i mówi, gdy przybywa błędów.
+- Autostart pokazuje, co doszło od ostatniego otwarcia, czego pliku już nie ma, oraz rzadsze miejsca, z których Windows coś uruchamia.
+- „Na żywo” mówi, jakie usługi działają w svchost.exe.
+- Na laptopie: ile bateria mieści dziś, a ile mieściła nowa.
+- „Diagnoza” tylko czyta. Niczego w Windowsie nie zmienia.
+
 ## 0.4.0
 
 Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
@@ -9,6 +22,7 @@ Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
 - „Bezpieczne” to tylko to, o czym pisze producent. Reszta jest „do przejrzenia” i nic nie jest zaznaczone samo.
 - Ciasteczka, historia i zalogowane konta stoją osobno.
 - Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
+- „Małe pliki” na ekranie „Dysk” mówią, która kategoria opróżni taki folder, i prowadzą prosto do niej.
 - Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
 - Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
 - Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.
@@ -19,6 +33,8 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 
 - „Programy”: kiedy ostatnio używałeś programu i skąd to wiadomo. Bez śladów jest „nie wiadomo”, nie „nieużywany”.
 - „Odinstaluj” uruchamia deinstalator programu, a foldery, które po nim zostały, oddajesz do kwarantanny jednym kliknięciem.
+- „Odinstaluj” także przy folderze programu na ekranie „Dysk”, również na mapie: od razu rusza jego deinstalator.
+- „Małe pliki”: foldery z tysiącami drobnych plików, często o losowych nazwach, i program, z którego pochodzą.
 - „Usuń” z każdego widoku skanu. Pliki idą do kwarantanny i wracają z tymi samymi datami i uprawnieniami.
 - „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
@@ -37,6 +53,7 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - Nagrywanie zacięć: włącz przed grą, a skrót zachowa ostatnie 2 minuty i powie, co było u granicy i który program najwięcej brał.
 - Dodatki Chrome, Edge, Firefoksa i Eksploratora, tylko do obejrzenia.
 - Listy można przeszukać i sortować, a program pamięta ich ustawienie i ostatni widok dysku.
+- Skan kilku dysków naraz: „Skanuj kilka dysków…” albo „Skanuj” na kolejnych kartach. Każdy ma swój postęp i swoje „Przerwij”.
 - „Co nowego” po każdej aktualizacji i w ustawieniach.
 
 ## 0.1.0

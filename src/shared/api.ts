@@ -24,6 +24,14 @@ export interface AppInfo {
 /** The agent: the user's own small program beside the window. */
 export type AgentState = 'starting' | 'running' | 'missing' | 'unavailable'
 
+/** What is still there without the helper. */
+export interface HelperRemoved {
+  /** What the program changed in Windows and what stays changed; the way back waits for the next helper. null = some may, but their record cannot be read. */
+  activeChanges: number | null
+  /** Folders of the helper it had set aside, because somebody had changed their rights. */
+  left: string[]
+}
+
 export interface HelperStatus {
   agent: AgentState
   helper: HelperInstallStatus | null
@@ -134,7 +142,8 @@ export interface ScanOverview extends ScanSummary {
 
 export interface ScanProgress {
   volume: string
-  phase: ScanPhase | 'reading'
+  /** `saving` = the helper is done and its result is taken over. */
+  phase: ScanPhase | 'starting' | 'saving'
   done: number
   total: number
 }
@@ -161,6 +170,19 @@ export interface KindRow {
   files: number
   /** The largest places of this kind. */
   top: NodeRow[]
+}
+
+/** A folder crowded with small files: one place with the numbers of its row. */
+export interface CrowdPlace {
+  row: NodeRow
+  /** Files that lie on this disk; the rest of `row.files` is only in the cloud. */
+  here: number
+  /** What rounding each file up to whole clusters takes. */
+  lost: number
+  /** ms UTC of the newest change inside; 0 = nie wiadomo. */
+  newest: number
+  /** Most of the files have names a program made up. */
+  random: boolean
 }
 
 export interface CloudPlace {
@@ -215,8 +237,7 @@ export interface RsApi {
   helper: {
     status(): Promise<HelperStatus>
     install(): Promise<Outcome>
-    /** `activeChanges`: what the program changed in Windows and what stays changed; the way back waits for the next helper. */
-    remove(): Promise<Outcome<{ activeChanges: number }>>
+    remove(): Promise<Outcome<HelperRemoved>>
     onStatus(cb: (s: HelperStatus) => void): () => void
   }
   updates: {
@@ -233,10 +254,11 @@ export interface RsApi {
     silent(): Promise<SilentVolume[]>
     /** Resolves when the scan is over; the summary of the new scan, or why there is none. */
     start(volumePath: string): Promise<Outcome<ScanSummary>>
-    cancel(): Promise<void>
-    /** The scan under way, null when none. */
-    progress(): Promise<ScanProgress | null>
-    onProgress(cb: (p: ScanProgress | null) => void): () => void
+    /** One disk, or all of them. */
+    cancel(volume?: string): Promise<void>
+    /** The scans under way, one for each disk, in the order they were asked for. */
+    progress(): Promise<ScanProgress[]>
+    onProgress(cb: (p: ScanProgress[]) => void): () => void
     /** The history, newest first. */
     list(): Promise<ScanSummary[]>
     /** Saved scans that the last `list` could not read. */
@@ -250,6 +272,7 @@ export interface RsApi {
     trail(scanId: string, node: number): Promise<NodeRow[]>
     map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
     largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
+    crowds(scanId: string): Promise<CrowdPlace[]>
     kinds(scanId: string): Promise<KindRow[]>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */

@@ -1,10 +1,12 @@
 /** The state of the disk page against late and failed answers of the engine. */
-import { beforeEach, describe, expect, it } from 'vitest'
-import type { DamagedScan, NodeRow, Outcome, ScanSummary, VolumeInfo } from '@shared/api'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DamagedScan, NodeRow, Outcome, ScanProgress, ScanSummary, VolumeInfo } from '@shared/api'
 import { diskKey } from '@shared/scanFormat'
-import { currentScan, openMenu, reloadScans, reloadVolumes, showOnMap, startScan, useDisk } from '../../src/renderer/features/scan/store'
+import { useBin } from '../../src/renderer/features/quarantine/store'
+import { usePrograms } from '../../src/renderer/features/programs/store'
+import { askRemoval, chooseDisk, currentScan, loadDisk, openMenu, reloadScans, reloadVolumes, setView, showOnMap, startScan, startScans, tableMarks, useDisk } from '../../src/renderer/features/scan/store'
 
-const volume = (letter: string): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 100, usedBytes: 50, freeBytes: 50, kind: 'internal', system: letter === 'C', method: 'mft' })
+const volume = (letter: string): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 100, usedBytes: 50, freeBytes: 50, kind: 'internal', system: letter === 'C', method: 'mft', drives: [letter === 'C' ? 0 : 1] })
 const summary = (id: string, letter: string, finishedAt: number): ScanSummary => ({
   id,
   volume: volume(letter),
@@ -14,7 +16,7 @@ const summary = (id: string, letter: string, finishedAt: number): ScanSummary =>
   folders: 1,
   balance: { usedByWindows: 1, files: 1, accounts: 0, unexplained: 0, changedDuring: 0, complete: true, reasons: [] }
 })
-const row = (id: number): NodeRow => ({ id, name: 'A', path: 'C:\\A', dir: true, alloc: 1, size: 1, files: 1, mtime: 0, atime: 0, flags: 0, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false })
+const row = (id: number, path = 'C:\\A'): NodeRow => ({ id, name: 'A', path, dir: true, alloc: 1, size: 1, files: 1, mtime: 0, atime: 0, flags: 0, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false })
 
 /** A promise answered by the test. */
 function later<T>() {
@@ -31,7 +33,7 @@ const engine = {
   list: async () => scans,
   damaged: async (): Promise<DamagedScan[]> => [],
   removeDamaged: async () => undefined,
-  progress: async () => null,
+  progress: async (): Promise<ScanProgress[]> => [],
   start: (_path: string): Promise<Outcome<ScanSummary>> => Promise.reject(new Error('nie w tym teście')),
   trail: (_scan: string, node: number): Promise<NodeRow[]> => Promise.resolve([row(0), row(node)])
 }
@@ -72,6 +74,27 @@ describe('strona „Dysk”: spóźnione i nieudane odpowiedzi', () => {
     expect(useDisk.getState().selected).toEqual({ node: 3 })
   })
 
+  it('kilka dysków naraz: każdy ma swój postęp i swój błąd', async () => {
+    const runs = { C: later<Outcome<ScanSummary>>(), D: later<Outcome<ScanSummary>>() }
+    engine.start = (path) => runs[path[0] as 'C' | 'D'].promise
+    startScans([volume('C'), volume('D')])
+    expect(useDisk.getState().progress.map((p) => p.volume)).toEqual(['C:\\', 'D:\\'])
+    // The disk on view stays, because it is one of those scanned.
+    expect(on()).toBe('c1')
+    engine.progress = async () => [{ volume: 'D:\\', phase: 'mft', done: 1, total: 2 }]
+    runs.C.done({ ok: false, error: 'Dysk nie odpowiada.' })
+    await vi.waitFor(() => expect(useDisk.getState()).toMatchObject({ failed: [{ volume: 'C:\\', error: 'Dysk nie odpowiada.' }], progress: [{ volume: 'D:\\', phase: 'mft' }] }))
+    scans = [summary('d2', 'D', 30), ...scans]
+    engine.progress = async () => []
+    runs.D.done({ ok: true, value: scans[0]! })
+    await vi.waitFor(() => expect(useDisk.getState().progress).toEqual([]))
+    expect(useDisk.getState().failed).toHaveLength(1)
+    expect(on()).toBe('c1')
+    engine.start = () => later<Outcome<ScanSummary>>().promise
+    void startScan(volume('C'))
+    expect(useDisk.getState().failed).toEqual([])
+  })
+
   it('odpowiedź o miejscu z innego skanu niż pokazywany jest odrzucana', async () => {
     const trail = later<NodeRow[]>()
     engine.trail = () => trail.promise
@@ -94,5 +117,75 @@ describe('strona „Dysk”: spóźnione i nieudane odpowiedzi', () => {
     Object.assign(engine, usual)
     await Promise.all([reloadVolumes(), reloadScans()])
     expect(useDisk.getState()).toMatchObject({ volumesError: null, scansError: null })
+  })
+})
+
+describe('zakres wierszy, których jeszcze nie ma', () => {
+  /** Shift+End: ten rows pointed at, two of them here; the rest comes when the test says so. */
+  const reach = () => {
+    const rest = later<void>()
+    let here = 2
+    tableMarks([], (i) => (i < here ? row(i, `C:\\smieci\\${i}`) : undefined), 0, () => rest.promise).range(0, 9)
+    return async () => {
+      here = 10
+      rest.done()
+      await new Promise((r) => setTimeout(r))
+    }
+  }
+  const marks = () => useDisk.getState().marked.length
+
+  it('dochodzi, gdy nikt niczego nie zmienił', async () => {
+    const come = reach()
+    expect(marks()).toBe(2)
+    await come()
+    expect(marks()).toBe(10)
+  })
+
+  it.each([
+    ['inny dysk', () => chooseDisk(diskKey(volume('D')))],
+    ['inny widok', () => setView('kinds')],
+    ['„Odznacz”', () => useDisk.setState({ marked: [] })]
+  ])('nie wraca po zmianie: %s', async (_, change) => {
+    const come = reach()
+    change()
+    await come()
+    expect(marks()).toBe(0)
+    await askRemoval()
+    expect(useDisk.getState().removal).toBeNull()
+  })
+})
+
+describe('strona „Dysk” a programy i kwarantanna', () => {
+  let read = 0
+  beforeEach(() => {
+    read = 0
+    Object.assign(engine, { onProgress: () => () => undefined })
+    Object.assign((globalThis as unknown as { window: { rs: object } }).window.rs, {
+      programs: { list: async () => (read++, { ok: true, value: { rows: [], gaps: [], months: 6, historySince: null, profile: null } }) },
+      bin: { list: async () => ({ ok: true, value: { items: [], gaps: [] } }), onChange: () => () => undefined, onProgress: () => () => undefined }
+    })
+    useBin.setState(useBin.getInitialState(), true)
+    usePrograms.setState({ ...usePrograms.getInitialState(), data: { rows: [], gaps: [], months: 6, historySince: null, profile: null } }, true)
+  })
+
+  it('po skanie rozmiary programów są czytane od nowa, a bez nowego skanu nie', async () => {
+    await reloadScans()
+    expect(read).toBe(0)
+    engine.start = async () => {
+      scans = [summary('c2', 'C', 30), ...scans]
+      return { ok: true, value: scans[0]! }
+    }
+    await startScan(volume('C'))
+    expect(read).toBe(1)
+  })
+
+  it('po uruchomieniu pierwszy odczyt kwarantanny odświeża wiersze także wtedy, gdy jest pusta, a kolejne wejścia nie dokładają słuchaczy', async () => {
+    for (let i = 0; i < 3; i++) loadDisk()
+    const was = useDisk.getState().rev
+    await vi.waitFor(() => expect(useBin.getState().items).toEqual([]))
+    // What was removed for good before the start is known only now.
+    expect(useDisk.getState().rev).toBe(was + 1)
+    usePrograms.setState({ finished: { program: {}, result: {} } as never })
+    expect(useDisk.getState().rev).toBe(was + 2)
   })
 })

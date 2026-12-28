@@ -80,10 +80,13 @@ namespace RegulatedSpace
 
         static JObj Row(string letter, VolumeFacts v, bool network, string label)
         {
+            // Two partitions of one drive are read one after the other: at once they would only slow each other down.
+            List<object> drives = new List<object>();
+            if (!network) foreach (int n in Volumes.Drives(letter)) drives.Add((long)n);
             return new JObj().Set("letter", letter).Set("path", letter + ":\\").Set("label", label).Set("fs", v.Fs).Set("serial", v.Serial)
                 .Set("clusterBytes", v.ClusterBytes).Set("totalBytes", v.TotalBytes).Set("kind", network ? "network" : "internal")
                 .Set("system", string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase))
-                .Set("usedBytes", v.UsedBytes).Set("freeBytes", v.FreeBytes).Set("method", !network && v.Fs == "NTFS" ? "mft" : "walk");
+                .Set("usedBytes", v.UsedBytes).Set("freeBytes", v.FreeBytes).Set("method", !network && v.Fs == "NTFS" ? "mft" : "walk").Set("drives", drives);
         }
     }
 }

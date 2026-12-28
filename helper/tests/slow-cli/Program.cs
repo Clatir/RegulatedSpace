@@ -54,11 +54,15 @@ namespace RegulatedSpace.SlowCli
                     break;
                 case "link":
                     ShellLink link = ShellLink.Read(Hex(Json.Str(q, "hex")));
-                    r.Set("link", link == null ? null : new JObj().Set("target", link.Target).Set("arguments", link.Arguments).Set("folder", link.Folder).Set("elevated", link.Elevated));
+                    r.Set("link", link == null ? null : new JObj().Set("target", link.Target).Set("arguments", link.Arguments).Set("folder", link.Folder).Set("elevated", link.Elevated).Set("installer", link.Installer));
+                    break;
+                case "guard":
+                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, Json.Str(q, "publisher"));
+                    r.Set("guard", g == null ? null : g.Id);
                     break;
                 case "task":
                     r.Set("name", DelayTask.NameFor(Json.Str(q, "name"), "0123456789abcdef"));
-                    r.Set("xml", DelayTask.Xml("S-1-5-21-1-2-3-1001", Json.Str(q, "name"), Json.Str(q, "program"), Json.Str(q, "arguments"), Json.Str(q, "folder"), 5));
+                    r.Set("xml", DelayTask.Xml(Json.Bool(q, "shared", false) ? null : "S-1-5-21-1-2-3-1001", Json.Str(q, "name"), Json.Str(q, "program"), Json.Str(q, "arguments"), Json.Str(q, "folder"), 5));
                     break;
                 case "off":
                     r.Set("xml", DelayTask.SwitchedOff(Json.Str(q, "xml")));

@@ -31,10 +31,17 @@ export function warningFor(row: NodeRow): string | null {
   return null
 }
 
-const PHASE = { mft: 'Czytam spis plików', names: 'Układam foldery', walk: 'Przechodzę foldery', write: 'Zapisuję wynik' } as const
+const PHASE: Record<ScanProgress['phase'], string> = {
+  starting: 'Zaczynam skan',
+  waiting: 'Czeka na inny dysk',
+  mft: 'Czytam spis plików',
+  names: 'Układam foldery',
+  walk: 'Przechodzę foldery',
+  write: 'Zapisuję wynik',
+  saving: 'Zapisuję wynik'
+}
 
-/** The main process says „reading” both before the helper starts and while it reads the result: `worked` tells them apart. */
-export const phaseWords = (phase: ScanProgress['phase'], worked: boolean): string => (phase === 'reading' ? (worked ? 'Zapisuję wynik' : 'Zaczynam skan') : PHASE[phase])
+export const phaseWords = (phase: ScanProgress['phase']): string => PHASE[phase]
 
 export function skipWords(skip: ScanSkip): string {
   switch (skip.reason) {

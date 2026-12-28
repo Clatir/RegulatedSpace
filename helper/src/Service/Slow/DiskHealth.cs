@@ -2,8 +2,10 @@
 // switched on or tested in the disk.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -16,20 +18,81 @@ namespace RegulatedSpace
         /// <summary>The question and the head of STORAGE_PROTOCOL_DATA_DESCRIPTOR, then STORAGE_PROTOCOL_SPECIFIC_DATA.</summary>
         const int Head = 8, Specific = 40;
 
-        public static void Fill(JObj r)
+        /// <summary>A disk that wakes up or repeats a failed read can keep a question for minutes, and Windows does not take it back.</summary>
+        const int LimitMs = 10000;
+
+        sealed class Question
         {
+            public readonly int Disk;
+            public readonly Stopwatch Age = Stopwatch.StartNew();
+            public bool Done;
+            /// <summary>null = there is no such disk.</summary>
+            public DiskReport Report;
+            public Question(int disk) { Disk = disk; }
+        }
+
+        static readonly Question[] Asked = new Question[MaxDisks];
+
+        /// <summary>Every disk on a thread of its own. `silent`: in a test build this one says nothing; −1 = none.</summary>
+        public static void Fill(JObj r, int silent)
+        {
+            List<Question> all = new List<Question>();
+            for (int i = 0; i < MaxDisks; i++) all.Add(Put(i, i == silent));
             List<object> rows = new List<object>();
-            for (int i = 0; i < MaxDisks; i++)
-            {
-                using (SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + i, 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            lock (Asked)
+                foreach (Question q in all)
                 {
-                    if (h.IsInvalid) continue;
-                    DiskReport d = Ask(i, h);
-                    rows.Add(new JObj().Set("id", "dysk:" + i).Set("celsius", d.Celsius).Set("health", d.Health).Set("detail", d.Detail)
-                        .Set("key", Key(h)).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)));
+                    for (long left; !q.Done && (left = LimitMs - q.Age.ElapsedMilliseconds) > 0; ) Monitor.Wait(Asked, (int)left);
+                    DiskReport d = q.Done ? q.Report : DiskReport.Unknown("Dysk nie odpowiada.");
+                    if (d != null) rows.Add(new JObj().Set("id", "dysk:" + q.Disk).Set("celsius", d.Celsius).Set("health", d.Health).Set("detail", d.Detail)
+                        .Set("key", d.Key).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)));
                 }
-            }
             r.Set("rows", rows);
+        }
+
+        /// <summary>One question at a time for each disk: while the last one waits, a new one would only wait beside it.</summary>
+        static Question Put(int disk, bool silent)
+        {
+            Question q;
+            lock (Asked)
+            {
+                q = Asked[disk];
+                if (q != null && !q.Done) return q;
+                Asked[disk] = q = new Question(disk);
+            }
+            Thread t = new Thread(delegate()
+            {
+                DiskReport d;
+#if RS_TEST
+                if (silent) Thread.Sleep(LimitMs + 5000);
+#endif
+                try { d = Ask(disk); }
+                catch (Exception e)
+                {
+                    Log.Error("dysk " + disk + ": " + e);
+                    d = DiskReport.Unknown("Nie udało się zapytać dysku o jego stan.");
+                }
+                lock (Asked)
+                {
+                    q.Report = d;
+                    q.Done = true;
+                    Monitor.PulseAll(Asked);
+                }
+            }, 256 * 1024);
+            t.IsBackground = true;
+            t.Start();
+            return q;
+        }
+
+        static DiskReport Ask(int disk)
+        {
+            using (SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + disk, 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (h.IsInvalid) return null;
+                DiskReport d = Ask(disk, h);
+                d.Key = Key(h);
+                return d;
+            }
         }
 
         static DiskReport Ask(int number, SafeFileHandle looked)

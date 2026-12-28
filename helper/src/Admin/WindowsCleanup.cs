@@ -33,16 +33,23 @@ namespace RegulatedSpace
                     letters.Add(b.Letter);
                 }
             }
-            else if (t.Kind == CleanTickets.OldWindows) letters = WithOldWindows();
+            else if (t.Kind == CleanTickets.OldWindows)
+            {
+                string letter = Json.Str(t.Body, "letter");
+                int why = CleanTickets.CheckOldWindows(letter, Json.Long(t.Body, "seenAt", 0));
+                if (why != ExitCode.Ok) return why;
+                letters.Add(letter);
+            }
             else letters.Add(Places.SystemDrive.Substring(0, 1));
             long before = Free(letters);
-            int code;
+            int code, most = CleanTickets.WaitSeconds(t.Body);
             if (t.Kind == CleanTickets.Bin) code = EmptyBins(bins, sid);
-            else if (t.Kind == CleanTickets.OldWindows) code = letters.Count == 0 ? ExitCode.NothingToClean : RemoveOldWindows();
-            else code = CleanComponents();
+            else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0], most);
+            else code = CleanComponents(most);
             long after = Free(letters);
             // Something else may have been writing meanwhile: less space than before says nothing about the cleaning.
-            if (before >= 0 && after >= before) CleanTickets.SaveFreed(t.Id, after - before);
+            // And while Windows is still at it, the number is not yet the one that was won.
+            if (code != ExitCode.StillWorking && before >= 0 && after >= before) CleanTickets.SaveFreed(t.Id, after - before);
             Log.Info(t.Kind + ": kod " + code + ", wolne przed " + before + ", po " + after);
             return code;
 #endif
@@ -61,9 +68,10 @@ namespace RegulatedSpace
             return sum;
         }
 
-        static int CleanComponents()
+        static int CleanComponents(int most)
         {
-            int code = Programs.CleanComponents();
+            int code = Programs.CleanComponents(most);
+            if (code == Programs.StillWorking) return ExitCode.StillWorking;
             if (code == 0 || code == RestartNeeded) return ExitCode.Ok;
             Log.Error("dism: " + code);
             return ExitCode.ToolFailed;
@@ -86,38 +94,39 @@ namespace RegulatedSpace
         const string Handler = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VolumeCaches\\Previous Installations";
         /// <summary>The number of our own selection in Disk Cleanup; nobody picks it by hand (it goes up to 9999).</summary>
         const int Selection = 7413;
+        const string Value = "StateFlags7413";
 
-        static List<string> WithOldWindows()
+        /// <summary>Our value, left by a run that was cut off, would add its kind of files to this one. false = it could not be removed.</summary>
+        static bool DropSelection(RegistryKey root)
         {
-            List<string> letters = new List<string>();
-            foreach (DriveInfo d in DriveInfo.GetDrives())
-                if (d.DriveType == DriveType.Fixed && Directory.Exists(d.Name + "Windows.old")) letters.Add(d.Name.Substring(0, 1).ToUpperInvariant());
-            return letters;
+            using (RegistryKey all = root.OpenSubKey(Path.GetDirectoryName(Handler)))
+                foreach (string name in all.GetSubKeyNames())
+                {
+                    using (RegistryKey k = all.OpenSubKey(name)) if (k == null || k.GetValue(Value) == null) continue;
+                    try { using (RegistryKey k = all.OpenSubKey(name, true)) k.DeleteValue(Value, false); }
+                    catch (System.Security.SecurityException e) { Log.Error(name + ": " + e.Message); return false; }
+                    catch (UnauthorizedAccessException e) { Log.Error(name + ": " + e.Message); return false; }
+                    catch (IOException e) { Log.Error(name + ": " + e.Message); return false; }
+                }
+            return true;
         }
 
-        static int RemoveOldWindows()
+        static int RemoveOldWindows(string letter, int most)
         {
-            string value = "StateFlags" + Selection;
             using (RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey k = root.OpenSubKey(Handler, true))
             {
-                using (RegistryKey all = root.OpenSubKey(Path.GetDirectoryName(Handler)))
-                {
-                    if (all == null || !File.Exists(Places.System32 + "\\cleanmgr.exe")) return ExitCode.NoTool;
-                    // The selection has to hold this one kind of files and nothing else.
-                    foreach (string name in all.GetSubKeyNames())
-                        using (RegistryKey k = all.OpenSubKey(name)) if (k != null && k.GetValue(value) != null) return ExitCode.ToolFailed;
-                }
-                using (RegistryKey k = root.OpenSubKey(Handler, true))
-                {
-                    if (k == null) return ExitCode.NoTool;
-                    k.SetValue(value, 2, RegistryValueKind.DWord);
-                    int code;
-                    try { code = Programs.DiskCleanup(Selection); }
-                    finally { k.DeleteValue(value, false); }
-                    if (code != 0) Log.Warn("cleanmgr: " + code);
-                }
+                if (k == null || !File.Exists(Places.System32 + "\\cleanmgr.exe")) return ExitCode.NoTool;
+                if (Programs.DiskCleanupOpen()) return ExitCode.ToolBusy;
+                if (!DropSelection(root)) return ExitCode.SelectionLeft;
+                k.SetValue(Value, 2, RegistryValueKind.DWord);
+                int code;
+                try { code = Programs.DiskCleanup(Selection, most, delegate() { return !CleanTickets.HasOldWindows(letter); }); }
+                finally { k.DeleteValue(Value, false); }
+                if (code == Programs.StillWorking) return ExitCode.StillWorking;
+                if (code != 0) Log.Warn("cleanmgr: " + code);
             }
-            return WithOldWindows().Count == 0 ? ExitCode.Ok : ExitCode.NotAll;
+            return CleanTickets.HasOldWindows(letter) ? ExitCode.NotAll : ExitCode.Ok;
         }
 #endif
     }

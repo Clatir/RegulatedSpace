@@ -44,8 +44,14 @@ describe('window.rs.helper', () => {
     expect((await h.status()).helper?.state).toBe('missing')
     expect(await h.install()).toEqual({ ok: true, value: undefined })
     expect(seen.at(-1)?.helper?.state).toBe('ready')
-    expect(await h.remove()).toEqual({ ok: true, value: { activeChanges: 1 } })
+    expect(await h.remove()).toEqual({ ok: true, value: { activeChanges: 1, left: [] } })
     expect(seen.at(-1)?.helper?.state).toBe('missing')
+  })
+
+  it('niepoliczone zmiany i odłożony folder po usunięciu są osobną odpowiedzią', async () => {
+    const folder = 'C:\\ProgramData\\RegulatedSpace.obcy-1a2b3c4d'
+    const r = await start({ RS_FAKE_KEPT: 'unknown', RS_FAKE_LEFT: folder }).remove()
+    expect(r).toEqual({ ok: true, value: { activeChanges: null, left: [folder] } })
   })
 
   it('odrzucone okno zgody to odmowa z kodem „zgoda”', async () => {

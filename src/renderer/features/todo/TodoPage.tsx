@@ -82,7 +82,7 @@ export function TodoPage() {
   const lost = useDisk((s) => s.scansError)
   const silent = useDisk((s) => s.silent)
   const rev = useDisk((s) => s.rev)
-  const scanning = useDisk((s) => s.progress !== null)
+  const scanning = useDisk((s) => s.progress.length > 0)
   const agent = useApp((s) => s.helper?.agent)
   const problem = useApp((s) => s.settings?.problem)
 

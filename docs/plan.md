@@ -10,8 +10,10 @@ Etapy i warunki „gotowe, gdy” ze specyfikacji (rozdz. 11). Stan bieżący: `
 | **0.2.0 Co zamula** | **E3 Spis i pomiar** | Autostart zgodny z Menedżerem zadań, pomiar startu i obciążenia zapisuje „przed” |
 | | **E4 Zmiany i nagrywanie** | Każda zmiana ma „Cofnij” do dokładnie poprzedniego stanu; nagranie sztucznego przycięcia wskazuje właściwy proces |
 | **0.3.0 Programy** | **E5 Kwarantanna** | Plik wraca z uprawnieniami, datami i strumieniami; przerwanie w dowolnym momencie nie gubi pliku; `rs-admin` odmawia na zwykłym koncie; świeży subagent nie znalazł sposobu na usunięcie czegoś niedozwolonego |
-| | **E6 Nieużywane programy** | Przy każdej dacie źródło, bez śladów „nie wiadomo”; pozostałe foldery do kwarantanny; „Usuń” ze skanu |
+| | **E6 Nieużywane programy** | Przy każdej dacie źródło, bez śladów „nie wiadomo”; pozostałe foldery do kwarantanny; „Usuń” ze skanu; „Odinstaluj” ze struktury dysku (D46); „Małe pliki” z programem, z którego pochodzą |
 | **0.4.0 Czyszczenie** | **E7 Kategorie** | Każda kategoria ma źródło i test na sztucznych plikach; nic z D37; otwarty program pominięty |
+| **0.5.0 Diagnoza** (D47) | **E10** | Kto opóźnił start, zamykanie i wybudzenie; awarie i zawieszenia z 30 dni; zdrowie dysku w czasie; typowe hamulce (monitor, pamięć, dysk talerzowy, tryb zasilania); nowe w autostarcie; bateria. Sam odczyt; brak danych = „nie wiadomo” |
+| **0.6.0 Szukanie i duplikaty** (D47) | **E11** | Szukanie po nazwie, rodzaju, rozmiarze i dacie; duplikaty po treści, jeden plik zawsze zostaje; wszystkie dyski razem; rozszerzenia w „Rodzajach”; gry dawno niegrane; „Trzyma Windows”; zajętość w czasie; zapis listy do CSV |
 | **1.0.0 Całość** | **E8 Stare pliki i chmura** | Duże i stare pliki, „co urosło”, przenoszenie, tylko w chmurze |
 | | **E9 Przegląd końcowy** | Świeży subagent szukał powodu, żeby nie ufać liczbom i usuwaniu; potwierdzone znaleziska naprawione |
 

@@ -11,10 +11,13 @@
 //   RS_FAKE_IN_USE=<text>     a path with this text is open in another program: q.put refuses it
 //   RS_FAKE_SHARED=<text>     a path with this text has files with other names elsewhere
 //   RS_FAKE_TAKEN=<text>      the old name of a path with this text is taken: it comes back under another one
+//   RS_FAKE_ADMIN=<text>      where a path with this text lies, only an administrator may write: to take it (q.put) and to put it
+//                             back (q.restore) Windows has to be asked (q.allow, q.allowBack)
 //   RS_FAKE_BIN_FAIL=1        the quarantine cannot be read
 //   RS_FAKE_UNINSTALL_MS      how long an uninstaller takes (default 200)
 //   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
 //   RS_FAKE_CONSENT=deny      the consent window is refused
+//   RS_FAKE_CONSENT=part      the removal starts and stops half-way: some of it is gone, the rest lies in the quarantine
 import { randomBytes } from 'node:crypto'
 
 const DAY = 24 * 60 * 60_000
@@ -44,12 +47,12 @@ function computer(now) {
   const entries = [
     program('win:EdytorGrafiki', 'Edytor Grafiki 4.2', { publisher: 'Studio Przykład', version: '4.2.0', installedAt: ago(800), folder: 'C:\\Program Files\\Edytor Grafiki', executables: ['C:\\Program Files\\Edytor Grafiki\\grafika.exe'] }),
     program('win:PakietBiurowy', 'Pakiet Biurowy', { publisher: 'Biuro Testowe', version: '12.1', installedAt: ago(700), folder: 'C:\\Program Files\\Pakiet Biurowy', executables: ['C:\\Program Files\\Pakiet Biurowy\\edytor.exe'] }),
-    program('win:StaryOdtwarzacz', 'Stary Odtwarzacz', { publisher: 'Dawna Firma', version: '1.3', installedAt: ago(1500), folder: 'C:\\Program Files (x86)\\Stary Odtwarzacz', executables: ['C:\\Program Files (x86)\\Stary Odtwarzacz\\odtwarzacz.exe'] }),
+    program('win:StaryOdtwarzacz', 'Stary Odtwarzacz', { publisher: 'Dawna Firma', version: '1.3', installedAt: ago(1500), folder: 'C:\\Program Files (x86)\\Stary Odtwarzacz', quiet: true, executables: ['C:\\Program Files (x86)\\Stary Odtwarzacz\\odtwarzacz.exe'] }),
     program('steam:100', 'Gwiezdny Szlak', { source: 'steam', installedAt: ago(500), folder: 'C:\\XboxGames\\Gwiezdny Szlak', executables: ['C:\\XboxGames\\Gwiezdny Szlak\\GwiezdnySzlak.exe'] }),
     program('win:Kreslarz', 'Kreślarz – rysunek techniczny dla studentów, wydanie rozszerzone z biblioteką części', { publisher: 'Uczelniane Narzędzia i Spółka', version: '2024.1', installedAt: ago(600), claimedBytes: gb(2.1), executables: ['C:\\Kreslarz\\kreslarz.exe'] }),
     program('win:Sterownik', 'Sterownik drukarki testowej', { publisher: 'Drukarki Testowe', installedAt: ago(900), essential: 'sterownik' }),
     program('win:Nowy', 'Nowy Notatnik', { publisher: 'Studio Przykład', installedAt: ago(20), executables: ['C:\\Notatnik\\notatnik.exe'] }),
-    program('store:Microsoft.BingNews_8wekyb3d8bbwe', 'Wiadomości', { publisher: 'Microsoft', source: 'store', installedAt: ago(400), executables: [] }),
+    program('store:Microsoft.BingNews_8wekyb3d8bbwe', 'Wiadomości', { publisher: 'Microsoft', source: 'store', installedAt: ago(400), executables: [], quiet: true }),
     program('win:BezDeinstalatora', 'Przenośne Narzędzie', { installedAt: null, canUninstall: false })
   ]
   const traces = {
@@ -108,11 +111,49 @@ export function createProgramsData(env) {
 
   const slowly = (reply) => (env.RS_FAKE_BIN_MS ? { delay: Number(env.RS_FAKE_BIN_MS), reply } : reply())
 
-  function put(call) {
+  const theirs = (path) => has(path, env.RS_FAKE_ADMIN)
+  const sum = (items, key) => items.reduce((a, i) => a + i[key], 0)
+
+  /** A question to Windows; `work` = what the ticket is good for once somebody has said yes. */
+  function ask(kind, summary, work, extra) {
+    const ticketId = randomBytes(8).toString('hex')
+    tickets.set(ticketId, { kind, summary, work })
+    return ok({ ticketId, summary, ...extra })
+  }
+
+  /** The order of a consent that was given; it is good once. */
+  function agreed(kind, ticketId) {
+    const t = tickets.get(ticketId)
+    if (t?.kind !== kind || !t.given) return null
+    tickets.delete(ticketId)
+    return t.work
+  }
+
+  const stale = () => no('brak', 'Przygotowana operacja jest już nieaktualna. Zacznij jeszcze raz.')
+
+  function allow(call) {
+    const files = sum(call.items, 'files')
+    return ask('take', `Przeniesienie do kwarantanny rzeczy należących do administratora: ${files} plików: ${call.items[0].path}`, call, { files, bytes: sum(call.items, 'bytes') })
+  }
+
+  /** One consent names every folder it puts something into, so it may cover only the first of them: `ids` = which. */
+  function allowBack(call) {
+    const folder = (id) => bin.get(id).path.replace(/\\[^\\]*$/, '')
+    const missing = call.ids.find((id) => !bin.has(id))
+    if (missing) return no('brak', 'Tej pozycji nie ma już w kwarantannie.')
+    const other = call.ids.findIndex((id) => folder(id) !== folder(call.ids[0]))
+    const ids = other < 0 ? call.ids : call.ids.slice(0, other)
+    const items = ids.map((id) => bin.get(id))
+    const files = sum(items, 'files')
+    return ask('back', `Przywrócenie z kwarantanny: ${files} plików: ${ids.length > 1 ? folder(ids[0]) : items[0].path}`, { ids }, { ids, files, bytes: sum(items, 'bytes') })
+  }
+
+  function put(call, consent = false) {
     version++
     const results = call.items.map((i) => {
       if ((call.keep ?? []).some((k) => i.path === k || i.path.startsWith(`${k}\\`))) return { path: i.path, code: 'odmowa', error: 'Oznaczone „nie ruszać”.' }
       if (has(i.path, env.RS_FAKE_IN_USE)) return { path: i.path, code: 'uzywane', error: 'Plik jest otwarty w innym programie.', detail: 'Odtwarzacz' }
+      if (theirs(i.path) && !consent) return { path: i.path, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
       const id = `q-${randomBytes(6).toString('hex')}`
       keepIn(id, { path: i.path, dir: !/\.[A-Za-z0-9]{1,5}$/.test(i.path), bytes: i.bytes, files: i.files, movedAt: Date.now(), reason: call.reason })
       note('przeniesienie', 'Przeniesiono do kwarantanny.', { path: i.path, files: i.files, bytes: i.bytes, undo: { kind: 'kwarantanna', id } })
@@ -122,11 +163,12 @@ export function createProgramsData(env) {
     return ok({ results })
   }
 
-  function restore(call) {
+  function restore(call, consent = false) {
     version++
     const results = call.ids.map((id) => {
       const item = bin.get(id)
       if (!item) return { id, code: 'brak', error: 'Tej pozycji nie ma już w kwarantannie.' }
+      if (theirs(item.path) && !consent) return { id, code: 'uprawnienia', error: 'W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.' }
       bin.delete(id)
       const path = has(item.path, env.RS_FAKE_TAKEN) ? item.path.replace(/(\.[^.\\]*)?$/, ' (przywrócone)$1') : item.path
       note('przywrocenie', 'Przywrócono z kwarantanny.', { path, files: item.files, bytes: item.bytes })
@@ -138,12 +180,8 @@ export function createProgramsData(env) {
   function ticket(call) {
     const items = call.ids.map((id) => bin.get(id))
     if (items.some((i) => !i)) return no('brak', 'Części pozycji nie ma już w kwarantannie.')
-    const ticketId = randomBytes(8).toString('hex')
-    const files = items.reduce((a, i) => a + i.files, 0)
-    const bytes = items.reduce((a, i) => a + i.bytes, 0)
-    const summary = `Usunięcie na stałe: ${files} plików`
-    tickets.set(ticketId, { ids: call.ids, summary })
-    return ok({ ticketId, files, bytes, paths: items.slice(0, 200).map((i) => i.path), morePaths: Math.max(0, items.length - 200), summary })
+    const files = sum(items, 'files')
+    return ask('purge', `Usunięcie na stałe: ${files} plików`, call, { files, bytes: sum(items, 'bytes'), paths: items.slice(0, 200).map((i) => i.path), morePaths: Math.max(0, items.length - 200) })
   }
 
   /** Null for a ticket that is not of the quarantine: „Co zamula” has tickets of its own. */
@@ -151,12 +189,20 @@ export function createProgramsData(env) {
     const t = tickets.get(m.ticketId)
     if (!t) return null
     if (t.summary !== m.summary) return no('bilet', 'Bilet jest nieważny.')
+    if (env.RS_FAKE_CONSENT === 'deny') {
+      tickets.delete(m.ticketId)
+      return no('zgoda', `Nie wyrażono zgody w oknie Windowsa, więc nic ${t.kind === 'purge' ? 'nie zostało usunięte' : 'się nie zmieniło'}.`)
+    }
+    if (t.kind !== 'purge') {
+      t.given = true
+      return ok()
+    }
     tickets.delete(m.ticketId)
-    if (env.RS_FAKE_CONSENT === 'deny') return no('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic nie zostało usunięte.')
+    const { ids } = t.work
     version++
     // Half of the work: a file held by another program stays.
     const all = env.RS_FAKE_CONSENT !== 'part'
-    for (const id of all ? t.ids : t.ids.slice(0, 1)) {
+    for (const id of all ? ids : ids.slice(0, 1)) {
       const item = bin.get(id)
       bin.delete(id)
       note('usuniecie', 'Usunięto trwale.', { path: item.path, files: item.files, bytes: item.bytes })
@@ -205,11 +251,21 @@ export function createProgramsData(env) {
       case 'usage.system':
         return ok({ traces: pc.traces.system, coverage: pc.coverage, gaps: [] })
       case 'q.put':
-        return slowly(() => put(call))
+        return slowly(() => {
+          const order = call.ticketId ? agreed('take', call.ticketId) : call
+          return order ? put(order, !!call.ticketId) : stale()
+        })
+      case 'q.allow':
+        return allow(call)
       case 'q.list':
         return env.RS_FAKE_BIN_FAIL === '1' ? no('blad', 'Folderu kwarantanny na dysku D: nie da się odczytać.') : ok({ items: [...bin.values()].slice(call.offset, call.offset + 20), total: bin.size, version, gaps: env.RS_FAKE_BIN_GAPS ? [env.RS_FAKE_BIN_GAPS] : [] })
       case 'q.restore':
-        return slowly(() => restore(call))
+        return slowly(() => {
+          const order = call.ticketId ? agreed('back', call.ticketId) : call
+          return order ? restore(order, !!call.ticketId) : stale()
+        })
+      case 'q.allowBack':
+        return allowBack(call)
       case 'q.ticket':
         return ticket(call)
       case 'journal.list':

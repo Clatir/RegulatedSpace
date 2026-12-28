@@ -24,6 +24,7 @@
     <Compile Include="../../src/Service/Slow/DiskReport.cs" />
     <Compile Include="../../src/Service/Slow/ShellLink.cs" />
     <Compile Include="../../src/Service/Slow/StartupInfoFile.cs" />
+    <Compile Include="../../src/Common/Guarded.cs" />
     <Compile Include="../../src/Common/Json.cs" />
   </ItemGroup>
 </Project>

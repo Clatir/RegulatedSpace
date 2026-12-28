@@ -59,10 +59,10 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>`\\.\PhysicalDrive0` of every disk the letter lies on; empty = not known.</summary>
-        public static List<string> Disks(string letter)
+        /// <summary>The numbers of the drives a volume lies on; none = Windows does not say.</summary>
+        public static List<int> Drives(string letter)
         {
-            List<string> disks = new List<string>();
+            List<int> disks = new List<int>();
             using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
             {
                 byte[] b = new byte[4096];
@@ -70,7 +70,7 @@ namespace RegulatedSpace
                 if (h.IsInvalid || !Native.DeviceIoControl(h, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, null, 0, b, b.Length, out got, IntPtr.Zero)) return disks;
                 int n = BitConverter.ToInt32(b, 0);
                 for (int i = 0; i < n && 8 + 24 * i + 4 <= got; i++)
-                    disks.Add("\\\\.\\PhysicalDrive" + BitConverter.ToInt32(b, 8 + 24 * i).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    disks.Add(BitConverter.ToInt32(b, 8 + 24 * i));
             }
             return disks;
         }
@@ -78,7 +78,8 @@ namespace RegulatedSpace
         /// <summary>The disk can be unplugged: USB, FireWire, a memory card. Unknown = no, because Windows already called it fixed.</summary>
         public static bool Pluggable(string letter)
         {
-            List<string> devices = Disks(letter);
+            List<string> devices = new List<string>();
+            foreach (int n in Drives(letter)) devices.Add("\\\\.\\PhysicalDrive" + n.ToString(System.Globalization.CultureInfo.InvariantCulture));
             devices.Add("\\\\.\\" + letter + ":");
             foreach (string d in devices)
             {

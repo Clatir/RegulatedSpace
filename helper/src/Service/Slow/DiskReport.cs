@@ -14,6 +14,8 @@ namespace RegulatedSpace
         public string Health;
         public int? Celsius;
         public string Detail;
+        /// <summary>The same disk on another day; null = it gave no serial number.</summary>
+        public string Key;
         /// <summary>The disk's own counters, for a comparison with an earlier day; null = this disk has none like it.</summary>
         public long? Used, Spare, Errors, Written, Moved, Waiting, Lost;
 

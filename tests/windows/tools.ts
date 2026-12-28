@@ -185,7 +185,10 @@ export class Agent extends Talk {
     createInterface({ input: child.stdout! }).on('line', (l) => this.take(l))
   }
   static open(build: string): Agent {
-    return new Agent(spawn(exe(build, 'rs-agent'), [], { stdio: ['pipe', 'pipe', 'inherit'] }))
+    return Agent.at(exe(build, 'rs-agent'))
+  }
+  static at(file: string): Agent {
+    return new Agent(spawn(file, [], { stdio: ['pipe', 'pipe', 'inherit'] }))
   }
   service(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
     return this.ask('svc', { call: { ...args, cmd } })

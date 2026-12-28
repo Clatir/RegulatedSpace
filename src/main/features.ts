@@ -12,7 +12,7 @@ import { createBin } from './quarantine'
 import { createClean } from './clean'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
-import { createHistory } from './programs/history'
+import { createHistory, createRemoved } from './programs/history'
 import { createScan } from './scan/feature'
 import { createSlow } from './slow'
 import { registerUpdates } from './update'
@@ -76,16 +76,23 @@ export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => AwayPlace[] = () => []
-  const { engine, ...scan } = createScan(deps, helper.link, () => moved())
+  const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
+  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
   const awake = createAwake(powerSaveBlocker)
-  const { moved: content, putFor, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), awake, log: deps.log })
+  const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
+  const gone = async (paths: string[]): Promise<void> => {
+    for (const path of paths) await removed.add(path, Date.now())
+    await engine.bin([...moved(), ...removed.list()])
+  }
   const programs = createPrograms({
     link: helper.link,
     engine,
+    removed: (path) => gone([path]),
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),
+    profile: process.env.USERPROFILE ?? null,
     now: Date.now,
     log: deps.log
   })
@@ -94,7 +101,9 @@ export function createFeatures(deps: FeatureDeps): Features {
   const clean = createClean({
     link: helper.link,
     engine,
-    put: putFor,
+    put: bin.putMeasured,
+    onStop,
+    removed: gone,
     places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
     now: Date.now,
     awake,

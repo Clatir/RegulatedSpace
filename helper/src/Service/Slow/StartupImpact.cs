@@ -10,11 +10,11 @@ namespace RegulatedSpace
     {
         const long MaxFile = 16 * 1024 * 1024;
 
-        public static void Fill(Client c, Dictionary<string, object> args, JObj r)
+        public static void Fill(string sid, JObj r)
         {
             List<object> rows = new List<object>(), gaps = new List<object>();
             r.Set("rows", rows).Set("gaps", gaps);
-            string sid = Changes.SidOf(c), folder = Places.System32 + "\\wdi\\LogFiles\\StartupInfo";
+            string folder = Places.System32 + "\\wdi\\LogFiles\\StartupInfo";
             FileInfo newest = null;
             if (Directory.Exists(folder))
                 foreach (FileInfo f in new DirectoryInfo(folder).GetFiles(sid + "_StartupInfo*.xml"))

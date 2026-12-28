@@ -1,0 +1,204 @@
+/** One opened scan and everything the window asks about it. Every number on the screen comes from here (RS-3). */
+import type { CloudPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import { F } from '@shared/scanFormat'
+import { balanceOf, specialRows } from './balance'
+import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
+import { layoutMap } from './map'
+import { buildNotes } from './places'
+import { isDir, nameOf, openScan, pathOf, type Scan } from './scan'
+import { largestOf } from './top'
+import { buildTree, childrenOf, findPath, type Tree } from './tree'
+
+/** How far down the list of the largest files goes. */
+export const LARGEST_LIMIT = 5000
+const TOP_PER_KIND = 6
+
+const names = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' })
+
+export class ScanView {
+  readonly s: Scan
+  readonly t: Tree
+  readonly kinds: Kinds
+  private readonly notes: Map<number, string>
+  private keepRoots = new Set<number>()
+  private sorted: { key: string; ids: Uint32Array } | null = null
+  private largestIds = new Map<string, number[]>()
+
+  constructor(
+    readonly id: string,
+    bytes: Uint8Array
+  ) {
+    this.s = openScan(bytes)
+    this.t = buildTree(this.s)
+    this.kinds = buildKinds(this.s, this.t)
+    this.notes = buildNotes(this.s, this.t)
+  }
+
+  /** „Nie ruszać”: full paths from the settings; those of other disks or gone from this one are left out. */
+  setKeep(paths: readonly string[]): void {
+    this.keepRoots = new Set(paths.map((p) => findPath(this.s, this.t, p)).filter((i) => i >= 0))
+  }
+
+  private kept(i: number): boolean {
+    if (this.keepRoots.size === 0) return false
+    for (let k = i; k >= 0; k = this.s.parent[k]!) if (this.keepRoots.has(k)) return true
+    return false
+  }
+
+  has(i: number): boolean {
+    return Number.isInteger(i) && i >= 0 && i < this.s.n
+  }
+
+  row(i: number): NodeRow {
+    const { s, t } = this
+    const main = s.primary[i]!
+    return {
+      id: i,
+      name: i === 0 ? s.header.volume.path : nameOf(s, i),
+      path: pathOf(s, i),
+      dir: isDir(s, i),
+      alloc: t.alloc[i]!,
+      size: s.flags[i]! & F.LINK ? s.size[main]! : t.size[i]!,
+      files: t.files[i]!,
+      mtime: s.mtime[i]! * 1000,
+      atime: s.atime[i]! * 1000,
+      flags: s.flags[i]!,
+      kind: KINDS[this.kinds.kind[i]!]!,
+      otherNames: main < 0 ? 0 : this.namesOf(main).length - 1,
+      note: this.notes.get(i) ?? null,
+      keep: this.kept(i)
+    }
+  }
+
+  private linked: Map<number, number[]> | null = null
+  private namesOf(main: number): number[] {
+    if (!this.linked) {
+      this.linked = new Map()
+      const { primary, n } = this.s
+      for (let i = 0; i < n; i++) {
+        const m = primary[i]!
+        if (m < 0) continue
+        const list = this.linked.get(m)
+        if (list) list.push(i)
+        else this.linked.set(m, [i])
+      }
+    }
+    return this.linked.get(main) ?? [main]
+  }
+
+  otherNames(i: number): string[] {
+    const main = this.s.primary[i]!
+    return main < 0 ? [] : this.namesOf(main).filter((k) => k !== i).map((k) => pathOf(this.s, k))
+  }
+
+  summary(): ScanSummary {
+    const { header } = this.s
+    return {
+      id: this.id,
+      volume: header.volume,
+      startedAt: header.startedAt,
+      finishedAt: header.finishedAt,
+      files: this.t.files[0]!,
+      folders: this.t.folders[0]!,
+      balance: balanceOf(header, this.t.alloc[0]!)
+    }
+  }
+
+  overview(): ScanOverview {
+    return { ...this.summary(), special: specialRows(this.s, this.t), skipped: this.s.header.skipped, lastAccessOn: this.s.header.lastAccessOn }
+  }
+
+  children(node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Page<NodeRow> {
+    const key = `${node} ${o.sort} ${o.desc}`
+    if (this.sorted?.key !== key) this.sorted = { key, ids: this.sort(childrenOf(this.t, node).slice(), o.sort, o.desc) }
+    const { ids } = this.sorted
+    return { rows: Array.from(ids.subarray(o.offset, o.offset + o.limit), (i) => this.row(i)), total: ids.length }
+  }
+
+  private sort(ids: Uint32Array, by: SortKey, desc: boolean): Uint32Array {
+    const { s, t } = this
+    const sign = desc ? -1 : 1
+    if (by === 'name') {
+      const text = new Map<number, string>()
+      for (const i of ids) text.set(i, nameOf(s, i))
+      return ids.sort((a, b) => sign * names.compare(text.get(a)!, text.get(b)!) || a - b)
+    }
+    const value = by === 'alloc' ? t.alloc : by === 'size' ? t.size : by === 'files' ? t.files : s.mtime
+    return ids.sort((a, b) => sign * (value[a]! - value[b]!) || t.alloc[b]! - t.alloc[a]! || a - b)
+  }
+
+  trail(node: number): NodeRow[] {
+    const out: NodeRow[] = []
+    for (let i = node; i >= 0; i = this.s.parent[i]!) out.push(this.row(i))
+    return out.reverse()
+  }
+
+  map(node: number, w: number, h: number): MapTile[] {
+    const { s, t, kinds } = this
+    const source = { alloc: t.alloc, own: (i: number) => s.alloc[i]!, children: (i: number) => childrenOf(t, i), dir: (i: number) => isDir(s, i) }
+    return layoutMap(source, node, { x: 0, y: 0, w, h }).map(({ id, ...p }) =>
+      id < 0
+        ? { id, name: '', path: '', dir: false, kind: 'inne' as const, ...p }
+        : { id, name: nameOf(s, id), path: pathOf(s, id), dir: isDir(s, id), kind: KINDS[kinds.kind[id]!]!, ...p }
+    )
+  }
+
+  largest(o: { kind?: KindId; offset: number; limit: number }): Page<NodeRow> {
+    const key = o.kind ?? ''
+    let ids = this.largestIds.get(key)
+    if (!ids) {
+      const { flags, alloc } = this.s
+      const k = o.kind ? KINDS.indexOf(o.kind) : -1
+      ids = largestOf(alloc, (i) => (flags[i]! & (F.DIR | F.LINK)) === 0 && alloc[i]! > 0 && (k < 0 || this.kinds.kind[i] === k), LARGEST_LIMIT)
+      this.largestIds.set(key, ids)
+    }
+    return { rows: ids.slice(o.offset, o.offset + o.limit).map((i) => this.row(i)), total: ids.length }
+  }
+
+  /** The rows add up to the files of the whole disk: every node counts to exactly one kind. */
+  kindRows(): KindRow[] {
+    const { s, t } = this
+    const { kind, pure } = this.kinds
+    const alloc = new Float64Array(KINDS.length)
+    const files = new Uint32Array(KINDS.length)
+    for (let i = 0; i < s.n; i++) {
+      alloc[kind[i]!]! += s.alloc[i]!
+      if (!(s.flags[i]! & (F.DIR | F.LINK))) files[kind[i]!]!++
+    }
+    return KINDS.map((id, k) => ({
+      kind: id,
+      name: KIND_NAME[id],
+      alloc: alloc[k]!,
+      files: files[k]!,
+      // Whole folders of one kind, or single files where the folder around them is mixed.
+      top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND).map((i) => this.row(i))
+    }))
+      .filter((r) => r.alloc > 0 || r.files > 0)
+      .sort((a, b) => b.alloc - a.alloc)
+  }
+
+  /** The folders of a cloud drive: what lies on the disk and what only in the cloud (D12). */
+  cloud(): CloudPlace[] {
+    const { s, t } = this
+    const place = new Map<number, CloudPlace>()
+    const root = new Int32Array(s.n).fill(-1)
+    for (let k = 1; k < s.n; k++) {
+      const i = t.order[k]!
+      const up = root[s.parent[i]!]!
+      if (up < 0) {
+        if ((s.flags[i]! & (F.CLOUD | F.DIR)) !== (F.CLOUD | F.DIR)) continue
+        root[i] = i
+        place.set(i, { id: i, path: pathOf(s, i), onDisk: t.alloc[i]!, onlyInCloud: 0, filesOnDisk: 0, filesInCloud: 0 })
+        continue
+      }
+      root[i] = up
+      if (s.flags[i]! & (F.DIR | F.LINK)) continue
+      const p = place.get(up)!
+      if (s.flags[i]! & F.RECALL) {
+        p.filesInCloud++
+        p.onlyInCloud += Math.max(0, s.size[i]! - s.alloc[i]!)
+      } else p.filesOnDisk++
+    }
+    return [...place.values()].sort((a, b) => b.onDisk + b.onlyInCloud - (a.onDisk + a.onlyInCloud))
+  }
+}

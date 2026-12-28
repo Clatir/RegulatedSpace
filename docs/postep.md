@@ -10,7 +10,6 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Pliki | Zakres T | Stan |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 28.12, 17:25 | – | – |
 | W1 Okno, wygląd, ustawienia, atrapa pomocnika | Sonnet high | `claude/w-okno` | `src/main` (bez `update`, `scan`), `src/preload`, `src/renderer`, `tests/e2e`, `tests/web` | T100–T129 | trwa |
 | W2 Pomocnik: usługa, agent, instalacja, odmowy | Opus xhigh | `claude/w-pomocnik` | `helper/src` (bez `Ntfs`), `scripts/build-helper.mjs`, `tests/windows`, `src/main/helper` | T130–T179 | trwa |
 | W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | `.github`, `electron-builder.cjs`, `resources`, `src/main/update`, `tests/update` | T180–T209 | trwa |
@@ -20,7 +19,6 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |
 | --- | --- | --- | --- | --- |
-| 1 | 28.12, 17:25 | – | – |
 | Pomocnik jako usługa Windowsa | usługa · zaplanowane zadanie | Usługa: nie dziedziczy zmiennych środowiskowych użytkownika, więc zwykły program nie wstrzyknie do niej kodu (T1, T2) | – | Zmiana `helper/src/Setup` i `Service`; protokół zostaje |
 
 ## Do przejrzenia

@@ -66,6 +66,8 @@ async function main(): Promise<void> {
   Menu.setApplicationMenu(null)
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
+  // Switched off in the window it still fetches dictionaries from the network; the network is for updates only.
+  session.defaultSession.setSpellCheckerEnabled(false)
 
   const settings = new SettingsStore(join(userData, 'settings.json'), log)
   const helperDir = app.isPackaged ? join(process.resourcesPath, 'helper') : join(app.getAppPath(), 'build', 'helper')

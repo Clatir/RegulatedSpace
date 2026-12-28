@@ -45,6 +45,8 @@ test('strona nie ma dostępu do Node i nie da się jej wyprowadzić gdzie indzie
   await page.waitForTimeout(500)
   expect(page.url()).toBe(before)
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+  // Chromium fetches dictionaries by itself, and the network is for updates only.
+  expect(await app.evaluate(({ session }) => session.defaultSession.isSpellCheckerEnabled())).toBe(false)
   // A call with arguments of the wrong shape is refused by the main process.
   await expect(page.evaluate(() => window.rs.settings.set({ keep: 5 } as never))).rejects.toThrow('Nieprawidłowe polecenie.')
   expect(errors).toEqual([])

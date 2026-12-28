@@ -95,6 +95,17 @@ describe('ustawienia', () => {
     expect(store().get().problem).toBeUndefined()
   })
 
+  it('ustawienia nowszej wersji przeżywają powrót do starszej i nie są uszkodzeniem', async () => {
+    const newer = { updates: { enabled: false, channel: 'x' }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: { days: 180, left: { a: 'na studia' } } }
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify(newer))
+    const s = store()
+    expect(s.get()).toEqual({ updates: { enabled: false }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording })
+    await s.set({ updates: { enabled: true }, keep: [] })
+    expect(onDisk()).toEqual({ ...newer, updates: { enabled: true, channel: 'x' }, keep: [] })
+    expect(readdirSync(dir)).toEqual(['settings.json'])
+    expect(logged).toEqual([])
+  })
+
   it('dwa usunięcia z „nie ruszać” naraz nie przywracają się nawzajem, a cofnięcie wraca na swoje miejsce', async () => {
     const s = store()
     await s.set({ keep: ['D:\\A', 'D:\\B', 'D:\\C'] })

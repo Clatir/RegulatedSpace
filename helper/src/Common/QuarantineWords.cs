@@ -72,13 +72,16 @@ namespace RegulatedSpace
         {
             string start = "Przeniesienie do kwarantanny rzeczy należących do administratora: " + Files(files) + ", " + Size(bytes) + ": ";
             string end = paths.Count > 1 ? " i jeszcze " + Grouped(paths.Count - 1) : "";
-            char[] shown = paths[0].ToCharArray();
+            return start + Shown(paths[0], MostText - start.Length - end.Length) + end;
+        }
+
+        /// <summary>A path in a sentence, no longer than `room`. Where it lies and what it is called say the most, so the middle goes.</summary>
+        public static string Shown(string path, int room)
+        {
+            char[] shown = path.ToCharArray();
             for (int i = 0; i < shown.Length; i++) if (!Plain(shown[i])) shown[i] = '?';
-            string path = new string(shown);
-            int room = MostText - start.Length - end.Length;
-            // Where it lies and what it is called say the most, so the middle goes.
-            if (path.Length > room) path = path.Substring(0, room / 2) + "…" + path.Substring(path.Length - (room - room / 2 - 1));
-            return start + path + end;
+            string text = new string(shown);
+            return text.Length <= room ? text : text.Substring(0, room / 2) + "…" + text.Substring(text.Length - (room - room / 2 - 1));
         }
 
         public static string Summary(long files, long bytes)

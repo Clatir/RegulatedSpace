@@ -1377,7 +1377,7 @@ test('czego nie da się odczytać, o tym lista mówi, a zmienione uprawnienia fo
   expect(p.items.map((i) => i.id)).toEqual([whole!.id])
   expect(p.total).toBe(1)
   expect(p.gaps).toHaveLength(2)
-  for (const id of [noText!.id!, opened!.id!]) expect(p.gaps.find((g) => g.includes(id)), id).toMatch(/^Dysk T: .*Nadal leży w kwarantannie/)
+  for (const id of [noText!.id!, opened!.id!]) expect(p.gaps.find((g) => g.includes(id)), id).toMatch(/^Program nie przywróci ani nie usunie rzeczy z „T:.*Nadal tam leży/)
   for (const r of [noText!, opened!]) expect(readFileSync(itemOf(r.id!), 'utf8')).toBe(r.path.slice(dir.length + 1))
   // Put right by hand: over the old text, so that Windows is still its owner.
   writeFileSync(meta, text)

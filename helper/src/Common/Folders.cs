@@ -60,6 +60,12 @@ namespace RegulatedSpace
             if (!Native.SetKernelObjectSecurity(handle, OwnerAndDacl | ProtectedDacl, Descriptor(sddl))) throw new Win32Exception(Marshal.GetLastWin32Error());
         }
 
+        /// <summary>Only the rights: naming an owner, even the one it has, takes a privilege.</summary>
+        public static void SetRights(SafeFileHandle handle, string sddl)
+        {
+            if (!Native.SetKernelObjectSecurity(handle, 4 | ProtectedDacl, Descriptor(sddl))) throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
         public static uint Attributes(SafeFileHandle handle, out uint tag)
         {
             FILE_ATTRIBUTE_TAG_INFO info;
@@ -83,8 +89,14 @@ namespace RegulatedSpace
         {
             RawSecurityDescriptor sd = SecurityOf(handle, OwnerAndDacl);
             if (sd.Owner == null || (sd.Owner.Value != System_ && sd.Owner.Value != Administrators)) return "obcy właściciel";
+            if (sd.DiscretionaryAcl != null && (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0) return "uprawnienia dziedziczone";
+            return Writer(sd);
+        }
+
+        /// <summary>Who besides Windows and administrators may change it, in words; null = nobody.</summary>
+        public static string Writer(RawSecurityDescriptor sd)
+        {
             if (sd.DiscretionaryAcl == null) return "brak listy uprawnień";
-            if ((sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0) return "uprawnienia dziedziczone";
             foreach (GenericAce ace in sd.DiscretionaryAcl)
             {
                 CommonAce a = ace as CommonAce;

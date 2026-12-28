@@ -106,10 +106,10 @@ describe('ustawienia', () => {
   })
 
   it('ustawienia nowszej wersji przeżywają powrót do starszej i nie są uszkodzeniem', async () => {
-    const newer = { updates: { enabled: false, channel: 'x' }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: { days: 180, left: { a: 'na studia' } } }
+    const newer = { updates: { enabled: false, channel: 'x' }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: { ...DEFAULT_SETTINGS.programs, order: 'rozmiar' }, przyszle: { days: 180 } }
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(newer))
     const s = store()
-    expect(s.get()).toEqual({ updates: { enabled: false }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording })
+    expect(s.get()).toEqual({ updates: { enabled: false }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
     await s.set({ updates: { enabled: true }, keep: [] })
     expect(onDisk()).toEqual({ ...newer, updates: { enabled: true, channel: 'x' }, keep: [] })
     expect(readdirSync(dir)).toEqual(['settings.json'])

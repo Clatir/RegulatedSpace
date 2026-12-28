@@ -23,7 +23,7 @@ const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true,
 const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function bin(o: { consent?: () => HelperReply; put?: (path: string) => { code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
+function bin(o: { gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -31,10 +31,15 @@ function bin(o: { consent?: () => HelperReply; put?: (path: string) => { code?: 
   engine.take(S, file)
   const calls: [string, unknown][] = []
   let lying: QuarantineItem[] = []
+  let version = 1
   let n = 0
   const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
     calls.push([cmd, args])
-    if (cmd === 'q.list') return o.list?.() ?? ok({ items: lying })
+    if (cmd === 'q.list') {
+      o.onPage?.(args.offset as number, () => version++)
+      // Three at a time: the real service cuts a page where a message would grow too long.
+      return o.list?.() ?? ok({ items: lying.slice(args.offset as number, (args.offset as number) + 3), total: lying.length, version, gaps: o.gaps ?? [] })
+    }
     if (cmd === 'q.put') {
       const results = (args.items as { path: string; bytes: number; files: number }[]).map((i) => {
         const bad = o.put?.(i.path)
@@ -65,7 +70,7 @@ function bin(o: { consent?: () => HelperReply; put?: (path: string) => { code?: 
   }
   const b = createBin({ link: { service, consent }, engine: later(engine), settings: () => ({ keep: o.keep ?? [], problem: o.problem }), log: () => undefined })
   const node = (path: string): number => engine.places([path])[0]!.node
-  return { b, engine, calls, node, lying: () => lying, names: () => calls.map(([c]) => c) }
+  return { b, engine, calls, node, lie: (items: QuarantineItem[]) => void (lying = items), lying: () => lying, names: () => calls.map(([c]) => c) }
 }
 
 describe('the quarantine', () => {
@@ -118,6 +123,71 @@ describe('the quarantine', () => {
     const t = bin({ put: (p) => (p === 'C:\\d' ? { code: 'uzywane', error: 'Otwarty.' } : null) })
     expect(await t.b.erase(S, [t.node('C:\\d')], { files: 1, bytes: 1 })).toMatchObject({ ok: false, code: 'zmienione' })
     expect(await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })).toMatchObject({ ok: true, value: { removed: { files: 1, bytes: 5 * MB }, refused: [{ path: 'C:\\d', code: 'uzywane' }] } })
+  })
+  const old = (n: number): QuarantineItem[] => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, path: `C:\\stare\\${i}`, dir: false, bytes: 1, files: 1, movedAt: i, expired: false, reason: '' }))
+  it('reads a long list page by page, and again from the start when it changed on the way', async () => {
+    const t = bin({ gaps: ['Dysk D nie jest podłączony.'] })
+    t.lie(old(8))
+    const r = await t.b.list()
+    expect(r.ok && r.value.items.map((i) => i.id)).toEqual(['s7', 's6', 's5', 's4', 's3', 's2', 's1', 's0'])
+    expect(r.ok && r.value.gaps).toEqual(['Dysk D nie jest podłączony.'])
+    expect(t.calls.map(([, a]) => (a as { offset: number }).offset)).toEqual([0, 3, 6])
+    let touched = 0
+    const moving = bin({ onPage: (offset, touch) => offset === 3 && touched++ < 1 && touch() })
+    moving.lie(old(5))
+    const again = await moving.b.list()
+    expect(again.ok && again.value.items).toHaveLength(5)
+    expect(moving.calls.map(([, a]) => (a as { offset: number }).offset)).toEqual([0, 3, 0, 3])
+    const restless = bin({ onPage: (offset, touch) => offset === 3 && touch() })
+    restless.lie(old(5))
+    expect(await restless.b.list()).toMatchObject({ ok: false, error: 'Kwarantanna zmieniała się w trakcie odczytu.' })
+  })
+  it('a service that gives fewer things than it says, or does not say how many, is not believed', async () => {
+    expect(await bin({ list: () => ok({ items: [], total: 4, version: 1, gaps: [] }) }).b.list()).toMatchObject({ ok: false, error: 'Pomocnik pokazał 0 z 4 pozycji kwarantanny.' })
+    expect(await bin({ list: () => ok({ items: old(1), version: 1 }) }).b.list()).toMatchObject({ ok: false })
+  })
+  it('does one thing at a time and says which', async () => {
+    let answer: () => void = () => undefined
+    const t = bin({ consent: () => ok() })
+    await t.b.put(S, [t.node('C:\\d')])
+    expect(t.b.busy()).toBeNull()
+    const told: (string | null)[] = []
+    t.b.onProgress((p) => told.push(p ? `${p.what} ${p.done}/${p.total}` : null))
+    const wait = new Promise<void>((r) => (answer = r))
+    t.b.onProgress((p) => p?.what === 'przywrocenie' && void (first = t.b.put(S, [t.node('C:\\a')])))
+    let first: Promise<unknown> = wait
+    const back = t.b.restore(['q1'])
+    expect(t.b.busy()).toMatchObject({ what: 'Trwa przywracanie z kwarantanny.' })
+    expect(await back).toMatchObject({ ok: true, value: [{ id: 'q1' }] })
+    answer()
+    expect(await first).toMatchObject({ ok: false, code: 'zajete' })
+    expect(told).toEqual(['przywrocenie 0/1', null])
+    expect(t.b.busy()).toBeNull()
+  })
+  it('„Przerwij” leaves the rest where it is, and before a permanent removal it takes everything back', async () => {
+    const files = Array.from({ length: 90 }, (_, i) => ({ path: `C:\\x\\${i}`, record: i + 1, seq: 1, bytes: 1, files: 1 }))
+    const t = bin()
+    t.b.onProgress((p) => p?.done === 40 && void t.b.stop())
+    const r = await t.b.putMeasured(files, 'próba')
+    // The part that was under way is finished: a file is never left between two places.
+    expect(r.ok && r.value.filter((x) => x.id)).toHaveLength(80)
+    expect(r.ok && r.value.filter((x) => x.code === 'przerwane')).toHaveLength(10)
+    // The next operation is not stopped by the old click.
+    expect(await t.b.restore(t.lying().map((q) => q.id))).toMatchObject({ ok: true })
+    expect(t.lying()).toEqual([])
+    const gone = bin()
+    gone.b.onProgress((p) => p?.what === 'przeniesienie' && p.done === 0 && void gone.b.stop())
+    const both = [gone.node('C:\\a\\b'), gone.node('C:\\d')]
+    // Both went in one part, so the click came too late to keep them: no consent is asked for, and they come back.
+    expect(await gone.b.erase(S, both, { files: 2, bytes: 6 * MB })).toEqual({ ok: false, code: 'przerwane', error: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(gone.names()).not.toContain('consent')
+    expect(gone.lying()).toEqual([])
+  })
+  it('does not remove for good what changed on its way, though it lies in the quarantine', async () => {
+    const t = bin({ put: (p) => (p === 'C:\\d' ? { id: 'q9', code: 'zmienione', error: 'Zmienił się w ostatniej chwili.' } : null) })
+    const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
+    expect(r).toMatchObject({ ok: true, value: { removed: { files: 1, bytes: 5 * MB }, refused: [{ path: 'C:\\d', id: 'q9' }] } })
+    expect(t.calls.find(([c]) => c === 'q.ticket')![1]).toEqual({ ids: ['q1'] })
   })
   it('restores when the quarantine cannot be read after the move', async () => {
     let reads = 0

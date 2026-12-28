@@ -76,7 +76,8 @@ export function createBin(d: BinDeps): Bin {
         if (items.length && r.version !== version) break
         version = r.version
         items.push(...(r.items as QuarantineItem[]))
-        const total = Number(r.total)
+        const total = r.total
+        if (typeof total !== 'number') return { ok: false, error: 'Pomocnik nie powiedział, ile pozycji jest w kwarantannie.' }
         if (items.length >= total) return { ok: true, value: { items, gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter((g): g is string => typeof g === 'string') } }
         if (!r.items.length) return { ok: false, error: `Pomocnik pokazał ${items.length} z ${total} pozycji kwarantanny.` }
       }
@@ -186,7 +187,8 @@ export function createBin(d: BinDeps): Bin {
     const ids = moved.value.flatMap((m) => (m.id && !m.error ? [m.id] : []))
     const stayed = [...refused, ...moved.value.filter((m) => !m.id || m.error)]
     let done: Outcome<BinTotals>
-    if (moved.value.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
+    // Also a click that came during the last part: after „Przerwij” nobody is asked for a consent.
+    if (stopping || moved.value.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
     else if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0 }, refused: stayed } }
     else {
       const lying = await read()

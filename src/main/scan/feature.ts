@@ -3,13 +3,14 @@ import { shell } from 'electron'
 import { join } from 'node:path'
 import type { ScanProgress } from '@shared/api'
 import type { FeatureDeps, ScanFeature } from '../features'
+import type { RemoteEngine } from './engine'
 import { registerScan, type ScanDeps } from './index'
 import { startEngine } from './thread'
 
-export function createScan(d: FeatureDeps, link: ScanDeps['helper']): ScanFeature {
+export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => { path: string; movedAt: number }[] = () => []): ScanFeature & { engine: RemoteEngine } {
   const dir = join(d.userData, 'scans')
   const listeners = new Set<(p: ScanProgress | null) => void>()
-  const thread = startEngine({ file: join(__dirname, 'scanWorker.js'), dir, keep: () => d.settings.get().keep, log: (msg, e) => d.log('error', msg, e) })
+  const thread = startEngine({ file: join(__dirname, 'scanWorker.js'), dir, keep: () => d.settings.get().keep, bin, log: (msg, e) => d.log('error', msg, e) })
   // The settings page takes places off the list too.
   const offSettings = d.settings.onChange((s) => void thread.engine.keep(s.keep).catch(() => undefined))
   const scan = registerScan({
@@ -23,6 +24,7 @@ export function createScan(d: FeatureDeps, link: ScanDeps['helper']): ScanFeatur
   })
   return {
     ...scan,
+    engine: thread.engine,
     onProgress: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)

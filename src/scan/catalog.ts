@@ -84,7 +84,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
   }
 
   const add = (i: number): void => {
-    if (v.isKept(i)) return
+    if (v.isKept(i) || v.isInBin(i)) return
     for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) if (named.has(up)) return
     const { newest, allowed } = inspect(i)
     if (!allowed) return

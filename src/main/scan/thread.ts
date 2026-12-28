@@ -2,14 +2,14 @@
 import { Worker } from 'node:worker_threads'
 import type { EngineCall, EngineReply, RemoteEngine } from './engine'
 
-const METHODS: (keyof RemoteEngine)[] = ['take', 'list', 'remove', 'keep', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'row']
+const METHODS: (keyof RemoteEngine)[] = ['take', 'list', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'items', 'places', 'row']
 
 export interface EngineThread {
   engine: RemoteEngine
   stop(): Promise<void>
 }
 
-export function startEngine(o: { file: string; dir: string; keep: () => string[]; log: (msg: string, e?: unknown) => void }): EngineThread {
+export function startEngine(o: { file: string; dir: string; keep: () => string[]; bin?: () => { path: string; movedAt: number }[]; log: (msg: string, e?: unknown) => void }): EngineThread {
   let worker: Worker | null = null
   let nextId = 1
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
@@ -38,6 +38,7 @@ export function startEngine(o: { file: string; dir: string; keep: () => string[]
     })
     w.on('exit', () => ended(w, 'Nie udało się odczytać skanu.'))
     send(w, 'keep', [o.keep()]).catch(() => undefined)
+    if (o.bin) send(w, 'bin', [o.bin()]).catch(() => undefined)
     return w
   }
 

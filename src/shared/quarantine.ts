@@ -46,6 +46,8 @@ export interface PurgeTicket {
   files: number
   bytes: number
   paths: string[]
+  /** What Windows' consent will say; the ticket is valid only with exactly this. */
+  summary: string
 }
 
 export interface JournalEntry {

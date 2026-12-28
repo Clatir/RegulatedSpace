@@ -4,7 +4,11 @@
  */
 import type { RsApi } from '@shared/api'
 import type { Identity } from '@shared/identity'
+import { join } from 'node:path'
+import { createBin } from './quarantine'
 import { createHelper } from './helper'
+import { createPrograms } from './programs'
+import { createHistory } from './programs/history'
 import { createScan } from './scan/feature'
 import { createSlow } from './slow'
 import { registerUpdates } from './update'
@@ -39,14 +43,35 @@ export type UpdatesFeature = RsApi['updates'] & Feature
 export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
+export type BinFeature = RsApi['bin'] & Feature
+export type ProgramsFeature = RsApi['programs'] & Feature
+
 export interface Features {
   helper: HelperFeature
   updates: UpdatesFeature
   scan: ScanFeature
   slow: SlowFeature
+  bin: BinFeature
+  programs: ProgramsFeature
 }
+
+const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
 
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
-  return { helper, updates: registerUpdates(deps), scan: createScan(deps, helper.link), slow: createSlow(deps, helper.link) }
+  // The scan thread asks for the quarantine's content when it starts, which is after both exist.
+  let moved: () => { path: string; movedAt: number }[] = () => []
+  const { engine, ...scan } = createScan(deps, helper.link, () => moved())
+  const { moved: content, refresh: _refresh, ...bin } = createBin({ link: helper.link, engine, keep: () => deps.settings.get().keep, log: deps.log })
+  moved = content
+  const programs = createPrograms({
+    link: helper.link,
+    engine,
+    history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
+    settings: deps.settings,
+    dataFolders: dataFolders(process.env),
+    now: Date.now,
+    log: deps.log
+  })
+  return { helper, updates: registerUpdates(deps), scan, slow: createSlow(deps, helper.link), bin, programs }
 }

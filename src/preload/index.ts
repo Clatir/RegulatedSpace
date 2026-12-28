@@ -85,6 +85,21 @@ const api: RsApi = {
     removeRecording: call(CH.slowRemoveRecording),
     onRecorder: listen(CH.slowRecorderChanged),
     onRecording: listen(CH.slowRecordingKept)
+  },
+  bin: {
+    list: call(CH.binList),
+    onChange: listen(CH.binChanged),
+    put: call(CH.binPut),
+    putMeasured: call(CH.binPutMeasured),
+    restore: call(CH.binRestore),
+    purge: call(CH.binPurge),
+    erase: call(CH.binErase),
+    journal: call(CH.binJournal)
+  },
+  programs: {
+    list: call(CH.programsList),
+    keep: call(CH.programsKeep),
+    uninstall: call(CH.programsUninstall)
   }
 }
 

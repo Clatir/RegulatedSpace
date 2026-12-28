@@ -1,6 +1,6 @@
 /** Installed programs and the traces of their use against what Windows' own tools say (docs/kontrakty.md 7). Windows CI only. */
 import { expect, test } from '@playwright/test'
-import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
 import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService } from './tools'
@@ -76,7 +76,7 @@ test('apps of the Store are the packages of the account that have something to o
   console.log(`Sklep: Windows ${theirs.length}, RS ${ours.length}: ${ours.map((e) => e.name).join(', ')}`)
   for (const e of ours) {
     expect(theirs, e.name).toContain(e.id)
-    expect(e.name).not.toMatch(/^(ms-resource|@\{)/)
+    expect(`${e.name} ${e.publisher}`).not.toMatch(/ms-resource|@\{/)
     expect(e.executables.some((x) => x.includes('!')), e.name).toBe(true)
   }
 })
@@ -116,6 +116,43 @@ test('games come from the libraries of Steam and Epic, with the day of the last 
   expect(r.traces.some((t) => t.program.startsWith('UEME'))).toBe(false)
   expect(r.traces.filter((t) => t.source === 'launcher').map((t) => t.at)).toEqual([1710000000000])
   expect(r.coverage).toEqual([{ source: 'launcher', since: 0 }])
+})
+
+test('an uninstaller is waited for to its end, and only an entry that is gone counts as removed', async () => {
+  const dir = `${APPS}\\Do usuniecia`
+  mkdirSync(dir, { recursive: true })
+  // As the common installers do it: a copy in the temporary folder does the work, the first process ends at once.
+  ps(`
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${dir}\\unins000.exe' -TypeDefinition '
+      using System; using System.Diagnostics; using System.IO; using System.Threading; using Microsoft.Win32;
+      static class P { static void Main(string[] a) {
+        string me = Process.GetCurrentProcess().MainModule.FileName;
+        if (a[0] == "/anuluj") return;
+        if (a[0] == "/x") { string copy = Path.Combine(Path.GetTempPath(), "rs-unins-kopia.exe"); File.Copy(me, copy, true); Process.Start(new ProcessStartInfo(copy, "/kopia " + a[1]) { UseShellExecute = false }); return; }
+        Thread.Sleep(4000);
+        Registry.CurrentUser.DeleteSubKeyTree("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\" + a[1]);
+      } }'
+    foreach ($x in @('RsUsun', '/x RsUsun'), @('RsAnuluj', '/anuluj')) {
+      New-Item "${UNINSTALL}\\$($x[0])" -Force | Out-Null
+      Set-ItemProperty "${UNINSTALL}\\$($x[0])" DisplayName $x[0]
+      Set-ItemProperty "${UNINSTALL}\\$($x[0])" UninstallString "${dir}\\unins000.exe $($x[1])"
+    }
+    New-Item "${UNINSTALL}\\RsBezPliku" -Force | Out-Null
+    Set-ItemProperty "${UNINSTALL}\\RsBezPliku" DisplayName 'Bez pliku'
+    Set-ItemProperty "${UNINSTALL}\\RsBezPliku" UninstallString '"${dir}\\nie-ma.exe" /x'`)
+  const from = Date.now()
+  const both = await Promise.all([agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' }), agent.ask('programs.uninstall', { id: 'hkcu:RsAnuluj' })])
+  expect(both.filter((r) => r.code === 'zajete'), JSON.stringify(both)).toHaveLength(1)
+  const first = both.find((r) => r.ok)!
+  // Whichever came first; the other one is asked for again.
+  const usun = both[0]!.ok ? first : await agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' })
+  expect(usun).toMatchObject({ ok: true, gone: true, launcher: false })
+  expect(Date.now() - from).toBeGreaterThan(4000)
+  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { id: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false })
+  expect(await agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' })).toMatchObject({ ok: false, code: 'brak' })
+  expect(await agent.ask('programs.uninstall', { id: 'hkcu:RsBezPliku' })).toMatchObject({ ok: false, code: 'brak' })
+  // What the program left stays until it is chosen by hand.
+  expect(existsSync(`${dir}\\unins000.exe`)).toBe(true)
 })
 
 test('the service reads the starts Windows wrote down, and says how far they reach', async () => {

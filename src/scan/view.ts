@@ -21,6 +21,7 @@ export class ScanView {
   readonly kinds: Kinds
   private readonly notes: Map<number, string>
   private keepRoots = new Set<number>()
+  private binRoots = new Set<number>()
   private sorted: { key: string; ids: Uint32Array } | null = null
   private largestIds = new Map<string, number[]>()
 
@@ -45,8 +46,21 @@ export class ScanView {
   }
 
   isKept(i: number): boolean {
-    if (this.keepRoots.size === 0) return false
-    for (let k = i; k >= 0; k = this.s.parent[k]!) if (this.keepRoots.has(k)) return true
+    return this.under(this.keepRoots, i)
+  }
+
+  /** What went to the quarantine after this scan; an older move says nothing about a file that is there again. */
+  setBin(moved: readonly { path: string; movedAt: number }[]): void {
+    this.binRoots = new Set(moved.filter((m) => m.movedAt >= this.s.header.startedAt).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
+  }
+
+  isInBin(i: number): boolean {
+    return this.under(this.binRoots, i)
+  }
+
+  private under(roots: ReadonlySet<number>, i: number): boolean {
+    if (roots.size === 0) return false
+    for (let k = i; k >= 0; k = this.s.parent[k]!) if (roots.has(k)) return true
     return false
   }
 
@@ -71,7 +85,8 @@ export class ScanView {
       kind: KINDS[this.kinds.kind[i]!]!,
       otherNames: main < 0 ? 0 : this.namesOf(main).length - 1,
       note: this.notes.get(i) ?? null,
-      keep: this.isKept(i)
+      keep: this.isKept(i),
+      inBin: this.isInBin(i)
     }
   }
 

@@ -3,8 +3,28 @@ import { readFileSync } from 'node:fs'
 import type { CloudPlace, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
+import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
 import { ScanHistory } from './history'
+
+export interface ScanItem {
+  node: number
+  path: string
+  record: number
+  seq: number
+  bytes: number
+  files: number
+  keep: boolean
+  inBin: boolean
+}
+
+export interface ScanPlace {
+  scanId: string
+  node: number
+  at: number
+  bytes: number
+  files: number
+}
 
 /** Two opened scans are enough for a comparison; one of 2 million files takes about 250 MB. */
 const OPEN_VIEWS = 2
@@ -14,6 +34,7 @@ export class ScanEngine {
   private readonly history: ScanHistory
   private views: ScanView[] = []
   private keepPaths: string[] = []
+  private binned: { path: string; movedAt: number }[] = []
 
   constructor(dir: string) {
     this.history = new ScanHistory(dir)
@@ -21,6 +42,7 @@ export class ScanEngine {
 
   private open(v: ScanView): ScanView {
     v.setKeep(this.keepPaths)
+    v.setBin(this.binned)
     this.views = [v, ...this.views.filter((x) => x.id !== v.id)].slice(0, OPEN_VIEWS)
     return v
   }
@@ -59,6 +81,12 @@ export class ScanEngine {
   keep(paths: string[]): void {
     this.keepPaths = paths
     for (const v of this.views) v.setKeep(paths)
+  }
+
+  /** The content of the quarantine: the same places in a scan from before the move are marked. */
+  bin(moved: { path: string; movedAt: number }[]): void {
+    this.binned = moved
+    for (const v of this.views) v.setBin(moved)
   }
 
   overview(id: string): ScanOverview {
@@ -112,6 +140,33 @@ export class ScanEngine {
     const a = older.summary()
     const b = newer.summary()
     return { newer: b, older: a, change: b.balance.usedByWindows - a.balance.usedByWindows, files, special: special.filter((r) => r.bytes !== 0), rows }
+  }
+
+  /** What the service needs to move these places: the same thing it was during the scan, or nothing happens. */
+  items(id: string, nodes: number[]): ScanItem[] {
+    const v = this.view(id)
+    return nodes.map((n) => {
+      const r = v.row(this.node(v, n))
+      return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin }
+    })
+  }
+
+  /** Each path in the newest scan of its disk; null = no scan, or not in it. */
+  places(paths: string[]): (ScanPlace | null)[] {
+    const scans = this.history.list()
+    const out: (ScanPlace | null)[] = paths.map(() => null)
+    const roots = [...new Set(scans.map((s) => s.volume.path))]
+    for (const root of roots) {
+      const mine = paths.flatMap((p, i) => (fold(`${p}\\`).startsWith(fold(root)) ? [i] : []))
+      const newest = scans.find((s) => s.volume.path === root)
+      if (!mine.length || !newest) continue
+      const v = this.view(newest.id)
+      for (const i of mine) {
+        const node = findPath(v.s, v.t, paths[i]!)
+        if (node > 0) out[i] = { scanId: newest.id, node, at: newest.finishedAt, bytes: v.t.alloc[node]!, files: v.t.files[node]! }
+      }
+    }
+    return out
   }
 
   /** The row of one node, for an action on it (open the folder, „nie ruszać”). */

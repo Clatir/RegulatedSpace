@@ -256,15 +256,41 @@ namespace RegulatedSpace
                         p.Folder = root.TrimEnd('\\');
                         p.Uninstall = full;
                         p.InstalledAt = StoreDate(family, full);
+                        // An update leaves the old version in the register for a while: no folder, nothing installed there.
+                        if (Gone(p.Folder)) continue;
                         try { if (!Manifest(p, family, root)) continue; }
+                        catch (FileNotFoundException) { gaps.Add("Aplikacja ze Sklepu „" + part[0] + "” nie ma swojego opisu."); continue; }
                         catch (XmlException) { gaps.Add("Aplikacja ze Sklepu „" + part[0] + "” ma nieczytelny opis."); continue; }
                         catch (IOException) { gaps.Add("Aplikacji ze Sklepu „" + part[0] + "” nie da się odczytać."); continue; }
                         catch (UnauthorizedAccessException) { gaps.Add("Aplikacji ze Sklepu „" + part[0] + "” nie da się odczytać."); continue; }
-                        p.Name = ProgramFile.Text(k.GetValue("DisplayName") as string) ?? p.Name ?? part[0];
+                        p.Name = StoreText(k.GetValue("DisplayName") as string, full, part[0]) ?? StoreText(p.Name, full, part[0]) ?? part[0];
+                        p.Publisher = StoreText(p.Publisher, full, part[0]);
                         all.Add(p);
                     }
                 }
             }
+        }
+
+        /// <summary>Windows says it is not there; a folder it does not let us look at is there.</summary>
+        static bool Gone(string folder)
+        {
+            try { File.GetAttributes(folder); return false; }
+            catch (FileNotFoundException) { return true; }
+            catch (DirectoryNotFoundException) { return true; }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        /// <summary>A text of a package: a name inside the package's own resources (`ms-resource:Name`) is asked for with the package.</summary>
+        static string StoreText(string raw, string full, string name)
+        {
+            const string Scheme = "ms-resource:";
+            if (raw == null || !raw.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)) return ProgramFile.Text(raw);
+            string rest = raw.Substring(Scheme.Length);
+            if (rest.StartsWith("//", StringComparison.Ordinal)) rest = rest.Substring(2);
+            else if (rest.StartsWith("/", StringComparison.Ordinal)) rest = name + rest;
+            else rest = name + (rest.IndexOf('/') >= 0 ? "/" : "/resources/") + rest;
+            return ProgramFile.Text("@{" + full + "?ms-resource://" + rest + "}");
         }
 
         static long StoreDate(string family, string full)
@@ -303,8 +329,8 @@ namespace RegulatedSpace
                     {
                         string t = x.Value.Trim();
                         if (inside == "Framework" || inside == "ResourcePackage") framework |= t == "true";
-                        else if (inside == "PublisherDisplayName" && !t.StartsWith("ms-resource:", StringComparison.Ordinal)) p.Publisher = t;
-                        else if (inside == "DisplayName" && p.Name == null && !t.StartsWith("ms-resource:", StringComparison.Ordinal)) p.Name = t;
+                        else if (inside == "PublisherDisplayName" && p.Publisher == null) p.Publisher = t;
+                        else if (inside == "DisplayName" && p.Name == null) p.Name = t;
                     }
                 }
             }

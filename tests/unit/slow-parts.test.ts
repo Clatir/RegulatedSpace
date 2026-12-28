@@ -119,7 +119,7 @@ describe('recording', () => {
     samples: Array.from({ length: 16 }, (_, i) => ({ t: i * 250, late: 0, cpu: i > 11 ? [100, 100] : [10, 10], interrupts: 0, memoryUsed: 8e9, hardFaults: 0, disks: [], gpuBusy: null, gpuMemoryUsed: null, top: [[7, 5, 1e9, 0, 0, 0, -1], ...(i > 11 ? [[9, 90, 1e8, 0, 0, 0, -1] as Recording['samples'][number]['top'][number]] : [])] }))
   })
   function recorder(o: { free?: boolean; start?: HelperReply } = {}) {
-    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' } }
+    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
     const listeners = new Set<(s: Settings) => void>()
     const shortcuts = new Map<string, () => void>()
     let gone: () => void = () => undefined

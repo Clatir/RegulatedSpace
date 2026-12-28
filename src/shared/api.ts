@@ -1,6 +1,8 @@
 /** `window.rs`: what the window can ask of the main process. Changed by the leading session only (docs/kontrakty.md 4). */
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
 import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from './protocol'
+import type { BinApi } from './bin'
+import type { KeepReason, ProgramsApi } from './programs'
 import type { SlowApi } from './slow'
 
 export type { HelperInstallStatus, SilentVolume, VolumeInfo }
@@ -31,6 +33,8 @@ export interface Settings {
   keep: string[]
   /** The recording's shortcut, as Electron writes it; works only while recording. */
   recording: { shortcut: string }
+  /** After how many months without a trace a program is „nieużywany”, and the ones left alone with the reason. */
+  programs: { months: number; keep: Record<string, KeepReason> }
 }
 
 export type UpdateStatus =
@@ -62,6 +66,8 @@ export interface NodeRow {
   note: string | null
   /** Marked „nie ruszać”, itself or above it. */
   keep: boolean
+  /** Moved to the quarantine after this scan, itself or with a folder above it. */
+  inBin: boolean
 }
 
 export interface Page<T> {
@@ -225,4 +231,6 @@ export interface RsApi {
     keep(scanId: string, node: number, on: boolean): Promise<Outcome>
   }
   slow: SlowApi
+  bin: BinApi
+  programs: ProgramsApi
 }

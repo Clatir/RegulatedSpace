@@ -55,7 +55,18 @@ export const CH = {
   slowRecording: 'rs:slow.recording',
   slowRemoveRecording: 'rs:slow.removeRecording',
   slowRecorderChanged: 'rs:slow.recorder.changed',
-  slowRecordingKept: 'rs:slow.recording.kept'
+  slowRecordingKept: 'rs:slow.recording.kept',
+  binList: 'rs:bin.list',
+  binChanged: 'rs:bin.changed',
+  binPut: 'rs:bin.put',
+  binPutMeasured: 'rs:bin.putMeasured',
+  binRestore: 'rs:bin.restore',
+  binPurge: 'rs:bin.purge',
+  binErase: 'rs:bin.erase',
+  binJournal: 'rs:bin.journal',
+  programsList: 'rs:programs.list',
+  programsKeep: 'rs:programs.keep',
+  programsUninstall: 'rs:programs.uninstall'
 } as const
 
 export type Channel = (typeof CH)[keyof typeof CH]

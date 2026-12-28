@@ -14,9 +14,11 @@ const CONSENT_MS = 30 * 60_000
 
 export interface HelperLink {
   /** A command of the user's own agent; never rejects. */
-  agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  agent(cmd: string, args?: Record<string, unknown>, ms?: number): Promise<HelperReply>
   /** A command of the service, passed on by the agent; never rejects. */
   service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  /** One prepared operation with rights, after Windows' consent; never rejects. */
+  consent(ticketId: string, summary: string): Promise<HelperReply>
   onEvent(cb: (e: HelperEvent) => void): () => void
   /** The agent ended: whatever it was doing will not end by itself. */
   onGone(cb: () => void): () => void
@@ -71,8 +73,9 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
     },
     dispose: () => client.stop(),
     link: {
-      agent: (cmd, args) => client.request(cmd, args),
+      agent: (cmd, args, ms) => client.request(cmd, args, ms),
       service: (cmd, args) => client.request('svc', { call: { ...args, cmd } }, SERVICE_MS),
+      consent: (ticketId, summary) => client.request('admin.run', { ticketId, summary, ...(window() && { hwnd: window() }) }, CONSENT_MS),
       onEvent: (cb) => client.onEvent(cb),
       onGone: (cb) => client.onGone(cb)
     }

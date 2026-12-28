@@ -10,6 +10,7 @@ import { createFeatures, type Features } from './features'
 import { identity } from './identity'
 import { registerApp } from './ipc/app'
 import { createHandle } from './ipc/handle'
+import { registerBin } from './ipc/bin'
 import { registerHelper } from './ipc/helper'
 import { registerScan } from './ipc/scan'
 import { registerSettings } from './ipc/settings'
@@ -82,6 +83,7 @@ async function main(): Promise<void> {
   registerUpdates({ handle, send, updates: features.updates })
   registerScan({ handle, send, scan: features.scan })
   registerSlow({ handle, send, slow: features.slow })
+  registerBin({ handle, send, bin: features.bin, programs: features.programs })
 
   const placeFile = join(userData, 'window.json')
   win = createMainWindow({

@@ -7,20 +7,24 @@ import { copyFileSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { z } from 'zod'
 import type { Settings } from '@shared/api'
+import { KEEP_REASONS } from '@shared/programs'
 import { shortcutAllowed } from '@shared/shortcut'
+import { DEFAULT_UNUSED_MONTHS } from '@shared/usage'
 import { writeFileAtomic } from './atomic'
 import type { LogLevel } from './log'
 
 /** Free in Windows, in the games checked and on a Polish keyboard: AltGr is Ctrl+Alt, so no shortcut may have both. */
 export const DEFAULT_SHORTCUT = 'Ctrl+Shift+F9'
-export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: DEFAULT_SHORTCUT } }
+export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: DEFAULT_SHORTCUT }, programs: { months: DEFAULT_UNUSED_MONTHS, keep: {} } }
 
 const UpdatesSchema = z.strictObject({ enabled: z.boolean() })
 /** Two of the modifiers or one with F1–F24, never Ctrl+Alt alone (AltGr writes „ą” with it). */
 const Shortcut = z.string().refine(shortcutAllowed)
 const RecordingSchema = z.strictObject({ shortcut: Shortcut })
+/** 1–24 months on the slider (D26). */
+const ProgramsSchema = z.strictObject({ months: z.number().int().min(1).max(24), keep: z.record(z.string().min(1).max(1024), z.enum(KEEP_REASONS)) })
 const KeptPath = z.string().min(1).max(32767)
-export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath), recording: RecordingSchema }).partial()
+export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath), recording: RecordingSchema, programs: ProgramsSchema }).partial()
 
 type Log = (level: LogLevel, message: string, detail?: unknown) => void
 type Listener = (s: Settings) => void
@@ -53,6 +57,7 @@ function read(file: string, log: Log): Read {
   const updates = UpdatesSchema.safeParse(object.updates)
   const keep = Array.isArray(object.keep) ? object.keep.filter((p): p is string => KeptPath.safeParse(p).success) : []
   const recording = RecordingSchema.safeParse(object.recording)
+  const programs = ProgramsSchema.safeParse(object.programs)
   const aside = join(dirname(file), 'settings.uszkodzone.json')
   try {
     copyFileSync(file, aside)
@@ -60,7 +65,7 @@ function read(file: string, log: Log): Read {
     log('warn', 'nie udało się odłożyć uszkodzonych ustawień', e)
   }
   log('warn', `ustawienia są uszkodzone – część wróciła do wartości domyślnych, poprzedni plik: ${aside}`)
-  return { value: { updates: updates.success ? updates.data : DEFAULT_SETTINGS.updates, keep, recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording }, unreadable: false }
+  return { value: { updates: updates.success ? updates.data : DEFAULT_SETTINGS.updates, keep, recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording, programs: programs.success ? programs.data : DEFAULT_SETTINGS.programs }, unreadable: false }
 }
 
 export class SettingsStore {

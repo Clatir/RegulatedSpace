@@ -124,6 +124,23 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
 | T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
 | T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
+| T310 | Rozmiar tego, co leży w kwarantannie, pomocnik liczy z tablicy plików: ta sama liczba co w skanie, a plik z wieloma nazwami raz. |
+| T311 | Trwale znika tylko to, co stoi na liście zawartości zapisanej przy wejściu do kwarantanny. Plik dołożony potem zostaje. |
+| T312 | Stan pozycji wynika z tego, co leży na dysku, a zapis obok jest opisem. Po przerwaniu następny start usługi porównuje jedno z drugim. |
+| T313 | Folder kwarantanny jest „nasz”, tylko gdy jego właścicielem jest SYSTEM i zwykłe konto nie może w nim pisać. |
+| T314 | Usługa i `rs-admin.exe` mają jedną wspólną blokadę: przenoszenie, przywracanie i usuwanie nie nakładają się. |
+| T315 | Plik jest otwierany na wyłączność, a folder bez prawa zmiany nazwy dla innych, od sprawdzenia do końca przeniesienia. |
+| T316 | Nazwy są porównywane znak po znaku z tym, co podało okno; żadnego dopasowania ani skrótu 8.3. |
+| T317 | Miejsca zakazane to jedna lista (`QuarantineRules`), sprawdzana na końcowej ścieżce, po rozwinięciu dowiązań. |
+| T318 | Przywracanie sprawdza prawo użytkownika do folderu docelowego i nigdy nie nadpisuje pliku, który tam jest. |
+| T319 | Folder kwarantanny ze zmienionymi prawami jest naprawiany, a podstawiony przez kogoś innego odkładany pod nazwą `.obcy-…` i pokazany. |
+| T320 | Lista kwarantanny ma numer wersji, więc okno wie, że strony pochodzą z różnych chwil. |
+| T321 | Czego nie dało się odczytać na jakimś dysku, stoi w `gaps`, nigdy jako pusta kwarantanna. |
+| T322 | Usunięcie pomocnika odmawia także wtedy, gdy nie da się sprawdzić, czy coś leży w kwarantannie. |
+| T323 | Punkty przerwania do testów są tylko w testowej wersji pomocnika. |
+| T324 | Znacznik (`stamp`) z pomiaru wraca przy przenoszeniu. Gdy plik albo folder zmienił się między pytaniem a przeniesieniem, zostaje na miejscu. |
+| T325 | Daty folderów do znacznika są czytane z otwartego folderu, bo spis w folderze nadrzędnym bywa nieaktualny. |
+| T326 | Po usunięciu pomocnika z dziennika znikają nazwy i ścieżki, a zostają daty i liczby. |
 | T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
 | T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
 | T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |

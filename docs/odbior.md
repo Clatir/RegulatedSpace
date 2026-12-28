@@ -66,13 +66,13 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Słychać dźwięk potwierdzenia, raport pokazuje chwilę przycięcia. Program zużywa najwyżej 2% procesora w Menedżerze zadań, gra nie zwalnia.
 - **Co oznacza błąd:** Brak dźwięku: gra przejęła skrót, zmień go w ustawieniach.
 
-### O8 Okno zgody przy usłudze chronionej (0.2.0)
+### O15 Okno zgody przy usłudze chronionej (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** „Co zamula” → „Usługi” → „Wszystkie”. Przy usłudze Argus Monitor wybierz „Tylko na żądanie”, a potem „Cofnij”.
 - **Oczekiwany efekt:** Najpierw ostrzeżenie programu, potem okno zgody Windowsa z opisem tej jednej zmiany. „Nie” niczego nie zmienia. Cofnięcie też pyta.
 - **Co oznacza błąd:** Zmiana bez okna zgody: przerwij i zgłoś, to błąd blokujący.
 
-### O9 „Na żywo” przy zminimalizowanym oknie (0.2.0)
+### O16 „Na żywo” przy zminimalizowanym oknie (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Otwórz „Co zamula” → „Na żywo”, zminimalizuj okno i przez minutę patrz na RegulatedSpace w Menedżerze zadań.
 - **Oczekiwany efekt:** Procesor spada do 0%, bo pomiar się zatrzymuje.
@@ -101,3 +101,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Odinstaluj z programu coś, czego nie potrzebujesz, i obejrzyj listę folderów, które zostały.
 - **Oczekiwany efekt:** Otwiera się deinstalator tego programu. Na liście resztek nic nie jest zaznaczone, a są na niej tylko foldery tego programu.
 - **Co oznacza błąd:** Na liście jest cudzy folder: niczego nie zaznaczaj i zgłoś jego nazwę.
+
+### O19 Kwarantanna po zaniku prądu i na dysku z BitLockerem (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Na dysku z BitLockerem przenieś do kwarantanny kopię dużego folderu i wyłącz komputer przyciskiem w trakcie.
+- **Oczekiwany efekt:** Po starcie każdy plik jest w folderze albo na liście kwarantanny. Program mówi, co zostało przerwane.
+- **Co oznacza błąd:** Pliku nie ma w żadnym z dwóch miejsc: niczego nie usuwaj i zgłoś, to błąd blokujący.

@@ -68,7 +68,7 @@ async function lookForWaited(rows: readonly ProgramRow[]): Promise<void> {
 
 function tellFinished(program: ProgramRow, result: UninstallResult): void {
   set({ finished: { program, result } })
-  if (!['programs', 'disk'].includes(useNav.getState().page)) toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
+  if (!['programs', 'disk', 'slow'].includes(useNav.getState().page)) toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
 }
 
 let started = false

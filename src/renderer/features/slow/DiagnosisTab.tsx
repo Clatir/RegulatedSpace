@@ -9,7 +9,11 @@ import {
   diskGrowth,
   diskLines,
   findings,
+  BACKUP,
+  noHistoryWords,
+  partialWords,
   PHASES,
+  quietWords,
   secondsWords,
   sinceWords,
   troubleLines,
@@ -20,9 +24,10 @@ import {
   type SettingsPage,
   type TroubleLine
 } from '@shared/diagnosis'
-import { counted, formatDate, formatNumber, plural, shortPath } from '@shared/format'
+import { counted, formatDate, formatNumber, plural, shortPath, shownName } from '@shared/format'
 import { cx, Section } from '../../components/ui'
 import { toastError } from '../../store/toasts'
+import { Again } from './parts'
 import { load, useSlow, type Loaded, type ReadingId } from './store'
 
 const READS = ['diagnosis', 'delays', 'troubles', 'disks'] as const satisfies readonly ReadingId[]
@@ -123,7 +128,7 @@ function Delays({ rows, gaps }: { rows: DelayRow[]; gaps: string[] }) {
             {groups.slice(0, MOST).map((g) => (
               <li key={g.key} className="flex items-start gap-4 py-1.5 leading-snug">
                 <span className="min-w-0 flex-1">
-                  <span className="block break-words">{g.name}</span>
+                  <span className="block break-words">{shownName(g.name)}</span>
                   <span className="block text-[12px] break-all text-muted">
                     {CULPRIT[g.kind]}
                     {g.path && ` · ${shortPath(g.path)}`}
@@ -157,12 +162,13 @@ function Crashes() {
     <Section title="Awarie" tag={read.data ? sinceWords(read.data.since, Date.now()) : undefined} data-testid="diagnosis-crashes">
       <Read of={read} id="troubles">
         {(t) => {
-          const lines = troubleLines(t.rows)
+          const lines = troubleLines(t.rows, t.partial)
+          const quiet = quietWords(t)
           const programs = crashGroups(t.rows)
           return (
             <>
-              <Missing gaps={t.gaps} />
-              {!lines.length && !programs.length && !t.gaps.length && <p className="text-muted">Żaden program się nie zawiesił ani nie zamknął nagle, a sprzęt nie zgłosił błędów.</p>}
+              <Missing gaps={[...t.gaps, ...partialWords(t.partial)]} />
+              {quiet && <p className="text-muted">{quiet}</p>}
               {lines.length + programs.length > 0 && (
                 <Rows>
                   {lines.map((l) => (
@@ -170,7 +176,7 @@ function Crashes() {
                   ))}
                   {programs.slice(0, MOST).map((g) => (
                     <li key={g.key} className="py-2.5 leading-snug" data-testid={`crash-${g.program}`}>
-                      <p className="font-medium break-words">{g.program}</p>
+                      <p className="font-medium break-words">{shownName(g.program)}</p>
                       <p className="text-[12px]">
                         {crashWords(g)} Ostatnio {formatDate(g.last)}.
                       </p>
@@ -192,15 +198,16 @@ function Crashes() {
 const HEALTH = { dobry: ['dobry', 'text-accent'], uwaga: ['wymaga uwagi', 'text-warn'], zly: ['zły', 'text-danger'] } as const
 
 function DiskCard({ disk }: { disk: DiskTrend }) {
-  const lines = diskLines(disk)
-  const grew = diskGrowth(disk)
+  const now = Date.now()
+  const lines = diskLines(disk, now)
+  const grew = diskGrowth(disk, now)
   const health = disk.health ? HEALTH[disk.health] : null
   return (
     <li className="py-2.5 leading-snug" data-testid={`disk-${disk.id}`}>
       <p className="font-medium break-words">
-        {disk.name} <span className={cx('text-[12px] font-normal', health?.[1] ?? 'text-muted')}>stan: {health?.[0] ?? 'nie wiadomo'}</span>
+        {shownName(disk.name)} <span className={cx('text-[12px] font-normal', health?.[1] ?? 'text-muted')}>stan: {health?.[0] ?? 'nie wiadomo'}</span>
       </p>
-      {grew && <p className="text-danger">Od poprzednich odczytów {grew}. Zrób kopię ważnych plików.</p>}
+      {grew && <p className="text-danger">Od poprzednich odczytów {grew}. {BACKUP}</p>}
       {lines.length === 0 ? (
         <p className="text-[12px] text-muted">{disk.detail || 'Dysk nie podaje swoich liczników.'}</p>
       ) : (
@@ -214,7 +221,7 @@ function DiskCard({ disk }: { disk: DiskTrend }) {
                 Dziś
               </th>
               <th scope="col" className="w-[190px] text-right font-normal">
-                Najstarszy zapis
+                Wcześniej
               </th>
             </tr>
           </thead>
@@ -229,7 +236,7 @@ function DiskCard({ disk }: { disk: DiskTrend }) {
           </tbody>
         </table>
       )}
-      {disk.before === null && <p className="text-[12px] text-muted">Dysk nie ma numeru seryjnego, więc nie da się go poznać następnym razem i porównać.</p>}
+      {disk.noHistory && <p className="text-[12px] text-muted">{noHistoryWords(disk.noHistory)}</p>}
     </li>
   )
 }
@@ -237,7 +244,7 @@ function DiskCard({ disk }: { disk: DiskTrend }) {
 function Disks() {
   const read = useSlow((s) => s.read.disks)
   const troubles = useSlow((s) => s.read.troubles.data)
-  const events = diskEvents(troubles?.rows ?? [], new Map((read.data ?? []).map((d) => [d.id, d.name])))
+  const events = diskEvents(troubles?.rows ?? [], new Map((read.data ?? []).map((d) => [d.id, d.name])), troubles?.partial)
   return (
     <Section title="Dyski w czasie" data-testid="diagnosis-disks">
       {events.length > 0 && (
@@ -258,7 +265,7 @@ function Disks() {
                   ))}
                 </Rows>
               </div>
-              <p className="border-t border-line pt-3 text-[12px] leading-snug text-muted">Program zapisuje te liczby najwyżej raz dziennie, gdy jest otwarty. Nie da się z nich przewidzieć, kiedy dysk się zepsuje.</p>
+              <p className="border-t border-line pt-3 text-[12px] leading-snug text-muted">Program zapisuje te liczby najwyżej raz dziennie, gdy jest otwarty. O pogorszeniu mówi, gdy błędów przybyło w ostatnich 30&nbsp;dniach. Nie da się z nich przewidzieć, kiedy dysk się zepsuje.</p>
             </>
           ) : (
             <p className="text-muted">Żaden dysk nie podał swojego stanu.</p>
@@ -279,9 +286,7 @@ export function DiagnosisTab() {
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
       <div className="flex max-w-[860px] flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button type="button" className="btn" onClick={() => void load('boots', ...READS)} data-testid="diagnosis-again">
-            Odczytaj ponownie
-          </button>
+          <Again ids={['boots', ...READS]} data-testid="diagnosis-again" />
           <p className="min-w-0 flex-1 text-[12px] text-muted">Tu niczego nie zmienisz: program tylko czyta, co zmierzył Windows i sam sprzęt.</p>
         </div>
         <Section title="Hamulce" data-testid="diagnosis-brakes">

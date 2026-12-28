@@ -4,6 +4,7 @@
 //   RS_FAKE_LAPTOP=1      there is a battery, and the computer runs from it
 //   RS_FAKE_QUIET=1       nothing crashed, nothing delayed the start and everything is as it should be
 //   RS_FAKE_SILENT=1      the computer answers none of the questions of „Diagnoza”
+//   RS_FAKE_OLD=1         the helper is 0.2.0, as after an update of the program without Windows' consent
 const GB = 1024 ** 3
 const TB = 1000 ** 4
 const MIN = 60_000
@@ -51,20 +52,21 @@ export function createDiagnosisData(env, { now, lastStart }) {
     memory: { modules: [module('DIMM 0'), module('DIMM 1')], slots: 4 },
     systemDisk: { id: 'dysk:0', name: 'Zmyślony SSD 500 GB', spins: false },
     powerMode: env.RS_FAKE_LAPTOP ? 'oszczedny' : 'zrownowazony',
+    savingPlan: false,
     onBattery: !!env.RS_FAKE_LAPTOP,
     bios: { date: '2023-05-14', version: '1.40' },
     batteries: env.RS_FAKE_LAPTOP ? [{ name: 'BAT-1', maker: 'Zmyślone Ogniwa', designed: 56_000, full: 43_100, milliwattHours: true, cycles: 312 }] : [],
     zones: null,
-    cards: [{ name: 'NVIDIA GeForce GTX 1660', heat: false, power: false, idle: true }],
+    cards: [{ name: 'NVIDIA GeForce GTX 1660', heat: false, power: false, slowed: false, idle: true }],
     gaps: []
   }
 
   const none = { used: null, spare: null, errors: null, written: null, moved: null, waiting: null, lost: null }
   return {
     /** Joined to the rows of `disks.health` by the disk's id. */
-    disks: {
-      'dysk:0': { key: DISK_KEYS.ssd, numbers: { ...none, used: 4, spare: 100, errors: 0, written: 18.4 * TB } },
-      'dysk:1': { key: DISK_KEYS.hdd, numbers: { ...none, moved: 8, waiting: 0, lost: 0 } }
+    disks: env.RS_FAKE_OLD ? {} : {
+      'dysk:0': { key: DISK_KEYS.ssd, serial: true, numbers: { ...none, used: 4, spare: 100, errors: 0, written: 18.4 * TB } },
+      'dysk:1': { key: DISK_KEYS.hdd, serial: true, numbers: { ...none, moved: 8, waiting: 0, lost: 0 } }
     },
     other: [
       { id: 'once-user:Dokończ instalację', source: 'once-user', name: 'Dokończ instalację', command: `"${PF}\\Drukarka domowa\\instalator.exe" /koniec`, program: `${PF}\\Drukarka domowa\\instalator.exe`, publisher: 'Drukarka domowa SA', gone: false },
@@ -74,11 +76,12 @@ export function createDiagnosisData(env, { now, lastStart }) {
     answer(cmd) {
       switch (cmd) {
         case 'boot.delays':
+          if (env.RS_FAKE_OLD) return { ok: false, code: 'nieznane', error: 'Pomocnik nie zna takiego polecenia.' }
           return silent ? no : { ok: true, rows: quiet ? [] : delays, gaps: [] }
         case 'troubles.list':
-          return silent ? no : { ok: true, rows: quiet ? [] : troubles, since: now - 30 * DAY, gaps: [] }
+          return silent ? no : { ok: true, rows: quiet ? [] : troubles, since: now - 30 * DAY, partial: [], gaps: [] }
         case 'diagnosis.read':
-          return silent ? { ok: true, displays: null, memory: null, systemDisk: null, powerMode: null, onBattery: null, bios: null, batteries: null, zones: null, cards: null, gaps: ['Nie udało się zapytać baterii o jej stan.'] } : { ok: true, ...facts }
+          return silent ? { ok: true, displays: null, memory: null, systemDisk: null, powerMode: null, savingPlan: null, onBattery: null, bios: null, batteries: null, zones: null, cards: null, gaps: ['Nie udało się zapytać baterii o jej stan.'] } : { ok: true, ...facts }
         default:
           return null
       }

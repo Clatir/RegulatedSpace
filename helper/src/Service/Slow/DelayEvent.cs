@@ -13,8 +13,13 @@ namespace RegulatedSpace
         /// <summary>Longer than this is a counter gone wrong, not a delay somebody waited for.</summary>
         const long LongestMs = 24L * 60 * 60 * 1000;
 
+        /// <summary>The start of Windows is written down minutes later; its end only at the next start.</summary>
+        const long Hour = 60L * 60 * 1000, StartWithin = 24 * Hour, OtherWithin = 365 * 24 * Hour;
+
+        const string Cut = "… (Windows zapisał tylko początek nazwy)", CutWhole = "Program, którego nazwy Windows nie zapisał w całości", Another = "Program innego konta Windowsa";
+
         /// <summary>null = not an event about one culprit (100, 200 and 300 sum up the whole).</summary>
-        public static DelayEvent From(LogEvent e)
+        public static DelayEvent From(LogEvent e, OtherAccounts accounts)
         {
             DelayEvent d = new DelayEvent();
             d.Phase = e.Id > 100 && e.Id <= 110 ? "start" : e.Id > 200 && e.Id <= 210 ? "zamykanie" : e.Id > 300 && e.Id < 350 ? "usypianie" : e.Id >= 350 && e.Id < 400 ? "wybudzanie" : null;
@@ -28,10 +33,32 @@ namespace RegulatedSpace
             string device = e.Text("DeviceFriendlyName");
             if (device != null) d.Name += " (" + device + ")";
             d.Path = e.Text("Path");
+            bool cut = d.Kind == "program" && BreaksOff(d.Path);
+            if (accounts.Has(d.Path) || accounts.Has(e.Text("Name")))
+            {
+                d.Name = cut && accounts.MayBeOwn(d.Path) ? CutWhole : Another;
+                d.Path = null;
+            }
+            else if (cut)
+            {
+                if (e.Text("FriendlyName") == null) d.Name += Cut;
+                d.Path = null;
+            }
             d.TotalMs = Time(e, "TotalTime");
             d.ExtraMs = Time(e, "DegradationTime");
-            d.At = e.Time("StartTime") ?? e.At;
+            long start = e.Time("StartTime") ?? e.At;
+            // Early in a start the clock may still be wrong.
+            d.At = start > e.At + Hour || start < e.At - (d.Phase == "start" ? StartWithin : OtherWithin) ? e.At : start;
             return d;
+        }
+
+        /// <summary>Windows sometimes writes only the first letters of a path. A program always has an extension of three.</summary>
+        static bool BreaksOff(string path)
+        {
+            if (path == null || path.IndexOf('\\') < 0) return false;
+            string file = path.Substring(path.LastIndexOf('\\') + 1);
+            int dot = file.LastIndexOf('.');
+            return dot < 0 || file.Length - dot - 1 < 3;
         }
 
         static long? Time(LogEvent e, string name)

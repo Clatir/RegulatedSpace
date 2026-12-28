@@ -3,8 +3,8 @@
 //
 //   RS_FAKE_APPS          a JSON array {pid, name, title, windows?, guarded?, stubborn?} of programs that are open; `stubborn`
 //                         ones do not close when asked politely; =fail, nobody can tell what is open
-//   RS_FAKE_FILES=<file>  a JSON file {path: {bytes, files, newest, error?}}: what `files.measure` finds on the disk now;
-//                         without it the made-up numbers of programs-data.mjs
+//   RS_FAKE_FILES=<file>  a JSON file {path: {bytes, files, newest, error?}}: what `files.measure` finds on the disk now (a
+//                         path that is not in it is not there); without it the made-up numbers of programs-data.mjs
 //   RS_FAKE_CLEAN_MS=<n>  how long a tool of Windows works after the consent
 //   RS_FAKE_CLEAN=going   it is still at work when rs-admin stops waiting for it
 //   RS_FAKE_FREED=<n>     how many bytes a tool of Windows wins; without it nobody knows
@@ -22,7 +22,8 @@ export function createCleanData(env) {
   const files = env.RS_FAKE_FILES ? JSON.parse(readFileSync(env.RS_FAKE_FILES, 'utf8')) : null
   const measured = (path, k) => {
     const f = files[path]
-    return !f || f.error ? { path, code: 'brak', error: f?.error ?? 'Nie ma takiego miejsca.' } : { path, dir: f.files !== 1, record: 100 + k, seq: 1, stamp: String(k + 1), ...f }
+    if (f?.error) return { path, code: 'uzywane', error: f.error }
+    return !f ? { path, code: 'brak', error: 'Nie ma takiego pliku ani folderu.' } : { path, dir: f.files !== 1, record: 100 + k, seq: 1, stamp: String(k + 1), ...f }
   }
 
   function agent(m) {

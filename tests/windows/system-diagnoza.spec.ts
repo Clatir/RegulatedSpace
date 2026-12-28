@@ -57,6 +57,7 @@ test('diagnosis.read: memory, BIOS and the disk of Windows as its own tools give
     if (d.hz !== null && d.bestHz !== null) expect(d.bestHz).toBeGreaterThanOrEqual(d.hz)
   }
   if (theirs.Width !== null && f.displays!.length) expect(f.displays!.map((d) => [d.width, d.height])).toContainEqual([theirs.Width, theirs.Height])
+  expect(typeof f.savingPlan).toBe('boolean')
   expect(['oszczedzanie-baterii', 'oszczedny', 'zrownowazony', 'wydajny', 'gra', null]).toContain(f.powerMode)
   for (const z of f.zones ?? []) expect(z.percent).toBeGreaterThanOrEqual(0)
 
@@ -138,6 +139,7 @@ test('troubles.list: a real crash and what the drivers and Windows write', async
   t = await read<Troubles>('troubles.list')
   for (const kind of ['awaria', 'zawieszenie', 'wylaczenie', 'karta', 'pamiec'] as const) expect(t.rows.filter((r) => r.kind === kind).length, kind).toBe(counts[kind])
   expect(t.rows.filter((r) => r.kind === 'dysk' && r.what === 'powtorka').length).toBe(counts.powtorka)
+  expect(t.partial).toEqual([])
   expect(t.since).toBeGreaterThanOrEqual(counts.najstarsze! - 1000)
   expect(t.since).toBeGreaterThanOrEqual(Date.now() - 31 * 24 * 60 * 60 * 1000)
 

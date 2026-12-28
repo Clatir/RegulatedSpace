@@ -44,7 +44,8 @@ export const heldPlaces = (s: Scan, t: Tree): HeldPlace[] =>
     .sort((a, b) => b.bytes - a.bytes)
 
 /** Places the user can do something about, whatever else the program can do. The order does not matter. */
-const WORTH = ['$Recycle.Bin', 'Windows.old', 'Windows\\MEMORY.DMP', 'Windows\\LiveKernelReports', 'Windows\\Temp']
+/** Nothing that the cleaning counts as safe: it has a line of its own there, and would be promised twice. */
+export const WORTH = ['$Recycle.Bin', 'Windows.old', 'Windows\\MEMORY.DMP', 'Windows\\LiveKernelReports']
 /** Below this a place is not worth a line on the list. */
 export const WORTH_FROM = 500 * 1024 * 1024
 

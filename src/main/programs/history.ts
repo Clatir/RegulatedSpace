@@ -49,14 +49,15 @@ export function createHistory(d: HistoryDeps) {
   }
 }
 
-const Removed = z.array(z.strictObject({ path: z.string(), at: z.number() }))
+const Removed = z.array(z.strictObject({ path: z.string(), at: z.number(), disk: z.string().optional() }))
 const REMOVED_LIMIT = 200
 
 /** Folders that went with their program or that Windows emptied for good: a scan from before still has them, and its rows say so. */
 export function createRemoved(d: HistoryDeps) {
   const kept = jsonFile<z.output<typeof Removed>>({ file: d.file, schema: Removed, empty: [], log: d.log })
   return {
-    list: (): AwayPlace[] => kept.get().map(({ path, at }) => ({ path, movedAt: at, gone: true })),
-    add: (path: string, at: number): Promise<unknown> => kept.change((was) => [{ path, at }, ...was].slice(0, REMOVED_LIMIT)).catch((e: unknown) => d.log('warn', 'nie udało się zapisać usuniętego folderu', e))
+    list: (): AwayPlace[] => kept.get().map(({ path, at, disk }) => ({ path, movedAt: at, gone: true, ...(disk !== undefined && { disk }) })),
+    /** `disk`: which one has its letter now (`diskKey`); undefined = nobody could say. */
+    add: (path: string, at: number, disk?: string): Promise<unknown> => kept.change((was) => [{ path, at, ...(disk !== undefined && { disk }) }, ...was].slice(0, REMOVED_LIMIT)).catch((e: unknown) => d.log('warn', 'nie udało się zapisać usuniętego folderu', e))
   }
 }

@@ -1098,7 +1098,7 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   const disks = await ask('disks.health')
   expect(disks).toMatchObject({ ok: true })
   console.log(`disks.health: ${JSON.stringify(disks.rows)}`)
-  const health = disks.rows as (Pick<SensorRow, 'id' | 'celsius' | 'detail'> & { health: string | null; key: string | null; numbers: DiskNumbers })[]
+  const health = disks.rows as (Pick<SensorRow, 'id' | 'celsius' | 'detail'> & { health: string | null; key: string | null; serial: boolean | null; numbers: DiskNumbers })[]
   expect(health.map((d) => d.id).sort()).toEqual(ps("Get-CimInstance Win32_DiskDrive | % { 'dysk:' + $_.Index }").split(/\r?\n/).sort())
   // Two disks are never one and the same in the history.
   const keys = health.flatMap((d) => d.key ?? [])
@@ -1108,6 +1108,8 @@ test('historia startu, wpływ programów i stan dysków', async () => {
     expect(d.detail).toMatch(/^[A-ZŁŚŻ].*\.$/)
     if (d.celsius !== null) expect(d.celsius).toBeGreaterThan(0)
     if (d.key !== null) expect(d.key).toMatch(/^[0-9a-f]{16}$/)
+    expect([true, false, null]).toContain(d.serial)
+    if (d.key !== null) expect(d.serial).toBe(true)
     for (const [name, n] of Object.entries(d.numbers)) expect(n === null || n >= 0, name).toBe(true)
   }
 })
@@ -1122,7 +1124,7 @@ test('dysk, który nie odpowiada: wiersz z powodem po 10 s, a inne polecenia nie
   })
   await changes()
   expect(Date.now() - started).toBeLessThan(2000)
-  const silent = { id: 'dysk:0', celsius: null, health: null, detail: 'Dysk nie odpowiada.' }
+  const silent = { id: 'dysk:0', celsius: null, health: null, detail: 'Dysk nie odpowiada.', key: null, serial: null, numbers: { used: null, spare: null, errors: null, written: null, moved: null, waiting: null, lost: null } }
   const rows = (r: Did): Record<string, unknown>[] => r.rows as Record<string, unknown>[]
   const first = rows(await health)
   expect(first).toContainEqual(silent)

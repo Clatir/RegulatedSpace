@@ -9,13 +9,32 @@ namespace RegulatedSpace
 {
     public static class EventLogs
     {
-        const int LongestMs = 8000;
+        /// <summary>One question, and all the questions of one command together: the window waits 30 s for its answer.</summary>
+        const int LongestMs = 3000, AllMs = 20000;
 
-        /// <summary>`TimeCreated` of the last so many days, for a query.</summary>
-        public static string Within(int days) { return "TimeCreated[timediff(@SystemTime) <= " + (long)days * 24 * 60 * 60 * 1000 + "]"; }
+        public static LogQuestion Questions()
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            return delegate(string log, string query, int most, Action<LogEvent> take) { return Ask(log, query, most, Math.Min(LongestMs, AllMs - clock.ElapsedMilliseconds), take); };
+        }
 
-        /// <summary>false = there are more events than were read.</summary>
-        public static bool Read(string log, string query, int most, Action<LogEvent> take)
+        static LogRead Ask(string log, string query, int most, long limit, Action<LogEvent> take)
+        {
+            LogRead r = new LogRead();
+            try { Read(r, log, query, most, limit, take); }
+            catch (EventLogException e) { Fail(r, log, e); }
+            catch (UnauthorizedAccessException e) { Fail(r, log, e); }
+            catch (InvalidOperationException e) { Fail(r, log, e); }
+            return r;
+        }
+
+        static void Fail(LogRead r, string log, Exception e)
+        {
+            Log.Warn(log + ": " + e.Message);
+            r.Failed = true;
+        }
+
+        static void Read(LogRead r, string log, string query, int most, long limit, Action<LogEvent> take)
         {
             Stopwatch clock = Stopwatch.StartNew();
             EventLogQuery q = new EventLogQuery(log, PathType.LogName, query);
@@ -24,38 +43,59 @@ namespace RegulatedSpace
             {
                 for (int i = 0; ; i++)
                 {
-                    using (EventRecord e = reader.ReadEvent())
+                    long left = limit - clock.ElapsedMilliseconds;
+                    if (left <= 0) { r.All = false; return; }
+                    EventRecord e;
+                    try { e = reader.ReadEvent(TimeSpan.FromMilliseconds(left)); }
+                    catch (EventLogException)
                     {
-                        if (e == null) return true;
-                        if (i == most || clock.ElapsedMilliseconds > LongestMs) return false;
+                        // The wait itself ends as an error too.
+                        if (clock.ElapsedMilliseconds < limit) throw;
+                        r.All = false;
+                        return;
+                    }
+                    if (e == null) return;
+                    using (e)
+                    {
+                        if (i == most) { r.All = false; return; }
                         LogEvent read;
-                        try { read = LogEvent.Read(e.ToXml()); }
                         // One event nobody can read does not hide the others.
-                        catch (FormatException x) { Log.Warn(log + ": " + x.Message); continue; }
+                        try { read = LogEvent.Read(e.ToXml()); }
+                        catch (FormatException x) { Skip(r, log, x); continue; }
+                        catch (EventLogException x) { Skip(r, log, x); continue; }
+                        r.Oldest = read.At;
                         take(read);
                     }
                 }
             }
         }
 
-        /// <summary>ms UTC of the oldest event the log still has; null = it is empty.</summary>
-        public static long? Oldest(string log)
+        static void Skip(LogRead r, string log, Exception e)
         {
-            using (EventLogReader reader = new EventLogReader(new EventLogQuery(log, PathType.LogName)))
-            using (EventRecord e = reader.ReadEvent())
-                return e == null || e.TimeCreated == null ? null : (long?)((e.TimeCreated.Value.ToUniversalTime().Ticks - 621355968000000000L) / 10000);
+            if (r.Broken++ == 0) Log.Warn(log + ": " + e.Message);
         }
 
-        /// <summary>Runs `read`; false and a sentence in `gaps` when the log cannot be read.</summary>
-        public static bool Try(Action read, string otherwise, List<object> gaps)
+        /// <summary>ms UTC of the oldest event the log still has; null = it is empty or does not say.</summary>
+        public static long? Oldest(string log)
         {
-            try { read(); return true; }
-            catch (EventLogException e) { Log.Warn(otherwise + " " + e.Message); }
-            catch (UnauthorizedAccessException e) { Log.Warn(otherwise + " " + e.Message); }
-            catch (FormatException e) { Log.Warn(otherwise + " " + e.Message); }
-            catch (InvalidOperationException e) { Log.Warn(otherwise + " " + e.Message); }
-            gaps.Add(otherwise);
-            return false;
+            try
+            {
+                using (EventLogReader reader = new EventLogReader(new EventLogQuery(log, PathType.LogName)))
+                using (EventRecord e = reader.ReadEvent(TimeSpan.FromMilliseconds(LongestMs)))
+                    return e == null || e.TimeCreated == null ? null : (long?)((e.TimeCreated.Value.ToUniversalTime().Ticks - 621355968000000000L) / 10000);
+            }
+            catch (EventLogException e) { Log.Warn(log + ": " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn(log + ": " + e.Message); }
+            return null;
+        }
+
+        /// <summary>A log that is switched off still reads, only nothing new is in it. null = Windows does not say.</summary>
+        public static bool? Enabled(string log)
+        {
+            try { using (EventLogConfiguration c = new EventLogConfiguration(log)) return c.IsEnabled; }
+            catch (EventLogException e) { Log.Warn(log + ": " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn(log + ": " + e.Message); }
+            return null;
         }
     }
 }

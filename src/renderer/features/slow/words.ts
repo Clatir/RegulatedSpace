@@ -2,7 +2,9 @@
 import { formatDateTime, formatDuration, formatNumber, formatSize, counted, plural } from '@shared/format'
 import type { Moment, Cause, Culprit } from '@shared/recording'
 import { shortcutAllowed } from '@shared/shortcut'
-import type { BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts } from '@shared/slow'
+import type { AddonEntry, BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '@shared/slow'
+import { isOther } from '@shared/slowTodo'
+import type { Starter } from '@shared/starters'
 
 const KIND = { pelny: 'pełny start', szybki: 'szybkie uruchamianie', hibernacja: 'wybudzenie z hibernacji' } as const
 
@@ -50,8 +52,9 @@ export function startupState(e: StartupEntry, known = true): string {
 export const unknownWho = (why: string): string => `Nie wiadomo, kto to wyłączył. ${why} Jeśli RegulatedSpace, najpierw przywróć pomocnika w Ustawieniach, a potem użyj tu „Cofnij”.`
 
 /** Where to switch on what was switched off outside this program (the program only switches on what it switched off). */
-export function whereToEnable(what: 'startup' | 'task' | 'service', source?: StartupEntry['source']): string {
+export function whereToEnable(what: 'startup' | 'task' | 'service' | 'addon', source?: StartupEntry['source']): string {
   if (what === 'task') return 'Włączysz je w Harmonogramie zadań (taskschd.msc).'
+  if (what === 'addon') return 'Ten dodatek wyłączono poza programem. Włączysz go tym samym narzędziem, którym go wyłączono.'
   if (what === 'service') return 'Włączysz ją w programie „Usługi” (services.msc).'
   if (source === 'store') return 'Włączysz go w Ustawieniach Windowsa: Aplikacje, potem Autostart.'
   return 'Włączysz go w Menedżerze zadań, na karcie „Aplikacje autostartu”.'
@@ -92,6 +95,57 @@ export function belowProcess(r: Pick<ProcessRow, 'program' | 'services'>): strin
 export function serviceStartWords(s: Pick<ServiceEntry, 'start' | 'triggered'>): string {
   const base = { auto: 'od razu', delayed: 'z opóźnieniem', manual: 'na żądanie', disabled: 'wyłączona' }[s.start]
   return s.triggered && s.start !== 'disabled' ? `${base}, także na sygnał` : base
+}
+
+/** Each browser's own page of add-ons, which opens only from the browser itself when it takes no address from outside. */
+export const ADDON_PAGE: Record<Exclude<AddonEntry['where'], 'eksplorator'>, { name: string; in: string; address: string }> = {
+  chrome: { name: 'Chrome', in: 'Chrome', address: 'chrome://extensions' },
+  edge: { name: 'Edge', in: 'Edge', address: 'edge://extensions' },
+  firefox: { name: 'Firefox', in: 'Firefoksie', address: 'about:addons' }
+}
+export const ADDON_WHEN = 'Zmiana działa od ponownego uruchomienia Eksploratora albo od następnego logowania.'
+
+/** Our own tasks behind „Opóźnij”. */
+const OURS = '\\RegulatedSpace\\'
+
+/** Why a thing that starts a program cannot be switched off here, null when it can. */
+export function switchBlock({ kind, entry }: Pick<Starter, 'kind' | 'entry'>): string | null {
+  if (kind === 'service') {
+    const s = entry as ServiceEntry
+    if (s.changeable === 'nie') return s.why ?? 'Tej usługi program nie zmienia.'
+  }
+  if (kind === 'startup' && isOther(entry as StartupEntry)) return otherWords((entry as StartupEntry).source)
+  if (isSecurity(entry)) return NEVER_SECURITY
+  if (kind === 'task') {
+    const t = entry as TaskEntry
+    if (t.path.startsWith(OURS)) return 'To opóźniony start, który ustawił RegulatedSpace. Cofniesz go w zakładce „Zmiany”.'
+    if (t.microsoft) return 'To zadanie Windowsa. Program go nie zmienia.'
+  }
+  return entry.changeId ? 'RegulatedSpace już to zmienił. Żeby to wyłączyć, najpierw cofnij tę zmianę w zakładce „Zmiany”.' : null
+}
+
+const STARTER = { startup: 'autostart', task: 'zadanie', service: 'usługa' } as const
+export const starterKind = (kind: Starter['kind']): string => STARTER[kind].replace(/^./, (c) => c.toUpperCase())
+
+/** „autostart „Gra” (opóźniony o 3 min)” */
+function starterWords({ kind, entry }: Starter): string {
+  const more = kind === 'startup' && entry.delayMinutes !== null ? ` (opóźniony o ${entry.delayMinutes}\u00a0min)` : kind === 'service' && entry.start === 'manual' ? ' (na żądanie)' : ''
+  return `${STARTER[kind]} „${entry.name}”${more}`
+}
+/** The rest is counted: the window with the list has them all. */
+const MOST_STARTERS = 3
+const listWords = (all: readonly Starter[]): string => all.slice(0, MOST_STARTERS).map(starterWords).join(', ') + (all.length > MOST_STARTERS ? ` i jeszcze ${all.length - MOST_STARTERS}` : '')
+
+/** What starts a program. `unread`: which of the three lists could not be read, and why. */
+export function startersWords(program: string | null, starters: readonly Starter[], unread: string | null): string {
+  const sure = starters.filter((s) => s.how === 'plik')
+  const maybe = starters.filter((s) => s.how !== 'plik')
+  const out: string[] = []
+  if (sure.length) out.push(`Uruchamia go: ${listWords(sure)}.`)
+  if (maybe.length) out.push(`${sure.length ? 'Może go też' : 'Może go'} uruchamiać: ${listWords(maybe)}.`)
+  if (unread) out.push(starters.length ? `To może nie być wszystko. ${unread}` : `Nie wiadomo, co go uruchamia. ${unread}`)
+  else if (!starters.length) out.push(program ? 'Nie uruchamia go żaden autostart, zadanie ani usługa: ruszył od Ciebie, z Windowsem albo od innego programu.' : 'Nie wiadomo, z którego pliku działa, więc nie wiadomo też, co go uruchamia.')
+  return out.join(' ')
 }
 
 export const changeableWords = (c: ServiceEntry['changeable']): string => ({ tak: 'można', zgoda: 'za zgodą Windowsa', nie: 'nie' })[c]
@@ -190,6 +244,23 @@ export function momentWords(m: Moment, markedAt: number): MomentText {
     culprit,
     also: m.also.length ? `W tej samej chwili u granicy były też: ${m.also.map((c) => CAUSE[c]).join(', ')}.` : null
   }
+}
+
+/** Every program the moments blame, once. */
+export function culpritsOf(moments: readonly Moment[]): Pick<Culprit, 'pid' | 'name'>[] {
+  const out = new Map<string, Pick<Culprit, 'pid' | 'name'>>()
+  for (const { pid, name } of moments.flatMap((m) => m.culprits)) if (!out.has(name)) out.set(name, { pid, name })
+  return [...out.values()]
+}
+
+/**
+ * The culprit among what runs now. The recording keeps only its number and name: another process with that number is not
+ * it, and with several of the name nobody knows which one is (`others`). The only one of the name is the same program.
+ */
+export function culpritNow(c: Pick<Culprit, 'pid' | 'name'>, rows: readonly ProcessRow[]): { row: ProcessRow | null; others: number } {
+  const named = rows.filter((r) => r.name.toLowerCase() === c.name.toLowerCase())
+  const row = named.find((r) => r.pid === c.pid) ?? (named.length === 1 ? named[0]! : null)
+  return { row, others: row ? 0 : named.length }
 }
 
 /** Why a pressed shortcut cannot be the recording's one, null when it can. */

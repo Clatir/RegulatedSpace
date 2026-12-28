@@ -9,9 +9,9 @@ export interface RunningApp {
   /** When the process was born, as the helper wrote it: its number may belong to another program by the time of the click. */
   born: string
   name: string
-  /** The title of its window; null = it has none, so a polite request to close cannot reach it. */
+  /** The title of its window; null = there is no window, or it has no title. */
   title: string | null
-  /** A request to close reaches every one of them. */
+  /** A request to close reaches every one of them; with none it has nowhere to go. */
   windows: number
   /** On the list of protected programs: never closed from here. */
   guarded: boolean
@@ -92,8 +92,8 @@ export interface CleanReady {
   files: number
   places: number
   disks: string[]
-  /** The things themselves, for a `pick` category. */
-  items: { path: string; bytes: number; files: number }[]
+  /** The things themselves, for a `pick` category. `along`: not ticked, but one database with this one. */
+  items: { path: string; bytes: number; files: number; along?: string }[]
   /** Left out by the measurement, each with its reason: the first ones, and how many there are. */
   dropped: { path: string; why: string }[]
   droppedCount: number
@@ -126,10 +126,10 @@ export interface CleanDone {
   shared: boolean
 }
 
-/** What a cleaning does now and since when. */
+/** What a cleaning does now and since when. `pozwolenie`: what belongs to the administrator, of all the categories at once. */
 export interface CleanStep {
   id: string
-  what: 'przeniesienie' | 'windows'
+  what: 'przeniesienie' | 'pozwolenie' | 'windows'
   since: number
 }
 

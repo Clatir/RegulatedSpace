@@ -21,7 +21,7 @@ Dlaczego komputer zwalnia: co zmierzono, co to znaczy i gdzie to zmienić.
 - „Diagnoza” w „Co zamula”: monitor, pamięć, dysk z Windowsem, tryb zasilania, temperatura, ostatni pełny restart i data BIOS-u. „W normie” też jest wynikiem.
 - Kto opóźnił start, zamykanie i wybudzenie, tak jak zapisał to Windows.
 - Awarie i zawieszenia z 30 dni, nagłe wyłączenia i chwile, gdy zabrakło pamięci.
-- Dyski w czasie: program zapamiętuje liczniki i mówi, gdy przybywa błędów.
+- Dyski w czasie: program zapamiętuje liczniki i mówi, gdy w ostatnich 30 dniach przybyło błędów.
 - Autostart pokazuje, co doszło od ostatniego otwarcia, czego pliku już nie ma, oraz rzadsze miejsca, z których Windows coś uruchamia.
 - „Na żywo” mówi, jakie usługi działają w svchost.exe.
 - Na laptopie: ile bateria mieści dziś, a ile mieściła nowa.
@@ -38,8 +38,15 @@ Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
 - Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
 - „Małe pliki” na ekranie „Dysk” mówią, która kategoria opróżni taki folder, i prowadzą prosto do niej.
 - Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
+- O rzeczy administratora ze wszystkich kategorii Windows pyta razem, a „Nie” dotyczy ich wszystkich.
+- Baza danych przeglądarki jest przenoszona w całości albo wcale.
 - Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
 - Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.
+- W „Co zamula” wyłączysz autostart, zadanie, usługę i dodatek Eksploratora. Każdą taką zmianę cofniesz.
+- „Na żywo” i przy winnym z nagrania zakończysz program i wyłączysz to, co go uruchamia.
+- Usługę można zatrzymać tylko na teraz, bez zmiany jej startu.
+- Dodatki przeglądarki otworzysz na jej własnej stronie dodatków, bo tylko ona może je zmienić.
+- „Odinstaluj program” jest też w „Co zamula”.
 
 ## 0.3.0
 

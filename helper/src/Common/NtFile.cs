@@ -1,0 +1,170 @@
+// Opening files relative to a folder's handle, without following any link on the way (OBJ_DONT_REPARSE). A path checked as
+// text and then opened by Win32 can lead elsewhere a moment later; a handle cannot.
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace RegulatedSpace
+{
+    public static class NtFile
+    {
+        public const uint FILE_OPEN = 1, FILE_CREATE = 2;
+        public const uint FILE_DIRECTORY_FILE = 1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40;
+        public const uint FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x200000, FILE_OPEN_NO_RECALL = 0x400000;
+
+        const uint OBJ_CASE_INSENSITIVE = 0x40, OBJ_DONT_REPARSE = 0x1000;
+        const int FileRenameInformation = 10, FileDispositionInformation = 13, FileHardLinkInformation = 46;
+
+        public const int STATUS_REPARSE_POINT_ENCOUNTERED = unchecked((int)0xC000050B);
+        public const int STATUS_OBJECT_NAME_INVALID = unchecked((int)0xC0000033);
+        public const int STATUS_OBJECT_NAME_NOT_FOUND = unchecked((int)0xC0000034);
+        public const int STATUS_OBJECT_NAME_COLLISION = unchecked((int)0xC0000035);
+        public const int STATUS_OBJECT_PATH_NOT_FOUND = unchecked((int)0xC000003A);
+        public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
+        public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
+        public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
+        const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct UNICODE_STRING
+        {
+            public ushort Length, MaximumLength;
+            public IntPtr Buffer;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct OBJECT_ATTRIBUTES
+        {
+            public int Length;
+            public IntPtr RootDirectory;
+            public IntPtr ObjectName;
+            public uint Attributes;
+            public IntPtr SecurityDescriptor;
+            public IntPtr SecurityQualityOfService;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct IO_STATUS_BLOCK
+        {
+            public IntPtr Status, Information;
+        }
+
+        [DllImport("ntdll.dll")]
+        static extern int NtCreateFile(out SafeFileHandle handle, uint access, ref OBJECT_ATTRIBUTES attributes, out IO_STATUS_BLOCK io, IntPtr allocation, uint fileAttributes, uint share, uint disposition, uint options, IntPtr ea, uint eaLength);
+        [DllImport("ntdll.dll")]
+        static extern int NtSetInformationFile(SafeFileHandle file, out IO_STATUS_BLOCK io, byte[] info, int length, int infoClass);
+        [DllImport("ntdll.dll")]
+        static extern int NtQueryInformationFile(SafeFileHandle file, out IO_STATUS_BLOCK io, byte[] info, int length, int infoClass);
+        [DllImport("ntdll.dll")]
+        static extern int RtlNtStatusToDosError(int status);
+
+        /// <summary>
+        /// Opens or creates `name` below `root` (null = `name` is a full NT path). A link anywhere on the way ends with
+        /// STATUS_REPARSE_POINT_ENCOUNTERED; the last one is opened itself with FILE_OPEN_REPARSE_POINT.
+        /// </summary>
+        public static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, out SafeFileHandle handle)
+        {
+            byte[] text = Encoding.Unicode.GetBytes(name);
+            if (text.Length > 65532) { handle = null; return STATUS_OBJECT_NAME_INVALID; }
+            GCHandle textPin = GCHandle.Alloc(text, GCHandleType.Pinned);
+            GCHandle namePin = new GCHandle();
+            GCHandle securityPin = new GCHandle();
+            bool held = false;
+            try
+            {
+                UNICODE_STRING us = new UNICODE_STRING();
+                us.Length = us.MaximumLength = (ushort)text.Length;
+                us.Buffer = textPin.AddrOfPinnedObject();
+                object boxed = us;
+                namePin = GCHandle.Alloc(boxed, GCHandleType.Pinned);
+                OBJECT_ATTRIBUTES oa = new OBJECT_ATTRIBUTES();
+                oa.Length = Marshal.SizeOf(typeof(OBJECT_ATTRIBUTES));
+                oa.ObjectName = namePin.AddrOfPinnedObject();
+                oa.Attributes = OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE;
+                if (root != null)
+                {
+                    root.DangerousAddRef(ref held);
+                    oa.RootDirectory = root.DangerousGetHandle();
+                }
+                if (security != null)
+                {
+                    securityPin = GCHandle.Alloc(security, GCHandleType.Pinned);
+                    oa.SecurityDescriptor = securityPin.AddrOfPinnedObject();
+                }
+                IO_STATUS_BLOCK io;
+                int status = NtCreateFile(out handle, access | Native.SYNCHRONIZE, ref oa, out io, IntPtr.Zero, 0x80, share, disposition, options | FILE_SYNCHRONOUS_IO_NONALERT, IntPtr.Zero, 0);
+                if (status < 0)
+                {
+                    if (handle != null) handle.SetHandleAsInvalid();
+                    handle = null;
+                }
+                return status;
+            }
+            finally
+            {
+                if (held) root.DangerousRelease();
+                if (securityPin.IsAllocated) securityPin.Free();
+                if (namePin.IsAllocated) namePin.Free();
+                textPin.Free();
+            }
+        }
+
+        public static Win32Exception Error(int status, string what)
+        {
+            return new Win32Exception(RtlNtStatusToDosError(status), what + ": 0x" + status.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>Renames within the same folder, by the handle (opened with DELETE).</summary>
+        public static int Rename(SafeFileHandle file, string newName)
+        {
+            byte[] name = Encoding.Unicode.GetBytes(newName);
+            int lengthAt = IntPtr.Size * 2;
+            byte[] info = new byte[lengthAt + 4 + name.Length + 8];
+            BitConverter.GetBytes(name.Length).CopyTo(info, lengthAt);
+            name.CopyTo(info, lengthAt + 4);
+            IO_STATUS_BLOCK io;
+            return NtSetInformationFile(file, out io, info, info.Length, FileRenameInformation);
+        }
+
+        /// <summary>Deletes by the handle (opened with DELETE): the file that was checked, not whatever now has its name.</summary>
+        public static int Delete(SafeFileHandle file)
+        {
+            IO_STATUS_BLOCK io;
+            return NtSetInformationFile(file, out io, new byte[] { 1 }, 1, FileDispositionInformation);
+        }
+
+        public class Link
+        {
+            public long Parent;
+            public string Name;
+        }
+
+        /// <summary>All names of the file: the number of the folder and the name in it.</summary>
+        public static Link[] Links(SafeFileHandle file)
+        {
+            for (int size = 4096; ; size *= 4)
+            {
+                byte[] b = new byte[size];
+                IO_STATUS_BLOCK io;
+                int status = NtQueryInformationFile(file, out io, b, size, FileHardLinkInformation);
+                if (status == STATUS_BUFFER_OVERFLOW && size < 64 * 1024 * 1024) continue;
+                if (status < 0) throw Error(status, "nazwy pliku");
+                if (status != 0) continue;
+                Link[] links = new Link[BitConverter.ToInt32(b, 4)];
+                // FILE_LINK_ENTRY_INFORMATION: NextEntryOffset, (padding), ParentFileId, FileNameLength in characters, FileName.
+                int at = 8;
+                for (int i = 0; i < links.Length; i++)
+                {
+                    links[i] = new Link();
+                    links[i].Parent = BitConverter.ToInt64(b, at + 8);
+                    links[i].Name = Encoding.Unicode.GetString(b, at + 20, 2 * BitConverter.ToInt32(b, at + 16));
+                    at += BitConverter.ToInt32(b, at);
+                }
+                return links;
+            }
+        }
+    }
+}

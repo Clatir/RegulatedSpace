@@ -1,0 +1,58 @@
+/** The main process's end of the scan thread. A thread that ended (out of memory) starts again with the next question. */
+import { Worker } from 'node:worker_threads'
+import type { EngineCall, EngineReply, RemoteEngine } from './engine'
+
+const METHODS: (keyof RemoteEngine)[] = ['take', 'list', 'remove', 'keep', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'row']
+
+export interface EngineThread {
+  engine: RemoteEngine
+  stop(): Promise<void>
+}
+
+export function startEngine(o: { file: string; dir: string; keep: () => string[]; log: (msg: string, e?: unknown) => void }): EngineThread {
+  let worker: Worker | null = null
+  let nextId = 1
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+
+  const ended = (w: Worker, why: string): void => {
+    if (worker !== w) return
+    worker = null
+    for (const p of pending.values()) p.reject(new Error(why))
+    pending.clear()
+  }
+
+  const running = (): Worker => {
+    if (worker) return worker
+    // A disk of 5 million files needs about 1 GB; the default limit of a thread is lower.
+    const w = new Worker(o.file, { workerData: { dir: o.dir }, resourceLimits: { maxOldGenerationSizeMb: 4096 } })
+    worker = w
+    w.on('message', (m: EngineReply) => {
+      const p = pending.get(m.id)
+      pending.delete(m.id)
+      if (m.ok) p?.resolve(m.value)
+      else p?.reject(new Error(m.error))
+    })
+    w.on('error', (e) => {
+      o.log('wątek skanu przestał działać', e)
+      ended(w, 'Nie udało się odczytać skanu.')
+    })
+    w.on('exit', () => ended(w, 'Nie udało się odczytać skanu.'))
+    send(w, 'keep', [o.keep()]).catch(() => undefined)
+    return w
+  }
+
+  const send = (w: Worker, method: keyof RemoteEngine, args: unknown[]): Promise<unknown> =>
+    new Promise((resolve, reject) => {
+      const id = nextId++
+      pending.set(id, { resolve, reject })
+      w.postMessage({ id, method, args } satisfies EngineCall)
+    })
+
+  const engine = Object.fromEntries(METHODS.map((m) => [m, (...args: unknown[]) => send(running(), m, args)])) as unknown as RemoteEngine
+  return {
+    engine,
+    stop: async () => {
+      await worker?.terminate()
+    }
+  }
+}

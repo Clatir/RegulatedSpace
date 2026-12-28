@@ -1,0 +1,87 @@
+// adapted from RD tests/e2e/app.ts @ 36452d6
+import { spawn } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test'
+
+export interface Launched {
+  app: ElectronApplication
+  page: Page
+  userData: string
+  /** Uncaught renderer errors and console.error messages. */
+  errors: string[]
+}
+
+export const FAKE_AGENT = resolve('tests/fakes/fake-agent.mjs')
+
+/** A packed app (Windows CI) instead of Electron with this folder's `out/`. */
+const EXECUTABLE = process.env.RS_E2E_EXECUTABLE || null
+
+export const WINDOW_TITLE = EXECUTABLE ? /^RegulatedSpace( Test)?$/ : /^RegulatedSpace Test$/
+
+export const newUserData = (): string => join(mkdtempSync(join(tmpdir(), 'rs-e2e-')), 'userData')
+
+/** RS_USER_DATA makes a run without the installation marker the test identity; the agent is the stand-in. */
+function environment(userData: string, extra: Record<string, string>): Record<string, string> {
+  const env = {
+    ...process.env,
+    RS_USER_DATA: userData,
+    ...(process.env.RS_E2E_REAL_HELPER === '1' ? {} : { RS_AGENT_PATH: FAKE_AGENT }),
+    ELECTRON_DISABLE_SECURITY_WARNINGS: 'true',
+    ...extra
+  } as Record<string, string>
+  delete env.ELECTRON_RENDERER_URL
+  return env
+}
+
+const appArgs = (): string[] => [...(EXECUTABLE ? [] : [resolve('.')]), ...(process.platform === 'win32' ? [] : ['--no-sandbox'])]
+
+export async function launch(opts: { userData?: string; env?: Record<string, string> } = {}): Promise<Launched> {
+  const userData = opts.userData ?? newUserData()
+  const app = await electron.launch({ ...(EXECUTABLE ? { executablePath: EXECUTABLE } : {}), args: appArgs(), env: environment(userData, opts.env ?? {}) })
+  const page = await app.firstWindow()
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+  })
+  await page.waitForLoadState('domcontentloaded')
+  await expect
+    .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => w.getTitle())), { timeout: 30_000 })
+    .toEqual([expect.stringMatching(WINDOW_TITLE)])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  return { app, page, userData, errors }
+}
+
+/** Closes the window as a person does and waits until the program's process is gone. */
+export async function closeWindow(app: ElectronApplication): Promise<number | null> {
+  const process_ = app.process()
+  const exited = new Promise<number | null>((done) => (process_.exitCode !== null ? done(process_.exitCode) : process_.once('exit', done)))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close()).catch(() => undefined)
+  return exited
+}
+
+/**
+ * A second copy on the same folder of app data, started as a plain process: it has no window of its own and ends.
+ * Resolves with its exit code.
+ */
+export function launchSecondCopy(userData: string): Promise<number | null> {
+  const program = EXECUTABLE ?? (createRequire(resolve('package.json'))('electron') as string)
+  const child = spawn(program, appArgs(), { env: environment(userData, {}), stdio: 'ignore' })
+  return new Promise<number | null>((done, fail) => {
+    const timer = setTimeout(() => {
+      child.kill()
+      fail(new Error('Druga kopia nie zakończyła się.'))
+    }, 30_000)
+    child.once('exit', (code) => {
+      clearTimeout(timer)
+      done(code)
+    })
+    child.once('error', (e) => {
+      clearTimeout(timer)
+      fail(e)
+    })
+  })
+}

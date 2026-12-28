@@ -1,0 +1,119 @@
+// adapted from RD src/main/index.ts @ 36452d6
+/**
+ * The main process, loaded by start.ts once the identity of this run is fixed: one window, one copy of the program, and
+ * nothing left running after the window is closed. It only joins the modules together.
+ */
+import { join } from 'node:path'
+import { BrowserWindow, Menu, app, ipcMain, session, shell } from 'electron'
+import type { Channel } from '@shared/channels'
+import { createFeatures, type Features } from './features'
+import { identity } from './identity'
+import { registerApp } from './ipc/app'
+import { createHandle } from './ipc/handle'
+import { registerHelper } from './ipc/helper'
+import { registerScan } from './ipc/scan'
+import { registerSettings } from './ipc/settings'
+import { registerUpdates } from './ipc/updates'
+import { flushLog, initLog, log } from './log'
+import { SettingsStore } from './settings'
+import { readPlace, writePlace } from './windowPlace'
+import { createMainWindow } from './windows/mainWindow'
+
+/** How long the end of the program waits for the parts to close what they started. */
+const DISPOSE_LIMIT_MS = 5000
+
+let win: BrowserWindow | null = null
+let features: Features | null = null
+
+function showWindow(): void {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+function send(channel: Channel, payload: unknown): void {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+}
+
+async function main(): Promise<void> {
+  const userData = app.getPath('userData')
+  const logsDir = initLog(userData)
+  process.on('uncaughtException', (e) => log('error', 'nieobsłużony wyjątek w procesie głównym', e))
+  process.on('unhandledRejection', (reason) => log('error', 'nieobsłużone odrzucenie w procesie głównym', reason))
+  app.on('render-process-gone', (_e, _contents, details) => log('error', 'proces okna zakończył się', details))
+  app.on('second-instance', showWindow)
+  // Nothing works in the background: the window closed is the program ended.
+  app.on('window-all-closed', () => app.quit())
+
+  await app.whenReady()
+  log('info', `start v${app.getVersion()} (${identity.kind}) Electron ${process.versions.electron}`)
+  Menu.setApplicationMenu(null)
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, done) => done(false))
+  session.defaultSession.setPermissionCheckHandler(() => false)
+
+  const settings = new SettingsStore(join(userData, 'settings.json'), log)
+  const helperDir = app.isPackaged ? join(process.resourcesPath, 'helper') : join(app.getAppPath(), 'build', 'helper')
+  features = createFeatures({
+    identity,
+    userData,
+    helperDir,
+    agentPath: (!identity.installed && process.env.RS_AGENT_PATH) || join(helperDir, 'rs-agent.exe'),
+    settings,
+    log,
+    quit: () => app.quit(),
+    windowHandle: () => (process.platform === 'win32' && win && !win.isDestroyed() ? win.getNativeWindowHandle().readBigUInt64LE().toString() : null)
+  })
+
+  const handle = createHandle({
+    ipcMain,
+    isOurs: (e) => !!win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame,
+    log: (message, detail) => log('warn', message, detail)
+  })
+  registerApp({
+    handle,
+    info: { version: app.getVersion(), name: identity.name, installed: identity.installed, platform: process.platform },
+    logsDir,
+    openPath: (path) => shell.openPath(path)
+  })
+  registerSettings({ handle, send, settings })
+  registerHelper({ handle, send, helper: features.helper })
+  registerUpdates({ handle, send, updates: features.updates })
+  registerScan({ handle, send, scan: features.scan })
+
+  const placeFile = join(userData, 'window.json')
+  win = createMainWindow({
+    preload: join(__dirname, '../preload/index.js'),
+    title: identity.name,
+    icon: app.isPackaged ? undefined : join(app.getAppPath(), 'resources', 'icon.png'),
+    saved: readPlace(placeFile),
+    devUrl: (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null,
+    page: join(__dirname, '../renderer/index.html'),
+    savePlace: (place) => writePlace(placeFile, place),
+    log: (message, detail) => log('warn', message, detail)
+  })
+  win.on('closed', () => void (win = null))
+}
+
+let disposed = false
+app.on('will-quit', (e) => {
+  if (disposed) return
+  disposed = true
+  const end = (): void => {
+    log('info', 'koniec pracy')
+    flushLog()
+  }
+  const parts = features ? [features.helper, features.updates, features.scan] : []
+  const closing = parts.flatMap((part) => (part.dispose ? [async () => part.dispose?.()] : []))
+  if (!closing.length) return end()
+  e.preventDefault()
+  const limit = new Promise<void>((done) => setTimeout(done, DISPOSE_LIMIT_MS))
+  void Promise.race([Promise.allSettled(closing.map((close) => close())), limit]).then(() => {
+    end()
+    app.quit()
+  })
+})
+
+// One copy per identity (the lock belongs to the folder of app data): a second start only shows the running window.
+if (app.requestSingleInstanceLock()) void main().catch((e: unknown) => (log('error', 'start się nie powiódł', e), app.exit(1)))
+else app.quit()

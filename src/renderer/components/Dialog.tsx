@@ -1,0 +1,73 @@
+// adapted from RD src/renderer/components/Dialog.tsx @ 36452d6
+/**
+ * A dialog: over the page, closed by Esc and by its own buttons. It opens only on a click. Tab stays inside it, the focus
+ * goes back where it was when it closes, and the pages' shortcuts wait meanwhile.
+ */
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { onModal, tabTarget, topModal, useEscapeLayer } from '../lib/escape'
+import { cx } from './ui'
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+export function Dialog({
+  title,
+  children,
+  actions,
+  onClose,
+  wide,
+  ...rest
+}: {
+  title: ReactNode
+  children: ReactNode
+  actions?: ReactNode
+  onClose: () => void
+  wide?: boolean
+  'data-testid'?: string
+}) {
+  useEscapeLayer(true, onClose)
+  const box = useRef<HTMLDivElement>(null)
+  const heading = useId()
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const modal = onModal()
+    const first = box.current?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select')
+    ;(first ?? box.current)?.focus()
+    // Tab of the whole document while this is the newest dialog: with the focus gone to the body it comes back in.
+    const onKey = (e: KeyboardEvent) => {
+      const b = box.current
+      if (e.key !== 'Tab' || e.defaultPrevented || !b || topModal() !== modal.id) return
+      const items = Array.from(b.querySelectorAll<HTMLElement>(FOCUSABLE))
+      const active = document.activeElement
+      const index = active instanceof HTMLElement && b.contains(active) ? items.indexOf(active) : -1
+      const to = tabTarget(items.length, index, e.shiftKey)
+      if (to === null) return
+      e.preventDefault()
+      ;(items[to] ?? b).focus()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      modal.off()
+      if (before?.isConnected) before.focus()
+    }
+  }, [])
+  return (
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={box}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={heading}
+        data-testid={rest['data-testid']}
+        className={cx('flex w-full animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
+      >
+        <h2 id={heading} className="border-b border-line px-4 py-2.5 text-[14px] font-medium">
+          {title}
+        </h2>
+        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
+        {actions && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-2.5">{actions}</div>}
+      </div>
+    </div>
+  )
+}

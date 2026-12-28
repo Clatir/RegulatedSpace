@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest'
+import { F } from '@shared/scanFormat'
+import { BadScan, openScan } from '../../../src/scan/scan'
+import { ScanView } from '../../../src/scan/view'
+import { buildScan, type TestScan } from '../../helpers/rsscan'
+
+const MB = 1024 * 1024
+const open = (o: TestScan): ScanView => new ScanView('t', buildScan(o))
+const at = (v: ScanView, path: string): number => {
+  let i = 0
+  for (const part of path.split('\\')) i = v.children(i, { sort: 'name', desc: false, offset: 0, limit: 500 }).rows.find((r) => r.name === part)?.id ?? Number.NaN
+  return i
+}
+const all = { sort: 'alloc', desc: true, offset: 0, limit: 500 } as const
+
+const disk: TestScan = {
+  tree: {
+    Windows: { WinSxS: { 'a.dll': { alloc: 8 * MB, link: 'a' } }, System32: { 'a.dll': { link: 'a', alloc: 8 * MB } } },
+    Users: {
+      Test: {
+        Filmy: { 'wakacje.mp4': 300 * MB, 'urodziny.mkv': 100 * MB },
+        Projekt: { '.git': { HEAD: 4096 }, 'index.ts': 4096, 'film.mp4': MB },
+        AppData: { Local: { App: { 'dane.bin': 5 * MB }, Docker: { 'dysk.vhdx': 50 * MB } } },
+        OneDrive: { 'a.docx': 2 * MB, 'b.docx': { alloc: 0, size: 700 * MB, flags: F.RECALL | F.CLOUD } }
+      }
+    },
+    'Program Files': { Edytor: { 'edytor.exe': 20 * MB }, Steam: { steamapps: { common: { Gra: { 'gra.pak': 900 * MB } } } } },
+    'pagefile.sys': 64 * MB
+  },
+  dirFlags: { 'Users\\Test\\OneDrive': F.CLOUD }
+}
+
+describe('sums', () => {
+  it('counts a file with two names once, on its main name', () => {
+    const v = open(disk)
+    expect(v.row(at(v, 'Windows')).alloc).toBe(8 * MB)
+    expect(v.row(at(v, 'Windows')).files).toBe(1)
+    const other = v.row(at(v, 'Windows\\System32\\a.dll'))
+    expect(other).toMatchObject({ alloc: 0, size: 8 * MB, otherNames: 1 })
+    expect(v.otherNames(other.id)).toEqual(['C:\\Windows\\WinSxS\\a.dll'])
+  })
+
+  it('gives the same number for the same thing on every view', () => {
+    const v = open(disk)
+    const total = v.summary().balance.files
+    const id = at(v, 'Users\\Test\\Filmy\\wakacje.mp4')
+    const everywhere = [
+      v.children(at(v, 'Users\\Test\\Filmy'), all).rows.find((r) => r.id === id)!.alloc,
+      v.largest({ offset: 0, limit: 100 }).rows.find((r) => r.id === id)!.alloc,
+      v.map(0, 1600, 900).find((r) => r.id === id)!.alloc,
+      v.trail(id).at(-1)!.alloc
+    ]
+    expect(new Set(everywhere)).toEqual(new Set([300 * MB]))
+    expect(v.children(0, all).rows.reduce((s, r) => s + r.alloc, 0)).toBe(total)
+    expect(v.kindRows().reduce((s, r) => s + r.alloc, 0)).toBe(total)
+    expect(v.map(0, 1600, 900).filter((r) => r.depth === 0).reduce((s, r) => s + r.alloc, 0)).toBe(total)
+    expect(v.row(0).alloc).toBe(total)
+  })
+
+  it('pages do not overlap and count every child', () => {
+    const v = open({ tree: { d: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`plik ${i}.txt`, 4096])) } })
+    const d = at(v, 'd')
+    const pages = [0, 10, 20].flatMap((offset) => v.children(d, { sort: 'alloc', desc: true, offset, limit: 10 }).rows.map((r) => r.id))
+    expect(new Set(pages).size).toBe(25)
+    expect(v.children(d, { sort: 'name', desc: false, offset: 0, limit: 3 }).rows.map((r) => r.name)).toEqual(['plik 0.txt', 'plik 1.txt', 'plik 2.txt'])
+  })
+})
+
+describe('balance', () => {
+  it('is complete within 0,1 % and says so', () => {
+    const v = open({ tree: { a: 1000 * MB }, header: { accounts: [{ id: 'mft', bytes: 100 * MB, count: 1 }], windows: { usedAfter: 1101 * MB, usedBefore: 1100 * MB } } })
+    expect(v.summary().balance).toMatchObject({ files: 1000 * MB, accounts: 100 * MB, unexplained: MB, changedDuring: MB, complete: true, reasons: [] })
+    expect(v.overview().special.map((r) => [r.id, r.bytes])).toEqual([
+      ['mft', 100 * MB],
+      ['unexplained', MB]
+    ])
+  })
+
+  it('is incomplete above 0,1 %, both ways', () => {
+    for (const usedAfter of [1002 * MB, 998 * MB]) {
+      const b = open({ tree: { a: 1000 * MB }, header: { windows: { usedAfter } } }).summary().balance
+      expect(b.complete).toBe(false)
+      expect(b.reasons).toHaveLength(1)
+    }
+  })
+
+  it('is incomplete when a place was skipped, although the sum agrees', () => {
+    const b = open({ tree: { a: MB }, header: { skipped: [{ path: 'C:\\b', reason: 'denied', detail: '' }, { path: 'C:\\c', reason: 'denied', detail: '' }] } }).summary().balance
+    expect(b).toMatchObject({ complete: false, reasons: ['2\u00a0foldery bez prawa odczytu.'] })
+  })
+
+  it('does not hold a network folder to the sum of the whole disk', () => {
+    const v = open({ tree: { a: MB }, header: { volume: { kind: 'network', letter: 'N', path: 'N:\\' }, windows: { usedAfter: 900 * MB } } })
+    expect(v.summary().balance.complete).toBe(true)
+    expect(v.overview().special).toEqual([])
+  })
+})
+
+describe('kinds', () => {
+  const kindOf = (path: string): string => {
+    const v = open(disk)
+    return v.row(at(v, path)).kind
+  }
+  it.each([
+    ['Windows\\WinSxS\\a.dll', 'system'],
+    ['pagefile.sys', 'system'],
+    ['Users\\Test\\Filmy\\wakacje.mp4', 'filmy'],
+    ['Users\\Test\\Filmy', 'filmy'],
+    ['Users\\Test\\Projekt\\film.mp4', 'kod'],
+    ['Users\\Test\\AppData\\Local\\App\\dane.bin', 'programy'],
+    ['Users\\Test\\AppData\\Local\\Docker\\dysk.vhdx', 'maszyny'],
+    ['Program Files\\Edytor\\edytor.exe', 'programy'],
+    ['Program Files\\Steam\\steamapps\\common\\Gra\\gra.pak', 'gry'],
+    ['Users\\Test', 'inne']
+  ])('%s is %s', (path, kind) => expect(kindOf(path)).toBe(kind))
+
+  it('lists only places that hold nothing else', () => {
+    const rows = open(disk).kindRows()
+    const games = rows.find((r) => r.kind === 'gry')!
+    expect(games.top.map((r) => r.path)).toEqual(['C:\\Program Files\\Steam\\steamapps'])
+    const programs = rows.find((r) => r.kind === 'programy')!
+    expect(programs.top.map((r) => r.path)).toEqual(['C:\\Program Files\\Edytor', 'C:\\Users\\Test\\AppData\\Local\\App'])
+    for (const r of rows) expect(r.top.reduce((s, x) => s + x.alloc, 0)).toBeLessThanOrEqual(r.alloc)
+  })
+})
+
+describe('cloud', () => {
+  it('tells what lies on the disk from what lies only in the cloud', () => {
+    expect(open(disk).cloud()).toEqual([{ id: expect.any(Number), path: 'C:\\Users\\Test\\OneDrive', onDisk: 2 * MB, onlyInCloud: 700 * MB, filesOnDisk: 1, filesInCloud: 1 }])
+  })
+})
+
+describe('keep', () => {
+  it('covers the whole subtree, whatever the letter case, and nothing beside it', () => {
+    const v = open(disk)
+    v.setKeep(['c:\\users\\test\\FILMY', 'D:\\inny dysk', 'C:\\nie ma'])
+    expect(v.row(at(v, 'Users\\Test\\Filmy\\wakacje.mp4')).keep).toBe(true)
+    expect(v.row(at(v, 'Users\\Test\\Filmy')).keep).toBe(true)
+    expect(v.row(at(v, 'Users\\Test')).keep).toBe(false)
+    expect(v.row(at(v, 'Users\\Test\\Projekt')).keep).toBe(false)
+  })
+})
+
+describe('a damaged file is refused, not shown with wrong sums', () => {
+  const good = (): Uint8Array => buildScan({ tree: { a: { b: { c: 1 } } } })
+  const column = (bytes: Uint8Array, name: 'parent' | 'nameAt'): number => {
+    const s = openScan(bytes)
+    return s[name].byteOffset
+  }
+  it('cut short', () => expect(() => openScan(good().subarray(0, good().length - 16))).toThrow(BadScan))
+  it('another file', () => expect(() => openScan(new Uint8Array(64))).toThrow(BadScan))
+  it('a loop of folders', () => {
+    const bytes = good()
+    // a (1) under b (2), b under a
+    new DataView(bytes.buffer).setInt32(column(bytes, 'parent') + 4, 2, true)
+    expect(() => new ScanView('t', bytes)).toThrow(BadScan)
+  })
+  it('a parent outside the file', () => {
+    const bytes = good()
+    new DataView(bytes.buffer).setInt32(column(bytes, 'parent') + 8, 99, true)
+    expect(() => openScan(bytes)).toThrow(BadScan)
+  })
+  it('a name outside the file', () => {
+    const bytes = good()
+    new DataView(bytes.buffer).setUint32(column(bytes, 'nameAt') + 8, 9999, true)
+    expect(() => openScan(bytes)).toThrow(BadScan)
+  })
+  it('reads a file that starts at an odd place of a buffer', () => {
+    const g = good()
+    const shifted = new Uint8Array(g.length + 3)
+    shifted.set(g, 3)
+    expect(openScan(shifted.subarray(3)).n).toBe(openScan(g).n)
+  })
+})

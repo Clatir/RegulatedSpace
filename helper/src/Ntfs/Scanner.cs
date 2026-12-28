@@ -71,8 +71,10 @@ namespace RegulatedSpace.Ntfs
             summary.UsedAfter = after != null ? after.UsedAfter : summary.TotalBytes - bitmapFree;
             summary.FreeAfter = after != null ? after.FreeAfter : bitmapFree;
             summary.UsedBefore = facts.UsedBefore >= 0 ? facts.UsedBefore : summary.UsedAfter;
+            // Said by Windows, not worked out from the two readings: what changed between them has to stay unexplained.
+            if (after != null && after.Reserved >= 0) tree.AccountBytes[(int)Account.Reserved] = after.Reserved;
             // Less free space in the map than Windows reports is a change between the two readings, not a reservation.
-            if (bitmapUsed >= 0) tree.AccountBytes[(int)Account.Reserved] = Math.Max(0, bitmapFree - summary.FreeAfter);
+            else if (bitmapUsed >= 0) tree.AccountBytes[(int)Account.Reserved] = Math.Max(0, bitmapFree - summary.FreeAfter);
             summary.Skipped = Describe(tree);
             summary.FinishedAtMs = (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
             new ScanWriter(output, store, tree, delegate (long done, long total) { Step("write", done, total); }).Write(summary);

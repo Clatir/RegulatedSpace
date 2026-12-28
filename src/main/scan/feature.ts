@@ -1,0 +1,36 @@
+/** Joins the scans to the program: the thread, the history folder, the helper and the settings. */
+import { shell } from 'electron'
+import { join } from 'node:path'
+import type { ScanProgress } from '@shared/api'
+import type { FeatureDeps, ScanFeature } from '../features'
+import { registerScan, type ScanDeps } from './index'
+import { startEngine } from './thread'
+
+export function createScan(d: FeatureDeps, link: ScanDeps['helper']): ScanFeature {
+  const dir = join(d.userData, 'scans')
+  const listeners = new Set<(p: ScanProgress | null) => void>()
+  const thread = startEngine({ file: join(__dirname, 'scanWorker.js'), dir, keep: () => d.settings.get().keep, log: (msg, e) => d.log('error', msg, e) })
+  // The settings page takes places off the list too.
+  const offSettings = d.settings.onChange((s) => void thread.engine.keep(s.keep).catch(() => undefined))
+  const scan = registerScan({
+    dir,
+    engine: thread.engine,
+    helper: link,
+    settings: d.settings,
+    shell,
+    progress: (p) => listeners.forEach((cb) => cb(p)),
+    log: d.log
+  })
+  return {
+    ...scan,
+    onProgress: (cb) => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    dispose: async () => {
+      offSettings()
+      await scan.cancel()
+      await thread.stop()
+    }
+  }
+}

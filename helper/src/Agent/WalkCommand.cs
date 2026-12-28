@@ -1,0 +1,109 @@
+// walk.start and walk.cancel: the scan of a disk that has no file table the service could read – a network letter of this
+// account, or an internal disk that is not NTFS. It runs here, because a process with raised rights sees no network letters.
+using System;
+using System.IO;
+using System.Threading;
+using RegulatedSpace.Walk;
+
+namespace RegulatedSpace
+{
+    public static class WalkCommand
+    {
+        /// <summary>A server answers slowly but many at once; a disk of this computer the other way round.</summary>
+        const int NetworkThreads = 8, DiskThreads = 4;
+        const int RetryMs = 2000;
+        const long EveryMs = 200;
+
+        static readonly object Gate = new object();
+        static string running;
+        static volatile bool cancelled;
+
+        public static void Start(long id, string path, string output)
+        {
+            if (path == null || path.Length != 3 || !Volumes.Letter(path.Substring(0, 1)) || path.Substring(1) != ":\\") throw new Refusal(Codes.Argument, "Dysk trzeba podać jako literę, na przykład „N:\\”.");
+            if (output == null || !Path.IsPathRooted(output) || !output.EndsWith(".rss", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Argument, "Brak miejsca na wynik skanu.");
+            string letter = path.Substring(0, 1);
+            int type = Native.GetDriveType(path);
+            bool network = type == Native.DRIVE_REMOTE;
+            if (!network && (type != Native.DRIVE_FIXED || Volumes.Pluggable(letter))) throw new Refusal(Codes.Refused, "Dysk " + letter + ": nie jest dyskiem sieciowym ani wewnętrznym.");
+            VolumeFacts v = Volumes.Read(path);
+            if (v == null) throw new Refusal(Codes.Failed, "Dysk " + letter + ": nie odpowiada.");
+            WalkFacts f = new WalkFacts();
+            f.Letter = letter;
+            f.Path = path;
+            f.Label = v.Label;
+            f.Fs = v.Fs;
+            f.Serial = v.Serial;
+            f.Kind = network ? "network" : "internal";
+            f.ClusterBytes = v.ClusterBytes;
+            f.TotalBytes = v.TotalBytes;
+            f.UsedBefore = v.UsedBytes;
+            f.StartedAtMs = Tickets.NowMs();
+            f.System = string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase);
+            // Another computer decides about its own dates.
+            f.LastAccess = network ? -1 : Volumes.LastAccess();
+            string scanId = Guid.NewGuid().ToString("N");
+            lock (Gate)
+            {
+                if (running != null) throw new Refusal(Codes.Busy, "Skan już trwa.");
+                running = scanId;
+                cancelled = false;
+            }
+            AgentProgram.Send(Lines.Ok(id).Set("scanId", scanId));
+            Thread t = new Thread(delegate() { Run(scanId, f, network, output); });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        public static void Cancel(string scanId)
+        {
+            lock (Gate)
+            {
+                if (running == null || running != scanId) throw new Refusal(Codes.Missing, "Ten skan już się nie toczy.");
+                cancelled = true;
+            }
+        }
+
+        static void Run(string scanId, WalkFacts f, bool network, string output)
+        {
+            JObj end = new JObj();
+            bool done = false;
+            try
+            {
+                long saidAt = 0;
+                string said = null;
+                Action<string, long, long> report = delegate(string phase, long ready, long total)
+                {
+                    long now = Tickets.NowMs();
+                    if (phase == said && now >= saidAt && now - saidAt < EveryMs) return;
+                    said = phase;
+                    saidAt = now;
+                    AgentProgram.Send(new JObj().Set("type", "scan.progress").Set("scanId", scanId).Set("phase", phase).Set("done", ready).Set("total", total));
+                };
+                Func<WalkAfter> after = delegate()
+                {
+                    VolumeFacts v = Volumes.Read(f.Path);
+                    WalkAfter a = new WalkAfter();
+                    a.FinishedAtMs = Tickets.NowMs();
+                    a.UsedAfter = v == null ? f.UsedBefore : v.UsedBytes;
+                    a.FreeAfter = v == null ? f.TotalBytes - f.UsedBefore : v.FreeBytes;
+                    return a;
+                };
+                using (FileStream s = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20))
+                    WalkScan.Run(new FolderReader(), f, after, s, report, delegate() { return cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs);
+                end.Set("type", "scan.done").Set("scanId", scanId).Set("file", output);
+                done = true;
+            }
+            catch (WalkCancelled) { end.Set("type", "scan.cancelled").Set("scanId", scanId); }
+            catch (Exception e) { end.Set("type", "scan.failed").Set("scanId", scanId).Set("code", Codes.Failed).Set("error", "Skan dysku " + f.Letter + ": nie udał się: " + e.Message); }
+            if (!done)
+            {
+                try { File.Delete(output); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            lock (Gate) running = null;
+            AgentProgram.Send(end);
+        }
+    }
+}

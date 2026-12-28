@@ -721,7 +721,8 @@ test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony 
   const dir = fresh('Program z ikoną')
   mkdirSync(`${dir}\\Edytor`)
   file(`${dir}\\Edytor\\edytor.exe`, 'MZ')
-  const key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsIkonaKwarantanna'
+  // For every account: the helper belongs to another one than the tests.
+  const key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsIkonaKwarantanna'
   ps(`New-Item '${key}' -Force | Out-Null; Set-ItemProperty '${key}' DisplayName 'Edytor z ikoną'; Set-ItemProperty '${key}' DisplayIcon '"${dir}\\Edytor\\edytor.exe",0'`)
   try {
     const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!

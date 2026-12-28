@@ -34,6 +34,7 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
 - Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
 - Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
+  Pyta wtedy Windowsa o pliki zmienione przed chwilą, bo na dysku zmiany pojawiają się z opóźnieniem.
 - „Co przybyło” mówi, gdy plik z kilkoma nazwami liczy się teraz przy innej nazwie. Na dyskach ReFS taki plik liczy się raz.
 - Kopia dysku albo inny dysk pod tą samą literą nie pokazuje już cudzych wyników w „Do zrobienia”.
 - Pomocnik nie szuka już w sieci programu, który ktoś wpisał w zaplanowanym zadaniu.

@@ -23,8 +23,8 @@ namespace RegulatedSpace
     /// <summary>Where a thing goes back to without asking whether the client could put it there.</summary>
     public sealed class QuarantineWayBack
     {
-        /// <summary>`Path`: with the name it gets, as Windows was asked about it. null = the thing came a moment ago with the description `Meta`, and only goes back.</summary>
-        public string Id, Path, Meta;
+        /// <summary>`Path`: with the name it gets, as Windows was asked about it.</summary>
+        public string Id, Path;
     }
 
     public sealed class QuarantineMover : IDisposable
@@ -40,6 +40,11 @@ namespace RegulatedSpace
         bool tasks;
         readonly Dictionary<string, QuarantineVolume> volumes = new Dictionary<string, QuarantineVolume>();
         readonly Dictionary<string, QuarantineStore> stores = new Dictionary<string, QuarantineStore>();
+        /// <summary>
+        /// For a file with more names that got one of them changed here: its mark after that and the one before. The client may have
+        /// asked about the next name with the older one.
+        /// </summary>
+        readonly Dictionary<string, string> renamed = new Dictionary<string, string>();
 
         public QuarantineMover(Config config)
         {
@@ -64,8 +69,24 @@ namespace RegulatedSpace
         QuarantineVolume VolumeOf(VolumeFacts v)
         {
             QuarantineVolume q;
-            if (!volumes.TryGetValue(v.Letter, out q)) volumes[v.Letter] = q = new QuarantineVolume(v);
+            if (volumes.TryGetValue(v.Letter, out q)) return q;
+            volumes[v.Letter] = q = new QuarantineVolume(v);
+            q.Origin = delegate(string path)
+            {
+                QuarantineStore s = path.Contains(QuarantineRules.FolderName) ? StoreOf(v, false) : null;
+                return s == null ? path : s.Origin(path);
+            };
             return q;
+        }
+
+        /// <summary>null = this disk has no quarantine, and none is to be made.</summary>
+        QuarantineStore StoreOf(VolumeFacts v, bool create)
+        {
+            QuarantineStore s;
+            if (stores.TryGetValue(v.Letter, out s)) return s;
+            s = QuarantineStore.Open(v, config.TestRoot, create);
+            if (s != null) stores[v.Letter] = s;
+            return s;
         }
 
         // ------------------------------------------------------------ looking
@@ -86,7 +107,7 @@ namespace RegulatedSpace
                 string why = QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
                 QuarantineContent c = Count(g, false);
-                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.Newest - UnixEpoch) / 10000);
+                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
             }
         }
 
@@ -104,7 +125,7 @@ namespace RegulatedSpace
             }
             using (SafeFileHandle root = PathGuard.OpenRoot(g.Volume))
             using (SafeFileHandle folder = g.Directory ? Again(root, g) : null)
-                return QuarantineContent.Count(folder, g.Reference, g.Path.Substring(2), -1, volume, check);
+                return QuarantineContent.Count(folder, g.Reference, g.Path.Substring(2), -1, volume, check, 0);
         }
 
         /// <summary>The same folder opened to be read: its rights may leave Windows out, so this is a handle of its own.</summary>
@@ -185,16 +206,27 @@ namespace RegulatedSpace
         // ------------------------------------------------------------ there
 
         /// <summary>
-        /// Everything `Put` would refuse for, without touching the thing: nobody is asked for a consent to something that would not
-        /// happen anyway.
+        /// Everything `Put` with a consent would refuse for, without touching the thing: nobody is asked for a consent to something
+        /// that would not happen anyway.
         /// </summary>
-        public void Check(QuarantineWish wish, IList<string> keep)
+        public QuarantineContent Check(QuarantineWish wish, IList<string> keep)
         {
             using (GuardedPath seen = Seen(wish, keep))
             {
+                LogOf(seen.Volume, true);
                 Parents(seen);
-                Agree(Count(seen, true), wish);
+                QuarantineContent content = Count(seen, true);
+                Agree(content, wish);
+                return content;
             }
+        }
+
+        /// <summary>DiskLog.Of; null only for a thing that needs no seal.</summary>
+        string LogOf(VolumeFacts v, bool needed)
+        {
+            string log = VolumeOf(v).Log;
+            if (log == null && needed) throw No("Na dysku " + v.Letter + ": Windows nie zapisuje zmian w plikach, więc nie dałoby się sprawdzić, czy ta rzecz wraca z kwarantanny nietknięta. Zostaje na miejscu.");
+            return log;
         }
 
         GuardedPath Seen(QuarantineWish wish, IList<string> keep)
@@ -214,10 +246,17 @@ namespace RegulatedSpace
             finally { if (!passed) seen.Dispose(); }
         }
 
-        static void Agree(QuarantineContent content, QuarantineWish wish)
+        void Agree(QuarantineContent content, QuarantineWish wish)
         {
             if (content.Files != wish.Files || content.Bytes != wish.Bytes) throw Changed("Zawartość jest inna niż podczas skanu. Zeskanuj dysk jeszcze raz.");
-            if (wish.Stamp != null && content.Stamp != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
+            if (wish.Stamp != null && Before(content.Stamp) != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
+        }
+
+        /// <summary>The mark a file had before this very object gave another of its names away.</summary>
+        string Before(string stamp)
+        {
+            string before;
+            return renamed.TryGetValue(stamp, out before) ? before : stamp;
         }
 
         /// <summary>null = Windows has consented to this one.</summary>
@@ -250,10 +289,6 @@ namespace RegulatedSpace
         /// </summary>
         public string Put(QuarantineWish wish, string reason, IList<string> keep, QuarantineAccess who, out bool shared)
         {
-            QuarantineStore store;
-            QuarantineContent content;
-            bool compare, seal;
-            QuarantineWayBack back = new QuarantineWayBack();
             // Without a claim on it first: what may not be moved must not even be held for a moment.
             using (GuardedPath seen = Seen(wish, keep))
             {
@@ -262,66 +297,36 @@ namespace RegulatedSpace
                 using (GuardedPath g = Claim(seen))
                 {
                     NeedRight(g, who);
+                    Coming c = new Coming();
                     // Its own thing may lie where the client could not put it again either, and then it goes back with a consent too.
-                    using (SafeFileHandle above = Above(g)) seal = who == null || !who.MayPut(above, g.Directory);
+                    using (SafeFileHandle above = Above(g)) c.Administrators = who == null || !who.MayPut(above, g.Directory);
+                    c.Log = LogOf(g.Volume, c.Administrators);
+                    c.Same = c.Administrators || wish.Stamp != null;
                     QuarantineMeta m = new QuarantineMeta();
+                    m.NoLog = c.Log == null;
                     // Before the count: to list a folder is to read it, and Windows may note the time of that.
                     QuarantineFile.Basic(g.Handle, m.Times, out m.Attributes);
                     m.ShortName = NtFile.ShortName(g.Handle);
                     m.Parents.AddRange(Parents(g));
-                    content = Count(g, true);
+                    QuarantineContent content = Count(g, true);
                     Agree(content, wish);
                     shared = m.Shared = content.Shared;
                     m.Reason = reason;
-                    back.Meta = Move(g, m, content);
-                    back.Id = m.Id;
-                    store = stores[g.Volume.Letter];
-                    compare = wish.Stamp != null && g.Directory;
+                    Move(g, m, content, c);
+                    return m.Id;
                 }
             }
-            if (!compare && !seal) return back.Id;
-            // A file is held from the check to the rename, but in a folder a program can still open a file, write and close it in
-            // that moment. After the rename nobody finds them under the old name any more, so what is the same now stays so.
-            QuarantinePoints.At("put.compare");
-            QuarantineContent now = Arrived(store, back.Id);
-            // What cannot be compared did not stay the same: the answer must not say that it did.
-            if (compare && (now == null || now.Below != content.Below || now.Written != content.Written)) throw Withdrawn(store, back);
-            if (seal && now != null) QuarantineSeal.Write(back.Id, back.Meta, now.Stamp);
-            return back.Id;
         }
 
-        /// <summary>The thing as it lies in the quarantine; null = it cannot be counted.</summary>
-        QuarantineContent Arrived(QuarantineStore store, string id)
+        /// <summary>How a thing comes to the quarantine.</summary>
+        sealed class Coming
         {
-            string why = "nie ma tego wpisu";
-            try
-            {
-                using (QuarantineEntry e = store.Open(id))
-                    if (e != null && e.Kept)
-                    {
-                        // NTFS notes the rename once more when the last one who had the thing open lets it go.
-                        using (SafeFileHandle item = Item(e, Native.SHARE_ALL))
-                            for (int i = 1; !NtFile.Alone(item) && i < Attempts; i++) Thread.Sleep(WaitMs);
-                        return QuarantineStore.Count(e, VolumeOf(store.Volume));
-                    }
-            }
-            catch (Refusal e) { why = e.Message; }
-            catch (Win32Exception e) { why = e.Message; }
-            catch (BadRecord e) { why = e.Message; }
-            Log.Warn("porównanie po przeniesieniu " + id + ": " + why);
-            return null;
-        }
-
-        /// <summary>Back where it was a moment ago, so without a question; `back` = only by the description written just now.</summary>
-        Refusal Withdrawn(QuarantineStore store, QuarantineWayBack back)
-        {
-            const string changed = "W ostatniej chwili coś się tu zmieniło";
-            string why;
-            try { return Changed(changed + ", więc wszystko wróciło na miejsce: " + Restore(store, back.Id, null, back)); }
-            catch (Refusal e) { why = e.Message; }
-            catch (Win32Exception e) { why = e.Message; }
-            catch (IOException e) { why = e.Message; }
-            return new QuarantineStranded(back.Id, changed + ". Rzecz leży w kwarantannie i można ją stamtąd przywrócić. Nie wróciła sama: " + why);
+            /// <summary>It comes from a place only an administrator writes to, so it goes back there only when it is known to be as it was.</summary>
+            public bool Administrators;
+            /// <summary>What changed on the way goes back at once.</summary>
+            public bool Same;
+            /// <summary>DiskLog.Of its disk; null = there is none, and no seal either.</summary>
+            public string Log;
         }
 
         /// <summary>
@@ -331,7 +336,8 @@ namespace RegulatedSpace
         GuardedPath Claim(GuardedPath seen)
         {
             const uint fileShare = 0, folderShare = 3;
-            uint access = Native.DELETE | Attributes | ReadOwnerAndRights;
+            // The last one to set its dates, should it go back at once.
+            uint access = Native.DELETE | Attributes | ReadOwnerAndRights | Native.FILE_WRITE_ATTRIBUTES;
             for (int i = 1; ; i++)
             {
                 GuardedPath g;
@@ -359,9 +365,14 @@ namespace RegulatedSpace
             return new QuarantineBusy(null);
         }
 
-        /// <summary>Returns the mark of the description (QuarantineMeta.HashOf).</summary>
-        string Move(GuardedPath g, QuarantineMeta m, QuarantineContent content)
+        /// <summary>
+        /// The rename, and right after it the look at what came: still under the claim, so nobody writes to a file or gives the
+        /// thing another name in between. In a folder a program can still open a file, write and close it just before the rename;
+        /// after it nobody finds them under the old name any more, so what is the same then stays so.
+        /// </summary>
+        void Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)
         {
+            const string changed = "W ostatniej chwili coś się tu zmieniło";
             m.Path = g.Path.Substring(2);
             m.Directory = g.Directory;
             m.Reference = g.Reference;
@@ -369,36 +380,174 @@ namespace RegulatedSpace
             m.Files = content.Files;
             m.MovedAtMs = Tickets.NowMs();
 
-            QuarantineStore store;
-            if (!stores.TryGetValue(g.Volume.Letter, out store)) stores[g.Volume.Letter] = store = QuarantineStore.Open(g.Volume, config.TestRoot, true);
-            byte[] text;
+            QuarantineStore store = StoreOf(g.Volume, true);
+            QuarantineVolume volume = VolumeOf(g.Volume);
+            List<Sibling> siblings;
+            QuarantineContent now;
+            string failed;
+            bool reached, differs;
             using (QuarantineEntry entry = store.Create())
             {
                 bool moved = false;
                 try
                 {
                     m.Id = entry.Id;
+                    entry.Meta = m;
+                    if (c.Log != null) entry.Last = DiskLog.End(entry.Folder);
                     QuarantinePoints.At("put.entry");
                     QuarantineFile.Create(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References)).Dispose();
                     QuarantinePoints.At("put.content");
-                    text = Lines.Bytes(m.ToJson());
+                    byte[] text = Lines.Bytes(m.ToJson());
+                    entry.MetaHash = QuarantineMeta.HashOf(text);
+                    long last;
                     using (FileStream meta = QuarantineFile.Create(entry.Folder, QuarantineMeta.File, text))
                     {
+                        failed = c.Log == null ? null : Written(delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
+                        if (failed != null) throw new Refusal(Codes.Failed, failed + ", więc nic nie zostało przeniesione.");
+                        siblings = Siblings(store, volume, g.Handle, !g.Directory && content.Shared, g.Reference, m.Id, c.Log);
                         QuarantinePoints.At("put.checked");
                         int status = Rename(g.Handle, entry.Folder, QuarantineMeta.Item);
                         if (status == NtFile.STATUS_ACCESS_DENIED && g.Directory) throw InUse(Inside(g.Volume, content));
                         if (status < 0) throw new Refusal(Codes.Failed, "Windows nie pozwolił przenieść tej rzeczy (" + NtFile.Error(status, "zmiana nazwy").Message + ").");
                         moved = true;
+                        // Whatever was done to it before it came has no higher number than this one.
+                        last = c.Log == null ? 0 : DiskLog.End(g.Handle);
                         QuarantinePoints.At("put.moved");
                         // The rename is in the log of NTFS before this one; now that is on the disk too.
-                        meta.Flush(true);
+                        failed = Written(delegate() { meta.Flush(true); });
+                    }
+                    QuarantinePoints.At("put.count");
+                    bool busy = false;
+                    now = c.Log == null && !c.Same ? content : Arrived(entry, volume, out busy, ref failed);
+                    // Somebody else had a way to it in the quarantine: what it is now may be their work.
+                    reached = c.Log != null && (busy || DiskLog.Last(entry.Folder) != entry.Last || (now != null && (now.Last != last || now.Newest > last)));
+                    bool intact = now != null && !reached && now.Kept == content.Kept;
+                    differs = busy || (c.Same && now != null && !intact);
+                    if (c.Log != null && now != null && !reached && failed == null) failed = Written(delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Stamp, c.Log); });
+                    if (!intact) siblings.Clear();
+                    else if (failed == null)
+                    {
+                        if (!g.Directory && content.Shared) renamed[now.Stamp] = Before(content.Stamp);
+                        SealAgain(store, volume, siblings, g.Reference, c.Log);
                     }
                 }
                 finally { if (!moved) store.Clear(entry); }
             }
             QuarantineJournal.TryAdd(QuarantineJournal.Moved, m.Id, g.Path, m.Files, m.Bytes, true, m.MovedAtMs);
             QuarantinePoints.At("put.journal");
-            return QuarantineMeta.HashOf(text);
+            if (failed == null && !differs) return;
+            // Not to a place of an administrator: that is where it could do harm.
+            if (reached && c.Administrators) throw new QuarantineStranded(m.Id, changed + ". Rzecz leży w kwarantannie. " + QuarantineSeal.Touched);
+            throw Withdrawn(store, m, g.Handle, failed ?? changed, failed == null ? Codes.Changed : Codes.Failed, now, siblings);
+        }
+
+        /// <summary>What went wrong with a seal, as the beginning of a sentence; null = it is on the disk.</summary>
+        static string Written(Action seal)
+        {
+            string why;
+            try
+            {
+                seal();
+                return null;
+            }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            // No key to sign with: a sentence of its own.
+            catch (Refusal e) { why = e.Message; }
+            Log.Error("pieczęć: " + why);
+            return "Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (" + why + ")";
+        }
+
+        /// <summary>The thing as it lies in the quarantine; null = it cannot be counted, because it is changing (`busy`) or for what `failed` says.</summary>
+        static QuarantineContent Arrived(QuarantineEntry e, QuarantineVolume volume, out bool busy, ref string failed)
+        {
+            string why;
+            busy = false;
+            try { return QuarantineStore.Count(e, volume); }
+            catch (Refusal x)
+            {
+                why = x.Message;
+                busy = x.Code == Codes.Changed;
+            }
+            catch (Win32Exception x) { why = x.Message; }
+            catch (BadRecord x) { why = x.Message; }
+            Log.Warn("porównanie po przeniesieniu " + e.Id + ": " + why);
+            if (!busy && failed == null) failed = "Po przeniesieniu nie udało się sprawdzić, czy to nadal ta sama rzecz (" + why + ")";
+            return null;
+        }
+
+        /// <summary>Back where it was a moment ago, so without a question.</summary>
+        Refusal Withdrawn(QuarantineStore store, QuarantineMeta m, SafeFileHandle item, string why, string code, QuarantineContent was, List<Sibling> siblings)
+        {
+            string stays;
+            try
+            {
+                using (QuarantineEntry e = Leaving(store, m.Id))
+                {
+                    List<QuarantineParent> gone;
+                    SafeFileHandle parent = Parent(store.Volume, m, out gone);
+                    try { return new Refusal(code, why + ", więc wszystko wróciło na miejsce: " + GiveBack(store, e, item, ref parent, gone, null, null, was, siblings)); }
+                    finally { parent.Dispose(); }
+                }
+            }
+            catch (Refusal e) { stays = e.Message; }
+            catch (Win32Exception e) { stays = e.Message; }
+            catch (IOException e) { stays = e.Message; }
+            return new QuarantineStranded(m.Id, why + ". Rzecz leży w kwarantannie i można ją stamtąd przywrócić. Nie wróciła sama: " + stays);
+        }
+
+        // ------------------------------------------------------------ the other names of a file
+
+        /// <summary>
+        /// An entry that holds another name of the file that is about to be renamed. That changes the marks of both, and only now
+        /// is the file held so that nobody else can change it: seen to be whole just before, it gets a new seal right after.
+        /// </summary>
+        sealed class Sibling
+        {
+            public string Id, Rest;
+        }
+
+        /// <summary>`shared`: it is a file and has another name somewhere.</summary>
+        List<Sibling> Siblings(QuarantineStore store, QuarantineVolume volume, SafeFileHandle file, bool shared, long reference, string id, string log)
+        {
+            List<Sibling> all = new List<Sibling>();
+            if (log == null || !shared) return all;
+            foreach (string other in store.WithNamesOf(file, id))
+                Whole(store, volume, other, reference, delegate(QuarantineEntry e, QuarantineContent now)
+                {
+                    if (QuarantineSeal.Broken(e, now, log) != null) return;
+                    Sibling s = new Sibling();
+                    s.Id = other;
+                    s.Rest = now.Rest;
+                    all.Add(s);
+                });
+            return all;
+        }
+
+        void SealAgain(QuarantineStore store, QuarantineVolume volume, List<Sibling> siblings, long reference, string log)
+        {
+            foreach (Sibling s in siblings)
+                Whole(store, volume, s.Id, reference, delegate(QuarantineEntry e, QuarantineContent now)
+                {
+                    if (now.Rest == s.Rest) QuarantineSeal.Write(s.Id, e.MetaHash, now.Stamp, log);
+                });
+        }
+
+        /// <summary>What fails here leaves that other thing with a seal that does not fit any more, and it says so when it is to go back.</summary>
+        static void Whole(QuarantineStore store, QuarantineVolume volume, string id, long except, Action<QuarantineEntry, QuarantineContent> work)
+        {
+            string why;
+            try
+            {
+                using (QuarantineEntry e = store.Open(id)) if (e != null && e.Kept) work(e, QuarantineStore.Count(e.Folder, QuarantineMeta.Item, e.Meta, volume, except));
+                return;
+            }
+            catch (Refusal e) { why = e.Message; }
+            catch (Win32Exception e) { why = e.Message; }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            catch (BadRecord e) { why = e.Message; }
+            Log.Warn("druga nazwa w kwarantannie " + id + ": " + why);
         }
 
         /// <summary>Again for a second when something inside a folder is open: an antivirus or the index of Windows looks for a moment.</summary>
@@ -491,40 +640,89 @@ namespace RegulatedSpace
         QuarantineContent NeedSeal(QuarantineEntry e, QuarantineStore store)
         {
             QuarantineContent now = QuarantineStore.Count(e, VolumeOf(store.Volume));
-            string why = QuarantineSeal.Broken(e, now.Stamp);
+            string why = QuarantineSeal.Broken(e, now, VolumeOf(store.Volume).Log);
             if (why != null) throw No(why);
             return now;
         }
 
         /// <summary>
-        /// Returns the full path where the thing really lies now. Either `who` could put it there itself, or `agreed` says where
-        /// it goes and `who` is null.
+        /// Returns the full path where the thing really lies now. Either `who` could put it there itself, or `who` is null and
+        /// `path` is the one Windows has consented to.
         /// </summary>
-        public string Restore(QuarantineStore store, string id, QuarantineAccess who, QuarantineWayBack agreed)
+        public string Restore(QuarantineStore store, string id, QuarantineAccess who, string path)
         {
-            bool consent = agreed != null && agreed.Path != null;
+            const uint fileShare = 0, folderShare = 3;
             using (QuarantineEntry e = Leaving(store, id))
             {
-                if (agreed != null && !consent && e.MetaHash != agreed.Meta) throw OtherThanAgreed();
                 List<QuarantineParent> gone;
                 SafeFileHandle parent = Parent(store.Volume, e.Meta, out gone);
                 try
                 {
-                    if (agreed == null && !who.MayPut(parent, e.Meta.Directory || gone.Count > 0)) throw new Refusal(QuarantineExit.Rights, "W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.");
-                    using (SafeFileHandle item = consent ? Untouched(e, store) : Item(e, Native.SHARE_ALL))
+                    if (who != null && !who.MayPut(parent, e.Meta.Directory || gone.Count > 0)) throw new Refusal(QuarantineExit.Rights, "W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.");
+                    // The same for a file with more names: another one may lie here under a seal that has to be made anew.
+                    bool alone = who == null || (e.Meta.Shared && !e.Meta.Directory);
+                    using (SafeFileHandle item = Item(e, !alone ? Native.SHARE_ALL : e.Meta.Directory ? folderShare : fileShare))
                     {
-                        MakeAgain(ref parent, e.Meta, gone, store.Volume, who);
-                        string path = store.Volume.Letter + ":" + Back(e, item, parent, consent ? agreed.Path.Substring(2) : null);
-                        QuarantinePoints.At("restore.moved");
-                        Finish(item, e.Meta, path.Substring(path.LastIndexOf('\\') + 1));
-                        bool written = QuarantineJournal.TryAdd(QuarantineJournal.Restored, id, path, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
-                        QuarantinePoints.At("restore.journal");
-                        if (written) store.Clear(e);
-                        return path;
+                        QuarantineVolume volume = VolumeOf(store.Volume);
+                        // Before the siblings are looked at: a change after this one is seen either there or once it is in its place.
+                        QuarantineContent was = who == null ? Untouched(e, item, store) : alone ? QuarantineStore.Count(e, volume) : null;
+                        List<Sibling> siblings = Siblings(store, volume, item, was != null && was.Shared && !e.Meta.Directory, e.Item, id, volume.Log);
+                        return GiveBack(store, e, item, ref parent, gone, who, path, was, siblings);
                     }
                 }
                 finally { parent.Dispose(); }
             }
+        }
+
+        /// <summary>
+        /// The way back of an open thing. With `path`, the one Windows has consented to, it goes only as it was counted in `was`;
+        /// without it, under any name that is free and whatever it is.
+        /// </summary>
+        string GiveBack(QuarantineStore store, QuarantineEntry e, SafeFileHandle item, ref SafeFileHandle parent, List<QuarantineParent> gone, QuarantineAccess who, string path, QuarantineContent was, List<Sibling> siblings)
+        {
+            QuarantineVolume volume = VolumeOf(store.Volume);
+            MakeAgain(ref parent, e.Meta, gone, store.Volume, who);
+            string full = store.Volume.Letter + ":" + Back(e, item, parent, path == null ? null : path.Substring(2), was, volume);
+            QuarantinePoints.At("restore.moved");
+            string name = full.Substring(full.LastIndexOf('\\') + 1);
+            string unlike = path == null && siblings.Count == 0 ? null : Unlike(parent, name, e.Meta, was, volume);
+            if (path != null && unlike != null)
+            {
+                TakeBack(e, item, full);
+                throw No(unlike);
+            }
+            Finish(item, e.Meta, name);
+            if (unlike == null && siblings.Count > 0)
+            {
+                DiskLog.End(item);
+                SealAgain(store, volume, siblings, e.Item, volume.Log);
+            }
+            bool written = QuarantineJournal.TryAdd(QuarantineJournal.Restored, e.Id, full, e.Meta.Files, e.Meta.Bytes, true, Tickets.NowMs());
+            QuarantinePoints.At("restore.journal");
+            if (written) store.Clear(e);
+            return full;
+        }
+
+        /// <summary>
+        /// Looked at once more in its place: in a folder a file could change after the count, and rights can be given to anything at
+        /// any moment. null = it is as it was in `was`, otherwise why nobody can say so.
+        /// </summary>
+        static string Unlike(SafeFileHandle folder, string name, QuarantineMeta m, QuarantineContent was, QuarantineVolume volume)
+        {
+            string why;
+            try { return QuarantineStore.Count(folder, name, m, volume, 0).Kept == was.Kept ? null : QuarantineSeal.Touched; }
+            catch (Refusal e) { why = e.Message; }
+            catch (Win32Exception e) { why = e.Message; }
+            catch (BadRecord e) { why = e.Message; }
+            return "Po przywróceniu nie udało się sprawdzić, czy to nadal ta sama rzecz (" + why + "), więc wróciła do kwarantanny.";
+        }
+
+        /// <summary>Into the quarantine again: `full` is where it lies for a moment.</summary>
+        static void TakeBack(QuarantineEntry e, SafeFileHandle item, string full)
+        {
+            int status = Rename(item, e.Folder, QuarantineMeta.Item);
+            if (status < 0) throw new Refusal(Codes.Changed, "Ktoś zmienił tę rzecz w trakcie przywracania, a Windows nie pozwolił jej zabrać z powrotem (" + NtFile.Error(status, "zmiana nazwy").Message + "). Leży w „" + full + "”: sprawdź ją albo usuń.");
+            QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
         }
 
         static Refusal OtherThanAgreed() { return Changed("Od Twojej zgody coś się tu zmieniło, więc nic nie zostało przywrócone. Spróbuj jeszcze raz."); }
@@ -545,26 +743,19 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// Opened so that nobody writes to it or gives it another name, and then compared. A file that somebody else still has
-        /// open could change right after that, and in a place only an administrator writes to.
+        /// Compared once nobody else has it open: `item` keeps others from writing to it and from giving it another name, but what
+        /// was opened before could still change it later, in a place only an administrator writes to.
         /// </summary>
-        SafeFileHandle Untouched(QuarantineEntry e, QuarantineStore store)
+        QuarantineContent Untouched(QuarantineEntry e, SafeFileHandle item, QuarantineStore store)
         {
-            const uint fileShare = 0, folderShare = 3;
-            SafeFileHandle h = Item(e, e.Meta.Directory ? folderShare : fileShare);
-            bool passed = false;
-            try
+            for (int i = 1; !NtFile.Alone(item); i++)
             {
-                for (int i = 1; !NtFile.Alone(h); i++)
-                {
-                    if (i >= Attempts) throw InUse(NtFile.Users(h));
-                    Thread.Sleep(WaitMs);
-                }
-                NeedSeal(e, store);
-                passed = true;
-                return h;
+                if (i >= Attempts) throw InUse(NtFile.Users(item));
+                Thread.Sleep(WaitMs);
             }
-            finally { if (!passed) h.Dispose(); }
+            QuarantineContent now = NeedSeal(e, store);
+            QuarantinePoints.At("restore.sealed");
+            return now;
         }
 
         /// <summary>The last folder of the way back that is there, opened level by level; `gone` = those below it that are not.</summary>
@@ -642,9 +833,9 @@ namespace RegulatedSpace
 
         /// <summary>
         /// The rename back; returns the path without the letter. What is there now is never replaced. `agreed` = the only path
-        /// it may get; null = any that is free.
+        /// it may get, and only as it was counted in `was`; null = any that is free.
         /// </summary>
-        static string Back(QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed)
+        static string Back(QuarantineEntry e, SafeFileHandle item, SafeFileHandle parent, string agreed, QuarantineContent was, QuarantineVolume volume)
         {
             for (int i = 0; ; )
             {
@@ -653,6 +844,11 @@ namespace RegulatedSpace
                 QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
                 QuarantineFile.Write(e.Folder, QuarantineMeta.Restoring, new JObj().Set("path", path).Set("at", Tickets.NowMs()));
                 QuarantinePoints.At("restore.checked");
+                if (agreed != null)
+                {
+                    RecordFacts now = volume.Facts(e.Item);
+                    if (now == null || now.Usn != was.Last || DiskLog.Last(e.Folder) != e.Last) throw No(QuarantineSeal.Touched);
+                }
                 int status = Rename(item, parent, path.Substring(path.LastIndexOf('\\') + 1));
                 if (status == NtFile.STATUS_OBJECT_NAME_COLLISION)
                 {

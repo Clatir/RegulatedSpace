@@ -14,6 +14,8 @@ namespace RegulatedSpace
         const int HeaderBytes = 12;
 
         public readonly VolumeFacts Volume;
+        /// <summary>Where a path in the quarantine of this disk came from (QuarantineStore.Origin); null = nobody asks.</summary>
+        public Func<string, string> Origin;
         readonly SafeFileHandle handle;
         readonly RecordReader reader;
         readonly byte[] wanted = new byte[8];
@@ -41,6 +43,9 @@ namespace RegulatedSpace
             answer = new byte[HeaderBytes + recordBytes];
             reader = new RecordReader(this);
         }
+
+        /// <summary>DiskLog.Of this disk, asked anew each time.</summary>
+        public string Log { get { return DiskLog.Of(handle); } }
 
         public int ClusterBytes { get { return clusterBytes; } }
         public long Clusters { get { return clusters; } }

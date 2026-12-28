@@ -199,6 +199,6 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
 | T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka i czyta go drugi, ostatni raz. Czeka po 5 s, najwyżej 30 s, aż mapa zajętości na dysku zgodzi się z liczbą Windowsa: Windows zapisuje zmiany z opóźnieniem (bieg 52396833955: 5 s nie wystarczyło). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
 | T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
-| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (500 rzeczy). |
+| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
 | T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
 | T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |

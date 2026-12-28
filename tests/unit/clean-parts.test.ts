@@ -363,10 +363,10 @@ describe('the cleaning', () => {
   })
 
   it('asks again only when there is more than one question holds', async () => {
-    const many = Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [`f${i}`, file(1)]))
+    const many = Object.fromEntries(Array.from({ length: 2100 }, (_, i) => [`f${i}`, file(1)]))
     const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: many }) }], put: (_, allowed) => (allowed ? undefined : { code: 'uprawnienia', error: 'Wymaga zgody.' }) })
-    expect(await t.go('temp')).toMatchObject([{ moved: { files: 1200 }, refused: [] }])
-    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(3)
+    expect(await t.go('temp')).toMatchObject([{ moved: { files: 2100 }, refused: [] }])
+    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(2)
   })
 
   it('asks Windows once for all the categories, and after „Nie” about none of the rest', async () => {

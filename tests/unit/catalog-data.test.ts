@@ -4,12 +4,18 @@ import { describe, expect, it } from 'vitest'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import { TOKENS } from '@shared/catalog/types'
 import { segmentsOf } from '@scan/catalog'
+import { WORTH } from '@scan/places'
 
 const HOME = 'C:\\Users\\Test'
 const places = { LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, USERPROFILE: HOME, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows', sid: 'S-1-5-21-1' }
 const all = CATALOG.flatMap((c) => c.places.map((p) => ({ c, p, path: `C:\\${segmentsOf(p, places, 'C:\\')!.join('\\')}` })))
 
 describe('cleaning catalog', () => {
+  it('no place with a line of its own in „Do zrobienia” is also in the sum of the safe ones', () => {
+    const safe = CATALOG.filter((c) => c.group === 'bezpieczne').flatMap((c) => c.places).filter((p) => p.startsWith('%WINDIR%') || p.startsWith('*:')).map((p) => p.replace('%WINDIR%', 'Windows').replace(/^\*:\\/, '').toLowerCase())
+    expect(safe.length).toBeGreaterThan(0)
+    for (const w of WORTH.map((x) => x.toLowerCase())) expect(safe.filter((p) => p === w || p.startsWith(`${w}\\`)), w).toEqual([])
+  })
   it('has unique ids and says everything the screen shows', () => {
     expect(new Set(CATALOG.map((c) => c.id)).size).toBe(CATALOG.length)
     expect(new Set(CATALOG.map((c) => c.name)).size).toBe(CATALOG.length)

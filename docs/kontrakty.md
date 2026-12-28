@@ -218,3 +218,47 @@ Typy: `src/shared/quarantine.ts`.
 z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
 
 Kody dodatkowe: `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo).
+
+## 7. Programy (0.3.0)
+
+Typy: `src/shared/programs.ts`.
+
+| Polecenie | Kto | Odpowiedź |
+| --- | --- | --- |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan |
+| `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
+| `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch, BAM, SRUM; `coverage` = od kiedy każdy ślad naprawdę obejmuje |
+| `programs.uninstall` | agent | `{id}`: uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
+
+- **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
+  śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.
+- Własna historia uruchomień leży w danych programu (`usage.json`: program → daty ze źródłem); każde otwarcie dopisuje nowe daty.
+- „Zostaw” z powodem (`raz w roku`, `na studia`, inny) zapisuje się w ustawieniach po identyfikatorze programu.
+- **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
+  samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder wydawcy z innym zainstalowanym programem odpada.
+
+## 8. Czyszczenie (0.4.0)
+
+Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty).
+
+- **Kategoria** (`CleanCategory`): `id`, `name`, `group` (`bezpieczne` · `do-przejrzenia`), `places` (wzorce), `owner` (nazwy procesów,
+  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` · `windows`),
+  `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
+- **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
+  (każdy przeskanowany dysk); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
+- Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
+- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
+- Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
+- `how: 'windows'` to bilet z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
+  Windowsa), `recycle-bin`.
+- Zamykanie programu: `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`), `app.kill {pid}` kończy; agent sam sprawdza, że proces należy do
+  właściciela kategorii i nie jest z listy chronionej.
+
+## 9. Stare pliki, przenoszenie i chmura (1.0.0)
+
+- Lista starych i dużych plików: `scan.old(scanId, {minBytes, days, …})`, data otwarcia tylko przy `lastAccessOn`, inaczej data zmiany pod
+  własną nazwą.
+- `move.start {path, to}` (agent, prawa użytkownika): kopia z datami, uprawnieniami i strumieniami na drugi dysk, porównanie zawartości,
+  potem oryginał idzie do kwarantanny. Przerwanie zostawia oryginał. Tylko pliki użytkownika.
+- `cloud.free {path}` (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez atrybut
+  `UNPINNED`; plik niezsynchronizowany dostaje odmowę.

@@ -186,7 +186,7 @@ export function DetailsBar({ overview, move, several }: { overview: ScanOverview
     body = (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="min-w-[320px] flex-1">
-          <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all">{selected.gone}</div>
+          <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all">{shownName(selected.gone)}</div>
           <div className="text-[12px] text-muted">W nowszym skanie tego miejsca już nie ma.</div>
         </div>
         <button type="button" className="btn" onClick={() => copyPath(selected.gone)}>

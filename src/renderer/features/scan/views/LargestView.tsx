@@ -65,7 +65,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
     {
       id: 'kind',
       header: 'Rodzaj',
-      width: '150px',
+      width: '158px',
       cell: (row) => (
         <span className="flex items-center gap-1.5 text-[12px]">
           <Swatch kind={row.kind} />

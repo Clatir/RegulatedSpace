@@ -149,6 +149,9 @@ test('usunięte tylko w części: okno mówi, co zniknęło, a co leży w kwaran
   await page.keyboard.press('Delete')
   await dialog(page).getByTestId('remove-erase').click()
   await expect(dialog(page).getByTestId('remove-error')).toContainText(/Usunięto trwale: 1\spozycja z 2. Reszta leży w kwarantannie/)
+  // One of them is gone for good: nothing here may say that all of it can come back.
+  await expect(dialog(page).getByRole('heading')).toHaveText('Nie usunięto wszystkiego')
+  await expect(dialog(page)).not.toContainText('da się przywrócić')
   await shot(page, 'dysk-usun-czesc')
   await dialog(page).getByRole('button', { name: 'Zamknij' }).click()
   await expect(row(folders, 'Wakacje nad morzem.mp4')).toContainText('usunięte')

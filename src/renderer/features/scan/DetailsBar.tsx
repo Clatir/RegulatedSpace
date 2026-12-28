@@ -28,9 +28,11 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
   // Several programs in one folder are told apart in the menu.
   const program = owner?.programs.length === 1 ? owner.programs[0]! : null
   const stays = program && uninstallBlock(program, running)
+  const length = sizeOf({ ...row, alloc: row.size })
   const facts = [
     `na dysku ${sizeOf(row)}`,
-    `rozmiar ${sizeOf({ ...row, alloc: row.size })}`,
+    // „Rozmiar” is everywhere the place on the disk; this is the other number, so it has another name.
+    length === sizeOf(row) ? null : `${row.dir ? 'długość plików' : 'długość pliku'} ${length}`,
     row.dir ? counted(row.files, 'plik', 'pliki', 'plików') : null,
     `zmieniony ${formatDate(row.mtime)}`,
     lastAccess && !row.dir ? `otwarty ${formatDate(row.atime)}` : null,

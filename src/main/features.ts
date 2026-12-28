@@ -1,0 +1,49 @@
+/**
+ * The three parts of the main process that are built beside the window: the privileged helper (src/main/helper), the
+ * updates (src/main/update) and the scans (src/main/scan). This is the only place that names them.
+ */
+import type { RsApi } from '@shared/api'
+import type { Identity } from '@shared/identity'
+import { createHelper } from './helper'
+import { createScan } from './scan/feature'
+import { registerUpdates } from './update'
+import type { LogLevel } from './log'
+import type { SettingsStore } from './settings'
+
+/** What a part may use of the program around it. */
+export interface FeatureDeps {
+  identity: Identity
+  /** The folder of app data. */
+  userData: string
+  /** resources\helper of the installation, build\helper in the repository. */
+  helperDir: string
+  /** rs-agent.exe; RS_AGENT_PATH (a stand-in in tests) is obeyed only by a program that is not installed. */
+  agentPath: string
+  settings: SettingsStore
+  log: (level: LogLevel, message: string, detail?: unknown) => void
+  /** Closes the program (before the installer of an update starts). */
+  quit: () => void
+  /** The program's window as Windows knows it, so that the consent window opens in front of it. */
+  windowHandle: () => string | null
+}
+
+interface Feature {
+  /** Called once when the program ends; a promise delays the end until it settles (a few seconds at most). */
+  dispose?: () => void | Promise<void>
+}
+
+/** The same calls as `window.rs.helper`, `.updates` and `.scan`; `on…` returns the way to stop listening. */
+export type HelperFeature = RsApi['helper'] & Feature
+export type UpdatesFeature = RsApi['updates'] & Feature
+export type ScanFeature = RsApi['scan'] & Feature
+
+export interface Features {
+  helper: HelperFeature
+  updates: UpdatesFeature
+  scan: ScanFeature
+}
+
+export function createFeatures(deps: FeatureDeps): Features {
+  const helper = createHelper(deps, deps.windowHandle)
+  return { helper, updates: registerUpdates(deps), scan: createScan(deps, helper.link) }
+}

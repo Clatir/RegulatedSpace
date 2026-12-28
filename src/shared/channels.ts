@@ -1,0 +1,37 @@
+/** The IPC channels behind `window.rs` (src/shared/api.ts). The names ending in `Changed` go from the main process to the window. */
+export const CH = {
+  appInfo: 'rs:app.info',
+  appOpenLogs: 'rs:app.openLogs',
+  settingsGet: 'rs:settings.get',
+  settingsSet: 'rs:settings.set',
+  settingsChanged: 'rs:settings.changed',
+  helperStatus: 'rs:helper.status',
+  helperInstall: 'rs:helper.install',
+  helperRemove: 'rs:helper.remove',
+  helperChanged: 'rs:helper.changed',
+  updatesStatus: 'rs:updates.status',
+  updatesCheck: 'rs:updates.check',
+  updatesDownload: 'rs:updates.download',
+  updatesInstall: 'rs:updates.install',
+  updatesChanged: 'rs:updates.changed',
+  scanVolumes: 'rs:scan.volumes',
+  scanStart: 'rs:scan.start',
+  scanCancel: 'rs:scan.cancel',
+  scanProgress: 'rs:scan.progress',
+  scanProgressChanged: 'rs:scan.progress.changed',
+  scanList: 'rs:scan.list',
+  scanRemove: 'rs:scan.remove',
+  scanOverview: 'rs:scan.overview',
+  scanChildren: 'rs:scan.children',
+  scanTrail: 'rs:scan.trail',
+  scanMap: 'rs:scan.map',
+  scanLargest: 'rs:scan.largest',
+  scanKinds: 'rs:scan.kinds',
+  scanCloud: 'rs:scan.cloud',
+  scanNames: 'rs:scan.names',
+  scanGrowth: 'rs:scan.growth',
+  scanReveal: 'rs:scan.reveal',
+  scanKeep: 'rs:scan.keep'
+} as const
+
+export type Channel = (typeof CH)[keyof typeof CH]

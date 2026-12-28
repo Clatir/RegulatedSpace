@@ -35,7 +35,7 @@ export type UpdateStatus =
   | { state: 'available' | 'downloading' | 'ready'; version: string; notes: string; percent: number | null }
   | { state: 'failed'; error: string }
 
-export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'chmura' | 'kosz' | 'inne'
+export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'kosz' | 'inne'
 
 /** One row of a folder, a list or a map. `id` is the node of this scan. */
 export interface NodeRow {
@@ -100,6 +100,8 @@ export interface ScanOverview extends ScanSummary {
   special: SpecialRow[]
   skipped: ScanSkip[]
   lastAccessOn: boolean | null
+  /** Known places that hold much and that the user can do something about (Kosz, Windows.old …), largest first. */
+  places: NodeRow[]
 }
 
 export interface ScanProgress {
@@ -151,12 +153,18 @@ export interface GrowthRow {
   after: number
   change: number
   state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte'
+  /** The small changes of this folder that have no row of their own; the rows of a comparison add up to its `files`. */
+  rest: boolean
 }
 
 export interface Growth {
   newer: ScanSummary
   older: ScanSummary
+  /** Windows' number after the newer scan minus after the older one = `files` + the sum of `special`. */
   change: number
+  files: number
+  /** The accounts and the unexplained remainder; `bytes` is the change. */
+  special: SpecialRow[]
   rows: GrowthRow[]
 }
 

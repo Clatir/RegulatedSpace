@@ -23,7 +23,8 @@ Ten plik jest indeksem.
 - `docs/specyfikacja.md`: zlecenie; Grep po nagłówku albo D, nie całość
 - `docs/kontrakty.md`: format skanu, protokół pomocnika, lista poleceń, kwarantanna, API okna. Zmienia tylko sesja główna
 - `docs/decyzje.md` (D, właściciel), `docs/decyzje-techniczne.md` (T, nasze)
-- `docs/plan.md`: etapy i fale; `docs/postep.md`: stan i kolejka (≤ 20 KB); `docs/odbior.md`: czego nie sprawdzi CI
+- `docs/plan.md`: etapy i fale; `docs/postep.md`: stan i kolejka (≤ 20 KB); `docs/odbior.md`: czego nie sprawdzi CI;
+  `docs/uslugi-windowsa.md`: propozycja listy usług (D20)
 - `docs/pomiar-przegladow.md`: rundy `/code-review`; `docs/archiwum/`: zamknięte wpisy
 - `.claude/rules/*.md`: reguły i pułapki modułów (`paths:`); `.claude/skills/etap`: rytm etapu i wydania;
   `.claude/skills/profil-decyzji`: co rozstrzygać samemu; `.claude/wykonawca.md`: dla wykonawców

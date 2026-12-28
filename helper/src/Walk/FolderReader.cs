@@ -1,0 +1,83 @@
+// The list of a folder from Windows, with the size on disk, the number of the file and the tag of a link in one answer: no
+// file is opened. The folder itself is opened as it is, so a link put in its place is not followed.
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace RegulatedSpace.Walk
+{
+    public sealed class FolderReader : IFolderReader
+    {
+        const uint ListDirectory = 1, ShareAll = 7, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+        const int IdBothDirectoryInfo = 10, IdBothDirectoryRestartInfo = 11;
+        const int NoMoreFiles = 18, FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, NotReady = 21, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirectoryName = 267;
+        /// <summary>What Windows answers when a server or the way to it is gone.</summary>
+        static readonly HashSet<int> Offline = new HashSet<int> { 51, 53, 54, 55, 59, 64, 67, 71, 121, 170, 1167, 1203, 1222, 1225, 1231, 1232, 1236, 1237, 1265, 2250, 2404 };
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, byte[] info, int size);
+
+        [ThreadStatic]
+        static byte[] buffer;
+
+        /// <summary>`C:\folder` → `\\?\C:\folder`, `\\serwer\udział` → `\\?\UNC\serwer\udział`: no limit of length, no rewriting of names.</summary>
+        static string Exact(string path)
+        {
+            return path.StartsWith("\\\\", StringComparison.Ordinal) ? "\\\\?\\UNC\\" + path.Substring(2) : "\\\\?\\" + path;
+        }
+
+        public void Read(string path, List<FolderEntry> into)
+        {
+            if (buffer == null) buffer = new byte[256 * 1024];
+            byte[] b = buffer;
+            using (SafeFileHandle h = CreateFile(Exact(path), ListDirectory, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics | OpenReparsePoint, IntPtr.Zero))
+            {
+                if (h.IsInvalid) throw Problem(Marshal.GetLastWin32Error());
+                int what = IdBothDirectoryRestartInfo;
+                while (GetFileInformationByHandleEx(h, what, b, b.Length))
+                {
+                    what = IdBothDirectoryInfo;
+                    for (int at = 0; ; )
+                    {
+                        FolderEntry e = new FolderEntry();
+                        int next = BitConverter.ToInt32(b, at);
+                        e.Created = BitConverter.ToInt64(b, at + 8);
+                        e.Accessed = BitConverter.ToInt64(b, at + 16);
+                        e.Modified = BitConverter.ToInt64(b, at + 24);
+                        e.Size = BitConverter.ToInt64(b, at + 40);
+                        e.Alloc = BitConverter.ToInt64(b, at + 48);
+                        e.Attributes = BitConverter.ToUInt32(b, at + 56);
+                        int nameBytes = BitConverter.ToInt32(b, at + 60);
+                        // For a link this field holds its tag.
+                        e.ReparseTag = BitConverter.ToUInt32(b, at + 64);
+                        e.FileId = BitConverter.ToUInt64(b, at + 96);
+                        char[] name = new char[nameBytes / 2];
+                        Buffer.BlockCopy(b, at + 104, name, 0, nameBytes);
+                        e.Name = new string(name);
+                        if (e.Name != "." && e.Name != "..") into.Add(e);
+                        if (next == 0) break;
+                        at += next;
+                    }
+                }
+                int error = Marshal.GetLastWin32Error();
+                // An empty root of a disk has no `.`, so the first question already ends.
+                if (error != NoMoreFiles && error != FileNotFound) throw Problem(error);
+            }
+        }
+
+        static FolderException Problem(int error)
+        {
+            string detail = new Win32Exception(error).Message.Trim();
+            if (error == AccessDenied) return new FolderException("denied", detail);
+            if (error == FileNotFound || error == PathNotFound || error == DirectoryName) return new FolderException("changed", detail);
+            if (error == SharingViolation) return new FolderException("busy", detail);
+            if (error == NotReady || Offline.Contains(error)) return new FolderException("offline", detail);
+            if (error == NotSupported || error == InvalidParameter) return new FolderException("damaged", "Ten dysk nie podaje listy plików w potrzebnej postaci. " + detail);
+            return new FolderException("damaged", detail);
+        }
+    }
+}

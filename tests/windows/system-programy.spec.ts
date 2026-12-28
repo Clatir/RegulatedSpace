@@ -100,10 +100,12 @@ test('a program installed through a link is where the link leads, and its files 
     Add RsLink @{ DisplayName = 'Przez dowiązanie'; InstallLocation = '${link}\\'; UninstallString = 'x' }
     Add RsLinkIkona @{ DisplayName = 'Ikona przez dowiązanie'; DisplayIcon = '${link}\\program.exe,0'; UninstallString = 'x' }
     Add RsLinkUkryty @{ DisplayName = 'Ukryty przez dowiązanie'; SystemComponent = 1; InstallLocation = '${link}\\bin' }
-    Add RsLinkSiec @{ DisplayName = 'W sieci'; InstallLocation = '${APPS}\\Sieciowy'; UninstallString = 'x' }`)
+    Add RsLinkSiec @{ DisplayName = 'W sieci'; InstallLocation = '${APPS}\\Sieciowy'; DisplayIcon = '${APPS}\\Sieciowy\\program.exe'; UninstallString = '${APPS}\\Sieciowy\\usun.exe /x' }`)
+  // The first list of all reads the Store for the first time, and that takes longer than any of these links.
+  await agent.ask('programs.list')
   const from = Date.now()
   const { entries, hidden } = await programs()
-  expect(Date.now() - from).toBeLessThan(15_000)
+  expect(Date.now() - from).toBeLessThan(5_000)
   const one = (id: string): ProgramEntry => entries.find((e) => e.id === `hkcu:${id}`)!
   const both = [link, real].flatMap((d) => [`${d}\\bin\\pomoc.exe`, `${d}\\program.exe`]).sort()
   for (const id of ['RsLink', 'RsLinkIkona']) {

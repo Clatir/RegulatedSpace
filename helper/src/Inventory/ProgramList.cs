@@ -177,8 +177,8 @@ namespace RegulatedSpace
                         if (claimed is int && (int)claimed > 0) p.ClaimedBytes = (long)(uint)(int)claimed * 1024;
                         DateTime day;
                         if (DateTime.TryParseExact(Text(k, "InstallDate"), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out day)) p.InstalledAt = Ms(day);
-                        string icon = IconFile(Text(k, "DisplayIcon"));
-                        p.Folder = FolderOf(Text(k, "InstallLocation"), places) ?? FolderOf(Parent(icon), places) ?? FolderOf(Parent(OwnUninstaller(p.Uninstall)), places);
+                        string icon = IconFile(Text(k, "DisplayIcon"), places);
+                        p.Folder = FolderOf(Text(k, "InstallLocation"), places) ?? FolderOf(Parent(icon), places) ?? FolderOf(Parent(OwnUninstaller(p.Uninstall, places)), places);
                         if (icon != null && icon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !ServiceList.InWindows(icon)) p.Executables.Add(icon);
                         // The 32-bit view shows some keys of the 64-bit one again.
                         if (all.Exists(delegate(Installed o) { return o.Name == p.Name && o.Version == p.Version && o.Uninstall == p.Uninstall; })) continue;
@@ -198,19 +198,19 @@ namespace RegulatedSpace
         }
 
         /// <summary>`"C:\x\y.exe",0` → the file, when it is there.</summary>
-        static string IconFile(string raw)
+        static string IconFile(string raw, RealPlace places)
         {
             if (raw == null) return null;
             int comma = raw.LastIndexOf(',');
             int number;
             if (comma > 0 && int.TryParse(raw.Substring(comma + 1).Trim(), out number)) raw = raw.Substring(0, comma);
-            return ProgramFile.Of(raw.Trim().Trim('"').Length == 0 ? null : "\"" + raw.Trim().Trim('"') + "\"");
+            return ProgramFile.Of(raw.Trim().Trim('"').Length == 0 ? null : "\"" + raw.Trim().Trim('"') + "\"", places);
         }
 
         /// <summary>The uninstaller when it lies with the program: Windows' own and those kept in a shared cache say nothing of its folder.</summary>
-        static string OwnUninstaller(string command)
+        static string OwnUninstaller(string command, RealPlace places)
         {
-            string f = ProgramFile.Of(command);
+            string f = ProgramFile.Of(command, places);
             return f == null || ServiceList.InWindows(f) || f.IndexOf("\\Package Cache\\", StringComparison.OrdinalIgnoreCase) >= 0 || f.IndexOf("\\InstallShield", StringComparison.OrdinalIgnoreCase) >= 0 ? null : f;
         }
 

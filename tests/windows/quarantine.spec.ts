@@ -524,6 +524,11 @@ test('program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a 
     }
     say(`dowiązania: 6 odmów w ${Date.now() - from} ms`)
     expect(Date.now() - from).toBeLessThan(15_000)
+    // The agent works out the same without any right of an administrator.
+    expect(psAs(owner, `New-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsMoj' -Force | New-ItemProperty -Name DisplayName -Value 'Mój przez dowiązanie' | Out-Null; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsMoj' InstallLocation '${dir}\\Skróty\\Program'; Say 'gotowe'`)).toBe('gotowe')
+    const programs = agentAs(owner, 'helper-test', [{ send: { cmd: 'programs.list' } }]).answers[0]!.entries as { name: string; folder: string | null }[]
+    expect(programs.find((p) => p.name === 'Mój przez dowiązanie')).toMatchObject({ folder: `${dir}\\Program` })
+    expect(programs.find((p) => p.name === 'Sieciowy')).toMatchObject({ folder: null })
   } finally {
     run('sc.exe', ['delete', 'rs-test-link'])
     ps(`Remove-Item '${list}\\rs-test-l*' -Recurse`)
@@ -1266,7 +1271,7 @@ test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa: ta sama, na
 })
 
 test('co konto samo by odtworzyło, wraca bez pytania: jego plik i jego folder, którego już nie ma', async () => {
-  const dir = shared('Wspolne')
+  const dir = shared('Własne konta')
   const mine = `${dir}\\Moj`
   expect(psAs(owner, `[IO.Directory]::CreateDirectory('${mine}\\głębiej') | Out-Null; [IO.File]::WriteAllText('${mine}\\głębiej\\plik.txt', 'mój'); Say 'gotowe'`)).toBe('gotowe')
   const rights = [mine, `${mine}\\głębiej`].map(sddl)

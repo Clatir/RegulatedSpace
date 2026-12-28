@@ -12,9 +12,8 @@ const compare = (older: Made, newer: Made) => {
   return { older: readDisk(a), newer: readDisk(b), ...compareScans(new ScanView('a', a), new ScanView('b', b)) }
 }
 
-/** Files have an ending and folders have none, so that a file never turns into a folder here. */
 const folder = fc.array(fc.constantFrom('a', 'b', 'c'), { maxLength: 3 }).map((x) => ['Users', 'Test', ...x].join('\\'))
-const file = fc.record({ path: fc.tuple(folder, fc.constantFrom('1.bin', '2.bin', '3.bin')).map((x) => x.join('\\')), alloc: clusters, link })
+const file = fc.record({ path: fc.tuple(folder, fc.constantFrom('1.bin', '2.bin', '3.bin', 'a')).map((x) => x.join('\\')), alloc: clusters, link })
 type Change = { what: 'usun' | 'zmien' | 'przenies' | 'wielkosc liter'; which: number; to: string; alloc: number }
 const change: fc.Arbitrary<Change> = fc.record({ what: fc.constantFrom('usun', 'zmien', 'przenies', 'wielkosc liter'), which: fc.nat(), to: folder, alloc: clusters })
 const folders = fc.array(fc.record({ path: folder, alloc: clusters }), { maxLength: 2 })
@@ -36,7 +35,7 @@ function changed(files: readonly MadeFile[], changes: readonly Change[], more: r
 }
 
 describe('two scans against the oracle', () => {
-  it('new, gone, changed, moved, renamed only in letter case: the rows tell the truth and the whole of it', async () => {
+  it('new, gone, changed, moved, renamed in letter case, a file in the place of a folder: the rows tell the truth and the whole of it', async () => {
     await fc.assert(
       fc.property(fc.array(file, { maxLength: 10 }), fc.array(change, { maxLength: 6 }), fc.array(file, { maxLength: 4 }), folders, folders, shuffle, shuffle, (files, changes, more, dirsA, dirsB, sa, sb) => {
         const r = compare({ files, dirs: dirsA, shuffle: sa }, { files: changed(files, changes, more), dirs: dirsB, shuffle: sb })

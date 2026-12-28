@@ -77,11 +77,22 @@ describe('old files against the oracle', () => {
     check({ files }, true, { minBytes: MB, days: DAYS, now: NOW, keep: ['C:\\Users\\Test\\Videos'] })
   })
 
-  it('counts all of them, also those far beyond what a list can hold', () => {
+  /**
+   * An error of the engine (old.ts:32,34): the number and the sum are those of the 5000 largest, though they stand on the page and in
+   * „Do zrobienia” as the whole.
+   */
+  it.fails('counts all of them, also those far beyond what a list can hold', () => {
     const files = Array.from({ length: 6000 }, (_, i) => ({ path: `Dane\\${i}.xyz`, alloc: (1 + (i % 7)) * MB, mtime: NOW_S - 900 * DAY_S }))
     const bytes = make({ files })
     const want = oldOnes(readDisk(bytes), { minBytes: MB, days: DAYS, now: NOW })
     const got = oldFiles(new ScanView('x', bytes), { minBytes: MB, days: DAYS, now: NOW, offset: 0, limit: 500 })
     expect({ total: got.total, alloc: got.alloc, rows: got.rows.length }).toEqual({ total: 6000, alloc: want.alloc, rows: 500 })
+  })
+  /**
+   * An error of the engine (old.ts:16,26): „programs” are left out by kind, and the kind of a lone file comes from its ending. So the
+   * old installer in Pobrane or a large export of data is missing from the list without a word, as if it belonged to a program.
+   */
+  it.fails.each(['sterownik.exe', 'eksport.json'])('an old %s of the user is on the list', (name) => {
+    check({ files: [{ path: `Users\\Test\\Downloads\\${name}`, alloc: 3000 * MB, mtime: NOW_S - 900 * DAY_S }] }, true, { minBytes: 100 * MB, days: DAYS, now: NOW })
   })
 })

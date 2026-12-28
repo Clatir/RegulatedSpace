@@ -5,8 +5,9 @@ import { ScanView } from '@scan/view'
 import { CATALOG } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import { F } from '@shared/scanFormat'
-import { around, clusters, link, make, readDisk, shuffle, NOW, total, within, type Made } from './dysk'
-import { cleanable } from './czyszczenie'
+import { above, around, clusters, link, make, MB, NOW, readDisk, shuffle, total, within, type Made, type Thing } from './dysk'
+import { cleanable, namedBy } from './czyszczenie'
+import { isCode } from './rodzaje'
 
 const RUNS = 2500
 const SID = 'S-1-5-21-1'
@@ -38,6 +39,14 @@ function check(made: Made, c: CleanCategory, keep: readonly string[], places = P
   })
   expect(total(got.items.map((i) => i.alloc))).toBe(got.alloc)
 }
+
+/** Known errors of the engine, shown one by one at the end: a random disk that meets one would only find it again. */
+const inRepository = (t: Thing): boolean => t.name === '.git' || above(t).slice(1).some(isCode)
+const partlyDated = (t: Thing): boolean => {
+  const dated = within(t).filter((x) => !x.dir).map((x) => x.mtime > 0 || x.ctime > 0)
+  return dated.includes(true) && dated.includes(false)
+}
+const meets = (made: Made, c: CleanCategory, known: (t: Thing) => boolean): boolean => namedBy(readDisk(make(made)), c, PLACES).some(known)
 
 const category = (places: string[], minAgeDays: number): CleanCategory => ({ ...CATALOG[0]!, id: 'x', places, minAgeDays })
 
@@ -73,7 +82,11 @@ describe('categories against the oracle', () => {
     const file = fc.record({ path: inUser.map((p) => `${p}.bin`), alloc: clusters, ...dates })
     const dir = fc.record({ path: inUser, ...dates })
     await fc.assert(
-      fc.property(fc.array(file, { maxLength: 6 }), fc.array(dir, { maxLength: 3 }), pattern, (files, dirs, p) => check(dated({ files, dirs }), category([p], DAYS), [])),
+      fc.property(fc.array(file, { maxLength: 6 }), fc.array(dir, { maxLength: 3 }), pattern, (files, dirs, p) => {
+        const [made, c] = [dated({ files, dirs }), category([p], DAYS)]
+        fc.pre(!meets(made, c, partlyDated))
+        check(made, c, [])
+      }),
       { numRuns: RUNS }
     )
   })
@@ -86,9 +99,11 @@ describe('categories against the oracle', () => {
     const cloudFile = fc.record({ path: inUser.map((p) => `${p}.bin`), alloc: clusters, flags: fc.constantFrom(0, 0, F.CLOUD, F.RECALL, F.SURROGATE | F.REPARSE) })
     const keep = fc.array(every.chain((all) => fc.constantFrom(...all)).map((p) => `C:\\${p}`), { maxLength: 2 })
     await fc.assert(
-      fc.property(fc.array(plainFile, { maxLength: 6 }), fc.array(cloudFile, { maxLength: 2 }), fc.array(special, { maxLength: 2 }), keep, pattern, (files, cloud, dirs, kept, p) =>
-        check({ files: [...cloud, ...files], dirs }, category([p], 0), kept)
-      ),
+      fc.property(fc.array(plainFile, { maxLength: 6 }), fc.array(cloudFile, { maxLength: 2 }), fc.array(special, { maxLength: 2 }), keep, pattern, (files, cloud, dirs, kept, p) => {
+        const [made, c] = [{ files: [...cloud, ...files], dirs }, category([p], 0)]
+        fc.pre(!meets(made, c, inRepository))
+        check(made, c, kept)
+      }),
       { numRuns: RUNS }
     )
   })
@@ -135,5 +150,43 @@ describe('categories against the oracle', () => {
     ]
     const header = { volume: { letter: 'D', path: 'D:\\', system: false } }
     for (const c of CATALOG) for (const sid of [SID, null]) for (const h of [undefined, header]) check({ files, header: h }, c, [], { ...PLACES, sid })
+  })
+  // ---------------------------------------------------------------- errors of the engine, each with its smallest disk
+
+  const real1 = (id: string): CleanCategory => CATALOG.find((c) => c.id === id)!
+  const old = { alloc: MB, mtime: oldDate, ctime: oldDate }
+
+  /** catalog.ts:93 looks for `.git` only below the thing, never at the thing itself. */
+  it.fails('a repository right in Pobrane: its `.git` is not for cleaning', () => {
+    check({ files: [{ path: 'Users\\Test\\Downloads\\.git\\HEAD', ...old }] }, real1('downloads'), [])
+  })
+
+  /** The same from the other side: the thing lies in a repository, and nobody looks above it. */
+  it.fails('a repository right in Pobrane: its files are not for cleaning', () => {
+    const made = { files: [{ path: 'Users\\Test\\Downloads\\program.cs', ...old }], dirs: [{ path: 'Users\\Test\\Downloads\\.git' }] }
+    expect(findCategory(new ScanView('x', make(made)), real1('downloads'), PLACES, NOW).items.map((i) => i.path)).not.toContain('C:\\Users\\Test\\Downloads\\program.cs')
+  })
+
+  /** catalog.ts:65 knows `.git`, `.hg`, `.svn`; kinds.ts:68 calls a folder with `node_modules` or `.venv` code as well. */
+  it.fails('a folder that „Rodzaje” calls code is not for cleaning', () => {
+    const bytes = make({ files: [{ path: 'Users\\Test\\Downloads\\strona\\node_modules\\pakiet\\index.js', ...old }] })
+    const v = new ScanView('x', bytes)
+    const folder = readDisk(bytes).all.find((t) => t.name === 'strona')!
+    expect(v.row(folder.id).kind).toBe('kod')
+    expect(findCategory(v, real1('downloads'), PLACES, NOW).items).toEqual([])
+  })
+
+  /** catalog.ts:90,110 take the latest known date, so a file without one hides behind its neighbour. */
+  it.fails('a file without a date makes the age of its folder unknown', () => {
+    const files = [
+      { path: 'Users\\Test\\Downloads\\x\\a.bin', ...old },
+      { path: 'Users\\Test\\Downloads\\x\\b.bin', alloc: MB }
+    ]
+    check({ files }, real1('downloads'), [])
+  })
+
+  /** docs/kontrakty.md 8: one thing of the cloud or of code holds the whole bin; catalog.ts:76 lets both through on purpose. */
+  it.fails('code in the bin holds it back, as the contract says', () => {
+    check({ files: [{ path: `$Recycle.Bin\\${SID}\\$R1\\.git\\HEAD`, ...old }] }, real1('recycle-bin'), [])
   })
 })

@@ -14,14 +14,17 @@ export interface Pair {
   inside: Pair[]
 }
 
-/** Windows takes `Foo` and `foo` for one name; where both stand side by side (WSL) the exact one goes first. */
+/**
+ * Windows takes `Foo` and `foo` for one name; where both stand side by side (WSL) the exact one goes first. A folder in the place
+ * of a file is another thing: one is gone and one is new.
+ */
 function pair(was: Thing | null, is: Thing | null): Pair {
   const old = [...(was?.inside ?? [])]
   const fresh = [...(is?.inside ?? [])]
   const inside: Pair[] = []
   for (const eq of [(a: string, b: string) => a === b, same])
     for (const n of [...fresh]) {
-      const o = old.find((x) => eq(x.name, n.name))
+      const o = old.find((x) => x.dir === n.dir && eq(x.name, n.name))
       if (!o) continue
       old.splice(old.indexOf(o), 1)
       fresh.splice(fresh.indexOf(n), 1)
@@ -49,21 +52,22 @@ function stateOf(p: Pair): GrowthRow['state'] {
 export function judge(older: Disk, newer: Disk, rows: readonly GrowthRow[], rowFrom: number, full = false): string[] {
   const wrong: string[] = []
   const top = pairs(older, newer)
-  const known = new Map(flat(top).map((p) => [p.path, p]))
+  const all = flat(top)
+  const of = (p: Pair, r: GrowthRow): boolean => r.path === p.path && (r.id === null) === (p.is === null)
   const below = (p: Pair): GrowthRow[] => {
-    const paths = new Set(flat(p).slice(1).map((x) => x.path))
-    return rows.filter((r) => paths.has(r.path))
+    const inIt = flat(p).slice(1)
+    return rows.filter((r) => inIt.some((x) => of(x, r)))
   }
   const sum = total(rows.map((r) => r.change))
   if (sum !== changeOf(top)) wrong.push(`suma ${sum} zamiast ${changeOf(top)}`)
   const seen = new Set<string>()
   for (const r of rows) {
-    const p = known.get(r.path)
+    const p = all.find((x) => of(x, r))
     if (!p) {
       wrong.push(`${r.path}: nie ma takiej ścieżki`)
       continue
     }
-    const key = `${r.rest} ${r.path}`
+    const key = `${r.rest} ${r.id === null} ${r.path}`
     if (seen.has(key)) wrong.push(`${r.path}: dwa razy`)
     seen.add(key)
     if (r.id !== (p.is?.id ?? null)) wrong.push(`${r.path}: węzeł ${r.id}`)
@@ -81,12 +85,12 @@ export function judge(older: Disk, newer: Disk, rows: readonly GrowthRow[], rowF
     if (below(p).length) wrong.push(`${r.path}: ma wiersz i w środku też są wiersze`)
   }
   // Nothing certain may be said about what lies in a folder that one of the scans could not read.
-  for (const p of known.values())
+  for (const p of all)
     if (unread(p.was) || unread(p.is)) for (const r of below(p)) wrong.push(`${r.path}: ${r.state} w nieodczytanym folderze`)
   if (full) return wrong
   // A thing that changed enough by itself has a row, or the folder that came or went with it does.
   const covered = (p: Pair, by: boolean): void => {
-    const mine = by || rows.some((r) => !r.rest && r.path === p.path)
+    const mine = by || rows.some((r) => !r.rest && of(p, r))
     const own = (p.is?.alloc ?? 0) - (p.was?.alloc ?? 0)
     if (!mine && !(p.is ?? p.was)!.dir && Math.abs(own) >= rowFrom) wrong.push(`${p.path}: zmiana ${own} bez wiersza`)
     for (const c of p.inside) covered(c, mine)

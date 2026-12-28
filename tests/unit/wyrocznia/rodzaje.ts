@@ -2,6 +2,11 @@
  * Kinds of files as the documents describe them (T109): first the place – Windows, games, programs, code – then the extension,
  * every byte in exactly one kind. No document lists the places or the extensions, so only what nobody would dispute is here;
  * null = the documents do not say.
+ *
+ * Settled after the first comparison, where the documents are silent or say otherwise:
+ *  - a virtual disk is one in the folders of programs and games too. T109 says „the place first”; the engine makes this exception
+ *    on purpose, and spec 12 (4) wants virtual machines on the list of old files,
+ *  - the few bytes a folder without a place of its own takes belong to `inne` or to the only kind that lies in it.
  */
 import type { KindId } from '@shared/api'
 import { F } from '@shared/scanFormat'
@@ -36,22 +41,31 @@ export function placeKind(t: Thing): KindId | null {
 
 export function kindOf(t: Thing): KindId | null {
   const place = placeKind(t)
-  if (place) return place
-  if (t.dir) return 'inne'
+  if (t.dir) return place ?? 'inne'
   const ext = /[^.]\.([^.]+)$/.exec(t.name)?.[1]?.toLowerCase()
-  return ext === undefined ? 'inne' : (EXTENSIONS.find(([, list]) => list.includes(ext))?.[0] ?? null)
+  const byExt = ext === undefined ? 'inne' : (EXTENSIONS.find(([, list]) => list.includes(ext))?.[0] ?? null)
+  if (byExt === 'maszyny' && place !== 'system' && place !== 'kosz') return byExt
+  return place ?? byExt
 }
 
-/** Bytes and files of every kind; another name of a file has no bytes and is no second file. */
-export function kindTotals(d: Disk): Partial<Record<KindId, { alloc: number; files: number }>> {
+/**
+ * Bytes and files of every kind; another name of a file has no bytes and is no second file. `free` = what folders without a
+ * place take by themselves.
+ */
+export function kindTotals(d: Disk): { kinds: Partial<Record<KindId, { alloc: number; files: number }>>; free: number } {
   const out: Partial<Record<KindId, { alloc: number; files: number }>> = {}
+  let free = 0
   for (const t of d.all) {
     if (has(t, F.LINK)) continue
+    if (t.dir && !placeKind(t)) {
+      free += t.alloc
+      continue
+    }
     const k = kindOf(t)
     if (!k) throw new Error(`Dokumenty nie mówią, jaki to rodzaj: ${t.path}`)
     const row = (out[k] ??= { alloc: 0, files: 0 })
     row.alloc += t.alloc
     if (isFile(t)) row.files++
   }
-  return out
+  return { kinds: out, free }
 }

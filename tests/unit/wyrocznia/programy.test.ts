@@ -1,10 +1,14 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import * as fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ProgramEntry, ProgramRow, UsageCoverage, UsageSource, UsageTrace } from '@shared/programs'
 import { unusedTotal } from '@shared/todo'
 import { ambiguousNames, MONTH_MS, usageOf } from '@shared/usage'
+import { createHistory } from '../../../src/main/programs/history'
 import { NOW } from './dysk'
-import { answerFor, unusedSum } from './programy'
+import { answerFor, historyReach, unusedSum, type Reading } from './programy'
 
 const RUNS = 5000
 const MONTHS = 6
@@ -21,7 +25,8 @@ const program: fc.Arbitrary<Omit<ProgramEntry, 'id'>> = fc.record({
   publisher: fc.constant(null),
   version: fc.constant(null),
   source: fc.constantFrom('windows', 'windows', 'store', 'steam', 'epic'),
-  installedAt: fc.oneof({ weight: 1, arbitrary: fc.constant(null) }, { weight: 4, arbitrary: moment.filter((x) => x > 0) }),
+  // Not the very limit: whether „older than” takes it in is a matter of a millisecond, and the entry knows only the day.
+  installedAt: fc.oneof({ weight: 1, arbitrary: fc.constant(null) }, { weight: 2, arbitrary: moment.filter((x) => x > 0 && x !== LIMIT) }, { weight: 4, arbitrary: fc.constantFrom(LIMIT - 1, LIMIT - 1e10) }),
   folder: fc.option(fc.constantFrom(...FOLDERS), { nil: null, freq: 5 }),
   executables: fc.array(exe, { maxLength: 2 }),
   claimedBytes: fc.constant(null),
@@ -30,7 +35,11 @@ const program: fc.Arbitrary<Omit<ProgramEntry, 'id'>> = fc.record({
   essential: fc.constantFrom(null, null, null, 'sterownik', 'zabezpieczenia', 'skladnik', 'w-tle')
 })
 const programs = fc.array(program, { minLength: 1, maxLength: 4 }).map((list): ProgramEntry[] => list.map((p, i) => ({ ...p, id: `p${i}` })))
-const trace: fc.Arbitrary<UsageTrace> = fc.record({ source: fc.constantFrom(...SOURCES), program: fc.oneof(exe, fc.constantFrom(...EXES), exe.map((x) => x.toUpperCase())), at: moment })
+const trace: fc.Arbitrary<UsageTrace> = fc.record({
+  source: fc.constantFrom(...SOURCES),
+  program: fc.oneof(exe, fc.constantFrom(...EXES), exe.map((x) => x.toUpperCase())),
+  at: fc.oneof({ weight: 1, arbitrary: moment }, { weight: 2, arbitrary: fc.constantFrom(LIMIT - 1, LIMIT - 1e10) })
+})
 const coverage: fc.Arbitrary<UsageCoverage[]> = fc.uniqueArray(fc.record({ source: fc.constantFrom(...SOURCES), since: fc.option(moment.filter((x) => x > 0), { nil: null, freq: 3 }) }), { selector: (c) => c.source })
 
 describe('unused programs against the oracle', () => {
@@ -52,7 +61,27 @@ describe('unused programs against the oracle', () => {
       { numRuns: RUNS }
     )
     // The generator would be worth nothing if it never came to the answer that matters.
-    expect(Math.min(...Object.values(seen))).toBeGreaterThan(50)
+    expect(Math.min(...Object.values(seen))).toBeGreaterThan(300)
+  })
+
+  /**
+   * An error of the engine (usage.ts:37): a folder right under the root of a disk (`C:\\Gra`) is taken for one as wide as
+   * `Program Files`, so a trace of a program in it that is not on the list (too deep, or gone with an update) is lost and a program
+   * used yesterday is „nieużywany”.
+   */
+  it.fails('a program in a folder right under the root of a disk, used yesterday, is used', () => {
+    const p: ProgramEntry = { id: 'p0', name: 'Gra', publisher: null, version: null, source: 'windows', installedAt: LIMIT - 1e10, folder: 'C:\\Gra', executables: ['C:\\Gra\\start.exe'], claimedBytes: null, canUninstall: true, builtIn: false, essential: null }
+    const o = {
+      traces: [
+        { source: 'prefetch', program: 'C:\\Gra\\start.exe', at: LIMIT - 1e9 },
+        { source: 'prefetch', program: 'C:\\Gra\\wersja 2\\gra.exe', at: NOW - 86_400_000 }
+      ] satisfies UsageTrace[],
+      coverage: [{ source: 'prefetch', since: LIMIT - 1e10 }] satisfies UsageCoverage[],
+      now: NOW
+    }
+    const want = answerFor(p, [p], { ...o, thresholdMs: MONTHS * MONTH_MS })
+    expect(want.state).toBe('uzywany')
+    expect(usageOf(p, { ...o, ambiguous: ambiguousNames([p]), months: MONTHS }).state).toBe(want.state)
   })
 
   it('„nie wiadomo” whenever no source reaches back over the whole threshold', async () => {
@@ -84,5 +113,50 @@ describe('unused programs against the oracle', () => {
       }),
       { numRuns: RUNS }
     )
+  })
+})
+
+describe('the reach of the own history against the oracle', () => {
+  let folder = ''
+  let files = 0
+  beforeAll(() => {
+    folder = mkdtempSync(join(tmpdir(), 'rs-wyrocznia-'))
+  })
+  afterAll(() => rmSync(folder, { recursive: true, force: true }))
+  const DAY = 86_400_000
+
+  /** The history opened anew each time, as with every start of the program. */
+  async function compare(readings: readonly Reading[]): Promise<void> {
+    const file = join(folder, `${files++}.json`)
+    for (const [i, r] of readings.entries()) {
+      const { coverage: got } = await createHistory({ file, log: () => {} }).take([], [{ source: 'prefetch', since: r.since }], r.at)
+      if (r.since !== null) expect([i, got.since]).toEqual([i, historyReach(readings.slice(0, i + 1))])
+    }
+  }
+
+  it('readings that touch add up, a hole begins it anew', async () => {
+    const steps = fc.array(fc.record({ later: fc.integer({ min: 1, max: 30 }), back: fc.integer({ min: 0, max: 40 }) }), { minLength: 1, maxLength: 6 })
+    await fc.assert(
+      fc.asyncProperty(steps, async (list) => {
+        let at = NOW
+        // Prefetch only forgets: a later reading never reaches further back than the one before it.
+        let since = 0
+        await compare(list.map((s) => ({ at: (at += s.later * DAY), since: (since = Math.max(since, at - s.back * DAY)) })))
+      }),
+      { numRuns: 200 }
+    )
+  })
+
+  /**
+   * An error of the engine (history.ts:34,42): one opening without the helper writes „from never” over the reach, and the next one
+   * starts from what Prefetch holds that day. It errs to the safe side, but the history D27 asks for never grows long enough.
+   */
+  it.fails('one opening without the helper does not take the history away', async () => {
+    await compare([
+      { at: NOW, since: NOW - 30 * DAY },
+      { at: NOW + 20 * DAY, since: NOW - 10 * DAY },
+      { at: NOW + 21 * DAY, since: null },
+      { at: NOW + 22 * DAY, since: NOW - 5 * DAY }
+    ])
   })
 })

@@ -1,6 +1,5 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { KindId } from '@shared/api'
 import { KINDS } from '@scan/kinds'
 import { ScanView } from '@scan/view'
 import { clusters, link, make, readDisk, shuffle, total } from './dysk'
@@ -16,6 +15,7 @@ const FOLDERS = [
   'Program Files\\Epic Games\\Gra',
   'Program Files (x86)\\Steam\\steamapps\\common\\Gra\\dane',
   'SteamLibrary\\steamapps\\common\\Druga',
+  'Moje\\biblioteka\\steamapps\\common\\Piata',
   'XboxGames\\Trzecia\\Content',
   'Riot Games\\Czwarta',
   '$Recycle.Bin\\S-1-5-21-1\\$RABC',
@@ -47,8 +47,15 @@ describe('kinds against the oracle', () => {
         const rows = v.kindRows()
         expect(total(rows.map((r) => r.alloc))).toBe(total(d.all.map((t) => t.alloc)))
         const want = kindTotals(d)
-        const used = (o: Partial<Record<KindId, { alloc: number; files: number }>>) => Object.fromEntries(Object.entries(o).filter(([, r]) => r.alloc || r.files))
-        expect(used(Object.fromEntries(rows.map((r) => [r.kind, { alloc: r.alloc, files: r.files }])))).toEqual(used(want))
+        let free = 0
+        for (const kind of KINDS) {
+          const [got, least] = [rows.find((r) => r.kind === kind), want.kinds[kind]]
+          expect([kind, got?.files ?? 0]).toEqual([kind, least?.files ?? 0])
+          const more = (got?.alloc ?? 0) - (least?.alloc ?? 0)
+          expect(more).toBeGreaterThanOrEqual(0)
+          free += more
+        }
+        expect(free).toBe(want.free)
       }),
       { numRuns: RUNS }
     )
@@ -64,5 +71,17 @@ describe('kinds against the oracle', () => {
       }),
       { numRuns: 300 }
     )
+  })
+  /**
+   * An error of the engine (kinds.ts:68,115): cleaning knows a repository also by `.hg`, `.svn` and by a `.git` that is a file
+   * (a worktree, a submodule), the kinds do not. The same folder is code on one screen and films on another.
+   */
+  it.fails.each([
+    ['a worktree', { files: [{ path: 'Users\\Test\\drzewo\\.git', alloc: 0 }] }],
+    ['Mercurial', { files: [], dirs: [{ path: 'Users\\Test\\drzewo\\.hg' }] }]
+  ])('a repository is code: %s', (_, mark) => {
+    const bytes = make({ ...mark, files: [...mark.files, { path: 'Users\\Test\\drzewo\\film.mp4', alloc: 4096 }] })
+    const film = readDisk(bytes).all.find((t) => t.name === 'film.mp4')!
+    expect(new ScanView('x', bytes).row(film.id).kind).toBe('kod')
   })
 })

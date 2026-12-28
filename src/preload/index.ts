@@ -132,7 +132,10 @@ const api: RsApi = {
   files: {
     pickFolder: call(CH.filesPick),
     move: call(CH.filesMove),
+    check: call(CH.filesCheck),
     stop: call(CH.filesStop),
+    left: call(CH.filesLeft),
+    putLeft: call(CH.filesPutLeft),
     free: call(CH.filesFree),
     onProgress: listen(CH.filesProgress)
   },

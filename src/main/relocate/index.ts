@@ -3,12 +3,13 @@
  * and compares with the user's own rights; the original then goes to the quarantine, so nothing is lost by a mistake.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { STOPPED } from '@shared/bin'
-import type { CloudFreed, FilesApi, MoveDone, MoveEvent, Relocated, Relocation } from '@shared/files'
+import { STOPPED, type BinContent } from '@shared/bin'
+import { MOVE_CODES, PROGRAM_WHY, type CloudFreed, type FilesApi, type LeftCopy, type MoveDone, type MoveEvent, type Relocated, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult } from '@shared/quarantine'
+import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
-import type { RemoteEngine } from '../scan/engine'
+import type { RemoteEngine, ScanItem } from '../scan/engine'
 
 /** Asked file by file. */
 const LONG_MS = 30 * 60_000
@@ -23,6 +24,9 @@ export interface RelocateDeps {
   settings(): Pick<Settings, 'keep' | 'problem'>
   /** To the quarantine, with numbers from now and not from a scan. */
   put(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
+  bin(): Promise<Outcome<BinContent>>
+  /** Where the programs and games of the page „Programy” are. */
+  programs(): Promise<ProgramFolders>
   pick(): Promise<string | null>
   awake<T>(work: () => Promise<T>): Promise<T>
   /** Between two questions to a busy quarantine. */
@@ -39,8 +43,9 @@ export interface Relocate extends FilesApi {
 
 const lower = (path: string): string => path.toLowerCase().replace(/\\+$/, '')
 const within = (path: string, folder: string): boolean => lower(path) === lower(folder) || lower(path).startsWith(`${lower(folder)}\\`)
-const GONE = { ok: false, code: 'blad', error: 'Pomocnik programu przestał działać. Oryginał jest na swoim miejscu, a niedokończoną kopię program usunie przy następnym uruchomieniu.' } as const
+const GONE = { ok: false, code: 'blad', error: 'Pomocnik programu przestał działać. Oryginał jest na swoim miejscu. Niedokończona kopia mogła zostać: program ją wtedy pokaże.' } as const
 
+const UNSURE = 'Nie udało się odczytać całej listy programów, więc nie wiadomo, czy to nie część któregoś z nich. Taka część przestałaby działać.'
 const STOP = { ok: false, code: STOPPED, error: 'Przerwano. Oryginał jest na swoim miejscu, a kopii nie ma.' } as const
 
 export function createRelocate(d: RelocateDeps): Relocate {
@@ -49,6 +54,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
   let name: string | null = null
   let moveId: string | null = null
   let stopping = false
+  /** The copy has its name; only the original is still on its way. */
+  let copied = false
   /** The end of the move under way. */
   let end: ((r: Outcome<MoveDone>) => void) | null = null
   /** What the agent said before its answer with the number of the move was read. */
@@ -61,7 +68,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
     if (e.type === 'move.progress') tell({ name: name!, phase: e.phase, done: e.done, total: e.total })
     else if (e.type === 'move.done') end?.({ ok: true, value: e })
     else if (e.type === 'move.failed') end?.({ ok: false, code: e.code, error: e.error })
-    else end?.(STOP)
+    else end?.(e.error ? { ...STOP, error: e.error } : STOP)
   }
   d.link.onEvent((e) => {
     if (!name || !/^move\.(progress|done|failed|cancelled)$/.test(e.type)) return
@@ -79,41 +86,87 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return s.keep.some((k) => within(k, path)) ? { ok: false, code: 'odmowa', error: 'W środku jest coś oznaczonego „nie ruszać”.' } : null
   }
 
+  const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
+
+  /** The thing and its new path, or why it does not even come to asking the agent. */
+  const asked = async (scanId: string, node: number, folder: string): Promise<Outcome<{ item: ScanItem; name: string; to: string; sure: boolean }>> => {
+    if (!picked.has(lower(folder))) return { ok: false, code: 'argument', error: 'Wybierz folder docelowy w oknie Windowsa.' }
+    const [item] = await d.engine.items(scanId, [node])
+    if (!item || node === 0) return { ok: false, code: 'argument', error: 'Całego dysku nie da się przenieść.' }
+    if (item.gone) return { ok: false, code: 'brak', error: 'Usunięte trwale po tym skanie.' }
+    if (item.inBin) return { ok: false, code: 'brak', error: 'Już jest w kwarantannie.' }
+    const no = refusal(item.path, item.keep)
+    if (no) return no
+    // Games of Epic and Steam are not on the list of Windows, the only one the helper compares with.
+    const { folders, whole } = await d.programs()
+    if (folders.some((f) => within(item.path, f) || within(f, item.path))) return { ok: false, code: 'odmowa', error: PROGRAM_WHY }
+    const name = item.path.slice(item.path.lastIndexOf('\\') + 1)
+    return { ok: true, value: { item, name, to: `${folder.replace(/\\+$/, '')}\\${name}`, sure: whole } }
+  }
+
+  const measure = async (path: string): Promise<Outcome<PutItem>> => {
+    const or = 'Nie udało się sprawdzić, co jest do przeniesienia.'
+    const r = await d.link.agent('files.measure', { paths: [path], leaving: true }, LONG_MS)
+    const m = Array.isArray(r.items) ? (r.items[0] as (PutItem & { error?: string; code?: string }) | undefined) : undefined
+    if (!r.ok || !m) return said(r, or)
+    // Without the mark a change on the way would go unnoticed.
+    if (m.error || !m.stamp) return said({ ...m, re: r.re, ok: false } as HelperReply, or)
+    return { ok: true, value: { path, record: m.record, seq: m.seq, bytes: m.bytes, files: m.files, stamp: m.stamp } }
+  }
+
   const copy = async (path: string, to: string): Promise<Outcome<MoveDone>> => {
     const ended = new Promise<Outcome<MoveDone>>((ok) => (end = ok))
-    const r = await d.link.agent('move.start', { path, to })
-    if (!r.ok || typeof r.moveId !== 'string') return { ok: false, error: r.error ?? 'Nie udało się zacząć przenoszenia.', ...(r.code && { code: r.code }) }
+    const r = await d.link.agent('move.start', { path, to }, LONG_MS)
+    if (!r.ok || typeof r.moveId !== 'string') return said(r, 'Nie udało się zacząć przenoszenia.')
     moveId = r.moveId
     for (const e of early) if (e.moveId === moveId) take(e)
     if (stopping) await d.link.agent('move.cancel', { moveId })
     return await ended
   }
 
-  /** Why the original stays, null = it is in the quarantine. */
-  const putAway = async (m: MoveDone, before: PutItem): Promise<string | null> => {
+  /** Where the original is after the quarantine was asked to take it. */
+  const putAway = async (m: MoveDone, before: PutItem): Promise<Pick<Relocated, 'original' | 'why'>> => {
+    const since = Date.now()
     for (;;) {
       const r = await d.put([{ ...before, path: m.path }], `Przeniesione na inny dysk: ${m.to}`)
-      if (r.ok) return r.value.find((x) => x.error)?.error ?? null
+      if (r.ok) {
+        const [one] = r.value
+        if (!one?.error) return { original: 'bin', why: null }
+        return { original: one.id ? 'changed' : 'place', why: one.error }
+      }
       // Something else is on its way there: the copy is ready and can wait.
-      if (r.code !== 'zajete' || stopping) return r.error
-      await d.pause()
+      if (r.code === 'zajete') {
+        if (stopping) return { original: 'place', why: r.error }
+        await d.pause()
+        continue
+      }
+      // The answer may have been lost after the move: only the quarantine itself knows.
+      const bin = await d.bin()
+      if (bin.ok && bin.value.items.some((i) => lower(i.path) === lower(m.path) && i.movedAt >= since)) return { original: 'bin', why: null }
+      return { original: bin.ok && !bin.value.gaps.length ? 'place' : 'unknown', why: r.error }
     }
   }
 
-  const move = async (path: string, to: string): Promise<Outcome<Relocated>> => {
+  const move = async (item: ScanItem, to: string): Promise<Outcome<Relocated>> => {
     // Measured before the copying: whatever changes from now on, the original does not leave.
-    const m0 = await d.link.agent('files.measure', { paths: [path] }, LONG_MS)
-    const before = Array.isArray(m0.items) ? (m0.items[0] as (PutItem & { error?: string; code?: string }) | undefined) : undefined
-    if (!m0.ok || !before) return { ok: false, error: m0.error ?? 'Nie udało się sprawdzić, co jest do przeniesienia.', ...(m0.code && { code: m0.code }) }
-    if (before.error || !before.stamp) return { ok: false, error: before.error ?? 'Nie udało się sprawdzić, co jest do przeniesienia.', ...(before.code && { code: before.code }) }
+    const before = await measure(item.path)
+    if (!before.ok) return before
+    if (before.value.record !== item.record || before.value.seq !== item.seq) return { ok: false, code: MOVE_CODES.changed, error: 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
     if (stopping) return STOP
-    const r = await copy(path, to)
+    const r = await copy(item.path, to)
     if (!r.ok) return r
-    const m = r.value
+    copied = true
     tell({ name: name!, phase: 'quarantine', done: 1, total: 1 })
-    const stayed = await putAway(m, { path, record: before.record, seq: before.seq, bytes: before.bytes, files: before.files, stamp: before.stamp })
-    d.log('info', `przeniesiono na inny dysk: ${m.files} plików, ${m.bytes} B${stayed ? ', oryginał został' : ''}`)
-    return { ok: true, value: { path: m.path, to: m.to, bytes: m.bytes, files: m.files, shared: m.shared, stayed } }
+    const { original, why } = await putAway(r.value, before.value)
+    // The numbers of the quarantine, which counts the folders too: one thing, one number.
+    const { bytes, files } = before.value
+    d.log('info', `przeniesiono na inny dysk: ${files} plików, ${bytes} B, oryginał: ${original}`)
+    return { ok: true, value: { path: r.value.path, to: r.value.to, bytes, files, shared: r.value.shared, original, why } }
+  }
+
+  const leftBehind = async (): Promise<Outcome<Pick<LeftCopy, 'id' | 'path'>[]>> => {
+    const r = await d.link.agent('move.left', {}, LONG_MS)
+    return r.ok && Array.isArray(r.items) ? { ok: true, value: r.items as Pick<LeftCopy, 'id' | 'path'>[] } : said(r, 'Nie udało się sprawdzić, czy po przenoszeniu została kopia.')
   }
 
   const stop = async (): Promise<void> => {
@@ -130,20 +183,15 @@ export function createRelocate(d: RelocateDeps): Relocate {
     },
     move: async (scanId, node, folder) => {
       if (name !== null) return { ok: false, code: 'zajete', error: 'Trwa już przenoszenie na inny dysk. Poczekaj, aż się skończy.' }
-      if (!picked.has(lower(folder))) return { ok: false, code: 'argument', error: 'Wybierz folder docelowy w oknie Windowsa.' }
       name = ''
       stopping = false
+      copied = false
       early = []
       try {
-        const [item] = await d.engine.items(scanId, [node])
-        if (!item || node === 0) return { ok: false, code: 'argument', error: 'Całego dysku nie da się przenieść.' }
-        if (item.gone) return { ok: false, code: 'brak', error: 'Usunięte trwale po tym skanie.' }
-        if (item.inBin) return { ok: false, code: 'brak', error: 'Już jest w kwarantannie.' }
-        const no = refusal(item.path, item.keep)
-        if (no) return no
-        name = item.path.slice(item.path.lastIndexOf('\\') + 1)
-        const to = `${folder.replace(/\\+$/, '')}\\${name}`
-        return await d.awake(() => move(item.path, to))
+        const a = await asked(scanId, node, folder)
+        if (!a.ok) return a
+        name = a.value.name
+        return await d.awake(() => move(a.value.item, a.value.to))
       } finally {
         name = null
         moveId = null
@@ -151,7 +199,39 @@ export function createRelocate(d: RelocateDeps): Relocate {
         tell(null)
       }
     },
+    check: async (scanId, node, folder) => {
+      const a = await asked(scanId, node, folder)
+      if (!a.ok) return a
+      const r = await d.link.agent('move.check', { path: a.value.item.path, to: a.value.to })
+      if (!r.ok || !Array.isArray(r.notes)) return said(r, 'Nie udało się sprawdzić nowego miejsca.')
+      return { ok: true, value: [...(a.value.sure ? [] : [UNSURE]), ...(r.notes as string[])] }
+    },
     stop,
+    left: async () => {
+      const found = await leftBehind()
+      if (!found.ok || !found.value.length) return found as Outcome<LeftCopy[]>
+      const r = await d.link.agent('files.measure', { paths: found.value.map((i) => i.path) }, LONG_MS)
+      const sizes = (Array.isArray(r.items) ? r.items : []) as (LeftCopy & { error?: string })[]
+      return {
+        ok: true,
+        value: found.value.map(({ id, path }) => {
+          const m = sizes.find((x) => x.path === path && !x.error)
+          return { id, path, bytes: m?.bytes ?? null, files: m?.files ?? null }
+        })
+      }
+    },
+    putLeft: async (id) => {
+      const found = await leftBehind()
+      if (!found.ok) return found
+      const it = found.value.find((i) => i.id === id)
+      if (!it) return { ok: false, code: 'brak', error: 'Tej kopii już tu nie ma.' }
+      const m = await measure(it.path)
+      if (!m.ok) return m
+      const r = await d.put([m.value], 'Kopia po przerwanym przenoszeniu')
+      if (!r.ok) return r
+      const [one] = r.value
+      return one?.error ? { ok: false, error: one.error, ...(one.code && { code: one.code }) } : { ok: true, value: undefined }
+    },
     onProgress: (cb) => {
       watchers.add(cb)
       return () => void watchers.delete(cb)
@@ -162,11 +242,11 @@ export function createRelocate(d: RelocateDeps): Relocate {
       const no = refusal(item.path, item.keep)
       if (no) return no
       const r = await d.link.agent('cloud.free', { path: item.path }, LONG_MS)
-      if (!r.ok) return { ok: false, error: r.error ?? 'Nie udało się zostawić tego tylko w chmurze.', ...(r.code && { code: r.code }) }
+      if (!r.ok) return said(r, 'Nie udało się zostawić tego tylko w chmurze.')
       const n = (v: unknown): number => (typeof v === 'number' ? v : 0)
       return { ok: true, value: { freed: n(r.freed), already: n(r.already), skipped: n(r.skipped), bytes: n(r.bytes), reasons: Array.isArray(r.reasons) ? (r.reasons as CloudFreed['reasons']) : [] } }
     },
-    busy: () => (name === null ? null : { what: `Trwa przenoszenie „${name}” na inny dysk.`, loss: 'Oryginał zostanie na swoim miejscu, a niedokończona kopia zniknie.' }),
+    busy: () => (name === null ? null : { what: `Trwa przenoszenie „${name}” na inny dysk.`, loss: copied ? 'Kopia jest już gotowa i zostanie. Oryginał może jeszcze zostać na swoim miejscu.' : 'Oryginał zostanie na swoim miejscu. Niedokończona kopia zniknie albo program pokaże ją następnym razem.' }),
     dispose: () => void (name !== null && void stop())
   }
 }

@@ -79,7 +79,8 @@ test('„Usuń” działa stąd tak samo jak na „Dysku”', async () => {
 })
 
 test('przenoszenie: folder z okna Windowsa, praca w tle, oryginał w kwarantannie', async () => {
-  const { app, page, errors } = await scanned({ RS_FAKE_MOVE_MS: '60' })
+  const note = 'Na nowym miejscu te pliki będą mogły otworzyć także inne konta tego komputera.'
+  const { app, page, errors } = await scanned({ RS_FAKE_MOVE_MS: '60', RS_FAKE_MOVE_NOTE: note })
   const table = await old(page)
   const name = await table.getByTestId('row-name').first().innerText()
   await table.getByTestId('table-row').first().click()
@@ -87,6 +88,8 @@ test('przenoszenie: folder z okna Windowsa, praca w tle, oryginał w kwarantanni
   await expect(page.getByTestId('move-go')).toBeDisabled()
   await page.getByTestId('move-pick').click()
   await expect(page.getByTestId('move-folder')).toHaveText(`D:\\Archiwum\\${name}`)
+  // Before the click, not after the copying.
+  await expect(page.getByTestId('move-note')).toHaveText(note)
   await shot(page, 'przenies')
   await page.getByTestId('move-go').click()
   await expect(page.getByTestId('move-progress')).toContainText('Kopiuję')
@@ -115,14 +118,60 @@ test('„Przerwij”, odmowa i błąd w trakcie zostawiają oryginał i mówią 
   await expect(slow.page.getByTestId('move-dialog')).toHaveCount(0)
   await slow.app.close()
 
-  const { app, page } = await scanned({ RS_FAKE_MOVE: 'refuse' })
-  await (await old(page)).getByTestId('table-row').first().click({ button: 'right' })
-  await page.getByTestId('menu-move').click()
+  const refused = await scanned({ RS_FAKE_MOVE: 'refuse' })
+  await (await old(refused.page)).getByTestId('table-row').first().click({ button: 'right' })
+  await refused.page.getByTestId('menu-move').click()
+  await refused.page.getByTestId('move-pick').click()
+  // The choice of the folder is enough to hear it.
+  await expect(refused.page.getByTestId('move-error')).toContainText('To ten sam dysk.')
+  await refused.page.getByTestId('move-go').click()
+  await expect(refused.page.getByTestId('move-error')).toContainText('To ten sam dysk.')
+  // Another folder can be tried from the same window.
+  await expect(refused.page.getByTestId('move-pick')).toBeEnabled()
+  await refused.app.close()
+
+  const { app, page } = await scanned({ RS_FAKE_MOVE: 'fail' })
+  const table = await old(page)
+  const name = await table.getByTestId('row-name').first().innerText()
+  await table.getByTestId('table-row').first().click()
+  await page.getByTestId('detail-move').click()
   await page.getByTestId('move-pick').click()
   await page.getByTestId('move-go').click()
-  await expect(page.getByTestId('move-error')).toContainText('To ten sam dysk.')
-  // Another folder can be tried from the same window.
-  await expect(page.getByTestId('move-pick')).toBeEnabled()
+  await expect(page.getByTestId('move-error')).toHaveText('Plik zmienił się w trakcie kopiowania. Oryginał jest na swoim miejscu.')
+  await expect(page.getByTestId('move-go')).toBeEnabled()
+  await shot(page, 'przenies-blad')
+  await page.getByTestId('move-dialog').getByRole('button', { name: 'Anuluj' }).click()
+  await expect(page.getByTestId('move-result')).toHaveCount(0)
+  await expect(row(table, name)).toHaveCount(1)
+  await page.getByTestId('nav-quarantine').click()
+  await expect(page.getByTestId('bin-content')).toContainText('Kwarantanna jest pusta.')
+  await app.close()
+})
+
+test('kopia po przerwanym przenoszeniu czeka na kliknięcie i idzie do kwarantanny', async () => {
+  const copy = 'D:\\Archiwum\\~RegulatedSpace 0123456789abcdef.tmp'
+  const { app, page, errors } = await scanned({ RS_FAKE_LEFT: copy })
+  await expect(page.getByTestId('left-copy')).toContainText(copy)
+  await shot(page, 'kopia-dysk')
+  await page.getByTestId('nav-todo').click()
+  await expect(page.getByTestId('left-copy')).toContainText('150 MB')
+  await shot(page, 'kopia-do-zrobienia')
+  await page.getByTestId('left-put').click()
+  await expect(page.getByTestId('left-copies')).toHaveCount(0)
+  await page.getByTestId('nav-quarantine').click()
+  await expect(page.getByTestId('bin-content')).toContainText(copy)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('plik maszyny wirtualnej jest na liście, a przy przycisku stoi, czemu nie da się go przenieść', async () => {
+  const { app, page, errors } = await scanned()
+  const table = await old(page)
+  await row(table, 'pamiec.vmem').click()
+  await expect(page.getByTestId('detail-move')).toBeDisabled()
+  await expect(page.getByTestId('detail-stays')).toContainText('To plik maszyny wirtualnej.')
+  await shot(page, 'stare-maszyna')
+  expect(errors).toEqual([])
   await app.close()
 })
 

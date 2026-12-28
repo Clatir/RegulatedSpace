@@ -4,7 +4,7 @@
  * disk is a virtual one. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CloudFreed, MoveDone } from '../../src/shared/files'
 import { Agent, agentAs, makeAccount, prepare, ps, PROGRAMS, ROOT, run, SHARED, sleep, type Line } from './tools'
@@ -64,6 +64,12 @@ const attach = (): void => {
 }
 const detach = (): void => diskpart(`select vdisk file=${VHD}`, 'detach vdisk')
 const leftovers = (): string[] => readdirSync(DISK).filter((n) => n.startsWith('~RegulatedSpace'))
+/** What the program knows it left behind; asking removes nothing. */
+const left = async (): Promise<string[]> => {
+  const r = await agent.ask('move.left')
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+  return (r.items as { id: string; path: string }[]).map((i) => i.path)
+}
 const ended = (l: Line): boolean => ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type))
 
 test.beforeAll(() => {
@@ -86,7 +92,7 @@ test.afterAll(() => {
 })
 
 let agent: Agent
-/** The build with the limits of a test, after it has cleaned up. */
+/** The build with the limits of a test. */
 async function fresh(): Promise<Agent> {
   agent = Agent.open('helper-test')
   expect(await agent.ask('init')).toMatchObject({ ok: true })
@@ -209,6 +215,10 @@ test('what cannot be moved is refused before anything is written', async () => {
   await refused(make('symlink', "New-Item -ItemType SymbolicLink '$p\\link.txt' -Target '$p\\plik.txt' | Out-Null"), `${DISK}x`, 'odmowa', 'dowiązanie')
   await refused(make('kod', "New-Item -ItemType Directory '$p\\a\\.git' | Out-Null"), `${DISK}x`, 'odmowa', 'repozytorium')
   await refused(`${make('w kodzie', "New-Item -ItemType Directory '$p\\.git','$p\\w środku' | Out-Null")}\\w środku`, `${DISK}x`, 'odmowa', 'repozytorium')
+  writeFileSync(`${make('maszyna', "New-Item -ItemType Directory '$p\\w środku' | Out-Null")}\\w środku\\dysk.vhdx`, 'x')
+  await refused(`${FROM}\\odmowy\\maszyna`, `${DISK}x`, 'odmowa', 'maszyny wirtualnej')
+  await refused(`${FROM}\\odmowy\\maszyna`, `${DISK}x`, 'odmowa', '(maszyna\\w środku\\dysk.vhdx)')
+  await refused(`${FROM}\\odmowy\\maszyna\\w środku\\dysk.vhdx`, `${DISK}x`, 'odmowa', 'maszyny wirtualnej')
   await refused(make('szyfrowany', "[IO.File]::Encrypt('$p\\plik.txt')"), `${DISK}x`, 'odmowa', 'zaszyfrowane')
   const open = openSync(`${plain}\\plik.txt`, 'r+')
   await refused(plain, `${DISK}x`, 'uzywane', 'otwarty w innym programie')
@@ -220,6 +230,33 @@ test('what cannot be moved is refused before anything is written', async () => {
   rmSync(`${DISK}zapchaj.bin`)
   expect(readdirSync(DISK).filter((n) => n === 'x')).toEqual([])
   expect(leftovers()).toEqual([])
+})
+
+test('what the window should say before the start: other accounts and a cloud', async () => {
+  await fresh()
+  const notes = async (path: string, to: string): Promise<string[]> => {
+    const r = await agent.ask('move.check', { path, to, test: LIMITS })
+    expect(r, `${path} → ${to}: ${JSON.stringify(r)}`).toMatchObject({ ok: true })
+    return r.notes as string[]
+  }
+  // As in the folder of an account: nobody but it, Windows and the administrators, and everything inside takes that over.
+  const mine = `${FROM}\\tylko moje`
+  mkdirSync(mine, { recursive: true })
+  ps(`icacls '${mine}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value | ForEach-Object { "*$_" }):(OI)(CI)F" | Out-Null`)
+  mkdirSync(`${mine}\\Umowy`)
+  writeFileSync(`${mine}\\umowa.pdf`, 'x')
+  for (const path of [`${mine}\\umowa.pdf`, `${mine}\\Umowy`]) expect(await notes(path, `${DISK}x`), path).toEqual([expect.stringContaining('inne konta tego komputera')])
+  // This one keeps its closed list of rights also on the new disk.
+  expect(await notes(mine, `${DISK}x`)).toEqual([])
+  ps(`icacls '${mine}' /grant '*S-1-5-32-545:(OI)(CI)R' | Out-Null`)
+  expect(await notes(`${mine}\\umowa.pdf`, `${DISK}x`)).toEqual([])
+
+  mkdirSync(`${mine}\\Mój dysk`)
+  expect(await notes(`${mine}\\Mój dysk`, `${DISK}x`)).toEqual([expect.stringContaining('znikną też z chmury')])
+  mkdirSync(`${DISK}Inna chmura\\.tmp.driveupload`, { recursive: true })
+  expect(await notes(`${mine}\\Umowy`, `${DISK}Inna chmura\\x`)).toEqual([expect.stringContaining('zostaną tam wysłane')])
+  expect(await agent.ask('move.check', { path: `${mine}\\Umowy`, to: `${DISK}Inna chmura`, test: LIMITS })).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(readdirSync(`${DISK}Inna chmura`)).toEqual(['.tmp.driveupload'])
 })
 
 test('the ordinary build follows its rules on places and moves a file', async () => {
@@ -288,20 +325,56 @@ test('trouble on the way leaves the original whole and no half of a copy', async
   await test.step('a damaged copy', async () => {
     const r = await move(path, target, {
       at: 'copied',
-      then: () => {
-        const file = openSync(join(temporary(), 'duży 2.bin'), 'r+')
-        writeSync(file, Buffer.from([1, 2, 3, 4]), 0, 4, 5_000_000)
-        closeSync(file)
-      }
+      // A failing disk changes no date.
+      then: () => void ps(`$f = '${join(temporary(), 'duży 2.bin')}'; $t = [IO.File]::GetLastWriteTimeUtc($f); $s = [IO.File]::OpenWrite($f); $s.Position = 5000000; $s.WriteByte(1); $s.WriteByte(2); $s.WriteByte(3); $s.Close(); [IO.File]::SetLastWriteTimeUtc($f, $t)`)
     })
     expect(r).toMatchObject({ type: 'move.failed', code: 'blad', error: expect.stringContaining('zapisał inne dane') })
     expect(existsSync(target)).toBe(false)
     clean('uszkodzona kopia')
   })
-  await test.step('something put into the copy', async () => {
-    const r = await move(path, target, { at: 'copied', then: () => writeFileSync(join(temporary(), 'Pusty', 'obcy.txt'), 'x') })
-    expect(r).toMatchObject({ type: 'move.failed', error: expect.stringContaining('nie ma w oryginale') })
+  await test.step('something put into the copy, and a file of it somebody worked on', async () => {
+    const r = await move(path, target, {
+      at: 'copied',
+      then: () => {
+        writeFileSync(join(temporary(), 'Pusty', 'obcy.txt'), 'cudze')
+        appendFileSync(join(temporary(), 'duży 2.bin'), 'poprawka')
+      }
+    })
+    console.log(r.error)
+    expect(r).toMatchObject({ type: 'move.failed', error: expect.stringContaining('Nie cała kopia dała się usunąć, została:') })
+    untouched(path, before, 'obcy plik: oryginał się zmienił')
+    const stayed = temporary()
+    expect(String(r.error)).toContain(stayed)
+    expect(readdirSync(stayed).sort()).toEqual(['Pusty', 'duży 2.bin'].sort())
+    expect(readdirSync(join(stayed, 'Pusty'))).toEqual(['obcy.txt'])
+    expect(statSync(join(stayed, 'duży 2.bin')).size).toBe(statSync(`${path}\\duży 2.bin`).size + 8)
+    expect(await left()).toEqual([stayed])
+    rmSync(stayed, { recursive: true })
+    expect(await left()).toEqual([])
     clean('obcy plik')
+  })
+  await test.step('a file of the ready copy open for a while', async () => {
+    const r = await move(path, target, {
+      at: 'ready',
+      then: () => {
+        const file = openSync(join(temporary(), 'duży 2.bin'), 'r')
+        setTimeout(() => closeSync(file), 8000)
+      }
+    })
+    expect(r).toMatchObject({ type: 'move.done' })
+    wipe(target)
+  })
+  await test.step('a file of the ready copy that stays open', async () => {
+    let file = 0
+    const r = await move(path, target, { at: 'ready', then: () => void (file = openSync(join(temporary(), 'duży 2.bin'), 'r')) })
+    closeSync(file)
+    expect(r).toMatchObject({ type: 'move.failed', code: 'uzywane', error: expect.stringContaining('Kopia jest gotowa') })
+    const stayed = temporary()
+    expect(String(r.error)).toContain(`Kopia leży tutaj: „${stayed}”.`)
+    same(picture(stayed), picture(path), 'gotowa kopia bez nazwy')
+    expect(await left()).toEqual([stayed])
+    wipe(stayed)
+    clean('otwarta kopia')
   })
   await test.step('cancelling', async () => {
     const started = await agent.ask('move.start', { path, to: target, test: { ...LIMITS, pause: 'copied' } })
@@ -311,8 +384,9 @@ test('trouble on the way leaves the original whole and no half of a copy', async
     const other = Agent.open('helper-test')
     await other.ask('init')
     expect(await other.ask('move.start', { path, to: `${DISK}drugie okno`, test: LIMITS })).toMatchObject({ ok: false, code: 'zajete' })
+    // Work under way is not something left behind.
+    expect(await other.ask('move.left')).toMatchObject({ ok: false, code: 'zajete' })
     await other.close()
-    expect(leftovers(), 'drugie okno posprzątało cudzą pracę').toHaveLength(1)
     expect(await agent.ask('move.cancel', { moveId: started.moveId })).toMatchObject({ ok: true })
     expect(await agent.until((l) => l.moveId === started.moveId && ended(l))).toMatchObject({ type: 'move.cancelled' })
     clean('przerwanie')
@@ -329,12 +403,14 @@ test('trouble on the way leaves the original whole and no half of a copy', async
     expect(r).toMatchObject({ type: 'move.failed', code: 'blad' })
     console.log(r.error)
     untouched(path, before, 'odłączony dysk: oryginał się zmienił')
+    // Remembered also while the disk is away.
+    expect(await left()).toEqual([])
     await agent.close()
     attach()
     expect(leftovers()).toHaveLength(1)
     await fresh()
-    for (let i = 0; i < 100 && leftovers().length > 0; i++) await sleep(100)
-    clean('odłączony dysk')
+    expect(await left()).toEqual([temporary()])
+    wipe(temporary())
     expect(existsSync(target)).toBe(false)
   })
 })
@@ -354,7 +430,7 @@ test('a change of the original on the way is noticed', async () => {
   }
 })
 
-test('the program ended at any moment leaves the original whole, and the next start cleans up', async () => {
+test('the program ended at any moment leaves the original whole, and the next start says what stayed and removes nothing', async () => {
   test.setTimeout(20 * 60_000)
   const path = tree('Zabijany', 48)
   const before = exact(path)
@@ -381,23 +457,23 @@ test('the program ended at any moment leaves the original whole, and the next st
     killed.child.kill('SIGKILL')
     await killed.gone()
     const phase = String(killed.lines.filter((l) => l.type === 'move.progress').at(-1)?.phase ?? 'przed kopią')
-    const left = leftovers().length
+    const stayed = leftovers()
     const done = existsSync(target)
-    const key = `${phase}${left ? ', została kopia tymczasowa' : ''}${done ? ', nazwa docelowa' : ''}`
+    const key = `${phase}${stayed.length ? ', została kopia tymczasowa' : ''}${done ? ', nazwa docelowa' : ''}`
     seen[key] = (seen[key] ?? 0) + 1
     const what = `próba ${i}, ziarno ${seed}, po ${wait} ms (${key})`
     untouched(path, before, `${what}: oryginał się zmienił`)
-    expect(left + Number(done), what).toBeLessThanOrEqual(1)
+    expect(stayed.length + Number(done), what).toBeLessThanOrEqual(1)
     if (done) {
       // The name comes last; only the mark „to be archived” of the folder itself may still wait.
       same(picture(target), was, `${what}: niecała kopia pod nazwą docelową`)
       wipe(target)
     }
-    const next = Agent.open('helper-test')
-    await next.ask('init')
-    for (let k = 0; k < 200 && leftovers().length > 0; k++) await sleep(50)
-    expect(leftovers(), `${what}: nie posprzątane`).toEqual([])
-    await next.close()
+    await fresh()
+    expect(await left(), what).toEqual(stayed.map((n) => join(DISK, n)))
+    expect(leftovers(), what).toEqual(stayed)
+    for (const n of stayed) wipe(join(DISK, n))
+    await agent.close()
   }
   console.log('zabicia:', JSON.stringify(seen))
   expect(Object.keys(seen).some((k) => k.includes('tymczasowa')), 'żadna próba nie trafiła w kopiowanie').toBe(true)
@@ -406,25 +482,30 @@ test('the program ended at any moment leaves the original whole, and the next st
   same(picture(target), was, 'kopia po 36 przerwanych próbach')
 })
 
-test('cleaning takes only its own copy', async () => {
+test('what stayed is found by its number, not by its name', async () => {
   const path = tree('Zmieniany', 8)
+  mkdirSync(`${DISK}Cel A`)
   await fresh()
-  const started = await agent.ask('move.start', { path, to: `${DISK}cudze`, test: { ...LIMITS, pause: 'copied' } })
+  const started = await agent.ask('move.start', { path, to: `${DISK}Cel A\\kopia`, test: { ...LIMITS, pause: 'copied' } })
   await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 120_000)
   agent.child.kill('SIGKILL')
   await agent.gone()
-  const [name] = leftovers()
+  // The folder above has another name now, and somebody has worked on the copy.
+  renameSync(`${DISK}Cel A`, `${DISK}Cel B`)
+  const [name] = readdirSync(`${DISK}Cel B`)
   expect(name).toMatch(TEMPORARY)
-  // Somebody's own folder under the very name written down.
-  renameSync(join(DISK, name!), `${DISK}odsunięta`)
-  mkdirSync(join(DISK, name!))
-  writeFileSync(join(DISK, name!, 'cudzy.txt'), 'cudze')
+  const copy = `${DISK}Cel B\\${name}`
+  writeFileSync(`${copy}\\Pusty\\praca.docx`, 'praca')
   await fresh()
-  await agent.ask('move.start', { path: `${FROM}\\nie ma`, to: `${DISK}x`, test: LIMITS })
-  await sleep(2000)
-  expect(statSync(join(DISK, name!, 'cudzy.txt')).size).toBe(5)
-  expect(existsSync(`${DISK}odsunięta`)).toBe(true)
-  wipe(join(DISK, name!))
+  expect(await left()).toEqual([copy])
+  await sleep(1000)
+  expect(statSync(`${copy}\\Pusty\\praca.docx`).size).toBe(5)
+  // Given a name it is somebody's folder, and another one under the old name never was this program's.
+  renameSync(copy, `${DISK}Cel B\\moja`)
+  mkdirSync(copy)
+  writeFileSync(`${copy}\\cudzy.txt`, 'cudze')
+  expect(await left()).toEqual([])
+  expect(existsSync(`${copy}\\cudzy.txt`) && existsSync(`${DISK}Cel B\\moja\\Pusty\\praca.docx`)).toBe(true)
 })
 
 test('only in the cloud: asks the cloud, refuses what it does not have yet, downloads nothing', async () => {
@@ -448,7 +529,7 @@ test('only in the cloud: asks the cloud, refuses what it does not have yet, down
     await refused('nowy.bin', 'nie ma jeszcze tego pliku')
     writeFileSync(`${FROM}\\zwykły poza chmurą.txt`, 'x')
     const outside = await free(`${FROM}\\zwykły poza chmurą.txt`)
-    expect(outside).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('jedyna kopia') })
+    expect(outside).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie wie nic o jego kopii') })
     expect(await free(tree('Zmieniany', 8))).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie ma plików z chmury') })
 
     expect(await free(`${cloud}\\zsynchronizowany.bin`)).toMatchObject({ ok: true, freed: 1, skipped: 0 })

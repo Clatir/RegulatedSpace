@@ -690,7 +690,7 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
   const target = `${place}\\Cel`
   rmSync(place, { recursive: true, force: true })
   mkdirSync(target, { recursive: true })
-  const agent = Agent.open('helper-test')
+  let agent = Agent.open('helper-test')
   try {
     expect(await agent.ask('init')).toMatchObject({ ok: true })
     const move = async (path: string, to: string): Promise<Line> => {
@@ -725,10 +725,47 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
       }
       expect(existsSync(`${target}\\${name}`)).toBe(true)
     }
+
+    // A copy that a sudden end left behind goes away the same way, and is then forgotten.
+    const started = await agent.ask('move.start', { path: `${target}\\Album`, to: `${dir}\\Kopia`, test: { from: place, to: DRIVE, pause: 'copied' } })
+    expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+    await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 60_000)
+    agent.child.kill('SIGKILL')
+    await agent.gone()
+    agent = Agent.open('helper-test')
+    const left = async (): Promise<string[]> => ((await agent.ask('move.left')).items as { path: string }[]).map((i) => i.path)
+    const [copy, ...more] = await left()
+    expect(more).toEqual([])
+    expect(copy!.startsWith(`${dir}\\~RegulatedSpace `), copy).toBe(true)
+    const [m] = await measure(copy!)
+    const [r] = await moved([exact(m!)])
+    expect(existsSync(copy!)).toBe(false)
+    expect(await left()).toEqual([])
+    // The next tests count on an empty quarantine.
+    await back(r!.id!)
   } finally {
     await agent.close()
     rmSync(place, { recursive: true, force: true })
   }
+})
+
+test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa', async () => {
+  const dir = fresh('Program z ikoną')
+  mkdirSync(`${dir}\\Edytor`)
+  file(`${dir}\\Edytor\\edytor.exe`, 'MZ')
+  // For every account: the helper belongs to another one than the tests.
+  const key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsIkonaKwarantanna'
+  ps(`New-Item '${key}' -Force | Out-Null; Set-ItemProperty '${key}' DisplayName 'Edytor z ikoną'; Set-ItemProperty '${key}' DisplayIcon '"${dir}\\Edytor\\edytor.exe",0'`)
+  try {
+    const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
+    expect(await leaving(`${dir}\\Edytor`)).toMatchObject({ code: 'odmowa', error: expect.stringContaining('„Edytor z ikoną”') })
+    expect(await leaving(dir)).toMatchObject({ code: 'odmowa' })
+    const [plain] = await measure(`${dir}\\Edytor`)
+    expect(plain!.stamp).toMatch(/^[0-9a-f]{48}$/)
+  } finally {
+    ps(`Remove-Item '${key}' -Recurse -Force`)
+  }
+  expect((await measure(`${dir}\\Edytor`))[0]!.error).toBeUndefined()
 })
 
 test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią', async () => {
@@ -1663,7 +1700,7 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
   let cut = 0
   let half = 0
   let tries = 0
-  let took = 0
+  let took = Infinity
   for (let n = 0; cut < CUTS && n < MOST; n++) {
     const v = victims('Losowe', 24, 12, `adm${n}`)
     const beside = victims('Obok', 2, 2, `ob${n}`)
@@ -1672,8 +1709,13 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const t = await ticket(...ids)
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-    const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
-    // The first start of the program is slow, the second one is measured.
+    const end = new Promise<number | null>((r) =>
+      child.once('exit', (code) => {
+        // The shortest whole run counts: one that the machine held up would send most of the kills after the end.
+        if (code === 0) took = Math.min(took, Date.now() - from)
+        r(code)
+      })
+    )
     const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
       tries++
@@ -1681,7 +1723,7 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
       child.kill()
     }
     const code = await end
-    if (delay < 0) took = Date.now() - from
+    if (delay < 0) expect(code, `próba ${n}`).toBe(0)
     else if (code !== 0) cut++
     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
     expect(textsBelow(v.dir), why).toEqual([])

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import { F, type ScanVolume } from '@shared/scanFormat'
 import { cloudReason, isCloud, moveReason } from '../../src/renderer/features/move/rules'
-import { freedWords, movedWords, percentOf, phaseWords } from '../../src/renderer/features/move/words'
+import { freedWords, movedTitle, movedWords, percentOf, phaseWords } from '../../src/renderer/features/move/words'
 
 const GB = 1024 ** 3
 const disk = (o: Partial<ScanVolume> = {}): ScanVolume => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 1, usedBytes: 1, freeBytes: 0, kind: 'internal', ...o }) as ScanVolume
@@ -12,7 +12,6 @@ describe('what may be moved to another disk', () => {
   it("the user's own files, nothing that would stop working", () => {
     expect(moveReason(row(), disk())).toBeNull()
     expect(moveReason(row({ kind: 'system' }), disk())).toContain('Windowsa')
-    expect(moveReason(row({ kind: 'programy' }), disk())).toContain('programu')
     expect(moveReason(row({ kind: 'gry' }), disk())).toContain('gry')
     expect(moveReason(row({ kind: 'kosz' }), disk())).toContain('Koszu')
     expect(moveReason(row({ keep: true }), disk())).toContain('nie ruszać')
@@ -20,6 +19,14 @@ describe('what may be moved to another disk', () => {
     expect(moveReason(row({ flags: F.SURROGATE }), disk())).toContain('dowiązanie')
     // A second name of the same file is an ordinary file.
     expect(moveReason(row({ flags: F.LINK }), disk())).toBeNull()
+  })
+  it('the place says that it belongs to a program, not the ending of the name', () => {
+    for (const path of ['C:\\Program Files\\Edytor\\edytor.exe', 'c:\\program files (x86)\\Edytor', 'C:\\ProgramData\\Edytor\\x.dll', 'C:\\Users\\Test\\AppData\\Local\\Edytor\\x.exe']) expect(moveReason(row({ path, kind: 'programy' }), disk()), path).toContain('programu')
+    // An old installer, or a whole folder of them, is a file of the user.
+    for (const path of ['C:\\Users\\Test\\Downloads\\sterownik.exe', 'C:\\Users\\Test\\Downloads\\Instalatory', 'D:\\Program Files kopia\\x.exe']) expect(moveReason(row({ path, kind: 'programy' }), disk()), path).toBeNull()
+  })
+  it('not the files of a virtual machine, wherever they are', () => {
+    for (const path of ['C:\\Users\\Test\\AppData\\Local\\wsl\\ext4.vhdx', 'D:\\Maszyny\\dysk.vmdk']) expect(moveReason(row({ path, kind: 'maszyny' }), disk()), path).toContain('Przenieś ją w programie, w którym działa')
   })
   it('only from an internal NTFS disk', () => {
     expect(moveReason(row(), disk({ kind: 'network' }))).toContain('Z tego dysku')
@@ -46,11 +53,23 @@ describe('the words about it', () => {
     expect(percentOf({ phase: 'copy', done: 1, total: 4 } as never)).toBe(25)
     expect(phaseWords(null)).toBe('Zaczynam')
   })
-  const moved = { path: 'C:\\a', to: 'D:\\a', files: 2, bytes: 3 * GB, shared: 0, stayed: null } as never as Parameters<typeof movedWords>[0]
+  const moved = { path: 'C:\\a', to: 'D:\\a', files: 2, bytes: 3 * GB, shared: 0, original: 'bin', why: null } as never as Parameters<typeof movedWords>[0]
   it('says where the original is and never that the space is back', () => {
     expect(movedWords(moved)).toBe('Kopia jest zgodna z oryginałem: 2\u00a0pliki, 3,0\u00a0GB. Oryginał leży w kwarantannie. Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.')
     expect(movedWords({ ...moved, shared: 1 } as never)).toContain('nie wróci')
-    expect(movedWords({ ...moved, stayed: 'Plik zmienił się w trakcie.' })).toBe('Kopia jest gotowa, ale oryginał został na swoim miejscu, więc są teraz dwie. Plik zmienił się w trakcie.')
+    expect(movedWords({ ...moved, original: 'place', why: 'Plik zmienił się w trakcie.' })).toBe('Kopia jest gotowa, ale oryginał został na swoim miejscu, więc są teraz dwie. Plik zmienił się w trakcie.')
+  })
+  it('the title promises only what happened', () => {
+    expect(movedTitle(moved, 'film.mkv')).toBe('Przeniesiono „film.mkv”')
+    for (const original of ['place', 'changed', 'unknown'] as const) expect(movedTitle({ ...moved, original, why: 'x' }, 'film.mkv')).toMatch(/^Kopia gotowa/)
+  })
+  it('the last change is only in the quarantine: it has to come back before that is emptied', () => {
+    const words = movedWords({ ...moved, original: 'changed', why: 'Nie wróciła sama.' })
+    expect(words).toMatch(/leży w kwarantannie\. Przywróć go, zanim ją opróżnisz\. Nie wróciła sama\.$/)
+    expect(words).not.toContain('na swoim miejscu')
+  })
+  it('without an answer it does not say where the original is', () => {
+    expect(movedWords({ ...moved, original: 'unknown', why: 'Usługa nie odpowiada.' })).toBe('Kopia jest gotowa, ale nie wiadomo, czy oryginał leży w kwarantannie, czy na swoim miejscu. Sprawdź oba miejsca, zanim coś usuniesz. Usługa nie odpowiada.')
   })
   it('the cloud: what was asked for, what already was so and what could not be', () => {
     expect(freedWords({ freed: 1, already: 0, skipped: 0, bytes: GB, reasons: [] } as never)).toContain('Tylko w chmurze zostanie: 1\u00a0plik, teraz 1,0\u00a0GB na dysku.')

@@ -44,12 +44,18 @@ namespace RegulatedSpace.MoveCli
                     case 'T': why = MoveRules.TargetReason(text, p); break;
                     case 'I': why = MoveRules.InsideReason(text == "POŁOWA" ? "a\ud83d" : text); break;
                     case 'N': why = MoveRules.NameReason(text); break;
+                    case 'F': why = MoveRules.FileReason(text); break;
+                    case 'C': why = MoveRules.CloudNote(text, false, false); break;
+                    // „who may read the original|who may read what lands there”, „?” = not known.
+                    case 'R': why = MoveRules.ReadersNote(Accounts(text.Split('|')[0]), Accounts(text.Split('|')[1]), "S-1-5-21-1-2-3-1001"); break;
                     case 'K': why = MoveRules.KindReason(Convert.ToUInt32(text.Split(' ')[0], 16), Convert.ToUInt32(text.Split(' ')[1], 16)); break;
                 }
                 Console.WriteLine(why ?? "ok");
             }
             return 0;
         }
+
+        static List<string> Accounts(string text) { return text == "?" ? null : text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList(); }
 
         /// <summary>Lines on stdin are done to the journal in the file: begin X, created X n, gone X, tear n (cut n bytes), list.</summary>
         static int Journal(string file)
@@ -164,7 +170,7 @@ namespace RegulatedSpace.MoveCli
             List<Made> all = All(top, new List<Made>());
             Made m = all[random.Next(all.Count)];
             int what = random.Next(5);
-            if (what == 0 && m.Folder) { m.Inside["nowy"] = new Made { Id = ++w.NextId, Links = 1, Data = { { "", new MadeData { Bytes = Bytes(9) } } } }; w.Touch(m, true); return; }
+            if (what == 0 && m.Folder) { m.Inside["nowy"] = new Made { Id = ++w.NextId, Links = 1, Created = w.Now, Accessed = w.Now, Written = w.Now, Data = { { "", new MadeData { Bytes = Bytes(9) } } } }; w.Touch(m, true); return; }
             if (what == 1 && m.Folder && m.Inside.Count > 0) { string n = m.Inside.Keys.First(); Made gone = m.Inside[n]; m.Inside.Remove(n); gone.Links--; w.Touch(m, true); return; }
             if (what == 2 && !m.Folder) { m.Data[""].Bytes = Bytes(m.Data[""].Bytes.Length + random.Next(2)); w.Touch(m, true); return; }
             // Same length, same date, as some programs do on purpose; the journal of the disk still knows.
@@ -191,9 +197,21 @@ namespace RegulatedSpace.MoveCli
             int whole = dry.Operations, moment = random.Next(whole);
 
             string before = Picture(top, true), expected = Picture(top, false);
-            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "ciasny dysk", "bez kompresji" }[random.Next(13)];
+            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny" }[random.Next(19)];
             string at = "";
-            mover.At = delegate(string point) { at = point; if (point == "copied" && fault == "uszkodzona kopia") Damage(target.Root.Inside[temporary]); if (point == "copied" && fault == "obcy plik w kopii") Intrude(target.Root.Inside[temporary]); };
+            // What of the copy is not this program's to remove, or cannot be removed.
+            Made stays = null;
+            mover.At = delegate(string point)
+            {
+                at = point;
+                if (point != "copied") return;
+                Made half = target.Root.Inside[temporary];
+                if (fault == "uszkodzona kopia") Damage(half);
+                if (fault == "obcy plik w kopii") stays = Intrude(half);
+                if (fault == "zmieniony plik w kopii") stays = Rewrite(w, half);
+            };
+            int pauses = 0;
+            mover.Pause = delegate { pauses++; };
             string changedAt = null;
             bool cancel = false;
             mover.Cancelled = delegate { return cancel; };
@@ -205,16 +223,27 @@ namespace RegulatedSpace.MoveCli
                 case "brak miejsca": w.FailAt = moment; w.FailWith = 112; break;
                 case "zmiana oryginału": w.ActAt = moment; w.Act = delegate { changedAt = at; Disturb(w, top); }; break;
                 case "anulowanie": w.ActAt = moment; w.Act = delegate { cancel = true; }; break;
+                case "anulowanie przy opornym dysku": w.ActAt = moment; w.Act = delegate { cancel = true; Made half; if (target.Root.Inside.TryGetValue(temporary, out half)) { List<Made> made = All(half, new List<Made>()); stays = made[random.Next(made.Count)]; stays.Stuck = true; } }; break;
+                case "brak daty": List<Made> dated = All(top, new List<Made>()); Made bare = dated[random.Next(dated.Count)]; if (Chance(2)) bare.Written = 0; else bare.Created = 0; before = Picture(top, true); break;
+                case "kopia otwarta przez chwilę": target.Busy = 1 + random.Next(200); break;
+                case "kopia otwarta": target.Busy = int.MaxValue; break;
+                case "plik maszyny":
+                    List<Made> places = All(top, new List<Made>()).Where(m => m.Folder).ToList();
+                    if (places.Count > 0) places[random.Next(places.Count)].Inside["dysk.vhdx"] = new Made { Id = ++w.NextId, Links = 1, Created = 5, Accessed = 5, Written = 5, Data = { { "", new MadeData() } } };
+                    w.NextId = 5000;
+                    before = Picture(top, true);
+                    expected = Picture(top, false);
+                    break;
                 case "ciasny dysk": target.FreeBytes = 100L << 20; break;
                 case "bez kompresji": target.Compresses = false; break;
                 case "zajęta nazwa": w.ActAt = moment; w.Act = delegate { if (!target.Root.Inside.ContainsKey(name)) target.Root.Inside[name] = new Made { Id = 77, Links = 1 }; }; break;
                 case "otwarty plik": List<Made> any = All(top, new List<Made>()).Where(m => !m.Folder).ToList(); if (any.Count > 0) any[random.Next(any.Count)].OpenElsewhere = true; break;
             }
 
-            string code = "przeniesione";
+            string code = "przeniesione", said = "";
             MoveResult result = null;
             try { result = mover.Run(); }
-            catch (Refusal e) { code = e.Code; if (e.Message.Contains("  ") || !e.Message.TrimEnd(')').EndsWith(".") && !e.Message.EndsWith(")")) return "zdanie: " + e.Message; }
+            catch (Refusal e) { code = e.Code; said = e.Message; if (e.Message.Contains("  ") || !e.Message.TrimEnd(')').EndsWith(".") && !e.Message.EndsWith(")")) return "zdanie: " + e.Message; }
             catch (MoveCancelled) { code = "anulowane"; }
             catch (Killed) { code = "zabite"; }
             Saw(fault + " → " + code);
@@ -238,22 +267,32 @@ namespace RegulatedSpace.MoveCli
                 if (changedAt == null && (result.Reference != top.Id || result.Files != All(top, new List<Made>()).Where(m => !m.Folder).Distinct().Count())) return "liczby w wyniku";
                 if (fault == "bez kompresji" && All(moved, new List<Made>()).Any(m => m.Data.Values.Any(d => d.Compressed))) return "skompresowany plik na dysku bez kompresji";
                 if (fault == "uszkodzona kopia" && damaged) return "uszkodzenie niewykryte";
+                if (fault == "plik maszyny" && top.Folder) return "przeniesiony dysk maszyny";
                 if (fault == "obcy plik w kopii" && top.Folder) return "obcy plik niewykryty";
                 return mover.Left != null ? "wynik i resztka naraz" : null;
             }
-            if ((fault == "ciasny dysk" || fault == "bez kompresji") && w.NextId != 5000) return "odmowa dopiero po zapisie";
+            if ((fault == "ciasny dysk" || fault == "bez kompresji" || fault == "brak daty" || fault == "plik maszyny") && w.NextId != 5000) return "odmowa dopiero po zapisie";
             if (fault == "nic") return "odmowa bez powodu: " + code;
+            if (fault == "plik maszyny" && !said.EndsWith("\\dysk.vhdx)")) return "nie wiadomo, o który plik chodzi: " + said;
             if (code == "zabite")
             {
                 // The name is given last, so whatever has it is whole; the mark of a file as archived may still be missing.
                 if (moved != null && Picture(moved, false).Replace(" 32 ", " 0 ").Length == 0) return "pusto";
                 if (moved != null && !SameButTop(moved, top)) return "po zabiciu pod nową nazwą jest coś innego niż oryginał";
-                if (left != null)
-                {
-                    w.Dead = false;
-                    w.KillAt = -1;
-                    Mover.RemoveTree(target, target.Open(null, new Listed { Name = temporary, Folder = left.Folder }, Use.Remove), left.Folder);
-                }
+                return target.Root.Inside["sąsiad"] == other ? null : "zniknął cudzy plik";
+            }
+            else if (fault == "kopia otwarta")
+            {
+                // An hour of work is not thrown away because somebody looks at it.
+                if (left == null || Picture(left, false) != expected || mover.Left != temporary || !mover.Ready) return "gotowa kopia przepadła";
+                return pauses * Mover.PauseMs >= 60000 ? null : "czekanie krótsze niż minuta";
+            }
+            else if (stays != null)
+            {
+                // Only that one thing and the folders on the way to it.
+                if (left == null || !All(left, new List<Made>()).Contains(stays)) return fault + ": zniknęło to, co miało zostać (" + code + ")";
+                if (All(left, new List<Made>()).Any(m => !All(m, new List<Made>()).Contains(stays))) return fault + ": zostało coś jeszcze\n" + Picture(left, false);
+                return At(target.Root, mover.Left) == stays ? null : fault + ": zła ścieżka „" + mover.Left + "”";
             }
             else if (fault == "dysk zniknął")
             {
@@ -289,10 +328,29 @@ namespace RegulatedSpace.MoveCli
             }
         }
 
-        void Intrude(Made copy)
+        Made Intrude(Made copy)
         {
             List<Made> folders = All(copy, new List<Made>()).Where(m => m.Folder).ToList();
-            if (folders.Count > 0) folders[random.Next(folders.Count)].Inside["obcy"] = new Made { Id = 78, Links = 1, Data = { { "", new MadeData() } } };
+            if (folders.Count == 0) return null;
+            return folders[random.Next(folders.Count)].Inside["obcy"] = new Made { Id = 78, Links = 1, Data = { { "", new MadeData() } } };
+        }
+
+        /// <summary>Somebody works on a file of the copy.</summary>
+        Made Rewrite(World w, Made copy)
+        {
+            List<Made> files = All(copy, new List<Made>()).Where(f => !f.Folder).ToList();
+            if (files.Count == 0) return null;
+            Made m = files[random.Next(files.Count)];
+            m.Data[""].Bytes = Bytes(m.Data[""].Bytes.Length + 1);
+            w.Touch(m, true);
+            return m;
+        }
+
+        /// <summary>What is under this path; null = nothing.</summary>
+        static Made At(Made folder, string path)
+        {
+            foreach (string name in (path ?? "?").Split('\\')) if (folder == null || !folder.Inside.TryGetValue(name, out folder)) return null;
+            return folder;
         }
     }
 }

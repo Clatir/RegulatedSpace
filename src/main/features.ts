@@ -117,7 +117,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     awake,
     log: deps.log
   })
-  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
+  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
   const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], log: deps.log })
   const slow = createSlow(deps, helper.link)
   const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean, files }) })

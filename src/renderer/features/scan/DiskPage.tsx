@@ -6,6 +6,7 @@ import { Uninstalling } from '../programs/Dialogs'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { AllDisks, AllDisksButton, useNewest } from './AllDisks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
+import { LeftCopies } from '../move/LeftCopies'
 import { MoveStrip } from '../move/MoveStrip'
 import { ScanSeveral } from './ScanSeveral'
 import { HelperBanner } from './HelperBanner'
@@ -58,6 +59,7 @@ export function DiskPage() {
         <ScanStatus />
         <MoveStrip />
         <Uninstalling />
+        <LeftCopies className="mx-5 mt-2" />
         {all ? <AllDisks scans={newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       <PlaceWindows scan={scan} view={view} />

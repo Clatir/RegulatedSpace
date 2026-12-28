@@ -1,5 +1,5 @@
-// move.start and move.cancel (docs/kontrakty.md 9): one thing at a time, on the rights of the user. The original stays where
-// it is; the window then asks the service to take it into the quarantine.
+// move.check, move.start, move.cancel and move.left (docs/kontrakty.md 9): one thing at a time, on the rights of the user.
+// The original stays where it is; the window then asks the service to take it into the quarantine.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -17,7 +17,7 @@ namespace RegulatedSpace.Files
         const string Untouched = " Oryginał leży tam, gdzie leżał.";
 
         static readonly object Gate = new object();
-        /// <summary>The number of the move, or „sweep”.</summary>
+        /// <summary>The number of the move, or „left” while the journal is read.</summary>
         static string running;
         static volatile bool cancelled;
 
@@ -26,9 +26,9 @@ namespace RegulatedSpace.Files
             const int patience = 20000;
             lock (Gate)
             {
-                // Cleaning after the last run is short: the first move of a day waits for it instead of failing.
-                if (running == "sweep") Monitor.Wait(Gate, patience);
-                if (running != null) throw new Refusal(Codes.Busy, running == "sweep" ? "Program sprząta po przerwanym przenoszeniu. Spróbuj za chwilę." : "Inne przenoszenie jeszcze trwa.");
+                // Reading the journal is short: the first move of a day waits for it instead of failing.
+                if (running == "left") Monitor.Wait(Gate, patience);
+                if (running != null) throw new Refusal(Codes.Busy, running == "left" ? "Program sprawdza, co zostało po przerwanym przenoszeniu. Spróbuj za chwilę." : "Inne przenoszenie jeszcze trwa.");
                 running = what;
                 cancelled = false;
             }
@@ -145,6 +145,8 @@ namespace RegulatedSpace.Files
         {
             public string Id, To, Name;
             public GuardedPath From;
+            /// <summary>The thing as the list of its folder would give it.</summary>
+            public Listed Top;
             public Chosen Folder;
             public DiskMemory Memory;
             public MoveJournal Journal;
@@ -208,21 +210,41 @@ namespace RegulatedSpace.Files
 
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
 
-        static Move Prepare(string moveId, string path, string to, Limits limits)
+        /// <summary>move.check: the same refusals as move.start, and what to know before it starts. Nothing is written.</summary>
+        public static void Check(JObj r, Dictionary<string, object> m)
+        {
+            CloudFiles.Expose();
+            string account = Account();
+            using (Move v = Allowed(account, Json.Str(m, "path"), Json.Str(m, "to"), Limits.Of(m)))
+            {
+                // A file keeps rights that are only its own; the others come from the new folder.
+                bool own = FileApi.OnlyOwnRights(v.From.Handle);
+                List<object> notes = new List<object>();
+                foreach (string note in new[]
+                {
+                    MoveRules.CloudNote(v.From.Path, HomePlaces.MarkAbove(v.From.Path + "\\", MoveRules.DriveMarks) != null, false),
+                    MoveRules.CloudNote(v.To, HomePlaces.MarkAbove(v.To, MoveRules.DriveMarks) != null, true),
+                    own ? null : MoveRules.ReadersNote(FileApi.Readers(v.From.Handle, false), FileApi.Readers(v.Folder.Handle, true), account)
+                }) if (note != null) notes.Add(note);
+                r.Set("notes", notes);
+            }
+        }
+
+        /// <summary>Both sides open and every rule passed that does not need to look inside.</summary>
+        static Move Allowed(string account, string path, string to, Limits limits)
         {
             if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(to)) throw new Refusal(Codes.Argument, "Brak ścieżki.");
             int cut = to.LastIndexOf('\\');
             if (cut < 2 || to[1] != ':') throw new Refusal(Codes.Argument, "Miejsce docelowe musi być pełną ścieżką z nazwą, na przykład D:\\Folder\\plik.txt.");
-            string account = Account(), name = to.Substring(cut + 1), folder = cut == 2 ? to.Substring(0, 3) : to.Substring(0, cut);
+            string name = to.Substring(cut + 1), folder = cut == 2 ? to.Substring(0, 3) : to.Substring(0, cut);
             string why = MoveRules.NameReason(name);
             if (why != null) throw No(why);
             Move v = new Move();
             bool ready = false;
             try
             {
-                v.Id = moveId;
                 v.Name = name;
-                v.From = Guard(account, limits.From).Open(path, 0);
+                v.From = Guard(account, limits.From).Open(path, Native.READ_CONTROL);
                 MovePlaces places = HomePlaces.Read(account);
                 why = MoveRules.SourceReason(v.From.Path, places);
                 if (why != null) throw No(why);
@@ -231,10 +253,13 @@ namespace RegulatedSpace.Files
                 why = MoveRules.KindReason(attributes, tag);
                 if (why != null) throw No(why);
                 if (CloudFiles.InSyncRoot(v.From.Handle)) throw No(MoveRules.AboveReason(""));
-                string mark = HomePlaces.MarkAbove(v.From.Path);
+                string mark = HomePlaces.MarkAbove(v.From.Path, MoveRules.MarksAbove);
                 if (mark != null) throw No(MoveRules.AboveReason(mark));
-                string own = v.From.Path.Substring(v.From.Path.LastIndexOf('\\') + 1);
-                why = MoveRules.InsideReason(own);
+                v.Top.Name = v.From.Path.Substring(v.From.Path.LastIndexOf('\\') + 1);
+                v.Top.Folder = v.From.Directory;
+                v.Top.Attributes = attributes;
+                v.Top.Tag = tag;
+                why = MoveRules.InsideReason(v.Top.Name) ?? (v.Top.Folder ? null : MoveRules.FileReason(v.Top.Name));
                 if (why != null) throw No(why);
 
                 v.Folder = OpenFolder(folder, account, limits.To);
@@ -246,27 +271,34 @@ namespace RegulatedSpace.Files
                 uint folderAttributes = Folders.Attributes(v.Folder.Handle, out tag);
                 if (ItemFacts.Cloud(folderAttributes, tag) || CloudFiles.InSyncRoot(v.Folder.Handle)) throw No("To miejsce synchronizuje się z chmurą, więc plik zostałby tam wysłany. Wybierz inne miejsce docelowe.");
                 if ((folderAttributes & ItemFacts.Encrypted) != 0) throw No("Folder docelowy szyfruje swoje pliki (EFS), więc kopia nie byłaby taka sama. Wybierz inne miejsce docelowe.");
-                mark = HomePlaces.MarkAbove(v.To);
+                mark = HomePlaces.MarkAbove(v.To, MoveRules.MarksAbove);
                 if (mark != null) throw No(MoveRules.AboveReason(mark) + " Wybierz inne miejsce docelowe.");
                 SafeFileHandle there;
                 int status = NtFile.Open(v.Folder.Handle, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, Native.SHARE_ALL, null, out there);
                 if (there != null) there.Dispose();
                 if (status != NtFile.STATUS_OBJECT_NAME_NOT_FOUND) throw No("W folderze docelowym jest już coś o nazwie „" + name + "”. Program niczego nie nadpisuje.");
+                ready = true;
+                return v;
+            }
+            finally { if (!ready) v.Dispose(); }
+        }
 
+        static Move Prepare(string moveId, string path, string to, Limits limits)
+        {
+            string account = Account();
+            Move v = Allowed(account, path, to, limits);
+            bool ready = false;
+            try
+            {
+                v.Id = moveId;
                 v.Journal = OpenJournal(account);
                 if (v.Journal == null) throw new Refusal(Codes.Busy, "Inne okno programu właśnie coś przenosi.");
                 v.Left = new Leftover();
                 v.Left.Move = moveId;
                 v.Left.Folder = v.Folder.Path;
                 v.Left.Volume = v.Folder.Serial;
-                v.Left.TestRoot = limits.To;
                 v.Memory = new DiskMemory();
-                Listed top = new Listed();
-                top.Name = own;
-                top.Folder = v.From.Directory;
-                top.Attributes = attributes;
-                top.Tag = tag;
-                v.Mover = new Mover(new DiskSource(v.From), new DiskTarget(v.Folder.Handle, v.Folder.Volume, account), v.Memory, top, v.Left.Name, name);
+                v.Mover = new Mover(new DiskSource(v.From), new DiskTarget(v.Folder.Handle, v.Folder.Volume, account), v.Memory, v.Top, v.Left.Name, v.Name);
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);
@@ -307,24 +339,34 @@ namespace RegulatedSpace.Files
                 end.Set("type", "move.done").Set("moveId", v.Id).Set("path", v.From.Path).Set("to", v.To)
                     .Set("record", r.Reference & 0xFFFFFFFFFFFF).Set("seq", (r.Reference >> 48) & 0xFFFF).Set("bytes", r.Bytes).Set("files", r.Files).Set("shared", r.Shared);
             }
-            catch (MoveCancelled) { end.Set("type", "move.cancelled").Set("moveId", v.Id); }
+            catch (MoveCancelled)
+            {
+                end.Set("type", "move.cancelled").Set("moveId", v.Id);
+                if (v.Mover.Left != null) end.Set("error", "Przerwano." + Untouched + Rest(v));
+            }
             catch (Refusal e) { Failed(end, v, e.Code, e.Message); }
             catch (Exception e) { Failed(end, v, Codes.Failed, "Przenoszenie nie udało się: " + e.Message); }
             try
             {
-                if (begun && v.Mover.Left != v.Left.Name) v.Journal.Gone(v.Left);
+                if (begun && (v.Mover.Left == null || !v.Mover.Left.StartsWith(v.Left.Name, StringComparison.Ordinal))) v.Journal.Gone(v.Left);
             }
-            // The next start finds no such copy and forgets the line.
+            // The next look at the journal finds no such copy and forgets the line.
             catch (IOException) { }
             return end;
         }
 
         static void Failed(JObj end, Move v, string code, string why)
         {
-            string left = v.Mover.Left;
             if (v.Mover.Technical != null) AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "przenoszenie: " + v.Mover.Technical));
-            string rest = left == null ? "" : left == v.Left.Name ? " Niedokończona kopia została na dysku " + v.Folder.Volume.Letter + ":; program usunie ją przy następnym uruchomieniu." : " Kopia została pod nazwą „" + v.To + "”.";
-            end.Set("type", "move.failed").Set("moveId", v.Id).Set("code", code).Set("error", why + Untouched + rest);
+            end.Set("type", "move.failed").Set("moveId", v.Id).Set("code", code).Set("error", why + Untouched + Rest(v));
+        }
+
+        /// <summary>What stayed at the new place, for the end of the sentence.</summary>
+        static string Rest(Move v)
+        {
+            if (v.Mover.Left == null) return "";
+            string path = "„" + v.Folder.Path.TrimEnd('\\') + "\\" + v.Mover.Left + "”.";
+            return v.Mover.Ready ? " Kopia leży tutaj: " + path : " Nie cała kopia dała się usunąć, została: " + path;
         }
 
         // ------------------------------------------------------------ after a sudden end
@@ -355,35 +397,57 @@ namespace RegulatedSpace.Files
             catch (UnauthorizedAccessException e) { throw new Refusal(Codes.Failed, "Nie udało się zapisać, co jest przenoszone, więc nic nie zostało przeniesione. " + e.Message); }
         }
 
-        /// <summary>Removes the copies that an earlier run of this program left unfinished; only those written down in move.json.</summary>
-        public static void Sweep()
+        /// <summary>
+        /// move.left: the copies that stayed after a sudden end or a removal that did not work, for the window. Nothing is
+        /// removed here: somebody may have worked on them since, so only a click sends them away.
+        /// </summary>
+        public static void Unfinished(JObj r)
         {
-            Thread t = new Thread(delegate()
+            string account = Account();
+            List<object> items = new List<object>();
+            r.Set("items", items);
+            if (!File.Exists(JournalFolder(account) + "\\move.json")) return;
+            Take("left");
+            try
             {
-                string account = Account();
-                if (!File.Exists(JournalFolder(account) + "\\move.json")) return;
-                try { Take("sweep"); }
-                catch (Refusal) { return; }
-                try
+                using (MoveJournal journal = OpenJournal(account))
                 {
-                    CloudFiles.Expose();
-                    using (MoveJournal journal = OpenJournal(account))
+                    if (journal == null) throw new Refusal(Codes.Busy, "Inne okno programu właśnie coś przenosi.");
+                    foreach (Leftover l in journal.Left.ToArray())
                     {
-                        if (journal == null) return;
-                        foreach (Leftover l in journal.Left.ToArray())
-                        {
-                            try { if (Swept(l, account)) journal.Gone(l); }
-                            catch (Refusal) { }
-                            catch (DiskProblem) { }
-                            catch (Win32Exception) { }
-                        }
+                        string letter = LetterOf(l.Volume);
+                        // Its disk is not here today.
+                        if (letter == null) continue;
+                        string path = PathOf(l, letter);
+                        if (path == null) journal.Gone(l);
+                        else items.Add(new JObj().Set("id", l.Move).Set("path", path));
                     }
                 }
-                catch (Exception e) { AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "sprzątanie po przenoszeniu: " + e.Message)); }
-                finally { Leave(); }
-            });
-            t.IsBackground = true;
-            t.Start();
+            }
+            finally { Leave(); }
+        }
+
+        /// <summary>
+        /// Where the copy is now, also when a folder above it has another name; null = it is not there, somebody gave it a name
+        /// of his own, or it lies in the quarantine or the bin.
+        /// </summary>
+        static string PathOf(Leftover l, string letter)
+        {
+            string path;
+            // Ended before the number was written down.
+            if (l.Reference == 0)
+            {
+                path = letter + l.Folder.Substring(1).TrimEnd('\\') + "\\" + l.Name;
+                return File.Exists("\\\\?\\" + path) || Directory.Exists("\\\\?\\" + path) ? path : null;
+            }
+            VolumeFacts v = Volumes.NeedInternalNtfs(letter);
+            using (SafeFileHandle root = PathGuard.OpenRoot(v))
+            using (SafeFileHandle h = PathGuard.OpenById(root, l.Reference))
+            {
+                if (h == null) return null;
+                path = PathGuard.PathOnVolume(h, v);
+                return path.StartsWith("\\$", StringComparison.Ordinal) || !path.EndsWith("\\" + l.Name, StringComparison.OrdinalIgnoreCase) ? null : letter + ":" + path;
+            }
         }
 
         /// <summary>The disk with this number, whatever its letter is today; null = it is not here.</summary>
@@ -405,43 +469,6 @@ namespace RegulatedSpace.Files
                 catch (Win32Exception) { }
             }
             return null;
-        }
-
-        /// <summary>true = the line may go: the copy is removed, is not there, or what is there is not ours.</summary>
-        static bool Swept(Leftover l, string account)
-        {
-            string letter = LetterOf(l.Volume);
-            if (letter == null) return false;
-            string testRoot = l.TestRoot == null ? null : letter + l.TestRoot.Substring(1);
-            Chosen folder;
-            try { folder = OpenFolder(letter + l.Folder.Substring(1), account, testRoot); }
-            catch (Refusal e)
-            {
-                if (e.Code == Codes.Missing) return true;
-                throw;
-            }
-            using (folder)
-            {
-                DiskTarget disk = new DiskTarget(folder.Handle, folder.Volume, account);
-                Listed name = new Listed();
-                name.Name = l.Name;
-                IMoveItem copy;
-                try { copy = disk.Open(null, name, Use.Remove); }
-                catch (DiskProblem p)
-                {
-                    if (p.Gone) return true;
-                    throw;
-                }
-                using (copy)
-                {
-                    ItemFacts f = copy.Facts();
-                    if (l.Reference != 0 && f.Reference != l.Reference) return true;
-                    // Ended before the number was written down: such a copy is still empty.
-                    if (l.Reference == 0 && (f.Folder ? copy.List().Count > 0 : copy.Data().Count != 1 || copy.Data()[0].Size > 0)) return true;
-                    Mover.RemoveTree(disk, copy, f.Folder);
-                    return true;
-                }
-            }
         }
 
         public static void Free(JObj r, Dictionary<string, object> m) { CloudFiles.Free(r, Guard(Account(), Limits.Of(m).From), Json.Str(m, "path")); }

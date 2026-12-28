@@ -149,6 +149,8 @@ namespace RegulatedSpace.Files
             });
         }
 
+        public void Stamp(long written) { Disk.Do(copy, delegate { FileApi.SetBasic(Handle, 0, 0, written, 0); }); }
+
         public void Dispose() { Handle.Dispose(); }
     }
 
@@ -272,7 +274,7 @@ namespace RegulatedSpace.Files
 
         DiskItem Item(SafeFileHandle h) { return new DiskItem(h, true, false, ClusterBytes, account); }
 
-        public IMoveItem Open(IMoveItem folder, Listed name, Use use)
+        public IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference)
         {
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL | (use == Use.Remove ? Native.DELETE : FileApi.FILE_READ_EA | Native.FILE_WRITE_ATTRIBUTES | Native.WRITE_DAC);
@@ -280,33 +282,43 @@ namespace RegulatedSpace.Files
             if (use == Use.Copy && name.Folder) access |= Native.FILE_WRITE_DATA;
             Func<int> open = delegate { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); };
             int status = Files.Disk.Patiently(open, NtFile.STATUS_SHARING_VIOLATION);
-            if (status == NtFile.STATUS_ACCESS_DENIED && use == Use.Remove && Unlock(Of(folder), name.Name)) status = open();
+            if (status == NtFile.STATUS_ACCESS_DENIED && use == Use.Remove && Unlock(Of(folder), name.Name, reference)) status = open();
             if (status < 0) throw Files.Disk.Problem(true, Files.Disk.Code(status));
-            return Item(h);
+            if (Same(h, reference)) return Item(h);
+            h.Dispose();
+            throw Files.Disk.Problem(true, DiskProblem.FileNotFound);
         }
 
+        static bool Same(SafeFileHandle h, long reference) { return Files.Disk.Ask(true, delegate { return FileApi.Facts(h).Reference; }) == reference; }
+
         /// <summary>A finished copy may have rights that forbid removing it, as its original has; its owner may change them.</summary>
-        bool Unlock(SafeFileHandle folder, string name)
+        bool Unlock(SafeFileHandle folder, string name, long reference)
         {
             SafeFileHandle h;
-            if (NtFile.Open(folder, name, Native.READ_CONTROL | Native.WRITE_DAC, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h) < 0) return false;
+            if (NtFile.Open(folder, name, Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL | Native.WRITE_DAC, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h) < 0) return false;
             using (h)
             {
+                if (!Same(h, reference)) return false;
                 try { FileApi.SetWorkingRights(h, null, account, false); }
                 catch (Win32Exception) { return false; }
                 return true;
             }
         }
 
-        public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights)
+        public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights, out long reference)
         {
+            reference = 0;
             SafeFileHandle h;
             uint access = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | FileApi.FILE_APPEND_DATA | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES
                 | Native.READ_CONTROL | Native.WRITE_DAC | Native.DELETE;
             int status = NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out h);
             if (status < 0) throw Files.Disk.Problem(true, Files.Disk.Code(status));
             DiskItem made = Item(h);
-            try { Files.Disk.Do(true, delegate { FileApi.SetWorkingRights(h, rights, account, rights != null && FileApi.GivesRights(Of(folder), isFolder)); }); }
+            try
+            {
+                Files.Disk.Do(true, delegate { FileApi.SetWorkingRights(h, rights, account, rights != null && FileApi.GivesRights(Of(folder), isFolder)); });
+                reference = made.Facts().Reference;
+            }
             catch
             {
                 // Nobody else knows of it yet.
@@ -325,8 +337,7 @@ namespace RegulatedSpace.Files
 
         public void Rename(IMoveItem item, string name)
         {
-            // A folder cannot get a new name while anything in it is open, and Windows calls that „access denied”.
-            int status = Files.Disk.Patiently(delegate { return NtFile.Rename(((DiskItem)item).Handle, name); }, NtFile.STATUS_SHARING_VIOLATION, NtFile.STATUS_ACCESS_DENIED);
+            int status = NtFile.Rename(((DiskItem)item).Handle, name);
             if (status < 0) throw Files.Disk.Problem(true, Files.Disk.Code(status));
         }
 

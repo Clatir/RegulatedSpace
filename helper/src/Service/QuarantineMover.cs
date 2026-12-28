@@ -70,12 +70,15 @@ namespace RegulatedSpace
             return guard.Open(path, access, share, true);
         }
 
-        /// <summary>Numbers of the thing as `Put` compares them; only the rules of the place, not of who uses it.</summary>
-        public JObj Measure(string path)
+        /// <summary>
+        /// Numbers of the thing as `Put` compares them. `leaving` = it is about to go there, so whatever `Put` would refuse for
+        /// its place or for who uses it is refused now; otherwise only the rules of the place count.
+        /// </summary>
+        public JObj Measure(string path, bool leaving)
         {
             using (GuardedPath g = Find(path, Attributes, Native.SHARE_ALL))
             {
-                string why = QuarantineRules.PlaceReason(g.Path, facts);
+                string why = leaving ? QuarantineRules.Reason(g.Path, facts, new string[0]) : QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
                 QuarantineContent c = Count(g, false);
                 return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.Newest - UnixEpoch) / 10000);

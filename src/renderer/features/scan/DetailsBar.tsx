@@ -23,13 +23,14 @@ const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t b
 function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume']; move?: boolean }) {
   const warning = warningFor(row)
   const blocked = blockReason(row, volume)
+  const cannotMove = move && !isCloud(row) ? moveReason(row, volume) : null
   const owner = useOwner(volume.kind === 'internal' ? row.path : '')
   const running = usePrograms((s) => s.uninstalling)
   const crowds = useDisk((s) => s.view === 'crowds')
   const category = useCrowdCategories(crowds ? scanId : null).get(row.id)
   // Several programs in one folder are told apart in the menu.
   const program = owner?.programs.length === 1 ? owner.programs[0]! : null
-  const stays = program && uninstallBlock(program, running)
+  const cannotUninstall = program && uninstallBlock(program, running)
   const facts = [
     `na dysku ${sizeOf(row)}`,
     `rozmiar ${sizeOf({ ...row, alloc: row.size })}`,
@@ -61,7 +62,7 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
             {revealLabel(row)}
           </button>
           {move && !isCloud(row) ? (
-            <button type="button" className="btn" disabled={moveReason(row, volume) !== null} onClick={() => askMove(scanId, row)} data-testid="detail-move">
+            <button type="button" className="btn" disabled={cannotMove !== null} aria-describedby={cannotMove ? 'detail-stays' : undefined} onClick={() => askMove(scanId, row)} data-testid="detail-move">
               Przenieś…
             </button>
           ) : (
@@ -83,7 +84,7 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
             </button>
           )}
           {program && (
-            <button type="button" className="btn" disabled={stays !== null} title={stays ?? `Uruchomi deinstalator programu „${program.name}”.`} onClick={() => uninstallHere(program)} data-testid="detail-uninstall">
+            <button type="button" className="btn" disabled={cannotUninstall !== null} title={cannotUninstall ?? `Uruchomi deinstalator programu „${program.name}”.`} onClick={() => uninstallHere(program)} data-testid="detail-uninstall">
               Odinstaluj
             </button>
           )}
@@ -97,6 +98,11 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
             Więcej
           </button>
         </div>
+        {cannotMove && (
+          <div id="detail-stays" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-stays">
+            Nie można przenieść. {cannotMove}
+          </div>
+        )}
         {blocked && (
           <div id="detail-block" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-block">
             Nie można usunąć. {blocked}

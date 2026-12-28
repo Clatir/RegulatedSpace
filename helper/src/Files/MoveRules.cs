@@ -37,6 +37,11 @@ namespace RegulatedSpace.Files
         /// <summary>Left by programs that keep a folder in step with other computers without telling Windows.</summary>
         static readonly string[] SyncMarks = { ".dropbox", ".dropbox.cache", ".stfolder", ".owncloudsync.log", ".nextcloudsync.log" };
 
+        /// <summary>Files of virtual machines: WSL, Docker, Hyper-V and VirtualBox know theirs by the full path.</summary>
+        static readonly string[] Machines = { ".vhd", ".vhdx", ".avhdx", ".vmem", ".vmrs", ".vsv", ".vdi", ".vmdk", ".qcow2" };
+        /// <summary>Names clouds give to their folder; Google Drive leaves no mark that its makers describe, only these.</summary>
+        static readonly string[] CloudNames = { "Google Drive", "Dysk Google", "My Drive", "Mój dysk", "OneDrive", "Dropbox", "iCloudDrive", "iCloud Drive", "Nextcloud", "ownCloud", "MEGA", "Proton Drive", "pCloud Drive", "SynologyDrive" };
+
         const string SyncedWhy = "To folder synchronizowany z chmurą albo innym komputerem. Zabranie stąd plików usunęłoby je także tam.";
 
         static bool Listed(string name, string[] list)
@@ -115,11 +120,17 @@ namespace RegulatedSpace.Files
             return Listed(mark, Repository) ? "To leży w repozytorium kodu. Program nigdy go nie rusza." : SyncedWhy;
         }
 
-        public static IEnumerable<string> MarksAbove()
+        public static IEnumerable<string> MarksAbove
         {
-            foreach (string s in Repository) yield return s;
-            foreach (string s in SyncMarks) yield return s;
+            get
+            {
+                foreach (string s in Repository) yield return s;
+                foreach (string s in SyncMarks) yield return s;
+            }
         }
+
+        /// <summary>Working folders Google Drive leaves in what it keeps in step. Its makers do not describe them, so they are only a hint.</summary>
+        public static readonly string[] DriveMarks = { ".tmp.driveupload", ".tmp.drivedownload" };
 
         /// <summary>Whether a name inside the folder keeps all of it where it is.</summary>
         public static string InsideReason(string name)
@@ -151,6 +162,43 @@ namespace RegulatedSpace.Files
             string bare = name.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
             bool device = bare == "CON" || bare == "PRN" || bare == "AUX" || bare == "NUL" || (bare.Length == 4 && (bare.StartsWith("COM", StringComparison.Ordinal) || bare.StartsWith("LPT", StringComparison.Ordinal)) && bare[3] >= '1' && bare[3] <= '9');
             return device ? "Nazwa „" + name + "” jest zastrzeżona przez Windows." : null;
+        }
+
+        /// <summary>A file its own program would not find any more, wherever it lies.</summary>
+        public static string FileReason(string name)
+        {
+            foreach (string end in Machines)
+                if (name.EndsWith(end, StringComparison.OrdinalIgnoreCase)) return "To plik maszyny wirtualnej. Przenieś ją w programie, w którym działa: po zwykłym przeniesieniu pliku się nie uruchomi.";
+            return null;
+        }
+
+        // ------------------------------------------------------------ what to know before it starts
+
+        /// <summary>A guess from the names, so no refusal. `marked` = one of DriveMarks lies beside or above it.</summary>
+        public static string CloudNote(string path, bool marked, bool target)
+        {
+            bool looks = marked;
+            foreach (string s in path.Split('\\')) looks |= Listed(s, CloudNames) || s.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase);
+            if (!looks) return null;
+            return target
+                ? "Nowe miejsce wygląda na synchronizowane z chmurą. Jeśli tak jest, pliki zostaną tam wysłane."
+                : "To miejsce wygląda na synchronizowane z chmurą. Jeśli tak jest, przeniesione pliki znikną też z chmury i z innych urządzeń.";
+        }
+
+        static bool Everybody(string account) { return account == "S-1-1-0" || account == "S-1-5-11" || account == "S-1-5-32-545" || account == "S-1-5-4"; }
+
+        /// <summary>Who may read the original, and who will read what is made in the new folder; null = it could not be told.</summary>
+        public static string ReadersNote(IList<string> before, IList<string> after, string account)
+        {
+            if (before == null || after == null) return "Nowy dysk nada tym plikom własne prawa dostępu. Nie wiadomo, czy otworzą je inne konta tego komputera.";
+            foreach (string b in before) if (Everybody(b)) return null;
+            foreach (string a in after)
+            {
+                // Windows, administrators, the owner, and Store applications, which work for an account that is here already.
+                bool nobodyNew = a == account || a == "S-1-5-18" || a == "S-1-5-32-544" || a == "S-1-3-0" || a == "S-1-3-4" || a.StartsWith("S-1-5-80-", StringComparison.Ordinal) || a.StartsWith("S-1-15-", StringComparison.Ordinal);
+                if (!nobodyNew && !before.Contains(a)) return "Na nowym miejscu te pliki będą mogły otworzyć także inne konta tego komputera.";
+            }
+            return null;
         }
 
         /// <summary>A kind of file whose copy would not be the same thing.</summary>

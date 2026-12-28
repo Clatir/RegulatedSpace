@@ -14,6 +14,8 @@ namespace RegulatedSpace.MoveCli
     public sealed class Made
     {
         public bool Folder, LetterCase, OpenElsewhere;
+        /// <summary>The disk will not remove it.</summary>
+        public bool Stuck;
         public long Id, Created, Accessed, Written, Changed, Usn;
         public uint Attributes;
         public int Links;
@@ -118,6 +120,13 @@ namespace RegulatedSpace.MoveCli
             M.Accessed = like.Accessed;
         }
 
+        public void Stamp(long written)
+        {
+            Change();
+            world.Touch(M, false);
+            M.Written = written;
+        }
+
         public IMoveData Open(string stream, bool write)
         {
             if (write) Change(); else Op();
@@ -205,6 +214,8 @@ namespace RegulatedSpace.MoveCli
         public readonly World World;
         public long FreeBytes = 1L << 40;
         public bool Compresses = true;
+        /// <summary>So many times something inside is still open when the copy is to get its name.</summary>
+        public int Busy;
 
         public MadeTarget(World world) { World = world; }
 
@@ -216,16 +227,17 @@ namespace RegulatedSpace.MoveCli
 
         Made Of(IMoveItem folder) { return folder == null ? Root : ((MadeItem)folder).M; }
 
-        public IMoveItem Open(IMoveItem folder, Listed name, Use use)
+        public IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference)
         {
             World.Count(true, use == Use.Remove);
             Made m;
-            if (!Of(folder).Inside.TryGetValue(name.Name, out m)) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
+            if (!Of(folder).Inside.TryGetValue(name.Name, out m) || m.Id != reference) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
             return new MadeItem(m, World, true);
         }
 
-        public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights)
+        public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights, out long reference)
         {
+            reference = 0;
             World.Count(true, false);
             Made up = Of(folder);
             if (up.Inside.ContainsKey(name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
@@ -234,6 +246,7 @@ namespace RegulatedSpace.MoveCli
             if (!isFolder) m.Data[""] = new MadeData();
             up.Inside[name] = m;
             World.Touch(up, true);
+            reference = m.Id;
             return new MadeItem(m, World, true);
         }
 
@@ -252,6 +265,7 @@ namespace RegulatedSpace.MoveCli
         {
             World.Count(true, false);
             if (Root.Inside.ContainsKey(name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
+            if (Busy > 0) { Busy--; throw new DiskProblem(true, DiskProblem.AccessDenied, "otwarte"); }
             Made m = ((MadeItem)item).M;
             Root.Inside.Remove(Root.Inside.First(c => c.Value == m).Key);
             Root.Inside[name] = m;
@@ -266,6 +280,7 @@ namespace RegulatedSpace.MoveCli
             World.Count(true, true);
             Made m = ((MadeItem)item).M;
             if (m.Inside.Count > 0) throw new DiskProblem(true, 145, "folder nie jest pusty");
+            if (m.Stuck) throw new DiskProblem(true, DiskProblem.SharingViolation, "używane");
             if (!Unlink(Root, m)) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
         }
 

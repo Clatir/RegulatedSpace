@@ -14,8 +14,6 @@ namespace RegulatedSpace.Files
         public string Move, Folder, Volume;
         /// <summary>The number of the copy; 0 = the program ended before it knew.</summary>
         public long Reference;
-        /// <summary>Only a test build has it.</summary>
-        public string TestRoot;
 
         public string Name { get { return MoveJournal.TemporaryName(Move); } }
     }
@@ -73,7 +71,6 @@ namespace RegulatedSpace.Files
                 l.Move = id;
                 l.Folder = Json.Str(m, "folder");
                 l.Volume = Json.Str(m, "volume");
-                l.TestRoot = Json.Str(m, "testRoot");
                 Left.Add(l);
             }
         }
@@ -91,9 +88,7 @@ namespace RegulatedSpace.Files
         public void Begin(Leftover l)
         {
             Left.Add(l);
-            JObj o = new JObj().Set("move", l.Move).Set("folder", l.Folder).Set("volume", l.Volume);
-            if (l.TestRoot != null) o.Set("testRoot", l.TestRoot);
-            Line(o);
+            Line(new JObj().Set("move", l.Move).Set("folder", l.Folder).Set("volume", l.Volume));
         }
 
         /// <summary>The number as text: it has 64 bits, more than a number of JSON keeps.</summary>

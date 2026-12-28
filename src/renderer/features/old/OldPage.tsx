@@ -6,6 +6,7 @@ import { EmptyState, PageFrame } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { usePagedRows } from '../../lib/pagedRows'
 import { go } from '../../store/nav'
+import { LeftCopies } from '../move/LeftCopies'
 import { MoveStrip } from '../move/MoveStrip'
 import { Uninstalling } from '../programs/Dialogs'
 import { DetailsBar } from '../scan/DetailsBar'
@@ -179,6 +180,7 @@ export function OldPage() {
         </div>
         <MoveStrip />
         <Uninstalling />
+        <LeftCopies className="mx-5 mt-2" />
         {!volumes || !scans ? null : lost ? (
           <LoadError retry={() => void reloadScans()}>Nie udało się odczytać historii skanów. {lost}</LoadError>
         ) : !scan ? (

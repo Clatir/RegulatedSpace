@@ -11,6 +11,7 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
 - „Zostaw tylko w chmurze”: zwalnia miejsce po plikach, które chmura już ma. Plik, którego jeszcze nie wysłano, zostaje na dysku.
 - „Do zrobienia” zbiera wszystko: miejsce, dyski, start Windowsa, nieużywane programy, czyszczenie i stare pliki.
 - Ustawienie zmienione tuż przed zamknięciem programu nie ginie.
+- Instalator uruchomiony ręcznie pyta, zanim zakończy otwarty program. Dotąd zamykał go po 15 sekundach, także w trakcie skanu.
 
 ## 0.6.0
 

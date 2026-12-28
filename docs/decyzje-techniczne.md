@@ -278,3 +278,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T493 | Plik z wieloma nazwami liczy się przy głównej nazwie. „Szukaj” mówi to przy pozostałych. |
 | T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |
 | T517 | Kroki CI napisane przez innych są wskazane pełnym SHA (z logu GitHuba), bo wersję z nazwą można podmienić, a te kroki budują i publikują instalator. Pilnuje `tests/unit/windows-tests.test.ts`. |
+| T518 | Instalator uruchomiony ręcznie pyta, zanim zakończy program, który został otwarty mimo prośby. „Nie” jest domyślne i niczego nie zmienia. Aktualizacja z programu i tryb cichy nie pytają. |

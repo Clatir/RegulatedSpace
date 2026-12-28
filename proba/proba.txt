@@ -1,0 +1,455 @@
+=== system
+
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+
+
+Everyone                                                      Well-known group S-1-1-0      Mandatory group, Enabled by default, Enabled group             
+NT AUTHORITY\Local account and member of Administrators group Well-known group S-1-5-114    Mandatory group, Enabled by default, Enabled group             
+BUILTIN\Administrators                                        Alias            S-1-5-32-544 Mandatory group, Enabled by default, Enabled group, Group owner
+BUILTIN\Users                                                 Alias            S-1-5-32-545 Mandatory group, Enabled by default, Enabled group             
+NT AUTHORITY\INTERACTIVE                                      Well-known group S-1-5-4      Mandatory group, Enabled by default, Enabled group             
+CONSOLE LOGON                                                 Well-known group S-1-2-1      Mandatory group, Enabled by default, Enabled group             
+NT AUTHORITY\Authenticated Users                              Well-known group S-1-5-11     Mandatory group, Enabled by default, Enabled group             
+NT AUTHORITY\This Organization                                Well-known group S-1-5-15     Mandatory group, Enabled by default, Enabled group             
+NT AUTHORITY\Local account                                    Well-known group S-1-5-113    Mandatory group, Enabled by default, Enabled group             
+LOCAL                                                         Well-known group S-1-2-0      Mandatory group, Enabled by default, Enabled group             
+NT AUTHORITY\NTLM Authentication                              Well-known group S-1-5-64-10  Mandatory group, Enabled by default, Enabled group             
+Mandatory Label\High Mandatory Level                          Label            S-1-16-12288                                                                
+
+
+Name                      : AMD EPYC 7763 64-Core Processor                
+NumberOfCores             : 2
+NumberOfLogicalProcessors : 4
+
+17174360064
+
+=== UAC
+
+EnableLUA                  : 1
+ConsentPromptBehaviorAdmin : 0
+PromptOnSecureDesktop      : 1
+
+
+=== dyski
+
+DriveLetter FriendlyName      FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining      Size
+----------- ------------      -------------- --------- ------------ ----------------- -------------      ----
+                              FAT32          Fixed     Healthy      OK                     60.67 MB     95 MB
+C           Windows           NTFS           Fixed     Healthy      OK                     27.58 GB 149.89 GB
+D           Temporary Storage NTFS           Fixed     Healthy      OK                    147.02 GB    150 GB
+
+
+Number Friendly Name     Serial Number HealthStatus OperationalStatus Total Size Partition Style
+------ -------------     ------------- ------------ ----------------- ---------- ---------------
+0      Msft Virtual Disk               Healthy      Online                150 GB GPT
+1      Msft Virtual Disk               Healthy      Online                150 GB MBR
+
+
+FriendlyName      BusType MediaType           Size
+------------      ------- ---------           ----
+Msft Virtual Disk SAS     Unspecified 161061273600
+Msft Virtual Disk SAS     Unspecified 161061273600
+
+
+=== fsutil C
+Total free bytes                :  29,612,892,160 ( 27.6 GB)
+Total bytes                     : 160,939,618,304 (149.9 GB)
+Total quota free bytes          :  29,612,892,160 ( 27.6 GB)
+Unavailable pool bytes          :               0 (  0.0 KB)
+Quota unavailable pool bytes    :               0 (  0.0 KB)
+Used bytes                      : 131,308,982,272 (122.3 GB)
+Total Reserved bytes            :      17,743,872 ( 16.9 MB)
+Volume storage reserved bytes   :               0 (  0.0 KB)
+Available committed bytes       :               0 (  0.0 KB)
+Pool available bytes            :               0 (  0.0 KB)
+NTFS Volume Serial Number :        0x7e7092377091f5dd
+NTFS Version      :                3.1
+LFS Version       :                2.0
+Total Sectors     :                314,335,198  (149.9 GB)
+Total Clusters    :                 39,291,899  (149.9 GB)
+Free Clusters     :                  7,234,042  ( 27.6 GB)
+Total Reserved Clusters :                4,332  ( 16.9 MB)
+Reserved For Storage Reserve :               0  (  0.0 KB)
+Bytes Per Sector  :                512
+Bytes Per Physical Sector :        4096
+Bytes Per Cluster :                4096  (4 KB)
+Bytes Per FileRecord Segment    :  1024
+Clusters Per FileRecord Segment :  0
+Mft Valid Data Length :            1.34 GB
+Mft Start Lcn  :                   0x00000000000c0000
+Mft2 Start Lcn :                   0x0000000000000002
+Mft Zone Start :                   0x000000000239e940
+Mft Zone End   :                   0x00000000023ab160
+MFT Zone Size  :                   200.13 MB
+Max Device Trim Extent Count :     4096
+Max Device Trim Byte Count :       0xffffffff
+Max Volume Trim Extent Count :     62
+Max Volume Trim Byte Count :       0x40000000
+Resource Manager Identifier :      3EC9789B-F410-11F1-B868-70A8A524A9B9
+
+Reserve ID:       1
+Flags:            0x00000001
+Space Guarantee:  0x0               (0 MB)
+Space Used:       0x0               (0 MB)
+
+Reserve ID:       2
+Flags:            0x000000a0
+Space Guarantee:  0x0               (0 MB)
+Space Used:       0x1c975000        (457 MB)
+
+Reserve ID:       3
+Flags:            0x00000001
+Space Guarantee:  0x0               (0 MB)
+Space Used:       0x0               (0 MB)
+DisableLastAccess = 3  (System Managed, Last Access Time Updates DISABLED)
+vssadmin 1.1 - Volume Shadow Copy Service administrative command-line tool
+(C) Copyright 2001-2013 Microsoft Corp.
+
+No items found that satisfy the query.
+
+=== csc
+
+FullName : C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+
+533509
+
+=== sterowniki cldflt wof
+
+SERVICE_NAME: cldflt 
+        TYPE               : 2  FILE_SYSTEM_DRIVER  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+
+SERVICE_NAME: wof 
+        TYPE               : 2  FILE_SYSTEM_DRIVER  
+        STATE              : 4  RUNNING 
+                                (STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)
+        WIN32_EXIT_CODE    : 0  (0x0)
+        SERVICE_EXIT_CODE  : 0  (0x0)
+        CHECKPOINT         : 0x0
+        WAIT_HINT          : 0x0
+
+Filter Name                     Num Instances    Altitude    Frame
+------------------------------  -------------  ------------  -----
+bindflt                                 1       409800         0
+WdFilter                                4       328010         0
+storqosflt                              0       244000         0
+wcifs                                   0       189900         0
+PrjFlt                                  0       189800         0
+CldFlt                                  0       180451         0
+bfs                                     6       150000         0
+FileCrypt                               0       141100         0
+luafv                                   1       135000         0
+UnionFS                                 0       130850         0
+npsvctrig                               1        46000         0
+Wof                                     1        40700         0
+True
+
+=== vhdx
+
+Microsoft DiskPart version 10.0.26100.1150
+
+Copyright (C) Microsoft Corporation.
+On computer: runnervm8z2it
+
+
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully created the virtual disk file.
+
+DiskPart successfully selected the virtual disk file.
+
+  100 percent completed
+
+
+DiskPart successfully attached the virtual disk file.
+
+DiskPart succeeded in creating the specified partition.
+
+    0 percent completed
+    0 percent completed
+  100 percent completed
+
+
+DiskPart successfully formatted the volume.
+
+DiskPart successfully assigned the drive letter or mount point.
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining      Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------      ----
+T           TEST         NTFS           Fixed     Healthy      OK                    283.84 MB 298.93 MB
+NTFS Volume Serial Number :        0x380418e30418a5c2
+NTFS Version      :                3.1
+LFS Version       :                2.0
+Total Sectors     :                612,223  (298.9 MB)
+Total Clusters    :                 76,527  (298.9 MB)
+Free Clusters     :                 73,688  (287.8 MB)
+Total Reserved Clusters :            1,024  (  4.0 MB)
+Reserved For Storage Reserve :           0  (  0.0 KB)
+Bytes Per Sector  :                512
+Bytes Per Physical Sector :        4096
+Bytes Per Cluster :                4096  (4 KB)
+Bytes Per FileRecord Segment    :  1024
+Clusters Per FileRecord Segment :  0
+Mft Valid Data Length :            256.00 KB
+Mft Start Lcn  :                   0x00000000000063a5
+Mft2 Start Lcn :                   0x0000000000000002
+Mft Zone Start :                   0x00000000000063a0
+Mft Zone End   :                   0x0000000000008920
+MFT Zone Size  :                   37.50 MB
+Max Device Trim Extent Count :     4096
+Max Device Trim Byte Count :       0xffffffff
+Max Volume Trim Extent Count :     62
+Max Volume Trim Byte Count :       0x40000000
+Resource Manager Identifier :      E087F486-02D8-11F2-8AC5-E4FADE258335
+
+
+=== wof
+
+ Compressing files in T:\
+
+a.dll               [ERR]
+a.dll: The file system does not support compression.
+
+0 files within 1 directories were compressed.
+0 total bytes of data are stored in 0 bytes.
+The compression ratio is 1.0 to 1.
+
+ Compressing files in T:\
+
+b.dll                 7801760 :   5427200 = 1.4 to 1 [OK]
+
+1 files within 1 directories were compressed.
+7,801,760 total bytes of data are stored in 5,427,200 bytes.
+The compression ratio is 1.4 to 1.
+
+********* File 0x0001000000000026 *********
+File reference number   : 0x0001000000000026
+File attributes         : 0x00000020: Archive
+File entry flags        : 0x00000000
+Link (ParentID: Name)   : 0x0005000000000005: HLINK Name   : \a.dll
+Creation Time           : 12/28/2026 16:11:29
+Last Access Time        : 12/28/2026 16:11:29
+Last Write Time         : 12/9/2026 20:14:39
+Change Time             : 12/14/2026 2:01:40
+LastUsn                 : 0
+OwnerId                 : 0
+SecurityId              : 264
+StorageReserveId        : 0
+Stream                  : 0x010  ::$STANDARD_INFORMATION
+    Attributes          : 0x00000000: *NONE*
+    Flags               : 0x0000000c: Resident | No clusters allocated
+    Size                : 72
+    Allocated Size      : 72
+Stream                  : 0x030  ::$FILE_NAME
+    Attributes          : 0x00000000: *NONE*
+    Flags               : 0x0000000c: Resident | No clusters allocated
+    Size                : 76
+    Allocated Size      : 80
+Stream                  : 0x080  ::$DATA
+    Attributes          : 0x00000000: *NONE*
+    Flags               : 0x00000010: Has Parsed Information
+    Size                : 7,801,760 (7.4 MB)
+    Allocated Size      : 7,802,880 (7.4 MB)
+    Vdl                 : 7,801,760 (7.4 MB)
+    Extents             : 1 Extents
+Stream                  : 0x0d0  ::$EA_INFORMATION
+    Attributes          : 0x00000000: *NONE*
+    Flags               : 0x0000000c: Resident | No clusters allocated
+    Size                : 8
+    Allocated Size      : 8
+Stream                  : 0x0e0  ::$EA
+    Attributes          : 0x00000000: *NONE*
+    Flags               : 0x0000001c: Resident | No clusters allocated | Has Parsed Information
+    Size                : 116
+    Allocated Size      : 120
+    Ea Information      : Ea Size: 0x72      
+                        : Ea Buffer Offset: 0x0       
+                        : Ea Name: $CI.CATALOGHINT
+                        : Ea Value Length: 0x5a      
+
+=== siec
+TT was shared successfully.
+
+The command completed successfully.
+
+
+Name           Used (GB)     Free (GB) Provider      Root                                                                                                                                                    CurrentLocation
+----           ---------     --------- --------      ----                                                                                                                                                    ---------------
+C                 122.41         27.48 FileSystem    C:\                                                                                                                                                                    
+D                   2.97        147.02 FileSystem    D:\                                                                                                                                     a\RegulatedSpace\RegulatedSpace
+T                   0.03          0.26 FileSystem    T:\                                                                                                                                                                    
+Temp              122.41         27.48 FileSystem    C:\Users\runneradmin\AppData\Local…                                                                                                                                    
+Z                   0.03          0.26 FileSystem    \\localhost\TT                                                                                                                                                         
+
+Z: was deleted successfully.
+
+TT was deleted successfully.
+
+
+=== zwykle konto
+The command completed successfully.
+
+0
+
+GROUP INFORMATION
+-----------------
+
+Group Name                             Type             SID          Attributes                                        
+====================================== ================ ============ ==================================================
+Everyone                               Well-known group S-1-1-0      Mandatory group, Enabled by default, Enabled group
+BUILTIN\Users                          Alias            S-1-5-32-545 Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\INTERACTIVE               Well-known group S-1-5-4      Mandatory group, Enabled by default, Enabled group
+CONSOLE LOGON                          Well-known group S-1-2-1      Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\Authenticated Users       Well-known group S-1-5-11     Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\This Organization         Well-known group S-1-5-15     Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\Local account             Well-known group S-1-5-113    Mandatory group, Enabled by default, Enabled group
+LOCAL                                  Well-known group S-1-2-0      Mandatory group, Enabled by default, Enabled group
+NT AUTHORITY\NTLM Authentication       Well-known group S-1-5-64-10  Mandatory group, Enabled by default, Enabled group
+Mandatory Label\Medium Mandatory Level Label            S-1-16-8192                                                    
+
+=== usluga
+259
+
+D:(A;;CCLCSWLOCRRC;;;AU)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWRPWPDTLOCRRC;;;SY)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)
+
+=== etw
+The command completed successfully.
+The command completed successfully.
+Failed to read configuration for log Microsoft-Windows-Diagnostics-Performance/Operational.
+The specified channel could not be found.
+The specified channel could not be found.
+
+Failed to open event query.
+The specified channel could not be found.
+
+=== autostart
+BLAD: Cannot find path 'HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved' because it does not exist.
+=== slady
+True
+
+    Hive: HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings
+
+Name                           Property
+----                           --------
+S-1-5-18                       Version                                                                                                                                                                 : 1
+                               SequenceNumber                                                                                                                                                          : 78
+                               \Device\HarddiskVolume3\Windows\System32\wbem\mofcomp.exe                                                                                                               : {229, 48, 29, 196…}
+                               \Device\HarddiskVolume3\Windows\System32\wevtutil.exe                                                                                                                   : {100, 94, 112,
+                               181…}
+                               \Device\HarddiskVolume3\Program Files\Windows Defender\MpCmdRun.exe                                                                                                     : {169, 166, 151,
+                               13…}
+                               \Device\HarddiskVolume3\Windows\System32\SrvInitConfig.exe                                                                                                              : {208, 236, 102,
+                               192…}
+                               \Device\HarddiskVolume3\Windows\System32\OOBEFodSetup.exe                                                                                                               : {58, 85, 204, 105…}
+                               \Device\HarddiskVolume3\Windows\System32\OpenSSH\ssh-keygen.exe                                                                                                         : {216, 208, 175,
+                               173…}
+                               \Device\HarddiskVolume3\Windows\Microsoft.NET\Framework\v4.0.30319\ngentask.exe                                                                                         : {28, 108, 246, 39…}
+                               \Device\HarddiskVolume3\WindowsAzure\GuestAgent_2.7.41491.1243_2026-12-13_210341\CollectGuestLogs.exe                                                                   : {156, 112, 130,
+                               191…}
+                               \Device\HarddiskVolume3\Windows\System32\DiskSnapshot.exe                                                                                                               : {84, 238, 253,
+                               215…}
+                               \Device\HarddiskVolume3\Windows\System32\Defrag.exe                                                                                                                     : {18, 204, 224, 14…}
+                               \Device\HarddiskVolume3\Windows\System32\CompatTelRunner.exe                                                                                                            : {205, 78, 89, 140…}
+                               \Device\HarddiskVolume3\Windows\System32\ConfigureHyperV.exe                                                                                                            : {103, 39, 176,
+                               235…}
+                               \Device\HarddiskVolume3\Program Files (x86)\Microsoft Visual Studio\Installer\resources\app\ServiceHub\Services\Microsoft.VisualStudio.Setup.Service\VSIXAutoUpdate.exe : {15, 139, 22, 178…}
+                               \Device\HarddiskVolume3\ProgramData\GitHub\Primer\primer.exe                                                                                                            : {35, 63, 148, 232…}
+                               \Device\HarddiskVolume3\Windows\System32\Sysprep\sysprep.exe                                                                                                            : {70, 33, 38, 178…}
+                               \Device\HarddiskVolume3\Windows\System32\conhost.exe                                                                                                                    : {153, 18, 115, 39…}
+                               \Device\HarddiskVolume3\Windows\System32\LogonUI.exe                                                                                                                    : {216, 135, 91,
+                               202…}
+                               \Device\HarddiskVolume3\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\MpCmdRun.exe                                                                     : {15, 56, 84, 218…}
+                               \Device\HarddiskVolume3\Windows\System32\cmd.exe                                                                                                                        : {235, 73, 225,
+                               209…}
+S-1-5-19                       Version        : 1
+                               SequenceNumber : 17
+S-1-5-20                       Version                                                              : 1
+                               SequenceNumber                                                       : 19
+                               \Device\HarddiskVolume3\Program Files\PostgreSQL\17\bin\postgres.exe : {63, 249, 170, 134…}
+S-1-5-21-1326781838-1725453237 Version                                                                : 1
+-3268527573-1000               SequenceNumber                                                         : 21
+                               \Device\HarddiskVolume3\Program Files\PostgreSQL\17\bin\pg_isready.exe : {93, 100, 18, 134…}
+S-1-5-21-1326781838-1725453237 Version                                              : 1
+-3268527573-1003               \Device\HarddiskVolume3\Windows\System32\conhost.exe : {247, 220, 56, 39…}
+                               SequenceNumber                                       : 84
+                               \Device\HarddiskVolume3\Windows\System32\whoami.exe  : {87, 92, 55, 39…}
+S-1-5-21-1326781838-1725453237 Version                                                                                                                                                                : 1
+-3268527573-500                SequenceNumber                                                                                                                                                         : 82
+                               \Device\HarddiskVolume3\Program Files (x86)\Microsoft Visual Studio\Installer\resources\app\ServiceHub\Services\Microsoft.VisualStudio.Setup.Service\VSIXInstaller.exe : {1, 82, 7, 1…}
+                               \Device\HarddiskVolume3\Users\packer\AppData\Local\Temp\is-P6H97.tmp\Win64OpenSSL-3_6_5.tmp                                                                            : {217, 10, 120, 178…}
+                               \Device\HarddiskVolume3\Users\packer\AppData\Local\Temp\chocolatey\llvm\20.1.8\LLVM-20.1.8-win64.exe                                                                   : {117, 4, 220, 29…}
+                               \Device\HarddiskVolume3\Users\packer\AppData\Local\Temp\chocolatey\is-FJAH2.tmp\R-4.6.2-win.tmp                                                                        : {194, 80, 160, 35…}
+                               \Device\HarddiskVolume3\Users\packer\AppData\Local\SquirrelTemp\Update.exe                                                                                             : {234, 193, 4, 20…}
+                               \Device\HarddiskVolume3\Windows\System32\Sysprep\sysprep.exe                                                                                                           : {154, 9, 56, 33…}
+                               \Device\HarddiskVolume3\Windows\explorer.exe                                                                                                                           : {9, 57, 19, 208…}
+                               Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy                                                                                                                : {250, 163, 37, 209…}
+                               MicrosoftWindows.Client.CBS_cw5n1h2txyewy                                                                                                                              : {88, 24, 193, 249…}
+                               Microsoft.WindowsTerminal_8wekyb3d8bbwe                                                                                                                                : {103, 47, 254, 229…}
+                               \Device\HarddiskVolume3\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent                                                                                     : {134, 179, 53, 230…}
+S-1-5-21-3071899425-1618297704 Version                                                    : 1
+-157670094-500                 SequenceNumber                                             : 35
+                               \Device\HarddiskVolume3\Windows\System32\tzsync.exe        : {212, 217, 158, 151…}
+                               \Device\HarddiskVolume3\Windows\System32\ServerManager.exe : {72, 15, 113, 74…}
+                               MicrosoftWindows.Client.CBS_cw5n1h2txyewy                  : {82, 13, 46, 76…}
+                               Microsoft.WindowsTerminal_8wekyb3d8bbwe                    : {170, 32, 79, 34…}
+S-1-5-90-0-1                   Version                                          : 1
+                               SequenceNumber                                   : 37
+                               \Device\HarddiskVolume3\Windows\System32\dwm.exe : {249, 231, 102, 200…}
+
+    Hive: HKEY_CURRENT_USER\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\UserAssist
+
+Name                           Property
+----                           --------
+{9E04CAB2-CC14-11DF-BB8C-A2F1D Version : 5
+ED72085}
+{A3D53349-6E61-4557-8FC7-0028E Version : 5
+DCEEBF6}
+{B267E3AD-A825-4A09-82B9-EEC22 Version : 5
+AA3B847}
+{BCB48336-4DDD-48FF-BB0B-D3190 Version : 5
+DACB3E2}
+{CAA59E3C-4792-41A5-9909-6A6A8 Version : 5
+D32490E}
+{CEBFF5CD-ACE2-4F4F-9178-9926F Version : 5
+41749EA}
+{F2A1CB5A-E3CC-4A2E-AF9D-505A7 Version : 5
+009D442}
+{F4E57C4B-2036-45F0-A9AB-443BC Version : 5
+FE33D9F}
+{FA99DFC7-6AC2-453A-A5E2-5E2AF Version : 5
+F4507BD}
+
+
+=== sesja
+ SESSIONNAME               USERNAME                 ID  STATE   TYPE        DEVICE 
+ services                                            0  Disc                        
+>console                   runneradmin               2  Active                      
+ 31c5ce94259d4006a9e4                            65536  Listen                      
+ rdp-tcp                                         65537  Listen                      
+True
+2
+
+ NPM(K)    PM(M)      WS(M)     CPU(s)      Id  SI ProcessName
+ ------    -----      -----     ------      --  -- -----------
+     73    41.14     161.62       7.75    1188   2 explorer
+
+
+=== narzedzia
+v22.24.0
+
+Name       Source
+----       ------
+dotnet.exe C:\Program Files\dotnet\dotnet.exe
+
+
+=== perf
+BLAD: Not supported 

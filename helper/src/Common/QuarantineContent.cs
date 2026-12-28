@@ -51,9 +51,27 @@ namespace RegulatedSpace
             return true;
         }
 
+#if RS_TEST
+        static readonly Dictionary<string, long[]> Traces = new Dictionary<string, long[]>();
+#endif
         static byte[] Trace(RecordFacts f, long reference, string path)
         {
             long[] numbers = { reference, f.Created, f.Written, f.Changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length };
+#if RS_TEST
+            string key = reference + path;
+            long[] last;
+            lock (Traces)
+            {
+                if (Traces.TryGetValue(key, out last))
+                {
+                    string changes = "";
+                    string[] what = { "numer", "utworzenie", "zapis", "zmiana", "usn", "atrybuty", "tag", "bajty", "nazwy", "sciezka" };
+                    for (int i = 0; i < numbers.Length; i++) if (last[i] != numbers[i]) changes += " " + what[i] + " " + (numbers[i] - last[i]);
+                    if (changes != "") Log.Info("slad " + (f.Directory ? "folder" : "plik") + " " + path + ":" + changes);
+                }
+                Traces[key] = numbers;
+            }
+#endif
             byte[] b = new byte[numbers.Length * 8 + path.Length * 2];
             for (int i = 0; i < numbers.Length; i++) BitConverter.GetBytes(numbers[i]).CopyTo(b, i * 8);
             // Not through Encoding: half of a surrogate pair must stay what it is.

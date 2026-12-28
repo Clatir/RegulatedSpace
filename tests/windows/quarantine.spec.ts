@@ -185,6 +185,24 @@ async function put(...paths: string[]): Promise<PutResult[]> {
   expect(results.filter((r) => !r.id)).toEqual([])
   return results
 }
+test('tymczasowy: co samo się zmienia w tablicy plików', async () => {
+  const dir = fresh('Slady')
+  const paths = Array.from({ length: 100 }, (_, i) => `${dir}\\f${i}`)
+  for (const p of paths) {
+    mkdirSync(`${p}\\w`, { recursive: true })
+    for (const n of ['p0', 'w\\p1', 'p2']) writeFileSync(`${p}\\${n}`, n)
+  }
+  let last = (await measure(...paths)).map((m) => m.stamp)
+  for (const ms of [0, 200, 1000, 5000, 12000]) {
+    await sleep(ms)
+    const now = (await measure(...paths)).map((m) => m.stamp)
+    say(`po ${ms} ms: inne ${now.filter((s, i) => s !== last[i]).length}`)
+    last = now
+  }
+  const lines = readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').filter((l) => l.includes('slad '))
+  say(`${lines.length} zmian\n${lines.slice(0, 25).join('\n')}\n...\n${lines.slice(-15).join('\n')}`)
+})
+
 /** The code of the refusal for a path nothing may be done with. */
 const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
 /** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */

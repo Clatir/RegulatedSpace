@@ -1,0 +1,18 @@
+{
+  "etap": "0.1.0 – E0 Fundament, E1 Silnik skanu, E2 Ekrany skanu",
+  "items": [
+    { "id": "E0.1", "opis": "Program instaluje się i uruchamia na Windowsie w CI", "test": "tests/update/install.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: instalacja 8/8" },
+    { "id": "E0.2", "opis": "Testy na Linuksie i Windowsie są zielone", "test": "bieg CI pull requesta", "passes": true, "dowod": "bieg CI 52360079967: wszystkie zadania zielone" },
+    { "id": "E0.3", "opis": "Aktualizacja do następnej wersji działa w CI", "test": "tests/update/update.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: „Windows – instalacja i aktualizacja”" },
+    { "id": "E0.4", "opis": "Pomocnik odrzuca nieznane polecenie i ścieżkę spoza zakresu", "test": "tests/windows/helper.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: „Windows / Pomocnik”" },
+    { "id": "E1.1", "opis": "Suma co do klastra na obrazach NTFS: dowiązania, strumienie, rzadkie, skompresowane, WOF, długie ścieżki, folder bez dostępu", "test": "tests/ntfs/parser.test.ts, parser-tablica.test.ts", "passes": true, "dowod": "bieg CI 52360079967: „Parser na obrazach NTFS”" },
+    { "id": "E1.2", "opis": "Suma co do klastra na dyskach VHDX z klastrem 512 B, 4 KB i 64 KB", "test": "tests/windows/scan.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: dyski 512 B, 4 KB i 64 KB, niewyjaśnione 0 B" },
+    { "id": "E1.3", "opis": "Drugi, niezależny skaner daje te same sumy folderów", "test": "tests/ntfs/zgodnosc.test.ts, tests/windows/scan.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: oba skanery zgodne na trzech dyskach" },
+    { "id": "E1.4", "opis": "Dysk C: maszyny CI: niewyjaśnione ≤ 0,1%, nic pominięte bez powodu", "test": "tests/windows/scan.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: C: 1 173 156 plików, niewyjaśnione 155 648 B (0,0001%), pominięte 0, 11,4 s" },
+    { "id": "E1.5", "opis": "Uszkodzony dysk nie zawiesza skanu i daje listę pominiętych", "test": "tests/ntfs/parser-uszkodzenia.test.ts", "passes": true, "dowod": "bieg CI 52360079967: „Parser na obrazach NTFS”" },
+    { "id": "E2.1", "opis": "Cztery widoki pokazują te same liczby", "test": "tests/e2e/skan*.spec.ts, tests/unit/scan", "passes": true, "dowod": "bieg CI 52360079967: E2E 22/22" },
+    { "id": "E2.2", "opis": "Historia skanów, otwieranie folderu, „nie ruszać”", "test": "tests/e2e/skan*.spec.ts, tests/e2e/start.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: E2E 22/22" },
+    { "id": "E2.3", "opis": "Skan nie pobiera pliku z chmury", "test": "tests/windows/scan.spec.ts", "passes": true, "dowod": "bieg CI 52360079967: „a file kept only in the cloud stays there”" },
+    { "id": "E2.4", "opis": "Zrzuty ekranów skanu obejrzane, dwa układy zapisane", "test": "docs/zrzuty/dysk-uklad-1.png, -2.png", "passes": true, "dowod": "obejrzane 28.12.2026; docs/zrzuty" }
+  ]
+}

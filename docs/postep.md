@@ -4,9 +4,9 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
-- Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`, [PR #1](https://github.com/Clatir/RegulatedSpace/pull/1). Dwie rundy przeglądu zamknięte.
-- Następny krok: zielone CI na PR #1, scalenie, sprawdzenie wydania 0.1.0. Potem PR 0.2.0 z `claude/w-paczka-2`.
-- Kod 0.2.0–1.0.0 czeka na gałęziach: `claude/w-paczka-2` → `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
+- **0.1.0 Skan** scalone 28.12.2026, 19:47: [PR #1](https://github.com/Clatir/RegulatedSpace/pull/1), dowody w `docs/archiwum/gotowe-0.1.0.json`.
+- Gałąź paczki 0.2.0: `claude/hopeful-bardeen-1arrvc`. Następny krok: przegląd 0.2.0 (zmiany w systemie xhigh, okno high), zielone CI, scalenie, wydanie.
+- Kod 0.3.0–1.0.0 czeka na gałęziach: `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 
 ## Zadania
@@ -20,10 +20,10 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | T260–T279 | scalone |
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | w paczce 0.2.0 |
-| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | trwa |
+| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | w paczce 0.2.0 |
 | W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | trwa |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
-| W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | trwa |
+| W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
 | Porównanie z pomysłami z RegulatedDay, FinancialIntel i Trading Journal | świeże subagenty | tylko odczyt | T147–T152 | zamknięte; braki niżej |
@@ -54,11 +54,7 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
-- **0.2.0:** zbyt długi sen komputera to nie „zatrzymanie” w nagraniu; nieczytelne nagranie i nieudany zapis ze skrótu widoczne; plik pomiarów
-  zajęty przez inny program nie jest zastępowany pustym; nieczytelny wpis dziennika zmian wstrzymuje następną zmianę tej rzeczy; usunięcie pomocnika
-  nie gubi zmian w mocy; „Co nowego” po aktualizacji; pamięć widoku i list; szukanie i liczniki w „Co zamula”; plik tylko do odczytu mówi, czym jest;
-  czytelny wyłączony przycisk; wspólna kontrola błędów okna w E2E i test wszystkich stron w najmniejszym oknie; „Największe pliki” nie gubią miejsca
-  po End i po „nie ruszać”; bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+- **0.2.0:** zrobione. Nieczytelny wpis dziennika widać na listach; następnej zmiany nie wstrzymuje, bo rzecz już wyłączona i tak nie ma przycisku.
 - **0.3.0:** lista kwarantanny dłuższa niż strona; wpis z nieczytelnym opisem widoczny; pomocnik nie znika przy pełnej kwarantannie; przytrzymany
   klawisz i dwuklik nie potwierdzają; „x z N” i „Przerwij”; błędy przywracania w jednej liście; odmowa zgody nie jest błędem; uszkodzona historia
   uruchomień odłożona obok; jeden sposób zaznaczania; znaki zmiany kierunku pisma w nazwie widoczne; reguły `ui.md`, `testy.md`, `aktualizacje.md`.

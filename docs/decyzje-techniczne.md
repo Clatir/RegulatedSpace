@@ -88,6 +88,17 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T267 | Wykres nagrania ma osobną skalę dla każdej miary i widok liczb co sekundę. |
 | T268 | W oknie do 760 px wysokości karty dysków zwijają się do jednego wiersza, gdy widać wynik skanu. |
 | T269 | Klawisze stron podpinają się przed pierwszym rysowaniem okna. |
+| T280 | Rejestr i foldery użytkownika usługa czyta i zmienia tylko podszyta pod klienta; żeton niższy niż Impersonation to `odmowa`. |
+| T281 | Agent łączy się z potokiem ze śledzeniem tożsamości, więc podstawiony serwer nie dostaje ani bajtu. |
+| T282 | Jedna zmiana w mocy na wpis; kolejna wymaga najpierw „Cofnij”. |
+| T283 | Opóźniony skrót to program, argumenty i folder ze skrótu, bo harmonogram gubi jego argumenty. Skrót bez programu albo „jako administrator” dostaje odmowę ze zdaniem. |
+| T284 | Zadanie, którego konto nie widzi, dla usługi nie istnieje. |
+| T285 | Usunięcie pomocnika zostawia dziennik, gdy jest w nim zmiana w mocy albo nieczytelny wpis. |
+| T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
+| T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
+| T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
+| T156 | „Co nowego” czyta `CHANGELOG.md` wbudowany w program, nie sieć. |
+| T157 | Nowy numer rewizji odświeża listę stronami, a stare wiersze zostają na widoku, aż dojdą nowe. |
 | T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
 | T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
 | T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |

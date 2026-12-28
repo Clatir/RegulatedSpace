@@ -1,0 +1,65 @@
+# The tests of the real Windows (tests/windows), each area a job of its own: they change the machine they run on, so they
+# never share one. Called by ci.yml (pull requests, main) and windows-robocze.yml (a working branch).
+name: Obszary na Windowsie
+
+on:
+  workflow_call:
+    inputs:
+      wyniki:
+        description: Folder na gałęzi ci-wyniki
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  obszar:
+    name: ${{ matrix.nazwa }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { obszar: scan, nazwa: Skan }
+          - { obszar: helper, nazwa: Pomocnik }
+          - { obszar: system, nazwa: Zmiany w systemie }
+          - { obszar: quarantine, nazwa: Kwarantanna }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Czy są testy tego obszaru
+        id: testy
+        shell: bash
+        run: bash scripts/ci-jest.sh "Windows – ${{ matrix.nazwa }}" 'tests/windows/${{ matrix.obszar }}*.spec.ts'
+      - uses: actions/setup-node@v5
+        if: steps.testy.outputs.jest == 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - if: steps.testy.outputs.jest == 'true'
+        run: npm ci
+      # The ordinary helper and the test one (RS_TEST), which refuses every path outside the place of the test.
+      - name: Pomocnik zwykły i testowy
+        if: steps.testy.outputs.jest == 'true'
+        run: node scripts/build-helper.mjs
+      # A name's order, a decimal comma, a date: as on the user's computer.
+      - name: Strefa i kultura jak u użytkownika
+        if: steps.testy.outputs.jest == 'true'
+        shell: pwsh
+        run: |
+          tzutil /s "Central European Standard Time"
+          Set-Culture pl-PL
+      - name: Testy
+        id: bieg
+        if: steps.testy.outputs.jest == 'true'
+        run: npx playwright test -c playwright.windows.config.ts tests/windows/${{ matrix.obszar }}
+        env:
+          RS_REPORT: ${{ matrix.obszar }}
+      - name: Wyniki na gałąź ci-wyniki
+        if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
+        continue-on-error: true
+        uses: ./.github/actions/wyniki
+        with:
+          nazwa: ${{ inputs.wyniki }}/${{ matrix.obszar }}
+          blad: ${{ steps.bieg.outcome == 'failure' }}

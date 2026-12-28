@@ -1,0 +1,466 @@
+# adapted from RD .github/workflows/ci.yml @ 36452d6
+name: CI
+
+on:
+  # A branch is tested through its pull request (one run per change, not two); main also at the push (publishing).
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A pull request's newer push cancels its run under way. A push to main never does: its run publishes the release.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Linux and Windows start together. Windows builds once and tests that build in parallel jobs; „Wynik i wydanie” gathers
+# every result and publishes. A pull request's red Linux job cancels the run. A push to main whose tree passed every test
+# in its pull request skips the tests and only builds and publishes (`same-tree`).
+jobs:
+  # The tree of a push to main, looked up among the trees that passed in a pull request (the `tested-tree` job there).
+  # Pull requests and runs by hand never skip a test.
+  same-tree:
+    name: Stan sprawdzony w PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.find.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'push'
+      - name: Artifact tested-tree-<tree> of a pull request
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          tested=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ]; then
+            tree=$(git rev-parse 'HEAD^{tree}')
+            # A fork's run could name any tree: only a run of this repository's own branch vouches for one. No answer = not tested.
+            if found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$tree" \
+                -q '[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length'); then
+              if [ "${found:-0}" -gt 0 ] 2>/dev/null; then tested=true; fi
+            else
+              echo "::warning::Nie udało się sprawdzić artefaktu tested-tree-$tree – biegną wszystkie testy."
+            fi
+            echo "Drzewo $tree sprawdzone w PR: $tested"
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Testy (Linux, Node ${{ matrix.node }})
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.12.0 = the exact minimum (package.json „engines”), 24 = the pinned one.
+        node: ['22.12.0', '24']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      # First: what must not become public has to be noticed also when the code does not build.
+      - name: Nic prywatnego w plikach
+        run: node scripts/kontrola-publikacji.mjs --wszystko
+      # --autor reads the identity of a commit about to be made; here it gets that of each commit of the pull request.
+      - name: Nic prywatnego w autorach commitów
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git log --format='%an%x09%ae%x09%cn%x09%ce' "$BASE..$HEAD" | sort -u | while IFS=$'\t' read -r an ae cn ce; do
+            GIT_AUTHOR_NAME="$an" GIT_AUTHOR_EMAIL="$ae" GIT_COMMITTER_NAME="$cn" GIT_COMMITTER_EMAIL="$ce" node scripts/kontrola-publikacji.mjs --autor
+          done
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Code checks catch their cases
+        run: node scripts/check-code.mjs --self-test
+      - run: npm test
+      - run: npm run build
+      # The built start.js requires only electron and Node; the network only in the updates; the version of the helper.
+      - run: npm run lint
+      - name: CHANGELOG.md has a section for this version
+        run: node scripts/release-notes.mjs > /dev/null
+      - name: Claude Code context files within limits
+        run: node scripts/check-context.mjs
+      # The Windows jobs do not wait for Linux: a pull request's failure here cancels the run, so they stop too. The run
+      # then ends as cancelled – the annotation names the job that failed. A push to main never cancels (it publishes).
+      - name: Cancel the run (pull request)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::Padło zadanie „Testy (Linux, Node ${{ matrix.node }})” – bieg przerwany."
+          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
+  helper:
+    name: Pomocnik C# 5 (Roslyn, .NET Framework 4.7.2)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      # The same sources the Windows build compiles with csc.exe: C# 5 only, and only the API of 4.7.2.
+      - run: node scripts/build-helper.mjs
+        env:
+          RS_HELPER_ROSLYN: '1'
+      - name: Cancel the run (pull request)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::Padło zadanie „Pomocnik C# 5” – bieg przerwany."
+          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
+  ntfs:
+    name: Parser na obrazach NTFS
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Czy są testy
+        id: testy
+        run: bash scripts/ci-jest.sh 'Parser na obrazach NTFS' 'tests/ntfs/**/*.test.ts'
+      - uses: actions/setup-node@v5
+        if: steps.testy.outputs.jest == 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - if: steps.testy.outputs.jest == 'true'
+        run: npm ci
+      - name: ntfs-3g
+        if: steps.testy.outputs.jest == 'true'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ntfs-3g && dotnet --version
+      # As root: the images are mounted. The same PATH, or root would run another Node.js.
+      - name: npm run test:ntfs
+        if: steps.testy.outputs.jest == 'true'
+        run: sudo -E env "PATH=$PATH" npm run test:ntfs
+      - name: Cancel the run (pull request)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::Padło zadanie „Parser na obrazach NTFS” – bieg przerwany."
+          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
+  e2e:
+    name: E2E (Linux, Xvfb)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      actions: write
+    env:
+      # An empty folder of settings: the development identity's data never touches a real profile.
+      XDG_CONFIG_HOME: ${{ github.workspace }}/.xdg-config
+    steps:
+      - uses: actions/checkout@v5
+      - name: Czy są testy
+        id: testy
+        run: bash scripts/ci-jest.sh 'E2E (Linux)' 'tests/e2e/**/*.spec.ts'
+      - uses: actions/setup-node@v5
+        if: steps.testy.outputs.jest == 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - if: steps.testy.outputs.jest == 'true'
+        run: |
+          npm ci
+          npx playwright install-deps chromium
+          npm run build
+          mkdir -p "$XDG_CONFIG_HOME"
+      - name: Testy
+        id: bieg
+        if: steps.testy.outputs.jest == 'true'
+        run: xvfb-run -a npx playwright test
+        env:
+          RS_REPORT: e2e
+      - name: Wyniki na gałąź ci-wyniki
+        if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
+        continue-on-error: true
+        uses: ./.github/actions/wyniki
+        with:
+          nazwa: ci/e2e
+          blad: ${{ steps.bieg.outcome == 'failure' }}
+      - name: Cancel the run (pull request)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::Padło zadanie „E2E (Linux, Xvfb)” – bieg przerwany."
+          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
+  node-gate:
+    name: Blokada zbyt starego Node (22.11)
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22.11.0'
+      - name: npm ci stops with instructions
+        run: |
+          if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "::error::npm ci powinno odmówić na Node 22.11."; exit 1; fi
+          grep -q "jest za stary" npm-ci.log || { cat npm-ci.log; exit 1; }
+      - name: Cancel the run (pull request)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::error::Padło zadanie „Blokada zbyt starego Node” – bieg przerwany."
+          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
+  # Built once, also for a tree tested in its pull request: the release is made of it.
+  windows-build:
+    name: Windows – instalator i następna wersja
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      next: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      # An outdated system Node.js (like on a user's PC): build-windows.cmd must not depend on it.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20.12.0'
+          cache: npm
+      # The one-click build: pinned Node.js from .node-version into .tools\, npm ci, csc.exe for the helper, the installer.
+      # Its unit tests run beside it, in `windows-tests`.
+      - name: build-windows.cmd
+        shell: cmd
+        run: build-windows.cmd -SkipTests
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-instalator
+          path: release/RegulatedSpace-Setup.exe
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+      # The next patch version built like a future release (release-next\): the update test goes N → N+1.
+      - name: Następna wersja do testu aktualizacji
+        id: next
+        shell: pwsh
+        run: |
+          $next = node scripts/next-version.mjs
+          npx electron-builder --win --x64 --publish never '-c.directories.output=release-next'
+          $code = $LASTEXITCODE
+          git checkout -- package.json
+          if ($code -ne 0) { exit $code }
+          "version=$next" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-nastepna-wersja
+          path: release-next/RegulatedSpace-Setup.exe
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  windows-tests:
+    name: Windows – testy jednostkowe
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  windows-areas:
+    name: Windows
+    needs: same-tree
+    if: needs.same-tree.outputs.tested != 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/obszary-windows.yml
+    with:
+      wyniki: ci
+
+  windows-install:
+    name: Windows – instalacja i aktualizacja
+    needs: [same-tree, windows-build]
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-instalator
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-nastepna-wersja
+          path: release-next
+      # The tests skip themselves without these files (test.skip): a job that lost them would pass green.
+      - name: Pliki z windows-build
+        shell: pwsh
+        run: |
+          $missing = @('release\RegulatedSpace-Setup.exe', 'release-next\RegulatedSpace-Setup.exe') | Where-Object { -not (Test-Path -LiteralPath $_) }
+          if ($missing -or -not $env:RS_UPDATE_TO_VERSION) { Write-Output "::error::Brak z windows-build: $($missing -join ', ') wersja '$env:RS_UPDATE_TO_VERSION'"; exit 1 }
+        env:
+          RS_UPDATE_TO_VERSION: ${{ needs.windows-build.outputs.next }}
+      - name: Strefa i kultura jak u użytkownika
+        shell: pwsh
+        run: |
+          tzutil /s "Central European Standard Time"
+          Set-Culture pl-PL
+      # A limit per step: a hung installer ends in minutes, and the step after it still runs.
+      - name: Instalacja, tożsamości i odinstalowanie
+        id: instalacja
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: npx playwright test -c playwright.windows.config.ts tests/update/install.spec.ts
+        env:
+          RS_REPORT: instalacja
+      - name: Aktualizacja do następnej wersji
+        id: aktualizacja
+        if: ${{ !cancelled() }}
+        timeout-minutes: 40
+        run: npx playwright test -c playwright.windows.config.ts tests/update/update.spec.ts
+        env:
+          RS_REPORT: aktualizacja
+          RS_UPDATE_TO_VERSION: ${{ needs.windows-build.outputs.next }}
+      - name: Wyniki na gałąź ci-wyniki
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: ./.github/actions/wyniki
+        with:
+          nazwa: ci/instalacja
+          blad: ${{ steps.instalacja.outcome == 'failure' || steps.aktualizacja.outcome == 'failure' }}
+
+  # The result of Linux and Windows under one name, and the release. It runs also after a failed job and in a cancelled
+  # run – skipped, it would pass as green; its verdict fails then (scripts/ci-verdict.mjs). The release follows only a
+  # passing verdict, never in a cancelled run (`success() && !cancelled()`).
+  wynik:
+    name: Wynik i wydanie
+    needs: [same-tree, test, helper, ntfs, e2e, node-gate, windows-build, windows-tests, windows-areas, windows-install]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        if: always()
+      - name: Every job passed (tests skipped only for a tree tested in its pull request)
+        if: always()
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci-verdict.mjs same-tree windows-build
+      - uses: actions/download-artifact@v4
+        if: ${{ success() && !cancelled() && github.event_name == 'push' }}
+        with:
+          name: windows-instalator
+          path: dist
+      # Every new version on main becomes a GitHub release – the app updates itself from it. To release: a higher
+      # "version" in package.json and its section in CHANGELOG.md.
+      - name: Publish v<version> (once per version)
+        if: ${{ success() && !cancelled() && github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          setup=RegulatedSpace-Setup.exe
+          (cd dist && sha256sum "$setup" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # Published = not a draft and with both files. A cut `gh release create` leaves a draft (deleted and made again)
+          # or, rarely, a release short of a file – then both again, from one build, so the sum matches the installer
+          # beside it; only by the run of the release's own commit.
+          if info=$(gh release view "$tag" --json isDraft,targetCommitish,assets -q '.isDraft, .targetCommitish, .assets[].name' 2>/dev/null); then
+            missing=$(for f in "$setup" SHA256SUMS.txt; do grep -qxF "$f" <<< "$info" || echo "$f"; done)
+            commit=$(sed -n 2p <<< "$info")
+            if [ "$(sed -n 1p <<< "$info")" = true ]; then
+              echo "$tag is a draft left by a cut run – deleted and made again."
+              gh release delete "$tag" --yes
+            elif [ -z "$missing" ]; then
+              echo "::notice::$tag jest już wydane. Nowe wydanie wymaga wyższego numeru w package.json."
+              exit 0
+            elif [ "$commit" = "$GITHUB_SHA" ]; then
+              echo "$tag lacks" $missing "– both files uploaded again."
+              gh release upload "$tag" "dist/$setup" dist/SHA256SUMS.txt --clobber
+              exit 0
+            else
+              echo "::warning::Wydanie $tag (commit $commit) nie ma:" $missing "– ten bieg zbudował inny commit, nic nie zmieniono. Uruchom ponownie bieg CI commita $commit."
+              exit 0
+            fi
+          fi
+          last=$(gh release view --json tagName -q .tagName 2>/dev/null | sed 's/^v//' || true)
+          node scripts/release-notes.mjs "$version" ${last:+--since "$last"} > notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "RegulatedSpace $version" --notes-file notes.md "dist/$setup" dist/SHA256SUMS.txt
+
+  # A pull request whose every test passed leaves the hash of its tree (of the merge commit GitHub tests): the push of the
+  # same tree to main then skips the tests (`same-tree`). A tree that main reaches another way has no such artifact and is
+  # tested in full. success(): never after a failed, skipped or cancelled job.
+  tested-tree:
+    name: Stan sprawdzony – znacznik dla main
+    needs: [test, helper, ntfs, e2e, node-gate, windows-build, windows-tests, windows-areas, windows-install]
+    if: ${{ success() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Tree of this run
+        id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "$GITHUB_SHA $tree" > tested-tree.txt
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-tree-${{ steps.tree.outputs.tree }}
+          path: tested-tree.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14

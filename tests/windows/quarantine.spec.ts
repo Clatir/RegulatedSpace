@@ -433,21 +433,37 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
 })
 
 test('straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury', async () => {
-  for (const d of ['Windows\\Temp', 'Program Files', 'Users\\Obcy', 'ProgramData\\x', '$Recycle.Bin\\x', 'Boot', 'Programy\\Edytor\\dane', 'Programy\\Edytor\\cache\\1', 'Uslugi\\Serwer', 'Dziala\\Program', 'Kod\\Projekt\\.git', 'Kod\\Projekt\\src', 'Praca\\Ważne', 'Dropbox\\x', 'Synchro\\.stfolder', 'Riot Vanguard'])
+  for (const d of ['Windows\\Temp', 'Program Files', 'Users\\Obcy', 'ProgramData\\x', '$Recycle.Bin\\x', 'Boot', 'Programy\\Edytor\\dane', 'Programy\\Edytor\\cache\\1', 'Uslugi\\Serwer', 'Dziala\\Program', 'Kod\\Projekt\\.git', 'Kod\\Projekt\\src', 'Praca\\Ważne', 'Dropbox\\x', 'Synchro\\.stfolder', 'Riot Vanguard', 'inetpub\\logs', 'Goly\\projekt.git\\objects', 'Goly\\projekt.git\\refs', 'Google\\My Drive\\x', 'Gry\\Epic\\Zamek\\dane', 'Gry\\Gog\\Wieza', 'Steam\\steamapps', 'Biblioteka\\steamapps\\common\\Most', 'Programy z nazwą\\Kalkulator'])
     mkdirSync(DRIVE + d, { recursive: true })
   file('T:\\Uslugi\\Serwer\\serwer.exe')
   file('T:\\bootmgr')
+  file('T:\\Goly\\projekt.git\\HEAD', 'ref: refs/heads/main')
+  file('T:\\Steam\\steamapps\\libraryfolders.vdf', '"libraryfolders" { "0" { "path" "T:\\\\Steam" } "1" { "path" "T:\\\\Biblioteka" } }')
+  file('T:\\Biblioteka\\steamapps\\appmanifest_1.acf', '"AppState" { "appid" "1" "name" "Most testowy" "installdir" "Most" }')
+  const epic = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests'
+  const epicThere = existsSync('C:\\ProgramData\\Epic')
+  mkdirSync(epic, { recursive: true })
+  file(`${epic}\\rs-test.item`, JSON.stringify({ DisplayName: 'Zamek testowy', AppName: 'rs', InstallLocation: 'T:/Gry/Epic/Zamek' }))
   copyFileSync(process.execPath, 'T:\\Dziala\\Program\\node.exe')
   const program: ChildProcess = spawn('T:\\Dziala\\Program\\node.exe', ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', cwd: 'C:\\' })
   ps(`
     New-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' -Force | New-ItemProperty -Name DisplayName -Value 'Edytor testowy' | Out-Null
-    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' InstallLocation 'T:\\Programy\\Edytor\\'`)
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' InstallLocation 'T:\\Programy\\Edytor\\'
+    $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder('T:\\Programy z nazwą\\Kalkulator').ShortPath
+    if ($short -notlike '*~*') { throw "brak krótkiej nazwy: $short" }
+    New-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test-2' -Force | New-ItemProperty -Name DisplayName -Value 'Kalkulator testowy' | Out-Null
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test-2' UninstallString "$short\\usun.exe /S"
+    New-Item 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\rs-test' -Force | New-ItemProperty -Name path -Value 'T:\\Gry\\Gog\\Wieza' | Out-Null
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\rs-test' gameName 'Wieża testowa'
+    New-Item 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam' -Force | New-ItemProperty -Name InstallPath -Value 'T:\\Steam' | Out-Null`)
   expect(run('sc.exe', ['create', 'rs-test-usluga', 'binPath=', 'T:\\Uslugi\\Serwer\\serwer.exe -x', 'start=', 'demand']).code).toBe(0)
   try {
     const refused: [string, RegExp][] = [
       ['T:\\Windows', /Windows/], ['T:\\Windows\\Temp', /Windows/], ['T:\\Program Files', /w całości/], ['T:\\Users', /w całości/], ['T:\\ProgramData', /w całości/], ['T:\\$Recycle.Bin\\x', /systemu/], ['T:\\Boot', /rozruchu/], ['T:\\bootmgr', /rozruchu/], ['T:\\System Volume Information', /rozruchu/],
       ['T:\\Programy', /Edytor testowy/], ['T:\\Programy\\Edytor', /Edytor testowy/], ['T:\\Programy\\Edytor\\dane', /Edytor testowy/], ['T:\\Uslugi', /rs-test-usluga/], ['T:\\Uslugi\\Serwer', /rs-test-usluga/], ['T:\\Uslugi\\Serwer\\serwer.exe', /rs-test-usluga/],
-      ['T:\\Dziala', /node\.exe/], ['T:\\Dziala\\Program', /node\.exe/], ['T:\\Kod', /repozytorium/], ['T:\\Kod\\Projekt', /repozytorium/], ['T:\\Kod\\Projekt\\src', /repozytorium/], ['T:\\Dropbox', /chmur/], ['T:\\Dropbox\\x', /chmur/], ['T:\\Synchro', /synchronizowany/], ['T:\\Riot Vanguard', /Vanguard/]
+      ['T:\\Dziala', /node\.exe/], ['T:\\Dziala\\Program', /node\.exe/], ['T:\\Kod', /repozytorium/], ['T:\\Kod\\Projekt', /repozytorium/], ['T:\\Kod\\Projekt\\src', /repozytorium/], ['T:\\Dropbox', /chmur/], ['T:\\Dropbox\\x', /chmur/], ['T:\\Synchro', /synchronizowany/], ['T:\\Riot Vanguard', /Vanguard/],
+      ['T:\\inetpub', /w całości/], ['T:\\Goly', /repozytorium/], ['T:\\Goly\\projekt.git', /repozytorium/], ['T:\\Goly\\projekt.git\\objects', /repozytorium/], ['T:\\Google', /synchronizowany/], ['T:\\Google\\My Drive\\x', /synchronizowany/],
+      ['T:\\Gry\\Epic', /Zamek testowy/], ['T:\\Gry\\Epic\\Zamek\\dane', /Zamek testowy/], ['T:\\Gry\\Gog\\Wieza', /Wieża testowa/], ['T:\\Biblioteka', /Most testowy/], ['T:\\Biblioteka\\steamapps\\common\\Most', /Most testowy/], ['T:\\Programy z nazwą\\Kalkulator', /Kalkulator testowy/]
     ]
     for (const [path, why] of refused) {
       const r = await attempt(path)
@@ -464,9 +480,10 @@ test('straż miejsc: system, programy, usługi, działające, repozytoria, „ni
   } finally {
     program.kill()
     run('sc.exe', ['delete', 'rs-test-usluga'])
-    ps(`Remove-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' -Recurse`)
+    ps(`Remove-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test-2', 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\rs-test', 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam' -Recurse`)
+    rmSync(epicThere ? `${epic}\\rs-test.item` : 'C:\\ProgramData\\Epic', { recursive: true, force: true })
     await sleep(500)
-    for (const d of ['Windows', 'Program Files', 'Users', 'ProgramData', '$Recycle.Bin\\x', 'Boot', 'bootmgr', 'Programy', 'Uslugi', 'Dziala', 'Kod', 'Dropbox', 'Synchro', 'Riot Vanguard']) rmSync(DRIVE + d, { recursive: true, force: true })
+    for (const d of ['Windows', 'Program Files', 'Users', 'ProgramData', '$Recycle.Bin\\x', 'Boot', 'bootmgr', 'Programy', 'Uslugi', 'Dziala', 'Kod', 'Dropbox', 'Synchro', 'Riot Vanguard', 'inetpub', 'Goly', 'Google', 'Gry', 'Steam', 'Biblioteka', 'Programy z nazwą']) rmSync(DRIVE + d, { recursive: true, force: true })
   }
 })
 
@@ -746,6 +763,159 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
 })
 
 // ------------------------------------------------------------------ foreign things in the quarantine
+
+// ------------------------------------------------------------------ who else may change what lies there
+
+const uninstall = (): number | null => run(exe('helper-test', 'rs-setup'), ['remove']).code
+const strange = (): string[] => readdirSync(DRIVE).filter((n) => n.startsWith('$RegulatedSpace.Quarantine Test.obcy-'))
+
+test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, nie wstawia pliku tam, gdzie właściciel nie może', async () => {
+  const dir = fresh('Kontynuuj')
+  const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+  const [a, b, c] = results.map((r) => r.id!)
+  const rights = sddl(HOLD), entry = sddl(`${HOLD}\\${a}`)
+  // „Kontynuuj” in Explorer: the account gets rights and Windows stays the owner.
+  const open = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+  open(HOLD)
+  for (const id of [a, b]) open(`${HOLD}\\${id}`)
+  expect(psAs(owner, `Say ([IO.File]::ReadAllText('${itemOf(b!)}'))`)).toBe('b')
+  expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  expect(sddl(HOLD)).toBe(rights)
+  for (const id of [a, b]) expect(sddl(`${HOLD}\\${id}`)).toBe(entry)
+  expect(sddl(`${HOLD}\\${b}\\meta.json`)).not.toContain(owner.sid)
+  expect(psAs(owner, `Say ([IO.File]::ReadAllText('${HOLD}\\${b}\\meta.json'))`)).toMatch(/BŁĄD UnauthorizedAccess/)
+  await back(a!)
+  expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+
+  // While it was open, a program of the account wrote another way back into it, with the very rights that place has.
+  const target = fresh('Cudze programy')
+  ps(`icacls '${target}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null`)
+  const meta = `${HOLD}\\${b}\\meta.json`
+  const probe = file(`${target}\\wzor.txt`, 'x')
+  const [sample] = await put(probe)
+  const theirs = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
+  await back(sample!.id!)
+  open(`${HOLD}\\${b}`)
+  const forged = { ...(JSON.parse(readFileSync(meta, 'utf8')) as object), path: '\\Cudze programy\\b.txt', parents: theirs.parents }
+  writeFileSync(`${dir}\\podmiana.json`, JSON.stringify(forged))
+  expect(psAs(owner, `[IO.File]::WriteAllBytes('${meta}', [IO.File]::ReadAllBytes('${dir}\\podmiana.json')); Say 'zapisane'`)).toBe('zapisane')
+  expect((await page()).total).toBe(2)
+  const [no] = await restore(b!)
+  expect(no).toMatchObject({ code: 'odmowa' })
+  expect(no!.error).toContain(itemOf(b!))
+  expect(readdirSync(target)).toEqual(['wzor.txt'])
+  // The rights are whole again and the description is still not believed.
+  expect(sddl(`${HOLD}\\${b}`)).toBe(entry)
+  expect((await restore(b!))[0]).toMatchObject({ code: 'odmowa' })
+  // Where the account itself may write, it comes back; a folder that is gone gets the rights of the one above.
+  ps(`icacls '${target}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  await back(b!)
+  expect(readFileSync(`${target}\\b.txt`, 'utf8')).toBe('b')
+  open(`${HOLD}\\${c}`)
+  rmSync(dir, { recursive: true })
+  ps(`icacls 'T:\\' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  try {
+    await back(c!)
+    expect(readFileSync(`${dir}\\c.txt`, 'utf8')).toBe('c')
+    expect(sddl(dir)).toMatch(new RegExp(`^O:${owner.sid}`))
+    expect(sddl(dir)).not.toMatch(/D:P/)
+  } finally {
+    ps(`icacls 'T:\\' /remove '*${owner.sid}' | Out-Null`)
+  }
+})
+
+test('kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje', async () => {
+  const dir = fresh('Przejeta')
+  const [r] = await put(file(`${dir}\\umowa.docx`, 'umowa'))
+  const id = r!.id!
+  const other = file(`${dir}\\inny.txt`, 'inny')
+  const [items] = [(await measure(other)).map(wish)]
+  const take = (sid: string, path = HOLD): void => void ps(`icacls '${path}' /setowner '*${sid}' /T /C | Out-Null`)
+  const told = async (where: string): Promise<void> => {
+    const p = await page()
+    expect(p.total).toBe(0)
+    const about = p.gaps.filter((g) => g.includes(id))
+    expect(about).toHaveLength(1)
+    expect(about[0]).toContain(`${where}\\${id}\\item`)
+    expect(about[0]).toContain(`${dir}\\umowa.docx`)
+  }
+  take(owner.sid)
+  await told(HOLD)
+  const [no] = await putAs(items)
+  expect(no).toMatchObject({ code: 'odmowa' })
+  expect(no!.error).toContain(HOLD)
+  expect(strange()).toEqual([])
+  expect(held()).toEqual([id])
+  expect(readFileSync(other, 'utf8')).toBe('inny')
+  expect(uninstall()).toBe(19)
+  // Only the entry and what is in it.
+  ps(`icacls '${HOLD}' /setowner '*S-1-5-18' | Out-Null`)
+  await told(HOLD)
+  expect(uninstall()).toBe(19)
+  // Set aside by an older version of the program, with things of the person in it.
+  const old = `${HOLD}.obcy-0123abcd`
+  renameSync(HOLD, old)
+  await told(old)
+  expect(uninstall()).toBe(19)
+  renameSync(old, HOLD)
+  take('S-1-5-18')
+  expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  await back(id)
+})
+
+test('rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywrócić i usunąć ich stąd nie można', async () => {
+  const dir = fresh('Profil obcego')
+  const mine = fresh('Moje')
+  const [theirs, own] = await put(file(`${dir}\\list.txt`, 'list'), file(`${mine}\\list.txt`, 'mój'))
+  const key = `HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\S-1-5-21-1-2-3-7777`
+  ps(`New-Item '${key}' -Force | New-ItemProperty -Name ProfileImagePath -Value '${dir}' -PropertyType ExpandString | Out-Null`)
+  try {
+    const p = await page()
+    expect(p.items.map((i) => i.id)).toEqual([own!.id])
+    expect(p.total).toBe(1)
+    expect(p.gaps).toHaveLength(1)
+    expect(p.gaps[0]).toMatch(/^1 rzecz innego konta Windowsa/)
+    expect(JSON.stringify(p)).not.toContain('Profil obcego')
+    for (const cmd of ['q.ticket', 'q.restore']) {
+      const r = await pipe.ask(cmd, { ids: [theirs!.id] })
+      expect(cmd === 'q.ticket' ? r : (r.results as RestoreResult[])[0], cmd).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/innego konta/) })
+    }
+    await back(own!.id!)
+    expect(uninstall()).toBe(19)
+  } finally {
+    ps(`Remove-Item '${key}' -Recurse`)
+  }
+  await back(theirs!.id!)
+})
+
+test('dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później', async () => {
+  const dir = fresh('Pelny')
+  await back((await put(file(`${dir}\\zerowy.txt`, '0')))[0]!.id!)
+  const book = `${TEST.data}\\journal\\operations.jsonl`
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${book}', 'Open', 'ReadWrite', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go) => hold.stdout!.once('data', go))
+  let ids: string[] = []
+  try {
+    const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+    ids = results.map((r) => r.id!)
+    expect(await page()).toMatchObject({ total: 3, gaps: [] })
+    await back(ids[0]!)
+    expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+    expect(purge(await ticket(ids[1]!))).toBe(0)
+    expect((await list()).map((i) => i.id)).toEqual([ids[2]])
+    await stopService(TEST)
+    await ready()
+    expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  } finally {
+    hold.kill()
+    await new Promise((go) => hold.once('exit', go))
+  }
+  await list()
+  const said = (await journal()).filter((e) => e.path?.startsWith(dir)).map((e) => `${e.what} ${e.path!.slice(dir.length + 1)}`)
+  for (const line of ['przywrocenie a.txt', 'usuniecie b.txt', 'przeniesienie c.txt']) expect(said.filter((s) => s === line), line).toHaveLength(1)
+  await back(ids[2]!)
+  expect(existsSync(HOLD)).toBe(false)
+})
 
 // ------------------------------------------------------------------ what the client itself may not move
 
@@ -1191,7 +1361,7 @@ test('czego nie da się odczytać, o tym lista mówi, a zmienione uprawnienia fo
   const dir = fresh('Braki')
   const [whole, noText, opened] = await put(file(`${dir}\\cały`, 'cały'), file(`${dir}\\bez opisu`, 'bez opisu'), file(`${dir}\\otwarty`, 'otwarty'))
   expect((await page()).gaps).toEqual([])
-  // As Explorer does it for somebody who wants to look into the folder.
+  // Taken over by somebody: rights alone come back, but not what has another owner.
   const change = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; icacls '${path}' /setowner '*${owner.sid}' | Out-Null`)
   const rights = sddl(HOLD)
   change(HOLD)
@@ -1534,6 +1704,21 @@ test('zwykła wersja robi to samo na całym dysku T:, a jej odinstalowania pilnu
     const no = (await agent.service('q.put', { items: system.map((path) => ({ path, record: 5, seq: 9999, bytes: 0, files: 0 })), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
     expect(no.results.map((r) => r.code)).toEqual(system.map(() => 'odmowa'))
     expect(setup('remove')).toBe(19)
+    // A copy of the whole disk, as after moving to a bigger one: the same things twice.
+    const copy = 'C:\\$RegulatedSpace.Quarantine'
+    expect(existsSync(copy)).toBe(false)
+    try {
+      const r = run('robocopy.exe', [plain, copy, '/E', '/COPYALL', '/DCOPY:DAT', '/B', '/R:0'])
+      expect(r.code, r.out).toBeLessThan(8)
+      const twice = (await agent.service('q.list')) as unknown as Page
+      expect(twice.total).toBe(2)
+      expect(twice.items.map((i) => i.path[0])).toEqual(['C', 'C'])
+      expect(twice.gaps).toEqual(['Dysk T: ma kopię kwarantanny z dysku C:. Odłącz jeden z nich.'])
+      expect((await agent.service('q.restore', { ids: [alone] })).results).toMatchObject([{ id: alone, code: 'odmowa', error: expect.stringMatching(/C:.*T:/) }])
+      expect(await agent.service('q.ticket', { ids: [alone] })).toMatchObject({ ok: false, code: 'odmowa' })
+    } finally {
+      rmSync(copy, { recursive: true, force: true })
+    }
     expect((await agent.service('q.restore', { ids: [folder, alone] })).results).toEqual([{ id: folder, path: paths[0] }, { id: alone, path: paths[1] }])
     expect(snap(dir).slice(1)).toEqual(before.slice(1))
     const again = (await agent.service('q.put', { items: items.slice(0, 1).map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }

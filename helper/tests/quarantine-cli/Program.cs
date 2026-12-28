@@ -44,6 +44,13 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("count", QuarantineMeta.ReadContent(b).Count).Set("same", QuarantineMeta.ReadContent(b).SetEquals(numbers));
                     break;
                 case "exit": Exit(a); break;
+                case "bare": a.Set("bare", QuarantineRules.Bare(Texts(q, "names"))); break;
+                case "place": a.Set("place", QuarantineTexts.Place(Json.Str(q, "raw"), Facts(null))); break;
+                case "vdf":
+                    List<object> values = new List<object>();
+                    foreach (string v in QuarantineTexts.Values(Json.Str(q, "text"), Json.Str(q, "key"))) values.Add(v);
+                    a.Set("values", values);
+                    break;
                 case "allow":
                     string allow = QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"));
                     a.Set("text", allow).Set("valid", QuarantineWords.Valid(allow));

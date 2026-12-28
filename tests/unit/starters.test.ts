@@ -1,7 +1,7 @@
 /** „Co uruchamia program” (docs/kontrakty.md 5): the same file is certain, another file of the same program only a hint. */
 import { describe, expect, it } from 'vitest'
 import type { ServiceEntry, StartupEntry, TaskEntry } from '../../src/shared/slow'
-import { fileNamed, startersOf, type StarterLists } from '../../src/shared/starters'
+import { hasFileName, startersOf, type StarterLists } from '../../src/shared/starters'
 
 const GAME = 'C:\\Program Files\\Gra\\gra.exe'
 const entry = { publisher: null, protected: null, changeId: null }
@@ -67,12 +67,17 @@ describe('startersOf', () => {
   })
 })
 
-describe('fileNamed', () => {
-  it('finds the one file of that name', () => {
-    expect(fileNamed('GRA.exe', [null, GAME, GAME.toLowerCase(), 'C:\\Inny\\inny.exe'])).toBe(GAME)
-  })
-  it('two files of one name are not told apart, and none is made up', () => {
-    expect(fileNamed('gra.exe', [GAME, 'D:\\Stare\\gra.exe'])).toBeNull()
-    expect(fileNamed('gra.exe', ['C:\\Program Files\\Gra\\megagra.exe'])).toBeNull()
-  })
+it('interpreters and launchers of any version run whatever they are told to; an ordinary program does not', () => {
+  const how = (file: string) => told(file, { startup: [startup('Cudze', file)] })[0]![2]
+  for (const file of ['dotnet\\dotnet.exe', 'AutoHotkey\\v2\\AutoHotkey64.exe', 'AutoHotkey\\AutoHotkeyU64.exe', 'Python312\\python.exe', 'Python312\\python3.12.exe', 'Python312\\pythonw3.exe', 'WSL\\wsl.exe', 'nodejs\\node.exe']) expect([file, how(`C:\\Program Files\\${file}`)]).toEqual([file, 'wspolny'])
+  for (const file of ['Python Editor\\python-editor.exe', 'Gra\\gra.exe']) expect([file, how(`C:\\Program Files\\${file}`)]).toEqual([file, 'plik'])
+})
+
+it('hasFileName: the file counts, not what the program calls itself; without a file only the name is left', () => {
+  const row = (name: string, program: string | null) => ({ name, program })
+  expect(hasFileName(row('Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'), 'chrome')).toBe(true)
+  expect(hasFileName(row('Gra', GAME), 'GRA.exe')).toBe(true)
+  expect(hasFileName(row('chrome', 'C:\\Inny\\inny.exe'), 'chrome')).toBe(false)
+  expect(hasFileName(row('System', null), 'System')).toBe(true)
+  expect(hasFileName(row('megagra', null), 'gra')).toBe(false)
 })

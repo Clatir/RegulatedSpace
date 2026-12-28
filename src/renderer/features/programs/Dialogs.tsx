@@ -50,7 +50,11 @@ export function UninstallDialog({ program, onClose }: { program: ProgramRow; onC
           : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże foldery, które po nim zostały.'}
       </p>
       {program.builtIn && <p className="leading-snug">{BUILT_IN_WORDS}</p>}
-      {program.essential && <p className="leading-snug text-warn">{ESSENTIAL_WORDS[program.essential]}</p>}
+      {(program.protected || program.essential) && (
+        <p className="leading-snug text-warn" data-testid="uninstall-warning">
+          {program.protected?.warning ?? ESSENTIAL_WORDS[program.essential!]}
+        </p>
+      )}
       <p className="num text-muted">Rozmiar na dysku: {formatSize(program.bytes)}</p>
     </Dialog>
   )

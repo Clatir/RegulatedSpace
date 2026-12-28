@@ -20,6 +20,7 @@
 //   RS_FAKE_CONSENT=deny      the consent window is refused
 //   RS_FAKE_CONSENT=part      the removal starts and stops half-way: some of it is gone, the rest lies in the quarantine
 import { randomBytes } from 'node:crypto'
+import { WARNINGS } from './slow-data.mjs'
 
 const DAY = 24 * 60 * 60_000
 const GB = 1024 ** 3
@@ -40,6 +41,7 @@ const program = (id, name, o = {}) => ({
   claimedBytes: null,
   canUninstall: true,
   essential: null,
+  protected: null,
   ...o
 })
 
@@ -76,7 +78,8 @@ const slowComputer = () => ({
     program('win:Gwiazdozbior', 'Gwiazdozbiór – klient gier', { publisher: 'Zmyślone Gry sp. z o.o.', folder: 'C:\\Program Files (x86)\\Gwiazdozbiór' }),
     program('win:ZmyslonaKopia', 'Zmyślona Kopia', { publisher: 'Zmyślona Kopia', folder: 'C:\\Program Files\\Zmyślona Kopia', quiet: true }),
     program('win:Drukarka', 'Drukarka domowa', { publisher: 'Drukarka domowa SA', folder: 'C:\\Program Files\\Drukarka domowa', essential: 'sterownik' }),
-    program('win:Czytnik', 'Czytnik kanałów', { publisher: 'Zmyślona Firma', folder: 'C:\\Program Files (x86)\\Czytnik kanałów', canUninstall: false })
+    program('win:Czytnik', 'Czytnik kanałów', { publisher: 'Zmyślona Firma', folder: 'C:\\Program Files (x86)\\Czytnik kanałów', canUninstall: false }),
+    program('win:Argus', 'Argus Monitor', { publisher: 'Argotronic UG', folder: 'C:\\Program Files (x86)\\ArgusMonitor', essential: 'w-tle', protected: { id: 'argus', warning: WARNINGS.argus } })
   ],
   traces: { user: [], system: [] },
   coverage: []

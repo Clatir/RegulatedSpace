@@ -160,16 +160,16 @@ describe('atrapa agenta', () => {
       const { pid, born } = first.find((r) => r.name === name)!
       return { pid, born }
     }
-    expect(await a.ask('process.close', { ...one('gwiazdozbior.exe'), born: '1', ack: false })).toMatchObject({ ok: false, code: 'brak' })
-    expect(await a.ask('process.close', { ...one('gwiazdozbior.exe'), ack: false })).toMatchObject({ ok: true, closed: true })
-    expect(await a.ask('process.close', { ...one('ArgusMonitor.exe'), ack: false })).toMatchObject({ ok: false, code: 'ostrzezenie' })
-    expect(await a.ask('process.kill', one('OneDrive.exe'))).toMatchObject({ ok: false, code: 'odmowa' })
-    expect(await a.ask('process.close', { ...one('kopia.exe'), ack: false })).toMatchObject({ ok: false, code: 'brak' })
-    expect(await a.ask('process.kill', one('czat.exe'))).toMatchObject({ ok: false, code: 'uprawnienia' })
-    const { ticketId, summary } = await a.svc('process.ticket', one('czat.exe'))
+    expect(await a.ask('process.close', { ...one('Gwiazdozbiór'), born: '1', ack: false })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.ask('process.close', { ...one('Gwiazdozbiór'), ack: false })).toMatchObject({ ok: true, closed: true })
+    expect(await a.ask('process.close', { ...one('Argus Monitor'), ack: false })).toMatchObject({ ok: false, code: 'ostrzezenie' })
+    expect(await a.ask('process.kill', one('Microsoft OneDrive'))).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await a.ask('process.close', { ...one('Zmyślona Kopia'), ack: false })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.ask('process.kill', one('Czat głosowy'))).toMatchObject({ ok: false, code: 'uprawnienia' })
+    const { ticketId, summary } = await a.svc('process.ticket', one('Czat głosowy'))
     expect(await a.ask('admin.run', { ticketId, summary })).toMatchObject({ ok: true })
-    expect((await rows()).map((r) => r.name)).not.toEqual(expect.arrayContaining(['czat.exe']))
-    expect((await rows()).map((r) => r.name)).toContain('kopia.exe')
+    expect((await rows()).map((r) => r.name)).not.toEqual(expect.arrayContaining(['Czat głosowy']))
+    expect((await rows()).map((r) => r.name)).toContain('Zmyślona Kopia')
   })
 
   it('dodatek Eksploratora wyłącza się i wraca', async () => {

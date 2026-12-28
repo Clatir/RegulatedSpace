@@ -15,6 +15,8 @@ namespace RegulatedSpace
         public string Id, Name, Publisher, Version, Source = "windows", Folder, Essential;
         /// <summary>The program's own command for removing it; for the Store the full name of the package.</summary>
         public string Uninstall;
+        /// <summary>Its warning (D22) is said before the uninstaller starts; null = an ordinary program.</summary>
+        public Guarded Guard;
         public long InstalledAt = -1, ClaimedBytes = -1, LastPlayed = -1;
         public List<string> Executables = new List<string>();
 
@@ -22,7 +24,8 @@ namespace RegulatedSpace
         {
             return new JObj().Set("id", Id).Set("name", Name).Set("publisher", Publisher).Set("version", Version).Set("source", Source)
                 .Set("installedAt", InstalledAt < 0 ? null : (object)InstalledAt).Set("folder", Folder).Set("executables", Executables)
-                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("quiet", Uninstall != null && Uninstaller.Quiet(this)).Set("essential", Essential);
+                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("quiet", Uninstall != null && Uninstaller.Quiet(this)).Set("essential", Essential)
+                .Set("protected", Guard == null ? null : Guard.ToJson());
         }
     }
 
@@ -66,17 +69,22 @@ namespace RegulatedSpace
             foreach (Installed p in all)
             {
                 if (p.Folder != null) Fold(p);
+                p.Guard = GuardOf(p);
                 if (p.Essential == null) p.Essential = Kind(p, background);
             }
             return all;
         }
 
+        static Guarded GuardOf(Installed p)
+        {
+            string any = p.Executables.Count > 0 ? p.Executables[0] : p.Folder == null ? null : p.Folder + "\\";
+            return Guarded.Find(null, any, p.Folder == null ? null : p.Folder + "\\", p.Publisher);
+        }
+
         /// <summary>What works without being opened is never „unused”, whatever its traces say (D31).</summary>
         static string Kind(Installed p, Dictionary<string, bool> background)
         {
-            string any = p.Executables.Count > 0 ? p.Executables[0] : p.Folder == null ? null : p.Folder + "\\";
-            Guarded g = Guarded.Find(null, any, p.Folder == null ? null : p.Folder + "\\", p.Publisher);
-            if (g != null) return g.Id == Guarded.Security || g.Id == "vanguard" ? "zabezpieczenia" : "w-tle";
+            if (p.Guard != null) return p.Guard.Id == Guarded.Security || p.Guard.Id == "vanguard" ? "zabezpieczenia" : "w-tle";
             if (Driver.IsMatch(p.Name)) return "sterownik";
             if (Part.IsMatch(p.Name)) return "skladnik";
             if (p.Folder != null)

@@ -5,10 +5,10 @@
 import { create } from 'zustand'
 import { STOPPED, type BinProgress, type BinTotals } from '@shared/bin'
 import { counted, formatSize } from '@shared/format'
-import type { PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
+import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
-import { toast, toastError, toastUndo } from '../../store/toasts'
+import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
 export interface BinState {
   items: QuarantineItem[] | null
@@ -17,8 +17,8 @@ export interface BinState {
   gaps: string[]
   /** What is being moved, put back or removed now, wherever it was asked for. */
   progress: BinProgress | null
-  /** What did not come back, until it is read. */
-  stayed: RestoreResult[]
+  /** What did not come back, until it is read; `gone` = it was not in the quarantine any more. */
+  stayed: { path: string; error: string; gone: boolean }[]
   /** Grows with every change of the content, so that the journal is read again. */
   changes: number
   tab: 'content' | 'journal'
@@ -63,15 +63,44 @@ export function loadBin(): void {
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 
-let restoring = false
+/** Resolves when nothing is being moved, put back or removed, and not at once: the end may not have been told yet. */
+const quiet = (): Promise<void> =>
+  new Promise<void>((done) => setTimeout(done, 300)).then(() => new Promise((done) => {
+    if (!useBin.getState().progress) return done()
+    const off = useBin.subscribe((s) => {
+      if (s.progress) return
+      off()
+      done()
+    })
+  }))
+
+let turn: Promise<void> = Promise.resolve()
+let restoring = 0
+/** From a button of the page: a second click of the same hand is no second wish. */
 export async function restore(ids: string[]): Promise<void> {
-  // A second click of the same hand.
-  if (restoring) return
-  restoring = true
-  const before = new Map((useBin.getState().items ?? []).map((i) => [i.id, i.path]))
+  if (restoring === 0) await restoreInTurn(ids)
+}
+/** „Cofnij” of a message is gone once pressed, so it waits for its turn and is never dropped. */
+export function restoreInTurn(ids: string[], paths: ReadonlyMap<string, string> = new Map()): Promise<void> {
+  restoring++
+  turn = turn.then(() => bringBack(ids, paths)).finally(() => void restoring--)
+  return turn
+}
+
+async function bringBack(ids: string[], paths: ReadonlyMap<string, string>): Promise<void> {
+  listenToBin()
+  const before = new Map([...paths, ...(useBin.getState().items ?? []).map((i) => [i.id, i.path] as const)])
   try {
-    const r = await window.rs.bin.restore(ids)
-    if (!r.ok) return void toastError(r.error)
+    let r = await window.rs.bin.restore(ids)
+    // Something else is at work there: it is waited for, not told about.
+    for (let again = 0; !r.ok && r.code === 'zajete' && again < 20; again++) {
+      await quiet()
+      r = await window.rs.bin.restore(ids)
+    }
+    if (!r.ok) {
+      const error = r.error
+      return void toast(error, { kind: 'error', ...(paths.size && { action: { label: UNDO_LABEL, run: () => restoreInTurn(ids, paths) } }) })
+    }
     const back = r.value.filter((x) => !x.error)
     if (back.length) {
       // A taken name: the thing is beside the old place, and the message has to say where.
@@ -81,13 +110,11 @@ export async function restore(ids: string[]): Promise<void> {
     const waiting = r.value.filter((x) => x.code === STOPPED).length
     if (waiting) toast(`Przerwano. W kwarantannie zostało: ${positions(waiting)}.`)
     // One list for all that stayed: a hundred messages one over another cannot be read.
-    const stayed = r.value.filter((x) => x.error && x.code !== STOPPED).map((x) => ({ ...x, path: before.get(x.id) ?? x.path }))
-    if (stayed.length === 1) toastError(`Nie przywrócono ${stayed[0]!.path ?? 'pozycji'}. ${stayed[0]!.error}`)
+    const stayed = r.value.flatMap((x) => (x.error && x.code !== STOPPED ? [{ path: before.get(x.id) ?? x.path ?? 'Pozycja bez ścieżki', error: x.error, gone: x.code === 'brak' }] : []))
+    if (stayed.length === 1) toastError(`Nie przywrócono ${stayed[0]!.path}. ${stayed[0]!.error}`)
     else if (stayed.length) useBin.setState({ stayed })
   } catch (e) {
     toastError(e)
-  } finally {
-    restoring = false
   }
 }
 
@@ -97,7 +124,9 @@ export function toastMoved(results: readonly PutResult[], sizes: (path: string) 
   if (!moved.length) return
   const bytes = moved.reduce((a, r) => a + sizes(r.path), 0)
   const shared = moved.some((r) => r.shared) ? ' Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.' : ''
-  toastUndo(`Przeniesiono do kwarantanny: ${positions(moved.length)}, ${formatSize(bytes)}. Miejsce wróci dopiero po opróżnieniu kwarantanny.${shared}`, () => restore(moved.map((r) => r.id!)))
+  const what = moved.length === 1 ? `„${moved[0]!.path.slice(moved[0]!.path.lastIndexOf('\\') + 1)}”` : positions(moved.length)
+  const paths = new Map(moved.map((r) => [r.id!, r.path]))
+  toastUndo(`Przeniesiono do kwarantanny: ${what}, ${formatSize(bytes)}. Miejsce wróci dopiero po opróżnieniu kwarantanny.${shared}`, () => restoreInTurn([...paths.keys()], paths))
 }
 
 /** What „Przerwij” left alone is no refusal: it is only counted. */

@@ -56,7 +56,7 @@ describe('lista dysków', () => {
   })
 })
 
-const row = (flags: number, extra: Partial<NodeRow> = {}): NodeRow => ({ id: 1, name: 'x', path: 'C:\\x', dir: (flags & F.DIR) !== 0, alloc: 0, size: 0, files: 1, mtime: 0, atime: 0, flags, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, ...extra })
+const row = (flags: number, extra: Partial<NodeRow> = {}): NodeRow => ({ id: 1, name: 'x', path: 'C:\\x', dir: (flags & F.DIR) !== 0, alloc: 0, size: 0, files: 1, mtime: 0, atime: 0, flags, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false, ...extra })
 
 describe('znaczniki zwykłymi słowami', () => {
   it('nazywa to, co widać na wierszu', () => {

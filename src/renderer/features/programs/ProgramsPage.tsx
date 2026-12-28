@@ -14,7 +14,7 @@ import { go } from '../../store/nav'
 import { copyPath, loadDisk, openTodo } from '../scan/store'
 import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, UninstallDialog } from './Dialogs'
 import { keepProgram, loadPrograms, reloadPrograms, setMonths, usePrograms } from './store'
-import { ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, type ProgramFilter, type ProgramSortKey } from './words'
+import { afterMonths, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, type ProgramFilter, type ProgramSortKey } from './words'
 
 type Asked = { what: 'uninstall' | 'keep'; row: ProgramRow }
 
@@ -45,13 +45,13 @@ function Months() {
         max={24}
         step={1}
         value={months}
-        aria-valuetext={monthsWords(months)}
+        aria-valuetext={`po ${afterMonths(months)}`}
         onChange={(e) => setShown(Number(e.target.value))}
         className="w-[120px] accent-accent"
         data-testid="months"
       />
       <span className="num w-[92px] text-fg" data-testid="months-value">
-        {monthsWords(months)}
+        {afterMonths(months)}
       </span>
     </label>
   )

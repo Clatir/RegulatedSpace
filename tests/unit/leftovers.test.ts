@@ -29,6 +29,23 @@ describe('leftoversOf', () => {
     const same = program({ name: 'Zielona Firma', folder: null })
     expect(paths(same, [program({ id: 'q', name: 'Kalkulator', folder: null })], [at(`${ROAMING}\\Zielona Firma`, ['Kalkulator'])])).toEqual([])
   })
+  it('leaves the folder of a maker who has something else installed, also when it has no row on the list', () => {
+    const f = [at(`${LOCAL}\\Zielona Firma`, ['EdytorPro'])]
+    const other = program({ id: 'q', name: 'Kalkulator', folder: null })
+    expect(paths(program({ folder: null }), [other], f)).toEqual([])
+    expect(leftoversOf(program({ folder: null }), [], f, [{ name: 'Składnik', publisher: 'Zielona Firma', folder: null }])).toEqual([])
+    expect(leftoversOf(program({ folder: null }), [], [at(`${LOCAL}\\Edytor Pro`)], [{ name: 'Edytor Pro', publisher: null, folder: null }])).toEqual([])
+    // „Outlook” of Microsoft is not one program.
+    expect(paths(program({ name: 'Outlook', publisher: 'Microsoft Corporation', folder: null }), [], [at(`${LOCAL}\\Microsoft`, ['Outlook'])])).toEqual([])
+  })
+  it('does not take the folder of the installation by the word of the entry alone', () => {
+    expect(paths(program({ folder: 'D:\\Praca' }), [], [at('D:\\Praca'), at(`${LOCAL}\\Praca`)])).toEqual([])
+    expect(paths(program({ name: 'Edytor Grafiki 4.2', folder: 'D:\\Edytor' }), [], [at('D:\\Edytor')])).toEqual(['D:\\Edytor'])
+  })
+  it('says that a folder with data may hold what is the person’s own', () => {
+    const [, data] = leftoversOf(program({}), [], [at('C:\\Program Files\\EdytorPro'), at(`${ROAMING}\\Edytor Pro`)])
+    expect(data!.why).toBe('Nazywa się tak samo jak program. Mogą tu być Twoje zapisy i ustawienia.')
+  })
   it('leaves what another installed program could be using', () => {
     const f = [at('C:\\Program Files\\EdytorPro'), at(`${LOCAL}\\Edytor Pro`)]
     // The same name: another edition of it is still installed.

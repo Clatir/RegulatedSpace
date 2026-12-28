@@ -28,7 +28,7 @@ function Table() {
   marked = marks
   const props: VirtualTableProps<number> = {
     label: 'Liczby',
-    columns: [{ id: 'n', header: 'N', width: '1fr', cell: (n) => String(n) }],
+    columns: [{ id: 'box', header: '', width: '40px', cell: (n) => h('input', { type: 'checkbox', checked: marks.includes(n), readOnly: true }) }, { id: 'n', header: 'N', width: '1fr', cell: (n) => String(n) }],
     total: 20,
     rowAt: (i) => i,
     selected,
@@ -79,6 +79,18 @@ describe('several rows at once', () => {
     expect(sorted()).toEqual([2, 3, 4, 5])
     click(0, { shiftKey: true })
     expect(sorted()).toEqual([0, 1, 2])
+  })
+
+  it('a click on the box of a row is where a range starts', () => {
+    const box = (i: number, init: MouseEventInit = {}) => act(() => void rows()[i]!.querySelector('input')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init })))
+    click(5)
+    box(5)
+    expect(sorted()).toEqual([5])
+    click(7, { shiftKey: true })
+    expect(sorted()).toEqual([5, 6, 7])
+    box(9)
+    box(11, { shiftKey: true })
+    expect(sorted()).toEqual([9, 10, 11])
   })
 
   it('works from the keyboard', () => {

@@ -155,7 +155,8 @@ export function loadDisk(): void {
   started = true
   useBin.subscribe((now, was) => {
     const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')
-    if (places(now.items) !== places(was.items)) askAgain()
+    // What was removed for good may never have been seen lying there: the change itself is enough.
+    if (now.changes !== was.changes || places(now.items) !== places(was.items)) askAgain()
   })
   let told = false
   window.rs.scan.onProgress((p) => {
@@ -235,8 +236,9 @@ const onView = (scanId: string): boolean => currentScan(get())?.id === scanId
 export const select = (selected: Selection): void => set({ selected })
 export const setView = (view: ViewId): void => set({ view, menu: null, marked: [] })
 
-/** The marks of a table whose rows are places of the scan; `chosen` is the row of the selected one. */
-export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) => NodeRow | undefined, chosen: number) {
+let ranges = 0
+/** The marks of a table whose rows are places of the scan; `chosen` is the row of the selected one, `whole` brings the rows not read yet. */
+export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) => NodeRow | undefined, chosen: number, whole?: (first: number, last: number) => Promise<void>) {
   return {
     any: marked.length > 0,
     has: (i: number): boolean => {
@@ -246,19 +248,31 @@ export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) =>
     toggle: (i: number): void => {
       const row = rowAt(i)
       if (!row) return
+      ranges++
       const first = !marked.length && chosen !== i ? rowAt(chosen) : undefined
       const without = marked.filter((m) => m.id !== row.id)
       set({ marked: without.length < marked.length ? without : [...marked, ...(first ? [first] : []), row] })
     },
     range: (from: number, to: number): void => {
-      const rows: NodeRow[] = []
-      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
-        const row = rowAt(i)
-        if (row) rows.push(row)
+      const mine = ++ranges
+      const [first, last] = [Math.min(from, to), Math.max(from, to)]
+      const take = (): boolean => {
+        const rows: NodeRow[] = []
+        for (let i = first; i <= last; i++) {
+          const row = rowAt(i)
+          if (row) rows.push(row)
+        }
+        set({ marked: rows })
+        return rows.length === last - first + 1
       }
-      set({ marked: rows })
+      // What was jumped over may not be read yet: fewer marks than the person pointed at would remove less, without a word.
+      if (!take() && whole)
+        void whole(first, last + 1).then(() => {
+          if (mine === ranges) take()
+        })
     },
     clear: (): void => {
+      ranges++
       if (get().marked.length) set({ marked: [] })
     }
   }

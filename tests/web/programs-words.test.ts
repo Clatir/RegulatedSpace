@@ -1,7 +1,7 @@
 /** The table of „Programy”: what is shown, in what order, and what is said where a number is missing. */
 import { describe, expect, it } from 'vitest'
 import type { ProgramRow } from '@shared/programs'
-import { filterPrograms, monthsWords, sizeWhy, sortPrograms } from '../../src/renderer/features/programs/words'
+import { afterMonths, filterPrograms, monthsWords, sizeWhy, sortPrograms } from '../../src/renderer/features/programs/words'
 
 const row = (name: string, o: Partial<ProgramRow> = {}): ProgramRow => ({
   id: name,
@@ -61,6 +61,7 @@ describe('the words', () => {
     expect(sizeWhy(row('a', { bytes: 1 }))).toBeNull()
   })
   it('counts months', () => {
+    expect([1, 2, 6].map(afterMonths)).toEqual(['1\u00a0miesiącu', '2\u00a0miesiącach', '6\u00a0miesiącach'])
     expect([1, 2, 5, 22].map(monthsWords)).toEqual(['1\u00a0miesiąc', '2\u00a0miesiące', '5\u00a0miesięcy', '22\u00a0miesiące'])
   })
 })

@@ -75,7 +75,8 @@ export const CH = {
   binStop: 'rs:bin.stop',
   programsList: 'rs:programs.list',
   programsKeep: 'rs:programs.keep',
-  programsUninstall: 'rs:programs.uninstall'
+  programsUninstall: 'rs:programs.uninstall',
+  programsLeftovers: 'rs:programs.leftovers'
 } as const
 
 export type Channel = (typeof CH)[keyof typeof CH]

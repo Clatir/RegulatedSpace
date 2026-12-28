@@ -2,6 +2,14 @@
 import type { Outcome, Page } from './api'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from './quarantine'
 
+/** A place that is no longer where the scans made before `movedAt` saw it. */
+export interface AwayPlace {
+  path: string
+  movedAt: number
+  /** Removed for good; otherwise it lies in the quarantine. */
+  gone: boolean
+}
+
 export interface BinTotals {
   files: number
   bytes: number
@@ -13,9 +21,9 @@ export interface BinContent {
   gaps: string[]
 }
 
-/** What is under way: `done` things of `total`; in the consent nothing can be counted or stopped. */
+/** What is under way: `done` things of `total`; in a consent (`pozwolenie` to move, `zgoda` to remove) nothing can be counted or stopped. */
 export interface BinProgress {
-  what: 'przeniesienie' | 'przywrocenie' | 'zgoda'
+  what: 'przeniesienie' | 'przywrocenie' | 'pozwolenie' | 'zgoda'
   done: number
   total: number
 }

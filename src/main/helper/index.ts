@@ -9,6 +9,9 @@ import { AgentClient } from './client'
 
 /** Starting the service and its first answer. The agent tries three times (ServiceLink.cs); an answer after the window gave up would leave a scan nobody waits for. */
 const SERVICE_MS = 130_000
+/** These count and move whole folders: given up on too early, the window would say „failed” about work that goes on. */
+const LONG_MS = 20 * 60_000
+const LONG = new Set(['q.put', 'q.allow', 'q.restore', 'q.ticket', 'files.measure'])
 /** Windows' consent window waits for a person. */
 const CONSENT_MS = 30 * 60_000
 
@@ -74,7 +77,7 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
     dispose: () => client.stop(),
     link: {
       agent: (cmd, args, ms) => client.request(cmd, args, ms),
-      service: (cmd, args) => client.request('svc', { call: { ...args, cmd } }, SERVICE_MS),
+      service: (cmd, args) => client.request('svc', { call: { ...args, cmd } }, LONG.has(cmd) ? LONG_MS : SERVICE_MS),
       consent: (ticketId, summary, ms = CONSENT_MS) => client.request('admin.run', { ticketId, summary, ...(window() && { hwnd: window() }) }, ms),
       onEvent: (cb) => client.onEvent(cb),
       onGone: (cb) => client.onGone(cb)

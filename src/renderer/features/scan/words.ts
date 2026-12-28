@@ -8,6 +8,7 @@ export function flagWords(row: NodeRow): string[] {
   const f = row.flags
   const out: string[] = []
   if (row.inBin) out.push('w kwarantannie')
+  if (row.gone) out.push('usunięte')
   if (row.keep) out.push('nie ruszać')
   if (f & F.DENIED) out.push('nieodczytany')
   if (f & F.SURROGATE) out.push('dowiązanie')

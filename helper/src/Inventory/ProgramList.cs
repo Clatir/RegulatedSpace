@@ -37,19 +37,31 @@ namespace RegulatedSpace
 
         public static void Fill(JObj r)
         {
-            List<object> entries = new List<object>(), gaps = new List<object>();
-            foreach (Installed p in Read(gaps)) entries.Add(p.ToJson());
-            r.Set("entries", entries).Set("gaps", gaps);
+            List<object> entries = new List<object>(), gaps = new List<object>(), hidden = new List<object>();
+            List<Installed> parts = new List<Installed>();
+            bool blind;
+            foreach (Installed p in Read(gaps, parts, out blind)) entries.Add(p.ToJson());
+            foreach (Installed p in parts) hidden.Add(new JObj().Set("name", p.Name).Set("publisher", p.Publisher).Set("folder", p.Folder));
+            r.Set("entries", entries).Set("gaps", gaps).Set("hidden", hidden).Set("blind", blind);
         }
 
         public static List<Installed> Read(List<object> gaps)
         {
+            bool blind;
+            return Read(gaps, new List<Installed>(), out blind);
+        }
+
+        /// <summary>`hidden`: installed, but Windows' own list has no row for it. `blind`: something installed with its data in shared folders could not be read; apps of the Store keep theirs apart.</summary>
+        static List<Installed> Read(List<object> gaps, List<Installed> hidden, out bool blind)
+        {
             List<Installed> all = new List<Installed>();
-            FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, all);
-            FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, all);
-            FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, all);
+            FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, all, hidden);
+            FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, all, hidden);
+            FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, all, hidden);
             FromStore(all, gaps);
+            int before = gaps.Count;
             Games.Add(all, gaps);
+            blind = gaps.Count > before;
             Dictionary<string, bool> background = Background();
             foreach (Installed p in all)
             {
@@ -103,7 +115,7 @@ namespace RegulatedSpace
             return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         }
 
-        static void FromUninstall(string id, RegistryHive hive, RegistryView view, List<Installed> all)
+        static void FromUninstall(string id, RegistryHive hive, RegistryView view, List<Installed> all, List<Installed> parts)
         {
             using (RegistryKey root = RegistryKey.OpenBaseKey(hive, view))
             using (RegistryKey list = root.OpenSubKey(UninstallKey))
@@ -117,7 +129,16 @@ namespace RegulatedSpace
                         string name = Text(k, "DisplayName");
                         object hidden = k.GetValue("SystemComponent"), claimed = k.GetValue("EstimatedSize");
                         // The same rules as Windows' own list: parts and updates of other programs have no row.
-                        if (name == null || hidden is int && (int)hidden == 1 || Text(k, "ParentKeyName") != null || Text(k, "ReleaseType") != null) continue;
+                        if (name == null || Text(k, "ParentKeyName") != null || Text(k, "ReleaseType") != null) continue;
+                        if (hidden is int && (int)hidden == 1)
+                        {
+                            Installed part = new Installed();
+                            part.Name = name;
+                            part.Publisher = Text(k, "Publisher");
+                            part.Folder = FolderOf(Text(k, "InstallLocation"));
+                            parts.Add(part);
+                            continue;
+                        }
                         Installed p = new Installed();
                         p.Id = id + ":" + key;
                         p.Name = name;

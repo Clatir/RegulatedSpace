@@ -12,6 +12,7 @@ import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { toastError } from '../../../store/toasts'
 import { LoadError } from '../LoadError'
 import { KindOfRow, Marks, Share, sizeOf } from '../parts'
+import { wholeRange } from '../../../lib/pagedRows'
 import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 import { TreeModel, type TreeRow } from '../treeModel'
 
@@ -219,7 +220,8 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
           const line = lineAt(i)
           return line?.kind === 'node' ? line.row : undefined
         },
-        at
+        at,
+        (first, last) => wholeRange(model, first, Math.min(last, length), (i) => i >= model.length || model.rowAt(i)?.row !== undefined)
       )}
       sort={sort}
       onSort={(key) => useDisk.setState({ sort: { key: key as SortKey, desc: sort.key === key ? !sort.desc : key !== 'name' }, selected: null, scroll: {}, marked: [] })}

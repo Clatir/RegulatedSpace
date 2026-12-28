@@ -27,9 +27,13 @@ export function Dialog({
   useEscapeLayer(true, onClose)
   const box = useRef<HTMLDivElement>(null)
   const heading = useId()
+  const mine = useRef(0)
+  /** The focus fell out and waits on the box for a button that may take it. */
+  const fallen = useRef(false)
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const modal = onModal()
+    mine.current = modal.id
     const first = box.current?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select')
     ;(first ?? box.current)?.focus()
     // Tab of the whole document while this is the newest dialog: with the focus gone to the body it comes back in.
@@ -51,6 +55,15 @@ export function Dialog({
       if (before?.isConnected) before.focus()
     }
   }, [])
+  // The button that had the focus may be gone or off after the answer it asked for: the next Enter must meet something.
+  useEffect(() => {
+    const b = box.current
+    const active = document.activeElement
+    if (!b || topModal() !== mine.current || !(active === null || active === document.body || (active === b && fallen.current))) return
+    const next = b.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
+    fallen.current = !next
+    ;(next ?? b).focus()
+  })
   return (
     <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div

@@ -146,10 +146,10 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { OpenPrograms.List(r, m.ContainsKey("names") ? m["names"] as List<object> : null); });
                     break;
                 case "app.close":
-                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0)); });
+                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
                     break;
                 case "app.kill":
-                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0)); });
+                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
                     break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);

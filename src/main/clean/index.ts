@@ -166,8 +166,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }
     }),
-    close: async (pid, force) => {
-      const r = await d.link.agent(force ? 'app.kill' : 'app.close', { pid })
+    close: async ({ pid, born }, force) => {
+      const r = await d.link.agent(force ? 'app.kill' : 'app.close', { pid, born })
       return r.ok ? { ok: true, value: undefined } : { ok: false, error: r.error ?? 'Nie udało się zamknąć programu.', ...(r.code && { code: r.code }) }
     }
   }

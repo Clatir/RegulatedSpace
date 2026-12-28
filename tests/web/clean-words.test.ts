@@ -38,7 +38,7 @@ describe('kategoria na liście', () => {
     expect(isEmpty(row({ bytes: 0, places: 0, tooNew: 3 }))).toBe(false)
   })
   it('każdy otwarty program jest wymieniony raz, a nieznany stan też znaczy pominięcie', () => {
-    const app = { pid: 1, name: 'chrome', title: null, guarded: false }
+    const app = { pid: 1, born: '1', name: 'chrome', title: null, windows: 0, guarded: false }
     expect(runningWords(row({ running: [app, { ...app, pid: 2 }] }))).toBe('Otwarty jest program: chrome. Dopóki działa, jego pliki zostaną pominięte.')
     expect(runningWords(row({ running: null }))).toContain('zostaną pominięte')
     expect(runningWords(row())).toBeNull()

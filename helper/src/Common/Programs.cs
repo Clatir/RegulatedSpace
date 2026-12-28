@@ -47,16 +47,18 @@ namespace RegulatedSpace
             return Elevated(Places.AdminExe, "run --ticket " + id + " --summary \"" + summary + "\"", window);
         }
 
-        public static int CleanComponents() { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet"); }
+        public static int CleanComponents() { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet", null); }
 
-        /// <summary>Disk Cleanup with a selection saved under this number.</summary>
-        public static int DiskCleanup(int selection) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        /// <summary>Disk Cleanup with a selection saved under this number. `done` says that its work is over: it may stay open after it.</summary>
+        public static int DiskCleanup(int selection, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), done); }
+
+        const int ToolStopped = -1, SecondsAfterWork = 30, MostSeconds = 60 * 60;
 
         /// <summary>
         /// A tool of Windows from its own folder, waited for. It gets an environment of its own: the one inherited here has the
         /// variables of the user's account, and DISM would unpack a program of its own into that account's TEMP and run it.
         /// </summary>
-        static int Tool(string name, string arguments)
+        static int Tool(string name, string arguments, Func<bool> done)
         {
             System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(Places.System32 + "\\" + name, arguments);
             info.UseShellExecute = false;
@@ -76,7 +78,19 @@ namespace RegulatedSpace
             env["ComSpec"] = Places.System32 + "\\cmd.exe";
             using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(info))
             {
-                p.WaitForExit();
+                if (done == null) p.WaitForExit();
+                else
+                    for (int all = 0, after = 0; !p.WaitForExit(1000); all++)
+                    {
+                        if (done()) after++;
+                        if (after < SecondsAfterWork && all < MostSeconds) continue;
+                        Log.Warn(name + ": zatrzymany po " + all + " s, " + (after > 0 ? "praca skończona" : "praca niedokończona"));
+                        // Only what was started here.
+                        try { p.Kill(); }
+                        catch (InvalidOperationException) { }
+                        p.WaitForExit();
+                        return after > 0 ? 0 : ToolStopped;
+                    }
                 return p.ExitCode;
             }
         }

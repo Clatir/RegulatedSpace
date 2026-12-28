@@ -6,9 +6,13 @@ import type { PutResult } from './quarantine'
 
 export interface RunningApp {
   pid: number
+  /** When the process was born, as the helper wrote it: its number may belong to another program by the time of the click. */
+  born: string
   name: string
   /** The title of its window; null = it has none, so a polite request to close cannot reach it. */
   title: string | null
+  /** A request to close reaches every one of them. */
+  windows: number
   /** On the list of protected programs: never closed from here. */
   guarded: boolean
 }
@@ -78,5 +82,5 @@ export interface CleanApi {
   /** Nothing moves when any number is no longer what the button said. */
   run(seen: CleanSeen[]): Promise<Outcome<CleanDone[]>>
   /** Asks an owner of a category to close; `force` ends it and what it had not saved is lost. */
-  close(pid: number, force: boolean): Promise<Outcome>
+  close(app: Pick<RunningApp, 'pid' | 'born'>, force: boolean): Promise<Outcome>
 }

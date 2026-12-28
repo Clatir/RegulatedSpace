@@ -85,7 +85,7 @@ export async function closeApp(app: RunningApp, force: boolean): Promise<void> {
   try {
     // Without a window a request has nowhere to go.
     if (!force && app.title === null) return set({ force: app })
-    const r = await window.rs.clean.close(app.pid, force)
+    const r = await window.rs.clean.close({ pid: app.pid, born: app.born }, force)
     if (!r.ok) return void toastError(r.error)
     const until = Date.now() + CLOSING_MS
     let here: RunningApp | undefined

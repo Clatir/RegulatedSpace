@@ -67,7 +67,7 @@ function setup(o: { scanned?: boolean; apps?: () => RunningApp[] | null; put?: (
   return { clean, calls, rows, seen, save }
 }
 const chrome = CATALOG.find((c) => c.places.some((p) => /Chrome.*Cache/.test(p)))!
-const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, name: 'chrome', title: 'Strona', guarded: false, ...o })
+const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 
 describe('cleaning', () => {
   it('shows the numbers of the scan, and no number where only Windows knows it', async () => {

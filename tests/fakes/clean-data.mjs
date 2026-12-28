@@ -16,11 +16,11 @@ export function createCleanData(env) {
   const no = (code, error) => ({ ok: false, code, error })
 
   function agent(m) {
-    const app = apps.find((a) => a.pid === m.pid)
+    const app = apps.find((a) => a.pid === m.pid && (a.born ?? String(a.pid)) === m.born)
     switch (m.cmd) {
       case 'app.list':
         if (env.RS_FAKE_APPS === 'fail') return no('blad', 'Windows nie oddał listy programów.')
-        return { ok: true, account: ACCOUNT, apps: apps.filter((a) => m.names.includes(a.name)).map(({ stubborn: _, ...a }) => ({ guarded: false, ...a })) }
+        return { ok: true, account: ACCOUNT, apps: apps.filter((a) => m.names.includes(a.name)).map(({ stubborn: _, ...a }) => ({ guarded: false, born: String(a.pid), windows: a.title ? 1 : 0, ...a })) }
       case 'app.close':
         if (!app) return no('brak', 'Tego programu już nie ma.')
         if (!app.stubborn) apps = apps.filter((a) => a !== app)

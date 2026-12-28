@@ -14,10 +14,10 @@ namespace RegulatedSpace
         public static bool Known(string kind) { return kind == Components || kind == OldWindows || kind == Bin; }
 
         /// <summary>What the consent window shows.</summary>
-        static string Summary(string what, List<BinOfDisk> bins)
+        static string Summary(string what, string letter, List<BinOfDisk> bins)
         {
             if (what == Components) return "Sprzątanie zastąpionych wersji składników Windowsa, bez cofnięcia";
-            if (what == OldWindows) return "Usunięcie poprzedniego Windowsa, bez cofnięcia";
+            if (what == OldWindows) return "Usunięcie poprzedniego Windowsa z dysku " + letter + ":, bez cofnięcia";
             List<string> disks = new List<string>();
             foreach (BinOfDisk b in bins) disks.Add(b.Letter + ":");
             return "Opróżnienie Kosza na dysku " + string.Join(", ", disks.ToArray()) + ", bez cofnięcia";
@@ -41,8 +41,39 @@ namespace RegulatedSpace
                 }
                 body.Set("bins", list);
             }
-            string summary = Summary(what, bins);
+            string letter = null;
+            if (what == OldWindows)
+            {
+                letter = Json.Str(args, "letter");
+                long seenAt = Json.Long(args, "seenAt", 0);
+                if (!Volumes.Letter(letter) || seenAt <= 0) throw new Refusal(Codes.Argument, "Brakuje dysku, z którego ma zniknąć poprzedni Windows.");
+                int code = CheckOldWindows(letter, seenAt);
+                if (code != ExitCode.Ok) throw new Refusal(ExitCode.ProtocolCode(code), ExitCode.Text(code));
+                body.Set("letter", letter).Set("seenAt", seenAt);
+            }
+            string summary = Summary(what, letter, bins);
             r.Set("ticketId", Tickets.Create(what, summary, body).Id).Set("summary", summary);
+        }
+
+        static string OldWindowsOf(string letter) { return letter + ":\\Windows.old"; }
+
+        public static bool HasOldWindows(string letter) { return Directory.Exists(OldWindowsOf(letter)); }
+
+        /// <summary>
+        /// Asked by the service before the consent and by rs-admin after it. Disk Cleanup goes through every disk of the
+        /// computer, so another „Windows.old” would go with the one the window showed: then nothing is done.
+        /// </summary>
+        public static int CheckOldWindows(string letter, long seenAt)
+        {
+            if (!string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "Poprzedniego Windowsa program usuwa tylko z dysku z Windowsem.");
+            if (!HasOldWindows(letter)) return ExitCode.NothingToClean;
+            if ((Directory.GetCreationTimeUtc(OldWindowsOf(letter)).Ticks - 621355968000000000L) / 10000 >= seenAt) return ExitCode.OldWindowsNew;
+            foreach (DriveInfo d in DriveInfo.GetDrives())
+            {
+                string other = d.Name.Substring(0, 1).ToUpperInvariant();
+                if (other != letter && (d.DriveType == DriveType.Fixed || d.DriveType == DriveType.Removable) && HasOldWindows(other)) return ExitCode.OldWindowsOn(other);
+            }
+            return ExitCode.Ok;
         }
 
         /// <summary>`bins: {letter, seenAt}[]`, each disk once.</summary>
@@ -68,7 +99,9 @@ namespace RegulatedSpace
 
         // How much space was won cannot come back through the consent window (it returns one number, the exit code), so
         // rs-admin leaves it beside the tickets, where only the service and administrators reach.
-        static string ResultOf(string ticketId) { return Places.Tickets + "\\" + ticketId + ".freed"; }
+        public const string FreedEnding = ".freed";
+
+        static string ResultOf(string ticketId) { return Places.Tickets + "\\" + ticketId + FreedEnding; }
 
         public static void SaveFreed(string ticketId, long freed)
         {

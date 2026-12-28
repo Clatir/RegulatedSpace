@@ -12,6 +12,8 @@ namespace RegulatedSpace
     {
         const string Root = "SYSTEM\\CurrentControlSet\\Services";
         const uint ENUMERATE = 4, WIN32 = 0x30, ALL_STATES = 3;
+        /// <summary>A copy Windows makes of a user's service at every logon, with a number in its name.</summary>
+        const int CopyForUser = 0x80;
         const int MoreData = 234;
 
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -83,7 +85,8 @@ namespace RegulatedSpace
                     {
                         using (RegistryKey k = root.OpenSubKey(key))
                         {
-                            if (k == null || (Number(k, "Type", 0) & WIN32) == 0) continue;
+                            // The settings of a copy are those of the service it was made from, which is on the list.
+                            if (k == null || (Number(k, "Type", 0) & WIN32) == 0 || (Number(k, "Type", 0) & CopyForUser) != 0) continue;
                             entries.Add(Row(key, k, running));
                         }
                     }
@@ -94,11 +97,22 @@ namespace RegulatedSpace
             r.Set("entries", entries).Set("gaps", gaps);
         }
 
+        /// <summary>The service itself or its running copy (`cbdhsvc` → `cbdhsvc_d3a22`).</summary>
+        static uint[] StateOf(string key, bool ofUsers, Dictionary<string, uint[]> running)
+        {
+            uint[] own;
+            running.TryGetValue(key, out own);
+            if (!ofUsers) return own;
+            foreach (KeyValuePair<string, uint[]> r in running)
+                if (r.Value[0] != ServiceControl.STOPPED && r.Key.LastIndexOf('_') == key.Length && r.Key.StartsWith(key, StringComparison.OrdinalIgnoreCase)) return r.Value;
+            return own;
+        }
+
         static JObj Row(string key, RegistryKey k, Dictionary<string, uint[]> running)
         {
             string code = CodeOf(k), publisher = ProgramFile.Publisher(code);
-            uint[] now;
-            running.TryGetValue(key, out now);
+            // 0x40: a service of each user's own.
+            uint[] now = StateOf(key, (Number(k, "Type", 0) & 0x40) != 0, running);
             int start = Number(k, "Start", -1);
             // Without a file nobody knows whose it is; it is then treated as Windows' own and left alone.
             bool windows = code == null || InWindows(code), triggered;

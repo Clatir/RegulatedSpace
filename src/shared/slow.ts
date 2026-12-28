@@ -1,4 +1,8 @@
 /** „Co zamula”: what the helper reads and what it changes (docs/kontrakty.md 5). null = nie wiadomo. */
+import type { Outcome } from './api'
+import type { BootEffect } from './effect'
+import type { Moment } from './recording'
+
 export type ProtectedId = 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
 
 export interface Protected {
@@ -130,6 +134,8 @@ export interface Change {
   name: string
   /** One sentence: what was changed to what. */
   summary: string
+  /** Started so many minutes later instead of not at all. */
+  delayMinutes: number | null
   state: 'active' | 'undone' | 'changed-elsewhere'
 }
 
@@ -163,4 +169,78 @@ export interface Recording {
   gpu: string | null
   processes: Record<string, string>
   samples: RecordingSample[]
+}
+
+/** A list and what could not be read: full sentences. */
+export interface Listed<T> {
+  entries: T[]
+  gaps: string[]
+}
+
+/** `ack`: the warning of a protected program was shown and accepted. Without it the outcome has the code `ostrzezenie`. */
+export type StartupWish = { state: 'off' } | { state: 'delay'; minutes: number }
+
+/** A quiet moment of the computer: saved before a change and again after the next start (D17). */
+export interface RestSample {
+  at: number
+  cpuPercent: number
+  memoryUsed: number
+  /** Too busy for a quiet moment, so it proves nothing: what was busy. */
+  disturbed: string | null
+}
+
+export interface ChangeEffect {
+  boot: BootEffect
+  before: RestSample | null
+  after: RestSample | null
+}
+
+export interface RecorderState {
+  on: boolean
+  startedAt: number | null
+  shortcut: string
+  /** Another program holds the shortcut: the button in the window still works. */
+  shortcutFree: boolean
+  note: string | null
+}
+
+export interface SavedRecording {
+  id: string
+  /** When the shortcut was pressed. */
+  at: number
+  moments: Moment[]
+}
+
+export interface SlowApi {
+  startup(): Promise<Outcome<Listed<StartupEntry>>>
+  tasks(): Promise<Outcome<Listed<TaskEntry>>>
+  services(): Promise<Outcome<Listed<ServiceEntry>>>
+  /** Of the browsers and of Explorer: shown, changed only in their own programs. */
+  addons(): Promise<Outcome<Listed<AddonEntry>>>
+  /** Measured for `ms`; the window asks again when it has shown the last one. */
+  processes(ms: number): Promise<Outcome<ProcessSample>>
+  /** Temperatures and the disks' own word about their health. */
+  sensors(): Promise<Outcome<SensorRow[]>>
+  facts(): Promise<Outcome<SystemFacts>>
+  /** Measured starts of Windows, newest first. */
+  boots(): Promise<Outcome<BootRow[]>>
+  /** What each program used of the last start of Windows, as Windows measured it. */
+  impact(): Promise<Outcome<StartupImpactRow[]>>
+  setStartup(id: string, wish: StartupWish, ack: boolean): Promise<Outcome<Change>>
+  disableTask(id: string, ack: boolean): Promise<Outcome<Change>>
+  setService(id: string, start: 'delayed' | 'manual', ack: boolean): Promise<Outcome<Change>>
+  undo(changeId: string): Promise<Outcome>
+  /** Newest first. */
+  changes(): Promise<Outcome<Change[]>>
+  effect(changeId: string): Promise<Outcome<ChangeEffect>>
+  recorder(): Promise<RecorderState>
+  record(on: boolean): Promise<Outcome>
+  /** The same as the shortcut: keeps the last two minutes and goes on recording. */
+  mark(): Promise<Outcome<SavedRecording>>
+  onRecorder(cb: (s: RecorderState) => void): () => void
+  /** A recording was kept by the shortcut, perhaps while the window was hidden. */
+  onRecording(cb: (r: SavedRecording) => void): () => void
+  recordings(): Promise<SavedRecording[]>
+  recording(id: string): Promise<Outcome<Recording>>
+  removeRecording(id: string): Promise<void>
 }

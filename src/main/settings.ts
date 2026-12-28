@@ -7,14 +7,20 @@ import { copyFileSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { z } from 'zod'
 import type { Settings } from '@shared/api'
+import { shortcutAllowed } from '@shared/shortcut'
 import { writeFileAtomic } from './atomic'
 import type { LogLevel } from './log'
 
-export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [] }
+/** Free in Windows, in the games checked and on a Polish keyboard: AltGr is Ctrl+Alt, so no shortcut may have both. */
+export const DEFAULT_SHORTCUT = 'Ctrl+Shift+F9'
+export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: DEFAULT_SHORTCUT } }
 
 const UpdatesSchema = z.strictObject({ enabled: z.boolean() })
+/** Two of the modifiers or one with F1–F24, never Ctrl+Alt alone (AltGr writes „ą” with it). */
+const Shortcut = z.string().refine(shortcutAllowed)
+const RecordingSchema = z.strictObject({ shortcut: Shortcut })
 const KeptPath = z.string().min(1).max(32767)
-export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath) }).partial()
+export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath), recording: RecordingSchema }).partial()
 
 type Log = (level: LogLevel, message: string, detail?: unknown) => void
 type Listener = (s: Settings) => void
@@ -46,6 +52,7 @@ function read(file: string, log: Log): Read {
   const object = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const updates = UpdatesSchema.safeParse(object.updates)
   const keep = Array.isArray(object.keep) ? object.keep.filter((p): p is string => KeptPath.safeParse(p).success) : []
+  const recording = RecordingSchema.safeParse(object.recording)
   const aside = join(dirname(file), 'settings.uszkodzone.json')
   try {
     copyFileSync(file, aside)
@@ -53,7 +60,7 @@ function read(file: string, log: Log): Read {
     log('warn', 'nie udało się odłożyć uszkodzonych ustawień', e)
   }
   log('warn', `ustawienia są uszkodzone – część wróciła do wartości domyślnych, poprzedni plik: ${aside}`)
-  return { value: { updates: updates.success ? updates.data : DEFAULT_SETTINGS.updates, keep }, unreadable: false }
+  return { value: { updates: updates.success ? updates.data : DEFAULT_SETTINGS.updates, keep, recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording }, unreadable: false }
 }
 
 export class SettingsStore {

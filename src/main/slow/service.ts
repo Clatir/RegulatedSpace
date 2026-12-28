@@ -1,0 +1,113 @@
+/** The reading and the changes of „Co zamula” (docs/kontrakty.md 5). Joins the agent's lists with the service's changes. */
+import type { Outcome } from '@shared/api'
+import { bootEffect } from '@shared/effect'
+import type { HelperReply } from '@shared/protocol'
+import type { AddonEntry, BootRow, Change, Listed, ProcessSample, SensorRow, ServiceEntry, SlowApi, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
+import type { createMeasure } from './measure'
+
+type Recording = 'recorder' | 'record' | 'mark' | 'onRecorder' | 'onRecording' | 'recordings' | 'recording' | 'removeRecording'
+
+export interface SlowDeps {
+  link: {
+    agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+    service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  }
+  browsers(): Promise<Listed<AddonEntry>> | Listed<AddonEntry>
+  measure(sample: (ms: number) => Promise<Outcome<ProcessSample>>): ReturnType<typeof createMeasure>
+}
+
+export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp(): Promise<void>; dispose(): void } {
+  const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
+  const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+
+  const listed = async <T>(cmd: string, or: string): Promise<Outcome<Listed<T>>> => {
+    const r = await d.link.agent(cmd)
+    return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: r.entries as T[], gaps: texts(r.gaps) } } : said(r, or)
+  }
+
+  const changes = async (): Promise<Outcome<Change[]>> => {
+    const r = await d.link.service('changes.list')
+    return r.ok && Array.isArray(r.entries) ? { ok: true, value: (r.entries as Change[]).sort((a, b) => b.at - a.at) } : said(r, 'Nie udało się odczytać listy zmian.')
+  }
+
+  /** The agent does not know the changes: they are the service's. Without the service nothing was ever changed by it. */
+  const withChanges = async <T extends { id: string; changeId: string | null }>(list: Promise<Outcome<Listed<T>>>, join: (e: T, c: Change) => T): Promise<Outcome<Listed<T>>> => {
+    const [r, made] = await Promise.all([list, changes()])
+    if (!r.ok) return r
+    if (!made.ok) return made.code === 'brak' ? r : { ok: true, value: { ...r.value, gaps: [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
+    const active = new Map(made.value.filter((c) => c.state === 'active').map((c) => [c.target, c]))
+    return { ok: true, value: { ...r.value, entries: r.value.entries.map((e) => (active.has(e.id) ? join(e, active.get(e.id)!) : e)) } }
+  }
+  const mark = <T extends { changeId: string | null }>(e: T, c: Change): T => ({ ...e, changeId: c.id })
+
+  const processes = async (ms: number): Promise<Outcome<ProcessSample>> => {
+    const r = await d.link.agent('processes.sample', { ms })
+    if (!r.ok || !Array.isArray(r.rows)) return said(r, 'Nie udało się zmierzyć obciążenia.')
+    const { at, cpuPercent, memoryUsed, memoryTotal, rows } = r as unknown as ProcessSample
+    return { ok: true, value: { at, ms: Number(r.ms), cpuPercent, memoryUsed, memoryTotal, rows } }
+  }
+  const measure = d.measure(processes)
+
+  const change = async (cmd: string, args: Record<string, unknown>): Promise<Outcome<Change>> => {
+    const r = await d.link.service(cmd, args)
+    if (!r.ok || typeof r.change !== 'object' || r.change === null) return said(r, 'Nie udało się wprowadzić zmiany.')
+    const made = r.change as Change
+    // The window does not wait for it: the change works from the next start, so this is still „before”.
+    void measure.changed(made.id, made.at)
+    return { ok: true, value: made }
+  }
+
+  const boots = async (): Promise<Outcome<BootRow[]>> => {
+    const r = await d.link.service('boot.history')
+    return r.ok && Array.isArray(r.rows) ? { ok: true, value: (r.rows as BootRow[]).sort((a, b) => b.at - a.at) } : said(r, 'Nie udało się odczytać czasu startu Windowsa.')
+  }
+
+  return {
+    startup: () => withChanges(listed<StartupEntry>('startup.list', 'Nie udało się odczytać autostartu.'), (e, c) => ({ ...e, changeId: c.id, delayMinutes: c.delayMinutes })),
+    tasks: () => withChanges(listed<TaskEntry>('tasks.list', 'Nie udało się odczytać zadań.'), mark),
+    services: () => withChanges(listed<ServiceEntry>('services.list', 'Nie udało się odczytać usług.'), mark),
+    addons: async () => {
+      const [explorer, browsers] = await Promise.all([listed<AddonEntry>('addons.list', 'Nie udało się odczytać dodatków Eksploratora.'), d.browsers()])
+      return { ok: true, value: { entries: [...browsers.entries, ...(explorer.ok ? explorer.value.entries : [])], gaps: [...browsers.gaps, ...(explorer.ok ? explorer.value.gaps : [explorer.error])] } }
+    },
+    processes,
+    sensors: async () => {
+      const [r, own] = await Promise.all([d.link.agent('sensors.read'), d.link.service('disks.health')])
+      if (!r.ok || !Array.isArray(r.rows)) return said(r, 'Nie udało się odczytać temperatur.')
+      const health = new Map(own.ok && Array.isArray(own.rows) ? (own.rows as Pick<SensorRow, 'id' | 'celsius' | 'health' | 'detail'>[]).map((h) => [h.id, h]) : [])
+      return {
+        ok: true,
+        value: (r.rows as SensorRow[]).map((row) => {
+          const h = health.get(row.id)
+          return h ? { ...row, celsius: row.celsius ?? h.celsius, health: h.health, detail: h.detail || (row.celsius === null && h.celsius === null ? row.detail : '') } : row
+        })
+      }
+    },
+    facts: async () => {
+      const r = await d.link.agent('system.facts')
+      if (!r.ok) return said(r, 'Nie udało się odczytać ustawień Windowsa.')
+      const { hypervisor, coreIsolation, fastStartup, powerPlan, memoryTotal, memoryUsed, virtualBox } = r as unknown as SystemFacts
+      return { ok: true, value: { hypervisor, coreIsolation, fastStartup, powerPlan, memoryTotal, memoryUsed, virtualBox } }
+    },
+    boots,
+    impact: async () => {
+      const r = await d.link.service('startup.impact')
+      return r.ok && Array.isArray(r.rows) ? { ok: true, value: r.rows as StartupImpactRow[] } : said(r, 'Nie udało się odczytać pomiaru programów przy starcie.')
+    },
+    setStartup: (id, wish, ack) => change('startup.set', { id, ...wish, ack }),
+    disableTask: (id, ack) => change('task.set', { id, enabled: false, ack }),
+    setService: (id, start, ack) => change('service.set', { id, start, ack }),
+    undo: async (changeId) => {
+      const r = await d.link.service('change.undo', { changeId })
+      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się cofnąć zmiany.')
+    },
+    changes,
+    effect: async (changeId) => {
+      const [made, starts] = await Promise.all([changes(), boots()])
+      if (!made.ok) return made
+      return { ok: true, value: { boot: bootEffect(changeId, made.value, starts.ok ? starts.value : []), ...measure.of(changeId) } }
+    },
+    catchUp: measure.catchUp,
+    dispose: measure.dispose
+  }
+}

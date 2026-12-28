@@ -59,6 +59,31 @@ const api: RsApi = {
     growth: call(CH.scanGrowth),
     reveal: call(CH.scanReveal),
     keep: call(CH.scanKeep)
+  },
+  slow: {
+    startup: call(CH.slowStartup),
+    tasks: call(CH.slowTasks),
+    services: call(CH.slowServices),
+    addons: call(CH.slowAddons),
+    processes: call(CH.slowProcesses),
+    sensors: call(CH.slowSensors),
+    facts: call(CH.slowFacts),
+    boots: call(CH.slowBoots),
+    impact: call(CH.slowImpact),
+    setStartup: call(CH.slowSetStartup),
+    disableTask: call(CH.slowDisableTask),
+    setService: call(CH.slowSetService),
+    undo: call(CH.slowUndo),
+    changes: call(CH.slowChanges),
+    effect: call(CH.slowEffect),
+    recorder: call(CH.slowRecorder),
+    record: call(CH.slowRecord),
+    mark: call(CH.slowMark),
+    recordings: call(CH.slowRecordings),
+    recording: call(CH.slowRecording),
+    removeRecording: call(CH.slowRemoveRecording),
+    onRecorder: listen(CH.slowRecorderChanged),
+    onRecording: listen(CH.slowRecordingKept)
   }
 }
 

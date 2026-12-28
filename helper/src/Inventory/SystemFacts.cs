@@ -63,8 +63,8 @@ namespace RegulatedSpace
             {
                 object hibernation = power == null ? null : power.GetValue("HibernateEnabled"), fast = session == null ? null : session.GetValue("HiberbootEnabled");
                 // It is made of hibernation, so without it the switch has no effect.
-                if (hibernation is int && (int)hibernation == 0) return false;
-                return fast is int && hibernation is int ? (object)((int)fast != 0) : null;
+                if (hibernation is int && (int)hibernation == 0 || fast is int && (int)fast == 0) return false;
+                return fast is int && hibernation is int ? (object)true : null;
             }
         }
 

@@ -65,16 +65,28 @@ namespace RegulatedSpace
                 shown = ProgramFile.Text(c.GetValue(null) as string);
                 using (RegistryKey s = c.OpenSubKey("InprocServer32") ?? c.OpenSubKey("LocalServer32")) library = s == null ? null : ProgramFile.Of(s.GetValue(null) as string);
             }
-            if (library == null || ServiceList.InWindows(library) || seen.ContainsKey(library)) return;
-            seen[library] = true;
-            string title = ProgramFile.Title(library);
+            if (library == null || ServiceList.InWindows(library)) return;
+            string title = ProgramFile.Title(library), version = Version(library);
+            // Parts of Windows lie in Program Files too; their version says where they were built.
+            if (version != null && version.IndexOf("WinBuild", StringComparison.OrdinalIgnoreCase) >= 0) return;
+            // The same add-on for 64-bit and 32-bit programs is one add-on.
+            string same = library.Substring(0, library.LastIndexOf('\\') + 1) + (title ?? library);
+            if (seen.ContainsKey(same)) return;
+            seen[same] = true;
             bool blocked = Has(machine, id);
             using (RegistryKey user = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) blocked |= Has(user, id);
-            string version = null;
-            try { version = System.Diagnostics.FileVersionInfo.GetVersionInfo(library).FileVersion; }
-            catch (System.IO.IOException) { }
             entries.Add(new JObj().Set("id", "eksplorator:" + id).Set("where", "eksplorator").Set("profile", null).Set("name", title ?? shown ?? name ?? id)
-                .Set("version", string.IsNullOrWhiteSpace(version) ? null : version.Trim()).Set("enabled", !blocked).Set("program", library));
+                .Set("version", version).Set("enabled", !blocked).Set("program", library));
+        }
+
+        static string Version(string file)
+        {
+            try
+            {
+                string v = System.Diagnostics.FileVersionInfo.GetVersionInfo(file).FileVersion;
+                return string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+            }
+            catch (System.IO.IOException) { return null; }
         }
 
         static bool Has(RegistryKey hive, string id)

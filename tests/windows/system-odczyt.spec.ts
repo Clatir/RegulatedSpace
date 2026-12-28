@@ -87,13 +87,16 @@ test('services have the names, the start and the state Windows gives them', asyn
   const wrong: string[] = []
   let states = 0
   for (const t of theirs) {
-    const o = ours.get(t.Name.toLowerCase())
+    // Windows lists the copy a user's service has for this logon; ours lists the service it was made from.
+    const copy = /^(.+)_[0-9a-f]+$/i.exec(t.Name)?.[1]?.toLowerCase()
+    const copied = copy !== undefined && ours.has(copy)
+    const o = ours.get(copied ? copy : t.Name.toLowerCase())
     if (!o) { wrong.push(`brak ${t.Name}`); continue }
     const start = t.StartMode === 'Auto' ? (t.DelayedAutoStart ? 'delayed' : 'auto') : t.StartMode === 'Disabled' ? 'disabled' : 'manual'
     if (o.start !== start) wrong.push(`${t.Name}: start ${o.start}, Windows ${start}`)
-    if (o.name !== t.DisplayName) wrong.push(`${t.Name}: nazwa „${o.name}”, Windows „${t.DisplayName}”`)
+    if (o.name !== (copied ? t.DisplayName.replace(/_[0-9a-f]+$/i, '') : t.DisplayName)) wrong.push(`${t.Name}: nazwa „${o.name}”, Windows „${t.DisplayName}”`)
     // A service can start or stop between the two lists.
-    if (o.running !== (t.State !== 'Stopped')) states++
+    if (!copied && !theirs.some((x) => x.Name.toLowerCase().startsWith(`${t.Name.toLowerCase()}_`)) && o.running !== (t.State !== 'Stopped')) states++
   }
   expect(wrong).toEqual([])
   expect(states).toBeLessThan(8)
@@ -134,7 +137,9 @@ test('processes: what is busy shows as busy, and the sum is the memory and the p
 })
 
 test('sensors: a row for the card, every disk and the processor, with the reason where there is no number', async () => {
+  const from = Date.now()
   const r = (await agent.ask('sensors.read')) as unknown as { ok: boolean; rows: SensorRow[] }
+  console.log(`sensors.read: ${Date.now() - from} ms`)
   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
   const disks = json<{ Number: number; FriendlyName: string }>('Get-Disk | Select-Object Number, FriendlyName')
   expect(r.rows.filter((x) => x.kind === 'dysk').map((x) => x.id).sort()).toEqual(disks.map((d) => `dysk:${d.Number}`).sort())
@@ -158,13 +163,15 @@ test('facts about Windows are the ones its own tools give', async () => {
   expect(f.hypervisor).toBe(theirs.H)
   expect(f.powerPlan).toBe(theirs.P)
   expect(f.coreIsolation).toBe((theirs.C ?? []).includes(2))
+  if (theirs.F === 0) expect(f.fastStartup).toBe(false)
   expect(f.virtualBox).toBeNull()
 })
 
 test('Explorer add-ons: only what does not come with Windows, each once', async () => {
   const { entries, gaps } = await list<AddonEntry>('addons.list')
   expect(gaps).toEqual([])
-  for (const e of entries) expect(e.program!.toLowerCase().startsWith('c:\\windows\\'), e.program!).toBe(false)
+  for (const e of entries) expect(e.program!.toLowerCase().startsWith('c:\\windows\\') || /WinBuild/.test(e.version ?? ''), e.program!).toBe(false)
+  expect(entries.filter((e) => e.name.startsWith('7-Zip')).length).toBeLessThan(2)
   expect(new Set(entries.map((e) => e.program!.toLowerCase())).size).toBe(entries.length)
   // The machine of the CI has at least one: 7-Zip or Git.
   console.log(entries.map((e) => `${e.name} ${e.version ?? ''}`).join(' | '))

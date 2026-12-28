@@ -86,7 +86,7 @@ test('ustawienia i lista „nie ruszać” zostają po ponownym starcie; usunię
   await second.page.keyboard.press('Control+Comma')
   await expect(second.page.getByTestId('updates-enabled')).toHaveAttribute('aria-checked', 'false')
   await expect(second.page.getByTestId('keep-row')).toHaveCount(2)
-  expect(JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))).toEqual({ updates: { enabled: false }, keep: keep.slice(0, 2) })
+  expect(JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))).toMatchObject({ updates: { enabled: false }, keep: keep.slice(0, 2) })
   expect(second.errors).toEqual([])
   await second.app.close()
 })

@@ -4,14 +4,12 @@ import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
 import type { ScanSummary } from '@shared/api'
+import { diskKey } from '@shared/scanFormat'
 
 export const KEEP_SCANS = 8
 /** The last ones stay whatever their age: they are what the user has just looked at. */
 export const KEEP_NEWEST = 4
 export const WEEK_MS = 7 * 24 * 60 * 60_000
-
-/** Two scans belong to one disk by its serial number; a network folder may have none, then by its path. */
-export const diskKey = (v: { serial: string; path: string; kind: string }): string => (v.kind === 'internal' && v.serial ? v.serial : v.path.toLowerCase())
 
 /**
  * Which scans to remove, given the times of one disk's scans, newest first. The newest four stay. The others are thinned
@@ -52,11 +50,40 @@ const summarySchema = z.object({
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
+const HELD = new Set(['EPERM', 'EBUSY', 'EACCES'])
+
+/** On Windows an antivirus or the indexer holds a new file for a moment. Waiting stops only the scan thread. */
+function retried<T>(op: () => T): T {
+  for (let delay = 15, i = 0; ; i++, delay = Math.min(delay * 2, 500)) {
+    try {
+      return op()
+    } catch (e) {
+      if (i >= 7 || !HELD.has((e as NodeJS.ErrnoException).code ?? '')) throw e
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
+    }
+  }
+}
+
+/** Removes when it can; what stays is removed the next time. */
+function drop(file: string): void {
+  try {
+    rmSync(file, { force: true })
+  } catch {
+    // Held by another program.
+  }
+}
+
 export class ScanHistory {
-  constructor(private readonly dir: string) {
+  /** `clean`: the start of the program. A thread that starts again later must not touch what the agent is writing. */
+  constructor(
+    private readonly dir: string,
+    clean = true
+  ) {
     mkdirSync(dir, { recursive: true })
-    // Left behind by a program closed in the middle of a write or of a walk of folders.
-    for (const f of readdirSync(dir)) if (f.endsWith('.tmp') || f.endsWith('.rss')) rmSync(join(dir, f), { force: true })
+    if (!clean) return
+    // Left behind by a program closed in the middle of a write or of a walk of folders, or by a removal that got halfway.
+    const have = new Set(readdirSync(dir))
+    for (const f of have) if (f.endsWith('.tmp') || f.endsWith('.rss') || (f.endsWith('.rss.gz') && !have.has(f.slice(0, -7) + '.json'))) drop(join(dir, f))
   }
 
   private file(id: string, ext: string): string {
@@ -87,18 +114,35 @@ export class ScanHistory {
   save(summary: ScanSummary, bytes: Uint8Array): void {
     const write = (ext: string, data: Uint8Array | string): void => {
       const to = this.file(summary.id, ext)
-      writeFileSync(to + '.tmp', data)
-      renameSync(to + '.tmp', to)
+      try {
+        writeFileSync(to + '.tmp', data)
+        retried(() => renameSync(to + '.tmp', to))
+      } catch (e) {
+        drop(to + '.tmp')
+        throw e
+      }
     }
     write('.rss.gz', gzipSync(bytes, { level: 1 }))
-    write('.json', JSON.stringify(summary))
+    try {
+      write('.json', JSON.stringify(summary))
+    } catch (e) {
+      drop(this.file(summary.id, '.rss.gz'))
+      throw e
+    }
     const same = this.list().filter((s) => diskKey(s.volume) === diskKey(summary.volume))
-    for (const i of toRemove(same.map((s) => s.finishedAt))) this.remove(same[i]!.id)
+    for (const i of toRemove(same.map((s) => s.finishedAt))) {
+      try {
+        this.remove(same[i]!.id)
+      } catch {
+        // The old one is held by another program. The new one is saved, and the next scan tries again.
+      }
+    }
   }
 
+  /** The bytes first: when they cannot go, the scan stays on the list whole. */
   remove(id: string): void {
-    rmSync(this.file(id, '.json'), { force: true })
-    rmSync(this.file(id, '.rss.gz'), { force: true })
+    retried(() => rmSync(this.file(id, '.rss.gz'), { force: true }))
+    drop(this.file(id, '.json'))
   }
 
   bytes(): number {

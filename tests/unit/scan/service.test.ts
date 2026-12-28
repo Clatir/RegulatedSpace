@@ -86,6 +86,31 @@ describe('a scan', () => {
     expect(readdirSync(join(dir, 'scans')).filter((f) => f.endsWith('.rss'))).toEqual([])
   })
 
+  it('„Przerwij” counts from the first moment, also while the disks are being asked', async () => {
+    const t = setup()
+    const p = t.scan.start('C:\\')
+    await t.scan.cancel()
+    expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.calls.map(([c]) => c)).toEqual(['volumes'])
+    expect(await t.scan.list()).toEqual([])
+    expect((await t.scan.start('C:\\')).ok).toBe(true)
+  })
+
+  it('a click that comes when the helper has just finished still throws the result away', async () => {
+    const t = setup({ onStart: (emit) => (queueMicrotask(() => (void t.scan.cancel(), emit({ type: 'scan.done', scanId: 's1', file: t.file }))), { re: 1, ok: true, scanId: 's1' }) })
+    expect(await t.scan.start('C:\\')).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.calls.at(-1)).toEqual(['scan.release', { scanId: 's1' }])
+    expect(await t.scan.list()).toEqual([])
+  })
+
+  it('calls off a walk whose start was answered too late, and one still waiting for its server', async () => {
+    const late = setup({ onStart: () => ({ re: 0, ok: false, code: 'blad', error: 'Program pomocniczy nie odpowiedział na czas.' }) })
+    expect((await late.scan.start('\\\\serwer\\dane\\')).ok).toBe(false)
+    const [, start, cancel] = late.calls
+    expect(start![1]!.scanId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(cancel).toEqual(['walk.cancel', { scanId: start![1]!.scanId }])
+  })
+
   it('says why there is none', async () => {
     const failed = setup({ onStart: (emit) => (queueMicrotask(() => emit({ type: 'scan.failed', scanId: 's', code: 'blad', error: 'Dysk nie odpowiada.' })), { re: 1, ok: true, scanId: 's' }) })
     expect(await failed.scan.start('C:\\')).toEqual({ ok: false, error: 'Dysk nie odpowiada.', code: 'blad' })

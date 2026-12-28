@@ -196,7 +196,7 @@ test('skan niepełny mówi dlaczego i pokazuje pominięte miejsca', async () => 
   // A folder that could not be read takes „nie wiadomo”, not 0 B.
   const folders = page.getByTestId('folders-table')
   await open(folders, 'Program Files')
-  await expect(row(folders, 'WindowsApps')).toContainText('brak dostępu')
+  await expect(row(folders, 'WindowsApps')).toContainText('nieodczytany')
   expect(await sizeIn(folders, 'WindowsApps')).toBe('nie wiadomo')
   // This computer writes openings down: the list of files has their column.
   await view(page, 'Największe pliki')

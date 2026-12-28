@@ -8,7 +8,7 @@ export function flagWords(row: NodeRow): string[] {
   const f = row.flags
   const out: string[] = []
   if (row.keep) out.push('nie ruszać')
-  if (f & F.DENIED) out.push('brak dostępu')
+  if (f & F.DENIED) out.push('nieodczytany')
   if (f & F.SURROGATE) out.push('dowiązanie')
   if (f & F.RECALL) out.push('tylko w chmurze')
   else if (f & F.CLOUD) out.push('w chmurze')

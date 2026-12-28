@@ -11,6 +11,8 @@ import { useAsked } from '../useAsked'
 
 type Line = { kind: 'place'; row: GrowthRow } | { kind: 'special'; special: SpecialRow }
 
+const unknown = (line: Line): boolean => line.kind === 'place' && line.row.state === 'nie wiadomo'
+
 const lastPart = (path: string): string => path.replace(/\\$/, '').split('\\').at(-1) ?? path
 
 /** More taken is the one to look at, less is what came back; the sign says the same without colour. */
@@ -55,7 +57,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
                 {row.rest ? `Drobne zmiany w folderze ${name}` : name}
               </span>
             </span>
-            <span className="truncate text-[12px] text-muted">{row.rest ? row.path : folderOf(row.path, name)}</span>
+            <span className="truncate text-[12px] text-muted">{unknown(line) ? 'Jeden z tych skanów nie odczytał tego folderu.' : row.rest ? row.path : folderOf(row.path, name)}</span>
           </span>
         )
       }
@@ -69,9 +71,9 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
       width: '104px',
       align: 'right',
       cell: (line) => {
-        const change = line.kind === 'place' ? line.row.change : line.special.bytes
+        const change = unknown(line) ? null : line.kind === 'place' ? line.row.change : line.special.bytes
         return (
-          <span className={cx('font-medium', tone(change))} data-testid="row-change">
+          <span className={cx('font-medium', tone(change ?? 0))} data-testid="row-change">
             {formatSizeChange(change)}
           </span>
         )

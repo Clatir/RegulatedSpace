@@ -40,6 +40,12 @@ export interface ScanSkip {
   detail: string
 }
 
+/**
+ * Two scans belong to one disk by its serial number and its place: a disk copied onto a new one carries the same number, and
+ * both may stand in the computer. A network folder has only its path.
+ */
+export const diskKey = (v: { serial: string; path: string; kind: string }): string => (v.kind === 'internal' ? `${v.serial} ` : '') + v.path.toLowerCase()
+
 export interface ScanVolume {
   /** `C`, or null for a network folder without a letter. */
   letter: string | null

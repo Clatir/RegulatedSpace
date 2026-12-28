@@ -33,7 +33,7 @@ const said = (r: HelperReply, or: string): { ok: false; error: string; code?: st
 const text = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 export function registerScan(d: ScanDeps): ScanHandlers {
-  let current: { progress: ScanProgress; cancel: () => void } | null = null
+  let current: { progress: ScanProgress; cancelled: boolean; cancel: () => void } | null = null
   let silent: SilentVolume[] = []
 
   const show = (p: ScanProgress | null): void => {
@@ -56,7 +56,8 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     let finish: (r: Outcome<{ file: string; scanId: string }>) => void = () => undefined
     const over = new Promise<Outcome<{ file: string; scanId: string }>>((resolve) => (finish = resolve))
     let lastSign = Date.now()
-    let cancelled = false
+    /** The agent takes the number from here: a start answered too late can still be called off. */
+    const own = randomUUID()
 
     const take = (e: ScanEvent): void => {
       if (e.scanId !== scanId) return
@@ -82,16 +83,20 @@ export function registerScan(d: ScanDeps): ScanHandlers {
         () => finish(fail('Pomocnik przestał działać w trakcie skanu.'))
       )
     }, Math.min(quiet, 5000))
-    current!.cancel = () => {
-      cancelled = true
-      if (scanId) void send(mft ? 'scan.cancel' : 'walk.cancel', { scanId }).catch(() => undefined)
+    const cancel = (): void => {
+      const id = scanId ?? (mft ? null : own)
+      if (id) void send(mft ? 'scan.cancel' : 'walk.cancel', { scanId: id }).catch(() => undefined)
     }
+    current!.cancel = cancel
     try {
-      const r = await send(mft ? 'scan.start' : 'walk.start', mft ? { letter: v.letter } : { path: v.path, out })
-      if (!r.ok || typeof r.scanId !== 'string') return said(r, 'Skan nie ruszył.')
+      const r = await send(mft ? 'scan.start' : 'walk.start', mft ? { letter: v.letter } : { path: v.path, out, scanId: own })
+      if (!r.ok || typeof r.scanId !== 'string') {
+        if (!mft) cancel()
+        return said(r, 'Skan nie ruszył.')
+      }
       scanId = r.scanId
       lastSign = Date.now()
-      if (cancelled) current!.cancel()
+      if (current!.cancelled) cancel()
       for (const e of early) take(e)
       return await over
     } finally {
@@ -103,25 +108,34 @@ export function registerScan(d: ScanDeps): ScanHandlers {
 
   const start = async (volumePath: string): Promise<Outcome<ScanSummary>> => {
     if (current) return fail('Trwa już inny skan.', 'zajete')
-    current = { progress: { volume: volumePath, phase: 'reading', done: 0, total: 0 }, cancel: () => undefined }
+    current = { progress: { volume: volumePath, phase: 'reading', done: 0, total: 0 }, cancelled: false, cancel: () => undefined }
+    const stopped = (): boolean => current!.cancelled
     show(current.progress)
     const id = randomUUID()
     const out = join(d.dir, `${id}.rss`)
     try {
       const list = await volumes()
+      if (stopped()) return fail('Skan przerwany.', 'przerwane')
       if (!list.ok) return list
       const v = list.value.find((x) => x.path.toLowerCase() === volumePath.toLowerCase())
       if (!v) return fail('Nie ma już takiego dysku.', 'brak')
       const r = await run(v, out)
       if (!r.ok) return r
-      show({ volume: v.path, phase: 'reading', done: 0, total: 0 })
-      try {
-        const summary = await d.engine.take(id, r.value.file)
-        d.log('info', `skan ${v.letter ?? 'sieć'}: ${summary.files} plików, ${Math.round((summary.finishedAt - summary.startedAt) / 1000)} s, ${summary.balance.complete ? 'pełny' : 'niepełny'}`)
-        return { ok: true, value: summary }
-      } finally {
+      const release = async (): Promise<void> => {
         if (v.method === 'mft') await d.helper.service('scan.release', { scanId: r.value.scanId }).catch(() => undefined)
+        else await rm(out, { force: true }).catch(() => undefined)
       }
+      if (stopped()) {
+        await release()
+        return fail('Skan przerwany.', 'przerwane')
+      }
+      show({ volume: v.path, phase: 'reading', done: 0, total: 0 })
+      let summary = await d.engine.take(id, r.value.file).finally(release)
+      // The helper's file has just given back more than the kept one needs.
+      if (summary.unsaved) summary = await d.engine.save()
+      d.log('info', `skan ${v.letter ?? 'sieć'}: ${summary.files} plików, ${Math.round((summary.finishedAt - summary.startedAt) / 1000)} s, ${summary.balance.complete ? 'pełny' : 'niepełny'}`)
+      if (summary.unsaved) d.log('warn', `wynik skanu nie został zapisany. ${summary.unsaved}`)
+      return { ok: true, value: summary }
     } catch (e) {
       d.log('error', 'skan nie powiódł się', e)
       return fail(text(e))
@@ -136,7 +150,11 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     volumes,
     silent: async () => silent,
     start,
-    cancel: async () => current?.cancel(),
+    cancel: async () => {
+      if (!current) return
+      current.cancelled = true
+      current.cancel()
+    },
     progress: async () => current?.progress ?? null,
     list: () => d.engine.list(),
     remove: (id) => d.engine.remove(id),
@@ -166,7 +184,9 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     keep: async (id, node, on) => {
       const { path } = await d.engine.row(id, node)
       const list = d.settings.get().keep
-      const same = (a: string): boolean => a.toLowerCase() === path.toLowerCase()
+      // „Data” and „data” may stand side by side (a folder of WSL): letter case matters only when both are there.
+      const exact = (a: string): boolean => a === path
+      const same = on || list.some(exact) ? exact : (a: string): boolean => a.toLowerCase() === path.toLowerCase()
       if (!on && !list.some(same)) {
         const above = list.find((a) => path.toLowerCase().startsWith(a.toLowerCase().replace(/\\?$/, '\\')))
         return above ? fail(`Oznaczony jest folder wyżej: ${above}. Zdejmij oznaczenie z niego.`) : { ok: true, value: undefined }

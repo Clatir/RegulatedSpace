@@ -273,7 +273,8 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
   (narzędzie Windowsa), `recycle-bin`.
 - **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list`, `places(id)`, `run(seen)`, `close(pid, force)`. `run` dostaje liczby z przycisku;
-  jedna niezgodna = nic się nie rusza. Kategoria z otwartym właścicielem jest pomijana, a „nie wiadomo, czy otwarty” też znaczy pominięcie.
+  jedna niezgodna = nic się nie rusza. Wynik kategorii (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`, `skipped`, `freed`; po
+  „Przerwij” dalsze kategorie są pominięte i nie proszą o zgodę. Kategoria z otwartym właścicielem jest pomijana, a „nie wiadomo, czy otwarty” też znaczy pominięcie.
 - **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?}` → `ticketId`, `summary`; potem
   `admin.run` jak w rozdz. 6 i `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca zmierzony przed i po) albo nic, czyli „nie
   wiadomo”; czyta się raz. Nic poza tymi trzema nazwami.

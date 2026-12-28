@@ -49,7 +49,7 @@ export const CATALOG: readonly CleanCategory[] = [
   safe('temp', 'Windows', 'Pliki tymczasowe', {
     places: ['%LOCALAPPDATA%\\Temp\\*', '%WINDIR%\\Temp\\*'],
     minAgeDays: 7,
-    effect: 'Zwykle żaden. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.',
+    effect: 'Zwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.',
     back: 'Programy tworzą nowe, gdy ich potrzebują.',
     source: SOURCES.freeUp
   }),

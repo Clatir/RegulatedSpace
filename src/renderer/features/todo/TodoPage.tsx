@@ -5,7 +5,7 @@ import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
 import { slowTodos, uncheckedWords } from '@shared/slowTodo'
-import { binTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
+import { binTodos, cleanTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -15,6 +15,7 @@ import { loadDisk, openTodo, reloadScans, useDisk } from '../scan/store'
 import { useAsked } from '../scan/useAsked'
 import { openSlow } from '../slow/store'
 import { loadPrograms, usePrograms } from '../programs/store'
+import { loadClean, useClean } from '../clean/store'
 import { useBin } from '../quarantine/store'
 
 let visits = 0
@@ -71,6 +72,7 @@ export function TodoPage() {
   useEffect(loadDisk, [])
   // Asked on every visit, which also lets the program's own history of starts grow (D27).
   useEffect(loadPrograms, [])
+  useEffect(loadClean, [])
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
   const error = useDisk((s) => s.volumesError)
@@ -98,8 +100,9 @@ export function TodoPage() {
   const programs = usePrograms((s) => s.data)
   const programsAsked = usePrograms((s) => s.data !== null || s.error !== null)
   const binned = useBin((s) => s.items)
+  const clean = useClean((s) => s.data)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
-  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : [])]) : null
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : [])]) : null
   const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
   // Without the agent nothing more is coming.
   const settled = ((fast.data !== null || fast.error !== null) && programsAsked) || (agent !== undefined && agent !== 'running')

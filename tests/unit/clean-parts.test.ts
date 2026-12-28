@@ -85,8 +85,14 @@ describe('cleaning', () => {
   it('moves the chosen categories and nothing else', async () => {
     const t = setup()
     const r = await t.clean.run(await t.seen('temp'))
-    expect(r).toEqual({ ok: true, value: [{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, refused: [], skipped: null, freed: null }] })
+    expect(r).toEqual({ ok: true, value: [{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, ids: [expect.stringMatching(/^q/), expect.stringMatching(/^q/)], refused: [], skipped: null, freed: null }] })
     expect(t.calls.filter((c) => c.startsWith('Czyszczenie'))).toEqual(['Czyszczenie: Pliki tymczasowe'])
+  })
+  it('„Przerwij” in one category leaves the next ones alone', async () => {
+    const t = setup({ put: (path) => (path.endsWith('\\a') ? null : { path, code: 'przerwane', error: 'Przerwano, zanim przyszła na to kolej.' }) })
+    const r = await t.clean.run(await t.seen('temp', chrome.id, 'component-store'))
+    expect(r).toMatchObject({ ok: true, value: [{ id: 'temp', moved: { files: 1, bytes: 3 * MB }, skipped: null }, { id: chrome.id, skipped: 'Przerwano, zanim przyszła na to kolej.' }, { id: 'component-store', skipped: 'Przerwano, zanim przyszła na to kolej.' }] })
+    expect(t.calls.some((c) => c.startsWith('zgoda'))).toBe(false)
   })
   it('cleans once at a time, and says so to whoever wants to close the program', async () => {
     const t = setup()

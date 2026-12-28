@@ -1,5 +1,6 @@
 /** `window.rs.clean` (D32–D37): the catalog over the newest scans, the owners open right now, and the cleaning itself. */
 import type { Outcome } from '@shared/api'
+import { STOPPED } from '@shared/bin'
 import { CATALOG } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { CleanApi, CleanDone, CleanPlace, CleanRow, CleanSeen, LeftWhy, RunningApp } from '@shared/clean'
@@ -37,6 +38,8 @@ const HELD: Record<LeftWhy, string> = {
   nieodczytane: 'części nie udało się odczytać, więc nie wiadomo, co by zniknęło',
   dowiązanie: 'to dowiązanie do innego miejsca'
 }
+
+const NOTHING = { moved: { files: 0, bytes: 0 }, ids: [], refused: [], freed: null }
 
 const names = (apps: RunningApp[]): string => [...new Set(apps.map((a) => a.name))].join(', ')
 
@@ -76,14 +79,16 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     disks.flatMap((x) => x.found.flatMap((f) => f.items.map((i) => ({ scanId: x.scanId, node: i.node, path: i.path, dir: i.dir, bytes: i.alloc, files: i.files }))))
 
   const move = async (c: CleanCategory, places: CleanPlace[]): Promise<CleanDone> => {
-    const done: CleanDone = { id: c.id, moved: { files: 0, bytes: 0 }, refused: [], skipped: null, freed: null }
+    const done: CleanDone = { id: c.id, moved: { files: 0, bytes: 0 }, ids: [], refused: [], skipped: null, freed: null }
     for (const scanId of new Set(places.map((p) => p.scanId))) {
       const mine = places.filter((p) => p.scanId === scanId)
       const r = await d.put(`Czyszczenie: ${c.name}`, scanId, mine.map((p) => p.node))
       if (!r.ok) return { ...done, skipped: r.error }
       for (const p of r.value) {
         const place = p.id ? mine.find((m) => m.path === p.path) : undefined
-        if (!place) done.refused.push(p)
+        if (p.id) done.ids.push(p.id)
+        // One that changed on its way lies there too, but its numbers are no longer these.
+        if (!place || p.error) done.refused.push(p)
         else done.moved = { files: done.moved.files + place.files, bytes: done.moved.bytes + place.bytes }
       }
     }
@@ -91,7 +96,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 
   const byWindows = async (c: CleanCategory, disks: CleanDisk[]): Promise<CleanDone> => {
-    const done: CleanDone = { id: c.id, moved: { files: 0, bytes: 0 }, refused: [], skipped: null, freed: null }
+    const done: CleanDone = { id: c.id, moved: { files: 0, bytes: 0 }, ids: [], refused: [], skipped: null, freed: null }
     let bins: { letter: string; seenAt: number }[] | null = null
     if (c.how !== 'component-cleanup') {
       const held = disks.flatMap((x) => x.found.flatMap((f) => f.left))[0]
@@ -141,15 +146,22 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         if (files !== c.seen.files || bytes !== c.seen.bytes) return { ok: false, code: 'zmienione', error: `Lista „${c.category.name}” zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź ją jeszcze raz.` }
       }
       const out: CleanDone[] = []
+      let stopped = false
       // What asks for Windows' consent comes last, so its window does not hold the rest up.
       for (const c of [...chosen.filter((x) => x.category.how === 'kwarantanna'), ...chosen.filter((x) => x.category.how !== 'kwarantanna')]) {
+        if (stopped) {
+          out.push({ ...NOTHING, id: c.category.id, skipped: 'Przerwano, zanim przyszła na to kolej.' })
+          continue
+        }
         // Asked again for each: a browser can be opened while the ones before are being moved.
         const apps = ofCategory(c.category, await open([c.category]))
         if (apps === null || apps.length) {
-          out.push({ id: c.category.id, moved: { files: 0, bytes: 0 }, refused: [], skipped: apps ? `Pominięte, bo otwarty jest program: ${names(apps)}.` : 'Pominięte, bo nie udało się sprawdzić, czy program jest otwarty.', freed: null })
+          out.push({ id: c.category.id, moved: { files: 0, bytes: 0 }, ids: [], refused: [], skipped: apps ? `Pominięte, bo otwarty jest program: ${names(apps)}.` : 'Pominięte, bo nie udało się sprawdzić, czy program jest otwarty.', freed: null })
           continue
         }
-        out.push(c.category.how === 'kwarantanna' ? await move(c.category, c.places) : await byWindows(c.category, c.disks))
+        const done = c.category.how === 'kwarantanna' ? await move(c.category, c.places) : await byWindows(c.category, c.disks)
+        stopped = done.refused.some((p) => p.code === STOPPED)
+        out.push(done)
       }
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }

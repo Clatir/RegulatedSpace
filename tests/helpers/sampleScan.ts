@@ -114,6 +114,9 @@ export function sampleScan(o: SampleOptions): Sample {
     Roaming: { 'Pakiet Biurowy': many(140, (k) => `ustawienia${k}.dat`, 1 * KB, 3 * MB), Komunikator: many(260, (k) => `załącznik_${n(k)}.bin`, 100 * KB, 14 * MB) }
   }
 
+  // Of fixed sizes, so that the numbers of all that is made up after it stay as they were.
+  ;(appData.Local as TestDir).Google = { Chrome: { 'User Data': { Default: { Cache: { Cache_Data: { data_1: file(1.5 * GB, 3), data_2: file(1 * GB, 9), data_3: file(0.5 * GB, 1) } }, Network: { Cookies: file(12 * MB, 1) } } } } }
+
   const system32: TestDir = {}
   const winsxs: TestDir = {}
   for (let k = 1; k <= 1400; k++) {

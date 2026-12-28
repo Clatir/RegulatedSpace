@@ -19,6 +19,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { createCleanData } from './clean-data.mjs'
 import { createProgramsData } from './programs-data.mjs'
 import { createSlowData } from './slow-data.mjs'
 
@@ -50,6 +51,7 @@ const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C
 let helper = env.RS_FAKE_HELPER ?? 'ready'
 const slow = createSlowData(env)
 const programs = createProgramsData(env)
+const clean = createCleanData(env)
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
 function answer(id, result) {
   if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
@@ -126,7 +128,7 @@ function service(id, call) {
       return ok(id)
     }
     default: {
-      const result = slow.service(call) ?? programs.service(call)
+      const result = slow.service(call) ?? programs.service(call) ?? clean.service(call)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }
@@ -170,14 +172,14 @@ input.on('line', (line) => {
       // The agent numbers the call itself: an argument called `id` never reaches the service.
       return service(id, { ...m.call, id })
     case 'admin.run':
-      return answer(id, programs.agent(m) ?? slow.consent(m))
+      return answer(id, programs.agent(m) ?? clean.agent(m) ?? slow.consent(m))
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
       return startScan(id, m.out, m.scanId)
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {
-      const result = slow.agent(m) ?? programs.agent(m)
+      const result = slow.agent(m) ?? programs.agent(m) ?? clean.agent(m)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

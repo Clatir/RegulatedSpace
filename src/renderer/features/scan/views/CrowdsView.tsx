@@ -29,7 +29,8 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
   /** The program, or what else the place is. */
   const whose = ({ row }: CrowdPlace): { text: string; why?: string } => {
     const owner = ownerIn(programs, row.path)
-    if (owner) return { text: owner.programs.map((p) => shownName(p.name)).join(', '), why: owner.why }
+    // A folder the program only lies in is not its own: uninstalling would leave these files.
+    if (owner && owner.how !== 'wokol') return { text: owner.programs.map((p) => shownName(p.name)).join(', '), why: owner.why }
     if (row.kind === 'system') return { text: 'Windows' }
     if (row.kind === 'kod') return { text: 'kod i projekty' }
     if (OWN.test(row.path)) return { text: 'Twoje pliki' }
@@ -74,8 +75,8 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
         )
       }
     },
-    { id: 'files', header: 'Pliki', width: '92px', align: 'right', cell: ({ row }) => <span data-testid="row-files">{formatNumber(row.files)}</span> },
-    { id: 'average', header: 'Średnio', width: '84px', align: 'right', cell: ({ row }) => formatSize(row.alloc / row.files) },
+    { id: 'files', header: 'Pliki', width: '92px', align: 'right', cell: ({ row, here }) => <span data-testid="row-files" title={here < row.files ? `Tylko w chmurze: ${formatNumber(row.files - here)}` : undefined}>{formatNumber(row.files)}</span> },
+    { id: 'average', header: 'Średnio', width: '84px', align: 'right', cell: ({ row, here }) => formatSize(row.alloc / here) },
     {
       id: 'alloc',
       header: 'Rozmiar',
@@ -92,7 +93,7 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
   return (
     <>
       <p className="num shrink-0 border-b border-line px-5 py-2 leading-snug text-muted" data-testid="crowds-sum">
-        {counted(crowds.length, 'folder', 'foldery', 'folderów')}, w których leży co najmniej 1000 małych plików: razem {counted(files, 'plik', 'pliki', 'plików')}, {formatSize(bytes)}. Z tego {formatSize(lost)} to puste końcówki, bo każdy plik zajmuje na dysku całe klastry.
+        {counted(crowds.length, 'folder', 'foldery', 'folderów')}, {crowds.length === 1 ? 'w którym' : 'w których'} leży co najmniej 1000 małych plików: razem {counted(files, 'plik', 'pliki', 'plików')}, {formatSize(bytes)}. Z tego {formatSize(lost)} to puste końcówki, bo każdy plik zajmuje na dysku całe klastry.
       </p>
       <VirtualTable
         label="Foldery z małymi plikami"

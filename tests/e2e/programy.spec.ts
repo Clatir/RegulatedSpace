@@ -19,7 +19,7 @@ function computer(extra: Record<string, string> = {}): Record<string, string> {
   const sample = sampleScan({ now: Date.now() })
   writeFileSync(scan, sample.bytes)
   for (const at of ['Local', 'Roaming']) mkdirSync(join(dir, at, 'Stary Odtwarzacz'), { recursive: true })
-  return { RS_FAKE_PROGRAMS: '1', RS_FAKE_SCAN: scan, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]), LOCALAPPDATA: join(dir, 'Local'), APPDATA: join(dir, 'Roaming'), ...extra }
+  return { RS_FAKE_PROGRAMS: '1', RS_FAKE_SCAN: scan, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]), USERPROFILE: 'C:\\Users\\Test', LOCALAPPDATA: join(dir, 'Local'), APPDATA: join(dir, 'Roaming'), ...extra }
 }
 
 const small = (app: ElectronApplication): Promise<void> => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))

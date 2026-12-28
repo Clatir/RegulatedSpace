@@ -25,7 +25,9 @@ const DATA = /^[a-z]:\\(?:users\\[^\\]+\\appdata\\(?:local|roaming|locallow)|pro
 const PACKAGE = /^[a-z]:\\users\\[^\\]+\\appdata\\local\\packages\\([^\\]+)/
 const inside = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}\\`)
 
-export function createOwners<T extends Known>(programs: readonly T[]): (path: string) => Owner<T> | null {
+/** `profile`: the folder of this account; null = nobody knows which one it is. */
+export function createOwners<T extends Known>(programs: readonly T[], profile: string | null): (path: string) => Owner<T> | null {
+  const home = profile ? fold(profile) : null
   const all = programs.map((p) => {
     const folder = p.folder ? fold(p.folder) : null
     const own = folder && !tooWide(folder) ? folder : null
@@ -33,7 +35,9 @@ export function createOwners<T extends Known>(programs: readonly T[]): (path: st
     // „Chrome” of „Google Chrome” is told by its maker's folder around it, however common the word.
     const maker = p.publisher ? makerName(p.publisher) : ''
     const short = new Set(namesOf({ name: p.name, publisher: p.publisher, folder: null }))
-    return { p, folder: own, names, maker, short }
+    // Windows lists the programs of this account and those for everyone, never those of another account.
+    const mine = /^(hkcu|store):/i.test(p.id)
+    return { p, folder: own, names, maker, short, mine }
   })
   const one = (found: typeof all, why: string): Owner<T> | null => (found.length === 1 ? { programs: [found[0]!.p], how: 'dane', why } : null)
 
@@ -47,20 +51,23 @@ export function createOwners<T extends Known>(programs: readonly T[]): (path: st
     }
     if (near.length && near.length <= MOST) return { programs: near.map((a) => a.p), how: 'czesc', why: 'Leży w folderze tego programu.' }
 
+    const known = /^[a-z]:\\users\\/.test(path) && !(home && inside(path, home)) ? all.filter((a) => !a.mine) : all
     const family = PACKAGE.exec(path)?.[1]
-    if (family) return one(all.filter((a) => a.p.id.toLowerCase() === `store:${family}`), 'To folder aplikacji ze Sklepu.')
+    if (family) return one(known.filter((a) => a.p.id.toLowerCase() === `store:${family}`), 'To folder aplikacji ze Sklepu.')
 
     const [, first, second] = DATA.exec(path) ?? []
     if (first && !tooWide(path)) {
       const same = 'Folder z danymi nazywa się tak jak program.'
       const of = simple(first)
-      const byName = one(all.filter((a) => a.names.has(of)), same)
-      if (byName) return byName
       if (second) {
         const within = simple(second)
-        const byMaker = one(all.filter((a) => a.maker === of && (a.short.has(within) || a.names.has(within))), same)
+        const byMaker = one(known.filter((a) => a.maker === of && (a.short.has(within) || a.names.has(within))), same)
         if (byMaker) return byMaker
       }
+      // Named after a program and after the maker of another one: it may hold the data of both.
+      const named = known.filter((a) => a.names.has(of))
+      const byName = known.some((a) => a.maker === of && !named.includes(a)) ? null : one(named, same)
+      if (byName) return byName
     }
     if (tooWide(path)) return null
     const held = all.filter((a) => a.folder && a.folder !== path && inside(a.folder, path))

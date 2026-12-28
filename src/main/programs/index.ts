@@ -26,6 +26,8 @@ export interface ProgramsDeps {
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   /** Where programs keep their data: AppData\Local, LocalLow, Roaming and ProgramData. */
   dataFolders: string[]
+  /** The folder of this account. */
+  profile: string | null
   now(): number
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
@@ -95,7 +97,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
         keepReason: reason
       }
     })
-    return { ok: true, value: { rows, gaps, months: o.months, historySince: own.coverage.since } }
+    return { ok: true, value: { rows, gaps, months: o.months, historySince: own.coverage.since, profile: d.profile } }
   }
 
   const leftoversAfter = async (gone: ProgramEntry): Promise<{ leftovers: Leftover[]; gaps: string[] }> => {

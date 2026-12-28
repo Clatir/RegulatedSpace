@@ -107,6 +107,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Na dysku z BitLockerem przenieś do kwarantanny kopię dużego folderu i wyłącz komputer przyciskiem w trakcie.
 - **Oczekiwany efekt:** Po starcie każdy plik jest w folderze albo na liście kwarantanny. Program mówi, co zostało przerwane.
 - **Co oznacza błąd:** Pliku nie ma w żadnym z dwóch miejsc: niczego nie usuwaj i zgłoś, to błąd blokujący.
+
 ### O30 Skan kilku dysków naraz (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.

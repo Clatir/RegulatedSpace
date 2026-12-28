@@ -10,9 +10,10 @@ export type FetchPage<R> = (offset: number, limit: number) => Promise<Page<R>>
 
 /** Asks for the rows `first` … `last − 1` and resolves when all are here, or when the list says that they will not come. */
 export async function wholeRange(list: { ensure(first: number, last: number): void; subscribe(cb: () => void): () => void; readonly error: string | null }, first: number, last: number, has: (index: number) => boolean): Promise<void> {
+  let next = first
   const missing = (): boolean => {
-    for (let i = first; i < last; i++) if (!has(i)) return true
-    return false
+    while (next < last && has(next)) next++
+    return next < last
   }
   while (!list.error && missing()) {
     const changed = new Promise<void>((done) => {

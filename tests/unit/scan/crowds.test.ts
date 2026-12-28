@@ -36,6 +36,14 @@ describe('folders crowded with small files', () => {
     expect(crowds({ Chmura: { ...away, ...some(900, KB) } })).toEqual([])
   })
 
+  it('what lies in the cloud does not make large files small, nor hide the crowd next to them', () => {
+    const away = (n: number): TestDir => Object.fromEntries(Array.from({ length: n }, (_, k) => [`c${k}.jpg`, { alloc: 0, size: 5 * MB, flags: F.CLOUD | F.RECALL }]))
+    expect(crowds({ Zdjecia: { ...some(1000, 5 * MB), ...away(9000) } })).toEqual([])
+    expect(crowds({ Chmura: { Zdjecia: { ...some(1000, 5 * MB), ...away(9000) }, Notatki: some(1200, KB) } })).toEqual([{ path: 'C:\\Chmura\\Notatki', files: 1200 }])
+    // The number stays that of the row in „Foldery”; the average is of what takes the place.
+    expect(view({ Dane: { ...some(1000, 3 * KB), ...away(9000) } }).crowds()).toMatchObject([{ row: { files: 10_000 }, here: 1000 }])
+  })
+
   it('finds a crowd inside a folder of large files', () => {
     expect(crowds({ Gra: { 'dane.pak': 40_000 * MB, Teksty: some(2000, KB) } })).toEqual([{ path: 'C:\\Gra\\Teksty', files: 2000 }])
   })

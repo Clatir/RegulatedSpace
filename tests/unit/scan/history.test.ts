@@ -168,6 +168,15 @@ describe('a disk that does not take the result', () => {
     expect(new ScanEngine(dir).list().map((s) => s.id)).toEqual([id(2), id(1)])
   })
 
+  it('„Programy” take the size from the same scan as „Dysk”, also from one that could not be saved', () => {
+    const e = new ScanEngine(dir)
+    put(e, 1, { tree: { Gry: { Gra: { a: 10 * MB } } }, header: { finishedAt: 1 } })
+    broken.write = 'ENOSPC'
+    put(e, 2, { tree: { Gry: { Gra: { a: 30 * MB } } }, header: { finishedAt: 2 } })
+    broken.write = ''
+    expect(e.places(['C:\\Gry\\Gra'])).toMatchObject([{ scanId: id(2), bytes: 30 * MB }])
+  })
+
   it('a removed unsaved scan is gone', () => {
     const e = new ScanEngine(dir)
     broken.write = 'ENOSPC'

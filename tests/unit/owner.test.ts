@@ -16,7 +16,7 @@ const list = [
   program('store:Firma.Notatki_abc123', 'Notatki', { source: 'store' }),
   program('luzem', 'Luźne Narzędzie', { folder: 'C:\\Users\\Test\\Downloads', executables: ['C:\\Users\\Test\\Downloads\\setup.exe'] })
 ]
-const of = createOwners(list)
+const of = createOwners(list, 'C:\\Users\\Test')
 const ids = (path: string): string[] | null => of(path)?.programs.map((p) => p.id) ?? null
 
 describe('whose a folder is', () => {
@@ -49,8 +49,30 @@ describe('whose a folder is', () => {
     expect(of('C:\\Program Files\\Google')!.why).toBe('W tym folderze leży ten program.')
   })
 
+  it('a program of this account has nothing in the profile of another one', () => {
+    const other = 'C:\\Users\\obcy\\AppData\\Local'
+    const mine = [program('hkcu:Komunikator', 'Komunikator', { folder: `${LOCAL}\\Komunikator` }), program('store:Firma.Notatki_abc123', 'Notatki', { source: 'store' }), program('hklm64:Edytor', 'Edytor', { folder: 'C:\\Program Files\\Edytor' })]
+    const by = createOwners(mine, 'C:\\Users\\Test')
+    expect(by(`${other}\\Komunikator`)).toBeNull()
+    expect(by(`${other}\\Packages\\Firma.Notatki_abc123`)).toBeNull()
+    expect(by(`${ROAMING}\\Komunikator`)?.programs[0]!.name).toBe('Komunikator')
+    // Installed for everyone: the same program writes there for each of them.
+    expect(by(`${other}\\Edytor\\Cache`)?.programs[0]!.name).toBe('Edytor')
+    // Whose profile is whose is not known: no guess.
+    expect(createOwners(mine, null)(`${ROAMING}\\Komunikator`)).toBeNull()
+  })
+
+  it('in a folder named after a maker of several programs only the folder of one of them says whose it is', () => {
+    const inc = { publisher: 'Komunikator Inc.' }
+    const by = createOwners([program('a', 'Komunikator', { ...inc, folder: 'C:\\Program Files\\Komunikator\\Komunikator' }), program('b', 'Kalendarz', { ...inc, folder: 'C:\\Program Files\\Komunikator\\Kalendarz' })], null)
+    expect(by(`${ROAMING}\\Komunikator\\Kalendarz\\Cache`)?.programs.map((p) => p.id)).toEqual(['b'])
+    expect(by(`${ROAMING}\\Komunikator\\Komunikator\\Cache`)?.programs.map((p) => p.id)).toEqual(['a'])
+    expect(by(`${ROAMING}\\Komunikator`)).toBeNull()
+    expect(by(`${ROAMING}\\Komunikator\\Cache`)).toBeNull()
+  })
+
   it('two programs of the same name are not told apart', () => {
-    const two = createOwners([program('a', 'Edytor', { folder: 'C:\\A\\Edytor' }), program('b', 'Edytor', { folder: 'C:\\B\\Edytor' })])
+    const two = createOwners([program('a', 'Edytor', { folder: 'C:\\A\\Edytor' }), program('b', 'Edytor', { folder: 'C:\\B\\Edytor' })], null)
     expect(two(`${ROAMING}\\Edytor\\Cache`)).toBeNull()
   })
 })

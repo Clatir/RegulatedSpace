@@ -65,6 +65,8 @@ export interface ProgramsList {
   months: number
   /** From when on RegulatedSpace has its own history of starts. */
   historySince: number | null
+  /** The folder of the account the list was read for; null = nie wiadomo. */
+  profile: string | null
 }
 
 /** A folder a program left behind: a proposal to look at, never taken by itself. */

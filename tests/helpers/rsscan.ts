@@ -22,6 +22,8 @@ export interface TestScan {
   header?: Partial<Omit<ScanHeader, 'volume' | 'windows'>> & { volume?: Partial<ScanHeader['volume']>; windows?: Partial<ScanHeader['windows']> }
   /** Flags of folders, by path without the disk (`Users\\ja\\OneDrive`). */
   dirFlags?: Record<string, number>
+  /** A folder gets the date of the newest thing in it, as a real disk would have one; otherwise it has none. */
+  dirTimes?: boolean
 }
 
 export function buildScan(o: TestScan): Uint8Array {
@@ -56,6 +58,7 @@ export function buildScan(o: TestScan): Uint8Array {
     }
   }
   walk(o.tree, 0, '')
+  if (o.dirTimes) for (let i = rows.length - 1; i > 0; i--) rows[rows[i]!.parent]!.mtime = Math.max(rows[rows[i]!.parent]!.mtime, rows[i]!.mtime)
   const files = rows.reduce((sum, r) => sum + r.alloc, 0)
   const accounts = o.header?.accounts ?? []
   const used = files + accounts.reduce((sum, a) => sum + a.bytes, 0)

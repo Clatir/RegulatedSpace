@@ -37,6 +37,18 @@ export interface ThemeTokens {
   side: string
   /** The selected row. */
   selected: string
+  /** The kinds of files on the map and in the lists; music shares the films' colour. Each takes a dark label (onAccent). */
+  kindProgramy: string
+  kindGry: string
+  kindFilmy: string
+  kindZdjecia: string
+  kindDokumenty: string
+  kindMaszyny: string
+  kindKod: string
+  kindArchiwa: string
+  kindSystem: string
+  kindKosz: string
+  kindInne: string
 }
 
 export const THEME_TOKENS: Readonly<ThemeTokens> = {
@@ -57,7 +69,18 @@ export const THEME_TOKENS: Readonly<ThemeTokens> = {
   onAccent: '#121614',
   tint: '#1E3428',
   side: '#161B18',
-  selected: '#232A25'
+  selected: '#232A25',
+  kindProgramy: '#338CED',
+  kindGry: '#9887EF',
+  kindFilmy: '#E76624',
+  kindZdjecia: '#00A888',
+  kindDokumenty: '#D28E05',
+  kindMaszyny: '#E24D8B',
+  kindKod: '#0AAC23',
+  kindArchiwa: '#EB6263',
+  kindSystem: '#8B9BB4',
+  kindKosz: '#B7A99A',
+  kindInne: '#7F8A83'
 }
 
 /** The CSS custom property of a token: `lineStrong` → `--color-line-strong`. */

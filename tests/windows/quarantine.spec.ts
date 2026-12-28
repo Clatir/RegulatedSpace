@@ -797,8 +797,10 @@ test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, k
   const [sample] = await put(probe)
   const theirs = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
   await back(sample!.id!)
-  // With /T, because the files in it do not take rights from their folder any more.
-  ps(`icacls '${HOLD}\\${b}' /grant '*${owner.sid}:(OI)(CI)F' /T | Out-Null`)
+  open(`${HOLD}\\${b}`)
+  // The file takes no rights from its folder, so it needs its own.
+  ps(`icacls '${meta}' /grant '*${owner.sid}:F' | Out-Null`)
+  expect(sddl(meta)).toContain(owner.sid)
   const forged = { ...(JSON.parse(readFileSync(meta, 'utf8')) as object), path: '\\Cudze programy\\b.txt', parents: theirs.parents }
   writeFileSync(`${dir}\\podmiana.json`, JSON.stringify(forged))
   expect(psAs(owner, `[IO.File]::WriteAllBytes('${meta}', [IO.File]::ReadAllBytes('${dir}\\podmiana.json')); Say 'zapisane'`)).toBe('zapisane')

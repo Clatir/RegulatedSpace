@@ -1,0 +1,230 @@
+// What must never go to the quarantine (docs/kontrakty.md 6, the guard of paths 1–6). Decided from the full name read back
+// from the open file and from facts about this computer. Without any call of Windows: tests/unit/quarantine-rules.test.ts.
+using System;
+using System.Collections.Generic;
+
+namespace RegulatedSpace
+{
+    /// <summary>A place on the disk and what it belongs to, in words for the window.</summary>
+    public sealed class QuarantinePlace
+    {
+        public readonly string Path, Name;
+
+        public QuarantinePlace(string path, string name)
+        {
+            Path = path;
+            Name = name;
+        }
+    }
+
+    /// <summary>What the service knows about the computer when it decides. Every path is full, without a backslash at the end.</summary>
+    public sealed class QuarantineFacts
+    {
+        public string Windows, ProgramData, Users;
+        /// <summary>The folder of the account the helper works for; null = not known, and then every folder in `Users` is somebody else's.</summary>
+        public string Profile;
+        public readonly List<string> ProgramFiles = new List<string>();
+        public readonly List<string> OtherProfiles = new List<string>();
+        /// <summary>The folders of RegulatedSpace itself.</summary>
+        public readonly List<string> Own = new List<string>();
+        /// <summary>The folders a cloud keeps in step.</summary>
+        public readonly List<string> Synced = new List<string>();
+        /// <summary>The folders of installed programs.</summary>
+        public readonly List<QuarantinePlace> Programs = new List<QuarantinePlace>();
+        /// <summary>The files of services and drivers, and of the programs that run now.</summary>
+        public readonly List<QuarantinePlace> Services = new List<QuarantinePlace>();
+        public readonly List<QuarantinePlace> Running = new List<QuarantinePlace>();
+    }
+
+    public static class QuarantineRules
+    {
+        public const string FolderName = "$RegulatedSpace.Quarantine";
+
+        /// <summary>Names in the root of any disk, with everything below them. Whatever starts with „$” belongs to the system too.</summary>
+        static readonly string[] System_ =
+        {
+            "Windows", "Windows.old", "Boot", "EFI", "Recovery", "System Volume Information", "Config.Msi", "Documents and Settings", "MSOCache", "PerfLogs", "OneDriveTemp",
+            "WindowsApps", "WpSystem", "WUDownloadCache", "bootmgr", "bootmgr.efi", "BOOTNXT", "BOOTSECT.BAK", "bootTel.dat", "pagefile.sys", "hiberfil.sys", "swapfile.sys", "DumpStack.log", "DumpStack.log.tmp"
+        };
+
+        /// <summary>Folders in the root of any disk that only what is inside may leave.</summary>
+        static readonly string[] WholeInRoot = { "Program Files", "Program Files (x86)", "ProgramData", "Users" };
+
+        /// <summary>The same in the folder of the account: Windows and programs expect them to be there.</summary>
+        static readonly string[] WholeInProfile =
+        {
+            "AppData", "AppData\\Local", "AppData\\LocalLow", "AppData\\Roaming", "AppData\\Local\\Microsoft", "AppData\\Local\\Microsoft\\Windows", "AppData\\Local\\Packages", "AppData\\Local\\Programs", "AppData\\Local\\Temp",
+            "AppData\\Roaming\\Microsoft", "AppData\\Roaming\\Microsoft\\Windows", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Favorites", "Contacts", "Links", "Saved Games", "Searches", "3D Objects"
+        };
+
+        /// <summary>Names clouds give to the folder they keep in step; „OneDrive - Company” by its beginning.</summary>
+        static readonly string[] CloudNames = { "OneDrive", "Dropbox", "Google Drive", "iCloudDrive", "iCloud Drive", "Nextcloud", "ownCloud", "MEGA", "MEGAsync", "Proton Drive", "pCloud Drive", "Creative Cloud Files", "SynologyDrive", "Box" };
+
+        /// <summary>Folders inside an installed program whose content it makes again.</summary>
+        static readonly string[] MadeAgain = { "cache", "caches", "shadercache", "logs", "log", "temp", "tmp", "crashdumps" };
+
+        /// <summary>A file or folder of this name inside another one makes that one a repository.</summary>
+        public static readonly string[] Repository = { ".git", ".hg", ".svn" };
+        /// <summary>And these make it a folder some program keeps in step with other computers.</summary>
+        public static readonly string[] SyncMarks = { ".dropbox", ".dropbox.cache", ".stfolder", ".owncloudsync.log", ".nextcloudsync.log" };
+
+        public const string RepositoryWhy = "To repozytorium albo folder w repozytorium kodu. Program nigdy ich nie rusza.";
+        public const string SyncedWhy = "To folder synchronizowany z chmurą albo innym komputerem. Usunięcie stąd usunęłoby pliki także tam.";
+        public const string CloudWhy = "To plik z chmury. Przeniesienie usunęłoby go z chmury albo pobrało na dysk.";
+
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+
+        static bool Listed(string name, string[] list)
+        {
+            foreach (string s in list) if (Same(name, s)) return true;
+            return false;
+        }
+
+        /// <summary>`path` is `top` or lies below it.</summary>
+        public static bool Within(string path, string top)
+        {
+            return Same(path, top) || path.StartsWith(top.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>One takes the other with it: the same place, below it or above it.</summary>
+        static bool Touches(string path, string place)
+        {
+            return Within(path, place) || Within(place, path);
+        }
+
+        static string Folder(string file)
+        {
+            int cut = file.LastIndexOf('\\');
+            return cut < 3 ? file.Substring(0, Math.Min(3, file.Length)) : file.Substring(0, cut);
+        }
+
+        static IEnumerable<string> Whole(string drive, QuarantineFacts f)
+        {
+            foreach (string s in WholeInRoot) yield return drive + "\\" + s;
+            foreach (string s in f.ProgramFiles) yield return s;
+            yield return f.ProgramData;
+            yield return f.Users;
+            yield return f.Users + "\\Public";
+            if (f.Profile == null) yield break;
+            yield return f.Profile;
+            foreach (string s in WholeInProfile) yield return f.Profile + "\\" + s;
+        }
+
+        /// <summary>
+        /// A place too wide to belong to one program: a careless installer writes „C:\” or the desktop as its folder, and that
+        /// must not turn everything there into a part of it.
+        /// </summary>
+        static bool Wide(string place, QuarantineFacts f)
+        {
+            if (place.Length <= 3) return true;
+            foreach (string w in Whole(place.Substring(0, 2), f)) if (Within(w, place)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The rules that hold whenever something is put at this place, also when it comes back from the quarantine; null =
+        /// nothing against it, otherwise a sentence for the window.
+        /// </summary>
+        public static string PlaceReason(string path, QuarantineFacts f)
+        {
+            if (path == null || path.Length <= 3) return "To cały dysk. Program nigdy nie rusza korzenia dysku.";
+            string[] parts = path.Substring(3).Split('\\');
+            if (parts[0].StartsWith("$", StringComparison.Ordinal) || Listed(parts[0], System_)) return "To plik systemu albo rozruchu Windowsa („" + parts[0] + "”). Program nigdy go nie rusza.";
+            if (Touches(path, f.Windows)) return "To folder Windowsa. Program nigdy go nie rusza.";
+            foreach (string p in parts) if (p.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase)) return "To kwarantanna programu RegulatedSpace.";
+            foreach (string o in f.Own) if (Touches(path, o)) return "W tym miejscu leżą pliki programu RegulatedSpace.";
+            foreach (string w in Whole(path.Substring(0, 2), f)) if (Within(w, path)) return "Folder „" + path + "” jest potrzebny Windowsowi i programom w całości. Wybierz coś w środku.";
+            if (Within(path, f.ProgramData + "\\Microsoft") || Within(path, f.ProgramData + "\\Package Cache")) return "To dane Windowsa i instalatorów w ProgramData. Program nigdy ich nie rusza.";
+            foreach (string p in f.ProgramFiles) if (Within(path, p + "\\WindowsApps") || Within(path, p + "\\ModifiableWindowsApps")) return "To aplikacje ze Sklepu Windows. Odinstaluj je w ustawieniach Windowsa.";
+            foreach (string o in f.OtherProfiles) if (Touches(path, o)) return "To folder innego konta Windowsa.";
+            if (Within(path, f.Users) && (f.Profile == null || !Within(path, f.Profile)) && !Within(path, f.Users + "\\Public")) return "To folder innego konta Windowsa.";
+            if (f.Profile != null)
+            {
+                if (Within(path, f.Profile + "\\AppData\\Local\\Microsoft\\WindowsApps")) return "To aplikacje ze Sklepu Windows. Odinstaluj je w ustawieniach Windowsa.";
+                if (Same(Folder(path), f.Profile + "\\AppData\\Local\\Packages")) return "To dane zainstalowanej aplikacji ze Sklepu. Znikną razem z nią, gdy ją odinstalujesz.";
+                if (Same(Folder(path), f.Profile) && parts[parts.Length - 1].StartsWith("ntuser.", StringComparison.OrdinalIgnoreCase)) return "To ustawienia Twojego konta Windowsa. Bez nich się nie zalogujesz.";
+            }
+            Guarded guarded = Guarded.Find(null, path + "\\", null, null);
+            if (guarded != null) return "To folder programu z listy chronionej. " + guarded.Warning;
+            foreach (string s in f.Synced) if (Touches(path, s)) return SyncedWhy;
+            // Where these programs put their folder when nobody told them otherwise.
+            string home = f.Profile != null && Within(path, f.Profile) ? path.Substring(f.Profile.Length + 1).Split('\\')[0] : parts[0];
+            return Listed(home, CloudNames) || home.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase) ? SyncedWhy : null;
+        }
+
+        /// <summary>All the rules for taking this away. `keep` = the places the user marked, and repositories the window knows of.</summary>
+        public static string Reason(string path, QuarantineFacts f, IList<string> keep)
+        {
+            string why = PlaceReason(path, f);
+            if (why != null) return why;
+            foreach (string k in keep) if (Touches(path, k)) return "To miejsce jest oznaczone „nie ruszać” albo należy do kodu: " + k;
+            foreach (QuarantinePlace p in f.Programs)
+            {
+                if (Within(p.Path, path)) return "W tym miejscu jest zainstalowany program „" + p.Name + "”. Odinstaluj go zamiast usuwać jego folder.";
+                if (Within(path, p.Path) && !Wide(p.Path, f) && !Remade(path, p.Path)) return "To część zainstalowanego programu „" + p.Name + "”. Bez niej przestałby działać.";
+            }
+            foreach (QuarantinePlace s in f.Services)
+            {
+                if (Within(s.Path, path)) return "Stąd działa usługa albo sterownik „" + s.Name + "”.";
+                string folder = Folder(s.Path);
+                if (Within(path, folder) && !Wide(folder, f) && !Remade(path, folder)) return "To część programu z usługą albo sterownikiem „" + s.Name + "”.";
+            }
+            foreach (QuarantinePlace r in f.Running) if (Within(r.Path, path)) return "Stąd działa teraz program „" + r.Name + "”. Zamknij go i spróbuj jeszcze raz.";
+            return null;
+        }
+
+        /// <summary>Below the program's folder there is one of the names of things it makes again.</summary>
+        static bool Remade(string path, string program)
+        {
+            if (path.Length <= program.Length) return false;
+            foreach (string p in path.Substring(program.Length).Split('\\')) if (Listed(p, MadeAgain)) return true;
+            return false;
+        }
+
+        // ------------------------------------------------------------ what lies inside
+
+        const uint Surrogate = 0x20000000;
+
+        /// <summary>The thing itself lies in a cloud, or a cloud decides whether it lies here (attributes and tag from the file table).</summary>
+        public static bool Cloud(uint attributes, uint tag)
+        {
+            const uint offline = 0x1000, recallOnOpen = 0x40000, pinned = 0x80000, unpinned = 0x100000, recallOnRead = 0x400000;
+            return (tag & 0xFFFF0FFF) == 0x9000001A || (attributes & (offline | recallOnOpen | pinned | unpinned | recallOnRead)) != 0;
+        }
+
+        /// <summary>A link to another place: it moves and goes as itself and is never entered.</summary>
+        public static bool Link(uint tag) { return (tag & Surrogate) != 0; }
+
+        /// <summary>Whether one thing inside may leave with its folder; null = yes.</summary>
+        public static string InsideReason(string name, bool directory, uint attributes, uint tag)
+        {
+            foreach (char c in name)
+                if (c < 32 || c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                    return "W środku jest plik o nazwie, której Windows nie umie otworzyć, więc nie dałoby się go potem usunąć.";
+            if (name.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase)) return "To kwarantanna programu RegulatedSpace.";
+            if (Listed(name, Repository)) return RepositoryWhy;
+            if (Listed(name, SyncMarks)) return SyncedWhy;
+            if (Cloud(attributes, tag)) return CloudWhy;
+            if (tag == 0 || Link(tag)) return null;
+            // Compressed by Windows; the start of a Store application; a socket, a pipe and devices of Linux in Windows.
+            bool known = tag == 0x80000017 || tag == 0x8000001B || (tag >= 0x80000023 && tag <= 0x80000026);
+            return known && !directory ? null : "W środku jest rzecz rodzaju, którego program nie zna, więc jej nie rusza.";
+        }
+
+        // ------------------------------------------------------------ coming back
+
+        /// <summary>„raport.txt” → „raport (przywrócone).txt”, then „raport (przywrócone 2).txt”; at most 255 characters, as NTFS allows.</summary>
+        public static string NextName(string name, bool directory, int attempt)
+        {
+            if (attempt == 0) return name;
+            int dot = directory ? -1 : name.LastIndexOf('.');
+            string end = dot > 0 ? name.Substring(dot) : "";
+            string start = dot > 0 ? name.Substring(0, dot) : name;
+            string mark = " (przywrócone" + (attempt == 1 ? "" : " " + attempt.ToString(System.Globalization.CultureInfo.InvariantCulture)) + ")";
+            int room = 255 - mark.Length - end.Length;
+            if (room < 1) { end = ""; room = 255 - mark.Length; }
+            if (start.Length > room) start = start.Substring(0, char.IsHighSurrogate(start[room - 1]) ? room - 1 : room);
+            return start + mark + end;
+        }
+    }
+}

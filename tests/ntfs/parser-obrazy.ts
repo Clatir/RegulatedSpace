@@ -1,6 +1,6 @@
 /** Real NTFS images for the tests of the parser: mkntfs and ntfs-3g make them, `Image` changes them byte by byte. */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, readdirSync, rmSync, statfsSync, truncateSync, writeFileSync, writeSync, type BigIntStats } from 'node:fs'
+import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, readdirSync, rmSync, statfsSync, truncateSync, unlinkSync, writeFileSync, writeSync, type BigIntStats } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -95,6 +95,46 @@ export function setCompressed(path: string): void {
   setXattr(path, 'system.ntfs_attrib_be', Buffer.from('00000800', 'hex'))
 }
 
+export const TAG = { wof: 0x80000017, junction: 0xa0000003, symlink: 0xa000000c, wslSymlink: 0xa000001d, cloud: 0x9000601a } as const
+
+/** The data of a junction or a symbolic link: the target twice, as Windows stores it. */
+export function linkData(tag: number, target: string): Buffer {
+  const name = Buffer.from(target, 'utf16le')
+  const symlink = tag === TAG.symlink
+  const head = Buffer.alloc(symlink ? 12 : 8)
+  const zero = symlink ? 0 : 2
+  head.writeUInt16LE(0, 0)
+  head.writeUInt16LE(name.length, 2)
+  head.writeUInt16LE(name.length + zero, 4)
+  head.writeUInt16LE(name.length, 6)
+  return reparseData(tag, Buffer.concat([head, name, Buffer.alloc(zero), name, Buffer.alloc(zero)]))
+}
+
+/** Compression by Windows (WOF): the content sits in its own stream, the main one is an empty hole of the original length. */
+export function makeWof(path: string, length: number, packed: Buffer): void {
+  writeFileSync(path, '')
+  truncateSync(path, length)
+  writeFileSync(`${path}:WofCompressedData`, packed)
+  const info = Buffer.alloc(16)
+  info.writeUInt32LE(1, 0)
+  info.writeUInt32LE(2, 4)
+  info.writeUInt32LE(1, 8)
+  setXattr(path, 'system.ntfs_reparse_data', reparseData(TAG.wof, info))
+}
+
+/** Fills the disk with files of one cluster and deletes every second one: all that is left are holes of one cluster. */
+export function makeHoles(root: string, cluster: number): number {
+  const data = Buffer.alloc(cluster, 'x')
+  let files = 0
+  try {
+    for (;; files++) writeFileSync(join(root, `f${files}`), data)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOSPC') throw e
+  }
+  for (let i = 0; i < files; i += 2) unlinkSync(join(root, `f${i}`))
+  return files
+}
+
 // ---- what ntfs-3g says about the same image
 
 /** UTF-8 as ntfs-3g writes it, with halves of surrogate pairs as three bytes each. */
@@ -135,15 +175,14 @@ export function usedBytes(root: string): number {
 
 /**
  * The scan against two independent witnesses: the allocation map counted here from the image, and ntfs-3g: the same paths,
- * records and lengths, and the same clusters of every file that has only its main stream.
+ * records and lengths, the same clusters of every file that has only its main stream, and the same indexes of folders.
  */
-export function compare(image: Image): { scan: Scan; problems: string[] } {
-  const scan = image.scan()
+export function compare(image: Image, ...args: string[]): { scan: Scan; problems: string[] } {
+  const scan = image.scan(...args)
   const problems: string[] = []
   const say = (text: string): void => { if (problems.length < 20) problems.push(text) }
   const disk = new Disk(image.file)
   const used = disk.usedClusters() * disk.clusterBytes
-  disk.close()
   if (scan.header.bitmapUsed !== used) say(`mapa zajętości: ${scan.header.bitmapUsed} zamiast ${used}`)
   if (scan.total !== used) say(`suma ${scan.total}, zajęte ${used}, różnica ${(scan.total - used) / disk.clusterBytes} klastrów`)
   for (const s of scan.header.skipped) say(`pominięte: ${s.path} ${s.detail}`)
@@ -151,7 +190,12 @@ export function compare(image: Image): { scan: Scan; problems: string[] } {
     const bytes = usedBytes(root)
     if (bytes !== used) say(`ntfs-3g: zajęte ${bytes} zamiast ${used}`)
     const seen = walk(root)
-    for (const path of seen.keys()) if (!scan.byPath.has(path)) say(`brak w skanie: ${path}`)
+    let indexes = Number(lstatSync(root).blocks) * 512
+    for (const [path, stat] of seen) {
+      if (!scan.byPath.has(path)) say(`brak w skanie: ${path}`)
+      if (stat.isDirectory()) indexes += Number(stat.blocks) * 512
+    }
+    if (scan.account('indexes') !== indexes) say(`indeksy: ${scan.account('indexes')} zamiast ${indexes}`)
     for (const [path, nodes] of scan.byPath) {
       if (path === '\\') continue
       const stat = seen.get(path)
@@ -159,20 +203,20 @@ export function compare(image: Image): { scan: Scan; problems: string[] } {
       const i = nodes[0]!
       const flags = scan.flags[i]!
       if (Number(stat.ino) !== scan.record[i]) say(`${path}: rekord ${scan.record[i]} zamiast ${stat.ino}`)
+      if (Number(stat.mtimeNs / 1_000_000_000n) !== scan.mtime[i]) say(`${path}: czas zmiany ${scan.mtime[i]} zamiast ${stat.mtimeNs}`)
+      if (flags & F.REPARSE) continue
       if (stat.isDirectory() !== ((flags & F.DIR) !== 0)) say(`${path}: folder czy plik`)
-      if (!stat.isFile() || (flags & F.REPARSE)) continue
+      if (!stat.isFile()) continue
       if (Number(stat.size) !== scan.size[i]) say(`${path}: długość ${scan.size[i]} zamiast ${stat.size}`)
-      if ((Number(stat.nlink) > 1) !== ((flags & (F.LINK | F.MULTI)) !== 0)) say(`${path}: liczba nazw ${stat.nlink}`)
+      if ((Number(stat.nlink) - disk.namespaces(scan.record[i]!).filter((n) => n === 2).length > 1) !== ((flags & (F.LINK | F.MULTI)) !== 0)) say(`${path}: liczba nazw ${stat.nlink}`)
       if (flags & (F.LINK | F.STREAMS)) continue
       const clusters = flags & F.RESIDENT ? 0 : Number(stat.blocks) * 512
-      if (clusters !== scan.alloc[i] && !LISTED.has(path)) say(`${path}: na dysku ${scan.alloc[i]} zamiast ${clusters}`)
+      if (clusters !== scan.alloc[i] && clusters + disk.otherBytes(scan.record[i]!) !== scan.alloc[i]) say(`${path}: na dysku ${scan.alloc[i]} zamiast ${clusters}`)
     }
   }, 'ro,streams_interface=windows')
+  disk.close()
   return { scan, problems }
 }
-
-/** Files whose list of attributes takes clusters of its own, which `lstat` does not count. */
-export const LISTED = new Set<string>()
 
 // ---- the image byte by byte
 
@@ -213,6 +257,24 @@ export class Disk {
     this.recordBytes = record > 0 ? record * this.clusterBytes : 2 ** -record
     const first = this.unfix(this.read(Number(boot.readBigUInt64LE(0x30)) * this.clusterBytes, this.recordBytes))
     this.mft = this.runs(first, this.find(first, ATTR.data)!)
+    // A table in many pieces: the rest of its list lies in other records, each in a part that is known by then.
+    for (const { type, record: other } of this.list(first)) {
+      if (type !== ATTR.data || other === 0) continue
+      const b = this.record(other)
+      for (const a of this.attributes(b)) if (a.type === ATTR.data) this.mft.push(...this.runs(b, a))
+    }
+  }
+
+  /** The entries of a record's list of attributes, with the record each one points to. */
+  list(b: Buffer): { type: number; record: number }[] {
+    const a = this.find(b, ATTR.list)
+    if (!a) return []
+    const value = a.resident
+      ? b.subarray(this.value(b, a), this.value(b, a) + b.readUInt32LE(a.at + 0x10))
+      : Buffer.concat(this.runs(b, a).map((run) => this.read(run.lcn * this.clusterBytes, run.length * this.clusterBytes))).subarray(0, Number(b.readBigUInt64LE(a.at + 0x30)))
+    const found: { type: number; record: number }[] = []
+    for (let at = 0; at < value.length; at += value.readUInt16LE(at + 4)) found.push({ type: value.readUInt32LE(at), record: value.readUIntLE(at + 16, 6) })
+    return found
   }
 
   close(): void {
@@ -300,6 +362,20 @@ export class Disk {
       at += 1 + lengthBytes + offsetBytes
     }
     return runs
+  }
+
+  /** What a file takes besides its main stream, and a folder besides its index, in its first record: `lstat` leaves it out. */
+  otherBytes(record: number): number {
+    const b = this.record(record)
+    return this.attributes(b)
+      .filter((a) => !a.resident && !(a.type === ATTR.data && a.name === '') && a.name !== '$I30')
+      .reduce((sum, a) => sum + this.runs(b, a).reduce((clusters, run) => clusters + run.length, 0) * this.clusterBytes, 0)
+  }
+
+  /** Names of a file as its first record has them, by namespace; 2 is the short name (8.3). */
+  namespaces(record: number): number[] {
+    const b = this.record(record)
+    return this.attributes(b).filter((a) => a.type === ATTR.name).map((a) => b[this.value(b, a) + 0x41]!)
   }
 
   /** Clusters marked in $Bitmap, up to the last one of the volume. */

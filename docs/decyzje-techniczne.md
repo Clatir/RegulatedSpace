@@ -101,6 +101,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T289 | Stan, którego nie da się teraz odczytać, nie jest zapisywany: lista pokazuje ostatni znany i zdanie, a pozostałe zmiany działają. |
 | T290 | Zadanie, które zostało samo po opóźnieniu, bo program włączono gdzie indziej, znika przy „Cofnij” i przy następnej zmianie. |
 | T291 | Dysk, który nie odpowiada, dostaje wiersz z powodem po 10 s. Długie pytania idą poza kolejką klienta, więc nie wstrzymują innych poleceń. |
+| T292 | Połowa opóźnienia (samo zadanie albo sam przełącznik) to zmiana w mocy z wyjaśnieniem; „Cofnij” zdejmuje to, co zostało. |
+| T293 | Nazwa odłożonego dziennika trafia do rejestru przed zmianą nazwy folderu, a każda instalacja i usunięcie kończy zaległe przejęcie. Oryginału program nie kasuje. |
+| T294 | Liczba zmian w mocy może być nieznana i wtedy program mówi to wprost (kod 25), zamiast podać zero. |
 | T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
 | T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
 | T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |

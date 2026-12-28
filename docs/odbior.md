@@ -108,6 +108,12 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Po starcie każdy plik jest w folderze albo na liście kwarantanny. Program mówi, co zostało przerwane.
 - **Co oznacza błąd:** Pliku nie ma w żadnym z dwóch miejsc: niczego nie usuwaj i zgłoś, to błąd blokujący.
 
+### O33 Opóźniony wpis wspólny na dwóch kontach (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Na komputerze z dwoma kontami opóźnij o 2 min program, który startuje dla wszystkich, i zaloguj się kolejno na oba konta.
+- **Oczekiwany efekt:** Na każdym koncie program rusza 2 min po zalogowaniu, bez praw administratora.
+- **Co oznacza błąd:** Na drugim koncie nie rusza: zadanie działa tylko dla jednego konta.
+
 ### O30 Skan kilku dysków naraz (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.

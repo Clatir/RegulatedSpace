@@ -314,7 +314,7 @@ Typy: `src/shared/files.ts`.
 - **Stare pliki**: `scan.old(scanId, {minBytes, days, offset, limit})` → `rows`, `total`, `alloc` (wszystkich, nie strony), `date`: `otwarcie`
   tylko przy `lastAccessOn`, inaczej `zmiana`, i tak to nazywa ekran. Liczy się najpóźniejsza z dat otwarcia (tylko przy `lastAccessOn`),
   zmiany i utworzenia; bez daty pliku nie ma na liście. Bez Windowsa, programów, gier, kodu i Kosza: decyduje miejsce, nigdy rozszerzenie,
-  i foldery z `programs.list`. `programsKnown: false` = tej listy nie znamy w całości i ekran o tym mówi. Bez plików z atrybutem systemowym.
+  i foldery z `programs.list`. Dysk maszyny wirtualnej jest na liście wszędzie poza Windowsem i Koszem. `programsKnown: false` = tej listy nie znamy w całości i ekran o tym mówi. Bez plików z atrybutem systemowym.
 - **`move.start {path, to}`** (agent, prawa użytkownika; `to` = pełna nowa ścieżka, folder musi istnieć, nazwa musi być wolna) → `moveId`, potem
   zdarzenia `move.progress {phase: check·copy·compare, done, total}` (`total` liczy każdy bajt dwa razy), a na końcu jedno z: `move.done
   {path, to, record, seq, bytes, files, shared}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,

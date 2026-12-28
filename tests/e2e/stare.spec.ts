@@ -72,7 +72,7 @@ test('„Usuń” działa stąd tak samo jak na „Dysku”', async () => {
   await table.getByTestId('table-row').first().click()
   await page.getByTestId('detail-remove').click()
   await page.getByTestId('remove-move').click()
-  await expect(page.getByTestId('toast').last()).toContainText('Przeniesiono do kwarantanny: 1')
+  await expect(page.getByTestId('toast').last()).toContainText(`Przeniesiono do kwarantanny: „${name}”`)
   await expect(row(table, name)).toHaveCount(0)
   expect(errors).toEqual([])
   await app.close()

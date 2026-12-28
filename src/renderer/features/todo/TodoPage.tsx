@@ -87,21 +87,22 @@ export function TodoPage() {
 
   const ready = volumes !== null && scans !== null
   const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
-  const asked = useAsked<{ overviews: ScanOverview[]; old: OldTodoInput[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
+  const asked = useAsked<{ overviews: ScanOverview[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
     const got = await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))
-    const old = await Promise.all(
-      got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])).map(async (o): Promise<OldTodoInput[]> => {
-        const r = await window.rs.scan.old(o.id, { ...USUAL, offset: 0, limit: 1 }).catch(() => null)
-        return r ? [{ volume: o.volume, scanId: o.id, total: r.total, bytes: r.alloc, date: r.date }] : []
-      })
-    )
     return {
-      old: old.flat(),
       overviews: got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
       unopened: got.flatMap((r, i) => (r.status === 'rejected' ? [{ id: latest[i]!, error: errorText(r.reason) }] : []))
     }
   })
   const overviews = asked.data?.overviews
+  // On its own: it waits for the list of programs, whose files are nobody's old files.
+  const aged = useAsked<{ disks: OldTodoInput[]; gaps: string[] }>(overviews?.length ? `todo old ${latest.join(' ')}` : null, rev, async () => {
+    const got = await Promise.allSettled(overviews!.map((o) => window.rs.scan.old(o.id, { ...USUAL, offset: 0, limit: 1 })))
+    return {
+      disks: got.flatMap((r, i) => (r.status === 'fulfilled' ? [{ volume: overviews![i]!.volume, scanId: overviews![i]!.id, total: r.value.total, bytes: r.value.alloc, date: r.value.date }] : [])),
+      gaps: got.flatMap((r) => (r.status === 'rejected' ? [errorText(r.reason)] : []))
+    }
+  })
   const helper = useApp((s) => s.helper?.helper?.state)
   // Asked on every visit: what starts with Windows may have been changed on its page.
   const [visit] = useState(() => ++visits)
@@ -113,13 +114,14 @@ export function TodoPage() {
   const noBin = useBin((s) => s.error)
   const hidden = useBin((s) => s.gaps)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
-  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : []), ...oldTodos(asked.data.old)]) : null
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : []), ...oldTodos(aged.data?.disks ?? [])]) : null
   const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
   // Without the agent nothing more is coming.
-  const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null)) || (agent !== undefined && agent !== 'running')
+  const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null) && (!overviews?.length || aged.data !== null || aged.error !== null)) || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
   const unchecked = [
     fast.error ?? fast.data?.unchecked,
+    aged.data?.gaps.length ? `Nie udało się sprawdzić starych plików. ${aged.data.gaps.join(' ')}` : null,
     noPrograms && `Nie udało się sprawdzić programów. ${noPrograms}`,
     programs?.gaps.length ? `Lista programów może być niepełna. ${programs.gaps.join(' ')}` : null,
     noBin && `Nie udało się sprawdzić kwarantanny. ${noBin}`,

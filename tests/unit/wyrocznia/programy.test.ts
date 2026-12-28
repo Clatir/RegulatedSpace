@@ -64,12 +64,7 @@ describe('unused programs against the oracle', () => {
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(300)
   })
 
-  /**
-   * An error of the engine (usage.ts:37): a folder right under the root of a disk (`C:\\Gra`) is taken for one as wide as
-   * `Program Files`, so a trace of a program in it that is not on the list (too deep, or gone with an update) is lost and a program
-   * used yesterday is „nieużywany”.
-   */
-  it.fails('a program in a folder right under the root of a disk, used yesterday, is used', () => {
+  it('a program in a folder right under the root of a disk, used yesterday, is used', () => {
     const p: ProgramEntry = { id: 'p0', name: 'Gra', publisher: null, version: null, source: 'windows', installedAt: LIMIT - 1e10, folder: 'C:\\Gra', executables: ['C:\\Gra\\start.exe'], claimedBytes: null, canUninstall: true, builtIn: false, essential: null }
     const o = {
       traces: [
@@ -147,11 +142,7 @@ describe('the reach of the own history against the oracle', () => {
     )
   })
 
-  /**
-   * An error of the engine (history.ts:34,42): one opening without the helper writes „from never” over the reach, and the next one
-   * starts from what Prefetch holds that day. It errs to the safe side, but the history D27 asks for never grows long enough.
-   */
-  it.fails('one opening without the helper does not take the history away', async () => {
+  it('one opening without the helper does not take the history away', async () => {
     await compare([
       { at: NOW, since: NOW - 30 * DAY },
       { at: NOW + 20 * DAY, since: NOW - 10 * DAY },

@@ -26,14 +26,17 @@ export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offse
   const before = Math.floor(o.now / 1000) - o.days * DAY
   const owned = KINDS.map((k) => OWNED.has(k))
   const folders = new Set(o.programs.folders.map((p) => findPath(s, v.t, p)).filter((i) => i > 0))
+  // A virtual machine is the user's wherever its program keeps it: Docker and WSL have theirs in AppData.
+  const machine = KINDS.indexOf('maszyny')
+  const ofProgram = (i: number): boolean => v.kinds.kind[i] !== machine && (owned[v.kinds.place[i]!] === true || v.under(folders, i))
   const ids: number[] = []
   let alloc = 0
   for (let i = 0; i < s.n; i++) {
-    if (s.flags[i]! & (F.DIR | F.LINK | F.SYSTEM) || s.alloc[i]! < Math.max(1, o.minBytes) || owned[v.kinds.place[i]!]) continue
+    if (s.flags[i]! & (F.DIR | F.LINK | F.SYSTEM) || s.alloc[i]! < Math.max(1, o.minBytes)) continue
     // A file copied yesterday keeps the old date of its change: it is not old here yet.
     const date = Math.max(opened ? s.atime[i]! : 0, s.mtime[i]!, s.ctime[i]!)
     // No date at all is „nie wiadomo”, not „very old”.
-    if (date <= 0 || date > before || v.isKept(i) || v.isAway(i) || v.under(folders, i)) continue
+    if (date <= 0 || date > before || v.isKept(i) || v.isAway(i) || ofProgram(i)) continue
     ids.push(i)
     alloc += s.alloc[i]!
   }

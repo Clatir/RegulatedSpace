@@ -21,6 +21,8 @@ const FOLDERS = [
 ]
 const NAMES = ['film.mp4', 'kopia.zip', 'maszyna.vdi', 'dane.xyz', 'list.pdf', 'zdjecie.jpg']
 const PAGE = 3
+/** Every disk below is one without programs outside the places Windows has for them. */
+const programs = { folders: [], whole: true }
 
 const disk = fc.record({
   files: fc.array(
@@ -45,7 +47,7 @@ function engine(made: Made, lastAccessOn: boolean | null, o: OldAsked) {
   const v = new ScanView('x', bytes)
   v.setKeep(o.keep ?? [])
   const pages = []
-  for (let offset = 0; offset === 0 || pages.at(-1)!.rows.length; offset += PAGE) pages.push(oldFiles(v, { ...o, offset, limit: PAGE }))
+  for (let offset = 0; offset === 0 || pages.at(-1)!.rows.length; offset += PAGE) pages.push(oldFiles(v, { ...o, programs, offset, limit: PAGE }))
   return { disk: readDisk(bytes), pages, rows: pages.flatMap((p) => p.rows) }
 }
 
@@ -77,22 +79,15 @@ describe('old files against the oracle', () => {
     check({ files }, true, { minBytes: MB, days: DAYS, now: NOW, keep: ['C:\\Users\\Test\\Videos'] })
   })
 
-  /**
-   * An error of the engine (old.ts:32,34): the number and the sum are those of the 5000 largest, though they stand on the page and in
-   * „Do zrobienia” as the whole.
-   */
-  it.fails('counts all of them, also those far beyond what a list can hold', () => {
+  it('counts all of them, also those far beyond what a list can hold', () => {
     const files = Array.from({ length: 6000 }, (_, i) => ({ path: `Dane\\${i}.xyz`, alloc: (1 + (i % 7)) * MB, mtime: NOW_S - 900 * DAY_S }))
     const bytes = make({ files })
     const want = oldOnes(readDisk(bytes), { minBytes: MB, days: DAYS, now: NOW })
-    const got = oldFiles(new ScanView('x', bytes), { minBytes: MB, days: DAYS, now: NOW, offset: 0, limit: 500 })
+    const got = oldFiles(new ScanView('x', bytes), { minBytes: MB, days: DAYS, now: NOW, programs, offset: 0, limit: 500 })
     expect({ total: got.total, alloc: got.alloc, rows: got.rows.length }).toEqual({ total: 6000, alloc: want.alloc, rows: 500 })
   })
-  /**
-   * An error of the engine (old.ts:16,26): „programs” are left out by kind, and the kind of a lone file comes from its ending. So the
-   * old installer in Pobrane or a large export of data is missing from the list without a word, as if it belonged to a program.
-   */
-  it.fails.each(['sterownik.exe', 'eksport.json'])('an old %s of the user is on the list', (name) => {
+
+  it.each(['sterownik.exe', 'eksport.json'])('an old %s of the user is on the list', (name) => {
     check({ files: [{ path: `Users\\Test\\Downloads\\${name}`, alloc: 3000 * MB, mtime: NOW_S - 900 * DAY_S }] }, true, { minBytes: 100 * MB, days: DAYS, now: NOW })
   })
 })

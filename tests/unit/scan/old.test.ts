@@ -53,6 +53,11 @@ describe('large files not opened for long', () => {
     expect(names(ask(v)).sort()).toEqual(['eksport.json', 'sterownik.exe'])
   })
 
+  it('shows a virtual machine wherever its program keeps it', () => {
+    const v = open({ Users: { Test: { AppData: { Local: { Docker: { 'ext4.vhdx': { alloc: 500 * MB, mtime: old }, 'dane.bin': { alloc: 500 * MB, mtime: old } } } } } } })
+    expect(names(ask(v))).toEqual(['ext4.vhdx'])
+  })
+
   it('leaves out the folders of installed programs and games wherever they are, and says when it does not know them all', () => {
     const f = { alloc: 500 * MB, mtime: old }
     const v = open({ Gry: { Kosmos: { 'swiat.pak': f }, 'Kosmos – nagrania': { 'film.mkv': f } } })

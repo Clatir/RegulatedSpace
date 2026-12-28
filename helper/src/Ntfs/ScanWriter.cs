@@ -72,7 +72,7 @@ namespace RegulatedSpace.Ntfs
             output.Write(start, 0, start.Length);
             output.Write(header, 0, header.Length);
 
-            Longs(n, delegate (int i) { return BitConverter.DoubleToInt64Bits(IsMain(i) ? store.Alloc[tree.RecordOf(i)] : 0); });
+            Longs(n, delegate (int i) { return BitConverter.DoubleToInt64Bits(tree.IsMain(i) ? store.Alloc[tree.RecordOf(i)] : 0); });
             Longs(n, delegate (int i) { return BitConverter.DoubleToInt64Bits(tree.IsOrphanFolder(i) ? 0 : store.Size[tree.RecordOf(i)]); });
             Ints(n, delegate (int i) { return unchecked((uint)tree.ParentNode(i)); });
             Ints(n, delegate (int i) { return unchecked((uint)tree.NodePrimary[i]); });
@@ -109,14 +109,6 @@ namespace RegulatedSpace.Ntfs
             EndBlock();
             Flush();
             step((long)Blocks * n, (long)Blocks * n);
-        }
-
-        /// <summary>The root and the folder of orphans take no space of their own: the root's clusters are in the accounts.</summary>
-        private bool IsMain(int node)
-        {
-            if (node == 0 || tree.IsOrphanFolder(node)) return false;
-            int primary = tree.NodePrimary[node];
-            return primary < 0 || primary == node;
         }
 
         private static long Padded(long bytes)

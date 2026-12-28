@@ -8,7 +8,8 @@ test('okno się otwiera, menu prowadzi po stronach, w konsoli nie ma błędów',
   await expect(page.getByTestId('nav-todo')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Do zrobienia')
 
-  await page.getByRole('button', { name: 'Przejdź do Dysku' }).click()
+  // The start page leads to the disk: without a scan its first item asks for one.
+  await page.getByTestId('todo-item').first().click()
   await expect(page.getByTestId('page-disk')).toBeVisible()
   await page.getByTestId('nav-settings').click()
   await expect(page.getByTestId('settings-about')).toBeVisible()

@@ -1,0 +1,93 @@
+/** The disks of the computer and of the history, each with how full it is, its last scan and „Skanuj”. */
+import { formatDateTime, formatSize } from '@shared/format'
+import { cx } from '../../components/ui'
+import { useApp } from '../../store/app'
+import { diskList, diskName, type DiskEntry } from './disks'
+import { chooseDisk, currentDisk, startScan, useDisk } from './store'
+
+/** Why „Skanuj” cannot be pressed, null = it can. */
+export function useScanBlock(): (entry: DiskEntry) => string | null {
+  const helper = useApp((s) => s.helper)
+  const scanning = useDisk((s) => s.progress !== null)
+  return (entry) => {
+    if (!entry.volume) return 'Dysk nie jest teraz podłączony.'
+    if (scanning) return 'Trwa już skan.'
+    if (helper?.agent !== 'running') return 'Program pomocniczy nie działa.'
+    if (entry.volume.method === 'mft' && helper.helper?.state !== 'ready') return 'Najpierw potrzebny jest pomocnik.'
+    return null
+  }
+}
+
+function Card({ entry, chosen, block }: { entry: DiskEntry; chosen: boolean; block: string | null }) {
+  const { volume, info, last } = entry
+  const name = diskName(info)
+  const network = info.kind === 'network'
+  return (
+    <div
+      className={cx('flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-1.5', chosen ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover')}
+      onClick={() => chooseDisk(entry.key)}
+      title={network ? 'Dysk sieciowy: widać tylko to, do czego konto ma dostęp.' : undefined}
+      data-testid={`disk-${info.letter ?? 'net'}`}
+    >
+      <div className="flex items-center gap-2">
+        <button type="button" aria-pressed={chosen} className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
+          <span className="text-[15px] font-semibold">{name}</span>
+          <span className="min-w-0 truncate text-[12px] text-muted">{info.label}</span>
+        </button>
+        {volume && (
+          <button
+            type="button"
+            className={cx('btn shrink-0', chosen && !last && !block && 'btn-accent')}
+            disabled={block !== null}
+            title={block ?? undefined}
+            aria-label={`Skanuj dysk ${name}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              void startScan(volume)
+            }}
+            data-testid="scan-start"
+          >
+            Skanuj
+          </button>
+        )}
+      </div>
+      {volume ? (
+        <>
+          <div aria-hidden="true" className="my-0.5 h-[4px] overflow-hidden rounded-full bg-line-strong">
+            <div className="h-full bg-accent" style={{ width: `${volume.totalBytes > 0 ? (volume.usedBytes / volume.totalBytes) * 100 : 0}%` }} />
+          </div>
+          <div className="num text-[12px]">
+            Wolne {formatSize(volume.freeBytes)} z {formatSize(volume.totalBytes)}
+          </div>
+        </>
+      ) : (
+        <div className="text-[12px] text-warn">Teraz niepodłączony</div>
+      )}
+      <div className="num text-[12px] text-muted">{last ? `Ostatni skan: ${formatDateTime(last.finishedAt)}` : 'Jeszcze nie skanowany'}</div>
+      {network && <div className="text-[11.5px] leading-snug text-muted">Tylko to, do czego konto ma dostęp.</div>}
+    </div>
+  )
+}
+
+export function DiskStrip() {
+  const volumes = useDisk((s) => s.volumes)
+  const scans = useDisk((s) => s.scans)
+  const chosen = useDisk(currentDisk)
+  const error = useDisk((s) => s.volumesError)
+  const blocked = useScanBlock()
+  if (!volumes || !scans) return <p className="px-5 pt-3 text-muted">Wczytuję listę dysków…</p>
+  return (
+    <div className="shrink-0 px-5 pt-3">
+      {error && (
+        <p className="mb-2 text-danger" role="alert" data-testid="volumes-error">
+          Nie udało się odczytać listy dysków. {error}
+        </p>
+      )}
+      <div role="group" aria-label="Dyski" className="grid grid-cols-[repeat(auto-fill,minmax(256px,1fr))] gap-2">
+        {diskList(volumes, scans).map((entry) => (
+          <Card key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} />
+        ))}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,114 @@
+/** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
+import type { NodeRow, ScanOverview } from '@shared/api'
+import { counted, formatDate, formatSize } from '@shared/format'
+import { menuPoint } from '../../components/ContextMenu'
+import { keepLabel, revealLabel } from './itemMenu'
+import { flagWords, warningFor } from './words'
+import { copyPath, revealInExplorer, setKeep, useDisk } from './store'
+import { useAsked } from './useAsked'
+import { sizeOf } from './parts'
+
+const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5'
+
+function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastAccess: boolean }) {
+  const warning = warningFor(row)
+  const facts = [
+    `na dysku ${sizeOf(row)}`,
+    `rozmiar ${sizeOf({ ...row, alloc: row.size })}`,
+    row.dir ? counted(row.files, 'plik', 'pliki', 'plików') : null,
+    `zmieniony ${formatDate(row.mtime)}`,
+    lastAccess && !row.dir ? `otwarty ${formatDate(row.atime)}` : null,
+    ...flagWords(row)
+  ].filter(Boolean)
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="min-w-[320px] flex-1">
+        <div className="selectable font-medium break-all" data-testid="detail-path">
+          {row.path}
+        </div>
+        <div className="num text-[12px] text-muted" data-testid="detail-facts">
+          {facts.join(' · ')}
+        </div>
+        {[row.note, warning].filter(Boolean).map((text) => (
+          <div key={text} className="text-[12px] text-muted" data-testid="detail-note">
+            {text}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
+          {revealLabel(row)}
+        </button>
+        <button type="button" className="btn" onClick={() => void copyPath(row.path)}>
+          Kopiuj ścieżkę
+        </button>
+        {row.id !== 0 && (
+          <button type="button" className="btn" onClick={() => void setKeep(scanId, row, !row.keep)} data-testid="detail-keep">
+            {keepLabel(row)}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          aria-haspopup="menu"
+          onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path } })}
+          data-testid="detail-more"
+        >
+          Więcej
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function DetailsBar({ overview }: { overview: ScanOverview }) {
+  const selected = useDisk((s) => s.selected)
+  const rev = useDisk((s) => s.rev)
+  const node = selected && 'node' in selected ? selected.node : null
+  const row = useAsked(node === null ? null : `row ${overview.id} ${node}`, rev, async () => (await window.rs.scan.trail(overview.id, node!)).at(-1)!)
+
+  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć jej pełną ścieżkę i to, co można z nią zrobić.</p>
+  if (node !== null) {
+    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} />
+    else body = <p className={row.error ? 'text-danger' : 'text-muted'}>{row.error ?? 'Wczytuję…'}</p>
+  } else if (selected && 'special' in selected) {
+    const special = overview.special.find((s) => s.id === selected.special)
+    if (special)
+      body = (
+        <div>
+          <div className="font-medium">
+            {special.name} <span className="num ml-2 font-normal">{formatSize(special.bytes)}</span>
+          </div>
+          <div className="text-[12px] text-muted" data-testid="detail-note">
+            {special.note}
+          </div>
+        </div>
+      )
+  } else if (selected && 'small' in selected) {
+    body = (
+      <div>
+        <div className="font-medium">
+          Mniejsze rzeczy, razem <span className="num">{formatSize(selected.bytes)}</span>
+        </div>
+        <div className="text-[12px] text-muted">Są za małe, żeby narysować je osobno. Wszystkie są na liście w widoku „Foldery”.</div>
+      </div>
+    )
+  } else if (selected && 'gone' in selected) {
+    body = (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="min-w-[320px] flex-1">
+          <div className="selectable font-medium break-all">{selected.gone}</div>
+          <div className="text-[12px] text-muted">W nowszym skanie tego miejsca już nie ma.</div>
+        </div>
+        <button type="button" className="btn" onClick={() => void copyPath(selected.gone)}>
+          Kopiuj ścieżkę
+        </button>
+      </div>
+    )
+  }
+  return (
+    <section className={BOX} aria-label="Zaznaczona pozycja" data-testid="details">
+      {body}
+    </section>
+  )
+}

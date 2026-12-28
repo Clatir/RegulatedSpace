@@ -1,0 +1,260 @@
+/**
+ * The state of the disk page. It lives outside the components, so the chosen disk, view and place stay over a change of
+ * page, and a scan under way is followed also while another page is shown.
+ */
+import { create } from 'zustand'
+import type { KindId, NodeRow, ScanProgress, ScanSummary, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
+import type { TodoItem } from '@shared/todo'
+import { errorText } from '../../lib/errors'
+import { useApp } from '../../store/app'
+import { go } from '../../store/nav'
+import { toast, toastError, toastUndo } from '../../store/toasts'
+import type { Point } from '../../components/ContextMenu'
+import { diskKey, diskList, diskName, scansOf } from './disks'
+
+export type ViewId = 'folders' | 'map' | 'largest' | 'kinds' | 'cloud' | 'growth'
+
+/** What is chosen in the views: a node of the scan, a row that is not a file, or a place with nothing behind it. */
+export type Selection =
+  | { node: number }
+  /** A row of the tree that is still on its way. */
+  | { at: number }
+  | { special: SpecialRow['id'] }
+  /** The map's tile of everything too small to draw. */
+  | { small: number; bytes: number }
+  /** A place of the older scan that is gone. */
+  | { gone: string }
+  | null
+
+export interface DiskState {
+  volumes: VolumeInfo[] | null
+  volumesError: string | null
+  scans: ScanSummary[] | null
+  progress: ScanProgress | null
+  /** The scan under way has reported a phase of work (see words.phaseWords). */
+  worked: boolean
+  failed: { volume: string; error: string } | null
+  disk: string | null
+  /** The chosen scan of each disk; absent = the newest. */
+  chosen: Record<string, string>
+  view: ViewId
+  selected: Selection
+  mapNode: number
+  largestKind: KindId | ''
+  kindsOpen: KindId[]
+  growthOlder: string | null
+  sort: { key: SortKey; desc: boolean }
+  /** Grows when the rows of a scan may have changed: a mark „nie ruszać” set or removed. */
+  rev: number
+  /** A wish to bring the chosen row into view; a new number each time. */
+  show: number
+  menu: { at: Point; row: NodeRow | null; path: string } | null
+  namesOf: NodeRow | null
+  scroll: Partial<Record<ViewId, number>>
+}
+
+const fresh = { selected: null, mapNode: 0, growthOlder: null, menu: null, namesOf: null, scroll: {} }
+
+export const useDisk = create<DiskState>(() => ({
+  volumes: null,
+  volumesError: null,
+  scans: null,
+  progress: null,
+  worked: false,
+  failed: null,
+  disk: null,
+  chosen: {},
+  view: 'folders',
+  largestKind: '',
+  kindsOpen: [],
+  sort: { key: 'alloc', desc: true },
+  rev: 0,
+  show: 0,
+  ...fresh
+}))
+
+const set = useDisk.setState
+const get = useDisk.getState
+
+/** The disk on view: the chosen one, else the one with the newest scan, else the first. */
+export function currentDisk(s: DiskState): string | null {
+  const list = diskList(s.volumes ?? [], s.scans ?? [])
+  if (s.disk && list.some((d) => d.key === s.disk)) return s.disk
+  const newest = [...(s.scans ?? [])].sort((a, b) => b.finishedAt - a.finishedAt)[0]
+  return newest ? diskKey(newest.volume) : (list[0]?.key ?? null)
+}
+
+/** The scan on view: the chosen one of the current disk, else its newest. */
+export function currentScan(s: DiskState): ScanSummary | null {
+  const key = currentDisk(s)
+  if (!key) return null
+  const scans = scansOf(s.scans ?? [], key)
+  return scans.find((x) => x.id === s.chosen[key]) ?? scans[0] ?? null
+}
+
+export async function reloadVolumes(): Promise<void> {
+  try {
+    const r = await window.rs.scan.volumes()
+    set(r.ok ? { volumes: r.value, volumesError: null } : { volumes: [], volumesError: r.error })
+  } catch (e) {
+    set({ volumes: [], volumesError: errorText(e) })
+  }
+}
+
+export async function reloadScans(): Promise<void> {
+  try {
+    set({ scans: await window.rs.scan.list() })
+  } catch (e) {
+    toastError(e)
+    set({ scans: [] })
+  }
+}
+
+function takeProgress(progress: ScanProgress | null): void {
+  set((s) => ({ progress, worked: progress !== null && (s.worked || progress.phase !== 'reading') }))
+  if (progress) set({ failed: null })
+}
+
+let started = false
+/** The first use: listen, then ask. The disks are read anew on every later visit, their free space moves. */
+export function loadDisk(): void {
+  if (started) return void reloadVolumes()
+  started = true
+  let told = false
+  window.rs.scan.onProgress((p) => {
+    told = true
+    const before = get().progress
+    takeProgress(p)
+    // A scan that ended: also one started before this window was loaded, whose answer nobody here waits for.
+    if (before && !p) void reloadScans().then(reloadVolumes)
+  })
+  void window.rs.scan
+    .progress()
+    .then((p) => !told && takeProgress(p))
+    .catch(toastError)
+  void reloadVolumes()
+  void reloadScans()
+  // The agent comes up after the window: ask for the disks again when it does.
+  useApp.subscribe((now, was) => {
+    if (now.helper?.agent === 'running' && was.helper?.agent !== 'running') void reloadVolumes()
+    const keep = now.settings?.keep.join('\n')
+    if (was.settings && keep !== was.settings.keep.join('\n')) set((s) => ({ rev: s.rev + 1 }))
+  })
+}
+
+export function chooseDisk(key: string): void {
+  if (key !== currentDisk(get())) set({ disk: key, ...fresh })
+}
+
+export function chooseScan(key: string, id: string): void {
+  if (id !== currentScan(get())?.id) set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: id }, ...fresh }))
+}
+
+export async function startScan(volume: VolumeInfo): Promise<void> {
+  set({ disk: diskKey(volume), failed: null, worked: false })
+  takeProgress({ volume: volume.path, phase: 'reading', done: 0, total: 0 })
+  try {
+    const r = await window.rs.scan.start(volume.path)
+    if (r.ok) {
+      await reloadScans()
+      const key = diskKey(r.value.volume)
+      set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: r.value.id }, ...fresh }))
+      toast(`Skan dysku ${diskName(volume)} jest gotowy.`)
+    } else if (r.code === 'przerwane') toast('Skan przerwany. Niczego nie zapisano.')
+    else if (r.code === 'zajete') toast(r.error)
+    else set({ failed: { volume: volume.path, error: r.error } })
+  } catch (e) {
+    set({ failed: { volume: volume.path, error: errorText(e) } })
+  }
+  try {
+    takeProgress(await window.rs.scan.progress())
+  } catch {
+    takeProgress(null)
+  }
+  void reloadVolumes()
+}
+
+export const cancelScan = (): void => void window.rs.scan.cancel().catch(toastError)
+
+export async function removeScan(id: string): Promise<void> {
+  try {
+    await window.rs.scan.remove(id)
+    set({ ...fresh })
+  } catch (e) {
+    toastError(e)
+  }
+  await reloadScans()
+}
+
+export const select = (selected: Selection): void => set({ selected })
+export const setView = (view: ViewId): void => set({ view, menu: null })
+
+export function showInFolders(node: number): void {
+  set((s) => ({ view: 'folders', selected: { node }, show: s.show + 1 }))
+}
+
+/** The map of the folder that holds the node, with the node chosen; the disk itself has its own map. */
+export async function showOnMap(scanId: string, node: number): Promise<void> {
+  try {
+    const trail = await window.rs.scan.trail(scanId, node)
+    set((s) => ({ view: 'map', mapNode: trail.at(-2)?.id ?? 0, selected: node === 0 ? null : { node }, show: s.show + 1 }))
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+export async function revealInExplorer(scanId: string, node: number): Promise<void> {
+  try {
+    const r = await window.rs.scan.reveal(scanId, node)
+    if (!r.ok) toastError(r.error)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+export async function copyPath(path: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(path)
+    toast('Skopiowano ścieżkę.')
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+export async function setKeep(scanId: string, row: NodeRow, on: boolean): Promise<void> {
+  const change = async (to: boolean): Promise<boolean> => {
+    const r = await window.rs.scan.keep(scanId, row.id, to)
+    if (!r.ok) toastError(r.error)
+    return r.ok
+  }
+  try {
+    if (await change(on)) toastUndo(`${on ? 'Oznaczono „nie ruszać”' : 'Zdjęto oznaczenie „nie ruszać”'}: ${row.path}`, () => change(!on))
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+/** The menu of a node known only by its number: its row is asked for first. */
+export async function openMenu(scanId: string, node: number, at: Point): Promise<void> {
+  try {
+    const row = (await window.rs.scan.trail(scanId, node)).at(-1)
+    if (row) set({ menu: { at, row, path: row.path } })
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+/** A click on „Do zrobienia”: the disk, the scan and the place the item speaks of. */
+export function openTodo(item: TodoItem): void {
+  go(item.page)
+  if (item.page !== 'disk') return
+  const { scans, volumes } = get()
+  const scan = scans?.find((s) => s.id === item.open?.scanId)
+  const volume = volumes?.find((v) => v.path === item.open?.volume)
+  if (scan) {
+    const key = diskKey(scan.volume)
+    chooseScan(key, scan.id)
+    set({ disk: key })
+    if (item.open?.node !== undefined) showInFolders(item.open.node)
+  } else if (volume) chooseDisk(diskKey(volume))
+}

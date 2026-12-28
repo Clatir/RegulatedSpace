@@ -47,6 +47,11 @@ export function createMainWindow(d: MainWindowDeps): BrowserWindow {
     }
   })
   keepOnPage(win.webContents, d.devUrl)
+  // An error of the page (a failed drawing, a rejected call) is in the log of the program too.
+  win.webContents.on('console-message', (e) => {
+    if (e.level === 'error') d.log(`błąd w oknie: ${e.message}`)
+  })
+  win.webContents.on('preload-error', (_e, path, error) => d.log(`nie udało się wczytać ${path}`, error))
   // The window keeps its own title (the identity's name), not the page's.
   win.on('page-title-updated', (e) => e.preventDefault())
   win.once('ready-to-show', () => {

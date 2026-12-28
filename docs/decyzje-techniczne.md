@@ -23,7 +23,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T106 | Najmniejsze okno 960×640. |
 | T107 | Historia skanów: 4 ostatnie zostają zawsze, starsze (do 8) są rozrzedzane tam, gdzie leżą najgęściej, więc „co urosło w tym tygodniu” zawsze znajdzie skan sprzed około tygodnia. |
 | T108 | Porównanie skanów idzie po ścieżkach. Wiersze zmian sumują się do zmiany plików, a z kontami do zmiany liczby Windowsa; drobne zmiany folderu mają wspólny wiersz „reszta”. |
-| T109 | Rodzaj pliku: najpierw miejsce (Windows, gry, programy, kod), potem rozszerzenie. Każdy bajt należy do dokładnie jednego rodzaju. |
+| T109 | Rodzaj pliku: najpierw miejsce (Windows, gry, programy, kod), potem rozszerzenie. Każdy bajt należy do dokładnie jednego rodzaju. Dysk maszyny wirtualnej jest „maszyną” wszędzie poza Windowsem i Koszem; bajty samego folderu mają rodzaj jego zawartości, gdy jest jeden. |
 | T110 | **Skan przez foldery** (dyski sieciowe i wewnętrzne inne niż NTFS) działa w agencie, bo proces z podniesionymi prawami nie widzi liter sieciowych. Pyta tylko o listy folderów, więc nie otwiera plików. Numerowi pliku wierzy tylko na NTFS i tylko przy zgodnym rozmiarze. Trzy odpowiedzi „dysk zniknął” z rzędu kończą skan jednym wpisem o pominiętych folderach. |
 | T111 | **Źródło kategorii „bezpieczne”** to strona producenta programu albo Microsoftu. Wpis na forum, także forum producenta, nie wystarcza: raporty o błędach, zrzuty pamięci, dzienniki CBS, Discord, Steam, Opera i Brave są „do przejrzenia”. |
 | T112 | Kategorie ciasteczek i historii nie obejmują zapisanych haseł ani historii Firefoksa (leży w jednym pliku z zakładkami). |
@@ -154,6 +154,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
 | T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
 | T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
+| T373 | „Stare pliki” wykluczają programy, gry i kod według miejsca i folderów z listy programów, nigdy według rozszerzenia: stary instalator w Pobranych to plik użytkownika. |
+| T374 | Liczby silnika ma sprawdzać druga wersja napisana z dokumentów, bez czytania silnika (`tests/unit/wyrocznia/`). Znaleziony przez nią błąd zostaje w niej jako test. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |

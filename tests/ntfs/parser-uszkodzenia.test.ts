@@ -100,7 +100,8 @@ describe('sieroty i pętle', () => {
     const parts = [...new Set(raw.list(raw.record(main)).map((e) => e.record))].filter((r) => r !== main)
     const heavy = parts.filter((part) => raw.attributes(raw.record(part)).some((a) => !a.resident))
     expect(heavy.length).toBeGreaterThan(1)
-    for (const part of parts) raw.change(part, (b) => b.writeUInt16LE(500, 0x26))
+    // Only the parts with fragments: ntfs-3g moved the file's name out too, and that part stays.
+    for (const part of heavy) raw.change(part, (b) => b.writeUInt16LE(500, 0x26))
     raw.close()
     const scan = disk.scan()
     const loose = heavy.map((part) => view(scan, `\\(bez folderu)\\(fragment pliku ${part})`))

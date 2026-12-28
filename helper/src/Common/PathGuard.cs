@@ -19,6 +19,8 @@ namespace RegulatedSpace
         public ulong VolumeSerial;
         /// <summary>The 128-bit number of the file on its volume, as hexadecimal text.</summary>
         public string FileId;
+        /// <summary>The number of the record in the file table (the lower 48 bits) and its sequence, as in the scan.</summary>
+        public long Reference;
         public bool Directory;
         public int Links;
 
@@ -50,7 +52,7 @@ namespace RegulatedSpace
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
 
         /// <summary>The rules for the text alone; the parts of the path after „C:\”.</summary>
-        static string[] Parts(string path)
+        static string[] Parts(string path, bool exact)
         {
             if (string.IsNullOrEmpty(path)) throw new Refusal(Codes.Argument, "Brak ścieżki.");
             if (path.Length > 32000) throw No("Ścieżka jest za długa.");
@@ -69,22 +71,22 @@ namespace RegulatedSpace
                 if (p.Length == 0) throw No("Ścieżka ma pusty człon.");
                 if (p == "." || p == "..") throw No("Ścieżka z „.” albo „..” jest niedozwolona.");
                 // Win32 drops them, NTFS does not: „Windows.” would pass the check of the text and open „Windows”.
-                if (p[p.Length - 1] == '.' || p[p.Length - 1] == ' ') throw No("Nazwa zakończona kropką albo spacją jest niedozwolona.");
+                if (!exact && (p[p.Length - 1] == '.' || p[p.Length - 1] == ' ')) throw No("Nazwa zakończona kropką albo spacją jest niedozwolona.");
             }
             return parts;
         }
 
-        static SafeFileHandle OpenRoot(VolumeFacts v)
+        internal static SafeFileHandle OpenRoot(VolumeFacts v)
         {
             SafeFileHandle root;
-            int status = NtFile.Open(null, v.Device + "\\", Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN,
+            int status = NtFile.Open(null, v.Device + "\\", Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL | Native.FILE_TRAVERSE, NtFile.FILE_OPEN,
                 NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out root);
             if (status < 0) throw new Refusal(Codes.Failed, "Dysk " + v.Letter + ": nie dał się otworzyć (" + NtFile.Error(status, "korzeń").Message + ").");
             return root;
         }
 
         /// <summary>`\Folder\file` of the handle, as NTFS writes it.</summary>
-        static string PathOnVolume(SafeFileHandle h, VolumeFacts v)
+        internal static string PathOnVolume(SafeFileHandle h, VolumeFacts v)
         {
             StringBuilder sb = new StringBuilder(33000);
             uint n = Native.GetFinalPathNameByHandle(h, sb, (uint)sb.Capacity, 2);
@@ -106,6 +108,7 @@ namespace RegulatedSpace
             if (!Native.GetFileInformationByHandle(g.Handle, out info)) throw new Refusal(Codes.Failed, "Nie udało się odczytać danych pliku.");
             g.Directory = (info.FileAttributes & Native.ATTR_DIRECTORY) != 0;
             g.Links = (int)info.NumberOfLinks;
+            g.Reference = (long)info.FileIndexHigh << 32 | info.FileIndexLow;
         }
 
         /// <summary>Every other name of the file has to pass too: its data and rights are one with the file in the protected place.</summary>
@@ -133,12 +136,12 @@ namespace RegulatedSpace
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern SafeFileHandle OpenFileById(SafeFileHandle volume, ref FILE_ID_DESCRIPTOR id, uint access, uint share, IntPtr security, uint flags);
 
-        static SafeFileHandle OpenById(SafeFileHandle root, long id)
+        internal static SafeFileHandle OpenById(SafeFileHandle root, long id)
         {
             FILE_ID_DESCRIPTOR d = new FILE_ID_DESCRIPTOR();
             d.Size = Marshal.SizeOf(typeof(FILE_ID_DESCRIPTOR));
             d.FileId = id;
-            SafeFileHandle h = OpenFileById(root, ref d, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.FILE_FLAG_BACKUP_SEMANTICS);
+            SafeFileHandle h = OpenFileById(root, ref d, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.FILE_FLAG_BACKUP_SEMANTICS | 0x200000);
             if (!h.IsInvalid) return h;
             h.Dispose();
             return null;
@@ -150,7 +153,13 @@ namespace RegulatedSpace
         /// </summary>
         public GuardedPath Open(string path, uint access)
         {
-            string[] parts = Parts(path);
+            return Open(path, access, Native.SHARE_ALL, false);
+        }
+
+        /// <summary>`exact`: the name comes from the disk itself and is never handed to Win32, so it may end with a dot or a space.</summary>
+        public GuardedPath Open(string path, uint access, uint share, bool exact)
+        {
+            string[] parts = Parts(path, exact);
             string letter = path.Substring(0, 1).ToUpperInvariant();
             string wanted = letter + ":\\" + string.Join("\\", parts);
             string reason = Protected.Reason(wanted, owner);
@@ -164,7 +173,7 @@ namespace RegulatedSpace
                 try
                 {
                     int status = NtFile.Open(root, string.Join("\\", parts), access | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN,
-                        NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, Native.SHARE_ALL, null, out g.Handle);
+                        NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, share, null, out g.Handle);
                     if (status < 0) throw Failure(status);
                     uint tag;
                     uint attributes = Folders.Attributes(g.Handle, out tag);
@@ -192,7 +201,7 @@ namespace RegulatedSpace
             }
         }
 
-        static Refusal Failure(int status)
+        internal static Refusal Failure(int status)
         {
             switch (status)
             {
@@ -216,7 +225,7 @@ namespace RegulatedSpace
                 if (v.System) throw No("Miejscem testu nie może być cały dysk systemowy.");
                 return path;
             }
-            string[] parts = Parts(path);
+            string[] parts = Parts(path, false);
             PathGuard open = new PathGuard(owner, path.Substring(0, 3));
             using (GuardedPath g = open.Open(path.Substring(0, 3) + string.Join("\\", parts), 0))
             {

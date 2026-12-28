@@ -178,9 +178,9 @@ test('otwarty program: poza sumą, prośba o zamknięcie, potem osobne pytanie o
 
   await expect(page.getByTestId('clean-chrome-cache-close')).toHaveText(/^Zamknij Chrome \(5\sokien\)$/)
   await page.getByTestId('clean-chrome-cache-close').click()
-  await expect(page.getByTestId('clean-force')).toContainText('traci wszystko, co nie jest w nim zapisane', { timeout: 15_000 })
+  await expect(page.getByTestId('clean-force')).toContainText('To, czego program nie zapisał, przepadnie.', { timeout: 15_000 })
   await shot(page, 'czyszczenie-wymus')
-  await page.getByRole('button', { name: 'Zostaw otwarty' }).click()
+  await page.getByRole('button', { name: 'Zostaw go' }).click()
   await expect(page.getByTestId('clean-chrome-cache-running')).toBeVisible()
   await page.getByTestId('clean-chrome-cache-close').click()
   await page.getByTestId('clean-force-go').click({ timeout: 15_000 })

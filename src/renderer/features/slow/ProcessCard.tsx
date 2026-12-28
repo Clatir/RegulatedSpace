@@ -4,6 +4,7 @@ import { counted } from '@shared/format'
 import type { ProcessRow } from '@shared/slow'
 import { startersOf, type Starter } from '@shared/starters'
 import { Dialog } from '../../components/Dialog'
+import { ForceQuestion } from '../../components/ForceQuestion'
 import type { MenuEntry } from '../../components/ContextMenu'
 import { ownerIn } from '../programs/owners'
 import { usePrograms } from '../programs/store'
@@ -93,30 +94,23 @@ export function ForceDialog() {
   const close = () => useSlow.setState({ forced: null })
   const cannot = consent ? block : null
   return (
-    <Dialog
-      title={`Zakończyć siłą „${row.name}”?`}
-      onClose={close}
-      data-testid="force-dialog"
-      actions={
+    <ForceQuestion
+      name={row.name}
+      why={why === 'dziala' ? 'Program nie zamknął się po zwykłej prośbie. Może czeka z pytaniem w swoim oknie, na przykład o zapisanie pracy: wtedy lepiej odpowiedzieć tam.' : 'Ten proces nie ma okna, więc nie da się go zwyczajnie zamknąć.'}
+      more={
         <>
-          <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zostaw go
-          </button>
-          <button type="button" className="btn btn-accent" disabled={cannot !== null} onClick={() => void forceProcess(row)} data-testid="force-confirm">
-            Zakończ siłą
-          </button>
+          <p className="leading-snug text-muted">
+            Skończy się tylko ten jeden proces: <span className="selectable break-all">{row.program ?? row.name}</span>
+          </p>
+          {consent && <p className="leading-snug">{cannot ? `Do tego potrzebna jest zgoda Windowsa, o którą pyta pomocnik. ${cannot}` : 'Windows zapyta o zgodę.'}</p>}
         </>
       }
-    >
-      <p className="leading-snug">
-        {why === 'dziala' ? 'Program nie zamknął się po zwykłej prośbie. Może czeka z pytaniem w swoim oknie, na przykład o zapisanie pracy: wtedy lepiej odpowiedzieć tam.' : 'Ten proces nie ma okna, więc nie da się go zwyczajnie zamknąć.'}
-      </p>
-      <p className="leading-snug font-medium text-warn">Zakończenie siłą niczego nie zapisuje. To, czego program nie zapisał, przepadnie.</p>
-      <p className="leading-snug text-muted">
-        Skończy się tylko ten jeden proces: <span className="selectable break-all">{row.program ?? row.name}</span>
-      </p>
-      {consent && <p className="leading-snug">{cannot ? `Do tego potrzebna jest zgoda Windowsa, o którą pyta pomocnik. ${cannot}` : 'Windows zapyta o zgodę.'}</p>}
-    </Dialog>
+      off={cannot !== null}
+      onForce={() => void forceProcess(row)}
+      onClose={close}
+      testId="force-dialog"
+      goTestId="force-confirm"
+    />
   )
 }
 

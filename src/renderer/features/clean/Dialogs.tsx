@@ -4,6 +4,7 @@ import { categoryOf, programName } from '@shared/catalog'
 import type { CleanAsk, CleanReady } from '@shared/clean'
 import { counted, formatDuration, formatNumber, formatSize } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
+import { ForceQuestion } from '../../components/ForceQuestion'
 import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
@@ -230,33 +231,16 @@ export function ForceDialog() {
   const close = () => useClean.setState({ force: null })
   const name = programName(app.name)
   return (
-    <Dialog
-      title={`Zakończyć ${name}?`}
+    <ForceQuestion
+      name={name}
+      why={app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
+      onForce={() => {
+        close()
+        void closeApp(app, true)
+      }}
       onClose={close}
-      data-testid="clean-force"
-      actions={
-        <>
-          <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zostaw otwarty
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              close()
-              void closeApp(app, true)
-            }}
-            data-testid="clean-force-go"
-          >
-            Wymuś zamknięcie
-          </button>
-        </>
-      }
-    >
-      <p className="leading-snug">
-        {app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
-      </p>
-      <p className="leading-snug text-warn">Wymuszone zamknięcie traci wszystko, co nie jest w nim zapisane. Tego nie da się cofnąć.</p>
-    </Dialog>
+      testId="clean-force"
+      goTestId="clean-force-go"
+    />
   )
 }

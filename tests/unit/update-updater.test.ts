@@ -164,6 +164,15 @@ describe('pobieranie', () => {
     expect(rel.hits.at(-1)!.range).toMatch(/^bytes=\d+-$/)
   })
 
+  it('„Pobierz” w trakcie samoczynnego sprawdzania: pobiera po nim, nie kończy razem z nim', async () => {
+    const u = await start()
+    const checking = u.auto()
+    expect(u.status().state).toBe('checking')
+    expect((await u.download()).state).toBe('ready')
+    await checking
+    expect(rel.hits.filter((h) => h.url.includes('/releases')).length).toBe(1)
+  })
+
   it('dwa kliknięcia to jedno pobieranie', async () => {
     const u = await start()
     await Promise.all([u.download(), u.download()])

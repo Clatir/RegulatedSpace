@@ -42,9 +42,10 @@ async function scan(page: Page, scans = 1): Promise<void> {
 
 test('skan od kliknięcia do wyniku, a ta sama rzecz ma tę samą liczbę w czterech widokach', async () => {
   const d = disk()
-  const { app, page, errors } = await launch({ env: d.env })
+  const { app, page, errors } = await launch({ env: { ...d.env, RS_FAKE_SILENT: JSON.stringify([{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }]) } })
   await page.getByTestId('nav-disk').click()
   await expect(page.getByTestId('disk-C')).toContainText('Jeszcze nie skanowany')
+  await expect(page.getByTestId('disk-silent')).toHaveText('E:\\ – nie da się teraz zeskanować. Dysk nie odpowiada albo jest zablokowany.')
   await expect(page.getByTestId('disk-N')).toContainText('Widać tylko to, do czego masz dostęp.')
   await scan(page)
 

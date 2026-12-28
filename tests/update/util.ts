@@ -32,9 +32,11 @@ export function result(name: string): string {
 /** Output of a Windows PowerShell command, UTF-8 without BOM (PowerShell 5.1 writes the OEM code page otherwise). */
 export function powershell(script: string): string {
   const utf8 = '[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; '
-  // Its own module paths: those of the runner's PowerShell 7 break Windows PowerShell.
+  // Its own modules only: those of the runner's PowerShell 7 break Windows PowerShell, and the runner's many others are
+  // all read at the first command of every new process (over half a minute each time).
+  const own = "$env:PSModulePath = $PSHOME + '\\Modules'; "
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'))
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', utf8 + script], { encoding: 'utf8', env })
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', own + utf8 + script], { encoding: 'utf8', env })
   return (r.stdout ?? '').trim()
 }
 

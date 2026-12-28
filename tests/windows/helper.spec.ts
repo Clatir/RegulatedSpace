@@ -45,6 +45,9 @@ test.afterAll(() => {
   ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER -ErrorAction SilentlyContinue`)
 })
 
+/** Not what the service has open so that nobody puts another folder in this place. */
+const lasting = (name: string): boolean => !name.startsWith('uzywany-')
+
 test('bez uprawnień administratora rs-setup i rs-admin odmawiają i nic nie zmieniają', () => {
   const plain = psAs(owner, `foreach ($n in 'rs-setup','rs-admin') { try { [Diagnostics.Process]::Start((New-Object Diagnostics.ProcessStartInfo("${ROOT}\\programy\\helper-test\\$n.exe") -Property @{UseShellExecute=$false})) | Out-Null; Say "$n uruchomiony" } catch { Say "$n $($_.Exception.GetBaseException().NativeErrorCode)" } }`)
   // 740: Windows itself wants the consent for them (the manifest).
@@ -267,7 +270,7 @@ test('scan.start przyjmuje tylko literę wewnętrznego dysku NTFS', async () => 
 })
 
 test('skan: jeden naraz, przerwanie, rozłączenie klienta i cudze numery', async () => {
-  const files = (): string[] => readdirSync(`${TEST.data}\\scans`)
+  const files = (): string[] => readdirSync(`${TEST.data}\\scans`).filter(lasting)
   await ready()
   const pipe = await Pipe.open(TEST)
   const first = await pipe.ask('scan.start', { letter: 'C' })
@@ -309,7 +312,7 @@ test('usługa zabita w trakcie skanu: agent sam kończy skan, a następne polece
   expect(hello).toMatchObject({ ok: true })
   expect(hello.pid).not.toBe(pid)
   // What the killed one left is cleaned by the new one.
-  expect(readdirSync(`${TEST.data}\\scans`)).toEqual([])
+  expect(readdirSync(`${TEST.data}\\scans`).filter(lasting)).toEqual([])
   await agent.close()
 })
 
@@ -597,7 +600,7 @@ test('folder pieczęci, do którego pisze zwykłe konto: usługa nie rusza, a in
     expect(again.code, again.out).toBe(0)
     expect(await agent.service('hello')).toMatchObject({ ok: true })
     expect(sddl(seals)).toBe(right)
-    expect(readdirSync(seals)).toEqual([])
+    expect(readdirSync(seals).filter(lasting)).toEqual([])
   } finally {
     await agent.close()
     ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)

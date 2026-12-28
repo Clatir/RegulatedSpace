@@ -78,11 +78,15 @@ namespace RegulatedSpace
         /// <summary>null = a real folder only administrators and Windows can change; otherwise what is wrong with it.</summary>
         public static string Distrust(SafeFileHandle handle)
         {
+            return Link(handle) ?? DistrustRights(handle);
+        }
+
+        static string Link(SafeFileHandle handle)
+        {
             uint tag;
             uint attributes = Attributes(handle, out tag);
             if ((attributes & Native.ATTR_REPARSE) != 0) return "dowiązanie";
-            if ((attributes & Native.ATTR_DIRECTORY) == 0) return "plik zamiast folderu";
-            return DistrustRights(handle);
+            return (attributes & Native.ATTR_DIRECTORY) == 0 ? "plik zamiast folderu" : null;
         }
 
         /// <summary>The same for the rights alone, also those of a file.</summary>
@@ -137,7 +141,31 @@ namespace RegulatedSpace
                 string why = DistrustAt(p);
                 if (why != null) return p + ": " + why;
             }
-            return null;
+            // Made by the service itself, so its rights are those of the folder above.
+            using (SafeFileHandle h = Look(ChangeJournal.Folder))
+            {
+                string why = h == null ? null : Link(h) ?? Writer(SecurityOf(h, OwnerAndDacl));
+                return why == null ? null : ChangeJournal.Folder + ": " + why;
+            }
+        }
+
+        static readonly List<SafeFileHandle> held = new List<SafeFileHandle>();
+
+        /// <summary>
+        /// Before DistrustData, for as long as the program runs: Windows neither renames nor removes a folder with a file open in
+        /// it, nor turns it into a link, whatever rights somebody gets to it. So the paths that were checked stay the ones that
+        /// are written to. The files go with their last handle, also after a crash.
+        /// </summary>
+        public static void Hold()
+        {
+            const uint createAlways = 2, hidden = 2, deleteOnClose = 0x04000000, openLink = 0x200000;
+            string name = "\\uzywany-" + Native.GetCurrentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (string p in new[] { Places.Scans, Places.Tickets, Places.Journal, Places.Seals, Places.LogFolder })
+            {
+                SafeFileHandle h = Native.CreateFile(p + name, Native.DELETE, 0, IntPtr.Zero, createAlways, hidden | deleteOnClose | openLink, IntPtr.Zero);
+                if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), p);
+                held.Add(h);
+            }
         }
 
         /// <summary>An account of a person: never a group, Everyone or a service account.</summary>

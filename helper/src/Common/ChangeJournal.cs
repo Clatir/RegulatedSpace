@@ -91,7 +91,7 @@ namespace RegulatedSpace
         const string Paper = "changes", Unreadable = "{}";
         const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100, Tries = 20;
 
-        static string Folder { get { return Places.Journal + "\\changes"; } }
+        public static string Folder { get { return Places.Journal + "\\changes"; } }
         static string PathOf(string id) { return Folder + "\\" + id + ".json"; }
 
         public static void Save(ChangeRecord r)

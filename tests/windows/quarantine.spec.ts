@@ -4,7 +4,7 @@
  * Windows CI only.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -252,6 +252,14 @@ const needsConsent = (id: string): RestoreResult => ({ id, code: 'uprawnienia', 
 /** The consent of Windows itself, as the window has it asked for. */
 const consent = (t: { ticketId: string; summary: string }): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
 const consentOf = (t: { ticketId: string }): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
+/** The same consent as if it had been given 11 minutes ago, signed as rs-admin signs it. */
+function aged(t: { ticketId: string }): void {
+  const given = JSON.parse(readFileSync(consentOf(t), 'utf8')) as { ticket: string }
+  const body = JSON.stringify({ ticket: given.ticket.replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`) }).slice(0, -1)
+  const key = Buffer.from(ps(`[BitConverter]::ToString((Get-ItemProperty 'HKLM:\\SOFTWARE\\RegulatedSpace Test\\Signature').Key).Replace('-', '')`).trim(), 'hex')
+  expect(key).toHaveLength(32)
+  writeFileSync(consentOf(t), `${body},"signature":"${createHmac('sha256', key).update(`zgoda\n${body}`).digest('hex')}"}\n`)
+}
 
 const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
 /** Things of an administrator, taken by the ordinary account with as many consents of Windows as it needs. */
@@ -1215,7 +1223,7 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
 
   const late = allow()
   expect(consent(late)).toBe(0)
-  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  aged(late)
   expect(put(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
 
   // A forged consent: the text is right, but not who wrote it or who could have changed it.
@@ -1226,6 +1234,11 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
     expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
     expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
   }
+  // The ticket of the service itself under the name of a consent: its owner and rights are all right, but nobody has agreed.
+  const unasked = allow()
+  renameSync(`${TEST.data}\\tickets\\${unasked.ticketId}.json`, consentOf(unasked))
+  expect(put(unasked.ticketId)).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(readdirSync(vendor).length).toBeGreaterThan(0)
   const other = allow()
   expect(consent(other)).toBe(0)
   const name = 'e'.repeat(32)
@@ -1254,6 +1267,30 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
   await back(gone!.id!)
   expect(readdirSync(vendor)).toHaveLength(2)
   expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+})
+
+test('foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a po zmianie praw usługa niczego nie robi', async () => {
+  const dir = fresh('Podmiana folderu')
+  const [moved] = await put(file(`${dir}\\a.txt`))
+  const id = moved!.id!
+  for (const f of ['scans', 'tickets', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
+    expect(() => renameSync(f, `${f}-obok`), f).toThrow(/EPERM|EBUSY|EACCES/)
+    expect(existsSync(f), f).toBe(true)
+  }
+  const refused = { ok: false, code: 'blad', error: expect.stringContaining('zmienione uprawnienia') as unknown }
+  for (const f of ['seals', 'tickets', 'journal'].map((n) => `${TEST.data}\\${n}`)) {
+    // „Kontynuuj” in the Explorer while the program is open.
+    ps(`icacls '${f}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+    try {
+      expect(await pipe.ask('q.restore', { ids: [id] }, LONG), f).toMatchObject(refused)
+      expect(await pipe.ask('q.list', { offset: 0 }, LONG), f).toMatchObject(refused)
+    } finally {
+      ps(`icacls '${f}' /remove '*${owner.sid}' /T | Out-Null`)
+    }
+    expect(existsSync(`${dir}\\a.txt`)).toBe(false)
+  }
+  await back(id)
+  expect(readdirSync(dir)).toEqual(['a.txt'])
 })
 
 test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz', async () => {
@@ -1300,7 +1337,7 @@ test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo 
   expect(await pipe.ask('q.restore', { ticketId: second.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
   expect(existsSync(consentOf(second))).toBe(false)
   const late = consented()
-  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  aged(late)
   expect(answer(late)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
   // A consent to put back takes nothing, and the other way round.
   const turned = consented()
@@ -1548,6 +1585,114 @@ test('dwie nazwy jednego pliku, wzięte za jedną zgodą, wracają obie: razem, 
   expect.soft(returned(single)).toEqual({ id: single, path: third[0] })
   both(third)
   for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+})
+
+/** Writes `now` over the description of an entry; for `meanwhile`. */
+const described = (id: string, now: string): string => {
+  const copy = `${ROOT}\\opis-${id}.json`
+  writeFileSync(copy, now)
+  return `[IO.File]::WriteAllBytes('${HOLD}\\${id}\\meta.json', [IO.File]::ReadAllBytes('${copy}'))`
+}
+const descriptionOf = (id: string): string => readFileSync(`${HOLD}\\${id}\\meta.json`, 'utf8')
+
+test('nietknięty plik wraca za zgodą, także ten bez znacznika archiwum, który Windows dopisuje przy zmianie nazwy', async () => {
+  const dir = programFiles('Archiwum')
+  const paths = [file(`${dir}\\ze znacznikiem.dll`), file(`${dir}\\bez znacznika.dll`)]
+  ps(`attrib -A '${paths[1]}'`)
+  const before = paths.map(snap)
+  for (const [i, id] of (await taken(...paths)).entries()) expect.soft(returned(id)).toEqual({ id, path: paths[i] })
+  expect(paths.map(snap)).toEqual(before)
+})
+
+test('opis jednej nazwy pliku zmieniony, gdy przenosi się druga, nie dostaje pieczęci', async () => {
+  const dir = programFiles('Cudzy opis')
+  for (const point of ['put.moved', 'restore.moved']) {
+    const names = [`${dir}\\pierwsza.dll`, `${dir}\\druga.dll`] as const
+    linkSync(file(names[0], 9000), names[1])
+    const [first] = (await taken(names[0])) as [string]
+    const other = descriptionOf(first).replace('pierwsza.dll', 'podmieniona.dll')
+    expect(other).toContain('podmieniona.dll')
+    let done = async (): Promise<void> => {}
+    if (point === 'put.moved') done = meanwhile(point, described(first, other))
+    const [r] = await takenAs([names[1]])
+    expect(r!.error).toBeUndefined()
+    const second = r!.id!
+    if (point === 'put.moved') await done()
+    const t = asOwner('q.allowBack', { ids: [second] }) as Back
+    expect(consent(t)).toBe(0)
+    if (point === 'restore.moved') done = meanwhile(point, described(first, other))
+    expect(asOwner('q.restore', { ticketId: t.ticketId }).results).toEqual([{ id: second, path: names[1] }])
+    if (point === 'restore.moved') await done()
+    expect.soft(returned(first), point).toEqual({ id: first, code: 'odmowa', error: `${dir}\\podmieniona.dll: ${TOUCHED}` })
+    expect.soft(readdirSync(dir), point).toEqual(['druga.dll'])
+    for (const n of readdirSync(dir)) rmSync(`${dir}\\${n}`)
+    for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+  }
+})
+
+test('opis podmieniony między ustaleniem drogi powrotnej a sprawdzeniem pieczęci: zgoda nie pokazuje innej ścieżki niż ta, którą rzecz wraca', async () => {
+  const dir = programFiles('Inna droga')
+  const path = file(`${dir}\\prawdziwa.dll`)
+  const [id] = (await taken(path)) as [string]
+  const genuine = descriptionOf(id)
+  const other = genuine.replace('prawdziwa.dll', 'podmieniona.dll')
+  expect(other).not.toBe(genuine)
+  for (const [what, before, after] of [['cudzy opis, potem prawdziwy', other, genuine], ['prawdziwy opis, potem cudzy', genuine, other]] as const) {
+    writeFileSync(`${HOLD}\\${id}\\meta.json`, before)
+    const done = meanwhile('back.check', described(id, after))
+    const t = asOwner('q.allowBack', { ids: [id] }) as Back
+    await done()
+    let r: { code?: string } = t
+    if (t.ok) {
+      expect.soft(t.summary, what).toContain(path)
+      expect(consent(t)).toBe(0)
+      r = (asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[])[0]!
+    }
+    expect.soft(r.code, `${what}: ${JSON.stringify(r)}`).toBe('odmowa')
+    expect.soft(readdirSync(dir), what).toEqual([])
+    if (!held().includes(id)) return
+  }
+  // The thing itself was never touched, so with its own description it goes back.
+  writeFileSync(`${HOLD}\\${id}\\meta.json`, genuine)
+  expect(returned(id)).toEqual({ id, path })
+})
+
+test('gdy rzeczy nie da się policzyć po powrocie, program próbuje jeszcze raz, a potem nie mówi, że ktoś miał do niej dostęp', async () => {
+  const dir = programFiles('Bez liczenia')
+  const path = file(`${dir}\\a.dll`)
+  for (const times of [1, 1000]) {
+    const [id] = (await taken(path)) as [string]
+    const t = asOwner('q.allowBack', { ids: [id] }) as Back
+    expect(consent(t)).toBe(0)
+    writeFileSync(POINT, JSON.stringify({ fail: 'restore.count', passes: 0, times }))
+    const [r] = asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[]
+    rmSync(POINT)
+    if (times === 1) {
+      expect.soft(r).toEqual({ id, path })
+      if (r!.error) for (const x of held()) rmSync(`${HOLD}\\${x}`, { recursive: true })
+      if (!existsSync(path)) file(path)
+      continue
+    }
+    expect.soft(r).toEqual({ id, code: 'odmowa', error: expect.stringMatching(/odczyt przerwany przez test.*wróciła do kwarantanny/) })
+    expect.soft(existsSync(path)).toBe(false)
+    expect.soft(returned(id)).toEqual({ id, code: 'odmowa', error: `${path}: Przy poprzednim przywracaniu nie udało się sprawdzić, czy to nadal ta sama rzecz,${NOT_BACK}` })
+    expect(purge(await ticket(id))).toBe(0)
+  }
+})
+
+test('rzecz cofnięta zaraz po przeniesieniu wraca na swoje miejsce, choćby ktoś zmienił jej opis na dysku', async () => {
+  const dir = programFiles('Cofnięta')
+  const path = `${dir}\\Folder`
+  mkdirSync(path)
+  file(`${path}\\a.dll`)
+  // An administrator: everything is their own, so a change in the quarantine still lets it go back.
+  const [m] = await measure(path)
+  const done = meanwhile('put.count', `$f = (Split-Path $item) + '\\meta.json'; [IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace('Folder"', 'Obcy"')); [IO.File]::WriteAllText("$item\\a.dll", 'nowe')`)
+  const [r] = await putAs([exact(m!)])
+  await done()
+  expect.soft(r).toEqual({ path, code: 'zmienione', error: expect.stringContaining(`wszystko wróciło na miejsce: ${path}`) })
+  expect.soft(readdirSync(dir)).toEqual(['Folder'])
+  expect.soft(held()).toEqual([])
 })
 
 test('plik, którego druga nazwa została poza kwarantanną: pytanie mówi o tym od razu, a odmowa powrotu nie zwala na kwarantannę', async () => {

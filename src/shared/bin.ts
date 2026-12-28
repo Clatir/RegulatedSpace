@@ -26,6 +26,8 @@ export interface BinProgress {
   what: 'przeniesienie' | 'przywrocenie' | 'pozwolenie' | 'zgoda'
   done: number
   total: number
+  /** What the person should know before the answer to the consent. */
+  note?: string
 }
 
 /** The code of what „Przerwij” left alone. */

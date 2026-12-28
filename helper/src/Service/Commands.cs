@@ -64,6 +64,8 @@ namespace RegulatedSpace
                 id = Json.Long(m, "id", 0);
                 Command command;
                 string cmd = Json.Str(m, "cmd");
+                // The rights can change while the service runs: „Kontynuuj” in the Explorer. A scan can be stopped all the same.
+                if (cmd != "scan.cancel" && Folders.DistrustData() != null) throw new Refusal(Codes.Failed, ExitCode.Text(ExitCode.ServiceFolder));
                 Func<Client, Dictionary<string, object>, Action<JObj>> question;
                 if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, question(client, m)); return; }
                 if (cmd == null || !table.TryGetValue(cmd, out command)) answer = Lines.No(id, Codes.Unknown, "Pomocnik nie zna takiego polecenia.");

@@ -60,6 +60,7 @@ namespace RegulatedSpace.Ntfs
             ReadTable();
             ReadLists(troubles);
             Reread();
+            if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
             CountBitmap();
             WindowsAfter after = readAfter();
             ReadFarMarks();
@@ -102,19 +103,19 @@ namespace RegulatedSpace.Ntfs
 
         // ---- the table
 
+        private long tableDone;
+
         private void ReadTable()
         {
-            long done = 0;
             // A running Windows adds records at the end; what appeared during the reading is read too.
-            for (int round = 0; round < MaxRounds && done < table.Records; round++)
+            for (int round = 0; round < MaxRounds && tableDone < table.Records; round++)
             {
                 long records = table.Records;
                 store.Reach(records);
-                ReadRange(done, records);
-                done = records;
+                ReadRange(tableDone, records);
+                tableDone = records;
                 if (!table.Load()) table.Load();
             }
-            if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
         }
 
         private void ReadRange(long from, long to)
@@ -199,17 +200,24 @@ namespace RegulatedSpace.Ntfs
         private void Reread()
         {
             RereadSuspects();
-            bool broken = false;
+            bool broken = troubles.Count > 0;
             FindBrokenFiles(delegate { broken = true; });
             if (!broken) return;
             // Windows writes its changes of the table with a delay and not all at once: for a few seconds the records on a healthy disk
-            // can disagree.
+            // can disagree, or a new one is not there yet.
             for (int waited = 0; waited < facts.SettleMs; waited += 50)
             {
                 Check();
                 Thread.Sleep(50);
             }
-            if (facts.SettleMs > 0) RereadSuspects();
+            if (facts.SettleMs > 0)
+            {
+                // A file may have got a part in a record added meanwhile.
+                if (!table.Load()) table.Load();
+                ReadTable();
+                ReadLists(troubles);
+                RereadSuspects();
+            }
             NameBrokenFiles();
         }
 

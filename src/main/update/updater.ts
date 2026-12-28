@@ -280,13 +280,18 @@ export class Updater {
   }
 
   /** „Zainstaluj”: the installer takes over and the app ends. */
+  private waitsFor(): string | null {
+    const going = this.d.busy?.() ?? []
+    return going.length ? `${going.map((b) => b.what).join(' ')} Poczekaj, aż się skończy, albo to przerwij, i zainstaluj aktualizację.` : null
+  }
+
   async install(): Promise<Outcome> {
     const no = (error: string): Outcome => ({ ok: false, error })
     if (!this.enabled) return no('Aktualizacje są wyłączone w ustawieniach.')
     if (!this.d.installed) return no('Ta kopia programu nie pochodzi z instalatora, więc sama się nie zaktualizuje.')
     if (this.installing) return no('Instalacja już się zaczęła.')
-    const going = this.d.busy?.() ?? []
-    if (going.length) return no(`${going.map((b) => b.what).join(' ')} Poczekaj, aż się skończy, albo to przerwij, i zainstaluj aktualizację.`)
+    const waits = this.waitsFor()
+    if (waits) return no(waits)
     const ready = this.ready
     if (!ready || this.phase !== 'ready') return no('Aktualizacja nie jest jeszcze pobrana.')
     this.installing = true
@@ -299,6 +304,12 @@ export class Updater {
         throw new ChecksumError('Pobrany instalator zmienił się na dysku, więc program go usunął. Pobierz aktualizację jeszcze raz.')
       }
       if (!this.enabled) throw new Error('Aktualizacje są wyłączone w ustawieniach.')
+      // The sum of 100 MB takes a moment, enough to click „Skanuj”.
+      const begun = this.waitsFor()
+      if (begun) {
+        this.installing = false
+        return no(begun)
+      }
       await fs.writeFile(this.path('attempt.json'), `${JSON.stringify({ version: ready.version })}\n`)
       await this.d.startInstaller(ready.file)
     } catch (e) {

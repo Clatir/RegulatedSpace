@@ -30,6 +30,7 @@ const engine = {
   silent: async () => [],
   list: async () => scans,
   damaged: async (): Promise<DamagedScan[]> => [],
+  removeDamaged: async () => undefined,
   progress: async () => null,
   start: (_path: string): Promise<Outcome<ScanSummary>> => Promise.reject(new Error('nie w tym teście')),
   trail: (_scan: string, node: number): Promise<NodeRow[]> => Promise.resolve([row(0), row(node)])

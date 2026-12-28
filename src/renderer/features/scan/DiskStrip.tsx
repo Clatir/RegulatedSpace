@@ -1,10 +1,12 @@
 /** The disks of the computer and of the history, each with how full it is, its last scan and „Skanuj”. */
+import { useState } from 'react'
 import { counted, formatDateTime } from '@shared/format'
+import { Dialog } from '../../components/Dialog'
 import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { diskList, diskName, type DiskEntry } from './disks'
-import { chooseDisk, currentDisk, removeDamaged, startScan, useDisk } from './store'
+import { chooseDisk, currentDisk, reloadScans, removeDamaged, startScan, useDisk } from './store'
 
 /** Why „Skanuj” cannot be pressed, null = it can. */
 export function useScanBlock(): (entry: DiskEntry) => string | null {
@@ -77,6 +79,8 @@ export function DiskStrip() {
   const error = useDisk((s) => s.volumesError)
   const silent = useDisk((s) => s.silent)
   const damaged = useDisk((s) => s.damaged)
+  const broken = damaged.filter((d) => !d.held)
+  const [asking, setAsking] = useState(false)
   const blocked = useScanBlock()
   if (!volumes || !scans) return <p className="px-5 pt-3 text-muted">Wczytuję listę dysków…</p>
   return (
@@ -91,13 +95,49 @@ export function DiskStrip() {
           <Card key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} known={error === null} />
         ))}
       </div>
-      {damaged.length > 0 && (
+      {broken.length > 0 && (
         <p className="mt-1.5 text-[12px] text-warn" data-testid="scans-damaged">
-          Nie da się odczytać {counted(damaged.length, 'zapisanego skanu', 'zapisanych skanów', 'zapisanych skanów')}, razem <Size bytes={damaged.reduce((sum, x) => sum + x.bytes, 0)} />.{' '}
-          <button type="button" className="underline hover:text-fg" onClick={() => void removeDamaged()} data-testid="scans-damaged-remove">
+          Nie da się odczytać {counted(broken.length, 'zapisanego skanu', 'zapisanych skanów', 'zapisanych skanów')}, bo {broken.length === 1 ? 'jego plik jest uszkodzony' : 'ich pliki są uszkodzone'}. Razem{' '}
+          <Size bytes={broken.reduce((sum, x) => sum + x.bytes, 0)} />.{' '}
+          <button type="button" className="underline hover:text-fg" onClick={() => setAsking(true)} data-testid="scans-damaged-remove">
             Usuń z historii
           </button>
         </p>
+      )}
+      {broken.length < damaged.length && (
+        <p className="mt-1.5 text-[12px] text-warn" data-testid="scans-held">
+          Inny program trzyma teraz {counted(damaged.length - broken.length, 'plik historii skanów', 'pliki historii skanów', 'plików historii skanów')}, więc lista jest niepełna.{' '}
+          <button type="button" className="underline hover:text-fg" onClick={() => void reloadScans()}>
+            Spróbuj ponownie
+          </button>
+        </p>
+      )}
+      {asking && (
+        <Dialog
+          title="Usunąć uszkodzone skany z historii?"
+          onClose={() => setAsking(false)}
+          data-testid="scans-damaged-dialog"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setAsking(false)} data-autofocus="">
+                Anuluj
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={() => {
+                  setAsking(false)
+                  void removeDamaged()
+                }}
+                data-testid="scans-damaged-confirm"
+              >
+                Usuń z historii
+              </button>
+            </>
+          }
+        >
+          <p className="leading-snug">Znikną tylko zapisane wyniki, których program nie potrafi już otworzyć. Pliki na dyskach zostają bez zmian.</p>
+        </Dialog>
       )}
       {silent.map((v) => (
         <p key={v.path} className="mt-1.5 text-[12px] text-warn" data-testid="disk-silent">

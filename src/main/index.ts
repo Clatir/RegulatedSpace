@@ -108,7 +108,11 @@ async function main(): Promise<void> {
     agentPath: (!identity.installed && process.env.RS_AGENT_PATH) || join(helperDir, 'rs-agent.exe'),
     settings,
     log,
-    quit: () => app.quit(),
+    // The installer is already waiting: a question now would only end with it killing the program.
+    quit: () => {
+      leaving = true
+      app.quit()
+    },
     windowHandle: () => (process.platform === 'win32' && win && !win.isDestroyed() ? win.getNativeWindowHandle().readBigUInt64LE().toString() : null)
   })
 

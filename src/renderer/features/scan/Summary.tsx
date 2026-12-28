@@ -15,7 +15,7 @@ const TERMS = {
   windows: ['Zajęte według Windowsa', 'Tyle zajętego miejsca podaje Windows dla tego dysku. Reszta programu musi dać tę samą sumę.'],
   files: ['Pliki', 'Miejsce, które pliki naprawdę zajmują na dysku. Plik z kilkoma nazwami liczy się raz, a plik tylko w chmurze nie zajmuje nic.'],
   accounts: ['Dane systemu plików', 'To, czego dysk i Windows używają same dla siebie: spis plików, dzienniki zmian, miejsce zarezerwowane na aktualizacje. Każda część ma swój wiersz w widoku „Foldery”.'],
-  unexplained: ['Niewyjaśnione', 'Tego nie udało się przypisać do żadnego pliku ani do danych systemu plików. Do 0,1% zajętego miejsca skan jest pełny; przy większej reszcie program mówi, że skan jest niepełny.']
+  unexplained: ['Niewyjaśnione', 'Tego nie udało się przypisać do żadnego pliku ani do danych systemu plików. Skan jest pełny, gdy to najwyżej 0,1% zajętego miejsca i nic nie zostało pominięte.']
 } as const
 
 function TermsDialog({ onClose }: { onClose: () => void }) {
@@ -89,7 +89,7 @@ function SkippedDialog({ overview, onClose }: { overview: ScanOverview; onClose:
                 </span>
               )
             },
-            { id: 'reason', header: 'Powód', width: '220px', cell: (r) => <span className="line-clamp-2 leading-tight whitespace-normal">{skipWords(r)}</span> }
+            { id: 'reason', header: 'Powód', width: '220px', cell: (r) => <span className="line-clamp-2 leading-tight whitespace-normal" title={skipWords(r)}>{skipWords(r)}</span> }
           ]}
         />
       </div>

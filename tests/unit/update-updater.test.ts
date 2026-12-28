@@ -260,6 +260,11 @@ describe('instalacja', () => {
     await u.download()
     expect(await u.install()).toEqual({ ok: false, error: 'Trwa skan dysku C:. Poczekaj, aż się skończy, albo to przerwij, i zainstaluj aktualizację.' })
     expect([started, quits]).toEqual([[], 0])
+    // A scan begun while the sum was being counted.
+    let asked = 0
+    const late = await start({ busy: () => (asked++ ? [{ what: 'Trwa skan dysku C:.' }] : []) })
+    expect(await late.install()).toMatchObject({ ok: false, error: expect.stringContaining('Trwa skan') })
+    expect([started, quits]).toEqual([[], 0])
     going = []
     expect((await u.install()).ok).toBe(true)
   })

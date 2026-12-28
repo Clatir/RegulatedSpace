@@ -1,5 +1,5 @@
 /** The scans kept on the disk (docs/kontrakty.md 4): `<id>.rss.gz` and its summary `<id>.json`. Runs in the scan thread. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
@@ -61,6 +61,8 @@ function drop(file: string): void {
 }
 
 export class ScanHistory {
+  private unread: DamagedScan[] = []
+
   /** `clean`: the start of the program. A thread that starts again later must not touch what the agent is writing. */
   constructor(
     private readonly dir: string,
@@ -70,7 +72,7 @@ export class ScanHistory {
     if (!clean) return
     // Left behind by a program closed in the middle of a write or of a walk of folders, or by a removal that got halfway.
     const have = new Set(readdirSync(dir))
-    for (const f of have) if (f.endsWith('.tmp') || f.endsWith('.rss') || (f.endsWith('.rss.gz') && !have.has(f.slice(0, -7) + '.json'))) drop(join(dir, f))
+    for (const f of have) if (f.endsWith('.tmp') || f.endsWith('.rss') || (f.endsWith('.rss.gz') && !have.has(f.slice(0, -7) + '.json')) || (ID.test(f.slice(0, -5)) && f.endsWith('.json') && !have.has(f.slice(0, -5) + '.rss.gz'))) drop(join(dir, f))
   }
 
   private file(id: string, ext: string): string {
@@ -79,33 +81,37 @@ export class ScanHistory {
   }
 
   list(): ScanSummary[] {
-    return this.saved().whole
-  }
-
-  /** Scans whose summary cannot be read: not shown with made-up numbers, but not passed over in silence either. */
-  damaged(): DamagedScan[] {
-    return this.saved().damaged
-  }
-
-  private saved(): { whole: ScanSummary[]; damaged: DamagedScan[] } {
     const whole: ScanSummary[] = []
-    const damaged: DamagedScan[] = []
+    this.unread = []
     for (const f of readdirSync(this.dir)) {
       const id = f.slice(0, -5)
       if (!f.endsWith('.json') || !ID.test(id)) continue
-      const data = this.file(id, '.rss.gz')
+      const data = statSync(this.file(id, '.rss.gz'), { throwIfNoEntry: false })
+      // The rest of a removed scan: the next start of the program takes it away.
+      if (!data) continue
+      let text: string | null = null
       try {
-        const parsed = summarySchema.parse(JSON.parse(retriedSync(() => readFileSync(join(this.dir, f), 'utf8')))) as unknown as ScanSummary
-        if (parsed.id === id && existsSync(data)) {
-          whole.push(parsed)
-          continue
-        }
+        text = retriedSync(() => readFileSync(join(this.dir, f), 'utf8'))
+        const parsed = summarySchema.parse(JSON.parse(text)) as unknown as ScanSummary
+        if (parsed.id !== id) throw new Error('opis innego skanu')
+        whole.push(parsed)
       } catch {
-        // Told in `damaged`.
+        this.unread.push({ id, bytes: data.size, held: text === null })
       }
-      damaged.push({ id, bytes: statSync(data, { throwIfNoEntry: false })?.size ?? 0 })
     }
-    return { whole: whole.sort((a, b) => b.finishedAt - a.finishedAt), damaged }
+    return whole.sort((a, b) => b.finishedAt - a.finishedAt)
+  }
+
+  /** What the last `list` could not read: not shown with made-up numbers, but not passed over in silence either. */
+  damaged(): DamagedScan[] {
+    return this.unread
+  }
+
+  /** Looks once more first: what was only held a moment ago is a whole scan. */
+  removeDamaged(): void {
+    this.list()
+    for (const d of this.unread) if (!d.held) this.remove(d.id)
+    this.list()
   }
 
   read(id: string): Uint8Array {
@@ -144,7 +150,11 @@ export class ScanHistory {
   /** The bytes first: when they cannot go, the scan stays on the list whole. */
   remove(id: string): void {
     retriedSync(() => rmSync(this.file(id, '.rss.gz'), { force: true }))
-    drop(this.file(id, '.json'))
+    try {
+      retriedSync(() => rmSync(this.file(id, '.json'), { force: true }))
+    } catch {
+      // Without its data it is no longer a scan; the next start removes it.
+    }
   }
 
   bytes(): number {

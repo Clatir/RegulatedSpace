@@ -264,6 +264,27 @@ describe('dysk zmienia się w trakcie skanu', () => {
       same(disk.scan('--first', late, '--settle', '50'), whole)
       raw.close()
     })
+
+    it('wpis zajęty, zanim jego treść trafiła na dysk: skan czeka, zanim nazwie go uszkodzonym', () => {
+      const { disk, whole, raw, record } = split()
+      const late = `1-2@${at(raw, record, 0, '42414144')}`
+      expect(disk.scan('--first', late).header.skipped).not.toEqual([])
+      same(disk.scan('--first', late, '--settle', '50'), whole)
+      raw.close()
+    })
+
+    it('część pliku w rekordzie dodanym do tablicy już po jej przeczytaniu dochodzi po czekaniu', () => {
+      const { disk, whole, raw, parts } = split()
+      const table = raw.record(0)
+      const data = raw.attributes(table).find((a) => a.type === ATTR.data)!
+      // The table still ends before the part of the file.
+      const short = Buffer.alloc(16)
+      for (const place of [0, 8]) short.writeBigInt64LE(BigInt(Math.min(...parts) * raw.recordBytes), place)
+      const late = (n: number): string => `1-${n}@${at(raw, 0, data.at + 0x30, short.toString('hex'))}`
+      expect(disk.scan('--first', late(3)).header.skipped).not.toEqual([])
+      same(disk.scan('--first', late(3), '--settle', '50'), whole)
+      raw.close()
+    })
   })
 
   it('spis tablicy złapany w połowie zapisu przy drugim odczycie nie zastępuje dobrego', () => {

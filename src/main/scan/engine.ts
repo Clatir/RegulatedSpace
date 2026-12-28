@@ -77,6 +77,10 @@ export class ScanEngine {
     return this.history.damaged()
   }
 
+  removeDamaged(): void {
+    this.history.removeDamaged()
+  }
+
   remove(id: string): void {
     if (this.unsaved?.summary.id === id) this.unsaved = null
     else this.history.remove(id)

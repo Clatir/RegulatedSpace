@@ -19,6 +19,15 @@ export interface HandleDeps {
 /** The log is sent on by hand when something is wrong: it says what failed, not whose file it was. */
 const withoutPaths = (text: string): string => text.replace(/(?:[A-Za-z]:|\\)\\[^\n"”]*/g, '[ścieżka]')
 
+/** The places in the program's own code stay: they say where it failed. */
+function described(error: unknown): unknown {
+  if (!(error instanceof Error)) return withoutPaths(String(error))
+  const said = new Error(withoutPaths(error.message))
+  const frames = (error.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line))
+  said.stack = [`${error.name}: ${said.message}`, ...frames].join('\n')
+  return said
+}
+
 export function createHandle(d: HandleDeps): Handle {
   return (channel, args, run) => {
     d.ipcMain.handle(channel, async (e, ...raw: unknown[]) => {
@@ -37,7 +46,7 @@ export function createHandle(d: HandleDeps): Handle {
         if (typeof no === 'object' && no?.ok === false) d.log(`odmowa ${channel}${typeof no.code === 'string' ? ` (${no.code})` : ''}: ${withoutPaths(String(no.error))}`)
         return answer
       } catch (error) {
-        d.log(`błąd wywołania ${channel}`, error)
+        d.log(`błąd wywołania ${channel}`, described(error))
         const said = systemError(error)
         throw said ? new Error(said) : error
       }

@@ -160,6 +160,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     busy: () => current && { what: `Trwa skan ${current.progress.volume.replace(/^([A-Za-z]:)\\?$/, 'dysku $1')}.`, loss: 'Skan zostanie przerwany, a jego wynik nie powstanie.' },
     list: () => d.engine.list(),
     damaged: () => d.engine.damaged(),
+    removeDamaged: () => d.engine.removeDamaged(),
     remove: (id) => d.engine.remove(id),
     overview: (id) => d.engine.overview(id),
     children: (id, node, o) => d.engine.children(id, node, o),

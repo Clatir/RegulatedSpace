@@ -12,4 +12,5 @@ Pierwsze wydanie: pełny skan dysku. Program niczego jeszcze nie usuwa ani nie z
 - Oznaczenie „nie ruszać” dla plików i folderów.
 - „Do zrobienia”: od największej pozycji.
 - Skan wymaga pomocnika z uprawnieniami. Windows pyta o zgodę raz, przy jego instalacji.
+- Zamknięcie okna w trakcie skanu najpierw pyta, a aktualizacja czeka, aż skan się skończy.
 - Program sam sprawdza, czy jest nowa wersja, i instaluje ją po kliknięciu. Sprawdzanie można wyłączyć w ustawieniach.

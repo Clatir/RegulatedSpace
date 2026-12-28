@@ -127,7 +127,8 @@ test('nowa wersja jest widoczna w menu, zanim ktoś zajrzy do ustawień', async 
 })
 
 test('strona, która padła, wczytuje się ponownie', async () => {
-  const { app, page } = await launch()
+  // No agent: on Linux one started in the same moment can inherit the page's connection, and then nobody sees the page end.
+  const { app, page } = await launch({ env: { RS_AGENT_PATH: '/brak/agenta.mjs' } })
   await page.getByTestId('nav-settings').click()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer())
   // A question put to the page while it is dying is never answered, so each has its own limit.

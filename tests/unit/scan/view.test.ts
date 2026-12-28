@@ -90,7 +90,7 @@ describe('balance', () => {
   })
 
   it.each([
-    ['damaged', '1', '2\u00a0nieczytelne wpisy w tablicy plików.'],
+    ['damaged', '1', '2\u00a0nieczytelne miejsca na dysku.'],
     ['changed', '1', '2\u00a0elementy zniknęły w trakcie skanu.'],
     ['busy', '1', '2\u00a0miejsca zajęte przez inny program.'],
     ['offline', '1', 'Dysk sieciowy przestał odpowiadać.'],

@@ -114,7 +114,8 @@ export async function reloadVolumes(): Promise<void> {
 
 export async function reloadScans(): Promise<void> {
   try {
-    const [scans, damaged] = await Promise.all([window.rs.scan.list(), window.rs.scan.damaged()])
+    const scans = await window.rs.scan.list()
+    const damaged = await window.rs.scan.damaged()
     set({ scans, damaged, scansError: null })
   } catch (e) {
     set((s) => ({ scans: s.scans ?? [], scansError: errorText(e) }))
@@ -275,7 +276,7 @@ export async function openMenu(scanId: string, node: number, at: Point): Promise
 /** A click on „Do zrobienia”: the disk, the scan and the place the item speaks of. */
 export async function removeDamaged(): Promise<void> {
   try {
-    for (const { id } of get().damaged) await window.rs.scan.remove(id)
+    await window.rs.scan.removeDamaged()
   } catch (e) {
     toastError(e)
   }

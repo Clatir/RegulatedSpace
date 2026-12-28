@@ -19,13 +19,14 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 function fakeIpc(ours = true) {
   const handlers = new Map<string, (e: unknown, ...args: unknown[]) => Promise<unknown>>()
   const logged: string[] = []
+  const details: unknown[] = []
   const handle = createHandle({
     ipcMain: { handle: (channel: string, fn: never) => void handlers.set(channel, fn) },
     isOurs: () => ours,
-    log: (m) => void logged.push(m)
+    log: (m, detail) => (logged.push(m), void details.push(detail))
   })
   const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
-  return { handle, call, logged }
+  return { handle, call, logged, details }
 }
 
 describe('brama poleceń okna', () => {
@@ -53,10 +54,12 @@ describe('brama poleceń okna', () => {
   it('błąd systemu dochodzi do okna po polsku, a do logu taki, jaki był', async () => {
     const ipc = fakeIpc()
     ipc.handle(CH.scanList, z.tuple([]), () => {
-      throw Object.assign(new Error("EBUSY: resource busy or locked, open 'x'"), { code: 'EBUSY' })
+      throw Object.assign(new Error('EBUSY: resource busy or locked, open C:\\Users\\Test\\x'), { code: 'EBUSY' })
     })
     await expect(ipc.call(CH.scanList)).rejects.toThrow(/^Plik jest zajęty przez inny program\.$/)
     expect(ipc.logged).toEqual([`błąd wywołania ${CH.scanList}`])
+    const detail = ipc.details[0] as Error
+    expect(detail.stack).toMatch(/^Error: EBUSY: resource busy or locked, open \[ścieżka\]\n\s+at /)
   })
 
   it('skan nie dostaje identyfikatora ze ścieżką ani prośby o więcej niż 500 wierszy', async () => {

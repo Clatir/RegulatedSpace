@@ -82,14 +82,17 @@ describe('history on the disk', () => {
   it('leaves out what is unreadable or half-written, and removes the leftovers of a write', () => {
     put(new ScanEngine(dir), 1, { tree: { a: MB } })
     writeFileSync(join(dir, `${id(2)}.json`), '{"id":')
+    writeFileSync(join(dir, `${id(2)}.rss.gz`), 'dane')
+    writeFileSync(join(dir, `${id(5)}.json`), '{}')
     writeFileSync(join(dir, `${id(3)}.rss.gz.tmp`), 'x')
     writeFileSync(join(dir, `${id(4)}.rss`), 'x')
     const h = new ScanHistory(dir)
     expect(h.list().map((s) => s.id)).toEqual([id(1)])
     // Not passed over in silence: it takes space and can be removed.
-    expect(h.damaged()).toEqual([{ id: id(2), bytes: 0 }])
-    h.remove(id(2))
+    expect(h.damaged()).toEqual([{ id: id(2), bytes: 4, held: false }])
+    h.removeDamaged()
     expect(h.damaged()).toEqual([])
+    expect(readdirSync(dir).filter((f) => f.startsWith('0')).sort()).toEqual([`${id(1)}.json`, `${id(1)}.rss.gz`])
     expect(readdirSync(dir).filter((f) => f.endsWith('.tmp') || f.endsWith('.rss'))).toEqual([])
   })
 
@@ -98,6 +101,13 @@ describe('history on the disk', () => {
     const h = new ScanHistory(dir)
     broken.reads = 2
     expect([h.list().length, h.damaged().length]).toEqual([1, 0])
+    // Held for longer: not on the list, but nobody calls it damaged and nothing removes it.
+    broken.reads = 8
+    expect(h.list()).toEqual([])
+    expect(h.damaged()).toMatchObject([{ id: id(1), held: true }])
+    broken.reads = 0
+    h.removeDamaged()
+    expect(h.list()).toHaveLength(1)
   })
 
   it('takes only an id for an id', () => {

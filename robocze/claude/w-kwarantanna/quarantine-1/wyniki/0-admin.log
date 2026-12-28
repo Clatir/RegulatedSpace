@@ -1,11 +1,23 @@
-2026-12-28T22:23:41.619Z INFO bilet 04c0f51784eb4e80a64540f80c15c649, rodzaj take
-2026-12-28T22:23:47.832Z INFO bilet 00214c029aa54b75894a148e2b0213d3, rodzaj back
-2026-12-28T22:23:54.431Z INFO bilet 3d302bae137b47939cc3b0c27253c32c, rodzaj back
-2026-12-28T22:24:00.996Z INFO bilet 065fa3cd79d7401ba9c8196e7ebf2f5d, rodzaj back
-2026-12-28T22:24:07.558Z INFO bilet 94d8840fa5244bbc8cd15cd6f106ffcf, rodzaj back
-2026-12-28T22:24:14.115Z INFO bilet e16a8fb27ec04ea39ecfc947420977cf, rodzaj back
-2026-12-28T22:24:21.031Z INFO bilet 32fcbfb5c0544c93a6390845907e27a7, rodzaj back
-2026-12-28T22:24:27.789Z INFO bilet 7d901453f8d64f2894f86c3405d9d941, rodzaj back
-2026-12-28T22:24:33.987Z INFO bilet 1228fe07f00841398ef4801f0c67779e, rodzaj back
-2026-12-28T22:24:40.189Z INFO bilet dbd077ebc9654f12be0afc3e709e43d1, rodzaj back
-2026-12-28T22:24:46.356Z INFO bilet bb3adc1ea2f14d6ca646fb0e2837341e, rodzaj back
+2026-12-28T22:38:47.736Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-28T22:39:01.691Z ERROR 32: opis z wiersza poleceń
+2026-12-28T22:39:03.243Z INFO bilet 0b99de9adb8f41889612c4b92ea07d6a, rodzaj take
+2026-12-28T22:39:06.715Z INFO bilet f804749fed9042849db42053e16950f2, rodzaj take
+2026-12-28T22:39:09.785Z INFO bilet ebc504e089f74b73a1e78eda93adbee3, rodzaj take
+2026-12-28T22:39:14.695Z INFO bilet 00ffc24aeccb48b2a3816dd57f5bb2a0, rodzaj take
+2026-12-28T22:39:19.606Z INFO bilet 09901bd4a9d544d5afb3a2e02140b9fc, rodzaj take
+2026-12-28T22:39:25.678Z INFO bilet 591bac581d5349499c4dce0093a62351, rodzaj take
+2026-12-28T22:39:31.793Z INFO bilet acefec3f86ce46dc88a67dca1dbc5ce7, rodzaj take
+2026-12-28T22:39:40.782Z INFO bilet 0dcb1e729f8b4abca6d302ca4fe1c56b, rodzaj take
+2026-12-28T22:39:48.396Z INFO bilet f12a3107a9b547ef8cf1ba8a1c82dda2, rodzaj back
+2026-12-28T22:39:49.968Z INFO bilet 7b59e58a80c74b5fa1dc3012f6de4096, rodzaj back
+2026-12-28T22:39:53.024Z INFO bilet 528c3fbf72b745bba95f8b37731a73b2, rodzaj back
+2026-12-28T22:40:00.628Z INFO bilet e27999eeddc04731a31426c41d79384c, rodzaj back
+2026-12-28T22:40:05.608Z INFO bilet 786357bb7b2e4012984db49dcad5f437, rodzaj back
+2026-12-28T22:40:09.716Z INFO bilet d0704ac57cd647ddb2343f3967537838, rodzaj back
+2026-12-28T22:40:18.628Z INFO bilet 32df648683bd44a8b7cc1498b19cf824, rodzaj take
+2026-12-28T22:40:21.784Z INFO bilet e4ac05aa5d6348d7abbb01223ea6e347, rodzaj back
+2026-12-28T22:40:29.215Z INFO bilet d72889887d2b48d39d5003ec33bd32ec, rodzaj take
+2026-12-28T22:40:33.485Z INFO bilet fb16742e1ecb425d835d6cb88753c1a0, rodzaj take
+2026-12-28T22:40:37.354Z INFO bilet 408aafcd56ae476799f0b98c99d8ce0c, rodzaj back
+2026-12-28T22:41:04.282Z INFO bilet 204dcd212a794d379dbc83ecbea23c08, rodzaj take
+2026-12-28T22:41:45.340Z INFO bilet 0887491cebb04a30b7ca063a56a27af5, rodzaj back

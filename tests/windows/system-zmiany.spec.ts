@@ -822,7 +822,7 @@ test('usunięcie pomocnika: zmiany w mocy zostają w dzienniku, a po ponownej in
 
   // Somebody has switched it on again: there is nothing left to undo, so nothing is left behind.
   const gone = await done('startup.set', { target: machine.id, state: 'off' })
-  set(machine.hive, machine.switches, machine.name, '-')
+  set(machine.hive, machine.switches, machine.name, '3:020000000000000000000000')
   expect(await stateOf(gone.id)).toBe('changed-elsewhere')
   await remove(0)
   expect(existsSync(TEST.data)).toBe(false)

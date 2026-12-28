@@ -23,7 +23,8 @@ describe('moving to another disk', () => {
     expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^anulowanie/)
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
     // Every way of failing really happened, and a way without trouble ends with a copy.
-    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa'])
+    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
+      'anulowanie przy opornym dysku → anulowane', 'kopia otwarta przez chwilę → przeniesione', 'kopia otwarta → uzywane'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(50)
   })
 
@@ -57,6 +58,24 @@ describe('moving to another disk', () => {
       expect(rules('K', [k])[0], k).toContain(why)
     expect(rules('N', ['Film.mkv', 'kon.txt', 'COM10'])).toEqual(['ok', 'ok', 'ok'])
     for (const n of ['nul.txt', 'COM1', 'a:b', 'kropka.', 'spacja ', 'x'.repeat(256)]) expect(rules('N', [n])[0], n).not.toBe('ok')
+  })
+
+  it('leaves the files of a virtual machine to the program that runs it', () => {
+    for (const n of ['ext4.vhdx', 'Dysk.VHD', 'stan.avhdx', 'pamiec.vmem', 'stan.vmrs', 'dysk.vdi', 'dysk.vmdk', 'dysk.qcow2']) expect(rules('F', [n])[0], n).toContain('maszyny wirtualnej')
+    expect(rules('F', ['film.mkv', 'vhdx', 'vhdx.txt', 'obraz.iso'])).toEqual(['ok', 'ok', 'ok', 'ok'])
+  })
+
+  it('says when a place looks as if a cloud kept it in step, and only then', () => {
+    for (const p of ['D:\\Mój dysk\\film.mkv', 'C:\\Users\\Test\\My Drive\\a', 'E:\\Kopie\\google drive\\x', 'E:\\Dysk Google', 'D:\\Chmury\\Dropbox\\x', 'D:\\OneDrive - Firma\\x']) expect(rules('C', [p])[0], p).toContain('wygląda na synchronizowane')
+    expect(rules('C', ['D:\\Filmy\\film.mkv', 'D:\\Mój dysk 2\\x', 'D:\\Dropboxy'])).toEqual(['ok', 'ok', 'ok'])
+  })
+
+  it('says when other accounts will be able to read what they could not', () => {
+    const [me, system, admins, users, everyone, other] = ['S-1-5-21-1-2-3-1001', 'S-1-5-18', 'S-1-5-32-544', 'S-1-5-32-545', 'S-1-1-0', 'S-1-5-21-1-2-3-1002']
+    const mine = `${me} ${system} ${admins}`
+    expect(rules('R', [`${mine}|${mine}`, `${mine}|${system}`, `${users}|${mine} S-1-5-11 ${users}`, `${everyone}|${users}`, `${mine} ${other}|${other}`, `${mine}|S-1-3-0 S-1-15-2-1`, `${mine}|`])).toEqual(Array(7).fill('ok'))
+    for (const r of [`${mine}|${mine} ${users}`, `${mine}|${everyone}`, `${mine}|S-1-5-11`, `${mine}|${other}`]) expect(rules('R', [r])[0], r).toBe('Na nowym miejscu te pliki będą mogły otworzyć także inne konta tego komputera.')
+    for (const r of [`?|${mine}`, `${mine}|?`]) expect(rules('R', [r])[0], r).toContain('Nie wiadomo')
   })
 
   it('remembers its copies over a restart and a torn line', () => {

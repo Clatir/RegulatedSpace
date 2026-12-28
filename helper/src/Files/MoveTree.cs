@@ -125,6 +125,8 @@ namespace RegulatedSpace.Files
         bool HasRights(byte[] rights);
         /// <summary>Dates and attributes of the original; the last thing done to a copy.</summary>
         void Finish(ItemFacts like);
+        /// <summary>The date of the last change alone, after the last data: whoever writes to the copy later changes it.</summary>
+        void Stamp(long written);
     }
 
     public enum Use
@@ -157,12 +159,16 @@ namespace RegulatedSpace.Files
         string Disk { get; }
         /// <summary>Windows starts from it.</summary>
         bool SystemDisk { get; }
-        IMoveItem Open(IMoveItem folder, Listed name, Use use);
+        /// <summary>Exactly the thing with this number; another one under this name ends with DiskProblem.Gone, as none does.</summary>
+        IMoveItem Open(IMoveItem folder, Listed name, Use use, long reference);
         /// <summary>A new file or folder; a name that is taken ends with DiskProblem.AlreadyExists. The rights work from the first moment.</summary>
-        IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights);
+        IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights, out long reference);
         /// <summary>One more name of a file.</summary>
         void Link(IMoveItem file, IMoveItem folder, string name);
-        /// <summary>A name that is taken ends with DiskProblem.AlreadyExists: nothing is ever replaced.</summary>
+        /// <summary>
+        /// A name that is taken ends with DiskProblem.AlreadyExists: nothing is ever replaced. One try: something open inside ends
+        /// with AccessDenied or SharingViolation.
+        /// </summary>
         void Rename(IMoveItem item, string name);
         /// <summary>Everything written so far is on the disk itself when this returns.</summary>
         void Flush(IMoveItem item);

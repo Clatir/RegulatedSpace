@@ -22,6 +22,9 @@ namespace RegulatedSpace.Files
         /// <summary>Below this a second thread costs more than it saves.</summary>
         const int Alongside = 1 << 20;
         const long Reserve = 100L << 20, ReserveOfSystem = 5L << 30;
+        /// <summary>How long a ready copy waits for its name while something in it is open, and how often it asks.</summary>
+        const int NamingMs = 60000;
+        public const int PauseMs = 250;
 
         sealed class Entry
         {
@@ -38,6 +41,8 @@ namespace RegulatedSpace.Files
             public int Children;
             /// <summary>The number of the copy, so that nothing else is taken for it later.</summary>
             public long Copy;
+            /// <summary>The copy of a file has all its data and the date of the original: a later change shows.</summary>
+            public bool Whole;
         }
 
         sealed class Step
@@ -59,6 +64,7 @@ namespace RegulatedSpace.Files
         public Action<long> Created = delegate { };
         /// <summary>The moments between the parts, for tests.</summary>
         public Action<string> At = delegate { };
+        public Action Pause = delegate { Thread.Sleep(PauseMs); };
 
         List<Entry> all;
         IMoveItem copy;
@@ -157,6 +163,7 @@ namespace RegulatedSpace.Files
         {
             about = parent < 0 ? "" : Below(found, parent) + "\\" + listed.Name;
             string why = parent < 0 ? null : MoveRules.InsideReason(listed.Name);
+            if (why == null && !listed.Folder) why = MoveRules.FileReason(listed.Name);
             if (why == null) why = MoveRules.KindReason(listed.Attributes, listed.Tag);
             // Before it is opened: opening could already fetch a file from its cloud.
             if (why != null) throw No(why + Where());
@@ -171,6 +178,8 @@ namespace RegulatedSpace.Files
                 why = MoveRules.KindReason(e.Facts.Attributes, e.Facts.Tag);
                 if (why != null) throw No(why + Where());
                 if (e.Facts.Folder != listed.Folder) throw Changed();
+                // To Windows such a date means „leave what is there”, so no copy can have it.
+                if (e.Facts.Created <= 0 || e.Facts.Written <= 0 || e.Facts.Accessed <= 0) throw No("Windows nie potrafi nadać kopii pustej daty, a tutaj jedna z dat jest pusta." + Where());
                 int first;
                 if (!e.Facts.Folder && e.Facts.Links > 1 && firsts.TryGetValue(e.Facts.Reference, out first))
                 {
@@ -267,12 +276,7 @@ namespace RegulatedSpace.Files
                 target.Flush(copy);
                 Going();
                 At("ready");
-                try { target.Rename(copy, name); }
-                catch (DiskProblem p)
-                {
-                    if (p.Error == DiskProblem.AlreadyExists || p.Error == DiskProblem.FileExists) throw No("W folderze docelowym pojawiło się w międzyczasie coś o nazwie „" + name + "”.");
-                    throw;
-                }
+                Name();
                 named = true;
                 // A new name marks a file as not archived; the original's mark comes back.
                 copy.Finish(all[0].Facts);
@@ -299,25 +303,53 @@ namespace RegulatedSpace.Files
                 held.Clear();
                 if (copy != null)
                 {
-                    if (!finished) Left = !Clean() ? named ? name : temporary : null;
+                    if (!finished)
+                    {
+                        Left = named ? name : temporary;
+                        if (!Ready) Clean();
+                    }
                     copy.Dispose();
                     copy = null;
                 }
             }
         }
 
-        /// <summary>The name under which a part of the copy stayed, because it could not be removed; null = nothing stayed.</summary>
+        /// <summary>
+        /// What stayed of the copy, from the chosen folder: the first thing that is not this program's or could not be removed,
+        /// or the whole copy; null = nothing stayed.
+        /// </summary>
         public string Left { get; private set; }
 
-        bool Clean()
+        /// <summary>The copy is complete and compared; only its name is missing.</summary>
+        public bool Ready { get; private set; }
+
+        /// <summary>
+        /// Nobody can rename a folder while anything in it is open, and an antivirus, the index of Windows or a preview opens
+        /// every new file. Hours of work are worth a minute of waiting.
+        /// </summary>
+        void Name()
         {
-            try
+            for (int waited = 0; ; waited += PauseMs)
             {
-                RemoveTree(target, copy, all[0].Facts.Folder);
-                return true;
+                try
+                {
+                    target.Rename(copy, name);
+                    return;
+                }
+                catch (DiskProblem p)
+                {
+                    if (p.Error == DiskProblem.AlreadyExists || p.Error == DiskProblem.FileExists) throw No("W folderze docelowym pojawiło się w międzyczasie coś o nazwie „" + name + "”.");
+                    if (p.Error != DiskProblem.AccessDenied && p.Error != DiskProblem.SharingViolation) throw;
+                    if (waited >= NamingMs)
+                    {
+                        Ready = true;
+                        Sentence(p);
+                        throw new Refusal(MoveCodes.InUse, "Kopia jest gotowa, ale nie dostała swojej nazwy: przez minutę coś w niej było otwarte w innym programie.");
+                    }
+                }
+                Going();
+                Pause();
             }
-            // Why the move failed is said by the first problem, not by this one.
-            catch (Exception) { return false; }
         }
 
         /// <summary>One way down and up with both sides open: `visit` for every entry, `leave` for a folder after all that is in it.</summary>
@@ -390,11 +422,13 @@ namespace RegulatedSpace.Files
                     }
                     return null;
                 }
-                to = target.Create(up == null ? null : up.To, up == null ? temporary : e.Name.Name, e.Facts.Folder, e.Rights);
+                to = target.Create(up == null ? null : up.To, up == null ? temporary : e.Name.Name, e.Facts.Folder, e.Rights, out e.Copy);
                 // Held to the end: the copy is renamed or removed by this handle, never by its name.
-                if (up == null) copy = to;
-                e.Copy = to.Facts().Reference;
-                if (up == null) Created(e.Copy);
+                if (up == null)
+                {
+                    copy = to;
+                    Created(e.Copy);
+                }
                 if (e.LetterCase) to.SetLetterCase();
                 foreach (DataFacts d in e.Data) CopyData(from, to, d);
                 if (e.Extra != null) to.SetExtra(e.Extra);
@@ -403,6 +437,8 @@ namespace RegulatedSpace.Files
                     open = true;
                     return Both(i, from, to);
                 }
+                to.Stamp(e.Facts.Written);
+                e.Whole = true;
                 if (e.More > 0)
                 {
                     e.Waiting = e.More;
@@ -515,11 +551,7 @@ namespace RegulatedSpace.Files
             {
                 to = Copied(up == null ? null : up.To, copied, e.First >= 0 ? all[e.First].Copy : e.Copy);
                 if (e.First >= 0) return null;
-                List<DataFacts> data = to.Data();
-                data.Sort(ByName);
-                bool same = data.Count == e.Data.Count;
-                for (int k = 0; same && k < data.Count; k++) same = data[k].SameAs(e.Data[k]);
-                if (!same) throw Unfaithful("ma inne strumienie danych albo inny rozmiar");
+                if (!SameData(to, e)) throw Unfaithful("ma inne strumienie danych albo inny rozmiar");
                 foreach (DataFacts d in e.Data) CompareData(from, to, d, e.Facts);
                 if (!Equal(to.Extra(), e.Extra)) throw Unfaithful("ma inne atrybuty rozszerzone");
                 if (e.Facts.Folder)
@@ -545,16 +577,21 @@ namespace RegulatedSpace.Files
 
         IMoveItem Copied(IMoveItem folder, Listed listed, long reference)
         {
-            IMoveItem to;
-            try { to = target.Open(folder, listed, Use.Copy); }
+            try { return target.Open(folder, listed, Use.Copy, reference); }
             catch (DiskProblem p)
             {
-                if (p.Gone) throw Unfaithful("ktoś ją usunął albo zmienił jej nazwę");
+                if (p.Gone) throw Unfaithful("ktoś ją usunął, podmienił albo zmienił jej nazwę");
                 throw;
             }
-            if (to.Facts().Reference == reference) return to;
-            to.Dispose();
-            throw Unfaithful("ktoś podmienił plik");
+        }
+
+        static bool SameData(IMoveItem copy, Entry e)
+        {
+            List<DataFacts> data = copy.Data();
+            data.Sort(ByName);
+            bool same = data.Count == e.Data.Count;
+            for (int k = 0; same && k < data.Count; k++) same = data[k].SameAs(e.Data[k]);
+            return same;
         }
 
         void FinishFolder(Step s)
@@ -649,49 +686,76 @@ namespace RegulatedSpace.Files
 
         // ------------------------------------------------------------ removing a copy
 
-        /// <summary>Removes a copy with everything in it, by handles. Throws DiskProblem when something has to stay.</summary>
-        public static void RemoveTree(IMoveTarget target, IMoveItem top, bool folder)
+        /// <summary>
+        /// Removes what this program made and nobody changed since, each thing by its number. What somebody put into the copy or
+        /// worked on stays, with the folders on the way to it.
+        /// </summary>
+        void Clean()
         {
             Stack<Step> way = new Stack<Step>();
-            Stack<Queue<Listed>> names = new Stack<Queue<Listed>>();
             try
             {
-                if (folder)
+                way.Push(Both(0, null, copy));
+                for (int i = 1; i < all.Count; i++)
                 {
-                    way.Push(Both(0, null, top));
-                    names.Push(new Queue<Listed>(top.List()));
-                }
-                while (way.Count > 0)
-                {
-                    if (names.Peek().Count > 0)
+                    long number = Made(i).Copy;
+                    // The copying ended here.
+                    if (number == 0) break;
+                    while (way.Peek().Index > all[i].Parent) Leave(way);
+                    // The folder it is in did not open.
+                    if (way.Peek().Index < all[i].Parent) continue;
+                    IMoveItem item;
+                    try { item = target.Open(way.Peek().To, all[i].Name, Use.Remove, number); }
+                    catch (DiskProblem p)
                     {
-                        Listed n = names.Peek().Dequeue();
-                        IMoveItem item = target.Open(way.Peek().To, n, Use.Remove);
-                        bool inside = false;
-                        try
-                        {
-                            // A link put here by somebody goes as a link.
-                            if (n.Folder && (n.Attributes & ItemFacts.Reparse) == 0)
-                            {
-                                Queue<Listed> list = new Queue<Listed>(item.List());
-                                way.Push(Both(0, null, item));
-                                names.Push(list);
-                                inside = true;
-                            }
-                            else target.Remove(item);
-                        }
-                        finally { if (!inside) item.Dispose(); }
+                        if (p.Lost) throw;
+                        // Under this name there is nothing of this program any more.
+                        if (!p.Gone) Stays(i, null);
                         continue;
                     }
-                    names.Pop();
-                    Step s = way.Pop();
-                    if (s.To == top) break;
-                    try { target.Remove(s.To); }
-                    finally { s.To.Dispose(); }
+                    way.Push(Both(i, null, item));
+                    if (!all[i].Facts.Folder) Leave(way);
                 }
-                target.Remove(top);
+                while (way.Count > 0) Leave(way);
             }
-            finally { while (way.Count > 0) { Step s = way.Pop(); if (s.To != top) s.To.Dispose(); } }
+            // Why the move failed is said by the first problem, not by this one.
+            catch (Exception) { }
+            finally { while (way.Count > 0) { Step s = way.Pop(); if (s.To != copy) s.To.Dispose(); } }
+        }
+
+        /// <summary>The entry the copy was made for: the first name of the file.</summary>
+        Entry Made(int i) { return all[all[i].First >= 0 ? all[i].First : i]; }
+
+        void Leave(Stack<Step> way)
+        {
+            Step s = way.Pop();
+            Entry e = Made(s.Index);
+            try
+            {
+                if (e.Whole && (s.To.Facts().Written != e.Facts.Written || !SameData(s.To, e)))
+                {
+                    Stays(s.Index, null);
+                    return;
+                }
+                target.Remove(s.To);
+                if (s.Index == 0) Left = null;
+            }
+            catch (DiskProblem p)
+            {
+                if (p.Lost) throw;
+                Stays(s.Index, e.Facts.Folder ? s.To.List() : null);
+            }
+            finally { if (s.To != copy) s.To.Dispose(); }
+        }
+
+        bool kept;
+
+        /// <summary>Only the first is remembered: one path is enough to find the rest.</summary>
+        void Stays(int i, List<Listed> inside)
+        {
+            if (kept) return;
+            kept = true;
+            Left += Below(all, i) + (inside != null && inside.Count > 0 ? "\\" + inside[0].Name : "");
         }
     }
 }

@@ -7,7 +7,7 @@
 //   RS_FAKE_SCAN_MS       how long a scan takes (default 100)
 //   RS_FAKE_SCANS         how many scans at once (default 3; 1 = the helper of 0.1.0)
 //   RS_FAKE_SCAN_FAIL     a code (`blad`, `brak` …): the scan ends with scan.failed
-//   RS_FAKE_HELPER        missing | outdated | ready (default) | error
+//   RS_FAKE_HELPER        missing | outdated | ready (default) | newer | error
 //   RS_FAKE_CONSENT=deny  the consent window is refused
 //   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
 //   RS_FAKE_CRASH_MS      the agent dies after this long
@@ -73,9 +73,14 @@ const made = new Map()
 
 const helperStatus = () => ({
   state: helper,
-  installed: helper === 'missing' ? null : helper === 'outdated' ? '1' : BUNDLED,
+  installed: helper === 'missing' ? null : helper === 'outdated' ? '1' : helper === 'newer' ? '3' : BUNDLED,
   bundled: BUNDLED,
-  detail: helper === 'error' ? 'Usługa nie odpowiada.' : null
+  detail:
+    helper === 'error'
+      ? 'Usługa nie odpowiada.'
+      : helper === 'newer'
+        ? 'Na tym komputerze jest już nowszy pomocnik (wersja 3), zainstalowany przez inne konto Windowsa. Zaktualizuj program na tym koncie.'
+        : null
 })
 
 function startScan(id, letter, target, given) {

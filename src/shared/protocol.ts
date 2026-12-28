@@ -35,7 +35,8 @@ export interface SilentVolume {
   detail: string
 }
 
-export type HelperInstallState = 'missing' | 'outdated' | 'ready' | 'error'
+/** `newer` = another account has a newer helper than this program brings: this one can neither use nor replace it. */
+export type HelperInstallState = 'missing' | 'outdated' | 'ready' | 'newer' | 'error'
 
 export interface HelperInstallStatus {
   state: HelperInstallState

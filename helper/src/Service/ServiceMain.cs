@@ -20,16 +20,22 @@ namespace RegulatedSpace
 
     public sealed class HelperService : IServiceWork
     {
+        /// <summary>
+        /// How long a client may say nothing with nothing of its own at work. Longer than anything between two commands of the
+        /// window can take: a ticket is good for 10 minutes, and the copy of a scan's result is a matter of seconds.
+        /// </summary>
+        const long SilentMs = 30 * 60 * 1000;
+
         Scans scans;
         PipeServer server;
+        Commands commands;
+        /// <summary>Somebody got rights to the data folder while the service was running.</summary>
+        volatile bool distrusted;
 
         public int Begin()
         {
-            string why;
-            try { why = Folders.DistrustData(); }
-            catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
             // Without the folder there is no log either: the reason is only in the exit code.
-            if (why != null) return ExitCode.ServiceFolder;
+            if (!Trusted()) return ExitCode.ServiceFolder;
             Log.Init(Places.LogFolder + "\\service.log");
             Config config;
             try { config = Config.Load(); }
@@ -43,11 +49,44 @@ namespace RegulatedSpace
             Scans.Clean();
             Tickets.DropExpired();
             scans = new Scans();
-            Commands commands = new Commands(config, scans);
-            server = new PipeServer(config.Owner, commands.OnLine, scans.ClientGone, scans.BusyFor);
+            commands = new Commands(config, scans);
+            server = new PipeServer(config.Owner, OnLine, scans.ClientGone, scans.BusyFor);
             if (!server.Open()) return ExitCode.ServicePipe;
             Log.Info("start " + Build.Version + ", proces " + Native.GetCurrentProcessId());
             return 0;
+        }
+
+        static bool Trusted()
+        {
+            try { return Folders.DistrustData() == null; }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+        }
+
+        /// <summary>
+        /// „Kontynuuj” in the Explorer gives an account full rights to the data folder also while the service runs. The service
+        /// opens everything in it by name, so before each command it looks again; that takes less than a millisecond.
+        /// </summary>
+        void OnLine(Client client, string line)
+        {
+            if (!distrusted && !Trusted())
+            {
+                distrusted = true;
+                // As at the start: a line of it could already land in a file of somebody else's choice.
+                Log.Init(null);
+            }
+            if (!distrusted) { commands.OnLine(client, line); return; }
+            long id = 0;
+            try { id = Json.Long(Json.ParseObject(line), "id", 0); }
+            catch (FormatException) { }
+            client.Send(Lines.No(id, Codes.Failed, ExitCode.Text(ExitCode.ServiceFolder)));
+        }
+
+        static long Silence()
+        {
+#if RS_TEST
+            if (File.Exists(Places.Data + "\\krotkie-milczenie")) return 4000;
+#endif
+            return SilentMs;
         }
 
         public void Work(WaitHandle stop)
@@ -56,6 +95,9 @@ namespace RegulatedSpace
             const int step = 500;
             while (!stop.WaitOne(step))
             {
+                // The next start says why there is no service; what has begun may end.
+                if (distrusted && !server.Working && !scans.Busy) return;
+                server.DropSilent(Silence());
                 if (server.Count > 0 || scans.Busy) idle = 0;
                 else if ((idle += step) >= Names.IdleMs)
                 {
@@ -72,7 +114,7 @@ namespace RegulatedSpace
             if (scans != null)
             {
                 scans.Dispose();
-                Scans.Clean();
+                if (!distrusted) Scans.Clean();
             }
         }
     }

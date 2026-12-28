@@ -222,7 +222,8 @@ namespace RegulatedSpace
 
     /// <summary>
     /// Variables of the account (HKCU\Environment) that Windows passes on to its elevated programs and with which .NET loads
-    /// foreign code before the first line of ours. The service is out of their reach (T1); rs-setup and rs-admin are not.
+    /// foreign code before the first line of ours. The service is out of their reach (T1); rs-setup and rs-admin are not. The
+    /// agent looks before it asks for the consent, those two again once they run.
     /// </summary>
     public static class AccountTraps
     {
@@ -232,16 +233,46 @@ namespace RegulatedSpace
             return n.StartsWith("COR_", StringComparison.Ordinal) || n.StartsWith("COMPLUS_", StringComparison.Ordinal) || n.StartsWith("APPDOMAIN_MANAGER_", StringComparison.Ordinal) || n == "DEVPATH" || n == "WINDIR" || n == "SYSTEMROOT" || n == "SYSTEMDRIVE";
         }
 
+        /// <summary>
+        /// Asked by a program that already has the rights: such a variable of the account, or one it was itself started with that
+        /// is not the computer's (only an administrator sets those). By then the foreign code may have run, and code like that
+        /// can also hide from this; it is the last moment to do nothing more and say so.
+        /// </summary>
+        public static string Inside()
+        {
+            string found = Find();
+            if (found != null) return found;
+            foreach (System.Collections.DictionaryEntry v in Environment.GetEnvironmentVariables())
+            {
+                string name = (string)v.Key;
+                // Every program has these three, and Windows itself gives them.
+                if (!Trap(name) || Array.IndexOf(new[] { "WINDIR", "SYSTEMROOT", "SYSTEMDRIVE" }, name.ToUpperInvariant()) >= 0) continue;
+                if (!string.Equals((string)v.Value, Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine), StringComparison.Ordinal)) return name;
+            }
+            return null;
+        }
+
         public static string Find()
         {
             foreach (string key in new[] { "Environment", "Volatile Environment" })
             {
                 using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key))
                 {
-                    if (k == null) continue;
-                    foreach (string name in k.GetValueNames()) if (Trap(name)) return name;
+                    string found = In(k);
+                    if (found != null) return found;
+                    if (k == null || key == "Environment") continue;
+                    // One more for each session of Windows, by its number.
+                    foreach (string session in k.GetSubKeyNames())
+                        using (Microsoft.Win32.RegistryKey s = k.OpenSubKey(session))
+                            if ((found = In(s)) != null) return found;
                 }
             }
+            return null;
+        }
+
+        static string In(Microsoft.Win32.RegistryKey key)
+        {
+            if (key != null) foreach (string name in key.GetValueNames()) if (Trap(name)) return name;
             return null;
         }
     }

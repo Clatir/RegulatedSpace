@@ -46,6 +46,8 @@ test('pomiar zgody: kiedy powstają zmienne programu z uprawnieniami', async () 
     writeFileSync(`${base}.pytaj`, '')
     if (window) for (let i = 0; i < 400 && !/okno zgody czeka|nie było|BŁĄD/.test(read(log)); i++) await sleep(250)
     variable('RS_W_TRAKCIE', 'tak')
+    // Windows keeps the variables of each of its sessions in a key of their own: are they read then too?
+    ps(`$k = [Microsoft.Win32.Registry]::Users.CreateSubKey('${a.sid}\\Volatile Environment\\${session}', 'ReadWriteSubTree', 'Volatile'); $k.SetValue('RS_SESJA', 'tak'); $k.Close()`)
     await sleep(1000)
     writeFileSync(go, '')
     for (let i = 0; i < 240 && !read(out) && !read(log).includes('zgody nie ma'); i++) await sleep(250)

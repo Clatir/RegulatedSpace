@@ -55,6 +55,9 @@ namespace RegulatedSpace
         public const int LeftoversKept = 24;
         /// <summary>The helper is gone, its journal stays, and nobody can say how many changes are in force.</summary>
         public const int KeptUnknown = 25;
+        public const int NewerInstalled = 26;
+        /// <summary>A variable that loads foreign code into .NET came in while the consent window waited (AccountTraps).</summary>
+        public const int Trapped = 27;
 
         public const int NoTicket = 30;
         public const int Expired = 31;
@@ -121,6 +124,8 @@ namespace RegulatedSpace
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
                 case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case KeptUnknown: return "Pomocnik jest odinstalowany. Część zmian w starcie Windowsa mogła zostać w mocy, ale ich zapisu nie da się odczytać.";
+                case NewerInstalled: return "Na tym komputerze jest już nowszy pomocnik, więc ten go nie zastąpi. Nic nie zostało zmienione. Zaktualizuj program na tym koncie i spróbuj jeszcze raz.";
+                case Trapped: return "Pomocnik niczego nie zmienił, bo gdy czekało okno zgody, na koncie pojawiła się zmienna środowiskowa, która wstrzykuje obcy kod do programów .NET. Program, który ją dodał, mógł już dostać uprawnienia administratora. Sprawdź komputer antywirusem.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";
                 case TestRoot: return "Miejsce testu nie jest zwykłym folderem na stałym dysku NTFS.";
                 case NoTicket: return "Nie ma takiej operacji albo została już wykonana.";
@@ -173,6 +178,8 @@ namespace RegulatedSpace
                 case UnknownKind:
                 case NotFromService:
                 case NotElevated:
+                case NewerInstalled:
+                case Trapped:
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
                 case ToolBusy:

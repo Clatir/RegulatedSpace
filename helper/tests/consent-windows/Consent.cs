@@ -85,7 +85,7 @@ static class Consent
     static int Child(string file)
     {
         StringBuilder sb = new StringBuilder();
-        foreach (string n in new[] { "RS_PRZED", "RS_W_TRAKCIE", "RS_PO", "RS_RODZIC" }) sb.Append(n + "=" + (Environment.GetEnvironmentVariable(n) ?? "-") + "\n");
+        foreach (string n in new[] { "RS_PRZED", "RS_W_TRAKCIE", "RS_SESJA", "RS_PO", "RS_RODZIC" }) sb.Append(n + "=" + (Environment.GetEnvironmentVariable(n) ?? "-") + "\n");
         using (WindowsIdentity me = WindowsIdentity.GetCurrent())
             sb.Append("administrator=" + new WindowsPrincipal(me).IsInRole(WindowsBuiltInRole.Administrator) + "\nkonto=" + me.Name + "\nstart=" + Process.GetCurrentProcess().StartTime.ToUniversalTime().ToString("HH:mm:ss.fff") + "\n");
         File.WriteAllText(file + ".tmp", sb.ToString());

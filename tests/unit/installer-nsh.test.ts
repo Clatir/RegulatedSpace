@@ -82,6 +82,22 @@ describe('odinstalowanie a pomocnik', () => {
     expect(runs).toEqual(['ExecShellWait "runas" "${RS_HELPER_SETUP}" "remove" SW_SHOWNORMAL'])
   })
 
+  it('nie uruchamia go, gdy konto ma zmienną, która wstrzykuje kod, i mówi dlaczego; szuka tych samych co pomocnik', () => {
+    expect(body).toMatch(/!insertmacro rsTrap \$R1\s+\$\{if\} \$R1 == ""\s+\$\{andIf\} \$\{FileExists\} "\$\{RS_HELPER_SETUP\}"[\s\S]*ExecShellWait/)
+    const box = body.split('\n').filter((l) => l.includes('Zmienna środowiskowa $R1'))
+    expect(box).toHaveLength(1)
+    expect(box[0]).toContain('zostaje na komputerze')
+    expect(box[0]).not.toContain('zgod')
+    const look = macro('rsTrapIn')
+    const known = /static bool Trap\([\s\S]*?\n {8}\}/.exec(readFileSync('helper/src/Common/Programs.cs', 'utf8'))![0]
+    const names = [...known.matchAll(/"([^"]+)"/g)].map((m) => m[1]!)
+    expect(names.length).toBeGreaterThan(6)
+    expect([...look.matchAll(/== "([^"]+)"/g)].map((m) => m[1]!).sort()).toEqual([...names].sort())
+    // A beginning is compared with exactly as many signs as it has.
+    for (const n of names.filter((x) => x.endsWith('_'))) expect(look).toMatch(new RegExp(`StrCpy (\\$R\\d) \\$R9 ${n.length}\\n[\\s\\S]*?\\1 == "${n}"`))
+    for (const key of ['"Environment"', '"Volatile Environment"', '"Volatile Environment\\$R9"']) expect(macro('rsTrap')).toContain(`rsTrapIn \${_RETURN} ${key}`)
+  })
+
   it('odmowa zgody nie przerywa: żadnego Quit ani Abort, jest informacja', () => {
     expect(body).not.toMatch(/^\s*(Quit|Abort)\b/m)
     expect(body).toContain('zostaje na komputerze')

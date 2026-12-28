@@ -746,24 +746,28 @@ async function delayed(name: string): Promise<{ task: string; undo: () => Promis
   const r = await pipe.ask('startup.set', { target: `run-machine:${name}`, state: 'delay', minutes: 5 })
   pipe.close()
   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { state: 'active' } })
+  const { id } = r.change as { id: string }
   const agent = Agent.open('helper-test')
-  const tasks = ((await agent.ask('tasks.list', {}, 180_000)).entries as { path: string }[]).filter((t) => t.path.startsWith(`\\RegulatedSpace Test\\${name}`))
+  const tasks = ((await agent.ask('tasks.list', {}, 180_000)).entries as { path: string }[]).filter((t) => t.path.startsWith('\\RegulatedSpace Test\\') && t.path.endsWith(`(${id.slice(0, 8)})`))
   await agent.close()
   expect(tasks).toHaveLength(1)
   return {
     task: tasks[0]!.path.split('\\').pop()!,
     undo: async () => {
       const again = await Pipe.open(TEST)
-      expect(await again.ask('change.undo', { changeId: (r.change as { id: string }).id })).toMatchObject({ ok: true })
+      expect(await again.ask('change.undo', { changeId: id })).toMatchObject({ ok: true })
       again.close()
       ps(`Remove-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' '${name}'`)
     }
   }
 }
+/** Whatever a test left there, so that the next one starts with nothing. */
+const noFolder = (): void => void ps(`${SCHEDULER}; try { $f = $s.GetFolder($own); foreach ($t in $f.GetTasks(1)) { $f.DeleteTask($t.Name, 0) }; foreach ($k in $f.GetFolders(0)) { $f.DeleteFolder($k.Name, 0) }; $s.GetFolder('\\').DeleteFolder($own, 0) } catch [IO.FileNotFoundException] { }`)
 const trusted = /^O:(SY|BA)G:\w+D:P(AI)?(\(A;[A-Z]*;[^;]*;;;(SY|BA)\)|\(A;[A-Z]*;(FRFX|0x1200a9);;;BU\))+$/
 
 test('folder zadań założony wcześniej przez obce konto: opóźnionego startu nie da się usunąć', async () => {
   await ready()
+  noFolder()
   expect(psAs(stranger, `${SCHEDULER}; $s.GetFolder('\\').CreateFolder($own, $null) | Out-Null; Say 'założony'`)).toBe('założony')
   console.log(`folder obcego: ${rightsOf(`$s.GetFolder($own)`)}`)
   const one = await delayed('RS obcy folder')
@@ -779,6 +783,7 @@ test('folder zadań założony wcześniej przez obce konto: opóźnionego startu
 
 test('folder zadań z 0.2.0: opóźnienia, które w nim są, zostają takie, jakie były', async () => {
   await ready()
+  noFolder()
   // As 0.2.0 made it: without rights of its own, and a task in it with closed ones.
   ps(`${SCHEDULER}; $s.GetFolder('\\').CreateFolder($own, $null) | Out-Null
     $xml = '<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers/><Principals><Principal id="Author"><GroupId>S-1-5-32-545</GroupId><RunLevel>LeastPrivilege</RunLevel></Principal></Principals><Actions Context="Author"><Exec><Command>C:\\Windows\\System32\\where.exe</Command><Arguments>cmd</Arguments></Exec></Actions></Task>'
@@ -796,7 +801,7 @@ test('folder zadań z 0.2.0: opóźnienia, które w nim są, zostają takie, jak
   await one.undo()
   // Not the helper's own any more, so the folder stays for it.
   expect(look()).toBe(before)
-  ps(`${SCHEDULER}; $s.GetFolder($own).DeleteTask('stare', 0); $s.GetFolder('\\').DeleteFolder($own, 0)`)
+  noFolder()
 })
 
 const TRAPPED = 27
@@ -813,7 +818,7 @@ test('zmienna wstrzykująca kod dopisana w trakcie zgody: rs-setup i rs-admin ni
   }
   const profiler = '{00000000-0000-0000-0000-000000000000}'
   // Already in the program, whoever took it back from the account meanwhile.
-  for (const name of ['COR_PROFILER', 'cor_enable_profiling', 'COMPlus_Version', 'APPDOMAIN_MANAGER_TYPE']) refused(admin({ [name]: profiler }))
+  for (const name of ['COR_PROFILER', 'cor_enable_profiling', 'COMPlus_Rs', 'APPDOMAIN_MANAGER_RS']) refused(admin({ [name]: profiler }))
   refused(remove({ COR_PROFILER: profiler }))
   // In the account, written after the agent has looked.
   try {
@@ -845,8 +850,10 @@ test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', a
     const r = await agent.ask('helper.remove')
     expect(r).toMatchObject({ ok: false, code: 'odmowa' })
     expect(r.error).toContain('COR_PROFILER')
+    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER; $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Volatile Environment\\77', 'ReadWriteSubTree', 'Volatile'); $k.SetValue('COR_ENABLE_PROFILING', '0'); $k.Close()`)
+    expect(await agent.ask('helper.remove')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('COR_ENABLE_PROFILING') as unknown })
   } finally {
-    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER`)
+    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER -ErrorAction SilentlyContinue; Remove-Item 'HKCU:\\Volatile Environment\\77' -ErrorAction SilentlyContinue`)
     await agent.close()
   }
   expect(service(TEST).exists).toBe(true)

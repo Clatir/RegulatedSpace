@@ -1,5 +1,5 @@
 /** „Do zrobienia” (D7): the largest gain first, space and speed apart. Every page adds its own items. */
-import type { ScanOverview, ScanSummary, SilentVolume, VolumeInfo } from './api'
+import type { ScanOverview, ScanSummary, Settings, SilentVolume, VolumeInfo } from './api'
 import { formatSize, plural } from './format'
 
 export interface TodoItem {
@@ -31,11 +31,23 @@ export interface ScanTodoInput {
   silent?: ReadonlyArray<SilentVolume>
   /** Scans whose result did not open. */
   unopened?: ReadonlyArray<{ id: string; error: string }>
+  /** The settings could not be read whole: „nie ruszać” may be lost. */
+  settings?: Settings['problem']
   now: number
 }
 
 export function scanTodos(o: ScanTodoInput): TodoItem[] {
   const out: TodoItem[] = (o.silent ?? []).map((v) => ({ id: `milczy-${v.path}`, group: 'miejsce', title: `Nie da się teraz zeskanować ${v.path}`, detail: v.detail, bytes: null, seconds: null, page: 'disk' }))
+  if (o.settings)
+    out.push({
+      id: 'ustawienia',
+      group: 'miejsce',
+      title: 'Sprawdź listę „nie ruszać”',
+      detail: o.settings === 'damaged' ? 'Plik ustawień był uszkodzony, więc na liście może czegoś brakować.' : 'Nie udało się odczytać pliku ustawień, więc nie wiadomo, co jest na liście.',
+      bytes: null,
+      seconds: null,
+      page: 'settings'
+    })
   for (const v of o.volumes) {
     if (v.kind !== 'internal') continue
     const last = o.scans.filter((s) => s.volume.serial === v.serial).sort((a, b) => b.finishedAt - a.finishedAt)[0]

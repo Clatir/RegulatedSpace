@@ -1,7 +1,8 @@
 /** The folders of a cloud drive: what lies on this disk and what only in the cloud. */
 import { useState } from 'react'
 import type { CloudPlace, ScanOverview } from '@shared/api'
-import { formatNumber, formatSize } from '@shared/format'
+import { formatNumber } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { openMenu, select, showInFolders, useDisk } from '../store'
 
@@ -22,8 +23,8 @@ export function CloudView({ overview, places }: { overview: ScanOverview; places
         </span>
       )
     },
-    { id: 'disk', header: 'Na dysku', width: '96px', align: 'right', cell: (p) => <span data-testid="row-size">{formatSize(p.onDisk)}</span> },
-    { id: 'cloud', header: 'Tylko w chmurze', width: '124px', align: 'right', cell: (p) => <span data-testid="row-cloud">{formatSize(p.onlyInCloud)}</span> },
+    { id: 'disk', header: 'Na dysku', width: '96px', align: 'right', cell: (p) => <Size bytes={p.onDisk} data-testid="row-size" /> },
+    { id: 'cloud', header: 'Tylko w chmurze', width: '124px', align: 'right', cell: (p) => <Size bytes={p.onlyInCloud} data-testid="row-cloud" /> },
     { id: 'files', header: 'Plików na dysku', width: '130px', align: 'right', cell: (p) => formatNumber(p.filesOnDisk) },
     { id: 'away', header: 'Plików w chmurze', width: '142px', align: 'right', cell: (p) => formatNumber(p.filesInCloud) }
   ]

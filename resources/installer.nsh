@@ -25,8 +25,9 @@ Var rsModules
 ; The PowerShell of the search, the close and the kill (tests/unit/installer-nsh.test.ts runs it on Windows). Its text has
 ; only single quotes and no backticks – it goes into a backtick string and a command line – and every $ is $$ (one $ for
 ; NSIS). The values come from the environment (rsSetupEnv), never pasted into the text: an apostrophe in a folder cannot
-; break it. $$u: every process under the installation (the folder with its backslash) but this installer.
-!define RS_PS_UNDER "$$d = $$env:RS_SETUP_INSTDIR.TrimEnd('\') + '\'; \
+; break it. Only Windows' own modules: at its first command PowerShell reads every module it finds, and a computer with many
+; of them made each step take over half a minute. $$u: every process under the installation (the folder with its backslash) but this installer.
+!define RS_PS_UNDER "$$env:PSModulePath = $$PSHOME + '\Modules'; $$d = $$env:RS_SETUP_INSTDIR.TrimEnd('\') + '\'; \
   $$u = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $$_.ProcessId -ne [int]$$env:RS_SETUP_SELF -and $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) });"
 ; Find: exit 0 = something of the installation runs (the app, its agent), 1 = nothing, 2 = the search failed (never
 ; „nothing”). electron-builder's FIND_PROCESS misses a single process – a lone CimInstance has no .Count in Windows

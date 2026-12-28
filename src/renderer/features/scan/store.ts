@@ -3,7 +3,7 @@
  * page, and a scan under way is followed also while another page is shown.
  */
 import { create } from 'zustand'
-import type { KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
+import type { DamagedScan, KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
 import type { TodoItem } from '@shared/todo'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
@@ -33,6 +33,8 @@ export interface DiskState {
   scans: ScanSummary[] | null
   /** Why the history could not be read; `scans` then holds what was known before. */
   scansError: string | null
+  /** Saved scans that cannot be read. */
+  damaged: DamagedScan[]
   progress: ScanProgress | null
   /** The scan under way has reported a phase of work (see words.phaseWords). */
   worked: boolean
@@ -65,6 +67,7 @@ export const useDisk = create<DiskState>(() => ({
   silent: [],
   scans: null,
   scansError: null,
+  damaged: [],
   progress: null,
   worked: false,
   failed: null,
@@ -111,7 +114,9 @@ export async function reloadVolumes(): Promise<void> {
 
 export async function reloadScans(): Promise<void> {
   try {
-    set({ scans: await window.rs.scan.list(), scansError: null })
+    const scans = await window.rs.scan.list()
+    const damaged = await window.rs.scan.damaged()
+    set({ scans, damaged, scansError: null })
   } catch (e) {
     set((s) => ({ scans: s.scans ?? [], scansError: errorText(e) }))
   }
@@ -269,6 +274,15 @@ export async function openMenu(scanId: string, node: number, at: Point): Promise
 }
 
 /** A click on „Do zrobienia”: the disk, the scan and the place the item speaks of. */
+export async function removeDamaged(): Promise<void> {
+  try {
+    await window.rs.scan.removeDamaged()
+  } catch (e) {
+    toastError(e)
+  }
+  await reloadScans()
+}
+
 export function openTodo(item: TodoItem): void {
   go(item.page)
   if (item.page !== 'disk') return

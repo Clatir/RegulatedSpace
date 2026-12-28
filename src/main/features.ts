@@ -28,7 +28,16 @@ export interface FeatureDeps {
   windowHandle: () => string | null
 }
 
+/** Something the end of the program would cut short. */
+export interface Busy {
+  /** „Trwa skan dysku C:.” */
+  what: string
+  /** What becomes of it: „Skan zostanie przerwany.” */
+  loss: string
+}
+
 interface Feature {
+  busy?: () => Busy | null
   /** Called once when the program ends; a promise delays the end until it settles (a few seconds at most). */
   dispose?: () => void | Promise<void>
 }
@@ -48,5 +57,12 @@ export interface Features {
 
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
-  return { helper, updates: registerUpdates(deps), scan: createScan(deps, helper.link), slow: createSlow(deps, helper.link) }
+  const scan = createScan(deps, helper.link)
+  const slow = createSlow(deps, helper.link)
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow }) })
+  return { helper, updates, scan, slow }
 }
+
+/** Everything that is going on right now. */
+export const busyNow = (parts: Partial<Record<keyof Features, Feature>>): Busy[] =>
+  Object.values(parts).flatMap((part) => part.busy?.() ?? [])

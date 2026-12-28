@@ -1,5 +1,6 @@
 // Reads made-up folders from stdin and writes the scan of them: tests/ntfs/walk.test.ts.
-//   D|path          an empty folder            E|path|reason|times   listing it fails, `times` times (0 = always)
+//   D|path[|id[|created]]   an empty folder     E|path|reason|times   listing it fails, `times` times (0 = always)
+//   L|path|target|id        a folder that shows what the target holds: a link the server follows by itself
 //   F|path|alloc|size|attributes(hex)|tag(hex)|id
 using System;
 using System.Collections.Generic;
@@ -14,11 +15,26 @@ namespace RegulatedSpace.WalkCli
         public readonly Dictionary<string, List<FolderEntry>> Folders = new Dictionary<string, List<FolderEntry>>();
         public readonly Dictionary<string, string> Fail = new Dictionary<string, string>();
         public readonly Dictionary<string, int> Times = new Dictionary<string, int>();
+        public readonly Dictionary<string, string> Links = new Dictionary<string, string>();
+
+        /// <summary>A server gives up on a path with too many links in it, as Linux does.</summary>
+        string Follow(string path)
+        {
+            for (int hops = 0; ; hops++)
+            {
+                string link = null;
+                foreach (string l in Links.Keys) if (path.StartsWith(l, StringComparison.Ordinal)) link = l;
+                if (link == null) return path;
+                if (hops == 12) throw new FolderException("changed", "za dużo dowiązań");
+                path = Links[link] + path.Substring(link.Length);
+            }
+        }
 
         public void Read(string path, List<FolderEntry> into)
         {
             lock (Folders)
             {
+                path = Follow(path);
                 string why;
                 if (Fail.TryGetValue(path, out why))
                 {
@@ -59,7 +75,17 @@ namespace RegulatedSpace.WalkCli
                 e.Name = p[1].Substring(cut + 1);
                 e.Modified = 133000000000000000L;
                 e.Attributes = 0x10;
-                if (p[0] == "D") made.Folders[root + p[1] + "\\"] = new List<FolderEntry>();
+                if (p[0] == "D")
+                {
+                    made.Folders[root + p[1] + "\\"] = new List<FolderEntry>();
+                    if (p.Length > 2) e.FileId = ulong.Parse(p[2], CultureInfo.InvariantCulture);
+                    if (p.Length > 3) e.Created = long.Parse(p[3], CultureInfo.InvariantCulture);
+                }
+                else if (p[0] == "L")
+                {
+                    made.Links[root + p[1] + "\\"] = root + (p[2].Length > 0 ? p[2] + "\\" : "");
+                    e.FileId = ulong.Parse(p[3], CultureInfo.InvariantCulture);
+                }
                 else
                 {
                     e.Alloc = long.Parse(p[2], CultureInfo.InvariantCulture);

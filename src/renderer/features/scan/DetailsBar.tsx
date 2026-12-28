@@ -1,7 +1,8 @@
 /** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
 import type { NodeRow, ScanOverview } from '@shared/api'
 import { useEffect, useRef } from 'react'
-import { counted, formatDate, formatSize } from '@shared/format'
+import { counted, formatDate } from '@shared/format'
+import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { keepLabel, revealLabel } from './itemMenu'
 import { flagWords, warningFor } from './words'
@@ -90,7 +91,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
       body = (
         <div>
           <div className="font-medium">
-            {special.name} <span className="num ml-2 font-normal">{formatSize(special.bytes)}</span>
+            {special.name} <Size bytes={special.bytes} className="num ml-2 font-normal" />
           </div>
           <div className="text-[12px] text-muted" data-testid="detail-note">
             {special.note}
@@ -101,7 +102,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
     body = (
       <div>
         <div className="font-medium">
-          Mniejsze rzeczy, razem <span className="num">{formatSize(selected.bytes)}</span>
+          Mniejsze rzeczy, razem <Size bytes={selected.bytes} className="num" />
         </div>
         <div className="text-[12px] text-muted">Są za małe, żeby narysować je osobno. Wszystkie są na liście w widoku „Foldery”.</div>
       </div>

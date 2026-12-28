@@ -4,7 +4,8 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { NodeRow, ScanOverview, SortKey, SpecialRow } from '@shared/api'
-import { formatDate, formatExactBytes, formatNumber, formatSize } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { F } from '@shared/scanFormat'
 import { cx } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
@@ -177,7 +178,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
       align: 'right',
       sortKey: 'alloc',
       cell: (line) => {
-        if (line.kind === 'special') return <span data-testid="row-size">{formatSize(line.special.bytes)}</span>
+        if (line.kind === 'special') return <Size bytes={line.special.bytes} data-testid="row-size" />
         return line.row ? (
           <span title={formatExactBytes(line.row.alloc)} data-testid="row-size">
             {sizeOf(line.row)}

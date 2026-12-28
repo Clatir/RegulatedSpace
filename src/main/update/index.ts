@@ -18,6 +18,8 @@ export interface UpdateDeps {
   log: (level: 'info' | 'warn' | 'error', message: string, detail?: unknown) => void
   /** Ends the app the ordinary way; the installer already waits for that. */
   quit: () => void
+  /** What the end of the program would cut short. */
+  busy: () => { what: string }[]
 }
 
 /** Without cookies and without a copy in the browser's cache: the installer has about 100 MB. */
@@ -37,6 +39,7 @@ export function registerUpdates(d: UpdateDeps): RsApi['updates'] & { dispose: ()
     feed,
     startInstaller,
     quit: d.quit,
+    busy: d.busy,
     log: d.log,
     onStatus: (s) => listeners.forEach((cb) => cb(s))
   })

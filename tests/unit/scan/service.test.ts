@@ -140,11 +140,13 @@ describe('a scan', () => {
     send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 1, total: 4 })
     send({ type: 'scan.progress', scanId: 'cudzy', phase: 'mft', done: 3, total: 4 })
     expect(await t.scan.progress()).toMatchObject({ done: 1, total: 4 })
+    expect(t.scan.busy()).toMatchObject({ what: 'Trwa skan dysku C:.' })
     await t.scan.cancel()
     expect(t.calls.at(-1)).toEqual(['scan.cancel', { scanId: 's' }])
     send({ type: 'scan.cancelled', scanId: 's' })
     expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
     expect(await t.scan.progress()).toBeNull()
+    expect(t.scan.busy()).toBeNull()
   })
 })
 

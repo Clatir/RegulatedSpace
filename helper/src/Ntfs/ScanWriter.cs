@@ -41,17 +41,19 @@ namespace RegulatedSpace.Ntfs
         private readonly RecordStore store;
         private readonly Tree tree;
         private readonly Action<long, long> step;
+        private readonly Action<long> writing;
         private readonly byte[] buffer = new byte[BufferBytes];
         private int used;
         private long written;
         private int block;
 
-        internal ScanWriter(Stream output, RecordStore store, Tree tree, Action<long, long> step)
+        internal ScanWriter(Stream output, RecordStore store, Tree tree, Action<long, long> step, Action<long> writing)
         {
             this.output = output;
             this.store = store;
             this.tree = tree;
             this.step = step;
+            this.writing = writing;
         }
 
         internal void Write(ScanSummary summary)
@@ -66,6 +68,7 @@ namespace RegulatedSpace.Ntfs
             Put32(start, 8, (uint)header.Length);
             Put32(start, 12, (uint)n);
             Put32(start, 16, (uint)units);
+            writing(start.Length + header.Length + 2 * Padded(8L * n) + 8 * Padded(4L * n) + Padded(2L * n) + Padded(n) + Padded(2 * units));
             output.Write(start, 0, start.Length);
             output.Write(header, 0, header.Length);
 
@@ -114,6 +117,11 @@ namespace RegulatedSpace.Ntfs
             if (node == 0 || tree.IsOrphanFolder(node)) return false;
             int primary = tree.NodePrimary[node];
             return primary < 0 || primary == node;
+        }
+
+        private static long Padded(long bytes)
+        {
+            return (bytes + 7) & ~7L;
         }
 
         private void Longs(int n, Func<int, long> value)

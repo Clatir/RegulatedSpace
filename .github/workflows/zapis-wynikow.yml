@@ -35,9 +35,12 @@ jobs:
           FOLDER: ${{ inputs.folder }}
         run: |
           shopt -s nullglob
+          mkdir -p wyniki
           for d in zebrane/wyniki-*/; do
             name=$(basename "$d"); name=${name#wyniki-}
             # The names come from jobs that run code of others.
             [[ $name =~ ^[a-z0-9-]+$ ]] || { echo "::warning::Pominięte wyniki o nazwie $name"; continue; }
-            bash scripts/ci-wyniki.sh "$d" "$FOLDER/$name"
+            mv "$d" "wyniki/$name"
           done
+          # The whole folder at once: a job that is green now must not leave the failures of an earlier run there.
+          bash scripts/ci-wyniki.sh wyniki "$FOLDER"

@@ -6,9 +6,9 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { formatSize } from '../../src/shared/format'
+import { formatExactBytes, formatSize } from '../../src/shared/format'
 import { otherVolumes, sampleScan, type SampleOptions } from '../helpers/sampleScan'
-import { launch } from './app'
+import { closeWindow, launch } from './app'
 
 /** The stand-in agent gives back whatever lies in `file` when a scan ends. */
 function disk(options: Omit<SampleOptions, 'now'> = {}) {
@@ -52,6 +52,10 @@ test('skan od kliknięcia do wyniku, a ta sama rzecz ma tę samą liczbę w czte
   await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny')
   await expect(page.getByTestId('sum-windows')).toHaveText(formatSize(d.volume.usedBytes))
   await expect(page.getByTestId('scan-counts')).toContainText('plików w')
+  await expect(page.getByTestId('sum-windows')).toHaveAttribute('title', formatExactBytes(d.volume.usedBytes))
+  await page.getByTestId('terms-open').click()
+  await expect(page.getByTestId('terms-dialog')).toContainText('Niewyjaśnione')
+  await page.keyboard.press('Escape')
   await expect(page.getByTestId('disk-C')).toContainText('Ostatni skan:')
 
   // Folders: from the largest, the rows that are not files below them.
@@ -224,6 +228,46 @@ test('postęp przeżywa zmianę strony i ponowne wczytanie okna; „Przerwij” 
   await expect(page.getByTestId('disk-C')).toContainText('Jeszcze nie skanowany')
   await expect(page.getByTestId('summary')).toHaveCount(0)
   await expect(page.getByTestId('disk-C').getByTestId('scan-start')).toBeEnabled()
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('zamknięcie okna w trakcie skanu pyta raz i nie przerywa skanu bez zgody', async () => {
+  const d = disk()
+  const { app, page } = await launch({ env: { ...d.env, RS_FAKE_SCAN_MS: '24000' } })
+  await app.evaluate(({ dialog }) => {
+    const test = globalThis as unknown as { asked: unknown[]; answer: number }
+    test.asked = []
+    test.answer = 0
+    dialog.showMessageBox = ((_win: unknown, options: unknown) => (test.asked.push(options), new Promise((done) => setTimeout(() => done({ response: test.answer, checkboxChecked: false }), 300)))) as never
+  })
+  await page.getByTestId('nav-disk').click()
+  await page.getByTestId('disk-C').getByTestId('scan-start').click()
+  await expect(page.getByTestId('scan-phase')).toHaveText('Czytam spis plików', { timeout: 15_000 })
+  await app.evaluate(({ BrowserWindow }) => [1, 2].forEach(() => BrowserWindow.getAllWindows()[0]!.close()))
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { asked: unknown[] }).asked)).toEqual([
+    expect.objectContaining({ message: 'Trwa skan dysku C:.', buttons: ['Zostań', 'Zamknij i przerwij'], defaultId: 0, cancelId: 0 })
+  ])
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('scan-progress')).toContainText('Skan dysku C:')
+  await app.evaluate(() => void ((globalThis as unknown as { answer: number }).answer = 1))
+  expect(await closeWindow(app)).toBe(0)
+})
+
+test('zapisany skan, którego opisu nie da się odczytać: liczba, miejsce i „Usuń z historii”', async () => {
+  const d = disk()
+  const first = await launch({ env: d.env })
+  await scan(first.page)
+  await first.app.close()
+  const dir = join(first.userData, 'scans')
+  writeFileSync(join(dir, readdirSync(dir).find((f) => f.endsWith('.json'))!), '{')
+  const { app, page, errors } = await launch({ userData: first.userData, env: d.env })
+  await page.getByTestId('nav-disk').click()
+  await expect(page.getByTestId('scans-damaged')).toContainText('Nie da się odczytać 1 zapisanego skanu, bo jego plik jest uszkodzony.')
+  await page.getByTestId('scans-damaged-remove').click()
+  await page.getByTestId('scans-damaged-confirm').click()
+  await expect(page.getByTestId('scans-damaged')).toHaveCount(0)
+  expect(readdirSync(dir)).toEqual([])
   expect(errors).toEqual([])
   await app.close()
 })

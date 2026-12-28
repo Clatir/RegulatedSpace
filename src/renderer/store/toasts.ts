@@ -1,5 +1,8 @@
 // adapted from RD src/renderer/store/ui.ts @ 36452d6
-/** The messages in the corner. A reversible action is done at once and offers „Cofnij” here. */
+/**
+ * The messages in the corner. A reversible action is done at once and offers „Cofnij” here. Neither an error nor a
+ * „Cofnij” is ever pushed out by another message.
+ */
 import { create } from 'zustand'
 import { errorText } from '../lib/errors'
 
@@ -13,6 +16,7 @@ export interface Toast {
 }
 
 export const UNDO_LABEL = 'Cofnij'
+/** Of the messages that only inform. */
 const MOST = 4
 
 export const useToasts = create<{ toasts: Toast[] }>(() => ({ toasts: [] }))
@@ -20,7 +24,14 @@ let nextId = 1
 
 export function toast(text: string, options: { kind?: ToastKind; action?: Toast['action'] } = {}): number {
   const id = nextId++
-  useToasts.setState((s) => ({ toasts: [...s.toasts, { id, text, kind: options.kind ?? 'info', action: options.action }].slice(-MOST) }))
+  const next: Toast = { id, text, kind: options.kind ?? 'info', action: options.action }
+  useToasts.setState((s) => {
+    // The same thing said again takes the place of the first; its time starts anew.
+    const others = s.toasts.filter((t) => t.kind !== next.kind || t.text !== text)
+    const plain = [...others, next].filter((t) => t.kind === 'info' && !t.action)
+    const crowded = new Set(plain.slice(0, -MOST))
+    return { toasts: [...others.filter((t) => !crowded.has(t)), next] }
+  })
   return id
 }
 

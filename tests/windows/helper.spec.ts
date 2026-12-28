@@ -633,6 +633,9 @@ test('starszy program nie zastępuje nowszego pomocnika, a naprawa i powrót po 
   const other = agentAs(stranger, 'helper-test', [{ send: { cmd: 'helper.status' } }]).answers[0]!
   expect.soft(other).toMatchObject({ ok: true, state: 'newer', installed: NEXT, bundled: old })
   expect.soft(String(other.detail)).toMatch(noNewer)
+  await startService(TEST)
+  // Held, so that the service has a client and does not end by itself meanwhile.
+  const held = await Pipe.open(TEST)
   const { pid } = service(TEST)
   const r = setup('helper-test', 'install', '--test-root', PLACE, '--test-owner', stranger.sid)
   expect(r.code, r.out).toBe(26)
@@ -641,6 +644,8 @@ test('starszy program nie zastępuje nowszego pomocnika, a naprawa i powrót po 
   expect(readFileSync(`${TEST.data}\\config.json`, 'utf8')).toBe(config)
   expect(sddl(`${TEST.data}\\scans`)).toBe(rights)
   expect(service(TEST).pid).toBe(pid)
+  expect(await held.ask('hello')).toMatchObject({ ok: true, version: NEXT })
+  held.close()
   expect(hello()).toMatchObject({ ok: true, version: NEXT })
   // With a program just as new the other account may take the helper over, as before.
   expect(agentAs(stranger, 'helper-test-next', [{ send: { cmd: 'helper.status' } }]).answers[0]).toMatchObject({ state: 'error', detail: expect.stringContaining('inne konto') as unknown })

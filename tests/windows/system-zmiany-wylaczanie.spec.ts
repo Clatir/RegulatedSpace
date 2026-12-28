@@ -36,6 +36,11 @@ const raw = (...args: string[]): string => {
   if (r.code !== 0) throw new Error(`raw ${args.join(' ')}: ${r.code} ${r.out}`)
   return r.out.trim()
 }
+function compile(file: string, ...args: string[]): void {
+  if (existsSync(file)) return
+  const r = run(CSC, ['/nologo', '/codepage:65001', `/out:${file}`, ...args])
+  if (r.code !== 0) throw new Error(`csc ${file}: ${r.code} ${r.out}`)
+}
 type Did = Line & { change?: Change }
 const ask = (cmd: string, args: Record<string, unknown> = {}): Promise<Did> => agent.service(cmd, args) as Promise<Did>
 async function done(cmd: string, args: Record<string, unknown>): Promise<Change> {
@@ -110,13 +115,11 @@ const dropPrograms = (): void => void run('taskkill.exe', ['/f', ...['rs program
 test.beforeAll(async () => {
   prepare()
   for (const d of ['Tailscale', 'ESET']) mkdirSync(`${HERE}\\${d}`, { recursive: true })
-  if (!existsSync(RAW)) expect(run(CSC, ['/nologo', '/codepage:65001', `/out:${RAW}`, 'helper\\tests\\slow-windows\\Raw.cs'])).toMatchObject({ code: 0 })
+  compile(RAW, 'helper\\tests\\slow-windows\\Raw.cs')
   for (const f of [PROGRAM, GUARDED, SECURITY]) if (!existsSync(f)) copyFileSync(RAW, f)
-  for (const [file, says] of [[HEIMDAL, 'AssemblyCompany("Heimdal Security A/S")'], [BUILT, 'AssemblyFileVersion("10.0.1.1 (WinBuild.160101.0800)")']] as const) {
-    if (existsSync(file)) continue
-    writeFileSync(`${HERE}\\opis.cs`, `[assembly: System.Reflection.${says}]`)
-    expect(run(CSC, ['/nologo', '/codepage:65001', `/out:${file}`, 'helper\\tests\\slow-windows\\Raw.cs', `${HERE}\\opis.cs`])).toMatchObject({ code: 0 })
-  }
+  writeFileSync(`${HERE}\\wydawca.cs`, readFileSync('helper\\tests\\slow-windows\\Raw.cs', 'utf8').replace('AssemblyCompany("RS test")', 'AssemblyCompany("Heimdal Security A/S")'))
+  compile(HEIMDAL, `${HERE}\\wydawca.cs`)
+  copyFileSync('C:\\Windows\\System32\\where.exe', BUILT)
   if (!existsSync(WINDOWS))
     ps(`Add-Type -OutputAssembly '${WINDOWS}' -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition '
       using System; using System.Diagnostics; using System.Threading; using System.Windows.Forms;
@@ -336,12 +339,12 @@ test('usługa Windowsa spoza jego folderu to nadal usługa Windowsa', async () =
         mkdirSync(program.slice(0, program.lastIndexOf('\\')), { recursive: true })
         copyFileSync(RAW, program)
       }
-      const id = makeService('RsWylA', program, 'auto')
-      await begin('RsWylA')
+      const id = makeService('RsWylA', program, 'auto'), running = program !== BUILT
+      if (running) await begin('RsWylA')
       expect(await listed(id), program).toMatchObject({ windows: true, changeable: 'nie', why: expect.stringContaining('spoza sprawdzonej listy') as unknown })
       await refused('service.stop', { target: id, ack: true }, 'odmowa', 'spoza sprawdzonej listy')
       await refused('service.set', { target: id, start: 'disabled', stopNow: true, ack: true }, 'odmowa', 'spoza sprawdzonej listy')
-      expect([startOf('RsWylA'), runs('RsWylA')]).toEqual(['AUTO_START', true])
+      expect([startOf('RsWylA'), runs('RsWylA')]).toEqual(['AUTO_START', running])
     }
   } finally {
     await dropServices()
@@ -641,9 +644,8 @@ const registered = (hive: 'HKLM' | 'HKCU', library: string): string =>
 function build(library: string): void {
   mkdirSync(`${HERE}\\folder`, { recursive: true })
   writeFileSync(`${HERE}\\plik.txt`, 'x')
-  if (existsSync(library)) return
   mkdirSync(library.slice(0, library.lastIndexOf('\\')), { recursive: true })
-  expect(run(CSC, ['/nologo', '/target:library', '/codepage:65001', `/out:${library}`, 'helper\\tests\\slow-windows\\Addon.cs'])).toMatchObject({ code: 0 })
+  compile(library, '/target:library', 'helper\\tests\\slow-windows\\Addon.cs')
 }
 function addon(library: string): void {
   build(library)

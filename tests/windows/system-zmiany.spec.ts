@@ -1100,9 +1100,10 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   console.log(`disks.health: ${JSON.stringify(disks.rows)}`)
   const health = disks.rows as (Pick<SensorRow, 'id' | 'celsius' | 'detail'> & { health: string | null; key: string | null; serial: boolean | null; numbers: DiskNumbers })[]
   expect(health.map((d) => d.id).sort()).toEqual(ps("Get-CimInstance Win32_DiskDrive | % { 'dysk:' + $_.Index }").split(/\r?\n/).sort())
-  // Two disks are never one and the same in the history.
-  const keys = health.flatMap((d) => d.key ?? [])
-  expect(new Set(keys).size).toBe(keys.length)
+  // Two disks are one and the same in the history only when Windows cannot tell them apart by their numbers either: some of the
+  // machines of CI have such a pair, and the window then compares neither of them.
+  const theirNumbers = new Map(ps(`Get-CimInstance Win32_DiskDrive | % { "dysk:$($_.Index)|$($_.Model)|$("$($_.SerialNumber)".Trim())" }`).split(/\r?\n/).map((l) => [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|'))]))
+  for (const a of health) for (const b of health) if (a.key !== null && a.key === b.key) expect(theirNumbers.get(a.id), `${a.id} i ${b.id}`).toBe(theirNumbers.get(b.id))
   for (const d of health) {
     expect(['dobry', 'uwaga', 'zly', null]).toContain(d.health)
     expect(d.detail).toMatch(/^[A-ZŁŚŻ].*\.$/)

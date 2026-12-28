@@ -302,6 +302,7 @@ namespace RegulatedSpace
                         // NTFS notes the rename once more when the last one who had the thing open lets it go.
                         using (SafeFileHandle item = Item(e, Native.SHARE_ALL))
                             for (int i = 1; !NtFile.Alone(item) && i < Attempts; i++) Thread.Sleep(WaitMs);
+                        QuarantinePoints.At("put.count");
                         return QuarantineStore.Count(e, VolumeOf(store.Volume));
                     }
             }
@@ -561,6 +562,7 @@ namespace RegulatedSpace
                     Thread.Sleep(WaitMs);
                 }
                 NeedSeal(e, store);
+                QuarantinePoints.At("restore.sealed");
                 passed = true;
                 return h;
             }

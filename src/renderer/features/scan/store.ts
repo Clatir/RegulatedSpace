@@ -287,7 +287,9 @@ export async function askRemoval(): Promise<void> {
   }
 }
 
+/** Also from another page that shows the same scan. */
 export function showInFolders(node: number): void {
+  go('disk')
   set((s) => ({ view: 'folders', selected: { node }, show: s.show + 1, marked: [] }))
 }
 
@@ -296,6 +298,7 @@ export async function showOnMap(scanId: string, node: number): Promise<void> {
   try {
     const trail = await window.rs.scan.trail(scanId, node)
     if (!onView(scanId)) return
+    go('disk')
     set((s) => ({ view: 'map', mapNode: trail.at(-2)?.id ?? 0, selected: node === 0 ? null : { node }, show: s.show + 1, marked: [] }))
   } catch (e) {
     toastError(e)
@@ -361,7 +364,7 @@ export function openTodo(item: TodoItem): void {
   go(item.page)
   if (item.page === 'programs') usePrograms.setState({ filter: 'nieuzywane', query: '' })
   if (item.page === 'quarantine') useBin.setState({ tab: 'content' })
-  if (item.page !== 'disk') return
+  if (item.page !== 'disk' && item.page !== 'old') return
   const { scans, volumes } = get()
   const scan = scans?.find((s) => s.id === item.open?.scanId)
   const volume = volumes?.find((v) => v.path === item.open?.volume)

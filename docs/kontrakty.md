@@ -288,9 +288,19 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 
 ## 9. Stare pliki, przenoszenie i chmura (1.0.0)
 
-- Lista starych i dużych plików: `scan.old(scanId, {minBytes, days, …})`, data otwarcia tylko przy `lastAccessOn`, inaczej data zmiany pod
-  własną nazwą.
-- `move.start {path, to}` (agent, prawa użytkownika): kopia z datami, uprawnieniami i strumieniami na drugi dysk, porównanie zawartości,
-  potem oryginał idzie do kwarantanny. Przerwanie zostawia oryginał. Tylko pliki użytkownika.
-- `cloud.free {path}` (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez atrybut
-  `UNPINNED`; plik niezsynchronizowany dostaje odmowę.
+Typy: `src/shared/files.ts`.
+
+- **Stare pliki**: `scan.old(scanId, {minBytes, days, offset, limit})` → `rows`, `total`, `alloc` (wszystkich, nie strony), `date`: `otwarcie`
+  tylko przy `lastAccessOn`, inaczej `zmiana`, i tak to nazywa ekran. Liczy się najpóźniejsza z dat otwarcia, zmiany i utworzenia; bez
+  daty pliku nie ma na liście. Bez Windowsa, programów, gier, kodu i Kosza.
+- **`move.start {path, to}`** (agent, prawa użytkownika; `to` = pełna nowa ścieżka, folder musi istnieć, nazwa musi być wolna) → `moveId`, potem
+  zdarzenia `move.progress {phase: check·copy·compare, done, total}` (`total` liczy każdy bajt dwa razy), a na końcu jedno z: `move.done
+  {path, to, record, seq, bytes, files, shared}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
+  uprawnienia i strumienie, dostaje nazwę dopiero po porównaniu, a niedokończoną usuwa następny start agenta (`move.json`). Naraz jedno.
+- **Oryginał** zabiera okno: `files.measure` **przed** kopiowaniem, a po `move.done` `q.put` z tamtym `stamp`. Zmieniony w trakcie zostaje, i okno
+  mówi, że są dwie kopie. Zajęta kwarantanna = czekanie, kopia jest gotowa.
+- **`cloud.free {path}`** (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez `UNPINNED` →
+  `freed`, `already`, `skipped`, `bytes`, `reasons: {reason, count, example}[]`. Miejsce zwalnia program chmury we własnym czasie, więc okno
+  nie mówi, że jest już wolne.
+- **Okno** (`window.rs.files`): `pickFolder`, `move(scanId, node, folder)`, `stop`, `free(scanId, node)`, `onProgress`. Folder docelowy to tylko
+  taki, który wskazano w oknie Windowsa. „Nie ruszać” na rzeczy, nad nią albo w niej = odmowa przed kopiowaniem.

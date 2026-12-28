@@ -115,6 +115,11 @@ async function main(): Promise<void> {
       leaving = true
       app.quit()
     },
+    pickFolder: async () => {
+      const options = { title: 'Dokąd przenieść', buttonLabel: 'Wybierz ten folder', properties: ['openDirectory', 'createDirectory', 'dontAddToRecent'] as const }
+      const r = win ? await dialog.showOpenDialog(win, { ...options, properties: [...options.properties] }) : null
+      return r?.filePaths[0] ?? null
+    },
     windowHandle: () => (process.platform === 'win32' && win && !win.isDestroyed() ? win.getNativeWindowHandle().readBigUInt64LE().toString() : null)
   })
 
@@ -135,7 +140,7 @@ async function main(): Promise<void> {
   registerUpdates({ handle, send, updates: features.updates })
   registerScan({ handle, send, scan: features.scan })
   registerSlow({ handle, send, slow: features.slow })
-  registerBin({ handle, send, bin: features.bin, programs: features.programs, clean: features.clean })
+  registerBin({ handle, send, bin: features.bin, programs: features.programs, clean: features.clean, files: features.files })
 
   win = createMainWindow({
     preload: join(__dirname, '../preload/index.js'),

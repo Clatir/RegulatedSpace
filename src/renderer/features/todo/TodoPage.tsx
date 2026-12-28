@@ -5,7 +5,7 @@ import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
 import { slowTodos, uncheckedWords } from '@shared/slowTodo'
-import { binTodos, cleanTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, type OldTodoInput, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -16,6 +16,7 @@ import { useAsked } from '../scan/useAsked'
 import { openSlow } from '../slow/store'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { loadClean, useClean } from '../clean/store'
+import { USUAL } from '../old/store'
 import { useBin } from '../quarantine/store'
 
 let visits = 0
@@ -85,9 +86,16 @@ export function TodoPage() {
 
   const ready = volumes !== null && scans !== null
   const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
-  const asked = useAsked<{ overviews: ScanOverview[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
+  const asked = useAsked<{ overviews: ScanOverview[]; old: OldTodoInput[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
     const got = await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))
+    const old = await Promise.all(
+      got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])).map(async (o): Promise<OldTodoInput[]> => {
+        const r = await window.rs.scan.old(o.id, { ...USUAL, offset: 0, limit: 1 }).catch(() => null)
+        return r ? [{ volume: o.volume, scanId: o.id, total: r.total, bytes: r.alloc, date: r.date }] : []
+      })
+    )
     return {
+      old: old.flat(),
       overviews: got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
       unopened: got.flatMap((r, i) => (r.status === 'rejected' ? [{ id: latest[i]!, error: errorText(r.reason) }] : []))
     }
@@ -102,7 +110,7 @@ export function TodoPage() {
   const binned = useBin((s) => s.items)
   const clean = useClean((s) => s.data)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
-  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : [])]) : null
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : []), ...oldTodos(asked.data.old)]) : null
   const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
   // Without the agent nothing more is coming.
   const settled = ((fast.data !== null || fast.error !== null) && programsAsked) || (agent !== undefined && agent !== 'running')

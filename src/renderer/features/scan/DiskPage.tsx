@@ -1,18 +1,15 @@
 /** „Dysk”: the disks, a scan from the click to its result, and the views of that result. */
 import { useEffect } from 'react'
-import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState, PageFrame } from '../../components/ui'
-import { isEditable, modalOpen } from '../../lib/escape'
 import { diskList, diskName } from './disks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
+import { MoveStrip } from '../move/MoveStrip'
 import { HelperBanner } from './HelperBanner'
-import { itemMenu } from './itemMenu'
 import { LoadError } from './LoadError'
-import { NamesDialog } from './NamesDialog'
-import { RemoveDialog } from './RemoveDialog'
+import { deleteKey, PlaceWindows } from './PlaceWindows'
 import { ScanResult } from './ScanResult'
 import { ScanStatus } from './ScanStatus'
-import { askRemoval, copyPath, currentDisk, currentScan, loadDisk, reloadScans, startScan, useDisk } from './store'
+import { currentDisk, currentScan, loadDisk, reloadScans, startScan, useDisk } from './store'
 
 function NoScan() {
   const volumes = useDisk((s) => s.volumes)
@@ -38,37 +35,18 @@ function NoScan() {
 export function DiskPage() {
   useEffect(loadDisk, [])
   const scan = useDisk(currentScan)
-  const menu = useDisk((s) => s.menu)
   const view = useDisk((s) => s.view)
-  const namesOf = useDisk((s) => s.namesOf)
   return (
     <PageFrame title="Dysk" fill>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
-      <div
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-        onKeyDown={(e) => {
-          // Delete acts on the result only, never from a field or from the disks above it.
-          const inResult = e.target instanceof HTMLElement && e.target.closest('[data-testid^="view-"], [data-testid="details"]')
-          if (e.key !== 'Delete' || !inResult || modalOpen() || isEditable(e.target)) return
-          e.preventDefault()
-          void askRemoval()
-        }}
-      >
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" onKeyDown={deleteKey}>
         <DiskStrip />
         <HelperBanner />
         <ScanStatus />
+        <MoveStrip />
         {scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
-      {menu && menu.scanId === scan?.id && (
-        <ContextMenu
-          label={menu.path}
-          at={menu.at}
-          onClose={() => useDisk.setState({ menu: null })}
-          items={menu.row ? itemMenu(scan.id, menu.row, view, scan.volume) : [{ label: 'Kopiuj ścieżkę', onPick: () => copyPath(menu.path), testId: 'menu-copy' }]}
-        />
-      )}
-      {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}
-      <RemoveDialog />
+      <PlaceWindows scan={scan} view={view} />
     </PageFrame>
   )
 }

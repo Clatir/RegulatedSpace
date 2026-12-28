@@ -12,6 +12,7 @@ import { createClean } from './clean'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
 import { createHistory } from './programs/history'
+import { createRelocate } from './relocate'
 import { createScan } from './scan/feature'
 import { createSlow } from './slow'
 import { registerUpdates } from './update'
@@ -33,6 +34,8 @@ export interface FeatureDeps {
   quit: () => void
   /** The program's window as Windows knows it, so that the consent window opens in front of it. */
   windowHandle: () => string | null
+  /** Windows' own window for choosing a folder. */
+  pickFolder: () => Promise<string | null>
 }
 
 /** Something the end of the program would cut short. */
@@ -57,6 +60,7 @@ export type SlowFeature = RsApi['slow'] & Feature
 
 export type BinFeature = RsApi['bin'] & Feature
 export type CleanFeature = RsApi['clean'] & Feature
+export type FilesFeature = RsApi['files'] & Feature
 export type ProgramsFeature = RsApi['programs'] & Feature
 
 export interface Features {
@@ -67,6 +71,7 @@ export interface Features {
   bin: BinFeature
   programs: ProgramsFeature
   clean: CleanFeature
+  files: FilesFeature
 }
 
 const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
@@ -99,9 +104,10 @@ export function createFeatures(deps: FeatureDeps): Features {
     awake,
     log: deps.log
   })
+  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
   const slow = createSlow(deps, helper.link)
-  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs, clean }) })
-  return { helper, updates, scan, slow, bin, programs, clean }
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs, clean, files }) })
+  return { helper, updates, scan, slow, bin, programs, clean, files }
 }
 
 /** Everything that is going on right now. */

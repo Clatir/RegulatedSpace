@@ -4,6 +4,8 @@ import { counted, formatDate, shownName, formatSize } from '@shared/format'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
+import { isCloud, moveReason } from '../move/rules'
+import { askMove } from '../move/store'
 import { keepLabel, revealLabel } from './itemMenu'
 import { flagWords, warningFor } from './words'
 import { blockReason, outermost, removalTotals } from './removal'
@@ -13,7 +15,7 @@ import { sizeOf } from './parts'
 
 const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5'
 
-function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume'] }) {
+function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume']; move?: boolean }) {
   const warning = warningFor(row)
   const blocked = blockReason(row, volume)
   const facts = [
@@ -45,9 +47,15 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
           <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
             {revealLabel(row)}
           </button>
-          <button type="button" className="btn" onClick={() => copyPath(row.path)}>
-            Kopiuj ścieżkę
-          </button>
+          {move && !isCloud(row) ? (
+            <button type="button" className="btn" disabled={moveReason(row, volume) !== null} onClick={() => askMove(scanId, row)} data-testid="detail-move">
+              Przenieś…
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => copyPath(row.path)}>
+              Kopiuj ścieżkę
+            </button>
+          )}
           {row.id !== 0 && (
             <button type="button" className="btn" onClick={() => void setKeep(scanId, row, !row.keep)} data-testid="detail-keep">
               {keepLabel(row)}
@@ -103,7 +111,8 @@ function Marked({ rows, volume }: { rows: NodeRow[]; volume: ScanOverview['volum
   )
 }
 
-export function DetailsBar({ overview }: { overview: ScanOverview }) {
+/** `move`: „Przenieś…” stands where most pages offer the path, which is in the menu too. */
+export function DetailsBar({ overview, move }: { overview: ScanOverview; move?: boolean }) {
   const marked = useDisk((s) => s.marked)
   const selected = useDisk((s) => s.selected)
   const rev = useDisk((s) => s.rev)
@@ -117,7 +126,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
   if (marked.length > 0) {
     body = <Marked rows={marked} volume={overview.volume} />
   } else if (node !== null) {
-    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} volume={overview.volume} />
+    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} volume={overview.volume} move={move} />
     else body = <p className={row.error ? 'text-danger' : 'text-muted'}>{row.error ?? 'Wczytuję…'}</p>
   } else if (selected && 'special' in selected) {
     const special = overview.special.find((s) => s.id === selected.special)

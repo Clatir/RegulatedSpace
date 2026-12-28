@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createCleanData } from './clean-data.mjs'
+import { createMoveData } from './move-data.mjs'
 import { createProgramsData } from './programs-data.mjs'
 import { createSlowData } from './slow-data.mjs'
 
@@ -52,6 +53,7 @@ let helper = env.RS_FAKE_HELPER ?? 'ready'
 const slow = createSlowData(env)
 const programs = createProgramsData(env)
 const clean = createCleanData(env)
+const files = createMoveData(env, (o) => out(o))
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
 function answer(id, result) {
   if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
@@ -179,7 +181,7 @@ input.on('line', (line) => {
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {
-      const result = slow.agent(m) ?? programs.agent(m) ?? clean.agent(m)
+      const result = slow.agent(m) ?? programs.agent(m) ?? clean.agent(m) ?? files(m)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

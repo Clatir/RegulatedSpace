@@ -1,5 +1,7 @@
 /** Moving to another disk and „only in the cloud”: what rs-agent answers and says meanwhile (docs/kontrakty.md 9). */
 
+import type { Outcome } from './api'
+
 /** Codes the agent adds to those of every command (src/shared/protocol.ts). */
 export const MOVE_CODES = {
   /** The original changed during the copying; the copy is gone. */
@@ -62,4 +64,38 @@ export interface CloudFreed {
   /** What the freed ones take on this disk now. */
   bytes: number
   reasons: { reason: string; count: number; example: string }[]
+}
+
+// ------------------------------------------------------------------ the window (`window.rs.files`)
+
+/** How far the move is, for the window. */
+export interface Relocation {
+  /** The name of what is on its way. */
+  name: string
+  phase: MovePhase | 'quarantine'
+  done: number
+  total: number
+}
+
+/** The copy is ready and compared. The original lies in the quarantine, or stayed where it was and `stayed` says why. */
+export interface Relocated {
+  path: string
+  to: string
+  bytes: number
+  files: number
+  /** The space does not come back even after the quarantine is emptied: a file has another name elsewhere. */
+  shared: boolean
+  stayed: string | null
+}
+
+export interface FilesApi {
+  /** Windows' own window for choosing a folder; null = closed without a choice. */
+  pickFolder(): Promise<string | null>
+  /** A place of a scan to a folder that was picked before, under its own name. Nothing is ever overwritten. */
+  move(scanId: string, node: number, folder: string): Promise<Outcome<Relocated>>
+  stop(): Promise<void>
+  /** The move under way; null = none. */
+  onProgress(cb: (p: Relocation | null) => void): () => void
+  /** Leaves the content of a place only in the cloud. */
+  free(scanId: string, node: number): Promise<Outcome<CloudFreed>>
 }

@@ -108,6 +108,13 @@ const api: RsApi = {
     run: call(CH.cleanRun),
     close: call(CH.cleanClose)
   },
+  files: {
+    pickFolder: call(CH.filesPick),
+    move: call(CH.filesMove),
+    stop: call(CH.filesStop),
+    free: call(CH.filesFree),
+    onProgress: listen(CH.filesProgress)
+  },
   programs: {
     list: call(CH.programsList),
     keep: call(CH.programsKeep),

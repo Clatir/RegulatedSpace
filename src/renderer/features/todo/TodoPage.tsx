@@ -1,14 +1,20 @@
 /** „Do zrobienia”: what the last scan of each disk says is worth a look, the largest first, space and speed apart. */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
+import { errorText } from '../../lib/errors'
 import { formatDuration, formatSize } from '@shared/format'
+import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
+import { slowTodos } from '@shared/slowTodo'
 import { scanTodos, type TodoItem } from '@shared/todo'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { diskList } from '../scan/disks'
-import { loadDisk, openTodo, useDisk } from '../scan/store'
+import { loadDisk, openTodo, reloadScans, useDisk } from '../scan/store'
 import { useAsked } from '../scan/useAsked'
+import { openSlow } from '../slow/store'
+
+let visits = 0
 
 const GROUPS = [
   { id: 'miejsce', name: 'Miejsce' },
@@ -19,7 +25,7 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
   const amount = item.bytes !== null ? formatSize(item.bytes) : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
   return (
     <li className="border-b border-line last:border-b-0">
-      <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => openTodo(item)} data-testid="todo-item">
+      <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => (item.page === 'slow' ? openSlow(item.open) : openTodo(item))} data-testid="todo-item">
         <span className="min-w-0 flex-1">
           <span className="block font-medium" data-testid="todo-title">
             {item.title}
@@ -32,7 +38,7 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
             <span className="num block text-[15px] font-semibold" data-testid="todo-amount">
               {amount}
             </span>
-            <span className="block text-[11px] text-muted">{item.bytes !== null ? 'zajmuje teraz' : 'trwa teraz'}</span>
+            <span className="block text-[11px] text-muted">{item.bytes !== null ? 'zajmuje teraz' : 'ostatni start'}</span>
           </span>
         )}
         <span aria-hidden="true" className="shrink-0 text-muted">
@@ -43,23 +49,48 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
   )
 }
 
+/** What the helper measured about speed; a reading that fails gives no item, the page of its own says why. */
+interface Speed {
+  boots: BootRow[]
+  impact: StartupImpactRow[]
+  startup: StartupEntry[]
+  sensors: SensorRow[]
+}
+
+async function speed(): Promise<Speed> {
+  const [boots, impact, startup, sensors] = await Promise.all([window.rs.slow.boots(), window.rs.slow.impact(), window.rs.slow.startup(), window.rs.slow.sensors()])
+  return { boots: boots.ok ? boots.value : [], impact: impact.ok ? impact.value : [], startup: startup.ok ? startup.value.entries : [], sensors: sensors.ok ? sensors.value : [] }
+}
+
 export function TodoPage() {
   useEffect(loadDisk, [])
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
   const error = useDisk((s) => s.volumesError)
+  const lost = useDisk((s) => s.scansError)
+  const silent = useDisk((s) => s.silent)
   const rev = useDisk((s) => s.rev)
   const scanning = useDisk((s) => s.progress !== null)
   const agent = useApp((s) => s.helper?.agent)
 
   const ready = volumes !== null && scans !== null
   const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
-  // A scan that cannot be opened gives no items; the disk page says what is wrong with it.
-  const asked = useAsked<ScanOverview[]>(ready ? `todo ${latest.join(' ')}` : null, rev, async () =>
-    (await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))).flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
-  )
-  const overviews = asked.data
-  const items = ready && overviews ? scanTodos({ volumes, scans, overviews, now: Date.now() }) : null
+  const asked = useAsked<{ overviews: ScanOverview[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
+    const got = await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))
+    return {
+      overviews: got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+      unopened: got.flatMap((r, i) => (r.status === 'rejected' ? [{ id: latest[i]!, error: errorText(r.reason) }] : []))
+    }
+  })
+  const overviews = asked.data?.overviews
+  const helper = useApp((s) => s.helper?.helper?.state)
+  // Asked on every visit: what starts with Windows may have been changed on its page.
+  const [visit] = useState(() => ++visits)
+  const fast = useAsked<Speed>(agent === 'running' ? `todo speed ${visit} ${helper ?? ''}` : null, 0, speed)
+  // The list of places does not wait for the measurements; they join it when they come.
+  const items = ready && asked.data ? [...scanTodos({ volumes, scans, silent, ...asked.data, now: Date.now() }), ...(fast.data ? slowTodos(fast.data) : [])] : null
+  // Without the agent no measurement is coming.
+  const settled = fast.data !== null || fast.error !== null || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
   const toDisk = { label: 'Przejdź do Dysku', run: () => go('disk') }
 
@@ -69,9 +100,13 @@ export function TodoPage() {
         <p className="text-muted">Czytam listę dysków i ostatnie skany…</p>
       ) : error || (agent && agent !== 'running' && agent !== 'starting') ? (
         <EmptyState why={`Nie udało się odczytać listy dysków, więc nie wiadomo, co jest do zrobienia. ${error ?? ''}`} action={toDisk} />
+      ) : lost ? (
+        <EmptyState why={`Nie udało się odczytać historii skanów, więc nie wiadomo, co jest do zrobienia. ${lost}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadScans() }} />
+      ) : items.length === 0 && !settled ? (
+        <p className="text-muted">Czytam pomiary startu…</p>
       ) : items.length === 0 ? (
         <EmptyState
-          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : 'Wszystkie dyski są zeskanowane i nic nie wymaga uwagi.'}
+          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
           action={toDisk}
           data-testid="todo-empty"
         />

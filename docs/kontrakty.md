@@ -133,7 +133,8 @@ Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich f
   zawsze jeden sprzed co najmniej 7 dni (T107).
 - Okno dostaje tylko widoczne wiersze (`limit` ≤ 500).
 - Każda funkcja procesu głównego ma własny moduł `register<Nazwa>(deps)`; `src/main/index.ts` tylko je łączy.
-- „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Takiej pozycji program nigdzie nie
+- „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Przy `problem: 'unreadable'`
+  lista jest nieznana, więc niczego nie wolno usuwać ani przenosić. Takiej pozycji program nigdzie nie
   proponuje do usunięcia ani przeniesienia.
 
 ## 5. Co zamula

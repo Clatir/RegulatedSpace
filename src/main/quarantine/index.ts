@@ -1,5 +1,5 @@
 /** The quarantine as the window sees it (docs/kontrakty.md 6): the scan says what a thing was, the service moves it only when it still is. */
-import type { Outcome } from '@shared/api'
+import type { Outcome, Settings } from '@shared/api'
 import type { BinApi, BinTotals } from '@shared/bin'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
@@ -15,7 +15,8 @@ export interface BinDeps {
     consent(ticketId: string, summary: string): Promise<HelperReply>
   }
   engine: Pick<RemoteEngine, 'items' | 'bin'>
-  keep(): string[]
+  /** „Nie ruszać”, and what is wrong with the settings it comes from. */
+  settings(): Pick<Settings, 'keep' | 'problem'>
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
 
@@ -41,11 +42,13 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
   }
 
   const move = async (items: PutItem[], reason: string): Promise<Outcome<PutResult[]>> => {
+    // What the user forbade is unknown, so nothing may be taken.
+    if (d.settings().problem === 'unreadable') return { ok: false, code: 'odmowa', error: 'Nie udało się odczytać listy „nie ruszać”, więc nic nie zostało przeniesione. Uruchom program ponownie.' }
     const results: PutResult[] = []
     try {
       for (let at = 0; at < items.length; at += BATCH) {
         const part = items.slice(at, at + BATCH)
-        const r = await d.link.service('q.put', { items: part, reason, keep: d.keep() })
+        const r = await d.link.service('q.put', { items: part, reason, keep: d.settings().keep })
         if (!r.ok || !Array.isArray(r.results)) {
           const f = said(r, 'Nie udało się przenieść do kwarantanny.')
           if (!results.length) return f
@@ -108,6 +111,8 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
     restore,
     purge,
     erase: async (scanId, nodes, seen) => {
+      // A damaged list may lack an entry: the quarantine gives a thing back, a permanent removal does not.
+      if (d.settings().problem === 'damaged') return { ok: false, code: 'odmowa', error: 'Plik ustawień był uszkodzony i lista „nie ruszać” może być niepełna. Sprawdź ją w ustawieniach i uruchom program ponownie. Do tego czasu działa tylko kwarantanna.' }
       const { items, refused } = await pick(scanId, nodes)
       const sum = items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
       if (!items.length) return { ok: true, value: { removed: sum, refused } }

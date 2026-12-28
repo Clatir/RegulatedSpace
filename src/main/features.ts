@@ -62,7 +62,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => { path: string; movedAt: number }[] = () => []
   const { engine, ...scan } = createScan(deps, helper.link, () => moved())
-  const { moved: content, refresh: _refresh, ...bin } = createBin({ link: helper.link, engine, keep: () => deps.settings.get().keep, log: deps.log })
+  const { moved: content, refresh: _refresh, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), log: deps.log })
   moved = content
   const programs = createPrograms({
     link: helper.link,

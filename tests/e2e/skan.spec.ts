@@ -2,7 +2,7 @@
  * The disk page and „Do zrobienia” against the stand-in agent: a scan from the click to its result and everything that
  * can go wrong on the way. The scanned disk is the made-up one of tests/helpers/sampleScan.ts.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -271,6 +271,44 @@ test('nieudany skan zostaje powiedziany i można go powtórzyć', async () => {
   await app.close()
 })
 
+test('wynik, którego nie da się otworzyć: ponowienie, pytanie przed usunięciem i pozycja w „Do zrobienia”', async () => {
+  const d = disk()
+  const first = await launch({ env: d.env })
+  await scan(first.page)
+  await first.app.close()
+  const dir = join(first.userData, 'scans')
+  const file = join(dir, readdirSync(dir).find((f) => f.endsWith('.rss.gz'))!)
+  const good = readFileSync(file)
+  writeFileSync(file, good.subarray(0, 100))
+
+  const { app, page } = await launch({ userData: first.userData, env: d.env })
+  await expect(page.getByTestId('todo-item').filter({ hasText: 'Nie udało się otworzyć skanu dysku C:' })).toBeVisible()
+  await page.getByTestId('nav-disk').click()
+  const lost = page.getByTestId('load-error')
+  await expect(lost).toContainText('Nie udało się otworzyć wyniku skanu.')
+  await lost.getByTestId('scan-remove').click()
+  await page.getByTestId('scan-remove-dialog').getByRole('button', { name: 'Anuluj' }).click()
+  expect(readdirSync(dir).filter((f) => f.endsWith('.rss.gz'))).toHaveLength(1)
+  writeFileSync(file, good)
+  await lost.getByTestId('load-again').click()
+  await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny')
+  await expect(page.getByTestId('folders-table').getByTestId('table-row').first()).toContainText('Users')
+  await app.close()
+})
+
+test('bez programu pomocniczego dysk z historii nie jest „niepodłączony”, tylko nie wiadomo', async () => {
+  const d = disk()
+  const first = await launch({ env: d.env })
+  await scan(first.page)
+  await first.app.close()
+  const { app, page } = await launch({ userData: first.userData, env: { ...d.env, RS_AGENT_PATH: join(first.userData, 'brak.mjs') } })
+  await page.getByTestId('nav-disk').click()
+  await expect(page.getByTestId('volumes-error')).toBeVisible()
+  await expect(page.getByTestId('disk-C')).toContainText('Nie wiadomo, czy jest podłączony')
+  await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny')
+  await app.close()
+})
+
 test('„nie ruszać” z „Cofnij”', async () => {
   const d = disk()
   const { app, page, errors } = await launch({ env: d.env })
@@ -358,7 +396,7 @@ test('„Do zrobienia” prowadzi do właściwego dysku i miejsca', async () => 
 
   await page.getByTestId('nav-todo').click()
   await expect(page.getByTestId('todo-miejsce')).toBeVisible()
-  await expect(page.getByTestId('todo-szybkosc')).toHaveCount(0)
+  await expect(page.getByTestId('todo-szybkosc')).toBeVisible()
   const bin = items.filter({ hasText: 'Kosz na dysku C:' })
   await expect(bin).toContainText('C:\\$Recycle.Bin')
   const amount = await bin.getByTestId('todo-amount').innerText()
@@ -372,6 +410,37 @@ test('„Do zrobienia” prowadzi do właściwego dysku i miejsca', async () => 
   const folders = page.getByTestId('folders-table')
   await expect(row(folders, '$Recycle.Bin')).toHaveAttribute('aria-selected', 'true')
   expect(await sizeIn(folders, '$Recycle.Bin')).toBe(amount)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('w niskim oknie karty dysków zwijają się po skanie, a tabela ma co najmniej 10 wierszy', async () => {
+  // The incomplete scan has the tallest summary: its reasons take lines of their own.
+  const d = disk({ incomplete: true })
+  const { app, page, errors } = await launch({ env: d.env })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
+  await page.getByTestId('nav-disk').click()
+  // Before there is a result the cards are whole.
+  await expect(page.getByTestId('disk-C')).toContainText('Jeszcze nie skanowany')
+  await scan(page)
+  const folders = page.getByTestId('folders-table')
+  await open(folders, 'Users', 'Test')
+  const whole = () =>
+    folders.evaluate((box) => {
+      const bottom = box.getBoundingClientRect().bottom + 0.5
+      return [...box.querySelectorAll('[data-testid="table-row"]')].filter((r) => r.getBoundingClientRect().bottom <= bottom).length
+    })
+  await expect.poll(whole).toBeGreaterThanOrEqual(10)
+
+  // The other disks are still there to choose, and a disk without a result gets its whole cards back.
+  await expect(page.getByTestId('disk-C').getByTestId('scan-start')).toBeEnabled()
+  await page.getByTestId('disk-D').getByRole('button').first().click()
+  await expect(page.getByTestId('disk-D')).toContainText('Jeszcze nie skanowany')
+  await page.getByTestId('disk-C').getByRole('button').first().click()
+  await expect(folders).toBeVisible()
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
+  await expect(page.getByTestId('disk-C')).toContainText('Ostatni skan:')
   expect(errors).toEqual([])
   await app.close()
 })

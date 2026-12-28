@@ -6,7 +6,8 @@ import { Dialog } from '../../components/Dialog'
 import { cx } from '../../components/ui'
 import { VirtualTable } from '../../components/VirtualTable'
 import { diskKey, diskName } from './disks'
-import { chooseScan, removeScan } from './store'
+import { RemoveScanDialog } from './RemoveScanDialog'
+import { chooseScan } from './store'
 import { skipWords } from './words'
 
 function Term({ label, bytes, testId }: { label: string; bytes: number; testId: string }) {
@@ -69,7 +70,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
   const { balance, volume, skipped } = overview
   const network = volume.kind === 'network'
   return (
-    <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5" aria-label="Podsumowanie skanu" data-testid="summary">
+    <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5 short:gap-0.5 short:pt-1.5" aria-label="Podsumowanie skanu" data-testid="summary">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Term label="Zajęte według Windowsa" bytes={balance.usedByWindows} testId="sum-windows" />
         {network ? (
@@ -137,35 +138,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
         </button>
       </div>
       {dialog === 'skipped' && <SkippedDialog overview={overview} onClose={() => setDialog(null)} />}
-      {dialog === 'remove' && (
-        <Dialog
-          title="Usunąć ten skan z historii?"
-          onClose={() => setDialog(null)}
-          data-testid="scan-remove-dialog"
-          actions={
-            <>
-              <button type="button" className="btn" onClick={() => setDialog(null)} data-autofocus="">
-                Anuluj
-              </button>
-              <button
-                type="button"
-                className="btn btn-accent"
-                onClick={() => {
-                  setDialog(null)
-                  void removeScan(overview.id)
-                }}
-                data-testid="scan-remove-confirm"
-              >
-                Usuń z historii
-              </button>
-            </>
-          }
-        >
-          <p className="leading-snug">
-            Zniknie zapisany wynik skanu dysku {diskName(volume)} z {formatDateTime(overview.finishedAt)}. Pliki na dysku zostają bez zmian.
-          </p>
-        </Dialog>
-      )}
+      {dialog === 'remove' && <RemoveScanDialog scan={overview} onClose={() => setDialog(null)} />}
     </section>
   )
 }

@@ -168,15 +168,21 @@ test('processes: what may be done with each is read once, so a sample every few 
     if (r.endable === 'tak') expect(r.why).toBeNull()
     else expect(r.why).toMatch(/^[A-ZŻ].*\.$/)
   }
-  const makers = new Map(json<{ Id: number; C: string | null }>('Get-Process | Where-Object Path | Select-Object Id, @{n="C";e={$_.MainModule.FileVersionInfo.CompanyName}}').map((p) => [p.Id, p.C?.trim() || null]))
-  const same = rows.filter((r) => makers.has(r.pid))
+  // One that ended meanwhile may have left its number to another program.
+  const makers = new Map(json<{ Id: number; P: string; C: string | null }>('Get-Process | Where-Object Path | Select-Object Id, @{n="P";e={$_.Path}}, @{n="C";e={$_.MainModule.FileVersionInfo.CompanyName}}').map((p) => [`${p.Id} ${p.P.toLowerCase()}`, p.C?.trim() || null]))
+  const same = rows.filter((r) => makers.has(`${r.pid} ${r.program?.toLowerCase()}`))
   expect(same.length).toBeGreaterThan(20)
-  for (const r of same) expect([r.pid, r.program, r.publisher]).toEqual([r.pid, r.program, makers.get(r.pid)])
-  // The services with a program of their own lead to the list of services.
-  const services = new Map((await list<ServiceEntry>('services.list')).entries.filter((s) => s.pid !== null).map((s) => [s.id, s.pid]))
-  const led = rows.filter((r) => r.service !== null && services.has(r.service))
+  for (const r of same) expect([r.pid, r.program, r.publisher]).toEqual([r.pid, r.program, makers.get(`${r.pid} ${r.program!.toLowerCase()}`)])
+
+  // The services with a program of their own lead to the list of services. One that started again between the lists has another
+  // number in each, so only those count that have the same one before and after.
+  const services = async (): Promise<Map<string, number | null>> => new Map((await list<ServiceEntry>('services.list')).entries.map((s) => [s.id, s.pid]))
+  const before = await services()
+  rows = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+  const after = await services(), still = [...before].filter(([id, pid]) => pid !== null && after.get(id) === pid)
+  const led = rows.filter((r) => r.service !== null && still.some(([id]) => id === r.service))
   expect(led.length).toBeGreaterThan(0)
-  for (const r of led) expect([r.name, r.endable, services.get(r.service!)]).toEqual([r.name, 'nie', r.pid])
+  for (const r of led) expect([r.name, r.endable, before.get(r.service!)]).toEqual([r.name, 'nie', r.pid])
 })
 
 test('the page of add-ons: only a browser of the list and a profile that is there', async () => {

@@ -51,7 +51,7 @@ namespace RegulatedSpace
         }
 
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
-        static Refusal Changed(string why) { return new Refusal(QuarantineExit.Changed, why); }
+        static Refusal Changed(string why) { return new Refusal(Codes.Changed, why); }
 
         QuarantineVolume VolumeOf(VolumeFacts v)
         {
@@ -484,7 +484,7 @@ namespace RegulatedSpace
     {
         public readonly string Id;
 
-        public QuarantineStranded(string id, string message) : base(QuarantineExit.Changed, message)
+        public QuarantineStranded(string id, string message) : base(Codes.Changed, message)
         {
             Id = id;
         }

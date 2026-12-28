@@ -82,7 +82,7 @@ namespace RegulatedSpace
 
         static Refusal Changing()
         {
-            return new Refusal(QuarantineExit.Changed, "Zawartość zmienia się w tej chwili, więc nie da się jej policzyć. Zamknij program, który tam pisze, i spróbuj jeszcze raz.");
+            return new Refusal(Codes.Changed, "Zawartość zmienia się w tej chwili, więc nie da się jej policzyć. Zamknij program, który tam pisze, i spróbuj jeszcze raz.");
         }
 
         // ------------------------------------------------------------ the folder's own list

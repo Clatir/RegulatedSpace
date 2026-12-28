@@ -18,6 +18,32 @@ namespace RegulatedSpace
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
         }
 
+        /// <summary>
+        /// For rs-setup, when nothing lies in the quarantine and the service is gone: what a cut-off left would stay on the disk for
+        /// ever. A failure here must not stop the removal.
+        /// </summary>
+        public static void Leave(string testRoot)
+        {
+            const int waitMs = 5000;
+            try
+            {
+                // In a folder that is not ours nobody takes the lock, and nothing is written.
+                bool journal = Folders.DistrustAt(Places.Data) == null && Folders.DistrustAt(Places.Journal) == null;
+                using (QuarantineLock held = journal ? QuarantineLock.Take(waitMs) : null)
+                {
+                    if (journal && held == null) { Log.Warn("kwarantanna zajęta, więc jej pusty folder mógł zostać"); return; }
+                    List<QuarantineStore> stores = QuarantineStore.All(testRoot, new List<string>(), null);
+                    try
+                    {
+                        if (journal) Run(stores);
+                        QuarantineStore.Tidy(stores);
+                    }
+                    finally { foreach (QuarantineStore s in stores) s.Dispose(); }
+                }
+            }
+            catch (Exception e) { Log.Error("porządek po kwarantannie: " + e.Message); }
+        }
+
         static void One(QuarantineStore s, string id, ref HashSet<string> journal)
         {
             using (QuarantineEntry e = s.Open(id))

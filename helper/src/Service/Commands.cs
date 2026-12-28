@@ -36,6 +36,7 @@ namespace RegulatedSpace
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
+            q.Start();
 #if RS_TEST
             this.config = config;
             guard = new PathGuard(config.Owner, config.TestRoot);

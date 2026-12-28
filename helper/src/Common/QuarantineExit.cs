@@ -1,11 +1,8 @@
-// The codes and exit codes that only the quarantine has. ExitCode.Text (Codes.cs) does not know them yet: until it asks here,
-// the window gets the number alone.
+// The codes and exit codes that only the quarantine has; ExitCode (Codes.cs) asks here for those it does not know.
 namespace RegulatedSpace
 {
     public static class QuarantineExit
     {
-        /// <summary>The disk no longer says what the scan or the ticket says; nothing was done.</summary>
-        public const string Changed = "zmienione";
         /// <summary>A program has it open.</summary>
         public const string InUse = "uzywane";
 
@@ -29,7 +26,7 @@ namespace RegulatedSpace
         {
             switch (code)
             {
-                case OtherContent: return Changed;
+                case OtherContent: return Codes.Changed;
                 case PartlyRemoved: return Codes.Failed;
                 case Busy: return Codes.Busy;
                 default: return null;

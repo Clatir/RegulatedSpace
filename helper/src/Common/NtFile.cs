@@ -27,6 +27,7 @@ namespace RegulatedSpace
         public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
         public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
         public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
+        public const int STATUS_DIRECTORY_NOT_EMPTY = unchecked((int)0xC0000101);
         const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005);
 
         [StructLayout(LayoutKind.Sequential)]

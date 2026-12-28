@@ -1,5 +1,5 @@
 /** The file table itself: in many pieces, unreadable in places, changing while it is read. */
-import { linkSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -203,6 +203,46 @@ describe('dysk zmienia się w trakcie skanu', () => {
     const name = raw.value(b, raw.find(b, ATTR.name)!)
     b.writeUInt16LE(b.readUInt16LE(name + 6) + 5, name + 6)
     same(disk.scan('--first', at(raw, other, 0, raw.packed(b).toString('hex'))), whole)
+    raw.close()
+  })
+
+  it('gdy suma nie zgadza się z Windowsem, bo dysk się zmienił, tablica jest czytana jeszcze raz', () => {
+    const { disk, raw } = setup()
+    disk.mounted((root) => writeFileSync(join(root, 'skasowany w trakcie'), randomBytes(MIB)))
+    const before = disk.scan()
+    const { record } = view(before, '\\skasowany w trakcie')
+    // The first reading still sees the file, Windows and every later reading no longer do.
+    const seen = at(raw, record, 0, raw.packed(raw.record(record)).toString('hex'))
+    disk.mounted((root) => unlinkSync(join(root, 'skasowany w trakcie')))
+    const whole = disk.scan()
+    expect(before.total - whole.total).toBeGreaterThanOrEqual(MIB)
+    const windows = ['--used', String(whole.total), '--free', '0', '--reserved', '0']
+    const old = disk.scan('--first', seen, ...windows)
+    expect(old.total).toBeGreaterThan(whole.total)
+    const again = disk.scan('--first', seen, ...windows, '--settle', '50')
+    expect(again.byPath.has('\\skasowany w trakcie')).toBe(false)
+    same(again, whole)
+    // Once more and no further: a difference that stays has to be seen.
+    expect(disk.scan(...windows.with(1, String(whole.total + 64 * MIB)), '--settle', '50').total).toBe(whole.total)
+    raw.close()
+  })
+
+  it('drugi odczyt czeka, aż mapa dysku zgodzi się z Windowsem, a nie tylko pierwsze sekundy', () => {
+    const { disk, raw } = setup()
+    disk.mounted((root) => writeFileSync(join(root, 'skasowany w trakcie'), randomBytes(MIB)))
+    const { record } = view(disk.scan(), '\\skasowany w trakcie')
+    const b = raw.record(record)
+    const run = raw.runs(b, raw.find(b, ATTR.data)!)[0]!
+    const bitmap = raw.record(6)
+    const bits = raw.runs(bitmap, raw.find(bitmap, ATTR.data)!)[0]!.lcn * raw.clusterBytes + (run.lcn >> 3)
+    const late = (place: number, bytes: Buffer): string => `700ms@${place}:${bytes.toString('hex')}`
+    // Windows has already forgotten the file; the table and the map on the disk are written down only later.
+    const seen = [late(raw.place(record), raw.packed(b)), late(bits, raw.read(bits, run.length >> 3))].join(',')
+    disk.mounted((root) => unlinkSync(join(root, 'skasowany w trakcie')))
+    const whole = disk.scan()
+    const again = disk.scan('--first', seen, '--used', String(whole.total), '--free', '0', '--reserved', '0', '--settle', '200')
+    expect(again.byPath.has('\\skasowany w trakcie')).toBe(false)
+    same(again, whole)
     raw.close()
   })
 

@@ -8,9 +8,11 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
   Dowody: `docs/archiwum/gotowe-<wersja>.json`.
 - **0.3.0** na `claude/w-programy`: kod i dwie rundy przeglądu okna zamknięte. Wrogi przegląd usuwania (1 blokująca, 2 poważne, 6 drobnych):
   część okna poprawiona, część usługi robi W8 na `claude/w-kwarantanna` (T336–T339). Potem pełny bieg na Windowsie, PR, wydanie.
+  Skan czyta dysk drugi raz, gdy w trakcie coś z niego zniknęło (T385; bieg 52392408941: 512 MB usunięte w trakcie, niewyjaśnione 0 B).
 - Kolejność gałęzi: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0) → `claude/w-stare` (1.0.0); każda zawiera poprzednią. Z `w-czyszczenie`
   wychodzi `claude/w-diagnoza` (0.5.0), z `w-programy` wychodzi `claude/w-szukanie` (0.6.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
+- D48 (28.12, 23:06): w „Co zamula” wszystko da się wyłączyć, zakończyć albo odinstalować. Wchodzi do 0.4.0; kontrakt na `claude/w-wylacz`, robią W14 i W15.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
 ## Zadania
@@ -29,10 +31,13 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
-| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | zamknięte, w paczce 0.4.0 |
+| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175, T440–T449 | poprawki po drugiej rundzie (11 uwag) |
 | W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
-| W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | trwa |
-| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | napisane, przegląd trwa |
+| W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | przegląd: 25 uwag, w tym 1 blokująca; poprawia W13 |
+| W13 Poprawki diagnozy (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T450–T459 | trwa |
+| W14 „Wyłącz” w „Co zamula”: pomocnik (0.4.0, D48) | Opus xhigh | `claude/w-wylacz-pomocnik` | T460–T467 | trwa |
+| W15 „Wyłącz” w „Co zamula”: ekrany (0.4.0, D48) | Opus high | `claude/w-wylacz-okno` | T468–T474 | trwa |
+| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | przegląd zamknięty (15 uwag), testy na Windowsie |
 | Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | wydane |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
@@ -65,6 +70,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 14. To, co leży w kwarantannie, zachowuje swoje uprawnienia, więc inne konto tego komputera, które mogło czytać plik, nadal może.
     Zmiana uprawnień na czas pobytu utrudniłaby wierne przywrócenie.
 15. Folder z kodem bez repozytorium: przy usuwaniu jest ostrzeżenie, nie odmowa. Odmowa zatrzymałaby też samo `node_modules`.
+16. „Zaznacz resztę” w „Duplikatach” (0.6.0) pomija dokumenty i zdjęcia, bo tak mówi zlecenie. Pojedynczo da się je zaznaczyć. Zdjęcia są
+    najczęstszym duplikatem, więc można to zmienić na „hurtem, ale z ostrzeżeniem”.
 
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).

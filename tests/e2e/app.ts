@@ -52,6 +52,28 @@ function environment(userData: string, extra: Record<string, string>): Record<st
 
 const appArgs = (): string[] => [...(EXECUTABLE ? [] : [resolve('.')]), ...(process.platform === 'win32' ? [] : ['--no-sandbox'])]
 
+/**
+ * About one start in a hundred on a busy Linux machine leaves a window that is shown and never draws a frame, so no click in it
+ * is ever „stable”. Never seen in 542 starts of the program alone, nor on Windows. Said aloud, with what brought it back.
+ */
+async function drawing(app: ElectronApplication, page: Page): Promise<void> {
+  const frames = (): Promise<boolean> =>
+    page.evaluate(() => new Promise<boolean>((done) => {
+      setTimeout(() => done(false), 5000)
+      requestAnimationFrame(() => requestAnimationFrame(() => done(true)))
+    }))
+  if (await frames()) return
+  const state = await page.evaluate(() => `${document.visibilityState}, ${document.hasFocus() ? 'z fokusem' : 'bez fokusu'}`)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.invalidate())
+  if (await frames()) return console.warn(`OKNO NIE RYSOWAŁO (${state}): pomogło odświeżenie`)
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0]!
+    w.hide()
+    w.show()
+  })
+  console.warn(`OKNO NIE RYSOWAŁO (${state}): ${(await frames()) ? 'pomogło ponowne pokazanie' : 'nic nie pomogło'}`)
+}
+
 export async function launch(opts: { userData?: string; env?: Record<string, string> } = {}): Promise<Launched> {
   const userData = opts.userData ?? newUserData()
   const app = await electron.launch({ ...(EXECUTABLE ? { executablePath: EXECUTABLE } : {}), args: appArgs(), env: environment(userData, opts.env ?? {}) })
@@ -68,6 +90,7 @@ export async function launch(opts: { userData?: string; env?: Record<string, str
   // The window shows at its first painting, which can be an empty one: keys pressed before the page is drawn are lost.
   await page.getByTestId('side-menu').waitFor()
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await drawing(app, page)
   const run = { app, page, userData, errors }
   opened.push(run)
   return run

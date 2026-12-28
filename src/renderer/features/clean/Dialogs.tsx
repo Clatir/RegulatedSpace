@@ -9,7 +9,7 @@ import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
 import { closeApp, measureClean, runClean, useClean } from './store'
-import { amountWords, chosenOf, doneWords, goneWords, readyWords, specialWords, type Taken } from './words'
+import { amountWords, apart, chosenOf, doneWords, goneWords, readyWords, specialWords, type Taken } from './words'
 
 const takenFrom = (ready: readonly CleanReady[]): Taken[] =>
   ready.filter((r) => !r.skipped).map((r) => ({ id: r.id, how: categoryOf(r.id)!.how, unknown: r.bytes === null, files: r.files, bytes: r.bytes ?? 0 }))
@@ -31,7 +31,7 @@ function CleanProgress() {
     : step.what === 'windows'
       ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
       : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
-        ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera. Pyta raz, o wszystkie kategorie.'
+        ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
         : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
   return (
     <div role="status" data-testid="clean-progress">
@@ -125,7 +125,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       {items.length > 0 && (
         <>
           <p className="leading-snug">Twoje pliki, które znikną ze swojego miejsca:</p>
-          <PathList label="Zaznaczone pliki" testId="clean-confirm-items" rows={items.map((i) => ({ path: i.path, amount: formatSize(i.bytes) }))} />
+          <PathList label="Twoje pliki" testId="clean-confirm-items" rows={items.map((i) => ({ path: i.path, amount: formatSize(i.bytes), ...(i.along && { note: `Idzie razem z plikiem „${i.along}”, bo to jedna baza danych.` }) }))} />
         </>
       )}
       {droppedCount > 0 && (
@@ -136,7 +136,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       )}
       {sum.back.files > 0 && (
         <p className="leading-snug" data-testid="clean-confirm-back">
-          Do kwarantanny trafi {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę: raz, o wszystko naraz.
+          Do kwarantanny trafi {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
         </p>
       )}
       {byWindows.length > 0 && (
@@ -160,7 +160,7 @@ export function DoneDialog() {
   const close = () => useClean.setState({ finished: null })
   const ids = done.flatMap((d) => d.ids)
   const moved = done.reduce((a, d) => ({ files: a.files + d.moved.files, bytes: a.bytes + d.moved.bytes }), { files: 0, bytes: 0 })
-  const refused = done.flatMap((d) => d.refused)
+  const [lying, refused] = apart(done.flatMap((d) => d.refused))
   return (
     <Dialog
       title={moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : 'Czyszczenie skończone'}
@@ -206,6 +206,12 @@ export function DoneDialog() {
         <p className="leading-snug" data-testid="clean-done-space">
           Miejsce wróci dopiero po opróżnieniu kwarantanny.{done.some((d) => d.shared) && ' Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.'}
         </p>
+      )}
+      {lying.length > 0 && (
+        <>
+          <p className="leading-snug">Leży w kwarantannie, ale sprawdź:</p>
+          <PathList label="Do sprawdzenia w kwarantannie" testId="clean-done-lying" rows={lying.map((r) => ({ path: r.path, note: r.error, bad: true }))} />
+        </>
       )}
       {refused.length > 0 && (
         <>

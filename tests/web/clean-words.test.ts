@@ -120,6 +120,11 @@ describe('wynik', () => {
     expect(plain(doneWords(done({ moved: { files: 3, bytes: GB }, refused })))).toBe('Do kwarantanny: 3 pliki, 1,0 GB. Zostało na miejscu: 1 pozycja.')
     expect(plain(doneWords(done({ refused })))).toBe('Zostało na miejscu: 1 pozycja.')
   })
+  it('o tym, co leży w kwarantannie, nie mówi, że zostało na miejscu', () => {
+    const refused = [{ path: 'C:\\Users\\Test\\a', id: 'q1', error: 'Leży w kwarantannie.' }, { path: 'C:\\Users\\Test\\b', code: 'uzywane', error: 'Plik jest otwarty.' }]
+    expect(plain(doneWords(done({ ids: ['q1'], refused })))).toBe('W kwarantannie do sprawdzenia: 1 pozycja. Zostało na miejscu: 1 pozycja.')
+    expect(plain(doneWords(done({ ids: ['q1'], refused: refused.slice(0, 1) })))).toBe('W kwarantannie do sprawdzenia: 1 pozycja.')
+  })
   it('narzędzie Windowsa ma tylko zmierzoną liczbę', () => {
     expect(doneWords(done())).toBe('Wyczyszczone. Ile miejsca wróciło, nie wiadomo.')
     expect(plain(doneWords(done({ freed: 2 * GB })))).toBe('Wyczyszczone. Wolnego miejsca jest więcej o 2,0 GB.')
@@ -130,6 +135,6 @@ describe('wynik', () => {
   it('same puste foldery leżą w kwarantannie, a nie znikły bez śladu', () => {
     expect(plain(doneWords(done({ ids: ['q1', 'q2'] })))).toBe('Do kwarantanny: 2 puste foldery. Miejsca od tego nie przybędzie.')
     const changed = [{ path: 'C:\\Users\\Test\\a', id: 'q1', code: 'zmienione', error: 'Zmienił się.' }]
-    expect(plain(doneWords(done({ ids: ['q1'], refused: changed })))).toBe('Zostało na miejscu: 1 pozycja.')
+    expect(plain(doneWords(done({ ids: ['q1'], refused: changed })))).toBe('W kwarantannie do sprawdzenia: 1 pozycja.')
   })
 })

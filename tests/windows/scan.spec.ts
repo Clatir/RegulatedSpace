@@ -1,0 +1,188 @@
+/**
+ * The whole way of a scan on a real Windows: the installed service, the agent, the result as the window reads it. The disk
+ * of the machine has to add up to 0,1 % (D10), the test disk byte by byte with the second scanner. Windows CI only.
+ */
+import { expect, test } from '@playwright/test'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { F } from '../../src/shared/scanFormat'
+import { findPath } from '../../src/scan/tree'
+import { ScanView } from '../../src/scan/view'
+import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService, type Line } from './tools'
+
+const CLOUD = `${ROOT}\\chmura`
+const OUT = `${ROOT}\\wyniki`
+const DISKS = [
+  { cluster: 4096, file: 'D:\\rs-4096.vhdx' },
+  { cluster: 65536, file: 'D:\\rs-65536.vhdx' },
+  { cluster: 512, file: 'D:\\rs-512.vhd' }
+]
+const say = (text: string): void => {
+  console.log(text)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`)
+}
+const pwsh = (file: string, ...args: string[]): string => {
+  const r = run('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/windows', file), ...args], {}, 900_000)
+  if (r.code !== 0) throw new Error(`${file} ${args.join(' ')} (${r.code}):\n${r.out}`)
+  return r.out
+}
+
+let agent: Agent
+test.beforeAll(() => {
+  rmSync(ROOT, { recursive: true, force: true })
+  for (const d of [ROOT, OUT, PROGRAMS]) mkdirSync(d, { recursive: true })
+  cpSync(resolve('build/helper'), join(PROGRAMS, 'helper'), { recursive: true })
+  const r = run(exe('helper', 'rs-setup'), ['install'])
+  if (r.code !== 0) throw new Error(`rs-setup install: ${r.code} ${r.out}`)
+  agent = Agent.open('helper')
+})
+test.afterAll(async () => {
+  await agent?.close()
+  await stopService(REAL)
+  run(exe('helper', 'rs-setup'), ['remove'])
+})
+
+/** The scan by the service: the finished event and the file as the window would open it. */
+async function scan(letter: string, during?: (id: string) => void): Promise<{ view: ScanView; file: string; ms: number }> {
+  const from = Date.now()
+  const started = await agent.service('scan.start', { letter })
+  expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+  const id = started.scanId!
+  during?.(id)
+  const end = await agent.until((l: Line) => l.scanId === id && ['scan.done', 'scan.failed', 'scan.cancelled'].includes(String(l.type)), 9 * 60_000)
+  expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
+  const file = String(end.file)
+  return { view: new ScanView(id, readFileSync(file)), file, ms: Date.now() - from }
+}
+
+const report = (what: string, v: ScanView, ms: number): void => {
+  const s = v.summary()
+  const b = s.balance
+  say(`${what}: ${s.files} plików, ${s.folders} folderów, ${ms} ms; Windows ${b.usedByWindows} B, pliki ${b.files} B, konta ${b.accounts} B, niewyjaśnione ${b.unexplained} B (${((100 * b.unexplained) / b.usedByWindows).toFixed(4)} %), pominięte ${v.s.header.skipped.length}`)
+  for (const x of v.s.header.skipped.slice(0, 20)) say(`  pominięte: ${x.reason} ${x.path} ${x.detail}`)
+}
+
+/** The node of a path, or -1. */
+const at = (v: ScanView, path: string): number => findPath(v.s, v.t, path)
+
+test('the system disk adds up with Windows, and a file kept only in the cloud stays there', async () => {
+  pwsh('chmura.ps1', '-Zbuduj', '-Folder', CLOUD)
+  try {
+    const file = `${CLOUD}\\tylko w chmurze.bin`
+    const attributes = (): number => Number(ps(`[int][IO.File]::GetAttributes('${file}')`))
+    const before = attributes()
+    expect(before & 0x400000, 'plik nie jest pusty na dysku').toBeTruthy()
+    const { view, ms } = await scan('C')
+    report('C:', view, ms)
+    const b = view.summary().balance
+    expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+    expect(view.s.header.skipped).toEqual([])
+    expect(b.complete).toBe(true)
+    const node = at(view, file)
+    expect(node).toBeGreaterThan(0)
+    expect(view.row(node)).toMatchObject({ alloc: 0, size: 100 * 1024 * 1024 })
+    expect(view.s.flags[node]! & F.CLOUD).toBeTruthy()
+    expect(attributes()).toBe(before)
+    expect(agent.lines.filter((l) => l.type === 'scan.progress').length).toBeGreaterThan(3)
+  } finally {
+    pwsh('chmura.ps1', '-Sprzatnij', '-Folder', CLOUD)
+  }
+})
+
+for (const { cluster, file } of DISKS) {
+  test(`the test disk with clusters of ${cluster} B is the same for both scanners`, async () => {
+    pwsh('dysk-testowy.ps1', '-Zbuduj', '-Klaster', String(cluster), '-Plik', file)
+    try {
+      const json = `${OUT}\\drugi-${cluster}.json`
+      say(pwsh('dysk-testowy.ps1', '-Sprawdz', '-Zablokuj', '-Plik', file, '-Wynik', json).split(/\r?\n/).slice(-4).join('\n'))
+      const { view, file: result, ms } = await scan('X')
+      report(`X: ${cluster}`, view, ms)
+      // Windows changes its reservation by itself, also between the two scanners; that ours is right shows in the balance.
+      const second = JSON.parse(readFileSync(json, 'utf8')) as { konta: Record<string, { bajty: number | null }> }
+      second.konta.reserved!.bajty = null
+      writeFileSync(json, JSON.stringify(second))
+      const same = run('python', [resolve('tests/ntfs/drugi/porownaj.py'), result, json])
+      expect(same.code, same.out).toBe(0)
+      say(same.out.trim())
+      // Not „≤ 0,1 %”: nothing writes to this disk, so not a byte may be left.
+      expect(view.summary().balance).toMatchObject({ unexplained: 0, complete: true })
+    } finally {
+      pwsh('dysk-testowy.ps1', '-Sprzatnij', '-Plik', file)
+    }
+  })
+}
+
+/** A scan through folders by the agent. */
+async function walk(path: string, name: string): Promise<{ view: ScanView; ms: number }> {
+  const out = `${OUT}\\${name}.rss`
+  const from = Date.now()
+  const started = await agent.ask('walk.start', { path, out, scanId: name })
+  expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+  const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), 5 * 60_000)
+  expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done', file: out })
+  return { view: new ScanView(name, readFileSync(out)), ms: Date.now() - from }
+}
+
+const FILES: [string, number][] = [['duży.bin', 3_000_000], ['a\\mały.txt', 10], ['a\\b\\pusty', 0], ['a\\b\\zażółć gęślą.bin', 70_000]]
+const put = (root: string): void => {
+  mkdirSync(`${root}a\\b`, { recursive: true })
+  for (const [f, n] of FILES) writeFileSync(root + f, Buffer.alloc(n, 7))
+}
+const bytes = FILES.reduce((s, [, n]) => s + n, 0)
+
+test('an internal disk with exFAT is scanned through its folders', async () => {
+  const image = 'D:\\rs-exfat.vhdx'
+  const diskpart = (lines: string[]): void => {
+    writeFileSync(`${OUT}\\diskpart.txt`, lines.join('\r\n'))
+    const r = run('diskpart.exe', ['/s', `${OUT}\\diskpart.txt`])
+    if (r.code !== 0) throw new Error(r.out)
+  }
+  diskpart([`create vdisk file=${image} maximum=500 type=expandable`, `select vdisk file=${image}`, 'attach vdisk', 'create partition primary', 'format fs=exfat quick label=RSEXFAT', 'assign letter=Y'])
+  try {
+    put('Y:\\')
+    const refused = await agent.service('scan.start', { letter: 'Y' })
+    expect(refused).toMatchObject({ ok: false, code: 'odmowa' })
+    const { view, ms } = await walk('Y:\\', 'exfat')
+    report('Y: exFAT', view, ms)
+    expect(view.s.header).toMatchObject({ source: 'walk', volume: { fs: 'exFAT', kind: 'internal', label: 'RSEXFAT' }, skipped: [] })
+    expect(view.row(0).size).toBeGreaterThanOrEqual(bytes)
+    const cluster = view.s.header.volume.clusterBytes
+    for (const [f, n] of FILES) expect(view.row(at(view, `Y:\\${f}`)), f).toMatchObject({ size: n, alloc: Math.ceil(n / cluster) * cluster })
+    // What is left is the disk's own lists of folders and its map: a few clusters.
+    const b = view.summary().balance
+    expect(b.unexplained).toBeGreaterThanOrEqual(0)
+    expect(b.unexplained).toBeLessThan(16 * cluster)
+  } finally {
+    diskpart([`select vdisk file=${image}`, 'detach vdisk'])
+    rmSync(image, { force: true })
+  }
+})
+
+test('a network disk is scanned with the rights of the account', async () => {
+  const folder = `${ROOT}\\udział`
+  mkdirSync(folder)
+  ps(`New-SmbShare -Name rs-test -Path '${folder}' -FullAccess (whoami) | Out-Null; net use N: \\\\localhost\\rs-test | Out-Null`)
+  try {
+    put('N:\\')
+    const listed = await agent.ask('volumes')
+    expect(listed.volumes).toEqual(expect.arrayContaining([expect.objectContaining({ letter: 'N', kind: 'network', method: 'walk' }), expect.objectContaining({ letter: 'C', kind: 'internal', system: true, method: 'mft' })]))
+    const { view, ms } = await walk('N:\\', 'siec')
+    report('N: sieć', view, ms)
+    expect(view.summary()).toMatchObject({ files: FILES.length, folders: 2, balance: { complete: true }, volume: { kind: 'network' } })
+    expect(view.row(0).size).toBe(bytes)
+    for (const [f, n] of FILES) expect(view.row(at(view, `N:\\${f}`)).size, f).toBe(n)
+    expect(existsSync(`N:\\${FILES[0]![0]}`)).toBe(true)
+  } finally {
+    ps('net use N: /delete /y | Out-Null; Remove-SmbShare rs-test -Force')
+  }
+})
+
+test('a cancelled scan says so and leaves the way free for the next one', async () => {
+  const started = await agent.service('scan.start', { letter: 'C' })
+  expect(started.ok).toBe(true)
+  const second = await agent.service('scan.start', { letter: 'C' })
+  expect(second).toMatchObject({ ok: false, code: 'zajete' })
+  expect(await agent.service('scan.cancel', { scanId: started.scanId })).toMatchObject({ ok: true })
+  await agent.until((l) => l.scanId === started.scanId && l.type === 'scan.cancelled')
+  expect(existsSync(`${REAL.data}\\scans\\${started.scanId}.rss`)).toBe(false)
+})

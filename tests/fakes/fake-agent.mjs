@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// A stand-in for rs-agent.exe (and the service behind it) in tests and in CI on Linux: the JSON lines of
+// docs/kontrakty.md 3, no Windows. It reads no disk: a scan "finds" the file named by RS_FAKE_SCAN.
+//
+//   RS_FAKE_SCAN          the result file (RSSCAN01) a scan gives back; none = the scan fails
+//   RS_FAKE_SCAN_MS       how long a scan takes (default 100)
+//   RS_FAKE_SCAN_FAIL     a code (`blad`, `brak` …): the scan ends with scan.failed
+//   RS_FAKE_HELPER        missing | outdated | ready (default) | error
+//   RS_FAKE_CONSENT=deny  the consent window is refused
+//   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
+//   RS_FAKE_CRASH_MS      the agent dies after this long
+//   RS_FAKE_DIR           where the "service" keeps its result files (default: a new temporary folder)
+import { randomBytes } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
+
+const env = process.env
+const BUNDLED = '2'
+const MAX_LINE = 1024 * 1024
+const PHASES = ['mft', 'names', 'write']
+const out = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
+const ok = (id, extra = {}) => out({ re: id, ok: true, ...extra })
+const no = (id, code, error) => out({ re: id, ok: false, code, error })
+
+const GB = 1024 ** 3
+const disk = (letter, label, total, free, system) => ({
+  letter,
+  path: `${letter}:\\`,
+  label,
+  fs: 'NTFS',
+  serial: `TEST-${letter}`,
+  clusterBytes: 4096,
+  totalBytes: total,
+  kind: 'internal',
+  system,
+  usedBytes: total - free,
+  freeBytes: free,
+  method: 'mft'
+})
+const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
+
+let helper = env.RS_FAKE_HELPER ?? 'ready'
+const results = env.RS_FAKE_DIR ?? mkdtempSync(join(tmpdir(), 'rs-fake-agent-'))
+/** The scan under way, one at a time. */
+let scan = null
+/** Result files the "service" named: the only ones `scan.release` removes. */
+const made = new Map()
+
+const helperStatus = () => ({
+  state: helper,
+  installed: helper === 'missing' ? null : helper === 'outdated' ? '1' : BUNDLED,
+  bundled: BUNDLED,
+  detail: helper === 'error' ? 'Usługa nie odpowiada.' : null
+})
+
+function startScan(id, target, given) {
+  if (scan) return no(id, 'zajete', 'Trwa już inny skan.')
+  const scanId = given ?? randomBytes(8).toString('hex')
+  const file = target ?? join(results, `${scanId}.rss`)
+  const total = 1000
+  let step = 0
+  const tick = Math.max(1, Math.floor(Number(env.RS_FAKE_SCAN_MS ?? 100) / (PHASES.length + 1)))
+  ok(id, { scanId })
+  const next = () => {
+    if (step < PHASES.length) {
+      const phase = target ? 'walk' : PHASES[step]
+      out({ type: 'scan.progress', scanId, phase, done: Math.round((total * (step + 1)) / PHASES.length), total })
+      step++
+      scan.timer = setTimeout(next, tick)
+      return
+    }
+    scan = null
+    const fail = env.RS_FAKE_SCAN_FAIL
+    if (fail || !env.RS_FAKE_SCAN || !existsSync(env.RS_FAKE_SCAN)) {
+      out({ type: 'scan.failed', scanId, code: fail ?? 'blad', error: 'Nie udało się przeskanować dysku.' })
+      return
+    }
+    mkdirSync(dirname(file), { recursive: true })
+    copyFileSync(env.RS_FAKE_SCAN, file)
+    made.set(scanId, file)
+    out({ type: 'scan.done', scanId, file })
+  }
+  scan = { scanId, timer: setTimeout(next, tick) }
+}
+
+function cancelScan(id, scanId) {
+  if (!scan || scan.scanId !== scanId) return no(id, 'brak', 'Nie ma takiego skanu.')
+  clearTimeout(scan.timer)
+  scan = null
+  ok(id)
+  out({ type: 'scan.cancelled', scanId })
+}
+
+function service(id, call) {
+  if (helper === 'missing') return no(id, 'brak', 'Pomocnik nie jest zainstalowany.')
+  if (helper !== 'ready') return no(id, 'blad', 'Pomocnik nie odpowiada.')
+  switch (call?.cmd) {
+    case 'hello':
+      return ok(id, { version: BUNDLED, pid: process.pid, test: true })
+    case 'scan.start':
+      if (!/^[A-Z]$/.test(call.letter ?? '')) return no(id, 'argument', 'Zła litera dysku.')
+      if (!volumes.some((v) => v.letter === call.letter && v.method === 'mft')) return no(id, 'odmowa', 'Tego dysku nie można tak skanować.')
+      return startScan(id, null)
+    case 'scan.cancel':
+      return cancelScan(id, call.scanId)
+    case 'scan.release': {
+      const file = made.get(call.scanId)
+      if (!file) return no(id, 'brak', 'Nie ma takiego pliku wyniku.')
+      rmSync(file, { force: true })
+      made.delete(call.scanId)
+      return ok(id)
+    }
+    default:
+      return no(id, 'nieznane', 'Nieznane polecenie.')
+  }
+}
+
+function consent(id, then) {
+  if (env.RS_FAKE_CONSENT === 'deny') return no(id, 'zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
+  then()
+  ok(id)
+}
+
+const input = createInterface({ input: process.stdin })
+input.on('close', () => process.exit(0))
+input.on('line', (line) => {
+  if (Buffer.byteLength(line) > MAX_LINE) process.exit(1)
+  let m
+  try {
+    m = JSON.parse(line)
+  } catch {
+    return
+  }
+  const id = m.id
+  switch (m.cmd) {
+    case 'init':
+      if (id != null) ok(id)
+      return
+    case 'quit':
+      process.exit(0)
+      return
+    case 'volumes':
+      return ok(id, { volumes, silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
+    case 'helper.status':
+      return ok(id, helperStatus())
+    case 'helper.install':
+      return consent(id, () => (helper = 'ready'))
+    case 'helper.remove':
+      return consent(id, () => (helper = 'missing'))
+    case 'svc':
+      return service(id, m.call)
+    case 'walk.start':
+      if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
+      return startScan(id, m.out, m.scanId)
+    case 'walk.cancel':
+      return cancelScan(id, m.scanId)
+    default:
+      return no(id, 'nieznane', 'Nieznane polecenie.')
+  }
+})
+
+setInterval(() => out({ type: 'alive' }), 2000)
+const crashMs = Number(env.RS_FAKE_CRASH_MS)
+if (crashMs > 0) setTimeout(() => process.exit(3), crashMs)

@@ -1,0 +1,129 @@
+// A ticket is one operation the service has prepared and Windows has to consent to (T4). The service writes it into a folder
+// only administrators can open; rs-admin takes it, once and within 10 minutes, when its description is the one the consent
+// window showed.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace RegulatedSpace
+{
+    public class Ticket
+    {
+        public string Id, Kind, Summary, Version;
+        public long CreatedAtMs;
+    }
+
+    public static class Tickets
+    {
+        public const long ValidMs = 10 * 60 * 1000;
+        const string LocalSystem = "S-1-5-18";
+
+        public static long NowMs()
+        {
+            return (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000;
+        }
+
+        public static bool ValidId(string id)
+        {
+            if (id == null || id.Length != 32) return false;
+            foreach (char c in id) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+            return true;
+        }
+
+        /// <summary>A text that goes into a command line between quotes unchanged, and into a window without hiding anything.</summary>
+        public static bool ValidSummary(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length > 200 || text[text.Length - 1] == '\\') return false;
+            foreach (char c in text)
+            {
+                if (c == '"' || char.IsControl(c) || char.IsSurrogate(c)) return false;
+                System.Globalization.UnicodeCategory kind = char.GetUnicodeCategory(c);
+                if (kind == System.Globalization.UnicodeCategory.Format || kind == System.Globalization.UnicodeCategory.LineSeparator || kind == System.Globalization.UnicodeCategory.ParagraphSeparator || kind == System.Globalization.UnicodeCategory.PrivateUse) return false;
+            }
+            return true;
+        }
+
+        static string PathOf(string id) { return Places.Tickets + "\\" + id + ".json"; }
+
+        /// <summary>The service's side; the owner of the file (LocalSystem) is the proof that it came from there.</summary>
+        public static Ticket Create(string kind, string summary)
+        {
+            if (!ValidSummary(summary)) throw new Refusal(Codes.Argument, "Nieprawidłowy opis operacji.");
+            DropExpired();
+            Ticket t = new Ticket();
+            t.Id = Guid.NewGuid().ToString("N");
+            t.Kind = kind;
+            t.Summary = summary;
+            t.Version = Build.Version;
+            t.CreatedAtMs = NowMs();
+            byte[] b = Lines.Bytes(Json.Write(new JObj().Set("id", t.Id).Set("kind", kind).Set("summary", summary).Set("version", t.Version).Set("createdAt", t.CreatedAtMs)));
+            using (SafeFileHandle folder = Folders.Look(Places.Tickets))
+            {
+                SafeFileHandle h;
+                int status = NtFile.Open(folder, t.Id + ".json", Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE,
+                    NtFile.FILE_NON_DIRECTORY_FILE, 0, Folders.Descriptor("O:SYG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)"), out h);
+                if (status < 0) throw NtFile.Error(status, "bilet");
+                using (FileStream f = new FileStream(h, FileAccess.Write, 4096, false))
+                {
+                    f.Write(b, 0, b.Length);
+                    f.Flush(true);
+                }
+            }
+            return t;
+        }
+
+        /// <summary>rs-admin's side: reads and removes the ticket, then checks it. Throws Stop; a taken ticket never comes back.</summary>
+        public static Ticket Take(string id, string summary)
+        {
+            if (!ValidId(id)) throw new Stop(ExitCode.Arguments, "numer biletu");
+            Dictionary<string, object> o;
+            using (SafeFileHandle folder = Folders.Look(Places.Tickets))
+            {
+                if (folder == null) throw new Stop(ExitCode.NoTicket, "brak folderu biletów");
+                SafeFileHandle h;
+                int status = NtFile.Open(folder, id + ".json", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL | Native.DELETE, NtFile.FILE_OPEN,
+                    NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_OPEN_REPARSE_POINT, 0, null, out h);
+                if (status < 0) throw new Stop(ExitCode.NoTicket, NtFile.Error(status, "bilet").Message);
+                using (h)
+                {
+                    System.Security.Principal.SecurityIdentifier owner = Folders.SecurityOf(h, 1).Owner;
+                    // Opened alone and removed before anything happens: two programs cannot run one ticket.
+                    status = NtFile.Delete(h);
+                    if (status < 0) throw new Stop(ExitCode.NoTicket, NtFile.Error(status, "zużycie biletu").Message);
+                    if (owner == null || owner.Value != LocalSystem) throw new Stop(ExitCode.NotFromService, "właściciel biletu");
+                    using (FileStream f = new FileStream(h, FileAccess.Read, 4096, false))
+                    using (StreamReader r = new StreamReader(f, new UTF8Encoding(false, true)))
+                    {
+                        try { o = Json.ParseObject(r.ReadToEnd().TrimEnd('\n')); }
+                        catch (FormatException e) { throw new Stop(ExitCode.NotFromService, e.Message); }
+                    }
+                }
+            }
+            Ticket t = new Ticket();
+            t.Id = Json.Str(o, "id");
+            t.Kind = Json.Str(o, "kind");
+            t.Summary = Json.Str(o, "summary");
+            t.Version = Json.Str(o, "version");
+            t.CreatedAtMs = Json.Long(o, "createdAt", 0);
+            if (t.Id != id) throw new Stop(ExitCode.NotFromService, "numer w bilecie");
+            if (t.Version != Build.Version) throw new Stop(ExitCode.OtherVersion, "bilet wersji " + t.Version);
+            long age = NowMs() - t.CreatedAtMs;
+            if (age < 0 || age > ValidMs) throw new Stop(ExitCode.Expired, "wiek biletu " + age + " ms");
+            if (!string.Equals(t.Summary, summary, StringComparison.Ordinal)) throw new Stop(ExitCode.OtherSummary, "opis z wiersza poleceń");
+            return t;
+        }
+
+        /// <summary>Tickets nobody used in time; also those of a previous run of the service.</summary>
+        public static void DropExpired()
+        {
+            foreach (string f in Directory.GetFiles(Places.Tickets, "*.json"))
+            {
+                try { if (File.GetCreationTimeUtc(f) < DateTime.UtcNow.AddMilliseconds(-ValidMs) || File.GetCreationTimeUtc(f) > DateTime.UtcNow.AddMinutes(1)) File.Delete(f); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+}

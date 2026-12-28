@@ -1,0 +1,35 @@
+# The light run on a working branch: only what cannot be tried without Windows, so that its mistakes show before the pull
+# request. Everything else is tested there (ci.yml).
+name: Windows (gałąź robocza)
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'helper/**'
+      - 'tests/windows/**'
+      - 'scripts/build-helper.mjs'
+      - 'scripts/helper-programs.mjs'
+      - '.github/workflows/windows-robocze.yml'
+      - '.github/workflows/obszary-windows.yml'
+
+concurrency:
+  group: windows-robocze-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  obszary:
+    name: Windows
+    uses: ./.github/workflows/obszary-windows.yml
+  wyniki:
+    name: Wyniki
+    needs: obszary
+    if: always()
+    permissions:
+      contents: write
+    uses: ./.github/workflows/zapis-wynikow.yml
+    with:
+      folder: robocze/${{ github.ref_name }}

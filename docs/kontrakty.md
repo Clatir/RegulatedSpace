@@ -1,0 +1,280 @@
+# Kontrakty
+
+Wspólne formaty i protokoły. Zmienia je tylko sesja główna. Typy TypeScript: `src/shared/scanFormat.ts`, `src/shared/protocol.ts`,
+`src/shared/api.ts`; gdy opis i typ się różnią, wygrywa ten dokument, a rozjazd zgłoś.
+
+## 1. Bilans dysku (T7, T8)
+
+```
+zajęte według Windowsa = rozmiar − wolne (GetDiskFreeSpaceEx, kolumna „total free”)
+zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśnione
+```
+- Skan jest **pełny**, gdy |niewyjaśnione| ≤ 0,1% zajętego (odczyt po skanie) i `skipped` jest puste. Dysku sieciowego próg nie dotyczy.
+  Inaczej: „skan niepełny” i lista powodów.
+- `alloc` pliku = suma klastrów **wszystkich** jego atrybutów nierezydentnych (każdy strumień `$DATA`, `$EA`, `$REPARSE_POINT`,
+  `$ATTRIBUTE_LIST` i inne), liczona z list fragmentów: tylko fragmenty z prawdziwym LCN. Fragment rzadki to 0. Dane rezydentne to 0.
+- `alloc` folderu = to samo bez indeksu. `$INDEX_ALLOCATION` (0xA0) i `$BITMAP` (0xB0) o nazwie `$I30` idą na konto `indexes`.
+- `size` = długość głównego, nienazwanego strumienia `$DATA` (dla folderu 0). Dla WOF to długość oryginalna.
+- Atrybuty z rekordów rozszerzających należą do rekordu bazowego. Dziury i rekordy wolne się nie liczą.
+- **Nazwy**: każda nazwa `$FILE_NAME` w przestrzeni POSIX, Win32 albo Win32+DOS to osobny węzeł; sama nazwa DOS (8.3) nie. Główna
+  nazwa (T8): najpierw spoza `\Windows\WinSxS\`, potem najkrótsza pełna ścieżka, potem najmniejsza porządkowo (UTF-16, bez zmiany
+  wielkości liter). Węzeł główny ma `alloc`, pozostałe `alloc = 0`, flagę LINK i `primary` = indeks głównego. Pełna ścieżka do
+  porównania nie ma litery dysku i zaczyna się od `\`.
+- Rekord bez istniejącego rodzica (albo z inną sekwencją rodzica) trafia do węzła-folderu `(bez folderu)` pod korzeniem, z flagą ORPHAN.
+- Do folderów-dowiązań (symlink, junction, punkt montowania) się nie wchodzi. W MFT ich „zawartość” i tak należy do celu.
+
+**Konta** (`accounts`, nie są w drzewie):
+| id | Co | Skąd |
+| --- | --- | --- |
+| `mft` | Tablica plików | rekordy 0 i 1, wszystkie ich atrybuty |
+| `logfile` | Dziennik NTFS | rekord 2 |
+| `bitmap` | Mapa zajętości | rekord 6 |
+| `badclusters` | Uszkodzone klastry | rekord 8, tylko prawdziwe fragmenty |
+| `indexes` | Indeksy folderów | `$I30` wszystkich folderów, także korzenia i `$Extend` |
+| `usn` | Dziennik zmian | `$Extend\$UsnJrnl` |
+| `txf` | Transakcje NTFS | reszta poddrzewa `$Extend\$RmMetadata` |
+| `deleted` | Usunięte, ale nadal otwarte | poddrzewo `$Extend\$Deleted` |
+| `metadata` | Pozostałe metadane | rekordy 3, 4, 7, 9, 10 i 11–23, reszta `$Extend`, `$DATA` i inne atrybuty korzenia |
+| `reserved` | Zarezerwowane przez Windows | liczba od Windowsa (`FSCTL_GET_NTFS_VOLUME_DATA`), nie różnica: zmiany w trakcie skanu zostają w „niewyjaśnione” |
+
+Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie są węzłami drzewa.
+
+## 2. Plik wyniku skanu `RSSCAN01`
+
+Little-endian. Każdy blok po nagłówku dopełniony zerami do wielokrotności 8 bajtów.
+```
+0   8  "RSSCAN01"
+8   4  u32 headerBytes
+12  4  u32 n            liczba węzłów
+16  4  u32 nameUnits    długość tekstu nazw w jednostkach UTF-16
+20  4  u32 0
+24     nagłówek JSON, UTF-8 (typ ScanHeader), dopełnienie
+kolumny, kolejno, każda z dopełnieniem:
+  alloc f64[n]   size f64[n]
+  parent i32[n]  primary i32[n]
+  record u32[n]  nameAt u32[n]  flags u32[n]
+  mtime u32[n]   atime u32[n]   ctime u32[n]     sekundy UTC od 1970, 0 = nie wiadomo (ctime = utworzono)
+  seq u16[n]     nameLen u8[n]
+nazwy u16[nameUnits]
+```
+- Węzeł 0 to korzeń: nazwa pusta, `parent = -1`. Kolejność pozostałych dowolna. `primary = -1`, gdy plik ma jedną nazwę; główny węzeł
+  pliku z wieloma nazwami wskazuje na siebie.
+- Nazwa w jednostkach UTF-16 dokładnie taka jak na dysku (także niesparowane surogaty).
+- `record` i `seq`: numer i sekwencja rekordu MFT; przy `source = "walk"` dolne 32 bity numeru pliku i 0.
+
+**Flagi**: 1 DIR · 2 REPARSE · 4 SPARSE · 8 COMPRESSED (NTFS) · 16 WOF · 32 ENCRYPTED · 64 SYSTEM · 128 HIDDEN · 256 CLOUD
+(znacznik chmury `0x9000?01A`) · 512 RECALL (treści nie ma na dysku: OFFLINE 0x1000, RECALL_ON_OPEN 0x40000 albo RECALL_ON_DATA_ACCESS
+0x400000) · 1024 LINK (dodatkowa nazwa) · 2048 MULTI (główny węzeł pliku z wieloma nazwami) · 4096 STREAMS (ma nazwany strumień
+`$DATA` poza `WofCompressedData`) · 8192 RESIDENT (główny strumień w MFT) · 16384 ORPHAN · 32768 DENIED (folder pominięty) · 65536
+PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, junction, punkt montowania) · 524288 READONLY.
+
+**Pominięte** (`skipped`): `reason` = `denied` (brak dostępu) · `damaged` (rekord nieczytelny: sygnatura inna niż `FILE` przy zajętym
+rekordzie, zły fixup albo części pliku niezgodne z jego spisem; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
+`offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej).
+
+## 3. Programy pomocnika (T1–T5)
+
+| Program | Konto | Zadanie |
+| --- | --- | --- |
+| `rs-agent.exe` | zwykłe, proces potomny okna | linie JSON na stdin/stdout; dyski, skan przez foldery, okno zgody, przekazywanie poleceń do usługi |
+| `rs-service.exe` | LocalSystem, usługa `RegulatedSpaceHelper` | skan MFT, kwarantanna, zmiany w systemie, bilety |
+| `rs-admin.exe` | administrator, manifest `requireAdministrator` | jedna operacja z biletu |
+| `rs-setup.exe` | administrator, manifest `requireAdministrator` | `install`, `remove`; w zasobach ma `rs-service.exe` i `rs-admin.exe` |
+
+- **Miejsca**: `%ProgramFiles%\RegulatedSpace` (programy; zapis tylko administrator) i `%ProgramData%\RegulatedSpace` (`scans`,
+  `tickets`, `journal`, `log`, `config.json`). Setup ustawia właściciela i chroniony DACL (SYSTEM i Administratorzy: pełny; `scans`:
+  konto użytkownika tylko do odczytu). Zastany folder innego właściciela albo dowiązanie: nie używa go, zmienia mu nazwę i tworzy nowy.
+- **Usługa**: start na żądanie; prawo startu i odczytu stanu ma konto, które zainstalowało (SID w `config.json`). Kończy się 60 s po
+  rozłączeniu ostatniego klienta, gdy nic nie trwa. Ścieżka programu w cudzysłowie.
+- **Potok** `\\.\pipe\RegulatedSpace.Helper`: pierwsza instancja z `FILE_FLAG_FIRST_PIPE_INSTANCE`, bez połączeń zdalnych, DACL: SYSTEM,
+  Administratorzy, SID z `config.json`. Agent przed pierwszą linią sprawdza, że serwerem potoku jest proces usługi (PID z menedżera usług).
+- **Wersja testowa** (`/define:RS_TEST`, folder `build/helper-test`): usługa nazywa się `RegulatedSpaceHelperTest`, potok
+  `RegulatedSpace.Helper.Test`, foldery z dopiskiem ` Test`; `rs-setup.exe install --test-root <folder>` zapisuje miejsce testu, a każda
+  ścieżka i wolumin poza nim dostaje odmowę `odmowa-test`. Wersja zwykła nie zna `--test-root`.
+- Uruchamianie programów tylko przez `helper/src/Common/Programs.cs` (zamknięta lista).
+
+**Linia protokołu** (UTF-8, `\n`, najwyżej 1 MB; dłuższa zamyka połączenie):
+```
+żądanie   {"id": 7, "cmd": "scan.start", …}
+odpowiedź {"re": 7, "ok": true, …}  albo  {"re": 7, "ok": false, "code": "…", "error": "zdanie po polsku"}
+zdarzenie {"type": "scan.progress", …}
+```
+Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka chroniona albo spoza zakresu) · `odmowa-test` · `zajete` ·
+`brak` (nie ma takiej rzeczy) · `zgoda` (okno zgody odrzucone) · `blad`.
+
+**Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
+| Polecenie | Argumenty | Odpowiedź |
+| --- | --- | --- |
+| `volumes` | – | `volumes: VolumeInfo[]` (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
+| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
+| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda` |
+| `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
+| `walk.cancel` | `scanId` | działa też przed ruszeniem skanu |
+| `svc` | `call: {cmd, …}` | uruchamia usługę, gdy stoi, przekazuje polecenie i jej odpowiedź bez zmian; zdarzenia usługi też bez zmian |
+| `admin.run` | `ticketId`, `summary` | uruchamia `rs-admin.exe` z oknem zgody, czeka, zwraca jego wynik |
+
+**Usługa** (lista zamknięta; wszystko inne → `nieznane`):
+| Polecenie | Argumenty | Odpowiedź i zdarzenia | Od |
+| --- | --- | --- | --- |
+| `hello` | – | `version`, `pid`, `test` | 0.1.0 |
+| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
+| `scan.cancel`, `scan.release` | `scanId` | `release` usuwa plik wyniku z `scans` (tylko plik o nazwie nadanej przez usługę) | 0.1.0 |
+
+Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich falą.
+
+`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwa jeden skan. Usługa czyta wolumin tylko do odczytu.
+
+## 4. Silnik wyniku i okno
+
+- `src/scan` (bez Electrona i bez Node poza typami): `openScan(buffer)`, sumy, bilans, strona drzewa, mapa, największe pliki, rodzaje,
+  chmura, porównanie dwóch skanów. Każda liczba na ekranie pochodzi stąd (RS-3).
+- `src/main/scan`: wątek (`worker_threads`), w którym leżą wczytane skany, historia na dysku i rozmowa z agentem.
+- Historia: `<dane programu>\scans\<id>.rss.gz` i `<id>.json` (podsumowanie). Do 8 skanów każdego dysku: 4 ostatnie i starsze, wśród nich
+  zawsze jeden sprzed co najmniej 7 dni (T107).
+- Okno dostaje tylko widoczne wiersze (`limit` ≤ 500).
+- Każda funkcja procesu głównego ma własny moduł `register<Nazwa>(deps)`; `src/main/index.ts` tylko je łączy.
+- „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Przy `problem: 'unreadable'`
+  lista jest nieznana, więc niczego nie wolno usuwać ani przenosić. Takiej pozycji program nigdzie nie
+  proponuje do usunięcia ani przeniesienia.
+
+## 5. Co zamula
+
+Typy: `src/shared/slow.ts`. Odczyt niczego nie zmienia. Każde „nie da się odczytać” to `null` albo wpis w `gaps` (zdanie po polsku),
+nigdy zgadnięta wartość.
+
+**Odczyt przez agenta** (zwykłe konto; `helper/src/Inventory`):
+| Polecenie | Odpowiedź |
+| --- | --- |
+| `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
+| `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
+| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
+| `addons.list` | `entries: AddonEntry[]`: dodatki Eksploratora (menu, kolumny, podglądy spoza Windowsa). Dodatki przeglądarek czyta okno z plików profili: `src/main/slow/addons.ts` |
+| `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
+| `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
+| `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
+| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej |
+
+**Odczyt przez usługę**: `boot.history` (dziennik `Diagnostics-Performance`, zdarzenie 100, z rodzajem startu ze zdarzenia 27
+`Kernel-Boot`), `startup.impact` (pliki `wdi\LogFiles\StartupInfo` konta użytkownika), `disks.health` (SMART i NVMe).
+
+**Zmiany przez usługę.** Klient podaje tylko identyfikator wpisu z listy i stan; ścieżkę, polecenie i poprzednią wartość usługa czyta sama:
+| Polecenie | Argumenty | Uwagi |
+| --- | --- | --- |
+| `startup.set` | `id`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
+| `task.set` | `id`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
+| `service.set` | `id`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
+| `changes.list` | – | `entries: Change[]` |
+
+Odpowiedź każdej zmiany ma `change: Change`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
+`{id: 'dysk:<numer>', celsius, health, detail}[]`). Okno łączy listy agenta ze zmianami usługi po `target` = `id` wpisu.
+
+- Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości), potem na system. Przerwana w połowie: przy starcie
+  usługi wpis bez potwierdzenia porównuje się z systemem i dostaje prawdziwy stan.
+- Klucze i foldery użytkownika usługa zmienia **podszywając się pod klienta potoku** (`ImpersonateNamedPipeClient`), więc dowiązanie w jego
+  rejestrze nie da mu praw systemu.
+- Usługa włącza tylko to, co sama wyłączyła. Wpis wyłączony gdzie indziej ma napis, gdzie go włączyć.
+- **Lista chroniona** (`helper/src/Common/Guarded.cs`, dane): `vanguard`, `zabezpieczenia`, `onedrive`, `tailscale`, `ssh`, `argus`,
+  `regulatedday`, każda pozycja z rozpoznaniem (nazwa usługi, wydawca, ścieżka) i zdaniem, co przestanie działać. Autostart i zadanie z tej
+  listy wymaga `ack: true` (bez niego odpowiedź `ostrzezenie` z tym zdaniem); usługa z tej listy tylko przez bilet i okno zgody;
+  `zabezpieczenia` nigdy.
+- **Usługa Windowsa** = plik albo `ServiceDll` w folderze Windowsa. Zmiana tylko z listy najwyżej 10 pozycji (`WindowsServices.cs`, pole
+  `approved`), przez bilet i okno zgody. Dopóki `approved` jest fałszem, odpowiedź to `odmowa`, a przycisk jest wyłączony.
+- **Pomiar** (D17) robi okno: `processes.sample` w spoczynku i `boot.history`. „Przed” zapisuje się w chwili zmiany, „po” przy następnym
+  otwarciu po ponownym starcie. Bez obu nie ma zdania o poprawie.
+- **Rozbiór nagrania** to czysta funkcja `src/shared/recording.ts`: z próbek wskazuje chwilę, przyczynę (procesor, pamięć, dysk, karta,
+  przerwania sterowników) i proces. Skrót działa tylko w trakcie nagrywania, na start `Ctrl+Shift+F9`, zmieniany w ustawieniach.
+
+## 6. Kwarantanna i trwałe usuwanie
+
+Typy: `src/shared/quarantine.ts`.
+
+- **Miejsce**: `X:\$RegulatedSpace.Quarantine\<guid>\` na dysku pliku: `item` (przeniesiony plik albo folder) i `meta.json`. Folder jest
+  ukryty, właściciel i dostęp: SYSTEM i Administratorzy, DACL chroniony. Zastany cudzy folder albo dowiązanie dostaje inną nazwę, nie jest używany.
+- **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
+  względem uchwytu folderu docelowego. Tylko w obrębie dysku, bez kopiowania. Stan wynika z tego, co jest na dysku: `item` istnieje =
+  w kwarantannie; `meta.json` bez `item` = przeniesienie nie doszło do skutku i sam wpis jest sprzątany.
+- **Przywrócenie**: ten sam folder nadrzędny otwarty bez podążania za dowiązaniami; brakujące foldery powstają na nowo; zajęta nazwa →
+  `nazwa (przywrócone).ext`, nigdy nadpisanie. Potem znika `<guid>`.
+- **Trwałe usunięcie** dotyczy **wyłącznie** zawartości folderów kwarantanny. „Usuń trwale” z pominięciem kwarantanny to: przeniesienie
+  do niej, bilet, zgoda, usunięcie; odrzucona zgoda przywraca pliki. Usuwanie idzie po uchwytach, dowiązanie usuwa jako dowiązanie.
+- Termin 14 dni zmienia tylko opis (`expired`). Nic nie usuwa samo.
+- **Ten sam plik, nie ta sama nazwa**: `record` i `seq` to numer i sekwencja rekordu ze skanu. Usługa porównuje je z uchwytem
+  (`nFileIndex`), a potem liczbę plików i rozmiar na dysku w środku. Cokolwiek innego: `zmienione` i nic się nie dzieje. Nazwa z dysku
+  może zawierać `\` albo połówkę pary znaków, więc sklejona ścieżka nie jest dowodem.
+- **Dowiązania w środku** przenoszą się razem z folderem i nigdy nie są otwierane. Plik z innymi nazwami poza przenoszonym folderem:
+  `bytes` liczy się raz, a wynik ma `shared: true`, bo miejsce nie wróci.
+
+**Straż ścieżek** (ponad odmowy z T2 i rozdz. 3): odmowa `odmowa` ze zdaniem dla:
+1. korzenia dysku, `Windows` (poza kategoriami z rozdz. 7), plików i folderów rozruchowych, `System Volume Information`, `$Recycle.Bin`,
+   `Program Files`, `Program Files (x86)`, `ProgramData`, `Users` i profilu użytkownika **jako całości**, a także każdego folderu nad nimi,
+2. plików RegulatedSpace i kwarantanny, folderów programów z listy chronionej, `WindowsApps`, `ProgramData\Microsoft`,
+3. profilu innego użytkownika,
+4. pliku z chmury i folderu synchronizowanego (przeniesienie skasowałoby go w chmurze albo pobrało),
+5. folderu zainstalowanego programu, folderu z plikiem usługi albo sterownika i folderu z działającym programem,
+6. repozytorium i folderu z kodem oraz folderów „nie ruszać” (te podaje okno, więc sprawdza je okno i usługa: `keep` w poleceniu).
+
+**Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
+| Polecenie | Argumenty | Odpowiedź |
+| --- | --- | --- |
+| `q.put` | `items: {path, record, seq, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
+| `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
+| `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
+| `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
+
+**Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, code?, error?}[]`: ten sam licznik, którym usługa
+sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
+
+**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list`, `restore`, `purge`, `erase`, `journal`, `onChange`. `purge` i
+`erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Wiersz
+skanu ma `inBin`: miejsce przeniesione po tym skanie; nie wchodzi drugi raz do list ani do kwarantanny.
+
+`rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
+z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
+
+Kody dodatkowe: `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo).
+
+## 7. Programy (0.3.0)
+
+Typy: `src/shared/programs.ts`.
+
+| Polecenie | Kto | Odpowiedź |
+| --- | --- | --- |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan |
+| `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
+| `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
+| `programs.uninstall` | agent | `{id}`: uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
+
+- **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
+  śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.
+- Własna historia uruchomień leży w danych programu (`usage.json`: program → daty ze źródłem); każde otwarcie dopisuje nowe daty.
+- „Zostaw” z powodem (`raz w roku`, `na studia`, inny) zapisuje się w ustawieniach po identyfikatorze programu.
+- **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
+  samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder wydawcy z innym zainstalowanym programem odpada.
+
+## 8. Czyszczenie (0.4.0)
+
+Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty).
+
+- **Kategoria** (`CleanCategory`): `id`, `name`, `group` (`bezpieczne` · `do-przejrzenia`), `places` (wzorce), `owner` (nazwy procesów,
+  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` ·
+  `component-cleanup` · `windows-old` · `recycle-bin`), `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
+- **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
+  (każdy przeskanowany dysk); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
+- Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
+- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
+- Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
+- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
+  Windowsa), `recycle-bin`.
+- Zamykanie programu: `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`), `app.kill {pid}` kończy; agent sam sprawdza, że proces należy do
+  właściciela kategorii i nie jest z listy chronionej.
+
+## 9. Stare pliki, przenoszenie i chmura (1.0.0)
+
+- Lista starych i dużych plików: `scan.old(scanId, {minBytes, days, …})`, data otwarcia tylko przy `lastAccessOn`, inaczej data zmiany pod
+  własną nazwą.
+- `move.start {path, to}` (agent, prawa użytkownika): kopia z datami, uprawnieniami i strumieniami na drugi dysk, porównanie zawartości,
+  potem oryginał idzie do kwarantanny. Przerwanie zostawia oryginał. Tylko pliki użytkownika.
+- `cloud.free {path}` (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez atrybut
+  `UNPINNED`; plik niezsynchronizowany dostaje odmowę.

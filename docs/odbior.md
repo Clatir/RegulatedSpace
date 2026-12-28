@@ -1,0 +1,53 @@
+# Lista odbioru
+
+Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium trafia tylko „przechodzi” albo „nie przechodzi”.
+
+### O1 Skan dysku C: i zgodność z Windowsem (0.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Dysk → „Skanuj”. Porównaj „Zajęte według Windowsa” z Eksploratorem (Właściwości dysku C:).
+- **Oczekiwany efekt:** Obie liczby są takie same. „Niewyjaśnione” to najwyżej 0,1% zajętego miejsca.
+- **Co oznacza błąd:** Napis „skan niepełny” albo większa różnica: silnik nie policzył czegoś, co jest na tym dysku, a czego nie ma na maszynie testowej.
+
+### O2 Skan nie pobiera plików z OneDrive (0.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zapisz wolne miejsce, zrób skan, sprawdź ikony chmurki w folderze OneDrive.
+- **Oczekiwany efekt:** Chmurki zostają, wolne miejsce zmienia się tylko o wielkość wyniku skanu. Ekran pokazuje osobno, ile jest na dysku, a ile w chmurze.
+- **Co oznacza błąd:** Zielone znaczki zamiast chmurek: skan otworzył treść plików.
+
+### O3 Okno zgody Windowsa przy instalacji pomocnika (0.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Pierwsze uruchomienie → „Zainstaluj pomocnika”.
+- **Oczekiwany efekt:** Jedno okno zgody z nazwą RegulatedSpace. Kliknij najpierw „Nie”: program mówi, że nic się nie zmieniło. Przy następnym
+  skanie po instalacji okno się nie pojawia.
+- **Co oznacza błąd:** Okno przy każdym skanie: usługa nie przyjęła prawa do uruchomienia przez Twoje konto.
+
+### O4 Zmiana wielkości ekranu i czytnik (0.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Ustaw w Windowsie skalę 125% i 150% i przejrzyj „Dysk”. Potem włącz Narratora (Win+Ctrl+Enter) i przejdź po drzewie folderów klawiaturą.
+- **Oczekiwany efekt:** Nic nie jest ucięte, a Narrator czyta nazwę i rozmiar wiersza.
+- **Co oznacza błąd:** Ucięty tekst albo cisza: ekran nie był sprawdzony w tej skali.
+
+### O8 Zamknięcie w trakcie skanu i odinstalowanie (0.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zacznij skan i zamknij okno. Wybierz „Zostań”, potem zamknij jeszcze raz i wybierz „Zamknij i przerwij”. Na końcu testów
+  odinstaluj program i w oknie zgody kliknij „Nie”.
+- **Oczekiwany efekt:** Po „Zostań” skan trwa dalej. Po odmowie program znika, a komunikat mówi, że pomocnik został i jak go usunąć.
+- **Co oznacza błąd:** Program zamyka się bez pytania albo odinstalowanie milczy o pomocniku.
+
+### O5 Aktualizacja z prawdziwej strony wydań (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Mając 0.1.0, otwórz program po wydaniu 0.2.0 i kliknij „Zainstaluj” przy nowej wersji.
+- **Oczekiwany efekt:** Program zamyka się, instaluje i sam otwiera jako 0.2.0. Ustawienia i historia skanów zostają.
+- **Co oznacza błąd:** Komunikat z adresem strony wydań: pobierz stamtąd instalator i napisz, jaki był komunikat.
+
+### O6 Czujniki (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Teraz”, podczas gry i w spoczynku. Porównaj kartę graficzną z Argus Monitorem.
+- **Oczekiwany efekt:** Temperatura karty różni się najwyżej o 2°C, dyski mają temperaturę, a procesor ma „brak danych”.
+- **Co oznacza błąd:** „Brak danych” przy karcie: sterownik nie oddał odczytu.
+
+### O7 Nagrywanie w grze (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Włącz nagrywanie, zagraj 10 minut, przy przycięciu naciśnij skrót (na start Ctrl+Shift+F9).
+- **Oczekiwany efekt:** Słychać dźwięk potwierdzenia, raport pokazuje chwilę przycięcia. Program zużywa najwyżej 2% procesora w Menedżerze zadań, gra nie zwalnia.
+- **Co oznacza błąd:** Brak dźwięku: gra przejęła skrót, zmień go w ustawieniach.

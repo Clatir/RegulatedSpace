@@ -1,0 +1,105 @@
+/** „Do zrobienia”: what the last scan of each disk says is worth a look, the largest first, space and speed apart. */
+import { useEffect } from 'react'
+import type { ScanOverview } from '@shared/api'
+import { errorText } from '../../lib/errors'
+import { formatDuration } from '@shared/format'
+import { scanTodos, type TodoItem } from '@shared/todo'
+import { Size } from '../../components/Size'
+import { EmptyState, PageFrame, Section } from '../../components/ui'
+import { useApp } from '../../store/app'
+import { go } from '../../store/nav'
+import { diskList } from '../scan/disks'
+import { loadDisk, openTodo, reloadScans, useDisk } from '../scan/store'
+import { useAsked } from '../scan/useAsked'
+
+const GROUPS = [
+  { id: 'miejsce', name: 'Miejsce' },
+  { id: 'szybkosc', name: 'Szybkość' }
+] as const
+
+function Item({ item, path }: { item: TodoItem; path: string | null }) {
+  const amount = item.bytes !== null ? <Size bytes={item.bytes} /> : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
+  return (
+    <li className="border-b border-line last:border-b-0">
+      <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => openTodo(item)} data-testid="todo-item">
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium" data-testid="todo-title">
+            {item.title}
+          </span>
+          {path && path !== item.detail && <span className="block text-[12px] break-all">{path}</span>}
+          <span className="block text-[12px] leading-snug text-muted">{item.detail}</span>
+        </span>
+        {amount && (
+          <span className="shrink-0 text-right">
+            <span className="num block text-[15px] font-semibold" data-testid="todo-amount">
+              {amount}
+            </span>
+            <span className="block text-[11px] text-muted">{item.bytes !== null ? 'zajmuje teraz' : 'trwa teraz'}</span>
+          </span>
+        )}
+        <span aria-hidden="true" className="shrink-0 text-muted">
+          ›
+        </span>
+      </button>
+    </li>
+  )
+}
+
+export function TodoPage() {
+  useEffect(loadDisk, [])
+  const volumes = useDisk((s) => s.volumes)
+  const scans = useDisk((s) => s.scans)
+  const error = useDisk((s) => s.volumesError)
+  const lost = useDisk((s) => s.scansError)
+  const silent = useDisk((s) => s.silent)
+  const rev = useDisk((s) => s.rev)
+  const scanning = useDisk((s) => s.progress !== null)
+  const agent = useApp((s) => s.helper?.agent)
+  const problem = useApp((s) => s.settings?.problem)
+
+  const ready = volumes !== null && scans !== null
+  const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
+  const asked = useAsked<{ overviews: ScanOverview[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
+    const got = await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))
+    return {
+      overviews: got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+      unopened: got.flatMap((r, i) => (r.status === 'rejected' ? [{ id: latest[i]!, error: errorText(r.reason) }] : []))
+    }
+  })
+  const overviews = asked.data?.overviews
+  const items = ready && asked.data ? scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }) : null
+  const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
+  const toDisk = { label: 'Przejdź do Dysku', run: () => go('disk') }
+
+  return (
+    <PageFrame title="Do zrobienia">
+      {items === null ? (
+        <p className="text-muted">Czytam listę dysków i ostatnie skany…</p>
+      ) : error || (agent && agent !== 'running' && agent !== 'starting') ? (
+        <EmptyState why={`Nie udało się odczytać listy dysków, więc nie wiadomo, co jest do zrobienia. ${error ?? ''}`} action={toDisk} />
+      ) : lost ? (
+        <EmptyState why={`Nie udało się odczytać historii skanów, więc nie wiadomo, co jest do zrobienia. ${lost}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadScans() }} />
+      ) : items.length === 0 ? (
+        <EmptyState
+          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
+          action={toDisk}
+          data-testid="todo-empty"
+        />
+      ) : (
+        GROUPS.map((group) => {
+          const mine = items.filter((i) => i.group === group.id)
+          if (!mine.length) return null
+          return (
+            <Section key={group.id} title={group.name} data-testid={`todo-${group.id}`}>
+              <ul className="-mx-4 -my-3">
+                {mine.map((item) => (
+                  <Item key={item.id} item={item} path={pathOf(item)} />
+                ))}
+              </ul>
+            </Section>
+          )
+        })
+      )}
+    </PageFrame>
+  )
+}

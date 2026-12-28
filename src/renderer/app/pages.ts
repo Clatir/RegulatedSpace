@@ -1,0 +1,36 @@
+/** The pages of the program, in the menu's order. A new page is one entry here. */
+import type { ComponentType } from 'react'
+import { DiskIcon, SettingsIcon, TodoIcon } from '../components/icons'
+import { DiskPage } from '../features/scan/DiskPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
+import { TodoPage } from '../features/todo/TodoPage'
+
+export interface PageDef {
+  id: string
+  name: string
+  icon: ComponentType
+  Component: ComponentType
+  order: number
+}
+
+const DEFS: PageDef[] = [
+  { id: 'todo', name: 'Do zrobienia', icon: TodoIcon, Component: TodoPage, order: 10 },
+  { id: 'disk', name: 'Dysk', icon: DiskIcon, Component: DiskPage, order: 20 },
+  { id: 'settings', name: 'Ustawienia', icon: SettingsIcon, Component: SettingsPage, order: 1000 }
+]
+
+export const PAGES: readonly PageDef[] = [...DEFS].sort((a, b) => a.order - b.order)
+
+/** Ctrl+digit for the pages in the menu's order, Ctrl+, for the settings. */
+export function pageKeys(id: string): string | null {
+  if (id === 'settings') return 'Ctrl+,'
+  const digit = PAGES.filter((p) => p.id !== 'settings').findIndex((p) => p.id === id) + 1
+  return digit >= 1 && digit <= 9 ? `Ctrl+${digit}` : null
+}
+
+/** The page a pressed Ctrl key leads to (by the physical key, any keyboard layout). */
+export function pageOfCode(code: string): string | null {
+  if (code === 'Comma') return 'settings'
+  const digit = /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1]
+  return digit ? (PAGES.filter((p) => p.id !== 'settings')[Number(digit) - 1]?.id ?? null) : null
+}

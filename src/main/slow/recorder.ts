@@ -1,0 +1,139 @@
+/** Recording before a stutter (D21): the agent keeps the last two minutes, the shortcut saves them and names the culprit. */
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Outcome, Settings } from '@shared/api'
+import type { HelperReply } from '@shared/protocol'
+import { findMoments } from '@shared/recording'
+import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
+import type { Busy } from '../features'
+
+export interface RecorderDeps {
+  dir: string
+  agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  onGone(cb: () => void): () => void
+  settings: { get(): Settings; onChange(cb: (s: Settings) => void): () => void }
+  shortcuts: { register(accelerator: string, cb: () => void): boolean; unregister(accelerator: string): void }
+  /** The game is on the screen: a sound is the only sign that does not cover it. */
+  beep(): void
+  log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
+  now(): number
+}
+
+const FILE = /^(\d{1,16})\.json$/
+
+export function createRecorder(d: RecorderDeps) {
+  const states = new Set<(s: RecorderState) => void>()
+  const kept = new Set<(r: SavedRecording) => void>()
+  let on = false
+  let startedAt: number | null = null
+  let held: string | null = null
+  let note: string | null = null
+  /** The one saving under way: a second press of the shortcut means the same moment. */
+  let saving: Promise<Outcome<SavedRecording>> | null = null
+
+  const state = (): RecorderState => ({ on, startedAt, shortcut: d.settings.get().recording.shortcut, shortcutFree: !on || held !== null, note })
+  const tell = (): void => states.forEach((cb) => cb(state()))
+
+  const letGo = (): void => {
+    if (held) d.shortcuts.unregister(held)
+    held = null
+  }
+  const take = (): void => {
+    letGo()
+    const shortcut = d.settings.get().recording.shortcut
+    try {
+      if (d.shortcuts.register(shortcut, () => void mark().then((r) => !r.ok && d.log('warn', `nagranie nie zostało zapisane: ${r.error}`)))) held = shortcut
+    } catch (e) {
+      d.log('warn', 'nie udało się włączyć skrótu nagrywania', e)
+    }
+  }
+
+  const record = async (want: boolean): Promise<Outcome> => {
+    if (want === on) return { ok: true, value: undefined }
+    const r = await d.agent(want ? 'rec.start' : 'rec.stop')
+    if (!r.ok) return { ok: false, error: r.error ?? 'Nie udało się zmienić nagrywania.', ...(r.code && { code: r.code }) }
+    on = want
+    startedAt = want ? d.now() : null
+    note = null
+    if (want) take()
+    else letGo()
+    tell()
+    return { ok: true, value: undefined }
+  }
+
+  const save = async (): Promise<Outcome<SavedRecording>> => {
+    if (!on) return { ok: false, error: 'Nagrywanie jest wyłączone.' }
+    await mkdir(d.dir, { recursive: true })
+    const id = String(d.now())
+    const out = join(d.dir, `${id}.json`)
+    const r = await d.agent('rec.mark', { out })
+    if (!r.ok) return { ok: false, error: r.error ?? 'Nie udało się zapisać nagrania.', ...(r.code && { code: r.code }) }
+    const read = await recording(id)
+    if (!read.ok) return read
+    const saved = { id, at: Number(id), moments: findMoments(read.value) }
+    d.beep()
+    kept.forEach((cb) => cb(saved))
+    return { ok: true, value: saved }
+  }
+  const mark = (): Promise<Outcome<SavedRecording>> => (saving ??= save().finally(() => (saving = null)))
+
+  const recording = async (id: string): Promise<Outcome<Recording>> => {
+    try {
+      const r = JSON.parse(await readFile(join(d.dir, `${id}.json`), 'utf8')) as Recording
+      if (r.format === 1 && Array.isArray(r.samples)) return { ok: true, value: r }
+    } catch (e) {
+      d.log('warn', `nie można odczytać nagrania ${id}`, e)
+    }
+    return { ok: false, error: 'Tego nagrania nie da się odczytać.' }
+  }
+
+  const recordings = async (): Promise<SavedRecording[]> => {
+    const names = await readdir(d.dir).catch(() => [] as string[])
+    const out: SavedRecording[] = []
+    for (const name of names) {
+      const id = FILE.exec(name)?.[1]
+      if (!id) continue
+      const r = await recording(id)
+      if (r.ok) out.push({ id, at: Number(id), moments: findMoments(r.value) })
+    }
+    return out.sort((a, b) => b.at - a.at)
+  }
+
+  const offGone = d.onGone(() => {
+    if (!on) return
+    on = false
+    startedAt = null
+    note = 'Nagrywanie przerwało się, bo program pomocniczy przestał działać. Włącz je jeszcze raz.'
+    letGo()
+    tell()
+  })
+  const offSettings = d.settings.onChange(() => {
+    if (on && held !== d.settings.get().recording.shortcut) take()
+    tell()
+  })
+
+  return {
+    busy: (): Busy | null => (on ? { what: 'Trwa nagrywanie zacięć.', loss: 'Nagrywanie się wyłączy. Zapisane nagrania zostaną.' } : null),
+    recorder: async () => state(),
+    record,
+    mark,
+    recording,
+    recordings,
+    removeRecording: async (id: string): Promise<void> => {
+      await rm(join(d.dir, `${id}.json`), { force: true })
+    },
+    onRecorder: (cb: (s: RecorderState) => void) => {
+      states.add(cb)
+      return () => void states.delete(cb)
+    },
+    onRecording: (cb: (r: SavedRecording) => void) => {
+      kept.add(cb)
+      return () => void kept.delete(cb)
+    },
+    dispose: async (): Promise<void> => {
+      offGone()
+      offSettings()
+      if (on) await record(false)
+    }
+  }
+}

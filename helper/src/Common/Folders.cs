@@ -1,0 +1,136 @@
+// The folders of the helper and what makes one trustworthy: owned by Windows or administrators, no inherited rights, and
+// nobody else may write. Anyone can create a folder in ProgramData, so one that is only there proves nothing.
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using Microsoft.Win32.SafeHandles;
+
+namespace RegulatedSpace
+{
+    public static class Folders
+    {
+        public const uint OwnerAndDacl = 1 | 4;
+        const uint ProtectedDacl = 0x80000000;
+        /// <summary>Reading and running: the only rights others may have.</summary>
+        const int ReadOnly = 0x1200A9;
+
+        const string System_ = "S-1-5-18";
+        const string Administrators = "S-1-5-32-544";
+
+        const string Base = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+        public static string DataRights { get { return Base; } }
+        public static string ProgramRights { get { return Base + "(A;OICI;0x1200a9;;;BU)"; } }
+        public static string ScanRights(string owner) { return Base + "(A;OICI;0x1200a9;;;" + owner + ")"; }
+
+        /// <summary>The subfolders of the data folder with their rights.</summary>
+        public static Dictionary<string, string> Subfolders(string owner)
+        {
+            Dictionary<string, string> d = new Dictionary<string, string>();
+            d["scans"] = ScanRights(owner);
+            d["tickets"] = DataRights;
+            d["journal"] = DataRights;
+            d["log"] = DataRights;
+            return d;
+        }
+
+        public static byte[] Descriptor(string sddl)
+        {
+            RawSecurityDescriptor sd = new RawSecurityDescriptor(sddl);
+            byte[] b = new byte[sd.BinaryLength];
+            sd.GetBinaryForm(b, 0);
+            return b;
+        }
+
+        public static RawSecurityDescriptor SecurityOf(SafeFileHandle handle, uint what)
+        {
+            int needed;
+            Native.GetKernelObjectSecurity(handle, what, null, 0, out needed);
+            if (needed <= 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+            byte[] b = new byte[needed];
+            if (!Native.GetKernelObjectSecurity(handle, what, b, b.Length, out needed)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            return new RawSecurityDescriptor(b, 0);
+        }
+
+        public static void SetSecurity(SafeFileHandle handle, string sddl)
+        {
+            if (!Native.SetKernelObjectSecurity(handle, OwnerAndDacl | ProtectedDacl, Descriptor(sddl))) throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+
+        public static uint Attributes(SafeFileHandle handle, out uint tag)
+        {
+            FILE_ATTRIBUTE_TAG_INFO info;
+            if (!Native.GetFileTag(handle, 9, out info, Marshal.SizeOf(typeof(FILE_ATTRIBUTE_TAG_INFO)))) throw new Win32Exception(Marshal.GetLastWin32Error());
+            tag = info.ReparseTag;
+            return info.FileAttributes;
+        }
+
+        /// <summary>null = a real folder only administrators and Windows can change; otherwise what is wrong with it.</summary>
+        public static string Distrust(SafeFileHandle handle)
+        {
+            uint tag;
+            uint attributes = Attributes(handle, out tag);
+            if ((attributes & Native.ATTR_REPARSE) != 0) return "dowiązanie";
+            if ((attributes & Native.ATTR_DIRECTORY) == 0) return "plik zamiast folderu";
+            RawSecurityDescriptor sd = SecurityOf(handle, OwnerAndDacl);
+            if (sd.Owner == null || (sd.Owner.Value != System_ && sd.Owner.Value != Administrators)) return "obcy właściciel";
+            if (sd.DiscretionaryAcl == null) return "brak listy uprawnień";
+            if ((sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0) return "uprawnienia dziedziczone";
+            foreach (GenericAce ace in sd.DiscretionaryAcl)
+            {
+                CommonAce a = ace as CommonAce;
+                if (a == null) return "nieznany wpis uprawnień";
+                if (a.AceQualifier != AceQualifier.AccessAllowed) continue;
+                string sid = a.SecurityIdentifier.Value;
+                if (sid != System_ && sid != Administrators && (a.AccessMask & ~ReadOnly) != 0) return "prawo zapisu dla " + sid;
+            }
+            return null;
+        }
+
+        /// <summary>A handle of a folder on its way without following the last link; access 0 is enough to look.</summary>
+        public static SafeFileHandle Look(string path)
+        {
+            SafeFileHandle h = Native.CreateFile(path, Native.READ_CONTROL | Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS | 0x200000, IntPtr.Zero);
+            if (h.IsInvalid)
+            {
+                int e = Marshal.GetLastWin32Error();
+                h.Dispose();
+                if (e == 2 || e == 3) return null;
+                throw new Win32Exception(e, path);
+            }
+            return h;
+        }
+
+        /// <summary>null = the folder at this path can be trusted.</summary>
+        public static string DistrustAt(string path)
+        {
+            using (SafeFileHandle h = Look(path)) return h == null ? "nie istnieje" : Distrust(h);
+        }
+
+        /// <summary>The service and rs-admin use the data folder only when it and its subfolders are as rs-setup left them.</summary>
+        public static string DistrustData()
+        {
+            foreach (string p in new[] { Places.Data, Places.Scans, Places.Tickets, Places.Journal, Places.LogFolder })
+            {
+                string why = DistrustAt(p);
+                if (why != null) return p + ": " + why;
+            }
+            return null;
+        }
+
+        /// <summary>An account of a person: never a group, Everyone or a service account.</summary>
+        public static string PersonSid(string text)
+        {
+            if (text == null) return null;
+            try
+            {
+                SecurityIdentifier sid = new SecurityIdentifier(text);
+                return sid.Value.StartsWith("S-1-5-21-", StringComparison.Ordinal) || sid.Value.StartsWith("S-1-12-1-", StringComparison.Ordinal) ? sid.Value : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+    }
+}

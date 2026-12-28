@@ -1,0 +1,91 @@
+import { useState } from 'react'
+import { Dialog } from '../../components/Dialog'
+import { ProgressBar, Section } from '../../components/ui'
+import { useApp } from '../../store/app'
+import { toast, toastError } from '../../store/toasts'
+import { StateLine } from './StateLine'
+import { helperView } from './texts'
+
+const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie', remove: 'Usuń pomocnika' } as const
+
+export function HelperSection() {
+  const status = useApp((s) => s.helper)
+  const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const view = helperView(status)
+
+  const run = async (what: 'install' | 'remove') => {
+    setBusy(true)
+    try {
+      const done = await window.rs.helper[what]()
+      // A refused consent window is your choice, not a failure.
+      if (!done.ok) (done.code === 'zgoda' ? toast : toastError)(done.error)
+      else toast(what === 'install' ? 'Pomocnik został zainstalowany.' : 'Pomocnik został usunięty.')
+      useApp.setState({ helper: await window.rs.helper.status() })
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Pomocnik" data-testid="settings-helper">
+      <p className="leading-snug text-muted">
+        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku. Bez niego skan nie
+        zobaczy wszystkiego. Windows zapyta o zgodę przy instalacji, a potem już tylko przy usunięciu pomocnika i wtedy, gdy nowa wersja programu zmieni jego samego. Uruchamia się,
+        gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.
+      </p>
+      <StateLine text={view.text} tone={view.tone} data-testid="helper-state" />
+      {busy && (
+        <>
+          <ProgressBar value={null} label="Pomocnik" />
+          <p className="text-[12px] text-muted">Czekam, aż Windows skończy. Jeśli widzisz okno zgody, wybierz w nim odpowiedź.</p>
+        </>
+      )}
+      {view.actions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {view.actions.map((a) => (
+            <button
+              key={a}
+              type="button"
+              className={a === 'remove' ? 'btn' : 'btn btn-accent'}
+              disabled={busy}
+              onClick={() => (a === 'remove' ? setAsking(true) : void run('install'))}
+              data-testid={`helper-${a}`}
+            >
+              {BUTTON[a]}
+            </button>
+          ))}
+        </div>
+      )}
+      {asking && (
+        <Dialog
+          title="Usunąć pomocnika?"
+          onClose={() => setAsking(false)}
+          data-testid="helper-remove-dialog"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setAsking(false)} data-autofocus="">
+                Anuluj
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={() => {
+                  setAsking(false)
+                  void run('remove')
+                }}
+                data-testid="helper-remove-confirm"
+              >
+                Usuń pomocnika
+              </button>
+            </>
+          }
+        >
+          <p className="leading-snug">Bez pomocnika skan nie przeczyta tablicy plików i nie zobaczy wszystkiego. Windows zapyta o zgodę na usunięcie. Pomocnika można potem zainstalować ponownie.</p>
+        </Dialog>
+      )}
+    </Section>
+  )
+}

@@ -1,0 +1,187 @@
+/** The scan in one look: what Windows says is used and what it is made of, whether it is whole, when it was made. */
+import { useState, type ReactNode } from 'react'
+import type { ScanOverview, ScanSummary } from '@shared/api'
+import { counted, formatDateTime, formatDuration, formatNumber, formatSizeChange } from '@shared/format'
+import { Dialog } from '../../components/Dialog'
+import { Size } from '../../components/Size'
+import { cx } from '../../components/ui'
+import { VirtualTable } from '../../components/VirtualTable'
+import { diskKey, diskName } from './disks'
+import { RemoveScanDialog } from './RemoveScanDialog'
+import { chooseScan } from './store'
+import { skipWords } from './words'
+
+const TERMS = {
+  windows: ['Zajęte według Windowsa', 'Tyle zajętego miejsca podaje Windows dla tego dysku. Reszta programu musi dać tę samą sumę.'],
+  files: ['Pliki', 'Miejsce, które pliki naprawdę zajmują na dysku. Plik z kilkoma nazwami liczy się raz, a plik tylko w chmurze nie zajmuje nic.'],
+  accounts: ['Dane systemu plików', 'To, czego dysk i Windows używają same dla siebie: spis plików, dzienniki zmian, miejsce zarezerwowane na aktualizacje. Każda część ma swój wiersz w widoku „Foldery”.'],
+  unexplained: ['Niewyjaśnione', 'Tego nie udało się przypisać do żadnego pliku ani do danych systemu plików. Skan jest pełny, gdy to najwyżej 0,1% zajętego miejsca i nic nie zostało pominięte.']
+} as const
+
+function TermsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog
+      title="Skąd te liczby"
+      onClose={onClose}
+      data-testid="terms-dialog"
+      actions={
+        <button type="button" className="btn" onClick={onClose} data-autofocus="">
+          Zamknij
+        </button>
+      }
+    >
+      <dl className="flex flex-col gap-3">
+        {Object.values(TERMS).map(([name, what]) => (
+          <div key={name}>
+            <dt className="font-medium">{name}</dt>
+            <dd className="leading-snug text-muted">{what}</dd>
+          </div>
+        ))}
+      </dl>
+    </Dialog>
+  )
+}
+
+function Term({ label, bytes, testId }: { label: string; bytes: number; testId: string }) {
+  return (
+    <div>
+      <div className="text-[11px] text-muted">{label}</div>
+      <div className="num text-[17px] leading-tight font-semibold">
+        <Size bytes={bytes} data-testid={testId} />
+      </div>
+    </div>
+  )
+}
+
+const Sign = ({ children }: { children: ReactNode }) => <span className="self-end pb-0.5 text-[15px] text-muted">{children}</span>
+
+function SkippedDialog({ overview, onClose }: { overview: ScanOverview; onClose: () => void }) {
+  const [at, setAt] = useState(0)
+  const rows = overview.skipped
+  return (
+    <Dialog
+      title={`Pominięte miejsca na dysku ${diskName(overview.volume)}`}
+      wide
+      onClose={onClose}
+      data-testid="skipped-dialog"
+      actions={
+        <button type="button" className="btn" onClick={onClose}>
+          Zamknij
+        </button>
+      }
+    >
+      <div className="flex h-[360px] flex-col rounded-lg border border-line">
+        <VirtualTable
+          label="Pominięte miejsca"
+          total={rows.length}
+          rowAt={(i) => rows[i]}
+          rowHeight={44}
+          selected={at}
+          onSelect={setAt}
+          columns={[
+            {
+              id: 'path',
+              header: 'Ścieżka',
+              width: 'minmax(0,1fr)',
+              cell: (r) => (
+                <span className="selectable line-clamp-2 leading-tight break-all whitespace-normal" title={r.path}>
+                  {r.path || '–'}
+                </span>
+              )
+            },
+            { id: 'reason', header: 'Powód', width: '220px', cell: (r) => <span className="line-clamp-2 leading-tight whitespace-normal" title={skipWords(r)}>{skipWords(r)}</span> }
+          ]}
+        />
+      </div>
+    </Dialog>
+  )
+}
+
+export function Summary({ overview, history }: { overview: ScanOverview; history: ScanSummary[] }) {
+  const [dialog, setDialog] = useState<'skipped' | 'remove' | 'terms' | null>(null)
+  const { balance, volume, skipped } = overview
+  const network = volume.kind === 'network'
+  return (
+    <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5" aria-label="Podsumowanie skanu" data-testid="summary">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <Term label={TERMS.windows[0]} bytes={balance.usedByWindows} testId="sum-windows" />
+        {network ? (
+          <>
+            <span className="w-4" />
+            <Term label="Pliki, które widać" bytes={balance.files} testId="sum-files" />
+          </>
+        ) : (
+          <>
+            <Sign>=</Sign>
+            <Term label={TERMS.files[0]} bytes={balance.files} testId="sum-files" />
+            <Sign>+</Sign>
+            <Term label={TERMS.accounts[0]} bytes={balance.accounts} testId="sum-accounts" />
+            <Sign>+</Sign>
+            <Term label={TERMS.unexplained[0]} bytes={balance.unexplained} testId="sum-unexplained" />
+          </>
+        )}
+        <span
+          className={cx('ml-auto rounded-full border px-2.5 py-0.5 text-[12px] font-medium', balance.complete ? 'border-accent text-accent' : 'border-warn text-warn')}
+          data-testid="scan-state"
+        >
+          {balance.complete ? '✓ Skan pełny' : '! Skan niepełny'}
+        </span>
+      </div>
+      {!balance.complete && (
+        <ul className="flex flex-wrap gap-x-3 text-[12px] leading-snug text-warn" data-testid="scan-reasons">
+          {balance.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      )}
+      {overview.unsaved && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="scan-unsaved">
+          Ten skan nie został zapisany i zniknie po zamknięciu programu. {overview.unsaved}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
+        <label className="flex items-center gap-1.5">
+          Skan z
+          <select
+            className="input num w-auto text-[12px]"
+            value={overview.id}
+            onChange={(e) => chooseScan(diskKey(volume), e.target.value)}
+            data-testid="scan-history"
+          >
+            {history.map((s, i) => (
+              <option key={s.id} value={s.id}>
+                {formatDateTime(s.finishedAt)}
+                {i === 0 ? ' (najnowszy)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="num">trwał {formatDuration(overview.finishedAt - overview.startedAt)}</span>
+        <span className="num" data-testid="scan-changed">
+          {balance.changedDuring === 0 ? 'bez zmian w trakcie' : `w trakcie zmieniło się o ${formatSizeChange(balance.changedDuring)}`}
+        </span>
+        <span className="num" data-testid="scan-counts">
+          {counted(overview.files, 'plik', 'pliki', 'plików')} w {formatNumber(overview.folders)} {overview.folders === 1 ? 'folderze' : 'folderach'}
+        </span>
+        {skipped.length > 0 ? (
+          <button type="button" className="text-accent underline" onClick={() => setDialog('skipped')} data-testid="skipped-open">
+            Pominięte miejsca: {formatNumber(skipped.length)}
+          </button>
+        ) : (
+          <span>nic nie pominięto</span>
+        )}
+        {!network && (
+          <button type="button" className="ml-auto underline hover:text-fg" onClick={() => setDialog('terms')} data-testid="terms-open">
+            Skąd te liczby
+          </button>
+        )}
+        <button type="button" className={cx('underline hover:text-fg', network && 'ml-auto')} onClick={() => setDialog('remove')} data-testid="scan-remove">
+          Usuń z historii
+        </button>
+      </div>
+      {dialog === 'terms' && <TermsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'skipped' && <SkippedDialog overview={overview} onClose={() => setDialog(null)} />}
+      {dialog === 'remove' && <RemoveScanDialog scan={overview} onClose={() => setDialog(null)} />}
+    </section>
+  )
+}

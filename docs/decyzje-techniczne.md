@@ -1,0 +1,111 @@
+# Decyzje techniczne (T)
+
+Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonawcy przydziela sesja główna w `docs/postep.md`.
+
+| Nr | Decyzja i powód |
+| --- | --- |
+| T1 | **Pomocnik to usługa Windowsa** (`RegulatedSpaceHelper`, konto LocalSystem, start na żądanie), nie zaplanowane zadanie. Zadanie z najwyższymi uprawnieniami działa na koncie użytkownika i dziedziczy jego zmienne środowiskowe (`COR_PROFILER`, `windir` w `HKCU\Environment`), więc zwykły program mógłby wstrzyknąć do niego kod. Usługa ich nie dziedziczy. Zamyka się sama 60 s po rozłączeniu ostatniego okna, więc nic nie działa w tle (D4). |
+| T2 | **Gdy polecenie wyśle obcy program** działający na koncie użytkownika: może zeskanować dysk, przenieść plik do kwarantanny i go przywrócić, wyłączyć lub opóźnić autostart i zmienić usługę programu spoza listy chronionej. Wszystko to da się cofnąć w programie i jest w dzienniku. Nie może: usunąć na stałe, zmienić usługi Windowsa, dostać się do folderu Windowsa, plików rozruchowych, korzenia dysku ani plików pomocnika, podać komendy do uruchomienia, zapisać czegoś w miejscu, z którego plik nie pochodzi. Program z innego konta ani z sieci w ogóle się nie połączy. |
+| T3 | **Cztery programy C#**: `rs-agent.exe` (zwykłe konto, proces potomny okna, linie JSON), `rs-service.exe` (usługa), `rs-admin.exe` (jedna operacja z oknem zgody), `rs-setup.exe` (instalacja, aktualizacja i odinstalowanie usługi; ma w środku dwa poprzednie). Okno programu nigdy nie rozmawia z usługą bezpośrednio. |
+| T4 | **Bilet operacji**: trwałe usunięcie i zmianę usługi Windowsa usługa zapisuje jako bilet w folderze tylko dla administratora, a `rs-admin.exe` dostaje jego numer i opis (liczba plików, rozmiar). Opis w wierszu poleceń musi zgadzać się z biletem, więc szczegóły okna zgody mówią prawdę. Bilet jest jednorazowy i ważny 10 minut. |
+| T5 | **Wersja pomocnika jest osobna** (`helper/version.json`: numer i suma źródeł). Zmiana źródeł bez podbicia numeru nie przechodzi `check-code`. Dzięki temu zwykła aktualizacja programu nie pyta o zgodę Windowsa. |
+| T6 | **Wynik skanu** to jeden plik binarny z kolumnami (`docs/kontrakty.md`), zapisany przez usługę w `%ProgramData%\RegulatedSpace\scans`, tylko do odczytu dla użytkownika. Usługa nigdy nie pisze do folderu użytkownika. Program kopiuje plik do swojej historii, skompresowany. Sumy, drzewo, mapę, rodzaje i historię liczy czysty TypeScript w osobnym wątku, dzięki czemu testy działają na Linuksie. |
+| T7 | **Jedno równanie bilansu**: zajęte według Windowsa (rozmiar − wolne z `GetDiskFreeSpaceEx`, więc z miejscem zarezerwowanym) = pliki + wiersze specjalne + niewyjaśnione. Próg 0,1% dotyczy ostatniego składnika. |
+| T8 | **Plik z wieloma nazwami liczy się przy jednej, głównej nazwie**: najpierw nazwa spoza `\Windows\WinSxS`, potem najkrótsza pełna ścieżka, potem kolejność znaków. Pozostałe nazwy mają 0 B i odsyłacz do głównej. WinSxS pokazuje więc tylko to, co naprawdę dokłada. |
+| T9 | **Aktualizacja programu ścieżką FI**: pobrany instalator sprawdzony sumą SHA-256 startuje po zamknięciu okna. Bez strażnika i pomocnika instalacji z RD, bo program nie działa w tle (D4). |
+| T10 | **`ci-wyniki`**: zrzuty, logi i małe syntetyczne obrazy z Windowsa trafiają na tę gałąź zwykłymi commitami, każde zadanie do swojego folderu. |
+| T100 | Trzy tożsamości jak w RD (zwykła, `Dev`, `Test`), rozpoznawane po znaczniku instalatora `rs-installed`; `RS_USER_DATA` daje folder danych testu. |
+| T101 | Wywołania z okna przechodzą jedną bramą (`src/main/ipc/handle.ts`): tylko główna ramka własnego okna, argumenty sprawdzone, najwyżej 500 wierszy naraz. |
+| T102 | Z uszkodzonych ustawień zostają czytelne części, kopia idzie do `settings.uszkodzone.json`. Pliku, którego nie da się odczytać, program nie nadpisuje. |
+| T103 | `RS_AGENT_PATH` (atrapa pomocnika) działa tylko w programie niezainstalowanym. |
+| T104 | Rozmiary zaokrąglone, z jednym miejscem po przecinku poniżej 100; dokładna liczba bajtów w dymku. Eksplorator ucina do trzech cyfr, więc ostatnia cyfra może się różnić, bajty nigdy. |
+| T105 | Pasek przewijania listy dłuższej niż 10 mln px jest skalowany. |
+| T106 | Najmniejsze okno 960×640. |
+| T107 | Historia skanów: 4 ostatnie zostają zawsze, starsze (do 8) są rozrzedzane tam, gdzie leżą najgęściej, więc „co urosło w tym tygodniu” zawsze znajdzie skan sprzed około tygodnia. |
+| T108 | Porównanie skanów idzie po ścieżkach. Wiersze zmian sumują się do zmiany plików, a z kontami do zmiany liczby Windowsa; drobne zmiany folderu mają wspólny wiersz „reszta”. |
+| T109 | Rodzaj pliku: najpierw miejsce (Windows, gry, programy, kod), potem rozszerzenie. Każdy bajt należy do dokładnie jednego rodzaju. |
+| T110 | **Skan przez foldery** (dyski sieciowe i wewnętrzne inne niż NTFS) działa w agencie, bo proces z podniesionymi prawami nie widzi liter sieciowych. Pyta tylko o listy folderów, więc nie otwiera plików. Numerowi pliku wierzy tylko na NTFS i tylko przy zgodnym rozmiarze. Trzy odpowiedzi „dysk zniknął” z rzędu kończą skan jednym wpisem o pominiętych folderach. |
+| T111 | **Źródło kategorii „bezpieczne”** to strona producenta programu albo Microsoftu. Wpis na forum, także forum producenta, nie wystarcza: raporty o błędach, zrzuty pamięci, dzienniki CBS, Discord, Steam, Opera i Brave są „do przejrzenia”. |
+| T112 | Kategorie ciasteczek i historii nie obejmują zapisanych haseł ani historii Firefoksa (leży w jednym pliku z zakładkami). |
+| T113 | Pobrane pliki aktualizacji Windowsa są „do przejrzenia”, choć Microsoft opisuje ich usuwanie, bo opis dotyczy naprawy przy zatrzymanej usłudze. |
+| T114 | Dodatki przeglądarek czyta proces główny okna, nie agent: to zwykłe pliki JSON na koncie użytkownika, a test działa na każdym systemie. |
+| T115 | Konto „zarezerwowane” bierze liczbę od Windowsa, a nie różnicę odczytów: różnica wchłaniała zmiany w trakcie skanu i „niewyjaśnione” zawsze wychodziło 0. |
+| T116 | Temperatura procesora ma „brak danych”: układu danych Argus Monitora nie potwierdza żadne publiczne źródło producenta, a własnego sterownika nie ma. |
+| T117 | Usługi, które Windows kopiuje dla każdego zalogowania (`cbdhsvc_d3a22`), są na liście raz, pod nazwą oryginału. |
+| T118 | „Przed” mierzy się tuż po kliknięciu, bo zmiana działa od następnego startu; „po” najwcześniej 10 minut po starcie Windowsa, w spokojnej chwili. |
+| T119 | Skrót nagrywania nie może mieć samego Ctrl+Alt z literą (to AltGr) ani jednego klawisza; potwierdza go dźwięk, bo nic nie rysujemy nad grą. |
+| T120 | Przeniesienie do kwarantanny sprawdza numer i sekwencję rekordu ze skanu, nie samą ścieżkę. |
+| T121 | Ślady używania programów: Prefetch, BAM, UserAssist i launchery gier. SRUM pominięty: baza ESE wymaga dużego parsera, a dodaje mało. |
+| T122 | Deinstalator uruchamia agent z wpisu, który sam odczytał, na zwykłym koncie. Kod uruchamiania programów jest tylko w agencie. |
+| T123 | Pozostałości po programie wskazuje tylko pełna zgodność nazwy folderu; nazwa wspólna dla wielu programów nie wystarcza. |
+| T124 | Nieczytelne ustawienia wyłączają sieć do kliknięcia, a lista „nie ruszać” jest wtedy nieznana albo niepełna i program to mówi. |
+| T125 | Pobrana wersja, której nie ma już na stronie wydań, znika z komputera i nie da się jej zainstalować. |
+| T126 | Odpowiedź silnika o miejscu z innego skanu niż pokazywany jest odrzucana; po błędzie odczytu zostaje to, co było wiadomo. |
+| T127 | Na czas podmiany plików i usuwania start usługi jest wyłączony: program, który ją w kółko uruchamia, nie zablokuje aktualizacji. |
+| T128 | Nieudana instalacja pomocnika przywraca pliki, właściciela i prawa. Gdy się nie da, pomocnika nie ma wcale (kod 23), zamiast zepsutego. |
+| T129 | Dyski wewnętrzne są pytane równolegle z limitem 20 s; milczący trafia na listę „nie odpowiada” i nie ukrywa pozostałych. |
+| T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
+| T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
+| T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |
+| T133 | Ścieżki pomocnika pochodzą z rejestru systemu i API, nigdy ze zmiennych środowiskowych. |
+| T134 | Usługa ma tylko prawa, których wymagają jej polecenia; każde następne dochodzi razem z poleceniem. |
+| T135 | Setup zmienia nazwę zastanego cudzego folderu na `<nazwa>.obcy-…` i nie kasuje jego zawartości. |
+| T136 | Nowa wersja pomocnika musi wystartować i podać swój numer, inaczej wracają poprzednie pliki. |
+| T137 | Straż ścieżek oddaje uchwyt; dalsze operacje używają uchwytu, nigdy tekstu ścieżki. |
+| T138 | Plik z drugą nazwą w chronionym miejscu jest chroniony, tak samo foldery nadrzędne (`ProgramData`, `Program Files`). |
+| T139 | Bilet: właściciel SYSTEM, ta sama wersja, usuwany przed sprawdzeniem, ważny 10 minut, opis identyczny z oknem zgody. |
+| T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. |
+| T141 | Pomocnik należy do konta z sesji Windowsa; instalacja z innego konta go przejmuje. |
+| T142 | Usługa trzyma najwyżej 4 wyniki skanów i czyści je przy starcie i końcu. |
+| T143 | Dysk to numer seryjny i ścieżka. Sklonowany dysk ma ten sam numer, a nie może mieć cudzych wyników. Po zmianie litery historia zaczyna się od nowa. |
+| T144 | Wynik, którego nie da się zapisać (pełny dysk), jest pokazany z pamięci z powodem; po oddaniu pliku pomocnika program próbuje zapisać go jeszcze raz. |
+| T145 | Folder nieodczytany w jednym z porównywanych skanów ma stan „nie wiadomo”, a nie „usunięte” albo „nowe”. |
+| T146 | Magistrala SD albo MMC oznacza dysk zewnętrzny tylko przy wyjmowanym nośniku: wlutowana pamięć eMMC jest dyskiem komputera. |
+| T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
+| T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
+| T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |
+| T213 | Plik bez nazwy i fragment bez pliku głównego mają własny wiersz w „(bez folderu)”, żeby ich klastry nie znikały z sumy. |
+| T214 | Flagę ORPHAN mają folder „(bez folderu)” i jego bezpośrednia zawartość. |
+| T215 | SURROGATE wynika z bitu Windowsa „zastępuje inną nazwę”, więc obejmuje też dowiązania z WSL. |
+| T216 | Gdy Windows nie podaje rezerwy, ujemna różnica daje 0, a nie ujemne konto. |
+| T217 | Rekord uszkodzony częściowo zostaje w drzewie z tym, co dało się policzyć, i jest na liście pominiętych. |
+| T218 | Uszkodzony rekord 0 jest czytany z kopii tablicy (`$MFTMirr`), a skan ma wtedy wpis o uszkodzeniu. |
+| T219 | Po 10 000 nieudanych odczytów skan kończy się błędem „Dysk nie oddaje danych”. |
+| T220 | Błąd dysku to `NtfsException` ze zdaniem po polsku; wyjątek w środku oznacza błąd programu albo brak pamięci i trafia do logu. |
+| T221 | Nagłówek wyniku jest dopełniony spacjami do wielokrotności 8, a znaki spoza ASCII są zapisane jako `\u`. |
+| T240 | Drugi skaner idzie po indeksach folderów, a mapy tablicy plików używa tylko do rekordów systemowych i zgubionych; zgodność oznacza ten sam zbiór klastrów. |
+| T241 | Plik z nazwą w `$Extend\$Deleted` i drugą w zwykłym folderze należy do drzewa, a nazwa w `$Extend` nie jest węzłem. |
+| T242 | Rekord wolny według `$MFT:$BITMAP` nie jest uszkodzony, nawet bez sygnatury. |
+| T243 | Obrazy testowe powstają w folderze tymczasowym pod nazwą z sumą źródeł generatora i nie trafiają do repozytorium. |
+| T245 | Pełną zgodność dysku systemowego w CI sprawdzono na migawce VSS, bo żywy zmienia się w trakcie skanu. |
+| T260 | Drzewo folderów to jedna wirtualizowana lista, a dzieci dociągane są stronami po 500. |
+| T261 | Rodzaje mają 8 sprawdzonych kolorów i 3 szarości, a muzyka dzieli kolor z filmami. |
+| T262 | Ścieżkę kopiuje zdarzenie `copy`, bo okno nie dostaje żadnych uprawnień. |
+| T263 | Strona z paskiem przycisków na dole podnosi dymki przez `--toast-lift`. |
+| T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
+| T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
+| T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
+| T150 | Odmowa `ok:false` trafia do logu z kodem, a ścieżki są w nim zastąpione słowem [ścieżka]. |
+| T151 | Komunikat z błędem albo z „Cofnij” nie jest wypychany przez inne; ten sam tekst nie powtarza się. |
+| T152 | Sumy, porównanie skanów, przerzedzanie historii i zapis rozmiarów mają testy własności (`tests/unit/wlasnosci`). W fast-check 5 `fc.assert` wymaga `await`. |
+| T180 | Instalator jest dla jednego użytkownika, po polsku, bez uprawnień administratora. |
+| T181 | Budowanie na Windowsie przerywa się, gdy brakuje `rs-agent.exe` albo `rs-setup.exe`. |
+| T182 | Program sprawdza listę wydań najwyżej raz na 12 h, a pobiera i instaluje dopiero po kliknięciu. |
+| T183 | `SHA256SUMS.txt` jest obowiązkowy, a suma jest sprawdzana drugi raz tuż przed instalacją. |
+| T184 | Zastępczy serwer wydań działa tylko w teście albo w CI i tylko pod `127.0.0.1`. |
+| T185 | Postęp aktualizacji pokazuje okno samego instalatora. |
+| T186 | Po nieudanej instalacji następny start mówi o tym raz (`attempt.json`). |
+| T187 | Instalator usuwa swoją zapasową kopię (ok. 100 MB), której program nie używa. |
+| T188 | Odinstalowanie uruchamia `rs-setup.exe remove` z folderu programu za zgodą Windowsa, a odmowa tylko informuje. |
+| T189 | Po odinstalowaniu ustawienia i historia w `%APPDATA%\RegulatedSpace` zostają, a pobrane aktualizacje znikają. |
+| T190 | Instalator prosi program o zamknięcie i czeka 15 s, dopiero potem go kończy, także gdy w programie wybrano „Zostań”. Aktualizacja z programu nie zaczyna się, gdy coś trwa. |
+| T191 | Kroki PowerShella w instalatorze używają tylko modułów Windowsa. |
+| T192 | Bez zapisanego znacznika instalacja kończy się błędem i nie zostawia programu do uruchomienia. |
+| T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
+| T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
+| T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
+| T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
+| T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
+| T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
+| T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
+| T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |

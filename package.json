@@ -1,0 +1,54 @@
+{
+  "name": "regulated-space",
+  "productName": "RegulatedSpace",
+  "version": "0.1.0",
+  "description": "RegulatedSpace – co zajmuje dysk, co zamula i co można usunąć",
+  "private": true,
+  "author": "RegulatedSpace",
+  "license": "UNLICENSED",
+  "main": "./out/main/start.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "preinstall": "node scripts/check-node.mjs",
+    "predev": "node scripts/check-node.mjs",
+    "dev": "electron-vite dev",
+    "prebuild": "node scripts/check-node.mjs",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.preload.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",
+    "lint": "node scripts/check-code.mjs",
+    "pretest": "node scripts/check-node.mjs",
+    "test": "vitest run --project node",
+    "test:ntfs": "vitest run --project ntfs",
+    "test:e2e": "npm run build && playwright test",
+    "build:helper": "node scripts/build-helper.mjs",
+    "dist:win": "npm run build && npm run build:helper && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "5.3.2",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "fast-check": "5.0.1",
+    "jsdom": "27.4.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  }
+}

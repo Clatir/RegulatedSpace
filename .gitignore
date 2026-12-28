@@ -1,0 +1,17 @@
+node_modules
+out/
+release/
+release-next/
+build/
+test-results/
+playwright-report/
+coverage/
+.tools/
+*.log
+.DS_Store
+bin/
+obj/
+*.img
+*.vhdx
+wyniki/
+*.tsbuildinfo

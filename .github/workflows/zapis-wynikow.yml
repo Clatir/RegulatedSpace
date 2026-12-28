@@ -1,0 +1,46 @@
+# Puts the results of the run's jobs (artifacts wyniki-<job>) on the branch ci-wyniki (T10). The only job with the right to
+# write there: it copies files and runs nothing of theirs – no npm, no tests. Never for a pull request from a fork.
+name: Zapis wyników
+
+on:
+  workflow_call:
+    inputs:
+      folder:
+        description: Folder na gałęzi ci-wyniki
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zapis:
+    name: Na gałąź ci-wyniki
+    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Lost pictures are no reason for a red run.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wyniki-*
+          path: zebrane
+      - name: Zapis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FOLDER: ${{ inputs.folder }}
+        run: |
+          shopt -s nullglob
+          mkdir -p wyniki
+          for d in zebrane/wyniki-*/; do
+            name=$(basename "$d"); name=${name#wyniki-}
+            # The names come from jobs that run code of others.
+            [[ $name =~ ^[a-z0-9-]+$ ]] || { echo "::warning::Pominięte wyniki o nazwie $name"; continue; }
+            mv "$d" "wyniki/$name"
+          done
+          # The whole folder at once: a job that is green now must not leave the failures of an earlier run there.
+          bash scripts/ci-wyniki.sh wyniki "$FOLDER"

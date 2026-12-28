@@ -1,0 +1,295 @@
+; adapted from RD resources/installer.nsh @ 36452d6
+; The installer's own steps, included by electron-builder (nsis.include). One click, only for this user, without choosing
+; a folder; it never asks for administrator rights. The service of the helper is not its business, with one exception:
+; the uninstaller has it removed, through Windows' consent.
+
+!include "LogicLib.nsh"
+; electron-builder declares these only without customCheckAppRunning – this file brings its own.
+!include "getProcessInfo.nsh"
+Var pid
+; PowerShell for the steps of the close: "?" not known yet, "1" = a step of ours answered with its own code, "0" = it did
+; not (every step by tasklist and taskkill then).
+Var rsPs
+; PSModulePath of the installer, given back after each PowerShell step (which runs with Windows PowerShell's own paths).
+Var rsModules
+
+!define RS_SERVICE_KEY "SYSTEM\CurrentControlSet\Services\RegulatedSpaceHelper"
+; The app's own copy, as the app itself uses it: the helper's folder in Program Files has none, and a program could not
+; remove the folder it runs from.
+!define RS_HELPER_SETUP "$INSTDIR\resources\helper\rs-setup.exe"
+
+; How long the app has to end by its own way out once it is asked to; the kill comes only after it. The close ends as soon
+; as the processes do.
+!define RS_CLOSE_WAIT_MS 15000
+
+; The PowerShell of the search, the close and the kill (tests/unit/installer-nsh.test.ts runs it on Windows). Its text has
+; only single quotes and no backticks – it goes into a backtick string and a command line – and every $ is $$ (one $ for
+; NSIS). The values come from the environment (rsSetupEnv), never pasted into the text: an apostrophe in a folder cannot
+; break it. Only Windows' own modules: at its first command PowerShell reads every module it finds, and a computer with many
+; of them made each step take over half a minute. $$u: every process under the installation (the folder with its backslash) but this installer.
+!define RS_PS_UNDER "$$env:PSModulePath = $$PSHOME + '\Modules'; $$d = $$env:RS_SETUP_INSTDIR.TrimEnd('\') + '\'; \
+  $$u = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $$_.ProcessId -ne [int]$$env:RS_SETUP_SELF -and $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) });"
+; Find: exit 0 = something of the installation runs (the app, its agent), 1 = nothing, 2 = the search failed (never
+; „nothing”). electron-builder's FIND_PROCESS misses a single process – a lone CimInstance has no .Count in Windows
+; PowerShell 5.1; @(…) counts it.
+!define RS_PS_FIND "try { ${RS_PS_UNDER} if ($$u.Count -gt 0) { exit 0 } else { exit 1 } } catch { exit 2 }"
+; Close: taskkill without /F – a WM_CLOSE to the window of the app's main process (not its --type= children, which end with
+; it, as the agent does). One WM_CLOSE goes to one window only, so the app is asked again every 3 s while it runs (its name
+; checked: never another process that took its PID). Up to RS_SETUP_WAIT_MS for every process; exit 0 = none is left,
+; 1 = some is, 2 = the step failed.
+!define RS_PS_CLOSE "try { ${RS_PS_UNDER} \
+  $$w = [Diagnostics.Stopwatch]::StartNew(); $$e = $$d + $$env:RS_SETUP_EXE; $$t = [int]$$env:RS_SETUP_WAIT_MS; \
+  $$k = [IO.Path]::GetFileNameWithoutExtension($$env:RS_SETUP_EXE); \
+  $$m = @($$u | Where-Object { $$_.ExecutablePath -ieq $$e -and $$_.CommandLine -notlike '* --type=*' } | ForEach-Object { Get-Process -Id $$_.ProcessId -ErrorAction SilentlyContinue }); \
+  $$ask = { foreach ($$x in $$m) { if ($$x -and -not $$x.HasExited -and $$x.ProcessName -ieq $$k) { & ($$env:SystemRoot + '\System32\taskkill.exe') /PID $$x.Id | Out-Null } } }; \
+  & $$ask; \
+  foreach ($$p in $$u) { \
+    $$h = Get-Process -Id $$p.ProcessId -ErrorAction SilentlyContinue; \
+    while ($$h -and -not $$h.HasExited) { \
+      $$l = $$t - $$w.ElapsedMilliseconds; if ($$l -lt 1) { exit 1 }; \
+      if ($$h.WaitForExit([int][Math]::Min($$l, 3000))) { break }; \
+      & $$ask \
+    } \
+  }; \
+  exit 0 \
+} catch { exit 2 }"
+; Kill: what is left after the close, never this installer.
+!define RS_PS_KILL "try { ${RS_PS_UNDER} foreach ($$p in $$u) { Stop-Process -Id $$p.ProcessId -Force -ErrorAction SilentlyContinue }; exit 0 } catch { exit 1 }"
+
+!macro rsSetupEnv
+  ; Windows PowerShell with its own module paths (as started from Explorer), never those of a PowerShell 7 it came from.
+  ReadEnvStr $rsModules PSModulePath
+  System::Call 'kernel32::SetEnvironmentVariable(t "PSModulePath", p 0)'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_INSTDIR", t "$INSTDIR")'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_SELF", t "$pid")'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_EXE", t "${APP_EXECUTABLE_FILENAME}")'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_WAIT_MS", t "${RS_CLOSE_WAIT_MS}")'
+!macroend
+
+; The app the installer starts at its end never inherits them.
+!macro rsClearEnv
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_INSTDIR", p 0)'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_SELF", p 0)'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_EXE", p 0)'
+  System::Call 'kernel32::SetEnvironmentVariable(t "RS_SETUP_WAIT_MS", p 0)'
+  ${if} $rsModules != ""
+    System::Call 'kernel32::SetEnvironmentVariable(t "PSModulePath", t "$rsModules")'
+  ${endIf}
+!macroend
+
+; _RETURN: "0" = something of the installation runs, "1" = nothing (compared as exact text, S==). An unsure answer – the
+; search failed, "timeout", "error" – is asked of tasklist (the app's name); unsure again counts as running: never files
+; copied under a running app. The first unsure answer turns PowerShell off for the rest, a sure one turns it on.
+!macro rsFindProcess _RETURN
+  StrCpy ${_RETURN} 2
+  ${if} $rsPs S!= "0"
+    !insertmacro rsSetupEnv
+    nsExec::Exec /TIMEOUT=60000 `"$PowerShellPath" -NoProfile -NonInteractive -C "${RS_PS_FIND}"`
+    Pop ${_RETURN}
+    !insertmacro rsClearEnv
+  ${endIf}
+  ${if} ${_RETURN} S!= "0"
+  ${andIf} ${_RETURN} S!= "1"
+    ${if} $rsPs S== "?"
+      StrCpy $rsPs 0
+    ${endIf}
+    nsExec::Exec /TIMEOUT=60000 `"$CmdPath" /C tasklist /FI "USERNAME eq %USERNAME%" /FI "IMAGENAME eq ${APP_EXECUTABLE_FILENAME}" /FO CSV /NH | "$SYSDIR\findstr.exe" /B /I /C:"\"${APP_EXECUTABLE_FILENAME}\""`
+    Pop ${_RETURN}
+    ${if} ${_RETURN} S!= "1"
+      StrCpy ${_RETURN} 0
+    ${endIf}
+  ${else}
+    StrCpy $rsPs 1
+  ${endIf}
+!macroend
+
+; The app is asked to end and given RS_CLOSE_WAIT_MS (electron-builder's own first step is Stop-Process, a kill). Gone
+; sooner, nothing waits longer.
+!macro rsCloseApp
+  Push $R2
+  Push $R4
+  ${if} $rsPs S== "1"
+    !insertmacro rsSetupEnv
+    nsExec::Exec /TIMEOUT=60000 `"$PowerShellPath" -NoProfile -NonInteractive -C "${RS_PS_CLOSE}"`
+    Pop $R4
+    !insertmacro rsClearEnv
+  ${else}
+    StrCpy $R2 0
+    ${do}
+      IntOp $R4 $R2 % 3000
+      ${if} $R4 = 0
+        nsExec::Exec `"$CmdPath" /C taskkill /IM "${APP_EXECUTABLE_FILENAME}" /FI "PID ne $pid" /FI "USERNAME eq %USERNAME%"`
+        Pop $R4
+      ${endIf}
+      !insertmacro rsFindProcess $R4
+      ${if} $R4 S== "1"
+      ${orIf} $R2 >= ${RS_CLOSE_WAIT_MS}
+        ${exitDo}
+      ${endIf}
+      Sleep 250
+      IntOp $R2 $R2 + 250
+    ${loop}
+  ${endIf}
+  Pop $R4
+  Pop $R2
+!macroend
+
+; The kill of what is left; without PowerShell taskkill /F by the app's name, never this installer.
+!macro rsKillProcess
+  Push $0
+  ${if} $rsPs S== "1"
+    !insertmacro rsSetupEnv
+    nsExec::Exec /TIMEOUT=60000 `"$PowerShellPath" -NoProfile -NonInteractive -C "${RS_PS_KILL}"`
+    Pop $0
+    !insertmacro rsClearEnv
+  ${else}
+    nsExec::Exec /TIMEOUT=60000 `"$CmdPath" /C taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" /FI "PID ne $pid" /FI "USERNAME eq %USERNAME%"`
+    Pop $0
+  ${endIf}
+  Pop $0
+!macroend
+
+!macro customCheckAppRunning
+  StrCpy $rsPs "?"
+  ${GetProcessInfo} 0 $pid $1 $2 $3 $4
+  ${if} $3 != "${APP_EXECUTABLE_FILENAME}"
+    ${if} ${isUpdated}
+      ; „Zainstaluj” in the app: it is ending by itself.
+      Sleep 300
+    ${endIf}
+    !insertmacro rsFindProcess $R0
+    ${if} $R0 S!= "1"
+      ${ifNot} ${isUpdated}
+        MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK rsStopApp
+        Quit
+      ${endIf}
+      rsStopApp:
+      DetailPrint "$(appClosing)"
+      !insertmacro rsCloseApp
+      StrCpy $R1 0
+      rsWaitLoop:
+        IntOp $R1 $R1 + 1
+        !insertmacro rsFindProcess $R0
+        ${if} $R0 S== "1"
+          Goto rsNotRunning
+        ${endIf}
+        !insertmacro rsKillProcess
+        !insertmacro rsFindProcess $R0
+        ${if} $R0 S== "1"
+          Goto rsNotRunning
+        ${endIf}
+        Sleep 2000
+        ${if} $R1 > 1
+          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY rsWaitLoop
+          Quit
+        ${endIf}
+        Goto rsWaitLoop
+      rsNotRunning:
+    ${endIf}
+  ${endIf}
+!macroend
+
+; The result of the old version's uninstall, as electron-builder's own check – except its message box has a default for
+; the silent mode: without /SD a silent installer showed it and waited for a click.
+!macro customUnInstallCheck
+  IfErrors 0 +3
+    DetailPrint `Uninstall was not successful. Not able to launch uninstaller!`
+    Return
+  ${if} $R0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0" /SD IDOK
+    DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`
+    SetErrorLevel 2
+    Quit
+  ${endIf}
+!macroend
+
+!macro customInstall
+  ; The installation's marker: only the installed exe is the production identity.
+  ; Without it the app would start as the development one: empty settings, no updates. An antivirus may hold a new folder
+  ; for a moment, hence the tries.
+  Push $0
+  Push $1
+  StrCpy $1 0
+  ${do}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\resources\rs-installed" w
+    ${ifNot} ${Errors}
+      FileWrite $0 "${VERSION}$\n"
+      FileClose $0
+      ; Inside the first check: reading the flag clears it, so a check after it would take a failed open for a success.
+      ${ifNot} ${Errors}
+        ${exitDo}
+      ${endIf}
+    ${endIf}
+    IntOp $1 $1 + 1
+    ${if} $1 >= 20
+      ; The shortcuts are there already: better one that opens nothing than one that opens the app as somebody else.
+      Delete "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      MessageBox MB_OK|MB_ICONSTOP "Instalacja nie została dokończona, bo Windows nie pozwolił zapisać pliku:$\r$\n$INSTDIR\resources\rs-installed$\r$\n$\r$\nSprawdź, czy na dysku jest wolne miejsce i czy pliku nie blokuje program antywirusowy, a potem uruchom instalator jeszcze raz. Twoje ustawienia i wyniki skanów zostają." /SD IDOK
+      SetErrorLevel 2
+      Quit
+    ${endIf}
+    Sleep 250
+  ${loop}
+  Pop $1
+  Pop $0
+  ; electron-builder keeps a copy of the whole installer for the differential updates of electron-updater, which this app
+  ; does not use: about 100 MB nobody would ever read.
+  !ifdef APP_INSTALLER_STORE_FILE
+    Push $R5
+    Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+    ${StdUtils.GetParentPath} $R5 "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+    RMDir "$R5"
+    Pop $R5
+  !endif
+!macroend
+
+!macro customUnInstall
+  ; An update never touches the helper: the new version of the app asks for it, and only when the helper itself changed.
+  ${ifNot} ${isUpdated}
+    RMDir /r "$APPDATA\RegulatedSpace\updates"
+    Push $R0
+    Push $R1
+    Push $R2
+    ReadRegStr $R0 HKLM "${RS_SERVICE_KEY}" "ImagePath"
+    ${if} $R0 != ""
+      ; Not with the app's folder as the working folder of a program with administrator rights.
+      ${if} ${FileExists} "${RS_HELPER_SETUP}"
+        SetOutPath "$SYSDIR"
+        ClearErrors
+        ExecShellWait "runas" "${RS_HELPER_SETUP}" "remove" SW_SHOWNORMAL
+        ClearErrors
+        SetOutPath "$INSTDIR"
+      ${endIf}
+      ; Whether it is gone decides, not a code: consent may have been refused, or the setup may have failed. Windows drops
+      ; the service a moment after its last handle is closed.
+      StrCpy $R1 0
+      ${do}
+        ReadRegStr $R0 HKLM "${RS_SERVICE_KEY}" "ImagePath"
+        ${if} $R0 == ""
+        ${orIf} $R1 >= 20
+          ${exitDo}
+        ${endIf}
+        Sleep 500
+        IntOp $R1 $R1 + 1
+      ${loop}
+      ClearErrors
+      ${if} $R0 != ""
+        DetailPrint "Pomocnik RegulatedSpace zostaje na komputerze."
+        ; A one-click uninstaller works in the silent mode also when you started it by hand: only /S means nobody looks.
+        ${GetParameters} $R1
+        ${GetOptions} $R1 "/S" $R2
+        ${if} ${Errors}
+          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
+        ${endIf}
+        ClearErrors
+      ${endIf}
+    ${endIf}
+    Pop $R2
+    Pop $R1
+    Pop $R0
+    Delete "$INSTDIR\resources\rs-installed"
+  ${endIf}
+  ; An update leaves the marker to electron-builder's atomic move of the files: it goes with them and comes back with them
+  ; when the uninstall fails (a busy file) – the old version then starts as the installed app, never without it.
+!macroend

@@ -1,5 +1,5 @@
 /** The file table itself: in many pieces, unreadable in places, changing while it is read. */
-import { linkSync, mkdirSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -34,7 +34,7 @@ function moveListIn(raw: Disk): void {
   const entries: Buffer[] = []
   const value = raw.read(run.lcn * raw.clusterBytes, Number(b.readBigUInt64LE(list.at + 0x30)))
   for (let at = 0; at < value.length; at += value.readUInt16LE(at + 4)) {
-    if (value.readUInt32LE(at) >= ATTR.data) entries.push(value.subarray(at, at + value.readUInt16LE(at + 4)))
+    if (value.readUInt32LE(at) >= ATTR.data || value.readUIntLE(at + 16, 6) !== 0) entries.push(value.subarray(at, at + value.readUInt16LE(at + 4)))
   }
   const head = Buffer.alloc(24)
   const content = Buffer.concat(entries)
@@ -127,7 +127,7 @@ describe('błędy odczytu', () => {
     const b = raw.record(6)
     const at = raw.runs(b, raw.find(b, ATTR.data)!)[0]!.lcn * raw.clusterBytes
     raw.close()
-    const scan = disk.scan('--fail', `${at}-${at + 512}`, '--used', '5000000', '--free', '1000')
+    const scan = disk.scan('--fail', `${at}-${at + 512}`, '--used', '5000000', '--free', '1000', '--reserved', '0')
     expect(scan.header.bitmapUsed).toBeNull()
     expect(scan.account('reserved')).toBe(0)
     expect(scan.header.skipped).toEqual([{ path: 'T:\\$Bitmap', reason: 'damaged', detail: 'Mapa zajętości dysku jest nieczytelna.' }])
@@ -195,6 +195,87 @@ describe('dysk zmienia się w trakcie skanu', () => {
     raw.close()
   })
 
+  it('stara nazwa w dalszym rekordzie pliku nie robi sierot', () => {
+    const { disk, whole, raw } = setup()
+    const { record } = view(whole, '\\wiele nazw')
+    const other = raw.list(raw.record(record)).find((e) => e.type === ATTR.name && e.record !== record)!.record
+    const b = raw.record(other)
+    const name = raw.value(b, raw.find(b, ATTR.name)!)
+    b.writeUInt16LE(b.readUInt16LE(name + 6) + 5, name + 6)
+    same(disk.scan('--first', at(raw, other, 0, raw.packed(b).toString('hex'))), whole)
+    raw.close()
+  })
+
+  describe('plik, którego części zmieniają miejsce', () => {
+    const split = (): { disk: Image; whole: Scan; raw: Disk; record: number; parts: number[] } => {
+      const disk = image({ cluster: 1024, bytes: 24 * MIB })
+      disk.mounted((root) => { makeHoles(root, 1024); writeFileSync(join(root, 'A'), randomBytes(2_500_000)) })
+      const whole = disk.scan()
+      const raw = new Disk(disk.file)
+      const { record } = view(whole, '\\A')
+      const parts = [...new Set(raw.list(raw.record(record)).filter((e) => e.type === ATTR.data && e.record !== record).map((e) => e.record))]
+      return { disk, whole, raw, record, parts }
+    }
+    const free = (raw: Disk, part: number): string => {
+      const b = raw.record(part)
+      b.writeUInt16LE(b.readUInt16LE(0x16) & ~1, 0x16)
+      return raw.packed(b).toString('hex')
+    }
+
+    it('rekord główny sprzed podziału nie liczy pliku dwa razy', () => {
+      const { disk, whole, raw, record } = split()
+      const now = raw.record(record)
+      // As it was before: the content in one piece and no list of attributes.
+      const data = Buffer.alloc(0x50)
+      const clusters = 2442
+      data.writeUInt32LE(ATTR.data, 0)
+      data.writeUInt32LE(0x50, 4)
+      data[8] = 1
+      data.writeBigInt64LE(BigInt(clusters - 1), 0x18)
+      data.writeUInt16LE(0x40, 0x20)
+      data.writeBigInt64LE(BigInt(clusters * 1024), 0x28)
+      for (const place of [0x30, 0x38]) data.writeBigInt64LE(2_500_000n, place)
+      data[0x40] = 0x22
+      data.writeUInt16LE(clusters, 0x41)
+      data.writeUInt16LE(1000, 0x43)
+      const end = Buffer.alloc(8)
+      end.writeUInt32LE(0xffffffff)
+      const kept = raw.attributes(now).filter((a) => a.type === ATTR.info || a.type === ATTR.name).map((a) => now.subarray(a.at, a.at + a.length))
+      const from = now.readUInt16LE(0x14)
+      const attributes = Buffer.concat([...kept, data, end])
+      const old = Buffer.from(now)
+      attributes.copy(old, from)
+      old.writeUInt32LE(from + attributes.length, 0x18)
+      same(disk.scan('--first', at(raw, record, 0, raw.packed(old).toString('hex'))), whole)
+      raw.close()
+    })
+
+    it('część przeczytana, zanim do pliku należała, nie znika', () => {
+      const { disk, whole, raw, parts } = split()
+      expect(parts.length).toBeGreaterThan(1)
+      same(disk.scan('--first', parts.map((p) => at(raw, p, 0, free(raw, p))).join(',')), whole)
+      raw.close()
+    })
+
+    it('zmiana, której Windows jeszcze nie zapisał na dysk: skan chwilę czeka, zanim nazwie ją uszkodzeniem', () => {
+      const { disk, whole, raw, record, parts } = split()
+      const late = `1-2@${at(raw, parts[0]!, 0, free(raw, parts[0]!))}`
+      expect(disk.scan('--first', late).header.skipped).toEqual([expect.objectContaining({ path: 'T:\\A', detail: expect.stringContaining(`Wpis nr ${record} `) })])
+      same(disk.scan('--first', late, '--settle', '50'), whole)
+      raw.close()
+    })
+  })
+
+  it('spis tablicy złapany w połowie zapisu przy drugim odczycie nie zastępuje dobrego', () => {
+    const disk = brokenTable()
+    const whole = disk.scan()
+    const raw = new Disk(disk.file)
+    const part = raw.list(raw.record(0)).filter((e) => e.type === ATTR.data && e.record !== 0).map((e) => e.record)[0]!
+    // The first read is the map, the second the table itself, the third the map again.
+    for (const reads of ['3-3', '3-99']) same(disk.scan('--first', `${reads}@${at(raw, part, 510, 'aa55')}`), whole)
+    raw.close()
+  })
+
   it('tablica dłuższa niż na początku skanu', () => {
     const { disk, whole, raw } = setup()
     const b = raw.record(0)
@@ -204,6 +285,17 @@ describe('dysk zmienia się w trakcie skanu', () => {
     same(disk.scan('--first', `${raw.place(0) + data.at + 0x30}:${short.toString('hex')}`), whole)
     raw.close()
   })
+})
+
+it('brak miejsca na wynik jest znany, zanim cokolwiek zostanie zapisane', () => {
+  const disk = image()
+  disk.mounted((root) => { for (let i = 0; i < 200; i++) writeFileSync(join(root, `plik ${i}`), 'x') })
+  disk.scan()
+  const result = join(disk.folder, 'wynik.rss')
+  const { size } = statSync(result)
+  expect(cli('scan', disk.file, result, '--room', String(size)).status).toBe(0)
+  expect(cli('scan', disk.file, result, '--room', String(size - 1))).toMatchObject({ status: 1, err: `IOException: Brakuje miejsca na wynik: ${size}\n` })
+  expect(statSync(result).size).toBe(0)
 })
 
 it('przerwanie w dowolnym momencie', () => {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 
 namespace RegulatedSpace.Ntfs
 {
@@ -38,6 +39,9 @@ namespace RegulatedSpace.Ntfs
         private readonly List<Trouble> gaps = new List<Trouble>();
         private int failedReads;
         private long bitmapUsed = -1;
+        /// <summary>Unreadable records and the files they are parts of.</summary>
+        private readonly Dictionary<int, uint> owners = new Dictionary<int, uint>();
+        private long listBytes;
 
         internal Scanner(IVolumeSource source, ScanFacts facts, Func<WindowsAfter> readAfter, Stream output, IScanProgress progress)
         {
@@ -54,6 +58,7 @@ namespace RegulatedSpace.Ntfs
         internal void Run()
         {
             ReadTable();
+            ReadLists(troubles);
             Reread();
             CountBitmap();
             WindowsAfter after = readAfter();
@@ -72,12 +77,11 @@ namespace RegulatedSpace.Ntfs
             summary.FreeAfter = after != null ? after.FreeAfter : bitmapFree;
             summary.UsedBefore = facts.UsedBefore >= 0 ? facts.UsedBefore : summary.UsedAfter;
             // Said by Windows, not worked out from the two readings: what changed between them has to stay unexplained.
-            if (after != null && after.Reserved >= 0) tree.AccountBytes[(int)Account.Reserved] = after.Reserved;
-            // Less free space in the map than Windows reports is a change between the two readings, not a reservation.
-            else if (bitmapUsed >= 0) tree.AccountBytes[(int)Account.Reserved] = Math.Max(0, bitmapFree - summary.FreeAfter);
-            summary.Skipped = Describe(tree);
+            bool reservedKnown = after == null || after.Reserved >= 0;
+            if (after != null && reservedKnown) tree.AccountBytes[(int)Account.Reserved] = after.Reserved;
+            summary.Skipped = Describe(tree, reservedKnown);
             summary.FinishedAtMs = (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
-            new ScanWriter(output, store, tree, delegate (long done, long total) { Step("write", done, total); }).Write(summary);
+            new ScanWriter(output, store, tree, delegate (long done, long total) { Step("write", done, total); }, progress.Writing).Write(summary);
         }
 
         private void Step(string phase, long done, long total)
@@ -108,7 +112,7 @@ namespace RegulatedSpace.Ntfs
                 store.Reach(records);
                 ReadRange(done, records);
                 done = records;
-                table.Load();
+                if (!table.Load()) table.Load();
             }
             if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
         }
@@ -194,6 +198,23 @@ namespace RegulatedSpace.Ntfs
         /// so one of them can be out of date; on a damaged disk the second reading changes nothing and the loop ends.</summary>
         private void Reread()
         {
+            RereadSuspects();
+            bool broken = false;
+            FindBrokenFiles(delegate { broken = true; });
+            if (!broken) return;
+            // Windows writes its changes of the table with a delay and not all at once: for a few seconds the records on a healthy disk
+            // can disagree.
+            for (int waited = 0; waited < facts.SettleMs; waited += 50)
+            {
+                Check();
+                Thread.Sleep(50);
+            }
+            if (facts.SettleMs > 0) RereadSuspects();
+            NameBrokenFiles();
+        }
+
+        private void RereadSuspects()
+        {
             int[] before = new int[0];
             for (int round = 0; round < MaxRounds; round++)
             {
@@ -202,6 +223,7 @@ namespace RegulatedSpace.Ntfs
                 before = records;
                 table.ForgetBitmap();
                 store.FarMarks.RemoveAll(delegate (FarMark mark) { return Array.BinarySearch(records, (int)mark.Record) >= 0; });
+                store.ListedParts.RemoveAll(delegate (ListedPart part) { return Array.BinarySearch(records, (int)part.Base) >= 0; });
                 foreach (int record in records) store.Reset(record);
                 List<Trouble> found = new List<Trouble>();
                 int i = 0;
@@ -214,6 +236,7 @@ namespace RegulatedSpace.Ntfs
                     TakeAgain(records, i, end, found);
                     i = end;
                 }
+                ReadLists(found);
                 troubles = found;
             }
         }
@@ -251,7 +274,81 @@ namespace RegulatedSpace.Ntfs
             return true;
         }
 
-        /// <summary>Damaged records, names whose folder is not there with that folder's record, parts of a file that is not there.</summary>
+        /// <summary>The lists of attributes that do not fit in their records.</summary>
+        private void ReadLists(List<Trouble> found)
+        {
+            List<FarList> lists = store.FarLists;
+            lists.Sort(delegate (FarList x, FarList y) { return x.Cluster.CompareTo(y.Cluster); });
+            foreach (FarList list in lists)
+            {
+                Check();
+                RunMap map = new RunMap(boot.ClusterBytes, boot.Clusters);
+                // An entry of a list is about as long as the shortest attribute, so all the lists together are not longer than the
+                // table; a crafted disk must not make the scan read for hours.
+                bool good = list.Length > 0 && list.Length <= MasterFileTable.MaxListBytes && listBytes + list.Length <= 4 * table.Records * boot.RecordBytes
+                    && map.Add(0, list.Runs, 0, list.Runs.Length) && map.MappedFrom(0, list.Length) >= list.Length;
+                if (good)
+                {
+                    listBytes += list.Length;
+                    try
+                    {
+                        map.Read(volume, 0, buffer, 0, (int)list.Length);
+                        store.AddListed(list.Record, buffer, 0, (int)list.Length);
+                    }
+                    catch (IOException)
+                    {
+                        CountFailure();
+                        good = false;
+                    }
+                }
+                if (!good) found.Add(Troubled((int)list.Record, Problem.List));
+            }
+            lists.Clear();
+        }
+
+        /// <summary>Compares what the lists of attributes name with the records that say whose parts they are: a part that is not there
+        /// and a part its file does not know about. Both on a disk that changes and on a damaged one, and both make the size wrong.</summary>
+        /// <param name="found">Gets the file and the part.</param>
+        private void FindBrokenFiles(Action<uint, uint> found)
+        {
+            for (int i = 0; i < store.ExtensionCount; i++)
+            {
+                ExtensionPart part = store.Extensions[i];
+                if (!part.Listed) continue;
+                part.Listed = false;
+                store.Extensions[i] = part;
+            }
+            foreach (ListedPart listed in store.ListedParts)
+            {
+                if (!store.Claim(listed)) found(listed.Base, listed.Record);
+            }
+            for (int i = 0; i < store.ExtensionCount; i++)
+            {
+                ExtensionPart part = store.Extensions[i];
+                if (!part.Dead && !part.Listed && Tree.IsBase(store, part.Base, part.BaseSequence)) found(part.Base, part.Record);
+            }
+        }
+
+        private void NameBrokenFiles()
+        {
+            Dictionary<int, bool> named = new Dictionary<int, bool>();
+            foreach (Trouble trouble in troubles) named[trouble.Record] = true;
+            FindBrokenFiles(delegate (uint file, uint part)
+            {
+                if (part < store.Records && store.StateOf((int)part) == RecordState.Unreadable)
+                {
+                    // Already on the list, but without a path: the record itself no longer says whose it is.
+                    owners[(int)part] = file;
+                    return;
+                }
+                if (named.ContainsKey((int)file)) return;
+                named[(int)file] = true;
+                troubles.Add(Troubled((int)file, Problem.Parts));
+            });
+        }
+
+        /// <summary>Damaged records, names whose folder is not there with that folder's record, parts of a file that is not there, files
+        /// whose parts do not agree with their list.</summary>
         private int[] Suspects()
         {
             List<int> found = new List<int>();
@@ -272,6 +369,19 @@ namespace RegulatedSpace.Ntfs
                 if (part.Dead || Tree.IsBase(store, part.Base, part.BaseSequence)) continue;
                 found.Add((int)part.Record);
                 if (part.Base < store.Records) found.Add((int)part.Base);
+            }
+            FindBrokenFiles(delegate (uint file, uint part)
+            {
+                found.Add((int)file);
+                if (part < store.Records) found.Add((int)part);
+            });
+            // A file is read again with all its parts, or an old part would stay beside a new one.
+            found.Sort();
+            int files = found.Count;
+            for (int i = 0; i < store.ExtensionCount && files > 0; i++)
+            {
+                ExtensionPart part = store.Extensions[i];
+                if (!part.Dead && part.Base < store.Records && found.BinarySearch(0, files, (int)part.Base, null) >= 0) found.Add((int)part.Record);
             }
             found.Sort();
             int count = 0;
@@ -358,11 +468,12 @@ namespace RegulatedSpace.Ntfs
 
         // ---- what was left out
 
-        private List<SkippedPlace> Describe(Tree tree)
+        private List<SkippedPlace> Describe(Tree tree, bool reservedKnown)
         {
             List<SkippedPlace> list = new List<SkippedPlace>();
             string root = facts.Path ?? "";
             if (bitmapUsed < 0) list.Add(Damaged(root + "$Bitmap", "Mapa zajętości dysku jest nieczytelna."));
+            if (!reservedKnown) list.Add(Damaged(root, "Windows nie podał, ile miejsca trzyma w rezerwie na tym dysku."));
             // One list and one limit, so that whatever does not fit is counted.
             List<Trouble> all = new List<Trouble>(gaps);
             all.AddRange(troubles);
@@ -370,9 +481,11 @@ namespace RegulatedSpace.Ntfs
             foreach (Trouble trouble in all)
             {
                 if (list.Count >= MaxSkipped) { left++; continue; }
+                uint file;
+                if (!owners.TryGetValue(trouble.Record, out file)) file = (uint)trouble.Record;
                 string path = trouble.Problem == Problem.NotMapped ? null
                     : trouble.Name != 0 ? tree.PathOfLooseName(trouble.Name - 1, MaxSkippedPath)
-                    : tree.PathOfRecord((uint)trouble.Record, MaxSkippedPath);
+                    : tree.PathOfRecord(file, MaxSkippedPath);
                 list.Add(Damaged(root + (path ?? "$MFT"), Explain(trouble)));
             }
             if (left > 0)
@@ -412,6 +525,8 @@ namespace RegulatedSpace.Ntfs
                 case Problem.Header: return entry + " jest uszkodzony: błędny nagłówek.";
                 case Problem.Attribute: return entry + " jest częściowo nieczytelny, rozmiar może być zaniżony.";
                 case Problem.Runs: return entry + " ma uszkodzoną listę fragmentów, rozmiar może być zaniżony.";
+                case Problem.List: return entry + ": nie udało się odczytać spisu części tego pliku, rozmiar może być błędny.";
+                case Problem.Parts: return entry + ": części tego pliku nie zgadzają się z ich spisem, rozmiar może być błędny.";
                 default: return entry + ": nie udało się odczytać znacznika dowiązania albo pliku z chmury.";
             }
         }

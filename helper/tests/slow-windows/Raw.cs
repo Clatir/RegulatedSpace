@@ -275,8 +275,8 @@ static class Raw
                 Remap(a[1], a[2], File.ReadAllText(a[3]), a[4]);
                 return 0;
             case "hold":
-                // Nobody can replace or remove the file meanwhile.
-                using (new FileStream(a[1], FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                // Nobody can replace or remove the file meanwhile; „alone”: nor read it.
+                using (new FileStream(a[1], FileMode.Open, FileAccess.Read, a.Length > 3 ? FileShare.None : FileShare.ReadWrite))
                 {
                     Console.WriteLine("trzyma");
                     Thread.Sleep(int.Parse(a[2]));

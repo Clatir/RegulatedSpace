@@ -38,6 +38,8 @@ namespace RegulatedSpace
         public string Key;
         public string Name;
         public string Before, After;
+        /// <summary>Not kept: what Parts.Compare has found there.</summary>
+        public string Found;
 
         public bool OfUser { get { return Kind == Value && Place != RawKey.Machine; } }
     }
@@ -87,7 +89,7 @@ namespace RegulatedSpace
         /// <summary>Finished changes kept for reading; those in force are never dropped.</summary>
         const int KeptFinished = 300;
         const string Paper = "changes", Unreadable = "{}";
-        const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100;
+        const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100, Tries = 20;
 
         static string Folder { get { return Places.Journal + "\\changes"; } }
         static string PathOf(string id) { return Folder + "\\" + id + ".json"; }
@@ -128,7 +130,7 @@ namespace RegulatedSpace
                 try { work(); return; }
                 catch (Exception e)
                 {
-                    if (i == 20 || !(e is IOException || e is UnauthorizedAccessException || e is Win32Exception)) throw;
+                    if (i == Tries || !(e is IOException || e is UnauthorizedAccessException || e is Win32Exception)) throw;
                 }
                 Thread.Sleep(100);
             }
@@ -238,67 +240,88 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// rs-setup: the entries of a journal it had to set aside. Only the signed ones are taken; each of the others leaves an
-        /// unreadable one behind, so that changes.list says it. Whoever could write there may still be at it: nothing is opened
-        /// by its path, no link is followed and nobody is waited for.
+        /// rs-setup: the entries of a journal it had to set aside (SetupNotes). The signed ones are copied; one with a bad
+        /// signature leaves an unreadable entry behind, so that changes.list says it. false = something could not be read or
+        /// written just now, so the next setup has to try again. Whoever could write there may still be at it: nothing is opened
+        /// by its path, no link is followed and nobody is waited for longer than two seconds in all.
         /// </summary>
-        public static void TakeOver(string journal)
+        public static bool TakeOver(string journal)
+        {
+            try
+            {
+                for (int i = 0; ; i++)
+                {
+                    int left = TakeWhatCan(journal);
+                    if (left == 0) return true;
+                    if (i == Tries) { Log.Error("dziennik zmian, " + journal + ": nieodczytane wpisy: " + left); return false; }
+                    Thread.Sleep(100);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("dziennik zmian, " + journal + ": " + e.Message);
+                return false;
+            }
+        }
+
+        /// <summary>The answer: how many could not be read.</summary>
+        static int TakeWhatCan(string journal)
         {
             const uint options = NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_COMPLETE_IF_OPLOCKED;
-            int unsigned = 0;
+            int left = 0, unsigned = 0;
             using (SafeFileHandle top = Native.CreateFile(Places.ProgramData, Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
             {
                 if (top.IsInvalid) throw new Win32Exception();
                 SafeFileHandle folder;
-                int status = NtFile.Open(top, journal.Substring(Places.ProgramData.Length + 1) + "\\changes", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out folder);
+                int status = NtFile.Open(top, journal + "\\changes", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out folder);
                 // A link in its place: whatever it leads to was never the journal.
-                if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND || status == NtFile.STATUS_REPARSE_POINT_ENCOUNTERED) return;
-                if (status < 0)
-                {
-                    Log.Error("dziennik zmian, " + NtFile.Error(status, journal).Message);
-                    Write(Guid.NewGuid().ToString("N"), Unreadable);
-                    return;
-                }
+                if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND || status == NtFile.STATUS_REPARSE_POINT_ENCOUNTERED || status == NtFile.STATUS_NOT_A_DIRECTORY) return 0;
+                if (status < 0) return 1;
                 using (folder)
                     foreach (string name in NtFile.Names(folder))
                     {
-                        string id = Path.GetFileNameWithoutExtension(name);
-                        if (name != id + ".json" || !Tickets.ValidId(id)) continue;
+                        string id = Path.GetFileNameWithoutExtension(name), text = null;
+                        // One that is there already may have changed since it was taken.
+                        if (name != id + ".json" || !Tickets.ValidId(id) || File.Exists(PathOf(id))) continue;
+                        SafeFileHandle h;
+                        status = NtFile.Open(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out h);
+                        if (status == NtFile.STATUS_REPARSE_POINT_ENCOUNTERED) continue;
+                        if (status < 0) { left++; continue; }
                         try
                         {
-                            SafeFileHandle h;
-                            status = NtFile.Open(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out h);
-                            if (status < 0) throw NtFile.Error(status, name);
                             using (FileStream f = new FileStream(h, FileAccess.Read, 4096, false))
                             using (StreamReader r = new StreamReader(f, new UTF8Encoding(false, true)))
                             {
                                 if (f.Length > MaxBytes) throw new FormatException("za duży plik");
-                                string text = r.ReadToEnd();
-                                Signature.Open(Paper, text);
-                                Write(id, text.TrimEnd('\n'));
+                                text = r.ReadToEnd().TrimEnd('\n');
                             }
+                            Signature.Open(Paper, text);
                         }
+                        catch (IOException) { left++; continue; }
+                        // Not text, or not signed by this helper.
                         catch (Exception e)
                         {
                             Log.Error("dziennik zmian, " + name + ": " + e.Message);
-                            if (++unsigned <= MostUnsigned) Write(id, Unreadable);
+                            if (++unsigned > MostUnsigned) continue;
+                            text = Unreadable;
                         }
+                        Write(id, text);
                     }
             }
+            return left;
         }
 
         /// <summary>
-        /// Before the helper goes: how many changes are in force, as changes.list last had them. The system is not asked again: a
-        /// user's registry is open only to that user. An interrupted change may have got through, so it counts.
-        /// `keep`: the journal has something nobody can get back once it is gone; an unreadable entry may be a change in force.
+        /// Before the helper goes: how many changes are in force, as changes.list last had them; −1 = there are entries nobody can
+        /// read, and each may be one. The system is not asked again: a user's registry is open only to that user. An interrupted
+        /// change may have got through, so it counts.
         /// </summary>
-        public static int InForce(out bool keep)
+        public static int InForce()
         {
             int unreadable, n = 0;
             foreach (ChangeRecord r in All(out unreadable))
                 if ((r.State == ChangeState.Active && r.Seen == null) || r.State == ChangeState.Pending || r.State == ChangeState.Undoing) n++;
-            keep = n > 0 || unreadable > 0;
-            return n;
+            return unreadable > 0 ? -1 : n;
         }
 
         /// <summary>At the start of the service: consents nobody gave in time and the oldest finished changes.</summary>

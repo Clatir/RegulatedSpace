@@ -65,8 +65,8 @@ namespace RegulatedSpace
         static Refusal None() { return new Refusal(Codes.Missing, "Nie ma już takiego wpisu w autostarcie."); }
         static Refusal Bad() { return new Refusal(Codes.Argument, "Nieprawidłowy identyfikator wpisu autostartu."); }
 
-        /// <summary>`asClient` runs its work with the client's rights; everything of the user's is read only inside it.</summary>
-        public static StartupEntry Find(string id, Action<Action<ClientAccount>> asClient)
+        /// <summary>What the id says, with nothing read yet; Place = null: an app of the Store.</summary>
+        static StartupEntry Named(string id)
         {
             int cut = id == null ? -1 : id.IndexOf(':');
             if (cut < 0 || cut == id.Length - 1 || id.Length > 17000) throw Bad();
@@ -76,15 +76,58 @@ namespace RegulatedSpace
             StartupEntry e = new StartupEntry();
             e.Key = name;
             foreach (StartupPlaceOf p in StartupPlaceOf.All) if (p.Source == source) e.Place = p;
-            if (source == "store") asClient(delegate(ClientAccount who) { Store(e, who); });
-            else if (e.Place == null) throw Bad();
-            else
-            {
-                e.Machine = e.Place.Root == RawKey.Machine;
-                if (e.Place.Key != null) Run(e, asClient);
-                else Shortcut(e, asClient);
-            }
+            if (e.Place == null && source != "store") throw Bad();
+            e.Machine = e.Place != null && e.Place.Root == RawKey.Machine;
             return e;
+        }
+
+        /// <summary>`asClient` runs its work with the client's rights; everything of the user's is read only inside it.</summary>
+        public static StartupEntry Find(string id, Action<Action<ClientAccount>> asClient)
+        {
+            StartupEntry e = Named(id);
+            if (e.Place == null) asClient(delegate(ClientAccount who) { Store(e, who); });
+            else if (e.Place.Key != null) Run(e, asClient);
+            else Shortcut(e, asClient);
+            return e;
+        }
+
+        /// <summary>StartupEntry.Written as it is now, without a look at the program: its file may be on a network or held by somebody.</summary>
+        public static string Written(string id, Action<Action<ClientAccount>> asClient)
+        {
+            StartupEntry e = Named(id);
+            string text = null;
+            Action<ClientAccount> read = delegate(ClientAccount who) { text = e.Place.Key != null ? Command(e, who) : TextOf(ShellLink.Read(Content(FolderOf(who) + "\\" + e.Key))); };
+            if (e.Machine) read(null);
+            else asClient(read);
+            return text;
+        }
+
+        /// <summary>The value of the registry; `who`: null = of the computer.</summary>
+        static string Command(StartupEntry e, ClientAccount who)
+        {
+            bool expand;
+            string raw = RawKey.AsText(RawKey.Get(e.Place.Root, who == null ? null : who.Sid, e.Place.Key, e.Key), out expand);
+            if (!Runs(raw)) throw None();
+            return raw;
+        }
+
+        static string TextOf(ShellLink link) { return link == null ? null : link.Target + "\n" + link.Arguments + "\n" + link.Folder; }
+
+        /// <summary>The Startup folder; `who`: null = the common one.</summary>
+        static string FolderOf(ClientAccount who)
+        {
+            bool expand;
+            string raw = RawKey.AsText(RawKey.Get(who == null ? RawKey.Machine : RawKey.User, who == null ? null : who.Sid, StartupPlaceOf.Folders, who == null ? "Common Startup" : "Startup"), out expand);
+            const string usual = "\\Microsoft\\Windows\\Start Menu\\Programs\\Startup";
+            return (who == null ? ClientAccount.OfComputer(raw ?? "%ProgramData%" + usual) : who.Expand(raw ?? "%USERPROFILE%\\AppData\\Roaming" + usual)).TrimEnd('\\');
+        }
+
+        /// <summary>As Task Manager writes it: an odd first byte is „off”. null = no value, which is „on”.</summary>
+        public static bool IsOff(string raw)
+        {
+            int type;
+            byte[] now = raw == null ? new byte[0] : RawKey.Split(raw, out type);
+            return now.Length > 0 && (now[0] & 1) != 0;
         }
 
         /// <summary>The switch of the entry as it is now (Before), and as it is when off (After). Refuses for one that is off already.</summary>
@@ -108,9 +151,7 @@ namespace RegulatedSpace
             off[0] = 3;
             BitConverter.GetBytes(DateTime.UtcNow.ToFileTimeUtc()).CopyTo(off, 4);
             p.After = RawKey.Join(RawKey.Binary, off);
-            int type;
-            byte[] now = p.Before == null ? new byte[0] : RawKey.Split(p.Before, out type);
-            if (now.Length > 0 && (now[0] & 1) != 0) throw new Refusal(Codes.Refused, "Ten program jest już wyłączony z autostartu. Włączysz go w Menedżerze zadań, w części „Aplikacje startowe”.");
+            if (IsOff(p.Before)) throw new Refusal(Codes.Refused, "Ten program jest już wyłączony z autostartu. Włączysz go w Menedżerze zadań, w części „Aplikacje startowe”.");
         }
 
         /// <summary>Windows does not run an empty value.</summary>
@@ -142,19 +183,16 @@ namespace RegulatedSpace
         /// </summary>
         static void Run(StartupEntry e, Action<Action<ClientAccount>> asClient)
         {
-            bool expand;
             string raw = null, common = null;
             if (e.Machine)
             {
-                raw = RawKey.AsText(RawKey.Get(e.Place.Root, null, e.Place.Key, e.Key), out expand);
-                if (!Runs(raw)) throw None();
+                raw = Command(e, null);
                 common = ClientAccount.OfComputer(raw);
                 Take(e, common);
             }
             asClient(delegate(ClientAccount who)
             {
-                if (!e.Machine) raw = RawKey.AsText(RawKey.Get(e.Place.Root, who.Sid, e.Place.Key, e.Key), out expand);
-                if (!Runs(raw)) throw None();
+                if (!e.Machine) raw = Command(e, who);
                 string own = who.Expand(raw), program, arguments;
                 if (!e.Machine) Take(e, own);
                 else if (own != common)
@@ -183,13 +221,11 @@ namespace RegulatedSpace
         static void Shortcut(StartupEntry e, Action<Action<ClientAccount>> asClient)
         {
             if (!PlainName(e.Key) || string.Equals(e.Key, "desktop.ini", StringComparison.OrdinalIgnoreCase)) throw Bad();
-            bool expand;
             ShellLink link = null;
-            if (e.Machine)
-                link = Follow(e, ClientAccount.OfComputer(RawKey.AsText(RawKey.Get(RawKey.Machine, null, StartupPlaceOf.Folders, "Common Startup"), out expand) ?? "%ProgramData%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"), ClientAccount.OfComputer);
+            if (e.Machine) link = Follow(e, FolderOf(null), ClientAccount.OfComputer);
             asClient(delegate(ClientAccount who)
             {
-                if (!e.Machine) Follow(e, who.Expand(RawKey.AsText(RawKey.Get(RawKey.User, who.Sid, StartupPlaceOf.Folders, "Startup"), out expand) ?? "%USERPROFILE%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"), who.Expand);
+                if (!e.Machine) Follow(e, FolderOf(who), who.Expand);
                 else if (link != null && Differs(link, who))
                 {
                     string own = who.Expand(link.Target);
@@ -213,12 +249,13 @@ namespace RegulatedSpace
         /// <summary>The file in the Startup folder and what it leads to; the answer: the shortcut, null = another file.</summary>
         static ShellLink Follow(StartupEntry e, string folder, Func<string, string> expand)
         {
-            string file = folder.TrimEnd('\\') + "\\" + e.Key, target = file, why = null;
+            string file = folder + "\\" + e.Key, target = file, why = null;
             byte[] content = Content(file);
             ShellLink link = null;
             if (e.Key.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
             {
                 link = ShellLink.Read(content);
+                e.Written = TextOf(link);
                 if (link != null && link.Target != null) target = expand(link.Target);
                 else why = "Ten skrót nie prowadzi do pliku programu, więc nie da się go opóźnić. Możesz go wyłączyć.";
                 if (link != null)
@@ -227,7 +264,6 @@ namespace RegulatedSpace
                     string start = expand(link.Folder);
                     // A task with a folder that is not there does not start at all; a network is not asked.
                     if (start != null && OnDisk(start) && Directory.Exists(start)) e.Folder = start;
-                    e.Written = link.Target + "\n" + link.Arguments + "\n" + link.Folder;
                     if (link.Installer) why = "Ten skrót otwiera program przez Instalatora Windows, więc nie da się go opóźnić. Możesz go wyłączyć.";
                     if (link.Elevated) why = "Ten skrót uruchamia program jako administrator, a opóźniony start tego nie potrafi. Możesz go wyłączyć.";
                 }

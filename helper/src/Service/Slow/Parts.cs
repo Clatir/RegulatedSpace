@@ -33,6 +33,7 @@ namespace RegulatedSpace
                 trouble = e;
                 return Holds.Unknown;
             }
+            p.Found = now;
             return now == p.After ? Holds.After : now == p.Before ? Holds.Before : Holds.Other;
         }
 

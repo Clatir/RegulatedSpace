@@ -97,8 +97,9 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r)
                     {
                         int code = Programs.Setup(false, Window(m)), kept = ExitCode.KeptChanges(code);
-                        r.Set("activeChanges", Math.Max(kept, 0));
-                        Finish(r, kept < 0 ? code : ExitCode.Ok);
+                        bool unknown = code == ExitCode.KeptUnknown;
+                        r.Set("activeChanges", unknown ? null : (object)Math.Max(kept, 0)).Set("left", new List<object>(Directory.GetDirectories(Places.ProgramData, Names.Folder + ".obcy-*")));
+                        Finish(r, kept < 0 && !unknown ? code : ExitCode.Ok);
                     });
                     break;
                 case "admin.run":

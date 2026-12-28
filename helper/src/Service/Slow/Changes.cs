@@ -2,8 +2,8 @@
 // system, and back again exactly as it was. What a change of the user's own registry needs is done as the user.
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -82,11 +82,19 @@ namespace RegulatedSpace
                 r.Delay = 0;
                 return ChangeState.Active;
             }
-            // Switched on again elsewhere, but our own task goes on starting the program: that much is still to be undone.
-            if (h.Length == 2 && h[1] == Holds.After && r.Parts[1].Kind == ChangePart.Task)
+            if (h.Length != 2 || r.Parts[1].Kind != ChangePart.Task) return ChangeState.Elsewhere;
+            // Half of a delay is no longer as this program left it, but the other half still is: that much is still to be undone.
+            if (h[1] == Holds.After)
             {
                 r.OnlyTask = true;
-                r.Trouble = "Ten program włączono z powrotem poza RegulatedSpace, więc uruchamia się razem z Windowsem, a opóźniony start uruchamia go jeszcze raz. „Cofnij” usuwa opóźniony start i nie rusza niczego więcej.";
+                r.Trouble = StartupEntries.IsOff(r.Parts[0].Found)
+                    ? "Ten program wyłączono poza RegulatedSpace, ale opóźniony start nadal go uruchamia. „Cofnij” usuwa opóźniony start i program nie będzie się uruchamiał."
+                    : "Ten program włączono z powrotem poza RegulatedSpace, więc uruchamia się razem z Windowsem, a opóźniony start uruchamia go jeszcze raz. „Cofnij” usuwa opóźniony start i nie rusza niczego więcej.";
+                return ChangeState.Active;
+            }
+            if (h[0] == Holds.After && h[1] == Holds.Before)
+            {
+                r.Trouble = "Zadanie opóźnionego startu usunięto poza RegulatedSpace, więc ten program nie uruchamia się wcale. „Cofnij” przywraca autostart.";
                 return ChangeState.Active;
             }
             return ChangeState.Elsewhere;
@@ -176,30 +184,27 @@ namespace RegulatedSpace
             List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
             using (Alone()) seen = Seen(c, SidOf(c), out unreadable);
-            // The rest reads files other programs may hold, so nobody waits for it.
             foreach (KeyValuePair<ChangeRecord, string> x in seen)
             {
                 if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
                 entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
             }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
+            foreach (string j in SetupNotes.Journals()) gaps.Add(ServiceText.NotTaken(Places.ProgramData + "\\" + j.Split('\\')[0]));
             r.Set("entries", entries).Set("gaps", gaps);
         }
 
         /// <summary>
         /// The delayed start opens what the entry opened on the day of the change. An update of the program may have moved its file
-        /// or changed the entry since: then it is said, and „Cofnij” still works. null = all is as it was.
+        /// or changed the entry since: then it is said, and „Cofnij” still works. null = all is as it was, as far as this computer
+        /// can say: a program on a network is not looked for, because the client's other commands would wait for the answer.
         /// </summary>
         static string Outdated(Client c, ChangeRecord r)
         {
             try
             {
-                bool there = false;
-                Action look = delegate() { there = File.Exists(r.Program); };
-                if (r.OfUser) c.As(delegate(ClientAccount who) { look(); });
-                else look();
-                if (!there) return "Nie ma już pliku „" + r.Program + "”, który otwiera opóźniony start, więc ten program nie uruchamia się wcale. Cofnij zmianę i opóźnij go jeszcze raz, jeśli nadal jest na liście autostartu.";
-                if (StartupEntries.Find(r.Target, c.As).Written == r.Written) return null;
+                if (Gone(c, r)) return "Nie ma już pliku „" + r.Program + "”, który otwiera opóźniony start, więc ten program nie uruchamia się wcale. Cofnij zmianę i opóźnij go jeszcze raz, jeśli nadal jest na liście autostartu.";
+                if (StartupEntries.Written(r.Target, c.As) == r.Written) return null;
                 return "Wpis tego programu w autostarcie ma teraz inne polecenie, a opóźniony start uruchamia poprzednie. Cofnij zmianę i opóźnij go jeszcze raz.";
             }
             catch (Exception e)
@@ -209,6 +214,24 @@ namespace RegulatedSpace
                 Log.Warn("zmiana " + r.Id + ", wpis: " + e.Message);
                 return "Nie udało się sprawdzić, czy opóźniony start uruchamia nadal to samo, co wpis w autostarcie.";
             }
+        }
+
+        /// <summary>Only the name is looked up, on a disk of this computer and through no link: nobody can hold that back.</summary>
+        static bool Gone(Client c, ChangeRecord r)
+        {
+            if (r.Program == null || r.Program.Length < 4 || r.Program[1] != ':') return false;
+            string device = Volumes.Device(r.Program.Substring(0, 1));
+            if (!Volumes.RealDisk(device)) return false;
+            int status = 0;
+            Action look = delegate()
+            {
+                SafeFileHandle h;
+                status = NtFile.Open(null, device + r.Program.Substring(2), Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_OPEN_NO_RECALL | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, null, out h);
+                if (status >= 0) h.Dispose();
+            };
+            if (r.OfUser) c.As(delegate(ClientAccount who) { look(); });
+            else look();
+            return status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND;
         }
 
         public List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid)
@@ -356,7 +379,9 @@ namespace RegulatedSpace
                     for (int i = r.Parts.Count - 1; i >= 0; i--)
                     {
                         ChangePart p = r.Parts[i];
-                        With(c, r, p, delegate() { Parts.Undo(p, r.Account); });
+                        Exception trouble;
+                        // A task somebody has removed is where „Cofnij” would take it.
+                        With(c, r, p, delegate() { if (Parts.Compare(p, r.Account, out trouble) != Holds.Before) Parts.Undo(p, r.Account); });
                         Breaks.Here("undo-part" + (i + 1));
                     }
                 }
@@ -369,6 +394,7 @@ namespace RegulatedSpace
                     throw new Refusal(Codes.Failed, "Windows nie przyjął cofnięcia: " + e.Message);
                 }
                 r.State = ChangeState.Undone;
+                r.Trouble = null;
                 ChangeJournal.Save(r);
                 Log.Info("cofnięcie " + r.Id + ": " + r.Target);
                 return r;

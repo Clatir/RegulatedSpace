@@ -2,6 +2,7 @@
  * A change of a service and its „Cofnij” when something goes wrong in between, on real Windows (docs/kontrakty.md 5, D48):
  * refused, broken off, or both at once. What changes.list says has to be true every time. Only services this file makes.
  */
+import { spawn, type ChildProcess } from 'node:child_process'
 import { createHmac } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
@@ -416,6 +417,34 @@ test('zatrzymanie usługi, która wymaga zgody: wpis jest dopiero po zgodzie, a 
   expect(await consent(back)).toMatchObject({ ok: true })
   expect(now(GUARD)).toEqual(ON)
   says(await told(t.changeId), 'undone', null)
+})
+
+test('dwie zmiany naraz, z usługi i za zgodą: druga czeka na swoją kolej, a gdy się nie doczeka, mówi to i niczego nie rusza', async () => {
+  // Another program is in the middle of a change: it has the file both of them take first.
+  const holding = async (ms: number): Promise<ChildProcess> => {
+    const p = spawn(RAW, ['hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'alone'], { stdio: ['ignore', 'pipe', 'inherit'] })
+    await new Promise((go) => p.stdout!.once('data', go))
+    return p
+  }
+  const id = await make(PLAIN), guarded = await make(GUARD)
+  await begin(PLAIN)
+  await begin(GUARD)
+  await holding(3000)
+  const from = Date.now(), c = await done('service.set', { target: id, ...OFF })
+  expect(Date.now() - from).toBeGreaterThan(1000)
+  says(await done('change.undo', { changeId: c.id }), 'undone', null)
+
+  const t = await ticket('service.set', { target: guarded, ...OFF, ack: true }, CONSENT_OFF)
+  const holder = await holding(60_000)
+  try {
+    await refused('service.set', { target: id, ...OFF }, 'zajete', 'Trwa inna zmiana')
+    expect(await consent(t)).toMatchObject({ ok: false, code: 'zajete', error: expect.stringContaining('Nic nie zostało zmienione') as unknown })
+  } finally {
+    holder.kill()
+    await new Promise((go) => holder.once('exit', go))
+  }
+  expect([now(PLAIN), now(GUARD)]).toEqual([ON, ON])
+  says(await newest(), 'undone', null)
 })
 
 test('usunięcie pomocnika: zatrzymana usługa nie jest zmianą, która zostaje', async () => {

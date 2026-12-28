@@ -208,7 +208,7 @@ Typy: `src/shared/quarantine.ts`.
 - **Prawa klienta**: `q.put {items}` przenosi tylko to, co klient sam mógłby zabrać: `DELETE` na rzeczy albo `FILE_DELETE_CHILD` na
   folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
 - **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
-  `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
+  `tickets\<id>.allowed`: treść biletu podpisana kluczem pomocnika (rodzaj „zgoda”, T523). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
 - **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
   otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
   folderu; brakujący folder powstaje jako folder tego konta, z prawami dziedziczonymi). Inaczej kod `uprawnienia` i droga: `q.allowBack` →

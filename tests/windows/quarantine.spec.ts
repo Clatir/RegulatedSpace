@@ -4,7 +4,7 @@
  * Windows CI only.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -252,6 +252,14 @@ const needsConsent = (id: string): RestoreResult => ({ id, code: 'uprawnienia', 
 /** The consent of Windows itself, as the window has it asked for. */
 const consent = (t: { ticketId: string; summary: string }): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
 const consentOf = (t: { ticketId: string }): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
+/** The same consent as if it had been given 11 minutes ago, signed as rs-admin signs it. */
+function aged(t: { ticketId: string }): void {
+  const given = JSON.parse(readFileSync(consentOf(t), 'utf8')) as { ticket: string }
+  const body = JSON.stringify({ ticket: given.ticket.replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`) }).slice(0, -1)
+  const key = Buffer.from(ps(`[BitConverter]::ToString((Get-ItemProperty 'HKLM:\\SOFTWARE\\RegulatedSpace Test\\Signature').Key).Replace('-', '')`).trim(), 'hex')
+  expect(key).toHaveLength(32)
+  writeFileSync(consentOf(t), `${body},"signature":"${createHmac('sha256', key).update(`zgoda\n${body}`).digest('hex')}"}\n`)
+}
 
 const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
 /** Things of an administrator, taken by the ordinary account with as many consents of Windows as it needs. */
@@ -1215,7 +1223,7 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
 
   const late = allow()
   expect(consent(late)).toBe(0)
-  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  aged(late)
   expect(put(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
 
   // A forged consent: the text is right, but not who wrote it or who could have changed it.
@@ -1226,6 +1234,11 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
     expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
     expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
   }
+  // The ticket of the service itself under the name of a consent: its owner and rights are all right, but nobody has agreed.
+  const unasked = allow()
+  renameSync(`${TEST.data}\\tickets\\${unasked.ticketId}.json`, consentOf(unasked))
+  expect(put(unasked.ticketId)).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(readdirSync(vendor).length).toBeGreaterThan(0)
   const other = allow()
   expect(consent(other)).toBe(0)
   const name = 'e'.repeat(32)
@@ -1254,6 +1267,30 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
   await back(gone!.id!)
   expect(readdirSync(vendor)).toHaveLength(2)
   expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+})
+
+test('foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a po zmianie praw usługa niczego nie robi', async () => {
+  const dir = fresh('Podmiana folderu')
+  const [moved] = await put(file(`${dir}\\a.txt`))
+  const id = moved!.id!
+  for (const f of ['scans', 'tickets', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
+    expect(() => renameSync(f, `${f}-obok`), f).toThrow(/EPERM|EBUSY|EACCES/)
+    expect(existsSync(f), f).toBe(true)
+  }
+  const refused = { ok: false, code: 'blad', error: expect.stringContaining('zmienione uprawnienia') as unknown }
+  for (const f of ['seals', 'tickets', 'journal'].map((n) => `${TEST.data}\\${n}`)) {
+    // „Kontynuuj” in the Explorer while the program is open.
+    ps(`icacls '${f}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+    try {
+      expect(await pipe.ask('q.restore', { ids: [id] }, LONG), f).toMatchObject(refused)
+      expect(await pipe.ask('q.list', { offset: 0 }, LONG), f).toMatchObject(refused)
+    } finally {
+      ps(`icacls '${f}' /remove '*${owner.sid}' /T | Out-Null`)
+    }
+    expect(existsSync(`${dir}\\a.txt`)).toBe(false)
+  }
+  await back(id)
+  expect(readdirSync(dir)).toEqual(['a.txt'])
 })
 
 test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz', async () => {
@@ -1300,7 +1337,7 @@ test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo 
   expect(await pipe.ask('q.restore', { ticketId: second.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
   expect(existsSync(consentOf(second))).toBe(false)
   const late = consented()
-  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  aged(late)
   expect(answer(late)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
   // A consent to put back takes nothing, and the other way round.
   const turned = consented()

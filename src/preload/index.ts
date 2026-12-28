@@ -42,6 +42,7 @@ const api: RsApi = {
   },
   scan: {
     volumes: call(CH.scanVolumes),
+    silent: call(CH.scanSilent),
     start: call(CH.scanStart),
     cancel: call(CH.scanCancel),
     progress: call(CH.scanProgress),

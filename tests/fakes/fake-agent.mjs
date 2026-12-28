@@ -142,7 +142,7 @@ input.on('line', (line) => {
       process.exit(0)
       return
     case 'volumes':
-      return ok(id, { volumes })
+      return ok(id, { volumes, silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
     case 'helper.status':
       return ok(id, helperStatus())
     case 'helper.install':

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { lstat, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Outcome, RsApi, ScanProgress, ScanSummary, Settings, VolumeInfo } from '@shared/api'
+import type { Outcome, RsApi, ScanProgress, ScanSummary, Settings, SilentVolume, VolumeInfo } from '@shared/api'
 import type { HelperEvent, HelperReply, ScanEvent } from '@shared/protocol'
 import type { RemoteEngine } from './engine'
 
@@ -34,6 +34,7 @@ const text = (e: unknown): string => (e instanceof Error ? e.message : String(e)
 
 export function registerScan(d: ScanDeps): ScanHandlers {
   let current: { progress: ScanProgress; cancel: () => void } | null = null
+  let silent: SilentVolume[] = []
 
   const show = (p: ScanProgress | null): void => {
     if (current && p) current.progress = p
@@ -42,6 +43,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
 
   const volumes = async (): Promise<Outcome<VolumeInfo[]>> => {
     const r = await d.helper.agent('volumes')
+    if (r.ok) silent = Array.isArray(r.silent) ? (r.silent as SilentVolume[]) : []
     return r.ok && Array.isArray(r.volumes) ? { ok: true, value: r.volumes as VolumeInfo[] } : said(r, 'Nie udało się odczytać listy dysków.')
   }
 
@@ -70,16 +72,16 @@ export function registerScan(d: ScanDeps): ScanHandlers {
       else take(e as ScanEvent)
     })
     const offGone = d.helper.onGone(() => finish(fail('Program pomocniczy przestał działać w trakcie skanu.')))
-    const silent = d.silentMs ?? 60_000
+    const quiet = d.silentMs ?? 60_000
     const watch = setInterval(() => {
-      if (scanId === null || Date.now() - lastSign < silent) return
+      if (scanId === null || Date.now() - lastSign < quiet) return
       lastSign = Date.now()
       if (!mft) return
       d.helper.service('hello').then(
         (r) => !r.ok && finish(said(r, 'Pomocnik przestał działać w trakcie skanu.')),
         () => finish(fail('Pomocnik przestał działać w trakcie skanu.'))
       )
-    }, Math.min(silent, 5000))
+    }, Math.min(quiet, 5000))
     current!.cancel = () => {
       cancelled = true
       if (scanId) void send(mft ? 'scan.cancel' : 'walk.cancel', { scanId }).catch(() => undefined)
@@ -132,6 +134,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
 
   return {
     volumes,
+    silent: async () => silent,
     start,
     cancel: async () => current?.cancel(),
     progress: async () => current?.progress ?? null,

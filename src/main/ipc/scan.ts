@@ -24,6 +24,7 @@ const ScanNode = z.tuple([ScanId, Node])
 export function registerScan(d: ScanDeps): void {
   const s = d.scan
   d.handle(CH.scanVolumes, z.tuple([]), () => s.volumes())
+  d.handle(CH.scanSilent, z.tuple([]), () => s.silent())
   d.handle(CH.scanStart, z.tuple([z.string().min(1).max(32767)]), (path) => s.start(path))
   d.handle(CH.scanCancel, z.tuple([]), () => s.cancel())
   d.handle(CH.scanProgress, z.tuple([]), () => s.progress())

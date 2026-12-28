@@ -26,7 +26,7 @@ namespace RegulatedSpace.NtfsCli
                     }
                     else
                     {
-                        MadeUpSource source = new MadeUpSource((int)Program.Number(options, "--records", 1300000));
+                        MadeUpSource source = new MadeUpSource((int)Program.Number(options, "--records", 1300000), Program.Number(options, "--chain", 0) != 0);
                         NtfsScan.Run(source, Program.Facts(-1), delegate { return null; }, output, watch);
                         making = source.Making.ElapsedMilliseconds;
                     }
@@ -53,7 +53,8 @@ namespace RegulatedSpace.NtfsCli
     }
 
     /// <summary>A disk like a used Windows: a folder for every eight files, names of about 25 characters, a second name in WinSxS for
-    /// every tenth file, a record in ten free, a record in a hundred an extension of the one before it.</summary>
+    /// every tenth file, a record in ten free, a record in a hundred an extension of the one before it. As a chain: every folder
+    /// inside the previous one, and two names of the same length for each of those files, the worst case for paths.</summary>
     internal sealed class MadeUpSource : IVolumeSource
     {
         private const int Cluster = 4096;
@@ -63,15 +64,17 @@ namespace RegulatedSpace.NtfsCli
 
         internal readonly Stopwatch Making = new Stopwatch();
         private readonly int records;
+        private readonly bool chain;
         private readonly long tableClusters;
         private readonly long clusters;
         private readonly long bitmapAt;
         private readonly long bitmapClusters;
         private readonly byte[] one = new byte[Record];
 
-        internal MadeUpSource(int records)
+        internal MadeUpSource(int records, bool chain)
         {
             this.records = records;
+            this.chain = chain;
             tableClusters = ((long)records * Record + Cluster - 1) / Cluster;
             clusters = tableClusters * 40 + 100000;
             bitmapAt = TableAt + tableClusters;
@@ -129,9 +132,9 @@ namespace RegulatedSpace.NtfsCli
             return record >= FirstFile && record % 8 == 0;
         }
 
-        private static int ParentOf(int record)
+        private int ParentOf(int record)
         {
-            int folder = record % 8 == 0 ? record / 64 * 8 : record / 8 * 8;
+            int folder = record % 8 != 0 ? record / 8 * 8 : chain ? record - 8 : record / 64 * 8;
             return folder < FirstFile ? 5 : folder;
         }
 
@@ -171,7 +174,8 @@ namespace RegulatedSpace.NtfsCli
                 else if (record >= FirstFile)
                 {
                     at = Name(b, at, ParentOf(record), folder ? "Folder numer " + record : "plik z nazwą " + record * 7919L % 1000003 + ".dll");
-                    if (!folder && record % 10 == 3) at = Name(b, at, ParentOf(record / 2), "druga nazwa pliku " + record);
+                    if (!folder && chain) at = Name(b, at, ParentOf(record), "plik z nazwa " + record * 7919L % 1000003 + ".dll");
+                    else if (!folder && record % 10 == 3) at = Name(b, at, ParentOf(record / 2), "druga nazwa pliku " + record);
                     if (folder) at = Runs(b, at, 0xA0, "$I30", 5000 + record, 1, 0);
                     else if (record % 3 != 0) at = Runs(b, at, 0x80, null, 1000 + record, 1 + record % 4, 0);
                 }

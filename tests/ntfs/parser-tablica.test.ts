@@ -131,6 +131,7 @@ describe('błędy odczytu', () => {
     expect(scan.header.bitmapUsed).toBeNull()
     expect(scan.account('reserved')).toBe(0)
     expect(scan.header.skipped).toEqual([{ path: 'T:\\$Bitmap', reason: 'damaged', detail: 'Mapa zajętości dysku jest nieczytelna.' }])
+    expect(disk.scan('--fail', `${at}-${at + 512}`, '--used', '5000000', '--free', '1000', '--reserved', '4096').account('reserved')).toBe(4096)
   })
 
   it('dysk, który przestał odpowiadać, kończy skan opisanym błędem', () => {

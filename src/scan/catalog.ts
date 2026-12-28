@@ -216,3 +216,25 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
   out.left = left.sort((a, b) => (a.path < b.path ? -1 : 1)).slice(0, LEFT)
   return out
 }
+
+/**
+ * Which category empties the most of each of these folders; null = none that would take at least half of it. What is taken
+ * one by one by hand (`pick`) says nothing about a folder.
+ */
+export function categoriesOf(v: ScanView, folders: readonly number[], categories: readonly CleanCategory[], places: Places, now: number): (string | null)[] {
+  const { s, t } = v
+  const best = new Map(folders.map((f) => [f, { id: null as string | null, bytes: 0 }]))
+  for (const c of categories) {
+    if (c.pick) continue
+    const items = findCategory(v, c, places, now).items
+    const whole = new Set(items.map((i) => i.node))
+    const inside = new Map<number, number>()
+    for (const i of items) for (let up = i.node; up >= 0; up = s.parent[up]!) if (best.has(up)) inside.set(up, (inside.get(up) ?? 0) + i.alloc)
+    for (const [f, b] of best) {
+      let bytes = inside.get(f) ?? 0
+      for (let up = s.parent[f]!; up >= 0 && !bytes; up = s.parent[up]!) if (whole.has(up)) bytes = t.alloc[f]!
+      if (bytes > b.bytes && bytes * 2 >= t.alloc[f]!) best.set(f, { id: c.id, bytes })
+    }
+  }
+  return folders.map((f) => best.get(f)!.id)
+}

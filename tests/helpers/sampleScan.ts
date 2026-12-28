@@ -23,6 +23,8 @@ export interface SampleOptions {
   /** Some folders cannot be read and the sums differ: „skan niepełny”. */
   incomplete?: boolean
   lastAccess?: boolean
+  /** A browser whose store of pages is a crowd of small files. */
+  browser?: boolean
 }
 
 export interface Sample {
@@ -209,6 +211,7 @@ export function sampleScan(o: SampleOptions): Sample {
     Object.fromEntries(Array.from({ length: count }, (_, k) => [((from + k) * 2654435761).toString(16).padStart(16, '0'), { alloc: 2 * CLUSTER, size: 5200 + (k % 7) * 300, mtime: age(3 + (k % 40)) } satisfies TestFile]))
   appData.Local = { ...(appData.Local as TestDir), 'Edytor Grafiki': { 'Pamięć miniatur': Object.fromEntries(Array.from({ length: 16 }, (_, k) => [k.toString(16), hashed(150, 1 + k * 150)])) } }
   appData.Roaming = { ...(appData.Roaming as TestDir), '3f9ac1': hashed(1300, 5000) }
+  if (o.browser) appData.Local = { ...(appData.Local as TestDir), Microsoft: { ...((appData.Local as TestDir).Microsoft as TestDir), Edge: { 'User Data': { Default: { Cache: { Cache_Data: hashed(1200, 9000) } } } } } }
 
   const dirFlags: Record<string, number> = {
     'Documents and Settings': F.REPARSE | F.SURROGATE | F.HIDDEN | F.SYSTEM,

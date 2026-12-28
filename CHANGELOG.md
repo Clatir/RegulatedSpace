@@ -9,6 +9,7 @@ Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
 - „Bezpieczne” to tylko to, o czym pisze producent. Reszta jest „do przejrzenia” i nic nie jest zaznaczone samo.
 - Ciasteczka, historia i zalogowane konta stoją osobno.
 - Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
+- „Małe pliki” na ekranie „Dysk” mówią, która kategoria opróżni taki folder, i prowadzą prosto do niej.
 - Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
 - Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
 - Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.

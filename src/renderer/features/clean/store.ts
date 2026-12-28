@@ -5,9 +5,10 @@ import type { CleanAsk, CleanDone, CleanList, CleanPlace, CleanReady, CleanSeen,
 import { errorText } from '../../lib/errors'
 import { remember } from '../../lib/remember'
 import { useApp } from '../../store/app'
+import { go } from '../../store/nav'
 import { toast, toastError } from '../../store/toasts'
 import { useBin } from '../quarantine/store'
-import { useDisk } from '../scan/store'
+import { askAgain, type DiskState, useDisk } from '../scan/store'
 
 export interface CleanState {
   data: CleanList | null
@@ -27,9 +28,11 @@ export interface CleanState {
   finished: CleanDone[] | null
   /** Asked to close and still here: the next step costs unsaved work, so it is asked about. */
   force: RunningApp | null
+  /** Asked for from another page: its row is brought into view once. */
+  shown: string | null
 }
 
-export const useClean = create<CleanState>(() => ({ data: null, error: null, loading: false, ticked: new Set(), picked: new Map(), days: PICK_DAYS.first, open: new Set(), showEmpty: false, running: false, step: null, finished: null, force: null }))
+export const useClean = create<CleanState>(() => ({ data: null, error: null, loading: false, ticked: new Set(), picked: new Map(), days: PICK_DAYS.first, open: new Set(), showEmpty: false, running: false, step: null, finished: null, force: null, shown: null }))
 const set = useClean.setState
 remember(useClean, 'clean', { days: (v) => Number.isInteger(v) && (v as number) >= PICK_DAYS.least && (v as number) <= PICK_DAYS.most })
 
@@ -54,7 +57,8 @@ export function loadClean(): void {
     started = true
     window.rs.clean.onStep((step) => set({ step }))
     // A new scan, a change of „nie ruszać” or of the quarantine: other numbers.
-    useDisk.subscribe((now, was) => void (now.rev !== was.rev && reloadClean()))
+    const ids = (s: DiskState): string => (s.scans ?? []).map((x) => x.id).join()
+    useDisk.subscribe((now, was) => void ((now.rev !== was.rev || (now.scans !== was.scans && was.scans && ids(now) !== ids(was))) && reloadClean()))
     useBin.subscribe((now, was) => void (now.changes !== was.changes && !useClean.getState().running && reloadClean()))
     useApp.subscribe((now, was) => void (now.helper?.agent === 'running' && was.helper?.agent !== 'running' && reloadClean()))
   }
@@ -84,6 +88,11 @@ export const pick = (rows: readonly CleanPlace[], on: boolean): void =>
 /** What is no longer on the list is no longer ticked, and what is there has the numbers of the list. */
 export const keepPicked = (rows: readonly CleanPlace[]): void =>
   set((s) => (s.picked.size ? { picked: new Map(rows.filter((r) => s.picked.has(r.path)).map((r) => [r.path, r])) } : {}))
+/** From another page: the category with its details open. */
+export function showCategory(id: string): void {
+  set((s) => ({ open: new Set([...s.open, id]), shown: id }))
+  go('clean')
+}
 export const toggleOpen = (id: string): void => set((s) => ({ open: flip(s.open, id) }))
 
 /** The same places on the disk, now; a sentence when that failed. An empty list forgets the last measurement. */
@@ -104,6 +113,8 @@ export async function runClean(seen: CleanSeen[]): Promise<string | null> {
     const r = await window.rs.clean.run(seen)
     if (!r.ok) return r.error
     set({ finished: r.value, ticked: new Set(), picked: new Map() })
+    // What Windows removed for good is marked in the rows of the disk page too.
+    askAgain()
     return null
   } catch (e) {
     return errorText(e)

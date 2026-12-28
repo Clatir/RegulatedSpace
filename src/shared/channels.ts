@@ -72,6 +72,7 @@ export const CH = {
   cleanPlaces: 'rs:clean.places',
   cleanMeasure: 'rs:clean.measure',
   cleanRun: 'rs:clean.run',
+  cleanCrowds: 'rs:clean.crowds',
   cleanStep: 'rs:clean.step',
   cleanClose: 'rs:clean.close',
   binProgress: 'rs:bin.progress',

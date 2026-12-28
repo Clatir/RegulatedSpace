@@ -64,6 +64,14 @@ function Details({ row, at }: { row: CleanRow; at: number | null }) {
 
 function Row({ row, at }: { row: CleanRow; at: number | null }) {
   const c = row.category
+  const line = useRef<HTMLLIElement>(null)
+  const shown = useClean((s) => s.shown === c.id)
+  useEffect(() => {
+    if (!shown) return
+    line.current?.scrollIntoView({ block: 'center' })
+    line.current?.querySelector<HTMLElement>('button, input:enabled')?.focus({ preventScroll: true })
+    useClean.setState({ shown: null })
+  }, [shown])
   const ticked = useClean((s) => s.ticked.has(c.id))
   const open = useClean((s) => s.open.has(c.id))
   const busy = useClean((s) => s.running)
@@ -74,7 +82,7 @@ function Row({ row, at }: { row: CleanRow; at: number | null }) {
   const asks = (row.running ?? []).filter((a) => !a.guarded)
   const id = `clean-${c.id}`
   return (
-    <li className="flex flex-col gap-1 border-b border-line px-4 py-2.5 last:border-b-0" data-testid={id}>
+    <li ref={line} className="flex flex-col gap-1 border-b border-line px-4 py-2.5 last:border-b-0" data-testid={id}>
       <div className="flex items-start gap-3">
         {c.pick ? (
           // Never taken whole: its boxes are in the details, one for each thing.
@@ -190,7 +198,7 @@ function ChosenBar({ rows, onGo }: { rows: readonly CleanRow[]; onGo: (asks: Cle
 
 export function CleanPage() {
   useEffect(loadClean, [])
-  const { data, error, loading, showEmpty, running } = useClean()
+  const { data, error, loading, showEmpty, running, open } = useClean()
   const [asking, setAsking] = useState<CleanAsk[] | null>(null)
   const rows = data?.rows ?? []
   const empty = rows.filter(isEmpty).length
@@ -233,7 +241,7 @@ export function CleanPage() {
                 ))}
               </p>
               {SHELVES.map((s) => {
-                const mine = rows.filter((r) => shelfOf(r) === s.id && (showEmpty || !isEmpty(r)))
+                const mine = rows.filter((r) => shelfOf(r) === s.id && (showEmpty || !isEmpty(r) || open.has(r.category.id)))
                 if (!mine.length) return null
                 return (
                   <section key={s.id} className="rounded-lg border border-line bg-panel" data-testid={`shelf-${s.id}`}>

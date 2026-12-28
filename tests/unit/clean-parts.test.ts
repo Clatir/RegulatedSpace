@@ -71,6 +71,7 @@ function setup(o: Options = {}) {
   const puts: PutItem[][] = []
   const lying: QuarantineItem[] = []
   const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
+    if (cmd === 'journal.list') return ok({ entries: [], total: 0 })
     if (cmd === 'q.list') return ok({ items: lying, total: lying.length, version: 1, gaps: [] })
     if (cmd !== 'q.put') {
       calls.push(`${cmd} ${JSON.stringify(args)}`)
@@ -109,7 +110,8 @@ function setup(o: Options = {}) {
     })
   }
   const bin = createBin({ link: { service, consent }, engine: later(engine), settings: () => ({ keep: [] }), awake: (w) => w(), log: () => undefined })
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), put: bin.putMeasured, onStop: bin.onStop, places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const removed: string[] = []
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), put: bin.putMeasured, onStop: bin.onStop, removed: async (paths) => void removed.push(...paths), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -130,7 +132,7 @@ function setup(o: Options = {}) {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
-  return { clean, bin, calls, puts, list, row, measure, seenOf, go }
+  return { clean, bin, calls, removed, puts, list, row, measure, seenOf, go }
 }
 const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 const names = (items: PutItem[]): string[] => items.map((i) => i.path.split('\\').at(-1)!).sort()
@@ -341,6 +343,11 @@ describe('the tools of Windows', () => {
     expect(await t.go('recycle-bin')).toMatchObject([{ id: 'recycle-bin', skipped: null, freed: 9 * MB }])
     const bins = `"bins":[{"letter":"C","seenAt":${NOW - 60_000}}]`
     expect(t.calls).toEqual([`bin.check {${bins}}`, `clean.ticket {"what":"recycle-bin",${bins}}`, 'ZGODA', 'clean.result {"ticketId":"t"}'])
+    // A scan from before says so in its rows; without the consent, or with a part left, nobody claims it.
+    expect(t.removed).toEqual([`C:\\$Recycle.Bin\\${SID}`])
+    const kept = setup({ consent: () => no('zgoda', 'Nie.') })
+    await kept.go('recycle-bin')
+    expect(kept.removed).toEqual([])
     const newer = setup({ bin: no('odmowa', 'Od skanu do Kosza trafiły nowe rzeczy.') })
     expect(await newer.measure('recycle-bin')).toMatchObject([{ skipped: 'Od skanu do Kosza trafiły nowe rzeczy.' }])
   })
@@ -356,6 +363,7 @@ describe('the tools of Windows', () => {
     const t = setup({ disks })
     expect(await t.row('windows-old')).toMatchObject({ bytes: 20 * MB, disks: ['C:'], partial: null })
     expect(await t.go('windows-old')).toMatchObject([{ skipped: null, freed: 9 * MB }])
+    expect(t.removed).toEqual(['C:\\Windows.old'])
     expect(t.calls[0]).toBe(`clean.ticket {"what":"windows-old","waitSeconds":1800,"letter":"C","seenAt":${NOW - 60_000}}`)
     expect(await setup({ disks: [disks[1]!], volumes: [{ letter: 'C' }, { letter: 'D' }] }).measure('windows-old')).toMatchObject([{ bytes: 0, skipped: expect.stringContaining('nic tu nie było') }])
   })

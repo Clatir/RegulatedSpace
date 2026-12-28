@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import { F } from '@shared/scanFormat'
-import { findCategory, segmentsOf } from '../../../src/scan/catalog'
+import { categoriesOf, findCategory, segmentsOf } from '../../../src/scan/catalog'
 import { findPath } from '../../../src/scan/tree'
 import { ScanView } from '../../../src/scan/view'
 import { buildScan, type TestScan } from '../../helpers/rsscan'
@@ -19,6 +19,21 @@ const find = (v: ScanView, c: CleanCategory, days?: number) => {
   return r
 }
 const paths = (r: { items: { path: string }[] }): string[] => r.items.map((i) => i.path.replace(`${places.LOCALAPPDATA}\\`, ''))
+
+describe('categoriesOf', () => {
+  const temp = category({ id: 'temp', places: ['%LOCALAPPDATA%\\Temp\\*'] })
+  const cache = category({ id: 'cache', places: ['%LOCALAPPDATA%\\Chrome\\*\\Cache'] })
+  const v = open({ tree: local({ Temp: { paczka: { a: MB, b: MB } }, Chrome: { Profil: { Cache: { x: 3 * MB }, Historia: { y: 2 * MB } } }, Inne: { z: MB } }) })
+  const of = (paths: string[], all = [temp, cache]) => categoriesOf(v, paths.map((p) => findPath(v.s, v.t, `${places.LOCALAPPDATA}\\${p}`)), all, places, NOW * 1000)
+  it('names the category that takes the folder whole, from inside it or together with what is above it', () => {
+    expect(of(['Temp', 'Temp\\paczka', 'Chrome\\Profil\\Cache', 'Chrome\\Profil', 'Inne'])).toEqual(['temp', 'temp', 'cache', 'cache', null])
+  })
+  it('says nothing when it would leave more than half, or when things are only taken one by one', () => {
+    const small = category({ id: 'mala', places: ['%LOCALAPPDATA%\\Chrome\\Profil\\Historia'] })
+    expect(of(['Chrome\\Profil', 'Chrome\\Profil\\Historia'], [small])).toEqual([null, 'mala'])
+    expect(of(['Temp'], [{ ...temp, pick: true }])).toEqual([null])
+  })
+})
 
 describe('findCategory', () => {
   it('takes what lies in a folder, not the folder, and shows the scan’s own numbers', () => {

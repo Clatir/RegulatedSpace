@@ -16,7 +16,7 @@ const shot = async (page: Page, name: string): Promise<void> => {
 function computer(extra: Record<string, string> = {}): Record<string, string> {
   const dir = mkdtempSync(join(tmpdir(), 'rs-e2e-prog-'))
   const scan = join(dir, 'scan.rss')
-  const sample = sampleScan({ now: Date.now() })
+  const sample = sampleScan({ now: Date.now(), browser: true })
   writeFileSync(scan, sample.bytes)
   for (const at of ['Local', 'Roaming']) mkdirSync(join(dir, at, 'Stary Odtwarzacz'), { recursive: true })
   return { RS_FAKE_PROGRAMS: '1', RS_FAKE_SCAN: scan, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]), USERPROFILE: 'C:\\Users\\Test', LOCALAPPDATA: join(dir, 'Local'), APPDATA: join(dir, 'Roaming'), ...extra }
@@ -261,6 +261,11 @@ test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięci
   await expect(crowd('Pamięć miniatur')).toContainText('losowe nazwy')
   await expect(crowd('3f9ac1').getByTestId('row-owner')).toHaveText('nie wiadomo')
   await expect(crowd('node_modules').getByTestId('row-owner')).toHaveText('kod i projekty')
+  // What the cleaning empties anyway says so, and leads there with the details open.
+  await expect(crowd('Cache_Data').getByTestId('row-category')).toContainText('Czyszczenie: ')
+  await expect(crowd('3f9ac1').getByTestId('row-category')).toHaveCount(0)
+  await crowd('3f9ac1').click()
+  await expect(page.getByTestId('detail-clean')).toHaveCount(0)
   await expect(page.getByTestId('crowds-sum')).toContainText('puste końcówki')
   await shot(page, 'dysk-male-pliki')
   expect(await sideways(page)).toEqual([])
@@ -275,6 +280,11 @@ test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięci
   await shot(page, 'dysk-male-pliki-usun')
   await page.getByTestId('remove-move').click()
   await expect(crowd('Pamięć miniatur')).toContainText('w kwarantannie')
+
+  await crowd('Cache_Data').click()
+  await page.getByTestId('detail-clean').click()
+  await expect(page.getByTestId('clean-edge-cache-more')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('clean-edge-cache')).toBeInViewport()
   expect(errors).toEqual([])
   await app.close()
 })

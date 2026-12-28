@@ -37,6 +37,7 @@ export function registerBin(d: BinIpcDeps): void {
   d.handle(CH.cleanPlaces, z.tuple([CategoryId, Days]), (id, days) => clean.places(id, days))
   d.handle(CH.cleanMeasure, z.tuple([z.array(z.strictObject({ id: CategoryId, only: z.array(z.string().min(4).max(32767)).min(1).max(MOST_PICKED).optional() })).max(100), Days]), (asks, days) => clean.measure(asks, days))
   d.handle(CH.cleanRun, z.tuple([z.array(Totals.extend({ id: CategoryId })).min(1).max(100)]), (seen) => clean.run(seen))
+  d.handle(CH.cleanCrowds, z.tuple([ScanId]), (id) => clean.crowds(id))
   d.handle(CH.cleanClose, z.tuple([z.strictObject({ pid: z.number().int().min(5), born: z.string().regex(/^\d{1,20}$/), name: z.string().min(1).max(100) }), z.boolean()]), (app, force) => clean.close(app, force))
   d.handle(CH.programsList, z.tuple([]), () => programs.list())
   d.handle(CH.programsKeep, z.tuple([ProgramId, z.enum(KEEP_REASONS).nullable()]), (id, reason) => programs.keep(id, reason))

@@ -135,6 +135,12 @@ export interface CleanStep {
 
 export type Closed = 'zamknięty' | 'otwarty' | 'nie wiadomo'
 
+/** A folder of „Małe pliki” and the category that would empty most of it. */
+export interface CrowdCategory {
+  node: number
+  category: string
+}
+
 export interface CleanApi {
   /** `days`: the age of what a `pick` category shows. */
   list(days: number): Promise<Outcome<CleanList>>
@@ -143,6 +149,8 @@ export interface CleanApi {
   measure(asks: CleanAsk[], days: number): Promise<Outcome<CleanReady[]>>
   /** Nothing moves when any number is not the last measured one. */
   run(seen: CleanSeen[]): Promise<Outcome<CleanDone[]>>
+  /** Which folders of „Małe pliki” of a scan a category would empty. */
+  crowds(scanId: string): Promise<CrowdCategory[]>
   onStep(cb: (s: CleanStep | null) => void): () => void
   /** Asks an owner of a category to close and waits a moment; `force` ends it and what it had not saved is lost. */
   close(app: Pick<RunningApp, 'pid' | 'born' | 'name'>, force: boolean): Promise<Outcome<Closed>>

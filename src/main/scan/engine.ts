@@ -6,7 +6,8 @@ import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
 import { CATALOG } from '@shared/catalog'
 import type { Places } from '@shared/catalog/types'
-import { type CleanFound, findCategory } from '@scan/catalog'
+import type { CrowdCategory } from '@shared/clean'
+import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
 import { diskKey } from '@shared/scanFormat'
@@ -214,6 +215,13 @@ export class ScanEngine {
       const found = CATALOG.filter((c) => !only || only.includes(c.id)).map((c) => findCategory(v, c, places, now, c.pick ? days : c.minAgeDays))
       return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [] })) }
     })
+  }
+
+  /** The folders of „Małe pliki” that a category of the cleaning would empty. */
+  crowdCategories(id: string, places: Places, now: number): CrowdCategory[] {
+    const v = this.view(id)
+    const nodes = v.crowds().map((c) => c.row.id)
+    return categoriesOf(v, nodes, CATALOG, places, now).flatMap((category, i) => (category ? [{ node: nodes[i]!, category }] : []))
   }
 
   /** Each path in the newest scan of its disk; null = no scan, or not in it. */

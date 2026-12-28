@@ -4,6 +4,8 @@ import { counted, formatDate, shownName, formatSize } from '@shared/format'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
+import { useCrowdCategories } from '../clean/crowds'
+import { showCategory } from '../clean/store'
 import { useOwner } from '../programs/owners'
 import { uninstallHere, usePrograms } from '../programs/store'
 import { uninstallBlock } from '../programs/words'
@@ -21,6 +23,8 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
   const blocked = blockReason(row, volume)
   const owner = useOwner(volume.kind === 'internal' ? row.path : '')
   const running = usePrograms((s) => s.uninstalling)
+  const crowds = useDisk((s) => s.view === 'crowds')
+  const category = useCrowdCategories(crowds ? scanId : null).get(row.id)
   // Several programs in one folder are told apart in the menu.
   const program = owner?.programs.length === 1 ? owner.programs[0]! : null
   const stays = program && uninstallBlock(program, running)
@@ -65,6 +69,11 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
           <button type="button" className="btn" disabled={blocked !== null} aria-describedby={blocked ? 'detail-block' : undefined} onClick={() => askRemovalOf([row])} data-testid="detail-remove">
             Usuń…
           </button>
+          {category && (
+            <button type="button" className="btn" title={`Otworzy kategorię „${category.name}” na stronie „Czyszczenie”.`} onClick={() => showCategory(category.id)} data-testid="detail-clean">
+              Wyczyść…
+            </button>
+          )}
           {program && (
             <button type="button" className="btn" disabled={stays !== null} title={stays ?? `Uruchomi deinstalator programu „${program.name}”.`} onClick={() => uninstallHere(program)} data-testid="detail-uninstall">
               Odinstaluj

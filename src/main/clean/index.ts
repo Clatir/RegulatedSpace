@@ -44,10 +44,12 @@ export interface CleanDeps {
     service(cmd: string, args?: CommandArgs): Promise<HelperReply>
     consent(ticketId: string, summary: string, ms?: number): Promise<HelperReply>
   }
-  engine: Pick<RemoteEngine, 'clean' | 'list'>
+  engine: Pick<RemoteEngine, 'clean' | 'list' | 'crowdCategories'>
   /** The one way into the quarantine, with its questions for a consent and its „nie ruszać”. */
   put(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
   onStop(cb: () => void): void
+  /** Windows has removed these for good: a scan from before still has them, and its rows say so. */
+  removed(paths: string[]): Promise<void>
   places: Omit<Places, 'sid'>
   now(): number
   wait?(ms: number): Promise<void>
@@ -289,7 +291,11 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     // A failed question takes only the number away, not the cleaning.
     const won = await d.link.service('clean.result', { ticketId: t.ticketId })
     if (won.ok && typeof won.freed === 'number' && won.freed >= 0) done.freed = won.freed
-    if (r.ok) return done
+    if (r.ok) {
+      if (c.how === 'windows-old') await d.removed(at.map((x) => `${x.letter}:\\Windows.old`))
+      if (c.how === 'recycle-bin' && sid) await d.removed(at.map((x) => `${x.letter}:\\$Recycle.Bin\\${sid}`))
+      return done
+    }
     if (r.code === 'trwa') return { ...done, going: r.error ?? 'Windows nadal sprząta w tle.' }
     return { ...done, skipped: r.error ?? 'Windows nie dokończył sprzątania.' }
   }
@@ -343,6 +349,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }
     }),
+    crowds: (scanId) => d.engine.crowdCategories(scanId, { ...d.places, sid }, d.now()),
     close: async ({ pid, born, name }, force) => {
       if (!CATALOG.some((c) => c.owner.some((o) => sameName(o, name)))) return { ok: false, code: 'argument', error: 'Tego programu nie da się stąd zamknąć.' }
       const r = await d.link.agent(force ? 'app.kill' : 'app.close', { pid, born })

@@ -81,13 +81,14 @@ export function createFeatures(deps: FeatureDeps): Features {
   const awake = createAwake(powerSaveBlocker)
   const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
+  const gone = async (paths: string[]): Promise<void> => {
+    for (const path of paths) await removed.add(path, Date.now())
+    await engine.bin([...moved(), ...removed.list()])
+  }
   const programs = createPrograms({
     link: helper.link,
     engine,
-    removed: async (path) => {
-      await removed.add(path, Date.now())
-      await engine.bin([...moved(), ...removed.list()])
-    },
+    removed: (path) => gone([path]),
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),
@@ -102,6 +103,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     engine,
     put: bin.putMeasured,
     onStop,
+    removed: gone,
     places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
     now: Date.now,
     awake,

@@ -35,7 +35,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O6 Czujniki (0.2.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Teraz”, podczas gry i w spoczynku. Porównaj kartę graficzną z Argus Monitorem.
+- **Jak sprawdzić:** „Co zamula” → „Dyski i temperatury”, podczas gry i w spoczynku. Porównaj kartę graficzną z Argus Monitorem.
 - **Oczekiwany efekt:** Temperatura karty różni się najwyżej o 2°C, dyski mają temperaturę, a procesor ma „brak danych”.
 - **Co oznacza błąd:** „Brak danych” przy karcie: sterownik nie oddał odczytu.
 
@@ -45,13 +45,13 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Słychać dźwięk potwierdzenia, raport pokazuje chwilę przycięcia. Program zużywa najwyżej 2% procesora w Menedżerze zadań, gra nie zwalnia.
 - **Co oznacza błąd:** Brak dźwięku: gra przejęła skrót, zmień go w ustawieniach.
 
-### O8. Okno zgody przy usłudze chronionej (0.2.0)
+### O8 Okno zgody przy usłudze chronionej (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** „Co zamula” → „Usługi” → „Wszystkie”. Przy usłudze Argus Monitor wybierz „Tylko na żądanie”, a potem „Cofnij”.
 - **Oczekiwany efekt:** Najpierw ostrzeżenie programu, potem okno zgody Windowsa z opisem tej jednej zmiany. „Nie” niczego nie zmienia. Cofnięcie też pyta.
 - **Co oznacza błąd:** Zmiana bez okna zgody: przerwij i zgłoś, to błąd blokujący.
 
-### O9. „Na żywo” przy zminimalizowanym oknie (0.2.0)
+### O9 „Na żywo” przy zminimalizowanym oknie (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Otwórz „Co zamula” → „Na żywo”, zminimalizuj okno i przez minutę patrz na RegulatedSpace w Menedżerze zadań.
 - **Oczekiwany efekt:** Procesor spada do 0%, bo pomiar się zatrzymuje.

@@ -7,6 +7,7 @@ import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
 import { createBin } from './quarantine'
+import { createDoubles } from './doubles'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
 import { createHistory, createRemoved } from './programs/history'
@@ -54,6 +55,7 @@ export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
 export type BinFeature = RsApi['bin'] & Feature
+export type DoublesFeature = RsApi['doubles'] & Feature
 export type ProgramsFeature = RsApi['programs'] & Feature
 
 export interface Features {
@@ -62,6 +64,7 @@ export interface Features {
   scan: ScanFeature
   slow: SlowFeature
   bin: BinFeature
+  doubles: DoublesFeature
   programs: ProgramsFeature
 }
 
@@ -75,7 +78,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
   const { moved: content, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), log: deps.log })
   moved = content
-  const programs = createPrograms({
+  const { folders, ...programs } = createPrograms({
     link: helper.link,
     engine,
     removed: async (path) => {
@@ -88,9 +91,10 @@ export function createFeatures(deps: FeatureDeps): Features {
     now: Date.now,
     log: deps.log
   })
+  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], log: deps.log })
   const slow = createSlow(deps, helper.link)
-  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs }) })
-  return { helper, updates, scan, slow, bin, programs }
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs }) })
+  return { helper, updates, scan, slow, bin, doubles, programs }
 }
 
 /** Everything that is going on right now. */

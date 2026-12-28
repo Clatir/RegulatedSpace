@@ -16,7 +16,7 @@ import { loadBin, useBin } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
 import { blockReason } from './removal'
 
-export type ViewId = 'folders' | 'map' | 'largest' | 'crowds' | 'search' | 'kinds' | 'cloud' | 'growth'
+export type ViewId = 'folders' | 'map' | 'largest' | 'crowds' | 'search' | 'doubles' | 'kinds' | 'cloud' | 'growth'
 
 /** What is chosen in the views: a node of the scan, a row that is not a file, or a place with nothing behind it. */
 export type Selection =
@@ -109,7 +109,7 @@ export const useDisk = create<DiskState>(() => ({
 remember(useDisk, 'disk', {
   // A network folder is known by its path, and no path is kept here.
   disk: (v) => v === null || (typeof v === 'string' && /^(\S+ )?[a-z]:\\$/.test(v)),
-  view: oneOf('folders', 'map', 'largest', 'crowds', 'search', 'kinds', 'cloud', 'growth'),
+  view: oneOf('folders', 'map', 'largest', 'crowds', 'search', 'doubles', 'kinds', 'cloud', 'growth'),
   sort: isOrder('alloc', 'size', 'name', 'files', 'mtime')
 })
 

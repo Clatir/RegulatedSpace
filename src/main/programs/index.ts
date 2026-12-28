@@ -8,6 +8,7 @@ import type { InstalledPart, Leftover, ProgramEntry, ProgramRow, ProgramsApi, Pr
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { ambiguousNames, usageOf } from '@shared/usage'
 import type { Busy } from '../features'
+import type { ProgramFolders } from '@scan/doubles'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
 
@@ -44,7 +45,9 @@ export async function foldersOf(roots: readonly string[], installation: string |
   return out
 }
 
-export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null } {
+export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; folders(): Promise<ProgramFolders> } {
+  /** As the last reading gave them. */
+  let folders: ProgramFolders | null = null
   /** The program whose own uninstaller works now. */
   let going: string | null = null
   /** Games whose libraries were opened to remove them, as the list had them. */
@@ -54,6 +57,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   const installed = async (): Promise<Outcome<{ entries: ProgramEntry[]; hidden: InstalledPart[]; blind: boolean; gaps: string[] }>> => {
     const r = await d.link.agent('programs.list', {}, 120_000)
     if (!r.ok || !Array.isArray(r.entries)) return said(r, 'Nie udało się odczytać listy programów.')
+    const at = [...(r.entries as { folder: string | null }[]), ...(Array.isArray(r.hidden) ? (r.hidden as InstalledPart[]) : [])]
+    folders = { folders: at.flatMap((e) => (e.folder ? [e.folder] : [])), whole: r.blind !== true }
     return { ok: true, value: { entries: (r.entries as Omit<ProgramEntry, 'builtIn'>[]).map((e) => ({ ...e, builtIn: builtInNote(e.id) !== null })), hidden: Array.isArray(r.hidden) ? (r.hidden as InstalledPart[]) : [], blind: r.blind === true, gaps: texts(r.gaps) } }
   }
 
@@ -122,6 +127,10 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
 
   return {
     list,
+    folders: async () => {
+      if (!folders) await installed()
+      return folders ?? { folders: [], whole: false }
+    },
     busy: () => (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
     keep: async (id, reason) => {
       await d.settings.update((s) => {

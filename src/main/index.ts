@@ -12,6 +12,7 @@ import { identity } from './identity'
 import { registerApp } from './ipc/app'
 import { createHandle } from './ipc/handle'
 import { registerBin } from './ipc/bin'
+import { registerDoubles } from './ipc/doubles'
 import { registerHelper } from './ipc/helper'
 import { registerScan } from './ipc/scan'
 import { registerSettings } from './ipc/settings'
@@ -136,6 +137,7 @@ async function main(): Promise<void> {
   registerScan({ handle, send, scan: features.scan })
   registerSlow({ handle, send, slow: features.slow })
   registerBin({ handle, send, bin: features.bin, programs: features.programs })
+  registerDoubles({ handle, send, doubles: features.doubles })
 
   win = createMainWindow({
     preload: join(__dirname, '../preload/index.js'),

@@ -103,6 +103,14 @@ const api: RsApi = {
     stop: call(CH.binStop),
     journal: call(CH.binJournal)
   },
+  doubles: {
+    find: call(CH.doublesFind),
+    stop: call(CH.doublesStop),
+    progress: call(CH.doublesProgress),
+    onProgress: listen(CH.doublesProgressChanged),
+    last: call(CH.doublesLast),
+    take: call(CH.doublesTake)
+  },
   programs: {
     list: call(CH.programsList),
     keep: call(CH.programsKeep),

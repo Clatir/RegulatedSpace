@@ -5,6 +5,7 @@ import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
 import { findPath, fold } from '@scan/tree'
+import { candidate, comparable, sameLength, type DoubleCandidate, type ProgramFolders } from '@scan/doubles'
 import { ScanView } from '@scan/view'
 import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
@@ -147,6 +148,15 @@ export class ScanEngine {
 
   search(id: string, q: SearchQuery): SearchPage {
     return this.view(id).search(q)
+  }
+
+  /** Files that may have the same content, over several scans; each is opened in turn, so many disks need no more memory. */
+  doubles(ids: string[], minBytes: number, programs: ProgramFolders): DoubleCandidate[] {
+    const nodes = sameLength(ids.map((id) => comparable(this.view(id), minBytes, programs)))
+    return ids.flatMap((id, k) => {
+      const v = this.view(id)
+      return nodes[k]!.map((i) => candidate(v, i))
+    })
   }
 
   crowds(id: string): CrowdPlace[] {

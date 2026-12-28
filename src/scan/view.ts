@@ -70,7 +70,7 @@ export class ScanView {
     return this.under(this.binRoots, i)
   }
 
-  private under(roots: ReadonlySet<number>, i: number): boolean {
+  under(roots: ReadonlySet<number>, i: number): boolean {
     if (roots.size === 0) return false
     for (let k = i; k >= 0; k = this.s.parent[k]!) if (roots.has(k)) return true
     return false

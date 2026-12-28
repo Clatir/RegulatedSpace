@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { ScanSummary } from '@shared/api'
 import { Segmented } from '../../components/ui'
+import { DoublesView } from '../doubles/DoublesView'
 import { DetailsBar } from './DetailsBar'
 import { scansOf, diskKey } from './disks'
 import { LoadError } from './LoadError'
@@ -55,6 +56,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
     { value: 'kinds', label: 'Rodzaje' },
     ...(cloud.data?.length ? [{ value: 'cloud' as const, label: 'Chmura' }] : []),
     ...(older.length ? [{ value: 'growth' as const, label: 'Co przybyło' }] : []),
+    { value: 'doubles', label: 'Duplikaty' },
     { value: 'search', label: 'Szukaj' }
   ]
   const view = views.some((v) => v.value === chosen) ? chosen : 'folders'
@@ -69,6 +71,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'folders' && <FoldersView key={id} overview={overview.data} />}
         {view === 'map' && kinds.data && <MapView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'largest' && kinds.data && <LargestView key={id} overview={overview.data} kinds={kinds.data} />}
+        {view === 'doubles' && <DoublesView overview={overview.data} scans={scans ?? []} />}
         {view === 'search' && kinds.data && <SearchView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'crowds' && <CrowdsView key={id} overview={overview.data} />}
         {view === 'kinds' && kinds.data && <KindsView key={id} overview={overview.data} kinds={kinds.data} />}
@@ -76,7 +79,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'growth' && <GrowthView key={id} overview={overview.data} older={older} />}
         {kinds.error && view !== 'folders' && <LoadError>{kinds.error}</LoadError>}
       </div>
-      <DetailsBar overview={overview.data} />
+      {view !== 'doubles' && <DetailsBar overview={overview.data} />}
     </>
   )
 }

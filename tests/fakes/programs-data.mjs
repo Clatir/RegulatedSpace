@@ -164,6 +164,12 @@ export function createProgramsData(env) {
     return all ? ok() : no('blad', 'Części rzeczy nie udało się usunąć.')
   }
 
+  let doubles = null
+  /** RS_FAKE_DOUBLES: a JSON object of paths and lengths of the files that can be read. */
+  const doublesOf = () => (doubles ??= new Map(Object.entries(JSON.parse(env.RS_FAKE_DOUBLES ?? '{}'))))
+  const digests = (path) =>
+    doublesOf().has(path) ? { size: doublesOf().get(path), digest: path.slice(path.lastIndexOf('\\') + 1).replace(/( \(\d+\)| - kopia)(?=\.)/, '').toLowerCase() } : { code: 'zajete', error: 'Plik jest używany przez inny program.' }
+
   /** The reply to a command of the agent, null when it is none of these. */
   function agent(m) {
     switch (m.cmd) {
@@ -190,7 +196,13 @@ export function createProgramsData(env) {
           }
         }
       }
+      // „film (1).mp4” and „film - kopia.mp4” have the content of „film.mp4”.
+      case 'files.digest':
+        return { delay: Number(env.RS_FAKE_DIGEST_MS ?? 20), reply: () => ok({ items: m.paths.map((path) => ({ path, ...digests(path) })) }) }
+      case 'files.digest.stop':
+        return ok()
       case 'files.measure':
+        if (env.RS_FAKE_DOUBLES) return ok({ items: m.paths.map((path) => ({ path, dir: false, record: 1000 + [...path].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1e9, 7), seq: 1, bytes: doublesOf().get(path) ?? 0, files: 1, stamp: 'p' })) })
         return ok({ items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42, stamp: String(k + 1) })) })
       case 'admin.run':
         return admin(m)

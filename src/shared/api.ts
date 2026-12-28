@@ -2,6 +2,7 @@
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
 import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from './protocol'
 import type { BinApi } from './bin'
+import type { DoublesApi } from './doubles'
 import type { KeepReason, ProgramsApi } from './programs'
 import type { SlowApi } from './slow'
 
@@ -294,5 +295,6 @@ export interface RsApi {
   }
   slow: SlowApi
   bin: BinApi
+  doubles: DoublesApi
   programs: ProgramsApi
 }

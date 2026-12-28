@@ -1,0 +1,172 @@
+/**
+ * A table of any length that draws only the rows on view (lib/virtual) and asks for those it does not have yet
+ * (lib/pagedRows). One stop of Tab: ↑ ↓ Page Up, Page Down, Home and End move the chosen row, Enter opens it,
+ * Shift+F10 or the menu key opens its menu; `onKey` gets the rest (a tree's ← →).
+ */
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { scrollToShow, spacerHeight, virtualRows } from '../lib/virtual'
+import { isMenuKey, menuPoint, type Point } from './ContextMenu'
+import { cx } from './ui'
+
+export interface Column<R> {
+  id: string
+  header: string
+  /** A track of the CSS grid: `96px`, `minmax(0,1fr)`. */
+  width: string
+  align?: 'right'
+  /** The header sorts by this. */
+  sortKey?: string
+  cell: (row: R, index: number) => ReactNode
+}
+
+export interface VirtualTableProps<R> {
+  label: string
+  columns: ReadonlyArray<Column<R>>
+  total: number
+  /** Undefined while the row is on its way. */
+  rowAt: (index: number) => R | undefined
+  onRange?: (first: number, last: number) => void
+  rowHeight?: number
+  /** −1 = none. */
+  selected: number
+  onSelect: (index: number) => void
+  onActivate?: (index: number) => void
+  onMenu?: (index: number, at: Point) => void
+  onKey?: (e: KeyboardEvent, index: number) => void
+  sort?: { key: string; desc: boolean }
+  onSort?: (key: string) => void
+  'data-testid'?: string
+}
+
+const HEADER_PX = 30
+
+export function VirtualTable<R>(p: VirtualTableProps<R>) {
+  const rowHeight = p.rowHeight ?? 32
+  const id = useId()
+  const box = useRef<HTMLDivElement>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [height, setHeight] = useState(600)
+  useLayoutEffect(() => {
+    const el = box.current!
+    const measure = () => setHeight(el.clientHeight || 600)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const viewport = Math.max(rowHeight, height - HEADER_PX)
+  const rows = virtualRows(scrollTop, viewport, rowHeight, p.total)
+  useEffect(() => {
+    if (rows.last > rows.first) p.onRange?.(rows.first, rows.last)
+  }, [rows.first, rows.last, p.onRange])
+
+  const show = (index: number) => {
+    const el = box.current!
+    const to = scrollToShow(index, el.scrollTop, viewport, rowHeight, p.total)
+    if (to === el.scrollTop) return
+    el.scrollTop = to
+    setScrollTop(to)
+  }
+  const choose = (index: number) => {
+    if (!p.total) return
+    const i = Math.max(0, Math.min(p.total - 1, index))
+    p.onSelect(i)
+    show(i)
+  }
+  const page = Math.max(1, Math.floor(viewport / rowHeight) - 1)
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (isMenuKey(e) && p.onMenu && p.selected >= 0) {
+      e.preventDefault()
+      show(p.selected)
+      return p.onMenu(p.selected, menuPoint(null, document.getElementById(`${id}-${p.selected}`) ?? e.currentTarget))
+    }
+    if (e.ctrlKey || e.altKey || e.metaKey) return
+    const moves: Record<string, number> = { ArrowDown: p.selected + 1, ArrowUp: p.selected - 1, PageDown: p.selected + page, PageUp: p.selected - page, Home: 0, End: p.total - 1 }
+    const to = moves[e.key]
+    if (to !== undefined) {
+      e.preventDefault()
+      return choose(to)
+    }
+    if (p.selected < 0) return
+    if (e.key === 'Enter' && p.onActivate) {
+      e.preventDefault()
+      return p.onActivate(p.selected)
+    }
+    p.onKey?.(e, p.selected)
+  }
+
+  const template = p.columns.map((c) => c.width).join(' ')
+  const drawn: number[] = []
+  for (let i = rows.first; i < rows.last; i++) drawn.push(i)
+
+  return (
+    <div
+      ref={box}
+      role="grid"
+      tabIndex={0}
+      aria-label={p.label}
+      aria-rowcount={p.total + 1}
+      aria-activedescendant={p.selected >= rows.first && p.selected < rows.last ? `${id}-${p.selected}` : undefined}
+      data-testid={p['data-testid']}
+      className="min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      onKeyDown={onKeyDown}
+    >
+      <div role="row" aria-rowindex={1} className="sticky top-0 z-10 grid items-center border-b border-line bg-bg text-[12px] text-muted" style={{ gridTemplateColumns: template, height: HEADER_PX }}>
+        {p.columns.map((c) => {
+          const sorted = c.sortKey !== undefined && p.sort?.key === c.sortKey
+          return (
+            <div key={c.id} role="columnheader" aria-sort={sorted ? (p.sort!.desc ? 'descending' : 'ascending') : undefined} className={cx('min-w-0 truncate px-3', c.align === 'right' && 'text-right')}>
+              {c.sortKey && p.onSort ? (
+                <button type="button" className={cx('hover:text-fg', sorted && 'font-medium text-fg')} onClick={() => p.onSort!(c.sortKey!)}>
+                  {c.header}
+                  {sorted && <span aria-hidden="true">{p.sort!.desc ? ' ↓' : ' ↑'}</span>}
+                </button>
+              ) : (
+                c.header
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <div className="relative" style={{ height: spacerHeight(rowHeight, p.total) }}>
+        {drawn.map((i) => {
+          const row = p.rowAt(i)
+          const chosen = i === p.selected
+          return (
+            <div
+              key={i}
+              id={`${id}-${i}`}
+              role="row"
+              aria-rowindex={i + 2}
+              aria-selected={chosen}
+              data-testid="table-row"
+              className={cx('absolute right-0 left-0 grid items-center border-b border-line', chosen ? 'bg-selected shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-hover')}
+              style={{ gridTemplateColumns: template, height: rowHeight, top: rows.top + (i - rows.first) * rowHeight }}
+              onClick={() => {
+                p.onSelect(i)
+                box.current?.focus({ preventScroll: true })
+              }}
+              onDoubleClick={() => p.onActivate?.(i)}
+              onContextMenu={(e) => {
+                if (!p.onMenu) return
+                e.preventDefault()
+                p.onSelect(i)
+                p.onMenu(i, menuPoint(e.nativeEvent, e.currentTarget))
+              }}
+            >
+              {p.columns.map((c) => (
+                <div key={c.id} role="gridcell" className={cx('min-w-0 truncate px-3', c.align === 'right' && 'num text-right')}>
+                  {row === undefined ? <span className="text-muted">…</span> : c.cell(row, i)}
+                </div>
+              ))}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

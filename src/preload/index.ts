@@ -1,0 +1,65 @@
+// adapted from RD src/preload/index.ts @ 36452d6
+/** `window.rs` of the one window, exactly as src/shared/api.ts says. */
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { RsApi } from '../shared/api'
+import { CH, type Channel } from '../shared/channels'
+
+const call =
+  <A extends unknown[], R>(channel: Channel) =>
+  (...args: A): Promise<R> =>
+    ipcRenderer.invoke(channel, ...args)
+
+const listen =
+  <T>(channel: Channel) =>
+  (cb: (payload: T) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, payload: T) => cb(payload)
+    ipcRenderer.on(channel, listener)
+    return () => ipcRenderer.removeListener(channel, listener)
+  }
+
+const api: RsApi = {
+  app: {
+    info: call(CH.appInfo),
+    openLogs: call(CH.appOpenLogs)
+  },
+  settings: {
+    get: call(CH.settingsGet),
+    set: call(CH.settingsSet),
+    onChange: listen(CH.settingsChanged)
+  },
+  helper: {
+    status: call(CH.helperStatus),
+    install: call(CH.helperInstall),
+    remove: call(CH.helperRemove),
+    onStatus: listen(CH.helperChanged)
+  },
+  updates: {
+    status: call(CH.updatesStatus),
+    check: call(CH.updatesCheck),
+    download: call(CH.updatesDownload),
+    install: call(CH.updatesInstall),
+    onStatus: listen(CH.updatesChanged)
+  },
+  scan: {
+    volumes: call(CH.scanVolumes),
+    start: call(CH.scanStart),
+    cancel: call(CH.scanCancel),
+    progress: call(CH.scanProgress),
+    onProgress: listen(CH.scanProgressChanged),
+    list: call(CH.scanList),
+    remove: call(CH.scanRemove),
+    overview: call(CH.scanOverview),
+    children: call(CH.scanChildren),
+    trail: call(CH.scanTrail),
+    map: call(CH.scanMap),
+    largest: call(CH.scanLargest),
+    kinds: call(CH.scanKinds),
+    cloud: call(CH.scanCloud),
+    names: call(CH.scanNames),
+    growth: call(CH.scanGrowth),
+    reveal: call(CH.scanReveal),
+    keep: call(CH.scanKeep)
+  }
+}
+
+contextBridge.exposeInMainWorld('rs', api)

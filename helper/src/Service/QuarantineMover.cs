@@ -710,7 +710,12 @@ namespace RegulatedSpace
         static string Unlike(SafeFileHandle folder, string name, QuarantineMeta m, QuarantineContent was, QuarantineVolume volume)
         {
             string why;
-            try { return QuarantineStore.Count(folder, name, m, volume, 0).Kept == was.Kept ? null : QuarantineSeal.Touched; }
+            try
+            {
+                QuarantinePoints.At("restore.count");
+                return QuarantineStore.Count(folder, name, m, volume, 0).Kept == was.Kept ? null : QuarantineSeal.Touched;
+            }
+            catch (IOException e) { why = e.Message; }
             catch (Refusal e) { why = e.Message; }
             catch (Win32Exception e) { why = e.Message; }
             catch (BadRecord e) { why = e.Message; }

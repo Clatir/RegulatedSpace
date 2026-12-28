@@ -1550,6 +1550,105 @@ test('dwie nazwy jednego pliku, wzięte za jedną zgodą, wracają obie: razem, 
   for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
 })
 
+/** Writes `now` over the description of an entry; for `meanwhile`. */
+const described = (id: string, now: string): string => {
+  const copy = `${ROOT}\\opis-${id}.json`
+  writeFileSync(copy, now)
+  return `[IO.File]::WriteAllBytes('${HOLD}\\${id}\\meta.json', [IO.File]::ReadAllBytes('${copy}'))`
+}
+const descriptionOf = (id: string): string => readFileSync(`${HOLD}\\${id}\\meta.json`, 'utf8')
+
+test('opis jednej nazwy pliku zmieniony, gdy przenosi się druga, nie dostaje pieczęci', async () => {
+  const dir = programFiles('Cudzy opis')
+  for (const point of ['put.moved', 'restore.moved']) {
+    const names = [`${dir}\\pierwsza.dll`, `${dir}\\druga.dll`] as const
+    linkSync(file(names[0], 9000), names[1])
+    const [first] = (await taken(names[0])) as [string]
+    const other = descriptionOf(first).replace('pierwsza.dll', 'podmieniona.dll')
+    expect(other).toContain('podmieniona.dll')
+    let done = async (): Promise<void> => {}
+    if (point === 'put.moved') done = meanwhile(point, described(first, other))
+    const [r] = await takenAs([names[1]])
+    expect(r!.error).toBeUndefined()
+    const second = r!.id!
+    if (point === 'put.moved') await done()
+    const t = asOwner('q.allowBack', { ids: [second] }) as Back
+    expect(consent(t)).toBe(0)
+    if (point === 'restore.moved') done = meanwhile(point, described(first, other))
+    expect(asOwner('q.restore', { ticketId: t.ticketId }).results).toEqual([{ id: second, path: names[1] }])
+    if (point === 'restore.moved') await done()
+    expect.soft(returned(first), point).toEqual({ id: first, code: 'odmowa', error: `${dir}\\podmieniona.dll: ${TOUCHED}` })
+    expect.soft(readdirSync(dir), point).toEqual(['druga.dll'])
+    for (const n of readdirSync(dir)) rmSync(`${dir}\\${n}`)
+    for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+  }
+})
+
+test('opis podmieniony między ustaleniem drogi powrotnej a sprawdzeniem pieczęci: zgoda nie pokazuje innej ścieżki niż ta, którą rzecz wraca', async () => {
+  const dir = programFiles('Inna droga')
+  const path = file(`${dir}\\prawdziwa.dll`)
+  const [id] = (await taken(path)) as [string]
+  const genuine = descriptionOf(id)
+  const other = genuine.replace('prawdziwa.dll', 'podmieniona.dll')
+  expect(other).not.toBe(genuine)
+  for (const [what, before, after] of [['cudzy opis, potem prawdziwy', other, genuine], ['prawdziwy opis, potem cudzy', genuine, other]] as const) {
+    writeFileSync(`${HOLD}\\${id}\\meta.json`, before)
+    const done = meanwhile('back.check', described(id, after))
+    const t = asOwner('q.allowBack', { ids: [id] }) as Back
+    await done()
+    let r: { code?: string } = t
+    if (t.ok) {
+      expect.soft(t.summary, what).toContain(path)
+      expect(consent(t)).toBe(0)
+      r = (asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[])[0]!
+    }
+    expect.soft(r.code, `${what}: ${JSON.stringify(r)}`).toBe('odmowa')
+    expect.soft(readdirSync(dir), what).toEqual([])
+    if (!held().includes(id)) return
+  }
+  // The thing itself was never touched, so with its own description it goes back.
+  writeFileSync(`${HOLD}\\${id}\\meta.json`, genuine)
+  expect(returned(id)).toEqual({ id, path })
+})
+
+test('gdy rzeczy nie da się policzyć po powrocie, program próbuje jeszcze raz, a potem nie mówi, że ktoś miał do niej dostęp', async () => {
+  const dir = programFiles('Bez liczenia')
+  const path = file(`${dir}\\a.dll`)
+  for (const times of [1, 1000]) {
+    const [id] = (await taken(path)) as [string]
+    const t = asOwner('q.allowBack', { ids: [id] }) as Back
+    expect(consent(t)).toBe(0)
+    writeFileSync(POINT, JSON.stringify({ fail: 'restore.count', passes: 0, times }))
+    const [r] = asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[]
+    rmSync(POINT)
+    if (times === 1) {
+      expect.soft(r).toEqual({ id, path })
+      if (r!.error) for (const x of held()) rmSync(`${HOLD}\\${x}`, { recursive: true })
+      if (!existsSync(path)) file(path)
+      continue
+    }
+    expect.soft(r).toEqual({ id, code: 'odmowa', error: expect.stringMatching(/odczyt przerwany przez test.*wróciła do kwarantanny/) })
+    expect.soft(existsSync(path)).toBe(false)
+    expect.soft(returned(id)).toEqual({ id, code: 'odmowa', error: `${path}: Przy poprzednim przywracaniu nie udało się sprawdzić, czy to nadal ta sama rzecz,${NOT_BACK}` })
+    expect(purge(await ticket(id))).toBe(0)
+  }
+})
+
+test('rzecz cofnięta zaraz po przeniesieniu wraca na swoje miejsce, choćby ktoś zmienił jej opis na dysku', async () => {
+  const dir = programFiles('Cofnięta')
+  const path = `${dir}\\Folder`
+  mkdirSync(path)
+  file(`${path}\\a.dll`)
+  // An administrator: everything is their own, so a change in the quarantine still lets it go back.
+  const [m] = await measure(path)
+  const done = meanwhile('put.count', `$f = (Split-Path $item) + '\\meta.json'; [IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace('Folder"', 'Obcy"')); [IO.File]::WriteAllText("$item\\a.dll", 'nowe')`)
+  const [r] = await putAs([exact(m!)])
+  await done()
+  expect.soft(r).toEqual({ path, code: 'zmienione', error: expect.stringContaining(`wszystko wróciło na miejsce: ${path}`) })
+  expect.soft(readdirSync(dir)).toEqual(['Folder'])
+  expect.soft(held()).toEqual([])
+})
+
 test('plik, którego druga nazwa została poza kwarantanną: pytanie mówi o tym od razu, a odmowa powrotu nie zwala na kwarantannę', async () => {
   const dir = programFiles('Druga nazwa')
   const names = ['Zostaje', 'Znika', 'Zmieniona'].map((n) => {

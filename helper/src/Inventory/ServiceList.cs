@@ -23,6 +23,28 @@ namespace RegulatedSpace
         static Dictionary<string, uint[]> Running()
         {
             Dictionary<string, uint[]> r = new Dictionary<string, uint[]>(StringComparer.OrdinalIgnoreCase);
+            Each(delegate(string key, string shown, uint state, uint process) { r[key] = new[] { state, process }; });
+            return r;
+        }
+
+        /// <summary>Process → the names, as Windows shows them, of the services that run in it now.</summary>
+        public static Dictionary<long, List<string>> ByProcess()
+        {
+            Dictionary<long, List<string>> r = new Dictionary<long, List<string>>();
+            Each(delegate(string key, string shown, uint state, uint process)
+            {
+                if (process == 0) return;
+                List<string> names;
+                if (!r.TryGetValue(process, out names)) r[process] = names = new List<string>();
+                names.Add(string.IsNullOrWhiteSpace(shown) ? key : shown);
+            });
+            return r;
+        }
+
+        delegate void Seen(string key, string shown, uint state, uint process);
+
+        static void Each(Seen seen)
+        {
             using (ServiceHandle manager = ServiceControl.OpenSCManager(null, null, ServiceControl.SC_MANAGER_CONNECT | ENUMERATE))
             {
                 if (manager.IsInvalid) throw new Win32Exception();
@@ -42,9 +64,9 @@ namespace RegulatedSpace
                         {
                             IntPtr at = new IntPtr(b.ToInt64() + (long)i * step);
                             int numbers = 2 * IntPtr.Size;
-                            r[Marshal.PtrToStringUni(Marshal.ReadIntPtr(at))] = new[] { (uint)Marshal.ReadInt32(at, numbers + 4), (uint)Marshal.ReadInt32(at, numbers + 28) };
+                            seen(Marshal.PtrToStringUni(Marshal.ReadIntPtr(at)), Marshal.PtrToStringUni(Marshal.ReadIntPtr(at, IntPtr.Size)), (uint)Marshal.ReadInt32(at, numbers + 4), (uint)Marshal.ReadInt32(at, numbers + 28));
                         }
-                        if (all) return r;
+                        if (all) return;
                     }
                 }
                 finally { Marshal.FreeHGlobal(b); }

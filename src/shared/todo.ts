@@ -1,4 +1,5 @@
 /** „Do zrobienia” (D7): the largest gain first, space and speed apart. Every page adds its own items. */
+import type { CleanRow } from './clean'
 import type { ScanOverview, ScanSummary, Settings, SilentVolume, VolumeInfo } from './api'
 import { counted, formatSize, plural } from './format'
 import type { ProgramRow, ProgramsList } from './programs'
@@ -84,6 +85,18 @@ export function binTodos(items: readonly QuarantineItem[]): TodoItem[] {
   const files = ready.reduce((a, i) => a + i.files, 0)
   const detail = `${counted(ready.length, 'pozycja', 'pozycje', 'pozycji')}, ${counted(files, 'plik', 'pliki', 'plików')}. Leżą w kwarantannie ponad ${QUARANTINE_DAYS} dni i czekają na Twoją decyzję.`
   return [{ id: 'kwarantanna', group: 'miejsce', title: `Kwarantanna: gotowe do usunięcia ${formatSize(bytes)}`, detail, bytes, seconds: null, page: 'quarantine', top: true }]
+}
+
+/** Below this the list would only grow longer. */
+export const WORTH_CLEANING = 500 * 1024 * 1024
+
+/** Only what its maker calls safe: the rest needs a look at the page, so it is not called something to do. */
+export function cleanTodos(rows: readonly CleanRow[]): TodoItem[] {
+  const safe = rows.filter((r) => r.category.group === 'bezpieczne' && !r.category.sensitive && r.bytes)
+  const bytes = safe.reduce((a, r) => a + (r.bytes ?? 0), 0)
+  if (bytes < WORTH_CLEANING) return []
+  const names = [...safe].sort((a, b) => b.bytes! - a.bytes!).slice(0, 2).map((r) => r.category.name)
+  return [{ id: 'czyszczenie', group: 'miejsce', title: 'Bezpieczne pliki do wyczyszczenia', detail: `${counted(safe.length, 'kategoria', 'kategorie', 'kategorii')}, najwięcej: ${names.join(', ')}.`, bytes, seconds: null, page: 'clean' }]
 }
 
 const folderKey = (folder: string): string => folder.toLowerCase().replace(/\\+$/, '')

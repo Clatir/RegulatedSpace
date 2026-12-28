@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
@@ -42,7 +44,8 @@ namespace RegulatedSpace
                 {
                     for (long left; !q.Done && (left = LimitMs - q.Age.ElapsedMilliseconds) > 0; ) Monitor.Wait(Asked, (int)left);
                     DiskReport d = q.Done ? q.Report : DiskReport.Unknown("Dysk nie odpowiada.");
-                    if (d != null) rows.Add(new JObj().Set("id", "dysk:" + q.Disk).Set("celsius", d.Celsius).Set("health", d.Health).Set("detail", d.Detail));
+                    if (d != null) rows.Add(new JObj().Set("id", "dysk:" + q.Disk).Set("celsius", d.Celsius).Set("health", d.Health).Set("detail", d.Detail)
+                        .Set("key", d.Key).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)));
                 }
             r.Set("rows", rows);
         }
@@ -83,7 +86,13 @@ namespace RegulatedSpace
 
         static DiskReport Ask(int disk)
         {
-            using (SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + disk, 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero)) return h.IsInvalid ? null : Ask(disk, h);
+            using (SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + disk, 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                if (h.IsInvalid) return null;
+                DiskReport d = Ask(disk, h);
+                d.Key = Key(h);
+                return d;
+            }
         }
 
         static DiskReport Ask(int number, SafeFileHandle looked)
@@ -109,13 +118,42 @@ namespace RegulatedSpace
             }
         }
 
-        static int Bus(SafeFileHandle h)
+        /// <summary>STORAGE_DEVICE_DESCRIPTOR, cut to what was answered; null = no answer.</summary>
+        static byte[] About(SafeFileHandle h)
         {
-            byte[] query = new byte[12], answer = new byte[1024];
+            byte[] query = new byte[12], answer = new byte[4096];
             BitConverter.GetBytes(DeviceProperty).CopyTo(query, 0);
             int got;
-            // STORAGE_DEVICE_DESCRIPTOR.BusType
-            return Native.DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, query, query.Length, answer, answer.Length, out got, IntPtr.Zero) && got >= 32 ? BitConverter.ToInt32(answer, 28) : -1;
+            if (!Native.DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, query, query.Length, answer, answer.Length, out got, IntPtr.Zero) || got < 32) return null;
+            Array.Resize(ref answer, got);
+            return answer;
+        }
+
+        static int Bus(SafeFileHandle h)
+        {
+            byte[] about = About(h);
+            return about == null ? -1 : BitConverter.ToInt32(about, 28);
+        }
+
+        /// <summary>
+        /// The same disk on another day: its number in Windows may change, its serial number does not. Only a sum of it leaves
+        /// the service. null = the disk has no serial number, so nobody can tell it from another one.
+        /// </summary>
+        static string Key(SafeFileHandle h)
+        {
+            byte[] about = About(h);
+            string serial = about == null ? "" : Text(about, 24);
+            if (serial.Trim('0', '_', '.', ' ').Length == 0) return null;
+            using (SHA256 sum = SHA256.Create())
+                return BitConverter.ToString(sum.ComputeHash(Encoding.UTF8.GetBytes(Text(about, 12) + "|" + Text(about, 16) + "|" + serial)), 0, 8).Replace("-", "").ToLowerInvariant();
+        }
+
+        static string Text(byte[] b, int at)
+        {
+            int from = BitConverter.ToInt32(b, at);
+            if (from <= 0 || from >= b.Length) return "";
+            int end = Array.IndexOf(b, (byte)0, from);
+            return Encoding.ASCII.GetString(b, from, (end < 0 ? b.Length : end) - from).Trim();
         }
 
         static byte[] NvmeLog(SafeFileHandle h)

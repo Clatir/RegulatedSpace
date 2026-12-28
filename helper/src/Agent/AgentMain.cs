@@ -130,11 +130,36 @@ namespace RegulatedSpace
                 case "system.facts":
                     Later(id, SystemFacts.Fill);
                     break;
+                case "diagnosis.read":
+                    Later(id, Diagnosis.Fill);
+                    break;
+                case "troubles.list":
+                    Later(id, Troubles.Fill);
+                    break;
+                case "startup.other":
+                    Later(id, StartupOther.Fill);
+                    break;
                 case "programs.list":
                     Later(id, ProgramList.Fill);
                     break;
                 case "programs.uninstall":
                     Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program")); });
+                    break;
+                case "bin.check":
+                    Later(id, delegate(JObj r)
+                    {
+                        using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
+                            foreach (BinOfDisk b in CleanTickets.Bins(m)) if (RecycleBin.Newer(b, me.User.Value)) throw new Refusal(ExitCode.ProtocolCode(ExitCode.BinChanged), ExitCode.Text(ExitCode.BinChanged));
+                    });
+                    break;
+                case "app.list":
+                    Later(id, delegate(JObj r) { OpenPrograms.List(r, m.ContainsKey("names") ? m["names"] as List<object> : null); });
+                    break;
+                case "app.close":
+                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
+                    break;
+                case "app.kill":
+                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
                     break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);

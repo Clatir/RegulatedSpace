@@ -1,5 +1,6 @@
 /** „Co zamula”: what the helper reads and what it changes (docs/kontrakty.md 5). null = nie wiadomo. */
 import type { Outcome } from './api'
+import type { DelayRow, DiagnosisFacts, DiskTrend, SettingsPage, Troubles } from './diagnosis'
 import type { BootEffect } from './effect'
 import type { Moment } from './recording'
 
@@ -24,12 +25,24 @@ interface Entry {
   changeTrouble?: string
 }
 
+/** The rarer places, read only: once at the next logon, the policies, and what Winlogon starts besides the usual. */
+export type OtherSource = 'once-user' | 'once-machine' | 'once-machine-32' | 'policy-user' | 'policy-machine' | 'logon-shell-user' | 'logon-shell' | 'logon-init'
+
 export interface StartupEntry extends Entry {
-  source: 'run-user' | 'run-machine' | 'run-machine-32' | 'folder-user' | 'folder-common' | 'store'
+  source: 'run-user' | 'run-machine' | 'run-machine-32' | 'folder-user' | 'folder-common' | 'store' | OtherSource
   command: string
   enabled: boolean
   /** Started later by RegulatedSpace's task. */
   delayMinutes: number | null
+  /** The file it starts is not there any more; false also when nobody knows (a network, a disk that is away). */
+  gone: boolean
+  /** Was not on the list when the program was last open. */
+  isNew?: true
+}
+
+/** `newSince`: when the program last looked at the list before this opening; null = it never did. */
+export interface StartupList extends Listed<StartupEntry> {
+  newSince: number | null
 }
 
 export interface TaskEntry extends Entry {
@@ -82,6 +95,8 @@ export interface ProcessRow {
   memoryBytes: number
   readBytesPerSec: number
   writeBytesPerSec: number
+  /** Of a host of services (svchost.exe): which ones run in it now; empty for every other program, null = nie wiadomo. */
+  services: string[] | null
 }
 
 export interface ProcessSample {
@@ -224,7 +239,7 @@ export interface SavedRecording {
 }
 
 export interface SlowApi {
-  startup(): Promise<Outcome<Listed<StartupEntry>>>
+  startup(): Promise<Outcome<StartupList>>
   tasks(): Promise<Outcome<Listed<TaskEntry>>>
   services(): Promise<Outcome<Listed<ServiceEntry>>>
   /** Of the browsers and of Explorer: shown, changed only in their own programs. */
@@ -238,6 +253,15 @@ export interface SlowApi {
   boots(): Promise<Outcome<BootRow[]>>
   /** What each program used of the last start of Windows, as Windows measured it. */
   impact(): Promise<Outcome<StartupImpactRow[]>>
+  /** What Windows blamed for a slow start, end, sleep or waking, newest first. */
+  delays(): Promise<Outcome<{ rows: DelayRow[]; gaps: string[] }>>
+  /** What may hold the computer back, as measured now. */
+  diagnosis(): Promise<Outcome<DiagnosisFacts>>
+  /** What crashed or failed in the last 30 days, newest first. */
+  troubles(): Promise<Outcome<Troubles>>
+  /** The disks' counters now and at earlier openings of the program. */
+  disks(): Promise<Outcome<DiskTrend[]>>
+  openSettings(page: SettingsPage): Promise<void>
   setStartup(id: string, wish: StartupWish, ack: boolean): Promise<Outcome<Change>>
   disableTask(id: string, ack: boolean): Promise<Outcome<Change>>
   setService(id: string, start: 'delayed' | 'manual', ack: boolean): Promise<Outcome<Change>>

@@ -47,9 +47,12 @@ namespace RegulatedSpace
             Log.Info("bilet " + ticket.Id + ", rodzaj " + ticket.Kind);
             switch (ticket.Kind)
             {
+                case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
+                case CleanTickets.Components:
+                case CleanTickets.OldWindows:
+                case CleanTickets.Bin: return WindowsCleanup.Run(ticket);
                 case "service.set": return ServiceChange.Set(ticket);
                 case "service.undo": return ServiceChange.Undo(ticket);
-                case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
                 case QuarantineConsent.Kind: return QuarantineConsent.Give(ticket);
 #if RS_TEST
                 case "test":

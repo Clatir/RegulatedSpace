@@ -112,6 +112,21 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
 | T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
 | T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T161 | Miejsca katalogu z folderu Windowsa przechodzą obie straże z jednej listy `WindowsPlaces`. |
+| T162 | Poprzedni Windows tylko z dysku systemowego, a drugi `Windows.old` wstrzymuje wszystko, bo `cleanmgr` idzie przez każdy dysk. |
+| T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
+| T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
+| T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
+| T166 | Przed pytaniem pomiar na dysku, wiek liczony z najnowszej daty w środku. |
+| T167 | Plik bez daty nie jest stary. |
+| T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
+| T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
+| T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
+| T171 | Baza przeglądarki idzie jako zestaw, plik główny pierwszy. |
+| T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
+| T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
+| T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
+| T175 | Liczą się tylko skany dysków obecnych teraz, rozpoznanych po numerze seryjnym. |
 | T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
 | T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
 | T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
@@ -182,6 +197,26 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
+| T400 | **Dzienniki Windowsa**: jeden czytnik (`EventLogs`, `LogEvent`), od najnowszych, najwyżej 8 s na dziennik i określona liczba wpisów. Tekst zdarzenia to dane: do 1024 znaków, bez DTD, nieczytelny wpis nie zasłania innych. |
+| T401 | Diagnostics-Performance czyta tylko usługa (`boot.delays`, do 300 wpisów). System i Application czyta agent (`troubles.list`, 30 dni, do 1000 z każdego), bo może je czytać każde konto. |
+| T402 | Opóźnienie łączy się ze startem po `StartTime` (do 3 minut różnicy). Część Windowsa ma nazwę po polsku, sterownik podaje też urządzenie, na które czekał. |
+| T403 | `extraMs` to o ile dłużej niż zwykle według Windowsa. Program nie obiecuje, że bez winnego start skróci się o tyle samo. |
+| T404 | „Nowe w autostarcie” to różnica od poprzedniego otwarcia (`startup-seen.json`), zapis tylko przy otwarciu. RunOnce nie bywa „nowe”, a wpis nieprzeczytany jednego dnia nie jest nowy następnego. |
+| T405 | RunOnce, `Policies\Explorer\Run` i Winlogon są tylko do odczytu. Z Winlogon widać tylko to, co odbiega od `explorer.exe` i `userinit.exe`. |
+| T406 | „Pliku już nie ma” dopiero, gdy Windows mówi to o pliku na stałym dysku lokalnym. Sieć, odłączony dysk i brak dostępu to nie dowód. |
+| T407 | Awarie grupują się po programie i pliku, w którym był błąd, bez wskazywania winy. WHEA: ostrzeżenie = naprawione samo, wyżej = nie; zdarzenie 29 jest poważne mimo poziomu ostrzeżenia. |
+| T408 | Zdarzenie 2004 czyta się z zagnieżdżonej postaci (`Process_1/Name`, `CommitCharge`), do 3 programów. Płaskie nazwy są tylko w opisie szablonu. |
+| T409 | 129 i 153 liczą się tylko, gdy pierwsza wartość to `\Device\…`, a 153 tylko od źródła `disk`, bo tych numerów używają też inne składniki. |
+| T410 | Dysk poznaje się po skrócie producenta, modelu i numeru seryjnego (16 znaków SHA-256). Sam numer nie wychodzi z usługi. Bez numeru nie ma porównania. |
+| T411 | Liczniki dysku: jeden zapis na 20 godzin, do 120, najstarszy zostaje (`disk-health.json`). Porównanie tylko z wcześniejszymi otwarciami, bez przewidywania awarii. |
+| T412 | Pamięć i BIOS z tabeli SMBIOS, bez WMI. Gdy płyta podaje dwie szybkości w różnych miarach (jedna dwa razy mniejsza), jest „nie wiadomo”. |
+| T413 | Monitor porównuje się z trybami tej samej rozdzielczości i głębi kolorów, które podaje Windows. Różnica poniżej 10% to ta sama częstotliwość; dynamiczna jest w normie. |
+| T414 | Tryb zasilania z powiadomienia Windowsa o trybie efektywnym, nie z planu zasilania. Oszczędzanie na baterii to fakt, nie usterka. |
+| T415 | Dławienie to stan z chwili odczytu: angielskie liczniki PDH „Thermal Zone Information” i powody z NVML. Limit mocy to informacja, tylko ciepło jest „do sprawdzenia”. |
+| T416 | Bateria przez IOCTL sterownika. UPS i bateria myszy nie są baterią komputera; 0 cykli to „nie wiadomo”. |
+| T417 | Ustawienia Windowsa otwierają się tylko z zamkniętej listy: `display-advanced`, `powersleep`, `startupapps`. Okno podaje nazwę strony, nie adres. |
+| T418 | Do „Do zrobienia” idą: pogarszający się dysk, zdarzenia dysku, niebieski ekran, poważny błąd sprzętu, brak pamięci, za niska częstotliwość monitora i oszczędzanie energii na prądzie. |
+| T419 | svchost.exe pokazuje nazwy działających w nim usług. `services: null` = nie wiadomo, pusta lista = to nie svchost. |
 | T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka 5 s i czyta go drugi, ostatni raz. Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
 | T420 | Szukanie idzie po wczytanym wyniku skanu, bez indeksu na dysku: 2 mln plików w ok. 1 s, a wynik zgadza się z liczbami skanu. |
 | T421 | Zapytanie szukania nie jest pamiętane po zamknięciu programu. |

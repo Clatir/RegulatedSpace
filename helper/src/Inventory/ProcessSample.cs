@@ -133,6 +133,17 @@ namespace RegulatedSpace
             return p.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p.Name.Substring(0, p.Name.Length - 4) : p.Name;
         }
 
+        /// <summary>null = Windows does not say; the sample is worth showing without it.</summary>
+        static Dictionary<long, List<string>> Services()
+        {
+            try { return ServiceList.ByProcess(); }
+            catch (Win32Exception e)
+            {
+                Log.Warn("usługi procesów: " + e.Message);
+                return null;
+            }
+        }
+
         public static void Sample(JObj r, int ms)
         {
             ms = Math.Max(500, Math.Min(5000, ms));
@@ -143,6 +154,7 @@ namespace RegulatedSpace
             Dictionary<long, ProcessState> after = Read();
             double seconds = clock.Elapsed.TotalSeconds;
             CpuTimes cpuAfter = CpuTimes.Read();
+            Dictionary<long, List<string>> services = Services();
             List<object> rows = new List<object>();
             foreach (ProcessState p in after.Values)
             {
@@ -150,7 +162,10 @@ namespace RegulatedSpace
                 // A process born in between has used what it shows; one with a used-again number is another process.
                 if (!before.TryGetValue(p.Pid, out b) || b.Created != p.Created) b = new ProcessState();
                 string program = p.Pid == 4 ? null : PathOf(p.Pid);
-                rows.Add(new JObj().Set("pid", p.Pid).Set("name", Shown(p, program)).Set("program", program)
+                List<string> inside = null;
+                bool host = string.Equals(p.Name, "svchost.exe", StringComparison.OrdinalIgnoreCase);
+                if (host && services != null) services.TryGetValue(p.Pid, out inside);
+                rows.Add(new JObj().Set("pid", p.Pid).Set("name", Shown(p, program)).Set("program", program).Set("services", host ? (object)inside : new List<string>())
                     .Set("cpuPercent", Math.Round(Math.Min(100, Math.Max(0, (p.CpuTicks - b.CpuTicks) / 1e5 / seconds / Environment.ProcessorCount)), 2))
                     .Set("memoryBytes", p.PrivateBytes)
                     .Set("readBytesPerSec", (long)(Math.Max(0, p.ReadBytes - b.ReadBytes) / seconds))

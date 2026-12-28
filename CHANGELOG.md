@@ -14,6 +14,33 @@ Znajdź i porównaj: szukanie, duplikaty i wszystkie dyski razem.
 - „Gry” na liście programów: co na którym dysku i kiedy ostatnio grałeś.
 - Listę największych plików i programów zapiszesz do pliku CSV.
 
+## 0.5.0
+
+Dlaczego komputer zwalnia: co zmierzono, co to znaczy i gdzie to zmienić.
+
+- „Diagnoza” w „Co zamula”: monitor, pamięć, dysk z Windowsem, tryb zasilania, temperatura, ostatni pełny restart i data BIOS-u. „W normie” też jest wynikiem.
+- Kto opóźnił start, zamykanie i wybudzenie, tak jak zapisał to Windows.
+- Awarie i zawieszenia z 30 dni, nagłe wyłączenia i chwile, gdy zabrakło pamięci.
+- Dyski w czasie: program zapamiętuje liczniki i mówi, gdy przybywa błędów.
+- Autostart pokazuje, co doszło od ostatniego otwarcia, czego pliku już nie ma, oraz rzadsze miejsca, z których Windows coś uruchamia.
+- „Na żywo” mówi, jakie usługi działają w svchost.exe.
+- Na laptopie: ile bateria mieści dziś, a ile mieściła nowa.
+- „Diagnoza” tylko czyta. Niczego w Windowsie nie zmienia.
+
+## 0.4.0
+
+Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
+
+- „Czyszczenie”: pliki tymczasowe, pamięć podręczna przeglądarek i programów, resztki aktualizacji, poprzedni Windows, Kosz, zrzuty
+  pamięci i stare pliki z Pobranych. Każda kategoria mówi, co się po niej zmieni i jak te pliki wracają.
+- „Bezpieczne” to tylko to, o czym pisze producent. Reszta jest „do przejrzenia” i nic nie jest zaznaczone samo.
+- Ciasteczka, historia i zalogowane konta stoją osobno.
+- Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
+- „Małe pliki” na ekranie „Dysk” mówią, która kategoria opróżni taki folder, i prowadzą prosto do niej.
+- Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
+- Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
+- Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.
+
 ## 0.3.0
 
 Druga połowa pytania: czego nie używam i co mogę usunąć.

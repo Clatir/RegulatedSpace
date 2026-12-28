@@ -6,6 +6,7 @@ import { VirtualTable } from '../../components/VirtualTable'
 import { errorText } from '../../lib/errors'
 import { matches, nextOrder, ordered, type By } from '../../lib/lists'
 import { ListTools, Name, NothingFits } from './parts'
+import { belowProcess } from './words'
 import { useSlow } from './store'
 
 /** How long one measurement of the processor lasts. */
@@ -67,7 +68,7 @@ export function LiveTab() {
   const search = useSlow((s) => s.search.live ?? '')
   if (!sample) return <p className={error ? 'px-5 py-4 text-danger' : 'px-5 py-4 text-muted'}>{error ?? 'Mierzę, co teraz działa…'}</p>
   const rows = ordered(
-    sample.rows.filter((r) => matches(`${r.name} ${r.program ?? ''}`, search)),
+    sample.rows.filter((r) => matches(`${r.name} ${r.program ?? ''} ${r.services?.join(' ') ?? ''}`, search)),
     order,
     BY
   )
@@ -101,7 +102,7 @@ export function LiveTab() {
           onSort={(key) => useSlow.setState((s) => ({ order: { ...s.order, live: nextOrder(order, key, BY) } }))}
           data-testid="live-table"
           columns={[
-            { id: 'name', header: 'Program', width: 'minmax(0,1fr)', sortKey: 'name', cell: (r) => <Name name={r.name} below={r.program ?? 'nie wiadomo, z którego pliku'} /> },
+            { id: 'name', header: 'Program', width: 'minmax(0,1fr)', sortKey: 'name', cell: (r) => <Name name={r.name} below={belowProcess(r)} /> },
             { id: 'cpu', header: 'Procesor', width: '110px', align: 'right', sortKey: 'cpu', cell: (r) => <span className="num">{percent(r.cpuPercent)}</span> },
             { id: 'memory', header: 'Pamięć', width: '110px', align: 'right', sortKey: 'memory', cell: (r) => <span className="num">{formatSize(r.memoryBytes)}</span> },
             { id: 'disk', header: 'Dysk', width: '130px', align: 'right', sortKey: 'disk', cell: (r) => <span className="num">{formatSize(r.readBytesPerSec + r.writeBytesPerSec)}/s</span> }

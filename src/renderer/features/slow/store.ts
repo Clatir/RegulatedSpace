@@ -4,7 +4,8 @@
  */
 import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
-import type { AddonEntry, BootRow, Change, Listed, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
+import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '@shared/diagnosis'
+import type { AddonEntry, BootRow, Change, Listed, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
 import { errorText } from '../../lib/errors'
 import type { Order } from '../../lib/lists'
 import { isOrder, oneOf, remember } from '../../lib/remember'
@@ -12,7 +13,7 @@ import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import { CAUSE, spanWords } from './words'
 
-export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'sensors' | 'recording' | 'changes'
+export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'diagnosis' | 'sensors' | 'recording' | 'changes'
 
 export interface Loaded<T> {
   data: T | null
@@ -22,7 +23,7 @@ export interface Loaded<T> {
 }
 
 interface Readings {
-  startup: Listed<StartupEntry>
+  startup: StartupList
   tasks: Listed<TaskEntry>
   services: Listed<ServiceEntry>
   addons: Listed<AddonEntry>
@@ -30,6 +31,10 @@ interface Readings {
   impact: StartupImpactRow[]
   facts: SystemFacts
   sensors: SensorRow[]
+  delays: { rows: DelayRow[]; gaps: string[] }
+  diagnosis: DiagnosisFacts
+  troubles: Troubles
+  disks: DiskTrend[]
   changes: Listed<Change>
 }
 export type ReadingId = keyof Readings
@@ -75,7 +80,7 @@ const unread = { data: null, error: null }
 
 export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
-  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, changes: unread },
+  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread },
   selected: {},
   search: {},
   scroll: {},
@@ -92,7 +97,7 @@ export const useSlow = create<SlowState>(() => ({
 
 const set = useSlow.setState
 
-const TABS: readonly TabId[] = ['startup', 'tasks', 'services', 'addons', 'live', 'sensors', 'recording', 'changes']
+const TABS: readonly TabId[] = ['startup', 'tasks', 'services', 'addons', 'live', 'diagnosis', 'sensors', 'recording', 'changes']
 const ORDERS: Partial<Record<TabId, string[]>> = {
   startup: ['name', 'state', 'impact'],
   tasks: ['name', 'state', 'last', 'next'],
@@ -121,6 +126,10 @@ const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   impact: () => window.rs.slow.impact(),
   facts: () => window.rs.slow.facts(),
   sensors: () => window.rs.slow.sensors(),
+  delays: () => window.rs.slow.delays(),
+  diagnosis: () => window.rs.slow.diagnosis(),
+  troubles: () => window.rs.slow.troubles(),
+  disks: () => window.rs.slow.disks(),
   changes: () => window.rs.slow.changes()
 }
 

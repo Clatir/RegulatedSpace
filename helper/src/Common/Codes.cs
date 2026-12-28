@@ -18,6 +18,8 @@ namespace RegulatedSpace
         public const string Warning = "ostrzezenie";
         /// <summary>The thing is no longer as this program left it, or as the scan or the ticket says, so nothing was touched.</summary>
         public const string Changed = "zmienione";
+        /// <summary>A tool of Windows is still at work, so there is no result yet.</summary>
+        public const string Working = "trwa";
     }
 
     /// <summary>A refusal with a code and a sentence the window may show.</summary>
@@ -69,11 +71,25 @@ namespace RegulatedSpace
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
 
+        public const int OtherAccount = 60;
+        public const int BinChanged = 61;
+        public const int NoTool = 62;
+        public const int ToolFailed = 63;
+        public const int NotAll = 64;
+        public const int NothingToClean = 65;
+        public const int OldWindowsNew = 66;
+        public const int SelectionLeft = 67;
+        public const int StillWorking = 68;
+        public const int ToolBusy = 69;
+        /// <summary>„Windows.old” lies also on another disk: this + the number of its letter, because the window has to name it.</summary>
+        const int OldWindowsAlso = 100;
         /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
         public const int Kept = 1000;
         const int MostKept = 999;
 
         public static int WithKept(int changes) { return Kept + Math.Min(changes, MostKept); }
+
+        public static int OldWindowsOn(string letter) { return OldWindowsAlso + (letter[0] - 'A'); }
 
         /// <summary>−1 = another code.</summary>
         public static int KeptChanges(int code) { return code >= Kept && code <= Kept + MostKept ? code - Kept : -1; }
@@ -81,6 +97,8 @@ namespace RegulatedSpace
         public static string Text(int code)
         {
             if (KeptChanges(code) >= 0) return "Pomocnik jest odinstalowany. Zmiany w starcie Windowsa, które wprowadził, zostają: cofniesz je po ponownej instalacji pomocnika.";
+            if (code >= OldWindowsAlso && code < OldWindowsAlso + 26)
+                return "Folder „Windows.old” jest także na dysku " + (char)('A' + code - OldWindowsAlso) + ":, a narzędzie Windowsa usunęłoby oba. Nic nie zostało usunięte. Zmień nazwę tamtego folderu albo usuń go w Eksploratorze i spróbuj jeszcze raz.";
             switch (code)
             {
                 case Ok: return "Gotowe.";
@@ -112,16 +130,32 @@ namespace RegulatedSpace
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
                 case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
+                case OtherAccount: return "Zgody udzieliło inne konto Windowsa, więc opróżniłby się jego Kosz. Nic nie zostało usunięte. Opróżnij Kosz na pulpicie.";
+                case BinChanged: return "Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz.";
+                case StillWorking: return "Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie.";
+                case ToolBusy: return "Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz.";
+                case NoTool: return "Ten Windows nie ma narzędzia „Oczyszczanie dysku”. Usuń poprzedniego Windowsa w Ustawieniach: System → Pamięć → Pliki tymczasowe.";
+                case ToolFailed: return "Narzędzie Windowsa zgłosiło błąd i mogło nie dokończyć sprzątania. Uruchom komputer ponownie i spróbuj jeszcze raz.";
+                case NotAll: return "Windows nie usunął wszystkiego. Reszta została na swoim miejscu, a nowy skan pokaże, ile jej jest.";
+                case NothingToClean: return "Na dysku z Windowsem nie ma już poprzedniego Windowsa.";
+                case OldWindowsNew: return "Folder „Windows.old” powstał dopiero po skanie, więc na ekranie był inny. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz.";
+                case SelectionLeft: return "Po przerwanym sprzątaniu został w Windowsie jego wybór i nie dał się usunąć. Nic nie zostało usunięte. Uruchom komputer ponownie i spróbuj jeszcze raz.";
                 default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }
 
         public static string ProtocolCode(int code)
         {
+            if (code >= OldWindowsAlso && code < OldWindowsAlso + 26) return Codes.Refused;
             switch (code)
             {
-                case NoTicket: return Codes.Missing;
+                case NoTicket:
+                case NoTool:
+                case NothingToClean: return Codes.Missing;
                 case ChangedMeanwhile: return Codes.Changed;
+                case OtherAccount:
+                case BinChanged:
+                case OldWindowsNew:
                 case NotAllowed:
                 case Expired:
                 case OtherSummary:
@@ -130,7 +164,9 @@ namespace RegulatedSpace
                 case NotElevated:
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
+                case ToolBusy:
                 case AlreadyRunning: return Codes.Busy;
+                case StillWorking: return Codes.Working;
                 default: return QuarantineExit.ProtocolCode(code) ?? Codes.Failed;
             }
         }

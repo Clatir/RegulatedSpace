@@ -26,6 +26,8 @@ export interface BinDeps {
   engine: Pick<RemoteEngine, 'items' | 'bin'>
   /** „Nie ruszać”, and what is wrong with the settings it comes from. */
   settings(): Pick<Settings, 'keep' | 'problem'>
+  /** The computer does not fall asleep while this goes on. */
+  awake<T>(work: () => Promise<T>): Promise<T>
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
 
@@ -35,6 +37,8 @@ const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals
 
 export interface Bin extends BinApi {
   moved(): AwayPlace[]
+  /** „Przerwij” also for whoever moves things in several goes, one after another. */
+  onStop(cb: () => void): void
   busy(): Busy | null
   dispose(): void
 }
@@ -63,6 +67,11 @@ function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, stri
 export function createBin(d: BinDeps): Bin {
   const listeners = new Set<() => void>()
   const watchers = new Set<(p: BinProgress | null) => void>()
+  const stoppers: (() => void)[] = []
+  const halt = (): void => {
+    stopping = true
+    for (const cb of stoppers) cb()
+  }
   let now: BinProgress | null = null
   let working = false
   let stopping = false
@@ -76,7 +85,7 @@ export function createBin(d: BinDeps): Bin {
     working = true
     stopping = false
     try {
-      return await work()
+      return await d.awake(work)
     } finally {
       working = false
       tell(null)
@@ -253,6 +262,13 @@ export function createBin(d: BinDeps): Bin {
     return { items, refused }
   }
 
+  const put = async (scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>> => {
+    const { items, refused } = await pick(scanId, nodes)
+    if (!items.length) return { ok: true, value: refused }
+    const r = await move(items, REASON)
+    return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
+  }
+
   /** `ask`: after a refused removal nobody is asked a second time, so what needs a consent to go back stays in the quarantine. */
   const restore = async (ids: string[], ask = true): Promise<Outcome<RestoreResult[]>> => {
     const results: RestoreResult[] = []
@@ -352,8 +368,9 @@ export function createBin(d: BinDeps): Bin {
     list: read,
     moved: () => content,
     busy: () => (working ? { what: WHAT[now?.what ?? 'przeniesienie'], loss: LOSS[now?.what ?? 'przeniesienie'] } : null),
-    dispose: () => void (stopping = true),
-    stop: async () => void (stopping = true),
+    dispose: halt,
+    stop: async () => halt(),
+    onStop: (cb) => void stoppers.push(cb),
     onProgress: (cb) => {
       watchers.add(cb)
       return () => void watchers.delete(cb)
@@ -362,13 +379,7 @@ export function createBin(d: BinDeps): Bin {
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    put: (scanId, nodes) =>
-      alone(async () => {
-        const { items, refused } = await pick(scanId, nodes)
-        if (!items.length) return { ok: true, value: refused }
-        const r = await move(items, REASON)
-        return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
-      }),
+    put: (scanId, nodes) => alone(() => put(scanId, nodes)),
     putMeasured: (items, reason) => alone(() => move(items, reason)),
     restore: (ids) => alone(() => restore(ids)),
     purge: (ids, seen) => alone(() => purge(ids, seen)),

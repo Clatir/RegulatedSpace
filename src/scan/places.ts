@@ -27,10 +27,10 @@ const HELD: { path?: string; account?: AccountId; name: string; what: string; ho
   { path: 'pagefile.sys', name: 'Pamięć zapasowa', what: 'Przedłużenie pamięci RAM na dysku.', how: 'Zostaw. Windows sam dobiera rozmiar, a bez tego pliku programy przestają działać, gdy zabraknie pamięci.' },
   { path: 'swapfile.sys', name: 'Pamięć zapasowa aplikacji ze Sklepu', what: 'To samo dla aplikacji ze Sklepu Windows.', how: 'Zostaw. Windows sam dobiera rozmiar.' },
   { path: 'System Volume Information', name: 'Punkty przywracania i dane systemu', what: 'Kopie plików systemu do cofania zmian, a także spis wyszukiwarki i inne dane dysku.', how: 'Ile wolno zająć punktom, ustawisz w Windowsie: Start → „Utwórz punkt przywracania” → Konfiguruj.' },
-  { path: 'Windows.old', name: 'Poprzednia wersja Windowsa', what: 'Pozwala cofnąć dużą aktualizację.', how: 'Windows sam ją usuwa po pewnym czasie. Wcześniej: Ustawienia → System → Pamięć → Pliki tymczasowe.' },
-  { path: 'Windows\\WinSxS', name: 'Składniki Windowsa (WinSxS)', what: 'Pliki, z których Windows składa i naprawia sam siebie. Plik z drugą nazwą w folderze Windows liczy się tylko raz.', how: 'Nie usuwaj ręcznie. Stare wersje potrafi bezpiecznie usunąć tylko sam Windows.' },
+  { path: 'Windows.old', name: 'Poprzednia wersja Windowsa', what: 'Pozwala cofnąć dużą aktualizację.', how: 'Windows sam ją usuwa po pewnym czasie. Wcześniej usuniesz ją na stronie „Czyszczenie”.' },
+  { path: 'Windows\\WinSxS', name: 'Składniki Windowsa (WinSxS)', what: 'Pliki, z których Windows składa i naprawia sam siebie. Plik z drugą nazwą w folderze Windows liczy się tylko raz.', how: 'Nie usuwaj ręcznie. Strona „Czyszczenie” prosi Windows, żeby sam usunął stare wersje.' },
   { path: 'Windows\\Installer', name: 'Instalatory zainstalowanych programów', what: 'Potrzebne do naprawy, aktualizacji i usuwania programów.', how: 'Nie usuwaj ręcznie. Część zniknie razem z odinstalowanym programem.' },
-  { path: 'Windows\\SoftwareDistribution', name: 'Pobrane aktualizacje', what: 'Pliki aktualizacji Windowsa, także już zainstalowanych.', how: 'Windows sam je sprząta. Wcześniej: Ustawienia → System → Pamięć → Pliki tymczasowe.' },
+  { path: 'Windows\\SoftwareDistribution', name: 'Pobrane aktualizacje', what: 'Pliki aktualizacji Windowsa, także już zainstalowanych.', how: 'Windows sam je sprząta. Wcześniej usuniesz je na stronie „Czyszczenie”.' },
   { account: 'reserved', name: 'Zarezerwowane na aktualizacje', what: 'Miejsce, które Windows trzyma wolne na aktualizacje, ale liczy jako zajęte.', how: 'Zostaw. Windows używa go, gdy brakuje miejsca na aktualizację.' }
 ]
 

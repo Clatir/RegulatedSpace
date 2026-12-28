@@ -28,6 +28,7 @@ namespace RegulatedSpace.QuarantineCli
             {
                 case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
                 case "system": a.Set("why", QuarantineRules.SystemReason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")))); break;
+                case "guard": a.Set("why", Protected.Reason(Json.Str(q, "path"), "S-1-5-21-1")); break;
                 case "inside": a.Set("why", QuarantineRules.InsideReason(Json.Str(q, "name"), Json.Bool(q, "dir", false), (uint)Json.Long(q, "attributes", 0), (uint)Json.Long(q, "tag", 0))); break;
                 case "next": a.Set("name", QuarantineRules.NextName(Json.Str(q, "name"), Json.Bool(q, "dir", false), (int)Json.Long(q, "attempt", 0))); break;
                 case "state": a.Set("state", QuarantineMeta.StateOf(Json.Bool(q, "item", false), Json.Bool(q, "meta", false), Json.Bool(q, "restoring", false), Json.Bool(q, "purging", false)).ToString()); break;
@@ -85,7 +86,7 @@ namespace RegulatedSpace.QuarantineCli
             return all;
         }
 
-        static void Places(Dictionary<string, object> q, string key, List<QuarantinePlace> into)
+        static void Named(Dictionary<string, object> q, string key, List<QuarantinePlace> into)
         {
             foreach (string s in Texts(q, key)) into.Add(new QuarantinePlace(s.Split('|')[0], s.Split('|')[1]));
         }
@@ -104,9 +105,9 @@ namespace RegulatedSpace.QuarantineCli
             f.Own.Add("C:\\Program Files\\RegulatedSpace");
             f.Own.Add("C:\\ProgramData\\RegulatedSpace");
             f.Synced.AddRange(Texts(q, "synced"));
-            Places(q, "programs", f.Programs);
-            Places(q, "services", f.Services);
-            Places(q, "running", f.Running);
+            Named(q, "programs", f.Programs);
+            Named(q, "services", f.Services);
+            Named(q, "running", f.Running);
             return f;
         }
 

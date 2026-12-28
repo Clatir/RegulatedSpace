@@ -4,6 +4,7 @@ import type { CrowdPlace, ScanOverview } from '@shared/api'
 import { counted, formatDate, formatExactBytes, formatNumber, formatSize, shortPath, shownName, UNKNOWN } from '@shared/format'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
+import { useCrowdCategories } from '../../clean/crowds'
 import { ownerIn } from '../../programs/owners'
 import { usePrograms } from '../../programs/store'
 import { LoadError } from '../LoadError'
@@ -21,6 +22,7 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
   const programs = usePrograms((s) => s.data)
   const reading = usePrograms((s) => s.loading)
   const asked = useAsked(`crowds ${scanId}`, rev, () => window.rs.scan.crowds(scanId))
+  const categories = useCrowdCategories(scanId)
   const [cursor, setCursor] = useState(-1)
   const crowds = asked.data ?? []
   const node = selected && 'node' in selected ? selected.node : null
@@ -34,6 +36,9 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
     if (row.kind === 'system') return { text: 'Windows' }
     if (row.kind === 'kod') return { text: 'kod i projekty' }
     if (OWN.test(row.path)) return { text: 'Twoje pliki' }
+    // The catalog knows many a store of a program that is not in the list of Windows, such as Edge.
+    const known = categories.get(row.id)
+    if (known) return { text: known.name, why: 'Tak nazywa ten folder katalog czyszczenia.' }
     return { text: !programs && reading ? 'sprawdzam…' : UNKNOWN }
   }
 
@@ -68,9 +73,17 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
       width: '180px',
       cell: (c) => {
         const { text, why } = whose(c)
+        const category = categories.get(c.row.id)
         return (
-          <span className="truncate" title={why ? `${text}. ${why}` : text} data-testid="row-owner">
-            {text}
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate" title={why ? `${text}. ${why}` : text} data-testid="row-owner">
+              {text}
+            </span>
+            {category && (
+              <span className="truncate text-[12px] text-muted" title={`Kategoria „${category.name}” na stronie „Czyszczenie”`} data-testid="row-category">
+                opróżni „Czyszczenie”
+              </span>
+            )}
           </span>
         )
       }

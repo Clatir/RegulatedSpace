@@ -356,8 +356,8 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
     New-Item -ItemType SymbolicLink "$m\\dowiazanie.txt" -Value '${ROOT}\\poza\\plik.txt' | Out-Null
     New-Item -ItemType SymbolicLink "$m\\dowiazanie" -Value '${ROOT}\\poza' | Out-Null
     [IO.File]::WriteAllText("$m\\folder\\strumien.txt", 'd'); Set-Content "$m\\folder\\strumien.txt" -Stream tajny -Value 'e'
-    [IO.File]::WriteAllText('C:\\Windows\\Temp\\rs-test-wspolny.txt', 'f')
-    New-Item -ItemType HardLink "$m\\folder\\systemowy.txt" -Value 'C:\\Windows\\Temp\\rs-test-wspolny.txt' | Out-Null`)
+    foreach ($d in 'C:\\Windows', 'C:\\Windows\\Temp') { [IO.File]::WriteAllText("$d\\rs-test-wspolny.txt", 'f') }
+    New-Item -ItemType HardLink "$m\\folder\\systemowy.txt" -Value 'C:\\Windows\\rs-test-wspolny.txt' | Out-Null`)
   await ready()
   const pipe = await Pipe.open(TEST)
   const check = (path: unknown): Promise<Line> => pipe.ask('guard.check', { path })
@@ -400,6 +400,11 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
     ['korzeń', 'C:\\'],
     ['Windows', 'C:\\Windows'],
     ['w Windows', 'C:\\windows\\System32\\drivers\\etc\\hosts'],
+    // The places of the cleaning are open for what lies in them, not for the folders themselves.
+    ['Temp Windowsa', 'C:\\Windows\\Temp'],
+    ['dziennik CBS', 'C:\\Windows\\Logs\\CBS'],
+    ['obok miejsca', 'C:\\Windows\\Temporary\\plik.txt'],
+    ['WinSxS', 'C:\\Windows\\WinSxS\\Temp\\plik.txt'],
     ['bootmgr', 'C:\\bootmgr'],
     ['EFI', 'C:\\EFI\\Microsoft'],
     ['Boot', 'C:\\Boot\\BCD'],
@@ -423,9 +428,9 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
   for (const path of ['', null, 5, {}]) expect.soft(await check(path)).toMatchObject({ ok: false, code: 'argument' })
   expect.soft(await check(`${F}\\nie-ma.txt`)).toMatchObject({ ok: false, code: 'brak' })
   expect.soft(await check(`${F}\\plik.txt\\glebiej`)).toMatchObject({ ok: false, code: 'brak' })
-  for (const path of [`${ROOT}\\poza\\plik.txt`, `${ROOT}\\miejsce2`, PLACE, 'C:\\Users\\Public']) expect.soft(await check(path), path).toMatchObject({ ok: false, code: 'odmowa-test' })
+  for (const path of [`${ROOT}\\poza\\plik.txt`, `${ROOT}\\miejsce2`, PLACE, 'C:\\Users\\Public', 'C:\\Windows\\Temp\\rs-test-wspolny.txt']) expect.soft(await check(path), path).toMatchObject({ ok: false, code: 'odmowa-test' })
   pipe.close()
-  ps(`Remove-Item 'C:\\Windows\\Temp\\rs-test-wspolny.txt' -Force`)
+  ps(`Remove-Item 'C:\\Windows\\rs-test-wspolny.txt', 'C:\\Windows\\Temp\\rs-test-wspolny.txt' -Force`)
 })
 
 test('straż ścieżek: folder podmieniany w trakcie sprawdzania', () => {

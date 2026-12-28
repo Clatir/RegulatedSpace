@@ -14,6 +14,10 @@ namespace RegulatedSpace
         public string Health;
         public int? Celsius;
         public string Detail;
+        /// <summary>The same disk on another day; null = it gave no serial number.</summary>
+        public string Key;
+        /// <summary>The disk's own counters, for a comparison with an earlier day; null = this disk has none like it.</summary>
+        public long? Used, Spare, Errors, Written, Moved, Waiting, Lost;
 
         public const int NvmeLog = 512, SmartData = 512;
         const string Copy = " Zrób kopię ważnych plików.";
@@ -27,6 +31,11 @@ namespace RegulatedSpace
 
         static string N(ulong n) { return n.ToString(CultureInfo.InvariantCulture); }
 
+        /// <summary>One data unit of NVMe is a thousand blocks of 512 bytes.</summary>
+        const ulong DataUnit = 512000;
+
+        static long? Whole(ulong n) { return n > long.MaxValue ? null : (long?)n; }
+
         /// <summary>The first eight of sixteen bytes; more than that no disk will count to.</summary>
         static ulong Count(byte[] b, int at) { return BitConverter.ToUInt64(b, at + 8) != 0 ? ulong.MaxValue : BitConverter.ToUInt64(b, at); }
 
@@ -39,7 +48,11 @@ namespace RegulatedSpace
             DiskReport r = new DiskReport();
             int warning = log[0], kelvin = BitConverter.ToUInt16(log, 1), spare = log[3], least = log[4], used = log[5];
             if (kelvin > 273 && kelvin < 273 + 150) r.Celsius = kelvin - 273;
-            ulong errors = Count(log, 160);
+            ulong errors = Count(log, 160), units = Count(log, 48);
+            r.Used = used;
+            r.Spare = spare;
+            r.Errors = Whole(errors);
+            r.Written = units > long.MaxValue / DataUnit ? null : Whole(units * DataUnit);
             string wear = "Zużycie według producenta: " + used + "%, zapas: " + spare + "%.";
             if ((warning & 0x08) != 0) r.Set(Bad, "Dysk przeszedł w tryb tylko do odczytu." + Copy);
             else if ((warning & 0x04) != 0) r.Set(Bad, "Dysk sam zgłasza, że przestał być niezawodny." + Copy);
@@ -62,6 +75,9 @@ namespace RegulatedSpace
             // 194 is the temperature of the disk, 190 that of the air in it; the lowest byte is the number of degrees.
             if (a.TryGetValue(194, out t) || a.TryGetValue(190, out t)) if (t[0] > 0 && t[0] < 100) r.Celsius = t[0];
             ulong moved = Raw(a, 5), waiting = Raw(a, 197), lost = Raw(a, 198);
+            if (a.ContainsKey(5)) r.Moved = (long)moved;
+            if (a.ContainsKey(197)) r.Waiting = (long)waiting;
+            if (a.ContainsKey(198)) r.Lost = (long)lost;
             if (failing) r.Set(Bad, "Dysk sam przewiduje swoją awarię." + Copy);
             else if (waiting > 0 || lost > 0) r.Set(Watch, "Dysk ma miejsca, których nie może odczytać (" + N(Math.Max(waiting, lost)) + ")." + Copy);
             else if (moved > 0) r.Set(Watch, "Dysk zastąpił już uszkodzone miejsca zapasowymi (" + N(moved) + "). Sprawdzaj, czy ta liczba nie rośnie.");

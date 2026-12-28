@@ -24,17 +24,6 @@ jobs:
       - name: Zbuduj
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Zbuduj -Klaster ${{ matrix.klaster }} -Plik $env:PLIK
-      - name: Dostep
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          icacls X:\Zakazany
-          icacls X:\Zakazany\tajny.bin
-          try { [IO.Directory]::GetFiles('X:\Zakazany') } catch { "GetFiles: $_" }
-          cmd /c 'dir X:\Zakazany 2>&1'
-          powershell -NoProfile -Command "try { [IO.Directory]::GetFiles('X:\Zakazany') } catch { 'PS5: ' + `$_ }"
-          python -c "import os;print(os.listdir('X:/Zakazany'))"
-          exit 0  # 5
       - name: Sprawdz przy otwartych plikach
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Sprawdz -Plik $env:PLIK
@@ -46,3 +35,25 @@ jobs:
         if: always()
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Sprzatnij -Plik $env:PLIK
+  caly:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Kopia dysku C i skan
+        shell: pwsh
+        run: |
+          $w = vssadmin create shadow /for=C: | Out-String
+          $w
+          $kopia = [regex]::Match($w, '\\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy\d+').Value
+          Measure-Command { python tests/ntfs/drugi/drugi_skaner.py $kopia --wynik D:\c.json | Out-Host } | Select-Object TotalSeconds
+          @'
+          import json
+          d = json.load(open(r'D:\c.json'))
+          print(d['wolumin'], d['suma'], d['mapa'])
+          print({k: v['bajty'] for k, v in d['konta'].items()})
+          print('korzen', d['foldery'][0], 'folderow', len(d['foldery']))
+          print('winsxs', [f for f in d['foldery'] if f['sciezka'].lower() in ('\\windows', '\\windows\\winsxs')])
+          print('bledow', len(d['bledy']), ascii(d['bledy'][:20]))
+          '@ | Out-File D:\p.py -Encoding utf8
+          python D:\p.py

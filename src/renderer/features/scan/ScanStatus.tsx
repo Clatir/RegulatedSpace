@@ -23,8 +23,9 @@ export function ScanStatus() {
                 <div className="min-w-0 flex-1">
                   <div className="mb-1.5 flex flex-wrap items-baseline gap-x-2">
                     <span className="font-medium">Skan dysku {named(p.volume)}</span>
-                    <span className="text-muted" role="status" data-testid="scan-phase">
-                      {words}
+                    <span className="text-muted" role="status">
+                      <span className="sr-only">Dysk {named(p.volume)} </span>
+                      <span data-testid="scan-phase">{words}</span>
                     </span>
                     {known && <span className="num ml-auto text-muted">{formatPercent(p.done, p.total)}</span>}
                   </div>

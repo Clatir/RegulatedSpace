@@ -30,7 +30,8 @@ export function Dialog({
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const modal = onModal()
-    const first = box.current?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select')
+    const named = box.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
+    const first = named ?? box.current?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])')
     ;(first ?? box.current)?.focus()
     // Tab of the whole document while this is the newest dialog: with the focus gone to the body it comes back in.
     const onKey = (e: KeyboardEvent) => {

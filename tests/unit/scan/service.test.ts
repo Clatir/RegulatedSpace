@@ -152,22 +152,28 @@ describe('a scan', () => {
 
 describe('scans of several disks at once', () => {
   /** The helper does what the test says; `scans` are the numbers of those it took, by the letter or the path of the disk. */
-  function several(volumes: VolumeInfo[], o: { most?: number } = {}) {
+  function several(volumes: VolumeInfo[], o: { most?: number; slow?: Record<string, Promise<unknown>> } = {}) {
+    /** Disks somebody else's program is scanning. */
+    const taken = new Set<string>()
     const listeners = new Set<(e: HelperEvent) => void>()
     const under = new Map<string, string>()
     const calls: string[] = []
     const files = new Map<string, string>()
+    /** The disk by the number of its scan. */
+    const named = new Map<string, string>()
     const answer = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
       if (cmd === 'volumes') return { re: 1, ok: true, volumes }
-      const of = String(args.letter ?? args.path ?? args.scanId)
-      calls.push(`${cmd} ${args.scanId && !args.path ? [...files.keys(), ...under.keys()].find((k) => `skan-${k}` === args.scanId) : of}`)
+      const of = String(args.letter ?? args.path ?? named.get(String(args.scanId)))
+      calls.push(`${cmd} ${of}`)
       if (cmd === 'scan.start' || cmd === 'walk.start') {
-        if (under.size >= (o.most ?? 9)) return { re: 1, ok: false, code: 'zajete', error: 'Skan już trwa.' }
+        await o.slow?.[of]
+        if (taken.has(of) || under.size >= (o.most ?? 9)) return { re: 1, ok: false, code: 'zajete', error: 'Skan już trwa.' }
         under.set(of, args.out ? String(args.scanId) : `skan-${of}`)
+        named.set(under.get(of)!, of)
         if (args.out) files.set(of, String(args.out))
         return { re: 1, ok: true, scanId: under.get(of)! }
       }
-      if (cmd === 'scan.cancel') end(String(args.scanId).slice(5), { type: 'scan.cancelled' })
+      if (cmd === 'scan.cancel') end(of, { type: 'scan.cancelled' })
       return { re: 1, ok: true }
     }
     const end = (of: string, e: { type: 'scan.cancelled' } | { type: 'scan.done' } | { type: 'scan.failed'; code: string; error: string }): void => {
@@ -189,7 +195,9 @@ describe('scans of several disks at once', () => {
       progress: () => undefined,
       log: () => undefined
     })
-    return { scan, calls, done: (of: string) => end(of, { type: 'scan.done' }), failed: (of: string) => end(of, { type: 'scan.failed', code: 'blad', error: 'Dysk nie odpowiada.' }) }
+    /** The walk has its list and asks for the moment to write it down. */
+    const written = (of: string): void => listeners.forEach((cb) => cb({ type: 'scan.progress', scanId: under.get(of)!, phase: 'waiting', done: 0, total: 0 }))
+    return { scan, calls, taken, written, done: (of: string) => end(of, { type: 'scan.done' }), failed: (of: string) => end(of, { type: 'scan.failed', code: 'blad', error: 'Dysk nie odpowiada.' }) }
   }
   const soon = (): Promise<unknown> => new Promise((r) => setTimeout(r, 15))
   const phases = async (t: ReturnType<typeof several>) => (await t.scan.progress()).map((p) => `${p.volume} ${p.phase}`)
@@ -233,7 +241,7 @@ describe('scans of several disks at once', () => {
     await soon()
     t.done('D')
     await soon()
-    expect(await phases(t)).toEqual(['C:\\ starting', 'D:\\ saving'])
+    expect(await phases(t)).toEqual(['C:\\ starting', 'D:\\ waiting'])
     expect(await t.scan.list()).toEqual([])
     t.done('C')
     expect((await Promise.all(both)).map((r) => r.ok)).toEqual([true, true])
@@ -254,6 +262,68 @@ describe('scans of several disks at once', () => {
     void second.scan.start('C:\\')
     await soon()
     expect(second.calls).toEqual(['walk.start N:\\', 'scan.start C'])
+  })
+
+  it('a walk writes its result down only while the disk of Windows is not being read', async () => {
+    const t = several([C, N])
+    const n = t.scan.start('N:\\')
+    await soon()
+    const c = t.scan.start('C:\\')
+    await soon()
+    t.written('N:\\')
+    await soon()
+    expect(t.calls).toEqual(['walk.start N:\\', 'scan.start C'])
+    t.done('C')
+    expect((await c).ok).toBe(true)
+    await soon()
+    expect(t.calls).toContain('walk.write N:\\')
+    // Now it is the disk of Windows that waits.
+    const again = t.scan.start('C:\\')
+    await soon()
+    expect(await phases(t)).toEqual(['N:\\ waiting', 'C:\\ waiting'])
+    t.done('N:\\')
+    expect((await n).ok).toBe(true)
+    await soon()
+    t.done('C')
+    expect((await again).ok).toBe(true)
+  })
+
+  it('a result thrown away while the disk of Windows is read is removed from it later', async () => {
+    const t = several([C, D])
+    const c = t.scan.start('C:\\')
+    const d = t.scan.start('D:\\')
+    await soon()
+    t.done('D')
+    await soon()
+    await t.scan.cancel('D:\\')
+    expect(await d).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.calls).not.toContain('scan.release D')
+    t.done('C')
+    await c
+    await soon()
+    expect(t.calls).toContain('scan.release D')
+  })
+
+  it('a disk that is refused as taken never leaves the others waiting for it', async () => {
+    let answer = (): void => undefined
+    const t = several([C, D], { slow: { C: new Promise<void>((r) => (answer = r)) } })
+    t.taken.add('C')
+    const d = t.scan.start('D:\\')
+    const c = t.scan.start('C:\\')
+    await soon()
+    t.done('D')
+    await soon()
+    answer()
+    expect((await d).ok).toBe(true)
+    expect(await c).toMatchObject({ ok: false, code: 'zajete' })
+  })
+
+  it('a disk taken by another program is said at once, however long a network disk goes on', async () => {
+    const t = several([C, N])
+    t.taken.add('C')
+    void t.scan.start('N:\\')
+    await soon()
+    expect(await t.scan.start('C:\\')).toMatchObject({ ok: false, code: 'zajete' })
   })
 
   it('„Przerwij” ends one disk, also one that waits, and the others go on', async () => {

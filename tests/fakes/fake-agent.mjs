@@ -56,9 +56,10 @@ function answer(id, result) {
   out({ re: id, ...result })
 }
 const results = env.RS_FAKE_DIR ?? mkdtempSync(join(tmpdir(), 'rs-fake-agent-'))
-/** The scan under way, one at a time. */
 /** The timers of the scans under way. */
 const scans = new Map()
+/** Walks that have their list: what writes each of them down. */
+const writes = new Map()
 const atOnce = Number(env.RS_FAKE_SCANS ?? 3)
 /** Result files the "service" named: the only ones `scan.release` removes. */
 const made = new Map()
@@ -87,6 +88,12 @@ function startScan(id, letter, target, given) {
       scans.set(scanId, setTimeout(next, tick))
       return
     }
+    // A walk writes its result down only when it is told to.
+    if (target && !writes.has(scanId)) {
+      writes.set(scanId, next)
+      return out({ type: 'scan.progress', scanId, phase: 'waiting', done: 0, total: 0 })
+    }
+    writes.delete(scanId)
     scans.delete(scanId)
     const fail = env.RS_FAKE_SCAN_FAIL
     if (fail || !result || !existsSync(result)) {
@@ -105,6 +112,7 @@ function cancelScan(id, scanId) {
   if (!scans.has(scanId)) return no(id, 'brak', 'Nie ma takiego skanu.')
   clearTimeout(scans.get(scanId))
   scans.delete(scanId)
+  writes.delete(scanId)
   ok(id)
   out({ type: 'scan.cancelled', scanId })
 }
@@ -176,6 +184,10 @@ input.on('line', (line) => {
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
       return startScan(id, m.path[0], m.out, m.scanId)
+    case 'walk.write':
+      if (!writes.has(m.scanId)) return no(id, 'brak', 'Ten skan już się nie toczy.')
+      ok(id)
+      return writes.get(m.scanId)()
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {

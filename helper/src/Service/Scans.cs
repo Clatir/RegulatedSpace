@@ -117,7 +117,8 @@ namespace RegulatedSpace
             {
                 if (running.Exists(delegate(Scan s) { return s.Volume.Letter == volume.Letter; })) throw new Refusal(Codes.Busy, "Skan tego dysku już trwa.");
                 if (running.Count >= AtOnce) throw new Refusal(Codes.Busy, "Trwają już " + AtOnce.ToString(System.Globalization.CultureInfo.InvariantCulture) + " skany.");
-                while (results.Count >= KeptResults)
+                // Those under way leave a result each.
+                while (results.Count > 0 && results.Count + running.Count >= KeptResults)
                 {
                     // Still being read: the result stays on the list, so that there are never more of them than the list says.
                     if (!Drop(Scan.PathOf(results[0]))) throw new Refusal(Codes.Busy, "Poprzedni wynik skanu jest jeszcze czytany.");
@@ -239,7 +240,9 @@ namespace RegulatedSpace
                 foreach (Scan s in running) s.Cancel();
                 all = threads.ToArray();
             }
-            foreach (Thread t in all) t.Join(10000);
+            // Together no longer than one: Windows waits for the service only so long.
+            DateTime end = DateTime.UtcNow.AddSeconds(10);
+            foreach (Thread t in all) t.Join(Math.Max(0, (int)(end - DateTime.UtcNow).TotalMilliseconds));
         }
     }
 }

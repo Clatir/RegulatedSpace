@@ -3,7 +3,7 @@
  * of the machine has to add up to 0,1 % (D10), the test disk byte by byte with the second scanner. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { F } from '../../src/shared/scanFormat'
 import { findPath } from '../../src/scan/tree'
@@ -118,6 +118,10 @@ async function walk(path: string, name: string): Promise<{ view: ScanView; ms: n
   const from = Date.now()
   const started = await agent.ask('walk.start', { path, out, scanId: name })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+  // The result waits for the window's word: until then its file is empty.
+  await agent.until((l) => l.scanId === started.scanId && (l.phase === 'waiting' || l.type === 'scan.failed'), 5 * 60_000)
+  expect(statSync(out).size).toBe(0)
+  expect(await agent.ask('walk.write', { scanId: name })).toMatchObject({ ok: true })
   const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), 5 * 60_000)
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done', file: out })
   return { view: new ScanView(name, readFileSync(out)), ms: Date.now() - from }

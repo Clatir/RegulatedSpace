@@ -1,4 +1,4 @@
-// walk.start and walk.cancel: the scan of a disk that has no file table the service could read – a network letter of this
+// walk.start, walk.write and walk.cancel: the scan of a disk that has no file table the service could read – a network letter of this
 // account, or an internal disk that is not NTFS. It runs here, because a process with raised rights sees no network letters.
 using System;
 using System.IO;
@@ -16,7 +16,13 @@ namespace RegulatedSpace
         const long EveryMs = 200;
 
         static readonly object Gate = new object();
-        sealed class Walk { public string Letter; public volatile bool Cancelled; }
+        sealed class Walk
+        {
+            public string Letter;
+            public volatile bool Cancelled;
+            /// <summary>The result goes to the disk of Windows, whose own scan may be counting its files: the window says when.</summary>
+            public readonly ManualResetEvent Write = new ManualResetEvent(false);
+        }
         /// <summary>By the number of the scan.</summary>
         static readonly System.Collections.Generic.Dictionary<string, Walk> Running = new System.Collections.Generic.Dictionary<string, Walk>();
         static readonly System.Collections.Generic.List<string> CalledOff = new System.Collections.Generic.List<string>();
@@ -73,6 +79,13 @@ namespace RegulatedSpace
             }
         }
 
+        public static void Write(string scanId)
+        {
+            Walk walk;
+            lock (Gate) if (scanId == null || !Running.TryGetValue(scanId, out walk)) throw new Refusal(Codes.Missing, "Ten skan już się nie toczy.");
+            walk.Write.Set();
+        }
+
         static void Run(string scanId, Walk walk, WalkFacts f, bool network, string output)
         {
             JObj end = new JObj();
@@ -98,8 +111,14 @@ namespace RegulatedSpace
                     a.FreeAfter = v == null ? f.TotalBytes - f.UsedBefore : v.FreeBytes;
                     return a;
                 };
+                Action listed = delegate()
+                {
+                    report("waiting", 0, 0);
+                    while (!walk.Write.WaitOne(200)) if (walk.Cancelled) throw new WalkCancelled();
+                    report("write", 0, 0);
+                };
                 using (FileStream s = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20))
-                    WalkScan.Run(new FolderReader(), f, after, s, report, delegate() { return walk.Cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs);
+                    WalkScan.Run(new FolderReader(), f, after, s, report, delegate() { return walk.Cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs, listed);
                 end.Set("type", "scan.done").Set("scanId", scanId).Set("file", output);
                 done = true;
             }

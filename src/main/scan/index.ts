@@ -61,6 +61,8 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     waiting = []
     for (const go of those) go()
   }
+  /** What is written to the disk of Windows, or removed from it, waits while its own files are being counted. */
+  const calm = (g: Going | null): boolean => ![...all.values()].some((o) => o !== g && o.volume?.system && !o.saving)
   const others = (g: Going): Going[] => [...all.values()].filter((o) => o !== g)
 
   /** Its place among the others; false = called off meanwhile. */
@@ -95,10 +97,24 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     /** The agent takes the number from here: a start answered too late can still be called off. */
     const own = randomUUID()
 
+    const write = async (): Promise<void> => {
+      while (!g.cancelled && !calm(g)) await change()
+      if (g.cancelled) return
+      g.saving = true
+      changed()
+      await send('walk.write', { scanId }).then(
+        (r) => !r.ok && finish(said(r, 'Nie udało się zapisać wyniku skanu.')),
+        (x: unknown) => finish(fail(text(x)))
+      )
+    }
     const take = (e: ScanEvent): void => {
       if (e.scanId !== scanId) return
       lastSign = Date.now()
-      if (e.type === 'scan.progress') show(g, e.phase, e.done, e.total)
+      if (e.type === 'scan.progress') {
+        show(g, e.phase, e.done, e.total)
+        // The list is whole; its agent writes it down when it is told to.
+        if (!mft && e.phase === 'waiting') void write()
+      }
       else if (e.type === 'scan.done') finish({ ok: true, value: { file: e.file, scanId: e.scanId } })
       else if (e.type === 'scan.cancelled') finish(fail('Skan przerwany.', 'przerwane'))
       else finish(fail(e.error, e.code))
@@ -163,8 +179,11 @@ export function registerScan(d: ScanDeps): ScanHandlers {
         show(g, 'starting')
         r = await run(g, v, out)
         // The helper may take fewer at once than this program would: one of ours that ends makes room.
-        if (r.ok || r.code !== 'zajete' || g.cancelled || !others(g).some((o) => o.volume)) break
+        // Only one that asks the same helper: a walk may take hours and holds no place in the service.
+        if (r.ok || r.code !== 'zajete' || g.cancelled || !others(g).some((o) => o.volume?.method === v.method)) break
         g.volume = null
+        // Those with a result to save waited for this disk to be read; the rest would only be refused again.
+        if (v.system) changed()
         g.cancel = () => undefined
         show(g, 'waiting')
         await change()
@@ -176,14 +195,18 @@ export function registerScan(d: ScanDeps): ScanHandlers {
         else await rm(out, { force: true }).catch(() => undefined)
       }
       // Taking it over writes to the disk of Windows, and that one may still be being read.
-      show(g, 'saving')
-      while (!g.cancelled && others(g).some((o) => o.volume?.system && !o.saving)) await change()
+      if (!calm(g)) show(g, 'waiting')
+      while (!g.cancelled && !calm(g)) await change()
       if (g.cancelled) {
-        await release()
+        void (async () => {
+          while (!calm(null)) await change()
+          await release()
+        })()
         return stopped
       }
       g.saving = true
       changed()
+      show(g, 'saving')
       let summary = await d.engine.take(id, result.file).finally(release)
       // The helper's file has just given back more than the kept one needs.
       if (summary.unsaved) summary = await d.engine.save(id)

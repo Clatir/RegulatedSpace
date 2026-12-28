@@ -9,6 +9,7 @@ import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
+import { refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, readyWords, specialWords, type Taken } from './words'
 
@@ -217,7 +218,7 @@ export function DoneDialog() {
       {refused.length > 0 && (
         <>
           <p className="leading-snug">Zostało na swoim miejscu:</p>
-          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: r.error, bad: r.code !== 'zgoda' }))} />
+          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: r.code !== 'zgoda' }))} />
         </>
       )}
     </Dialog>

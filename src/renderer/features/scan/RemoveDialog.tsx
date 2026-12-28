@@ -14,14 +14,13 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
+import { refusal } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
 
 type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean } | { at: 'refused'; refused: PutResult[] }
-
-const refusal = (r: PutResult): string => `${r.error ?? 'Nie udało się usunąć.'}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
 
 function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const [step, setStep] = useState<Step>({ at: 'ask' })
@@ -112,7 +111,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       }
     >
       {step.at === 'refused' ? (
-        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />
+        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r, 'Nie udało się usunąć.'), bad: true }))} />
       ) : (
         <>
           {offered.length > 0 && (

@@ -1,7 +1,7 @@
 /** Words, order and sums of the page „Kwarantanna”. */
 import type { BinTotals } from '@shared/bin'
 import { counted, formatSize, plural, UNKNOWN } from '@shared/format'
-import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
+import { QUARANTINE_DAYS, type JournalEntry, type PutResult, type QuarantineItem } from '@shared/quarantine'
 
 const DAY = 24 * 60 * 60_000
 export const NOT_APPLICABLE = 'nie dotyczy'
@@ -31,6 +31,9 @@ export function returnWords(items: readonly QuarantineItem[]): string | null {
 /** The same of one thing, beside its path: the words of the question on the disk page. */
 export const sharedNote = (i: QuarantineItem): string | undefined =>
   !i.shared ? undefined : i.dir ? 'Część plików ma inne nazwy poza tym folderem: ich miejsce nie wróci, dopóki one zostają.' : 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'
+
+/** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
+export const refusal = (r: PutResult, otherwise = 'Nie udało się przenieść.'): string => `${r.error ?? otherwise}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
 
 export const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {
   przeniesienie: 'Do kwarantanny',

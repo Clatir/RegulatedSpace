@@ -13,7 +13,12 @@ import { startMove, useMove } from '../../src/renderer/features/move/store'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
 import { JournalTab } from '../../src/renderer/features/quarantine/JournalTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
+import { DoneDialog } from '../../src/renderer/features/clean/Dialogs'
+import { useClean } from '../../src/renderer/features/clean/store'
+import { FinishedDialog } from '../../src/renderer/features/programs/Dialogs'
+import { usePrograms } from '../../src/renderer/features/programs/store'
 import { useSlow } from '../../src/renderer/features/slow/store'
+import { useApp } from '../../src/renderer/store/app'
 import { go, useNav } from '../../src/renderer/store/nav'
 import { useToasts } from '../../src/renderer/store/toasts'
 
@@ -129,5 +134,41 @@ describe('okna przed przeniesieniem', () => {
       expect(at(id)!.querySelector('button.mr-auto')).toBeNull()
       expect(document.activeElement).toBe(at(main))
     }
+  })
+})
+
+describe('powód odmowy', () => {
+  const held = { path: 'C:\\Users\\Test\\a.bin', error: 'Plik jest otwarty.', detail: 'gra.exe' }
+  const said = 'Plik jest otwarty. Trzyma to program: gra.exe.'
+  afterEach(() => {
+    useClean.setState({ finished: null })
+    usePrograms.setState({ finished: null })
+  })
+
+  it('po przeniesieniu duplikatów mówi, który program trzyma plik', async () => {
+    answers({ doubles: rest({ take: async () => ({ ok: true, value: { results: [held], lost: [] } }), last: async () => null }) })
+    const taken = { scanId: 'C', node: 1, path: held.path, alloc: 1, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
+    await show(h(DoublesDialog, { asked: { run: 1, files: [taken], bytes: 1, disk: 'C:\\' } }))
+    await click(at('doubles-move'))
+    await settle()
+    expect(at('doubles-refused')!.textContent).toContain(said)
+  })
+
+  it('po czyszczeniu też', async () => {
+    useClean.setState({ finished: [{ id: 'temp', moved: { files: 0, bytes: 0 }, ids: [], refused: [held], skipped: null, going: null, freed: null, shared: false }] })
+    await show(h(DoneDialog))
+    expect(at('clean-done-refused')!.textContent).toContain(said)
+  })
+
+  it('i przy pozostałościach po odinstalowanym programie', async () => {
+    useApp.setState({ settings: { keep: [] } as never })
+    answers({ bin: rest({ putMeasured: async () => ({ ok: true, value: [held] }) }) })
+    const left = { path: held.path, why: 'Nazwa programu.', bytes: 1, files: 1, record: 1, seq: 1 }
+    usePrograms.setState({ finished: { program: { id: 'p', name: 'Gra' } as never, result: { gone: true, launcher: false, leftovers: [left], gaps: [] } } })
+    await show(h(FinishedDialog))
+    await click(at('leftover')!.querySelector('input'))
+    await click(at('leftovers-move'))
+    await settle()
+    expect(at('leftovers-refused')!.textContent).toContain(said)
   })
 })

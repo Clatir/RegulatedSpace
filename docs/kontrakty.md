@@ -242,14 +242,14 @@ Typy: `src/shared/programs.ts`.
 Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty).
 
 - **Kategoria** (`CleanCategory`): `id`, `name`, `group` (`bezpieczne` · `do-przejrzenia`), `places` (wzorce), `owner` (nazwy procesów,
-  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` · `windows`),
-  `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
+  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` ·
+  `component-cleanup` · `windows-old` · `recycle-bin`), `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
 - **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
   (każdy przeskanowany dysk); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
 - Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
 - Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
 - Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
-- `how: 'windows'` to bilet z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
+- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
   Windowsa), `recycle-bin`.
 - Zamykanie programu: `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`), `app.kill {pid}` kończy; agent sam sprawdza, że proces należy do
   właściciela kategorii i nie jest z listy chronionej.

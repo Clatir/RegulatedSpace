@@ -137,7 +137,7 @@ namespace RegulatedSpace
                             {
                                 why = Folders.Distrust(h);
                                 uint tag, attributes = Folders.Attributes(h, out tag);
-                                if ((attributes & (Native.ATTR_REPARSE | Native.ATTR_DIRECTORY)) == Native.ATTR_DIRECTORY) Tell(h, full, gaps);
+                                if ((attributes & (Native.ATTR_REPARSE | Native.ATTR_DIRECTORY)) == Native.ATTR_DIRECTORY) Tell(h, full, v.Letter, gaps);
                             }
                             catch (Win32Exception e) { Log.Warn(i.Name + ": " + e.Message); }
                     gaps.Strange.Add("„" + full + "” miało nazwę folderu kwarantanny, ale nie wiadomo, kto to założył" + (why == null ? "" : " (" + why + ")")
@@ -169,18 +169,18 @@ namespace RegulatedSpace
         string FullName { get { return Volume.Letter + ":\\" + PlaceOf(testRoot) + FolderName; } }
 
         /// <summary>A sentence for each thing in a folder the program does not use.</summary>
-        static void Tell(SafeFileHandle folder, string full, QuarantineGaps gaps)
+        static void Tell(SafeFileHandle folder, string full, string letter, QuarantineGaps gaps)
         {
             List<string> ids = Entries(QuarantineContent.List(folder));
             if (ids.Count == 0) return;
-            HashSet<string> known = Known();
+            HashSet<string> known = Known(letter);
             foreach (string id in ids) (known == null || known.Contains(id) ? gaps.Ours : gaps.Strange).Add(Foreign(folder, id, full, null, gaps));
         }
 
-        /// <summary>What the journal says lies in the quarantine; null = it cannot be read.</summary>
-        static HashSet<string> Known()
+        /// <summary>What the journal says lies in the quarantine of this disk; null = it cannot be read.</summary>
+        static HashSet<string> Known(string letter)
         {
-            try { return QuarantineJournal.Kept(); }
+            try { return QuarantineJournal.Kept(letter); }
             catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
             return null;
@@ -193,7 +193,7 @@ namespace RegulatedSpace
         /// </summary>
         static bool Planted(QuarantineStore s)
         {
-            HashSet<string> known = Known();
+            HashSet<string> known = Known(s.Volume.Letter);
             if (known == null) return false;
             foreach (string id in Entries(QuarantineContent.List(s.folder)))
             {
@@ -311,7 +311,7 @@ namespace RegulatedSpace
                             if (entries && gaps != null)
                             {
                                 (planted ? gaps.Strange : gaps.Ours).Add("Dysk " + v.Letter + ": folder kwarantanny ma zmienione uprawnienia (" + why + "), więc program go nie używa. To, co w nim jest, nadal tam leży.");
-                                Tell(h, s.FullName, gaps);
+                                Tell(h, s.FullName, v.Letter, gaps);
                             }
                             if (!create) return null;
                         }

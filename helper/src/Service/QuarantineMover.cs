@@ -463,6 +463,7 @@ namespace RegulatedSpace
         {
             using (QuarantineEntry e = Leaving(store, id))
             {
+                QuarantinePoints.At("back.check");
                 QuarantineWayBack back = new QuarantineWayBack();
                 List<QuarantineParent> gone;
                 using (SafeFileHandle parent = Parent(store.Volume, e.Meta, out gone))

@@ -144,8 +144,8 @@ namespace RegulatedSpace
             return done;
         }
 
-        /// <summary>The numbers of things that should lie in the quarantine now, on whatever disk: letters change, and they came and did not leave.</summary>
-        public static HashSet<string> Kept()
+        /// <summary>The numbers of things that should lie in the quarantine of this disk now: they came and did not leave.</summary>
+        public static HashSet<string> Kept(string letter)
         {
             List<string> lines = Read();
             HashSet<string> done = Done(lines), kept = new HashSet<string>();
@@ -154,8 +154,9 @@ namespace RegulatedSpace
                 Dictionary<string, object> o;
                 try { o = Json.ParseObject(line); }
                 catch (FormatException) { continue; }
-                string id = Json.Str(o, "item");
-                if (id != null && Json.Str(o, "what") == Moved && !done.Contains(Mark(Restored, id)) && !done.Contains(Mark(Purged, id))) kept.Add(id);
+                string id = Json.Str(o, "item"), path = Json.Str(o, "path");
+                if (id == null || path == null || Json.Str(o, "what") != Moved || !path.StartsWith(letter + ":", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!done.Contains(Mark(Restored, id)) && !done.Contains(Mark(Purged, id))) kept.Add(id);
             }
             return kept;
         }

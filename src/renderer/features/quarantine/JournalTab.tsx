@@ -111,10 +111,15 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
             </div>
             <div className="flex flex-wrap gap-2">
               {undo?.kind === 'kwarantanna' && here?.has(undo.id) && (
-                <button type="button" className="btn" onClick={(e) => {
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={(e) => {
                     keepFocus(e.currentTarget)
                     void restore([undo.id])
-                  }} data-testid="journal-restore">
+                  }}
+                  data-testid="journal-restore"
+                >
                   Przywróć
                 </button>
               )}

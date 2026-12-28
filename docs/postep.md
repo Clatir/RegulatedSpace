@@ -74,7 +74,8 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - **0.3.0:** zrobione. Po wydaniu: rzeczy z kwarantanny na odłączonym dysku program mógłby pamiętać z ostatniego odczytu (dziś ich nie widać, dopóki
   dysk nie wróci); foldery gier z Ubisoftu, EA, GOG Galaxy i Xboxa chroni tylko ich wpis na liście programów Windowsa.
 - **0.4.0:** komputer nie zasypia w trakcie czyszczenia i przenoszenia; jedno repozytorium w Koszu nie zeruje całego Kosza.
-- **1.0.0:** niezależna wyrocznia dla rodzajów, „Co przybyło”, kategorii i programów; porównanie przeniesionego kodu z nowszym źródłem (tylko błędy).
+- **1.0.0:** niezależna wyrocznia i porównanie przeniesionego kodu ze źródłem: zrobione (wyrocznia w `tests/unit/wyrocznia`; pliki pochodzą
+  z najnowszego stanu źródeł, więc nie ma nowszych poprawek do wzięcia).
 - **Bez terminu:** jednorazowe zerwanie połączenia z usługą zaraz po jej starcie (bieg 52378777010, nie wróciło w czterech następnych; testy
   wypisują teraz dzienniki usługi); wersja pliku programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości; akcje CI wskazane przez pełny SHA (stąd nie widać ich
   repozytoriów); instalator uruchomiony ręcznie kończy program po 15 s mimo „Zostań”.

@@ -15,6 +15,8 @@ export interface ProgramEntry {
   /** What the uninstaller's entry says; shown only when the scan does not know the folder. */
   claimedBytes: number | null
   canUninstall: boolean
+  /** Its uninstaller may remove it without a question of its own. */
+  quiet?: boolean
   /** Comes with Windows and can be fetched again from the Store. */
   builtIn: boolean
   /** A driver, a runtime, protection or something that works without a window: never called unused. */
@@ -63,6 +65,8 @@ export interface ProgramsList {
   months: number
   /** From when on RegulatedSpace has its own history of starts. */
   historySince: number | null
+  /** The folder of the account the list was read for; null = nie wiadomo. */
+  profile: string | null
 }
 
 /** A folder a program left behind: a proposal to look at, never taken by itself. */

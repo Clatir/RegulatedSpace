@@ -2,8 +2,14 @@
 # never share one. Called by ci.yml (pull requests, main) and windows-robocze.yml (a working branch).
 name: Obszary na Windowsie
 
+# The long areas are cut in parts, each on a machine of its own (T11). `krotki`: only a working branch may ask for it.
 on:
   workflow_call:
+    inputs:
+      krotki:
+        description: Wolno uruchomić tylko testy wymienione w opisie commita (Testy-Windows)
+        type: boolean
+        default: false
 
 # npm ci and the tests run here: a token that only reads. The results leave as artifacts (zapis-wynikow.yml).
 permissions:
@@ -20,8 +26,11 @@ jobs:
         include:
           - { obszar: scan, nazwa: Skan }
           - { obszar: helper, nazwa: Pomocnik }
-          - { obszar: system, nazwa: Zmiany w systemie }
-          - { obszar: quarantine, nazwa: Kwarantanna }
+          - { obszar: system-odczyt, nazwa: Odczyt systemu }
+          - { obszar: system-programy, nazwa: Programy }
+          - { obszar: system-zmiany, nazwa: Zmiany w systemie }
+          - { obszar: quarantine, nazwa: Kwarantanna 1/2, czesc: 1/2, wynik: quarantine-1 }
+          - { obszar: quarantine, nazwa: Kwarantanna 2/2, czesc: 2/2, wynik: quarantine-2 }
     steps:
       - uses: actions/checkout@v5
         with:
@@ -29,7 +38,13 @@ jobs:
       - name: Czy są testy tego obszaru
         id: testy
         shell: bash
-        run: bash scripts/ci-jest.sh "Windows – ${{ matrix.nazwa }}" 'tests/windows/${{ matrix.obszar }}*.spec.ts'
+        env:
+          RS_PART: ${{ matrix.czesc }}
+          RS_SHORT: ${{ inputs.krotki }}
+        # The second line may take back the first: a short run gives the machine up before anything is installed.
+        run: |
+          bash scripts/ci-jest.sh "Windows – ${{ matrix.nazwa }}" 'tests/windows/${{ matrix.obszar }}*.spec.ts'
+          node scripts/windows-tests.mjs tests/windows/${{ matrix.obszar }} --needed >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5
         if: steps.testy.outputs.jest == 'true'
         with:
@@ -51,14 +66,17 @@ jobs:
           Set-Culture pl-PL
       - name: Testy
         if: steps.testy.outputs.jest == 'true'
-        run: npx playwright test -c playwright.windows.config.ts tests/windows/${{ matrix.obszar }}
+        # Never bash: Git's own folder stands first in its PATH, and its `whoami` and `find` are not those of Windows.
+        run: node scripts/windows-tests.mjs tests/windows/${{ matrix.obszar }}
         env:
-          RS_REPORT: ${{ matrix.obszar }}
+          RS_PART: ${{ matrix.czesc }}
+          RS_SHORT: ${{ inputs.krotki }}
+          RS_REPORT: ${{ matrix.wynik || matrix.obszar }}
       - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: wyniki-${{ matrix.obszar }}
+          name: wyniki-${{ matrix.wynik || matrix.obszar }}
           path: |
             wyniki/
             test-results/**/*.png

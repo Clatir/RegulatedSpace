@@ -5,7 +5,7 @@ import { F } from '@shared/scanFormat'
 import { diskKey, diskList, scansOf } from '../../src/renderer/features/scan/disks'
 import { flagWords, phaseWords, skipWords, warningFor } from '../../src/renderer/features/scan/words'
 
-const volume = (letter: string, serial: string, extra: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial, clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: letter === 'C', usedBytes: 60, freeBytes: 40, method: 'mft', ...extra })
+const volume = (letter: string, serial: string, extra: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial, clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: letter === 'C', usedBytes: 60, freeBytes: 40, method: 'mft', drives: [0], ...extra })
 
 const scan = (id: string, letter: string | null, serial: string, finishedAt: number, extra: Partial<ScanSummary['volume']> = {}): ScanSummary => ({
   id,
@@ -82,13 +82,14 @@ describe('znaczniki zwykłymi słowami', () => {
   })
 
   it('fazy skanu i powody pominięcia', () => {
-    expect([phaseWords('mft', false), phaseWords('names', true), phaseWords('walk', false), phaseWords('write', true), phaseWords('reading', true), phaseWords('reading', false)]).toEqual([
+    expect((['starting', 'waiting', 'mft', 'names', 'walk', 'write', 'saving'] as const).map(phaseWords)).toEqual([
+      'Zaczynam skan',
+      'Czeka na inny dysk',
       'Czytam spis plików',
       'Układam foldery',
       'Przechodzę foldery',
       'Zapisuję wynik',
-      'Zapisuję wynik',
-      'Zaczynam skan'
+      'Zapisuję wynik'
     ])
     expect(skipWords({ path: 'C:\\a', reason: 'denied', detail: '' })).toBe('brak prawa odczytu')
     expect(skipWords({ path: '', reason: 'too-many', detail: '12' })).toBe('lista jest ucięta, dalej jest jeszcze 12')

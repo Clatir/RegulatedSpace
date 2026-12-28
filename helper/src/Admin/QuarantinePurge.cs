@@ -69,6 +69,7 @@ namespace RegulatedSpace
                 bool all = true;
                 foreach (Thing x in things) all &= Remove(stores[x.Letter], x);
                 Result(t, things);
+                QuarantineStore.Tidy(new List<QuarantineStore>(stores.Values));
                 return all ? ExitCode.Ok : QuarantineExit.PartlyRemoved;
             }
             catch (Refusal e)

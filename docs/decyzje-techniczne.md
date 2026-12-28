@@ -14,6 +14,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T8 | **Plik z wieloma nazwami liczy się przy jednej, głównej nazwie**: najpierw nazwa spoza `\Windows\WinSxS`, potem najkrótsza pełna ścieżka, potem kolejność znaków. Pozostałe nazwy mają 0 B i odsyłacz do głównej. WinSxS pokazuje więc tylko to, co naprawdę dokłada. |
 | T9 | **Aktualizacja programu ścieżką FI**: pobrany instalator sprawdzony sumą SHA-256 startuje po zamknięciu okna. Bez strażnika i pomocnika instalacji z RD, bo program nie działa w tle (D4). |
 | T10 | **`ci-wyniki`**: zrzuty, logi i małe syntetyczne obrazy z Windowsa trafiają na tę gałąź zwykłymi commitami, każde zadanie do swojego folderu. |
+| T11 | **Testy na Windowsie w częściach**: każdy długi obszar ma kilka maszyn. Commit na gałęzi roboczej z wierszem „Testy-Windows: <słowa z nazwy testu>” uruchamia tylko te testy, a bieg nazywa się „SKRÓCONY”. PR i `main` zawsze uruchamiają wszystko. |
 | T100 | Trzy tożsamości jak w RD (zwykła, `Dev`, `Test`), rozpoznawane po znaczniku instalatora `rs-installed`; `RS_USER_DATA` daje folder danych testu. |
 | T101 | Wywołania z okna przechodzą jedną bramą (`src/main/ipc/handle.ts`): tylko główna ramka własnego okna, argumenty sprawdzone, najwyżej 500 wierszy naraz. |
 | T102 | Z uszkodzonych ustawień zostają czytelne części, kopia idzie do `settings.uszkodzone.json`. Pliku, którego nie da się odczytać, program nie nadpisuje. |
@@ -102,6 +103,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
 | T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
 | T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
 | T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
 | T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
 | T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
@@ -141,6 +143,15 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T324 | Znacznik (`stamp`) z pomiaru wraca przy przenoszeniu. Gdy plik albo folder zmienił się między pytaniem a przeniesieniem, zostaje na miejscu. |
 | T325 | Daty folderów do znacznika są czytane z otwartego folderu, bo spis w folderze nadrzędnym bywa nieaktualny. |
 | T326 | Po usunięciu pomocnika z dziennika znikają nazwy i ścieżki, a zostają daty i liczby. |
+| T327 | Pusty folder kwarantanny znika z dysku, więc sama jego nazwa odpowiada deinstalatorowi, czy coś tam leży. |
+| T328 | Prawo do przeniesienia sprawdzamy żetonem klienta i tylko na przenoszonej rzeczy, nie na każdym pliku w środku. |
+| T329 | Zgodę Windowsa zapisuje `rs-admin.exe`, a przenosi zawsze usługa: jeden program i jeden zestaw reguł. |
+| T330 | Zgoda przepada przed pracą, także gdy praca się nie uda. |
+| T331 | Opis wpisu, który przez chwilę był otwarty dla innych, na zawsze przestaje być dowodem (`opened`), więc nikt nie wstawi nim pliku w chronione miejsce. |
+| T332 | Folderu z rzeczami z kwarantanny program nigdy nie przemianowuje. |
+| T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
+| T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
+| T335 | Brak zapisu w dzienniku nie blokuje odzyskania plików. |
 | T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
 | T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
 | T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |
@@ -154,6 +165,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
 | T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
 | T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
+| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”, także folder nazwany jak program, który jest też producentem innego. Program zainstalowany dla jednego konta nie ma nic w profilu drugiego. |
+| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
+| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |

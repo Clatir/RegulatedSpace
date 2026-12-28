@@ -6,21 +6,17 @@ import type { ProgramRow, ProgramsList } from '@shared/programs'
 import { unusedTotal } from '@shared/todo'
 import { DEFAULT_UNUSED_MONTHS, SOURCE_NAME } from '@shared/usage'
 import { ContextMenu, menuPoint, type MenuEntry, type Point } from '../../components/ContextMenu'
-import { cx, EmptyState, PageFrame, ProgressBar, Segmented } from '../../components/ui'
+import { cx, EmptyState, PageFrame, Segmented } from '../../components/ui'
 import { useToastLift } from '../../lib/useToastLift'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { copyPath, loadDisk, openTodo } from '../scan/store'
-import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, UninstallDialog } from './Dialogs'
+import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, UninstallDialog, Uninstalling } from './Dialogs'
 import { keepProgram, loadPrograms, reloadPrograms, setMonths, usePrograms } from './store'
-import { afterMonths, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, type ProgramFilter, type ProgramSortKey } from './words'
+import { afterMonths, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
 
 type Asked = { what: 'uninstall' | 'keep'; row: ProgramRow }
-
-/** Why „Odinstaluj” cannot be pressed, null = it can. */
-const uninstallBlock = (row: ProgramRow, running: ProgramRow | null): string | null =>
-  running ? `Trwa odinstalowanie programu „${running.name}”. Programy odinstalowuje się po jednym.` : row.canUninstall ? null : 'Ten program nie ma deinstalatora na liście Windowsa.'
 
 const showInDisk = (row: ProgramRow): void => {
   if (row.scan) openTodo({ id: row.id, group: 'miejsce', title: row.name, detail: '', bytes: row.bytes, seconds: null, page: 'disk', open: { scanId: row.scan.id, node: row.scan.node } })
@@ -257,12 +253,7 @@ function List({ data }: { data: ProgramsList }) {
         </p>
         <About data={data} />
       </div>
-      {running && (
-        <div className="shrink-0 border-b border-line bg-tint px-5 py-1.5" role="status" data-testid="uninstalling">
-          <p className="mb-1">Trwa odinstalowanie „{running.name}”: dokończ w oknie deinstalatora. RegulatedSpace poczeka, aż się skończy.</p>
-          <ProgressBar value={null} label={`Odinstalowanie ${running.name}`} />
-        </div>
-      )}
+      <Uninstalling />
       <div className="flex min-h-[180px] flex-1 flex-col">
         {rows.length === 0 ? (
           <EmptyState

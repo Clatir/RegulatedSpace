@@ -16,7 +16,7 @@ namespace RegulatedSpace
         public const string Failed = "blad";
         /// <summary>A protected program: the sentence says what stops working, and the command waits for `ack`.</summary>
         public const string Warning = "ostrzezenie";
-        /// <summary>The thing is no longer as this program left it, so nothing was touched.</summary>
+        /// <summary>The thing is no longer as this program left it, or as the scan or the ticket says, so nothing was touched.</summary>
         public const string Changed = "zmienione";
     }
 
@@ -121,7 +121,7 @@ namespace RegulatedSpace
                 case ToolFailed: return "Narzędzie Windowsa zgłosiło błąd i mogło nie dokończyć sprzątania. Uruchom komputer ponownie i spróbuj jeszcze raz.";
                 case NotAll: return "Windows nie usunął wszystkiego. Reszta została na swoim miejscu, a nowy skan pokaże, ile jej jest.";
                 case NothingToClean: return "Na dyskach nie ma już poprzedniego Windowsa.";
-                default: return "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
+                default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }
 
@@ -144,7 +144,7 @@ namespace RegulatedSpace
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
                 case AlreadyRunning: return Codes.Busy;
-                default: return Codes.Failed;
+                default: return QuarantineExit.ProtocolCode(code) ?? Codes.Failed;
             }
         }
     }

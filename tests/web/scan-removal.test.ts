@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import { F, type ScanVolume } from '@shared/scanFormat'
-import { blockReason, outermost, removalTotals } from '../../src/renderer/features/scan/removal'
+import type { ProgramRow } from '@shared/programs'
+import { blockReason, outermost, removalNote, removalTotals } from '../../src/renderer/features/scan/removal'
 
 const GB = 1024 ** 3
 const volume: ScanVolume = { letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 500 * GB, kind: 'internal', system: true }
@@ -33,6 +34,17 @@ describe('blockReason', () => {
   it('keeps off the whole disk and a folder nobody could read', () => {
     expect(why('C:\\', { id: 0 })).not.toBeNull()
     expect(why('C:\\Users\\Test\\tajne', { flags: F.DIR | F.DENIED })).toContain('nie wiadomo')
+  })
+})
+
+describe('what the question says besides the size', () => {
+  const program = { id: 'a', name: 'Edytor' } as ProgramRow
+  it('a virtual disk is a whole system, and a folder of a program is not a leftover', () => {
+    expect(removalNote(row('C:\\x\\ext4.vhdx', { dir: false, kind: 'maszyny' }), null)).toContain('wszystko, co jest w środku')
+    expect(removalNote(row('C:\\x'), { programs: [program], how: 'czesc', why: '' })).toContain('„Odinstaluj”')
+    expect(removalNote(row('C:\\x'), { programs: [program], how: 'dane', why: '' })).toContain('może stracić ustawienia')
+    expect(removalNote(row('C:\\x'), { programs: [program, { ...program, name: 'Gra' }], how: 'wokol', why: '' })).toBe('Leżą tu programy: „Edytor”, „Gra”. Lepiej je odinstalować.')
+    expect(removalNote(row('C:\\x'), null)).toBeUndefined()
   })
 })
 

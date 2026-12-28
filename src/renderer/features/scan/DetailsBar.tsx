@@ -4,6 +4,9 @@ import { counted, formatDate, shownName, formatSize } from '@shared/format'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
+import { useOwner } from '../programs/owners'
+import { uninstallHere, usePrograms } from '../programs/store'
+import { uninstallBlock } from '../programs/words'
 import { keepLabel, revealLabel } from './itemMenu'
 import { flagWords, warningFor } from './words'
 import { blockReason, outermost, removalTotals } from './removal'
@@ -16,13 +19,19 @@ const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t b
 function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume'] }) {
   const warning = warningFor(row)
   const blocked = blockReason(row, volume)
+  const owner = useOwner(volume.kind === 'internal' ? row.path : '')
+  const running = usePrograms((s) => s.uninstalling)
+  // Several programs in one folder are told apart in the menu.
+  const program = owner?.programs.length === 1 ? owner.programs[0]! : null
+  const stays = program && uninstallBlock(program, running)
   const facts = [
     `na dysku ${sizeOf(row)}`,
     `rozmiar ${sizeOf({ ...row, alloc: row.size })}`,
     row.dir ? counted(row.files, 'plik', 'pliki', 'plików') : null,
     `zmieniony ${formatDate(row.mtime)}`,
     lastAccess && !row.dir ? `otwarty ${formatDate(row.atime)}` : null,
-    ...flagWords(row)
+    ...flagWords(row),
+    owner && `${owner.how === 'wokol' ? 'w środku ' : ''}${owner.programs.length > 1 ? 'programy' : 'program'}: ${owner.programs.map((p) => shownName(p.name)).join(', ')}`
   ].filter(Boolean)
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -30,7 +39,7 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
         <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all" data-testid="detail-path">
           {shownName(row.path)}
         </div>
-        <div className="num text-[12px] text-muted" data-testid="detail-facts">
+        <div className="num text-[12px] text-muted" title={owner?.why} data-testid="detail-facts">
           {facts.join(' · ')}
         </div>
         {[row.note, warning].filter(Boolean).map((text) => (
@@ -56,6 +65,11 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
           <button type="button" className="btn" disabled={blocked !== null} aria-describedby={blocked ? 'detail-block' : undefined} onClick={() => askRemovalOf([row])} data-testid="detail-remove">
             Usuń…
           </button>
+          {program && (
+            <button type="button" className="btn" disabled={stays !== null} title={stays ?? `Uruchomi deinstalator programu „${program.name}”.`} onClick={() => uninstallHere(program)} data-testid="detail-uninstall">
+              Odinstaluj
+            </button>
+          )}
           <button
             type="button"
             className="btn"

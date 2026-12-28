@@ -2,6 +2,9 @@
 import type { NodeRow } from '@shared/api'
 import type { ScanVolume } from '@shared/scanFormat'
 import type { MenuEntry } from '../../components/ContextMenu'
+import { ownerOf } from '../programs/owners'
+import { uninstallHere, usePrograms } from '../programs/store'
+import { uninstallBlock } from '../programs/words'
 import { blockReason } from './removal'
 import { askRemoval, askRemovalOf, copyPath, revealInExplorer, setKeep, showInFolders, showOnMap, useDisk, type ViewId } from './store'
 
@@ -16,6 +19,15 @@ function removeEntry(row: NodeRow, volume: ScanVolume): MenuEntry {
   return { label: 'Usuń…', ...(why ? { disabled: why } : { note: 'Najpierw pokaże, co zniknie.' }), onPick: () => askRemovalOf([row]), testId: 'menu-remove' }
 }
 
+/** „Odinstaluj” of the program the place belongs to, or of each one the folder holds. */
+function uninstallEntries(row: NodeRow): MenuEntry[] {
+  const running = usePrograms.getState().uninstalling
+  return (ownerOf(row.path)?.programs ?? []).map((program, i) => {
+    const why = uninstallBlock(program, running)
+    return { label: `Odinstaluj „${program.name}”`, ...(why ? { disabled: why } : {}), onPick: () => uninstallHere(program), testId: `menu-uninstall-${i}` }
+  })
+}
+
 export function itemMenu(scanId: string, row: NodeRow, view: ViewId, volume: ScanVolume): MenuEntry[] {
   const out: MenuEntry[] = [
     { label: revealLabel(row), onPick: () => void revealInExplorer(scanId, row.id), testId: 'menu-reveal' },
@@ -28,6 +40,6 @@ export function itemMenu(scanId: string, row: NodeRow, view: ViewId, volume: Sca
   if (view !== 'map') jumps.push({ label: 'Pokaż na mapie', onPick: () => void showOnMap(scanId, row.id), testId: 'menu-map' })
   if (row.otherNames > 0) jumps.push({ label: 'Inne nazwy tego pliku', onPick: () => useDisk.setState({ namesOf: row }), testId: 'menu-names' })
   if (jumps.length) out.push({ kind: 'separator' }, ...jumps)
-  out.push({ kind: 'separator' }, { label: keepLabel(row), onPick: () => void setKeep(scanId, row, !row.keep), testId: 'menu-keep' }, removeEntry(row, volume))
+  out.push({ kind: 'separator' }, { label: keepLabel(row), onPick: () => void setKeep(scanId, row, !row.keep), testId: 'menu-keep' }, removeEntry(row, volume), ...(volume.kind === 'internal' ? uninstallEntries(row) : []))
   return out
 }

@@ -4,7 +4,10 @@
  */
 import type { NodeRow } from '@shared/api'
 import type { BinTotals } from '@shared/bin'
+import type { Owner } from '@shared/owner'
+import type { ProgramRow } from '@shared/programs'
 import { F, type ScanVolume } from '@shared/scanFormat'
+import { ownerWarning } from '../programs/owners'
 
 const BOOT = new Set(['pagefile.sys', 'hiberfil.sys', 'swapfile.sys', 'dumpstack.log.tmp', 'bootmgr', 'bootnxt', 'boot', 'efi', 'recovery'])
 /** Never taken whole; what lies inside them may be. */
@@ -54,3 +57,10 @@ export function outermost(rows: readonly NodeRow[]): NodeRow[] {
 
 /** The same sum the main process makes of these places, from the same numbers of the scan. */
 export const removalTotals = (rows: readonly NodeRow[]): BinTotals => rows.reduce((a, r) => ({ files: a.files + r.files, bytes: a.bytes + r.alloc }), { files: 0, bytes: 0 })
+
+/** WSL and Docker keep a whole system in one file that looks like a leftover. */
+const MACHINE = 'To dysk maszyny wirtualnej: razem z nim znika wszystko, co jest w środku, a maszyna się nie uruchomi.'
+
+/** What to know before this place goes, besides its size. */
+export const removalNote = (row: NodeRow, owner: Owner<ProgramRow> | null): string | undefined =>
+  [row.kind === 'maszyny' && MACHINE, owner && ownerWarning(owner), row.otherNames > 0 && 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'].filter(Boolean).join(' ') || undefined

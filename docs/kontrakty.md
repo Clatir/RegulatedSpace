@@ -105,10 +105,11 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 **Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `volumes` | – | `volumes: VolumeInfo[]` (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
+| `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
 | `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
 | `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy; wtedy zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
+| `walk.write` | `scanId` | po `scan.progress {phase: 'waiting'}`: agent ma całą listę i zapisuje ją dopiero na to polecenie, gdy okno nie skanuje dysku z Windowsem |
 | `walk.cancel` | `scanId` | działa też przed ruszeniem skanu |
 | `svc` | `call: {cmd, …}` | uruchamia usługę, gdy stoi, przekazuje polecenie i jej odpowiedź bez zmian; zdarzenia usługi też bez zmian |
 | `admin.run` | `ticketId`, `summary` | uruchamia `rs-admin.exe` z oknem zgody, czeka, zwraca jego wynik |
@@ -117,12 +118,14 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź i zdarzenia | Od |
 | --- | --- | --- | --- |
 | `hello` | – | `version`, `pid`, `test` | 0.1.0 |
-| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
+| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
 | `scan.cancel`, `scan.release` | `scanId` | `release` usuwa plik wyniku z `scans` (tylko plik o nazwie nadanej przez usługę) | 0.1.0 |
 
 Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich falą.
 
-`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwa jeden skan. Usługa czyta wolumin tylko do odczytu.
+`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwają najwyżej 3 skany, każdy innego
+dysku; ponad to `zajete`. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
+na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa czyta wolumin tylko do odczytu.
 
 ## 4. Silnik wyniku i okno
 
@@ -194,6 +197,17 @@ Typy: `src/shared/quarantine.ts`.
 
 - **Miejsce**: `X:\$RegulatedSpace.Quarantine\<guid>\` na dysku pliku: `item` (przeniesiony plik albo folder) i `meta.json`. Folder jest
   ukryty, właściciel i dostęp: SYSTEM i Administratorzy, DACL chroniony. Zastany cudzy folder albo dowiązanie dostaje inną nazwę, nie jest używany.
+  Folder znika z ostatnią rzeczą, więc jego obecność znaczy „coś tu leży”: widzi ją każde konto (pyta o nią deinstalator), a zawartość
+  tylko administrator.
+- **Prawa klienta**: `q.put {items}` przenosi tylko to, co klient sam mógłby zabrać: `DELETE` na rzeczy albo `FILE_DELETE_CHILD` na
+  folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
+- **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
+  `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
+- **Zmienione prawa folderu**: właściciel SYSTEM → program je naprawia i zapisuje to w logu, a wpis dostaje na stałe znacznik `opened`:
+  taka rzecz wraca tylko tam, gdzie jej właściciel sam może pisać. Zmieniony właściciel → folderu z wpisami program nie używa i nie
+  przemianowuje, a `q.put` odmawia.
+- **Kopia dysku i inne konto**: `q.restore` i `q.ticket` odmawiają, `gaps` mówi, że tam leżą (o innym koncie tylko liczbę).
+- **Dziennik bez zapisu** (pełny dysk): lista, przywracanie i usuwanie działają, wpisy dochodzą później.
 - **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
   względem uchwytu folderu docelowego. Tylko w obrębie dysku, bez kopiowania. Stan wynika z tego, co jest na dysku: `item` istnieje =
   w kwarantannie; `meta.json` bez `item` = przeniesienie nie doszło do skutku i sam wpis jest sprzątany.
@@ -215,7 +229,9 @@ Typy: `src/shared/quarantine.ts`.
 3. profilu innego użytkownika,
 4. pliku z chmury i folderu synchronizowanego (przeniesienie skasowałoby go w chmurze albo pobrało),
 5. folderu zainstalowanego programu, folderu z plikiem usługi albo sterownika i folderu z działającym programem,
-6. repozytorium i folderu z kodem oraz folderów „nie ruszać” (te podaje okno, więc sprawdza je okno i usługa: `keep` w poleceniu).
+6. repozytorium (także „bare”) i folderu z kodem oraz folderów „nie ruszać” (te podaje okno, więc sprawdza je okno i usługa: `keep` w poleceniu),
+7. kluczy i haseł konta (`Protect`, `Crypto`, `Credentials`, `Vault`), `inetpub`, `Common Files`, `Windows NT`, `dotnet` i folderów w `Users\Public`,
+8. gier Steam, Epic i GOG z ich bibliotek; w folderze programu wolno tylko to, co program odtwarza sam, na 1. i 2. poziomie.
 
 **Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
 | Polecenie | Argumenty | Odpowiedź |
@@ -239,10 +255,12 @@ program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 ostatnio przeniesionej, przy tej samej chwili po `id`. Okno pyta dalej z `offset` = liczba już odebranych, aż ma `total`. `version` to skrót
 całej listy, ten sam na każdej stronie: inny niż na pierwszej znaczy, że coś w międzyczasie przybyło, ubyło albo zmniejszyło się, więc
 okno zaczyna od zera. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
-dysk): na którym dysku i że rzecz nadal tam leży. Takiej pozycji nie ma w `items` ani w `total`.
+dysk, kopia kwarantanny na drugim dysku, rzeczy innego konta, folder `.obcy-*`): na którym dysku i że rzecz nadal tam leży. Takiej pozycji
+nie ma w `items` ani w `total`.
 
 **Odinstalowanie pomocnika** (`rs-setup.exe remove`) kończy się kodem 19 i niczego nie zmienia, gdy na którymkolwiek dysku coś leży w
-kwarantannie albo nie da się tego sprawdzić.
+kwarantannie albo nie da się tego sprawdzić. Sprawdza drugi raz po zatrzymaniu usługi: gdy coś doszło, uruchamia ją z powrotem. Deinstalator
+okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w trybie cichym (`/S`) nie pyta.
 
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
@@ -265,7 +283,7 @@ Typy: `src/shared/programs.ts`.
 
 | Polecenie | Kto | Odpowiedź |
 | --- | --- | --- |
-| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy), więc pyta okno |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
 | `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
@@ -273,6 +291,9 @@ Typy: `src/shared/programs.ts`.
 - **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
   śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.
 - Własna historia uruchomień leży w danych programu (`usage.json`: program → daty ze źródłem); każde otwarcie dopisuje nowe daty.
+- Do którego programu należy folder, mówi `src/shared/owner.ts` (menu, szczegóły, „Małe pliki”, okno „Usuń” mają tę samą odpowiedź); bez
+  pewności `null`, czyli „nie wiadomo”.
+- `removed.json`: foldery, które zniknęły razem z programem; skan sprzed odinstalowania pokazuje przy nich „usunięte”.
 - „Zostaw” z powodem (`raz w roku`, `na studia`, inny) zapisuje się w ustawieniach po identyfikatorze programu.
 - **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
   samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder instalacji tylko wtedy, gdy nazywa się jak program. Folder

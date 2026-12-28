@@ -100,12 +100,14 @@ namespace RegulatedSpace.Walk
             this.retryMs = retryMs;
         }
 
-        public static void Run(IFolderReader reader, WalkFacts facts, Func<WalkAfter> readAfter, Stream output, Action<string, long, long> report, Func<bool> cancelled, int threads, int retryMs)
+        public static void Run(IFolderReader reader, WalkFacts facts, Func<WalkAfter> readAfter, Stream output, Action<string, long, long> report, Func<bool> cancelled, int threads, int retryMs, Action ready = null)
         {
             WalkScan w = new WalkScan(reader, facts, report, cancelled, threads, retryMs);
             w.Walk();
             w.FindLinks();
-            w.Write(readAfter(), output);
+            WalkAfter after = readAfter();
+            if (ready != null) ready();
+            w.Write(after, output);
         }
 
         // ------------------------------------------------------------ folders

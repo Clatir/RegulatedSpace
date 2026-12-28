@@ -1,8 +1,9 @@
 /** `window.rs.programs`: installed programs, when they were last used, their own uninstallers and what these leave (D26–D31). */
-import { readdir } from 'node:fs/promises'
+import { lstat, readdir } from 'node:fs/promises'
 import type { Outcome, Settings } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
-import { type FolderAt, leftoversOf } from '@shared/leftovers'
+import { fold, type FolderAt, leftoversOf } from '@shared/leftovers'
+import { tooWide } from '@shared/owner'
 import type { InstalledPart, Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { ambiguousNames, usageOf } from '@shared/usage'
@@ -20,9 +21,13 @@ export interface ProgramsDeps {
   }
   engine: Pick<RemoteEngine, 'places'>
   history: ReturnType<typeof createHistory>
+  /** The folder of a program went with it. */
+  removed(path: string): Promise<unknown>
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   /** Where programs keep their data: AppData\Local, LocalLow, Roaming and ProgramData. */
   dataFolders: string[]
+  /** The folder of this account. */
+  profile: string | null
   now(): number
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
@@ -92,10 +97,12 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
         keepReason: reason
       }
     })
-    return { ok: true, value: { rows, gaps, months: o.months, historySince: own.coverage.since } }
+    return { ok: true, value: { rows, gaps, months: o.months, historySince: own.coverage.since, profile: d.profile } }
   }
 
   const leftoversAfter = async (gone: ProgramEntry): Promise<{ leftovers: Leftover[]; gaps: string[] }> => {
+    // Only „there is no such folder” counts: one that cannot be looked at may still be there.
+    if (gone.folder && !tooWide(fold(gone.folder)) && (await lstat(gone.folder).then(() => false, (e: NodeJS.ErrnoException) => e.code === 'ENOENT'))) await d.removed(gone.folder)
     const left = await installed()
     // Without the list, or with a hole in it, nobody knows whose the folders are.
     if (!left.ok) return { leftovers: [], gaps: [`Nie udało się sprawdzić, czy coś zostało. ${left.error}`] }

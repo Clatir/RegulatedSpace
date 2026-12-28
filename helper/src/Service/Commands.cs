@@ -29,11 +29,13 @@ namespace RegulatedSpace
             table["clean.result"] = delegate(Client c, Dictionary<string, object> a, JObj r) { CleanTickets.Freed(a, r); return null; };
             QuarantineCommands q = new QuarantineCommands(config);
             table["q.put"] = q.Put;
+            table["q.allow"] = q.Allow;
             table["q.list"] = q.List;
             table["q.restore"] = q.Restore;
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
+            q.Start();
             new SlowCommands(config).AddTo(delegate(string name, Action<Client, Dictionary<string, object>, JObj> work)
             {
                 table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };

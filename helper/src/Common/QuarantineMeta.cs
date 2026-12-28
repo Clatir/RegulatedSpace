@@ -31,6 +31,8 @@ namespace RegulatedSpace
     public sealed class QuarantineMeta
     {
         public const string Item = "item", File = "meta.json", Content = "content.bin", Restoring = "restore.json", Purging = "purge.json";
+        /// <summary>For a time others than Windows and administrators could write here, so the description may be theirs.</summary>
+        public const string Opened = "opened";
         public const int Days = 14;
         const long DayMs = 24L * 60 * 60 * 1000;
         const int VersionNow = 1;

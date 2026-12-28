@@ -4,6 +4,7 @@
  * between two readings were whole.
  */
 import { z } from 'zod'
+import type { AwayPlace } from '@shared/bin'
 import type { UsageCoverage, UsageTrace } from '@shared/programs'
 import { jsonFile } from '../jsonFile'
 
@@ -45,5 +46,17 @@ export function createHistory(d: HistoryDeps) {
       await kept.change(() => ({ since, readAt, last: Object.fromEntries(rows) })).catch((e: unknown) => d.log('warn', 'nie udało się zapisać historii uruchomień', e))
       return { traces: rows.map(([program, at]) => ({ source: 'historia', program, at })), coverage: { source: 'historia', since: whole === null ? null : since } }
     }
+  }
+}
+
+const Removed = z.array(z.strictObject({ path: z.string(), at: z.number() }))
+const REMOVED_LIMIT = 200
+
+/** Folders that went with their program: a scan from before still has them, and its rows say so. */
+export function createRemoved(d: HistoryDeps) {
+  const kept = jsonFile<z.output<typeof Removed>>({ file: d.file, schema: Removed, empty: [], log: d.log })
+  return {
+    list: (): AwayPlace[] => kept.get().map(({ path, at }) => ({ path, movedAt: at, gone: true })),
+    add: (path: string, at: number): Promise<unknown> => kept.change((was) => [{ path, at }, ...was].slice(0, REMOVED_LIMIT)).catch((e: unknown) => d.log('warn', 'nie udało się zapisać odinstalowanego folderu', e))
   }
 }

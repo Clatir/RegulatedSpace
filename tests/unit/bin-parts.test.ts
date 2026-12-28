@@ -10,7 +10,7 @@ import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { MONTH_MS } from '@shared/usage'
 import { createBin } from '../../src/main/quarantine'
 import { createPrograms, foldersOf } from '../../src/main/programs'
-import { createHistory } from '../../src/main/programs/history'
+import { createHistory, createRemoved } from '../../src/main/programs/history'
 import { ScanEngine } from '../../src/main/scan/engine'
 import { buildScan } from '../helpers/rsscan'
 
@@ -299,6 +299,7 @@ describe('programs', () => {
     const { engine } = bin()
     let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
     let removed = false
+    const went: string[] = []
     const api = createPrograms({
       link: {
         agent: async (cmd, args = {}) => {
@@ -316,10 +317,12 @@ describe('programs', () => {
       history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
       settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
       dataFolders: o.dataFolders ?? [],
+      profile: 'C:\\Users\\Test',
+      removed: async (path) => void went.push(path),
       now: () => NOW,
       log: () => undefined
     })
-    return { api, settings: () => settings, gone: () => removed }
+    return { api, settings: () => settings, gone: () => removed, went }
   }
   it('joins the size of the scan, the traces and the user’s „Zostaw”', async () => {
     const t = programs()
@@ -335,6 +338,25 @@ describe('programs', () => {
   })
   it('gives no size without a scan of that disk', async () => {
     expect(await programs({ entries: [entry({ folder: 'E:\\x' }), entry({ id: 'b', folder: null })] }).api.list()).toMatchObject({ ok: true, value: { rows: [{ bytes: null, scan: null }, { bytes: null, scan: null }] } })
+  })
+  it('marks the folder that went with its program, and only that', async () => {
+    const away = join(dir, 'nie ma takiego')
+    const t = programs({ entries: [entry({ folder: away })] })
+    await t.api.uninstall('hklm64:A')
+    expect(t.went).toEqual([away])
+    // Still there, or never a folder of its own: nothing to mark.
+    for (const folder of [dir, null, 'C:\\Users\\Test\\Downloads']) {
+      const other = programs({ entries: [entry({ folder })] })
+      await other.api.uninstall('hklm64:A')
+      expect(other.went).toEqual([])
+    }
+  })
+  it('remembers the folders that went, for the next start too', async () => {
+    const file = join(dir, 'removed.json')
+    await createRemoved({ file, log: () => undefined }).add('C:\\Gra', 5)
+    const again = createRemoved({ file, log: () => undefined })
+    await again.add('D:\\Edytor', 9)
+    expect(again.list()).toEqual([{ path: 'D:\\Edytor', movedAt: 9, gone: true }, { path: 'C:\\Gra', movedAt: 5, gone: true }])
   })
   it('looks for what was left only after the program is really gone', async () => {
     const stays = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: true }) : null) })

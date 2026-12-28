@@ -6,6 +6,7 @@ import { KEEP_REASONS, type KeepReason, type Leftover, type ProgramRow } from '@
 import type { PutResult } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
+import { ProgressBar } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
@@ -53,6 +54,23 @@ export function UninstallDialog({ program, onClose }: { program: ProgramRow; onC
       <p className="num text-muted">Rozmiar na dysku: {formatSize(program.bytes)}</p>
     </Dialog>
   )
+}
+
+/** The same question for a program pointed at on another page. */
+export function UninstallAsked() {
+  const program = usePrograms((s) => s.asking)
+  return program ? <UninstallDialog program={program} onClose={() => usePrograms.setState({ asking: null })} /> : null
+}
+
+/** The line of the uninstaller that works now. */
+export function Uninstalling() {
+  const running = usePrograms((s) => s.uninstalling)
+  return running ? (
+    <div className="shrink-0 border-b border-line bg-tint px-5 py-1.5" role="status" data-testid="uninstalling">
+      <p className="mb-1">Trwa odinstalowanie „{running.name}”: dokończ w oknie deinstalatora. RegulatedSpace poczeka, aż się skończy.</p>
+      <ProgressBar value={null} label={`Odinstalowanie ${running.name}`} />
+    </div>
+  ) : null
 }
 
 export function KeepDialog({ program, onClose }: { program: ProgramRow; onClose: () => void }) {

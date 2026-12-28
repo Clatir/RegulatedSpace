@@ -22,7 +22,7 @@ namespace RegulatedSpace
         {
             return new JObj().Set("id", Id).Set("name", Name).Set("publisher", Publisher).Set("version", Version).Set("source", Source)
                 .Set("installedAt", InstalledAt < 0 ? null : (object)InstalledAt).Set("folder", Folder).Set("executables", Executables)
-                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("essential", Essential);
+                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("quiet", Uninstall != null && Uninstaller.Quiet(this)).Set("essential", Essential);
         }
     }
 
@@ -196,10 +196,14 @@ namespace RegulatedSpace
             {
                 string f = Path.GetFullPath(Environment.ExpandEnvironmentVariables(raw.Trim().Trim('"'))).TrimEnd('\\');
                 if (f.Length < 4 || f[1] != ':' || ServiceList.InWindows(f + "\\") || !Directory.Exists(f)) return null;
+                List<string> shelves = new List<string>();
+                // Downloads have no name in .NET. An installer that lies there is an entry's icon often enough.
+                shelves.Add(UserUsage.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B")) ?? "");
                 foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
-                    Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory })
+                    Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory,
+                    Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyVideos }) shelves.Add(Environment.GetFolderPath(s).TrimEnd('\\'));
+                foreach (string shared in shelves)
                 {
-                    string shared = Environment.GetFolderPath(s).TrimEnd('\\');
                     // The folder itself or one above it.
                     if (shared.Length > 0 && (shared + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)) return null;
                 }

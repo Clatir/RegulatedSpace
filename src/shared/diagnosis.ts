@@ -305,21 +305,21 @@ function heatFinding(f: Pick<DiagnosisFacts, 'zones' | 'cards'>): Finding {
       id,
       state: 'fakt',
       title: `Karta mocno teraz zwolniła: ${slowed.map((c) => c.name).join(', ')}`,
-      meaning: 'Sprzęt zmniejszył jej szybkość co najmniej o połowę, a powód: nie wiadomo. Mogła to być temperatura, zasilanie albo zwykła zmiana szybkości. Odczytaj jeszcze raz za chwilę.',
+      meaning: 'Sprzęt zmniejszył jej szybkość co najmniej o połowę, a powód: nie wiadomo. Mogła to być temperatura, zasilanie albo zwykła zmiana szybkości. Odśwież za chwilę.',
       change: null
     }
   const powered = [...cards.filter((c) => c.power).map((c) => c.name), ...(zones.some((z) => z.power) ? ['procesor albo płyta główna'] : [])]
   if (powered.length) return { id, state: 'fakt', title: `Teraz trzyma się limitu mocy: ${powered.join(', ')}`, meaning: 'Pod pełnym obciążeniem to zwykłe. To stan z chwili odczytu.', change: null }
   const limit = Math.min(...zones.map((z) => z.percent))
   if (limit < 100) return { id, state: 'fakt', title: 'Windows ogranicza teraz szybkość', meaning: `Pozwala na ${percent(limit)} pełnej szybkości i nie podał powodu. To stan z chwili odczytu.`, change: null }
-  const again = 'Pod obciążeniem może być inaczej: wtedy odczytaj jeszcze raz.'
+  const again = 'Pod obciążeniem może być inaczej: wtedy odśwież.'
   // The processor has a brake of its own, which the zones of Windows do not show.
   const processor = 'Czy procesor zwalnia sam, Windows nie podaje.'
   // Only the driver of a card that works says that nothing holds it back.
   const working = cards.filter((c) => !c.idle)
   if (working.length) return { id, state: 'norma', title: `Temperatura nie spowalnia teraz karty graficznej: ${working.map((c) => c.name).join(', ')}`, meaning: `Tak podaje jej sterownik. ${processor} ${again}`, change: null }
   if (zones.length) return { id, state: 'fakt', title: 'Windows nie ogranicza teraz szybkości z powodu temperatury', meaning: `${processor} ${again}`, change: null }
-  return { id, state: 'fakt', title: 'Karta graficzna prawie nic teraz nie robi', meaning: `Nie widać więc, czy zwalnia przez temperaturę. ${processor} Odczytaj jeszcze raz w trakcie gry.`, change: null }
+  return { id, state: 'fakt', title: 'Karta graficzna prawie nic teraz nie robi', meaning: `Nie widać więc, czy zwalnia przez temperaturę. ${processor} Odśwież w trakcie gry.`, change: null }
 }
 
 function displayFindings(f: Pick<DiagnosisFacts, 'displays' | 'batteries'>): Finding[] {
@@ -586,7 +586,7 @@ const NO_HISTORY: Record<NoHistory, string> = {
   'bez-numeru': 'Dysk nie ma numeru seryjnego, więc nie da się go poznać następnym razem i porównać.',
   cisza: 'Dysk nie odpowiedział na pytanie o numer seryjny, więc nie da się go teraz porównać z wcześniejszymi odczytami.',
   'wspolny-numer': 'Inny dysk podaje ten sam numer seryjny, więc nie da się ich odróżnić i porównać.',
-  plik: 'Zapisu z poprzednich odczytów nie da się teraz otworzyć, więc nie ma z czym porównać. Odczytaj ponownie za chwilę.'
+  plik: 'Zapisu z poprzednich odczytów nie da się teraz otworzyć, więc nie ma z czym porównać. Odśwież za chwilę.'
 }
 export const noHistoryWords = (why: NoHistory): string => NO_HISTORY[why]
 

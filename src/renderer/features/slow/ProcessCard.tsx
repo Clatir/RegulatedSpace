@@ -67,7 +67,7 @@ export function ProcessCard({ of, missing }: { of: Subject; /** In place of „i
   const { offer, words } = useProcessOffer(of)
   const services = useSlow((s) => s.read.services.data)
   const service = services?.entries.find((s) => s.id === of.service)
-  const facts = [of.publisher ?? 'wydawca nieznany', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
+  const facts = [of.publisher ?? 'wydawca: nie wiadomo', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
   return (
     <EntryBar offer={of.running || !missing ? offer : { ...offer, why: missing }} program={of.program}>
       <p className="selectable font-medium break-all" data-testid="slow-name">

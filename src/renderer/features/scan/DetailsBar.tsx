@@ -79,7 +79,7 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
             Usuń…
           </button>
           {category && (
-            <button type="button" className="btn" title={`Otworzy kategorię „${category.name}” na stronie „Czyszczenie”.`} onClick={() => showCategory(category.id)} data-testid="detail-clean">
+            <button type="button" className="btn" title={`Otworzy kategorię „${category.name}” na ekranie „Czyszczenie”.`} onClick={() => showCategory(category.id)} data-testid="detail-clean">
               Wyczyść…
             </button>
           )}

@@ -70,7 +70,7 @@ export function Again({ ids, className, ...rest }: { ids: readonly ReadingId[]; 
   }
   return (
     <button type="button" className={cx('btn', className)} disabled={reading} aria-busy={reading} onClick={read} data-testid={rest['data-testid']}>
-      {reading ? 'Czytam…' : 'Odczytaj ponownie'}
+      {reading ? 'Czytam…' : 'Odśwież'}
     </button>
   )
 }

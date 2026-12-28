@@ -75,6 +75,6 @@ describe('„Diagnoza”', () => {
     await act(async () => again().click())
     expect(slow.disks).toHaveBeenCalledTimes(2)
     await act(async () => answer({ ok: true, value: [] }))
-    expect([again().textContent, again().disabled]).toEqual(['Odczytaj ponownie', false])
+    expect([again().textContent, again().disabled]).toEqual(['Odśwież', false])
   })
 })

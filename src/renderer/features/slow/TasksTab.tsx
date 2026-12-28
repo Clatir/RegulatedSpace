@@ -57,7 +57,7 @@ export function TasksTab() {
               {t.command ?? 'Nie wiadomo, co uruchamia to zadanie.'}
             </p>
             <p className="text-[12px] text-muted">
-              {t.publisher ?? 'wydawca nieznany'} · {t.atStart ? 'rusza przy logowaniu lub starcie' : 'rusza o wyznaczonych porach'}
+              {t.publisher ?? 'wydawca: nie wiadomo'} · {t.atStart ? 'rusza przy logowaniu lub starcie' : 'rusza o wyznaczonych porach'}
             </p>
             {t.protected && <p className="text-[12px] leading-snug text-warn">{t.protected.warning}</p>}
           </EntryBar>

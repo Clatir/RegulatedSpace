@@ -41,8 +41,9 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     if (!made.ok) return { ok: true, value: { ...r.value, changesUnknown: made.error, gaps: made.code === 'brak' ? r.value.gaps : [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
     const active = new Map(made.value.entries.filter((c) => c.state === 'active').map((c) => [c.target, c]))
     // An entry changed by a lost change would pass for one changed elsewhere.
-    return { ok: true, value: { gaps: [...r.value.gaps, ...made.value.gaps], entries: r.value.entries.map((e) => (active.has(e.id) ? join(e, active.get(e.id)!) : e)) } }
+    return { ok: true, value: { gaps: [...r.value.gaps, ...made.value.gaps], entries: r.value.entries.map((e) => (active.has(e.id) ? join(told(e, active.get(e.id)!), active.get(e.id)!) : e)) } }
   }
+  const told = <T extends object>(e: T, c: Change): T => (c.trouble ? { ...e, changeTrouble: c.trouble } : e)
   const mark = <T extends { changeId: string | null }>(e: T, c: Change): T => ({ ...e, changeId: c.id })
 
   const processes = async (ms: number): Promise<Outcome<ProcessSample>> => {

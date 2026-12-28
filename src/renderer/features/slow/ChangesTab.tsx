@@ -41,6 +41,11 @@ function Card({ change }: { change: Change }) {
           <p className="num text-[12px] text-muted">
             {WHAT[change.what]} · {formatDateTime(change.at)} · <span className={cx(active && 'text-fg')}>{STATE[change.state]}</span>
           </p>
+          {change.trouble && (
+            <p className="mt-1 text-[12px] leading-snug text-warn" data-testid="change-trouble">
+              {change.trouble}
+            </p>
+          )}
         </div>
         {active && (
           <button type="button" className="btn" disabled={block !== null} title={block ?? undefined} onClick={() => void undoChange(change.id)} aria-label={`Cofnij: ${change.summary}`} data-testid="change-undo">

@@ -133,7 +133,8 @@ export interface ScanOverview extends ScanSummary {
 
 export interface ScanProgress {
   volume: string
-  phase: ScanPhase | 'reading'
+  /** `saving` = the helper is done and its result is taken over. */
+  phase: ScanPhase | 'starting' | 'saving'
   done: number
   total: number
 }
@@ -231,10 +232,11 @@ export interface RsApi {
     silent(): Promise<SilentVolume[]>
     /** Resolves when the scan is over; the summary of the new scan, or why there is none. */
     start(volumePath: string): Promise<Outcome<ScanSummary>>
-    cancel(): Promise<void>
-    /** The scan under way, null when none. */
-    progress(): Promise<ScanProgress | null>
-    onProgress(cb: (p: ScanProgress | null) => void): () => void
+    /** One disk, or all of them. */
+    cancel(volume?: string): Promise<void>
+    /** The scans under way, one for each disk, in the order they were asked for. */
+    progress(): Promise<ScanProgress[]>
+    onProgress(cb: (p: ScanProgress[]) => void): () => void
     /** The history, newest first. */
     list(): Promise<ScanSummary[]>
     /** Saved scans that the last `list` could not read. */

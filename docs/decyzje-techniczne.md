@@ -14,6 +14,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T8 | **Plik z wieloma nazwami liczy się przy jednej, głównej nazwie**: najpierw nazwa spoza `\Windows\WinSxS`, potem najkrótsza pełna ścieżka, potem kolejność znaków. Pozostałe nazwy mają 0 B i odsyłacz do głównej. WinSxS pokazuje więc tylko to, co naprawdę dokłada. |
 | T9 | **Aktualizacja programu ścieżką FI**: pobrany instalator sprawdzony sumą SHA-256 startuje po zamknięciu okna. Bez strażnika i pomocnika instalacji z RD, bo program nie działa w tle (D4). |
 | T10 | **`ci-wyniki`**: zrzuty, logi i małe syntetyczne obrazy z Windowsa trafiają na tę gałąź zwykłymi commitami, każde zadanie do swojego folderu. |
+| T11 | **Testy na Windowsie w częściach**: każdy długi obszar ma kilka maszyn. Commit na gałęzi roboczej z wierszem „Testy-Windows: <słowa z nazwy testu>” uruchamia tylko te testy, a bieg nazywa się „SKRÓCONY”. PR i `main` zawsze uruchamiają wszystko. |
 | T100 | Trzy tożsamości jak w RD (zwykła, `Dev`, `Test`), rozpoznawane po znaczniku instalatora `rs-installed`; `RS_USER_DATA` daje folder danych testu. |
 | T101 | Wywołania z okna przechodzą jedną bramą (`src/main/ipc/handle.ts`): tylko główna ramka własnego okna, argumenty sprawdzone, najwyżej 500 wierszy naraz. |
 | T102 | Z uszkodzonych ustawień zostają czytelne części, kopia idzie do `settings.uszkodzone.json`. Pliku, którego nie da się odczytać, program nie nadpisuje. |
@@ -102,6 +103,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
 | T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
 | T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
 | T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
 | T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
 | T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |

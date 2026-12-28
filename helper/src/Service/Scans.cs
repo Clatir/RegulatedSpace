@@ -1,5 +1,5 @@
-// The scans of the service: one at a time, each with a file of its own in `scans`. A result nobody asked to keep does not
-// stay: it goes with scan.release, with the end of the service, or when newer ones push it out.
+// The scans of the service: a few disks at once, each with a file of its own in `scans`. A result nobody asked to keep does
+// not stay: it goes with scan.release, with the end of the service, or when newer ones push it out.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,14 +17,38 @@ namespace RegulatedSpace
         public readonly string Id = Guid.NewGuid().ToString("N");
         public readonly Client Client;
         public readonly VolumeFacts Volume;
+        readonly SemaphoreSlim quiet;
         volatile bool cancelled;
+        bool holds;
         string phase;
         long saidAt;
 
-        public Scan(Client client, VolumeFacts volume)
+        public Scan(Client client, VolumeFacts volume, SemaphoreSlim quiet)
         {
             Client = client;
             Volume = volume;
+            this.quiet = quiet;
+        }
+
+        /// <summary>
+        /// The results are written to the disk of Windows, and hundreds of megabytes written while that disk is being read would
+        /// be a part of it that no file explains. So its scan and the writing of the others never overlap.
+        /// </summary>
+        public void Quiet()
+        {
+            if (holds) return;
+            if (!quiet.Wait(0))
+            {
+                Report("waiting", 0, 0);
+                while (!quiet.Wait(200)) if (cancelled) throw new OperationCanceledException();
+            }
+            holds = true;
+        }
+
+        public void Leave()
+        {
+            if (holds) quiet.Release();
+            holds = false;
         }
 
         public string File { get { return PathOf(Id); } }
@@ -35,6 +59,7 @@ namespace RegulatedSpace
         /// <summary>The disk that is being cleaned up is often the one with no room for the result: said before writing, in a sentence.</summary>
         public void Writing(long bytes)
         {
+            Quiet();
             ulong available, total, free;
             if (!Native.GetDiskFreeSpaceEx(Places.Scans, out available, out total, out free)) return;
             if (available >= (ulong)(bytes + SpareBytes)) return;
@@ -55,15 +80,18 @@ namespace RegulatedSpace
 
     public sealed class Scans
     {
+        /// <summary>Each holds the whole list of files of its disk in memory.</summary>
+        const int AtOnce = 3;
         const int KeptResults = 4;
 
         readonly object gate = new object();
+        readonly SemaphoreSlim quiet = new SemaphoreSlim(1, 1);
         readonly List<string> results = new List<string>();
-        Scan running;
-        Thread thread;
+        readonly List<Scan> running = new List<Scan>();
+        readonly List<Thread> threads = new List<Thread>();
 
-        public bool Busy { get { lock (gate) return running != null; } }
-        public bool BusyFor(Client c) { lock (gate) return running != null && running.Client == c; }
+        public bool Busy { get { lock (gate) return running.Count > 0; } }
+        public bool BusyFor(Client c) { lock (gate) return running.Exists(delegate(Scan s) { return s.Client == c; }); }
 
         /// <summary>The files of a previous run of the service: their readers are gone.</summary>
         public static void Clean()
@@ -82,20 +110,23 @@ namespace RegulatedSpace
             return false;
         }
 
-        /// <summary>Takes the one place for a scan; the scan itself begins with Begin, after the client has its answer.</summary>
+        /// <summary>Takes a place for a scan; the scan itself begins with Begin, after the client has its answer.</summary>
         public Scan Reserve(Client client, VolumeFacts volume)
         {
             lock (gate)
             {
-                if (running != null) throw new Refusal(Codes.Busy, "Skan już trwa.");
-                while (results.Count >= KeptResults)
+                if (running.Exists(delegate(Scan s) { return s.Volume.Letter == volume.Letter; })) throw new Refusal(Codes.Busy, "Skan tego dysku już trwa.");
+                if (running.Count >= AtOnce) throw new Refusal(Codes.Busy, "Trwają już " + AtOnce.ToString(System.Globalization.CultureInfo.InvariantCulture) + " skany.");
+                // Those under way leave a result each.
+                while (results.Count > 0 && results.Count + running.Count >= KeptResults)
                 {
                     // Still being read: the result stays on the list, so that there are never more of them than the list says.
                     if (!Drop(Scan.PathOf(results[0]))) throw new Refusal(Codes.Busy, "Poprzedni wynik skanu jest jeszcze czytany.");
                     results.RemoveAt(0);
                 }
-                running = new Scan(client, volume);
-                return running;
+                Scan scan = new Scan(client, volume, quiet);
+                running.Add(scan);
+                return scan;
             }
         }
 
@@ -105,7 +136,7 @@ namespace RegulatedSpace
             if (scan.Client.Closed) scan.Cancel();
             Thread t = new Thread(delegate() { Run(scan); }, 16 * 1024 * 1024);
             t.IsBackground = true;
-            lock (gate) thread = t;
+            lock (gate) threads.Add(t);
             t.Start();
         }
 
@@ -123,8 +154,9 @@ namespace RegulatedSpace
                 facts.Kind = "internal";
                 facts.System = scan.Volume.System;
                 facts.LastAccess = Volumes.LastAccess();
+                if (scan.Volume.System) scan.Quiet();
                 facts.StartedAtMs = Tickets.NowMs();
-                facts.UsedBefore = scan.Volume.UsedBytes;
+                facts.UsedBefore = Used(scan.Volume);
                 using (VolumeSource source = new VolumeSource(scan.Volume))
                 using (FileStream output = new FileStream(scan.File, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1024 * 1024))
                     NtfsScan.Run(source, facts, delegate() { return After(scan.Volume); }, output, scan);
@@ -142,15 +174,24 @@ namespace RegulatedSpace
                 }
             }
             if (!keep && File.Exists(scan.File)) Drop(scan.File);
+            scan.Leave();
             lock (gate)
             {
-                running = null;
+                running.Remove(scan);
+                threads.Remove(Thread.CurrentThread);
                 if (keep) results.Add(scan.Id);
             }
             scan.Client.Send(end);
         }
 
         static JObj Cancelled(Scan scan) { return new JObj().Set("type", "scan.cancelled").Set("scanId", scan.Id); }
+
+        /// <summary>As of now: the scan may have waited for its turn since the disk was looked at.</summary>
+        static long Used(VolumeFacts volume)
+        {
+            ulong available, total, free;
+            return Native.GetDiskFreeSpaceEx(volume.Root, out available, out total, out free) ? (long)(total - free) : volume.UsedBytes;
+        }
 
         static WindowsAfter After(VolumeFacts volume)
         {
@@ -167,8 +208,9 @@ namespace RegulatedSpace
         {
             lock (gate)
             {
-                if (running == null || running.Id != id) throw new Refusal(Codes.Missing, "Ten skan już się nie toczy.");
-                running.Cancel();
+                Scan scan = running.Find(delegate(Scan s) { return s.Id == id; });
+                if (scan == null) throw new Refusal(Codes.Missing, "Ten skan już się nie toczy.");
+                scan.Cancel();
             }
         }
 
@@ -187,18 +229,20 @@ namespace RegulatedSpace
         /// <summary>Nobody waits for the scan of a client that is gone.</summary>
         public void ClientGone(Client c)
         {
-            lock (gate) if (running != null && running.Client == c) running.Cancel();
+            lock (gate) foreach (Scan s in running) if (s.Client == c) s.Cancel();
         }
 
         public void Dispose()
         {
-            Thread t;
+            Thread[] all;
             lock (gate)
             {
-                if (running != null) running.Cancel();
-                t = thread;
+                foreach (Scan s in running) s.Cancel();
+                all = threads.ToArray();
             }
-            if (t != null) t.Join(10000);
+            // Together no longer than one: Windows waits for the service only so long.
+            DateTime end = DateTime.UtcNow.AddSeconds(10);
+            foreach (Thread t in all) t.Join(Math.Max(0, (int)(end - DateTime.UtcNow).TotalMilliseconds));
         }
     }
 }

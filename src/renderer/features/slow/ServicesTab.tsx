@@ -21,7 +21,7 @@ function Actions({ service, unknown }: { service: ServiceEntry; unknown?: string
         <button type="button" className="btn btn-accent" disabled={block !== null} onClick={() => void undoChange(service.changeId!)} data-testid="slow-undo">
           Cofnij
         </button>
-        {(block && !busy) || service.changeable === 'zgoda' ? <Why>{block && !busy ? block : 'Windows zapyta o zgodę.'}</Why> : null}
+        {(block && !busy) || service.changeTrouble || service.changeable === 'zgoda' ? <Why>{block && !busy ? block : (service.changeTrouble ?? 'Windows zapyta o zgodę.')}</Why> : null}
       </>
     )
   const still = service.start === 'manual' || service.start === 'disabled'
@@ -34,12 +34,12 @@ function Actions({ service, unknown }: { service: ServiceEntry; unknown?: string
         ? unknownWho(unknown)
         : `Ta usługa jest wyłączona poza programem. ${whereToEnable('service')}`
       : still
-      ? 'Ta usługa nie rusza sama przy starcie, więc nie ma czego zmieniać.'
-      : block && !busy
-        ? block
-        : service.changeable === 'zgoda'
-          ? 'Windows zapyta o zgodę. Zmiana działa od następnego startu.'
-          : 'Zmiana działa od następnego startu Windowsa.'
+        ? 'Ta usługa nie rusza sama przy starcie, więc nie ma czego zmieniać.'
+        : block && !busy
+          ? block
+          : service.changeable === 'zgoda'
+            ? 'Windows zapyta o zgodę. Zmiana działa od następnego startu.'
+            : 'Zmiana działa od następnego startu Windowsa.'
   return (
     <>
       <button type="button" className="btn btn-accent" disabled={no || still || service.start === 'delayed' || block !== null} onClick={() => set('delayed')} data-testid="service-delayed">

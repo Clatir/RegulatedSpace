@@ -21,7 +21,7 @@ export interface OldFiles {
 /** More than anybody will go through; the list says so when it ends here. */
 export const OLD_LIMIT = 5000
 const DAY = 24 * 60 * 60
-const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz'])
+const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz', 'kwarantanna'])
 
 export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offset: number; limit: number; now: number }): OldFiles {
   const { s } = v

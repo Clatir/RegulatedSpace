@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import { F, type ScanVolume } from '@shared/scanFormat'
 import type { ProgramRow } from '@shared/programs'
-import { blockReason, outermost, removalNote, removalTotals } from '../../src/renderer/features/scan/removal'
+import { blockReason, outermost, removalNote, removalTotals, staysTaken } from '../../src/renderer/features/scan/removal'
 
 const GB = 1024 ** 3
 const volume: ScanVolume = { letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 500 * GB, kind: 'internal', system: true }
@@ -48,6 +48,25 @@ describe('what the question says besides the size', () => {
     expect(removalNote(row('D:\\strona', { kind: 'kod' }), null)).toContain('czy masz jego kopię')
     expect(removalNote(row('D:\\dane.json', { dir: false, kind: 'kod' }), null)).toBeUndefined()
   })
+})
+
+describe('files with names outside the folder', () => {
+  it('the question says how much will not come back, in the same words as at a file', () => {
+    const file = removalNote(row('C:\\a.mkv', { dir: false, otherNames: 1 }), null)!
+    const folder = removalNote(row('C:\\Filmy', { outside: 5 * GB }), null)!
+    for (const said of [file, folder]) expect(said).toContain('nie wróci, dopóki one zostają')
+    expect(folder).toContain('5,0\u00a0GB')
+    expect(removalNote(row('C:\\Filmy'), null)).toBeUndefined()
+  })
+  it('the result knows them too', () => {
+    expect(staysTaken([row('C:\\Filmy', { outside: 5 * GB })])).toBe(true)
+    expect(staysTaken([row('C:\\a.mkv', { dir: false, otherNames: 1 })])).toBe(true)
+    expect(staysTaken([row('C:\\Filmy'), row('C:\\b.mkv', { dir: false })])).toBe(false)
+  })
+})
+
+it('keeps off a quarantine that was set aside: the service refuses it as well', () => {
+  expect(why('C:\\$RegulatedSpace.Quarantine.obcy-1\\film.mkv')).toContain('nie wiadomo, kto go założył')
 })
 
 describe('the chosen places', () => {

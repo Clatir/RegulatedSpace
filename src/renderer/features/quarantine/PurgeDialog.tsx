@@ -9,7 +9,7 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from './BinProgress'
 import { reloadBin, removedWords } from './store'
-import { totalsOf } from './words'
+import { returnWords, sharedNote, totalsOf } from './words'
 
 export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]; title: string; onClose: () => void }) {
   // As asked: the numbers of the button are the ones the service is held to.
@@ -17,6 +17,7 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; refused: boolean } | null>(null)
   const amount = formatSize(asked.sum.bytes)
+  const returns = returnWords(asked.items)
   const close = () => {
     if (!busy) onClose()
   }
@@ -29,7 +30,7 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
         asked.sum
       )
       if (r.ok) {
-        toast(removedWords(r.value))
+        toast(removedWords(r.value, asked.items.some((i) => i.shared)))
         return onClose()
       }
       setError({ text: r.error, refused: r.code === 'zgoda' })
@@ -67,7 +68,12 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
       <p className="num" data-testid="purge-sum">
         Liczba plików: {formatNumber(asked.sum.files)}. Rozmiar na dysku: {amount}.
       </p>
-      <PathList label="Co zniknie" testId="purge-paths" rows={asked.items.map((i) => ({ path: i.path, amount: formatSize(i.bytes) }))} />
+      <PathList label="Co zniknie" testId="purge-paths" rows={asked.items.map((i) => ({ path: i.path, amount: formatSize(i.bytes), note: sharedNote(i) }))} />
+      {returns && (
+        <p className="num leading-snug" data-testid="purge-returns">
+          {returns}
+        </p>
+      )}
       <p className="leading-snug">Tego nie da się cofnąć. Windows zapyta o zgodę.</p>
       {busy && (
         <BinProgress or="zgoda" />

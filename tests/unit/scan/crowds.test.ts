@@ -31,6 +31,10 @@ describe('folders crowded with small files', () => {
     expect(crowds({ A: Object.fromEntries(Object.entries(linked).map(([n, v]) => [n, { ...v }])), B: linked })).toEqual([{ path: 'C:\\A', files: 1500 }])
   })
 
+  it('leaves out what already lies in the quarantine', () => {
+    expect(crowds({ '$RegulatedSpace.Quarantine': { '{1}': { item: some(3000, KB) } }, Inne: some(1000, KB) })).toEqual([{ path: 'C:\\Inne', files: 1000 }])
+  })
+
   it('does not count what lies only in the cloud', () => {
     const away = Object.fromEntries(Array.from({ length: 5000 }, (_, k) => [`c${k}.jpg`, { alloc: 0, size: 3 * MB, flags: F.CLOUD | F.RECALL }]))
     expect(crowds({ Chmura: { ...away, ...some(900, KB) } })).toEqual([])

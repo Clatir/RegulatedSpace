@@ -131,6 +131,12 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
 
 - `src/scan` (bez Electrona i bez Node poza typami): `openScan(buffer)`, sumy, bilans, strona drzewa, mapa, największe pliki, rodzaje,
   chmura, porównanie dwóch skanów. Każda liczba na ekranie pochodzi stąd (RS-3).
+- `NodeRow.outside`: ile z `alloc` folderu należy do plików, które mają nazwę także poza nim (brak pola = nic). Tyle nie wróci po usunięciu
+  folderu, więc pytania i wyniki to odejmują. Rodzaj `kwarantanna`: foldery `$RegulatedSpace.Quarantine*` w korzeniu dysku, poza innymi
+  rodzajami, „Małymi plikami” i starymi plikami.
+- `GrowthRow.counted` (`tutaj`, `gdzie indziej`): plik z kilkoma nazwami liczy się teraz przy tej albo przy innej nazwie; sumy bez zmian.
+- `engine.places(paths, present)`: `present` to dyski, które są teraz w komputerze (numer seryjny i litera); skan innego dysku się nie liczy.
+- `windows.usedBefore` to stan sprzed całego skanu, także gdy dysk był czytany dwa razy (T385).
 - `src/main/scan`: wątek (`worker_threads`), w którym leżą wczytane skany, historia na dysku i rozmowa z agentem.
 - Historia: `<dane programu>\scans\<id>.rss.gz` i `<id>.json` (podsumowanie). Do 8 skanów każdego dysku: 4 ostatnie i starsze, wśród nich
   zawsze jeden sprzed co najmniej 7 dni (T107).

@@ -6,7 +6,7 @@ namespace RegulatedSpace
 {
     public sealed class LogRead
     {
-        /// <summary>false = the log has more such events than were read.</summary>
+        /// <summary>false = cut by the number, so there are more such events, or by the time, so nobody knows whether there are.</summary>
         public bool All = true;
         /// <summary>The log did not answer: nothing is known, which is not the same as no events.</summary>
         public bool Failed;

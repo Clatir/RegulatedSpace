@@ -24,9 +24,6 @@ namespace RegulatedSpace
         /// <summary>The newer name of this call (…EventReasons) is missing in the drivers of older cards; both answer the same.</summary>
         [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)] static extern int nvmlDeviceGetCurrentClocksThrottleReasons(IntPtr device, out ulong reasons);
 
-        /// <summary>Of nvml.h: nothing runs; the limit of power and the brake of the power supply; the two slowdowns for heat.</summary>
-        public const ulong Idle = 0x1, Power = 0x4 | 0x80, Heat = 0x20 | 0x40;
-
         /// <summary>One process in one of the driver's own readings.</summary>
         [StructLayout(LayoutKind.Sequential)] struct Usage { public uint Pid; public ulong At; public uint Busy, Memory, Encoder, Decoder; }
         [StructLayout(LayoutKind.Sequential)] struct Rates { public uint Gpu, Memory; }

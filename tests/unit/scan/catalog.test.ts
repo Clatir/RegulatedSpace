@@ -33,6 +33,17 @@ describe('categoriesOf', () => {
     expect(of(['Chrome\\Profil', 'Chrome\\Profil\\Historia'], [small])).toEqual([null, 'mala'])
     expect(of(['Temp'], [{ ...temp, pick: true }])).toEqual([null])
   })
+  it('says nothing where nobody knows how much will go, and where one thing that stays keeps all of it', () => {
+    const w = open({ tree: { Windows: { WinSxS: { a: MB } }, 'Windows.old': { x: MB }, '$Recycle.Bin': { S: { $R1: { b: MB }, $R2: { c: MB } } } } })
+    const store = category({ id: 'store', places: ['%WINDIR%\\WinSxS'], how: 'component-cleanup' })
+    const old = category({ id: 'old', places: ['%SYSTEMDRIVE%\\Windows.old'], how: 'windows-old' })
+    const thrown = category({ id: 'bin', places: ['%BIN%\\*'], how: 'recycle-bin' })
+    const all = ['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin\\S\\$R1']
+    const now = () => categoriesOf(w, all.map((p) => findPath(w.s, w.t, p)), [store, old, thrown], { ...places, sid: 'S' }, NOW * 1000)
+    expect(now()).toEqual([null, 'old', 'bin'])
+    w.setKeep(['C:\\Windows.old\\x', 'C:\\$Recycle.Bin\\S\\$R2'])
+    expect(now()).toEqual([null, null, null])
+  })
 })
 
 describe('findCategory', () => {
@@ -60,6 +71,21 @@ describe('findCategory', () => {
     const r = find(v, category({ minAgeDays: 7 }))
     expect(paths(r)).toEqual(['Temp\\stary'])
     expect(r.tooNew).toBe(3)
+  })
+
+  it('counts the age of a folder like the helper does: from its own date too, but not from that of the folder it lies in', () => {
+    const old = { alloc: MB, mtime: NOW - 30 * DAY }
+    const v = open({ tree: local({ Temp: { ubylo: { a: old }, glebiej: { b: { c: old } }, stary: { d: old }, plik: old } }) })
+    const at = (path: string): number => findPath(v.s, v.t, `${places.LOCALAPPDATA}\\Temp${path}`)
+    for (const [path, days] of [['\\ubylo', 0], ['\\glebiej\\b', 1], ['\\stary', 20], ['', 0]] as const) v.s.mtime[at(path)] = NOW - days * DAY - 3600
+    const r = find(v, category({ minAgeDays: 7 }))
+    expect([paths(r).sort(), r.tooNew]).toEqual([['Temp\\plik', 'Temp\\stary'], 2])
+    expect(r.items.find((i) => i.dir)!.used).toBe(NOW - 20 * DAY - 3600)
+    // Looking into a folder is an opening of the folder, not of what is in it.
+    const looked = open({ tree: local({ Temp: { x: { a: old } } }), header: { lastAccessOn: true } })
+    looked.s.mtime[findPath(looked.s, looked.t, `${places.LOCALAPPDATA}\\Temp\\x`)] = NOW - 20 * DAY
+    looked.s.atime[findPath(looked.s, looked.t, `${places.LOCALAPPDATA}\\Temp\\x`)] = NOW - 60
+    expect(findCategory(looked, category({ pick: true, minAgeDays: 7 }), places, NOW * 1000)).toMatchObject({ date: 'otwarcie', count: 1 })
   })
 
   it('never touches „nie ruszać”, the cloud, code or a link', () => {

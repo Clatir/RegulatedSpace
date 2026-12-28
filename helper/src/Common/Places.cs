@@ -1,6 +1,7 @@
 // The fixed places of the helper. Never from environment variables: a program of the user's account can set them for the
 // elevated programs too (HKCU\Environment), so „ProgramFiles” from there could be any folder.
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -67,6 +68,24 @@ namespace RegulatedSpace
         {
             try { return Machine("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\" + sid, "ProfileImagePath"); }
             catch (IOException) { return null; }
+        }
+
+        /// <summary>The folders of the other accounts, as seen by this one.</summary>
+        public static OtherAccounts OthersThan(string sid)
+        {
+            const string list = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList";
+            List<string> others = new List<string>();
+            using (RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey k = root.OpenSubKey(list))
+                if (k != null)
+                    foreach (string other in k.GetSubKeyNames())
+                    {
+                        // Only people: the accounts of services have theirs inside Windows.
+                        if (string.Equals(other, sid, StringComparison.OrdinalIgnoreCase) || !other.StartsWith("S-1-5-21-", StringComparison.Ordinal) && !other.StartsWith("S-1-12-1-", StringComparison.Ordinal)) continue;
+                        string folder = Profile(other);
+                        if (folder != null) others.Add(folder);
+                    }
+            return new OtherAccounts(Profile(sid), Need(Machine(list, "ProfilesDirectory"), "ProfilesDirectory"), others);
         }
 
         public static string Programs { get { return ProgramFiles + "\\" + Names.Folder; } }

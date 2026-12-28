@@ -12,6 +12,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - Kolejność gałęzi: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0) → `claude/w-stare` (1.0.0); każda zawiera poprzednią. Z `w-czyszczenie`
   wychodzi `claude/w-diagnoza` (0.5.0), z `w-programy` wychodzi `claude/w-szukanie` (0.6.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
+- D48 (28.12, 23:06): w „Co zamula” wszystko da się wyłączyć, zakończyć albo odinstalować. Wchodzi do 0.4.0; kontrakt na `claude/w-wylacz`, robią W14 i W15.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
 ## Zadania
@@ -32,7 +33,10 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
 | W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175, T440–T449 | poprawki po drugiej rundzie (11 uwag) |
 | W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
-| W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | napisane, przegląd trwa |
+| W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | przegląd: 25 uwag, w tym 1 blokująca; poprawia W13 |
+| W13 Poprawki diagnozy (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T450–T459 | trwa |
+| W14 „Wyłącz” w „Co zamula”: pomocnik (0.4.0, D48) | Opus xhigh | `claude/w-wylacz-pomocnik` | T460–T467 | trwa |
+| W15 „Wyłącz” w „Co zamula”: ekrany (0.4.0, D48) | Opus high | `claude/w-wylacz-okno` | T468–T474 | trwa |
 | Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | przegląd zamknięty (15 uwag), testy na Windowsie |
 | Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | wydane |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |

@@ -17,7 +17,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const reply = (r: Record<string, unknown>): HelperReply => ({ re: 1, ok: true, ...r })
 const no = (code: string, error: string): HelperReply => ({ re: 1, ok: false, code: code as never, error })
 const change = (id: string, target: string, extra: Partial<Change> = {}): Change => ({ id, at: 1000, what: 'startup', target, name: target, summary: '', delayMinutes: null, state: 'active', ...extra })
-const sample = (at: number, rows: [string, number][] = []): ProcessSample => ({ at, ms: 5000, cpuPercent: 3, memoryUsed: 8e9, memoryTotal: 16e9, rows: rows.map(([name, cpuPercent], i) => ({ pid: i + 1, name, program: null, cpuPercent, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0, services: [] })) })
+const sample = (at: number, rows: [string, number][] = []): ProcessSample => ({ at, ms: 5000, cpuPercent: 3, memoryUsed: 8e9, memoryTotal: 16e9, rows: rows.map(([name, cpuPercent], i) => ({ pid: i + 1, born: '1', name, program: null, publisher: null, protected: null, windows: 0, endable: 'tak', why: null, service: null, services: [], cpuPercent, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0 })) })
 
 type Answers = Record<string, HelperReply | ((args: Record<string, unknown>) => HelperReply)>
 function api(answers: Answers) {
@@ -92,24 +92,46 @@ describe('changes', () => {
     const prepared = reply({ ticketId: 't1', summary: 'Usługa „Test”: start ręczny', changeId: 'c7' })
     const list = reply({ entries: [change('c7', 'service:Test', { what: 'service' })] })
     const yes = api({ 'service.set': prepared, zgoda: reply({}), 'changes.list': list, 'processes.sample': reply({ ...sample(1100) }), 'change.undo': reply({ ticketId: 't2', summary: 'Cofnij', changeId: 'c7' }) })
-    expect(await yes.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: true, value: { id: 'c7' } })
-    expect(yes.asked).toContainEqual(['service.set', { target: 'service:Test', start: 'manual', ack: true }])
+    expect(await yes.s.setService('service:Test', 'manual', false, true)).toMatchObject({ ok: true, value: { id: 'c7' } })
+    expect(yes.asked).toContainEqual(['service.set', { target: 'service:Test', start: 'manual', stopNow: false, ack: true }])
     expect(yes.asked).toContainEqual(['zgoda', { ticketId: 't1', summary: 'Usługa „Test”: start ręczny' }])
-    expect(await yes.s.undo('c7')).toEqual({ ok: true, value: undefined })
+    expect(await yes.s.undo('c7')).toEqual({ ok: true, value: { trouble: null } })
     expect(yes.asked).toContainEqual(['zgoda', { ticketId: 't2', summary: 'Cofnij' }])
     const refused = api({ 'service.set': prepared, zgoda: no('zgoda', 'Okno zgody zostało odrzucone.'), 'changes.list': list, 'change.undo': prepared })
-    expect(await refused.s.setService('service:Test', 'manual', true)).toEqual({ ok: false, code: 'zgoda', error: 'Okno zgody zostało odrzucone.' })
+    expect(await refused.s.setService('service:Test', 'manual', false, true)).toEqual({ ok: false, code: 'zgoda', error: 'Okno zgody zostało odrzucone.' })
     expect(await refused.s.undo('c7')).toMatchObject({ ok: false, code: 'zgoda' })
     // Said to be done, but the list does not have it: never „done”.
     const lost = api({ 'service.set': prepared, zgoda: reply({}), 'changes.list': reply({ entries: [] }) })
-    expect(await lost.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: false })
+    expect(await lost.s.setService('service:Test', 'manual', false, true)).toMatchObject({ ok: false })
   })
 
   it('a change that happened though its list cannot be read is said to have happened, and „before” is measured', async () => {
     const prepared = reply({ ticketId: 't1', summary: 'Usługa „Test”: start ręczny', changeId: 'c7' })
     const unseen = api({ 'service.set': prepared, zgoda: reply({}), 'changes.list': no('blad', 'Dziennik jest zajęty.'), 'processes.sample': reply({ ...sample(1100) }) })
-    expect(await unseen.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: false, error: expect.stringMatching(/^Windows wprowadził zmianę, ale nie udało się odczytać listy zmian\. Dziennik jest zajęty\./) })
+    expect(await unseen.s.setService('service:Test', 'manual', false, true)).toMatchObject({ ok: false, error: expect.stringMatching(/^Windows wprowadził zmianę, ale nie udało się odczytać listy zmian\. Dziennik jest zajęty\./) })
     await vi.waitFor(() => expect(JSON.parse(readFileSync(join(dir, 'pomiary.json'), 'utf8')).c7).toMatchObject({ at: 5000, before: { at: 1100 } }))
+  })
+
+  it('taken back, but not as before: the sentence of the list comes along, and so does a list that does not read', async () => {
+    const undone = change('c7', 'service:Test', { state: 'undone', trouble: 'Usługa „Test” nie ruszyła.' })
+    expect(await api({ 'change.undo': reply({}), 'changes.list': reply({ entries: [undone] }) }).s.undo('c7')).toEqual({ ok: true, value: { trouble: 'Usługa „Test” nie ruszyła.' } })
+    expect(await api({ 'change.undo': reply({}), 'changes.list': no('blad', 'Dziennik jest zajęty.') }).s.undo('c7')).toEqual({ ok: true, value: { trouble: 'Nie udało się sprawdzić, czy wszystko jest jak przedtem. Dziennik jest zajęty.' } })
+  })
+
+  it('a browser is opened in the profile of the add-on, and says whether it came to the page', async () => {
+    const { s, asked } = api({ 'addon.open': reply({ page: false, address: 'chrome://extensions' }) })
+    expect(await s.openAddons('chrome:Profile 1:abc')).toEqual({ ok: true, value: { page: false, address: 'chrome://extensions' } })
+    expect(asked).toEqual([['addon.open', { where: 'chrome', profile: 'Profile 1' }]])
+  })
+
+  it('a process the account has no right to is ended after a consent; a refusal of ours asks nobody', async () => {
+    const p = { pid: 7, born: '123' }
+    const admin = api({ 'process.kill': no('uprawnienia', 'Prawa administratora.'), 'process.ticket': reply({ ticketId: 't1', summary: 'Zakończ „a.exe”' }), zgoda: reply({}) })
+    expect(await admin.s.killProcess(p)).toEqual({ ok: true, value: undefined })
+    expect(admin.asked.map(([c]) => c)).toEqual(['process.kill', 'process.ticket', 'zgoda'])
+    const guarded = api({ 'process.kill': no('odmowa', 'Program chroniony.') })
+    expect(await guarded.s.killProcess(p)).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(guarded.asked.map(([c]) => c)).toEqual(['process.kill'])
   })
 
   it('the last start is the one in Windows’ own log, also when it was a fast one', async () => {

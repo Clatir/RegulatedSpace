@@ -56,7 +56,7 @@ test('hamulce: co zmierzono, co to znaczy i przycisk do ustawień Windowsa', asy
 test('start, awarie i dyski: kto, ile razy i od kiedy, bez wyroku', async () => {
   const userData = newUserData()
   mkdirSync(userData, { recursive: true })
-  const then = Date.now() - 40 * DAY
+  const then = Date.now() - 20 * DAY
   writeFileSync(join(userData, 'disk-health.json'), JSON.stringify({ [DISK_KEYS.hdd]: [{ at: then, ...none, moved: 0, waiting: 0, lost: 0 }], [DISK_KEYS.ssd]: [{ at: then, ...none, used: 3, spare: 100, errors: 0, written: 15.1e12 }] }))
   const run = await diagnosis({}, userData)
   const { page } = run
@@ -85,8 +85,11 @@ test('start, awarie i dyski: kto, ile razy i od kiedy, bez wyroku', async () => 
 
   await page.getByTestId('nav-todo').click()
   const todo = page.getByTestId('todo-szybkosc')
-  await expect(todo).toContainText('Zmyślony HDD 1 TB: stan się pogarsza')
-  await expect(todo).toContainText('Zabrakło pamięci')
+  // One disk is one line: its own complaint and the growth together.
+  await expect(todo.getByTestId('todo-item').filter({ hasText: /wymaga uwagi|się pogarsza/ })).toHaveCount(1)
+  await expect(todo).toContainText('Zmyślony HDD 1 TB wymaga uwagi, a jego stan się pogarsza')
+  await shot(run, 'do-zrobienia')
+  await expect(todo).toContainText('Kończyła się pamięć')
   await expect(todo).toContainText('a może 144')
   // Slower memory is worth a look on its page, but not a line that never goes away.
   await expect(todo).not.toContainText('MT/s')
@@ -114,6 +117,21 @@ test('zdrowy komputer: „w normie” też jest wynikiem', async () => {
   await expect(part(page, 'delays')).toContainText('Windows nie zapisał, żeby coś opóźniało')
   await expect(part(page, 'crashes')).toContainText('sprzęt nie zgłosił błędów')
   await shot(run, 'diagnoza-zdrowy')
+})
+
+test('starszy pomocnik po aktualizacji programu: mówi, czego nie umie, a reszta działa', async () => {
+  const run = await diagnosis({ RS_FAKE_OLD: '1' })
+  const { page } = run
+  await expect(part(page, 'delays').getByRole('alert')).toContainText('odczyta dopiero nowszy pomocnik')
+  await expect(page.getByTestId('disk-dysk:1')).toContainText('nowszy pomocnik')
+  await expect(page.getByTestId('crash-Latarnia.exe')).toBeVisible()
+  await part(page, 'disks').scrollIntoViewIfNeeded()
+  await shot(run, 'diagnoza-stary-pomocnik')
+  await page.getByTestId('nav-todo').click()
+  await expect(page.getByTestId('todo-szybkosc')).toContainText('Zmyślony HDD 1 TB')
+  await expect(page.getByText('Nie sprawdzono, czy stan dysków się pogarsza.')).toBeVisible()
+  await expect(page.getByText('Cannot convert')).toHaveCount(0)
+  await shot(run, 'do-zrobienia-stary-pomocnik')
 })
 
 test('gdy nic nie odpowiada: „nie wiadomo” i powód, nigdy „w normie”', async () => {

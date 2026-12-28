@@ -4,9 +4,8 @@ import type { ScanVolume } from '@shared/scanFormat'
 import type { MenuEntry } from '../../components/ContextMenu'
 import { askFree, askMove } from '../move/store'
 import { cloudReason, isCloud, moveReason } from '../move/rules'
-import { ownerOf } from '../programs/owners'
-import { uninstallHere, usePrograms } from '../programs/store'
-import { uninstallBlock } from '../programs/words'
+import { uninstallsAt } from '../programs/owners'
+import { uninstallHere } from '../programs/store'
 import { blockReason } from './removal'
 import { askRemoval, askRemovalOf, copyPath, revealInExplorer, setKeep, showInFolders, showOnMap, useDisk, type ViewId } from './store'
 
@@ -22,13 +21,8 @@ function removeEntry(row: NodeRow, volume: ScanVolume): MenuEntry {
 }
 
 /** „Odinstaluj” of the program the place belongs to, or of each one the folder holds. */
-function uninstallEntries(row: NodeRow): MenuEntry[] {
-  const running = usePrograms.getState().uninstalling
-  return (ownerOf(row.path)?.programs ?? []).map((program, i) => {
-    const why = uninstallBlock(program, running)
-    return { label: `Odinstaluj „${program.name}”`, ...(why ? { disabled: why } : {}), onPick: () => uninstallHere(program), testId: `menu-uninstall-${i}` }
-  })
-}
+const uninstallEntries = (row: NodeRow): MenuEntry[] =>
+  uninstallsAt(row.path).map(({ program, why }, i) => ({ label: `Odinstaluj „${program.name}”`, ...(why ? { disabled: why } : {}), onPick: () => uninstallHere(program), testId: `menu-uninstall-${i}` }))
 
 
 /** What makes room without losing the content: another disk, or for a cloud's file the cloud itself. */

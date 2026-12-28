@@ -1,4 +1,4 @@
-// The power mode of Settings (not the power plan, which is another switch) and whether the computer runs from its battery.
+// The power mode of Settings, the older power plan, which is another switch, and whether the computer runs from its battery.
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -12,6 +12,12 @@ namespace RegulatedSpace
         [DllImport("powrprof.dll")] static extern int PowerRegisterForEffectivePowerModeNotifications(uint version, Told told, IntPtr context, out IntPtr handle);
         [DllImport("powrprof.dll")] static extern int PowerUnregisterFromEffectivePowerModeNotifications(IntPtr handle);
         [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(byte[] status);
+
+        [DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr scheme);
+        [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+
+        /// <summary>GUID_MAX_POWER_SAVINGS: the plan „Oszczędzanie energii” of the Control Panel, whatever its name was changed to.</summary>
+        static readonly Guid Saver = new Guid("a1841308-3541-4fab-bc81-f71556f20b4a");
 
         const uint V2 = 2;
         const int WaitMs = 2000;
@@ -45,6 +51,15 @@ namespace RegulatedSpace
                 case 5: return "gra";
                 default: return null;
             }
+        }
+
+        /// <summary>The older switch beside the mode of Settings: it may save while the mode is balanced. null = not known.</summary>
+        public static bool? SavingPlan()
+        {
+            IntPtr scheme;
+            if (PowerGetActiveScheme(IntPtr.Zero, out scheme) != 0) return null;
+            try { return (Guid)Marshal.PtrToStructure(scheme, typeof(Guid)) == Saver; }
+            finally { LocalFree(scheme); }
         }
 
         /// <summary>null = Windows does not know.</summary>

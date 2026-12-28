@@ -1,50 +1,50 @@
 /** What starts with Windows: switch off, start a few minutes later, and back (D19). */
 import { useEffect, useState } from 'react'
 import { blamedFor, delayGroups, secondsWords, type DelayRow } from '@shared/diagnosis'
-import { formatDate, formatNumber } from '@shared/format'
-import { impactOf, impactWords, isOther } from '@shared/slowTodo'
+import { formatDate, formatNumber, shownName } from '@shared/format'
+import { impactOf, impactWords } from '@shared/slowTodo'
 import type { StartupEntry, StartupList } from '@shared/slow'
-import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
-import { change, load, undoChange, useSlow } from './store'
-import { cx } from '../../components/ui'
-import { isSecurity, NEVER_SECURITY, otherWords, sourceWords, startupState, unknownWho, whereToEnable } from './words'
+import { startupOffer } from './offers'
+import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { load, useSlow } from './store'
+import { sourceWords, startupState } from './words'
 
-function Actions({ entry, unknown }: { entry: StartupEntry; unknown?: string }) {
-  const block = useChangeBlock()
-  const busy = useSlow((s) => s.busy)
+function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: string | null; unknown?: string }) {
+  const now = useNow()
   const [minutes, setMinutes] = useState(3)
-  const off = block !== null
-  if (isOther(entry)) return <Why>{otherWords(entry.source)}</Why>
-  if (entry.changeId)
-    return (
-      <>
-        <button type="button" className="btn btn-accent" disabled={off} onClick={() => void undoChange(entry.changeId!)} data-testid="slow-undo">
-          Cofnij
-        </button>
-        {((block && !busy) || entry.changeTrouble) && <Why>{block && !busy ? block : entry.changeTrouble}</Why>}
-      </>
-    )
-  if (!entry.enabled) return <Why>{unknown ? unknownWho(unknown) : whereToEnable('startup', entry.source)}</Why>
-  if (isSecurity(entry)) return <Why>{NEVER_SECURITY}</Why>
   return (
-    <>
-      <button type="button" className={cx('btn', !entry.protected && 'btn-accent')} disabled={off} onClick={() => change(entry, (ack) => window.rs.slow.setStartup(entry.id, { state: 'off' }, ack))} data-testid="startup-off">
-        Wyłącz
-      </button>
-      <span className="flex items-center gap-1.5">
-        <button type="button" className="btn" disabled={off} onClick={() => change(entry, (ack) => window.rs.slow.setStartup(entry.id, { state: 'delay', minutes }, ack))} data-testid="startup-delay">
-          Opóźnij o
-        </button>
-        <select className="input num w-auto" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="O ile minut opóźnić" data-testid="startup-minutes">
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-            <option key={n} value={n}>
-              {n} min
-            </option>
-          ))}
-        </select>
-      </span>
-      {block && !busy && <Why>{block}</Why>}
-    </>
+    <EntryBar
+      offer={startupOffer(entry, now, minutes, unknown)}
+      program={entry.program}
+      beside={{
+        'startup-delay': (
+          <select className="input num w-auto" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="O ile minut opóźnić" data-testid="startup-minutes">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n} min
+              </option>
+            ))}
+          </select>
+        )
+      }}
+    >
+      <p className="selectable font-medium break-all" data-testid="slow-name">
+        {entry.name}
+      </p>
+      <p className="selectable text-[12px] break-all text-muted" data-testid="slow-command">
+        {entry.command}
+      </p>
+      <p className="text-[12px] text-muted">
+        {sourceWords(entry.source)}
+        {entry.gone ? ' · pliku, który uruchamia ten wpis, już nie ma na dysku' : !entry.program && ' · nie wiadomo, który plik uruchamia ten wpis, albo go nie ma'}
+      </p>
+      {delayed && (
+        <p className="text-[12px] leading-snug" data-testid="startup-delayed">
+          {delayed}
+        </p>
+      )}
+      {entry.protected && <p className="text-[12px] leading-snug text-warn">{entry.protected.warning}</p>}
+    </EntryBar>
   )
 }
 
@@ -62,12 +62,12 @@ function News({ list, delays }: { list: StartupList; delays: readonly DelayRow[]
     <div className="flex shrink-0 flex-col gap-0.5 border-b border-line px-5 py-1.5 text-[12px] leading-snug">
       {fresh.length > 0 && list.newSince !== null && (
         <p data-testid="startup-new">
-          Nowe od {formatDate(list.newSince)}, gdy program był ostatnio otwarty: <b className="font-medium">{named(fresh.map((e) => e.name))}</b>.
+          Nowe od {formatDate(list.newSince)}, gdy program był ostatnio otwarty: <b className="font-medium">{named(fresh.map((e) => shownName(e.name)))}</b>.
         </p>
       )}
       {blamed.length > 0 && (
         <p data-testid="startup-blamed">
-          Windows zapisał, że ostatni start trwał dłużej przez: <b className="num font-medium">{named(blamed.map((b) => (b.extraMs === null ? b.name : `${b.name} (o ${secondsWords(b.extraMs)})`)))}</b>.
+          Windows zapisał, że ostatni start trwał dłużej przez: <b className="num font-medium">{named(blamed.map((b) => (b.extraMs === null ? shownName(b.name) : `${shownName(b.name)} (o ${secondsWords(b.extraMs)})`)))}</b>.
         </p>
       )}
     </div>
@@ -90,6 +90,7 @@ export function StartupTab() {
   const read = useSlow((s) => s.read.startup)
   const impact = useSlow((s) => s.read.impact)
   const delays = useSlow((s) => s.read.delays)
+  const now = useNow()
   useEffect(() => void load('startup', 'impact', 'delays'), [])
   if (!read.data) return <Waiting of={read} id="startup" />
   const unknown = read.data.changesUnknown
@@ -117,31 +118,8 @@ export function StartupTab() {
           { id: 'state', header: 'Stan', width: '210px', cell: (e) => <span className={e.enabled ? undefined : 'leading-tight whitespace-normal text-muted'}>{state(e)}</span> },
           { id: 'impact', header: 'Przy ostatnim starcie', width: '210px', cell: (e) => <span className={used(e) ? 'num' : 'text-muted'}>{impact.data ? impactWords(used(e)) : 'nie wiadomo'}</span> }
         ]}
-        bar={(e) => (
-          <>
-            <div className="min-w-0">
-              <p className="selectable font-medium break-all" data-testid="slow-name">
-                {e.name}
-              </p>
-              <p className="selectable text-[12px] break-all text-muted" data-testid="slow-command">
-                {e.command}
-              </p>
-              <p className="text-[12px] text-muted">
-                {sourceWords(e.source)}
-                {e.gone ? ' · pliku, który uruchamia ten wpis, już nie ma na dysku' : !e.program && ' · nie wiadomo, który plik uruchamia ten wpis, albo go nie ma'}
-              </p>
-              {delayedBy(e.program, delays.data?.rows ?? null) && (
-                <p className="text-[12px] leading-snug" data-testid="startup-delayed">
-                  {delayedBy(e.program, delays.data?.rows ?? null)}
-                </p>
-              )}
-              {e.protected && <p className="text-[12px] leading-snug text-warn">{e.protected.warning}</p>}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Actions key={e.id} entry={e} unknown={unknown} />
-            </div>
-          </>
-        )}
+        bar={(e) => <Details key={e.id} entry={e} delayed={delayedBy(e.program, delays.data?.rows ?? null)} unknown={unknown} />}
+        menu={(e) => rowMenu(startupOffer(e, now, 3, unknown), e.program)}
       />
     </>
   )

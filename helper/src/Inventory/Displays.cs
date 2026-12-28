@@ -111,6 +111,13 @@ namespace RegulatedSpace
                     Path p = new Path();
                     p.Name = name;
                     p.Dynamic = (BitConverter.ToUInt32(path, at + 68) & Boost) != 0;
+                    // One picture on two monitors: both show it, so one name would point at the wrong one.
+                    Path same;
+                    if (all.TryGetValue(source, out same))
+                    {
+                        p.Name = p.Name == null || same.Name == null ? null : same.Name + " i " + p.Name;
+                        p.Dynamic |= same.Dynamic;
+                    }
                     all[source] = p;
                 }
                 break;

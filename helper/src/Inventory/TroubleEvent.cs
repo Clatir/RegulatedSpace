@@ -67,7 +67,7 @@ namespace RegulatedSpace
             string name = null;
             foreach (KeyValuePair<string, string> d in e.Data)
             {
-                if (d.Key == "Name") name = string.IsNullOrWhiteSpace(d.Value) ? null : d.Value.Trim();
+                if (d.Key == "Name") name = LogEvent.Clean(d.Value);
                 else if (d.Key == "CommitCharge" && name != null)
                 {
                     long bytes;
@@ -84,10 +84,17 @@ namespace RegulatedSpace
         {
             string where = e.Data.Count == 0 ? null : e.Text(e.Data[0].Key ?? "", 0);
             if (where == null || !where.StartsWith(Device, StringComparison.OrdinalIgnoreCase)) return null;
-            // 129 is written by the driver of the controller, which has many names; Windows' clock uses the number too.
-            if (e.Id == 129) return Row(e, "dysk").Set("what", "reset").Set("disk", null).Set("driver", e.Provider);
+            // 129 is written by the driver of the controller, which has many names; those of the network use the number too.
+            if (e.Id == 129) return !OfDisks(where) ? null : Row(e, "dysk").Set("what", "reset").Set("disk", null).Set("driver", e.Provider);
             if (e.Id != 153 || e.Provider != "disk") return null;
             return Row(e, "dysk").Set("what", "powtorka").Set("disk", Number(where)).Set("driver", e.Provider);
+        }
+
+        static bool OfDisks(string device)
+        {
+            foreach (string s in new[] { "RaidPort", "ScsiPort", "Scsi\\", "Ide\\", "Harddisk" })
+                if (device.StartsWith(Device + s, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         /// <summary>`\Device\Harddisk2\DR2` → 2</summary>

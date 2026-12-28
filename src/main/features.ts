@@ -11,6 +11,7 @@ import { createAwake } from './awake'
 import { createBin } from './quarantine'
 import { createDoubles } from './doubles'
 import { createClean } from './clean'
+import { diskAt } from './clean/disks'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
 import { createRelocate } from './relocate'
@@ -90,8 +91,10 @@ export function createFeatures(deps: FeatureDeps): Features {
   const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const gone = async (paths: string[]): Promise<void> => {
-    for (const path of paths) await removed.add(path, Date.now())
-    await engine.bin([...moved(), ...removed.list()])
+    const now = await helper.link.agent('volumes')
+    for (const path of paths) await removed.add(path, Date.now(), diskAt(path, now))
+    // It is written down already, so the next start of the scan thread marks it.
+    await engine.bin([...moved(), ...removed.list()]).catch(() => undefined)
   }
   const { folders, ...programs } = createPrograms({
     link: helper.link,
@@ -110,7 +113,9 @@ export function createFeatures(deps: FeatureDeps): Features {
     link: helper.link,
     engine,
     put: bin.putMeasured,
+    restore: bin.restore,
     onStop,
+    settings: () => deps.settings.get(),
     removed: gone,
     places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
     now: Date.now,

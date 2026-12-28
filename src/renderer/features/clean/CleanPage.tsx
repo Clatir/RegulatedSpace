@@ -104,7 +104,7 @@ function Row({ row, at }: { row: CleanRow; at: number | null }) {
           <p id={`${id}-effect`} className="text-[12px] leading-snug text-muted">
             {c.effect}
           </p>
-          {no && row.bytes === null && <p className="text-[12px] leading-snug text-muted">{no}</p>}
+          {row.bytes === null && <p className="text-[12px] leading-snug text-muted">{row.why ?? no}</p>}
           {row.partial && (
             <p className="text-[12px] leading-snug text-warn" data-testid={`${id}-partial`}>
               {row.partial}

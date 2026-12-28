@@ -52,7 +52,8 @@ namespace RegulatedSpace
             return s == "true" || s == "1" ? true : s == "false" || s == "0" ? (bool?)false : null;
         }
 
-        static string Clean(string s)
+        /// <summary>As much of a text as is shown; null = there is nothing in it.</summary>
+        public static string Clean(string s)
         {
             s = s == null ? "" : s.Trim();
             if (s.Length > MaxText) s = s.Substring(0, MaxText);

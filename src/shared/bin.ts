@@ -8,6 +8,8 @@ export interface AwayPlace {
   movedAt: number
   /** Removed for good; otherwise it lies in the quarantine. */
   gone: boolean
+  /** Its disk (`diskKey`): a letter may stand for another one later. None = not known, so the path alone decides. */
+  disk?: string
 }
 
 export interface BinTotals {

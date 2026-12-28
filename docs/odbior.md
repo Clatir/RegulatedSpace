@@ -126,6 +126,12 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Przy obu jest napisane, że program jest otwarty, i kategoria jest pomijana.
 - **Co oznacza błąd:** Kategorię da się zaznaczyć mimo otwartego programu: nie czyść jej i napisz, jak nazywa się proces w Menedżerze zadań.
 
+### O43 Jedna zgoda na kilka kategorii (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Czyszczenie” → zaznacz dwie kategorie, przy których jest napisane, że Windows zapyta o zgodę → „Wyczyść”. Drugi raz to samo, ale w oknie Windowsa kliknij „Nie”.
+- **Oczekiwany efekt:** Windows pyta raz o wszystko. Po „Nie” rzeczy administratora zostają na miejscu z tym powodem, reszta jest w kwarantannie, a drugie pytanie się nie pojawia.
+- **Co oznacza błąd:** Kilka okien zgody pod rząd: zgłoś, ile ich było i przy jakich kategoriach.
+
 ### O33 Opóźniony wpis wspólny na dwóch kontach (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Na komputerze z dwoma kontami opóźnij o 2 min program, który startuje dla wszystkich, i zaloguj się kolejno na oba konta.

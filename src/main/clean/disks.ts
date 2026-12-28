@@ -34,6 +34,18 @@ export function disksNow(all: readonly ScanSummary[], reply: HelperReply): Disks
   return { scans: [...newest.values()].filter((id) => id !== undefined), here: [...newest.keys()], unscanned: [...newest].filter(([, id]) => !id).map(([disk]) => disk), gaps }
 }
 
+/** Does the cleaning count the disk of this scan: is it here, inside the computer and NTFS? It need not be its newest scan. */
+export function isCounted(all: readonly ScanSummary[], id: string, reply: HelperReply): boolean {
+  const v = all.find((s) => s.id === id)?.volume
+  return !!v && ours(v) && reply.ok && Array.isArray(reply.volumes) && (reply.volumes as VolumeInfo[]).some((n) => ours(n) && diskKey(n) === diskKey(v))
+}
+
+/** Which disk has the letter of this path now; undefined = the helper did not say. */
+export function diskAt(path: string, reply: HelperReply): string | undefined {
+  const v = reply.ok && Array.isArray(reply.volumes) ? (reply.volumes as VolumeInfo[]).find((n) => n.letter !== null && nameOf(n) === nameOf({ path })) : undefined
+  return v && diskKey(v)
+}
+
 /** The disks the patterns of a category are about. */
 export function disksOf(c: CleanCategory, places: Places, here: readonly string[]): string[] {
   const all = c.places.flatMap((p) => {

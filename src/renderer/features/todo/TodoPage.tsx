@@ -3,8 +3,6 @@ import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
-import { diagnosisTodos } from '@shared/diagnosis'
-import { slowTodos, uncheckedWords } from '@shared/slowTodo'
 import { binTodos, cleanTodos, oldTodos, type OldTodoInput, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
@@ -19,6 +17,7 @@ import { loadClean, useClean } from '../clean/store'
 import { LeftCopies } from '../move/LeftCopies'
 import { USUAL } from '../old/store'
 import { loadBin, useBin } from '../quarantine/store'
+import { speed, type Speed } from './speed'
 
 let visits = 0
 
@@ -53,23 +52,6 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
       </button>
     </li>
   )
-}
-
-/** What the helper measured about speed. A reading that fails gives no item, so the page has to say that it was not checked. */
-interface Speed {
-  todos: TodoItem[]
-  /** What could not be checked, and why. */
-  unchecked: string | null
-}
-
-async function speed(): Promise<Speed> {
-  const slow = window.rs.slow
-  const [boots, impact, startup, sensors, facts, troubles, disks] = await Promise.all([slow.boots(), slow.impact(), slow.startup(), slow.sensors(), slow.diagnosis(), slow.troubles(), slow.disks()])
-  const old = slowTodos({ boots: boots.ok ? boots.value : [], impact: impact.ok ? impact.value : [], startup: startup.ok ? startup.value.entries : [], sensors: sensors.ok ? sensors.value : [] })
-  return {
-    todos: [...old, ...diagnosisTodos({ facts: facts.ok ? facts.value : null, troubles: troubles.ok ? troubles.value : null, disks: disks.ok ? disks.value : null })],
-    unchecked: uncheckedWords({ boots, impact, startup, sensors, facts, troubles })
-  }
 }
 
 export function TodoPage() {
@@ -123,7 +105,8 @@ export function TodoPage() {
   const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null) && (!overviews?.length || aged.data !== null || aged.error !== null)) || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
   const unchecked = [
-    fast.error ?? fast.data?.unchecked,
+    fast.error,
+    ...(fast.data?.unchecked ?? []),
     aged.data?.gaps.length ? `Nie udało się sprawdzić starych plików. ${aged.data.gaps.join(' ')}` : null,
     noPrograms && `Nie udało się sprawdzić programów. ${noPrograms}`,
     programs?.gaps.length ? `Lista programów może być niepełna. ${programs.gaps.join(' ')}` : null,

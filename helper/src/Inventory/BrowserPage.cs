@@ -36,7 +36,7 @@ namespace RegulatedSpace
                     p.Program = "firefox.exe";
                     p.Address = "about:addons";
                     p.Profiles = "Mozilla\\Firefox\\Profiles";
-                    p.Roaming = p.byPath = true;
+                    p.Roaming = p.byPath = p.OpensPage = true;
                     return p;
                 default:
                     return null;

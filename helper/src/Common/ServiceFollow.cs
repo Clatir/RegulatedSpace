@@ -13,7 +13,7 @@ namespace RegulatedSpace
         public static void Expect(ChangeRecord r)
         {
             ChangePart p = Of(r);
-            uint pid = ServicePower.Pid(p.Key);
+            uint pid = Pid(p.Key);
             p.Running = pid != 0;
             r.Note = r.StopNow && pid != 0 ? "Usługa nadal działa. Zatrzyma się najpóźniej przy wyłączeniu komputera." : null;
             r.NotePid = pid;
@@ -27,7 +27,7 @@ namespace RegulatedSpace
             ChangePart p = Of(r);
             string why = ServicePower.Stop(p.Key);
             r.Note = why == null ? null : why + " Zmiana jej startu jest zapisana.";
-            r.NotePid = why == null ? 0 : ServicePower.Pid(p.Key);
+            r.NotePid = why == null ? 0 : Pid(p.Key);
         }
 
         public static bool Starts(ChangeRecord r) { return Of(r) != null && Of(r).Running; }
@@ -43,9 +43,14 @@ namespace RegulatedSpace
         public static string NoteNow(ChangeRecord r)
         {
             if (r.Note == null || Of(r) == null) return null;
-            try { return ServicePower.Pid(Of(r).Key) == r.NotePid ? r.Note : null; }
-            // The service is gone, and with it what the note says.
-            catch (Win32Exception) { return null; }
+            return Pid(Of(r).Key) == r.NotePid ? r.Note : null;
+        }
+
+        /// <summary>0 = it does not run, or is not there any more.</summary>
+        static uint Pid(string key)
+        {
+            try { return ServicePower.Pid(key); }
+            catch (Win32Exception) { return 0; }
         }
     }
 }

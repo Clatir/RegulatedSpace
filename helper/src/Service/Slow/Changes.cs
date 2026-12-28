@@ -421,14 +421,19 @@ namespace RegulatedSpace
             else return;
             r.Trouble = r.Note;
             if (r.Note != null) Log.Warn("zmiana " + r.Id + ", " + r.Target + ": " + r.Note);
-            using (Alone())
+            try
             {
-                ChangeRecord now = ChangeJournal.Load(r.Id);
-                if (now == null || now.State != state) return;
-                now.Note = r.Note;
-                now.NotePid = r.NotePid;
-                ChangeJournal.Save(now);
+                using (Alone())
+                {
+                    ChangeRecord now = ChangeJournal.Load(r.Id);
+                    if (now == null || now.State != state) return;
+                    now.Note = r.Note;
+                    now.NotePid = r.NotePid;
+                    ChangeJournal.Save(now);
+                }
             }
+            // The change itself is made and its answer has the sentence.
+            catch (Exception e) { Log.Warn("zmiana " + r.Id + ", dopisek: " + e.Message); }
         }
 
         static string Elsewhere(ChangeRecord r)

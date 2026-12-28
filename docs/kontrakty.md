@@ -315,6 +315,7 @@ okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w try
 
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
+Z `leaving: true` odmawia też wszystkiego, czego `q.put` nie przyjąłby ze względu na programy, usługi i działające procesy.
 
 **Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
 jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
@@ -402,11 +403,19 @@ Typy: `src/shared/files.ts`.
 - **`move.start {path, to}`** (agent, prawa użytkownika; `to` = pełna nowa ścieżka, folder musi istnieć, nazwa musi być wolna) → `moveId`, potem
   zdarzenia `move.progress {phase: check·copy·compare, done, total}` (`total` liczy każdy bajt dwa razy), a na końcu jedno z: `move.done
   {path, to, record, seq, bytes, files, shared}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
-  uprawnienia i strumienie, dostaje nazwę dopiero po porównaniu, a niedokończoną usuwa następny start agenta (`move.json`). Naraz jedno.
-- **Oryginał** zabiera okno: `files.measure` **przed** kopiowaniem, a po `move.done` `q.put` z tamtym `stamp`. Zmieniony w trakcie zostaje, i okno
-  mówi, że są dwie kopie. Zajęta kwarantanna = czekanie, kopia jest gotowa.
+  uprawnienia i strumienie. Naraz jedno. Nazwę dostaje dopiero po porównaniu; gdy coś ją trzyma, agent czeka do minuty, a potem zostawia ją
+  i mówi, gdzie leży. Po błędzie i po przerwaniu znika tylko to, co agent sam utworzył i czego nikt nie zmienił; `move.cancelled` ma wtedy
+  `error`, jeśli coś zostało. Start agenta niczego nie usuwa (`move.json` pamięta resztki). Pusta data i plik maszyny wirtualnej (`vhd`, `vhdx`,
+  `avhdx`, `vmem`, `vmrs`, `vsv`, `vdi`, `vmdk`, `qcow2`), także w środku folderu = odmowa przed kopiowaniem.
+- **`move.check {path, to}`** → `notes: string[]` (kto jeszcze otworzy pliki na nowym dysku, czy miejsce wygląda na synchronizowane) albo ta sama
+  odmowa co `move.start`; niczego nie zapisuje. **`move.left`** → `items: {id, path}[]`: resztki kopii; w trakcie przenoszenia `zajete`, a wpis
+  z odłączonego dysku zostaje, ale nie jest pokazany.
+- **Oryginał** zabiera okno: `files.measure` **przed** kopiowaniem, a po `move.done` `q.put` z tamtym `stamp`. Inny `record` albo `seq`
+  niż w skanie = `zmienione` przed kopiowaniem. Zmieniony w trakcie zostaje, i okno mówi, że są dwie kopie. `Relocated.original`: `bin`, `place`,
+  `changed`, `unknown` i `why`; liczby wyniku pochodzą z `files.measure`. Zajęta kwarantanna = czekanie, kopia jest gotowa.
 - **`cloud.free {path}`** (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez `UNPINNED` →
   `freed`, `already`, `skipped`, `bytes`, `reasons: {reason, count, example}[]`. Miejsce zwalnia program chmury we własnym czasie, więc okno
   nie mówi, że jest już wolne.
-- **Okno** (`window.rs.files`): `pickFolder`, `move(scanId, node, folder)`, `stop`, `free(scanId, node)`, `onProgress`. Folder docelowy to tylko
+- **Okno** (`window.rs.files`): `pickFolder`, `check(scanId, node, folder)`, `move(scanId, node, folder)`, `stop`, `left()`, `putLeft(id)` (resztka do
+  kwarantanny), `free(scanId, node)`, `onProgress`. Folder programu, jego środek i folder nad nim = odmowa. Folder docelowy to tylko
   taki, który wskazano w oknie Windowsa. „Nie ruszać” na rzeczy, nad nią albo w niej = odmowa przed kopiowaniem.

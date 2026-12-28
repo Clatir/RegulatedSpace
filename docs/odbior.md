@@ -184,3 +184,33 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Dysk” → C: → „Trzyma Windows”. Porównaj hibernację i pamięć zapasową z Eksploratorem (widok ukrytych plików systemowych).
 - **Oczekiwany efekt:** Te same rozmiary, a opisane miejsca w Ustawieniach istnieją pod tymi nazwami.
 - **Co oznacza błąd:** Inna nazwa w Ustawieniach: podaj, jak brzmi u Ciebie.
+
+### O20 „Tylko w chmurze” w prawdziwym OneDrive (1.0.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zostaw tylko w chmurze zsynchronizowany folder. Wyłącz OneDrive, zmień jeden plik i spróbuj z nim to samo.
+- **Oczekiwany efekt:** Pierwszy folder dostaje chmurki. Zmieniony plik zostaje na dysku, a program mówi, że chmura nie ma jeszcze ostatnich zmian.
+- **Co oznacza błąd:** Zmieniony plik jest tylko w chmurze: nie używaj tej funkcji i zgłoś, to błąd blokujący.
+
+### O21 Przeniesienie na drugi dysk fizyczny (1.0.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Przenieś folder z filmami (ponad 20 GB) na drugi dysk w komputerze.
+- **Oczekiwany efekt:** Kopia ma te same daty i się otwiera, oryginał leży w kwarantannie. Przed startem okno mówi, czy pliki otworzą inne konta.
+- **Co oznacza błąd:** Nie ma zdania o innych kontach, choć drugie konto otwiera pliki: okno źle odczytało prawa dysku.
+
+### O22 Zanik prądu i uśpienie w trakcie przenoszenia (1.0.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** W trakcie kopiowania uśpij komputer i go obudź. Przy drugiej próbie wyłącz go przyciskiem.
+- **Oczekiwany efekt:** Po uśpieniu praca idzie dalej albo kończy się zdaniem z powodem. Po wyłączeniu oryginał jest cały, a program pokazuje resztkę kopii i czeka na kliknięcie.
+- **Co oznacza błąd:** Brakuje oryginału: niczego nie usuwaj i zgłoś, to błąd blokujący. Resztka jest na dysku, a program o niej milczy: usuń ją ręcznie i zgłoś.
+
+### O23 Folder kopii lustrzanej Google Drive (1.0.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Włącz w Google Drive kopię lustrzaną i zacznij przenosić z niej plik na inny dysk. Nie kończ.
+- **Oczekiwany efekt:** Okno ostrzega, że miejsce wygląda na synchronizowane i plik zniknie też z chmury.
+- **Co oznacza błąd:** Nie ma ostrzeżenia: program nie rozpoznał folderu. Podaj, czy miał zmienioną nazwę.
+
+### O24 Gra z Epic Games (1.0.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Znajdź folder gry z Epica na „Dysku” i wybierz „Przenieś”, także na folderze nad nim.
+- **Oczekiwany efekt:** Odmowa: „To część programu albo gry. Po przeniesieniu przestałyby działać.”
+- **Co oznacza błąd:** Kopiowanie się zaczyna: przerwij je i sprawdź, czy gra jest na liście „Programy”.

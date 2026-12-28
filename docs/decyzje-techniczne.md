@@ -194,6 +194,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
 | T373 | „Stare pliki” wykluczają programy, gry i kod według miejsca i folderów z listy programów, nigdy według rozszerzenia: stary instalator w Pobranych to plik użytkownika. |
 | T374 | Liczby silnika ma sprawdzać druga wersja napisana z dokumentów, bez czytania silnika (`tests/unit/wyrocznia/`). Znaleziony przez nią błąd zostaje w niej jako test. |
+| T375 | Po nieudanym przeniesieniu znika tylko to, co program sam utworzył i czego nikt nie zmienił. Resztka jest pokazana i idzie do kwarantanny dopiero po kliknięciu. |
+| T376 | Na gotową kopię, którą coś trzyma, program czeka do minuty, a potem zostawia ją i mówi, gdzie leży. |
+| T377 | Przenosi się tylko rzecz, którą widział skan (numer i `seq`), i nic z folderów programów i gier. Decyduje miejsce, nie rozszerzenie. |
+| T378 | Plików maszyn wirtualnych program nie przenosi, także w środku folderu. „Stare pliki” nadal je pokazują, z powodem. |
+| T379 | Przed startem okno mówi, kto jeszcze otworzy pliki na nowym dysku i czy miejsce wygląda na synchronizowane. Google Drive nie ma pewnego znaku folderu kopii lustrzanej, więc zdanie jest ostrożne, a nie odmową. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |

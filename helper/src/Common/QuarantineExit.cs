@@ -5,7 +5,7 @@ namespace RegulatedSpace
     {
         /// <summary>A program has it open.</summary>
         public const string InUse = "uzywane";
-        /// <summary>The account itself could not move it, so Windows has to consent (q.allow).</summary>
+        /// <summary>The account itself could not move it, or not put it there, so Windows has to consent (q.allow, q.allowBack).</summary>
         public const string Rights = "uprawnienia";
         /// <summary>Some of it is gone for good and the rest lies in the quarantine.</summary>
         public const string Partly = "czesciowo";

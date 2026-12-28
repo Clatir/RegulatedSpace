@@ -50,6 +50,33 @@ namespace RegulatedSpace
             return f;
         }
 
+        /// <summary>
+        /// The programs of the scheduled tasks. Asked only before something is taken: the scheduler has hundreds of them. One that
+        /// does not answer starts no task either, so nothing is lost without its list.
+        /// </summary>
+        public static void Tasks(QuarantineFacts f)
+        {
+            QuarantineNames names = new QuarantineNames(f);
+            try
+            {
+                foreach (string[] task in Scheduler.Commands())
+                {
+                    List<string> files = QuarantineTexts.Programs(task[2]);
+                    files.Insert(0, task[1]);
+                    // A script is often named only by its name, from this folder: any of its files may be the one.
+                    if (task[3].Length > 0) files.Add(task[3].Trim().Trim('"').TrimEnd('\\') + "\\*");
+                    foreach (string raw in files)
+                    {
+                        string file = Exe(raw, names);
+                        if (file != null && !Protected.Within(file, f.Windows)) names.Note(f.Tasks, file, task[0]);
+                    }
+                }
+            }
+            catch (COMException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
+            catch (IOException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
+        }
+
         /// <summary>Only whose folder is whose: quick, for a list.</summary>
         public static QuarantineFacts Accounts(string owner)
         {
@@ -89,7 +116,7 @@ namespace RegulatedSpace
             Each(machine, Profiles, delegate(string sid, RegistryKey k)
             {
                 string p = names.Place(Text(k, "ProfileImagePath"));
-                if (p != null && !string.Equals(sid, owner, StringComparison.OrdinalIgnoreCase) && !string.Equals(p, f.Profile, StringComparison.OrdinalIgnoreCase)) f.OtherProfiles.Add(p);
+                if (p != null && !string.Equals(sid, owner, StringComparison.OrdinalIgnoreCase) && !string.Equals(p, f.Profile, StringComparison.OrdinalIgnoreCase)) names.Note(f.OtherProfiles, p);
             });
         }
 
@@ -97,11 +124,7 @@ namespace RegulatedSpace
         {
             Action<RegistryKey> values = delegate(RegistryKey k)
             {
-                foreach (string name in k.GetValueNames())
-                {
-                    string p = names.Place(Text(k, name));
-                    if (p != null) f.Synced.Add(p);
-                }
+                foreach (string name in k.GetValueNames()) names.Note(f.Synced, names.Place(Text(k, name)));
             };
             Each(machine, CurrentVersion + "\\Explorer\\SyncRootManager", delegate(string name, RegistryKey k)
             {
@@ -110,17 +133,12 @@ namespace RegulatedSpace
             if (user == null) return;
             Each(user, "Software\\Microsoft\\OneDrive\\Accounts", delegate(string name, RegistryKey k)
             {
-                string p = names.Place(Text(k, "UserFolder"));
-                if (p != null) f.Synced.Add(p);
+                names.Note(f.Synced, names.Place(Text(k, "UserFolder")));
             });
             Each(user, "Software\\SyncEngines\\Providers", delegate(string name, RegistryKey k)
             {
                 foreach (string s in k.GetSubKeyNames())
-                    using (RegistryKey one = k.OpenSubKey(s))
-                    {
-                        string p = names.Place(Text(one, "MountPoint"));
-                        if (p != null) f.Synced.Add(p);
-                    }
+                    using (RegistryKey one = k.OpenSubKey(s)) names.Note(f.Synced, names.Place(Text(one, "MountPoint")));
             });
         }
 
@@ -145,7 +163,7 @@ namespace RegulatedSpace
                     places.Add(FolderOf(names.Place(comma > 0 ? icon.Substring(0, comma) : icon)));
                 }
                 places.Add(FolderOf(Exe(Text(k, "UninstallString"), names)));
-                foreach (string p in places) if (p != null) f.Programs.Add(new QuarantinePlace(p, name));
+                foreach (string p in places) names.Note(f.Programs, p, name);
             });
         }
 
@@ -182,7 +200,7 @@ namespace RegulatedSpace
                     // Relative to Windows, and below its folder nothing is ever touched.
                     if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase) || c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
                     string file = Exe(c, names);
-                    if (file != null && !Protected.Within(file, f.Windows)) f.Services.Add(new QuarantinePlace(file, shown));
+                    if (file != null && !Protected.Within(file, f.Windows)) names.Note(f.Services, file, shown);
                 }
             });
         }

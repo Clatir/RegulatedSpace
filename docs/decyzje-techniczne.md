@@ -147,7 +147,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T328 | Prawo do przeniesienia sprawdzamy żetonem klienta i tylko na przenoszonej rzeczy, nie na każdym pliku w środku. |
 | T329 | Zgodę Windowsa zapisuje `rs-admin.exe`, a przenosi zawsze usługa: jeden program i jeden zestaw reguł. |
 | T330 | Zgoda przepada przed pracą, także gdy praca się nie uda. |
-| T331 | Opis wpisu, który przez chwilę był otwarty dla innych, na zawsze przestaje być dowodem (`opened`), więc nikt nie wstawi nim pliku w chronione miejsce. |
+| T331 | Przywrócenie w miejsce, w którym konto samo nie może pisać, zawsze za zgodą Windowsa (`q.allowBack`). Opis wpisu mówi tylko, skąd rzecz pochodzi, i nie daje prawa do tego miejsca. |
 | T332 | Folderu z rzeczami z kwarantanny program nigdy nie przemianowuje. |
 | T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
 | T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |

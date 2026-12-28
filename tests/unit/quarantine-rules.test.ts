@@ -9,7 +9,7 @@ beforeAll(() => {
 }, 180_000)
 afterAll(() => tool?.remove())
 
-type Facts = { synced?: string[]; programs?: string[]; services?: string[]; running?: string[]; noProfile?: boolean }
+type Facts = { synced?: string[]; programs?: string[]; services?: string[]; tasks?: string[]; running?: string[]; noProfile?: boolean }
 
 /** The answers of the guard: the sentence of the refusal, or null. */
 const reasons = (paths: string[], facts: Facts = {}, keep: string[] = []): (string | null)[] => tool.ask(...paths.map((path) => ({ of: 'reason', path, facts, keep }))).map((a) => a.why as string | null)
@@ -34,11 +34,14 @@ describe.skipIf(!able)('guard of the quarantine', () => {
       `${home}\\AppData\\Local\\Temp`, `${home}\\AppData\\Local\\Packages`, `${home}\\Desktop`, `${home}\\Documents`, `${home}\\downloads`, `${home}\\NTUSER.DAT`, `${home}\\ntuser.ini`])
     allowed(['C:\\Program Files\\Stary program', 'C:\\ProgramData\\Stary program', `${home}\\AppData\\Local\\Temp\\x.tmp`, `${home}\\AppData\\Local\\Program\\Cache`, `${home}\\Desktop\\x`, `${home}\\Downloads\\x.iso`, 'C:\\Users\\Public\\x', 'D:\\Users\\x', 'D:\\Gry'])
     refused(['C:\\inetpub', 'C:\\Program Files\\Common Files', 'C:\\Program Files (x86)\\Common Files', 'C:\\Program Files\\Windows NT', 'C:\\Program Files\\dotnet', ...['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Libraries'].map((d) => `C:\\Users\\Public\\${d}`)])
+    const windows = ['C:\\Program Files\\WindowsPowerShell', 'C:\\Program Files\\Internet Explorer', 'C:\\Program Files (x86)\\Internet Explorer', 'C:\\Program Files\\Windows Security', 'C:\\Program Files\\Windows Photo Viewer', 'C:\\Program Files (x86)\\Reference Assemblies', 'C:\\Program Files\\Uninstall Information', 'C:\\ProgramData\\ssh', 'C:\\ProgramData\\Packages']
+    for (const why of reasons(windows)) expect(why).toMatch(/w całości/)
+    allowed(['C:\\Program Files\\WindowsPowerShell\\Modules\\Stary', 'C:\\ProgramData\\ssh\\logs', 'C:\\ProgramData\\sshfs'])
     allowed(['C:\\inetpub\\logs', 'C:\\Program Files\\Common Files\\Stary dostawca', 'C:\\Program Files\\dotnet\\sdk\\3.1.100', 'C:\\Users\\Public\\Documents\\x'])
   })
 
   it('never takes the keys and passwords of the account', () => {
-    for (const d of ['Roaming\\Microsoft\\Protect', 'Roaming\\Microsoft\\Crypto', 'Roaming\\Microsoft\\Credentials', 'Roaming\\Microsoft\\Vault', 'Local\\Microsoft\\Credentials', 'Local\\Microsoft\\Vault'])
+    for (const d of ['Roaming\\Microsoft\\Protect', 'Roaming\\Microsoft\\Crypto', 'Roaming\\Microsoft\\Credentials', 'Roaming\\Microsoft\\Vault', 'Roaming\\Microsoft\\SystemCertificates', 'Local\\Microsoft\\Credentials', 'Local\\Microsoft\\Vault'])
       for (const p of [d, `${d}\\S-1-5-21\\x`]) expect(reasons([`${home}\\AppData\\${p}`])[0], p).toMatch(/klucze i hasła/)
     allowed([`${home}\\AppData\\Roaming\\Microsoft\\Protector`, `${home}\\AppData\\Local\\Microsoft\\Inne\\Vault`])
   })
@@ -85,6 +88,14 @@ describe.skipIf(!able)('guard of the quarantine', () => {
     const running = ['D:\\Przenośne\\Program\\p.exe|p.exe']
     refused(['D:\\Przenośne', 'D:\\Przenośne\\Program', 'D:\\Przenośne\\Program\\p.exe'], { running })
     allowed(['D:\\Przenośne\\Program\\stare.log', 'D:\\Przenośne\\Inny'], { running })
+  })
+
+  it('keeps what scheduled tasks start, for its name would be free for anybody', () => {
+    const tasks = ['C:\\ProgramData\\Dostawca\\bin\\aktualizacja.exe|Aktualizacja']
+    const why = reasons(['C:\\ProgramData\\Dostawca', 'C:\\ProgramData\\Dostawca\\bin', 'C:\\ProgramData\\Dostawca\\bin\\aktualizacja.exe', 'C:\\ProgramData\\Dostawca\\bin\\obok.dll'], { tasks })
+    for (const w of why.slice(0, 3)) expect(w).toBe('Stąd działa zaplanowane zadanie „Aktualizacja”.')
+    expect(why[3]).toBe('To część programu z zaplanowanym zadaniem „Aktualizacja”.')
+    allowed(['C:\\ProgramData\\Dostawca\\bin\\logs\\1.log', 'C:\\ProgramData\\Dostawca\\dane', 'C:\\ProgramData\\Inny'], { tasks })
   })
 
   it('keeps what the user marked, also when it lies deeper', () => {
@@ -152,6 +163,14 @@ describe.skipIf(!able)('places other programs write down', () => {
     for (const raw of ['', '%Nieznana%\\x', 'C:', 'x\\y', '\\\\serwer\\x', 'C:\\a\\..\\b', 'C:\\a:b', '%ProgramFiles']) expect(place(raw), raw).toBeNull()
   })
 
+  it('finds the programs and scripts another program is told to run', () => {
+    const programs = (text: string): unknown => tool.ask({ of: 'programs', text })[0]!.programs
+    expect(programs('-NoProfile -File "C:\\ProgramData\\Do stawca\\czysc.ps1" -x D:\\Dane')).toEqual(['C:\\ProgramData\\Do stawca\\czysc.ps1'])
+    expect(programs('/c %ProgramData%\\Dostawca\\a.cmd & C:/Narzędzia/b.exe -f')).toEqual(['%ProgramData%\\Dostawca\\a.cmd', 'C:/Narzędzia/b.exe'])
+    expect(programs('C:\\ProgramData\\Dostawca\\x.dll,Start 5')).toEqual(['C:\\ProgramData\\Dostawca\\x.dll'])
+    for (const text of ['', 'D:\\Foto E:\\Kopie /MIR', '-x y.exe', '\\\\serwer\\x.exe']) expect(programs(text), text).toEqual([])
+  })
+
   it('finds the libraries and games in the files of Steam', () => {
     const values = (text: string, key: string): unknown => tool.ask({ of: 'vdf', text, key })[0]!.values
     const libraries = '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"C:\\\\Program Files (x86)\\\\Steam"\n\t\t"label"\t""\n\t}\n\t"1"\n\t{\n\t\t"path"\t"D:\\\\Gry \\"duże\\""\n\t}\n}'
@@ -160,6 +179,44 @@ describe.skipIf(!able)('places other programs write down', () => {
     // Neither a value that reads like the key nor a text that was cut off.
     expect(values('"AppState" { "name" "path" "installdir" "Zamek" }', 'path')).toEqual([])
     for (const text of ['"path"', '"path" "C:\\\\x', '{', '', '"path" { "x" "y" }']) expect(values(text, 'path'), text).toEqual([])
+  })
+})
+
+describe.skipIf(!able)('where a link leads', () => {
+  /** The bytes Windows keeps for a link: the name it goes by, then the name it shows. */
+  const bytes = (tag: number, target: string, relative = false, shown = 'pokazane'): Buffer => {
+    const name = Buffer.from(target, 'utf16le'), other = Buffer.from(shown, 'utf16le')
+    const symbolic = tag === 0xa000000c
+    const b = Buffer.alloc(symbolic ? 20 : 16)
+    b.writeUInt32LE(tag, 0)
+    b.writeUInt16LE(b.length - 8 + name.length + other.length, 4)
+    // The shown name first: the place of the other one is written down, not agreed on.
+    b.writeUInt16LE(other.length, 8)
+    b.writeUInt16LE(name.length, 10)
+    b.writeUInt16LE(0, 12)
+    b.writeUInt16LE(other.length, 14)
+    if (symbolic) b.writeUInt32LE(relative ? 1 : 0, 16)
+    return Buffer.concat([b, other, name])
+  }
+  const target = (b: Buffer, folder = 'C:\\Program Files'): unknown => tool.ask({ of: 'link', bytes: b.toString('base64'), folder })[0]!.target
+  const junction = 0xa0000003, symbolic = 0xa000000c
+
+  it('reads junctions, symbolic links and mounted disks', () => {
+    expect(target(bytes(junction, '\\??\\D:\\Programy\\Duży program\\'))).toBe('D:\\Programy\\Duży program')
+    expect(target(bytes(junction, '\\??\\D:\\'))).toBe('D:\\')
+    expect(target(bytes(symbolic, '\\??\\d:\\Gry'))).toBe('d:\\Gry')
+    expect(target(bytes(symbolic, '..\\Programy\\.\\x', true))).toBe('C:\\Programy\\x')
+    expect(target(bytes(symbolic, 'x', true), 'C:\\')).toBe('C:\\x')
+    expect(target(bytes(symbolic, '\\Gry\\x', true))).toBe('C:\\Gry\\x')
+    expect(target(bytes(symbolic, '..\\..\\..\\..\\x', true))).toBe('C:\\x')
+    expect(target(bytes(junction, '\\??\\Volume{01234567-0000-0000-0000-100000000000}\\Gry'))).toBe('\\\\?\\Volume{01234567-0000-0000-0000-100000000000}\\Gry')
+  })
+
+  it('goes to no network, no device and nowhere it does not know', () => {
+    for (const to of ['\\??\\UNC\\serwer\\x', '\\Device\\Mup\\serwer\\x', '\\??\\pipe\\x', '\\??\\D:', '\\??\\D:x', 'D:\\x', '\\??\\GLOBALROOT\\Device\\x']) for (const tag of [junction, symbolic]) expect(target(bytes(tag, to)), to).toBeNull()
+    expect(target(bytes(0xa000001d, '\\??\\D:\\x'))).toBeNull()
+    const whole = bytes(symbolic, '\\??\\D:\\Gry')
+    for (const cut of [0, 8, 19, 20, whole.length - 1]) expect(target(whole.subarray(0, cut)), String(cut)).toBeNull()
   })
 })
 
@@ -262,20 +319,41 @@ describe.skipIf(!able)('description of a removal', () => {
 })
 
 describe.skipIf(!able)('description of a consent to take what belongs to an administrator', () => {
-  const said = (paths: string[], files = 12, bytes = 1.2 * 2 ** 30): { text: string; valid: boolean } => tool.ask({ of: 'allow', files, bytes: Math.round(bytes), paths })[0]! as unknown as { text: string; valid: boolean }
+  const said = (largest: string, things = 1, files = 12, bytes = 1.2 * 2 ** 30): { text: string; valid: boolean } => tool.ask({ of: 'allow', files, bytes: Math.round(bytes), largest, things })[0]! as unknown as { text: string; valid: boolean }
   const start = 'Przeniesienie do kwarantanny rzeczy należących do administratora: 12\u00a0plików, 1,2\u00a0GB: '
 
   it('says how much and what, in a text the window of Windows shows whole', () => {
-    expect(said(['C:\\ProgramData\\Dostawca'])).toEqual({ text: `${start}C:\\ProgramData\\Dostawca`, valid: true })
-    expect(said(['C:\\ProgramData\\Dostawca', 'D:\\x', 'D:\\y'])).toEqual({ text: `${start}C:\\ProgramData\\Dostawca i jeszcze 2`, valid: true })
+    expect(said('C:\\ProgramData\\Dostawca')).toEqual({ text: `${start}C:\\ProgramData\\Dostawca`, valid: true })
+    expect(said('C:\\ProgramData\\Dostawca', 3)).toEqual({ text: `${start}C:\\ProgramData\\Dostawca i jeszcze 2`, valid: true })
     // Nothing that could turn the text around or end it.
-    expect(said(['C:\\ProgramData\\a\u202Egpj\ud83d\ude00\u0007\u2028.txt'])).toEqual({ text: `${start}C:\\ProgramData\\a?gpj????.txt`, valid: true })
+    expect(said('C:\\ProgramData\\a\u202Egpj\ud83d\ude00\u0007\u2028.txt')).toEqual({ text: `${start}C:\\ProgramData\\a?gpj????.txt`, valid: true })
     for (const n of [100, 150, 240]) {
-      const long = said([`C:\\ProgramData\\${'x'.repeat(n)}\\koniec nazwy`, 'D:\\y'], 1_234_567, 2 ** 45)
+      const long = said(`C:\\ProgramData\\${'x'.repeat(n)}\\koniec nazwy`, 2, 1_234_567, 2 ** 45)
       expect(long.valid, String(n)).toBe(true)
       expect(long.text).toMatch(/: C:\\ProgramData\\x*(…x*)?\\koniec nazwy i jeszcze 1$/)
       expect(long.text.length).toBeLessThanOrEqual(200)
     }
+  })
+})
+
+describe.skipIf(!able)('description of a consent to put things where only an administrator writes', () => {
+  const said = (...paths: string[]): { text: string | null; valid: boolean } => tool.ask({ of: 'allowBack', files: 12, bytes: 5 * 2 ** 20, paths })[0]! as unknown as { text: string; valid: boolean }
+  const start = 'Przywrócenie z kwarantanny tam, gdzie może pisać tylko administrator: 12\u00a0plików, 5,0\u00a0MB: '
+
+  it('names every place: one thing by its path, more of them by their folder', () => {
+    expect(said('C:\\Program Files\\App\\version.dll')).toEqual({ text: `${start}C:\\Program Files\\App\\version.dll`, valid: true })
+    expect(said('C:\\App\\a', 'D:\\x', 'c:\\app\\b')).toEqual({ text: `${start}C:\\App\\ (2\u00a0rzeczy); D:\\x`, valid: true })
+    expect(said('D:\\x', 'D:\\y')).toEqual({ text: `${start}D:\\ (2\u00a0rzeczy)`, valid: true })
+    expect(said('C:\\a\u202Egpj.txt', 'C:\\b\\c')).toEqual({ text: `${start}C:\\a?gpj.txt; C:\\b\\c`, valid: true })
+  })
+
+  it('leaves no place out: what does not fit needs another consent', () => {
+    const folder = (n: number): string => `C:\\Program Files\\Folder numer ${n}\\plik.txt`
+    expect(said(folder(1), folder(2)).text).toContain(folder(2))
+    expect(said(folder(1), folder(2), folder(3)).text).toBeNull()
+    // A single one no text would have room for: its beginning and its end.
+    const long = said(`C:\\Program Files\\${'x'.repeat(200)}\\koniec`)
+    expect(long).toMatchObject({ valid: true, text: expect.stringMatching(/: C:\\Program Files\\x+…x+\\koniec$/) })
   })
 })
 

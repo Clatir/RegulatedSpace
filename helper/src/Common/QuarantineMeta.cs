@@ -31,8 +31,6 @@ namespace RegulatedSpace
     public sealed class QuarantineMeta
     {
         public const string Item = "item", File = "meta.json", Content = "content.bin", Restoring = "restore.json", Purging = "purge.json";
-        /// <summary>For a time others than Windows and administrators could write here, so the description may be theirs.</summary>
-        public const string Opened = "opened";
         public const int Days = 14;
         const long DayMs = 24L * 60 * 60 * 1000;
         const int VersionNow = 1;
@@ -52,6 +50,12 @@ namespace RegulatedSpace
         public string Name { get { return Path.Substring(Path.LastIndexOf('\\') + 1); } }
 
         public bool Expired(long nowMs) { return nowMs - MovedAtMs >= Days * DayMs; }
+
+        /// <summary>The mark of a description, by which a consent of Windows knows it again.</summary>
+        public static string HashOf(byte[] text)
+        {
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(text)).Replace("-", "").ToLowerInvariant();
+        }
 
         /// <summary>
         /// The state follows from what is on the disk alone, so a cut-off at any moment is read the same way. A removal

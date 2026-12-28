@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace RegulatedSpace
 {
@@ -17,7 +18,7 @@ namespace RegulatedSpace
 
     public static class Scheduler
     {
-        const int Create = 2, InteractiveToken = 3, ActionExec = 0, ActionCom = 5;
+        const int WithHidden = 1, Create = 2, InteractiveToken = 3, ActionExec = 0, ActionCom = 5;
         static readonly Guid Class = new Guid("0f87369f-a4e5-4cfc-bd3e-73e6154572dd");
 
         /// <summary>The folder of the tasks this program makes.</summary>
@@ -97,6 +98,38 @@ namespace RegulatedSpace
                 else if (type == ActionCom) f.Actions.Add(new[] { null, "{COM} " + Get(a, "ClassId"), null });
             }
             return f;
+        }
+
+        /// <summary>Of every action that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written.</summary>
+        public static List<string[]> Commands()
+        {
+            List<string[]> all = new List<string[]>();
+            Commands(Root(), all);
+            return all;
+        }
+
+        static void Commands(object folder, List<string[]> all)
+        {
+            object tasks = Call(folder, "GetTasks", WithHidden);
+            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++)
+            {
+                object task = Do(tasks, "Item", BindingFlags.GetProperty, i);
+                try
+                {
+                    object actions = Get(Get(task, "Definition"), "Actions");
+                    for (int k = 1; k <= Convert.ToInt32(Get(actions, "Count")); k++)
+                    {
+                        object a = Do(actions, "Item", BindingFlags.GetProperty, k);
+                        if (Convert.ToInt32(Get(a, "Type")) == ActionExec) all.Add(new[] { (string)Get(task, "Name"), Get(a, "Path") as string ?? "", Get(a, "Arguments") as string ?? "", Get(a, "WorkingDirectory") as string ?? "" });
+                    }
+                }
+                // One that is gone, or has a definition Windows itself cannot read, does not run, and says nothing of the others.
+                catch (COMException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+                catch (IOException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+                catch (UnauthorizedAccessException e) { Log.Warn("zaplanowane zadanie: " + e.Message); }
+            }
+            object folders = Call(folder, "GetFolders", 0);
+            for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Commands(Do(folders, "Item", BindingFlags.GetProperty, i), all);
         }
 
         /// <summary>

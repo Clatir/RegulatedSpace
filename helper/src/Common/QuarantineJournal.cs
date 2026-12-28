@@ -144,6 +144,23 @@ namespace RegulatedSpace
             return done;
         }
 
+        /// <summary>The numbers of things that should lie in the quarantine of this disk now: they came and did not leave.</summary>
+        public static HashSet<string> Kept(string letter)
+        {
+            List<string> lines = Read();
+            HashSet<string> done = Done(lines), kept = new HashSet<string>();
+            foreach (string line in lines)
+            {
+                Dictionary<string, object> o;
+                try { o = Json.ParseObject(line); }
+                catch (FormatException) { continue; }
+                string id = Json.Str(o, "item"), path = Json.Str(o, "path");
+                if (id == null || path == null || Json.Str(o, "what") != Moved || !path.StartsWith(letter + ":", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!done.Contains(Mark(Restored, id)) && !done.Contains(Mark(Purged, id))) kept.Add(id);
+            }
+            return kept;
+        }
+
         public static string Mark(string what, string item) { return what + " " + item; }
     }
 }

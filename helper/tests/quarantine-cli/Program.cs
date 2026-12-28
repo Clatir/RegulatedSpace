@@ -52,13 +52,24 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("values", values);
                     break;
                 case "allow":
-                    string allow = QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"));
-                    a.Set("text", allow).Set("valid", QuarantineWords.Valid(allow));
+                    Said(a, QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Json.Str(q, "largest"), (int)Json.Long(q, "things", 0)));
+                    break;
+                case "allowBack": Said(a, QuarantineWords.Back(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"))); break;
+                case "link":
+                    byte[] link = Convert.FromBase64String(Json.Str(q, "bytes"));
+                    a.Set("target", LinkTarget.Of(link, link.Length, Json.Str(q, "folder")));
+                    break;
+                case "programs":
+                    List<object> programs = new List<object>();
+                    foreach (string p in QuarantineTexts.Programs(Json.Str(q, "text"))) programs.Add(p);
+                    a.Set("programs", programs);
                     break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
         }
+
+        static void Said(JObj a, string text) { a.Set("text", text).Set("valid", QuarantineWords.Valid(text)); }
 
         /// <summary>FILETIME in seconds since 1970, as the scan keeps it.</summary>
         static long Seconds(long time) { return (time - 116444736000000000L) / 10000000; }
@@ -106,6 +117,7 @@ namespace RegulatedSpace.QuarantineCli
             f.Synced.AddRange(Texts(q, "synced"));
             Places(q, "programs", f.Programs);
             Places(q, "services", f.Services);
+            Places(q, "tasks", f.Tasks);
             Places(q, "running", f.Running);
             return f;
         }

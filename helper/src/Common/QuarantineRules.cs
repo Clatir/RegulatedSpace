@@ -33,6 +33,8 @@ namespace RegulatedSpace
         public readonly List<QuarantinePlace> Programs = new List<QuarantinePlace>();
         /// <summary>The files of services and drivers, and of the programs that run now.</summary>
         public readonly List<QuarantinePlace> Services = new List<QuarantinePlace>();
+        /// <summary>The programs of scheduled tasks. One that runs with every right would run whatever takes a name that is free.</summary>
+        public readonly List<QuarantinePlace> Tasks = new List<QuarantinePlace>();
         public readonly List<QuarantinePlace> Running = new List<QuarantinePlace>();
     }
 
@@ -51,7 +53,12 @@ namespace RegulatedSpace
         static readonly string[] WholeInRoot = { "Program Files", "Program Files (x86)", "ProgramData", "Users", "inetpub" };
 
         /// <summary>The same in every folder for programs: shared by many of them or by Windows.</summary>
-        static readonly string[] WholeInPrograms = { "Common Files", "Windows NT", "dotnet" };
+        static readonly string[] WholeInPrograms =
+        {
+            "Common Files", "Windows NT", "dotnet", "WindowsPowerShell", "Internet Explorer", "Windows Security", "Windows Photo Viewer", "Reference Assemblies", "Uninstall Information"
+        };
+
+        static readonly string[] WholeInProgramData = { "ssh", "Packages" };
 
         /// <summary>And in the folder all accounts share.</summary>
         static readonly string[] WholeInPublic = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Libraries", "AccountPictures" };
@@ -66,7 +73,7 @@ namespace RegulatedSpace
         /// <summary>In the folder of the account: without them Windows and browsers cannot read the passwords they keep.</summary>
         static readonly string[] Secrets =
         {
-            "AppData\\Roaming\\Microsoft\\Protect", "AppData\\Roaming\\Microsoft\\Crypto", "AppData\\Roaming\\Microsoft\\Credentials", "AppData\\Roaming\\Microsoft\\Vault",
+            "AppData\\Roaming\\Microsoft\\Protect", "AppData\\Roaming\\Microsoft\\Crypto", "AppData\\Roaming\\Microsoft\\Credentials", "AppData\\Roaming\\Microsoft\\Vault", "AppData\\Roaming\\Microsoft\\SystemCertificates",
             "AppData\\Local\\Microsoft\\Credentials", "AppData\\Local\\Microsoft\\Vault"
         };
 
@@ -125,6 +132,7 @@ namespace RegulatedSpace
                 foreach (string w in WholeInPrograms) yield return s + "\\" + w;
             }
             yield return f.ProgramData;
+            foreach (string s in WholeInProgramData) yield return f.ProgramData + "\\" + s;
             yield return f.Users;
             yield return f.Users + "\\Public";
             foreach (string s in WholeInPublic) yield return f.Users + "\\Public\\" + s;
@@ -209,13 +217,22 @@ namespace RegulatedSpace
                 if (Within(p.Path, path)) return "W tym miejscu jest zainstalowany program „" + p.Name + "”. Odinstaluj go zamiast usuwać jego folder.";
                 if (Within(path, p.Path) && !Wide(p.Path, f) && !Remade(path, p.Path)) return "To część zainstalowanego programu „" + p.Name + "”. Bez niej przestałby działać.";
             }
-            foreach (QuarantinePlace s in f.Services)
-            {
-                if (Within(s.Path, path)) return "Stąd działa usługa albo sterownik „" + s.Name + "”.";
-                string folder = Folder(s.Path);
-                if (Within(path, folder) && !Wide(folder, f) && !Remade(path, folder)) return "To część programu z usługą albo sterownikiem „" + s.Name + "”.";
-            }
+            why = Started(path, f, f.Services, "Stąd działa usługa albo sterownik", "To część programu z usługą albo sterownikiem")
+                ?? Started(path, f, f.Tasks, "Stąd działa zaplanowane zadanie", "To część programu z zaplanowanym zadaniem");
+            if (why != null) return why;
             foreach (QuarantinePlace r in f.Running) if (Within(r.Path, path)) return "Stąd działa teraz program „" + r.Name + "”. Zamknij go i spróbuj jeszcze raz.";
+            return null;
+        }
+
+        /// <summary>The files Windows starts by itself, and what lies with them.</summary>
+        static string Started(string path, QuarantineFacts f, List<QuarantinePlace> files, string from, string part)
+        {
+            foreach (QuarantinePlace s in files)
+            {
+                if (Within(s.Path, path)) return from + " „" + s.Name + "”.";
+                string folder = Folder(s.Path);
+                if (Within(path, folder) && !Wide(folder, f) && !Remade(path, folder)) return part + " „" + s.Name + "”.";
+            }
             return null;
         }
 

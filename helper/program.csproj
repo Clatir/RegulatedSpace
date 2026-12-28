@@ -1,0 +1,29 @@
+<!-- Linux only (scripts/build-helper.mjs with RS_HELPER_ROSLYN=1): Roslyn, C# 5, against the reference assemblies of .NET
+     Framework 4.7.2. The programs that ship are built by csc.exe of .NET Framework on Windows. The script passes RsObj,
+     the folder where it wrote rs.props with the name, the sources, the resources and the manifest. -->
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(RsObj)/</BaseIntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(RsObj)/</MSBuildProjectExtensionsPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="$(RsObj)/rs.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <RootNamespace>RegulatedSpace</RootNamespace>
+    <Prefer32Bit>false</Prefer32Bit>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

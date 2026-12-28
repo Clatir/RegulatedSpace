@@ -39,7 +39,7 @@ namespace RegulatedSpace
         {
             string program = ProgramFile.Of(command);
             return new JObj().Set("id", source + ":" + name).Set("source", source).Set("name", ProgramFile.Title(program) ?? name).Set("command", command)
-                .Set("program", program).Set("publisher", ProgramFile.Publisher(program)).Set("gone", ProgramFile.Gone(command));
+                .Set("program", program).Set("publisher", ProgramFile.MakerOf(program).Name).Set("gone", ProgramFile.Gone(command));
         }
 
         static void Key(List<object> entries, string source, RegistryHive hive, RegistryView view, string key)

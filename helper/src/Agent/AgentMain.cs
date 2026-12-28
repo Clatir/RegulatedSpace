@@ -91,8 +91,15 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { HelperState.Fill(r); });
                     break;
                 case "helper.install":
+                    Later(id, delegate(JObj r) { Finish(r, Programs.Setup(true, Window(m))); });
+                    break;
                 case "helper.remove":
-                    Later(id, delegate(JObj r) { Finish(r, Programs.Setup(cmd == "helper.install", Window(m))); });
+                    Later(id, delegate(JObj r)
+                    {
+                        int code = Programs.Setup(false, Window(m)), kept = ExitCode.KeptChanges(code);
+                        r.Set("activeChanges", Math.Max(kept, 0));
+                        Finish(r, kept < 0 ? code : ExitCode.Ok);
+                    });
                     break;
                 case "admin.run":
                     Later(id, delegate(JObj r) { Finish(r, Programs.Ticket(Json.Str(m, "ticketId"), Json.Str(m, "summary"), Window(m))); });

@@ -1,0 +1,79 @@
+// Whether the start of a service may be changed, and how (D20, D22, D24). The service asks before it prepares a change and
+// rs-admin asks again before it makes one. The agent's list (Inventory/ServiceList.cs) shows the same answers in advance;
+// tests/windows/system-zmiany.spec.ts holds the two together.
+using System;
+using Microsoft.Win32;
+
+namespace RegulatedSpace
+{
+    public sealed class ServiceFacts
+    {
+        public string Key, Name, Program;
+        /// <summary>null = not a protected program.</summary>
+        public Guarded Guard;
+        /// <summary>Only with Windows' consent window.</summary>
+        public bool Consent;
+        /// <summary>ServiceSettings.Now</summary>
+        public string Now;
+    }
+
+    public static class ServiceRules
+    {
+        const int WIN32 = 0x30, CopyForUser = 0x80;
+
+        static object Value(RegistryKey k, string name) { return k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames); }
+
+        static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
+
+        /// <summary>The file with the service's own code: for one that lives in svchost.exe its library.</summary>
+        static string CodeOf(RegistryKey service)
+        {
+            string program = ProgramFile.Of(Value(service, "ImagePath") as string), dll = Value(service, "ServiceDll") as string;
+            using (RegistryKey p = service.OpenSubKey("Parameters"))
+                if (dll == null && p != null) dll = Value(p, "ServiceDll") as string;
+            return ProgramFile.Of(dll) ?? program;
+        }
+
+        /// <summary>Throws a Refusal with a sentence when this change is not allowed. `start`: `delayed` or `manual`.</summary>
+        public static ServiceFacts Judge(string key, string start)
+        {
+            if (!ServiceSettings.ValidKey(key)) throw new Refusal(Codes.Argument, "Nieprawidłowa nazwa usługi.");
+            if (start != "delayed" && start != "manual") throw new Refusal(Codes.Argument, "Usługa może startować później albo ręcznie.");
+            using (RegistryKey root = Registry.LocalMachine.OpenSubKey(ServiceSettings.Root))
+            using (RegistryKey k = root.OpenSubKey(key))
+            {
+                object type = k == null ? null : Value(k, "Type");
+                if (!(type is int)) throw new Refusal(Codes.Missing, "Nie ma usługi „" + key + "”.");
+                if (((int)type & WIN32) == 0) throw No("To sterownik, a nie usługa programu. Program nie zmienia sterowników.");
+                if (((int)type & CopyForUser) != 0) throw No("To kopia usługi, którą Windows tworzy przy każdym logowaniu.");
+                ServiceFacts f = new ServiceFacts();
+                // The name as the register writes it: the lists compare it letter by letter.
+                foreach (string n in root.GetSubKeyNames()) if (string.Equals(n, key, StringComparison.OrdinalIgnoreCase)) f.Key = n;
+                f.Name = ProgramFile.Text(Value(k, "DisplayName") as string) ?? f.Key;
+                f.Program = CodeOf(k);
+                f.Guard = Guarded.Find(f.Key, f.Program, null, ProgramFile.Publisher(f.Program));
+                if (f.Key.StartsWith("RegulatedSpaceHelper", StringComparison.OrdinalIgnoreCase)) throw No("To pomocnik programu RegulatedSpace. Startuje tylko wtedy, gdy program o to poprosi.");
+                if (f.Guard != null && f.Guard.Id == Guarded.Security) throw No("To część zabezpieczeń komputera. Program nigdy ich nie zmienia.");
+                if (f.Program == null || f.Program.StartsWith(Places.Windows + "\\", StringComparison.OrdinalIgnoreCase))
+                {
+                    WindowsService listed = WindowsService.Find(f.Key);
+                    if (listed == null) throw No(f.Program == null ? "Nie wiadomo, do jakiego programu należy ta usługa." : "To usługa Windowsa spoza sprawdzonej listy.");
+                    if (!listed.Approved) throw No("Zmiana tej usługi Windowsa czeka na zatwierdzenie.");
+                    if (listed.Start != start) throw No("Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.");
+                    f.Consent = true;
+                }
+                else f.Consent = f.Guard != null;
+                f.Now = ServiceSettings.Now(f.Key);
+                if (f.Now == null) throw new Refusal(Codes.Missing, "Nie ma usługi „" + key + "”.");
+                return f;
+            }
+        }
+
+        /// <summary>The program only takes starts away: what does not start by itself stays as it is.</summary>
+        public static void NeedLess(ServiceFacts f, string start)
+        {
+            if (ServiceSettings.Start(f.Now) != 2) throw No("Ta usługa nie startuje sama, więc nie ma czego zmieniać.");
+            if (start == "delayed" && ServiceSettings.Delayed(f.Now)) throw No("Ta usługa już startuje z opóźnieniem.");
+        }
+    }
+}

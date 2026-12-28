@@ -29,8 +29,10 @@ namespace RegulatedSpace
             while (true)
             {
                 uint pid = ServiceControl.EnsureRunning(timeoutMs);
+                // The service works in the client's registry and folders as the client. Tracking: the other end gets the client's
+                // identity only with a line it has read, so before Prove a foreign pipe has nothing to act with.
                 SafeFileHandle h = Native.CreateFile(name, ClientRights, 0, IntPtr.Zero, Native.OPEN_EXISTING,
-                    Native.FILE_FLAG_OVERLAPPED | Native.SECURITY_SQOS_PRESENT | Native.SECURITY_IDENTIFICATION, IntPtr.Zero);
+                    Native.FILE_FLAG_OVERLAPPED | Native.SECURITY_SQOS_PRESENT | Native.SECURITY_IMPERSONATION | Native.SECURITY_CONTEXT_TRACKING, IntPtr.Zero);
                 if (!h.IsInvalid)
                 {
                     try

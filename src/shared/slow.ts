@@ -20,6 +20,8 @@ interface Entry {
   protected: Protected | null
   /** The change RegulatedSpace made to it, still in force. */
   changeId: string | null
+  /** What is wrong with that change, as `Change.trouble`; only the window's lists have it. */
+  changeTrouble?: string
 }
 
 export interface StartupEntry extends Entry {
@@ -137,6 +139,8 @@ export interface Change {
   /** Started so many minutes later instead of not at all. */
   delayMinutes: number | null
   state: 'active' | 'undone' | 'changed-elsewhere'
+  /** A sentence: the state could not be read now, or the change no longer does what it should. */
+  trouble?: string
 }
 
 /** One reading of the recording, every 250 ms. Arrays instead of names keep two minutes of it small. */

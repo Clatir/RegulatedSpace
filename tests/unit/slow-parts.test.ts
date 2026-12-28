@@ -49,6 +49,12 @@ describe('lists', () => {
     expect(r.ok && r.value.entries).toEqual([{ id: 'run-user:A', changeId: 'c1', delayMinutes: 3 }, { id: 'run-user:B', changeId: null, delayMinutes: null }])
   })
 
+  it('what is wrong with a change is said at its entry, not at one that was undone', async () => {
+    const { s } = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': reply({ entries: [change('c1', 'run-user:A', { trouble: 'Nie ma już pliku.' }), change('c2', 'run-user:B', { state: 'undone', trouble: 'Stare.' })] }) })
+    const r = await s.startup()
+    expect(r.ok && r.value.entries.map((e) => e.changeTrouble)).toEqual(['Nie ma już pliku.', undefined])
+  })
+
   it('without the helper the list stays; when the helper fails, the list says what is not known', async () => {
     const missing = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': no('brak', 'Nie ma pomocnika.') })
     // The changes made before the helper was removed are still in force: nobody knows whose an entry is.

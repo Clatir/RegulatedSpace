@@ -18,7 +18,7 @@ function Actions({ entry, unknown }: { entry: StartupEntry; unknown?: string }) 
         <button type="button" className="btn btn-accent" disabled={off} onClick={() => void undoChange(entry.changeId!)} data-testid="slow-undo">
           Cofnij
         </button>
-        {block && !busy && <Why>{block}</Why>}
+        {((block && !busy) || entry.changeTrouble) && <Why>{block && !busy ? block : entry.changeTrouble}</Why>}
       </>
     )
   if (!entry.enabled) return <Why>{unknown ? unknownWho(unknown) : whereToEnable('startup', entry.source)}</Why>

@@ -74,6 +74,12 @@ namespace RegulatedSpace
             }
             if (after == h.Length) return ChangeState.Active;
             if (before == h.Length) return ChangeState.Undone;
+            // Each number of an add-on is a value of its own; „Cofnij” takes away those that are left.
+            if (r.What == "addon" && after + before == h.Length)
+            {
+                r.Trouble = "Część tego dodatku jest znowu włączona. „Cofnij” włącza resztę.";
+                return ChangeState.Active;
+            }
             // Switched off, but the task that would start it later is not there: it is simply off.
             if (settle && after == 1 && before == h.Length - 1 && h[0] == Holds.After)
             {
@@ -187,6 +193,7 @@ namespace RegulatedSpace
             foreach (KeyValuePair<ChangeRecord, string> x in seen)
             {
                 if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
+                if (x.Value == ChangeState.Active || x.Value == ChangeState.Undone) x.Key.Trouble = x.Key.Trouble ?? ServiceFollow.NoteNow(x.Key);
                 entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
             }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
@@ -358,8 +365,9 @@ namespace RegulatedSpace
                 }
                 if (state == ChangeState.Undone)
                 {
-                    // Somebody has put it back to the byte: nothing is left to do.
+                    // Somebody has put it back to the byte: nothing is left to do but to start what was stopped (Follow).
                     r.State = ChangeState.Undone;
+                    r.Note = null;
                     ChangeJournal.Save(r);
                     return r;
                 }
@@ -394,10 +402,32 @@ namespace RegulatedSpace
                     throw new Refusal(Codes.Failed, "Windows nie przyjął cofnięcia: " + e.Message);
                 }
                 r.State = ChangeState.Undone;
-                r.Trouble = null;
+                r.Trouble = r.Note = null;
                 ChangeJournal.Save(r);
                 Log.Info("cofnięcie " + r.Id + ": " + r.Target);
                 return r;
+            }
+        }
+
+        /// <summary>
+        /// What a change of a service still needs once it is made or undone (ServiceFollow). It may take half a minute, so it
+        /// happens outside the turn: the other changes go on, and this record may have changed meanwhile.
+        /// </summary>
+        public void Follow(ChangeRecord r)
+        {
+            string state = r.State;
+            if (state == ChangeState.Active && ServiceFollow.Stops(r)) ServiceFollow.Stop(r);
+            else if (state == ChangeState.Undone && ServiceFollow.Starts(r)) ServiceFollow.Start(r);
+            else return;
+            r.Trouble = r.Note;
+            if (r.Note != null) Log.Warn("zmiana " + r.Id + ", " + r.Target + ": " + r.Note);
+            using (Alone())
+            {
+                ChangeRecord now = ChangeJournal.Load(r.Id);
+                if (now == null || now.State != state) return;
+                now.Note = r.Note;
+                now.NotePid = r.NotePid;
+                ChangeJournal.Save(now);
             }
         }
 

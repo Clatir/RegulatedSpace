@@ -34,11 +34,14 @@ namespace RegulatedSpace
             return ProgramFile.Of(dll) ?? program;
         }
 
-        /// <summary>Throws a Refusal with a sentence when this change is not allowed. `start`: `delayed` or `manual`.</summary>
+        /// <summary>
+        /// Throws a Refusal with a sentence when this is not allowed. `start`: `delayed`, `manual` or `disabled`; null = only
+        /// stopping it now, with the start as it is.
+        /// </summary>
         public static ServiceFacts Judge(string key, string start)
         {
             if (!ServiceSettings.ValidKey(key)) throw new Refusal(Codes.Argument, "Nieprawidłowa nazwa usługi.");
-            if (start != "delayed" && start != "manual") throw new Refusal(Codes.Argument, "Usługa może startować później albo ręcznie.");
+            if (start != null && start != "delayed" && start != "manual" && start != ServiceSettings.Off) throw new Refusal(Codes.Argument, "Usługa może startować później, ręcznie albo wcale.");
             using (RegistryKey root = Registry.LocalMachine.OpenSubKey(ServiceSettings.Root))
             using (RegistryKey k = root.OpenSubKey(key))
             {
@@ -59,7 +62,7 @@ namespace RegulatedSpace
                     WindowsService listed = WindowsService.Find(f.Key);
                     if (listed == null) throw No(f.Program == null ? "Nie wiadomo, do jakiego programu należy ta usługa." : "To usługa Windowsa spoza sprawdzonej listy.");
                     if (!listed.Approved) throw No("Zmiana tej usługi Windowsa czeka na zatwierdzenie.");
-                    if (listed.Start != start) throw No("Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.");
+                    if (start != null && listed.Start != start) throw No("Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.");
                     f.Consent = true;
                 }
                 else f.Consent = f.Guard != null;
@@ -72,7 +75,13 @@ namespace RegulatedSpace
         /// <summary>The program only takes starts away: what does not start by itself stays as it is.</summary>
         public static void NeedLess(ServiceFacts f, string start)
         {
-            if (ServiceSettings.Start(f.Now) != 2) throw No("Ta usługa nie startuje sama, więc nie ma czego zmieniać.");
+            int now = ServiceSettings.Start(f.Now);
+            if (start == ServiceSettings.Off)
+            {
+                if (now == 4) throw No("Ta usługa jest już wyłączona.");
+                return;
+            }
+            if (now != 2) throw No("Ta usługa nie startuje sama, więc nie ma czego zmieniać.");
             if (start == "delayed" && ServiceSettings.Delayed(f.Now)) throw No("Ta usługa już startuje z opóźnieniem.");
         }
     }

@@ -21,7 +21,7 @@ namespace RegulatedSpace
 
     public static class Volumes
     {
-        const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x560000;
+        const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x560000, FSCTL_GET_NTFS_VOLUME_DATA = 0x90064;
         const int Bus1394 = 4, BusUsb = 7, BusSd = 12, BusMmc = 13;
 
         /// <summary>„C” → `\Device\HarddiskVolume3`; null = no such letter.</summary>
@@ -108,6 +108,19 @@ namespace RegulatedSpace
             v.SectorBytes = (int)perSector;
             v.ClusterBytes = (long)perCluster * perSector;
             return v;
+        }
+
+        /// <summary>What NTFS holds back for Windows: counted as used, though no file has it.</summary>
+        public static long Reserved(string letter)
+        {
+            using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", Native.FILE_READ_ATTRIBUTES, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            {
+                byte[] b = new byte[128];
+                int got;
+                if (h.IsInvalid || !Native.DeviceIoControl(h, FSCTL_GET_NTFS_VOLUME_DATA, null, 0, b, b.Length, out got, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception();
+                // NTFS_VOLUME_DATA_BUFFER: TotalReserved, BytesPerCluster.
+                return BitConverter.ToInt64(b, 32) * BitConverter.ToUInt32(b, 44);
+            }
         }
 
         public static bool Letter(string text)

@@ -39,6 +39,9 @@ namespace RegulatedSpace.Ntfs
     {
         public long UsedAfter;
         public long FreeAfter;
+        /// <summary>What Windows holds back although no file has it. Negative: Windows does not say (an image of a disk); the
+        /// difference between the free space in the map and FreeAfter is taken instead.</summary>
+        public long Reserved = -1;
     }
 
     /// <summary>The volume cannot be scanned at all; the message is a Polish sentence for the user.</summary>

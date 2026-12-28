@@ -35,7 +35,7 @@ zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśni
 | `txf` | Transakcje NTFS | reszta poddrzewa `$Extend\$RmMetadata` |
 | `deleted` | Usunięte, ale nadal otwarte | poddrzewo `$Extend\$Deleted` |
 | `metadata` | Pozostałe metadane | rekordy 3, 4, 7, 9, 10 i 11–23, reszta `$Extend`, `$DATA` i inne atrybuty korzenia |
-| `reserved` | Zarezerwowane przez Windows | wolne według mapy zajętości − wolne według Windowsa |
+| `reserved` | Zarezerwowane przez Windows | liczba od Windowsa (`FSCTL_GET_NTFS_VOLUME_DATA`), nie różnica: zmiany w trakcie skanu zostają w „niewyjaśnione” |
 
 Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie są węzłami drzewa.
 

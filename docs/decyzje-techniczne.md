@@ -14,6 +14,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T8 | **Plik z wieloma nazwami liczy się przy jednej, głównej nazwie**: najpierw nazwa spoza `\Windows\WinSxS`, potem najkrótsza pełna ścieżka, potem kolejność znaków. Pozostałe nazwy mają 0 B i odsyłacz do głównej. WinSxS pokazuje więc tylko to, co naprawdę dokłada. |
 | T9 | **Aktualizacja programu ścieżką FI**: pobrany instalator sprawdzony sumą SHA-256 startuje po zamknięciu okna. Bez strażnika i pomocnika instalacji z RD, bo program nie działa w tle (D4). |
 | T10 | **`ci-wyniki`**: zrzuty, logi i małe syntetyczne obrazy z Windowsa trafiają na tę gałąź zwykłymi commitami, każde zadanie do swojego folderu. |
+| T11 | **Testy na Windowsie w częściach**: każdy długi obszar ma kilka maszyn. Commit na gałęzi roboczej z wierszem „Testy-Windows: <słowa z nazwy testu>” uruchamia tylko te testy, a bieg nazywa się „SKRÓCONY”. PR i `main` zawsze uruchamiają wszystko. |
 | T100 | Trzy tożsamości jak w RD (zwykła, `Dev`, `Test`), rozpoznawane po znaczniku instalatora `rs-installed`; `RS_USER_DATA` daje folder danych testu. |
 | T101 | Wywołania z okna przechodzą jedną bramą (`src/main/ipc/handle.ts`): tylko główna ramka własnego okna, argumenty sprawdzone, najwyżej 500 wierszy naraz. |
 | T102 | Z uszkodzonych ustawień zostają czytelne części, kopia idzie do `settings.uszkodzone.json`. Pliku, którego nie da się odczytać, program nie nadpisuje. |
@@ -82,6 +83,33 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T261 | Rodzaje mają 8 sprawdzonych kolorów i 3 szarości, a muzyka dzieli kolor z filmami. |
 | T262 | Ścieżkę kopiuje zdarzenie `copy`, bo okno nie dostaje żadnych uprawnień. |
 | T263 | Strona z paskiem przycisków na dole podnosi dymki przez `--toast-lift`. |
+| T264 | „Szybkość” w „Do zrobienia”: chory dysk, ostatni start od 60 s i do 3 programów z autostartu (od 1 s procesora albo 100 MB dysku). |
+| T265 | Program chroniony dostaje ostrzeżenie przed zmianą; odpowiedź `ostrzezenie` z pomocnika otwiera to samo okno. Zabezpieczenia nie mają przycisku. |
+| T266 | „Na żywo” mierzy po 2 s i tylko przy widocznej zakładce i oknie. |
+| T267 | Wykres nagrania ma osobną skalę dla każdej miary i widok liczb co sekundę. |
+| T268 | W oknie do 760 px wysokości karty dysków zwijają się do jednego wiersza, gdy widać wynik skanu. |
+| T269 | Klawisze stron podpinają się przed pierwszym rysowaniem okna. |
+| T280 | Rejestr i foldery użytkownika usługa czyta i zmienia tylko podszyta pod klienta; żeton niższy niż Impersonation to `odmowa`. |
+| T281 | Agent łączy się z potokiem ze śledzeniem tożsamości, więc podstawiony serwer nie dostaje ani bajtu. |
+| T282 | Jedna zmiana w mocy na wpis; kolejna wymaga najpierw „Cofnij”. |
+| T283 | Opóźniony skrót to program, argumenty i folder ze skrótu, bo harmonogram gubi jego argumenty. Skrót bez programu albo „jako administrator” dostaje odmowę ze zdaniem. |
+| T284 | Zadanie, którego konto nie widzi, dla usługi nie istnieje. |
+| T285 | Usunięcie pomocnika zostawia dziennik, gdy jest w nim zmiana w mocy albo nieczytelny wpis. |
+| T286 | Wpis dziennika zmian jest podpisany kluczem z rejestru, który otwiera tylko Windows i administrator. Sam folder nie jest dowodem: „Kontynuuj” w Eksploratorze daje kontu pełne prawa do niego. Folder o zmienionych prawach jest odkładany, a z jego dziennika wracają tylko podpisane wpisy. |
+| T287 | Wspólny wpis autostartu straż ocenia z ustawień komputera i z ustawień konta, i bierze surowszy wynik: Windows czyta go przy logowaniu ze zmiennymi konta. |
+| T288 | Opóźnienie wspólnego wpisu jest zadaniem dla każdego konta, które się zaloguje, bez podniesienia. |
+| T289 | Stan, którego nie da się teraz odczytać, nie jest zapisywany: lista pokazuje ostatni znany i zdanie, a pozostałe zmiany działają. |
+| T290 | Zadanie, które zostało samo po opóźnieniu, bo program włączono gdzie indziej, znika przy „Cofnij” i przy następnej zmianie. |
+| T291 | Dysk, który nie odpowiada, dostaje wiersz z powodem po 10 s. Długie pytania idą poza kolejką klienta, więc nie wstrzymują innych poleceń. |
+| T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
+| T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
+| T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
+| T156 | „Co nowego” czyta `CHANGELOG.md` wbudowany w program, nie sieć. |
+| T157 | Nowy numer rewizji odświeża listę stronami, a stare wiersze zostają na widoku, aż dojdą nowe. |
+| T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
+| T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
+| T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
 | T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
 | T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
 | T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |

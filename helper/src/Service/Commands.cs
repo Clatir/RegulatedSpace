@@ -2,6 +2,7 @@
 // each command checks its arguments as if from a stranger, and what is not in the table does not exist.
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace RegulatedSpace
 {
@@ -11,6 +12,11 @@ namespace RegulatedSpace
         delegate Action Command(Client client, Dictionary<string, object> args, JObj answer);
 
         readonly Dictionary<string, Command> table = new Dictionary<string, Command>(StringComparer.Ordinal);
+        /// <summary>Long questions: the first part on the client's thread, what it returns on another one.</summary>
+        readonly Dictionary<string, Func<Client, Dictionary<string, object>, Action<JObj>>> beside = new Dictionary<string, Func<Client, Dictionary<string, object>, Action<JObj>>>(StringComparer.Ordinal);
+        /// <summary>Any program of the account can ask, so no more than this at once.</summary>
+        const int MostBeside = 8;
+        int working;
         readonly Scans scans;
 #if RS_TEST
         readonly Config config;
@@ -24,6 +30,10 @@ namespace RegulatedSpace
             table["scan.start"] = ScanStart;
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
+            new SlowCommands(config).AddTo(delegate(string name, Action<Client, Dictionary<string, object>, JObj> work)
+            {
+                table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
+            }, beside.Add);
 #if RS_TEST
             this.config = config;
             guard = new PathGuard(config.Owner, config.TestRoot);
@@ -43,6 +53,8 @@ namespace RegulatedSpace
                 id = Json.Long(m, "id", 0);
                 Command command;
                 string cmd = Json.Str(m, "cmd");
+                Func<Client, Dictionary<string, object>, Action<JObj>> question;
+                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, question(client, m)); return; }
                 if (cmd == null || !table.TryGetValue(cmd, out command)) answer = Lines.No(id, Codes.Unknown, "Pomocnik nie zna takiego polecenia.");
                 else
                 {
@@ -59,6 +71,29 @@ namespace RegulatedSpace
             }
             client.Send(answer);
             if (after != null) after();
+        }
+
+        void Beside(Client client, long id, Action<JObj> work)
+        {
+            if (Interlocked.Increment(ref working) > MostBeside)
+            {
+                Interlocked.Decrement(ref working);
+                throw new Refusal(Codes.Busy, "Pomocnik odpowiada już na kilka takich pytań. Spróbuj za chwilę.");
+            }
+            Thread t = new Thread(delegate()
+            {
+                JObj answer = Lines.Ok(id);
+                try { work(answer); }
+                catch (Exception e)
+                {
+                    Log.Error("polecenie: " + e);
+                    answer = Lines.No(id, Codes.Failed, "Pomocnik nie wykonał polecenia: " + e.Message);
+                }
+                Interlocked.Decrement(ref working);
+                client.Send(answer);
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         static Action Hello(Client c, Dictionary<string, object> args, JObj r)

@@ -4,10 +4,13 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
-- Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`, [PR #1](https://github.com/Clatir/RegulatedSpace/pull/1). Dwie rundy przeglądu zamknięte.
-- Następny krok: zielone CI na PR #1, scalenie, sprawdzenie wydania 0.1.0. Potem PR 0.2.0 z `claude/w-paczka-2`.
-- Kod 0.2.0–1.0.0 czeka na gałęziach: `claude/w-paczka-2` → `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
+- **0.1.0 Skan** scalone 28.12.2026, 19:47: [PR #1](https://github.com/Clatir/RegulatedSpace/pull/1), dowody w `docs/archiwum/gotowe-0.1.0.json`.
+- **0.2.0** na `claude/hopeful-bardeen-1arrvc`: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2), przeglądy zamknięte, Windows zielony (bieg 52386373522). Następny krok: zielone CI, scalenie, wydanie.
+- **0.3.0** na `claude/w-programy`: kod i przegląd okna zamknięte. Czeka na wynik szukania sposobu, żeby program usunął coś, czego nie powinien.
+- Kod 0.3.0–1.0.0 czeka na gałęziach: `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
+
+- Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Zakres T | Stan |
@@ -20,11 +23,17 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | T260–T279 | scalone |
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | w paczce 0.2.0 |
-| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | trwa |
-| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | trwa |
+| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | zamknięte |
+| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | w paczce 0.3.0 |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
-| W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | trwa |
+| W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
+| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | trwa |
+| W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
+| W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | trwa |
+| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | napisane, przed przeglądem |
+| Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | w paczce 0.2.0 |
+| Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
 | Porównanie z pomysłami z RegulatedDay, FinancialIntel i Trading Journal | świeże subagenty | tylko odczyt | T147–T152 | zamknięte; braki niżej |
 
@@ -33,6 +42,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | --- | --- | --- | --- | --- |
 | Kod odczytu z 0.2.0 na gałęzi 0.1.0 | wydzielić na osobną gałąź · zostawić bez ekranu | Zostaje: tylko odczytuje, żaden ekran 0.1.0 go nie woła, a rozdzielenie splecionych commitów grozi błędem. Ekran i zmiany w systemie czekają na 0.2.0 | 97c2a0b | `git revert` commitów „Odczyt…” i „Nagrywanie…” |
 | Raport co pół godziny | – | Na prośbę właściciela z 28.12; praca idzie dalej bez pauz | – | – |
+| Funkcje po przeglądzie konkurencji (D47) | wszystkie · tylko odczyt · wybór | Wybór w paczkach 0.5.0 i 0.6.0 (`docs/plan.md`): odpowiadają na częste pytania i niczego nie zmieniają w Windowsie. Odpadają: przyspieszacz pamięci, czyszczenie rejestru, harmonogram czyszczenia, zamiana duplikatów na dowiązania, wykluczenia w Defenderze, własny sterownik, sieć dla cudzych programów | – | Wykreślić z planu przed wydaniem paczki |
 | Pomocnik jako usługa Windowsa | usługa · zaplanowane zadanie | Usługa: nie dziedziczy zmiennych środowiskowych użytkownika, więc zwykły program nie wstrzyknie do niej kodu (T1, T2) | – | Zmiana `helper/src/Setup` i `Service`; protokół zostaje |
 
 ## Do przejrzenia
@@ -54,11 +64,7 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
-- **0.2.0:** zbyt długi sen komputera to nie „zatrzymanie” w nagraniu; nieczytelne nagranie i nieudany zapis ze skrótu widoczne; plik pomiarów
-  zajęty przez inny program nie jest zastępowany pustym; nieczytelny wpis dziennika zmian wstrzymuje następną zmianę tej rzeczy; usunięcie pomocnika
-  nie gubi zmian w mocy; „Co nowego” po aktualizacji; pamięć widoku i list; szukanie i liczniki w „Co zamula”; plik tylko do odczytu mówi, czym jest;
-  czytelny wyłączony przycisk; wspólna kontrola błędów okna w E2E i test wszystkich stron w najmniejszym oknie; „Największe pliki” nie gubią miejsca
-  po End i po „nie ruszać”; bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+- **0.2.0:** zrobione. Nieczytelny wpis dziennika widać na listach; następnej zmiany nie wstrzymuje, bo rzecz już wyłączona i tak nie ma przycisku.
 - **0.3.0:** lista kwarantanny dłuższa niż strona; wpis z nieczytelnym opisem widoczny; pomocnik nie znika przy pełnej kwarantannie; przytrzymany
   klawisz i dwuklik nie potwierdzają; „x z N” i „Przerwij”; błędy przywracania w jednej liście; odmowa zgody nie jest błędem; uszkodzona historia
   uruchomień odłożona obok; jeden sposób zaznaczania; znaki zmiany kierunku pisma w nazwie widoczne; reguły `ui.md`, `testy.md`, `aktualizacje.md`.
@@ -71,10 +77,13 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.
 - Jednorazowy pomiar następnego startu Windowsa: budować?
 - Rozmiar interfejsu na Ctrl+Plus i Ctrl+Minus, jak w FinancialIntel: dodać? Specyfikacja o tym nie mówi.
+- Kilka programów do odinstalowania naraz (deinstalatory po kolei): D28 mówi „po jednym”. Dodać kolejkę?
+- Zmiany z „Cofnij”: plan zasilania, odświeżanie monitora, urządzenie budzące komputer, hibernacja. Do odpowiedzi program tylko pokazuje i otwiera Ustawienia.
+- Klatki gry w nagraniu wymagają dołączenia cudzego programu (PresentMon, licencja MIT). Dodać?
 
 ## Przebieg fal
 | Fala | Start | Koniec | Co wstrzymywało |
 | --- | --- | --- | --- |
 | 1 | 28.12, 17:25 | 18:20 | Bieg na Windowsie 5–10 min; wypchnięcie w trakcie anulowało trzy biegi |
 | 2 | 28.12, 17:40 | 19:40 | Przegląd silnika i poprawki (68 min) wstrzymały 0.1.0; pełne CI ok. 45 min; E2E mylił się na Linuksie przez dziedziczone połączenie |
-| 3 | 28.12, 19:40 | – | – |
+| 3 | 28.12, 19:40 | – | Bieg na Windowsie 13–20 min przy kilku gałęziach naraz; od 22:05 długie obszary podzielone (pełny bieg ok. 8 min), a po poprawce biegnie sam wskazany test (ok. 4 min) |

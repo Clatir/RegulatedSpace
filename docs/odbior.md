@@ -34,6 +34,20 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Po „Zostań” skan trwa dalej. Po odmowie program znika, a komunikat mówi, że pomocnik został i jak go usunąć.
 - **Co oznacza błąd:** Program zamyka się bez pytania albo odinstalowanie milczy o pomocniku.
 
+### O9 Pomiar startu i zdrowie dysków (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom Windowsa ponownie, po 10 minutach otwórz „Co zamula”. Zajrzyj do „Autostartu” i do „Dysków i temperatur”.
+- **Oczekiwany efekt:** Widać czas ostatniego startu, przy programach czas procesora i MB dysku, a przy dyskach ich stan.
+  Potem coś wyłącz, użyj „Zamknij” i włącz komputer (szybkie uruchamianie): po 10 minutach przy zmianie jest też pomiar „po”.
+- **Co oznacza błąd:** „Nie wiadomo” przy wszystkim: Windows na tym komputerze nie zapisuje pomiaru startu albo zapisuje go w innym kształcie.
+  Maszyna testowa nie ma ani prawdziwego pomiaru, ani prawdziwego dysku NVMe.
+
+### O10 Opóźniony start (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Opóźnij o 3 minuty zwykły program z autostartu i uruchom Windowsa ponownie. Potem „Cofnij”.
+- **Oczekiwany efekt:** Program rusza po około 3 minutach. Po „Cofnij” i następnym starcie rusza od razu.
+- **Co oznacza błąd:** Program nie rusza wcale: harmonogram zadań nie uruchomił go na tym koncie.
+
 ### O5 Aktualizacja z prawdziwej strony wydań (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Mając 0.1.0, otwórz program po wydaniu 0.2.0 i kliknij „Zainstaluj” przy nowej wersji.
@@ -42,7 +56,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O6 Czujniki (0.2.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Teraz”, podczas gry i w spoczynku. Porównaj kartę graficzną z Argus Monitorem.
+- **Jak sprawdzić:** „Co zamula” → „Dyski i temperatury”, podczas gry i w spoczynku. Porównaj kartę graficzną z Argus Monitorem.
 - **Oczekiwany efekt:** Temperatura karty różni się najwyżej o 2°C, dyski mają temperaturę, a procesor ma „brak danych”.
 - **Co oznacza błąd:** „Brak danych” przy karcie: sterownik nie oddał odczytu.
 
@@ -51,3 +65,21 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Włącz nagrywanie, zagraj 10 minut, przy przycięciu naciśnij skrót (na start Ctrl+Shift+F9).
 - **Oczekiwany efekt:** Słychać dźwięk potwierdzenia, raport pokazuje chwilę przycięcia. Program zużywa najwyżej 2% procesora w Menedżerze zadań, gra nie zwalnia.
 - **Co oznacza błąd:** Brak dźwięku: gra przejęła skrót, zmień go w ustawieniach.
+
+### O15 Okno zgody przy usłudze chronionej (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → „Wszystkie”. Przy usłudze Argus Monitor wybierz „Tylko na żądanie”, a potem „Cofnij”.
+- **Oczekiwany efekt:** Najpierw ostrzeżenie programu, potem okno zgody Windowsa z opisem tej jednej zmiany. „Nie” niczego nie zmienia. Cofnięcie też pyta.
+- **Co oznacza błąd:** Zmiana bez okna zgody: przerwij i zgłoś, to błąd blokujący.
+
+### O16 „Na żywo” przy zminimalizowanym oknie (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Otwórz „Co zamula” → „Na żywo”, zminimalizuj okno i przez minutę patrz na RegulatedSpace w Menedżerze zadań.
+- **Oczekiwany efekt:** Procesor spada do 0%, bo pomiar się zatrzymuje.
+- **Co oznacza błąd:** Stałe użycie procesora: pomiar działa w tle.
+
+### O30 Skan kilku dysków naraz (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.
+- **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
+- **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.

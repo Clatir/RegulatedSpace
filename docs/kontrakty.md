@@ -105,10 +105,11 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 **Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `volumes` | – | `volumes: VolumeInfo[]` (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
+| `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
 | `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
-| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda` |
+| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy (`null` = nie wiadomo, bo zapisu nie da się odczytać), i `left`: odłożone foldery, które zostały na dysku. Przy zmianach zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
+| `walk.write` | `scanId` | po `scan.progress {phase: 'waiting'}`: agent ma całą listę i zapisuje ją dopiero na to polecenie, gdy okno nie skanuje dysku z Windowsem |
 | `walk.cancel` | `scanId` | działa też przed ruszeniem skanu |
 | `svc` | `call: {cmd, …}` | uruchamia usługę, gdy stoi, przekazuje polecenie i jej odpowiedź bez zmian; zdarzenia usługi też bez zmian |
 | `admin.run` | `ticketId`, `summary` | uruchamia `rs-admin.exe` z oknem zgody, czeka, zwraca jego wynik |
@@ -117,12 +118,14 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź i zdarzenia | Od |
 | --- | --- | --- | --- |
 | `hello` | – | `version`, `pid`, `test` | 0.1.0 |
-| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
+| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
 | `scan.cancel`, `scan.release` | `scanId` | `release` usuwa plik wyniku z `scans` (tylko plik o nazwie nadanej przez usługę) | 0.1.0 |
 
 Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich falą.
 
-`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwa jeden skan. Usługa czyta wolumin tylko do odczytu.
+`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwają najwyżej 3 skany, każdy innego
+dysku; ponad to `zajete`. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
+na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa czyta wolumin tylko do odczytu.
 
 ## 4. Silnik wyniku i okno
 
@@ -152,7 +155,7 @@ nigdy zgadnięta wartość.
 | `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
 | `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
 | `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
-| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej |
+| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
 
 **Odczyt przez usługę**: `boot.history` (dziennik `Diagnostics-Performance`, zdarzenie 100, z rodzajem startu ze zdarzenia 27
 `Kernel-Boot`), `startup.impact` (pliki `wdi\LogFiles\StartupInfo` konta użytkownika), `disks.health` (SMART i NVMe).
@@ -160,16 +163,19 @@ nigdy zgadnięta wartość.
 **Zmiany przez usługę.** Klient podaje tylko identyfikator wpisu z listy i stan; ścieżkę, polecenie i poprzednią wartość usługa czyta sama:
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `startup.set` | `id`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
-| `task.set` | `id`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
-| `service.set` | `id`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
-| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
-| `changes.list` | – | `entries: Change[]` |
+| `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
+| `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
+| `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
+| `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa; kłopot jednej zmiany nie blokuje innych |
 
-Odpowiedź każdej zmiany ma `change: Change`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
+`target` = `id` wpisu z listy. Argument nigdy nie nazywa się `id` ani `cmd`: to nazwy protokołu i agent je nadpisuje (typ `CommandArgs`).
+
+Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej cofnięcie) jest tylko przygotowana: odpowiedź ma `ticketId`,
+`summary` i `changeId`, okno woła `admin.run` z tym opisem i dopiero wtedy czyta `changes.list`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
 `{id: 'dysk:<numer>', celsius, health, detail}[]`). Okno łączy listy agenta ze zmianami usługi po `target` = `id` wpisu.
 
-- Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości), potem na system. Przerwana w połowie: przy starcie
+- Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości; wpis podpisany, T286), potem na system. Przerwana w połowie: przy starcie
   usługi wpis bez potwierdzenia porównuje się z systemem i dostaje prawdziwy stan.
 - Klucze i foldery użytkownika usługa zmienia **podszywając się pod klienta potoku** (`ImpersonateNamedPipeClient`), więc dowiązanie w jego
   rejestrze nie da mu praw systemu.

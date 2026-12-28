@@ -1,6 +1,7 @@
 import { Field, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { toastError } from '../../store/toasts'
+import { showNews } from '../news/News'
 
 export function AboutSection() {
   const info = useApp((s) => s.info)
@@ -10,6 +11,9 @@ export function AboutSection() {
         <span className="num selectable" data-testid="app-version">
           {info?.version ?? 'nie wiadomo'}
         </span>
+        <button type="button" className="btn" onClick={() => showNews()} data-testid="show-news">
+          Co nowego
+        </button>
       </Field>
       <Field label="Logi" hint="Zapis błędów programu. Zostaje na tym komputerze, tak samo jak nazwy plików, ścieżki i wyniki skanów.">
         <button type="button" className="btn" onClick={() => void window.rs.app.openLogs().catch(toastError)} data-testid="open-logs">

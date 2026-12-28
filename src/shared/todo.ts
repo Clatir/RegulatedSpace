@@ -12,7 +12,7 @@ export interface TodoItem {
   seconds: number | null
   /** The page that deals with it and what to show there. */
   page: string
-  open?: { scanId?: string; node?: number; volume?: string }
+  open?: { scanId?: string; node?: number; volume?: string; tab?: string; entry?: string }
 }
 
 const DAY = 24 * 60 * 60_000

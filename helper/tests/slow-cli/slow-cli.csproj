@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The pure parts of „Co zamula” (helper/src/Service/Slow) on made-up data. The helper itself is built by csc.exe, hence C# 5. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <AssemblyName>slow-cli</AssemblyName>
+    <RootNamespace>RegulatedSpace.SlowCli</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../src/Service/Slow/BootStarts.cs" />
+    <Compile Include="../../src/Service/Slow/CommandLine.cs" />
+    <Compile Include="../../src/Service/Slow/DelayTask.cs" />
+    <Compile Include="../../src/Service/Slow/DiskReport.cs" />
+    <Compile Include="../../src/Service/Slow/ShellLink.cs" />
+    <Compile Include="../../src/Service/Slow/StartupInfoFile.cs" />
+    <Compile Include="../../src/Common/Guarded.cs" />
+    <Compile Include="../../src/Common/Json.cs" />
+  </ItemGroup>
+</Project>

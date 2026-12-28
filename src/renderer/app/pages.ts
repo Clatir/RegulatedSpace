@@ -1,8 +1,9 @@
 /** The pages of the program, in the menu's order. A new page is one entry here. */
 import type { ComponentType } from 'react'
-import { DiskIcon, SettingsIcon, TodoIcon } from '../components/icons'
+import { DiskIcon, SettingsIcon, SlowIcon, TodoIcon } from '../components/icons'
 import { DiskPage } from '../features/scan/DiskPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { SlowPage } from '../features/slow/SlowPage'
 import { TodoPage } from '../features/todo/TodoPage'
 
 export interface PageDef {
@@ -16,6 +17,7 @@ export interface PageDef {
 const DEFS: PageDef[] = [
   { id: 'todo', name: 'Do zrobienia', icon: TodoIcon, Component: TodoPage, order: 10 },
   { id: 'disk', name: 'Dysk', icon: DiskIcon, Component: DiskPage, order: 20 },
+  { id: 'slow', name: 'Co zamula', icon: SlowIcon, Component: SlowPage, order: 30 },
   { id: 'settings', name: 'Ustawienia', icon: SettingsIcon, Component: SettingsPage, order: 1000 }
 ]
 

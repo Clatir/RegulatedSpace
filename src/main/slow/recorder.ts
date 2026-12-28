@@ -2,7 +2,8 @@
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Outcome, Settings } from '@shared/api'
-import type { HelperReply } from '@shared/protocol'
+import type { HelperEvent, HelperReply } from '@shared/protocol'
+import { formatDateTime } from '@shared/format'
 import { findMoments } from '@shared/recording'
 import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
 import type { Busy } from '../features'
@@ -11,6 +12,7 @@ export interface RecorderDeps {
   dir: string
   agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
   onGone(cb: () => void): () => void
+  onEvent(cb: (e: HelperEvent) => void): () => void
   settings: { get(): Settings; onChange(cb: (s: Settings) => void): () => void }
   shortcuts: { register(accelerator: string, cb: () => void): boolean; unregister(accelerator: string): void }
   /** The game is on the screen: a sound is the only sign that does not cover it. */
@@ -18,6 +20,8 @@ export interface RecorderDeps {
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
   now(): number
 }
+
+const secondsOf = (r: Recording): number => (r.samples.length ? Math.max(0, Math.round((r.markedAt - r.samples[0]!.t) / 1000)) : 0)
 
 const FILE = /^(\d{1,16})\.json$/
 
@@ -42,10 +46,17 @@ export function createRecorder(d: RecorderDeps) {
     letGo()
     const shortcut = d.settings.get().recording.shortcut
     try {
-      if (d.shortcuts.register(shortcut, () => void mark().then((r) => !r.ok && d.log('warn', `nagranie nie zostało zapisane: ${r.error}`)))) held = shortcut
+      if (d.shortcuts.register(shortcut, () => void mark().then((r) => !r.ok && unsaved(r.error)))) held = shortcut
     } catch (e) {
       d.log('warn', 'nie udało się włączyć skrótu nagrywania', e)
     }
+  }
+
+  /** Nobody looks at the window during a game: no sound now, and the reason waits here. */
+  const unsaved = (why: string): void => {
+    d.log('warn', `nagranie nie zostało zapisane: ${why}`)
+    note = `Skrót o ${formatDateTime(d.now()).split(',')[1]!.trim()} nie zapisał nagrania. ${why}`
+    tell()
   }
 
   const record = async (want: boolean): Promise<Outcome> => {
@@ -63,14 +74,23 @@ export function createRecorder(d: RecorderDeps) {
 
   const save = async (): Promise<Outcome<SavedRecording>> => {
     if (!on) return { ok: false, error: 'Nagrywanie jest wyłączone.' }
-    await mkdir(d.dir, { recursive: true })
+    try {
+      await mkdir(d.dir, { recursive: true })
+    } catch (e) {
+      d.log('error', 'nie udało się utworzyć folderu nagrań', e)
+      return { ok: false, error: `Nie udało się utworzyć folderu nagrań: ${d.dir}` }
+    }
     const id = String(d.now())
     const out = join(d.dir, `${id}.json`)
     const r = await d.agent('rec.mark', { out })
     if (!r.ok) return { ok: false, error: r.error ?? 'Nie udało się zapisać nagrania.', ...(r.code && { code: r.code }) }
     const read = await recording(id)
     if (!read.ok) return read
-    const saved = { id, at: Number(id), moments: findMoments(read.value) }
+    if (!read.value.samples.length) {
+      await rm(out, { force: true }).catch(() => undefined)
+      return { ok: false, error: 'Nagrywanie dopiero się zaczęło, więc nie ma jeszcze czego zachować. Spróbuj za chwilę.' }
+    }
+    const saved = { id, at: Number(id), moments: findMoments(read.value), seconds: secondsOf(read.value) }
     d.beep()
     kept.forEach((cb) => cb(saved))
     return { ok: true, value: saved }
@@ -88,25 +108,31 @@ export function createRecorder(d: RecorderDeps) {
   }
 
   const recordings = async (): Promise<SavedRecording[]> => {
-    const names = await readdir(d.dir).catch(() => [] as string[])
+    const names = await readdir(d.dir).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return [] as string[]
+      throw e
+    })
     const out: SavedRecording[] = []
     for (const name of names) {
       const id = FILE.exec(name)?.[1]
       if (!id) continue
       const r = await recording(id)
-      if (r.ok) out.push({ id, at: Number(id), moments: findMoments(r.value) })
+      out.push({ id, at: Number(id), moments: r.ok ? findMoments(r.value) : [], seconds: r.ok ? secondsOf(r.value) : 0, ...(!r.ok && { unreadable: true }) })
     }
     return out.sort((a, b) => b.at - a.at)
   }
 
-  const offGone = d.onGone(() => {
+  /** It ended without being asked to. */
+  const broke = (why: string): void => {
     if (!on) return
     on = false
     startedAt = null
-    note = 'Nagrywanie przerwało się, bo program pomocniczy przestał działać. Włącz je jeszcze raz.'
+    note = why
     letGo()
     tell()
-  })
+  }
+  const offGone = d.onGone(() => broke('Nagrywanie przerwało się, bo program pomocniczy przestał działać. Włącz je jeszcze raz.'))
+  const offEvent = d.onEvent((e) => e.type === 'rec.failed' && broke(`Nagrywanie przerwał błąd. Włącz je jeszcze raz. ${String(e.error ?? '')}`.trim()))
   const offSettings = d.settings.onChange(() => {
     if (on && held !== d.settings.get().recording.shortcut) take()
     tell()
@@ -132,6 +158,7 @@ export function createRecorder(d: RecorderDeps) {
     },
     dispose: async (): Promise<void> => {
       offGone()
+      offEvent()
       offSettings()
       if (on) await record(false)
     }

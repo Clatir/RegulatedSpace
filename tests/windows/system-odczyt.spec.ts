@@ -110,8 +110,14 @@ test('processes: what is busy shows as busy, and the sum is the memory and the p
   const loops = spawn('node', ['-e', 'for (;;) { }'], { stdio: 'ignore' })
   // In pieces, as programs do: Windows counts a write when it ends, and one of 300 MB can outlast the sample.
   const writes = spawn('node', ['-e', 'const b = Buffer.alloc(300 * 1024 * 1024, 7); const fs = require("fs"); const f = fs.openSync(process.env.TEMP + "/rs-pisanie.bin", "w"); for (let at = 0; ; at = (at + 4194304) % b.length) fs.writeSync(f, b, at, Math.min(4194304, b.length - at), at)'], { stdio: 'ignore' })
+  // The machine of CI is busy and its memory moves by hundreds of megabytes: Windows is asked on both sides of our sample.
+  const windows = (): { total: number; used: number } => {
+    const w = json<{ T: number; F: number }>('Get-CimInstance Win32_OperatingSystem | Select-Object @{n="T";e={$_.TotalVisibleMemorySize}}, @{n="F";e={$_.FreePhysicalMemory}}')[0]!
+    return { total: w.T * 1024, used: (w.T - w.F) * 1024 }
+  }
   try {
     await new Promise((r) => setTimeout(r, 6000))
+    const earlier = windows()
     const before = Date.now()
     const s = (await agent.ask('processes.sample', { ms: 2000 })) as unknown as ProcessSample
     const cores = Number(process.env.NUMBER_OF_PROCESSORS)
@@ -126,9 +132,10 @@ test('processes: what is busy shows as busy, and the sum is the memory and the p
     expect(s.ms).toBeGreaterThanOrEqual(1900)
     const total = s.rows.reduce((a, r) => a + r.cpuPercent, 0)
     expect(Math.abs(total - s.cpuPercent)).toBeLessThan(12)
-    const theirs = json<{ T: number; F: number }>('Get-CimInstance Win32_OperatingSystem | Select-Object @{n="T";e={$_.TotalVisibleMemorySize}}, @{n="F";e={$_.FreePhysicalMemory}}')[0]!
-    expect(s.memoryTotal).toBe(theirs.T * 1024)
-    expect(Math.abs(s.memoryUsed - (theirs.T - theirs.F) * 1024)).toBeLessThan(400 * 1024 ** 2)
+    const later = windows()
+    expect(s.memoryTotal).toBe(later.total)
+    expect(s.memoryUsed).toBeGreaterThan(Math.min(earlier.used, later.used) - 400 * 1024 ** 2)
+    expect(s.memoryUsed).toBeLessThan(Math.max(earlier.used, later.used) + 400 * 1024 ** 2)
     // Every process that was there before the sample and still is; a busy machine starts new ones all the time.
     const theirsNow = json<{ Id: number; At: number; Name: string }>('Get-CimInstance Win32_Process | Where-Object CreationDate | Select-Object @{n="Id";e={$_.ProcessId}}, Name, @{n="At";e={([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()}}')
     const ours = new Set(s.rows.map((r) => r.pid))
@@ -180,6 +187,19 @@ test('Explorer add-ons: only what does not come with Windows, each once', async 
   // The machine of the CI has at least one: 7-Zip or Git.
   console.log(entries.map((e) => `${e.name} ${e.version ?? ''}`).join(' | '))
   expect(entries.length).toBeGreaterThan(0)
+})
+
+test('the recording costs at most 2% of six processors (spec. 6, i5-8400)', async () => {
+  const used = () => Number(ps(`[math]::Round((Get-Process -Id ${agent.child.pid}).TotalProcessorTime.TotalMilliseconds)`))
+  expect(await agent.ask('rec.start')).toMatchObject({ ok: true })
+  // The first readings open the disks and the card.
+  await new Promise((r) => setTimeout(r, 2000))
+  const [from, before] = [Date.now(), used()]
+  await new Promise((r) => setTimeout(r, 15_000))
+  const [took, spent] = [Date.now() - from, used() - before]
+  expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
+  console.log(`nagrywanie: ${spent} ms procesora na ${took} ms, czyli ${((100 * spent) / took / 6).toFixed(2)}% z sześciu rdzeni`)
+  expect(spent / took / 6).toBeLessThan(0.02)
 })
 
 test('the recording finds the program that slowed the computer down', async () => {

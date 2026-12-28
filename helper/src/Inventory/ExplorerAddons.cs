@@ -63,7 +63,11 @@ namespace RegulatedSpace
             {
                 if (c == null) return;
                 shown = ProgramFile.Text(c.GetValue(null) as string);
-                using (RegistryKey s = c.OpenSubKey("InprocServer32") ?? c.OpenSubKey("LocalServer32")) library = s == null ? null : ProgramFile.Of(s.GetValue(null) as string);
+                using (RegistryKey s = c.OpenSubKey("InprocServer32") ?? c.OpenSubKey("LocalServer32"))
+                {
+                    library = s == null ? null : ProgramFile.Of(s.GetValue(null) as string);
+                    if (library != null && library.EndsWith("\\mscoree.dll", StringComparison.OrdinalIgnoreCase) && Net(s, ref library, ref shown)) return;
+                }
             }
             if (library == null || ServiceList.InWindows(library)) return;
             string title = ProgramFile.Title(library), version = Version(library);
@@ -76,7 +80,23 @@ namespace RegulatedSpace
             bool blocked = Has(machine, id);
             using (RegistryKey user = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64)) blocked |= Has(user, id);
             entries.Add(new JObj().Set("id", "eksplorator:" + id).Set("where", "eksplorator").Set("profile", null).Set("name", title ?? shown ?? name ?? id)
-                .Set("version", version).Set("enabled", !blocked).Set("program", library));
+                .Set("version", version).Set("enabled", !blocked).Set("program", library.IndexOf('\\') > 0 ? library : null));
+        }
+
+        /// <summary>
+        /// An add-on of .NET is registered with .NET's own loader; the library behind it stands beside. True = a part of Windows,
+        /// signed with a key of Microsoft's.
+        /// </summary>
+        static bool Net(RegistryKey s, ref string library, ref string shown)
+        {
+            string assembly = s.GetValue("Assembly") as string ?? "";
+            foreach (string key in new[] { "b77a5c561934e089", "31bf3856ad364e35", "b03f5f7f11d50a3a" }) if (assembly.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            Uri file;
+            if (Uri.TryCreate(s.GetValue("CodeBase") as string, UriKind.Absolute, out file) && file.IsFile) library = file.LocalPath;
+            // Its place is not written down: the name is all there is.
+            else library = (assembly.Length > 0 ? assembly.Split(',')[0] : "Dodatek .NET") + ".dll";
+            shown = shown ?? (assembly.Length > 0 ? assembly.Split(',')[0] : null);
+            return false;
         }
 
         static string Version(string file)

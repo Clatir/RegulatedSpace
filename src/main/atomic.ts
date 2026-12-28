@@ -47,7 +47,11 @@ export async function writeFileAtomic(target: string, data: string): Promise<voi
     } finally {
       await handle.close()
     }
-    await withRetry(() => fs.rename(tmp, target))
+    await withRetry(() => fs.rename(tmp, target)).catch(async (e: unknown) => {
+      const there = await fs.stat(target).catch(() => null)
+      if (there && !(there.mode & 0o200)) throw Object.assign(new Error(`Plik ${basename(target)} jest tylko do odczytu, więc nie da się go zapisać. Odznacz „Tylko do odczytu” w jego właściwościach.`), { cause: e })
+      throw e
+    })
   } catch (e) {
     await fs.rm(tmp, { force: true }).catch(() => undefined)
     throw e

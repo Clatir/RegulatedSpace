@@ -8,9 +8,14 @@ import { useDisk } from './store'
 
 const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie' } as const
 
-export function HelperBanner() {
+const FOR_SCAN =
+  'Do pełnego skanu potrzebny jest pomocnik: mała usługa Windowsa, która może przeczytać spis plików całego dysku. Bez niej skan nie zobaczyłby wszystkiego. Windows zapyta raz o zgodę na jej instalację.'
+
+/** `why`: what a page other than the disk needs the helper for; then the banner shows whatever disks there are. */
+export function HelperBanner({ why }: { why?: string }) {
   const status = useApp((s) => s.helper)
-  const needed = useDisk((s) => s.volumes?.some((v) => v.method === 'mft') ?? false)
+  const scanNeeds = useDisk((s) => s.volumes?.some((v) => v.method === 'mft') ?? false)
+  const needed = why !== undefined || scanNeeds
   const [busy, setBusy] = useState(false)
   if (!status || status.agent === 'starting') return null
   const agentDown = status.agent !== 'running'
@@ -40,12 +45,7 @@ export function HelperBanner() {
           <p className="font-medium text-warn" role="status" data-testid="helper-banner-state">
             {view.text}
           </p>
-          {!agentDown && (
-            <p className="leading-snug text-muted">
-              Do pełnego skanu potrzebny jest pomocnik: mała usługa Windowsa, która może przeczytać spis plików całego dysku. Bez niej skan nie zobaczyłby wszystkiego.
-              Windows zapyta raz o zgodę na jej instalację.
-            </p>
-          )}
+          {!agentDown && <p className="leading-snug text-muted">{why ?? FOR_SCAN}</p>}
         </div>
         {action && (
           <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void install()} data-testid="disk-helper-install">

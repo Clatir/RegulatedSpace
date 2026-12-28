@@ -1,0 +1,185 @@
+/** Recording before a stutter (D21): on before a game, the shortcut keeps the last two minutes and names the culprit. */
+import { useEffect, useState } from 'react'
+import { formatDateTime, formatNumber, counted } from '@shared/format'
+import type { Recording, SavedRecording } from '@shared/slow'
+import { Dialog } from '../../components/Dialog'
+import { Segmented, cx } from '../../components/ui'
+import { VirtualTable } from '../../components/VirtualTable'
+import { go } from '../../store/nav'
+import { useAsked } from '../scan/useAsked'
+import { series } from './chart'
+import { RecordingChart } from './RecordingChart'
+import { keepRecording, loadRecordings, removeRecording, toggleRecording, useSlow } from './store'
+import { momentWords, spanWords } from './words'
+
+function Controls() {
+  const r = useSlow((s) => s.recorder)
+  if (!r) return <p className="px-5 py-3 text-muted">Czytam stan nagrywania…</p>
+  return (
+    <div className="flex shrink-0 flex-col gap-1 border-b border-line px-5 py-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" className={cx('btn', !r.on && 'btn-accent')} onClick={() => void toggleRecording(!r.on)} data-testid="record-toggle">
+          {r.on ? 'Wyłącz nagrywanie' : 'Włącz nagrywanie'}
+        </button>
+        <button type="button" className={cx('btn', r.on && 'btn-accent')} disabled={!r.on} onClick={() => void keepRecording()} data-testid="record-mark">
+          Zachowaj ostatnie 2 minuty
+        </button>
+        <span className="num" role="status" data-testid="record-state">
+          {r.on ? `Nagrywa od ${formatDateTime(r.startedAt).slice(-5)}.` : 'Nagrywanie jest wyłączone.'}
+        </span>
+        <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => go('settings')} data-testid="record-settings">
+          Zmień skrót w ustawieniach
+        </button>
+      </div>
+      <p className="text-[12px] leading-snug text-muted">
+        Włącz przed grą. Gdy przytnie, naciśnij <b className="text-fg">{r.shortcut.replaceAll('+', ' + ')}</b>: program zachowa ostatnie 2 minuty i powie, co było u granicy. Skrót
+        działa tylko w trakcie nagrywania, a w grze usłyszysz sygnał.
+      </p>
+      {r.on && !r.shortcutFree && <p className="text-[12px] text-warn">Ten skrót zajął inny program. Zostaje przycisk albo inny skrót.</p>}
+      {r.note && <p className="text-[12px] text-warn">{r.note}</p>}
+    </div>
+  )
+}
+
+function Numbers({ recording }: { recording: Recording }) {
+  const [at, setAt] = useState(0)
+  const panels = series(recording)
+  // One row per second is what a person can read; the chart has every reading.
+  const rows = recording.samples.flatMap((s, i) => (i % 4 === 0 ? [i] : []))
+  return (
+    <div className="flex h-[300px] flex-col rounded-lg border border-line" data-testid="recording-numbers">
+      <VirtualTable
+        label="Liczby z nagrania"
+        total={rows.length}
+        rowAt={(i) => rows[i]}
+        selected={at}
+        onSelect={setAt}
+        columns={[
+          { id: 't', header: 'Przed skrótem', width: '110px', cell: (i) => <span className="num">{formatNumber(Math.max(0, Math.round((recording.markedAt - recording.samples[i]!.t) / 1000)))} s</span> },
+          ...panels.map((p) => ({ id: p.id, header: p.short, width: 'minmax(0,1fr)', align: 'right' as const, cell: (i: number) => <span className="num">{p.write(p.values[i] ?? null)}</span> }))
+        ]}
+      />
+    </div>
+  )
+}
+
+function Report({ saved, recording }: { saved: SavedRecording; recording: Recording }) {
+  const [show, setShow] = useState<'chart' | 'numbers'>('chart')
+  return (
+    <>
+      {saved.moments.length === 0 ? (
+        <p data-testid="moment">W tym nagraniu ({spanWords(saved.seconds)}) nic nie było u granicy: ani procesor, ani pamięć, dysk, karta graficzna czy sterowniki.</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {saved.moments.map((m) => {
+            const w = momentWords(m, recording.markedAt)
+            return (
+              <li key={m.from} className="rounded-lg border border-warn/50 bg-panel px-3 py-2 leading-snug" data-testid="moment">
+                <p className="num">
+                  <b>{w.cause}</b> <span className="text-[12px] text-muted">{w.when}</span>
+                </p>
+                <p>{w.text}</p>
+                <p className="selectable">{w.culprit}</p>
+                {w.also && <p className="text-[12px] text-muted">{w.also}</p>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <div>
+        <Segmented
+          aria-label="Przebieg nagrania jako"
+          value={show}
+          options={[
+            { value: 'chart', label: 'Wykres' },
+            { value: 'numbers', label: 'Liczby' }
+          ]}
+          onChange={setShow}
+          data-testid="recording-as"
+        />
+      </div>
+      {show === 'chart' ? <RecordingChart recording={recording} moments={saved.moments} /> : <Numbers recording={recording} />}
+    </>
+  )
+}
+
+function Detail({ saved }: { saved: SavedRecording }) {
+  const asked = useAsked(`recording ${saved.id}`, 0, () => window.rs.slow.recording(saved.id))
+  const [asking, setAsking] = useState(false)
+  const r = asked.data
+  const recording = r?.ok ? r.value : null
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="num text-[14px] font-medium">Nagranie z {formatDateTime(saved.at)}</h2>
+        <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => setAsking(true)} data-testid="recording-remove">
+          Usuń nagranie
+        </button>
+      </div>
+      {recording ? <Report saved={saved} recording={recording} /> : !r ? <p className="text-muted">{asked.error ?? 'Czytam nagranie…'}</p> : <p className="text-danger">{r.ok ? '' : r.error}</p>}
+      {asking && (
+        <Dialog
+          title="Usunąć to nagranie?"
+          onClose={() => setAsking(false)}
+          data-testid="recording-remove-dialog"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setAsking(false)} data-autofocus="">
+                Anuluj
+              </button>
+              <button type="button" className="btn btn-accent" onClick={() => void removeRecording(saved.id)} data-testid="recording-remove-confirm">
+                Usuń nagranie
+              </button>
+            </>
+          }
+        >
+          <p className="leading-snug">Nagranie z {formatDateTime(saved.at)} zniknie z dysku i nie da się go przywrócić.</p>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+export function RecordingTab() {
+  const recordings = useSlow((s) => s.recordings)
+  const error = useSlow((s) => s.recordingsError)
+  const chosen = useSlow((s) => s.recording)
+  useEffect(() => void loadRecordings(), [])
+  const saved = recordings?.find((r) => r.id === chosen) ?? recordings?.[0]
+  return (
+    <>
+      <Controls />
+      {error ? (
+        <p className="px-5 py-3 text-danger" role="alert">
+          Nie udało się odczytać listy nagrań. {error}
+        </p>
+      ) : !recordings ? (
+        <p className="px-5 py-3 text-muted">Czytam listę nagrań…</p>
+      ) : !saved ? (
+        <p className="px-5 py-3 text-muted">Nie ma jeszcze żadnego nagrania.</p>
+      ) : (
+        <div className="flex min-h-[200px] flex-1">
+          <ul className="w-[190px] shrink-0 overflow-y-auto border-r border-line py-2" aria-label="Nagrania">
+            {recordings.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  aria-pressed={r.id === saved.id}
+                  className={cx('num block w-full px-5 py-1.5 text-left leading-snug', r.id === saved.id ? 'bg-accent-soft' : 'hover:bg-hover')}
+                  onClick={() => useSlow.setState({ recording: r.id })}
+                  data-testid="recording-row"
+                >
+                  <span className="block">{formatDateTime(r.at)}</span>
+                  <span className="block text-[12px] text-muted">{r.unreadable ? 'nie da się odczytać' : r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-5 pt-3 pb-20 *:shrink-0">
+            <Detail key={saved.id} saved={saved} />
+          </div>
+        </div>
+      )}
+    </>
+  )
+}

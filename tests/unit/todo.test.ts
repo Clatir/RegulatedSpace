@@ -7,7 +7,7 @@ import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, sortTodos, unu
 
 const GB = 1024 ** 3
 const DAY = 24 * 60 * 60_000
-const volume = (o: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 500 * GB, usedBytes: 300 * GB, freeBytes: 200 * GB, kind: 'internal', system: true, method: 'mft', ...o })
+const volume = (o: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 500 * GB, usedBytes: 300 * GB, freeBytes: 200 * GB, kind: 'internal', system: true, method: 'mft', drives: [0], ...o })
 const place = (name: string, alloc: number, keep = false): NodeRow => ({ id: 5, name, path: `C:\\${name}`, dir: true, alloc, size: alloc, files: 1, mtime: 0, atime: 0, flags: 1, kind: 'system', otherNames: 0, note: 'Opis.', keep, inBin: false, gone: false })
 const scan = (o: Partial<ScanOverview> = {}): ScanOverview => ({
   id: 's1',
@@ -78,7 +78,7 @@ const program = (name: string, o: Partial<ProgramRow> = {}): ProgramRow => ({
   keepReason: null,
   ...o
 })
-const list = (rows: ProgramRow[]): ProgramsList => ({ rows, gaps: [], months: 6, historySince: null })
+const list = (rows: ProgramRow[]): ProgramsList => ({ rows, gaps: [], months: 6, historySince: null, profile: null })
 
 describe('binTodos', () => {
   it('says nothing about what still waits for its time', () => expect(binTodos([inBin(GB, false)])).toEqual([]))
@@ -99,6 +99,11 @@ describe('cleanTodos', () => {
     bytes,
     files: 1,
     places: 1,
+    held: { bytes: 0, files: 0, places: 0 },
+    disks: ['C:'],
+    partial: null,
+    date: 'zmiana',
+    special: 0,
     tooNew: 0,
     left: [],
     leftCount: 0,

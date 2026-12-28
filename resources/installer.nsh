@@ -246,6 +246,52 @@ Var rsModules
   !endif
 !macroend
 
+; _RETURN: the fixed disks where something lies in the quarantine („C:, D:”), "" = none. The helper removes its folder with the
+; last thing in it, so the name alone is the answer: what is inside only administrators can see.
+!macro rsQuarantine _RETURN
+  Push $R7
+  Push $R8
+  Push $R9
+  StrCpy ${_RETURN} ""
+  ${For} $R8 65 90
+    IntFmt $R9 "%c" $R8
+    System::Call 'kernel32::GetDriveType(t "$R9:\") i .R7'
+    ${if} $R7 = 3
+    ${andIf} ${FileExists} "$R9:\$$RegulatedSpace.Quarantine"
+      ${if} ${_RETURN} != ""
+        StrCpy ${_RETURN} "${_RETURN}, "
+      ${endIf}
+      StrCpy ${_RETURN} "${_RETURN}$R9:"
+    ${endIf}
+  ${Next}
+  ClearErrors
+  Pop $R9
+  Pop $R8
+  Pop $R7
+!macroend
+
+; Before anything is removed: without the app nobody can put the files of the quarantine back or remove them.
+!macro customUnInit
+  ${ifNot} ${isUpdated}
+    Push $R1
+    Push $R2
+    ${GetParameters} $R1
+    ${GetOptions} $R1 "/S" $R2
+    ${if} ${Errors}
+      !insertmacro rsQuarantine $R2
+      ${if} $R2 != ""
+        ; Without /SD: a one-click uninstaller is silent by now also when you started it by hand, and /SD would answer for you.
+        MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "W kwarantannie leżą pliki. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?" IDYES rsUninstallAnyway
+        Quit
+        rsUninstallAnyway:
+      ${endIf}
+    ${endIf}
+    ClearErrors
+    Pop $R2
+    Pop $R1
+  ${endIf}
+!macroend
+
 !macro customUnInstall
   ; An update never touches the helper: the new version of the app asks for it, and only when the helper itself changed.
   ${ifNot} ${isUpdated}
@@ -282,22 +328,42 @@ Var rsModules
         ${GetParameters} $R1
         ${GetOptions} $R1 "/S" $R2
         ${if} ${Errors}
-          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
+          !insertmacro rsQuarantine $R2
+          ${if} $R2 != ""
+            MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale w kwarantannie leżą pliki (dysk $R2) i nadal tam będą. Zostaje też pomocnik (usługa Windowsa RegulatedSpaceHelper), bo tylko on potrafi je przywrócić.$\r$\n$\r$\nŻeby je przywrócić albo usunąć, zainstaluj program ponownie i otwórz ekran „Kwarantanna”."
+          ${else}
+            MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
+          ${endIf}
         ${endIf}
         ClearErrors
       ${else}
-        ; The folder stays only with the journal of changes that are still in force (rs-setup, „remove”).
+        ; rs-setup („remove”) leaves here what this program has no right to look for in the journal: how many changes stay in
+        ; force, or that nobody can count them. The registry is the 64-bit one since un.onInit (electron-builder).
+        StrCpy $R0 ""
+        ReadRegDWORD $R1 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "ActiveChanges"
+        ReadRegDWORD $R2 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "UnknownChanges"
+        ${if} $R2 > 0
+          StrCpy $R0 "Część zmian wprowadzonych w „Co zamula” (autostart, zadania, usługi) mogła zostać w mocy, ale ich zapisu nie da się odczytać.$\r$\n$\r$\n"
+        ${elseIf} $R1 > 0
+          StrCpy $R0 "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy, a ich poprzednie ustawienia są zapisane na tym komputerze. Żeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”.$\r$\n$\r$\n"
+        ${endIf}
         SetShellVarContext all
-        ${if} ${FileExists} "$APPDATA\${RS_HELPER_FOLDER}"
-          DetailPrint "Zmiany wprowadzone w „Co zamula” zostają w mocy."
+        FindFirst $R1 $R2 "$APPDATA\${RS_HELPER_FOLDER}.obcy-*"
+        FindClose $R1
+        ${if} $R2 != ""
+          StrCpy $R0 "$R0Na dysku zostaje folder, który pomocnik odłożył, bo ktoś zmienił jego uprawnienia:$\r$\n$APPDATA\$R2"
+        ${endIf}
+        SetShellVarContext current
+        ${if} $R0 != ""
+          DetailPrint "Po pomocniku zostają zmiany z „Co zamula” albo odłożony folder."
+          ClearErrors
           ${GetParameters} $R1
           ${GetOptions} $R1 "/S" $R2
           ${if} ${Errors}
-            MessageBox MB_OK|MB_ICONINFORMATION "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy. Ich poprzednie ustawienia są w folderze:$\r$\n$APPDATA\${RS_HELPER_FOLDER}$\r$\n$\r$\nŻeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”."
+            MessageBox MB_OK|MB_ICONINFORMATION "$R0"
           ${endIf}
-          ClearErrors
         ${endIf}
-        SetShellVarContext current
+        ClearErrors
       ${endIf}
     ${endIf}
     Pop $R2

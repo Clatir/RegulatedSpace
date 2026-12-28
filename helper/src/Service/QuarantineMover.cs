@@ -25,7 +25,7 @@ namespace RegulatedSpace
         const int WaitMs = 100, Attempts = 10;
         const uint Attributes = Native.FILE_READ_ATTRIBUTES;
         const uint ReadOwnerAndRights = Native.READ_CONTROL;
-        const long NumberMask = 0xFFFFFFFFFFFFL;
+        const long NumberMask = 0xFFFFFFFFFFFFL, UnixEpoch = 116444736000000000L;
 
         readonly Config config;
         readonly PathGuard guard;
@@ -51,7 +51,7 @@ namespace RegulatedSpace
         }
 
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
-        static Refusal Changed(string why) { return new Refusal(QuarantineExit.Changed, why); }
+        static Refusal Changed(string why) { return new Refusal(Codes.Changed, why); }
 
         QuarantineVolume VolumeOf(VolumeFacts v)
         {
@@ -78,7 +78,7 @@ namespace RegulatedSpace
                 string why = QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
                 QuarantineContent c = Count(g, false);
-                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp);
+                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.Newest - UnixEpoch) / 10000);
             }
         }
 
@@ -125,6 +125,7 @@ namespace RegulatedSpace
                     p.Security = Binary(Folders.SecurityOf(at, Folders.OwnerAndDacl | 2));
                     all.Add(p);
                     foreach (string mark in QuarantineRules.Repository) if (Has(at, mark)) throw No(QuarantineRules.RepositoryWhy);
+                    if (Array.TrueForAll(QuarantineRules.BareMarks, delegate(string mark) { return Has(at, mark); })) throw No(QuarantineRules.RepositoryWhy);
                     foreach (string mark in QuarantineRules.SyncMarks) if (Has(at, mark)) throw No(QuarantineRules.SyncedWhy);
                     if (i > 0)
                     {
@@ -175,27 +176,86 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ there
 
-        /// <summary>Returns the entry's number; `shared` = its space will not all come back.</summary>
-        public string Put(QuarantineWish wish, string reason, IList<string> keep, out bool shared)
+        /// <summary>
+        /// Everything `Put` would refuse for, without touching the thing: nobody is asked for a consent to something that would not
+        /// happen anyway.
+        /// </summary>
+        public void Check(QuarantineWish wish, IList<string> keep)
         {
-            string letter, id;
-            // Without a claim on it first: what may not be moved must not even be held for a moment.
-            using (GuardedPath seen = Find(wish.Path, Attributes, Native.SHARE_ALL))
+            using (GuardedPath seen = Seen(wish, keep))
+            {
+                Parents(seen);
+                Agree(Count(seen, true), wish);
+            }
+        }
+
+        GuardedPath Seen(QuarantineWish wish, IList<string> keep)
+        {
+            GuardedPath seen = Find(wish.Path, Attributes | ReadOwnerAndRights, Native.SHARE_ALL);
+            bool passed = false;
+            try
             {
                 string why = QuarantineRules.Reason(seen.Path, facts, keep);
                 if (why != null) throw No(why);
                 if (seen.Reference != wish.Reference) throw Changed("Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.");
+                passed = true;
+                return seen;
+            }
+            finally { if (!passed) seen.Dispose(); }
+        }
+
+        static void Agree(QuarantineContent content, QuarantineWish wish)
+        {
+            if (content.Files != wish.Files || content.Bytes != wish.Bytes) throw Changed("Zawartość jest inna niż podczas skanu. Zeskanuj dysk jeszcze raz.");
+            if (wish.Stamp != null && content.Stamp != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
+        }
+
+        /// <summary>null = Windows has consented to this one.</summary>
+        static void NeedRight(GuardedPath g, Func<SafeFileHandle, SafeFileHandle, bool> mayTake)
+        {
+            if (mayTake == null) return;
+            using (SafeFileHandle above = Above(g))
+                if (!mayTake(g.Handle, above)) throw new Refusal(QuarantineExit.Rights, "To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.");
+        }
+
+        /// <summary>The folder the thing lies in; once the thing is claimed, nobody can change it for another one.</summary>
+        static SafeFileHandle Above(GuardedPath g)
+        {
+            string[] names = g.Path.Substring(3).Split('\\');
+            SafeFileHandle at = PathGuard.OpenRoot(g.Volume);
+            for (int i = 0; i < names.Length - 1; i++)
+            {
+                SafeFileHandle next;
+                try { next = Step(at, names[i]); }
+                finally { at.Dispose(); }
+                if (next == null) throw Changed("Folder nad tą rzeczą zmienił się w trakcie sprawdzania.");
+                at = next;
+            }
+            return at;
+        }
+
+        /// <summary>
+        /// Returns the entry's number; `shared` = its space will not all come back. `mayTake` is asked about the open thing and its
+        /// folder: whether the client could take it away itself.
+        /// </summary>
+        public string Put(QuarantineWish wish, string reason, IList<string> keep, Func<SafeFileHandle, SafeFileHandle, bool> mayTake, out bool shared)
+        {
+            string letter, id;
+            // Without a claim on it first: what may not be moved must not even be held for a moment.
+            using (GuardedPath seen = Seen(wish, keep))
+            {
+                NeedRight(seen, mayTake);
                 QuarantinePoints.At("put.seen");
                 using (GuardedPath g = Claim(seen))
                 {
+                    NeedRight(g, mayTake);
                     QuarantineMeta m = new QuarantineMeta();
                     // Before the count: to list a folder is to read it, and Windows may note the time of that.
                     QuarantineFile.Basic(g.Handle, m.Times, out m.Attributes);
                     m.ShortName = NtFile.ShortName(g.Handle);
                     m.Parents.AddRange(Parents(g));
                     QuarantineContent content = Count(g, true);
-                    if (content.Files != wish.Files || content.Bytes != wish.Bytes) throw Changed("Zawartość jest inna niż podczas skanu. Zeskanuj dysk jeszcze raz.");
-                    if (wish.Stamp != null && content.Stamp != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
+                    Agree(content, wish);
                     shared = content.Shared;
                     m.Reason = reason;
                     id = Move(g, m, content);
@@ -364,7 +424,7 @@ namespace RegulatedSpace
 #if RS_TEST
                 if (!Protected.Within(full, config.TestRoot) || full.Length <= config.TestRoot.TrimEnd('\\').Length) throw new Refusal(Codes.RefusedTest, "Wersja testowa działa tylko w miejscu testu.");
 #endif
-                using (SafeFileHandle parent = Parent(store.Volume, e.Meta))
+                using (SafeFileHandle parent = Parent(store.Volume, e.Meta, e.Opened ? store.FullItem(id) : null))
                 using (SafeFileHandle item = Item(e))
                 {
                     string name = Back(e, item, parent);
@@ -397,8 +457,10 @@ namespace RegulatedSpace
         /// <summary>
         /// The folder the thing was in, opened level by level. Folders that are gone are made again with the rights they had;
         /// the last one that is there must not have become a place its owner could not put a file into.
+        /// `opened` = where the thing lies when its description may be somebody else's: then the rights written there prove nothing.
+        /// It goes only where the owner can put it, and folders are made as the owner would make them.
         /// </summary>
-        SafeFileHandle Parent(VolumeFacts v, QuarantineMeta m)
+        SafeFileHandle Parent(VolumeFacts v, QuarantineMeta m, string opened)
         {
             SafeFileHandle at = PathGuard.OpenRoot(v);
             bool passed = false;
@@ -415,11 +477,16 @@ namespace RegulatedSpace
                 string real = PathGuard.PathOnVolume(at, v).TrimEnd('\\'), wanted = "";
                 for (int k = 1; k < i; k++) wanted += "\\" + m.Parents[k].Name;
                 if (!string.Equals(real, wanted, StringComparison.OrdinalIgnoreCase)) throw No("Folder, z którego pochodzi ta rzecz, prowadzi teraz gdzie indziej.");
-                if (!QuarantineRights.Same(Folders.SecurityOf(at, Folders.OwnerAndDacl), new RawSecurityDescriptor(m.Parents[i - 1].Security, 0)) && !QuarantineRights.Writable(Folders.SecurityOf(at, Folders.OwnerAndDacl), config.Owner))
+                RawSecurityDescriptor rights = Folders.SecurityOf(at, Folders.OwnerAndDacl);
+                bool writable = QuarantineRights.Writable(rights, config.Owner);
+                if (opened != null && !writable)
+                    throw No("Ktoś zmieniał uprawnienia tej rzeczy w kwarantannie, więc program przywraca ją tylko tam, gdzie sam możesz zapisywać, a w tym folderze nie możesz. Skopiuj ją w Eksploratorze z „" + opened + "”.");
+                if (!writable && !QuarantineRights.Same(rights, new RawSecurityDescriptor(m.Parents[i - 1].Security, 0)))
                     throw Changed("Folder, z którego pochodzi ta rzecz, ma teraz inne uprawnienia niż przed przeniesieniem, więc program nic tam nie wstawi.");
                 for (; i < m.Parents.Count; i++)
                 {
-                    SafeFileHandle next = Make(at, m.Parents[i]);
+                    wanted += "\\" + m.Parents[i].Name;
+                    SafeFileHandle next = Make(at, m.Parents[i].Name, opened == null ? m.Parents[i].Security : null, v.Letter + ":" + wanted);
                     at.Dispose();
                     at = next;
                     QuarantinePoints.At("restore.folder");
@@ -430,14 +497,16 @@ namespace RegulatedSpace
             finally { if (!passed) at.Dispose(); }
         }
 
-        static SafeFileHandle Make(SafeFileHandle at, QuarantineParent p)
+        /// <summary>`security` null = the rights of the folder above and the owner this helper works for.</summary>
+        SafeFileHandle Make(SafeFileHandle at, string name, byte[] security, string full)
         {
             const uint access = Attributes | Native.FILE_TRAVERSE | Native.READ_CONTROL | Native.WRITE_DAC | Native.WRITE_OWNER;
             SafeFileHandle h;
-            int status = NtFile.Open(at, p.Name, access, NtFile.FILE_CREATE, QuarantineContent.FolderOptions, Native.SHARE_ALL, p.Security, out h);
-            if (status < 0) throw new Refusal(Codes.Failed, "Nie udało się odtworzyć folderu „" + p.Name + "” (" + NtFile.Error(status, "folder").Message + ").");
+            int status = NtFile.Open(at, name, access, NtFile.FILE_CREATE, QuarantineContent.FolderOptions, Native.SHARE_ALL, security ?? Folders.Descriptor("O:" + config.Owner), out h);
+            if (status < 0) throw new Refusal(Codes.Failed, "Nie udało się odtworzyć folderu „" + full + "” (" + NtFile.Error(status, "folder").Message + "). Utwórz go w Eksploratorze i spróbuj jeszcze raz. Rzecz nadal leży w kwarantannie.");
+            if (security == null) return h;
             // At the creation Windows mixes in what the folder above gives; this sets exactly what was there.
-            if (!Native.SetKernelObjectSecurity(h, Folders.OwnerAndDacl | 2, QuarantineRights.Whole(p.Security)))
+            if (!Native.SetKernelObjectSecurity(h, Folders.OwnerAndDacl | 2, QuarantineRights.Whole(security)))
             {
                 Log.Warn("uprawnienia odtworzonego folderu: " + new Win32Exception(Marshal.GetLastWin32Error()).Message);
             }
@@ -484,7 +553,7 @@ namespace RegulatedSpace
     {
         public readonly string Id;
 
-        public QuarantineStranded(string id, string message) : base(QuarantineExit.Changed, message)
+        public QuarantineStranded(string id, string message) : base(Codes.Changed, message)
         {
             Id = id;
         }

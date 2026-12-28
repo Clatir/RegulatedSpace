@@ -50,12 +50,12 @@ describe.skipIf(!able)('command line of a startup entry', () => {
 
 const utf16 = (s: string): Buffer => Buffer.from(s, 'utf16le')
 /** A shortcut as [MS-SHLLINK] describes it. */
-function shortcut(o: { path?: string; wide?: string; variables?: string; args?: string; folder?: string; elevated?: boolean; idList?: number; network?: boolean }): Buffer {
+function shortcut(o: { path?: string; wide?: string; variables?: string; args?: string; folder?: string; elevated?: boolean; installer?: boolean; idList?: number; network?: boolean }): Buffer {
   const head = Buffer.alloc(76)
   head.writeUInt32LE(76, 0)
   Buffer.from('0114020000000000c000000000000046', 'hex').copy(head, 4)
   const parts: Buffer[] = [head]
-  let flags = o.elevated ? 0x2080 : 0x80
+  let flags = (o.elevated ? 0x2080 : 0x80) | (o.installer ? 0x1000 : 0)
   if (o.idList) {
     flags |= 1
     const list = Buffer.alloc(2 + o.idList, 7)
@@ -100,12 +100,16 @@ function shortcut(o: { path?: string; wide?: string; variables?: string; args?: 
 
 describe.skipIf(!able)('shortcut read without the shell', () => {
   const link = (b: Buffer): unknown => one({ of: 'link', hex: b.toString('hex') }).link
-  const plain = { arguments: '', folder: null, elevated: false }
+  const plain = { arguments: '', folder: null, elevated: false, installer: false }
 
   it('gives the target, the arguments and the folder', () => {
-    expect(link(shortcut({ path: 'C:\\App\\a.exe', args: ' -a "b c" ', folder: '%A%\\ż', idList: 30 }))).toEqual({ target: 'C:\\App\\a.exe', arguments: '-a "b c"', folder: '%A%\\ż', elevated: false })
+    expect(link(shortcut({ path: 'C:\\App\\a.exe', args: ' -a "b c" ', folder: '%A%\\ż', idList: 30 }))).toEqual({ target: 'C:\\App\\a.exe', arguments: '-a "b c"', folder: '%A%\\ż', elevated: false, installer: false })
     expect(link(shortcut({ path: 'C:\\?.exe', wide: 'C:\\Żółw\\ż.exe' }))).toEqual({ ...plain, target: 'C:\\Żółw\\ż.exe' })
     expect(link(shortcut({ path: 'C:\\App\\a.exe', variables: '%ProgramFiles%\\a.exe', elevated: true }))).toEqual({ ...plain, target: '%ProgramFiles%\\a.exe', elevated: true })
+  })
+
+  it('knows a shortcut that Windows Installer opens, whatever file it names', () => {
+    expect(link(shortcut({ path: 'C:\\Windows\\Installer\\{1}\\ikona.exe', installer: true }))).toMatchObject({ target: 'C:\\Windows\\Installer\\{1}\\ikona.exe', installer: true })
   })
 
   it('has no target when it leads to a network or to no file', () => {
@@ -128,7 +132,39 @@ describe.skipIf(!able)('shortcut read without the shell', () => {
   })
 })
 
+describe.skipIf(!able)('protected programs', () => {
+  const guard = (service: string | null, program: string | null, publisher: string | null): unknown => one({ of: 'guard', service, program, publisher }).guard
+
+  it('security of any maker, by its service, folder or publisher', () => {
+    const PF = 'C:\\Program Files'
+    const known: [string | null, string | null, string | null][] = [
+      ['uhssvc', null, null], [null, `${PF}\\Microsoft Update Health Tools\\uhssvc.exe`, 'Microsoft Corporation'],
+      ['a2AntiMalware', `${PF}\\Emsisoft Anti-Malware\\a2service.exe`, null], [null, 'C:\\x\\a2start.exe', 'Emsisoft Ltd'],
+      ['WRSVC', `${PF}\\Webroot\\WRSA.exe`, null], [null, 'C:\\x\\WRSA.exe', 'Webroot'], [null, 'C:\\x\\a.exe', 'Webroot Inc.'],
+      ['CmdAgent', `${PF}\\COMODO\\COMODO Internet Security\\cmdagent.exe`, null], [null, 'C:\\x\\a.exe', 'COMODO'], [null, 'C:\\x\\a.exe', 'Comodo Security Solutions, Inc.'],
+      ['vsmon', `${PF} (x86)\\CheckPoint\\ZoneAlarm\\vsmon.exe`, null], [null, 'C:\\x\\a.exe', 'Check Point Software Technologies Ltd.'], [null, 'C:\\x\\a.exe', 'Zone Labs, LLC'],
+      ['NanoServiceMain', `${PF} (x86)\\Panda Security\\Panda Security Protection\\PSANHost.exe`, null], [null, 'C:\\x\\a.exe', 'Panda Security, S.L.'],
+      [null, 'C:\\x\\a.exe', 'Norton'], [null, 'C:\\x\\a.exe', 'CrowdStrike, Inc.'], [null, 'C:\\x\\a.exe', 'SentinelOne'], [null, 'C:\\x\\a.exe', 'Doctor Web, Ltd.'],
+      [null, 'C:\\x\\a.exe', 'Fortinet Inc.'], [null, 'C:\\x\\a.exe', 'Quick Heal Technologies Ltd.'], [null, 'C:\\x\\a.exe', 'AhnLab, Inc.'], [null, 'C:\\x\\a.exe', 'Sophos BV'],
+      [null, `${PF}\\ESET\\ESET Security\\ekrn.exe`, null], [null, `${PF}\\Malwarebytes\\Anti-Malware\\mbam.exe`, null], [null, `${PF}\\Bitdefender\\Bitdefender Security\\bdagent.exe`, null]
+    ]
+    for (const row of known) expect([...row, guard(...row)]).toEqual([...row, 'zabezpieczenia'])
+  })
+
+  it('an ordinary program stays ordinary', () => {
+    for (const row of [['Spotify', 'C:\\x\\Spotify.exe', 'Spotify Ltd'], ['gupdate', 'C:\\Program Files\\Google\\Update\\GoogleUpdate.exe', 'Google LLC'], [null, 'C:\\Program Files\\Microsoft Office\\root\\a.exe', 'Microsoft Corporation'], [null, 'C:\\x\\a.exe', null], [null, 'C:\\Program Files\\K7 Player\\a.exe', 'Kadr']] as [string | null, string, string | null][]) expect([row[1], guard(...row)]).toEqual([row[1], null])
+  })
+})
+
 describe.skipIf(!able)('task of a delayed start', () => {
+  it('of an entry common to all accounts starts for each of them, also side by side', () => {
+    const xml = String(one({ of: 'task', shared: true, name: 'a', program: 'C:\\a.exe', arguments: '' }).xml)
+    expect(xml).toContain('<LogonTrigger>\r\n      <Enabled>true</Enabled>\r\n      <Delay>PT5M</Delay>')
+    expect(xml).toContain('<Principal id="Author">\r\n      <GroupId>S-1-5-32-545</GroupId>\r\n      <RunLevel>LeastPrivilege</RunLevel>\r\n    </Principal>')
+    expect(xml).toContain('<MultipleInstancesPolicy>Parallel</MultipleInstancesPolicy>')
+    expect(xml).not.toMatch(/UserId|LogonType|Highest/)
+  })
+
   it('runs as the user, without elevation, after the minutes', () => {
     const xml = String(one({ of: 'task', name: 'Żółw & „s-ka” <1>', program: 'C:\\A & B\\a.exe', arguments: '-x "1 < 2"' }).xml)
     expect(xml).toContain('<LogonTrigger>\r\n      <Enabled>true</Enabled>\r\n      <UserId>S-1-5-21-1-2-3-1001</UserId>\r\n      <Delay>PT5M</Delay>')

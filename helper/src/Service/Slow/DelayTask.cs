@@ -7,6 +7,9 @@ namespace RegulatedSpace
 {
     public static class DelayTask
     {
+        /// <summary>The group of all accounts of this computer.</summary>
+        const string Users = "S-1-5-32-545";
+
         /// <summary>A name the scheduler takes, with a part of the change's number: nobody can have taken it before.</summary>
         public static string NameFor(string shown, string changeId)
         {
@@ -48,17 +51,19 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// On the account of `sid`, without elevation, in its own session, at the priority of an ordinary program. Never a
+        /// On the account of `sid` (null = on each account that signs in, also when another one is still signed in and its program
+        /// works), without elevation, in its own session, at the priority of an ordinary program. Never a
         /// shortcut as `program`: the scheduler would start its target without the shortcut's arguments. `folder`: null = none.
         /// </summary>
         public static string Xml(string sid, string description, string program, string arguments, string folder, int minutes)
         {
+            string user = sid == null ? "" : "      <UserId>" + Escape(sid) + "</UserId>\r\n";
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
                 + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
                 + "  <RegistrationInfo>\r\n    <Author>RegulatedSpace</Author>\r\n    <Description>" + Shown(description) + "</Description>\r\n  </RegistrationInfo>\r\n"
-                + "  <Triggers>\r\n    <LogonTrigger>\r\n      <Enabled>true</Enabled>\r\n      <UserId>" + Escape(sid) + "</UserId>\r\n      <Delay>PT" + minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) + "M</Delay>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n"
-                + "  <Principals>\r\n    <Principal id=\"Author\">\r\n      <UserId>" + Escape(sid) + "</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>LeastPrivilege</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n"
-                + "  <Settings>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n"
+                + "  <Triggers>\r\n    <LogonTrigger>\r\n      <Enabled>true</Enabled>\r\n" + user + "      <Delay>PT" + minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) + "M</Delay>\r\n    </LogonTrigger>\r\n  </Triggers>\r\n"
+                + "  <Principals>\r\n    <Principal id=\"Author\">\r\n" + (sid == null ? "      <GroupId>" + Users + "</GroupId>\r\n" : user + "      <LogonType>InteractiveToken</LogonType>\r\n") + "      <RunLevel>LeastPrivilege</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n"
+                + "  <Settings>\r\n    <MultipleInstancesPolicy>" + (sid == null ? "Parallel" : "IgnoreNew") + "</MultipleInstancesPolicy>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n"
                 + "    <AllowHardTerminate>false</AllowHardTerminate>\r\n    <StartWhenAvailable>false</StartWhenAvailable>\r\n    <Enabled>true</Enabled>\r\n    <Hidden>false</Hidden>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <Priority>5</Priority>\r\n  </Settings>\r\n"
                 + "  <Actions Context=\"Author\">\r\n    <Exec>\r\n      <Command>" + Escape(program) + "</Command>\r\n" + (arguments.Length == 0 ? "" : "      <Arguments>" + Escape(arguments) + "</Arguments>\r\n")
                 + (folder == null ? "" : "      <WorkingDirectory>" + Escape(folder) + "</WorkingDirectory>\r\n") + "    </Exec>\r\n  </Actions>\r\n</Task>";

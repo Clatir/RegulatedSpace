@@ -2,8 +2,11 @@
 import { useEffect } from 'react'
 import { EmptyState, PageFrame } from '../../components/ui'
 import { diskList, diskName } from './disks'
+import { Uninstalling } from '../programs/Dialogs'
+import { loadPrograms, usePrograms } from '../programs/store'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { MoveStrip } from '../move/MoveStrip'
+import { ScanSeveral } from './ScanSeveral'
 import { HelperBanner } from './HelperBanner'
 import { LoadError } from './LoadError'
 import { deleteKey, PlaceWindows } from './PlaceWindows'
@@ -15,12 +18,12 @@ function NoScan() {
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
   const chosen = useDisk(currentDisk)
-  const scanning = useDisk((s) => s.progress !== null)
+  const progress = useDisk((s) => s.progress)
   const block = useScanBlock()
   const lost = useDisk((s) => s.scansError)
   if (!volumes || !scans) return null
   const entry = diskList(volumes, scans).find((d) => d.key === chosen)
-  if (scanning) return <EmptyState why="Wynik pojawi się, gdy skan się skończy. W tym czasie można przejść na inną stronę." />
+  if (progress.some((p) => p.volume === entry?.volume?.path)) return <EmptyState why="Wynik pojawi się, gdy skan się skończy. W tym czasie można przejść na inną stronę." />
   if (!entry) return <EmptyState why="Nie ma jeszcze żadnego dysku do pokazania." />
   if (lost) return <LoadError retry={() => void reloadScans()}>Nie udało się odczytać historii skanów, więc nie wiadomo, czy dysk {diskName(entry.info)} był skanowany. {lost}</LoadError>
   const volume = entry.volume
@@ -34,16 +37,21 @@ function NoScan() {
 
 export function DiskPage() {
   useEffect(loadDisk, [])
+  // Whose the folders are: read once, later visits have it from the pages that keep it fresh.
+  useEffect(() => {
+    if (!usePrograms.getState().data) loadPrograms()
+  }, [])
   const scan = useDisk(currentScan)
   const view = useDisk((s) => s.view)
   return (
-    <PageFrame title="Dysk" fill>
+    <PageFrame title="Dysk" fill actions={<ScanSeveral />}>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" onKeyDown={deleteKey}>
         <DiskStrip />
         <HelperBanner />
         <ScanStatus />
         <MoveStrip />
+        <Uninstalling />
         {scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       <PlaceWindows scan={scan} view={view} />

@@ -11,7 +11,7 @@ import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -114,10 +114,6 @@ async function ready(place = DRIVE): Promise<void> {
     await stopService(TEST)
     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
-    // Until rs-setup itself asks for it (docs of the package): short names and the owners of folders made again need it.
-    await stopService(TEST)
-    const p = run('sc.exe', ['privs', TEST.service, 'SeChangeNotifyPrivilege/SeBackupPrivilege/SeRestorePrivilege'])
-    if (p.code !== 0) throw new Error(p.out)
   }
   await startService(TEST)
   if (changed || pipe.closed) pipe = await Pipe.open(TEST)
@@ -159,6 +155,7 @@ interface Measured {
   bytes: number
   files: number
   stamp?: string
+  newest?: number
   code?: string
   error?: string
 }
@@ -392,7 +389,7 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
     const r = view.row(i)
     return { path, dir: r.dir, record: view.s.record[i], seq: view.s.seq[i], bytes: r.alloc, files: r.files }
   })
-  expect(measured.map(({ stamp: _, ...m }) => m)).toEqual(scanned)
+  expect(measured.map(({ stamp: _, newest: __, ...m }) => m)).toEqual(scanned)
   say(`files.measure = skan: ${measured.map((m) => `${m.path.slice(dir.length) || '\\'} ${m.files}/${m.bytes}`).join(', ')}`)
 
   // Through the agent, as the window asks; what cannot be counted says why.
@@ -404,6 +401,22 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
   const [whole] = await putAs([wish(scanned[0] as Measured)])
   expect(whole!.error).toBeUndefined()
   await back(whole!.id!)
+})
+
+test('files.measure mówi, kiedy ostatnio coś tam powstało albo się zmieniło, także głęboko i przy starej dacie zmiany', async () => {
+  const dir = fresh('Daty')
+  mkdirSync(`${dir}\\a\\b`, { recursive: true })
+  const deep = file(`${dir}\\a\\b\\stary`, 100)
+  const copied = file(`${dir}\\a\\b\\skopiowany`, 100)
+  ps(`
+    Get-ChildItem -LiteralPath '${dir}' -Recurse -Force | Sort-Object { -$_.FullName.Length } | ForEach-Object { $_.CreationTime = '2019-01-02 03:04:05'; $_.LastWriteTime = '2020-02-03 04:05:06' }
+    (Get-Item -LiteralPath '${copied}').CreationTime = '2023-05-06 07:08:09'`)
+  ps('Write-VolumeCache T')
+  const [written, created] = [statSync(deep).mtimeMs, statSync(copied).birthtimeMs]
+  expect((await measure(`${dir}\\a`, deep, copied)).map((m) => m.newest)).toEqual([created, written, created])
+  // Something came into the folder: the folder itself says so.
+  rmSync(file(`${dir}\\a\\b\\chwilowy`, 1))
+  expect((await measure(`${dir}\\a`))[0]!.newest).toBeGreaterThan(created)
 })
 
 // ------------------------------------------------------------------ the guard
@@ -437,21 +450,37 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
 })
 
 test('straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury', async () => {
-  for (const d of ['Windows\\Temp', 'Program Files', 'Users\\Obcy', 'ProgramData\\x', '$Recycle.Bin\\x', 'Boot', 'Programy\\Edytor\\dane', 'Programy\\Edytor\\cache\\1', 'Uslugi\\Serwer', 'Dziala\\Program', 'Kod\\Projekt\\.git', 'Kod\\Projekt\\src', 'Praca\\Ważne', 'Dropbox\\x', 'Synchro\\.stfolder', 'Riot Vanguard'])
+  for (const d of ['Windows\\Temp', 'Program Files', 'Users\\Obcy', 'ProgramData\\x', '$Recycle.Bin\\x', 'Boot', 'Programy\\Edytor\\dane', 'Programy\\Edytor\\cache\\1', 'Uslugi\\Serwer', 'Dziala\\Program', 'Kod\\Projekt\\.git', 'Kod\\Projekt\\src', 'Praca\\Ważne', 'Dropbox\\x', 'Synchro\\.stfolder', 'Riot Vanguard', 'inetpub\\logs', 'Goly\\projekt.git\\objects', 'Goly\\projekt.git\\refs', 'Google\\My Drive\\x', 'Gry\\Epic\\Zamek\\dane', 'Gry\\Gog\\Wieza', 'Steam\\steamapps', 'Biblioteka\\steamapps\\common\\Most', 'Programy z nazwą\\Kalkulator'])
     mkdirSync(DRIVE + d, { recursive: true })
   file('T:\\Uslugi\\Serwer\\serwer.exe')
   file('T:\\bootmgr')
+  file('T:\\Goly\\projekt.git\\HEAD', 'ref: refs/heads/main')
+  file('T:\\Steam\\steamapps\\libraryfolders.vdf', '"libraryfolders" { "0" { "path" "T:\\\\Steam" } "1" { "path" "T:\\\\Biblioteka" } }')
+  file('T:\\Biblioteka\\steamapps\\appmanifest_1.acf', '"AppState" { "appid" "1" "name" "Most testowy" "installdir" "Most" }')
+  const epic = 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests'
+  const epicThere = existsSync('C:\\ProgramData\\Epic')
+  mkdirSync(epic, { recursive: true })
+  file(`${epic}\\rs-test.item`, JSON.stringify({ DisplayName: 'Zamek testowy', AppName: 'rs', InstallLocation: 'T:/Gry/Epic/Zamek' }))
   copyFileSync(process.execPath, 'T:\\Dziala\\Program\\node.exe')
   const program: ChildProcess = spawn('T:\\Dziala\\Program\\node.exe', ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', cwd: 'C:\\' })
   ps(`
     New-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' -Force | New-ItemProperty -Name DisplayName -Value 'Edytor testowy' | Out-Null
-    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' InstallLocation 'T:\\Programy\\Edytor\\'`)
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' InstallLocation 'T:\\Programy\\Edytor\\'
+    $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder('T:\\Programy z nazwą\\Kalkulator').ShortPath
+    if ($short -notlike '*~*') { throw "brak krótkiej nazwy: $short" }
+    New-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test-2' -Force | New-ItemProperty -Name DisplayName -Value 'Kalkulator testowy' | Out-Null
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test-2' UninstallString "$short\\usun.exe /S"
+    New-Item 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\rs-test' -Force | New-ItemProperty -Name path -Value 'T:\\Gry\\Gog\\Wieza' | Out-Null
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\rs-test' gameName 'Wieża testowa'
+    New-Item 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam' -Force | New-ItemProperty -Name InstallPath -Value 'T:\\Steam' | Out-Null`)
   expect(run('sc.exe', ['create', 'rs-test-usluga', 'binPath=', 'T:\\Uslugi\\Serwer\\serwer.exe -x', 'start=', 'demand']).code).toBe(0)
   try {
     const refused: [string, RegExp][] = [
       ['T:\\Windows', /Windows/], ['T:\\Windows\\Temp', /Windows/], ['T:\\Program Files', /w całości/], ['T:\\Users', /w całości/], ['T:\\ProgramData', /w całości/], ['T:\\$Recycle.Bin\\x', /systemu/], ['T:\\Boot', /rozruchu/], ['T:\\bootmgr', /rozruchu/], ['T:\\System Volume Information', /rozruchu/],
       ['T:\\Programy', /Edytor testowy/], ['T:\\Programy\\Edytor', /Edytor testowy/], ['T:\\Programy\\Edytor\\dane', /Edytor testowy/], ['T:\\Uslugi', /rs-test-usluga/], ['T:\\Uslugi\\Serwer', /rs-test-usluga/], ['T:\\Uslugi\\Serwer\\serwer.exe', /rs-test-usluga/],
-      ['T:\\Dziala', /node\.exe/], ['T:\\Dziala\\Program', /node\.exe/], ['T:\\Kod', /repozytorium/], ['T:\\Kod\\Projekt', /repozytorium/], ['T:\\Kod\\Projekt\\src', /repozytorium/], ['T:\\Dropbox', /chmur/], ['T:\\Dropbox\\x', /chmur/], ['T:\\Synchro', /synchronizowany/], ['T:\\Riot Vanguard', /Vanguard/]
+      ['T:\\Dziala', /node\.exe/], ['T:\\Dziala\\Program', /node\.exe/], ['T:\\Kod', /repozytorium/], ['T:\\Kod\\Projekt', /repozytorium/], ['T:\\Kod\\Projekt\\src', /repozytorium/], ['T:\\Dropbox', /chmur/], ['T:\\Dropbox\\x', /chmur/], ['T:\\Synchro', /synchronizowany/], ['T:\\Riot Vanguard', /Vanguard/],
+      ['T:\\inetpub', /w całości/], ['T:\\Goly', /repozytorium/], ['T:\\Goly\\projekt.git', /repozytorium/], ['T:\\Goly\\projekt.git\\objects', /repozytorium/], ['T:\\Google', /synchronizowany/], ['T:\\Google\\My Drive\\x', /synchronizowany/],
+      ['T:\\Gry\\Epic', /Zamek testowy/], ['T:\\Gry\\Epic\\Zamek\\dane', /Zamek testowy/], ['T:\\Gry\\Gog\\Wieza', /Wieża testowa/], ['T:\\Biblioteka', /Most testowy/], ['T:\\Biblioteka\\steamapps\\common\\Most', /Most testowy/], ['T:\\Programy z nazwą\\Kalkulator', /Kalkulator testowy/]
     ]
     for (const [path, why] of refused) {
       const r = await attempt(path)
@@ -468,9 +497,10 @@ test('straż miejsc: system, programy, usługi, działające, repozytoria, „ni
   } finally {
     program.kill()
     run('sc.exe', ['delete', 'rs-test-usluga'])
-    ps(`Remove-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test' -Recurse`)
+    ps(`Remove-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\rs-test-2', 'HKLM:\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\rs-test', 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam' -Recurse`)
+    rmSync(epicThere ? `${epic}\\rs-test.item` : 'C:\\ProgramData\\Epic', { recursive: true, force: true })
     await sleep(500)
-    for (const d of ['Windows', 'Program Files', 'Users', 'ProgramData', '$Recycle.Bin\\x', 'Boot', 'bootmgr', 'Programy', 'Uslugi', 'Dziala', 'Kod', 'Dropbox', 'Synchro', 'Riot Vanguard']) rmSync(DRIVE + d, { recursive: true, force: true })
+    for (const d of ['Windows', 'Program Files', 'Users', 'ProgramData', '$Recycle.Bin\\x', 'Boot', 'bootmgr', 'Programy', 'Uslugi', 'Dziala', 'Kod', 'Dropbox', 'Synchro', 'Riot Vanguard', 'inetpub', 'Goly', 'Google', 'Gry', 'Steam', 'Biblioteka', 'Programy z nazwą']) rmSync(DRIVE + d, { recursive: true, force: true })
   }
 })
 
@@ -783,7 +813,10 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
       expect(readFileSync(`${itemOf(r!.id)}\\plik.txt`, 'utf8')).toBe('mój')
       expect((await restore(r!.id)).map((x) => x.error)).toEqual([undefined])
       // Back under the name „a”, or beside the link that took it: the worker goes on with „real”.
-      for (const n of readdirSync(dir)) if (n.startsWith('a') && existsSync(`${dir}\\${n}\\plik.txt`) && readFileSync(`${dir}\\${n}\\plik.txt`, 'utf8') === 'mój') try { renameSync(`${dir}\\${n}`, `${dir}\\real`) } catch { /* the worker was faster */ }
+      // The worker moves the names all the time, so each of these steps may find nothing.
+      for (const n of readdirSync(dir)) if (n.startsWith('a')) try {
+        if (readFileSync(`${dir}\\${n}\\plik.txt`, 'utf8') === 'mój') renameSync(`${dir}\\${n}`, `${dir}\\real`)
+      } catch { /* the worker was faster */ }
     }
   } finally {
     file(`${dir}\\stop`)
@@ -798,6 +831,266 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
 })
 
 // ------------------------------------------------------------------ foreign things in the quarantine
+
+// ------------------------------------------------------------------ who else may change what lies there
+
+const uninstall = (): number | null => run(exe('helper-test', 'rs-setup'), ['remove']).code
+const strange = (): string[] => readdirSync(DRIVE).filter((n) => n.startsWith('$RegulatedSpace.Quarantine Test.obcy-'))
+
+test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, nie wstawia pliku tam, gdzie właściciel nie może', async () => {
+  const dir = fresh('Kontynuuj')
+  // A folder of the account, as Documents.
+  ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+  const [a, b, c] = results.map((r) => r.id!)
+  const rights = sddl(HOLD), entry = sddl(`${HOLD}\\${a}`)
+  // „Kontynuuj” in Explorer: the account gets rights and Windows stays the owner.
+  const open = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+  open(HOLD)
+  for (const id of [a, b]) open(`${HOLD}\\${id}`)
+  expect(psAs(owner, `Say ([IO.File]::ReadAllText('${itemOf(b!)}'))`)).toBe('b')
+  expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  expect(sddl(HOLD)).toBe(rights)
+  for (const id of [a, b]) expect(sddl(`${HOLD}\\${id}`)).toBe(entry)
+  expect(sddl(`${HOLD}\\${b}\\meta.json`)).not.toContain(owner.sid)
+  expect(psAs(owner, `Say ([IO.File]::ReadAllText('${HOLD}\\${b}\\meta.json'))`)).toMatch(/BŁĄD UnauthorizedAccess/)
+  await back(a!)
+  expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+
+  // While it was open, a program of the account wrote another way back into it, with the very rights that place has.
+  const target = fresh('Cudze programy')
+  ps(`icacls '${target}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null`)
+  const meta = `${HOLD}\\${b}\\meta.json`
+  const probe = file(`${target}\\wzor.txt`, 'x')
+  const [sample] = await put(probe)
+  const theirs = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
+  await back(sample!.id!)
+  open(`${HOLD}\\${b}`)
+  // The file takes no rights from its folder, so it needs its own.
+  ps(`icacls '${meta}' /grant '*${owner.sid}:F' | Out-Null`)
+  expect(sddl(meta)).toContain(owner.sid)
+  const forged = { ...(JSON.parse(readFileSync(meta, 'utf8')) as object), path: '\\Cudze programy\\b.txt', parents: theirs.parents }
+  writeFileSync(`${dir}\\podmiana.json`, JSON.stringify(forged))
+  expect(psAs(owner, `[IO.File]::WriteAllBytes('${meta}', [IO.File]::ReadAllBytes('${dir}\\podmiana.json')); Say 'zapisane'`)).toBe('zapisane')
+  expect((await page()).total).toBe(2)
+  const [no] = await restore(b!)
+  expect(no).toMatchObject({ code: 'odmowa' })
+  expect(no!.error).toContain(itemOf(b!))
+  expect(readdirSync(target)).toEqual(['wzor.txt'])
+  // The rights are whole again and the description is still not believed.
+  expect(sddl(`${HOLD}\\${b}`)).toBe(entry)
+  expect((await restore(b!))[0]).toMatchObject({ code: 'odmowa' })
+  // Where the account itself may write, it comes back; a folder that is gone gets the rights of the one above.
+  ps(`icacls '${target}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  await back(b!)
+  expect(readFileSync(`${target}\\b.txt`, 'utf8')).toBe('b')
+  open(`${HOLD}\\${c}`)
+  rmSync(dir, { recursive: true })
+  ps(`icacls 'T:\\' /grant '*${owner.sid}:M' | Out-Null`)
+  try {
+    await back(c!)
+    expect(readFileSync(`${dir}\\c.txt`, 'utf8')).toBe('c')
+    expect(sddl(dir)).toMatch(new RegExp(`^O:${owner.sid}`))
+    expect(sddl(dir)).not.toMatch(/D:P/)
+  } finally {
+    ps(`icacls 'T:\\' /remove '*${owner.sid}' | Out-Null`)
+  }
+})
+
+test('kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje', async () => {
+  const dir = fresh('Przejeta')
+  const [r] = await put(file(`${dir}\\umowa.docx`, 'umowa'))
+  const id = r!.id!
+  const other = file(`${dir}\\inny.txt`, 'inny')
+  const [items] = [(await measure(other)).map(wish)]
+  const take = (sid: string, path = HOLD): void => void ps(`icacls '${path}' /setowner '*${sid}' /T /C | Out-Null`)
+  const told = async (where: string): Promise<void> => {
+    const p = await page()
+    expect(p.total).toBe(0)
+    const about = p.gaps.filter((g) => g.includes(id))
+    expect(about).toHaveLength(1)
+    expect(about[0]).toContain(`${where}\\${id}\\item`)
+    expect(about[0]).toContain(`${dir}\\umowa.docx`)
+  }
+  take(owner.sid)
+  await told(HOLD)
+  const [no] = await putAs(items)
+  expect(no).toMatchObject({ code: 'odmowa' })
+  expect(no!.error).toContain(HOLD)
+  expect(strange()).toEqual([])
+  expect(held()).toEqual([id])
+  expect(readFileSync(other, 'utf8')).toBe('inny')
+  expect(uninstall()).toBe(19)
+  // Only the entry and what is in it.
+  ps(`icacls '${HOLD}' /setowner '*S-1-5-18' | Out-Null`)
+  await told(HOLD)
+  expect(uninstall()).toBe(19)
+  // Set aside by an older version of the program, with things of the person in it.
+  const old = `${HOLD}.obcy-0123abcd`
+  renameSync(HOLD, old)
+  await told(old)
+  expect(uninstall()).toBe(19)
+  renameSync(old, HOLD)
+  take('S-1-5-18')
+  expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  await back(id)
+})
+
+test('rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywrócić i usunąć ich stąd nie można', async () => {
+  const dir = fresh('Profil obcego')
+  const mine = fresh('Moje')
+  const [theirs, own] = await put(file(`${dir}\\list.txt`, 'list'), file(`${mine}\\list.txt`, 'mój'))
+  const key = `HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\S-1-5-21-1-2-3-7777`
+  ps(`New-Item '${key}' -Force | New-ItemProperty -Name ProfileImagePath -Value '${dir}' -PropertyType ExpandString | Out-Null`)
+  try {
+    const p = await page()
+    expect(p.items.map((i) => i.id)).toEqual([own!.id])
+    expect(p.total).toBe(1)
+    expect(p.gaps).toHaveLength(1)
+    expect(p.gaps[0]).toMatch(/^1 rzecz innego konta Windowsa/)
+    expect(JSON.stringify(p)).not.toContain('Profil obcego')
+    for (const cmd of ['q.ticket', 'q.restore']) {
+      const r = await pipe.ask(cmd, { ids: [theirs!.id] })
+      expect(cmd === 'q.ticket' ? r : (r.results as RestoreResult[])[0], cmd).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/innego konta/) })
+    }
+    await back(own!.id!)
+    expect(uninstall()).toBe(19)
+  } finally {
+    ps(`Remove-Item '${key}' -Recurse`)
+  }
+  await back(theirs!.id!)
+})
+
+test('dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później', async () => {
+  const dir = fresh('Pelny')
+  await back((await put(file(`${dir}\\zerowy.txt`, '0')))[0]!.id!)
+  const book = `${TEST.data}\\journal\\operations.jsonl`
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${book}', 'Open', 'ReadWrite', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go) => hold.stdout!.once('data', go))
+  let ids: string[] = []
+  try {
+    const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+    ids = results.map((r) => r.id!)
+    expect(await page()).toMatchObject({ total: 3, gaps: [] })
+    await back(ids[0]!)
+    expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+    expect(purge(await ticket(ids[1]!))).toBe(0)
+    expect((await list()).map((i) => i.id)).toEqual([ids[2]])
+    await stopService(TEST)
+    await ready()
+    expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  } finally {
+    hold.kill()
+    await new Promise((go) => hold.once('exit', go))
+  }
+  await list()
+  const said = (await journal()).filter((e) => e.path?.startsWith(dir)).map((e) => `${e.what} ${e.path!.slice(dir.length + 1)}`)
+  for (const line of ['przywrocenie a.txt', 'usuniecie b.txt', 'przeniesienie c.txt']) expect(said.filter((s) => s === line), line).toHaveLength(1)
+  await back(ids[2]!)
+  expect(existsSync(HOLD)).toBe(false)
+})
+
+// ------------------------------------------------------------------ what the client itself may not move
+
+/** One command of the service, sent by the agent on the ordinary account the helper works for. */
+const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
+const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
+
+/** As ProgramData: everybody makes folders in it and nobody touches those of the others. */
+function shared(name: string): string {
+  const dir = fresh(name)
+  ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-3-0:(OI)(CI)(IO)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-5-32-545:(CI)(WD,AD,WEA,WA)' | Out-Null`)
+  return dir
+}
+
+test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze, ze zgodą tylko tę i tylko raz', async () => {
+  const dir = shared('Wspolne')
+  const vendor = `${dir}\\Dostawca`
+  mkdirSync(vendor)
+  file(`${vendor}\\aktualizacja.exe`, 9000)
+  file(`${vendor}\\dane.txt`, 'dane')
+  expect(psAs(owner, `Rename-Item '${vendor}' 'Zabrany'; Say 'zmieniona'`)).toMatch(/^BŁĄD/)
+  const [m] = await measure(vendor)
+  const items = [exact(m!)]
+  const refusal = { path: vendor, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
+  expect(ownerPuts(items)).toEqual([refusal])
+  expect(readdirSync(vendor).sort()).toEqual(['aktualizacja.exe', 'dane.txt'])
+  expect(existsSync(HOLD)).toBe(false)
+
+  // His own needs no consent: made by him in the same folder, or by an administrator in a folder of his.
+  expect(psAs(owner, `[IO.Directory]::CreateDirectory('${dir}\\Moj') | Out-Null; [IO.File]::WriteAllText('${dir}\\Moj\\plik.txt', 'mój'); Say 'gotowe'`)).toBe('gotowe')
+  ps(`icacls '${dir}\\Moj' /inheritance:r /grant '*${owner.sid}:F' '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null`)
+  const theirs = file(`${dir}\\Moj\\administratora.txt`, 'x')
+  ps(`icacls '${theirs}' /inheritance:r /grant '*S-1-5-32-544:F' '*${owner.sid}:R' | Out-Null`)
+  const own = (await measure(theirs, `${dir}\\Moj`)).map(exact)
+  const [first] = ownerPuts(own.slice(0, 1))
+  expect(first!.error).toBeUndefined()
+  await back(first!.id!)
+  const [second] = ownerPuts([exact((await measure(`${dir}\\Moj`))[0]!)])
+  expect(second!.error).toBeUndefined()
+  await back(second!.id!)
+
+  const allow = (what = items): Line & TicketLine => asOwner('q.allow', { items: what, reason: 'Test', keep: [] }) as Line & TicketLine
+  const consent = (t: TicketLine): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
+  const taken = (id: string): Line => asOwner('q.put', { ticketId: id })
+  const consentOf = (t: TicketLine): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
+  const t = allow()
+  expect(t).toMatchObject({ ok: true, files: 2, bytes: m!.bytes })
+  expect(t.summary).toBe(`Przeniesienie do kwarantanny rzeczy należących do administratora: 2\u00a0pliki, ${(m!.bytes / 1024).toFixed(1).replace('.', ',')}\u00a0KB: ${vendor}`)
+  // The ticket alone is no consent, and rs-admin moves nothing.
+  expect(taken(t.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  expect(run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', 'inny opis']).code).toBe(32)
+  const t2 = allow()
+  expect(consent(t2)).toBe(0)
+  expect(existsSync(vendor)).toBe(true)
+  expect(sddl(consentOf(t2))).toMatch(/^O:BAG:BAD:P(AI)?\(A;;FA;;;SY\)\(A;;FA;;;BA\)$/)
+  expect(psAs(owner, `[IO.File]::ReadAllText('${consentOf(t2)}'); Say 'widać'`)).toMatch(/^BŁĄD/)
+  // Consented to for one account of Windows, asked for by another one.
+  expect(await pipe.ask('q.put', { ticketId: t2.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
+  expect(existsSync(consentOf(t2))).toBe(false)
+
+  const late = allow()
+  expect(consent(late)).toBe(0)
+  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  expect(taken(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
+
+  // A forged consent: the text is right, but not who wrote it or who could have changed it.
+  for (const forge of [`icacls $f /setowner '*${owner.sid}' | Out-Null`, `icacls $f /grant '*${owner.sid}:M' | Out-Null`]) {
+    const f = allow()
+    expect(consent(f)).toBe(0)
+    ps(`$f = '${consentOf(f)}'; ${forge}`)
+    expect(taken(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(taken(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
+  }
+  const other = allow()
+  expect(consent(other)).toBe(0)
+  const name = 'e'.repeat(32)
+  renameSync(consentOf(other), consentOf({ ...other, ticketId: name }))
+  expect(taken(name)).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(asOwner('q.put', { ticketId: '..\\config' })).toMatchObject({ ok: false, code: 'argument' })
+  expect(asOwner('q.put', { ticketId: name, items, reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'argument' })
+
+  // Changed after the consent: what was consented to is not there any more.
+  const stale = allow()
+  expect(consent(stale)).toBe(0)
+  file(`${vendor}\\dane.txt`, 'DANE')
+  expect(taken(stale.ticketId).results).toMatchObject([{ path: vendor, code: 'zmienione' }])
+  expect(readdirSync(vendor)).toHaveLength(2)
+  // Nor is a consent asked for something that would be refused anyway.
+  expect(allow()).toMatchObject({ ok: false, code: 'zmienione' })
+  expect(allow([{ ...exact(m!), path: 'C:\\Windows\\Temp' }])).toMatchObject({ ok: false, code: expect.stringMatching(/odmowa/) })
+  expect(held()).toEqual([])
+
+  const last = allow([exact((await measure(vendor))[0]!)])
+  expect(consent(last)).toBe(0)
+  const [gone] = taken(last.ticketId).results as PutResult[]
+  expect(gone!.error).toBeUndefined()
+  expect(existsSync(vendor)).toBe(false)
+  expect(taken(last.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  await back(gone!.id!)
+  expect(readdirSync(vendor)).toHaveLength(2)
+  expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+})
 
 test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async () => {
   const dir = fresh('Obce')
@@ -819,11 +1112,81 @@ test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async (
     if (what === 'dowiązanie') expect(readdirSync(target)).toEqual(['cenne.txt'])
     if (what === 'plik') expect(readFileSync(DRIVE + old[0]!, 'utf8')).toBe('plik')
     if (what === 'folder zwykłego konta') expect(readFileSync(`${DRIVE}${old[0]}\\moje.txt`, 'utf8')).toBe('moje')
+    // Not only in a log: the person has to know what it is, where it lies and why the program leaves it alone.
+    const { gaps, total } = await page()
+    expect(total, what).toBe(1)
+    expect(gaps, what).toHaveLength(1)
+    expect(gaps[0], what).toContain(DRIVE + old[0]!)
+    expect(gaps[0], what).toMatch({ 'folder zwykłego konta': /obcy właściciel/, dowiązanie: /dowiązanie/, plik: /plik zamiast folderu/ }[what])
     rmSync(DRIVE + old[0]!, { recursive: true, force: true })
+    expect((await page()).gaps, what).toEqual([])
+    if (what === 'plik') {
+      expect(psAs(owner, `[IO.File]::WriteAllText('${HOLD}\\x', 'x'); Say 'zapisane'`)).toMatch(/BŁĄD UnauthorizedAccess/)
+      expect(psAs(owner, `Rename-Item '${HOLD}' 'inna'; Say 'zmieniona'`)).toMatch(/BŁĄD/)
+    }
     await back(r!.id!)
   }
-  expect(psAs(owner, `[IO.File]::WriteAllText('${HOLD}\\x', 'x'); Say 'zapisane'`)).toMatch(/BŁĄD UnauthorizedAccess/)
-  expect(psAs(owner, `Rename-Item '${HOLD}' 'inna'; Say 'zmieniona'`)).toMatch(/BŁĄD/)
+})
+
+test('folder kwarantanny jest na dysku tylko wtedy, gdy coś w nim leży, i widzi go każde konto', async () => {
+  const dir = fresh('Pusty')
+  const [a, b] = await put(file(`${dir}\\a`, 'a'), file(`${dir}\\b`, 'b'))
+  const name = HOLD.slice(DRIVE.length)
+  // As the uninstaller looks: by the name in the root of the disk. What is inside stays hidden.
+  expect(psAs(owner, `Say ([IO.Directory]::Exists('${HOLD}')); Say ([IO.Directory]::GetFileSystemEntries('${DRIVE}', '${name}').Count)`)).toBe('True\n1')
+  for (const look of [`Get-ChildItem -LiteralPath '${HOLD}' -Force`, `[IO.Directory]::GetFileSystemEntries('${HOLD}')`, `Get-Item -LiteralPath '${HOLD}\\${a!.id}' -Force`]) expect(psAs(owner, `${look} | Out-Null; Say 'widać'`), look).toMatch(/^BŁĄD/)
+  await back(a!.id!)
+  expect(existsSync(HOLD)).toBe(true)
+  await back(b!.id!)
+  expect(existsSync(HOLD), 'po przywróceniu').toBe(false)
+
+  const again = await put(`${dir}\\a`, `${dir}\\b`)
+  expect(purge(await ticket(again[0]!.id!))).toBe(0)
+  expect(existsSync(HOLD)).toBe(true)
+  expect(purge(await ticket(again[1]!.id!))).toBe(0)
+  expect(existsSync(HOLD), 'po usunięciu').toBe(false)
+
+  // Cut off before the thing came in: the start of the service is enough, no command is needed.
+  const cut = async (): Promise<void> => {
+    const [m] = await measure(file(`${dir}\\c`, 'c'))
+    writeFileSync(POINT, JSON.stringify({ pause: 'put.checked', ms: 30_000 }))
+    const answer = putAs([wish(m!)]).catch(() => null)
+    await waitFor(`${POINT}.here`)
+    run('taskkill.exe', ['/F', '/PID', String(service(TEST).pid)])
+    await answer
+    expect(held()).toHaveLength(1)
+    expect(readFileSync(`${dir}\\c`, 'utf8')).toBe('c')
+    rmSync(POINT)
+    rmSync(`${POINT}.here`)
+  }
+  await cut()
+  await startService(TEST)
+  await expect.poll(() => existsSync(HOLD), { message: 'po starcie usługi' }).toBe(false)
+  await ready()
+
+  // Something of an administrator in it: only an empty folder goes.
+  const [d] = await put(`${dir}\\c`)
+  file(`${HOLD}\\cudzy.txt`, 'cudzy')
+  await back(d!.id!)
+  expect(await list()).toEqual([])
+  expect(readFileSync(`${HOLD}\\cudzy.txt`, 'utf8')).toBe('cudzy')
+  rmSync(`${HOLD}\\cudzy.txt`)
+  expect(await list()).toEqual([])
+  expect(existsSync(HOLD)).toBe(false)
+
+  // An empty folder of somebody else under this name is not ours to remove.
+  expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+  expect(await list()).toEqual([])
+  expect(existsSync(HOLD)).toBe(true)
+  rmSync(HOLD, { recursive: true })
+
+  // The same after a cut-off when the helper is removed and never starts again. What was set aside does not hold it back.
+  await cut()
+  mkdirSync(`${HOLD}.obcy-12345678`)
+  expect(run(exe('helper-test', 'rs-setup'), ['remove']).code).toBe(0)
+  expect(existsSync(HOLD), 'po odinstalowaniu').toBe(false)
+  expect(existsSync(`${HOLD}.obcy-12345678`)).toBe(true)
+  rmSync(`${HOLD}.obcy-12345678`, { recursive: true })
 })
 
 test('podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie usuwa', async () => {
@@ -922,6 +1285,44 @@ test('trwałe usunięcie: tylko z biletu, tylko to, co w nim jest, dowiązanie j
   expect(await agent.ask('admin.run', { ticketId: last.ticketId, summary: last.summary }, LONG)).toMatchObject({ ok: true, exitCode: 0 })
   await agent.close()
   expect(await list()).toEqual([])
+})
+
+test('agent mówi zdaniem i kodem, dlaczego kwarantanna albo pomocnik zostały', async () => {
+  const dir = fresh('Kody')
+  mkdirSync(`${dir}\\Folder`)
+  for (const n of ['a', 'b']) file(`${dir}\\Folder\\${n}`, n)
+  const [r] = await put(`${dir}\\Folder`)
+  const agent = Agent.open('helper-test')
+  const consent = async (t: TicketLine): Promise<Line> => agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, LONG)
+  const holding = async (path: string, work: () => Promise<void>): Promise<void> => {
+    const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${path}', 'OpenOrCreate', 'Read', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+    await new Promise((go) => hold.stdout!.once('data', go))
+    try { await work() } finally {
+      hold.kill()
+      await new Promise((go) => hold.once('exit', go))
+    }
+  }
+  try {
+    const t = await ticket(r!.id!)
+    const more = file(`${itemOf(r!.id!)}\\dodany`, 'x')
+    expect(await consent(t)).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringMatching(/zmieniła się od przygotowania operacji\. Nic nie zostało usunięte/) })
+    rmSync(more)
+    const second = await ticket(r!.id!)
+    await holding(`${TEST.data}\\journal\\quarantine.lock`, async () => {
+      expect(await consent(second)).toMatchObject({ ok: false, code: 'zajete', error: expect.stringMatching(/Trwa inna operacja na kwarantannie/) })
+    })
+    expect(await agent.ask('helper.remove', {}, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/W kwarantannie coś leży/) })
+    expect(readdirSync(itemOf(r!.id!)).sort()).toEqual(['a', 'b'])
+    await ready()
+    const last = await ticket(r!.id!)
+    await holding(`${itemOf(r!.id!)}\\b`, async () => {
+      expect(await consent(last)).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringMatching(/Części rzeczy nie udało się usunąć/) })
+    })
+    await back(r!.id!)
+    expect(readdirSync(`${dir}\\Folder`)).toEqual(['b'])
+  } finally {
+    await agent.close()
+  }
 })
 
 test('bilet: podmieniony, użyty dwa razy, przeterminowany, obcy albo z innymi liczbami niczego nie usuwa', async () => {
@@ -1033,7 +1434,7 @@ test('czego nie da się odczytać, o tym lista mówi, a zmienione uprawnienia fo
   const dir = fresh('Braki')
   const [whole, noText, opened] = await put(file(`${dir}\\cały`, 'cały'), file(`${dir}\\bez opisu`, 'bez opisu'), file(`${dir}\\otwarty`, 'otwarty'))
   expect((await page()).gaps).toEqual([])
-  // As Explorer does it for somebody who wants to look into the folder.
+  // Taken over by somebody: rights alone come back, but not what has another owner.
   const change = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; icacls '${path}' /setowner '*${owner.sid}' | Out-Null`)
   const rights = sddl(HOLD)
   change(HOLD)
@@ -1049,7 +1450,7 @@ test('czego nie da się odczytać, o tym lista mówi, a zmienione uprawnienia fo
   expect(p.items.map((i) => i.id)).toEqual([whole!.id])
   expect(p.total).toBe(1)
   expect(p.gaps).toHaveLength(2)
-  for (const id of [noText!.id!, opened!.id!]) expect(p.gaps.find((g) => g.includes(id)), id).toMatch(/^Dysk T: .*Nadal leży w kwarantannie/)
+  for (const id of [noText!.id!, opened!.id!]) expect(p.gaps.find((g) => g.includes(id)), id).toMatch(/^Program nie przywróci ani nie usunie rzeczy z „T:.*Nadal tam leży/)
   for (const r of [noText!, opened!]) expect(readFileSync(itemOf(r.id!), 'utf8')).toBe(r.path.slice(dir.length + 1))
   // Put right by hand: over the old text, so that Windows is still its owner.
   writeFileSync(meta, text)
@@ -1076,6 +1477,18 @@ test('pomocnika nie da się odinstalować, dopóki coś leży w kwarantannie alb
   expect(await list()).toMatchObject([{ id: r!.id }])
   expect((await restore(r!.id!))[0]!.path).toBe(`${dir}\\plik`)
   expect(readFileSync(`${dir}\\plik`, 'utf8')).toBe('mój')
+  // Moved between the first look of rs-setup and the end of the service: the second look sees it.
+  const late = (await measure(`${dir}\\plik`)).map(wish)
+  writeFileSync(POINT, JSON.stringify({ pause: 'kept.none', ms: 5000 }))
+  const removing = spawn(exe('helper-test', 'rs-setup'), ['remove'], { stdio: 'ignore' })
+  const ended = new Promise((go) => removing.once('exit', go))
+  await waitFor(`${POINT}.here`)
+  rmSync(POINT)
+  const [slow] = await putAs(late)
+  expect(slow!.error).toBeUndefined()
+  expect(await ended).toBe(19)
+  await ready()
+  expect((await restore(slow!.id!))[0]!.path).toBe(`${dir}\\plik`)
   // What stays of the helper must not have the names of files in it. A file somebody has open makes its folder stay.
   const busy = openSync(`${TEST.data}\\journal\\a.txt`, 'w')
   const lines = `${TEST.data}\\journal\\operations.jsonl`
@@ -1364,12 +1777,27 @@ test('zwykła wersja robi to samo na całym dysku T:, a jej odinstalowania pilnu
     const no = (await agent.service('q.put', { items: system.map((path) => ({ path, record: 5, seq: 9999, bytes: 0, files: 0 })), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
     expect(no.results.map((r) => r.code)).toEqual(system.map(() => 'odmowa'))
     expect(setup('remove')).toBe(19)
+    // A copy of the whole disk, as after moving to a bigger one: the same things twice.
+    const copy = 'C:\\$RegulatedSpace.Quarantine'
+    expect(existsSync(copy)).toBe(false)
+    try {
+      const r = run('robocopy.exe', [plain, copy, '/E', '/COPYALL', '/DCOPY:DAT', '/B', '/R:0'])
+      expect(r.code, r.out).toBeLessThan(8)
+      const twice = (await agent.service('q.list')) as unknown as Page
+      expect(twice.total).toBe(2)
+      expect(twice.items.map((i) => i.path[0])).toEqual(['C', 'C'])
+      expect(twice.gaps).toEqual(['Dysk T: ma kopię kwarantanny z dysku C:. Odłącz jeden z nich.'])
+      expect((await agent.service('q.restore', { ids: [alone] })).results).toMatchObject([{ id: alone, code: 'odmowa', error: expect.stringMatching(/C:.*T:/) }])
+      expect(await agent.service('q.ticket', { ids: [alone] })).toMatchObject({ ok: false, code: 'odmowa' })
+    } finally {
+      rmSync(copy, { recursive: true, force: true })
+    }
     expect((await agent.service('q.restore', { ids: [folder, alone] })).results).toEqual([{ id: folder, path: paths[0] }, { id: alone, path: paths[1] }])
     expect(snap(dir).slice(1)).toEqual(before.slice(1))
     const again = (await agent.service('q.put', { items: items.slice(0, 1).map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
     const t = await agent.service('q.ticket', { ids: [again.results[0]!.id] })
     expect(await agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, LONG)).toMatchObject({ ok: true, exitCode: 0 })
-    expect(readdirSync(plain)).toEqual([])
+    expect(existsSync(plain)).toBe(false)
     expect(readdirSync(dir)).toEqual(['plik.txt'])
   } finally {
     await agent.close()

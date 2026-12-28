@@ -5,9 +5,8 @@ import { ScanView } from '@scan/view'
 import { CATALOG } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import { F } from '@shared/scanFormat'
-import { above, around, clusters, link, make, MB, NOW, readDisk, shuffle, total, within, type Made, type Thing } from './dysk'
-import { cleanable, namedBy } from './czyszczenie'
-import { isCode } from './rodzaje'
+import { around, clusters, link, make, MB, NOW, readDisk, shuffle, total, within, type Made } from './dysk'
+import { cleanable } from './czyszczenie'
 
 const RUNS = 2500
 const SID = 'S-1-5-21-1'
@@ -30,29 +29,23 @@ function check(made: Made, c: CleanCategory, keep: readonly string[], places = P
   expect(got.items.map((i) => i.path).sort()).toEqual(want.items.map((t) => t.path).sort())
   expect(got.left.map((l) => l.path).sort()).toEqual(want.left.map((l) => l.thing.path).sort())
   for (const l of got.left) expect(want.left.find((x) => x.thing.path === l.path)!.why).toContain(l.why)
-  expect({ alloc: got.alloc, files: got.files, count: got.count, tooNew: got.tooNew, leftCount: got.leftCount }).toEqual({
+  expect({ alloc: got.alloc, files: got.files, count: got.count, tooNew: got.tooNew, leftCount: got.leftCount, special: got.special }).toEqual({
     alloc: want.alloc,
     files: want.files,
     count: want.items.length,
     tooNew: want.tooNew.length,
-    leftCount: want.left.length
+    leftCount: want.left.length,
+    special: want.special
   })
   expect(total(got.items.map((i) => i.alloc))).toBe(got.alloc)
 }
-
-/** Known errors of the engine, shown one by one at the end: a random disk that meets one would only find it again. */
-const inRepository = (t: Thing): boolean => t.name === '.git' || above(t).slice(1).some(isCode)
-const partlyDated = (t: Thing): boolean => {
-  const dated = within(t).filter((x) => !x.dir).map((x) => x.mtime > 0 || x.ctime > 0)
-  return dated.includes(true) && dated.includes(false)
-}
-const meets = (made: Made, c: CleanCategory, known: (t: Thing) => boolean): boolean => namedBy(readDisk(make(made)), c, PLACES).some(known)
 
 const category = (places: string[], minAgeDays: number): CleanCategory => ({ ...CATALOG[0]!, id: 'x', places, minAgeDays })
 
 // ------------------------------------------------------------------ small names, many meetings
 
-const member = fc.constantFrom('a', 'b', 'ab', 'A')
+/** „AppData” is where a project above ends (T165). */
+const member = fc.constantFrom('a', 'b', 'ab', 'A', 'AppData')
 const inUser = fc.array(member, { minLength: 1, maxLength: 4 }).map((x) => ['Users', 'Test', ...x].join('\\'))
 const pattern = fc
   .tuple(fc.constantFrom('%USERPROFILE%', '%DRIVE%\\Users\\Test'), fc.array(fc.constantFrom('a', 'b', '*', 'a*'), { minLength: 1, maxLength: 3 }))
@@ -83,9 +76,7 @@ describe('categories against the oracle', () => {
     const dir = fc.record({ path: inUser, ...dates })
     await fc.assert(
       fc.property(fc.array(file, { maxLength: 6 }), fc.array(dir, { maxLength: 3 }), pattern, (files, dirs, p) => {
-        const [made, c] = [dated({ files, dirs }), category([p], DAYS)]
-        fc.pre(!meets(made, c, partlyDated))
-        check(made, c, [])
+        check(dated({ files, dirs }), category([p], DAYS), [])
       }),
       { numRuns: RUNS }
     )
@@ -94,15 +85,13 @@ describe('categories against the oracle', () => {
   it('„nie ruszać”, cloud, code, links and unread folders are left alone with everything around them', async () => {
     const special = fc.oneof(
       fc.record({ path: inUser.map((p) => `${p}\\znak`), flags: fc.constantFrom(F.SURROGATE | F.REPARSE, F.DENIED, F.CLOUD | F.REPARSE) }),
-      inUser.map((p) => ({ path: `${p}\\.git`, flags: 0 }))
+      fc.tuple(inUser, fc.constantFrom('.git', '.hg', 'node_modules', '.venv')).map(([p, mark]) => ({ path: `${p}\\${mark}`, flags: 0 }))
     )
     const cloudFile = fc.record({ path: inUser.map((p) => `${p}.bin`), alloc: clusters, flags: fc.constantFrom(0, 0, F.CLOUD, F.RECALL, F.SURROGATE | F.REPARSE) })
     const keep = fc.array(every.chain((all) => fc.constantFrom(...all)).map((p) => `C:\\${p}`), { maxLength: 2 })
     await fc.assert(
       fc.property(fc.array(plainFile, { maxLength: 6 }), fc.array(cloudFile, { maxLength: 2 }), fc.array(special, { maxLength: 2 }), keep, pattern, (files, cloud, dirs, kept, p) => {
-        const [made, c] = [{ files: [...cloud, ...files], dirs }, category([p], 0)]
-        fc.pre(!meets(made, c, inRepository))
-        check(made, c, kept)
+        check({ files: [...cloud, ...files], dirs }, category([p], 0), kept)
       }),
       { numRuns: RUNS }
     )
@@ -151,24 +140,22 @@ describe('categories against the oracle', () => {
     const header = { volume: { letter: 'D', path: 'D:\\', system: false } }
     for (const c of CATALOG) for (const sid of [SID, null]) for (const h of [undefined, header]) check({ files, header: h }, c, [], { ...PLACES, sid })
   })
-  // ---------------------------------------------------------------- errors of the engine, each with its smallest disk
+
+  // ---------------------------------------------------------------- once errors of the engine, each with its smallest disk
 
   const real1 = (id: string): CleanCategory => CATALOG.find((c) => c.id === id)!
   const old = { alloc: MB, mtime: oldDate, ctime: oldDate }
 
-  /** catalog.ts:93 looks for `.git` only below the thing, never at the thing itself. */
-  it.fails('a repository right in Pobrane: its `.git` is not for cleaning', () => {
+  it('a repository right in Pobrane: its `.git` is not for cleaning', () => {
     check({ files: [{ path: 'Users\\Test\\Downloads\\.git\\HEAD', ...old }] }, real1('downloads'), [])
   })
 
-  /** The same from the other side: the thing lies in a repository, and nobody looks above it. */
-  it.fails('a repository right in Pobrane: its files are not for cleaning', () => {
+  it('a repository right in Pobrane: its files are not for cleaning', () => {
     const made = { files: [{ path: 'Users\\Test\\Downloads\\program.cs', ...old }], dirs: [{ path: 'Users\\Test\\Downloads\\.git' }] }
     expect(findCategory(new ScanView('x', make(made)), real1('downloads'), PLACES, NOW).items.map((i) => i.path)).not.toContain('C:\\Users\\Test\\Downloads\\program.cs')
   })
 
-  /** catalog.ts:65 knows `.git`, `.hg`, `.svn`; kinds.ts:68 calls a folder with `node_modules` or `.venv` code as well. */
-  it.fails('a folder that „Rodzaje” calls code is not for cleaning', () => {
+  it('a folder that „Rodzaje” calls code is not for cleaning', () => {
     const bytes = make({ files: [{ path: 'Users\\Test\\Downloads\\strona\\node_modules\\pakiet\\index.js', ...old }] })
     const v = new ScanView('x', bytes)
     const folder = readDisk(bytes).all.find((t) => t.name === 'strona')!
@@ -176,8 +163,7 @@ describe('categories against the oracle', () => {
     expect(findCategory(v, real1('downloads'), PLACES, NOW).items).toEqual([])
   })
 
-  /** catalog.ts:90,110 take the latest known date, so a file without one hides behind its neighbour. */
-  it.fails('a file without a date makes the age of its folder unknown', () => {
+  it('a file without a date makes the age of its folder unknown', () => {
     const files = [
       { path: 'Users\\Test\\Downloads\\x\\a.bin', ...old },
       { path: 'Users\\Test\\Downloads\\x\\b.bin', alloc: MB }
@@ -185,8 +171,13 @@ describe('categories against the oracle', () => {
     check({ files }, real1('downloads'), [])
   })
 
-  /** docs/kontrakty.md 8: one thing of the cloud or of code holds the whole bin; catalog.ts:76 lets both through on purpose. */
-  it.fails('code in the bin holds it back, as the contract says', () => {
+  it('packages beside AppData do not make the data of all programs a project, a repository there does', () => {
+    const files = [{ path: 'Users\\Test\\AppData\\Local\\Temp\\x.tmp', ...old }]
+    for (const mark of ['node_modules', '.venv', '.git', '.svn']) check({ files, dirs: [{ path: `Users\\Test\\${mark}` }] }, real1('temp'), [])
+    for (const mark of ['node_modules', '.hg']) check({ files, dirs: [{ path: `Users\\Test\\AppData\\${mark}` }] }, real1('temp'), [])
+  })
+
+  it('code in the bin goes with the rest and is counted', () => {
     check({ files: [{ path: `$Recycle.Bin\\${SID}\\$R1\\.git\\HEAD`, ...old }] }, real1('recycle-bin'), [])
   })
 })

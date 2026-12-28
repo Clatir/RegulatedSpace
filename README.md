@@ -14,7 +14,7 @@ więc Windows SmartScreen może zapytać o zgodę przy pierwszym uruchomieniu.
 ## Jak używać
 
 1. Zainstaluj program i otwórz stronę „Dysk”. Przy pierwszym skanie program poprosi o zainstalowanie pomocnika.
-2. Kliknij „Skanuj”. Wynik zostaje w historii, więc następnym razem widać też, co przybyło.
+2. Kliknij „Skanuj”, a gdy masz więcej dysków, „Skanuj kilka dysków…”. Wynik zostaje w historii, więc następnym razem widać też, co przybyło.
 3. Zacznij od „Do zrobienia” albo przejrzyj foldery, mapę, największe pliki i rodzaje.
 4. „Co zamula” pokazuje, co rusza z Windowsem i co działa teraz. Przed grą włącz nagrywanie, a przy przycięciu naciśnij skrót.
 5. „Programy” mówią, czego dawno nie używasz. „Odinstaluj” uruchamia deinstalator, a potem pokazuje, co po nim zostało.

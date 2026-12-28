@@ -12,7 +12,14 @@ namespace RegulatedSpace
         const int StepMs = 400, QuietMs = 2500;
         static readonly TimeSpan Longest = TimeSpan.FromHours(1);
         static readonly Regex Msi = new Regex("^\"?(?:.*\\\\)?msiexec(?:\\.exe)?\"?\\s+/[ix]\\s*(\\{[0-9a-f-]{36}\\})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex NoWindow = new Regex("(?:^|\\s)(?:/s|/silent|/verysilent|/quiet|/passive|/uninstall|/q[nb]?[-!+]*|--?s|--?silent|--?quiet|--?(?:force-)?uninstall\\S*)(?=\\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static int busy;
+
+        /// <summary>May take the program away without a question of its own: the window has to ask instead.</summary>
+        public static bool Quiet(Installed p)
+        {
+            return p.Id.StartsWith("store:", StringComparison.Ordinal) || (!Msi.IsMatch(p.Uninstall) && NoWindow.IsMatch(p.Uninstall));
+        }
 
         public static void Run(JObj r, string id)
         {

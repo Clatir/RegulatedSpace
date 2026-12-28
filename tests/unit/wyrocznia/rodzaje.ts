@@ -25,8 +25,12 @@ const EXTENSIONS: [KindId, string[]][] = [
 /** Folders of games, by the end of the path that names one game. */
 const GAME = [/\\steamapps\\common\\[^\\]+$/, /^c:\\xboxgames\\[^\\]+$/, /^c:\\riot games\\[^\\]+$/, /^c:\\program files\\epic games\\[^\\]+$/]
 
+const named = (t: Thing, names: readonly string[]): boolean => names.includes(t.name.toLowerCase())
+/** T165: a repository by its own folder, or by the file that a second working copy has instead; a project by its packages. */
+export const marksRepository = (t: Thing): boolean => named(t, ['.git', '.hg', '.svn'])
+export const marksProject = (t: Thing): boolean => t.dir && named(t, ['node_modules', '.venv', '__pycache__'])
 /** A folder is code when it is a repository or holds the packages of one. */
-export const isCode = (t: Thing): boolean => t.dir && (t.inside.some((c) => c.name.toLowerCase() === '.git') || t.name.toLowerCase() === 'node_modules')
+export const isCode = (t: Thing): boolean => t.dir && t.inside.some((c) => marksRepository(c) || marksProject(c))
 
 export function placeKind(t: Thing): KindId | null {
   const line = above(t)

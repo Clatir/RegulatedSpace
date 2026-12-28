@@ -113,7 +113,7 @@ test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla wł
   expect(psAs(owner, `sc.exe delete ${TEST.service} | Out-Null; Say $LASTEXITCODE`)).toBe('5')
   expect(run('sc.exe', ['qc', TEST.service]).out).toBe(c)
   const privileges = run('sc.exe', ['qprivs', TEST.service]).out
-  expect(privileges.match(/Se\w+Privilege/g)?.sort()).toEqual(['SeBackupPrivilege', 'SeChangeNotifyPrivilege', 'SeImpersonatePrivilege'])
+  expect(privileges.match(/Se\w+Privilege/g)?.sort()).toEqual(['SeBackupPrivilege', 'SeChangeNotifyPrivilege', 'SeImpersonatePrivilege', 'SeRestorePrivilege'])
 })
 
 test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i oddaje wynik', async () => {

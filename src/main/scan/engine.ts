@@ -1,15 +1,17 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { CloudPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { oldFiles } from '@scan/old'
 import { specialRows } from '@scan/balance'
 import { CATALOG } from '@shared/catalog'
 import type { Places } from '@shared/catalog/types'
-import { type CleanFound, findCategory } from '@scan/catalog'
+import type { CrowdCategory } from '@shared/clean'
+import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
+import { diskKey } from '@shared/scanFormat'
 import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
 
@@ -52,8 +54,8 @@ export class ScanEngine {
   private views: ScanView[] = []
   private keepPaths: string[] = []
   private binned: AwayPlace[] = []
-  /** The last scan that could not be written to the disk: shown until the program ends. */
-  private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array } | null = null
+  /** The last scan of each disk that could not be written down: shown until the program ends. */
+  private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array }[] = []
 
   constructor(dir: string, clean = true) {
     this.history = new ScanHistory(dir, clean)
@@ -70,7 +72,8 @@ export class ScanEngine {
     const at = this.views.findIndex((v) => v.id === id)
     if (at === 0) return this.views[0]!
     if (at > 0) return this.open(this.views[at]!)
-    if (this.unsaved?.summary.id === id) return this.open(this.unsaved.view)
+    const kept = this.unsaved.find((u) => u.summary.id === id)
+    if (kept) return this.open(kept.view)
     return this.open(new ScanView(id, this.history.read(id)))
   }
 
@@ -83,22 +86,23 @@ export class ScanEngine {
   take(id: string, file: string): ScanSummary {
     const bytes = readFileSync(file)
     const v = new ScanView(id, bytes)
-    this.unsaved = { view: v, summary: v.summary(), bytes }
+    const summary = v.summary()
+    this.unsaved = [{ view: v, summary, bytes }, ...this.unsaved.filter((u) => diskKey(u.summary.volume) !== diskKey(summary.volume))]
     this.open(v)
-    return this.save()
+    return this.save(id)
   }
 
   /**
-   * Writes the last scan down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
+   * Writes a scan just taken down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
    * is then shown from memory and says so.
    */
-  save(): ScanSummary {
-    const last = this.unsaved
+  save(id: string): ScanSummary {
+    const last = this.unsaved.find((u) => u.summary.id === id)
     if (!last) throw new Error('Nie ma czego zapisać.')
     const { unsaved: _, ...summary } = last.summary
     try {
       this.history.save(summary, last.bytes)
-      this.unsaved = null
+      this.unsaved = this.unsaved.filter((u) => u !== last)
       return summary
     } catch (e) {
       last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : errorSentence(e) }
@@ -108,7 +112,7 @@ export class ScanEngine {
 
   list(): ScanSummary[] {
     const kept = this.history.list()
-    return this.unsaved ? [this.unsaved.summary, ...kept].sort((a, b) => b.finishedAt - a.finishedAt) : kept
+    return [...this.unsaved.map((u) => u.summary), ...kept].sort((a, b) => b.finishedAt - a.finishedAt)
   }
 
   damaged(): DamagedScan[] {
@@ -120,7 +124,7 @@ export class ScanEngine {
   }
 
   remove(id: string): void {
-    if (this.unsaved?.summary.id === id) this.unsaved = null
+    if (this.unsaved.some((u) => u.summary.id === id)) this.unsaved = this.unsaved.filter((u) => u.summary.id !== id)
     else this.history.remove(id)
     this.views = this.views.filter((v) => v.id !== id)
   }
@@ -128,18 +132,18 @@ export class ScanEngine {
   keep(paths: string[]): void {
     this.keepPaths = paths
     for (const v of this.views) v.setKeep(paths)
-    this.unsaved?.view.setKeep(paths)
+    for (const u of this.unsaved) u.view.setKeep(paths)
   }
 
   /** What lies in the quarantine or was removed from it: the same places in a scan from before the move are marked. */
   bin(moved: AwayPlace[]): void {
     this.binned = moved
     for (const v of this.views) v.setBin(moved)
-    this.unsaved?.view.setBin(moved)
+    for (const u of this.unsaved) u.view.setBin(moved)
   }
 
   overview(id: string): ScanOverview {
-    const unsaved = this.unsaved?.summary.id === id ? this.unsaved.summary.unsaved : undefined
+    const unsaved = this.unsaved.find((u) => u.summary.id === id)?.summary.unsaved
     return { ...this.view(id).overview(), ...(unsaved && { unsaved }) }
   }
 
@@ -157,6 +161,10 @@ export class ScanEngine {
     const v = this.view(id)
     const side = (x: number): number => Math.min(8000, Math.max(0, Number.isFinite(x) ? x : 0))
     return v.map(this.node(v, node), side(w), side(h))
+  }
+
+  crowds(id: string): CrowdPlace[] {
+    return this.view(id).crowds()
   }
 
   largest(id: string, o: { kind?: KindId; offset: number; limit: number }): Page<NodeRow> {
@@ -205,15 +213,20 @@ export class ScanEngine {
     })
   }
 
-  /** What each category of the catalog finds in the newest scan of every disk whose files can go to the quarantine. */
-  clean(places: Places, now: number, only?: string): CleanDisk[] {
-    const scans = this.list().filter((s) => s.volume.fs === 'NTFS' && s.volume.kind !== 'network')
-    const newest = scans.filter((s, i) => scans.findIndex((x) => x.volume.path === s.volume.path) === i)
-    return newest.map((s) => {
+  /** What the categories find in these scans; `days` = the age chosen for those picked one by one. All of them come without their items. */
+  clean(scans: string[], places: Places, now: number, days: number, only?: string[]): CleanDisk[] {
+    return this.list().filter((s) => scans.includes(s.id)).map((s) => {
       const v = this.view(s.id)
-      const found = CATALOG.filter((c) => !only || c.id === only).map((c) => findCategory(v, c, places, now))
-      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
+      const found = CATALOG.filter((c) => !only || only.includes(c.id)).map((c) => findCategory(v, c, places, now, c.pick ? days : c.minAgeDays))
+      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [] })) }
     })
+  }
+
+  /** The folders of „Małe pliki” that a category of the cleaning would empty. */
+  crowdCategories(id: string, places: Places, now: number): CrowdCategory[] {
+    const v = this.view(id)
+    const nodes = v.crowds().map((c) => c.row.id)
+    return categoriesOf(v, nodes, CATALOG, places, now).flatMap((category, i) => (category ? [{ node: nodes[i]!, category }] : []))
   }
 
   /** Each path in the newest scan of its disk; null = no scan, or not in it. */

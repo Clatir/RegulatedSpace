@@ -1,7 +1,7 @@
 /** The JSON lines between the window, rs-agent.exe and rs-service.exe (docs/kontrakty.md 3). */
 import type { ScanVolume } from './scanFormat'
 
-export type HelperCode = 'nieznane' | 'argument' | 'odmowa' | 'odmowa-test' | 'zajete' | 'brak' | 'zgoda' | 'blad' | 'ostrzezenie' | 'zmienione' | 'uzywane' | 'uprawnienia' | 'czesciowo'
+export type HelperCode = 'nieznane' | 'argument' | 'odmowa' | 'odmowa-test' | 'zajete' | 'brak' | 'zgoda' | 'blad' | 'ostrzezenie' | 'zmienione' | 'uzywane' | 'uprawnienia' | 'czesciowo' | 'trwa'
 
 export interface HelperReply {
   re: number
@@ -22,6 +22,8 @@ export interface VolumeInfo extends ScanVolume {
   freeBytes: number
   /** NTFS on an internal disk: the full scan of the file table. Anything else is walked folder by folder. */
   method: 'mft' | 'walk'
+  /** The numbers of the drives it lies on; empty = a network one, or Windows does not say. */
+  drives: number[]
 }
 
 /** What a command takes. `id` and `cmd` are the protocol's own names: an argument called so would be lost on the way. */
@@ -42,7 +44,8 @@ export interface HelperInstallStatus {
   detail: string | null
 }
 
-export type ScanPhase = 'mft' | 'names' | 'walk' | 'write'
+/** `waiting` = for the scan of another disk. */
+export type ScanPhase = 'waiting' | 'mft' | 'names' | 'walk' | 'write'
 
 export type ScanEvent =
   | { type: 'scan.progress'; scanId: string; phase: ScanPhase; done: number; total: number }

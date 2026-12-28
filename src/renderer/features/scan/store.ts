@@ -11,12 +11,12 @@ import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import type { Point } from '../../components/ContextMenu'
-import { usePrograms } from '../programs/store'
+import { reloadPrograms, usePrograms } from '../programs/store'
 import { loadBin, useBin } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
 import { blockReason } from './removal'
 
-export type ViewId = 'folders' | 'map' | 'largest' | 'kinds' | 'cloud' | 'growth'
+export type ViewId = 'folders' | 'map' | 'largest' | 'crowds' | 'kinds' | 'cloud' | 'growth'
 
 /** What is chosen in the views: a node of the scan, a row that is not a file, or a place with nothing behind it. */
 export type Selection =
@@ -39,10 +39,10 @@ export interface DiskState {
   scansError: string | null
   /** Saved scans that cannot be read. */
   damaged: DamagedScan[]
-  progress: ScanProgress | null
-  /** The scan under way has reported a phase of work (see words.phaseWords). */
-  worked: boolean
-  failed: { volume: string; error: string } | null
+  /** The scans under way, one for each disk. */
+  progress: ScanProgress[]
+  /** The last scan of each disk that gave no result. */
+  failed: { volume: string; error: string }[]
   disk: string | null
   /** The chosen scan of each disk; absent = the newest. */
   chosen: Record<string, string>
@@ -76,9 +76,8 @@ export const useDisk = create<DiskState>(() => ({
   scans: null,
   scansError: null,
   damaged: [],
-  progress: null,
-  worked: false,
-  failed: null,
+  progress: [],
+  failed: [],
   disk: null,
   chosen: {},
   view: 'folders',
@@ -94,7 +93,7 @@ export const useDisk = create<DiskState>(() => ({
 remember(useDisk, 'disk', {
   // A network folder is known by its path, and no path is kept here.
   disk: (v) => v === null || (typeof v === 'string' && /^(\S+ )?[a-z]:\\$/.test(v)),
-  view: oneOf('folders', 'map', 'largest', 'kinds', 'cloud', 'growth'),
+  view: oneOf('folders', 'map', 'largest', 'crowds', 'kinds', 'cloud', 'growth'),
   sort: isOrder('alloc', 'size', 'name', 'files', 'mtime')
 })
 
@@ -132,16 +131,22 @@ export async function reloadScans(): Promise<void> {
   try {
     const scans = await window.rs.scan.list()
     const damaged = await window.rs.scan.damaged()
+    const ids = (of: typeof scans | null): string | undefined => of?.map((s) => s.id).join()
+    const other = ids(get().scans) !== ids(scans)
     set({ scans, damaged, scansError: null })
+    // The sizes of the programs are of the newest scan.
+    if (other && usePrograms.getState().data) void reloadPrograms()
   } catch (e) {
     set((s) => ({ scans: s.scans ?? [], scansError: errorText(e) }))
   }
 }
 
-function takeProgress(progress: ScanProgress | null): void {
-  set((s) => ({ progress, worked: progress !== null && (s.worked || progress.phase !== 'reading') }))
-  if (progress) set({ failed: null })
+function takeProgress(progress: ScanProgress[]): void {
+  set((s) => ({ progress, failed: s.failed.filter((f) => !progress.some((p) => p.volume === f.volume)) }))
 }
+
+const setFailed = (volume: string, error: string): void => set((s) => ({ failed: [...s.failed.filter((f) => f.volume !== volume), { volume, error }] }))
+export const closeFailed = (volume: string): void => set((s) => ({ failed: s.failed.filter((f) => f.volume !== volume) }))
 
 let started = false
 /** The first use: listen, then ask. The disks are read anew on every later visit, their free space moves. */
@@ -153,10 +158,15 @@ export function loadDisk(): void {
     return void reloadVolumes()
   }
   started = true
+  // The folder of a program that has been uninstalled is marked too.
+  usePrograms.subscribe((now, was) => {
+    if (now.finished && now.finished !== was.finished) askAgain()
+  })
   useBin.subscribe((now, was) => {
     const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')
-    // What was removed for good may never have been seen lying there: the change itself is enough.
-    if (now.changes !== was.changes || places(now.items) !== places(was.items)) askAgain()
+    // What was removed for good may never have been seen lying there: the change itself is enough, and so is the first answer.
+    const first = !was.items && !!now.items
+    if (first || now.changes !== was.changes || places(now.items) !== places(was.items)) askAgain()
   })
   let told = false
   window.rs.scan.onProgress((p) => {
@@ -164,7 +174,7 @@ export function loadDisk(): void {
     const before = get().progress
     takeProgress(p)
     // A scan that ended: also one started before this window was loaded, whose answer nobody here waits for.
-    if (before && !p) void reloadScans().then(reloadVolumes)
+    if (before.some((b) => !p.some((x) => x.volume === b.volume))) void reloadScans().then(reloadVolumes)
   })
   void window.rs.scan
     .progress()
@@ -188,10 +198,23 @@ export function chooseScan(key: string, id: string): void {
   if (id !== currentScan(get())?.id) set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: id }, ...fresh }))
 }
 
-export async function startScan(volume: VolumeInfo): Promise<void> {
+/** Which of the others waits for which is the main process's to say; each answers on its own. */
+export function startScans(volumes: VolumeInfo[]): void {
+  const now = currentDisk(get())
+  if (volumes[0] && !volumes.some((v) => diskKey(v) === now)) chooseDisk(diskKey(volumes[0]))
+  // Named, so that the first one ready does not take the view over.
+  else set({ disk: now })
+  for (const v of volumes) void scanDisk(v)
+}
+
+export function startScan(volume: VolumeInfo): Promise<void> {
   chooseDisk(diskKey(volume))
-  set({ failed: null, worked: false })
-  takeProgress({ volume: volume.path, phase: 'reading', done: 0, total: 0 })
+  return scanDisk(volume)
+}
+
+async function scanDisk(volume: VolumeInfo): Promise<void> {
+  const { progress } = get()
+  if (!progress.some((p) => p.volume === volume.path)) takeProgress([...progress, { volume: volume.path, phase: 'starting', done: 0, total: 0 }])
   try {
     const r = await window.rs.scan.start(volume.path)
     if (r.ok) {
@@ -201,21 +224,22 @@ export async function startScan(volume: VolumeInfo): Promise<void> {
       // Another disk looked at meanwhile stays on view with what is chosen on it.
       set((s) => ({ chosen: { ...s.chosen, [key]: r.value.id }, ...(here ? { disk: key, ...fresh } : {}) }))
       toast(`Skan dysku ${diskName(volume)} jest gotowy.`)
-    } else if (r.code === 'przerwane') toast('Skan przerwany. Niczego nie zapisano.')
+    } else if (r.code === 'przerwane') toast(`Skan dysku ${diskName(volume)} przerwany. Niczego nie zapisano.`)
     else if (r.code === 'zajete') toast(r.error)
-    else set({ failed: { volume: volume.path, error: r.error } })
+    else setFailed(volume.path, r.error)
   } catch (e) {
-    set({ failed: { volume: volume.path, error: errorText(e) } })
+    setFailed(volume.path, errorText(e))
   }
   try {
     takeProgress(await window.rs.scan.progress())
   } catch {
-    takeProgress(null)
+    set((s) => ({ progress: s.progress.filter((p) => p.volume !== volume.path) }))
   }
   void reloadVolumes()
 }
 
-export const cancelScan = (): void => void window.rs.scan.cancel().catch(toastError)
+/** One disk, or all of them. */
+export const cancelScan = (volume?: string): void => void window.rs.scan.cancel(volume).catch(toastError)
 
 export async function removeScan(id: string): Promise<void> {
   try {
@@ -256,19 +280,21 @@ export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) =>
     range: (from: number, to: number): void => {
       const mine = ++ranges
       const [first, last] = [Math.min(from, to), Math.max(from, to)]
-      const take = (): boolean => {
+      const take = (): NodeRow[] => {
         const rows: NodeRow[] = []
         for (let i = first; i <= last; i++) {
           const row = rowAt(i)
           if (row) rows.push(row)
         }
         set({ marked: rows })
-        return rows.length === last - first + 1
+        return rows
       }
       // What was jumped over may not be read yet: fewer marks than the person pointed at would remove less, without a word.
-      if (!take() && whole)
+      const now = take()
+      if (now.length <= last - first && whole)
         void whole(first, last + 1).then(() => {
-          if (mine === ranges) take()
+          // Another disk, view or „Odznacz” meanwhile: these rows are of something else.
+          if (mine === ranges && get().marked === now) take()
         })
     },
     clear: (): void => {

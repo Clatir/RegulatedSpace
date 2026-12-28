@@ -16,10 +16,10 @@ const shot = async (page: Page, name: string): Promise<void> => {
 function computer(extra: Record<string, string> = {}): Record<string, string> {
   const dir = mkdtempSync(join(tmpdir(), 'rs-e2e-prog-'))
   const scan = join(dir, 'scan.rss')
-  const sample = sampleScan({ now: Date.now() })
+  const sample = sampleScan({ now: Date.now(), browser: true })
   writeFileSync(scan, sample.bytes)
   for (const at of ['Local', 'Roaming']) mkdirSync(join(dir, at, 'Stary Odtwarzacz'), { recursive: true })
-  return { RS_FAKE_PROGRAMS: '1', RS_FAKE_SCAN: scan, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]), LOCALAPPDATA: join(dir, 'Local'), APPDATA: join(dir, 'Roaming'), ...extra }
+  return { RS_FAKE_PROGRAMS: '1', RS_FAKE_SCAN: scan, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]), USERPROFILE: 'C:\\Users\\Test', LOCALAPPDATA: join(dir, 'Local'), APPDATA: join(dir, 'Roaming'), ...extra }
 }
 
 const small = (app: ElectronApplication): Promise<void> => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
@@ -212,4 +212,81 @@ test('pusta lista, błąd i brak pomocnika', async () => {
   await shot(bare.page, 'programy-bez-pomocnika')
   expect(await sideways(bare.page)).toEqual([])
   await bare.app.close()
+})
+
+test('z widoku dysku: „Odinstaluj” od razu uruchamia deinstalator, a folder dostaje „usunięte”', async () => {
+  const { app, page, errors } = await openPrograms(computer({ RS_FAKE_UNINSTALL_MS: '1500' }))
+  await scanFirst(page)
+  await page.getByTestId('nav-disk').click()
+  const folder = (name: string): Locator => page.getByTestId('folders-table').getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText(name, { exact: true }) })
+  const open = async (name: string): Promise<void> => {
+    await folder(name).click()
+    await page.keyboard.press('ArrowRight')
+  }
+  await folder('Program Files').click()
+  // The shelf of all programs belongs to none of them.
+  await expect(page.getByTestId('detail-uninstall')).toHaveCount(0)
+  await open('Program Files')
+  await folder('Edytor Grafiki').click()
+  await expect(page.getByTestId('detail-facts')).toContainText('program: Edytor Grafiki 4.2')
+  await shot(page, 'dysk-odinstaluj')
+  await page.getByTestId('detail-uninstall').click()
+  await expect(page.getByTestId('uninstall-dialog')).toHaveCount(0)
+  await expect(page.getByTestId('uninstalling')).toContainText('Trwa odinstalowanie „Edytor Grafiki 4.2”')
+  await expect(page.getByTestId('detail-uninstall')).toBeDisabled()
+  await expect(page.getByTestId('finished-dialog')).toContainText('Odinstalowano „Edytor Grafiki 4.2”')
+  await page.getByTestId('finished-dialog').getByRole('button', { name: 'Zamknij' }).click()
+  await expect(folder('Edytor Grafiki')).toContainText('usunięte')
+  await expect(page.getByTestId('detail-uninstall')).toHaveCount(0)
+
+  // One that would go without a word of its own is asked about here first; from the menu too.
+  await open('Program Files (x86)')
+  await folder('Stary Odtwarzacz').click({ button: 'right' })
+  await page.getByTestId('menu-uninstall-0').click()
+  await expect(page.getByTestId('uninstall-dialog')).toContainText('Odinstalować „Stary Odtwarzacz”?')
+  await page.getByTestId('uninstall-dialog').getByRole('button', { name: 'Anuluj' }).click()
+  await expect(page.getByTestId('uninstalling')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięcie całego folderu', async () => {
+  // The data folder of the made-up disk, not of this machine: that is where the cleaning looks.
+  const { app, page, errors } = await openPrograms(computer({ LOCALAPPDATA: 'C:\\Users\\Test\\AppData\\Local' }))
+  await scanFirst(page)
+  await page.getByTestId('nav-disk').click()
+  await page.getByTestId('views').getByText('Małe pliki', { exact: true }).click()
+  const crowd = (name: string): Locator => page.getByTestId('crowds-table').getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText(name, { exact: true }) })
+  await expect(crowd('Pamięć miniatur').getByTestId('row-owner')).toHaveText('Edytor Grafiki 4.2')
+  await expect(crowd('Pamięć miniatur').getByTestId('row-files')).toHaveText(/^2.?400$/)
+  await expect(crowd('Pamięć miniatur')).toContainText('losowe nazwy')
+  await expect(crowd('3f9ac1').getByTestId('row-owner')).toHaveText('nie wiadomo')
+  await expect(crowd('node_modules').getByTestId('row-owner')).toHaveText('kod i projekty')
+  // What the cleaning empties anyway says so, and leads there with the details open.
+  await expect(crowd('Cache_Data').getByTestId('row-owner')).toHaveText('Pamięć podręczna Edge')
+  await expect(crowd('Cache_Data').getByTestId('row-category')).toHaveText('opróżni „Czyszczenie”')
+  await expect(crowd('3f9ac1').getByTestId('row-category')).toHaveCount(0)
+  await crowd('3f9ac1').click()
+  await expect(page.getByTestId('detail-clean')).toHaveCount(0)
+  await expect(page.getByTestId('crowds-sum')).toContainText('puste końcówki')
+  await shot(page, 'dysk-male-pliki')
+  expect(await sideways(page)).toEqual([])
+
+  const size = await crowd('Pamięć miniatur').getByTestId('row-size').innerText()
+  await crowd('Pamięć miniatur').click()
+  await expect(page.getByTestId('detail-uninstall')).toBeEnabled()
+  await page.getByTestId('detail-remove').click()
+  const ask = page.getByTestId('remove-dialog')
+  await expect(ask).toContainText('Dane programu „Edytor Grafiki 4.2”')
+  await expect(ask).toContainText(size)
+  await shot(page, 'dysk-male-pliki-usun')
+  await page.getByTestId('remove-move').click()
+  await expect(crowd('Pamięć miniatur')).toContainText('w kwarantannie')
+
+  await crowd('Cache_Data').click()
+  await page.getByTestId('detail-clean').click()
+  await expect(page.getByTestId('clean-edge-cache-more')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('clean-edge-cache')).toBeInViewport()
+  expect(errors).toEqual([])
+  await app.close()
 })

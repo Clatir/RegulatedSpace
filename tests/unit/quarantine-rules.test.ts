@@ -1,5 +1,7 @@
 /** What may go to the quarantine, how its description is read back, and what a cut-off leaves (docs/kontrakty.md 6). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { segmentsOf } from '@scan/catalog'
+import { CATALOG } from '@shared/catalog'
 import { counted, formatSize } from '@shared/format'
 import { able, Tool, type Answer } from './quarantine-tool'
 
@@ -21,18 +23,47 @@ const allowed = (paths: string[], facts?: Facts, keep?: string[]): void => {
   expect(reasons(paths, facts, keep).map((w, i) => w && `${paths[i]}: ${w}`).filter(Boolean)).toEqual([])
 }
 const home = 'C:\\Users\\Test'
+const PLACES = { LOCALAPPDATA: `${home}\\AppData\\Local`, APPDATA: `${home}\\AppData\\Roaming`, USERPROFILE: home, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows', sid: null }
 
 describe.skipIf(!able)('guard of the quarantine', () => {
   it('never lets go of a disk, Windows, what it starts from and what belongs to the system', () => {
-    refused(['C:\\', 'D:\\', 'C:\\Windows', 'C:\\WINDOWS\\Temp\\x', 'c:\\windows.old\\x', 'C:\\System Volume Information', 'D:\\System Volume Information\\x', 'C:\\$Recycle.Bin', 'D:\\$RECYCLE.BIN\\S-1-5-21\\$R1.txt',
+    refused(['C:\\', 'D:\\', 'C:\\Windows', 'C:\\WINDOWS\\System32\\x', 'c:\\windows.old\\x', 'C:\\System Volume Information', 'D:\\System Volume Information\\x', 'C:\\$Recycle.Bin', 'D:\\$RECYCLE.BIN\\S-1-5-21\\$R1.txt',
       'C:\\$WinREAgent', 'C:\\Boot', 'C:\\EFI\\x', 'C:\\Recovery', 'C:\\bootmgr', 'C:\\pagefile.sys', 'C:\\hiberfil.sys', 'C:\\swapfile.sys', 'C:\\Config.Msi\\x', 'C:\\Documents and Settings', 'D:\\WindowsApps\\x', 'C:\\PerfLogs', 'D:\\$Extend\\x'])
     allowed(['D:\\Dane\\Windows\\x', 'C:\\Windowsy\\x', 'C:\\Gry\\Boot\\x'])
+  })
+
+  it('lets the places of the cleaning catalog through both guards, there and back, and nothing beside them', () => {
+    const catalog = CATALOG.filter((c) => c.how === 'kwarantanna').flatMap((c) => c.places).map((p) => `C:\\${segmentsOf(p, PLACES, 'C:\\')!.map((s) => s.replaceAll('*', 'x')).join('\\')}`)
+    expect(catalog).toEqual(expect.arrayContaining(['C:\\Windows\\Temp\\x', 'C:\\Windows\\MEMORY.DMP', 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\x']))
+    const guards = (path: string): (string | null)[] => tool.ask({ of: 'guard', path }, { of: 'reason', path, facts: {}, keep: [] }, { of: 'system', path, facts: {} }).map((a) => a.why as string | null)
+    for (const path of [...catalog, 'c:\\windows\\temp\\Folder\\x.tmp']) expect(guards(path), path).toEqual([null, null, null])
+    const beside = ['C:\\Windows\\Temp', 'C:\\Windows\\Tempo\\x', 'C:\\Windows\\x', 'C:\\Windows\\SoftwareDistribution\\Download', 'C:\\Windows\\SoftwareDistribution\\DataStore\\x', 'C:\\Windows\\Logs\\x', 'C:\\Windows\\Logs\\CBS', 'C:\\Windows\\Logs\\CBS2\\x',
+      'C:\\Windows\\MEMORY.DMP\\x', 'C:\\Windows\\MEMORY.DMP2', 'C:\\Windows\\Minidump', 'C:\\Windows\\WinSxS\\x', 'D:\\Windows\\Temp\\x']
+    for (const path of beside) for (const why of guards(path).slice(1)) expect(why, path).toBeTruthy()
+    for (const path of beside.slice(0, -1)) expect(guards(path)[0], path).toBeTruthy()
+    // The first guard never knew the data of Windows in ProgramData, so here the second one decides.
+    const wer = 'C:\\ProgramData\\Microsoft\\Windows\\WER'
+    for (const path of [wer, `${wer}\\ReportQueue`, `${wer}\\ReportArchive`, `${wer}\\Temp\\x`, `${wer}\\ReportQueue2\\x`, 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\x']) for (const why of guards(path).slice(1)) expect(why, path).toBeTruthy()
+  })
+
+  it('still asks who uses a thing in those places', () => {
+    refused(['C:\\Windows\\Temp\\Instalator'], { running: ['C:\\Windows\\Temp\\Instalator\\setup.exe|setup.exe'] })
+    refused(['C:\\Windows\\Temp\\Sterownik'], { services: ['C:\\Windows\\Temp\\Sterownik\\x.sys|Sterownik'] })
+    refused(['C:\\Windows\\Temp\\Mój'], {}, ['C:\\Windows\\Temp\\Mój'])
   })
 
   it('keeps the folders Windows needs whole, but not what is inside', () => {
     refused(['C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData', 'C:\\Users', 'D:\\Users', 'D:\\Program Files', 'C:\\Users\\Public', home, `${home}\\AppData`, `${home}\\AppData\\Local`, `${home}\\AppData\\Roaming`, `${home}\\AppData\\LocalLow`,
       `${home}\\AppData\\Local\\Temp`, `${home}\\AppData\\Local\\Packages`, `${home}\\Desktop`, `${home}\\Documents`, `${home}\\downloads`, `${home}\\NTUSER.DAT`, `${home}\\ntuser.ini`])
     allowed(['C:\\Program Files\\Stary program', 'C:\\ProgramData\\Stary program', `${home}\\AppData\\Local\\Temp\\x.tmp`, `${home}\\AppData\\Local\\Program\\Cache`, `${home}\\Desktop\\x`, `${home}\\Downloads\\x.iso`, 'C:\\Users\\Public\\x', 'D:\\Users\\x', 'D:\\Gry'])
+    refused(['C:\\inetpub', 'C:\\Program Files\\Common Files', 'C:\\Program Files (x86)\\Common Files', 'C:\\Program Files\\Windows NT', 'C:\\Program Files\\dotnet', ...['Desktop', 'Documents', 'Downloads', 'Music', 'Pictures', 'Videos', 'Libraries'].map((d) => `C:\\Users\\Public\\${d}`)])
+    allowed(['C:\\inetpub\\logs', 'C:\\Program Files\\Common Files\\Stary dostawca', 'C:\\Program Files\\dotnet\\sdk\\3.1.100', 'C:\\Users\\Public\\Documents\\x'])
+  })
+
+  it('never takes the keys and passwords of the account', () => {
+    for (const d of ['Roaming\\Microsoft\\Protect', 'Roaming\\Microsoft\\Crypto', 'Roaming\\Microsoft\\Credentials', 'Roaming\\Microsoft\\Vault', 'Local\\Microsoft\\Credentials', 'Local\\Microsoft\\Vault'])
+      for (const p of [d, `${d}\\S-1-5-21\\x`]) expect(reasons([`${home}\\AppData\\${p}`])[0], p).toMatch(/klucze i hasła/)
+    allowed([`${home}\\AppData\\Roaming\\Microsoft\\Protector`, `${home}\\AppData\\Local\\Microsoft\\Inne\\Vault`])
   })
 
   it('keeps the program itself, the quarantine and the protected programs', () => {
@@ -51,13 +82,18 @@ describe.skipIf(!able)('guard of the quarantine', () => {
   it('keeps folders in step with a cloud and those above them', () => {
     const synced = [`${home}\\Firma - Dokumenty`, 'D:\\Chmura\\Moja']
     refused([`${home}\\OneDrive`, `${home}\\OneDrive\\x`, `${home}\\OneDrive - Firma\\x`, `${home}\\Dropbox\\a\\b`, 'D:\\Google Drive\\x', `${home}\\iCloudDrive\\x`, ...synced, `${synced[0]}\\x`, 'D:\\Chmura', 'D:\\chmura\\moja\\x'], { synced })
+    // Google's own folder has a name nobody else uses, so it is looked for everywhere; the common names only where they are put.
+    refused([`${home}\\My Drive`, `${home}\\Mój dysk\\x`, 'D:\\Dane\\Google\\my drive\\a\\b', 'E:\\Mój dysk', `${home}\\Documents\\Dropbox`, `${home}\\Documents\\Dropbox\\x`, `${home}\\Documents\\OneDrive - Firma\\x`])
+    allowed([`${home}\\Documents\\Kopie\\Box`, `${home}\\Documents\\Sync\\x`, 'D:\\Dane\\Mój dysk twardy'])
     allowed(['D:\\Chmura\\Inna', `${home}\\Downloads\\OneDrive`, `${home}\\AppData\\Local\\Dropbox\\logs`, 'D:\\Kopie\\Dropbox\\x'], { synced })
   })
 
   it('keeps installed programs, but not what they make again', () => {
     const programs = ['C:\\Program Files\\Edytor|Edytor', 'D:\\Gry\\Zamek|Zamek', `${home}\\AppData\\Local\\Programs\\Notatnik|Notatnik`]
     refused(['C:\\Program Files\\Edytor', 'C:\\program files\\edytor\\bin', 'D:\\Gry', 'D:\\Gry\\Zamek\\dane\\x', `${home}\\AppData\\Local\\Programs\\Notatnik\\x.dll`], { programs })
-    allowed(['C:\\Program Files\\Edytor 2', 'D:\\Gry\\Inna', 'C:\\Program Files\\Edytor\\cache\\x', 'D:\\Gry\\Zamek\\ShaderCache', 'C:\\Program Files\\Edytor\\logs\\1.log'], { programs })
+    allowed(['C:\\Program Files\\Edytor 2', 'D:\\Gry\\Inna', 'C:\\Program Files\\Edytor\\cache\\x', 'D:\\Gry\\Zamek\\ShaderCache', 'C:\\Program Files\\Edytor\\logs\\1.log', 'D:\\Gry\\Zamek\\Saved\\Logs\\1.log'], { programs })
+    // Deeper it may be a part of the program that only has such a name.
+    refused(['C:\\Program Files\\Edytor\\resources\\app\\cache', 'C:\\Program Files\\Edytor\\lib\\node_modules\\log\\index.js'], { programs })
   })
 
   it('does not take a whole disk or the desktop for a program because a careless installer said so', () => {
@@ -92,8 +128,22 @@ describe.skipIf(!able)('things inside a folder', () => {
   const inside = (name: string, o: { dir?: boolean; attributes?: number; tag?: number } = {}): string | null => tool.ask({ of: 'inside', name, ...o })[0]!.why as string | null
 
   it('refuses repositories, marks of synchronisation and names nobody could open', () => {
-    for (const n of ['.git', '.HG', '.svn', '.stfolder', '.dropbox', 'a*b', 'a?b', 'a:b', 'a|b', 'a\\b', 'a\u0001b', '$RegulatedSpace.Quarantine']) expect(inside(n), n).toBeTruthy()
+    for (const n of ['.git', '.HG', '.svn', '.stfolder', '.dropbox', '.sync', '.tmp.driveupload', '.tmp.drivedownload', 'a*b', 'a?b', 'a:b', 'a|b', 'a\\b', 'a\u0001b', '$RegulatedSpace.Quarantine']) expect(inside(n), n).toBeTruthy()
     for (const n of ['a.txt', '.gitignore', 'koniec.', 'spacja ', 'git', '\ud800']) expect(inside(n), n).toBeNull()
+  })
+
+  it('knows a repository without a working folder by the three things every one has', () => {
+    const bare = (...names: string[]): unknown => tool.ask({ of: 'bare', names })[0]!.bare
+    expect(bare('config', 'HEAD', 'hooks', 'objects', 'refs')).toBe(true)
+    expect(bare('head', 'OBJECTS', 'refs')).toBe(true)
+    for (const names of [['HEAD', 'refs'], ['objects', 'refs', 'x'], ['HEAD', 'objects'], []]) expect(bare(...names), names.join()).toBe(false)
+  })
+
+  it('refuses the folder of Google Drive, not a file of that name', () => {
+    for (const n of ['My Drive', 'Mój dysk']) {
+      expect(inside(n, { dir: true })).toMatch(/synchronizowany/)
+      expect(inside(n)).toBeNull()
+    }
   })
 
   it('refuses files of a cloud by their kind and by their marks', () => {
@@ -106,6 +156,33 @@ describe.skipIf(!able)('things inside a folder', () => {
     for (const tag of [0x80000017, 0x8000001b, 0x80000023]) expect(inside('x', { tag }), tag.toString(16)).toBeNull()
     for (const tag of [0x80000013, 0xc0000014, 0x9000001c, 0x12345]) expect(inside('x', { tag }), tag.toString(16)).toMatch(/nie zna/)
     expect(inside('x', { tag: 0x80000017, dir: true })).toMatch(/nie zna/)
+  })
+})
+
+describe.skipIf(!able)('places other programs write down', () => {
+  const place = (raw: string): unknown => tool.ask({ of: 'place', raw })[0]!.place
+
+  it('reads a folder as Windows would', () => {
+    expect(place('"C:/Program Files/Edytor/"')).toBe('C:\\Program Files\\Edytor')
+    expect(place('\\??\\D:\\\\Gry\\\\Zamek')).toBe('D:\\Gry\\Zamek')
+    expect(place('%ProgramFiles%\\Edytor')).toBe('C:\\Program Files\\Edytor')
+    expect(place('%programfiles(x86)%\\Edytor')).toBe('C:\\Program Files (x86)\\Edytor')
+    expect(place('%ProgramW6432%\\Edytor')).toBe('C:\\Program Files\\Edytor')
+    expect(place('%ProgramData%\\Edytor\\')).toBe('C:\\ProgramData\\Edytor')
+    expect(place('%SystemDrive%\\Edytor')).toBe('C:\\Edytor')
+    expect(place('%windir%\\x')).toBe('C:\\Windows\\x')
+    expect(place('%LocalAppData%\\Programs\\x')).toBe(`${home}\\AppData\\Local\\Programs\\x`)
+    for (const raw of ['', '%Nieznana%\\x', 'C:', 'x\\y', '\\\\serwer\\x', 'C:\\a\\..\\b', 'C:\\a:b', '%ProgramFiles']) expect(place(raw), raw).toBeNull()
+  })
+
+  it('finds the libraries and games in the files of Steam', () => {
+    const values = (text: string, key: string): unknown => tool.ask({ of: 'vdf', text, key })[0]!.values
+    const libraries = '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"C:\\\\Program Files (x86)\\\\Steam"\n\t\t"label"\t""\n\t}\n\t"1"\n\t{\n\t\t"path"\t"D:\\\\Gry \\"duże\\""\n\t}\n}'
+    expect(values(libraries, 'path')).toEqual(['C:\\Program Files (x86)\\Steam', 'D:\\Gry "duże"'])
+    expect(values('"AppState" { "appid" "1" "name" "path" "installdir" "Zamek" }', 'installdir')).toEqual(['Zamek'])
+    // Neither a value that reads like the key nor a text that was cut off.
+    expect(values('"AppState" { "name" "path" "installdir" "Zamek" }', 'path')).toEqual([])
+    for (const text of ['"path"', '"path" "C:\\\\x', '{', '', '"path" { "x" "y" }']) expect(values(text, 'path'), text).toEqual([])
   })
 })
 
@@ -204,5 +281,36 @@ describe.skipIf(!able)('description of a removal', () => {
     const cases = sizes.map((bytes, i) => ({ files: counts[i % counts.length]!, bytes }))
     const said = tool.ask(...cases.map((c) => ({ of: 'summary', ...c }))).map((a) => a.text)
     expect(said).toEqual(cases.map((c) => `Usuń trwale: ${counted(c.files, 'plik', 'pliki', 'plików')}, ${formatSize(c.bytes)}`))
+  })
+})
+
+describe.skipIf(!able)('description of a consent to take what belongs to an administrator', () => {
+  const said = (paths: string[], files = 12, bytes = 1.2 * 2 ** 30): { text: string; valid: boolean } => tool.ask({ of: 'allow', files, bytes: Math.round(bytes), paths })[0]! as unknown as { text: string; valid: boolean }
+  const start = 'Przeniesienie do kwarantanny rzeczy należących do administratora: 12\u00a0plików, 1,2\u00a0GB: '
+
+  it('says how much and what, in a text the window of Windows shows whole', () => {
+    expect(said(['C:\\ProgramData\\Dostawca'])).toEqual({ text: `${start}C:\\ProgramData\\Dostawca`, valid: true })
+    expect(said(['C:\\ProgramData\\Dostawca', 'D:\\x', 'D:\\y'])).toEqual({ text: `${start}C:\\ProgramData\\Dostawca i jeszcze 2`, valid: true })
+    // Nothing that could turn the text around or end it.
+    expect(said(['C:\\ProgramData\\a\u202Egpj\ud83d\ude00\u0007\u2028.txt'])).toEqual({ text: `${start}C:\\ProgramData\\a?gpj????.txt`, valid: true })
+    for (const n of [100, 150, 240]) {
+      const long = said([`C:\\ProgramData\\${'x'.repeat(n)}\\koniec nazwy`, 'D:\\y'], 1_234_567, 2 ** 45)
+      expect(long.valid, String(n)).toBe(true)
+      expect(long.text).toMatch(/: C:\\ProgramData\\x*(…x*)?\\koniec nazwy i jeszcze 1$/)
+      expect(long.text.length).toBeLessThanOrEqual(200)
+    }
+  })
+})
+
+describe.skipIf(!able)('exit codes of the programs with rights', () => {
+  it('have a sentence each and a code the window knows', () => {
+    const all = tool.ask({ of: 'exit' })[0]!.codes as { name: string; exit: number; code: string; text: string }[]
+    expect(new Set(all.map((c) => c.exit)).size).toBe(all.length)
+    expect(all.filter((c) => c.name !== 'Unexpected' && /\(kod \d+\)/.test(c.text)).map((c) => c.name)).toEqual([])
+    const of = (exit: number): unknown[] => all.filter((c) => c.exit === exit).map(({ code, text }) => [code, text.split('.')[0]])
+    expect(of(19)).toEqual([['odmowa', 'W kwarantannie coś leży albo nie da się tego sprawdzić na którymś dysku']])
+    expect(of(50)).toEqual([['zmienione', 'Zawartość kwarantanny zmieniła się od przygotowania operacji']])
+    expect(of(51)).toEqual([['czesciowo', 'Części rzeczy nie udało się usunąć i nadal leżą w kwarantannie']])
+    expect(of(52)).toEqual([['zajete', 'Trwa inna operacja na kwarantannie']])
   })
 })

@@ -55,6 +55,10 @@ export function sortPrograms(rows: readonly ProgramRow[], sort: { key: ProgramSo
   })
 }
 
+/** Why „Odinstaluj” cannot be pressed, null = it can. */
+export const uninstallBlock = (row: ProgramRow, running: ProgramRow | null): string | null =>
+  running ? `Trwa odinstalowanie programu „${running.name}”. Programy odinstalowuje się po jednym.` : row.canUninstall ? null : 'Ten program nie ma deinstalatora na liście Windowsa.'
+
 /** Why the size of a program is not known, null when it is. */
 export function sizeWhy(r: ProgramRow): string | null {
   if (r.bytes !== null) return null

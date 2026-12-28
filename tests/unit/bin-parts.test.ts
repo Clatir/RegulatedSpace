@@ -10,7 +10,7 @@ import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { MONTH_MS } from '@shared/usage'
 import { createBin } from '../../src/main/quarantine'
 import { createPrograms, foldersOf } from '../../src/main/programs'
-import { createHistory } from '../../src/main/programs/history'
+import { createHistory, createRemoved } from '../../src/main/programs/history'
 import { ScanEngine } from '../../src/main/scan/engine'
 import { buildScan } from '../helpers/rsscan'
 
@@ -23,7 +23,7 @@ const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true,
 const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function bin(o: { cannot?: string; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
+function bin(o: { cannot?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -65,8 +65,23 @@ function bin(o: { cannot?: string; back?: (path: string) => string; allow?: () =
       const mine = lying.filter((q) => (args.ids as string[]).includes(q.id))
       return ok({ ticketId: 't1', files: mine.reduce((a, q) => a + q.files, 0), bytes: mine.reduce((a, q) => a + q.bytes, 0), paths: mine.map((q) => q.path), summary: 'Usuń trwale' })
     }
+    if (cmd === 'q.allowBack') {
+      asked = lying.filter((q) => (args.ids as string[]).includes(q.id))
+      const bad = asked.find((i) => i.path === o.cannot)
+      if (bad) return no('zmienione', `${bad.path}: Ktoś zmienił tę rzecz w kwarantannie.`)
+      // The real consent names every folder, so it may take fewer than were asked for.
+      asked = asked.slice(0, o.covers ?? asked.length)
+      return ok({ ticketId: 'powrót', ids: (asked as unknown as QuarantineItem[]).map((q) => q.id), summary: 'Przywróć', files: 1, bytes: 1 })
+    }
     if (cmd === 'q.restore') {
-      const ids = args.ids as string[]
+      const all = args.ticketId ? asked.map((a) => lying.find((q) => q.path === a.path)!.id) : (args.ids as string[])
+      const closed = args.ticketId ? [] : lying.filter((q) => all.includes(q.id) && o.closed?.includes(q.path))
+      const ids = all.filter((id) => !closed.some((q) => q.id === id))
+      if (closed.length) {
+        const back = lying.filter((q) => ids.includes(q.id))
+        lying = lying.filter((q) => !ids.includes(q.id))
+        return ok({ results: [...back.map((q) => ({ id: q.id, path: q.path })), ...closed.map((q) => ({ id: q.id, code: 'uprawnienia', error: 'Do tego miejsca może pisać tylko administrator.' }))] })
+      }
       const back = lying.filter((q) => ids.includes(q.id))
       lying = lying.filter((q) => !ids.includes(q.id))
       return ok({ results: back.map((q) => ({ id: q.id, path: o.back?.(q.path) ?? q.path })) })
@@ -75,8 +90,8 @@ function bin(o: { cannot?: string; back?: (path: string) => string; allow?: () =
   }
   const consent = async (ticketId: string, summary: string): Promise<HelperReply> => {
     calls.push(['consent', { ticketId, summary }])
-    const r = (ticketId === 'pozwolenie' ? o.allow?.() : o.consent?.()) ?? ok()
-    if (r.ok && ticketId !== 'pozwolenie') {
+    const r = (ticketId === 'pozwolenie' ? o.allow?.() : ticketId === 'powrót' ? o.allowBack?.() : o.consent?.()) ?? ok()
+    if (r.ok && ticketId === 't1') {
       for (const q of lying) note('usuniecie', q.path)
       lying = []
     }
@@ -183,6 +198,33 @@ describe('the quarantine', () => {
     const refused = bin({ put: () => admin, allow: () => no('zgoda', 'Nie.') })
     expect(await refused.b.put(S, [refused.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\d', code: 'zgoda', error: 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.' }] })
     expect(refused.lying()).toEqual([])
+  })
+  it('gives back to a place of the administrator only with the consent of Windows, once for all of them', async () => {
+    const closed = ['C:\\a\\b', 'C:\\d']
+    const t = bin({ closed })
+    await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\a\\c'), t.node('C:\\d')])
+    expect(await t.b.restore(['q1', 'q2', 'q3'])).toMatchObject({ ok: true, value: [{ id: 'q2', path: 'C:\\a\\c' }, { id: 'q1', path: 'C:\\a\\b' }, { id: 'q3', path: 'C:\\d' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    expect(t.lying()).toEqual([])
+    const two = bin({ closed, covers: 1 })
+    await two.b.put(S, [two.node('C:\\a\\b'), two.node('C:\\d')])
+    expect(await two.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\a\\b' }, { id: 'q2', path: 'C:\\d' }] })
+    expect(two.names().filter((c) => c === 'consent')).toHaveLength(2)
+    const one = bin({ closed, cannot: 'C:\\d' })
+    await one.b.put(S, [one.node('C:\\a\\b'), one.node('C:\\d')])
+    expect(await one.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\a\\b' }, { id: 'q2', code: 'zmienione', error: 'Ktoś zmienił tę rzecz w kwarantannie.' }] })
+    const refused = bin({ closed, allowBack: () => no('zgoda', 'Nie.') })
+    await refused.b.put(S, [refused.node('C:\\d')])
+    const r = await refused.b.restore(['q1'])
+    expect(r.ok && r.value[0]).toMatchObject({ code: 'zgoda', error: expect.stringContaining('Zostaje w kwarantannie.') })
+    expect(refused.lying()).toHaveLength(1)
+  })
+  it('after a refused removal asks no second time: what lay in a place of the administrator waits in the quarantine', async () => {
+    const t = bin({ closed: ['C:\\a\\b'], consent: () => no('zgoda', 'Nie było zgody.') })
+    const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
+    expect(!r.ok && r.error).toBe('Nie było zgody. Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”, za zgodą Windowsa, bo leżały w miejscu administratora.')
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    expect(t.lying().map((q) => q.path)).toEqual(['C:\\a\\b'])
   })
   it('erases with the numbers of the window, and says what stayed', async () => {
     const t = bin({ put: (p) => (p === 'C:\\d' ? { code: 'uzywane', error: 'Otwarty.' } : null) })
@@ -299,6 +341,7 @@ describe('programs', () => {
     const { engine } = bin()
     let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
     let removed = false
+    const went: string[] = []
     const api = createPrograms({
       link: {
         agent: async (cmd, args = {}) => {
@@ -316,10 +359,12 @@ describe('programs', () => {
       history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
       settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
       dataFolders: o.dataFolders ?? [],
+      profile: 'C:\\Users\\Test',
+      removed: async (path) => void went.push(path),
       now: () => NOW,
       log: () => undefined
     })
-    return { api, settings: () => settings, gone: () => removed }
+    return { api, settings: () => settings, gone: () => removed, went }
   }
   it('joins the size of the scan, the traces and the user’s „Zostaw”', async () => {
     const t = programs()
@@ -344,6 +389,25 @@ describe('programs', () => {
   })
   it('gives no size without a scan of that disk', async () => {
     expect(await programs({ entries: [entry({ folder: 'E:\\x' }), entry({ id: 'b', folder: null })] }).api.list()).toMatchObject({ ok: true, value: { rows: [{ bytes: null, scan: null }, { bytes: null, scan: null }] } })
+  })
+  it('marks the folder that went with its program, and only that', async () => {
+    const away = join(dir, 'nie ma takiego')
+    const t = programs({ entries: [entry({ folder: away })] })
+    await t.api.uninstall('hklm64:A')
+    expect(t.went).toEqual([away])
+    // Still there, or never a folder of its own: nothing to mark.
+    for (const folder of [dir, null, 'C:\\Users\\Test\\Downloads']) {
+      const other = programs({ entries: [entry({ folder })] })
+      await other.api.uninstall('hklm64:A')
+      expect(other.went).toEqual([])
+    }
+  })
+  it('remembers the folders that went, for the next start too', async () => {
+    const file = join(dir, 'removed.json')
+    await createRemoved({ file, log: () => undefined }).add('C:\\Gra', 5)
+    const again = createRemoved({ file, log: () => undefined })
+    await again.add('D:\\Edytor', 9)
+    expect(again.list()).toEqual([{ path: 'D:\\Edytor', movedAt: 9, gone: true }, { path: 'C:\\Gra', movedAt: 5, gone: true }])
   })
   it('looks for what was left only after the program is really gone', async () => {
     const stays = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: true }) : null) })

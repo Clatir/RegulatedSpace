@@ -3,7 +3,7 @@
  * of the machine has to add up to 0,1 % (D10), the test disk byte by byte with the second scanner. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { F } from '../../src/shared/scanFormat'
 import { findPath } from '../../src/scan/tree'
@@ -118,6 +118,10 @@ async function walk(path: string, name: string): Promise<{ view: ScanView; ms: n
   const from = Date.now()
   const started = await agent.ask('walk.start', { path, out, scanId: name })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+  // The result waits for the window's word: until then its file is empty.
+  await agent.until((l) => l.scanId === started.scanId && (l.phase === 'waiting' || l.type === 'scan.failed'), 5 * 60_000)
+  expect(statSync(out).size).toBe(0)
+  expect(await agent.ask('walk.write', { scanId: name })).toMatchObject({ ok: true })
   const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), 5 * 60_000)
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done', file: out })
   return { view: new ScanView(name, readFileSync(out)), ms: Date.now() - from }
@@ -174,6 +178,24 @@ test('a network disk is scanned with the rights of the account', async () => {
     expect(existsSync(`N:\\${FILES[0]![0]}`)).toBe(true)
   } finally {
     ps('net use N: /delete /y | Out-Null; Remove-SmbShare rs-test -Force')
+  }
+})
+
+test('two disks are scanned side by side, and the disk of Windows still adds up', async () => {
+  const from = Date.now()
+  const first = await agent.service('scan.start', { letter: 'C' })
+  const second = await agent.service('scan.start', { letter: 'D' })
+  expect([first, second], JSON.stringify([first, second])).toMatchObject([{ ok: true }, { ok: true }])
+  expect(await agent.service('scan.start', { letter: 'D' })).toMatchObject({ ok: false, code: 'zajete' })
+  for (const [letter, started] of [['C', first], ['D', second]] as const) {
+    const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), 9 * 60_000)
+    expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
+    const v = new ScanView(String(started.scanId), readFileSync(String(end.file)))
+    report(`${letter}: obok drugiego`, v, Date.now() - from)
+    const b = v.summary().balance
+    expect(v.s.header.volume.letter).toBe(letter)
+    expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+    expect(await agent.service('scan.release', { scanId: started.scanId })).toMatchObject({ ok: true })
   }
 })
 

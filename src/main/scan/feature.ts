@@ -10,7 +10,7 @@ import { startEngine } from './thread'
 
 export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => AwayPlace[], programFolders: ScanDeps['programFolders']): ScanFeature & { engine: RemoteEngine } {
   const dir = join(d.userData, 'scans')
-  const listeners = new Set<(p: ScanProgress | null) => void>()
+  const listeners = new Set<(p: ScanProgress[]) => void>()
   const thread = startEngine({ file: join(__dirname, 'scanWorker.js'), dir, keep: () => d.settings.get().keep, bin, log: (msg, e) => d.log('error', msg, e) })
   // The settings page takes places off the list too.
   const offSettings = d.settings.onChange((s) => void thread.engine.keep(s.keep).catch(() => undefined))

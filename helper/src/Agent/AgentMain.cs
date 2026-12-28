@@ -103,8 +103,9 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r)
                     {
                         int code = Programs.Setup(false, Window(m)), kept = ExitCode.KeptChanges(code);
-                        r.Set("activeChanges", Math.Max(kept, 0));
-                        Finish(r, kept < 0 ? code : ExitCode.Ok);
+                        bool unknown = code == ExitCode.KeptUnknown;
+                        r.Set("activeChanges", unknown ? null : (object)Math.Max(kept, 0)).Set("left", new List<object>(Directory.GetDirectories(Places.ProgramData, Names.Folder + ".obcy-*")));
+                        Finish(r, kept < 0 && !unknown ? code : ExitCode.Ok);
                     });
                     break;
                 case "admin.run":
@@ -148,10 +149,10 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { OpenPrograms.List(r, m.ContainsKey("names") ? m["names"] as List<object> : null); });
                     break;
                 case "app.close":
-                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0)); });
+                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
                     break;
                 case "app.kill":
-                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0)); });
+                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
                     break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);
@@ -167,6 +168,9 @@ namespace RegulatedSpace
                     break;
                 case "walk.start":
                     Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out"), Json.Str(m, "scanId")); });
+                    break;
+                case "walk.write":
+                    Try(id, delegate() { WalkCommand.Write(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });
                     break;
                 case "walk.cancel":
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });

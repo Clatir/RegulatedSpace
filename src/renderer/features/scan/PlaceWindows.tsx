@@ -5,6 +5,7 @@ import { ContextMenu } from '../../components/ContextMenu'
 import { isEditable, modalOpen } from '../../lib/escape'
 import { FreeDialog } from '../move/FreeDialog'
 import { MoveDialog } from '../move/MoveDialog'
+import { FinishedDialog, UninstallAsked } from '../programs/Dialogs'
 import { itemMenu } from './itemMenu'
 import { NamesDialog } from './NamesDialog'
 import { RemoveDialog } from './RemoveDialog'
@@ -35,6 +36,8 @@ export function PlaceWindows({ scan, view }: { scan: ScanSummary | null; view: V
       <RemoveDialog />
       <MoveDialog />
       <FreeDialog />
+      <UninstallAsked />
+      <FinishedDialog />
     </>
   )
 }

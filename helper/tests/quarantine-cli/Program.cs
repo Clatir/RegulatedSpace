@@ -28,6 +28,7 @@ namespace RegulatedSpace.QuarantineCli
             {
                 case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
                 case "system": a.Set("why", QuarantineRules.SystemReason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")))); break;
+                case "guard": a.Set("why", Protected.Reason(Json.Str(q, "path"), "S-1-5-21-1")); break;
                 case "inside": a.Set("why", QuarantineRules.InsideReason(Json.Str(q, "name"), Json.Bool(q, "dir", false), (uint)Json.Long(q, "attributes", 0), (uint)Json.Long(q, "tag", 0))); break;
                 case "next": a.Set("name", QuarantineRules.NextName(Json.Str(q, "name"), Json.Bool(q, "dir", false), (int)Json.Long(q, "attempt", 0))); break;
                 case "state": a.Set("state", QuarantineMeta.StateOf(Json.Bool(q, "item", false), Json.Bool(q, "meta", false), Json.Bool(q, "restoring", false), Json.Bool(q, "purging", false)).ToString()); break;
@@ -43,6 +44,18 @@ namespace RegulatedSpace.QuarantineCli
                     Array.Resize(ref b, b.Length - (int)Json.Long(q, "cut", 0));
                     a.Set("count", QuarantineMeta.ReadContent(b).Count).Set("same", QuarantineMeta.ReadContent(b).SetEquals(numbers));
                     break;
+                case "exit": Exit(a); break;
+                case "bare": a.Set("bare", QuarantineRules.Bare(Texts(q, "names"))); break;
+                case "place": a.Set("place", QuarantineTexts.Place(Json.Str(q, "raw"), Facts(null))); break;
+                case "vdf":
+                    List<object> values = new List<object>();
+                    foreach (string v in QuarantineTexts.Values(Json.Str(q, "text"), Json.Str(q, "key"))) values.Add(v);
+                    a.Set("values", values);
+                    break;
+                case "allow":
+                    string allow = QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"));
+                    a.Set("text", allow).Set("valid", QuarantineWords.Valid(allow));
+                    break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
@@ -50,6 +63,20 @@ namespace RegulatedSpace.QuarantineCli
 
         /// <summary>FILETIME in seconds since 1970, as the scan keeps it.</summary>
         static long Seconds(long time) { return (time - 116444736000000000L) / 10000000; }
+
+        /// <summary>What the agent says for each exit code a program with rights can end with.</summary>
+        static void Exit(JObj a)
+        {
+            List<object> all = new List<object>();
+            foreach (Type t in new[] { typeof(ExitCode), typeof(QuarantineExit) })
+                foreach (System.Reflection.FieldInfo f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+                {
+                    if (f.FieldType != typeof(int)) continue;
+                    int code = (int)f.GetRawConstantValue();
+                    all.Add(new JObj().Set("name", f.Name).Set("exit", code).Set("code", ExitCode.ProtocolCode(code)).Set("text", ExitCode.Text(code)));
+                }
+            a.Set("codes", all);
+        }
 
         static List<string> Texts(Dictionary<string, object> q, string key)
         {
@@ -59,7 +86,7 @@ namespace RegulatedSpace.QuarantineCli
             return all;
         }
 
-        static void Places(Dictionary<string, object> q, string key, List<QuarantinePlace> into)
+        static void Named(Dictionary<string, object> q, string key, List<QuarantinePlace> into)
         {
             foreach (string s in Texts(q, key)) into.Add(new QuarantinePlace(s.Split('|')[0], s.Split('|')[1]));
         }
@@ -78,9 +105,9 @@ namespace RegulatedSpace.QuarantineCli
             f.Own.Add("C:\\Program Files\\RegulatedSpace");
             f.Own.Add("C:\\ProgramData\\RegulatedSpace");
             f.Synced.AddRange(Texts(q, "synced"));
-            Places(q, "programs", f.Programs);
-            Places(q, "services", f.Services);
-            Places(q, "running", f.Running);
+            Named(q, "programs", f.Programs);
+            Named(q, "services", f.Services);
+            Named(q, "running", f.Running);
             return f;
         }
 

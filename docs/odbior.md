@@ -107,3 +107,33 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Na dysku z BitLockerem przenieś do kwarantanny kopię dużego folderu i wyłącz komputer przyciskiem w trakcie.
 - **Oczekiwany efekt:** Po starcie każdy plik jest w folderze albo na liście kwarantanny. Program mówi, co zostało przerwane.
 - **Co oznacza błąd:** Pliku nie ma w żadnym z dwóch miejsc: niczego nie usuwaj i zgłoś, to błąd blokujący.
+
+### O34 Poprzedni Windows (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Gdy na C: jest folder `Windows.old`, zeskanuj dysk i wyczyść „Poprzedni Windows”. Nie zamykaj programu i patrz na okno.
+- **Oczekiwany efekt:** Jedno okno zgody Windowsa, potem widać, że sprzątanie trwa i jak długo. Na końcu jest zmierzone wolne miejsce, a w skanie „usunięte”.
+- **Co oznacza błąd:** Po 30 minutach zdanie „Windows nadal sprząta w tle”: zajrzyj na dysk za godzinę. Folder nadal pełny: Windows go nie oddał, program sam go nie ruszy.
+
+### O35 Zamknięcie przeglądarki i ciasteczka (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Przy otwartym Chrome albo Edge kliknij „Zamknij” przy jego kategorii. Potem wyczyść ciasteczka i od razu „Cofnij”.
+- **Oczekiwany efekt:** Przeglądarka zamyka się jak po kliknięciu „×”. Po czyszczeniu strony wylogowują, a po „Cofnij” konta znów są zalogowane.
+- **Co oznacza błąd:** Po „Cofnij” nadal wylogowane: napisz, która przeglądarka. Kwarantanna nadal ma te pliki.
+
+### O36 Otwarty Steam i programy Adobe (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Otwórz Steam i program Adobe, wejdź w „Czyszczenie” i sprawdź ich kategorie.
+- **Oczekiwany efekt:** Przy obu jest napisane, że program jest otwarty, i kategoria jest pomijana.
+- **Co oznacza błąd:** Kategorię da się zaznaczyć mimo otwartego programu: nie czyść jej i napisz, jak nazywa się proces w Menedżerze zadań.
+
+### O33 Opóźniony wpis wspólny na dwóch kontach (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Na komputerze z dwoma kontami opóźnij o 2 min program, który startuje dla wszystkich, i zaloguj się kolejno na oba konta.
+- **Oczekiwany efekt:** Na każdym koncie program rusza 2 min po zalogowaniu, bez praw administratora.
+- **Co oznacza błąd:** Na drugim koncie nie rusza: zadanie działa tylko dla jednego konta.
+
+### O30 Skan kilku dysków naraz (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.
+- **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
+- **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.

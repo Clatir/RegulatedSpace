@@ -7,6 +7,7 @@ import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { usePagedRows } from '../../lib/pagedRows'
 import { go } from '../../store/nav'
 import { MoveStrip } from '../move/MoveStrip'
+import { Uninstalling } from '../programs/Dialogs'
 import { DetailsBar } from '../scan/DetailsBar'
 import { diskList, diskName } from '../scan/disks'
 import { LoadError } from '../scan/LoadError'
@@ -177,6 +178,7 @@ export function OldPage() {
           {scan && <span className="num ml-auto">Skan z {formatDateTime(scan.finishedAt)}</span>}
         </div>
         <MoveStrip />
+        <Uninstalling />
         {!volumes || !scans ? null : lost ? (
           <LoadError retry={() => void reloadScans()}>Nie udało się odczytać historii skanów. {lost}</LoadError>
         ) : !scan ? (

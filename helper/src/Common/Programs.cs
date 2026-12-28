@@ -47,16 +47,82 @@ namespace RegulatedSpace
             return Elevated(Places.AdminExe, "run --ticket " + id + " --summary \"" + summary + "\"", window);
         }
 
-        public static int CleanComponents() { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet"); }
+        /// <summary>What the two below give back when the tool is still at work after `most` seconds; it is left to finish.</summary>
+        public const int StillWorking = -1;
 
-        /// <summary>Disk Cleanup with a selection saved under this number.</summary>
-        public static int DiskCleanup(int selection) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+        public static int CleanComponents(int most) { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet", most, null); }
+
+        /// <summary>Disk Cleanup with a selection saved under this number; `done` says that what it was started for is gone.</summary>
+        public static int DiskCleanup(int selection, int most, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done); }
+
+        const int QuietSeconds = 30, SecondsToClose = 10;
+
+        /// <summary>Windows runs one Disk Cleanup at a time: another one ends at once with 0 and does nothing.</summary>
+        public static bool DiskCleanupOpen()
+        {
+            int session;
+            using (System.Diagnostics.Process me = System.Diagnostics.Process.GetCurrentProcess()) session = me.SessionId;
+            for (int i = 0; ; i++)
+            {
+                bool any = false;
+                foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcessesByName("cleanmgr"))
+                    using (p)
+                    {
+                        if (p.SessionId != session) continue;
+                        any = true;
+                        // One that has done its work and only waits for a message closes now.
+                        Wake(p.Id);
+                    }
+                if (!any || i == SecondsToClose) return any;
+                Thread.Sleep(1000);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct IO_COUNTERS
+        {
+            public ulong Reads, Writes, Others, ReadBytes, WriteBytes, OtherBytes;
+        }
+
+        delegate bool WindowVisitor(IntPtr window, IntPtr data);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetProcessIoCounters(IntPtr process, out IO_COUNTERS counters);
+        [DllImport("user32.dll")]
+        static extern bool EnumWindows(WindowVisitor visit, IntPtr data);
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("user32.dll", SetLastError = true)]
+        static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+
+        /// <summary>
+        /// Disk Cleanup deletes in seconds and then stays open for as long as no message comes to its window: until the mouse
+        /// moves over it, or for ever. WM_NULL asks for nothing and wakes it.
+        /// </summary>
+        static void Wake(int process)
+        {
+            EnumWindows(delegate(IntPtr w, IntPtr data)
+            {
+                uint owner;
+                GetWindowThreadProcessId(w, out owner);
+                if (owner == (uint)process) PostMessage(w, 0, IntPtr.Zero, IntPtr.Zero);
+                return true;
+            }, IntPtr.Zero);
+        }
+
+        /// <summary>Grows with every file read, written or deleted.</summary>
+        static ulong Steps(System.Diagnostics.Process p)
+        {
+            IO_COUNTERS c;
+            return GetProcessIoCounters(p.Handle, out c) ? c.Reads + c.Writes + c.Others : 0;
+        }
 
         /// <summary>
         /// A tool of Windows from its own folder, waited for. It gets an environment of its own: the one inherited here has the
         /// variables of the user's account, and DISM would unpack a program of its own into that account's TEMP and run it.
+        /// Never ended from here: it may be in the middle of deleting.
         /// </summary>
-        static int Tool(string name, string arguments)
+        static int Tool(string name, string arguments, int most, Func<bool> done)
         {
             System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(Places.System32 + "\\" + name, arguments);
             info.UseShellExecute = false;
@@ -76,7 +142,28 @@ namespace RegulatedSpace
             env["ComSpec"] = Places.System32 + "\\cmd.exe";
             using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(info))
             {
-                p.WaitForExit();
+                System.Diagnostics.Stopwatch time = System.Diagnostics.Stopwatch.StartNew();
+                ulong steps = 0;
+                int quiet = 0;
+                while (!p.WaitForExit(1000))
+                {
+                    if (done != null)
+                    {
+                        Wake(p.Id);
+                        ulong now = Steps(p);
+                        quiet = now == steps && done() ? quiet + 1 : 0;
+                        steps = now;
+                        if (quiet >= QuietSeconds)
+                        {
+                            Log.Warn(name + ": praca skończona po " + time.ElapsedMilliseconds / 1000 + " s, okno zostało otwarte");
+                            return 0;
+                        }
+                    }
+                    if (time.ElapsedMilliseconds < most * 1000L) continue;
+                    Log.Warn(name + ": nadal pracuje po " + most + " s, czekanie skończone");
+                    return StillWorking;
+                }
+                Log.Info(name + ": kod " + p.ExitCode + " po " + time.ElapsedMilliseconds / 1000 + " s");
                 return p.ExitCode;
             }
         }

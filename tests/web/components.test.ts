@@ -38,6 +38,13 @@ const focused = () => document.activeElement?.textContent
 const click = (el: Element | null) => act(() => void (el as HTMLElement).click())
 
 describe('okno dialogowe', () => {
+  it('starts on what the window names, never on a field that is off', () => {
+    render(h(Dialog, { title: 'Dyski', onClose: () => undefined, children: [h('input', { key: 'a', disabled: true }), h('input', { key: 'b' })], actions: h('button', { 'data-autofocus': '' }, 'Skanuj') }))
+    expect(focused()).toBe('Skanuj')
+    render(h(Dialog, { key: 'inne', title: 'Dyski', onClose: () => undefined, children: [h('input', { key: 'a', disabled: true }), h('input', { key: 'b', id: 'drugie' })] }))
+    expect(document.activeElement?.id).toBe('drugie')
+  })
+
   function Page() {
     const [open, setOpen] = useState(false)
     return h(

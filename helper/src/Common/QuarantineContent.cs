@@ -39,6 +39,8 @@ namespace RegulatedSpace
         public string Below;
         /// <summary>When something last came into the counted folder or left it.</summary>
         public long Written;
+        /// <summary>The latest date of coming to be or of change among everything counted, the thing itself included (FILETIME).</summary>
+        public long Newest;
 
         const int StampTop = 16, StampBelow = 32;
         string top;
@@ -55,10 +57,11 @@ namespace RegulatedSpace
         /// `folder`: opened, when it is a folder that is listed. A new thing in a folder changes its dates at once, but Windows
         /// writes them to the file table some time later, even after our own first look, so they are taken from Windows itself.
         /// </summary>
-        static byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle folder)
+        byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle folder)
         {
             long written = f.Written, changed = f.Changed;
             if (folder != null) Dates(folder, out written, out changed);
+            Newest = Math.Max(Newest, Math.Max(f.Created, written));
             long[] numbers = { reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length };
             byte[] b = new byte[numbers.Length * 8 + path.Length * 2];
             for (int i = 0; i < numbers.Length; i++) BitConverter.GetBytes(numbers[i]).CopyTo(b, i * 8);
@@ -82,7 +85,7 @@ namespace RegulatedSpace
 
         static Refusal Changing()
         {
-            return new Refusal(QuarantineExit.Changed, "Zawartość zmienia się w tej chwili, więc nie da się jej policzyć. Zamknij program, który tam pisze, i spróbuj jeszcze raz.");
+            return new Refusal(Codes.Changed, "Zawartość zmienia się w tej chwili, więc nie da się jej policzyć. Zamknij program, który tam pisze, i spróbuj jeszcze raz.");
         }
 
         // ------------------------------------------------------------ the folder's own list
@@ -176,7 +179,7 @@ namespace RegulatedSpace
             bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
             long changed;
             if (walk) Dates(top, out c.Written, out changed);
-            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) c.top = Hex(h.ComputeHash(Trace(facts, reference, "", walk ? top : null)));
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) c.top = Hex(h.ComputeHash(c.Trace(facts, reference, "", walk ? top : null)));
             using (c.below)
             {
                 if (walk) c.Walk(asked, top, facts);
@@ -237,7 +240,10 @@ namespace RegulatedSpace
         /// <summary>Counts everything right in the folder and leaves the folders to enter in its list.</summary>
         void Look(Asked asked, Folder f)
         {
-            foreach (FolderItem item in List(f.Handle))
+            List<FolderItem> items = List(f.Handle);
+            if (asked.Check != null && QuarantineRules.Bare(items.ConvertAll<string>(delegate(FolderItem i) { return i.Name; })))
+                throw new Refusal(Codes.Refused, QuarantineRules.RepositoryWhy + (f.Path == "" ? "" : " (" + asked.Inside(f.Path) + ")"));
+            foreach (FolderItem item in items)
             {
                 string below = f.Path + "\\" + item.Name;
                 RecordFacts facts = Facts(asked, item.Reference, below);

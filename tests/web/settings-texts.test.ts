@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HelperStatus, UpdateStatus } from '@shared/api'
-import { helperView, updateView } from '../../src/renderer/features/settings/texts'
+import { helperView, removedWords, updateView } from '../../src/renderer/features/settings/texts'
 
 const plain = (s: string): string => s.replace(/\u00a0/g, ' ')
 const at = new Date(2026, 11, 28, 14, 5).getTime()
@@ -63,5 +63,16 @@ describe('opis stanu pomocnika', () => {
   it('gdy agent nie działa, pokazuje powód od programu', () => {
     expect(helperView({ agent: 'unavailable', helper: null, note: 'Zdanie z powodem.' })).toMatchObject({ text: 'Zdanie z powodem.', tone: 'warn', actions: [] })
     expect(helperView({ agent: 'missing', helper: null, note: null }).text).toBe('Brakuje pliku rs-agent.exe. Zainstaluj program jeszcze raz.')
+  })
+})
+
+describe('po usunięciu pomocnika', () => {
+  it('mówi, co zostaje: policzone zmiany, niepoliczone i odłożony folder', () => {
+    const folder = 'C:\\ProgramData\\RegulatedSpace.obcy-1a2b3c4d'
+    expect(removedWords({ activeChanges: 0, left: [] })).toBe('Pomocnik został usunięty.')
+    expect(removedWords({ activeChanges: 1, left: [] })).toMatch(/^Pomocnik został usunięty\. Zostaje w mocy 1\szmiana z „Co zamula”\.$/)
+    expect(removedWords({ activeChanges: null, left: [folder] })).toBe(
+      `Pomocnik został usunięty. Część zmian z „Co zamula” mogła zostać w mocy, ale ich zapisu nie da się odczytać. Na dysku zostaje odłożony folder: ${folder}.`
+    )
   })
 })

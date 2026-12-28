@@ -23,9 +23,13 @@ const FOLDERS = [
   'Users\\Test\\projekt',
   'Users\\Test\\projekt\\.git',
   'Users\\Test\\projekt\\src',
-  'Users\\Test\\strona\\node_modules\\pakiet'
+  'Users\\Test\\strona\\node_modules\\pakiet',
+  'Users\\Test\\pyton\\.venv\\lib',
+  'Users\\Test\\pyton\\dane',
+  'Users\\Test\\drzewo\\.hg',
+  'Users\\Test\\drzewo'
 ]
-const NAMES = ['film.mp4', 'FILM.MKV', 'zdjecie.jpg', 'obraz.png', 'utwor.mp3', 'glos.wav', 'list.docx', 'umowa.PDF', 'notatki.txt', 'paczka.zip', 'kopia.7z', 'maszyna.vdi', 'dysk.vhdx', 'dane.xyz', 'bez rozszerzenia']
+const NAMES = ['film.mp4', 'FILM.MKV', 'zdjecie.jpg', 'obraz.png', 'utwor.mp3', 'glos.wav', 'list.docx', 'umowa.PDF', 'notatki.txt', 'paczka.zip', 'kopia.7z', 'maszyna.vdi', 'dysk.vhdx', 'dane.xyz', 'bez rozszerzenia', '.git']
 
 const disk = fc.record({
   files: fc.array(
@@ -72,11 +76,8 @@ describe('kinds against the oracle', () => {
       { numRuns: 300 }
     )
   })
-  /**
-   * An error of the engine (kinds.ts:68,115): cleaning knows a repository also by `.hg`, `.svn` and by a `.git` that is a file
-   * (a worktree, a submodule), the kinds do not. The same folder is code on one screen and films on another.
-   */
-  it.fails.each([
+  /** Once an error of the engine: the same folder was code on one screen and films on another. */
+  it.each([
     ['a worktree', { files: [{ path: 'Users\\Test\\drzewo\\.git', alloc: 0 }] }],
     ['Mercurial', { files: [], dirs: [{ path: 'Users\\Test\\drzewo\\.hg' }] }]
   ])('a repository is code: %s', (_, mark) => {

@@ -220,16 +220,18 @@ Typy: `src/shared/quarantine.ts`.
 **Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `q.put` | `items: {path, record, seq, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
-| `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
-| `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
-| `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
+| `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
+| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version` (rośnie z każdą zmianą: strony dwóch wersji nie są jedną listą, okno czyta od nowa), `gaps`: czego nie da się pokazać, choć leży. `partial: true`: to, co zostało po przerwanym usuwaniu |
+| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 
-**Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, code?, error?}[]`: ten sam licznik, którym usługa
+**Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]` (`stamp`: skrót wszystkiego, co jest w środku; z nim `q.put` odmawia, gdy cokolwiek się zmieniło, choćby liczby były te same): ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
 
-**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list`, `restore`, `purge`, `erase`, `journal`, `onChange`. `purge` i
+**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
+jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
+`erase` wszystko wraca i okna zgody nie ma. Pomocnika nie da się usunąć, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić. `purge` i
 `erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Wiersz
 skanu ma `inBin`: miejsce przeniesione po tym skanie; nie wchodzi drugi raz do list ani do kwarantanny.
 

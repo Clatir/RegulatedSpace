@@ -124,6 +124,13 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
 | T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
 | T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
+| T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
+| T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
+| T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |
+| T363 | Lista kwarantanny to strony jednej wersji; gdy zmienia się w trakcie, okno czyta ją od nowa, najwyżej 5 razy. |
+| T364 | Niewidoczne znaki i zmiana kierunku pisma w nazwie są pokazane jako `[U+202E]`, żeby nazwa nie udawała innej. |
+| T365 | Drugie kliknięcie dwukliku i przytrzymany klawisz nie potwierdzają okna. |
+| T366 | Pomocnika nie da się usunąć, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić na którymś dysku. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |

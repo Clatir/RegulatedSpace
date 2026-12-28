@@ -55,9 +55,7 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
 - **0.2.0:** zrobione. Nieczytelny wpis dziennika widać na listach; następnej zmiany nie wstrzymuje, bo rzecz już wyłączona i tak nie ma przycisku.
-- **0.3.0:** lista kwarantanny dłuższa niż strona; wpis z nieczytelnym opisem widoczny; pomocnik nie znika przy pełnej kwarantannie; przytrzymany
-  klawisz i dwuklik nie potwierdzają; „x z N” i „Przerwij”; błędy przywracania w jednej liście; odmowa zgody nie jest błędem; uszkodzona historia
-  uruchomień odłożona obok; jeden sposób zaznaczania; znaki zmiany kierunku pisma w nazwie widoczne; reguły `ui.md`, `testy.md`, `aktualizacje.md`.
+- **0.3.0:** zrobione w oknie; pomocnik nie znika przy pełnej kwarantannie po stronie W8.
 - **0.4.0:** komputer nie zasypia w trakcie czyszczenia i przenoszenia; jedno repozytorium w Koszu nie zeruje całego Kosza.
 - **1.0.0:** niezależna wyrocznia dla rodzajów, „Co przybyło”, kategorii i programów; porównanie przeniesionego kodu z nowszym źródłem (tylko błędy).
 - **Bez terminu:** wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości; akcje CI wskazane przez pełny SHA (stąd nie widać ich

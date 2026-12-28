@@ -77,3 +77,27 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Otwórz „Co zamula” → „Na żywo”, zminimalizuj okno i przez minutę patrz na RegulatedSpace w Menedżerze zadań.
 - **Oczekiwany efekt:** Procesor spada do 0%, bo pomiar się zatrzymuje.
 - **Co oznacza błąd:** Stałe użycie procesora: pomiar działa w tle.
+
+### O11 Plik do kwarantanny i z powrotem (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Skopiuj niepotrzebny plik, zeskanuj dysk, usuń kopię z ekranu „Dysk” i przywróć ją z ekranu „Kwarantanna”.
+- **Oczekiwany efekt:** Plik znika z folderu, a po przywróceniu jest w tym samym miejscu, z tą samą datą i zawartością.
+- **Co oznacza błąd:** Pliku nie ma ani w folderze, ani na liście: niczego nie usuwaj i zgłoś, to błąd blokujący.
+
+### O12 Trwałe usunięcie (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Tę samą kopię przenieś do kwarantanny i wybierz „Usuń trwale”. Raz odpowiedz „Nie” w oknie Windowsa, raz „Tak”.
+- **Oczekiwany efekt:** Okno zgody pokazuje tę samą liczbę plików i GB co przycisk. „Nie” niczego nie zmienia. Po „Tak” rośnie wolne miejsce.
+- **Co oznacza błąd:** Usunięcie bez okna zgody albo z inną liczbą: przerwij i zgłoś, to błąd blokujący.
+
+### O13 Nieużywane programy (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Programy” → „Nieużywane”. Sprawdź pięć programów, których dawno nie otwierasz, i pięć używanych co tydzień.
+- **Oczekiwany efekt:** Żaden używany nie jest na liście „Nieużywane”. Przy braku śladów jest „nie wiadomo” z powodem.
+- **Co oznacza błąd:** Używany program jako „nieużywany”: napisz, jak go uruchamiasz (skrót, gra z biblioteki, inny program).
+
+### O14 Odinstalowanie i resztki (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Odinstaluj z programu coś, czego nie potrzebujesz, i obejrzyj listę folderów, które zostały.
+- **Oczekiwany efekt:** Otwiera się deinstalator tego programu. Na liście resztek nic nie jest zaznaczone, a są na niej tylko foldery tego programu.
+- **Co oznacza błąd:** Na liście jest cudzy folder: niczego nie zaznaczaj i zgłoś jego nazwę.

@@ -891,11 +891,13 @@ test('opis podmieniony po „Kontynuuj” nie wstawia pliku tam, gdzie może pis
   const target = programFiles('Program obcy')
   const [r] = await put(file(`${dir}\\film.txt`, 'film'))
   const { entry, write } = await forgery(r!.id!, target)
-  const rights = [entry, `${entry}\\meta.json`].map(sddl)
+  // icacls leaves only the word that these rights are inherited on their own.
+  const now = (): string[] => [entry, `${entry}\\meta.json`].map((f) => sddl(f).replace(/D:(P?)(?:AI)?\(/, 'D:$1('))
+  const rights = now()
   enter(entry)
   // It takes its own rights away again, before the service looks.
   expect(psAs(owner, `${write}; foreach ($f in 'item', 'content.bin', 'meta.json') { icacls '${entry}\\$f' /remove '*${owner.sid}' | Out-Null }; icacls '${entry}' /remove '*${owner.sid}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
-  expect([entry, `${entry}\\meta.json`].map(sddl)).toEqual(rights)
+  expect(now()).toEqual(rights)
   expect(readFileSync(`${entry}\\item`, 'utf8')).toBe('obca biblioteka')
   const [no] = asOwner('q.restore', { ids: [r!.id] }).results as RestoreResult[]
   expect(readdirSync(target)).toEqual([])

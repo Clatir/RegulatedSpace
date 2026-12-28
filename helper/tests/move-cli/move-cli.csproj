@@ -15,6 +15,6 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="../../src/Files/Move*.cs" Exclude="../../src/Files/MoveCommand.cs" LinkBase="Files" />
-    <Compile Include="../../src/Common/Codes.cs;../../src/Common/Json.cs;../../src/Common/Protected.cs" LinkBase="Common" />
+    <Compile Include="../../src/Common/Codes.cs;../../src/Common/Json.cs;../../src/Common/Protected.cs;../../src/Common/WindowsPlaces.cs" LinkBase="Common" />
   </ItemGroup>
 </Project>

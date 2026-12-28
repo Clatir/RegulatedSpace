@@ -39,7 +39,12 @@ export class ScanView {
     this.keepRoots = new Set(paths.map((p) => findPath(this.s, this.t, p)).filter((i) => i >= 0))
   }
 
-  private kept(i: number): boolean {
+  /** Marked itself, not only something above it. */
+  isKeepRoot(i: number): boolean {
+    return this.keepRoots.has(i)
+  }
+
+  isKept(i: number): boolean {
     if (this.keepRoots.size === 0) return false
     for (let k = i; k >= 0; k = this.s.parent[k]!) if (this.keepRoots.has(k)) return true
     return false
@@ -66,7 +71,7 @@ export class ScanView {
       kind: KINDS[this.kinds.kind[i]!]!,
       otherNames: main < 0 ? 0 : this.namesOf(main).length - 1,
       note: this.notes.get(i) ?? null,
-      keep: this.kept(i)
+      keep: this.isKept(i)
     }
   }
 

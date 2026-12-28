@@ -70,8 +70,8 @@ jobs:
               return code;
             }
           }`)
-          execFileSync(csc, ['/nologo', '/target:winexe', '/out:build/helper/rs-agent.exe', 'build/agent.cs'], { stdio: 'inherit' })
-          execFileSync(csc, ['/nologo', '/target:winexe', '/platform:x64', '/out:build/helper/rs-setup.exe', 'build/setup.cs'], { stdio: 'inherit' })
+          execFileSync(csc, ['/nologo', '/target:winexe', '/out:build\\helper\\rs-agent.exe', 'build\\agent.cs'], { stdio: 'inherit' })
+          execFileSync(csc, ['/nologo', '/target:winexe', '/platform:x64', '/out:build\\helper\\rs-setup.exe', 'build\\setup.cs'], { stdio: 'inherit' })
           KONIEC
 
       - uses: actions/setup-node@v5

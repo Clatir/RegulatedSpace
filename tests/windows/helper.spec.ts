@@ -105,7 +105,8 @@ test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla wł
   expect(c).toContain(`"${TEST.programs}\\rs-service.exe"`)
   expect(c).toMatch(/START_TYPE\s*: 3/)
   expect(c).toMatch(/SERVICE_START_NAME\s*: LocalSystem/)
-  const rights = run('sc.exe', ['sdshow', TEST.service]).out.trim()
+  // Without the part about auditing (S:), which names everyone.
+  const rights = run('sc.exe', ['sdshow', TEST.service]).out.trim().split('S:(')[0]!
   expect(rights).toContain(`(A;;CCLCRPRC;;;${owner.sid})`)
   expect(rights).not.toMatch(/;;;(AU|IU|WD|BU|SU)\)/)
   expect(psAs(owner, `sc.exe config ${TEST.service} binPath= C:\\x.exe | Out-Null; Say $LASTEXITCODE`)).toBe('5')
@@ -127,7 +128,7 @@ test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i odda
     { send: { cmd: 'svc', call: { cmd: 'scan.release', scanId: '$scanId' } } },
     { send: { cmd: 'svc', call: { cmd: 'scan.release', scanId: '$scanId' } } },
     { send: { cmd: 'svc', call: { cmd: 'usun', path: 'C:\\Users\\Test' } } },
-    { send: { cmd: 'walk.start', path: 'C:\\', out: 'x' } },
+    { send: { cmd: 'walk.start', path: 'C:\\', out: 'x', scanId: 's' } },
     { send: { cmd: 'format' } }
   ])
   const [init, volumes, status, hello, started, released, again, unknown, walk, strange] = answers
@@ -141,6 +142,8 @@ test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i odda
   expect(started).toMatchObject({ ok: true })
   const done = lines.find((l) => l.type === 'scan.done')!
   expect(done).toMatchObject({ scanId: started!.scanId, file: `${TEST.data}\\scans\\${started!.scanId}.rss` })
+  // The account cannot list the folder above, but it can read its own result.
+  expect(done.bytes).toBeGreaterThan(1000)
   expect(lines.some((l) => l.type === 'scan.progress' && l.scanId === started!.scanId)).toBe(true)
   expect(released).toMatchObject({ ok: true })
   expect(existsSync(String(done.file))).toBe(false)
@@ -477,6 +480,56 @@ test('bilet: raz, na czas, z tym samym opisem i tylko od usługi', async () => {
   expect(await agent.ask('admin.run', { ticketId: id, summary: 'x" --y "' })).toMatchObject({ ok: false, code: 'argument' })
   await agent.close()
   pipe.close()
+})
+
+/** A program of the owner that starts the service over and over, from another process, until `stop`. */
+async function starter(): Promise<{ stop: () => Promise<number> }> {
+  const end = `${SHARED}\\dosc-${Date.now()}`
+  const said = psAs(owner, `
+    Add-Type -AssemblyName System.ServiceProcess; $n = 0; $s = New-Object ServiceProcess.ServiceController('${TEST.service}'); Say 'gotowe'
+    while (-not (Test-Path '${end}')) { try { $s.Start(); $n++ } catch { } }
+    Say "starty $n"`, false)
+  const text = (): string => (existsSync(said) ? readFileSync(said, 'utf8') : '')
+  for (let i = 0; i < 100 && !text().includes('gotowe'); i++) await sleep(200)
+  expect(text()).toContain('gotowe')
+  return {
+    stop: async () => {
+      writeFileSync(end, '')
+      for (let i = 0; i < 100 && !text().includes('starty'); i++) await sleep(200)
+      return Number(/starty (\d+)/.exec(text())?.[1] ?? 0)
+    }
+  }
+}
+
+test('ktoś w kółko uruchamia usługę: aktualizacja, cofnięcie i usunięcie i tak się udają', async () => {
+  await ready()
+  await stopService(TEST)
+  const old = versionOf(`${TEST.programs}\\rs-service.exe`)
+  const loop = await starter()
+  for (let i = 0; i < 50 && service(TEST).state !== 4; i++) await sleep(100)
+
+  // The new version starts and is given up all the same: both files, the service and its owner come back.
+  const failed = setup('helper-test-next', 'install', '--test-root', PLACE, '--test-owner', stranger.sid, '--test-fail', 'trial')
+  expect(failed.code, failed.out).toBe(18)
+  for (const f of ['rs-service', 'rs-admin']) expect(versionOf(`${TEST.programs}\\${f}.exe`), f).toBe(old)
+  expect(readdirSync(TEST.programs).filter((f) => f.endsWith('.old') || f.endsWith('.new'))).toEqual([])
+  expect(JSON.parse(readFileSync(`${TEST.data}\\config.json`, 'utf8'))).toEqual({ owner: owner.sid, testRoot: PLACE })
+  expect(psAs(stranger, `Get-ChildItem '${TEST.data}\\scans' | Out-Null; Say 'widać'`)).toMatch(/BŁĄD/)
+  const back = agentAs(owner, 'helper-test', [{ send: { cmd: 'helper.status' } }, { send: { cmd: 'svc', call: { cmd: 'hello' } } }]).answers
+  expect(back[0]).toMatchObject({ ok: true, state: 'ready', installed: old })
+  expect(back[1]).toMatchObject({ ok: true, version: old })
+
+  const updated = install('helper-test-next')
+  expect(updated.code, updated.out).toBe(0)
+  expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(NEXT)
+
+  const removed = setup('helper-test-next', 'remove')
+  expect(removed.code, removed.out).toBe(0)
+  expect(await loop.stop()).toBeGreaterThan(0)
+  expect(service(TEST).exists).toBe(false)
+  expect(existsSync(TEST.programs)).toBe(false)
+  expect(existsSync(TEST.data)).toBe(false)
+  expect(ps(`@(Get-Process rs-service -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*Test*' }).Count`)).toBe('0')
 })
 
 test('aktualizacja przy działającej usłudze: nowa wersja, bez resztek', async () => {

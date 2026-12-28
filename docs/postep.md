@@ -3,24 +3,34 @@
 Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
-- **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07).
-- Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`. Trwa fala 1 i część fali 2.
-- Następny krok: testy `tests/windows/scan.spec.ts` na zielono, dołączyć W2–W6 (tabela niżej), przegląd xhigh silnika i pomocnika, PR 0.1.0.
+- **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
+- Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`. Silnik, pomocnik i ekrany skanu są połączone.
+- Następny krok: poprawki z trzech przeglądów, suma w `helper/version.json`, pełne E2E, PR 0.1.0, zielone CI, wydanie.
+- Kod 0.2.0–1.0.0 czeka na gałęziach swoich paczek i nie wchodzi do 0.1.0.
+- Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 
 ## Zadania
-| Zadanie | Wykonawca | Gałąź | Pliki | Zakres T | Stan |
-| --- | --- | --- | --- | --- | --- |
-| W1 Okno, wygląd, ustawienia, atrapa pomocnika | Sonnet high | `claude/w-okno` | `src/main` (bez `update`, `scan`), `src/preload`, `src/renderer`, `tests/e2e`, `tests/web` | T100–T129 | scalone |
-| W2 Pomocnik: usługa, agent, instalacja, odmowy | Opus xhigh | `claude/w-pomocnik` | `helper/src` (bez `Ntfs`), `scripts/build-helper.mjs`, `tests/windows`, `src/main/helper` | T130–T179 | trwa |
-| W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | `.github`, `electron-builder.cjs`, `resources`, `src/main/update`, `tests/update` | T180–T209 | trwa |
-| W4 Parser MFT i zapis wyniku | Opus xhigh | `claude/w-parser` | `helper/src/Ntfs`, `helper/tests`, `tests/ntfs/parser*` | T210–T239 | trwa |
-| W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | `src/renderer/features/{scan,todo}`, `tests/e2e/skan*`, `docs/uklady` | T260–T279 | trwa |
-| Silnik wyniku, historia, przebieg skanu, skan przez foldery, katalog czyszczenia | sesja główna | gałąź paczki | `src/scan`, `src/main/scan`, `helper/src/Walk`, `src/shared/catalog`, `tests/windows/scan.spec.ts` | T107–T129 | testy skanu na Windowsie w toku |
-| W5 Generator obrazów NTFS i niezależny skaner (bez wglądu w parser) | Opus xhigh | `claude/w-skaner` | `tests/ntfs/obraz*`, `tests/ntfs/drugi*` | T240–T259 | trwa |
+| Zadanie | Wykonawca | Gałąź | Zakres T | Stan |
+| --- | --- | --- | --- | --- |
+| W1 Okno, wygląd, ustawienia, atrapa pomocnika | Sonnet high | `claude/w-okno` | T100–T106 | scalone |
+| W2 Pomocnik: usługa, agent, instalacja, odmowy | Opus xhigh | `claude/w-pomocnik` | T130–T179 | scalone |
+| W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | T180–T209 | instalacja i aktualizacja na Windowsie zielone, połączone; końcówka |
+| W4 Parser MFT i zapis wyniku | Opus xhigh | `claude/w-parser` | T210–T239 | scalone |
+| W5 Generator obrazów NTFS i niezależny skaner | Opus xhigh | `claude/w-skaner` | T240–T259 | scalone |
+| W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | T260–T279 | scalone |
+| Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
+| W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | trwa |
+| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | trwa |
+| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | trwa |
+| Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | odczyt, odinstalowanie i proces główny gotowe; ekrany czekają |
+| W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | trwa |
+| Przeglądy 0.1.0: silnik (xhigh), pomocnik (xhigh), okno i CI (high) | świeże subagenty | tylko odczyt | – | trwają |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |
 | --- | --- | --- | --- | --- |
+| Kod odczytu z 0.2.0 na gałęzi 0.1.0 | wydzielić na osobną gałąź · zostawić bez ekranu | Zostaje: tylko odczytuje, żaden ekran 0.1.0 go nie woła, a rozdzielenie splecionych commitów grozi błędem. Ekran i zmiany w systemie czekają na 0.2.0 | 97c2a0b | `git revert` commitów „Odczyt…” i „Nagrywanie…” |
+| Raport co pół godziny | – | Na prośbę właściciela z 28.12; praca idzie dalej bez pauz | – | – |
 | Pomocnik jako usługa Windowsa | usługa · zaplanowane zadanie | Usługa: nie dziedziczy zmiennych środowiskowych użytkownika, więc zwykły program nie wstrzyknie do niej kodu (T1, T2) | – | Zmiana `helper/src/Setup` i `Service`; protokół zostaje |
 
 ## Do przejrzenia
@@ -36,7 +46,15 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 9. Lista zadań ma dwie części: „Miejsce” (GB) i „Szybkość” (sekundy).
 10. Folder Windowsa i pliki rozruchowe są zablokowane na twardo.
 11. Nieużywane programy idą przed czyszczeniem.
-12. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
+12. Instalator i pomocnik nie mają podpisu (jest płatny). Windows może ostrzec przy pierwszej instalacji, a obcy program na Twoim koncie mógłby
+    podmienić pliki przed oknem zgody.
+13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
+
+## Odłożone z przeglądu 0.1.0
+- Przed 0.3.0: znaki zmiany kierunku pisma w nazwie pliku pokazywać jako widoczny symbol.
+- 0.4.0: jedno repozytorium w Koszu nie może zerować całego Kosza (`src/scan/catalog.ts`), pominięte ma mieć powód.
+- 0.2.0: „Największe pliki” nie gubią miejsca po End i po „nie ruszać”; bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+- Bez terminu: wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 
 ## Pytania do właściciela
 - Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.
@@ -45,4 +63,5 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 ## Przebieg fal
 | Fala | Start | Koniec | Co wstrzymywało |
 | --- | --- | --- | --- |
-| 1 | 28.12, 17:25 | – | – |
+| 1 | 28.12, 17:25 | 18:20 | Bieg na Windowsie 5–10 min; wypchnięcie w trakcie anulowało trzy biegi |
+| 2 | 28.12, 17:40 | – | – |

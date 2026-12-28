@@ -24,6 +24,12 @@ export interface VolumeInfo extends ScanVolume {
   method: 'mft' | 'walk'
 }
 
+/** A disk Windows names but that does not answer (a locked one, a network one without its server): shown with the reason. */
+export interface SilentVolume {
+  path: string
+  detail: string
+}
+
 export type HelperInstallState = 'missing' | 'outdated' | 'ready' | 'error'
 
 export interface HelperInstallStatus {

@@ -108,9 +108,11 @@ test('services have the names, the start and the state Windows gives them', asyn
 
 test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {
   const loops = spawn('node', ['-e', 'for (;;) { }'], { stdio: 'ignore' })
-  const writes = spawn('node', ['-e', 'const b = Buffer.alloc(300 * 1024 * 1024, 7); const fs = require("fs"); const f = process.env.TEMP + "/rs-pisanie.bin"; for (;;) { fs.writeFileSync(f, b); b[0]++ }'], { stdio: 'ignore' })
+  // In pieces, as programs do: Windows counts a write when it ends, and one of 300 MB can outlast the sample.
+  const writes = spawn('node', ['-e', 'const b = Buffer.alloc(300 * 1024 * 1024, 7); const fs = require("fs"); const f = fs.openSync(process.env.TEMP + "/rs-pisanie.bin", "w"); for (let at = 0; ; at = (at + 4194304) % b.length) fs.writeSync(f, b, at, Math.min(4194304, b.length - at), at)'], { stdio: 'ignore' })
   try {
     await new Promise((r) => setTimeout(r, 6000))
+    const before = Date.now()
     const s = (await agent.ask('processes.sample', { ms: 2000 })) as unknown as ProcessSample
     const cores = Number(process.env.NUMBER_OF_PROCESSORS)
     const loop = s.rows.find((r) => r.pid === loops.pid)!
@@ -127,9 +129,11 @@ test('processes: what is busy shows as busy, and the sum is the memory and the p
     const theirs = json<{ T: number; F: number }>('Get-CimInstance Win32_OperatingSystem | Select-Object @{n="T";e={$_.TotalVisibleMemorySize}}, @{n="F";e={$_.FreePhysicalMemory}}')[0]!
     expect(s.memoryTotal).toBe(theirs.T * 1024)
     expect(Math.abs(s.memoryUsed - (theirs.T - theirs.F) * 1024)).toBeLessThan(400 * 1024 ** 2)
-    const pids = json<{ Id: number }>('Get-Process | Select-Object Id').map((p) => p.Id)
+    // Every process that was there before the sample and still is; a busy machine starts new ones all the time.
+    const theirsNow = json<{ Id: number; At: number; Name: string }>('Get-CimInstance Win32_Process | Where-Object CreationDate | Select-Object @{n="Id";e={$_.ProcessId}}, Name, @{n="At";e={([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()}}')
     const ours = new Set(s.rows.map((r) => r.pid))
-    expect(pids.filter((p) => p !== 0 && !ours.has(p)).length).toBeLessThan(10)
+    expect(theirsNow.length).toBeGreaterThan(20)
+    expect(theirsNow.filter((p) => p.Id !== 0 && p.At < before && !ours.has(p.Id))).toEqual([])
   } finally {
     loops.kill()
     writes.kill()

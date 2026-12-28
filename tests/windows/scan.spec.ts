@@ -116,7 +116,7 @@ for (const { cluster, file } of DISKS) {
 async function walk(path: string, name: string): Promise<{ view: ScanView; ms: number }> {
   const out = `${OUT}\\${name}.rss`
   const from = Date.now()
-  const started = await agent.ask('walk.start', { path, out })
+  const started = await agent.ask('walk.start', { path, out, scanId: name })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
   const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), 5 * 60_000)
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done', file: out })

@@ -28,7 +28,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
   const start = o.onStart ?? ((send) => (queueMicrotask(() => send({ type: 'scan.done', scanId: 's1', file })), { re: 1, ok: true, scanId: 's1' }))
   const answer = async (cmd: string, args?: Record<string, unknown>): Promise<HelperReply> => {
     calls.push([cmd, args])
-    if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })] }
+    if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })], silent: [{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }] }
     if (cmd === 'scan.start' || cmd === 'walk.start') return start(emit, args!)
     if (cmd === 'hello') return o.hello ?? { re: 1, ok: true }
     return { re: 1, ok: true }
@@ -49,6 +49,12 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
 }
 
 describe('a scan', () => {
+  it('names the disks that did not answer', async () => {
+    const t = setup()
+    expect(await t.scan.silent()).toEqual([])
+    await t.scan.volumes()
+    expect(await t.scan.silent()).toEqual([{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }])
+  })
   it('runs in the service, lands in the history and gives the helper its file back', async () => {
     const t = setup()
     const r = await t.scan.start('c:\\')
@@ -78,6 +84,31 @@ describe('a scan', () => {
     expect((await t.scan.start('\\\\serwer\\dane\\')).ok).toBe(true)
     expect(t.calls.map(([c]) => c)).toEqual(['volumes', 'walk.start'])
     expect(readdirSync(join(dir, 'scans')).filter((f) => f.endsWith('.rss'))).toEqual([])
+  })
+
+  it('„Przerwij” counts from the first moment, also while the disks are being asked', async () => {
+    const t = setup()
+    const p = t.scan.start('C:\\')
+    await t.scan.cancel()
+    expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.calls.map(([c]) => c)).toEqual(['volumes'])
+    expect(await t.scan.list()).toEqual([])
+    expect((await t.scan.start('C:\\')).ok).toBe(true)
+  })
+
+  it('a click that comes when the helper has just finished still throws the result away', async () => {
+    const t = setup({ onStart: (emit) => (queueMicrotask(() => (void t.scan.cancel(), emit({ type: 'scan.done', scanId: 's1', file: t.file }))), { re: 1, ok: true, scanId: 's1' }) })
+    expect(await t.scan.start('C:\\')).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.calls.at(-1)).toEqual(['scan.release', { scanId: 's1' }])
+    expect(await t.scan.list()).toEqual([])
+  })
+
+  it('calls off a walk whose start was answered too late, and one still waiting for its server', async () => {
+    const late = setup({ onStart: () => ({ re: 0, ok: false, code: 'blad', error: 'Program pomocniczy nie odpowiedział na czas.' }) })
+    expect((await late.scan.start('\\\\serwer\\dane\\')).ok).toBe(false)
+    const [, start, cancel] = late.calls
+    expect(start![1]!.scanId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(cancel).toEqual(['walk.cancel', { scanId: start![1]!.scanId }])
   })
 
   it('says why there is none', async () => {

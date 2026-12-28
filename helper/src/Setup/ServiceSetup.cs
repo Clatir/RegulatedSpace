@@ -9,7 +9,7 @@ namespace RegulatedSpace
 {
     public static class ServiceSetup
     {
-        const uint ALL = 0xF01FF, WIN32_OWN_PROCESS = 0x10, DEMAND_START = 3, ERROR_NORMAL = 1;
+        const uint ALL = 0xF01FF, WIN32_OWN_PROCESS = 0x10, DEMAND_START = 3, DISABLED = 4, ERROR_NORMAL = 1, NO_CHANGE = 0xFFFFFFFF;
         const int CONFIG_DESCRIPTION = 1, CONFIG_REQUIRED_PRIVILEGES = 6;
         const int DOES_NOT_EXIST = 1060, MARKED_FOR_DELETE = 1072, NOT_ACTIVE = 1062, CANNOT_ACCEPT_CTRL = 1061;
 
@@ -89,6 +89,20 @@ namespace RegulatedSpace
                     if (!SetServiceObjectSecurity(s, 1 | 4, Folders.Descriptor(Rights(owner)))) throw new Win32Exception();
                 }
                 finally { if (s != null) s.Dispose(); }
+            }
+        }
+
+        /// <summary>From now on nobody can start the service, not even the account that owns the helper; what runs goes on.</summary>
+        public static void Block() { StartAs(DISABLED); }
+
+        public static void Allow() { StartAs(DEMAND_START); }
+
+        static void StartAs(uint start)
+        {
+            using (ServiceHandle manager = Manager())
+            using (ServiceHandle s = Open(manager))
+            {
+                if (s != null && !ChangeServiceConfig(s, NO_CHANGE, start, NO_CHANGE, null, null, IntPtr.Zero, null, null, null, null) && Marshal.GetLastWin32Error() != MARKED_FOR_DELETE) throw new Win32Exception();
             }
         }
 

@@ -1,0 +1,198 @@
+/** „Co zamula” in the main process: the lists joined with the changes, the measurement around a change, the recording. */
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Settings } from '../../src/shared/api'
+import type { HelperReply } from '../../src/shared/protocol'
+import type { Change, ProcessSample, Recording, RecorderState } from '../../src/shared/slow'
+import { createMeasure, SETTLED_MS } from '../../src/main/slow/measure'
+import { createRecorder } from '../../src/main/slow/recorder'
+import { createSlowApi } from '../../src/main/slow/service'
+
+let dir: string
+beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'rs-slow-'))))
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const reply = (r: Record<string, unknown>): HelperReply => ({ re: 1, ok: true, ...r })
+const no = (code: string, error: string): HelperReply => ({ re: 1, ok: false, code: code as never, error })
+const change = (id: string, target: string, extra: Partial<Change> = {}): Change => ({ id, at: 1000, what: 'startup', target, name: target, summary: '', delayMinutes: null, state: 'active', ...extra })
+const sample = (at: number, rows: [string, number][] = []): ProcessSample => ({ at, ms: 5000, cpuPercent: 3, memoryUsed: 8e9, memoryTotal: 16e9, rows: rows.map(([name, cpuPercent], i) => ({ pid: i + 1, name, program: null, cpuPercent, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0 })) })
+
+type Answers = Record<string, HelperReply | ((args: Record<string, unknown>) => HelperReply)>
+function api(answers: Answers) {
+  const asked: [string, Record<string, unknown> | undefined][] = []
+  const ask = (cmd: string, args?: Record<string, unknown>): Promise<HelperReply> => {
+    asked.push([cmd, args])
+    const a = answers[cmd] ?? no('nieznane', `nie ma ${cmd}`)
+    return Promise.resolve(typeof a === 'function' ? a(args ?? {}) : a)
+  }
+  const s = createSlowApi({
+    link: { agent: ask, service: ask },
+    browsers: () => ({ entries: [], gaps: ['Profil Edge jest zajęty.'] }),
+    measure: (take) => createMeasure({ file: join(dir, 'pomiary.json'), sample: take, bootedAt: () => 0, now: () => 5000, log: () => undefined })
+  })
+  return { s, asked }
+}
+
+describe('lists', () => {
+  const entries = [{ id: 'run-user:A', changeId: null, delayMinutes: null }, { id: 'run-user:B', changeId: null, delayMinutes: null }]
+
+  it('an entry knows the change that is in force, not one that was undone', async () => {
+    const { s } = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': reply({ entries: [change('c1', 'run-user:A', { delayMinutes: 3 }), change('c2', 'run-user:B', { state: 'undone' })] }) })
+    const r = await s.startup()
+    expect(r.ok && r.value.entries).toEqual([{ id: 'run-user:A', changeId: 'c1', delayMinutes: 3 }, { id: 'run-user:B', changeId: null, delayMinutes: null }])
+  })
+
+  it('without the helper the list stays; when the helper fails, the list says what is not known', async () => {
+    const missing = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': no('brak', 'Nie ma pomocnika.') })
+    expect(await missing.s.startup()).toMatchObject({ ok: true, value: { gaps: [] } })
+    const broken = api({ 'startup.list': reply({ entries, gaps: ['Coś.'] }), 'changes.list': no('blad', 'Dziennik jest zajęty.') })
+    expect(await broken.s.startup()).toMatchObject({ ok: true, value: { gaps: ['Coś.', 'Nie wiadomo, które wpisy zmienił RegulatedSpace. Dziennik jest zajęty.'] } })
+  })
+
+  it('add-ons of the browsers stay when Explorer’s cannot be read', async () => {
+    const { s } = api({ 'addons.list': no('blad', 'Rejestr nie odpowiada.') })
+    expect(await s.addons()).toEqual({ ok: true, value: { entries: [], gaps: ['Profil Edge jest zajęty.', 'Rejestr nie odpowiada.'] } })
+  })
+
+  it('a disk keeps the reason only while nobody knows its temperature', async () => {
+    const row = (id: string, celsius: number | null, detail: string) => ({ id, kind: 'dysk', name: id, celsius, health: null, detail })
+    const { s } = api({
+      'sensors.read': reply({ rows: [row('dysk:0', null, 'Brak danych.'), row('dysk:1', 40, ''), row('dysk:2', null, 'Brak danych.')] }),
+      'disks.health': reply({ rows: [{ id: 'dysk:0', celsius: 35, health: 'dobry', detail: '' }, { id: 'dysk:1', celsius: 41, health: 'uwaga', detail: 'Zużyte 92% zapisu.' }] })
+    })
+    const r = await s.sensors()
+    expect(r.ok && r.value.map((x) => [x.celsius, x.health, x.detail])).toEqual([[35, 'dobry', ''], [40, 'uwaga', 'Zużyte 92% zapisu.'], [null, null, 'Brak danych.']])
+  })
+})
+
+describe('changes', () => {
+  it('sends only the id and the wish, and a warning comes back as it is', async () => {
+    const { s, asked } = api({ 'startup.set': (a) => (a.ack ? reply({ change: change('c1', 'run-user:A') }) : no('ostrzezenie', 'OneDrive przestanie działać.')), 'processes.sample': reply({ ...sample(1100) }) })
+    expect(await s.setStartup('run-user:A', { state: 'delay', minutes: 3 }, false)).toEqual({ ok: false, code: 'ostrzezenie', error: 'OneDrive przestanie działać.' })
+    expect(await s.setStartup('run-user:A', { state: 'delay', minutes: 3 }, true)).toMatchObject({ ok: true, value: { id: 'c1' } })
+    expect(asked.filter(([c]) => c === 'startup.set').map(([, a]) => a)).toEqual([{ id: 'run-user:A', state: 'delay', minutes: 3, ack: false }, { id: 'run-user:A', state: 'delay', minutes: 3, ack: true }])
+    await vi.waitFor(async () => expect(await s.effect('c1')).toMatchObject({ ok: false }))
+  })
+
+  it('without measured starts the effect says nothing', async () => {
+    const { s } = api({ 'changes.list': reply({ entries: [change('c1', 'run-user:A')] }), 'boot.history': no('blad', 'Dziennik wyłączony.') })
+    expect(await s.effect('c1')).toMatchObject({ ok: true, value: { boot: { verdict: 'za-malo', before: null, after: null }, before: null, after: null } })
+  })
+})
+
+describe('the quiet moment before and after', () => {
+  const measureWith = (o: { bootedAt: number; now: number; samples: ProcessSample[] }) =>
+    createMeasure({ file: join(dir, 'p.json'), sample: () => Promise.resolve({ ok: true, value: o.samples.shift() ?? sample(o.now) }), bootedAt: () => o.bootedAt, now: () => o.now, log: () => undefined })
+
+  it('„after” waits for a start of Windows and for the end of its own work', async () => {
+    const before = measureWith({ bootedAt: 0, now: 2000, samples: [sample(2000)] })
+    await before.changed('c1', 1000)
+    await before.catchUp()
+    expect(before.of('c1')).toMatchObject({ before: { at: 2000, disturbed: null }, after: null })
+    before.dispose()
+    const early = measureWith({ bootedAt: 5000, now: 5000 + SETTLED_MS - 1, samples: [] })
+    await early.catchUp()
+    expect(early.of('c1').after).toBeNull()
+    early.dispose()
+    const later = measureWith({ bootedAt: 5000, now: 5000 + SETTLED_MS, samples: [sample(9000, [['gra', 60]])] })
+    await later.catchUp()
+    expect(later.of('c1').after).toMatchObject({ at: 9000, disturbed: 'gra' })
+    later.dispose()
+    // A busy moment is measured again until a quiet one comes.
+    const quiet = measureWith({ bootedAt: 5000, now: 5000 + 2 * SETTLED_MS, samples: [sample(12000, [['gra', 2]])] })
+    await quiet.catchUp()
+    expect(quiet.of('c1').after).toMatchObject({ at: 12000, disturbed: null })
+    quiet.dispose()
+  })
+
+  it('a damaged file starts anew', () => {
+    writeFileSync(join(dir, 'p.json'), '{"c1": 7')
+    expect(measureWith({ bootedAt: 0, now: 0, samples: [] }).of('c1')).toEqual({ before: null, after: null })
+  })
+})
+
+describe('recording', () => {
+  const rec = (): Recording => ({
+    format: 1, startedAt: 0, markedAt: 4000, memoryTotal: 16e9, cores: 2, gpu: null, processes: { 7: 'gra', 9: 'kopia' },
+    samples: Array.from({ length: 16 }, (_, i) => ({ t: i * 250, late: 0, cpu: i > 11 ? [100, 100] : [10, 10], interrupts: 0, memoryUsed: 8e9, hardFaults: 0, disks: [], gpuBusy: null, gpuMemoryUsed: null, top: [[7, 5, 1e9, 0, 0, 0, -1], ...(i > 11 ? [[9, 90, 1e8, 0, 0, 0, -1] as Recording['samples'][number]['top'][number]] : [])] }))
+  })
+  function recorder(o: { free?: boolean; start?: HelperReply } = {}) {
+    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' } }
+    const listeners = new Set<(s: Settings) => void>()
+    const shortcuts = new Map<string, () => void>()
+    let gone: () => void = () => undefined
+    const beep = vi.fn()
+    let clock = 1000
+    const r = createRecorder({
+      dir: join(dir, 'recordings'),
+      agent: (cmd, args) => {
+        if (cmd === 'rec.start' && o.start) return Promise.resolve(o.start)
+        if (cmd === 'rec.mark') writeFileSync(String(args!.out), JSON.stringify(rec()))
+        return Promise.resolve(reply({}))
+      },
+      onGone: (cb) => ((gone = cb), () => undefined),
+      settings: { get: () => settings, onChange: (cb) => (listeners.add(cb), () => listeners.delete(cb)) },
+      shortcuts: { register: (a, cb) => (o.free === false ? false : (shortcuts.set(a, cb), true)), unregister: (a) => void shortcuts.delete(a) },
+      beep,
+      log: () => undefined,
+      now: () => (clock += 10)
+    })
+    return { r, shortcuts, beep, gone: () => gone(), set: (shortcut: string) => ((settings = { ...settings, recording: { shortcut } }), listeners.forEach((cb) => cb(settings))) }
+  }
+
+  it('holds the shortcut only while recording, and follows its change', async () => {
+    const { r, shortcuts, set } = recorder()
+    expect([...shortcuts.keys()]).toEqual([])
+    await r.record(true)
+    expect([...shortcuts.keys()]).toEqual(['Ctrl+Shift+F9'])
+    set('Alt+Shift+R')
+    expect([...shortcuts.keys()]).toEqual(['Alt+Shift+R'])
+    await r.record(false)
+    expect([...shortcuts.keys()]).toEqual([])
+  })
+
+  it('the shortcut keeps the recording and names the culprit; two presses at once are one', async () => {
+    const { r, shortcuts, beep } = recorder()
+    const kept = vi.fn()
+    r.onRecording(kept)
+    await r.record(true)
+    shortcuts.get('Ctrl+Shift+F9')!()
+    await r.mark()
+    expect(kept).toHaveBeenCalledTimes(1)
+    expect(beep).toHaveBeenCalledTimes(1)
+    const [saved] = await r.recordings()
+    expect(saved!.moments[0]).toMatchObject({ cause: 'procesor', culprits: [{ name: 'kopia' }] })
+    expect((await r.recorder()).on).toBe(true)
+    await r.removeRecording(saved!.id)
+    expect(readdirSync(join(dir, 'recordings'))).toEqual([])
+  })
+
+  it('a taken shortcut, a refused start and an agent that ended are said', async () => {
+    const taken = recorder({ free: false })
+    await taken.r.record(true)
+    expect(await taken.r.recorder()).toMatchObject({ on: true, shortcutFree: false })
+    const refused = recorder({ start: no('zajete', 'Nagrywanie już trwa.') })
+    expect(await refused.r.record(true)).toEqual({ ok: false, error: 'Nagrywanie już trwa.', code: 'zajete' })
+    expect((await refused.r.recorder()).on).toBe(false)
+    const { r, gone, shortcuts } = recorder()
+    const states: RecorderState[] = []
+    r.onRecorder((s) => states.push(s))
+    await r.record(true)
+    gone()
+    expect(states.at(-1)).toMatchObject({ on: false, note: expect.stringContaining('przerwało się') })
+    expect(shortcuts.size).toBe(0)
+    expect(await r.mark()).toMatchObject({ ok: false })
+  })
+
+  it('a damaged recording is left out of the list and stays on the disk', async () => {
+    const { r } = recorder()
+    await r.record(true)
+    await r.mark()
+    writeFileSync(join(dir, 'recordings', '5.json'), '{')
+    writeFileSync(join(dir, 'recordings', 'notatka.txt'), 'x')
+    expect(await r.recordings()).toHaveLength(1)
+    expect(readFileSync(join(dir, 'recordings', '5.json'), 'utf8')).toBe('{')
+  })
+})

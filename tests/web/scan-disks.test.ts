@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeRow, ScanSummary, VolumeInfo } from '@shared/api'
 import { F } from '@shared/scanFormat'
-import { diskList, scansOf } from '../../src/renderer/features/scan/disks'
+import { diskKey, diskList, scansOf } from '../../src/renderer/features/scan/disks'
 import { flagWords, phaseWords, skipWords, warningFor } from '../../src/renderer/features/scan/words'
 
 const volume = (letter: string, serial: string, extra: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial, clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: letter === 'C', usedBytes: 60, freeBytes: 40, method: 'mft', ...extra })
@@ -18,19 +18,28 @@ const scan = (id: string, letter: string | null, serial: string, finishedAt: num
 })
 
 describe('lista dysków', () => {
-  it('łączy dyski Windowsa z historią po numerze seryjnym, nie po literze', () => {
-    const list = diskList([volume('C', 'A'), volume('E', 'B')], [scan('1', 'D', 'B', 5), scan('2', 'C', 'A', 9), scan('3', 'C', 'A', 7)])
-    expect(list.map((d) => [d.key, d.volume?.letter, d.last?.id])).toEqual([
-      ['A', 'C', '2'],
-      ['B', 'E', '1']
+  it('łączy dyski Windowsa z historią po numerze seryjnym i literze', () => {
+    const list = diskList([volume('C', 'A'), volume('E', 'B')], [scan('1', 'E', 'B', 5), scan('2', 'C', 'A', 9), scan('3', 'C', 'A', 7), scan('4', 'C', 'inny dysk', 99)])
+    expect(list.map((d) => [d.volume?.letter, d.last?.id])).toEqual([
+      ['C', '2'],
+      ['E', '1'],
+      [undefined, '4']
+    ])
+  })
+
+  it('dysk skopiowany na nowy ma ten sam numer, ale nie te same wyniki', () => {
+    const list = diskList([volume('C', 'A'), volume('D', 'A')], [scan('1', 'C', 'A', 5)])
+    expect(list.map((d) => [d.volume?.letter, d.last?.id])).toEqual([
+      ['C', '1'],
+      ['D', undefined]
     ])
   })
 
   it('dysk z historii, którego teraz nie ma, zostaje na liście', () => {
     const list = diskList([volume('C', 'A')], [scan('1', 'F', 'Z', 5)])
-    expect(list.map((d) => [d.key, d.volume === null, d.info.letter, d.info.label])).toEqual([
-      ['A', false, 'C', ''],
-      ['Z', true, 'F', 'Stary']
+    expect(list.map((d) => [d.volume === null, d.info.letter, d.info.label])).toEqual([
+      [false, 'C', ''],
+      [true, 'F', 'Stary']
     ])
   })
 
@@ -43,7 +52,7 @@ describe('lista dysków', () => {
 
   it('historia jednego dysku od najnowszego', () => {
     const all = [scan('1', 'C', 'A', 5), scan('2', 'C', 'A', 9), scan('3', 'D', 'B', 7)]
-    expect(scansOf(all, 'A').map((s) => s.id)).toEqual(['2', '1'])
+    expect(scansOf(all, diskKey(all[0]!.volume)).map((s) => s.id)).toEqual(['2', '1'])
   })
 })
 
@@ -57,7 +66,7 @@ describe('znaczniki zwykłymi słowami', () => {
     expect(flagWords(row(F.RECALL | F.CLOUD | F.REPARSE))).toEqual(['tylko w chmurze'])
     expect(flagWords(row(F.CLOUD))).toEqual(['w chmurze'])
     expect(flagWords(row(F.DIR | F.REPARSE | F.SURROGATE))).toEqual(['dowiązanie'])
-    expect(flagWords(row(F.DIR | F.DENIED))).toEqual(['brak dostępu'])
+    expect(flagWords(row(F.DIR | F.DENIED))).toEqual(['nieodczytany'])
     expect(flagWords(row(0, { keep: true }))).toEqual(['nie ruszać'])
   })
 

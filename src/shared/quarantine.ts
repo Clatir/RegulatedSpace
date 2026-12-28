@@ -14,6 +14,15 @@ export interface QuarantineItem {
   reason: string
 }
 
+/** What the scan knows about the thing: the service moves it only when the disk still says the same. */
+export interface PutItem {
+  path: string
+  record: number
+  seq: number
+  bytes: number
+  files: number
+}
+
 export interface PutResult {
   path: string
   id?: string
@@ -21,6 +30,8 @@ export interface PutResult {
   error?: string
   /** The program that has it open. */
   detail?: string
+  /** Some of its files have another name elsewhere: removing it will not give their space back. */
+  shared?: boolean
 }
 
 export interface RestoreResult {

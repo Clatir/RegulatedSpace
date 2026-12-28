@@ -145,7 +145,7 @@ namespace RegulatedSpace.Ntfs
             gap.Record = (int)Math.Min(first, int.MaxValue);
             gap.Last = (int)Math.Min(last, int.MaxValue);
             gap.Problem = Problem.NotMapped;
-            if (gaps.Count < MaxSkipped) gaps.Add(gap);
+            gaps.Add(gap);
         }
 
         private void TakeAll(int first, int count, List<Trouble> found)
@@ -363,15 +363,16 @@ namespace RegulatedSpace.Ntfs
             List<SkippedPlace> list = new List<SkippedPlace>();
             string root = facts.Path ?? "";
             if (bitmapUsed < 0) list.Add(Damaged(root + "$Bitmap", "Mapa zajętości dysku jest nieczytelna."));
-            foreach (Trouble gap in gaps)
-            {
-                if (list.Count < MaxSkipped) list.Add(Damaged(root + "$MFT", "Brakuje części tablicy plików: wpisy od " + Number(gap.Record) + " do " + Number(gap.Last) + "."));
-            }
+            // One list and one limit, so that whatever does not fit is counted.
+            List<Trouble> all = new List<Trouble>(gaps);
+            all.AddRange(troubles);
             int left = 0;
-            foreach (Trouble trouble in troubles)
+            foreach (Trouble trouble in all)
             {
                 if (list.Count >= MaxSkipped) { left++; continue; }
-                string path = trouble.Name != 0 ? tree.PathOfLooseName(trouble.Name - 1, MaxSkippedPath) : tree.PathOfRecord((uint)trouble.Record, MaxSkippedPath);
+                string path = trouble.Problem == Problem.NotMapped ? null
+                    : trouble.Name != 0 ? tree.PathOfLooseName(trouble.Name - 1, MaxSkippedPath)
+                    : tree.PathOfRecord((uint)trouble.Record, MaxSkippedPath);
                 list.Add(Damaged(root + (path ?? "$MFT"), Explain(trouble)));
             }
             if (left > 0)
@@ -404,6 +405,7 @@ namespace RegulatedSpace.Ntfs
             string entry = "Wpis nr " + Number(trouble.Record) + " w tablicy plików";
             switch (trouble.Problem)
             {
+                case Problem.NotMapped: return "Brakuje części tablicy plików: wpisy od " + Number(trouble.Record) + " do " + Number(trouble.Last) + ".";
                 case Problem.NotRead: return entry + ": dysk zwraca błąd odczytu.";
                 case Problem.Signature: return entry + " jest uszkodzony: brakuje znacznika FILE.";
                 case Problem.Torn: return entry + " jest uszkodzony: zapis nie został dokończony.";

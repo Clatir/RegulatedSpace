@@ -55,9 +55,9 @@ const helperStatus = () => ({
   detail: helper === 'error' ? 'Usługa nie odpowiada.' : null
 })
 
-function startScan(id, target) {
+function startScan(id, target, given) {
   if (scan) return no(id, 'zajete', 'Trwa już inny skan.')
-  const scanId = randomBytes(8).toString('hex')
+  const scanId = given ?? randomBytes(8).toString('hex')
   const file = target ?? join(results, `${scanId}.rss`)
   const total = 1000
   let step = 0
@@ -142,7 +142,7 @@ input.on('line', (line) => {
       process.exit(0)
       return
     case 'volumes':
-      return ok(id, { volumes })
+      return ok(id, { volumes, silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
     case 'helper.status':
       return ok(id, helperStatus())
     case 'helper.install':
@@ -152,8 +152,8 @@ input.on('line', (line) => {
     case 'svc':
       return service(id, m.call)
     case 'walk.start':
-      if (typeof m.path !== 'string' || typeof m.out !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
-      return startScan(id, m.out)
+      if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
+      return startScan(id, m.out, m.scanId)
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default:

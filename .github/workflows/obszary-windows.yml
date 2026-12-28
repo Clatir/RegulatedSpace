@@ -4,14 +4,10 @@ name: Obszary na Windowsie
 
 on:
   workflow_call:
-    inputs:
-      wyniki:
-        description: Folder na gałęzi ci-wyniki
-        type: string
-        required: true
 
+# npm ci and the tests run here: a token that only reads. The results leave as artifacts (zapis-wynikow.yml).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   obszar:
@@ -28,6 +24,8 @@ jobs:
           - { obszar: quarantine, nazwa: Kwarantanna }
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Czy są testy tego obszaru
         id: testy
         shell: bash
@@ -42,7 +40,8 @@ jobs:
       # The ordinary helper and the test one (RS_TEST), which refuses every path outside the place of the test.
       - name: Pomocnik zwykły i testowy
         if: steps.testy.outputs.jest == 'true'
-        run: node scripts/build-helper.mjs
+        shell: bash
+        run: node scripts/build-helper.mjs && node scripts/build-helper.mjs --test
       # A name's order, a decimal comma, a date: as on the user's computer.
       - name: Strefa i kultura jak u użytkownika
         if: steps.testy.outputs.jest == 'true'
@@ -51,15 +50,19 @@ jobs:
           tzutil /s "Central European Standard Time"
           Set-Culture pl-PL
       - name: Testy
-        id: bieg
         if: steps.testy.outputs.jest == 'true'
         run: npx playwright test -c playwright.windows.config.ts tests/windows/${{ matrix.obszar }}
         env:
           RS_REPORT: ${{ matrix.obszar }}
-      - name: Wyniki na gałąź ci-wyniki
+      - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
-        continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: actions/upload-artifact@v4
         with:
-          nazwa: ${{ inputs.wyniki }}/${{ matrix.obszar }}
-          blad: ${{ steps.bieg.outcome == 'failure' }}
+          name: wyniki-${{ matrix.obszar }}
+          path: |
+            wyniki/
+            test-results/**/*.png
+            test-results/**/*.md
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7

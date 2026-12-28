@@ -127,7 +127,7 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { Recorder.Stop(); });
                     break;
                 case "walk.start":
-                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
+                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out"), Json.Str(m, "scanId")); });
                     break;
                 case "walk.cancel":
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });
@@ -139,11 +139,18 @@ namespace RegulatedSpace
             return true;
         }
 
-        /// <summary>For a command that sends its own answer; a refusal is the answer of the rest.</summary>
+        /// <summary>For a command that sends its own answer; a refusal is the answer of the rest. Beside the other commands: a disk
+        /// that sleeps answers when it wants.</summary>
         static void Try(long id, Action work)
         {
-            try { work(); }
-            catch (Refusal e) { Send(Lines.No(id, e.Code, e.Message)); }
+            Thread t = new Thread(delegate()
+            {
+                try { work(); }
+                catch (Refusal e) { Send(Lines.No(id, e.Code, e.Message)); }
+                catch (Exception e) { Send(Lines.No(id, Codes.Failed, "Program pomocniczy nie wykonał polecenia: " + e.Message)); }
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         /// <summary>A consent waits for a person and a network disk for its server: the other commands go on meanwhile.</summary>

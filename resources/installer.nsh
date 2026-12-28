@@ -14,7 +14,9 @@ Var rsPs
 Var rsModules
 
 !define RS_SERVICE_KEY "SYSTEM\CurrentControlSet\Services\RegulatedSpaceHelper"
-!define RS_HELPER_SETUP "$PROGRAMFILES64\RegulatedSpace\rs-setup.exe"
+; The app's own copy, as the app itself uses it: the helper's folder in Program Files has none, and a program could not
+; remove the folder it runs from.
+!define RS_HELPER_SETUP "$INSTDIR\resources\helper\rs-setup.exe"
 
 ; How long the app has to end by its own way out once it is asked to; the kill comes only after it. The close ends as soon
 ; as the processes do.
@@ -202,11 +204,34 @@ Var rsModules
 
 !macro customInstall
   ; The installation's marker: only the installed exe is the production identity.
-  FileOpen $0 "$INSTDIR\resources\rs-installed" w
-  ${if} $0 != ""
-    FileWrite $0 "${VERSION}$\n"
-    FileClose $0
-  ${endIf}
+  ; Without it the app would start as the development one: empty settings, no updates. An antivirus may hold a new folder
+  ; for a moment, hence the tries.
+  Push $0
+  Push $1
+  StrCpy $1 0
+  ${do}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\resources\rs-installed" w
+    ${ifNot} ${Errors}
+      FileWrite $0 "${VERSION}$\n"
+      FileClose $0
+      ; Inside the first check: reading the flag clears it, so a check after it would take a failed open for a success.
+      ${ifNot} ${Errors}
+        ${exitDo}
+      ${endIf}
+    ${endIf}
+    IntOp $1 $1 + 1
+    ${if} $1 >= 20
+      ; The shortcuts are there already: better one that opens nothing than one that opens the app as somebody else.
+      Delete "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      MessageBox MB_OK|MB_ICONSTOP "Instalacja nie została dokończona, bo Windows nie pozwolił zapisać pliku:$\r$\n$INSTDIR\resources\rs-installed$\r$\n$\r$\nSprawdź, czy na dysku jest wolne miejsce i czy pliku nie blokuje program antywirusowy, a potem uruchom instalator jeszcze raz. Twoje ustawienia i wyniki skanów zostają." /SD IDOK
+      SetErrorLevel 2
+      Quit
+    ${endIf}
+    Sleep 250
+  ${loop}
+  Pop $1
+  Pop $0
   ; electron-builder keeps a copy of the whole installer for the differential updates of electron-updater, which this app
   ; does not use: about 100 MB nobody would ever read.
   !ifdef APP_INSTALLER_STORE_FILE
@@ -227,8 +252,7 @@ Var rsModules
     Push $R2
     ReadRegStr $R0 HKLM "${RS_SERVICE_KEY}" "ImagePath"
     ${if} $R0 != ""
-      ; Only the copy in Program Files, where nobody but an administrator writes – and not with the app's folder as the
-      ; working folder of a program with administrator rights.
+      ; Not with the app's folder as the working folder of a program with administrator rights.
       ${if} ${FileExists} "${RS_HELPER_SETUP}"
         SetOutPath "$SYSDIR"
         ClearErrors
@@ -255,7 +279,7 @@ Var rsModules
         ${GetParameters} $R1
         ${GetOptions} $R1 "/S" $R2
         ${if} ${Errors}
-          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, naciśnij klawisze Windows + R, wpisz poniższy wiersz i zgódź się w oknie Windowsa:$\r$\n$\r$\n$\"${RS_HELPER_SETUP}$\" remove"
+          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
         ${endIf}
         ClearErrors
       ${endIf}

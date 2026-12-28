@@ -139,6 +139,21 @@ describe('keep', () => {
     expect(v.row(at(v, 'Users\\Test')).keep).toBe(false)
     expect(v.row(at(v, 'Users\\Test\\Projekt')).keep).toBe(false)
   })
+  it('of two names that differ only in letter case it covers the one that was marked', () => {
+    const v = open({ tree: { Data: { a: MB }, data: { b: MB } } })
+    v.setKeep(['C:\\data'])
+    const kept = v.children(0, { sort: 'name', desc: false, offset: 0, limit: 9 }).rows.filter((r) => r.keep)
+    expect(kept.map((r) => r.name)).toEqual(['data'])
+  })
+})
+
+it('sorts by the length it shows: a further name of a long file goes before a short one', () => {
+  const v = open({ tree: { A: { film: { alloc: 900 * MB, link: 'k' } }, B: { film: { link: 'k' }, y: MB } } })
+  const rows = v.children(at(v, 'B'), { sort: 'size', desc: true, offset: 0, limit: 9 }).rows
+  expect(rows.map((r) => [r.name, r.size])).toEqual([
+    ['film', 900 * MB],
+    ['y', MB]
+  ])
 })
 
 describe('a damaged file is refused, not shown with wrong sums', () => {

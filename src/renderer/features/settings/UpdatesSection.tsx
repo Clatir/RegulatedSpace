@@ -42,6 +42,11 @@ export function UpdatesSection() {
         <Toggle label="Aktualizacje przez internet" checked={settings?.updates.enabled ?? false} disabled={!settings} onChange={setEnabled} data-testid="updates-enabled" />
       </Field>
       <div className="flex flex-col gap-2">
+        {settings?.problem && !settings.updates.enabled && (
+          <p className="text-warn" data-testid="updates-lost">
+            Nie udało się odczytać zapisanych ustawień, a w nich tego, czy program może łączyć się z siecią. Dlatego się nie łączy. Włącz aktualizacje, jeśli chcesz je dostawać.
+          </p>
+        )}
         <StateLine text={view.text} tone={view.tone} data-testid="updates-state" />
         {view.progress !== undefined && <ProgressBar value={view.progress} label="Postęp aktualizacji" data-testid="updates-progress" />}
         {view.notes && (

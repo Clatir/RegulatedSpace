@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { fakeRelease } from '../helpers/fakeRelease'
 import { closeWindow, launch, launchSecondCopy, newUserData } from './app'
 
 test('okno się otwiera, menu prowadzi po stronach, w konsoli nie ma błędów', async () => {
@@ -36,7 +37,7 @@ test('strona nie ma dostępu do Node i nie da się jej wyprowadzić gdzie indzie
   expect(await page.evaluate(() => [typeof (window as { require?: unknown }).require, typeof (window as { process?: unknown }).process, Object.keys(window.rs)])).toEqual([
     'undefined',
     'undefined',
-    ['app', 'settings', 'helper', 'updates', 'scan']
+    ['app', 'settings', 'helper', 'updates', 'scan', 'slow']
   ])
   const before = page.url()
   expect(await page.evaluate(() => window.open('https://example.invalid/') === null)).toBe(true)
@@ -91,15 +92,43 @@ test('ustawienia i lista „nie ruszać” zostają po ponownym starcie; usunię
   await second.app.close()
 })
 
-test('uszkodzony plik ustawień nie zatrzymuje startu', async () => {
+test('uszkodzony plik ustawień nie zatrzymuje startu i nie włącza sieci', async () => {
   const userData = newUserData()
   mkdirSync(userData, { recursive: true })
   writeFileSync(join(userData, 'settings.json'), '{ to nie jest JSON')
-  const { app, page, errors } = await launch({ userData })
+  const release = await fakeRelease('9.9.9')
+  const { app, page, errors } = await launch({ userData, env: { RS_UPDATE_FEED: release.base } })
   await page.keyboard.press('Control+Comma')
-  await expect(page.getByTestId('updates-enabled')).toHaveAttribute('aria-checked', 'true')
+  const network = page.getByTestId('updates-enabled')
+  await expect(network).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByTestId('updates-lost')).toBeVisible()
+  await expect(page.getByTestId('keep-damaged')).toBeVisible()
   expect(readFileSync(join(userData, 'settings.uszkodzone.json'), 'utf8')).toBe('{ to nie jest JSON')
+  expect(release.hits).toEqual([])
+  await network.click()
+  await expect(network).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('updates-lost')).toHaveCount(0)
+  await expect.poll(() => release.hits.length).toBeGreaterThan(0)
   expect(errors).toEqual([])
+  await app.close()
+  await release.close()
+})
+
+test('nowa wersja jest widoczna w menu, zanim ktoś zajrzy do ustawień', async () => {
+  const release = await fakeRelease('9.9.9')
+  const { app, page } = await launch({ env: { RS_UPDATE_FEED: release.base } })
+  await expect(page.getByTestId('nav-settings').getByTestId('nav-update')).toContainText('9.9.9')
+  await page.getByTestId('nav-settings').click()
+  await expect(page.getByTestId('updates-state')).toHaveText('Jest nowsza wersja 9.9.9.')
+  await app.close()
+  await release.close()
+})
+
+test('strona, która padła, wczytuje się ponownie', async () => {
+  const { app, page } = await launch()
+  await page.getByTestId('nav-settings').click()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer())
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.executeJavaScript(`document.querySelector('[data-testid="side-menu"]') !== null`).catch(() => false)), { timeout: 30_000 }).toBe(true)
   await app.close()
 })
 

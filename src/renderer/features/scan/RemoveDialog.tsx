@@ -126,7 +126,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
           )}
           {kept.length > 0 && (
             <>
-              <p>Tego nie usunę:</p>
+              <p>Tego nie da się usunąć:</p>
               <PathList label="Czego nie da się usunąć" testId="remove-kept" rows={kept.map((r) => ({ path: r.path, note: blockReason(r, volume) ?? undefined }))} />
             </>
           )}

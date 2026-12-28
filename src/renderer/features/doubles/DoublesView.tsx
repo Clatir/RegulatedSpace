@@ -111,7 +111,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                   {shownName(nameOf(file.path))}
                 </span>
                 {file.keep && <Tag>nie ruszać</Tag>}
-                {file.byHand && <Tag>{file.byHand === 'wlasne' ? 'zaznacz sam' : 'obok programu'}</Tag>}
+                {file.byHand && <Tag>{file.byHand === 'wlasne' ? 'do ręcznego zaznaczenia' : 'obok programu'}</Tag>}
                 {file.shared && <Tag>ma inną nazwę</Tag>}
                 {!file.path.startsWith(disk) && <Tag>inny dysk</Tag>}
               </span>
@@ -171,7 +171,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz sam." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
+            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
               Zaznacz resztę
             </button>
           </span>

@@ -194,9 +194,12 @@ export class ScanEngine {
     })
   }
 
-  /** Each path in the newest scan of its disk; null = no scan, or not in it. */
-  places(paths: string[]): (ScanPlace | null)[] {
-    const scans = this.list()
+  /**
+   * Each path in the newest scan of its disk; null = no scan, or not in it. `present` = the disks in the computer now
+   * (`diskKey`): a letter passes from one disk to another, and a scan of the one before says nothing about this one.
+   */
+  places(paths: string[], present?: readonly string[]): (ScanPlace | null)[] {
+    const scans = this.list().filter((s) => !present || present.includes(diskKey(s.volume)))
     const out: (ScanPlace | null)[] = paths.map(() => null)
     const roots = [...new Set(scans.map((s) => s.volume.path))]
     for (const root of roots) {

@@ -6,10 +6,10 @@ import type { ThemeTokens } from '@shared/theme'
 import { FileIcon, FolderIcon } from '../../components/icons'
 import { flagWords } from './words'
 
-/** Music shares the films' colour: eight hues stay apart, three greys are for what is not the user's own. */
-export type KindGroup = Exclude<KindId, 'muzyka'>
+/** Music shares the films' colour, the quarantine that of the bin: eight hues stay apart, three greys are for what is not the user's own. */
+export type KindGroup = Exclude<KindId, 'muzyka' | 'kwarantanna'>
 
-export const kindGroup = (kind: KindId): KindGroup => (kind === 'muzyka' ? 'filmy' : kind)
+export const kindGroup = (kind: KindId): KindGroup => (kind === 'muzyka' ? 'filmy' : kind === 'kwarantanna' ? 'kosz' : kind)
 
 export const kindToken = (kind: KindId): keyof ThemeTokens => {
   const g = kindGroup(kind)

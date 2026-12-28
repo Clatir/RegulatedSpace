@@ -1,7 +1,7 @@
 /** Folders crowded with small files: how many, how much they take, and whose they are. */
 import { useState } from 'react'
 import type { CrowdPlace, ScanOverview } from '@shared/api'
-import { counted, formatDate, formatExactBytes, formatNumber, formatSize, shortPath, shownName, UNKNOWN } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, formatSize, shortPath, shownName, UNKNOWN } from '@shared/format'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { ownerIn } from '../../programs/owners'
@@ -10,6 +10,7 @@ import { LoadError } from '../LoadError'
 import { folderOf, Marks, sizeOf } from '../parts'
 import { select, showInFolders, useDisk } from '../store'
 import { useAsked } from '../useAsked'
+import { crowdsWords } from '../words'
 
 /** Folders a person fills, not a program. */
 const OWN = /^[a-z]:\\users\\[^\\]+\\(documents|desktop|downloads|pictures|videos|music|onedrive[^\\]*)(\\|$)/i
@@ -41,9 +42,6 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
   if (!asked.data) return <p className="px-5 py-3 text-muted">Szukam folderów z małymi plikami…</p>
   if (!crowds.length) return <EmptyState why="Na tym dysku nie ma folderu, w którym leży co najmniej 1000 małych plików." />
 
-  const files = crowds.reduce((sum, c) => sum + c.row.files, 0)
-  const bytes = crowds.reduce((sum, c) => sum + c.row.alloc, 0)
-  const lost = crowds.reduce((sum, c) => sum + c.lost, 0)
   const columns: Column<CrowdPlace>[] = [
     {
       id: 'name',
@@ -93,7 +91,7 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
   return (
     <>
       <p className="num shrink-0 border-b border-line px-5 py-2 leading-snug text-muted" data-testid="crowds-sum">
-        {counted(crowds.length, 'folder', 'foldery', 'folderów')}, {crowds.length === 1 ? 'w którym' : 'w których'} leży co najmniej 1000 małych plików: razem {counted(files, 'plik', 'pliki', 'plików')}, {formatSize(bytes)}. Z tego {formatSize(lost)} to puste końcówki, bo każdy plik zajmuje na dysku całe klastry.
+        {crowdsWords(crowds)}
       </p>
       <VirtualTable
         label="Foldery z małymi plikami"

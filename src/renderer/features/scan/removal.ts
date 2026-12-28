@@ -6,6 +6,8 @@ import type { NodeRow } from '@shared/api'
 import type { BinTotals } from '@shared/bin'
 import type { Owner } from '@shared/owner'
 import type { ProgramRow } from '@shared/programs'
+import { formatSize } from '@shared/format'
+import { quarantineFolder } from '@shared/quarantine'
 import { F, type ScanVolume } from '@shared/scanFormat'
 import { ownerWarning } from '../programs/owners'
 
@@ -15,7 +17,8 @@ const WHOLE = new Set(['program files', 'program files (x86)', 'programdata', 'u
 
 function placeReason(segments: string[]): string | null {
   const [first = '', second = ''] = segments
-  if (segments.includes('$regulatedspace.quarantine')) return 'To kwarantanna programu. Opróżnisz ją na ekranie „Kwarantanna”.'
+  const quarantine = segments.map(quarantineFolder).find(Boolean)
+  if (quarantine) return quarantine === 'obcy' ? 'To nie kwarantanna tego programu, choć ma jej nazwę: program jej nie rusza.' : 'To kwarantanna programu. Opróżnisz ją na ekranie „Kwarantanna”.'
   if (first === 'windows') return 'Folder Windowsa jest zablokowany: od niego zależy działanie komputera.'
   if (first === 'system volume information') return 'Tu Windows trzyma punkty przywracania i sam nimi zarządza.'
   if (BOOT.has(first)) return 'To plik rozruchowy albo systemowy: Windows go potrzebuje.'
@@ -63,6 +66,14 @@ const MACHINE = 'To dysk maszyny wirtualnej: razem z nim znika wszystko, co jest
 /** The person's own code often has no other copy, and nothing here can tell. What a tool made again (node_modules) is told apart by nobody either. */
 const CODE = 'To folder z kodem albo projektem. Sprawdź, czy masz jego kopię: program tego nie wie.'
 
+const namesNote = (row: NodeRow): string | false => {
+  if (row.otherNames > 0) return 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'
+  return !!row.outside && `Część plików ma inne nazwy poza tym folderem: ${formatSize(row.outside)} nie wróci, dopóki one zostają.`
+}
+
 /** What to know before this place goes, besides its size. */
 export const removalNote = (row: NodeRow, owner: Owner<ProgramRow> | null): string | undefined =>
-  [row.kind === 'maszyny' && MACHINE, row.dir && row.kind === 'kod' && CODE, owner && ownerWarning(owner), row.otherNames > 0 && 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'].filter(Boolean).join(' ') || undefined
+  [row.kind === 'maszyny' && MACHINE, row.dir && row.kind === 'kod' && CODE, owner && ownerWarning(owner), namesNote(row)].filter(Boolean).join(' ') || undefined
+
+/** Whether something of what these places take stays taken under another name. */
+export const staysTaken = (rows: readonly NodeRow[]): boolean => rows.some((r) => namesNote(r) !== false)

@@ -11,8 +11,8 @@ namespace RegulatedSpace.Walk
     public sealed class FolderReader : IFolderReader
     {
         const uint ListDirectory = 1, ShareAll = 7, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
-        const int IdBothDirectoryInfo = 10, IdBothDirectoryRestartInfo = 11;
-        const int NoMoreFiles = 18, FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, NotReady = 21, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirectoryName = 267;
+        const int IdBothDirectoryInfo = 10, IdBothDirectoryRestartInfo = 11, IdExtdDirectoryInfo = 19, IdExtdDirectoryRestartInfo = 20;
+        const int InvalidFunction = 1, InvalidLevel = 124, NoMoreFiles = 18, FileNotFound = 2, PathNotFound = 3, AccessDenied = 5, NotReady = 21, SharingViolation = 32, NotSupported = 50, InvalidParameter = 87, DirectoryName = 267;
         /// <summary>What Windows answers when a server or the way to it is gone.</summary>
         static readonly HashSet<int> Offline = new HashSet<int> { 51, 53, 54, 55, 59, 64, 67, 71, 121, 170, 1167, 1203, 1222, 1225, 1231, 1232, 1236, 1237, 1265, 2250, 2404 };
 
@@ -30,43 +30,72 @@ namespace RegulatedSpace.Walk
             return path.StartsWith("\\\\", StringComparison.Ordinal) ? "\\\\?\\UNC\\" + path.Substring(2) : "\\\\?\\" + path;
         }
 
+        /// <summary>
+        /// ReFS numbers its files with 128 bits, and only another form of the list has room for them. The same one question: no file
+        /// is opened for its number. False again for good when this Windows does not know that form.
+        /// </summary>
+        volatile bool wide;
+
+        public FolderReader(string fs) { wide = fs == "ReFS"; }
+
         public void Read(string path, List<FolderEntry> into)
         {
             if (buffer == null) buffer = new byte[256 * 1024];
-            byte[] b = buffer;
             using (SafeFileHandle h = CreateFile(Exact(path), ListDirectory, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics | OpenReparsePoint, IntPtr.Zero))
             {
                 if (h.IsInvalid) throw Problem(Marshal.GetLastWin32Error());
-                int what = IdBothDirectoryRestartInfo;
-                while (GetFileInformationByHandleEx(h, what, b, b.Length))
+                int error;
+                if (wide)
                 {
-                    what = IdBothDirectoryInfo;
-                    for (int at = 0; ; )
-                    {
-                        FolderEntry e = new FolderEntry();
-                        int next = BitConverter.ToInt32(b, at);
-                        e.Created = BitConverter.ToInt64(b, at + 8);
-                        e.Accessed = BitConverter.ToInt64(b, at + 16);
-                        e.Modified = BitConverter.ToInt64(b, at + 24);
-                        e.Size = BitConverter.ToInt64(b, at + 40);
-                        e.Alloc = BitConverter.ToInt64(b, at + 48);
-                        e.Attributes = BitConverter.ToUInt32(b, at + 56);
-                        int nameBytes = BitConverter.ToInt32(b, at + 60);
-                        // For a link this field holds its tag.
-                        e.ReparseTag = BitConverter.ToUInt32(b, at + 64);
-                        e.FileId = BitConverter.ToUInt64(b, at + 96);
-                        char[] name = new char[nameBytes / 2];
-                        Buffer.BlockCopy(b, at + 104, name, 0, nameBytes);
-                        e.Name = new string(name);
-                        if (e.Name != "." && e.Name != "..") into.Add(e);
-                        if (next == 0) break;
-                        at += next;
-                    }
+                    if (List(h, true, into, out error)) { Check(error); return; }
+                    wide = false;
                 }
-                int error = Marshal.GetLastWin32Error();
-                // An empty root of a disk has no `.`, so the first question already ends.
-                if (error != NoMoreFiles && error != FileNotFound) throw Problem(error);
+                List(h, false, into, out error);
+                Check(error);
             }
+        }
+
+        static void Check(int error)
+        {
+            // An empty root of a disk has no `.`, so the first question already ends.
+            if (error != NoMoreFiles && error != FileNotFound) throw Problem(error);
+        }
+
+        /// <summary>False = Windows does not know this form of the list, and nothing was added.</summary>
+        static bool List(SafeFileHandle h, bool wide, List<FolderEntry> into, out int error)
+        {
+            byte[] b = buffer;
+            // Up to the lengths both forms are the same.
+            int tagAt = wide ? 68 : 64, idAt = wide ? 72 : 96, nameAt = wide ? 88 : 104;
+            int what = wide ? IdExtdDirectoryRestartInfo : IdBothDirectoryRestartInfo;
+            while (GetFileInformationByHandleEx(h, what, b, b.Length))
+            {
+                what = wide ? IdExtdDirectoryInfo : IdBothDirectoryInfo;
+                for (int at = 0; ; )
+                {
+                    FolderEntry e = new FolderEntry();
+                    int next = BitConverter.ToInt32(b, at);
+                    e.Created = BitConverter.ToInt64(b, at + 8);
+                    e.Accessed = BitConverter.ToInt64(b, at + 16);
+                    e.Modified = BitConverter.ToInt64(b, at + 24);
+                    e.Size = BitConverter.ToInt64(b, at + 40);
+                    e.Alloc = BitConverter.ToInt64(b, at + 48);
+                    e.Attributes = BitConverter.ToUInt32(b, at + 56);
+                    int nameBytes = BitConverter.ToInt32(b, at + 60);
+                    e.ReparseTag = BitConverter.ToUInt32(b, at + tagAt);
+                    e.FileId = BitConverter.ToUInt64(b, at + idAt);
+                    if (wide) e.FileIdHigh = BitConverter.ToUInt64(b, at + idAt + 8);
+                    e.WideId = wide;
+                    char[] name = new char[nameBytes / 2];
+                    Buffer.BlockCopy(b, at + nameAt, name, 0, nameBytes);
+                    e.Name = new string(name);
+                    if (e.Name != "." && e.Name != "..") into.Add(e);
+                    if (next == 0) break;
+                    at += next;
+                }
+            }
+            error = Marshal.GetLastWin32Error();
+            return !wide || what != IdExtdDirectoryRestartInfo || error != InvalidFunction && error != NotSupported && error != InvalidParameter && error != InvalidLevel;
         }
 
         static FolderException Problem(int error)

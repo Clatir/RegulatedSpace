@@ -39,7 +39,19 @@ describe('scanTodos', () => {
   })
   it('puts an incomplete scan and a full disk before the numbers', () => {
     const bad = scan({ balance: { ...scan().balance, complete: false, reasons: ['Powód.'] }, places: [place('Windows.old', 9 * GB)] })
-    expect(todo([volume({ freeBytes: 8 * GB })], [bad]).map((r) => r.id)).toEqual(['malo-c', 'niepelny-c', 'miejsce-C:\\Windows.old'])
+    expect(todo([volume({ freeBytes: 8 * GB })], [bad]).map((r) => r.id)).toEqual(['malo-c c:\\', 'niepelny-c c:\\', 'miejsce-C:\\Windows.old'])
+  })
+  it('knows nothing about a copy of a disk: it has the same number, but nobody has scanned it', () => {
+    const copy = volume({ letter: 'D', path: 'D:\\', system: false, usedBytes: 9 * GB })
+    const rows = todo([volume(), copy], [scan({ places: [place('$Recycle.Bin', 3 * GB)] })])
+    expect(rows.map((r) => [r.title, r.bytes! / GB])).toEqual([
+      ['Zeskanuj dysk D:', 9],
+      ['Kosz na dysku C:', 3]
+    ])
+    const bad = scan({ balance: { ...scan().balance, complete: false, reasons: ['Powód.'] } })
+    const both = todo([volume(), copy], [bad, { ...bad, id: 's2', volume: copy }], 121 * DAY)
+    expect(both).toHaveLength(4)
+    expect(new Set(both.map((r) => r.id)).size).toBe(4)
   })
   it('says what could not be looked at: a silent disk, a result that does not open', () => {
     const rows = scanTodos({ volumes: [volume()], scans: [scan()], overviews: [], silent: [{ path: 'E:\\', detail: 'Dysk jest zablokowany.' }], unopened: [{ id: 's1', error: 'Plik jest zajęty.' }], now: 100 * DAY })
@@ -85,6 +97,16 @@ describe('binTodos', () => {
     expect(binTodos([inBin(3 * GB, true, 5), inBin(GB, true), inBin(9 * GB, false)])).toMatchObject([
       { title: 'Kwarantanna: gotowe do usunięcia 4,0\u00a0GB', bytes: 4 * GB, page: 'quarantine', group: 'miejsce' }
     ])
+  })
+  it('promises only what will come back and names the rest', () => {
+    const shared = { ...inBin(5 * GB, true, 2), shared: true }
+    const [some] = binTodos([inBin(3 * GB, true), shared])
+    expect(some).toMatchObject({ title: 'Kwarantanna: gotowe do usunięcia 3,0\u00a0GB', bytes: 3 * GB })
+    expect(some!.detail).toContain('2\u00a0pozycje, 3\u00a0pliki.')
+    expect(some!.detail).toContain('Poza tą sumą: 1\u00a0pozycja, 5,0\u00a0GB.')
+    expect(some!.detail).toContain('nie wiadomo, ile miejsca wróci')
+    expect(binTodos([shared])).toMatchObject([{ title: 'Kwarantanna: gotowe do usunięcia', bytes: null, top: true }])
+    expect(binTodos([inBin(3 * GB, true)])[0]!.detail).not.toContain('Poza tą sumą')
   })
   it('stands above every other item, also above larger ones and those without a number', () => {
     const items = sortTodos([...todo([volume()], []), ...todo([volume({ freeBytes: GB })], [scan()]), ...binTodos([inBin(1024, true)])])

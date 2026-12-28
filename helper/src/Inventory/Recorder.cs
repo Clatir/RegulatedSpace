@@ -113,6 +113,9 @@ namespace RegulatedSpace
             r.Set("file", file);
         }
 
+        /// <summary>The recording ended by itself; the window would otherwise go on saying that it lasts.</summary>
+        public static Action<string> Failed;
+
         static void Run()
         {
             List<Drive> drives = new List<Drive>();
@@ -165,12 +168,13 @@ namespace RegulatedSpace
             }
             catch (Exception e)
             {
-                // The window hears about it at the next command; the agent itself has to stay alive.
+                // The agent itself has to stay alive.
                 lock (Gate)
                 {
                     broken = e.Message;
                     thread = null;
                 }
+                if (Failed != null) Failed(e.Message);
             }
             finally
             {

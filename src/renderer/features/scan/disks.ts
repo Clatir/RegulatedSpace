@@ -1,6 +1,6 @@
 /** The disks of the page: what Windows lists now, joined with the disks the history remembers. */
 import type { ScanSummary, VolumeInfo } from '@shared/api'
-import type { ScanVolume } from '@shared/scanFormat'
+import { diskKey, type ScanVolume } from '@shared/scanFormat'
 
 export interface DiskEntry {
   key: string
@@ -10,8 +10,7 @@ export interface DiskEntry {
   last: ScanSummary | null
 }
 
-/** The same rule as the history's: a disk by its serial number, a network folder without one by its path. */
-export const diskKey = (v: { serial: string; path: string; kind: string }): string => (v.kind === 'internal' && v.serial ? v.serial : v.path.toLowerCase())
+export { diskKey }
 
 export const scansOf = (scans: ReadonlyArray<ScanSummary>, key: string): ScanSummary[] => scans.filter((s) => diskKey(s.volume) === key).sort((a, b) => b.finishedAt - a.finishedAt)
 

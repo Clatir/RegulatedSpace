@@ -35,9 +35,11 @@ export class ScanEngine {
   private views: ScanView[] = []
   private keepPaths: string[] = []
   private binned: { path: string; movedAt: number }[] = []
+  /** The last scan that could not be written to the disk: shown until the program ends. */
+  private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array } | null = null
 
-  constructor(dir: string) {
-    this.history = new ScanHistory(dir)
+  constructor(dir: string, clean = true) {
+    this.history = new ScanHistory(dir, clean)
   }
 
   private open(v: ScanView): ScanView {
@@ -51,6 +53,7 @@ export class ScanEngine {
     const at = this.views.findIndex((v) => v.id === id)
     if (at === 0) return this.views[0]!
     if (at > 0) return this.open(this.views[at]!)
+    if (this.unsaved?.summary.id === id) return this.open(this.unsaved.view)
     return this.open(new ScanView(id, this.history.read(id)))
   }
 
@@ -63,34 +66,56 @@ export class ScanEngine {
   take(id: string, file: string): ScanSummary {
     const bytes = readFileSync(file)
     const v = new ScanView(id, bytes)
-    const summary = v.summary()
-    this.history.save(summary, bytes)
+    this.unsaved = { view: v, summary: v.summary(), bytes }
     this.open(v)
-    return summary
+    return this.save()
+  }
+
+  /**
+   * Writes the last scan down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
+   * is then shown from memory and says so.
+   */
+  save(): ScanSummary {
+    const last = this.unsaved
+    if (!last) throw new Error('Nie ma czego zapisać.')
+    const { unsaved: _, ...summary } = last.summary
+    try {
+      this.history.save(summary, last.bytes)
+      this.unsaved = null
+      return summary
+    } catch (e) {
+      last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : `Powód: ${e instanceof Error ? e.message : String(e)}` }
+      return last.summary
+    }
   }
 
   list(): ScanSummary[] {
-    return this.history.list()
+    const kept = this.history.list()
+    return this.unsaved ? [this.unsaved.summary, ...kept].sort((a, b) => b.finishedAt - a.finishedAt) : kept
   }
 
   remove(id: string): void {
+    if (this.unsaved?.summary.id === id) this.unsaved = null
+    else this.history.remove(id)
     this.views = this.views.filter((v) => v.id !== id)
-    this.history.remove(id)
   }
 
   keep(paths: string[]): void {
     this.keepPaths = paths
     for (const v of this.views) v.setKeep(paths)
+    this.unsaved?.view.setKeep(paths)
   }
 
   /** The content of the quarantine: the same places in a scan from before the move are marked. */
   bin(moved: { path: string; movedAt: number }[]): void {
     this.binned = moved
     for (const v of this.views) v.setBin(moved)
+    this.unsaved?.view.setBin(moved)
   }
 
   overview(id: string): ScanOverview {
-    return this.view(id).overview()
+    const unsaved = this.unsaved?.summary.id === id ? this.unsaved.summary.unsaved : undefined
+    return { ...this.view(id).overview(), ...(unsaved && { unsaved }) }
   }
 
   children(id: string, node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Page<NodeRow> {

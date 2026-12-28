@@ -2,7 +2,7 @@
 import { Worker } from 'node:worker_threads'
 import type { EngineCall, EngineReply, RemoteEngine } from './engine'
 
-const METHODS: (keyof RemoteEngine)[] = ['take', 'list', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'items', 'places', 'row']
+const METHODS: (keyof RemoteEngine)[] = ['take', 'save', 'list', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'items', 'places', 'row']
 
 export interface EngineThread {
   engine: RemoteEngine
@@ -11,6 +11,7 @@ export interface EngineThread {
 
 export function startEngine(o: { file: string; dir: string; keep: () => string[]; bin?: () => { path: string; movedAt: number }[]; log: (msg: string, e?: unknown) => void }): EngineThread {
   let worker: Worker | null = null
+  let clean = true
   let nextId = 1
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
 
@@ -24,8 +25,9 @@ export function startEngine(o: { file: string; dir: string; keep: () => string[]
   const running = (): Worker => {
     if (worker) return worker
     // A disk of 5 million files needs about 1 GB; the default limit of a thread is lower.
-    const w = new Worker(o.file, { workerData: { dir: o.dir }, resourceLimits: { maxOldGenerationSizeMb: 4096 } })
+    const w = new Worker(o.file, { workerData: { dir: o.dir, clean }, resourceLimits: { maxOldGenerationSizeMb: 4096 } })
     worker = w
+    clean = false
     w.on('message', (m: EngineReply) => {
       const p = pending.get(m.id)
       pending.delete(m.id)

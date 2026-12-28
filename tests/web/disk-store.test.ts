@@ -1,6 +1,7 @@
 /** The state of the disk page against late and failed answers of the engine. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { NodeRow, Outcome, ScanSummary, VolumeInfo } from '@shared/api'
+import { diskKey } from '@shared/scanFormat'
 import { currentScan, openMenu, reloadScans, reloadVolumes, showOnMap, startScan, useDisk } from '../../src/renderer/features/scan/store'
 
 const volume = (letter: string): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 100, usedBytes: 50, freeBytes: 50, kind: 'internal', system: letter === 'C', method: 'mft' })
@@ -61,7 +62,7 @@ describe('strona „Dysk”: spóźnione i nieudane odpowiedzi', () => {
     const run = later<Outcome<ScanSummary>>()
     engine.start = () => run.promise
     const end = startScan(volume('D'))
-    useDisk.setState({ disk: 'C', selected: { node: 3 } })
+    useDisk.setState({ disk: diskKey(volume('C')), selected: { node: 3 } })
     scans = [summary('d2', 'D', 30), ...scans]
     run.done({ ok: true, value: scans[0]! })
     await end
@@ -73,7 +74,7 @@ describe('strona „Dysk”: spóźnione i nieudane odpowiedzi', () => {
     const trail = later<NodeRow[]>()
     engine.trail = () => trail.promise
     const both = [openMenu('c1', 5, { x: 1, y: 1 }), showOnMap('c1', 5)]
-    useDisk.setState({ disk: 'D' })
+    useDisk.setState({ disk: diskKey(volume('D')) })
     trail.done([row(0), row(5)])
     await Promise.all(both)
     expect(useDisk.getState()).toMatchObject({ menu: null, view: 'folders', selected: null })

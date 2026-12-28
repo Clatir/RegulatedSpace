@@ -1,0 +1,8 @@
+2026-12-28T23:55:07.643Z INFO start 0.3.0, proces 6252
+2026-12-28T23:55:12.439Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-28T23:55:15.178Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-28T23:55:18.035Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-28T23:55:20.893Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-28T23:55:24.572Z INFO start 0.3.0, proces 7932
+2026-12-28T23:55:24.605Z INFO dziennik uzupełniony po przerwaniu: przeniesienie d388cf18e19548609ecd39b55c482cf1
+2026-12-28T23:55:24.608Z WARN wpis kwarantanny d388cf18e19548609ecd39b55c482cf1: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora

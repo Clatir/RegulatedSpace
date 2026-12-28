@@ -48,7 +48,9 @@ static class Raw
 
     sealed class Quiet : ServiceBase
     {
-        protected override void OnStart(string[] args) { }
+        public int StartMs, StopMs;
+        protected override void OnStart(string[] args) { Thread.Sleep(StartMs); }
+        protected override void OnStop() { Thread.Sleep(StopMs); }
     }
 
     static void Check(int e, string what) { if (e != 0) throw new Exception(what + ": " + e); }
@@ -198,6 +200,14 @@ static class Raw
             case "stubborn":
                 // Takes no order to stop.
                 ServiceBase.Run(new Quiet { CanStop = false });
+                return 0;
+            case "slow":
+                // Takes no orders until it has started, so many milliseconds later.
+                ServiceBase.Run(new Quiet { StartMs = int.Parse(a[1]) });
+                return 0;
+            case "hang":
+                // Takes the order to stop and goes on for so many milliseconds.
+                ServiceBase.Run(new Quiet { StopMs = int.Parse(a[1]) });
                 return 0;
             case "wait":
                 System.Threading.Thread.Sleep(600000);

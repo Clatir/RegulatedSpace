@@ -235,8 +235,8 @@ namespace RegulatedSpace
         {
             if (pid == (int)Native.GetCurrentProcessId()) return null;
             string file = FileOf(pid);
-            // Its description is a text from a file anybody may have made, but only a text.
-            return file == null ? null : ProgramFile.Title(file) ?? file.Substring(file.LastIndexOf('\\') + 1);
+            // Its description is a text from a file anybody may have made, but only a text. A program from a network has only its name.
+            return file == null ? null : (ProgramFile.OnDisk(file) ? ProgramFile.Title(file) : null) ?? file.Substring(file.LastIndexOf('\\') + 1);
         }
     }
 }

@@ -188,3 +188,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
 | T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
 | T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |
+| T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |

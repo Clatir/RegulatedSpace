@@ -13,6 +13,8 @@ import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { startMove, useMove } from '../../src/renderer/features/move/store'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
 import { QuarantinePage } from '../../src/renderer/features/quarantine/QuarantinePage'
+import { OldPage } from '../../src/renderer/features/old/OldPage'
+import { reloadScans, reloadVolumes } from '../../src/renderer/features/scan/store'
 import { JournalTab } from '../../src/renderer/features/quarantine/JournalTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 import { DoneDialog } from '../../src/renderer/features/clean/Dialogs'
@@ -208,4 +210,13 @@ it('kwarantanna bez pomocnika ma ten sam pasek co inne strony, a nie błąd z �
   await act(async () => useBin.setState({ tab: 'content' }))
   await settle()
   expect(at('bin-empty')).not.toBeNull()
+})
+
+it('„Stare pliki” bez listy dysków nie mówią o „tym dysku”', async () => {
+  answers({ scan: rest({ volumes: async () => ({ ok: false, error: 'Pomocnik milczy.' }), list: async () => [], silent: async () => [], damaged: async () => [], progress: async () => [] }) })
+  await show(h(OldPage))
+  await act(async () => void (await Promise.all([reloadVolumes(), reloadScans()])))
+  await settle()
+  expect(plain(document.querySelector('main'))).toContain('Nie udało się odczytać listy dysków, więc nie wiadomo, co na nich leży.')
+  expect(plain(document.querySelector('main'))).not.toContain('Ten dysk nie był jeszcze skanowany')
 })

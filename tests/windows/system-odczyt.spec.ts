@@ -1,8 +1,9 @@
 /** What the agent says about autostart, tasks and services against what Windows' own tools say. Windows CI only. */
 import { expect, test } from '@playwright/test'
+import { spawn } from 'node:child_process'
 import { cpSync, mkdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { ServiceEntry, StartupEntry, TaskEntry } from '../../src/shared/slow'
+import type { AddonEntry, ProcessSample, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
 import { Agent, PROGRAMS, ps, ROOT } from './tools'
 
 let agent: Agent
@@ -97,4 +98,72 @@ test('services have the names, the start and the state Windows gives them', asyn
   expect(ours.get('wuauserv')).toMatchObject({ windows: true, changeable: 'nie' })
   // Waiting for the owner's word (D20): every one of the short list is still refused.
   for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', why: expect.stringContaining('czeka na zatwierdzenie') })
+})
+
+test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {
+  const loops = spawn('node', ['-e', 'for (;;) { }'], { stdio: 'ignore' })
+  const writes = spawn('node', ['-e', 'const b = Buffer.alloc(300 * 1024 * 1024, 7); const fs = require("fs"); const f = process.env.TEMP + "/rs-pisanie.bin"; for (;;) { fs.writeFileSync(f, b); b[0]++ }'], { stdio: 'ignore' })
+  try {
+    await new Promise((r) => setTimeout(r, 6000))
+    const s = (await agent.ask('processes.sample', { ms: 2000 })) as unknown as ProcessSample
+    const cores = Number(process.env.NUMBER_OF_PROCESSORS)
+    const loop = s.rows.find((r) => r.pid === loops.pid)!
+    // One endless loop is one logical processor.
+    expect(loop.cpuPercent).toBeGreaterThan(50 / cores)
+    expect(loop.cpuPercent).toBeLessThan(150 / cores)
+    const writer = s.rows.find((r) => r.pid === writes.pid)!
+    expect(writer.writeBytesPerSec).toBeGreaterThan(10e6)
+    expect(writer.memoryBytes).toBeGreaterThan(290 * 1024 ** 2)
+    expect(writer.program!.toLowerCase()).toContain('node.exe')
+    expect(s.ms).toBeGreaterThanOrEqual(1900)
+    const total = s.rows.reduce((a, r) => a + r.cpuPercent, 0)
+    expect(Math.abs(total - s.cpuPercent)).toBeLessThan(12)
+    const theirs = json<{ T: number; F: number }>('Get-CimInstance Win32_OperatingSystem | Select-Object @{n="T";e={$_.TotalVisibleMemorySize}}, @{n="F";e={$_.FreePhysicalMemory}}')[0]!
+    expect(s.memoryTotal).toBe(theirs.T * 1024)
+    expect(Math.abs(s.memoryUsed - (theirs.T - theirs.F) * 1024)).toBeLessThan(400 * 1024 ** 2)
+    const pids = json<{ Id: number }>('Get-Process | Select-Object Id').map((p) => p.Id)
+    const ours = new Set(s.rows.map((r) => r.pid))
+    expect(pids.filter((p) => p !== 0 && !ours.has(p)).length).toBeLessThan(10)
+  } finally {
+    loops.kill()
+    writes.kill()
+  }
+})
+
+test('sensors: a row for the card, every disk and the processor, with the reason where there is no number', async () => {
+  const r = (await agent.ask('sensors.read')) as unknown as { ok: boolean; rows: SensorRow[] }
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+  const disks = json<{ Number: number; FriendlyName: string }>('Get-Disk | Select-Object Number, FriendlyName')
+  expect(r.rows.filter((x) => x.kind === 'dysk').map((x) => x.id).sort()).toEqual(disks.map((d) => `dysk:${d.Number}`).sort())
+  expect(r.rows.filter((x) => x.kind === 'karta').length).toBeGreaterThan(0)
+  expect(r.rows.filter((x) => x.kind === 'procesor').length).toBe(1)
+  for (const x of r.rows) {
+    if (x.celsius === null) expect(x.detail).toMatch(/\.$/)
+    else expect(x.celsius).toBeGreaterThan(5)
+  }
+  console.log(JSON.stringify(r.rows))
+})
+
+test('facts about Windows are the ones its own tools give', async () => {
+  const f = (await agent.ask('system.facts')) as unknown as SystemFacts
+  const theirs = json<{ H: boolean; P: string; F: number | null; C: number[] | null }>(`[pscustomobject]@{
+    H = (Get-CimInstance Win32_ComputerSystem).HypervisorPresent
+    P = ((powercfg /getactivescheme) -replace '.*\\((.*)\\).*', '$1')
+    F = (Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power').HiberbootEnabled
+    C = @((Get-CimInstance -Namespace root\\Microsoft\\Windows\\DeviceGuard Win32_DeviceGuard).SecurityServicesRunning) }`)[0]!
+  console.log(JSON.stringify(f), JSON.stringify(theirs))
+  expect(f.hypervisor).toBe(theirs.H)
+  expect(f.powerPlan).toBe(theirs.P)
+  expect(f.coreIsolation).toBe((theirs.C ?? []).includes(2))
+  expect(f.virtualBox).toBeNull()
+})
+
+test('Explorer add-ons: only what does not come with Windows, each once', async () => {
+  const { entries, gaps } = await list<AddonEntry>('addons.list')
+  expect(gaps).toEqual([])
+  for (const e of entries) expect(e.program!.toLowerCase().startsWith('c:\\windows\\'), e.program!).toBe(false)
+  expect(new Set(entries.map((e) => e.program!.toLowerCase())).size).toBe(entries.length)
+  // The machine of the CI has at least one: 7-Zip or Git.
+  console.log(entries.map((e) => `${e.name} ${e.version ?? ''}`).join(' | '))
+  expect(entries.length).toBeGreaterThan(0)
 })

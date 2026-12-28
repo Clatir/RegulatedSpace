@@ -1,0 +1,5 @@
+2026-12-28T19:36:12.215Z INFO start 0.3.0, proces 5824
+2026-12-28T19:36:14.638Z WARN brak uprawnienia SeRestorePrivilege: krótkie nazwy i właściciele odtworzonych folderów mogą nie wrócić
+2026-12-28T19:37:38.764Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-28T19:37:38.796Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-28T19:37:38.823Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-229f4a97

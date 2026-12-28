@@ -115,6 +115,9 @@ test('„Otwórz folder z logami” otwiera folder logów programu', async () =>
   await page.getByTestId('open-logs').click()
   await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened)).toBe(join(userData, 'logs'))
   expect(existsSync(join(userData, 'logs', 'main.log'))).toBe(true)
+  // What goes wrong in the window is written there too.
+  await page.evaluate(() => console.error('próbny błąd okna'))
+  await expect.poll(() => readFileSync(join(userData, 'logs', 'main.log'), 'utf8')).toContain('próbny błąd okna')
   await app.close()
 })
 

@@ -61,13 +61,15 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     if (rows.last > rows.first) p.onRange?.(rows.first, rows.last)
   }, [rows.first, rows.last, p.onRange])
 
-  const show = (index: number) => {
+  /** True when the list had to scroll for it. */
+  const show = (index: number): boolean => {
     const el = box.current!
     const to = scrollToShow(index, el.scrollTop, viewport, rowHeight, p.total)
-    if (to === el.scrollTop) return
+    if (to === el.scrollTop) return false
     el.scrollTop = to
     // What the browser kept of it (it clamps and may round).
     setScrollTop(el.scrollTop)
+    return true
   }
   const choose = (index: number) => {
     if (!p.total) return
@@ -81,8 +83,12 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     if (e.target !== e.currentTarget) return
     if (isMenuKey(e) && p.onMenu && p.selected >= 0) {
       e.preventDefault()
-      show(p.selected)
-      return p.onMenu(p.selected, menuPoint(null, document.getElementById(`${id}-${p.selected}`) ?? e.currentTarget))
+      const index = p.selected
+      const open = () => p.onMenu!(index, menuPoint(null, document.getElementById(`${id}-${index}`) ?? box.current))
+      // A scroll closes an open menu, so after one the menu waits for the next frame, when the scroll has been told.
+      if (show(index)) requestAnimationFrame(open)
+      else open()
+      return
     }
     if (e.ctrlKey || e.altKey || e.metaKey) return
     const moves: Record<string, number> = { ArrowDown: p.selected + 1, ArrowUp: p.selected - 1, PageDown: p.selected + page, PageUp: p.selected - page, Home: 0, End: p.total - 1 }

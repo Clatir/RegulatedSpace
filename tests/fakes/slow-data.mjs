@@ -7,7 +7,7 @@
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
 //
 // „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
-// they are asked, and czat.exe can be ended only with Windows' consent.
+// they are asked, notatki.exe has a window that belongs to an administrator, and czat.exe can be ended only with Windows' consent.
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 
@@ -285,7 +285,7 @@ export function createSlowData(env = process.env) {
     'process.ticket': ({ pid, born }) => {
       const p = alive(pid, born)
       if (!p) return gone()
-      return p.endable === 'zgoda' ? prepare(`Zakończ „${p.name}” (${p.program}).`, () => ended.add(pid)) : fail('odmowa', p.why ?? 'Tego procesu program nie kończy.')
+      return p.endable === 'zgoda' || p.name === 'notatki.exe' ? prepare(`Zakończ „${p.name}” (${p.program}).`, () => ended.add(pid)) : fail('odmowa', p.why ?? 'Tego procesu program nie kończy.')
     },
     'change.undo': ({ changeId }) => {
       const c = changes.find((x) => x.id === changeId)
@@ -301,6 +301,7 @@ export function createSlowData(env = process.env) {
   }
 
   const IN_WINDOWS = { publisher: 'Microsoft Windows', endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }
+  const ASKED = { endable: 'nie', why: 'To program chroniony: można go tylko poprosić o zamknięcie.' }
   const processList = [
     ['VirtualBoxVM.exe', `${PF}\\Oracle\\VirtualBox\\VirtualBoxVM.exe`, 11.5, 4.1 * GB, 1.2 * MB, 0.6 * MB, { publisher: 'Oracle Corporation', windows: 1 }],
     ['przegladarka.exe', `${PF}\\Przeglądarka\\przegladarka.exe`, 6.2, 1.3 * GB, 0.1 * MB, 0.4 * MB, { publisher: 'Zmyślona Przeglądarka', windows: 3 }],
@@ -312,9 +313,9 @@ export function createSlowData(env = process.env) {
     ['dwm.exe', 'C:\\Windows\\System32\\dwm.exe', 0.7, 110 * MB, 0, 0, IN_WINDOWS],
     ['notatki.exe', PROGRAMS.notes, 0.1, 85 * MB, 0, 0, { windows: 1 }],
     ['SearchIndexer.exe', 'C:\\Windows\\System32\\SearchIndexer.exe', 0.6, 75 * MB, 3.1 * MB, 1.4 * MB, { ...IN_WINDOWS, why: 'To proces usługi „Windows Search”.', service: 'service:WSearch' }],
-    ['OneDrive.exe', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB, { publisher: 'Microsoft Corporation', protected: guarded('onedrive') }],
+    ['OneDrive.exe', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB, { publisher: 'Microsoft Corporation', protected: guarded('onedrive'), ...ASKED }],
     ['System', null, 1.4, 12 * MB, 0.8 * MB, 2.2 * MB, { endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }],
-    ['ArgusMonitor.exe', PROGRAMS.argus, 0.2, 60 * MB, 0, 0, { publisher: 'Argotronic UG', protected: guarded('argus'), windows: 1 }],
+    ['ArgusMonitor.exe', PROGRAMS.argus, 0.2, 60 * MB, 0, 0, { publisher: 'Argotronic UG', protected: guarded('argus'), windows: 1, ...ASKED }],
     ['status.exe', `${PF}\\Drukarka domowa\\status.exe`, 0.1, 18 * MB, 0, 0, { publisher: 'Drukarka domowa SA', endable: 'nie', why: 'To proces usługi „Stan drukarki domowej”.', service: 'service:DrukarkaStatus' }]
   ].map(([name, program, cpu, memory, read, write, more], i) => ({
     pid: 1000 + i * 4,
@@ -392,9 +393,10 @@ export function createSlowData(env = process.env) {
         case 'process.close': {
           const p = alive(m.pid, m.born)
           if (!p) return gone()
-          if (p.endable === 'nie') return fail('odmowa', p.why)
+          if (p.endable === 'nie' && (!p.protected || p.protected.id === 'zabezpieczenia')) return fail('odmowa', p.why)
           if (p.protected && m.ack !== true) return fail('ostrzezenie', p.protected.warning)
           if (!p.windows) return fail('brak', 'Ten program nie ma okien.')
+          if (p.name === 'notatki.exe') return fail('uprawnienia', 'Okno tego programu działa z prawami administratora.')
           const stays = ['VirtualBoxVM.exe', 'czat.exe'].includes(p.name)
           if (!stays) ended.add(p.pid)
           return { delay: 300, reply: () => ({ ok: true, closed: !stays }) }
@@ -403,12 +405,12 @@ export function createSlowData(env = process.env) {
           const p = alive(m.pid, m.born)
           if (!p) return gone()
           if (p.endable === 'nie' || p.protected) return fail('odmowa', p.why ?? 'Tego programu RegulatedSpace nie kończy siłą.')
-          if (p.endable === 'zgoda') return fail('uprawnienia', 'Ten program działa z prawami administratora.')
+          if (p.endable === 'zgoda' || p.name === 'notatki.exe') return fail('uprawnienia', 'Ten program działa z prawami administratora.')
           ended.add(p.pid)
           return { ok: true }
         }
         case 'addon.open':
-          return ['chrome', 'edge', 'firefox'].includes(m.where) && typeof m.profile === 'string' ? { ok: true } : fail('argument', 'Nieznana przeglądarka.')
+          return ['chrome', 'edge', 'firefox'].includes(m.where) && typeof m.profile === 'string' ? { ok: true, page: m.where !== 'chrome', address: m.where === 'firefox' ? 'about:addons' : `${m.where}://extensions` } : fail('argument', 'Nieznana przeglądarka.')
         case 'sensors.read':
           return { ok: true, rows: sensors }
         case 'system.facts':

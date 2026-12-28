@@ -6,7 +6,7 @@ import { cx } from '../../components/ui'
 import { useAsked } from '../scan/useAsked'
 import { Gaps, Waiting, useChangeBlock } from './parts'
 import { load, undoChange, useSlow } from './store'
-import { effectWords } from './words'
+import { ADDON_WHEN, effectWords } from './words'
 
 const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa', addon: 'Dodatek' } as const
 const STATE = { active: 'obowiązuje', undone: 'cofnięta', 'changed-elsewhere': 'potem zmieniona poza programem' } as const
@@ -41,6 +41,7 @@ function Card({ change }: { change: Change }) {
           <p className="num text-[12px] text-muted">
             {WHAT[change.what]} · {formatDateTime(change.at)} · <span className={cx(active && 'text-fg')}>{STATE[change.state]}</span>
           </p>
+          {active && change.what === 'addon' && <p className="mt-1 text-[12px] leading-snug text-muted">{ADDON_WHEN}</p>}
           {change.trouble && (
             <p className="mt-1 text-[12px] leading-snug text-warn" data-testid="change-trouble">
               {change.trouble}

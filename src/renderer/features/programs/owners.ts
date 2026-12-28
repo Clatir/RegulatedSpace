@@ -1,7 +1,8 @@
 /** Whose a place of the disk is, for the pages that show places: the same answer in the menu, the details and the lists. */
 import { createOwners, type Owner } from '@shared/owner'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
-import { usePrograms } from './store'
+import { usePrograms, type ProgramsState } from './store'
+import { uninstallBlock } from './words'
 
 let made: { data: ProgramsList; of: (path: string) => Owner<ProgramRow> | null } | null = null
 
@@ -14,6 +15,16 @@ export function ownerIn(data: ProgramsList | null, path: string): Owner<ProgramR
 
 export const ownerOf = (path: string): Owner<ProgramRow> | null => ownerIn(usePrograms.getState().data, path)
 export const useOwner = (path: string): Owner<ProgramRow> | null => ownerIn(usePrograms((s) => s.data), path)
+
+/** A program that „Odinstaluj” at a place is about; `why` = it cannot be uninstalled now. */
+export interface UninstallChoice {
+  program: ProgramRow
+  why: string | null
+}
+
+/** The program a place belongs to, or each one its folder holds. */
+export const uninstallsAt = (path: string, { data, uninstalling }: Pick<ProgramsState, 'data' | 'uninstalling'> = usePrograms.getState()): UninstallChoice[] =>
+  (ownerIn(data, path)?.programs ?? []).map((program) => ({ program, why: uninstallBlock(program, uninstalling) }))
 
 /** What taking this place means for its program. */
 export function ownerWarning(owner: Owner<ProgramRow>): string {

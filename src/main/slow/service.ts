@@ -136,7 +136,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
       // „chrome:Default:<number of the add-on>”, as `addons.ts` makes it.
       const [where, profile] = id.split(':')
       const r = await d.link.agent('addon.open', { where, profile })
-      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się otworzyć przeglądarki.')
+      return r.ok ? { ok: true, value: { page: r.page === true, address: typeof r.address === 'string' ? r.address : '' } } : said(r, 'Nie udało się otworzyć przeglądarki.')
     },
     closeProcess: async ({ pid, born }: ProcessRef, ack) => {
       const r = await d.link.agent('process.close', { pid, born, ack })
@@ -149,7 +149,11 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     },
     undo: async (changeId) => {
       const r = await agreed(await d.link.service('change.undo', { changeId }))
-      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się cofnąć zmiany.')
+      if (!r.ok) return said(r, 'Nie udało się cofnąć zmiany.')
+      // Only the list says whether a service that ran before is running again.
+      const all = await changes()
+      const trouble = all.ok ? all.value.entries.find((c) => c.id === changeId)?.trouble : `Nie udało się sprawdzić, czy wszystko jest jak przedtem. ${all.error}`
+      return { ok: true, value: { trouble: trouble ?? null } }
     },
     changes,
     effect: async (changeId) => {

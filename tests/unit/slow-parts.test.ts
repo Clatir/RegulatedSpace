@@ -140,6 +140,7 @@ describe('recording', () => {
     const listeners = new Set<(s: Settings) => void>()
     const shortcuts = new Map<string, () => void>()
     let gone: () => void = () => undefined
+    let event: (e: { type: string; error?: string }) => void = () => undefined
     const beep = vi.fn()
     let clock = 1000
     const r = createRecorder({
@@ -150,13 +151,14 @@ describe('recording', () => {
         return Promise.resolve(reply({}))
       },
       onGone: (cb) => ((gone = cb), () => undefined),
+      onEvent: (cb) => ((event = cb), () => undefined),
       settings: { get: () => settings, onChange: (cb) => (listeners.add(cb), () => listeners.delete(cb)) },
       shortcuts: { register: (a, cb) => (o.free === false ? false : (shortcuts.set(a, cb), true)), unregister: (a) => void shortcuts.delete(a) },
       beep,
       log: () => undefined,
       now: () => (clock += 10)
     })
-    return { r, shortcuts, beep, gone: () => gone(), set: (shortcut: string) => ((settings = { ...settings, recording: { shortcut } }), listeners.forEach((cb) => cb(settings))) }
+    return { r, shortcuts, beep, gone: () => gone(), event: (e: { type: string; error?: string }) => event(e), set: (shortcut: string) => ((settings = { ...settings, recording: { shortcut } }), listeners.forEach((cb) => cb(settings))) }
   }
 
   it('holds the shortcut only while recording, and follows its change', async () => {
@@ -201,6 +203,18 @@ describe('recording', () => {
     expect(states.at(-1)).toMatchObject({ on: false, note: expect.stringContaining('przerwało się') })
     expect(shortcuts.size).toBe(0)
     expect(await r.mark()).toMatchObject({ ok: false })
+  })
+
+  it('a recording that broke inside the agent stops being shown as running', async () => {
+    const { r, event, shortcuts } = recorder()
+    await r.record(true)
+    event({ type: 'scan.progress' })
+    expect((await r.recorder()).on).toBe(true)
+    event({ type: 'rec.failed', error: 'Za mało pamięci.' })
+    expect(await r.recorder()).toMatchObject({ on: false, note: expect.stringContaining('Za mało pamięci.') })
+    expect(shortcuts.size).toBe(0)
+    // The next one starts normally.
+    expect(await r.record(true)).toMatchObject({ ok: true })
   })
 
   it('a damaged recording is left out of the list and stays on the disk', async () => {

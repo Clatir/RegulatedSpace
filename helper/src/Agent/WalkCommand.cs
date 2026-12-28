@@ -16,10 +16,12 @@ namespace RegulatedSpace
 
         static readonly object Gate = new object();
         static string running;
+        static readonly System.Collections.Generic.List<string> CalledOff = new System.Collections.Generic.List<string>();
         static volatile bool cancelled;
 
-        public static void Start(long id, string path, string output)
+        public static void Start(long id, string path, string output, string scanId)
         {
+            if (string.IsNullOrEmpty(scanId) || scanId.Length > 64) throw new Refusal(Codes.Argument, "Brakuje numeru skanu.");
             if (path == null || path.Length != 3 || !Volumes.Letter(path.Substring(0, 1)) || path.Substring(1) != ":\\") throw new Refusal(Codes.Argument, "Dysk trzeba podać jako literę, na przykład „N:\\”.");
             if (output == null || !Path.IsPathRooted(output) || !output.EndsWith(".rss", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Argument, "Brak miejsca na wynik skanu.");
             string letter = path.Substring(0, 1);
@@ -42,9 +44,9 @@ namespace RegulatedSpace
             f.System = string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase);
             // Another computer decides about its own dates.
             f.LastAccess = network ? -1 : Volumes.LastAccess();
-            string scanId = Guid.NewGuid().ToString("N");
             lock (Gate)
             {
+                if (CalledOff.Remove(scanId)) throw new Refusal(Codes.Missing, "Skan został odwołany, zanim ruszył.");
                 if (running != null) throw new Refusal(Codes.Busy, "Skan już trwa.");
                 running = scanId;
                 cancelled = false;
@@ -59,8 +61,9 @@ namespace RegulatedSpace
         {
             lock (Gate)
             {
-                if (running == null || running != scanId) throw new Refusal(Codes.Missing, "Ten skan już się nie toczy.");
-                cancelled = true;
+                if (running == scanId) cancelled = true;
+                // Its disk may still be waking up.
+                else if (CalledOff.Count < 1000) CalledOff.Add(scanId ?? "");
             }
         }
 

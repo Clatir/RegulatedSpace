@@ -14,6 +14,7 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
     dir: join(d.userData, 'recordings'),
     agent: link.agent,
     onGone: link.onGone,
+    onEvent: link.onEvent,
     settings: d.settings,
     shortcuts: globalShortcut,
     beep: () => shell.beep(),

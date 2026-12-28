@@ -73,7 +73,7 @@ describe('atrapa agenta', () => {
 
   it('skan przez foldery zapisuje plik pod wskazaną ścieżką', async () => {
     const a = agent()
-    await a.ask('walk.start', { path: 'D:\\', out: join(dir, 'moje.rss') })
+    await a.ask('walk.start', { path: 'D:\\', out: join(dir, 'moje.rss'), scanId: 'moj' })
     expect(await a.until((m) => m.type === 'scan.done')).toMatchObject({ file: join(dir, 'moje.rss') })
   })
 

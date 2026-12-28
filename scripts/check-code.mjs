@@ -7,7 +7,8 @@
  * - the network is used only by the updates (`checkNetwork`): spec 3.10, no telemetry;
  * - the sources of the privileged helper match the sum in helper/version.json (`checkHelperVersion`, T5): a change of theirs
  *   without a new number would leave an old helper installed;
- * - the helper starts no program except those of its closed list (`checkProcessStart`).
+ * - the helper starts no program except those of its closed list (`checkProcessStart`) and never uses the network
+ *   (`checkHelperNetwork`).
  * node scripts/check-code.mjs [--quick]    – `--quick`: without the built files (the git hook)
  * node scripts/check-code.mjs --self-test  – each check catches its case
  * node scripts/check-code.mjs --helper-sum – prints the current sum of the helper's sources
@@ -16,6 +17,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PROGRAMS } from './helper-programs.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const rel = (p) => relative(root, p).replace(/\\/g, '/')
@@ -64,12 +66,31 @@ export function checkNetwork(sources) {
     .map(([path]) => `${path}: połączenie sieciowe poza src/main/update – sieć służy tylko do aktualizacji`)
 }
 
-/** The programs the privileged parts may start, by the constant that names them (Common/Programs.cs). */
+/** The folders that end in one of the helper's programs: a new one is checked as soon as it is built. */
+const HELPER = new RegExp(`^helper/src/(?:${[...new Set(PROGRAMS.flatMap((p) => p.dirs))].join('|')})/`)
+const cs = (sources, pattern) =>
+  Object.entries(sources)
+    .filter(([path, code]) => HELPER.test(path) && pattern.test(code.replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*/gm, '$1')))
+    .map(([path]) => path)
+
+const START = /\bProcess\.Start\s*\(|\bnew\s+(?:[\w.]+\.)?Process(?:StartInfo)?\b(?!\s*\[)|\bCreateProcess\w*\s*\(|\bShellExecute\w*\s*\(|\bWinExec\s*\(/
+
+/**
+ * The programs the helper may start are named by constants in Common/Programs.cs. Only the agent, which has the user's own
+ * rights, starts one more: the uninstaller the user has clicked, read again from Windows (UserPrograms.cs).
+ */
+const STARTS = ['helper/src/Common/Programs.cs', 'helper/src/Inventory/UserPrograms.cs']
 export function checkProcessStart(sources) {
-  return Object.entries(sources)
-    .filter(([path]) => /helper\/src\/(Service|Admin|Setup|Common)\//.test(path) && !/Common\/Programs\.cs$/.test(path))
-    .filter(([, code]) => /\bProcess\.Start\s*\(|new\s+ProcessStartInfo\b|\bCreateProcess\w*\s*\(|\bShellExecute\w*\s*\(/.test(code.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')))
-    .map(([path]) => `${path}: uruchamia program poza Common/Programs.cs (zamknięta lista programów pomocnika)`)
+  return cs(sources, START)
+    .filter((path) => !STARTS.includes(path))
+    .map((path) => `${path}: uruchamia program poza Common/Programs.cs (zamknięta lista programów pomocnika)`)
+}
+
+/** Named pipes (System.IO.Pipes) are the helper's only talk with another program. */
+const HELPER_NETWORK = /\bSystem\.Net\b|\b(?:WebClient|WebRequest|HttpWebRequest|HttpClient|HttpListener|Socket|TcpClient|TcpListener|UdpClient)\b|\b(?:winhttp|wininet|ws2_32|urlmon)\b|\b(?:WinHttp|Internet(?:Open|Connect|ReadFile)|URLDownloadTo)\w*/i
+
+export function checkHelperNetwork(sources) {
+  return cs(sources, HELPER_NETWORK).map((path) => `${path}: połączenie sieciowe w pomocniku – sieci używają tylko aktualizacje w programie`)
 }
 
 /** Everything that ends in the privileged programs, in a fixed order; line ends do not count. */
@@ -95,6 +116,11 @@ function selfTest() {
     ['sieć w aktualizacjach', checkNetwork({ 'src/main/update/a.ts': 'await fetch(url)' }), 0],
     ['sieć w komentarzu', checkNetwork({ 'src/main/a.ts': '// fetch(url)\nconst a = 1' }), 0],
     ['program w usłudze', checkProcessStart({ 'helper/src/Service/A.cs': 'Process.Start(x);' }), 1],
+    ['program w parserze', checkProcessStart({ 'helper/src/Ntfs/A.cs': 'var p = new Process(); p.Start();' }), 1],
+    ['program w komentarzu', checkProcessStart({ 'helper/src/Ntfs/A.cs': '// Process.Start(x);\nint a = 1; // Process.Start(x)' }), 0],
+    ['odczyt procesów', checkProcessStart({ 'helper/src/Inventory/A.cs': 'Process[] a = new Process[3]; Process.GetProcesses();' }), 0],
+    ['sieć w pomocniku', checkHelperNetwork({ 'helper/src/Ntfs/A.cs': 'using System.Net;', 'helper/src/Service/B.cs': 'new TcpClient()', 'helper/src/Agent/C.cs': '[DllImport("winhttp.dll")]' }), 3],
+    ['potok nazwany', checkHelperNetwork({ 'helper/src/Common/A.cs': 'using System.IO.Pipes; new NamedPipeClientStream("."); // System.Net' }), 0],
     ['program z listy', checkProcessStart({ 'helper/src/Common/Programs.cs': 'Process.Start(x);' }), 0],
     ['stara suma', checkHelperVersion({ sources: 'a' }, 'b'), 1],
     ['zgodna suma', checkHelperVersion({ sources: 'b' }, 'b'), 0]
@@ -117,7 +143,8 @@ function main(argv) {
   problems.push(...checkCaseClash(['src', 'tests', 'scripts'].flatMap((d) => files(join(root, d), ['.ts', '.tsx', '.mjs'])).map(rel)))
   const read = (list) => Object.fromEntries(list.map((p) => [rel(p), readFileSync(p, 'utf8')]))
   problems.push(...checkNetwork(read(files(join(root, 'src'), ['.ts', '.tsx']))))
-  problems.push(...checkProcessStart(read(files(join(root, 'helper', 'src'), ['.cs']))))
+  const helper = read(files(join(root, 'helper', 'src'), ['.cs']))
+  problems.push(...checkProcessStart(helper), ...checkHelperNetwork(helper))
   const version = join(root, 'helper', 'version.json')
   // Not in the hook: parallel branches would fight over one sum; the leading session writes it before the pull request.
   if (!argv.includes('--quick') && existsSync(version)) problems.push(...checkHelperVersion(JSON.parse(readFileSync(version, 'utf8')), helperSum()))

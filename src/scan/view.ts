@@ -77,7 +77,7 @@ export class ScanView {
       path: pathOf(s, i),
       dir: isDir(s, i),
       alloc: t.alloc[i]!,
-      size: s.flags[i]! & F.LINK ? s.size[main]! : t.size[i]!,
+      size: this.sizeOf(i),
       files: t.files[i]!,
       mtime: s.mtime[i]! * 1000,
       atime: s.atime[i]! * 1000,
@@ -88,6 +88,11 @@ export class ScanView {
       keep: this.isKept(i),
       inBin: this.isInBin(i)
     }
+  }
+
+  /** A further name of a file takes no place of its own, but the file behind it is as long under each name. */
+  private sizeOf(i: number): number {
+    return this.s.flags[i]! & F.LINK ? this.s.size[this.s.primary[i]!]! : this.t.size[i]!
   }
 
   private linked: Map<number, number[]> | null = null
@@ -143,8 +148,9 @@ export class ScanView {
       for (const i of ids) text.set(i, nameOf(s, i))
       return ids.sort((a, b) => sign * names.compare(text.get(a)!, text.get(b)!) || a - b)
     }
-    const value = by === 'alloc' ? t.alloc : by === 'size' ? t.size : by === 'files' ? t.files : s.mtime
-    return ids.sort((a, b) => sign * (value[a]! - value[b]!) || t.alloc[b]! - t.alloc[a]! || a - b)
+    const value = by === 'alloc' ? t.alloc : by === 'files' ? t.files : s.mtime
+    const of = by === 'size' ? (i: number): number => this.sizeOf(i) : (i: number): number => value[i]!
+    return ids.sort((a, b) => sign * (of(a) - of(b)) || t.alloc[b]! - t.alloc[a]! || a - b)
   }
 
   trail(node: number): NodeRow[] {

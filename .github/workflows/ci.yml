@@ -13,6 +13,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Code of others runs here (npm ci, the tests): those jobs get a token that only reads, and none is left in the repository's
+# folder (persist-credentials). What needs more – the results on ci-wyniki, the cancel, the release – are jobs of their own
+# that run neither.
 permissions:
   contents: read
 
@@ -33,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         if: github.event_name == 'push'
+        with:
+          persist-credentials: false
       - name: Artifact tested-tree-<tree> of a pull request
         id: find
         env:
@@ -58,9 +63,6 @@ jobs:
     needs: same-tree
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +72,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
@@ -99,26 +102,16 @@ jobs:
         run: node scripts/release-notes.mjs > /dev/null
       - name: Claude Code context files within limits
         run: node scripts/check-context.mjs
-      # The Windows jobs do not wait for Linux: a pull request's failure here cancels the run, so they stop too. The run
-      # then ends as cancelled – the annotation names the job that failed. A push to main never cancels (it publishes).
-      - name: Cancel the run (pull request)
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "::error::Padło zadanie „Testy (Linux, Node ${{ matrix.node }})” – bieg przerwany."
-          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
 
   helper:
     name: Pomocnik C# 5 (Roslyn, .NET Framework 4.7.2)
     needs: same-tree
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -126,13 +119,6 @@ jobs:
       - run: node scripts/build-helper.mjs
         env:
           RS_HELPER_ROSLYN: '1'
-      - name: Cancel the run (pull request)
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "::error::Padło zadanie „Pomocnik C# 5” – bieg przerwany."
-          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
 
   ntfs:
     name: Parser na obrazach NTFS
@@ -140,11 +126,10 @@ jobs:
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Czy są testy
         id: testy
         run: bash scripts/ci-jest.sh 'Parser na obrazach NTFS' 'tests/ntfs/**/*.test.ts'
@@ -162,13 +147,6 @@ jobs:
       - name: npm run test:ntfs
         if: steps.testy.outputs.jest == 'true'
         run: sudo -E env "PATH=$PATH" npm run test:ntfs
-      - name: Cancel the run (pull request)
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "::error::Padło zadanie „Parser na obrazach NTFS” – bieg przerwany."
-          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
 
   e2e:
     name: E2E (Linux, Xvfb)
@@ -176,14 +154,13 @@ jobs:
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: write
-      actions: write
     env:
       # An empty folder of settings: the development identity's data never touches a real profile.
       XDG_CONFIG_HOME: ${{ github.workspace }}/.xdg-config
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Czy są testy
         id: testy
         run: bash scripts/ci-jest.sh 'E2E (Linux)' 'tests/e2e/**/*.spec.ts'
@@ -204,31 +181,28 @@ jobs:
         run: xvfb-run -a npx playwright test
         env:
           RS_REPORT: e2e
-      - name: Wyniki na gałąź ci-wyniki
+      - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
-        continue-on-error: true
-        uses: ./.github/actions/zapisz-wyniki
+        uses: actions/upload-artifact@v4
         with:
-          nazwa: ci/e2e
-          blad: ${{ steps.bieg.outcome == 'failure' }}
-      - name: Cancel the run (pull request)
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "::error::Padło zadanie „E2E (Linux, Xvfb)” – bieg przerwany."
-          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+          name: wyniki-e2e
+          path: |
+            wyniki/
+            test-results/**/*.png
+            test-results/**/*.md
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
 
   node-gate:
     name: Blokada zbyt starego Node (22.11)
     needs: same-tree
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: '22.11.0'
@@ -236,13 +210,6 @@ jobs:
         run: |
           if npm ci > npm-ci.log 2>&1; then cat npm-ci.log; echo "::error::npm ci powinno odmówić na Node 22.11."; exit 1; fi
           grep -q "jest za stary" npm-ci.log || { cat npm-ci.log; exit 1; }
-      - name: Cancel the run (pull request)
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "::error::Padło zadanie „Blokada zbyt starego Node” – bieg przerwany."
-          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
 
   # Built once, also for a tree tested in its pull request: the release is made of it.
   windows-build:
@@ -253,6 +220,8 @@ jobs:
       next: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       # An outdated system Node.js (like on a user's PC): build-windows.cmd must not depend on it.
       - uses: actions/setup-node@v5
         with:
@@ -304,6 +273,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -315,11 +286,7 @@ jobs:
     name: Windows
     needs: same-tree
     if: needs.same-tree.outputs.tested != 'true'
-    permissions:
-      contents: write
     uses: ./.github/workflows/obszary-windows.yml
-    with:
-      wyniki: ci
 
   windows-install:
     name: Windows – instalacja i aktualizacja
@@ -327,10 +294,10 @@ jobs:
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: windows-latest
     timeout-minutes: 90
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -373,13 +340,47 @@ jobs:
         env:
           RS_REPORT: aktualizacja
           RS_UPDATE_TO_VERSION: ${{ needs.windows-build.outputs.next }}
-      - name: Wyniki na gałąź ci-wyniki
+      - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() }}
-        continue-on-error: true
-        uses: ./.github/actions/zapisz-wyniki
+        uses: actions/upload-artifact@v4
         with:
-          nazwa: ci/instalacja
-          blad: ${{ steps.instalacja.outcome == 'failure' || steps.aktualizacja.outcome == 'failure' }}
+          name: wyniki-instalacja
+          path: |
+            wyniki/
+            test-results/**/*.png
+            test-results/**/*.md
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
+  # The Windows jobs do not wait for Linux: a pull request's failure there cancels the run, so they stop too. A job of its
+  # own, because the token that may cancel never enters a job that runs npm or the tests. A push to main never cancels (it
+  # publishes).
+  przerwij:
+    name: Przerwanie biegu po czerwonym Linuksie
+    needs: [test, helper, ntfs, e2e, node-gate]
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | select(.value.result == "failure") | "::error::Padło zadanie „\(.key)” – bieg przerwany."' <<< "$NEEDS"
+          gh run cancel ${{ github.run_id }} --repo "$GITHUB_REPOSITORY"
+
+  # Also after a failed job and in a cancelled run: that is when the results are read.
+  wyniki:
+    name: Wyniki
+    needs: [e2e, windows-areas, windows-install]
+    if: ${{ always() && needs.e2e.result != 'skipped' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/zapis-wynikow.yml
+    with:
+      folder: ci
 
   # The result of Linux and Windows under one name, and the release. It runs also after a failed job and in a cancelled
   # run – skipped, it would pass as green; its verdict fails then (scripts/ci-verdict.mjs). The release follows only a
@@ -395,6 +396,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         if: always()
+        with:
+          persist-credentials: false
       - name: Every job passed (tests skipped only for a tree tested in its pull request)
         if: always()
         env:
@@ -451,6 +454,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Tree of this run
         id: tree
         run: |

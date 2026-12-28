@@ -47,6 +47,7 @@ namespace RegulatedSpace
                 Environment.Exit(3);
             };
             link = new ServiceLink();
+            Recorder.Failed = delegate(string why) { Send(new JObj().Set("type", "rec.failed").Set("error", why)); };
             using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
             {
                 while (true)
@@ -136,7 +137,7 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { Recorder.Stop(); });
                     break;
                 case "walk.start":
-                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
+                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out"), Json.Str(m, "scanId")); });
                     break;
                 case "walk.cancel":
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });

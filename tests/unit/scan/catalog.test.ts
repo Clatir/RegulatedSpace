@@ -52,9 +52,21 @@ describe('findCategory', () => {
       dirFlags: { 'Users\\Test\\AppData\\Local\\Temp\\link': F.SURROGATE | F.REPARSE }
     })
     v.setKeep([`${places.LOCALAPPDATA}\\Temp\\zachowaj\\gleboko`])
-    expect(paths(find(v, category({})))).toEqual(['Temp\\zwykly'])
+    const r = find(v, category({}))
+    expect(paths(r)).toEqual(['Temp\\zwykly'])
+    expect(r.leftCount).toBe(4)
+    expect(Object.fromEntries(r.left.map((l) => [l.path.split('\\').at(-1), l.why]))).toEqual({ repo: 'kod', chmura: 'chmura', zachowaj: 'nie ruszać', link: 'dowiązanie' })
     v.setKeep(['C:\\Users\\Test'])
     expect(find(v, category({})).items).toEqual([])
+  })
+
+  it('code thrown into the bin does not hide the rest of it, and code in Windows.old holds it whole with the reason', () => {
+    const inside = { stary: { '.git': { HEAD: MB }, x: MB }, film: 3000 * MB }
+    const v = open({ tree: { '$Recycle.Bin': { 'S-1-5-21': inside }, 'Windows.old': { Users: inside } } })
+    const bin = find(v, category({ places: ['%DRIVE%\\$Recycle.Bin'], how: 'recycle-bin', minAgeDays: 0 }))
+    expect([bin.alloc, bin.leftCount]).toEqual([3002 * MB, 0])
+    const old = find(v, category({ places: ['%DRIVE%\\Windows.old'], how: 'windows-old', minAgeDays: 0 }))
+    expect([old.alloc, old.left]).toEqual([0, [{ path: 'C:\\Windows.old', why: 'kod' }]])
   })
 
   it('does not follow a link on the way', () => {

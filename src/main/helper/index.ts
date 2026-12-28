@@ -7,8 +7,8 @@ import type { CommandArgs, HelperEvent, HelperReply } from '@shared/protocol'
 import type { FeatureDeps, HelperFeature } from '../features'
 import { AgentClient } from './client'
 
-/** Starting the service and its first answer. */
-const SERVICE_MS = 60_000
+/** Starting the service and its first answer. The agent tries three times (ServiceLink.cs); an answer after the window gave up would leave a scan nobody waits for. */
+const SERVICE_MS = 130_000
 /** Windows' consent window waits for a person. */
 const CONSENT_MS = 30 * 60_000
 

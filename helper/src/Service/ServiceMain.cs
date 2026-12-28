@@ -26,7 +26,11 @@ namespace RegulatedSpace
         public int Begin()
         {
             string why;
-            try { why = Folders.DistrustData(); }
+            try
+            {
+                Folders.Hold();
+                why = Folders.DistrustData();
+            }
             catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
             // Without the folder there is no log either: the reason is only in the exit code.
             if (why != null) return ExitCode.ServiceFolder;

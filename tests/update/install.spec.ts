@@ -4,7 +4,7 @@
  * uninstaller leaves – and the service of the helper, which goes with the app but never at an update.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { APP_EXE, CURRENT, FROM, PRODUCT, SERVICE, dump, install, installed, launch, localData, powershell, processes, productionData, result, service, stopAll, uninstall } from './util'
@@ -35,6 +35,20 @@ test('instalacja cicha: pliki, jeden skrót w menu Start, bez drugiej kopii inst
   // The installer starts nothing by itself in the silent mode, and leaves the service alone.
   expect(processes()).toEqual([])
   expect(service()).toBeNull()
+})
+
+test('gdy znacznika nie da się zapisać, instalator kończy się błędem i nie zostawia programu, który udaje inny', async () => {
+  const dir = installed()!.dir
+  expect(await uninstall()).toBe(true)
+  // A folder in the place of the file: no try can write it.
+  const marker = join(dir, 'resources', 'rs-installed')
+  mkdirSync(marker, { recursive: true })
+  expect(spawnSync(FROM, ['/S'], { stdio: 'ignore', timeout: 300_000 }).status).toBe(2)
+  expect(existsSync(join(dir, APP_EXE))).toBe(false)
+  rmSync(marker, { recursive: true })
+  expect(spawnSync(FROM, ['/S'], { stdio: 'ignore', timeout: 300_000 }).status).toBe(0)
+  expect(existsSync(join(dir, APP_EXE))).toBe(true)
+  expect(statSync(marker).isFile()).toBe(true)
 })
 
 test('zainstalowany program to tożsamość produkcyjna', async () => {

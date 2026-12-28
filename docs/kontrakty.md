@@ -198,6 +198,11 @@ Typy: `src/shared/quarantine.ts`.
 - **Trwałe usunięcie** dotyczy **wyłącznie** zawartości folderów kwarantanny. „Usuń trwale” z pominięciem kwarantanny to: przeniesienie
   do niej, bilet, zgoda, usunięcie; odrzucona zgoda przywraca pliki. Usuwanie idzie po uchwytach, dowiązanie usuwa jako dowiązanie.
 - Termin 14 dni zmienia tylko opis (`expired`). Nic nie usuwa samo.
+- **Ten sam plik, nie ta sama nazwa**: `record` i `seq` to numer i sekwencja rekordu ze skanu. Usługa porównuje je z uchwytem
+  (`nFileIndex`), a potem liczbę plików i rozmiar na dysku w środku. Cokolwiek innego: `zmienione` i nic się nie dzieje. Nazwa z dysku
+  może zawierać `\` albo połówkę pary znaków, więc sklejona ścieżka nie jest dowodem.
+- **Dowiązania w środku** przenoszą się razem z folderem i nigdy nie są otwierane. Plik z innymi nazwami poza przenoszonym folderem:
+  `bytes` liczy się raz, a wynik ma `shared: true`, bo miejsce nie wróci.
 
 **Straż ścieżek** (ponad odmowy z T2 i rozdz. 3): odmowa `odmowa` ze zdaniem dla:
 1. korzenia dysku, `Windows` (poza kategoriami z rozdz. 7), plików i folderów rozruchowych, `System Volume Information`, `$Recycle.Bin`,
@@ -211,7 +216,7 @@ Typy: `src/shared/quarantine.ts`.
 **Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `q.put` | `items: {path, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
+| `q.put` | `items: {path, record, seq, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
 | `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
 | `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
 | `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) |

@@ -552,6 +552,7 @@ def record_of(path):
 
 @obraz('sieroty', 'Pliki i foldery bez rodzica: rodzic nie istnieje albo jego rekord ma już kogoś innego (inna sekwencja).')
 def orphans(image):
+    second_name = 'druga, zagubiona nazwa tego samego pliku.bin'
     with image.mounted() as m:
         f = folder(m, 'Znika')
         lost = [image.file(f, 'sierota %d.bin' % i, 30000 + i) for i in range(5)]
@@ -562,14 +563,11 @@ def orphans(image):
         h = folder(m, 'Zostaje')
         wrong = image.file(h, 'inna sekwencja.bin', 55000)
         two = image.file(h, 'jedna z dwoch nazw.bin', 66000)
-        os.link(two, h + b'/druga, zagubiona nazwa tego samego pliku.bin')
+        os.link(two, h + b'/' + second_name.encode())
         numbers = {p: record_of(p) for p in lost + [f, g, h, wrong, two]}
     with Raw(image.path) as raw:
-        def key(number, which=0):
-            b, at = raw.names(number)
-            return bytes(b[at[which]:at[which] + 66 + 2 * b[at[which] + 64]])
-        keys = {p: key(numbers[p]) for p in lost + [f, g, wrong]}
-        second = key(numbers[two], 1)
+        keys = {p: raw.name(numbers[p])[1] for p in lost + [f, g, wrong]}
+        second = raw.name(numbers[two], second_name)[1]
     with Library(image.path) as lib:
         for i, p in enumerate(lost):
             lib.forget('/Znika', '/Znika/sierota %d.bin' % i, keys[p])
@@ -587,9 +585,9 @@ def orphans(image):
         struct.pack_into('<H', b, 22, 0)
         raw.write(numbers[f], b)
         raw.set_bit(0, 0xB0, numbers[f], 0)
-        for number, which in [(numbers[wrong], 0), (numbers[two], 1)]:
-            b, at = raw.names(number)
-            struct.pack_into('<H', b, at[which] + 6, struct.unpack_from('<H', b, at[which] + 6)[0] + 5)
+        for number, name in [(numbers[wrong], None), (numbers[two], second_name)]:
+            b, at = raw.read(number), raw.name(number, name)[0]
+            struct.pack_into('<H', b, at + 6, struct.unpack_from('<H', b, at + 6)[0] + 5)
             raw.write(number, b)
 
 

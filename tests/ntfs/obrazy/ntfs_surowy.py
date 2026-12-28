@@ -214,10 +214,17 @@ class Raw:
                 self.set_bit(6, 0x80, bit, 0)
         return True
 
-    def names(self, number):
-        """Offsets of the values of the $FILE_NAME attributes in a record."""
+    def name(self, number, wanted=None):
+        """(offset, bytes) of the value of a $FILE_NAME; `wanted` when there are several, because their order in the record
+        depends on the times they were made."""
         b = self.read(number)
-        return b, [at + struct.unpack_from('<H', b, at + 20)[0] for kind, _, at, _ in self.attributes(b) if kind == 0x30]
+        for kind, _, at, _ in self.attributes(b):
+            if kind == 0x30:
+                at += struct.unpack_from('<H', b, at + 20)[0]
+                value = bytes(b[at:at + 66 + 2 * b[at + 64]])
+                if wanted is None or value[66:] == utf16(wanted):
+                    return at, value
+        raise ValueError('rekord %d nie ma nazwy %s' % (number, wanted))
 
     def set_bit(self, number, kind, bit, value):
         """One bit of $MFT:$BITMAP (0, 0xB0) or $Bitmap (6, 0x80)."""

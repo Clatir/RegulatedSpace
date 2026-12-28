@@ -165,13 +165,15 @@ function Zbuduj {
     $f = Folder "$d\Zakazany"
     Plik "$f\tajny.bin" 777000
     [void](Folder "$f\glebiej"); Plik "$f\glebiej\drugi.bin" 123000
-    # The owner goes last: after that even an administrator has nothing to say here.
     Uruchom icacls @($f, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F')
     Uruchom icacls @($f, '/setowner', '*S-1-5-18')
-    # A file, not the folder: the CI machine runs with the backup privilege on, and that opens every folder.
-    $dostep = $true
-    try { [IO.File]::OpenRead("$f\tajny.bin").Close() } catch { $dostep = $false }
-    if ($dostep) { throw 'administrator nadal może czytać' }
+    # Last, because it takes away the right to do any of this: the administrators' own entry.
+    Uruchom icacls @($f, '/remove:g', '*S-1-5-32-544')
+    foreach ($proba in { [IO.Directory]::GetFiles($f) }, { [IO.File]::OpenRead("$f\tajny.bin").Close() }) {
+      $dostep = $true
+      try { & $proba | Out-Null } catch { $dostep = $false }
+      if ($dostep) { throw "administrator nadal ma dostęp: $proba" }
+    }
   }
   Przypadek 'kopia w tle' {
     $w = Uruchom vssadmin @('create', 'shadow', "/for=$d")

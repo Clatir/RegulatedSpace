@@ -38,7 +38,13 @@ jobs:
       - name: Czy są testy tego obszaru
         id: testy
         shell: bash
-        run: bash scripts/ci-jest.sh "Windows – ${{ matrix.nazwa }}" 'tests/windows/${{ matrix.obszar }}*.spec.ts'
+        env:
+          RS_PART: ${{ matrix.czesc }}
+          RS_SHORT: ${{ inputs.krotki }}
+        # The second line may take back the first: a short run gives the machine up before anything is installed.
+        run: |
+          bash scripts/ci-jest.sh "Windows – ${{ matrix.nazwa }}" 'tests/windows/${{ matrix.obszar }}*.spec.ts'
+          node scripts/windows-tests.mjs tests/windows/${{ matrix.obszar }} --needed >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5
         if: steps.testy.outputs.jest == 'true'
         with:

@@ -21,6 +21,7 @@ namespace RegulatedSpace
                 .Set("powerMode", Part(PowerMode.Read, "Nie udało się odczytać trybu zasilania.", gaps))
                 .Set("onBattery", PowerMode.OnBattery())
                 .Set("bios", f == null || f.BiosDate == null ? null : new JObj().Set("date", f.BiosDate).Set("version", f.BiosVersion))
+                .Set("batteries", Part(Battery.Read, "Nie udało się zapytać baterii o jej stan.", gaps))
                 .Set("gaps", gaps);
         }
 

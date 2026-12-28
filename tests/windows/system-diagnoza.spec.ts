@@ -66,33 +66,40 @@ test('diagnosis.read: memory, BIOS and the disk of Windows as its own tools give
 })
 
 test('troubles.list: a real crash and what the drivers and Windows write', async () => {
-  // Sources of drivers write without a template; the kernel and the memory guard have one, filled in here by its types.
+  // Sources of drivers write without a template; the kernel and the memory guard have one.
   const wrote = ps(`
     $e = New-Object Diagnostics.EventLog 'System'
     function Wpis($source, $id, $what) { $e.Source = $source; $e.WriteEvent((New-Object Diagnostics.EventInstance $id, 0, 'Warning'), $null, $what) }
     Wpis 'disk' 153 @('\\Device\\Harddisk7\\DR7', '0x1234', '0', '\\Device\\00000038')
     Wpis 'stornvme' 129 @('\\Device\\RaidPort1')
     Wpis 'Display' 4101 @('rsproba', '')
+    # New-WinEvent takes at most 32 values and spoils some types: the event is written as the bytes its template describes.
+    Add-Type -ReferencedAssemblies System.Core -TypeDefinition 'using System; using System.Diagnostics.Eventing; using System.Runtime.InteropServices; public class Pisarz : EventProvider { public Pisarz(Guid g) : base(g) { } public bool Pisz(EventDescriptor d, byte[] b) { GCHandle h = GCHandle.Alloc(b, GCHandleType.Pinned); try { return WriteEvent(ref d, b.Length, h.AddrOfPinnedObject()); } finally { h.Free(); } } }'
     function Prawdziwy($provider, $id, $say) {
-      try {
-        $v = (Get-WinEvent -ListProvider $provider).Events | Where-Object Id -eq $id | Sort-Object Version | Select-Object -Last 1
-        $values = ([xml]$v.Template).template.data | ForEach-Object {
-          $own = $say[$_.name]
-          switch ($_.inType) {
-            'win:UnicodeString' { "$own" }
-            'win:FILETIME' { [DateTime]::UtcNow }
-            'win:Boolean' { [bool]$own }
-            'win:UInt8' { [byte]$own }
-            'win:UInt32' { [uint32]$own }
-            'win:Pointer' { [IntPtr][int]$own }
-            default { [uint64]$own }
-          } }
-        New-WinEvent -ProviderName $provider -Id $id -Version $v.Version -Payload @($values)
-        "$provider $id v$($v.Version): zapisane"
-      } catch { "$provider $id : $_" }
+      $p = Get-WinEvent -ListProvider $provider
+      $v = $p.Events | Where-Object Id -eq $id | Sort-Object Version | Select-Object -Last 1
+      $bytes = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $bytes
+      foreach ($f in ([xml]$v.Template).template.data) {
+        $own = $say[$f.name]
+        switch ($f.inType) {
+          'win:UnicodeString' { $w.Write([byte[]][Text.Encoding]::Unicode.GetBytes("$own" + [char]0)) }
+          'win:FILETIME' { $w.Write([uint64][DateTime]::UtcNow.ToFileTimeUtc()) }
+          'win:Boolean' { $w.Write([uint32][bool]$own) }
+          'win:UInt8' { $w.Write([byte]$own) }
+          'win:UInt32' { $w.Write([uint32]$own) }
+          'win:UInt64' { $w.Write([uint64]$own) }
+          'win:Pointer' { $w.Write([uint64]$own) }
+          default { throw "nieznany typ $($f.inType)" }
+        } }
+      $channel = @($p.LogLinks | ForEach-Object LogName).IndexOf($v.LogLink.LogName)
+      $keywords = [long]0; foreach ($k in $v.Keywords) { $keywords = $keywords -bor $k.Value }
+      $d = New-Object Diagnostics.Eventing.EventDescriptor ([int]$v.Id), ([byte]$v.Version), ([byte]$channel), ([byte]$v.Level.Value), ([byte]$v.Opcode.Value), ([int]$v.Task.Value), $keywords
+      "$provider $id v$($v.Version): $((New-Object Pisarz $p.Id).Pisz($d, $bytes.ToArray()))"
     }
-    Prawdziwy 'Microsoft-Windows-Kernel-Power' 41 @{ BugcheckCode = 159; PowerButtonTimestamp = 0 }
+    Prawdziwy 'Microsoft-Windows-Kernel-Power' 41 @{ BugcheckCode = 159 }
+    Prawdziwy 'Microsoft-Windows-Kernel-Power' 41 @{ SleepInProgress = 4; LongPowerButtonPressDetected = $true }
     Prawdziwy 'Microsoft-Windows-Resource-Exhaustion-Detector' 2004 @{ Process_1_Name = 'rs-a.exe'; Process_1_CommitCharge = 9000; Process_2_Name = 'rs-b.exe'; Process_2_CommitCharge = 8000 }
+    Get-WinEvent -LogName System -MaxEvents 3 | ForEach-Object { $_.ToXml() }
     Add-Type -TypeDefinition 'public static class P { public static void Main() { System.Runtime.InteropServices.Marshal.WriteInt32(System.IntPtr.Zero, 1); } }' -OutputAssembly '${PROGRAMS}\\rs-awaria.exe' -OutputType ConsoleApplication
     $p = Start-Process '${PROGRAMS}\\rs-awaria.exe' -PassThru -WindowStyle Hidden; "koniec programu: $($p.WaitForExit(60000))"`)
   console.log(wrote)
@@ -107,7 +114,10 @@ test('troubles.list: a real crash and what the drivers and Windows write', async
   expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'dysk', what: 'powtorka', disk: 7, driver: 'disk' }))
   expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' }))
   expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'karta', driver: 'rsproba' }))
-  if (wrote.includes('Kernel-Power 41 v9: zapisane')) expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'wylaczenie', stopCode: 159, button: false, sleeping: false }))
+  expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'wylaczenie', stopCode: 159, button: false, sleeping: false }))
+  expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'wylaczenie', stopCode: 0, button: true, sleeping: true }))
+  // The memory guard names the six largest; the empty places of a shorter list are nobody.
+  expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'pamiec', programs: [{ name: 'rs-a.exe', bytes: 9000 }, { name: 'rs-b.exe', bytes: 8000 }] }))
 
   const counts = json<Record<string, number>>(`
     function Ile($log, $provider, $id) { @(Get-WinEvent -FilterHashtable @{ LogName = $log; ProviderName = $provider; Id = $id; StartTime = (Get-Date).AddDays(-30) } -ErrorAction SilentlyContinue).Count }
@@ -118,8 +128,6 @@ test('troubles.list: a real crash and what the drivers and Windows write', async
   t = await read<Troubles>('troubles.list')
   for (const kind of ['awaria', 'zawieszenie', 'wylaczenie', 'karta', 'pamiec'] as const) expect(t.rows.filter((r) => r.kind === kind).length, kind).toBe(counts[kind])
   expect(t.rows.filter((r) => r.kind === 'dysk' && r.what === 'powtorka').length).toBe(counts.powtorka)
-  const memory = t.rows.find((r) => r.kind === 'pamiec')
-  if (memory) expect(memory).toMatchObject({ programs: [{ name: 'rs-a.exe', bytes: 9000 }, { name: 'rs-b.exe', bytes: 8000 }] })
   expect(t.since).toBeGreaterThanOrEqual(counts.najstarsze! - 1000)
   expect(t.since).toBeGreaterThanOrEqual(Date.now() - 31 * 24 * 60 * 60 * 1000)
 

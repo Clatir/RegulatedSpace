@@ -86,7 +86,7 @@ describe('balance', () => {
 
   it('is incomplete when a place was skipped, although the sum agrees', () => {
     const b = open({ tree: { a: MB }, header: { skipped: [{ path: 'C:\\b', reason: 'denied', detail: '' }, { path: 'C:\\c', reason: 'denied', detail: '' }] } }).summary().balance
-    expect(b).toMatchObject({ complete: false, reasons: ['2 foldery bez prawa odczytu.'] })
+    expect(b).toMatchObject({ complete: false, reasons: ['2\u00a0foldery bez prawa odczytu.'] })
   })
 
   it('does not hold a network folder to the sum of the whole disk', () => {

@@ -1,0 +1,103 @@
+/**
+ * The settings of this computer (`settings.json` in the app data). A damaged file never stops the start: each part that
+ * still reads is kept, the rest falls back to the default, and the damaged file is copied aside. A file that cannot be
+ * read at all is never written over – „nie ruszać” lives in it.
+ */
+import { copyFileSync, readFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { z } from 'zod'
+import type { Settings } from '@shared/api'
+import { writeFileAtomic } from './atomic'
+import type { LogLevel } from './log'
+
+export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [] }
+
+const UpdatesSchema = z.strictObject({ enabled: z.boolean() })
+const KeptPath = z.string().min(1).max(32767)
+export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath) }).partial()
+
+type Log = (level: LogLevel, message: string, detail?: unknown) => void
+type Listener = (s: Settings) => void
+
+interface Read {
+  value: Settings
+  /** The file exists but cannot be read now: nothing may be written over it. */
+  unreadable: boolean
+}
+
+function read(file: string, log: Log): Read {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { value: DEFAULT_SETTINGS, unreadable: false }
+    log('warn', 'nie można odczytać ustawień', e)
+    return { value: DEFAULT_SETTINGS, unreadable: true }
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    raw = null
+  }
+  const whole = SettingsPatch.safeParse(raw)
+  if (whole.success) return { value: { ...DEFAULT_SETTINGS, ...whole.data }, unreadable: false }
+
+  const object = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const updates = UpdatesSchema.safeParse(object.updates)
+  const keep = Array.isArray(object.keep) ? object.keep.filter((p): p is string => KeptPath.safeParse(p).success) : []
+  const aside = join(dirname(file), 'settings.uszkodzone.json')
+  try {
+    copyFileSync(file, aside)
+  } catch (e) {
+    log('warn', 'nie udało się odłożyć uszkodzonych ustawień', e)
+  }
+  log('warn', `ustawienia są uszkodzone – część wróciła do wartości domyślnych, poprzedni plik: ${aside}`)
+  return { value: { updates: updates.success ? updates.data : DEFAULT_SETTINGS.updates, keep }, unreadable: false }
+}
+
+export class SettingsStore {
+  private state: Read
+  private readonly listeners = new Set<Listener>()
+  private queue: Promise<unknown> = Promise.resolve()
+
+  constructor(
+    private readonly file: string,
+    private readonly log: Log
+  ) {
+    this.state = read(file, log)
+  }
+
+  get(): Settings {
+    return this.state.value
+  }
+
+  onChange(cb: Listener): () => void {
+    this.listeners.add(cb)
+    return () => this.listeners.delete(cb)
+  }
+
+  /** Each part given replaces that part. */
+  set(patch: Partial<Settings>): Promise<Settings> {
+    return this.update(() => patch)
+  }
+
+  /** A change computed from the settings as they are when its turn comes – two changes never lose one another. */
+  update(change: (now: Settings) => Partial<Settings>): Promise<Settings> {
+    const next = this.queue.then(() => this.write(change))
+    this.queue = next.catch(() => undefined)
+    return next
+  }
+
+  private async write(change: (now: Settings) => Partial<Settings>): Promise<Settings> {
+    if (this.state.unreadable) this.state = read(this.file, this.log)
+    if (this.state.unreadable) throw new Error(`Nie można odczytać pliku ustawień ${this.file}, więc zmiana nie została zapisana.`)
+    const patch = SettingsPatch.safeParse(change(this.state.value))
+    if (!patch.success) throw new Error('Nieprawidłowe ustawienia – nic nie zostało zapisane.')
+    const value = { ...this.state.value, ...patch.data }
+    await writeFileAtomic(this.file, `${JSON.stringify(value, null, 2)}\n`)
+    this.state = { value, unreadable: false }
+    for (const cb of this.listeners) cb(value)
+    return value
+  }
+}

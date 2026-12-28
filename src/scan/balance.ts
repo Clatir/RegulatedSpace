@@ -1,5 +1,6 @@
 /** Does the sum agree with Windows, and what is the rest called (docs/kontrakty.md 1). */
 import type { ScanBalance, SpecialRow } from '@shared/api'
+import { counted } from '@shared/format'
 import type { AccountId, ScanHeader } from '@shared/scanFormat'
 import type { Scan } from './scan'
 import type { Tree } from './tree'
@@ -20,8 +21,6 @@ export const ACCOUNTS: Record<AccountId, { name: string; note: string }> = {
   reserved: { name: 'Zarezerwowane przez Windows', note: 'Miejsce, które Windows trzyma wolne na aktualizacje i pliki tymczasowe, ale liczy jako zajęte.' }
 }
 
-const plural = (n: number, one: string, few: string, many: string): string => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many)
-
 export function balanceOf(h: ScanHeader, filesAlloc: number): ScanBalance {
   const usedByWindows = h.windows.usedAfter
   const accounts = h.accounts.reduce((sum, a) => sum + a.bytes, 0)
@@ -36,7 +35,7 @@ export function balanceOf(h: ScanHeader, filesAlloc: number): ScanBalance {
   for (const s of h.skipped) by.set(s.reason, (by.get(s.reason) ?? 0) + 1)
   const say = (reason: string, one: string, few: string, many: string, tail: string) => {
     const n = by.get(reason)
-    if (n) reasons.push(`${n} ${plural(n, one, few, many)} ${tail}`)
+    if (n) reasons.push(`${counted(n, one, few, many)} ${tail}`)
   }
   say('denied', 'folder', 'foldery', 'folderów', 'bez prawa odczytu.')
   say('damaged', 'nieczytelny wpis', 'nieczytelne wpisy', 'nieczytelnych wpisów', 'w tablicy plików.')

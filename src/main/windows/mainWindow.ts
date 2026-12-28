@@ -1,0 +1,65 @@
+// adapted from RD src/main/windows/mainWindow.ts @ 36452d6
+/** The one window of the program. Closing it ends the program (no tray, nothing left running). */
+import { BrowserWindow, screen } from 'electron'
+import { minimumSize, windowBounds } from '@shared/bounds'
+import { THEME_TOKENS } from '@shared/theme'
+import type { WindowPlace } from '../windowPlace'
+import { keepOnPage } from './navigation'
+
+export interface MainWindowDeps {
+  preload: string
+  title: string
+  /** Shown on the taskbar in a development run; the installed program takes the exe's icon. */
+  icon?: string
+  saved: WindowPlace | null
+  /** The dev server's address in a development run; null = the built page. */
+  devUrl: string | null
+  /** The built page. */
+  page: string
+  savePlace: (place: WindowPlace) => void
+  log: (message: string, detail?: unknown) => void
+}
+
+export function createMainWindow(d: MainWindowDeps): BrowserWindow {
+  const primary = screen.getPrimaryDisplay().workArea
+  const bounds = windowBounds(
+    d.saved,
+    screen.getAllDisplays().map((x) => x.workArea),
+    primary
+  )
+  const min = minimumSize(primary)
+  const win = new BrowserWindow({
+    ...bounds,
+    minWidth: min.width,
+    minHeight: min.height,
+    show: false,
+    backgroundColor: THEME_TOKENS.bg,
+    title: d.title,
+    icon: d.icon,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: d.preload,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false,
+      webviewTag: false
+    }
+  })
+  keepOnPage(win.webContents, d.devUrl)
+  // The window keeps its own title (the identity's name), not the page's.
+  win.on('page-title-updated', (e) => e.preventDefault())
+  win.once('ready-to-show', () => {
+    if (d.saved?.maximized) win.maximize()
+    win.show()
+  })
+  win.on('close', () => {
+    try {
+      d.savePlace({ ...win.getNormalBounds(), maximized: win.isMaximized() })
+    } catch (e) {
+      d.log('nie udało się zapisać położenia okna', e)
+    }
+  })
+  void (d.devUrl ? win.loadURL(d.devUrl) : win.loadFile(d.page)).catch((e: unknown) => d.log('nie udało się wczytać okna', e))
+  return win
+}

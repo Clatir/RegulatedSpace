@@ -1,0 +1,32 @@
+/** The icons of the side menu: 16 px, one stroke, the colour of the text. */
+import type { ReactNode } from 'react'
+
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+
+export const TodoIcon = () => (
+  <Icon>
+    <path d="M2 4l1.2 1.2L5.5 3M2 11l1.2 1.2L5.5 10M8 4h6M8 11h6" />
+  </Icon>
+)
+
+export const DiskIcon = () => (
+  <Icon>
+    <circle cx="8" cy="8" r="6" />
+    <circle cx="8" cy="8" r="1.5" />
+    <path d="M8 2a6 6 0 0 1 6 6" strokeWidth="3" />
+  </Icon>
+)
+
+export const SettingsIcon = () => (
+  <Icon>
+    <path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" />
+    <circle cx="9" cy="4.5" r="2" />
+    <circle cx="7" cy="11.5" r="2" />
+  </Icon>
+)

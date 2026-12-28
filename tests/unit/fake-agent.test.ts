@@ -140,6 +140,47 @@ describe('atrapa agenta', () => {
     expect(await a.svc('q.list', { offset: 0 })).toMatchObject({ total: 3 })
   })
 
+  it('usługa: wyłączona razem z zatrzymaniem, a gdy nie stanęła, mówi dlaczego; cofnięcie ją uruchamia', async () => {
+    const a = agent()
+    const one = async (id: string) => ((await a.ask('services.list')).entries as Message[]).find((e) => e.id === id)
+    const done = await a.svc('service.set', { target: 'service:GwiazdaUpdater', start: 'disabled', stopNow: true, ack: false })
+    expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'disabled', running: false })
+    expect(await a.svc('service.set', { target: 'service:GwiazdaUpdater', start: 'manual', stopNow: false, ack: false })).toMatchObject({ ok: false, code: 'odmowa' })
+    await a.svc('change.undo', { changeId: (done.change as Message).id })
+    expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'auto', running: true })
+    expect(((await a.svc('service.set', { target: 'service:DrukarkaStatus', start: 'disabled', stopNow: true, ack: false })).change as Message).trouble).toContain('Zależy od niej')
+    expect(await a.svc('service.stop', { target: 'service:DrukarkaStatus', ack: false })).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('30 s') })
+  })
+
+  it('proces: prośba, siła i zgoda, zawsze dla tego jednego', async () => {
+    const a = agent()
+    const rows = async () => (await a.ask('processes.sample', { ms: 1 })).rows as Message[]
+    const first = await rows()
+    const one = (name: string) => {
+      const { pid, born } = first.find((r) => r.name === name)!
+      return { pid, born }
+    }
+    expect(await a.ask('process.close', { ...one('gwiazdozbior.exe'), born: '1', ack: false })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.ask('process.close', { ...one('gwiazdozbior.exe'), ack: false })).toMatchObject({ ok: true, closed: true })
+    expect(await a.ask('process.close', { ...one('ArgusMonitor.exe'), ack: false })).toMatchObject({ ok: false, code: 'ostrzezenie' })
+    expect(await a.ask('process.kill', one('OneDrive.exe'))).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await a.ask('process.close', { ...one('kopia.exe'), ack: false })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.ask('process.kill', one('czat.exe'))).toMatchObject({ ok: false, code: 'uprawnienia' })
+    const { ticketId, summary } = await a.svc('process.ticket', one('czat.exe'))
+    expect(await a.ask('admin.run', { ticketId, summary })).toMatchObject({ ok: true })
+    expect((await rows()).map((r) => r.name)).not.toEqual(expect.arrayContaining(['czat.exe']))
+    expect((await rows()).map((r) => r.name)).toContain('kopia.exe')
+  })
+
+  it('dodatek Eksploratora wyłącza się i wraca', async () => {
+    const a = agent()
+    const done = await a.svc('addon.set', { target: 'eksplorator:{1}', enabled: false })
+    expect(done.change).toMatchObject({ what: 'addon', target: 'eksplorator:{1}' })
+    await a.svc('change.undo', { changeId: (done.change as Message).id })
+    expect(((await a.ask('addons.list')).entries as Message[])[0]).toMatchObject({ enabled: true })
+    expect(await a.ask('addon.open', { where: 'opera', profile: 'Default' })).toMatchObject({ ok: false, code: 'argument' })
+  })
+
   it('kończy się na quit', async () => {
     const a = agent()
     await a.ask('init')

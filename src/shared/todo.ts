@@ -10,7 +10,7 @@ export interface TodoItem {
   group: 'miejsce' | 'szybkosc'
   title: string
   detail: string
-  /** What the place takes now – not a promise of what comes back. null = no number. */
+  /** What the place takes – not a promise of what comes back. null = no number. */
   bytes: number | null
   seconds: number | null
   /** The page that deals with it and what to show there. */
@@ -19,6 +19,9 @@ export interface TodoItem {
   top?: boolean
   open?: { scanId?: string; node?: number; volume?: string; tab?: string; entry?: string }
 }
+
+/** Asked of Windows or of the quarantine a moment ago; every other number of bytes is as old as the scan. */
+export const takesNow = (item: TodoItem): boolean => item.id.startsWith('skan-') || item.id === 'kwarantanna'
 
 const DAY = 24 * 60 * 60_000
 export const OLD_SCAN_DAYS = 14

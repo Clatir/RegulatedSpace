@@ -1,12 +1,11 @@
 /** The services. Programs' own can be changed, Windows' only from a short approved list (D20). */
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { ServiceEntry } from '@shared/slow'
 import { Segmented } from '../../components/ui'
-import { EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
-import { change, load, undoChange, useSlow } from './store'
+import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
+import { change, load, undoChange, useSlow, type Filters } from './store'
 import { changeableWords, serviceStartWords } from './words'
 
-type Filter = 'programs' | 'windows' | 'all'
 const FILTERS = [
   { value: 'programs', label: 'Programów' },
   { value: 'windows', label: 'Windowsa' },
@@ -52,20 +51,23 @@ function Actions({ service }: { service: ServiceEntry }) {
 
 export function ServicesTab() {
   const read = useSlow((s) => s.read.services)
-  const [filter, setFilter] = useState<Filter>('programs')
+  const filter = useSlow((s) => s.filters.services)
+  const setFilter = (services: Filters['services']) => useSlow.setState((s) => ({ filters: { ...s.filters, services } }))
   useEffect(() => void load('services'), [])
   if (!read.data) return <Waiting of={read} id="services" />
-  const rows = read.data.entries.filter((s) => filter === 'all' || s.windows === (filter === 'windows')).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
   return (
     <>
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-1.5">
-        <Segmented aria-label="Które usługi" value={filter} options={FILTERS} onChange={setFilter} data-testid="services-filter" />
-      </div>
-      <Gaps gaps={read.data.gaps} />
       <EntryList
         tab="services"
         label="Usługi"
-        rows={rows}
+        noun={['usługa', 'usługi', 'usług']}
+        entries={read.data.entries}
+        only={(s) => filter === 'all' || s.windows === (filter === 'windows')}
+        filters={<Segmented aria-label="Które usługi" value={filter} options={FILTERS} onChange={setFilter} data-testid="services-filter" />}
+        gaps={read.data.gaps}
+        text={(s) => `${s.name} ${s.key} ${s.publisher ?? ''} ${s.program ?? ''}`}
+        first={{ key: 'name', desc: false }}
+        by={{ name: { by: (s) => s.name }, running: { by: (s) => (s.running ? 0 : 1) }, start: { by: serviceStartWords }, change: { by: (s) => ['tak', 'zgoda', 'nie'].indexOf(s.changeable) } }}
         empty="Nie ma takich usług."
         columns={[
           { id: 'name', header: 'Usługa', width: 'minmax(0,1fr)', cell: (s) => <Name name={s.name} below={s.key} tags={[s.protected && 'chroniona']} /> },

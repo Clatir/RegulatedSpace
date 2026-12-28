@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import type { DamagedScan, KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
 import type { TodoItem } from '@shared/todo'
 import { errorText } from '../../lib/errors'
+import { isOrder, oneOf, remember } from '../../lib/remember'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
@@ -81,6 +82,12 @@ export const useDisk = create<DiskState>(() => ({
   show: 0,
   ...fresh
 }))
+
+remember(useDisk, 'disk', {
+  disk: (v) => v === null || typeof v === 'string',
+  view: oneOf('folders', 'map', 'largest', 'kinds', 'cloud', 'growth'),
+  sort: isOrder('alloc', 'size', 'name', 'files', 'mtime')
+})
 
 const set = useDisk.setState
 const get = useDisk.getState

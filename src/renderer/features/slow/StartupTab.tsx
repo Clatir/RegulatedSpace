@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { impactOf, impactWords } from '@shared/slowTodo'
 import type { StartupEntry } from '@shared/slow'
-import { Bar, EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
+import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
 import { change, load, undoChange, useSlow } from './store'
 import { cx } from '../../components/ui'
 import { isSecurity, NEVER_SECURITY, sourceWords, startupState, whereToEnable } from './words'
@@ -50,15 +50,22 @@ export function StartupTab() {
   const impact = useSlow((s) => s.read.impact)
   useEffect(() => void load('startup', 'impact'), [])
   if (!read.data) return <Waiting of={read} id="startup" />
-  const rows = read.data.entries
   const used = (e: StartupEntry) => impactOf(e.program, impact.data ?? [])
   return (
     <>
-      <Gaps gaps={[...read.data.gaps, ...(impact.error ? [`Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]} />
       <EntryList
         tab="startup"
         label="Programy, które ruszają z Windowsem"
-        rows={rows}
+        noun={['wpis', 'wpisy', 'wpisów']}
+        entries={read.data.entries}
+        gaps={[...read.data.gaps, ...(impact.error ? [`Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]}
+        text={(e) => `${e.name} ${e.publisher ?? ''} ${e.command}`}
+        first={{ key: 'name', desc: false }}
+        by={{
+          name: { by: (e) => e.name },
+          state: { by: startupState },
+          impact: { by: (e) => used(e)?.cpuMs ?? null, desc: true }
+        }}
         empty="Z Windowsem nie rusza żaden program."
         columns={[
           { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca nieznany'} tags={[e.protected && 'chroniony', !e.program && 'bez pliku']} /> },

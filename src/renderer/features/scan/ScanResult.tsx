@@ -58,7 +58,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
   return (
     <>
       <Summary overview={overview.data} history={history} />
-      <div className="shrink-0 border-b border-line px-5 py-1.5">
+      <div className="shrink-0 border-b border-line px-5 py-1.5 short:py-1">
         <Segmented aria-label="Widok wyniku" value={view} options={views} onChange={setView} data-testid="views" />
       </div>
       <div className="flex min-h-[200px] flex-1 flex-col" data-testid={`view-${view}`}>

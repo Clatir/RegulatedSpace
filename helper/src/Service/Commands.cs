@@ -24,6 +24,10 @@ namespace RegulatedSpace
             table["scan.start"] = ScanStart;
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
+            new SlowCommands(config).AddTo(delegate(string name, Action<Client, Dictionary<string, object>, JObj> work)
+            {
+                table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
+            });
 #if RS_TEST
             this.config = config;
             guard = new PathGuard(config.Owner, config.TestRoot);

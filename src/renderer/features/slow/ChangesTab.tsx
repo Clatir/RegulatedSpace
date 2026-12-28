@@ -1,0 +1,74 @@
+/** Every change the program made, each with its way back and with what was measured before and after it (D17). */
+import { useEffect, useState } from 'react'
+import { formatDateTime } from '@shared/format'
+import type { Change } from '@shared/slow'
+import { cx } from '../../components/ui'
+import { useAsked } from '../scan/useAsked'
+import { Gaps, Waiting, useChangeBlock } from './parts'
+import { load, undoChange, useSlow } from './store'
+import { effectWords } from './words'
+
+const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa' } as const
+const STATE = { active: 'obowiązuje', undone: 'cofnięta', 'changed-elsewhere': 'potem zmieniona poza programem' } as const
+
+/** A measurement may have been added since the tab was last on view, so each visit asks again. */
+let visits = 0
+
+function Effect({ id }: { id: string }) {
+  const rev = useSlow((s) => s.rev)
+  const [visit] = useState(() => ++visits)
+  const asked = useAsked(`effect ${id} ${visit}`, rev, () => window.rs.slow.effect(id))
+  const r = asked.data
+  if (!r) return <p className="text-[12px] text-muted">{asked.error ?? 'Czytam pomiary…'}</p>
+  if (!r.ok) return <p className="text-[12px] text-danger">{r.error}</p>
+  return (
+    <div className="flex flex-col gap-1 text-[12px] leading-snug" data-testid="change-effect">
+      {effectWords(r.value).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  )
+}
+
+function Card({ change }: { change: Change }) {
+  const block = useChangeBlock()
+  const active = change.state === 'active'
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-line bg-panel px-4 py-3" data-testid="change">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+        <div className="min-w-[280px] flex-1">
+          <p className="font-medium">{change.summary}</p>
+          <p className="num text-[12px] text-muted">
+            {WHAT[change.what]} · {formatDateTime(change.at)} · <span className={cx(active && 'text-fg')}>{STATE[change.state]}</span>
+          </p>
+        </div>
+        {active && (
+          <button type="button" className="btn" disabled={block !== null} title={block ?? undefined} onClick={() => void undoChange(change.id)} aria-label={`Cofnij: ${change.summary}`} data-testid="change-undo">
+            Cofnij
+          </button>
+        )}
+      </div>
+      {active && <Effect id={change.id} />}
+    </li>
+  )
+}
+
+export function ChangesTab() {
+  const read = useSlow((s) => s.read.changes)
+  useEffect(() => void load('changes'), [])
+  if (!read.data) return <Waiting of={read} id="changes" />
+  const { entries, gaps } = read.data
+  if (!entries.length && !gaps.length) return <p className="px-5 py-4 text-muted">RegulatedSpace niczego jeszcze nie zmienił.</p>
+  return (
+    <>
+      <Gaps gaps={gaps} />
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
+        <ul className="flex max-w-[860px] flex-col gap-3">
+          {entries.map((c) => (
+            <Card key={c.id} change={c} />
+          ))}
+        </ul>
+      </div>
+    </>
+  )
+}

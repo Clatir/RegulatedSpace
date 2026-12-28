@@ -209,6 +209,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
+  /** The file does not read: nothing can be said about it, only that it is there. */
+  unreadable?: true
 }
 
 export interface SlowApi {
@@ -231,7 +233,7 @@ export interface SlowApi {
   setService(id: string, start: 'delayed' | 'manual', ack: boolean): Promise<Outcome<Change>>
   undo(changeId: string): Promise<Outcome>
   /** Newest first. */
-  changes(): Promise<Outcome<Change[]>>
+  changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>
   recorder(): Promise<RecorderState>
   record(on: boolean): Promise<Outcome>

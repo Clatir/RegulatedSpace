@@ -68,7 +68,7 @@ describe('rozmowa z rs-agent', () => {
 
   it('argument nie podmieni nazwy polecenia ani numeru', async () => {
     make(script(`out({ re: m.id, ok: true, got: m.cmd })`)).start()
-    expect(await client.request('volumes', { cmd: 'quit', id: 999 })).toMatchObject({ ok: true, got: 'volumes' })
+    expect(await client.request('volumes', { cmd: 'quit', id: 999 } as never)).toMatchObject({ ok: true, got: 'volumes' })
   })
 
   it('agent żywy, ale bez pierwszej odpowiedzi, jest zamykany i startuje od nowa, zamiast wisieć w „starting”', async () => {

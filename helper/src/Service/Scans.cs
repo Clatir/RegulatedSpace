@@ -90,7 +90,8 @@ namespace RegulatedSpace
                 if (running != null) throw new Refusal(Codes.Busy, "Skan już trwa.");
                 while (results.Count >= KeptResults)
                 {
-                    Drop(Scan.PathOf(results[0]));
+                    // Still being read: the result stays on the list, so that there are never more of them than the list says.
+                    if (!Drop(Scan.PathOf(results[0]))) throw new Refusal(Codes.Busy, "Poprzedni wynik skanu jest jeszcze czytany.");
                     results.RemoveAt(0);
                 }
                 running = new Scan(client, volume);

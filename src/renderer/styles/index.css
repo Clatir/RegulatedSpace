@@ -5,6 +5,9 @@
  */
 @import 'tailwindcss';
 
+/* A window too low for the summary and a list at full spacing; lib/useShort.ts asks the same. */
+@custom-variant short (@media (max-height: 760px));
+
 @theme static {
   --color-bg: #121614;
   --color-panel: #1a1f1c;
@@ -187,8 +190,11 @@
     background: var(--color-hover);
     border-color: color-mix(in srgb, var(--color-line-strong), var(--color-fg) 20%);
   }
+  /* Off, and still read: what cannot be pressed often says why. */
   .btn:disabled {
-    opacity: 0.45;
+    border-color: var(--color-line);
+    background: transparent;
+    color: var(--color-muted);
   }
   /* A button without a frame (a close „×”): nothing drawn at rest. */
   .btn-ghost:not(:hover),
@@ -213,7 +219,6 @@
     border-color: var(--color-line-strong);
     background: var(--color-hover);
     color: var(--color-muted);
-    opacity: 1;
   }
   /* The veil behind a dialog: a tint of the window's ground, no black. */
   .scrim {

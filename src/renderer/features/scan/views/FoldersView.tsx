@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { NodeRow, ScanOverview, SortKey, SpecialRow } from '@shared/api'
-import { formatDate, formatExactBytes, formatNumber } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, shortPath } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { F } from '@shared/scanFormat'
 import { cx } from '../../../components/ui'
@@ -133,7 +133,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
         const row = line.row
         if (!row) return <span className="text-muted" style={{ paddingLeft: line.depth * 16 + 20 }}>Wczytuję…</span>
         return (
-          <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: line.depth * 16 }} title={row.note ? `${row.path}\n${row.note}` : row.path}>
+          <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: line.depth * 16 }} title={row.note ? `${shortPath(row.path)}\n${row.note}` : shortPath(row.path)}>
             {expandable(row) ? (
               <button
                 type="button"

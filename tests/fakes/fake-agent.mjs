@@ -9,12 +9,16 @@
 //   RS_FAKE_CONSENT=deny  the consent window is refused
 //   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
 //   RS_FAKE_CRASH_MS      the agent dies after this long
+//   RS_FAKE_BOOT, RS_FAKE_BUSY, RS_FAKE_MANY   the made-up computer of slow-data.mjs
+//   RS_FAKE_LOG           a file that gets the name of every command, one per line
 //   RS_FAKE_DIR           where the "service" keeps its result files (default: a new temporary folder)
+// What „Co zamula” reads and changes is made up in slow-data.mjs, with switches of its own.
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { createSlowData } from './slow-data.mjs'
 
 const env = process.env
 const BUNDLED = '2'
@@ -42,6 +46,12 @@ const disk = (letter, label, total, free, system) => ({
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
+const slow = createSlowData(env)
+/** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
+function answer(id, result) {
+  if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
+  out({ re: id, ...result })
+}
 const results = env.RS_FAKE_DIR ?? mkdtempSync(join(tmpdir(), 'rs-fake-agent-'))
 /** The scan under way, one at a time. */
 let scan = null
@@ -112,15 +122,17 @@ function service(id, call) {
       made.delete(call.scanId)
       return ok(id)
     }
-    default:
-      return no(id, 'nieznane', 'Nieznane polecenie.')
+    default: {
+      const result = slow.service(call)
+      return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
+    }
   }
 }
 
-function consent(id, then) {
+function consent(id, then, more) {
   if (env.RS_FAKE_CONSENT === 'deny') return no(id, 'zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
   then()
-  ok(id)
+  ok(id, more?.())
 }
 
 const input = createInterface({ input: process.stdin })
@@ -134,6 +146,7 @@ input.on('line', (line) => {
     return
   }
   const id = m.id
+  if (env.RS_FAKE_LOG) appendFileSync(env.RS_FAKE_LOG, `${m.cmd === 'svc' ? m.call?.cmd : m.cmd}\n`)
   switch (m.cmd) {
     case 'init':
       if (id != null) ok(id)
@@ -148,16 +161,21 @@ input.on('line', (line) => {
     case 'helper.install':
       return consent(id, () => (helper = 'ready'))
     case 'helper.remove':
-      return consent(id, () => (helper = 'missing'))
+      return consent(id, () => (helper = 'missing'), () => ({ activeChanges: slow.active() }))
     case 'svc':
-      return service(id, m.call)
+      // The agent numbers the call itself: an argument called `id` never reaches the service.
+      return service(id, { ...m.call, id })
+    case 'admin.run':
+      return answer(id, slow.consent(m))
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
       return startScan(id, m.out, m.scanId)
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
-    default:
-      return no(id, 'nieznane', 'Nieznane polecenie.')
+    default: {
+      const result = slow.agent(m)
+      return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
+    }
   }
 })
 

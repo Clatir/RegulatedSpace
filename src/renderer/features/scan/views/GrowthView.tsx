@@ -1,7 +1,7 @@
 /** What came and what went between an older scan of the disk and the one on view. */
 import { useState } from 'react'
 import type { Growth, GrowthRow, ScanOverview, ScanSummary, SpecialRow } from '@shared/api'
-import { formatDateTime } from '@shared/format'
+import { formatDateTime, shortPath } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { cx, EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
@@ -51,7 +51,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         const { row } = line
         const name = lastPart(row.path)
         return (
-          <span className="flex min-w-0 flex-col leading-tight" title={row.path}>
+          <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
             <span className="flex min-w-0 items-center gap-1.5">
               <KindOfRow dir={row.dir} />
               <span className="min-w-0 truncate" data-testid="row-name">

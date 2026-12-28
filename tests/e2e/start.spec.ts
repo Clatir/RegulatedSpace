@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { fakeRelease } from '../helpers/fakeRelease'
-import { closeWindow, launch, launchSecondCopy, newUserData } from './app'
+import { closeWindow, launch, launchSecondCopy, newUserData, test } from './app'
 
 test('okno się otwiera, menu prowadzi po stronach, w konsoli nie ma błędów', async () => {
   const { app, page, errors } = await launch()
@@ -146,7 +146,7 @@ test('strona, która padła, wczytuje się ponownie', async () => {
 })
 
 test('„Otwórz folder z logami” otwiera folder logów programu', async () => {
-  const { app, page, userData } = await launch()
+  const { app, page, userData, errors } = await launch()
   // Nothing really opens: the test records what would.
   await app.evaluate(({ shell }) => {
     shell.openPath = async (path: string) => {
@@ -161,6 +161,7 @@ test('„Otwórz folder z logami” otwiera folder logów programu', async () =>
   // What goes wrong in the window is written there too.
   await page.evaluate(() => console.error('próbny błąd okna'))
   await expect.poll(() => readFileSync(join(userData, 'logs', 'main.log'), 'utf8')).toContain('próbny błąd okna')
+  errors.length = 0
   await app.close()
 })
 

@@ -65,13 +65,15 @@ namespace RegulatedSpace
         public const uint SHARE_ALL = 7;
         public const uint OPEN_EXISTING = 3;
         public const uint FILE_FLAG_OVERLAPPED = 0x40000000, FILE_FLAG_NO_BUFFERING = 0x20000000, FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
-        public const uint SECURITY_SQOS_PRESENT = 0x00100000, SECURITY_IDENTIFICATION = 0x00010000;
+        public const uint SECURITY_SQOS_PRESENT = 0x00100000, SECURITY_IMPERSONATION = 0x00020000, SECURITY_CONTEXT_TRACKING = 0x00040000;
         public const uint ATTR_DIRECTORY = 0x10, ATTR_REPARSE = 0x400;
         public const uint MOVEFILE_REPLACE_EXISTING = 1, MOVEFILE_WRITE_THROUGH = 8, MOVEFILE_DELAY_UNTIL_REBOOT = 4;
         public const int DRIVE_NO_ROOT_DIR = 1, DRIVE_FIXED = 3, DRIVE_REMOTE = 4;
 
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool CloseHandle(IntPtr handle);
         [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+        /// <summary>Time since the start of Windows without the sleep, in 100 ns.</summary>
+        [DllImport("kernel32.dll")] public static extern bool QueryUnbiasedInterruptTime(out ulong time);
         [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool ProcessIdToSessionId(uint pid, out uint session);
         [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);

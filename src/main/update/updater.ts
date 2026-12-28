@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { errorSentence } from '@shared/systemErrors'
 import type { Outcome, UpdateStatus } from '@shared/api'
+import { writeFileAtomic } from '../atomic'
 import { ChecksumError, HttpError, downloadVerified, fetchText, sha256File, type FetchLike } from './download'
 import { DOWNLOAD_PREFIX, GITHUB_API, RELEASES_PAGE, REPO, SETUP_ASSET, compareVersions, expectedSha256, isNewerVersion, parseChecksums, parseReleases, parseVersion, type ReleaseInfo } from './releases'
 
@@ -267,7 +268,7 @@ export class Updater {
           this.d.onStatus(this.status())
         }
       })
-      await fs.writeFile(this.path(release.version, 'ready.json'), `${JSON.stringify({ version: release.version, notes: release.notes, sha256 }, null, 2)}\n`)
+      await writeFileAtomic(this.path(release.version, 'ready.json'), `${JSON.stringify({ version: release.version, notes: release.notes, sha256 }, null, 2)}\n`)
       this.ready = { version: release.version, notes: release.notes, file, sha256 }
       this.d.log('info', `wersja ${release.version} pobrana i sprawdzona`)
       if (on()) this.settle()
@@ -310,7 +311,7 @@ export class Updater {
         this.installing = false
         return no(begun)
       }
-      await fs.writeFile(this.path('attempt.json'), `${JSON.stringify({ version: ready.version })}\n`)
+      await writeFileAtomic(this.path('attempt.json'), `${JSON.stringify({ version: ready.version })}\n`)
       await this.d.startInstaller(ready.file)
     } catch (e) {
       this.installing = false
@@ -326,10 +327,7 @@ export class Updater {
 
   private async save(): Promise<void> {
     try {
-      await fs.mkdir(this.d.updatesDir, { recursive: true })
-      const tmp = this.path('state.json.tmp')
-      await fs.writeFile(tmp, `${JSON.stringify({ checkedAt: this.checkedAt, found: this.found }, null, 2)}\n`)
-      await fs.rename(tmp, this.path('state.json'))
+      await writeFileAtomic(this.path('state.json'), `${JSON.stringify({ checkedAt: this.checkedAt, found: this.found }, null, 2)}\n`)
     } catch (e) {
       // Only the 12 hours are lost: the next start asks again.
       this.d.log('warn', 'nie udało się zapisać czasu sprawdzenia aktualizacji', e instanceof Error ? e.message : e)

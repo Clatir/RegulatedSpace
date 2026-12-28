@@ -29,6 +29,7 @@ const RELOAD_PAUSE_MS = 60_000
 
 let win: BrowserWindow | null = null
 let features: Features | null = null
+let settings: SettingsStore | null = null
 let disposed = false
 /** Someone started the program while this one was ending: it is opened again once everything is closed. */
 let wanted = false
@@ -101,7 +102,7 @@ async function main(): Promise<void> {
   // Switched off in the window it still fetches dictionaries from the network; the network is for updates only.
   session.defaultSession.setSpellCheckerEnabled(false)
 
-  const settings = new SettingsStore(join(userData, 'settings.json'), log)
+  settings = new SettingsStore(join(userData, 'settings.json'), log)
   const helperDir = app.isPackaged ? join(process.resourcesPath, 'helper') : join(app.getAppPath(), 'build', 'helper')
   features = createFeatures({
     identity,
@@ -167,6 +168,9 @@ app.on('will-quit', (e) => {
   }
   const parts = features ? [features.slow, features.helper, features.updates, features.scan] : []
   const closing = parts.flatMap((part) => (part.dispose ? [async () => part.dispose?.()] : []))
+  const store = settings
+  // A setting changed a moment before the window was closed.
+  if (store) closing.push(() => store.flush())
   if (!closing.length) return end()
   e.preventDefault()
   const limit = new Promise<void>((done) => setTimeout(done, DISPOSE_LIMIT_MS))

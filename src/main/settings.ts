@@ -154,6 +154,11 @@ export class SettingsStore {
     return next
   }
 
+  /** Every change asked for so far is on the disk, or its failure has been told to whoever asked. */
+  async flush(): Promise<void> {
+    for (let last: unknown; last !== this.queue; await this.queue) last = this.queue
+  }
+
   private async write(change: (now: Settings) => Partial<Settings>): Promise<Settings> {
     if (this.state.problem === 'unreadable') this.state = read(this.file, this.log)
     if (this.state.problem === 'unreadable') throw new Error(`Nie można odczytać pliku ustawień ${this.file}, więc zmiana nie została zapisana.`)

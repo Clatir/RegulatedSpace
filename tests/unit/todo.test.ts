@@ -3,7 +3,7 @@ import type { NodeRow, ScanOverview, VolumeInfo } from '@shared/api'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
 import type { QuarantineItem } from '@shared/quarantine'
 import type { CleanRow } from '@shared/clean'
-import { binTodos, cleanTodos, programTodos, scanTodos, sortTodos, unusedTotal } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, sortTodos, unusedTotal } from '@shared/todo'
 
 const GB = 1024 ** 3
 const DAY = 24 * 60 * 60_000
@@ -112,6 +112,16 @@ describe('cleanTodos', () => {
   it('says nothing about a little', () => {
     expect(cleanTodos([row('mała', 100 * 1024 * 1024)])).toEqual([])
     expect(cleanTodos([])).toEqual([])
+  })
+})
+
+describe('oldTodos', () => {
+  const disk = (letter: string, total: number, bytes: number, date: 'otwarcie' | 'zmiana' = 'zmiana') => ({ volume: volume({ letter, path: `${letter}:\\`, serial: letter }), scanId: `s-${letter}`, total, bytes, date })
+  it('one entry for a disk, with the date it was judged by, and it opens that very scan', () => {
+    expect(oldTodos([disk('C', 3, 40 * GB), disk('D', 0, 0), disk('E', 1, GB, 'otwarcie')])).toMatchObject([
+      { id: 'stare-C', title: 'Stare pliki na dysku C:', detail: '3\u00a0duże pliki bez zmiany od ponad roku.', bytes: 40 * GB, page: 'old', open: { scanId: 's-C' } },
+      { id: 'stare-E', detail: '1\u00a0duży plik bez otwarcia od ponad roku.', bytes: GB }
+    ])
   })
 })
 

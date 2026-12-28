@@ -37,6 +37,10 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
       select({ node: loaded.id })
     }
   }, [waits, loaded])
+  const choose = (largestKind: KindId | ''): void => {
+    setCursor(-1)
+    useDisk.setState({ largestKind, scroll: {}, marked: [] })
+  }
   const nameOfKind = (id: KindId) => kinds.find((k) => k.kind === id)?.name ?? ''
 
   const columns: Column<NodeRow>[] = [
@@ -91,10 +95,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
           <select
             className="input w-auto"
             value={kind}
-            onChange={(e) => {
-              setCursor(-1)
-              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {}, marked: [] })
-            }}
+            onChange={(e) => choose(e.target.value as KindId | '')}
             data-testid="largest-kind"
           >
             <option value="">wszystkie</option>
@@ -110,7 +111,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
       {rows.error ? (
         <LoadError>{rows.error}</LoadError>
       ) : rows.total === 0 ? (
-        <EmptyState why="Na tym dysku nie ma plików tego rodzaju, które zajmują miejsce." />
+        <EmptyState why="Na tym dysku nie ma plików tego rodzaju, które zajmują miejsce." {...(kind ? { action: { label: 'Pokaż wszystkie rodzaje', run: () => choose('') } } : {})} />
       ) : (
         <VirtualTable
           label="Największe pliki"

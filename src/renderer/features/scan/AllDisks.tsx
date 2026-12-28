@@ -1,25 +1,40 @@
-/** „Wszystkie dyski”: the newest scan of each disk side by side. A share is always of one disk, never of their sum. */
-import { useMemo, useState } from 'react'
+/**
+ * „Wszystkie dyski”: the newest scan of each disk side by side. A share is always of one disk, never of their sum. Only the
+ * disks in the computer now add up: a disk that got another letter is in the history under both.
+ */
+import { Fragment, useMemo, useState } from 'react'
 import type { AcrossDisks, ScanSummary } from '@shared/api'
 import { formatDate, formatDateTime, formatExactBytes, shortPath, shownName } from '@shared/format'
 import { Size } from '../../components/Size'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { diskKey, diskList, diskName } from './disks'
 import { LoadError } from './LoadError'
-import { folderOf, Marks, sizeOf, Swatch } from './parts'
+import { Marks, placeOf, sizeOf, Swatch } from './parts'
 import { chooseScan, showInFolders, useDisk } from './store'
 import { useAsked } from './useAsked'
 
-/** The newest scan of every disk that has one, in the order of the cards. */
-export function useNewest(): ScanSummary[] {
+export interface NewestScans {
+  /** Of the disks in the computer now. */
+  here: ScanSummary[]
+  /** Of the disks that only the history remembers. */
+  away: ScanSummary[]
+}
+
+/** The newest scan of every disk that has one, in the order of the cards; null = nothing to put side by side. */
+export function useNewest(): NewestScans | null {
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
-  return useMemo(() => diskList(volumes ?? [], scans ?? []).flatMap((d) => (d.last ? [d.last] : [])), [volumes, scans])
+  return useMemo(() => {
+    const list = diskList(volumes ?? [], scans ?? [])
+    const last = (now: boolean): ScanSummary[] => list.flatMap((d) => (d.last && (d.volume !== null) === now ? [d.last] : []))
+    const [here, away] = [last(true), last(false)]
+    return here.length > 0 && here.length + away.length > 1 ? { here, away } : null
+  }, [volumes, scans])
 }
 
 export function AllDisksButton() {
   const all = useDisk((s) => s.all)
-  if (useNewest().length < 2) return null
+  if (!useNewest()) return null
   return (
     <button type="button" className={all ? 'btn btn-accent' : 'btn'} aria-pressed={all} onClick={() => useDisk.setState({ all: !all, menu: null })} data-testid="all-disks">
       Wszystkie dyski
@@ -27,9 +42,29 @@ export function AllDisksButton() {
   )
 }
 
-export function AllDisks({ scans }: { scans: ScanSummary[] }) {
+/** The disks left out of the sum, each with the day of its scan and a way to its own result. */
+function AwayDisks({ scans }: { scans: ScanSummary[] }) {
+  const known = useDisk((s) => s.volumesError) === null
+  return (
+    <p className="num mt-1.5 text-[12px] text-muted" data-testid="all-away">
+      Poza sumą i listą plików, {known ? 'teraz niepodłączone' : 'nie wiadomo, czy podłączone'}:{' '}
+      {scans.map((s, i) => (
+        <Fragment key={s.id}>
+          {i > 0 && '; '}
+          <button type="button" className="text-accent underline" onClick={() => chooseScan(diskKey(s.volume), s.id)}>
+            {/* The letter may belong to another disk by now. */}
+            {[diskName(s.volume), s.volume.label].filter(Boolean).join(' ')}
+          </button>
+          , skan z {formatDate(s.finishedAt)}, pliki <Size bytes={s.balance.files} />
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+export function AllDisks({ here, away }: NewestScans) {
   const rev = useDisk((s) => s.rev)
-  const ids = scans.map((s) => s.id)
+  const ids = here.map((s) => s.id)
   const asked = useAsked(`across ${ids.join(' ')}`, rev, () => window.rs.scan.across(ids))
   const [cursor, setCursor] = useState(-1)
   if (asked.error) return <LoadError>{asked.error}</LoadError>
@@ -58,7 +93,7 @@ export function AllDisks({ scans }: { scans: ScanSummary[] }) {
             </span>
             <Marks row={row} />
           </span>
-          <span className="truncate text-[12px] text-muted">{folderOf(row.path, row.name)}</span>
+          <span className="truncate text-[12px] text-muted">{placeOf(row)}</span>
         </span>
       )
     },
@@ -114,6 +149,7 @@ export function AllDisks({ scans }: { scans: ScanSummary[] }) {
             </tr>
           </tfoot>
         </table>
+        {away.length > 0 && <AwayDisks scans={away} />}
       </div>
       <div className="flex min-h-[200px] flex-1 flex-col border-t border-line">
         <VirtualTable label="Największe pliki na wszystkich dyskach" data-testid="all-largest" columns={columns} total={data.largest.length} rowAt={(i) => data.largest[i]} rowHeight={44} selected={cursor} onSelect={setCursor} onActivate={(i) => data.largest[i] && open(data.largest[i])} />

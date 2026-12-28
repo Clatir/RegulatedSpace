@@ -49,6 +49,9 @@ export function Marks({ row }: { row: NodeRow }) {
 
 export const KindOfRow = ({ dir }: { dir: boolean }) => <span className="shrink-0 text-muted">{dir ? <FolderIcon /> : <FileIcon />}</span>
 
+/** The second line of a found thing: where it lies, and in the quarantine what it is, because its name there says nothing. */
+export const placeOf = (row: NodeRow): string => (row.kind === 'kwarantanna' && row.note ? row.note : folderOf(row.path, row.name))
+
 /** Where a place lies: its full path without its own name. */
 export function folderOf(path: string, name: string): string {
   const up = path.slice(0, path.length - name.length)

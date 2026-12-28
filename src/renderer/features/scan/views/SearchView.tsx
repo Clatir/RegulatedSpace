@@ -1,13 +1,14 @@
 /** Looking for files and folders of the scan by name, kind, size and age. */
 import { useCallback, useEffect, useState } from 'react'
 import type { KindId, KindRow, NodeRow, ScanOverview, SearchPage, SearchQuery } from '@shared/api'
-import { counted, formatDate, formatExactBytes, formatNumber, formatSize, shortPath, shownName } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
 import { LoadError } from '../LoadError'
-import { folderOf, KindOfRow, Marks, sizeOf, Swatch } from '../parts'
+import { KindOfRow, Marks, placeOf, sizeOf, Swatch } from '../parts'
 import { NO_SEARCH, revealInExplorer, select, showInFolders, tableMarks, useDisk, type Search } from '../store'
+import { searchWords } from '../words'
 
 const MB = 1024 ** 2
 const GB = 1024 ** 3
@@ -61,10 +62,6 @@ function Choice<T extends string | number>({ label, value, options, onChange, te
   )
 }
 
-/** A file with more names is one file: the further names are said apart, so that the count is the one of „Rodzaje”. */
-const foundWords = ({ found, links }: { found: number; links: number }): string =>
-  `${counted(found - links, 'pozycja', 'pozycje', 'pozycji')}${links ? ` i ${counted(links, 'dalsza nazwa', 'dalsze nazwy', 'dalszych nazw')} tych samych plików` : ''}`
-
 const NOTHING: SearchPage = { rows: [], total: 0, found: 0, links: 0, bytes: 0 }
 
 export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds: KindRow[] }) {
@@ -117,7 +114,7 @@ export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds:
             </span>
             <Marks row={row} />
           </span>
-          <span className="truncate text-[12px] text-muted">{folderOf(row.path, row.name)}</span>
+          <span className="truncate text-[12px] text-muted">{placeOf(row)}</span>
         </span>
       )
     },
@@ -172,7 +169,8 @@ export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds:
       </div>
       {query && shown && shown.found > 0 && (
         <p className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] text-muted" role="status" data-testid="search-sum">
-          {foundWords(shown)}, razem na dysku {formatSize(shown.bytes)}.{rows.total !== null && rows.total < shown.found && ` Lista pokazuje ${formatNumber(rows.total)} największych.`}
+          {searchWords(shown)}
+          {rows.total !== null && rows.total < shown.found && ` Lista pokazuje ${formatNumber(rows.total)} największych.`}
         </p>
       )}
       {rows.error ? (

@@ -30,6 +30,8 @@ export const useDoubles = create<DoublesState>(() => ({ found: null, progress: n
 
 let started = false
 export function listenToDoubles(): void {
+  // On another page a file may have been marked „nie ruszać” since then.
+  void reloadDoubles()
   if (started) return
   started = true
   window.rs.doubles.onProgress((progress) => {
@@ -39,12 +41,12 @@ export function listenToDoubles(): void {
   })
   window.rs.bin.onChange(() => void reloadDoubles())
   void window.rs.doubles.progress().then((progress) => progress && useDoubles.setState({ progress, searching: true }))
-  void reloadDoubles()
 }
 
 export async function reloadDoubles(): Promise<void> {
   const found = await window.rs.doubles.last()
-  useDoubles.setState((s) => ({ found, chosen: s.found?.run === found?.run ? s.chosen : new Set() }))
+  const kept = new Set(found?.groups.flatMap((g) => g.files).filter((f) => f.keep).map((f) => f.id))
+  useDoubles.setState((s) => ({ found, chosen: s.found?.run === found?.run ? new Set([...s.chosen].filter((id) => !kept.has(id))) : new Set() }))
 }
 
 export async function findDoubles(scanIds: string[]): Promise<void> {

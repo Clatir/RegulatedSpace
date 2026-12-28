@@ -50,7 +50,7 @@ export function DiskPage() {
   const view = useDisk((s) => s.view)
   const namesOf = useDisk((s) => s.namesOf)
   const newest = useNewest()
-  const all = useDisk((s) => s.all) && newest.length > 1
+  const all = useDisk((s) => s.all) && newest !== null
   return (
     <PageFrame title="Dysk" fill actions={<><AllDisksButton /><ScanSeveral /></>}>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
@@ -70,7 +70,7 @@ export function DiskPage() {
         <HelperBanner />
         <ScanStatus />
         <Uninstalling />
-        {all ? <AllDisks scans={newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
+        {all ? <AllDisks {...newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       {menu && menu.scanId === scan?.id && (
         <ContextMenu

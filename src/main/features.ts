@@ -117,7 +117,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     awake,
     log: deps.log
   })
-  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], log: deps.log })
+  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
   const slow = createSlow(deps, helper.link)
   const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean }) })
   return { helper, updates, scan, slow, bin, doubles, programs, clean }

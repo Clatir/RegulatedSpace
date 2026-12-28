@@ -12,11 +12,12 @@ interface Disk {
 }
 
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[] } = {}) {
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
   let away: { path: string; movedAt: number; gone: boolean }[] = []
   let asked = 0
+  const keep = o.keep ?? Object.keys(disk).filter((path) => path.includes('swiete'))
   const events = new Set<(e: HelperEvent) => void>()
   const agent = async (cmd: string, args: Record<string, unknown> = {}): Promise<Omit<HelperReply, 're'>> => {
     calls.push({ cmd, args })
@@ -36,10 +37,10 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
       return { ok: true, items: paths.map((path) => (disk[path] ? { path, dir: false, record: disk[path]!.record ?? Object.keys(disk).indexOf(path) + 50, seq: 1, bytes: 5 * MB, files: 1, stamp: disk[path]!.stamp ?? 'pieczec' } : { path, code: 'brak', error: 'Tego już nie ma.' })) }
     return { ok: true }
   }
-  const candidates = Object.keys(disk).map((path, node) => ({ scanId: 's', row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: path.includes('swiete'), otherNames: disk[path]!.otherNames ?? 0 }, ctime: 1, byHand: null }) as unknown as DoubleCandidate)
+  const candidates = Object.keys(disk).map((path, node) => ({ scanId: 's', row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: keep.some((k) => path.startsWith(k)), otherNames: disk[path]!.otherNames ?? 0 }, ctime: 1, byHand: null }) as unknown as DoubleCandidate)
   const doubles = createDoubles({
     link: { agent: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
-    engine: { doubles: async () => ({ files: candidates, left: { owned: 1, cloud: 2, small: 3 } }), list: async () => [{ id: 's', volume: { path: 'C:\\' }, finishedAt: 5 }] as never },
+    engine: { doubles: async () => ({ files: candidates, left: { away: 4, owned: 1, cloud: 2, small: 3 } }), list: async () => [{ id: 's', volume: { path: 'C:\\' }, finishedAt: 5 }] as never },
     programs: async () => ({ folders: [], whole: true }),
     put: async (items) => {
       put.push(items)
@@ -48,6 +49,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
       return { ok: true, value: items.map((i): PutResult => ({ path: i.path, id: `q-${i.path}` })) }
     },
     away: () => (asked++, away),
+    keep: () => keep,
     log: () => undefined
   })
   return { doubles, calls, put, disk, gone: (path: string) => void (away = [...away, { path, movedAt: Date.now() + 1000, gone: false }]), asked: () => asked, emit: (e: HelperEvent) => events.forEach((cb) => cb(e)) }
@@ -93,7 +95,7 @@ describe('duplicates by content', () => {
 
   it('counts as compared only what was read: nothing read is not „no duplicates”', async () => {
     const r = await find(world({ 'C:\\a': { text: 'xyz', error: 'Brak dostępu.' }, 'C:\\b': { text: 'xyz', error: 'Brak dostępu.' } }))
-    expect(r).toMatchObject({ compared: 0, unreadTotal: 2, left: { owned: 1, cloud: 2, small: 3 } })
+    expect(r).toMatchObject({ compared: 0, unreadTotal: 2, left: { away: 4, owned: 1, cloud: 2, small: 3 } })
   })
 
   it('a file with another name elsewhere promises no space', async () => {
@@ -101,6 +103,29 @@ describe('duplicates by content', () => {
     expect(gainOf(r.groups[0]!)).toBe(0)
     const one = await find(world({ 'C:\\a': { text: 'xyz', otherNames: 1 }, 'C:\\b': { text: 'xyz' } }))
     expect(gainOf(one.groups[0]!)).toBe(5 * MB)
+  })
+
+  it('a file marked „nie ruszać” promises nothing: it stays, and with it there is no need for another one to stay', async () => {
+    const both = await find(world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' } }, { keep: ['C:\\a', 'C:\\b'] }))
+    expect(gainOf(both.groups[0]!)).toBe(0)
+    const two = await find(world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' }, 'C:\\c': { text: 'xyz' } }, { keep: ['C:\\a', 'C:\\b'] }))
+    expect(gainOf(two.groups[0]!)).toBe(5 * MB)
+    const one = await find(world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' }, 'C:\\c': { text: 'xyz' } }, { keep: ['C:\\a'] }))
+    expect(gainOf(one.groups[0]!)).toBe(10 * MB)
+  })
+
+  it('what was marked or unmarked after the search counts as it is now', async () => {
+    const keep: string[] = ['C:\\Inne']
+    const w = world({ 'C:\\Filmy\\x': { text: 'xyz' }, 'C:\\Filmy dwa\\x': { text: 'xyz' }, 'C:\\Inne\\x': { text: 'xyz' } }, { keep })
+    const r = await find(w)
+    keep.splice(0, 1, 'c:\\filmy')
+    const g = (await w.doubles.last())!.groups[0]!
+    expect(g.files.filter((f) => f.keep).map((f) => f.path)).toEqual(['C:\\Filmy\\x'])
+    const id = (path: string): number => g.files.find((f) => f.path === path)!.id
+    expect(await w.doubles.take(r.run, [id('C:\\Filmy\\x')])).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await w.doubles.take(r.run, [id('C:\\Inne\\x')])).toMatchObject({ ok: true })
+    keep.push('C:\\')
+    expect((await w.doubles.last())!.groups[0]!.files.every((f) => f.keep)).toBe(true)
   })
 
   it('a copy in a folder that went to the quarantine is gone, and the list of what is gone is read once', async () => {

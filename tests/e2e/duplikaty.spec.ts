@@ -22,6 +22,8 @@ const C: TestDir = {
   'Program Files': { X: { 'Wakacje.mp4': file(4, 1) } }
 }
 const D: TestDir = { 'Kopia zapasowa': { 'Koncert.mp4': file(3, 100) } }
+/** Only the history remembers it: the helper does not list it. */
+const E: TestDir = { 'stary obraz.iso': file(2, 900) }
 
 const shot = async (page: Page, name: string): Promise<void> => {
   if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` })
@@ -43,9 +45,9 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   const userData = mkdtempSync(join(tmpdir(), 'rs-e2e-dup-'))
   mkdirSync(join(userData, 'scans'))
   const at = Date.now() - 60_000
-  for (const [letter, tree] of [['C', C], ['D', D]] as const) {
-    const id = `${letter === 'C' ? 'c' : 'd'}0000000-0000-4000-8000-000000000000`
-    const bytes = buildScan({ tree, header: { startedAt: at, finishedAt: at, volume: volume(letter, letter === 'C' ? 'System' : 'Dane') } })
+  for (const [letter, tree] of [['C', C], ['D', D], ['E', E]] as const) {
+    const id = `${letter.toLowerCase()}0000000-0000-4000-8000-000000000000`
+    const bytes = buildScan({ tree, header: { startedAt: at, finishedAt: at, volume: volume(letter, { C: 'System', D: 'Dane', E: 'Stary' }[letter]) } })
     writeFileSync(join(userData, 'scans', `${id}.rss.gz`), gzipSync(bytes))
     writeFileSync(join(userData, 'scans', `${id}.json`), JSON.stringify(new ScanView(id, bytes).summary()))
   }
@@ -95,6 +97,9 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await page.getByTestId('all-disks').click()
   await expect(page.getByTestId('all-files-C')).toHaveText(onC)
   await expect(page.getByTestId('all-files-D')).toHaveText('3,0 GB')
+  // A disk that is not in the computer now is said apart, outside of the sum.
+  await expect(page.getByTestId('all-files-E')).toHaveCount(0)
+  await expect(page.getByTestId('all-away')).toContainText(/Poza sumą i listą plików, teraz niepodłączone: E: Stary, skan z .+, pliki 2,0\sGB/)
   await shot(page, 'wszystkie-dyski')
   await page.getByTestId('all-largest').getByTestId('table-row').filter({ hasText: 'Kopia zapasowa' }).dblclick()
   await expect(page.getByTestId('detail-path')).toHaveText('D:\\Kopia zapasowa\\Koncert.mp4')

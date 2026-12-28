@@ -8,7 +8,7 @@ import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
 import { LoadError } from '../LoadError'
-import { folderOf, Marks, sizeOf, Swatch } from '../parts'
+import { Marks, placeOf, sizeOf, Swatch } from '../parts'
 import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 
 /** How far down the engine's list goes (src/scan/view.ts). */
@@ -54,7 +54,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
             </span>
             <Marks row={row} />
           </span>
-          <span className="truncate text-[12px] text-muted">{row.kind === 'kwarantanna' && row.note ? row.note : folderOf(row.path, row.name)}</span>
+          <span className="truncate text-[12px] text-muted">{placeOf(row)}</span>
         </span>
       )
     },

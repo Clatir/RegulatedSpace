@@ -173,8 +173,8 @@ export class ScanEngine {
   doubles(ids: string[], minBytes: number, programs: ProgramFolders): { files: DoubleCandidate[]; left: LeftOut } {
     const all = ids.map((id) => comparable(this.view(id), minBytes, programs))
     const nodes = sameLength(all)
-    const left: LeftOut = { owned: 0, cloud: 0, small: 0 }
-    for (const a of all) for (const k of ['owned', 'cloud', 'small'] as const) left[k] += a.left[k]
+    const left: LeftOut = { away: 0, owned: 0, cloud: 0, small: 0 }
+    for (const a of all) for (const k of ['away', 'owned', 'cloud', 'small'] as const) left[k] += a.left[k]
     return { files: ids.flatMap((id, k) => candidates(this.view(id), nodes[k]!)), left }
   }
 

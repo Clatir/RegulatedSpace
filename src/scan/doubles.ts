@@ -16,7 +16,8 @@ export interface ProgramFolders {
   whole: boolean
 }
 
-const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz'])
+const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod'])
+const AWAY = new Set<KindId>(['kosz', 'kwarantanna'])
 /** Not on the disk, not a file of its own, or not to be read by another program. */
 const NOT_THESE = F.DIR | F.LINK | F.SYSTEM | F.RECALL | F.SURROGATE | F.ORPHAN | F.ENCRYPTED
 
@@ -33,11 +34,12 @@ export interface SameLength {
 export function comparable(v: ScanView, minBytes: number, programs: ProgramFolders): SameLength {
   const { s } = v
   const owned = KINDS.map((k) => OWNED.has(k))
+  const away = KINDS.map((k) => AWAY.has(k))
   const machine = KINDS.indexOf('maszyny')
   const folders = new Set(programs.folders.map((p) => findPath(s, v.t, p)).filter((i) => i > 0))
   const sizes: number[] = []
   const nodes: number[] = []
-  const left: LeftOut = { owned: 0, cloud: 0, small: 0 }
+  const left: LeftOut = { away: 0, owned: 0, cloud: 0, small: 0 }
   // The quarantine refuses what lies in a folder of a cloud drive: gone there, it is gone on every computer.
   const cloud = new Uint8Array(s.n)
   for (let k = 0; k < s.n; k++) {
@@ -46,8 +48,11 @@ export function comparable(v: ScanView, minBytes: number, programs: ProgramFolde
   }
   for (let i = 1; i < s.n; i++) {
     const flags = s.flags[i]!
-    if (flags & (F.DIR | F.LINK | F.ORPHAN) || v.isAway(i)) continue
-    if (cloud[i] || flags & F.RECALL) left.cloud++
+    const binned = v.isInBin(i)
+    if (flags & (F.DIR | F.LINK | F.ORPHAN) || (!binned && v.isAway(i))) continue
+    // Moved after this scan or before it: the same quarantine, so the same count.
+    if (binned || away[v.kinds.place[i]!] === true) left.away++
+    else if (cloud[i] || flags & F.RECALL) left.cloud++
     else if (flags & NOT_THESE || owned[v.kinds.place[i]!] === true || v.kinds.kind[i] === machine || v.under(folders, i) || PARTS.has(extOf(s, i))) left.owned++
     // A file without a place on the disk frees nothing.
     else if (s.size[i]! < Math.max(1, minBytes) || s.alloc[i]! <= 0) left.small++

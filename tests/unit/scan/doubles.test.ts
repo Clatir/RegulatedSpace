@@ -35,6 +35,24 @@ describe('files that may have a double', () => {
     expect(names(v)).toEqual(['y'])
   })
 
+  it('the same after the next scan, when it lies in the folder of the quarantine; the bin is said with it and not with programs', () => {
+    const film = 5 * MB
+    const v = open({
+      '$RegulatedSpace.Quarantine': { '{1}': { item: film, 'meta.json': 4096 }, '{2}': { item: { 'setup.iso': film, steamapps: { 'gra.pak': film }, 'dysk.vhdx': film } } },
+      '$Recycle.Bin': { 'S-1': { 'stary.zip': film } },
+      Users: { Test: { Videos: { 'film.mp4': film, 'drugi.mp4': film } } }
+    })
+    expect(names(v)).toEqual(['drugi.mp4', 'film.mp4'])
+    expect(comparable(v, MB, none).left).toEqual({ away: 6, owned: 0, cloud: 0, small: 0 })
+    v.setBin([
+      { path: 'C:\\Users\\Test\\Videos\\drugi.mp4', movedAt: Date.now() * 2, gone: false },
+      { path: 'C:\\$Recycle.Bin', movedAt: Date.now() * 2, gone: true }
+    ])
+    // Moved after this scan: in the quarantine as well. Removed for good: nowhere, so nothing is said about it.
+    expect(names(v)).toEqual(['film.mp4'])
+    expect(comparable(v, MB, none).left.away).toBe(6)
+  })
+
   it('counts lengths over all disks together', () => {
     const a = open({ a: { x: 2 * MB, y: 3 * MB } })
     const b = open({ b: { z: 2 * MB, w: 4 * MB } }, 't')
@@ -47,7 +65,7 @@ describe('files that may have a double', () => {
     const v = new ScanView('s', buildScan({ tree: { OneDrive: { Praca: { 'zdjecie.jpg': 2 * MB } }, Narzedzia: { 'Qt6Core.dll': 2 * MB }, 'zdjecie.jpg': 2 * MB, 'maly.txt': 5000, Windows: { 'a.iso': 2 * MB } }, dirFlags: { OneDrive: F.CLOUD } }))
     const found = comparable(v, MB, none)
     expect(Array.from(found.nodes, (i) => v.row(i).path)).toEqual(['C:\\zdjecie.jpg'])
-    expect(found.left).toEqual({ owned: 2, cloud: 1, small: 1 })
+    expect(found.left).toEqual({ away: 0, owned: 2, cloud: 1, small: 1 })
   })
 
   it('names files that only the user may choose: documents, pictures and what lies with a program without an installer', () => {

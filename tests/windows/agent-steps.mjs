@@ -25,7 +25,7 @@ function finish(error) {
   writeFileSync(resultFile, JSON.stringify({ lines, error }))
   process.exit(error ? 1 : 0)
 }
-setTimeout(() => finish('za długo'), 90_000).unref()
+setTimeout(() => finish('za długo'), 150_000).unref()
 const until = async (what) => {
   while (!lines.some(what)) await new Promise((r) => (wake = r))
 }

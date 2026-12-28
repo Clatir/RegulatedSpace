@@ -201,13 +201,17 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 Tylko odczyt: żadne z tych poleceń niczego nie zmienia (T400–T419).
 
 **Agent**
-- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`)
+- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`).
+  `savingPlan: boolean | null` = starszy plan „Oszczędzanie energii”, osobny od `powerMode`; `cards[].slowed` = karta zwolniła co najmniej o połowę bez
+  powodu, to informacja, nie usterka
 - `troubles.list` → `rows: TroubleRow[]`, `since` (ms UTC), `gaps`, `partial: {id, since}[]`: źródła, w których zadziałał limit (`wylaczenie`, `sprzet`,
-  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`)
+  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`). Limit to 500 wpisów i 3 s na pytanie, 20 s razem; `since` to
+  najstarszy przeczytany wpis, a przy dwóch pytaniach o jednym `id` późniejsza data. Źródło ucięte bez żadnego wiersza jest w `gaps`, nie w `partial`
 - `startup.other` → `entries` (`id`, `source`, `name`, `command`, `program`, `publisher`, `gone`), `gaps`
 
 **Usługa** (bez argumentów)
-- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony dziennik); program innego konta ma nazwę „Program innego konta Windowsa” i `path: null`
+- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony albo ucięty dziennik); do 300 wpisów i 3 s. Program innego konta ma nazwę „Program innego
+  konta Windowsa”, a gdy nie wiadomo czyjego: „Program z folderu konta, którego nie da się ustalić”; w obu `path: null`
 
 **Nowe pola**
 - `startup.list`: `gone`

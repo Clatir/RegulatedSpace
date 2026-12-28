@@ -268,7 +268,7 @@ function restartFinding(boots: { rows: readonly BootRow[] | null; error: string 
   const full = told.filter((b) => b.kind === 'pelny').reduce<number | null>((a, b) => (a === null || b.at > a ? b.at : a), null)
   // Every start the log still has was a quick one: then the last full one is older than all of them.
   const at = full ?? told.reduce<number | null>((a, b) => (a === null || b.at < a ? b.at : a), null)
-  if (at === null) return unknown(id, `${heading}: nie wiadomo`, 'Dziennik Windowsa nie ma zapisanego żadnego startu.')
+  if (at === null) return unknown(id, `${heading}: nie wiadomo`, 'W dzienniku Windowsa nie ma startu, o którym wiadomo, jakiego był rodzaju.')
   const unsure = boots.rows.filter((b) => b.kind === null && b.at > at).reduce<number | null>((a, b) => (a === null || b.at > a ? b.at : a), null)
   const days = Math.floor((now - at) / DAY)
   // It may have been the full one itself.

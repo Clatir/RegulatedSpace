@@ -183,7 +183,8 @@ function Zbuduj {
   }
   $trzyma = $null
   Przypadek 'usunięte, ale otwarte' {
-    $f = Folder "$d\Otwarte"
+    # A path longer than the one Windows gives a deleted file in \$Extend\$Deleted.
+    $f = Folder "$d\Otwarte\folder z nazwa dluzsza niz sciezka usunietego pliku"
     Plik "$f\usuniety.bin" 640000; Plik "$f\zostaje.bin" 320000
     Nazwa "$f\druga nazwa.bin" "$f\zostaje.bin"
     [void](Folder "$f\folder"); Plik "$f\folder\w srodku.bin" 160000

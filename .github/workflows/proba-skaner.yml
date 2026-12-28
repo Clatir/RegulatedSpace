@@ -34,7 +34,7 @@ jobs:
           cmd /c 'dir X:\Zakazany 2>&1'
           powershell -NoProfile -Command "try { [IO.Directory]::GetFiles('X:\Zakazany') } catch { 'PS5: ' + `$_ }"
           python -c "import os;print(os.listdir('X:/Zakazany'))"
-          exit 0
+          exit 0  # 5
       - name: Sprawdz przy otwartych plikach
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Sprawdz -Plik $env:PLIK

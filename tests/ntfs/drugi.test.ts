@@ -150,7 +150,8 @@ describe('liczby policzone ręcznie', () => {
   it('usunięty plik z drugą nazwą zostaje w folderze, w którym ją ma', () => {
     const w = wynik('usuniete-z-druga-nazwa')
     expect(konto(w, 'deleted')).toBe(0)
-    expect(plik(w, '\\Zwykłe\\zostaje.bin')).toMatchObject({ bajty: klastry(100000), glowna: true })
+    expect(plik(w, '\\Zwykłe\\folder z nazwą dłuższą niż ścieżka usuniętego\\zostaje.bin')).toMatchObject({ bajty: klastry(100000), glowna: true })
+    expect(w.pliki.filter((p) => !p.folder)).toHaveLength(3) // the names in $Deleted are no nodes of the tree
     expect(folder(w, '\\Zwykłe')).toMatchObject({ bajty: klastry(100000) + klastry(70000), pliki: 2 })
   })
 

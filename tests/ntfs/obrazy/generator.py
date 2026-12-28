@@ -521,14 +521,16 @@ def extend_folder(image):
 
 @obraz('usuniete-z-druga-nazwa', 'Plik usunięty, ale otwarty, który ma jeszcze drugą nazwę w zwykłym folderze.', open_question=True)
 def deleted_with_another_name(image):
+    # Longer than the path in $Deleted: the shortest name of all would be the wrong one.
+    where = '/Zwykłe/folder z nazwą dłuższą niż ścieżka usuniętego'
     with image.mounted() as m:
-        image.file(folder(m, 'Zwykłe'), 'zostaje.bin', 100000)
-        image.file(folder(m, 'Zwykłe'), 'dwie nazwy.bin', 70000)
-        os.link(m + '/Zwykłe/dwie nazwy.bin'.encode(), m + '/Zwykłe/druga nazwa.bin'.encode())
+        f = folder(m, where[1:])
+        image.file(f, 'zostaje.bin', 100000)
+        os.link(image.file(f, 'dwie nazwy.bin', 70000), f + b'/druga nazwa.bin')
     with Library(image.path) as lib:
         deleted = extend(lib, image)
-        lib.link('/Zwykłe/zostaje.bin', deleted, '000100000000004100000001')
-        lib.link('/Zwykłe/dwie nazwy.bin', deleted, '000100000000004200000002')
+        lib.link(where + '/zostaje.bin', deleted, '000100000000004100000001')
+        lib.link(where + '/dwie nazwy.bin', deleted, '000100000000004200000002')
 
 
 @obraz('uszkodzone-klastry', 'Klastry oznaczone jako uszkodzone w $BadClus.')

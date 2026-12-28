@@ -114,10 +114,6 @@ async function ready(place = DRIVE): Promise<void> {
     await stopService(TEST)
     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
-    // Until rs-setup itself asks for it (docs of the package): short names and the owners of folders made again need it.
-    await stopService(TEST)
-    const p = run('sc.exe', ['privs', TEST.service, 'SeChangeNotifyPrivilege/SeBackupPrivilege/SeRestorePrivilege'])
-    if (p.code !== 0) throw new Error(p.out)
   }
   await startService(TEST)
   if (changed || pipe.closed) pipe = await Pipe.open(TEST)
@@ -771,11 +767,81 @@ test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async (
     if (what === 'dowiązanie') expect(readdirSync(target)).toEqual(['cenne.txt'])
     if (what === 'plik') expect(readFileSync(DRIVE + old[0]!, 'utf8')).toBe('plik')
     if (what === 'folder zwykłego konta') expect(readFileSync(`${DRIVE}${old[0]}\\moje.txt`, 'utf8')).toBe('moje')
+    // Not only in a log: the person has to know what it is, where it lies and why the program leaves it alone.
+    const { gaps, total } = await page()
+    expect(total, what).toBe(1)
+    expect(gaps, what).toHaveLength(1)
+    expect(gaps[0], what).toContain(DRIVE + old[0]!)
+    expect(gaps[0], what).toMatch({ 'folder zwykłego konta': /obcy właściciel/, dowiązanie: /dowiązanie/, plik: /plik zamiast folderu/ }[what])
     rmSync(DRIVE + old[0]!, { recursive: true, force: true })
+    expect((await page()).gaps, what).toEqual([])
+    if (what === 'plik') {
+      expect(psAs(owner, `[IO.File]::WriteAllText('${HOLD}\\x', 'x'); Say 'zapisane'`)).toMatch(/BŁĄD UnauthorizedAccess/)
+      expect(psAs(owner, `Rename-Item '${HOLD}' 'inna'; Say 'zmieniona'`)).toMatch(/BŁĄD/)
+    }
     await back(r!.id!)
   }
-  expect(psAs(owner, `[IO.File]::WriteAllText('${HOLD}\\x', 'x'); Say 'zapisane'`)).toMatch(/BŁĄD UnauthorizedAccess/)
-  expect(psAs(owner, `Rename-Item '${HOLD}' 'inna'; Say 'zmieniona'`)).toMatch(/BŁĄD/)
+})
+
+test('folder kwarantanny jest na dysku tylko wtedy, gdy coś w nim leży, i widzi go każde konto', async () => {
+  const dir = fresh('Pusty')
+  const [a, b] = await put(file(`${dir}\\a`, 'a'), file(`${dir}\\b`, 'b'))
+  const name = HOLD.slice(DRIVE.length)
+  // As the uninstaller looks: by the name in the root of the disk. What is inside stays hidden.
+  expect(psAs(owner, `Say ([IO.Directory]::Exists('${HOLD}')); Say ([IO.Directory]::GetFileSystemEntries('${DRIVE}', '${name}').Count)`)).toBe('True\n1')
+  for (const look of [`Get-ChildItem -LiteralPath '${HOLD}' -Force`, `[IO.Directory]::GetFileSystemEntries('${HOLD}')`, `Get-Item -LiteralPath '${HOLD}\\${a!.id}' -Force`]) expect(psAs(owner, `${look} | Out-Null; Say 'widać'`), look).toMatch(/^BŁĄD/)
+  await back(a!.id!)
+  expect(existsSync(HOLD)).toBe(true)
+  await back(b!.id!)
+  expect(existsSync(HOLD), 'po przywróceniu').toBe(false)
+
+  const again = await put(`${dir}\\a`, `${dir}\\b`)
+  expect(purge(await ticket(again[0]!.id!))).toBe(0)
+  expect(existsSync(HOLD)).toBe(true)
+  expect(purge(await ticket(again[1]!.id!))).toBe(0)
+  expect(existsSync(HOLD), 'po usunięciu').toBe(false)
+
+  // Cut off before the thing came in: the start of the service is enough, no command is needed.
+  const cut = async (): Promise<void> => {
+    const [m] = await measure(file(`${dir}\\c`, 'c'))
+    writeFileSync(POINT, JSON.stringify({ pause: 'put.checked', ms: 30_000 }))
+    const answer = putAs([wish(m!)]).catch(() => null)
+    await waitFor(`${POINT}.here`)
+    run('taskkill.exe', ['/F', '/PID', String(service(TEST).pid)])
+    await answer
+    expect(held()).toHaveLength(1)
+    expect(readFileSync(`${dir}\\c`, 'utf8')).toBe('c')
+    rmSync(POINT)
+    rmSync(`${POINT}.here`)
+  }
+  await cut()
+  await startService(TEST)
+  await expect.poll(() => existsSync(HOLD), { message: 'po starcie usługi' }).toBe(false)
+  await ready()
+
+  // Something of an administrator in it: only an empty folder goes.
+  const [d] = await put(`${dir}\\c`)
+  file(`${HOLD}\\cudzy.txt`, 'cudzy')
+  await back(d!.id!)
+  expect(await list()).toEqual([])
+  expect(readFileSync(`${HOLD}\\cudzy.txt`, 'utf8')).toBe('cudzy')
+  rmSync(`${HOLD}\\cudzy.txt`)
+  expect(await list()).toEqual([])
+  expect(existsSync(HOLD)).toBe(false)
+
+  // An empty folder of somebody else under this name is not ours to remove.
+  expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+  expect(await list()).toEqual([])
+  expect(existsSync(HOLD)).toBe(true)
+  rmSync(HOLD, { recursive: true })
+
+  // The same after a cut-off when the helper is removed and never starts again. What was set aside does not hold it back.
+  await cut()
+  mkdirSync(`${HOLD}.obcy-12345678`)
+  expect(run(exe('helper-test', 'rs-setup'), ['remove']).code).toBe(0)
+  expect(existsSync(HOLD), 'po odinstalowaniu').toBe(false)
+  expect(existsSync(`${HOLD}.obcy-12345678`)).toBe(true)
+  rmSync(`${HOLD}.obcy-12345678`, { recursive: true })
 })
 
 test('podrobiony i zmieniony opis nie wstawia pliku w obce miejsce i niczego nie usuwa', async () => {
@@ -874,6 +940,44 @@ test('trwałe usunięcie: tylko z biletu, tylko to, co w nim jest, dowiązanie j
   expect(await agent.ask('admin.run', { ticketId: last.ticketId, summary: last.summary }, LONG)).toMatchObject({ ok: true, exitCode: 0 })
   await agent.close()
   expect(await list()).toEqual([])
+})
+
+test('agent mówi zdaniem i kodem, dlaczego kwarantanna albo pomocnik zostały', async () => {
+  const dir = fresh('Kody')
+  mkdirSync(`${dir}\\Folder`)
+  for (const n of ['a', 'b']) file(`${dir}\\Folder\\${n}`, n)
+  const [r] = await put(`${dir}\\Folder`)
+  const agent = Agent.open('helper-test')
+  const consent = async (t: TicketLine): Promise<Line> => agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, LONG)
+  const holding = async (path: string, work: () => Promise<void>): Promise<void> => {
+    const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${path}', 'OpenOrCreate', 'Read', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+    await new Promise((go) => hold.stdout!.once('data', go))
+    try { await work() } finally {
+      hold.kill()
+      await new Promise((go) => hold.once('exit', go))
+    }
+  }
+  try {
+    const t = await ticket(r!.id!)
+    const more = file(`${itemOf(r!.id!)}\\dodany`, 'x')
+    expect(await consent(t)).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringMatching(/zmieniła się od przygotowania operacji\. Nic nie zostało usunięte/) })
+    rmSync(more)
+    const second = await ticket(r!.id!)
+    await holding(`${TEST.data}\\journal\\quarantine.lock`, async () => {
+      expect(await consent(second)).toMatchObject({ ok: false, code: 'zajete', error: expect.stringMatching(/Trwa inna operacja na kwarantannie/) })
+    })
+    expect(await agent.ask('helper.remove', {}, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/W kwarantannie coś leży/) })
+    expect(readdirSync(itemOf(r!.id!)).sort()).toEqual(['a', 'b'])
+    await ready()
+    const last = await ticket(r!.id!)
+    await holding(`${itemOf(r!.id!)}\\b`, async () => {
+      expect(await consent(last)).toMatchObject({ ok: false, code: 'blad', error: expect.stringMatching(/Części rzeczy nie udało się usunąć/) })
+    })
+    await back(r!.id!)
+    expect(readdirSync(`${dir}\\Folder`)).toEqual(['b'])
+  } finally {
+    await agent.close()
+  }
 })
 
 test('bilet: podmieniony, użyty dwa razy, przeterminowany, obcy albo z innymi liczbami niczego nie usuwa', async () => {
@@ -1028,6 +1132,18 @@ test('pomocnika nie da się odinstalować, dopóki coś leży w kwarantannie alb
   expect(await list()).toMatchObject([{ id: r!.id }])
   expect((await restore(r!.id!))[0]!.path).toBe(`${dir}\\plik`)
   expect(readFileSync(`${dir}\\plik`, 'utf8')).toBe('mój')
+  // Moved between the first look of rs-setup and the end of the service: the second look sees it.
+  const late = (await measure(`${dir}\\plik`)).map(wish)
+  writeFileSync(POINT, JSON.stringify({ pause: 'kept.none', ms: 5000 }))
+  const removing = spawn(exe('helper-test', 'rs-setup'), ['remove'], { stdio: 'ignore' })
+  const ended = new Promise((go) => removing.once('exit', go))
+  await waitFor(`${POINT}.here`)
+  rmSync(POINT)
+  const [slow] = await putAs(late)
+  expect(slow!.error).toBeUndefined()
+  expect(await ended).toBe(19)
+  await ready()
+  expect((await restore(slow!.id!))[0]!.path).toBe(`${dir}\\plik`)
   // What stays of the helper must not have the names of files in it. A file somebody has open makes its folder stay.
   const busy = openSync(`${TEST.data}\\journal\\a.txt`, 'w')
   const lines = `${TEST.data}\\journal\\operations.jsonl`
@@ -1321,7 +1437,7 @@ test('zwykła wersja robi to samo na całym dysku T:, a jej odinstalowania pilnu
     const again = (await agent.service('q.put', { items: items.slice(0, 1).map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
     const t = await agent.service('q.ticket', { ids: [again.results[0]!.id] })
     expect(await agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, LONG)).toMatchObject({ ok: true, exitCode: 0 })
-    expect(readdirSync(plain)).toEqual([])
+    expect(existsSync(plain)).toBe(false)
     expect(readdirSync(dir)).toEqual(['plik.txt'])
   } finally {
     await agent.close()

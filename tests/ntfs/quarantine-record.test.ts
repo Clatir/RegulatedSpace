@@ -1,16 +1,13 @@
 /**
  * The size of one file from its record (helper/src/Common/QuarantineRecord.cs) against the scan of the same disk: the
- * service moves a thing only when both say the same. Needs root and ntfs-3g for the images, as npm run test:ntfs does.
+ * service moves a thing only when both say the same.
  */
-import { spawnSync } from 'node:child_process'
 import { linkSync, mkdirSync, truncateSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { F } from '@shared/scanFormat'
-import { ATTR, buildCli, Disk, Image, linkData, makeHoles, makeWof, setCompressed, setXattr, TAG } from '../ntfs/parser-obrazy'
-import { able, Tool, type Answer } from './quarantine-tool'
-
-const images = able && process.getuid?.() === 0 && spawnSync('which', ['mkntfs', 'ntfs-3g']).status === 0
+import { Tool, type Answer } from '../unit/quarantine-tool'
+import { ATTR, buildCli, Disk, Image, linkData, makeHoles, makeWof, setCompressed, setXattr, TAG } from './parser-obrazy'
 
 interface Facts {
   record: number
@@ -25,10 +22,9 @@ interface Facts {
 
 let tool: Tool
 beforeAll(() => {
-  if (!images) return
   buildCli()
   tool = new Tool()
-}, 300_000)
+})
 afterAll(() => tool?.remove())
 
 function ask(image: Image, numbers: number[]): Answer {
@@ -55,7 +51,7 @@ function same(image: Image): number {
   return nodes.length
 }
 
-describe.skipIf(!images)('record of one file', () => {
+describe('record of one file', () => {
   it('has the size the scan gives: streams, holes, compression, WOF, links and many names', () => {
     const image = new Image()
     try {
@@ -86,7 +82,7 @@ describe.skipIf(!images)('record of one file', () => {
     } finally {
       image.remove()
     }
-  }, 120_000)
+  })
 
   it('adds up a file in many pieces, whose record needs more records', () => {
     const image = new Image({ bytes: 24 << 20 })
@@ -104,7 +100,7 @@ describe.skipIf(!images)('record of one file', () => {
     } finally {
       image.remove()
     }
-  }, 120_000)
+  })
 
   it('says nothing about a file that is gone and refuses a record that cannot be true', () => {
     const image = new Image()
@@ -134,5 +130,5 @@ describe.skipIf(!images)('record of one file', () => {
     } finally {
       image.remove()
     }
-  }, 120_000)
+  })
 })

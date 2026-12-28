@@ -43,6 +43,7 @@ namespace RegulatedSpace.QuarantineCli
                     Array.Resize(ref b, b.Length - (int)Json.Long(q, "cut", 0));
                     a.Set("count", QuarantineMeta.ReadContent(b).Count).Set("same", QuarantineMeta.ReadContent(b).SetEquals(numbers));
                     break;
+                case "exit": Exit(a); break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
@@ -50,6 +51,20 @@ namespace RegulatedSpace.QuarantineCli
 
         /// <summary>FILETIME in seconds since 1970, as the scan keeps it.</summary>
         static long Seconds(long time) { return (time - 116444736000000000L) / 10000000; }
+
+        /// <summary>What the agent says for each exit code a program with rights can end with.</summary>
+        static void Exit(JObj a)
+        {
+            List<object> all = new List<object>();
+            foreach (Type t in new[] { typeof(ExitCode), typeof(QuarantineExit) })
+                foreach (System.Reflection.FieldInfo f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+                {
+                    if (f.FieldType != typeof(int)) continue;
+                    int code = (int)f.GetRawConstantValue();
+                    all.Add(new JObj().Set("name", f.Name).Set("exit", code).Set("code", ExitCode.ProtocolCode(code)).Set("text", ExitCode.Text(code)));
+                }
+            a.Set("codes", all);
+        }
 
         static List<string> Texts(Dictionary<string, object> q, string key)
         {

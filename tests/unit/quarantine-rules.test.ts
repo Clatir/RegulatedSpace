@@ -206,3 +206,16 @@ describe.skipIf(!able)('description of a removal', () => {
     expect(said).toEqual(cases.map((c) => `Usuń trwale: ${counted(c.files, 'plik', 'pliki', 'plików')}, ${formatSize(c.bytes)}`))
   })
 })
+
+describe.skipIf(!able)('exit codes of the programs with rights', () => {
+  it('have a sentence each and a code the window knows', () => {
+    const all = tool.ask({ of: 'exit' })[0]!.codes as { name: string; exit: number; code: string; text: string }[]
+    expect(new Set(all.map((c) => c.exit)).size).toBe(all.length)
+    expect(all.filter((c) => c.name !== 'Unexpected' && /\(kod \d+\)/.test(c.text)).map((c) => c.name)).toEqual([])
+    const of = (exit: number): unknown[] => all.filter((c) => c.exit === exit).map(({ code, text }) => [code, text.split('.')[0]])
+    expect(of(19)).toEqual([['odmowa', 'W kwarantannie coś leży albo nie da się tego sprawdzić na którymś dysku']])
+    expect(of(50)).toEqual([['zmienione', 'Zawartość kwarantanny zmieniła się od przygotowania operacji']])
+    expect(of(51)).toEqual([['blad', 'Części rzeczy nie udało się usunąć i nadal leżą w kwarantannie']])
+    expect(of(52)).toEqual([['zajete', 'Trwa inna operacja na kwarantannie']])
+  })
+})

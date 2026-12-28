@@ -75,7 +75,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
   useDoubles.setState({ found: null, chosen: new Set(), searching: false, asking: null, leftOpen: false })
-  useDisk.setState({ removal: null, all: false })
+  useDisk.setState({ removal: null, all: false, volumes: null })
 })
 
 describe('what is chosen among duplicates', () => {
@@ -127,6 +127,24 @@ describe('what is chosen among duplicates', () => {
     await show(C)
     expect(at('doubles-sum')!.textContent).toMatch(/do odzyskania 0\sB/)
     expect(at('doubles-chosen')).toBeNull()
+  })
+
+  it('offers only the other disks that are connected now', async () => {
+    const E = scanOf('E', { Kopie: { 'kopia.mp4': 4 * GB } })
+    const listed = await window.rs.scan.volumes()
+    if (!listed.ok) throw new Error(listed.error)
+    const offered = async (): Promise<string | undefined> => {
+      await act(async () => root.render(h(DoublesView, { overview: C.overview(), scans: [C, D, E].map((v) => v.summary()) })))
+      await settle()
+      return at('doubles-others')?.closest('label')?.textContent ?? undefined
+    }
+    await act(async () => useDisk.setState({ volumes: listed.value }))
+    expect(await offered()).toBe('Także na: D:')
+    await act(async () => useDisk.setState({ volumes: listed.value.slice(0, 1) }))
+    expect(await offered()).toBeUndefined()
+    // Nobody said yet what is connected.
+    await act(async () => useDisk.setState({ volumes: null }))
+    expect(await offered()).toBeUndefined()
   })
 
   it('„nie ma duplikatów” is said only when the files were compared', async () => {

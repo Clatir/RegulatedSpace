@@ -5,8 +5,9 @@ import { freedBy, gainOf, present, type DoubleFile, type DoubleGroup, type Doubl
 import { counted, formatDate, formatExactBytes, formatNumber, formatPercent, formatSize, shortPath, shownName } from '@shared/format'
 import { EmptyState, ProgressBar } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
-import { diskKey, diskName } from '../scan/disks'
+import { diskKey, diskList, diskName } from '../scan/disks'
 import { folderOf } from '../scan/parts'
+import { useDisk } from '../scan/store'
 import { DoublesDialog } from './DoublesDialog'
 import { LeftDialog } from './LeftDialog'
 import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
@@ -73,9 +74,9 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
   useEffect(listenToDoubles, [])
 
   const mine = diskKey(overview.volume)
-  const newest = new Map<string, ScanSummary>()
-  for (const s of [...scans].sort((a, b) => a.finishedAt - b.finishedAt)) if (diskKey(s.volume) !== mine && can(s.volume)) newest.set(diskKey(s.volume), s)
-  const elsewhere = [...newest.values()]
+  const volumes = useDisk((s) => s.volumes)
+  // The files are read, so only a disk that is here can be asked about.
+  const elsewhere = diskList(volumes ?? [], scans).flatMap((d) => (d.volume && d.last && d.key !== mine && can(d.last.volume) ? [d.last] : []))
   // An answer about other disks only says nothing about this one.
   const shown = found?.scans.some((s) => s.id === overview.id) ? found : null
   const disk = overview.volume.path

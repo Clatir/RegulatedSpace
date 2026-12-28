@@ -18,6 +18,13 @@ import { chooseDisk, currentDisk, currentScan, loadDisk, reloadScans, revealInEx
 import { useAsked } from '../scan/useAsked'
 import { AGES, SIZES, useOld } from './store'
 
+const DATE_WORDS = (on: boolean | null): string =>
+  on
+    ? 'Liczy się data ostatniego otwarcia albo zmiany, zależnie od tego, co było później.'
+    : `${on === null ? 'Nie wiadomo, czy Windows na tym komputerze zapisuje, kiedy plik był otwarty' : 'Windows na tym komputerze nie zapisuje, kiedy plik był otwarty'}, więc liczy się data ostatniej zmiany. Film oglądany wczoraj też może tu być.`
+/** What was chosen on another page is not on this list, and after a change of the filter it may not be either. */
+const clear = (): void => useDisk.setState({ selected: null, marked: [], menu: null })
+
 function List({ overview }: { overview: ScanOverview }) {
   const { minBytes, days } = useOld()
   const scanId = overview.id
@@ -35,11 +42,13 @@ function List({ overview }: { overview: ScanOverview }) {
     [scanId, minBytes, days]
   )
   const rows = usePagedRows<NodeRow>(source, `${scanId} ${minBytes} ${days}`, rev)
-  // Which date counted: Windows writes down openings only on some computers.
   const opened = overview.lastAccessOn === true
   const node = selected && 'node' in selected ? selected.node : null
   const at = cursor >= 0 && node !== null && rows.rowAt(cursor)?.id === node ? cursor : -1
-  useEffect(() => setCursor(-1), [minBytes, days])
+  useEffect(() => {
+    setCursor(-1)
+    clear()
+  }, [minBytes, days])
 
   const columns: Column<NodeRow>[] = [
     {
@@ -75,10 +84,7 @@ function List({ overview }: { overview: ScanOverview }) {
   return (
     <>
       <p className="shrink-0 border-b border-line px-5 py-2 leading-snug text-muted" data-testid="old-date">
-        {opened
-          ? 'Liczy się data ostatniego otwarcia albo zmiany, zależnie od tego, co było później.'
-          : 'Windows na tym komputerze nie zapisuje, kiedy plik był otwarty, więc liczy się data ostatniej zmiany. Film oglądany wczoraj też może tu być.'}{' '}
-        Bez plików Windowsa, programów, gier, kodu i Kosza.
+        {DATE_WORDS(overview.lastAccessOn)} Bez plików Windowsa, programów, gier, kodu i Kosza.
         {sum && !sum.programsKnown && <span className="text-warn"> Lista programów jest niepełna, więc mogą tu być też pliki programów i gier.</span>}
         {sum && sum.total > 0 && (
           <span className="num ml-2 font-medium text-fg" data-testid="old-sum">
@@ -126,8 +132,6 @@ function List({ overview }: { overview: ScanOverview }) {
 export function OldPage() {
   useEffect(() => {
     loadDisk()
-    // What was chosen on another page is not on this list, and the other way round.
-    const clear = () => useDisk.setState({ selected: null, marked: [], menu: null })
     clear()
     return clear
   }, [])

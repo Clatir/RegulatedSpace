@@ -7,227 +7,196 @@
 # Test info
 
 - Name: windows\quarantine.spec.ts >> rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, reszta wraca cała
-- Location: tests\windows\quarantine.spec.ts:944:1
+- Location: tests\windows\quarantine.spec.ts:1059:1
 
 # Error details
 
 ```
-Error: {"re":3,"ok":false,"code":"brak","error":"Nie ma tej rzeczy w kwarantannie."}
+Error: expect(received).toBeGreaterThanOrEqual(expected)
 
-expect(received).toMatchObject(expected)
-
-- Expected  - 1
-+ Received  + 1
-
-  Object {
--   "ok": true,
-+   "ok": false,
-  }
+Expected: >= 45
+Received:    15
 ```
 
 # Test source
 
 ```ts
-  56  |   [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int what, byte[] b, int size);
-  57  |   [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetKernelObjectSecurity(SafeFileHandle h, uint what, byte[] b, int size, out int needed);
-  58  |   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Found { public uint Attributes; public long A, B, C; public uint High, Low, R0, R1; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string Short; }
-  59  |   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr FindFirstFileW(string path, byte[] data);
-  60  |   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool FindNextFileW(IntPtr h, byte[] data);
-  61  |   [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
-  62  |   static string Text(byte[] b, int at, int most) { StringBuilder s = new StringBuilder(); for (int i = 0; i < most; i++) { char c = (char)BitConverter.ToUInt16(b, at + i * 2); if (c == 0) break; s.Append(c); } return s.ToString(); }
-  63  |   static string Plain(string t) { StringBuilder s = new StringBuilder(); foreach (char c in t) if (c < 127) s.Append(c); else s.Append("\\u" + ((int)c).ToString("x4")); return s.ToString(); }
-  64  |   static void One(string full, string shown, string shortName) {
-  65  |     using (SafeFileHandle h = CreateFileW(full, 0x20080, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
-  66  |       if (h.IsInvalid) { Console.WriteLine(Plain(shown) + " | BŁĄD " + Marshal.GetLastWin32Error()); return; }
-  67  |       byte[] basic = new byte[40], standard = new byte[24], id = new byte[24], streams = new byte[65536], sd = new byte[65536]; int n;
-  68  |       GetFileInformationByHandleEx(h, 0, basic, 40); GetFileInformationByHandleEx(h, 1, standard, 24); GetFileInformationByHandleEx(h, 18, id, 24); GetKernelObjectSecurity(h, 7, sd, sd.Length, out n);
-  69  |       List<string> all = new List<string>();
-  70  |       if (GetFileInformationByHandleEx(h, 7, streams, streams.Length)) for (int at = 0; ; ) { all.Add(Encoding.Unicode.GetString(streams, at + 24, BitConverter.ToInt32(streams, at + 4)) + "=" + BitConverter.ToInt64(streams, at + 8) + "/" + BitConverter.ToInt64(streams, at + 16)); int step = BitConverter.ToInt32(streams, at); if (step == 0) break; at += step; }
-  71  |       all.Sort(StringComparer.Ordinal);
-  72  |       Console.WriteLine(Plain(shown + " | " + BitConverter.ToUInt32(basic, 32).ToString("x") + " | " + BitConverter.ToInt64(basic, 0) + " " + BitConverter.ToInt64(basic, 16) + " " + BitConverter.ToInt64(basic, 24) + " | " + shortName + " | " + BitConverter.ToUInt32(standard, 16) + " | " + BitConverter.ToString(id, 8).Replace("-", "") + " | " + new RawSecurityDescriptor(sd, 0).GetSddlForm(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group) + " | " + string.Join(" ", all.ToArray())));
-  73  |     }
-  74  |   }
-  75  |   static void Walk(string folder, string shown) {
-  76  |     byte[] d = new byte[592]; IntPtr h = FindFirstFileW(folder + "\\*", d); if (h == new IntPtr(-1)) return;
-  77  |     List<string[]> below = new List<string[]>();
-  78  |     do { string name = Text(d, 44, 260); if (name == "." || name == "..") continue; uint a = BitConverter.ToUInt32(d, 0); below.Add(new[] { name, Text(d, 564, 14), (a & 0x10) != 0 && (a & 0x400) == 0 ? "d" : "" }); } while (FindNextFileW(h, d));
-  79  |     FindClose(h); below.Sort(delegate(string[] x, string[] y) { return string.CompareOrdinal(x[0], y[0]); });
-  80  |     foreach (string[] b in below) { One(folder + "\\" + b[0], shown + "\\" + b[0], b[1]); if (b[2] == "d") Walk(folder + "\\" + b[0], shown + "\\" + b[0]); }
-  81  |   }
-  82  |   static int Main(string[] a) {
-  83  |     if (a[0] == "half") { using (SafeFileHandle h = CreateFileW("\\\\?\\" + a[1] + "\\pol\ud800znaku.txt", 0x40000000, 0, IntPtr.Zero, 1, 0x80, IntPtr.Zero)) return h.IsInvalid ? Marshal.GetLastWin32Error() : 0; }
-  84  |     string path = "\\\\?\\" + a[1]; byte[] d = new byte[592]; IntPtr f = FindFirstFileW(path, d); if (f == new IntPtr(-1)) { Console.WriteLine("nie ma"); return 0; } FindClose(f);
-  85  |     One(path, ".", Text(d, 564, 14)); if ((BitConverter.ToUInt32(d, 0) & 0x410) == 0x10) Walk(path, "."); return 0;
-  86  |   }
-  87  | }`
-  88  | 
-  89  | function buildTool(): void {
-  90  |   if (existsSync(TOOL)) return
-  91  |   writeFileSync(`${ROOT}\\migawka.cs`, `\ufeff${SOURCE}`)
-  92  |   const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/nowarn:0649,0169', `/out:${TOOL}`, `${ROOT}\\migawka.cs`])
-  93  |   if (r.code !== 0) throw new Error(r.out)
-  94  | }
-  95  | const snap = (path: string): string[] => run(TOOL, ['snap', path]).out.trim().split(/\r?\n/)
-  96  | 
-  97  | /** The test helper with this place of the test, running, and an open pipe to it. */
-  98  | async function ready(place = DRIVE): Promise<void> {
-  99  |   rmSync(POINT, { force: true })
-  100 |   rmSync(`${POINT}.here`, { force: true })
-  101 |   const config = `${TEST.data}\\config.json`
-  102 |   if (!service(TEST).exists || !existsSync(config) || (JSON.parse(readFileSync(config, 'utf8')) as { testRoot: string }).testRoot !== place) {
-  103 |     pipe?.close()
-  104 |     await stopService(TEST)
-  105 |     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
-  106 |     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
-  107 |     // Until rs-setup itself asks for it (docs of the package): short names and the owners of folders made again need it.
-  108 |     await stopService(TEST)
-  109 |     const p = run('sc.exe', ['privs', TEST.service, 'SeChangeNotifyPrivilege/SeBackupPrivilege/SeRestorePrivilege'])
-  110 |     if (p.code !== 0) throw new Error(p.out)
-  111 |   }
-  112 |   await startService(TEST)
-  113 |   if (!pipe || pipe.closed) pipe = await Pipe.open(TEST)
-  114 | }
-  115 | 
-  116 | test.beforeAll(async () => {
-  117 |   prepare()
-  118 |   buildTool()
-  119 |   owner = makeAccount('rs-wlasciciel')
-  120 |   // His first sign-in makes his folder.
-  121 |   psAs(owner, `Say 'jestem'`)
-  122 |   attach(DISK, 'T', 'ntfs')
-  123 |   run('fsutil.exe', ['8dot3name', 'set', 'T:', '0'])
-  124 |   await ready()
-  125 | })
-  126 | 
-  127 | test.afterAll(async () => {
-  128 |   pipe?.close()
-  129 |   mkdirSync('wyniki', { recursive: true })
-  130 |   for (const f of ['service.log', 'admin.log']) if (existsSync(`${TEST.data}\\log\\${f}`)) copyFileSync(`${TEST.data}\\log\\${f}`, `wyniki\\${test.info().workerIndex}-${f}`)
-  131 |   await stopService(TEST)
-  132 |   run(exe('helper-test', 'rs-setup'), ['remove'])
-  133 |   detach(DISK)
-  134 | })
-  135 | 
-  136 | test.beforeEach(async () => {
-  137 |   await ready()
-  138 | })
-  139 | 
-  140 | // ------------------------------------------------------------------ the commands
-  141 | 
-  142 | interface Measured {
-  143 |   path: string
-  144 |   dir: boolean
-  145 |   record: number
-  146 |   seq: number
-  147 |   bytes: number
-  148 |   files: number
-  149 |   code?: string
-  150 |   error?: string
-  151 | }
-  152 | 
-  153 | const LONG = 5 * 60_000
-  154 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  155 |   const r = await pipe.ask(cmd, args, LONG)
-> 156 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-      |                                ^ Error: {"re":3,"ok":false,"code":"brak","error":"Nie ma tej rzeczy w kwarantannie."}
-  157 |   return r
-  158 | }
-  159 | const measure = async (...paths: string[]): Promise<Measured[]> => (await good('files.measure', { paths })).items as Measured[]
-  160 | const wish = ({ path, record, seq, bytes, files }: Measured): Record<string, unknown> => ({ path, record, seq, bytes, files })
-  161 | 
-  162 | async function putAs(items: Record<string, unknown>[], keep: string[] = []): Promise<PutResult[]> {
-  163 |   return (await good('q.put', { items, reason: 'Test', keep })).results as PutResult[]
-  164 | }
-  165 | /** Measured and moved; every one has to succeed. */
-  166 | async function put(...paths: string[]): Promise<PutResult[]> {
-  167 |   const items = await measure(...paths)
-  168 |   expect(items.filter((i) => i.code)).toEqual([])
-  169 |   const results = await putAs(items.map(wish))
-  170 |   expect(results.filter((r) => !r.id)).toEqual([])
-  171 |   return results
-  172 | }
-  173 | /** The code of the refusal for a path nothing may be done with. */
-  174 | const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
-  175 | /** For a thing that is there and would be moved, if not for the rules. */
-  176 | const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
-  177 |   const [m] = await measure(path)
-  178 |   return (await putAs([m!.code ? { path, record: 5, seq: 5, bytes: 0, files: 0 } : wish(m!)], keep))[0]!
-  179 | }
-  180 | const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
-  181 | const list = async (): Promise<QuarantineItem[]> => (await good('q.list')).items as QuarantineItem[]
-  182 | const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
-  183 | 
-  184 | interface TicketLine {
-  185 |   ticketId: string
-  186 |   files: number
-  187 |   bytes: number
-  188 |   paths: string[]
-  189 |   summary: string
-  190 | }
-  191 | const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
-  192 | const ADMIN = `${TEST.programs}\\rs-admin.exe`
-  193 | const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
-  194 | const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
-  195 | 
-  196 | /** A fresh folder on the test disk. */
-  197 | function fresh(name: string): string {
-  198 |   const path = DRIVE + name
-  199 |   rmSync(raw(path), { recursive: true, force: true })
-  200 |   mkdirSync(path, { recursive: true })
-  201 |   return path
-  202 | }
-  203 | function file(path: string, size: number | string = 5000): string {
-  204 |   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
-  205 |   return path
-  206 | }
-  207 | /** The entries on the disk, also those the list does not show. */
-  208 | const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
-  209 | const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
-  210 | 
-  211 | // ------------------------------------------------------------------ there and back
-  212 | 
-  213 | test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy', async () => {
-  214 |   const top = `${fresh('Dane')}\\Folder z bardzo długą nazwą`
-  215 |   mkdirSync(top)
-  216 |   file(`${top}\\zwykły plik.txt`)
-  217 |   file(`${top}\\strumień.bin`)
-  218 |   writeFileSync(`${top}\\strumień.bin:drugi`, Buffer.alloc(70_000, 1))
-  219 |   writeFileSync(`${top}:na folderze`, 'x')
-  220 |   file(`${top}\\tylko do odczytu.txt`)
-  221 |   file(`${top}\\ukryty.txt`)
-  222 |   run('attrib.exe', ['+R', `${top}\\tylko do odczytu.txt`])
-  223 |   run('attrib.exe', ['+H', '+S', `${top}\\ukryty.txt`])
-  224 |   file(`${top}\\kropka na końcu.`)
-  225 |   file(`${top}\\spacja na końcu `)
-  226 |   mkdirSync(raw(`${top}\\folder z kropką.`))
-  227 |   file(`${top}\\folder z kropką.\\w środku.txt`)
-  228 |   expect(run(TOOL, ['half', top]).code).toBe(0)
-  229 |   let deep = top
-  230 |   for (let i = 0; i < 12; i++) {
-  231 |     deep += `\\${String(i).padStart(3, '0')} poziom o nazwie, która zajmuje sporo`
-  232 |     mkdirSync(raw(deep))
-  233 |   }
-  234 |   expect(deep.length).toBeGreaterThan(400)
-  235 |   file(`${deep}\\na dnie.txt`)
-  236 |   linkSync(file(`${top}\\jeden.bin`, 20_000), `${top}\\dwa.bin`)
-  237 |   ps(`
-  238 |     icacls '${top}\\zwykły plik.txt' /inheritance:r /grant '*${owner.sid}:R' '*S-1-5-18:F' | Out-Null
-  239 |     icacls '${top}\\ukryty.txt' /setowner '*${owner.sid}' | Out-Null
-  240 |     icacls '${top}' /deny '*S-1-5-32-546:(OI)(CI)W' | Out-Null
-  241 |     $i = Get-Item -LiteralPath '${top}'; $i.CreationTime = '2011-02-03 04:05:06'; $i.LastWriteTime = '2012-03-04 05:06:07'`)
-  242 |   const before = snap(top)
-  243 |   expect(before.length).toBeGreaterThan(22)
-  244 |   expect(before[0]).toMatch(/~1/)
-  245 | 
-  246 |   const [moved] = await put(top)
-  247 |   expect(existsSync(top)).toBe(false)
-  248 |   // The same things, down to their numbers in the file table: moved, not copied.
-  249 |   expect(snap(itemOf(moved!.id!)).slice(1)).toEqual(before.slice(1))
-  250 |   expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 9 }])
-  251 |   expect((await restore(moved!.id!))[0]).toEqual({ id: moved!.id, path: top })
-  252 |   expect(snap(top)).toEqual(before)
-  253 |   expect(await list()).toEqual([])
-  254 |   expect(existsSync(`${HOLD}\\${moved!.id}`)).toBe(false)
-  255 | })
-  256 | 
+  999  |     writeFileSync(POINT, JSON.stringify({ crash: n }))
+  1000 |     const code = purge(t)
+  1001 |     rmSync(POINT)
+  1002 |     const kept = await list()
+  1003 |     const texts = textsKept()
+  1004 |     // Nothing twice, nothing foreign, and everything that was not in the ticket.
+  1005 |     expect(new Set(texts).size, `punkt ${n}`).toBe(texts.length)
+  1006 |     for (const x of texts) expect([...v.texts, ...beside.texts], `punkt ${n}`).toContain(x)
+  1007 |     for (const x of beside.texts) expect(texts, `punkt ${n}`).toContain(x)
+  1008 |     const left = ids.filter((id) => kept.some((i) => i.id === id))
+  1009 |     expect(held().length, `punkt ${n}`).toBe(kept.length)
+  1010 |     const removed = (await journal(40)).filter((e) => e.what === 'usuniecie' && e.ok && v.paths.includes(e.path!)).length
+  1011 |     expect(removed, `punkt ${n}: dziennik`).toBeGreaterThanOrEqual(ids.length - left.length)
+  1012 |     if (left.length) expect(purge(await ticket(...left)), `punkt ${n}: dokończenie`).toBe(0)
+  1013 |     const rest = await list()
+  1014 |     expect(rest.map((i) => i.path).sort()).toEqual([...beside.paths].sort())
+  1015 |     await back(...rest.map((i) => i.id))
+  1016 |     expect(textsBelow(beside.dir).sort()).toEqual([...beside.texts].sort())
+  1017 |     if (code === 0) break
+  1018 |     points++
+  1019 |   }
+  1020 |   say(`przerwania usuwania w punktach: ${points}`)
+  1021 |   expect(points).toBeGreaterThanOrEqual(10)
+  1022 | })
+  1023 | 
+  1024 | test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz', async () => {
+  1025 |   test.setTimeout(30 * 60_000)
+  1026 |   const random = chance(SEED)
+  1027 |   let cut = 0
+  1028 |   let half = 0
+  1029 |   let took = { 'q.put': 1500, 'q.restore': 1500 }
+  1030 |   for (let n = 0; n < 60; n++) {
+  1031 |     const what = n % 2 ? 'q.restore' : 'q.put'
+  1032 |     const v = victims('Losowe', 24, 3, `los${n}`)
+  1033 |     const items = (await measure(...v.paths)).map(wish)
+  1034 |     const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
+  1035 |     const from = Date.now()
+  1036 |     const answer = pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).then(() => Date.now() - from, () => 0)
+  1037 |     // The first two only measure the time.
+  1038 |     const delay = n < 2 ? -1 : Math.floor(random() * took[what] * 1.05)
+  1039 |     if (delay >= 0) {
+  1040 |       await sleep(delay)
+  1041 |       await killService()
+  1042 |     }
+  1043 |     const ms = await answer
+  1044 |     if (delay < 0) took = { ...took, [what]: ms }
+  1045 |     else if (!ms) cut++
+  1046 |     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms`)
+  1047 |     await ready()
+  1048 |     const kept = await list()
+  1049 |     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms, po uruchomieniu`)
+  1050 |     if (kept.length && kept.length < v.paths.length) half++
+  1051 |     expect(kept.map((i) => i.path).sort()).toEqual(v.paths.filter((p) => !existsSync(p)).sort())
+  1052 |     if (kept.length) expect((await restore(...kept.map((i) => i.id))).filter((r) => r.error)).toEqual([])
+  1053 |     expect(textsBelow(v.dir).sort()).toEqual([...v.texts].sort())
+  1054 |   }
+  1055 |   say(`usługa zabita ${cut} razy w trakcie (ziarno ${SEED}), w tym ${half} razy między rzeczami; całość trwa ${took['q.put']} i ${took['q.restore']} ms`)
+  1056 |   expect(cut).toBeGreaterThanOrEqual(50)
+  1057 | })
+  1058 | 
+  1059 | test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, reszta wraca cała', async () => {
+  1060 |   test.setTimeout(30 * 60_000)
+  1061 |   const random = chance(SEED + 1)
+  1062 |   let cut = 0
+  1063 |   let half = 0
+  1064 |   let took = 1500
+  1065 |   for (let n = 0; n < 56; n++) {
+  1066 |     const v = victims('Losowe', 15, 6, `adm${n}`)
+  1067 |     const beside = victims('Obok', 2, 2, `ob${n}`)
+  1068 |     const moved = await put(...v.paths, ...beside.paths)
+  1069 |     const ids = moved.slice(0, v.paths.length).map((r) => r.id!)
+  1070 |     const t = await ticket(...ids)
+  1071 |     const from = Date.now()
+  1072 |     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
+  1073 |     const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
+  1074 |     const delay = n < 1 ? -1 : Math.floor(random() * took * 1.05)
+  1075 |     if (delay >= 0) {
+  1076 |       await sleep(delay)
+  1077 |       child.kill()
+  1078 |     }
+  1079 |     const code = await end
+  1080 |     if (delay < 0) took = Date.now() - from
+  1081 |     else if (code !== 0) cut++
+  1082 |     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
+  1083 |     expect(textsBelow(v.dir), why).toEqual([])
+  1084 |     const kept = await list()
+  1085 |     const texts = textsKept()
+  1086 |     expect(new Set(texts).size, why).toBe(texts.length)
+  1087 |     for (const x of beside.texts) expect(texts, why).toContain(x)
+  1088 |     const left = kept.filter((i) => ids.includes(i.id))
+  1089 |     if (texts.length > beside.texts.length && texts.length < v.texts.length + beside.texts.length) half++
+  1090 |     // One time it is finished, the other time what is left comes back.
+  1091 |     if (left.length && n % 2) expect(purge(await ticket(...left.map((i) => i.id))), why).toBe(0)
+  1092 |     const rest = await list()
+  1093 |     if (rest.length) expect((await restore(...rest.map((i) => i.id))).filter((r) => r.error), why).toEqual([])
+  1094 |     expect(textsBelow(beside.dir).sort(), why).toEqual([...beside.texts].sort())
+  1095 |     expect(textsBelow(v.dir).sort(), why).toEqual(n % 2 ? [] : texts.filter((x) => v.texts.includes(x)).sort())
+  1096 |     expect(held(), why).toEqual([])
+  1097 |   }
+  1098 |   say(`rs-admin zabity ${cut} razy (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
+> 1099 |   expect(cut).toBeGreaterThanOrEqual(45)
+       |               ^ Error: expect(received).toBeGreaterThanOrEqual(expected)
+  1100 | })
+  1101 | 
+  1102 | // ------------------------------------------------------------------ the journal, the system disk
+  1103 | 
+  1104 | test('dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co jeszcze leży', async () => {
+  1105 |   const dir = fresh('Dziennik')
+  1106 |   const { total } = await good('journal.list', { offset: 0, limit: 1 })
+  1107 |   const [a] = await put(file(`${dir}\\a`))
+  1108 |   const book = `${TEST.data}\\journal\\operations.jsonl`
+  1109 |   appendFileSync(book, '{"id":"urwane","at":1,"what":"przen')
+  1110 |   const [b] = await put(file(`${dir}\\b`))
+  1111 |   await back(a!.id!)
+  1112 |   const page = await good('journal.list', { offset: 0, limit: 2 })
+  1113 |   expect(page.total).toBe(Number(total) + 3)
+  1114 |   expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id } }])
+  1115 |   expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null }])
+  1116 |   for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 501 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
+  1117 |   await back(b!.id!)
+  1118 | })
+  1119 | 
+  1120 | test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {
+  1121 |   const [far] = await put(file(`${fresh('Daleko')}\\plik.txt`, 'daleko'))
+  1122 |   await ready(PLACE)
+  1123 |   mkdirSync(`${ROOT}\\obok`, { recursive: true })
+  1124 |   const outside = [`${ROOT}\\obok\\plik.txt`, 'C:\\Users\\Public\\rs-test-obok.txt', 'T:\\obok.txt', `${PROGRAMS}\\agent-steps.mjs`, `${PLACE}x`]
+  1125 |   for (const p of outside) if (!existsSync(p)) writeFileSync(p, 'obok')
+  1126 |   const before = outside.map((p) => snap(p))
+  1127 |   for (const p of [...outside, PLACE, ROOT, `${ROOT}\\obok`]) {
+  1128 |     expect(await refuse(p), p).toMatchObject({ code: 'odmowa-test' })
+  1129 |     expect((await measure(p))[0], p).toMatchObject({ code: 'odmowa-test' })
+  1130 |   }
+  1131 |   for (const p of ['C:\\Windows\\notepad.exe', 'C:\\Windows', 'C:\\Users', 'C:\\Program Files']) expect((await refuse(p)).code, p).toMatch(/^odmowa/)
+  1132 |   expect(outside.map((p) => snap(p))).toEqual(before)
+  1133 |   // The quarantine of the other disk does not exist for it either.
+  1134 |   expect(await list()).toEqual([])
+  1135 |   expect((await restore(far!.id!))[0]).toMatchObject({ code: 'brak' })
+  1136 |   expect(await pipe.ask('q.ticket', { ids: [far!.id!] })).toMatchObject({ ok: false, code: 'brak' })
+  1137 |   // Inside it works, on the disk Windows runs from.
+  1138 |   const [near] = await put(file(`${PLACE}\\plik w miejscu.txt`, 'blisko'))
+  1139 |   expect(existsSync(`${PLACE}\\$RegulatedSpace.Quarantine Test\\${near!.id}\\item`)).toBe(true)
+  1140 |   const t = await ticket(near!.id!)
+  1141 |   const path = `${TEST.data}\\tickets\\${t.ticketId}.json`
+  1142 |   writeFileSync(path, readFileSync(path, 'utf8').replace('"letter":"C"', '"letter":"T"').replace(near!.id!, far!.id!))
+  1143 |   expect(purge(t)).toBe(50)
+  1144 |   expect(readFileSync(itemOf(far!.id!), 'utf8')).toBe('daleko')
+  1145 |   expect(purge(await ticket(near!.id!))).toBe(0)
+  1146 |   for (const p of outside.filter((p) => !p.startsWith(PROGRAMS))) rmSync(p)
+  1147 |   await ready()
+  1148 |   expect((await restore(far!.id!))[0]!.path).toBe('T:\\Daleko\\plik.txt')
+  1149 | })
+  1150 | 
+  1151 | test('plik, który jest tylko w chmurze, i jego folder zostają na miejscu i nikt go nie pobiera', async () => {
+  1152 |   await ready(PLACE)
+  1153 |   const cloud = `${PLACE}\\Kopie\\chmura`
+  1154 |   const script = (...args: string[]): void => {
+  1155 |     const r = run('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/windows/chmura.ps1'), ...args, '-Folder', cloud])
+  1156 |     if (r.code !== 0) throw new Error(r.out)
+  1157 |   }
+  1158 |   script('-Zbuduj')
+  1159 |   try {
+  1160 |     const only = `${cloud}\\tylko w chmurze.bin`
+  1161 |     const attributes = (): number => Number(ps(`[int][IO.File]::GetAttributes('${only}')`))
+  1162 |     const before = attributes()
+  1163 |     expect(before & 0x400000).toBeTruthy()
+  1164 |     for (const p of [only, cloud, `${PLACE}\\Kopie`]) {
+  1165 |       const r = await attempt(p)
+  1166 |       expect(r, p).toMatchObject({ code: 'odmowa' })
+  1167 |       say(`chmura: ${p.slice(PLACE.length)}: ${r.error}`)
+  1168 |     }
+  1169 |     expect(attributes()).toBe(before)
+  1170 |     expect(await list()).toEqual([])
+  1171 |   } finally {
+  1172 |     script('-Sprzatnij')
+  1173 |   }
+  1174 | })
+  1175 | 
 ```

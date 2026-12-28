@@ -7,217 +7,136 @@
 # Test info
 
 - Name: windows\quarantine.spec.ts >> plik, który jest tylko w chmurze, i jego folder zostają na miejscu i nikt go nie pobiera
-- Location: tests\windows\quarantine.spec.ts:1036:1
+- Location: tests\windows\quarantine.spec.ts:1151:1
 
 # Error details
 
 ```
-Error: połączenie zamknięte: []
+Error: C:\rs-test\miejsce\Kopie\chmura
+
+expect(received).toMatchObject(expected)
+
+- Expected  - 1
++ Received  + 1
+
+  Object {
+-   "code": "odmowa",
++   "code": "zmienione",
+  }
 ```
 
 # Test source
 
 ```ts
-  45  |   if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`.replace(/Rs1!\w+/g, '***'))
-  46  |   return r.stdout.trim()
-  47  | }
-  48  | 
-  49  | export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {
-  50  |   const r = spawnSync(file, args, { encoding: 'utf8', timeout: ms, env: { ...process.env, ...env }, windowsHide: true })
-  51  |   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}` }
-  52  | }
-  53  | 
-  54  | // ------------------------------------------------------------------ accounts
-  55  | 
-  56  | export interface Account {
-  57  |   name: string
-  58  |   word: string
-  59  |   sid: string
-  60  | }
-  61  | 
-  62  | export function makeAccount(name: string): Account {
-  63  |   const word = `Rs1!${randomBytes(12).toString('hex')}`
-  64  |   const sid = ps(`
-  65  |     $p = ConvertTo-SecureString '${word}' -AsPlainText -Force
-  66  |     if (Get-LocalUser '${name}' -ErrorAction SilentlyContinue) { Set-LocalUser '${name}' -Password $p } else { New-LocalUser '${name}' -Password $p | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member '${name}' }
-  67  |     (Get-LocalUser '${name}').SID.Value`)
-  68  |   return { name, word, sid }
-  69  | }
-  70  | 
-  71  | /** A name of its own per run: a new worker of Playwright would count from one again. */
-  72  | const place = (): string => `${SHARED}\\${randomBytes(6).toString('hex')}`
-  73  | 
-  74  | function start(a: Account, file: string, args: string, wait: boolean): void {
-  75  |   const script = `
-  76  |     $c = New-Object PSCredential('${a.name}', (ConvertTo-SecureString '${a.word}' -AsPlainText -Force))
-  77  |     $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''}`
-  78  |   if (wait) ps(script)
-  79  |   // Its output would stay open as long as the program it started runs.
-  80  |   else if (spawnSync('powershell.exe', encoded(script), { stdio: 'ignore', timeout: 60_000, env: PLAIN }).status !== 0) throw new Error(`${file} nie ruszył na koncie ${a.name}`)
-  81  | }
-  82  | 
-  83  | /** A PowerShell script on an ordinary account: what it wrote with `Say`, errors as „BŁĄD …”. */
-  84  | export function psAs(a: Account, script: string, wait = true): string {
-  85  |   const base = place()
-  86  |   writeFileSync(`${base}.ps1`, `\ufeff$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'\nfunction Say($t) { [IO.File]::AppendAllText('${base}.txt', "$t\`n") }\ntry {\n${script}\n} catch { Say "BŁĄD $($_.Exception.GetBaseException().GetType().Name): $($_.Exception.GetBaseException().Message)" }\n`)
-  87  |   start(a, 'powershell.exe', `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${base}.ps1`, wait)
-  88  |   return wait ? (existsSync(`${base}.txt`) ? readFileSync(`${base}.txt`, 'utf8').trim() : '') : `${base}.txt`
-  89  | }
-  90  | 
-  91  | export interface Line {
-  92  |   re?: number
-  93  |   ok?: boolean
-  94  |   code?: string
-  95  |   error?: string
-  96  |   type?: string
-  97  |   scanId?: string
-  98  |   [key: string]: unknown
-  99  | }
-  100 | export interface Step {
-  101 |   send: Record<string, unknown>
-  102 |   wait?: string
-  103 | }
-  104 | 
-  105 | /** rs-agent.exe on an ordinary account, step by step; the answers in order and all lines. */
-  106 | export function agentAs(a: Account, build: string, steps: Step[]): { answers: Line[]; lines: Line[] } {
-  107 |   const base = place()
-  108 |   writeFileSync(`${base}.json`, JSON.stringify(steps))
-  109 |   start(a, `${PROGRAMS}\\node.exe`, `${PROGRAMS}\\agent-steps.mjs ${exe(build, 'rs-agent')} ${base}.json ${base}.out`, true)
-  110 |   if (!existsSync(`${base}.out`)) throw new Error(`rs-agent na koncie ${a.name} nic nie zapisał`)
-  111 |   const r = JSON.parse(readFileSync(`${base}.out`, 'utf8')) as { lines: Line[]; error: string | null }
-  112 |   if (r.error) throw new Error(`${r.error}: ${JSON.stringify(r.lines)}`)
-  113 |   return { answers: r.lines.filter((l) => l.re !== undefined), lines: r.lines }
-  114 | }
-  115 | 
-  116 | // ------------------------------------------------------------------ the agent and the pipe, as this account
-  117 | 
-  118 | class Talk {
-  119 |   readonly lines: Line[] = []
-  120 |   closed = false
-  121 |   private next = 1
-  122 |   private wake: (() => void)[] = []
-  123 | 
-  124 |   constructor(private readonly write: (text: string | Buffer) => void) {}
-  125 | 
-  126 |   take(line: string): void {
-  127 |     this.lines.push(JSON.parse(line) as Line)
-  128 |     this.stir()
-  129 |   }
-  130 |   end(): void {
-  131 |     this.closed = true
-  132 |     this.stir()
-  133 |   }
-  134 |   private stir(): void {
-  135 |     for (const w of this.wake.splice(0)) w()
-  136 |   }
-  137 |   raw(text: string | Buffer): void {
-  138 |     this.write(text)
-  139 |   }
-  140 |   async until(what: (l: Line) => boolean, ms = 60_000): Promise<Line> {
-  141 |     const end = Date.now() + ms
-  142 |     for (;;) {
-  143 |       const found = this.lines.find(what)
-  144 |       if (found) return found
-> 145 |       if (this.closed || Date.now() > end) throw new Error(`${this.closed ? 'połączenie zamknięte' : 'brak odpowiedzi'}: ${JSON.stringify(this.lines.slice(-5))}`)
-      |                                                  ^ Error: połączenie zamknięte: []
-  146 |       await Promise.race([new Promise<void>((r) => this.wake.push(r)), sleep(500)])
-  147 |     }
-  148 |   }
-  149 |   ask(cmd: string, args: Record<string, unknown> = {}, ms?: number): Promise<Line> {
-  150 |     const id = this.next++
-  151 |     this.write(`${JSON.stringify({ ...args, cmd, id })}\n`)
-  152 |     return this.until((l) => l.re === id, ms)
-  153 |   }
-  154 |   async gone(ms = 20_000): Promise<boolean> {
-  155 |     for (const end = Date.now() + ms; !this.closed && Date.now() < end; ) await sleep(100)
-  156 |     return this.closed
-  157 |   }
-  158 | }
-  159 | 
-  160 | export class Pipe extends Talk {
-  161 |   private constructor(readonly socket: Socket) {
-  162 |     super((t) => void socket.write(t))
-  163 |     socket.on('error', () => undefined)
-  164 |     socket.on('close', () => this.end())
-  165 |     createInterface({ input: socket }).on('line', (l) => this.take(l))
-  166 |   }
-  167 |   static open(names: Names): Promise<Pipe> {
-  168 |     return new Promise((done, fail) => {
-  169 |       const socket = connect(`\\\\.\\pipe\\${names.pipe}`)
-  170 |       socket.once('error', fail)
-  171 |       socket.once('connect', () => done(new Pipe(socket)))
-  172 |     })
-  173 |   }
-  174 |   close(): void {
-  175 |     this.socket.destroy()
-  176 |   }
-  177 | }
-  178 | 
-  179 | export class Agent extends Talk {
-  180 |   private constructor(readonly child: ChildProcess) {
-  181 |     super((t) => void child.stdin!.write(t))
-  182 |     child.on('exit', () => this.end())
-  183 |     createInterface({ input: child.stdout! }).on('line', (l) => this.take(l))
-  184 |   }
-  185 |   static open(build: string): Agent {
-  186 |     return new Agent(spawn(exe(build, 'rs-agent'), [], { stdio: ['pipe', 'pipe', 'inherit'] }))
-  187 |   }
-  188 |   service(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  189 |     return this.ask('svc', { call: { ...args, cmd } })
-  190 |   }
-  191 |   async close(): Promise<void> {
-  192 |     this.child.stdin!.end()
-  193 |     await this.gone()
-  194 |   }
-  195 | }
-  196 | 
-  197 | // ------------------------------------------------------------------ the service
-  198 | 
-  199 | export interface Service {
-  200 |   exists: boolean
-  201 |   /** 1 stopped, 3 stopping, 4 running */
-  202 |   state: number
-  203 |   pid: number
-  204 |   win32: number
-  205 |   specific: number
-  206 | }
-  207 | 
-  208 | export function service(names: Names): Service {
-  209 |   const r = run('sc.exe', ['queryex', names.service])
-  210 |   const n = (label: string): number => Number(new RegExp(`${label}\\s*:\\s*(\\d+)`).exec(r.out)?.[1] ?? -1)
-  211 |   return { exists: r.code === 0, state: n('STATE'), pid: n('PID'), win32: n('WIN32_EXIT_CODE'), specific: n('SERVICE_EXIT_CODE') }
-  212 | }
-  213 | 
-  214 | export async function untilState(names: Names, state: number, ms = 30_000): Promise<Service> {
-  215 |   for (const end = Date.now() + ms; ; await sleep(250)) {
-  216 |     const s = service(names)
-  217 |     if (s.state === state || Date.now() > end) return s
-  218 |   }
-  219 | }
-  220 | 
-  221 | export async function startService(names: Names): Promise<Service> {
-  222 |   await untilState(names, 1, 1000)
-  223 |   const s = service(names)
-  224 |   if (s.state !== 4) run('sc.exe', ['start', names.service])
-  225 |   return untilState(names, 4)
-  226 | }
-  227 | 
-  228 | export async function stopService(names: Names): Promise<void> {
-  229 |   if (service(names).state === 1) return
-  230 |   run('sc.exe', ['stop', names.service])
-  231 |   await untilState(names, 1)
-  232 | }
-  233 | 
-  234 | // ------------------------------------------------------------------ the machine
-  235 | 
-  236 | const BUILDS: [string, string[]][] = [
-  237 |   ['helper', []],
-  238 |   ['helper-test', ['--test']],
-  239 |   ['helper-test-next', ['--test', '--version', '9.9.9', '--out', 'build/helper-test-next']]
-  240 | ]
-  241 | 
-  242 | /** Programs in a folder every account can read, and a folder every account can write to. Builds what CI has not built. */
-  243 | export function prepare(): void {
-  244 |   // A failed test starts the file anew (a new worker): the machine is ready then.
-  245 |   if (existsSync(join(PROGRAMS, 'node.exe'))) return
+  1066 |     const v = victims('Losowe', 15, 6, `adm${n}`)
+  1067 |     const beside = victims('Obok', 2, 2, `ob${n}`)
+  1068 |     const moved = await put(...v.paths, ...beside.paths)
+  1069 |     const ids = moved.slice(0, v.paths.length).map((r) => r.id!)
+  1070 |     const t = await ticket(...ids)
+  1071 |     const from = Date.now()
+  1072 |     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
+  1073 |     const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
+  1074 |     const delay = n < 1 ? -1 : Math.floor(random() * took * 1.05)
+  1075 |     if (delay >= 0) {
+  1076 |       await sleep(delay)
+  1077 |       child.kill()
+  1078 |     }
+  1079 |     const code = await end
+  1080 |     if (delay < 0) took = Date.now() - from
+  1081 |     else if (code !== 0) cut++
+  1082 |     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
+  1083 |     expect(textsBelow(v.dir), why).toEqual([])
+  1084 |     const kept = await list()
+  1085 |     const texts = textsKept()
+  1086 |     expect(new Set(texts).size, why).toBe(texts.length)
+  1087 |     for (const x of beside.texts) expect(texts, why).toContain(x)
+  1088 |     const left = kept.filter((i) => ids.includes(i.id))
+  1089 |     if (texts.length > beside.texts.length && texts.length < v.texts.length + beside.texts.length) half++
+  1090 |     // One time it is finished, the other time what is left comes back.
+  1091 |     if (left.length && n % 2) expect(purge(await ticket(...left.map((i) => i.id))), why).toBe(0)
+  1092 |     const rest = await list()
+  1093 |     if (rest.length) expect((await restore(...rest.map((i) => i.id))).filter((r) => r.error), why).toEqual([])
+  1094 |     expect(textsBelow(beside.dir).sort(), why).toEqual([...beside.texts].sort())
+  1095 |     expect(textsBelow(v.dir).sort(), why).toEqual(n % 2 ? [] : texts.filter((x) => v.texts.includes(x)).sort())
+  1096 |     expect(held(), why).toEqual([])
+  1097 |   }
+  1098 |   say(`rs-admin zabity ${cut} razy (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
+  1099 |   expect(cut).toBeGreaterThanOrEqual(45)
+  1100 | })
+  1101 | 
+  1102 | // ------------------------------------------------------------------ the journal, the system disk
+  1103 | 
+  1104 | test('dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co jeszcze leży', async () => {
+  1105 |   const dir = fresh('Dziennik')
+  1106 |   const { total } = await good('journal.list', { offset: 0, limit: 1 })
+  1107 |   const [a] = await put(file(`${dir}\\a`))
+  1108 |   const book = `${TEST.data}\\journal\\operations.jsonl`
+  1109 |   appendFileSync(book, '{"id":"urwane","at":1,"what":"przen')
+  1110 |   const [b] = await put(file(`${dir}\\b`))
+  1111 |   await back(a!.id!)
+  1112 |   const page = await good('journal.list', { offset: 0, limit: 2 })
+  1113 |   expect(page.total).toBe(Number(total) + 3)
+  1114 |   expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id } }])
+  1115 |   expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null }])
+  1116 |   for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 501 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
+  1117 |   await back(b!.id!)
+  1118 | })
+  1119 | 
+  1120 | test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {
+  1121 |   const [far] = await put(file(`${fresh('Daleko')}\\plik.txt`, 'daleko'))
+  1122 |   await ready(PLACE)
+  1123 |   mkdirSync(`${ROOT}\\obok`, { recursive: true })
+  1124 |   const outside = [`${ROOT}\\obok\\plik.txt`, 'C:\\Users\\Public\\rs-test-obok.txt', 'T:\\obok.txt', `${PROGRAMS}\\agent-steps.mjs`, `${PLACE}x`]
+  1125 |   for (const p of outside) if (!existsSync(p)) writeFileSync(p, 'obok')
+  1126 |   const before = outside.map((p) => snap(p))
+  1127 |   for (const p of [...outside, PLACE, ROOT, `${ROOT}\\obok`]) {
+  1128 |     expect(await refuse(p), p).toMatchObject({ code: 'odmowa-test' })
+  1129 |     expect((await measure(p))[0], p).toMatchObject({ code: 'odmowa-test' })
+  1130 |   }
+  1131 |   for (const p of ['C:\\Windows\\notepad.exe', 'C:\\Windows', 'C:\\Users', 'C:\\Program Files']) expect((await refuse(p)).code, p).toMatch(/^odmowa/)
+  1132 |   expect(outside.map((p) => snap(p))).toEqual(before)
+  1133 |   // The quarantine of the other disk does not exist for it either.
+  1134 |   expect(await list()).toEqual([])
+  1135 |   expect((await restore(far!.id!))[0]).toMatchObject({ code: 'brak' })
+  1136 |   expect(await pipe.ask('q.ticket', { ids: [far!.id!] })).toMatchObject({ ok: false, code: 'brak' })
+  1137 |   // Inside it works, on the disk Windows runs from.
+  1138 |   const [near] = await put(file(`${PLACE}\\plik w miejscu.txt`, 'blisko'))
+  1139 |   expect(existsSync(`${PLACE}\\$RegulatedSpace.Quarantine Test\\${near!.id}\\item`)).toBe(true)
+  1140 |   const t = await ticket(near!.id!)
+  1141 |   const path = `${TEST.data}\\tickets\\${t.ticketId}.json`
+  1142 |   writeFileSync(path, readFileSync(path, 'utf8').replace('"letter":"C"', '"letter":"T"').replace(near!.id!, far!.id!))
+  1143 |   expect(purge(t)).toBe(50)
+  1144 |   expect(readFileSync(itemOf(far!.id!), 'utf8')).toBe('daleko')
+  1145 |   expect(purge(await ticket(near!.id!))).toBe(0)
+  1146 |   for (const p of outside.filter((p) => !p.startsWith(PROGRAMS))) rmSync(p)
+  1147 |   await ready()
+  1148 |   expect((await restore(far!.id!))[0]!.path).toBe('T:\\Daleko\\plik.txt')
+  1149 | })
+  1150 | 
+  1151 | test('plik, który jest tylko w chmurze, i jego folder zostają na miejscu i nikt go nie pobiera', async () => {
+  1152 |   await ready(PLACE)
+  1153 |   const cloud = `${PLACE}\\Kopie\\chmura`
+  1154 |   const script = (...args: string[]): void => {
+  1155 |     const r = run('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', resolve('tests/windows/chmura.ps1'), ...args, '-Folder', cloud])
+  1156 |     if (r.code !== 0) throw new Error(r.out)
+  1157 |   }
+  1158 |   script('-Zbuduj')
+  1159 |   try {
+  1160 |     const only = `${cloud}\\tylko w chmurze.bin`
+  1161 |     const attributes = (): number => Number(ps(`[int][IO.File]::GetAttributes('${only}')`))
+  1162 |     const before = attributes()
+  1163 |     expect(before & 0x400000).toBeTruthy()
+  1164 |     for (const p of [only, cloud, `${PLACE}\\Kopie`]) {
+  1165 |       const r = await attempt(p)
+> 1166 |       expect(r, p).toMatchObject({ code: 'odmowa' })
+       |                    ^ Error: C:\rs-test\miejsce\Kopie\chmura
+  1167 |       say(`chmura: ${p.slice(PLACE.length)}: ${r.error}`)
+  1168 |     }
+  1169 |     expect(attributes()).toBe(before)
+  1170 |     expect(await list()).toEqual([])
+  1171 |   } finally {
+  1172 |     script('-Sprzatnij')
+  1173 |   }
+  1174 | })
+  1175 | 
 ```

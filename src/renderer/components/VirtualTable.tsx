@@ -66,7 +66,8 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     const to = scrollToShow(index, el.scrollTop, viewport, rowHeight, p.total)
     if (to === el.scrollTop) return
     el.scrollTop = to
-    setScrollTop(to)
+    // What the browser kept of it (it clamps and may round).
+    setScrollTop(el.scrollTop)
   }
   const choose = (index: number) => {
     if (!p.total) return

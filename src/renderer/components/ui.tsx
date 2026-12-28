@@ -20,7 +20,8 @@ export function PageFrame({ title, actions, fill, children }: { title: ReactNode
       {fill ? (
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        // Room below the last card: the messages in the corner never cover its buttons for good.
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-20">
           <div className="flex max-w-[860px] flex-col gap-4">{children}</div>
         </div>
       )}

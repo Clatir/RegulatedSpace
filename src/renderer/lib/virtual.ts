@@ -31,12 +31,15 @@ export function virtualRows(scrollTop: number, viewport: number, rowHeight: numb
   return { first, last, top: scrollTop + first * rowHeight - at }
 }
 
-/** The scroll position that shows row `index` whole, moving as little as possible. */
+/**
+ * The scroll position that shows row `index` whole, moving as little as possible; in whole px, as a browser may keep it,
+ * rounded to the side that keeps the row on view.
+ */
 export function scrollToShow(index: number, scrollTop: number, viewport: number, rowHeight: number, total: number): number {
   const k = ratio(viewport, rowHeight, total)
   const at = scrollTop * k
   const top = index * rowHeight
-  if (top < at) return top / k
-  if (top + rowHeight > at + viewport) return (top + rowHeight - viewport) / k
+  if (top < at) return Math.floor(top / k)
+  if (top + rowHeight > at + viewport) return Math.ceil((top + rowHeight - viewport) / k)
   return scrollTop
 }

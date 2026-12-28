@@ -28,6 +28,14 @@ describe('cleaning catalog', () => {
     expect([...list('Owners'), ...list('OfWindows')].sort()).toEqual([...new Set(CATALOG.flatMap((c) => c.owner))].sort())
   })
 
+  it('takes from the Windows folder only what the helper lets out of it', () => {
+    const helper = readFileSync('helper/src/Common/WindowsPlaces.cs', 'utf8')
+    const list = (name: string): string[] => [...new RegExp(`string\\[\\] ${name} =\\s*\\{([^}]*)\\}`).exec(helper)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!.replaceAll('\\\\', '\\'))
+    const mine = CATALOG.filter((c) => c.how === 'kwarantanna').flatMap((c) => c.places).filter((p) => p.startsWith('%WINDIR%\\')).map((p) => p.slice('%WINDIR%\\'.length))
+    expect([...list('Folders').map((f) => `${f}\\*`), ...list('Files')].sort()).toEqual([...mine].sort())
+    expect(list('Folders').join().toLowerCase()).not.toMatch(/winsxs|system32|installer|servicing|assembly/)
+  })
+
   it('calls nothing safe without a source of the maker', () => {
     const makers = /^https:\/\/([a-z0-9-]+\.)*(microsoft\.com|google\.com|mozilla\.org|epicgames\.com|adobe\.com|spotify\.com)\//
     for (const c of CATALOG) {

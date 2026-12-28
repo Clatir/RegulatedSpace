@@ -36,6 +36,15 @@ interface Usage {
   gaps: string[]
 }
 
+/** The image of the test machine has packages without their manifest. Each has to be named, and nothing else may be. */
+const storeGaps = (): string[] =>
+  ps(`Get-ChildItem 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages' | ForEach-Object {
+    $root = $_.GetValue('PackageRootFolder')
+    if ($root -and $_.PSChildName.Split('_').Count -eq 5 -and -not $root.StartsWith($env:windir, 'OrdinalIgnoreCase') -and (Test-Path -LiteralPath $root) -and -not (Test-Path -LiteralPath (Join-Path $root 'AppxManifest.xml'))) { $_.PSChildName.Split('_')[0] } }`)
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((name) => `Aplikacja ze Sklepu „${name}” nie ma swojego opisu.`)
+
 test('the list has the programs of Windows’ own list, and only those', async () => {
   mkdirSync(`${APPS}\\Edytor\\bin`, { recursive: true })
   for (const f of ['edytor.exe', 'bin\\pomoc.exe', 'unins000.exe']) copyFileSync('C:\\Windows\\System32\\where.exe', `${APPS}\\Edytor\\${f}`)
@@ -49,7 +58,7 @@ test('the list has the programs of Windows’ own list, and only those', async (
     Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
     Add RsPusty @{ Publisher = 'bez nazwy' }`)
   const { entries, gaps } = await programs()
-  expect(gaps).toEqual([])
+  expect(gaps).toEqual(storeGaps())
   const one = (id: string): ProgramEntry | undefined => entries.find((e) => e.id === `hkcu:${id}`)
   expect(one('RsEdytor')).toMatchObject({ name: 'Edytor próbny', publisher: 'Wydawca', version: '1.2', source: 'windows', folder: `${APPS}\\Edytor`, claimedBytes: 2048 * 1024, canUninstall: true, essential: null, installedAt: new Date(2025, 2, 1).getTime() })
   expect(one('RsEdytor')!.executables.map((e) => e.toLowerCase()).sort()).toEqual([`${APPS}\\Edytor\\bin\\pomoc.exe`, `${APPS}\\Edytor\\edytor.exe`].map((e) => e.toLowerCase()))
@@ -95,7 +104,7 @@ test('games come from the libraries of Steam and Epic, with the day of the last 
   writeFileSync('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests\\b.item', '{ zepsuty')
   ps(`New-Item 'HKCU:\\Software\\Valve\\Steam' -Force | Out-Null; Set-ItemProperty 'HKCU:\\Software\\Valve\\Steam' SteamPath '${steam.replace(/\\/g, '/').toLowerCase()}'`)
   const { entries, gaps } = await programs()
-  expect(gaps).toEqual(['Jedna z gier Epic Games ma nieczytelny opis.'])
+  expect(gaps).toEqual([...storeGaps(), 'Jedna z gier Epic Games ma nieczytelny opis.'])
   expect(entries.find((e) => e.id === 'steam:10')).toMatchObject({ name: 'Gra pierwsza', source: 'steam', canUninstall: true })
   expect(entries.find((e) => e.id === 'steam:20')!.folder!.toLowerCase()).toBe(`${second}\\steamapps\\common\\Druga`.toLowerCase())
   expect(entries.find((e) => e.id === 'epic:abc')).toMatchObject({ name: 'Gra Epic', source: 'epic', version: '3', folder: `${APPS}\\EpicGra`, canUninstall: false })

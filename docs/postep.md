@@ -9,6 +9,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - Kod 0.3.0–1.0.0 czeka na gałęziach: `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 
+- Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
+
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Zakres T | Stan |
 | --- | --- | --- | --- | --- |
@@ -25,6 +27,12 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
+| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | trwa |
+| W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
+| W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | trwa |
+| W13 Szukanie i duplikaty (0.6.0) | Opus xhigh | `claude/w-szukanie` | T420–T439 | czeka na wolne miejsce |
+| Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | przegląd |
+| Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
 | Porównanie z pomysłami z RegulatedDay, FinancialIntel i Trading Journal | świeże subagenty | tylko odczyt | T147–T152 | zamknięte; braki niżej |
 
@@ -33,6 +41,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | --- | --- | --- | --- | --- |
 | Kod odczytu z 0.2.0 na gałęzi 0.1.0 | wydzielić na osobną gałąź · zostawić bez ekranu | Zostaje: tylko odczytuje, żaden ekran 0.1.0 go nie woła, a rozdzielenie splecionych commitów grozi błędem. Ekran i zmiany w systemie czekają na 0.2.0 | 97c2a0b | `git revert` commitów „Odczyt…” i „Nagrywanie…” |
 | Raport co pół godziny | – | Na prośbę właściciela z 28.12; praca idzie dalej bez pauz | – | – |
+| Funkcje po przeglądzie konkurencji (D47) | wszystkie · tylko odczyt · wybór | Wybór w paczkach 0.5.0 i 0.6.0 (`docs/plan.md`): odpowiadają na częste pytania i niczego nie zmieniają w Windowsie. Odpadają: przyspieszacz pamięci, czyszczenie rejestru, harmonogram czyszczenia, zamiana duplikatów na dowiązania, wykluczenia w Defenderze, własny sterownik, sieć dla cudzych programów | – | Wykreślić z planu przed wydaniem paczki |
 | Pomocnik jako usługa Windowsa | usługa · zaplanowane zadanie | Usługa: nie dziedziczy zmiennych środowiskowych użytkownika, więc zwykły program nie wstrzyknie do niej kodu (T1, T2) | – | Zmiana `helper/src/Setup` i `Service`; protokół zostaje |
 
 ## Do przejrzenia
@@ -67,6 +76,9 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.
 - Jednorazowy pomiar następnego startu Windowsa: budować?
 - Rozmiar interfejsu na Ctrl+Plus i Ctrl+Minus, jak w FinancialIntel: dodać? Specyfikacja o tym nie mówi.
+- Kilka programów do odinstalowania naraz (deinstalatory po kolei): D28 mówi „po jednym”. Dodać kolejkę?
+- Zmiany z „Cofnij”: plan zasilania, odświeżanie monitora, urządzenie budzące komputer, hibernacja. Do odpowiedzi program tylko pokazuje i otwiera Ustawienia.
+- Klatki gry w nagraniu wymagają dołączenia cudzego programu (PresentMon, licencja MIT). Dodać?
 
 ## Przebieg fal
 | Fala | Start | Koniec | Co wstrzymywało |

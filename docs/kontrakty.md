@@ -341,9 +341,10 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
   `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
-  reszty = reszta wraca (`bin.restore`), a wynik mówi to przy każdym pliku (kod `zestaw`).
+  reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku
+  (kod `zestaw`). W `items` część spoza zaznaczenia ma `along`: nazwę zaznaczonego pliku, z którym idzie.
 - **Zgoda na przeniesienie**: `bin.putMeasured(items, reason, false)` zostawia rzeczy administratora z kodem `uprawnienia`, a po ostatniej
-  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz (krok `pozwolenie`). Odmowa dotyczy wszystkich.
+  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz na 500 rzeczy (krok `pozwolenie`). Odmowa dotyczy wszystkich.
 - `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii. Bez `pick`, bez `component-cleanup`
   i bez usuwanych w całości, gdy coś je wstrzymuje. Skan dysku, którego Czyszczenie teraz nie liczy, daje pustą listę.
 - Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json` z numerem dysku (`diskKey`), więc wcześniejszy skan tego

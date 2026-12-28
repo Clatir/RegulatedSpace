@@ -39,6 +39,7 @@ export interface Bin extends BinApi {
   moved(): AwayPlace[]
   /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
   putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
+  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
   /** „Przerwij” also for whoever moves things in several goes, one after another. */
   onStop(cb: () => void): void
   busy(): Busy | null
@@ -391,7 +392,7 @@ export function createBin(d: BinDeps): Bin {
     },
     put: (scanId, nodes) => alone(() => put(scanId, nodes)),
     putMeasured: (items, reason, ask) => alone(() => move(items, reason, ask)),
-    restore: (ids) => alone(() => restore(ids)),
+    restore: (ids, ask) => alone(() => restore(ids, ask)),
     purge: (ids, seen) => alone(() => purge(ids, seen)),
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     journal: async (o) => {

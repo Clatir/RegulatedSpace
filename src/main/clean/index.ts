@@ -64,7 +64,7 @@ export interface CleanDeps {
   engine: Pick<RemoteEngine, 'clean' | 'list' | 'crowdCategories'>
   /** The one way into the quarantine, with its questions for a consent and its „nie ruszać”. */
   put(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
-  restore(ids: string[]): Promise<Outcome<RestoreResult[]>>
+  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
   settings(): Pick<Settings, 'keep' | 'problem'>
   onStop(cb: () => void): void
   /** Windows has removed these for good: a scan from before still has them, and its rows say so. */
@@ -201,17 +201,18 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
    * The paths to measure, those of one database together: also of a part the scan did not see, for it may have been born since.
    * A folder is a thing of its own, and beside a file in the folder of Windows itself the helper looks at nothing else.
    */
-  const setsOf = (named: readonly CleanItem[]): { id: string; pattern: number; paths: string[] }[] => {
-    const sets = new Map<string, { pattern: number; paths: Map<string, string> }>()
+  const setsOf = (named: readonly CleanItem[]): { id: string; asked: Set<string>; paths: string[]; pattern: number }[] => {
+    const sets = new Map<string, { asked: Set<string>; paths: Map<string, string>; pattern: number }>()
     for (const i of named) {
       const alone = i.dir || sameName(i.path.slice(0, i.path.lastIndexOf('\\')), d.places.WINDIR)
       const main = alone ? i.path : mainFile(i.path)
       const id = i.dir ? `${low(main)}\\` : low(main)
-      const set = sets.get(id) ?? { pattern: i.pattern, paths: new Map(alone ? [] : SIDES.filter((s) => nameOf(main + s).length <= LONGEST).map((s) => [low(main + s), main + s])) }
+      const set = sets.get(id) ?? { asked: new Set<string>(), pattern: i.pattern, paths: new Map(alone ? [] : SIDES.filter((s) => nameOf(main + s).length <= LONGEST).map((s) => [low(main + s), main + s])) }
       set.paths.set(low(i.path), i.path)
+      set.asked.add(i.path)
       sets.set(id, set)
     }
-    return [...sets].map(([id, s]) => ({ id, pattern: s.pattern, paths: [...s.paths.values()] }))
+    return [...sets].map(([id, s]) => ({ ...s, id, paths: [...s.paths.values()] }))
   }
 
   /** The places as they are on the disk at this moment: a scan may be a hundred days old. */
@@ -249,9 +250,14 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       if (!r.ok || !Array.isArray(r.items)) return { category: c, items: [], at: [], ready: { ...nothingOf(c.id), skipped: `Nie udało się zmierzyć tych miejsc na dysku. ${r.error ?? ''}`.trim() } }
       for (const m of r.items as Measured[]) measured.set(m.path, m)
     }
-    for (const { id, pattern, paths: parts } of sets) {
+    for (const { id, asked, pattern, paths: parts } of sets) {
       // What is no longer there does not stay either. A folder with the name of a database is not one.
-      const there = parts.map((path) => ({ path, m: measured.get(path) })).filter(({ m }) => m?.code !== 'brak' && !(m?.dir && parts.length > 1))
+      const now = parts.map((path) => ({ path, m: measured.get(path) })).filter(({ m }) => m?.code !== 'brak')
+      const folder = (x: (typeof now)[number]): boolean => x.m?.dir === true && parts.length > 1
+      for (const x of now) if (folder(x) && asked.has(x.path)) drop(x.path, 'Teraz jest tu folder, a skan widział plik.')
+      const there = now.filter((x) => !folder(x))
+      // The rest of a set goes only with a file that was asked about.
+      if (!there.some((x) => asked.has(x.path))) continue
       const why = there.map(({ path, m }) => whyStays(path, m))
       const bad = why.findIndex((w) => w !== null)
       there.forEach(({ path, m }, k) => {
@@ -263,7 +269,11 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     ready.files = items.reduce((a, i) => a + i.files, 0)
     ready.bytes = items.reduce((a, i) => a + i.bytes, 0)
     ready.disks = [...new Set(items.map((i) => i.path.slice(0, 2)))].sort()
-    if (c.pick) ready.items = items.map(({ path, bytes, files }) => ({ path, bytes, files }))
+    if (c.pick) {
+      const ticked = new Set(named.map((i) => i.path))
+      const first = new Map(items.filter((i) => ticked.has(i.path)).map((i) => [i.set, nameOf(i.path)]))
+      ready.items = items.map(({ path, bytes, files, set }) => ({ path, bytes, files, ...(!ticked.has(path) && { along: first.get(set)! }) }))
+    }
     if (!items.length) ready.skipped = ready.waiting ? `Pominięte teraz: ${ready.waiting}` : 'Nie ma tu już nic do wyczyszczenia.'
     return { category: c, ready, items, at: [] }
   }
@@ -330,21 +340,18 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 
   /** The sets of which a part stays, each with the first such part. What only waits for a consent has not stayed yet. */
-  const broken = (m: Moving, waiting: boolean): Map<string, string> => {
+  const broken = (m: Moving): Map<string, string> => {
     const out = new Map<string, string>()
     for (const i of m.items) {
       const p = m.went.get(i.path)
-      if (!p?.id && !(waiting && p?.code === ADMIN) && !out.has(i.set)) out.set(i.set, i.path)
+      if (!p?.id && p?.code !== ADMIN && p?.code !== 'brak' && !out.has(i.set)) out.set(i.set, i.path)
     }
     return out
   }
 
   /** What belongs to the administrator, of all the categories together: Windows asks once. */
   const askOnce = async (all: readonly Moving[]): Promise<void> => {
-    let asked = all.flatMap((m) => {
-      const lost = broken(m, true)
-      return m.items.flatMap((i) => (m.went.get(i.path)?.code === ADMIN && !lost.has(i.set) ? [{ m, i }] : []))
-    })
+    let asked = all.flatMap((m) => m.items.flatMap((i) => (m.went.get(i.path)?.code === ADMIN ? [{ m, i }] : [])))
     if (!asked.length) return
     const stay = (some: typeof asked, code: string, error: string): void => some.forEach(({ m, i }) => m.went.set(i.path, { path: i.path, code, error }))
     // The categories before took their time, and a program can have been opened meanwhile.
@@ -359,21 +366,21 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const r = await d.put(wishes(asked.map(({ i }) => i)), `Czyszczenie: ${about}`.slice(0, REASON))
     if (!r.ok) return stay(asked, r.code ?? 'blad', r.error)
     const after = new Map(r.value.map((p) => [p.path, p]))
-    for (const { m, i } of asked) m.went.set(i.path, after.get(i.path) ?? m.went.get(i.path)!)
+    for (const { m, i } of asked) m.went.set(i.path, after.get(i.path) ?? { path: i.path, code: 'blad', error: 'Kwarantanna nie powiedziała, co się z tym stało.' })
   }
 
   /** A database without its journal, or a journal without its database, is a damaged one: when a part stays, the rest comes back. */
   const mend = async (all: readonly Moving[]): Promise<void> => {
     const torn = all.flatMap((m) => {
-      // One that stayed for a reason of its own names the set, not one that only was not asked about.
-      const lost = new Map([...broken(m, false), ...broken(m, true)])
+      const lost = broken(m)
       return m.items.flatMap((i) => (lost.has(i.set) ? [{ m, i, p: m.went.get(i.path), why: nameOf(lost.get(i.set)!) }] : []))
     })
     // Not asked about, because another part of it had stayed already.
     for (const { m, i, p, why } of torn) if (p?.code === ADMIN) m.went.set(i.path, { path: i.path, code: 'zestaw', error: together(why) })
     const away = torn.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
     if (!away.length) return
-    const r = await d.restore(away.map((x) => x.id))
+    // Without a question: what would need one stays in the quarantine, and the result says so.
+    const r = await d.restore(away.map((x) => x.id), false)
     const back = new Map(r.ok ? r.value.map((b) => [b.id, b]) : [])
     for (const { m, i, p, id, why } of away) {
       const b = back.get(id)
@@ -463,6 +470,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         moving.push(stopped ? { category: p.category, items: [], went: new Map(), skipped: STOP } : await move(p, apps))
       }
       // What asks for Windows' consent comes last, so its window does not hold the rest up.
+      // What is torn already does not wait for the consent, nor is a consent asked for the rest of it.
+      await mend(moving)
       await askOnce(moving)
       await mend(moving)
       const out = moving.map(doneFrom)

@@ -92,8 +92,8 @@ export interface CleanReady {
   files: number
   places: number
   disks: string[]
-  /** The things themselves, for a `pick` category. */
-  items: { path: string; bytes: number; files: number }[]
+  /** The things themselves, for a `pick` category. `along`: not ticked, but one database with this one. */
+  items: { path: string; bytes: number; files: number; along?: string }[]
   /** Left out by the measurement, each with its reason: the first ones, and how many there are. */
   dropped: { path: string; why: string }[]
   droppedCount: number

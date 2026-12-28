@@ -258,7 +258,7 @@ test('miejsca administratora w kilku kategoriach: jedno pytanie Windowsa, zapowi
     const { app, page, errors } = await cleaning({ RS_FAKE_ADMIN: 'C:\\Windows', RS_FAKE_BIN_MS: '1200', ...(deny && { RS_FAKE_CONSENT: 'deny' }) })
     for (const id of ['windows-update', 'memory-dumps', 'chrome-cache']) await page.getByTestId(`clean-${id}-box`).check()
     await page.getByTestId('clean-go').click()
-    await expect(page.getByTestId('clean-confirm-back')).toContainText('Windows zapyta o zgodę: raz, o wszystko naraz.')
+    await expect(page.getByTestId('clean-confirm-back')).toContainText('Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.')
     if (!deny) await shot(page, 'czyszczenie-zgoda-pytanie')
     await page.getByTestId('clean-confirm-go').click()
     if (!deny) {

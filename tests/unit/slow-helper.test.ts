@@ -321,6 +321,58 @@ describe.skipIf(!able)('what delayed a start', () => {
   })
 })
 
+describe.skipIf(!able)('what went wrong', () => {
+  const trouble = (provider: string, id: number, data: [string | null, string | number][], level = 3) => one({ of: 'trouble', xml: event(provider, id, data, level) }).row
+
+  it('a crash by names and by places', () => {
+    const names = ['AppName', 'AppVersion', 'AppTimeStamp', 'ModuleName', 'ModuleVersion', 'ModuleTimeStamp', 'ExceptionCode', 'FaultingOffset', 'ProcessId', 'ProcessCreationTime', 'AppPath', 'ModulePath']
+    const values = ['gra.exe', '1.0', '5f', 'karta.dll', '2.0', '5e', 'c0000005', '00001', '0x1f', '0x1', 'C:\\Gry\\gra.exe', 'C:\\Gry\\karta.dll']
+    const row = { at: AT, kind: 'awaria', program: 'gra.exe', path: 'C:\\Gry\\gra.exe', module: 'karta.dll' }
+    expect(trouble('Application Error', 1000, values.map((v, i) => [names[i]!, v]))).toEqual(row)
+    expect(trouble('Application Error', 1000, values.map((v) => [null, v]))).toEqual(row)
+    expect(trouble('Application Error', 1000, [[null, 'gra.exe'], [null, ''], [null, ''], [null, 'unknown']])).toMatchObject({ module: null, path: null })
+  })
+
+  it('a program that stopped answering', () => {
+    expect(trouble('Application Hang', 1002, ['gra.exe', '1.0', '1f', '01d', '4294967295', 'C:\\Gry\\gra.exe'].map((v) => [null, v]))).toEqual({ at: AT, kind: 'zawieszenie', program: 'gra.exe', path: 'C:\\Gry\\gra.exe' })
+  })
+
+  it('a sudden end: the code of a blue screen, the button and sleep', () => {
+    const end = (code: number, pressed: number, extra: [string, string | number][] = []) => trouble('Microsoft-Windows-Kernel-Power', 41, [['BugcheckCode', code], ['SleepInProgress', 0], ['PowerButtonTimestamp', pressed], ...extra], 1)
+    expect(end(159, 0)).toEqual({ at: AT, kind: 'wylaczenie', stopCode: 159, button: false, sleeping: false })
+    expect(end(0, 133_000_000_000)).toMatchObject({ stopCode: 0, button: true })
+    expect(end(0, 0, [['LongPowerButtonPressDetected', 'true']])).toMatchObject({ button: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [['SleepInProgress', 'true']], 1)).toMatchObject({ sleeping: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [['SleepInProgress', 4]], 1)).toMatchObject({ sleeping: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [], 1)).toEqual({ at: AT, kind: 'wylaczenie', stopCode: null, button: null, sleeping: null })
+  })
+
+  it('the card, the hardware and the memory', () => {
+    expect(trouble('Display', 4101, [[null, 'nvlddmkm'], [null, '']])).toEqual({ at: AT, kind: 'karta', driver: 'nvlddmkm' })
+    expect([1, 2, 3, 4].map((level) => trouble('Microsoft-Windows-WHEA-Logger', 18, [], level))).toEqual([{ at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: true }, null])
+    expect(trouble('Microsoft-Windows-WHEA-Logger', 29, [])).toMatchObject({ fixed: false })
+    const hungry = [{ name: 'a.exe', bytes: 9000 }, { name: 'b.exe', bytes: 8000 }, { name: 'c.exe', bytes: 7000 }]
+    const flat = ['a.exe', 'b.exe', 'c.exe', 'd.exe', ''].flatMap((n, i): [string, string | number][] => [[`Process_${i + 1}_Name`, n], [`Process_${i + 1}_ID`, 5], [`Process_${i + 1}_CommitCharge`, n ? (9 - i) * 1000 : 0], [`Process_${i + 1}_HandleCount`, 7]])
+    expect(trouble('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, [['SystemCommitCharge', 1], ['ProcessCommitCharge', 2], ...flat])).toEqual({ at: AT, kind: 'pamiec', programs: hungry })
+    const xml = event('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, []).replace(/<EventData>.*<\/EventData>/, `<UserData><MemoryExhaustionInfo xmlns='x'><SystemInfo><SystemCommitLimit>9</SystemCommitLimit></SystemInfo><ProcessInfo>${['a.exe', 'b.exe', 'c.exe', 'd.exe'].map((n, i) => `<Process_${i + 1}><Name>${n}</Name><ID>5</ID><CommitCharge>${(9 - i) * 1000}</CommitCharge></Process_${i + 1}>`).join('')}</ProcessInfo></MemoryExhaustionInfo></UserData>`)
+    expect(one({ of: 'trouble', xml }).row).toEqual({ at: AT, kind: 'pamiec', programs: hungry })
+  })
+
+  it('a disk only when a disk wrote it: the clock and the card use the same numbers', () => {
+    expect(trouble('disk', 153, [[null, '\\Device\\Harddisk2\\DR2'], [null, '0x1']])).toEqual({ at: AT, kind: 'dysk', what: 'powtorka', disk: 2, driver: 'disk' })
+    expect(trouble('stornvme', 129, [[null, '\\Device\\RaidPort0']])).toEqual({ at: AT, kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' })
+    expect(trouble('Microsoft-Windows-Time-Service', 129, [['DomainPeer', 'x']])).toBeNull()
+    expect(trouble('nvlddmkm', 153, [[null, '\\Device\\Video3']])).toBeNull()
+  })
+
+  it('text of a program in its event is only text, and what is not an event is refused', () => {
+    expect(trouble('Application Error', 1000, [[null, '&lt;b&gt;gra&lt;/b&gt;'], [null, '&#x2;']])).toMatchObject({ program: '<b>gra</b>' })
+    expect(one({ of: 'trouble', xml: '<Event/>' }).error).toBeTruthy()
+    expect(one({ of: 'trouble', xml: 'nie xml' }).error).toBeTruthy()
+    expect(one({ of: 'trouble', xml: `<!DOCTYPE x [<!ENTITY a 'b'>]>${event('Display', 4101, [])}` }).error).toBeTruthy()
+  })
+})
+
 describe('places of the autostart', () => {
   // The service has its own small table, because the lists of the agent are not built into it.
   it('are the same in the service as in the agent, in the same order', () => {

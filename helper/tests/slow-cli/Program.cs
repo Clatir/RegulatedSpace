@@ -88,6 +88,9 @@ namespace RegulatedSpace.SlowCli
                     DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")));
                     r.Set("row", delay == null ? null : new JObj().Set("at", delay.At).Set("phase", delay.Phase).Set("kind", delay.Kind).Set("name", delay.Name).Set("path", delay.Path).Set("totalMs", delay.TotalMs).Set("extraMs", delay.ExtraMs));
                     break;
+                case "trouble":
+                    r.Set("row", TroubleEvent.From(LogEvent.Read(Json.Str(q, "xml"))));
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }

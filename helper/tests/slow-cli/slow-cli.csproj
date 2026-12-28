@@ -18,6 +18,7 @@
     <Compile Include="../../src/Common/CommandLine.cs" />
     <Compile Include="../../src/Common/LogEvent.cs" />
     <Compile Include="../../src/Service/Slow/DelayEvent.cs" />
+    <Compile Include="../../src/Inventory/TroubleEvent.cs" />
     <Compile Include="../../src/Service/Slow/DelayTask.cs" />
     <Compile Include="../../src/Service/Slow/DiskReport.cs" />
     <Compile Include="../../src/Service/Slow/ShellLink.cs" />

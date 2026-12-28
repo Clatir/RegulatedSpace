@@ -61,6 +61,14 @@ namespace RegulatedSpace
             return Native.DeviceIoControl(h, IOCTL_STORAGE_QUERY_PROPERTY, query, query.Length, answer, answer.Length, out got, IntPtr.Zero) ? answer : null;
         }
 
+        public static string DiskName(SafeFileHandle disk, int number)
+        {
+            int got;
+            byte[] about = Ask(disk, DeviceProperty, out got);
+            string name = about == null ? "" : (Text(about, 12, got) + " " + Text(about, 16, got)).Trim();
+            return name.Length == 0 ? "Dysk " + (number + 1) : name;
+        }
+
         static void Disk(int number, List<object> rows)
         {
             // No access asked for: enough for these questions, and an ordinary account may ask them.
@@ -68,9 +76,6 @@ namespace RegulatedSpace
             {
                 if (h.IsInvalid) return;
                 int got;
-                byte[] about = Ask(h, DeviceProperty, out got);
-                string name = about == null ? "" : (Text(about, 12, got) + " " + Text(about, 16, got)).Trim();
-                if (name.Length == 0) name = "Dysk " + (number + 1);
                 byte[] t = Ask(h, TemperatureProperty, out got);
                 int? celsius = null;
                 // STORAGE_TEMPERATURE_DATA_DESCRIPTOR: a header of 24 bytes, then 16 for each sensor. The first is the whole disk.
@@ -80,7 +85,7 @@ namespace RegulatedSpace
                     // Zero comes from disks that answer the question without having a sensor.
                     if (c != NotReported && c != 0) celsius = c;
                 }
-                rows.Add(Row("dysk:" + number, "dysk", name, celsius, celsius == null ? "Brak danych. Dysk nie podał temperatury." : ""));
+                rows.Add(Row("dysk:" + number, "dysk", DiskName(h, number), celsius, celsius == null ? "Brak danych. Dysk nie podał temperatury." : ""));
             }
         }
 

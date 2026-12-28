@@ -24,7 +24,7 @@ namespace RegulatedSpace
             using (ServiceHandle manager = ServiceControl.OpenSCManager(null, null, ServiceControl.SC_MANAGER_CONNECT | ENUMERATE))
             {
                 if (manager.IsInvalid) throw new Win32Exception();
-                int size = 512 * 1024, resume = 0;
+                int size = 256 * 1024, resume = 0;
                 IntPtr b = Marshal.AllocHGlobal(size);
                 try
                 {

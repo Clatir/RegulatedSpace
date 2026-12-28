@@ -1,9 +1,10 @@
 /** What the agent says about autostart, tasks and services against what Windows' own tools say. Windows CI only. */
 import { expect, test } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { cpSync, mkdirSync, rmSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import type { AddonEntry, ProcessSample, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
+import { findMoments } from '../../src/shared/recording'
+import type { AddonEntry, ProcessSample, Recording, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
 import { Agent, PROGRAMS, ps, ROOT } from './tools'
 
 let agent: Agent
@@ -16,7 +17,9 @@ test.beforeAll(() => {
 test.afterAll(() => agent?.close())
 
 async function list<T>(cmd: string): Promise<{ entries: T[]; gaps: string[] }> {
+  const from = Date.now()
   const r = await agent.ask(cmd)
+  console.log(`${cmd}: ${Date.now() - from} ms`)
   expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true })
   return r as unknown as { entries: T[]; gaps: string[] }
 }
@@ -166,4 +169,28 @@ test('Explorer add-ons: only what does not come with Windows, each once', async 
   // The machine of the CI has at least one: 7-Zip or Git.
   console.log(entries.map((e) => `${e.name} ${e.version ?? ''}`).join(' | '))
   expect(entries.length).toBeGreaterThan(0)
+})
+
+test('the recording finds the program that slowed the computer down', async () => {
+  const out = join(ROOT, 'nagranie.json')
+  expect(await agent.ask('rec.mark', { out })).toMatchObject({ ok: false, code: 'brak' })
+  expect(await agent.ask('rec.start')).toMatchObject({ ok: true })
+  expect(await agent.ask('rec.start')).toMatchObject({ ok: false, code: 'zajete' })
+  await new Promise((r) => setTimeout(r, 6000))
+  // One endless loop on every logical processor.
+  const load = spawn('node', ['-e', 'const { Worker, isMainThread } = require("worker_threads"); if (isMainThread) for (let i = 1; i < require("os").cpus().length; i++) new Worker("for (;;) { }", { eval: true }); for (;;) { }'], { stdio: 'ignore' })
+  await new Promise((r) => setTimeout(r, 5000))
+  load.kill()
+  expect(await agent.ask('rec.mark', { out })).toMatchObject({ ok: true })
+  expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
+  const rec = JSON.parse(readFileSync(out, 'utf8')) as Recording
+  expect(rec.samples.length).toBeGreaterThan(30)
+  const gaps = rec.samples.slice(1).map((s, i) => s.t - rec.samples[i]!.t).sort((a, b) => a - b)
+  expect(gaps[gaps.length >> 1]).toBeLessThan(300)
+  expect(rec.samples[0]!.disks.length).toBeGreaterThan(0)
+  const found = findMoments(rec)
+  console.log(JSON.stringify(found), `${(readFileSync(out).length / 1024).toFixed(0)} KB, ${rec.samples.length} próbek`)
+  const cpu = found.find((m) => m.cause === 'procesor' || m.also.includes('procesor'))
+  expect(cpu, JSON.stringify(rec.samples.map((s) => s.cpu))).toBeTruthy()
+  expect(found.flatMap((m) => m.culprits.map((c) => c.pid))).toContain(load.pid)
 })

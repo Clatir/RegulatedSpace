@@ -117,6 +117,15 @@ namespace RegulatedSpace
                 case "system.facts":
                     Later(id, SystemFacts.Fill);
                     break;
+                case "rec.start":
+                    Later(id, Recorder.Start);
+                    break;
+                case "rec.mark":
+                    Later(id, delegate(JObj r) { Recorder.Mark(r, Json.Str(m, "out")); });
+                    break;
+                case "rec.stop":
+                    Later(id, delegate(JObj r) { Recorder.Stop(); });
+                    break;
                 case "walk.start":
                     Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
                     break;

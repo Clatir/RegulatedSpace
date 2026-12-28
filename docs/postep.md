@@ -4,8 +4,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07).
-- Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`. Trwa fala 1.
-- Następny krok: połączyć gałęzie wykonawców W1–W5 (tabela niżej), potem fala 2.
+- Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`. Trwa fala 1 i część fali 2.
+- Następny krok: testy `tests/windows/scan.spec.ts` na zielono, dołączyć W2–W6 (tabela niżej), przegląd xhigh silnika i pomocnika, PR 0.1.0.
 
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Pliki | Zakres T | Stan |
@@ -15,7 +15,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | `.github`, `electron-builder.cjs`, `resources`, `src/main/update`, `tests/update` | T180–T209 | trwa |
 | W4 Parser MFT i zapis wyniku | Opus xhigh | `claude/w-parser` | `helper/src/Ntfs`, `helper/tests`, `tests/ntfs/parser*` | T210–T239 | trwa |
 | W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | `src/renderer/features/{scan,todo}`, `tests/e2e/skan*`, `docs/uklady` | T260–T279 | trwa |
-| Silnik wyniku, historia, przebieg skanu | sesja główna | gałąź paczki | `src/scan`, `src/main/scan` | T107–T109 | gotowe |
+| Silnik wyniku, historia, przebieg skanu, skan przez foldery, katalog czyszczenia | sesja główna | gałąź paczki | `src/scan`, `src/main/scan`, `helper/src/Walk`, `src/shared/catalog`, `tests/windows/scan.spec.ts` | T107–T129 | testy skanu na Windowsie w toku |
 | W5 Generator obrazów NTFS i niezależny skaner (bez wglądu w parser) | Opus xhigh | `claude/w-skaner` | `tests/ntfs/obraz*`, `tests/ntfs/drugi*` | T240–T259 | trwa |
 
 ## Decyzje w trybie samodzielnym
@@ -36,9 +36,10 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 9. Lista zadań ma dwie części: „Miejsce” (GB) i „Szybkość” (sekundy).
 10. Folder Windowsa i pliki rozruchowe są zablokowane na twardo.
 11. Nieużywane programy idą przed czyszczeniem.
+12. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
 
 ## Pytania do właściciela
-- Lista usług Windowsa, które wolno zmieniać (propozycja powstaje w E4, przycisk wyłączony).
+- Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.
 - Jednorazowy pomiar następnego startu Windowsa: budować?
 
 ## Przebieg fal

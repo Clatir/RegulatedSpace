@@ -1,10 +1,13 @@
 /** One scan: its summary, the views of the same result and the chosen place. */
+import { useState } from 'react'
 import type { ScanSummary } from '@shared/api'
 import { Segmented } from '../../components/ui'
 import { DetailsBar } from './DetailsBar'
 import { scansOf, diskKey } from './disks'
+import { LoadError } from './LoadError'
+import { RemoveScanDialog } from './RemoveScanDialog'
 import { Summary } from './Summary'
-import { removeScan, setView, useDisk, type ViewId } from './store'
+import { setView, useDisk, type ViewId } from './store'
 import { useAsked } from './useAsked'
 import { CloudView } from './views/CloudView'
 import { FoldersView } from './views/FoldersView'
@@ -20,16 +23,23 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
   const scans = useDisk((s) => s.scans)
   const overview = useAsked(`overview ${id}`, rev, () => window.rs.scan.overview(id))
   const kinds = useAsked(`kinds ${id}`, rev, () => window.rs.scan.kinds(id))
-  const cloud = useAsked(`cloud ${id}`, 0, () => window.rs.scan.cloud(id))
+  const [removing, setRemoving] = useState(false)
+  const cloud = useAsked(`cloud ${id}`, rev, () => window.rs.scan.cloud(id))
 
   if (overview.error)
     return (
-      <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert">
-        <p className="text-danger">Nie udało się otworzyć wyniku skanu. {overview.error}</p>
-        <button type="button" className="btn" onClick={() => void removeScan(id)}>
-          Usuń z historii
-        </button>
-      </div>
+      <>
+        <LoadError
+          more={
+            <button type="button" className="btn" onClick={() => setRemoving(true)} data-testid="scan-remove">
+              Usuń z historii
+            </button>
+          }
+        >
+          Nie udało się otworzyć wyniku skanu. {overview.error}
+        </LoadError>
+        {removing && <RemoveScanDialog scan={scan} onClose={() => setRemoving(false)} />}
+      </>
     )
   if (!overview.data) return <p className="px-5 py-4 text-muted">Wczytuję wynik skanu…</p>
 
@@ -58,7 +68,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'kinds' && kinds.data && <KindsView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'cloud' && cloud.data && <CloudView key={id} overview={overview.data} places={cloud.data} />}
         {view === 'growth' && <GrowthView key={id} overview={overview.data} older={older} />}
-        {kinds.error && view !== 'folders' && <p className="px-5 py-3 text-danger">{kinds.error}</p>}
+        {kinds.error && view !== 'folders' && <LoadError>{kinds.error}</LoadError>}
       </div>
       <DetailsBar overview={overview.data} />
     </>

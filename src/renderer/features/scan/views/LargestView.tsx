@@ -5,6 +5,7 @@ import { formatDate, formatExactBytes, formatNumber } from '@shared/format'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
+import { LoadError } from '../LoadError'
 import { folderOf, Marks, sizeOf, Swatch } from '../parts'
 import { revealInExplorer, select, useDisk } from '../store'
 
@@ -96,9 +97,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
         {rows.total === LIMIT && <span className="text-[12px] text-muted">Lista obejmuje {formatNumber(LIMIT)} największych plików.</span>}
       </div>
       {rows.error ? (
-        <p className="px-5 py-3 text-danger" role="alert">
-          {rows.error}
-        </p>
+        <LoadError>{rows.error}</LoadError>
       ) : rows.total === 0 ? (
         <EmptyState why="Na tym dysku nie ma plików tego rodzaju, które zajmują miejsce." />
       ) : (
@@ -124,7 +123,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
           }}
           onMenu={(i, point) => {
             const row = rows.rowAt(i)
-            if (row) useDisk.setState({ menu: { at: point, row, path: row.path } })
+            if (row) useDisk.setState({ menu: { at: point, row, path: row.path, scanId } })
           }}
         />
       )}

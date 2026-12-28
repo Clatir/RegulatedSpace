@@ -18,7 +18,7 @@ export function useScanBlock(): (entry: DiskEntry) => string | null {
   }
 }
 
-function Card({ entry, chosen, block }: { entry: DiskEntry; chosen: boolean; block: string | null }) {
+function Card({ entry, chosen, block, known }: { entry: DiskEntry; chosen: boolean; block: string | null; known: boolean }) {
   const { volume, info, last } = entry
   const name = diskName(info)
   const network = info.kind === 'network'
@@ -61,7 +61,7 @@ function Card({ entry, chosen, block }: { entry: DiskEntry; chosen: boolean; blo
           </div>
         </>
       ) : (
-        <div className="text-[12px] text-warn">Teraz niepodłączony</div>
+        <div className="text-[12px] text-warn">{known ? 'Teraz niepodłączony' : 'Nie wiadomo, czy jest podłączony'}</div>
       )}
       <div className="num text-[12px] text-muted">{last ? `Ostatni skan: ${formatDateTime(last.finishedAt)}` : 'Jeszcze nie skanowany'}</div>
       {network && <div className="text-[11.5px] leading-snug text-muted">Widać tylko to, do czego masz dostęp.</div>}
@@ -86,7 +86,7 @@ export function DiskStrip() {
       )}
       <div role="group" aria-label="Dyski" className="grid grid-cols-[repeat(auto-fill,minmax(256px,1fr))] gap-2">
         {diskList(volumes, scans).map((entry) => (
-          <Card key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} />
+          <Card key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} known={error === null} />
         ))}
       </div>
       {silent.map((v) => (

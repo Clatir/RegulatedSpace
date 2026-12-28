@@ -103,6 +103,11 @@ test('program chroniony: najpierw ostrzeżenie, dopiero potem zmiana', async () 
   await page.getByTestId('startup-off').click()
   await page.getByTestId('warn-confirm').click()
   await expect(cloud).toContainText('wyłączony przez RegulatedSpace')
+
+  // The computer's protection has no button at all.
+  await row(page, 'startup-table', 'Ikona zabezpieczeń Windows').click()
+  await expect(page.getByTestId('slow-why')).toHaveText('To część zabezpieczeń komputera. Program nigdy ich nie zmienia.')
+  await expect(page.getByTestId('startup-off')).toHaveCount(0)
   await done(run)
 })
 
@@ -146,6 +151,22 @@ test('usługi: powód odmowy widać od razu, a chroniona pyta o zgodę Windowsa'
   // Refusing Windows' question is a choice, not a failure.
   await expect(toasts(page)).toContainText('Nie wyrażono zgody')
   await expect(page.getByTestId('toast')).not.toHaveClass(/danger/)
+  await done(run)
+})
+
+test('usługa chroniona: zmienia się dopiero po zgodzie Windowsa, a cofnięcie też o nią pyta', async () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'rs-e2e-log-')), 'agent.log')
+  const run = await slow({ RS_FAKE_LOG: log })
+  const { page } = run
+  await tab(page, 'Usługi')
+  await page.getByRole('radio', { name: 'Wszystkie', exact: true }).click()
+  await row(page, 'services-table', 'OpenSSH SSH Server').click()
+  await page.getByTestId('service-manual').click()
+  await page.getByTestId('warn-confirm').click()
+  await expect(toasts(page)).toContainText('rusza tylko na żądanie')
+  await bar(page).getByTestId('slow-undo').click()
+  await expect(bar(page).getByTestId('service-manual')).toBeVisible()
+  expect(readFileSync(log, 'utf8').split('\n').filter((l) => /^(service\.set|admin\.run|change\.undo)$/.test(l))).toEqual(['service.set', 'admin.run', 'change.undo', 'admin.run'])
   await done(run)
 })
 

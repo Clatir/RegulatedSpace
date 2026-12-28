@@ -189,8 +189,16 @@ export function createSlowData(env = process.env) {
   const entry = (id) => all().find((e) => e.id === id)
   const fail = (code, error) => ({ ok: false, code, error })
 
-  const made = (what, target, summary, delayMinutes, back) => {
-    const change = { id: randomBytes(8).toString('hex'), at: Date.now(), what, target: target.id, name: target.name, summary, delayMinutes, state: 'active' }
+  /** What waits for Windows' consent: nothing has happened yet, and it happens once. */
+  const tickets = new Map()
+  const prepare = (summary, apply, changeId = randomBytes(8).toString('hex')) => {
+    const ticketId = randomBytes(8).toString('hex')
+    tickets.set(ticketId, { summary, apply: () => apply(changeId) })
+    return { ok: true, ticketId, summary, changeId }
+  }
+
+  const made = (what, target, summary, delayMinutes, back, id = randomBytes(8).toString('hex')) => {
+    const change = { id, at: Date.now(), what, target: target.id, name: target.name, summary, delayMinutes, state: 'active' }
     for (const c of changes) if (c.target === target.id && c.state === 'active') c.state = 'undone'
     changes.unshift(change)
     restore.set(change.id, back)
@@ -201,6 +209,7 @@ export function createSlowData(env = process.env) {
   const refused = (e, ack) => {
     if (!e) return fail('brak', 'Tego wpisu już nie ma.')
     if (env.RS_FAKE_BUSY === e.name) return fail('zmienione', `Ustawienie „${e.name}” zmieniło się w międzyczasie, więc nic nie ruszam.`)
+    if (e.protected?.id === 'zabezpieczenia') return fail('odmowa', 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.')
     if (e.protected && ack !== true) return fail('ostrzezenie', e.protected.warning)
     return null
   }
@@ -210,41 +219,47 @@ export function createSlowData(env = process.env) {
     'boot.history': () => ({ ok: true, rows: boots }),
     'startup.impact': () => ({ ok: true, rows: impact }),
     'disks.health': () => ({ ok: true, rows: health }),
-    'startup.set': ({ id, state, minutes, ack }) => {
-      const e = startupList.find((x) => x.id === id)
+    'startup.set': ({ target, state, minutes, ack }) => {
+      const e = startupList.find((x) => x.id === target)
       const no = refused(e, ack)
       if (no) return no
-      const ours = changes.find((c) => c.target === id && c.state === 'active')
+      const ours = changes.find((c) => c.target === target && c.state === 'active')
       if (!e.enabled && !ours) return fail('odmowa', 'Ten wpis wyłączono poza RegulatedSpace, więc program go nie zmienia.')
       const summary = state === 'delay' ? `„${e.name}” rusza ${minutes} min po zalogowaniu zamiast od razu.` : `Wyłączono „${e.name}” z autostartu.`
       e.enabled = false
       return made('startup', e, summary, state === 'delay' ? minutes : null, () => (e.enabled = true))
     },
-    'task.set': ({ id, ack }) => {
-      const e = tasks.find((x) => x.id === id)
+    'task.set': ({ target, ack }) => {
+      const e = tasks.find((x) => x.id === target)
       const no = refused(e, ack)
       if (no) return no
       if (e.microsoft) return fail('odmowa', 'Zadań Windowsa program nie zmienia.')
       e.enabled = false
       return made('task', e, `Wyłączono zadanie „${e.name}”.`, null, () => (e.enabled = true))
     },
-    'service.set': ({ id, start, ack }) => {
-      const e = services.find((x) => x.id === id)
+    'service.set': ({ target, start, ack }) => {
+      const e = services.find((x) => x.id === target)
       if (e && e.changeable === 'nie') return fail('odmowa', e.why)
       const no = refused(e, ack)
       if (no) return no
-      if (e.changeable === 'zgoda' && env.RS_FAKE_CONSENT === 'deny') return fail('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
-      const before = e.start
-      e.start = start
-      return made('service', e, `Usługa „${e.name}” rusza ${start === 'delayed' ? 'z opóźnieniem' : 'tylko na żądanie'}.`, null, () => (e.start = before))
+      const summary = `Usługa „${e.name}” rusza ${start === 'delayed' ? 'z opóźnieniem' : 'tylko na żądanie'}.`
+      const apply = (id) => {
+        const before = e.start
+        e.start = start
+        return made('service', e, summary, null, () => (e.start = before), id)
+      }
+      return e.changeable === 'zgoda' ? prepare(summary, apply) : apply()
     },
     'change.undo': ({ changeId }) => {
       const c = changes.find((x) => x.id === changeId)
       if (!c || c.state !== 'active') return fail('brak', 'Tej zmiany nie ma już do cofnięcia.')
       if (env.RS_FAKE_BUSY === c.name) return fail('zmienione', `Ustawienie „${c.name}” zmieniono poza programem, więc nic nie ruszam.`)
-      restore.get(c.id)?.()
-      c.state = 'undone'
-      return { ok: true }
+      const undo = () => {
+        restore.get(c.id)?.()
+        c.state = 'undone'
+        return { ok: true }
+      }
+      return entry(c.target)?.changeable === 'zgoda' ? prepare(`Cofnij: ${c.summary}`, undo, c.id) : undo()
     }
   }
 
@@ -337,6 +352,15 @@ export function createSlowData(env = process.env) {
         default:
           return null
       }
+    },
+    /** Windows' consent to a prepared change, only with the words the service gave it. */
+    consent({ ticketId, summary }) {
+      const t = tickets.get(ticketId)
+      if (!t || t.summary !== summary) return fail('bilet', 'Bilet jest nieważny.')
+      tickets.delete(ticketId)
+      if (env.RS_FAKE_CONSENT === 'deny') return fail('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
+      t.apply()
+      return { ok: true }
     },
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {

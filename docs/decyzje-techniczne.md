@@ -72,3 +72,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T261 | Rodzaje mają 8 sprawdzonych kolorów i 3 szarości, a muzyka dzieli kolor z filmami. |
 | T262 | Ścieżkę kopiuje zdarzenie `copy`, bo okno nie dostaje żadnych uprawnień. |
 | T263 | Strona z paskiem przycisków na dole podnosi dymki przez `--toast-lift`. |
+| T264 | „Szybkość” w „Do zrobienia”: chory dysk, ostatni start od 60 s i do 3 programów z autostartu (od 1 s procesora albo 100 MB dysku). |
+| T265 | Program chroniony dostaje ostrzeżenie przed zmianą; odpowiedź `ostrzezenie` z pomocnika otwiera to samo okno. Zabezpieczenia nie mają przycisku. |
+| T266 | „Na żywo” mierzy po 2 s i tylko przy widocznej zakładce i oknie. |
+| T267 | Wykres nagrania ma osobną skalę dla każdej miary i widok liczb co sekundę. |
+| T268 | W oknie do 760 px wysokości karty dysków zwijają się do jednego wiersza, gdy widać wynik skanu. |
+| T269 | Klawisze stron podpinają się przed pierwszym rysowaniem okna. |

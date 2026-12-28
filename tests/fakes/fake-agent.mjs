@@ -163,7 +163,10 @@ input.on('line', (line) => {
     case 'helper.remove':
       return consent(id, () => (helper = 'missing'))
     case 'svc':
-      return service(id, m.call)
+      // The agent numbers the call itself: an argument called `id` never reaches the service.
+      return service(id, { ...m.call, id })
+    case 'admin.run':
+      return answer(id, slow.consent(m))
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
       return startScan(id, m.out)

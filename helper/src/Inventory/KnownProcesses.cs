@@ -11,6 +11,8 @@ namespace RegulatedSpace
     public sealed class KnownProcess
     {
         public long Born;
+        /// <summary>Looked at right after its birth: it may yet turn out to be a service, or a part Windows cannot do without.</summary>
+        public bool Early;
         public string Program, Title, Publisher, Service;
         public Guarded Guard;
         public ProcessAnswer Answer;
@@ -20,6 +22,7 @@ namespace RegulatedSpace
     {
         const int SystemProcessIdInformation = 88;
         const uint LengthMismatch = 0xC0000004;
+        const long EarlyTime = 10 * TimeSpan.TicksPerSecond;
 
         /// <summary>SYSTEM_PROCESS_ID_INFORMATION: the number of a process and a UNICODE_STRING for the name of its file.</summary>
         [StructLayout(LayoutKind.Sequential)]
@@ -36,7 +39,7 @@ namespace RegulatedSpace
         static readonly object Gate = new object();
         static readonly Dictionary<long, KnownProcess> Known = new Dictionary<long, KnownProcess>();
 
-        /// <summary>What is known of every process of the table; the new ones are looked at, the gone ones forgotten.</summary>
+        /// <summary>What is known of every process of the table; the new ones are looked at, the gone and the too young ones forgotten.</summary>
         public static Dictionary<long, KnownProcess> Of(Dictionary<long, ProcessState> all)
         {
             lock (Gate)
@@ -45,7 +48,7 @@ namespace RegulatedSpace
                 foreach (KeyValuePair<long, KnownProcess> k in Known)
                 {
                     ProcessState p;
-                    if (!all.TryGetValue(k.Key, out p) || p.Created != k.Value.Born) gone.Add(k.Key);
+                    if (!all.TryGetValue(k.Key, out p) || p.Created != k.Value.Born || k.Value.Early) gone.Add(k.Key);
                 }
                 foreach (long pid in gone) Known.Remove(pid);
                 if (Known.Count < all.Count)
@@ -84,6 +87,7 @@ namespace RegulatedSpace
         {
             KnownProcess k = new KnownProcess(), same = null;
             k.Born = p.Created;
+            k.Early = DateTime.UtcNow.ToFileTimeUtc() - p.Created < EarlyTime;
             bool denied, critical = false, shielded = false;
             using (HeldProcess h = p.Pid == 4 ? null : HeldProcess.ToLook(p.Pid, out denied))
             {

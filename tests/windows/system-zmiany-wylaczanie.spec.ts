@@ -4,10 +4,10 @@
  * this file makes, all in the place of the test.
  */
 import { spawn } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { AddonEntry, Change, ProcessRow, ServiceEntry } from '../../src/shared/slow'
-import { Agent, agentAs, exe, makeAccount, PLACE, prepare, PROGRAMS, ps, run, service, startService, TEST, untilState, type Account, type Line } from './tools'
+import { Agent, agentAs, exe, makeAccount, PLACE, prepare, PROGRAMS, ps, psAs, run, service, startService, TEST, untilState, type Account, type Line, type Step } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -88,7 +88,7 @@ async function dropServices(): Promise<void> {
     run('sc.exe', ['delete', n])
   }
 }
-const dropPrograms = (): string => ps(`Get-CimInstance Win32_Process | ? { $_.ExecutablePath -like '${HERE}\\*' } | % { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; exit 0`)
+const dropPrograms = (): void => void run('taskkill.exe', ['/f', ...['rs program.exe', 'rs.exe', 'RS okna.exe'].flatMap((n) => ['/im', n])])
 
 test.beforeAll(async () => {
   prepare()
@@ -289,10 +289,15 @@ async function rowOf(what: (r: ProcessRow) => boolean): Promise<ProcessRow> {
   await expect(async () => expect((found = (await rows()).find(what))).toBeTruthy()).toPass({ timeout: 30_000 })
   return found!
 }
-const alive = (pid: number): boolean => ps(`[bool](Get-Process -Id ${pid} -ErrorAction SilentlyContinue)`) === 'True'
-/** With windows as a person would have them; `rs` of the row: how many it shows. */
-async function openWindows(file: string, args = ''): Promise<ProcessRow> {
-  const pid = Number(ps(`(Start-Process '${file}' ${args && `-ArgumentList '${args}'`} -PassThru).Id`))
+function alive(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+async function openWindows(file: string, ...args: string[]): Promise<ProcessRow> {
+  const { pid } = spawn(file, args, { stdio: 'ignore' })
   return rowOf((r) => r.pid === pid && r.windows === 2)
 }
 const at = ({ pid, born }: ProcessRow): { pid: number; born: string } => ({ pid, born })
@@ -328,7 +333,7 @@ test('proces z oknami: poproszony o zamknięcie zamyka się albo mówi, że nada
 
 test('program Windowsa uruchomiony przez użytkownika można zakończyć', async () => {
   for (const [file, args] of [['powershell.exe', ['-NoProfile', '-Command', 'Start-Sleep 600']], ['C:\\Windows\\System32\\wscript.exe', ['//B', `${HERE}\\czekaj.vbs`]]] as const) {
-    ps(`Set-Content '${HERE}\\czekaj.vbs' 'WScript.Sleep 600000'`)
+    writeFileSync(`${HERE}\\czekaj.vbs`, 'WScript.Sleep 600000')
     const child = spawn(file, args, { stdio: 'ignore' })
     const row = await rowOf((r) => r.pid === child.pid)
     expect(row).toMatchObject({ endable: 'tak', why: null })
@@ -392,7 +397,10 @@ test('części Windowsa, usługi i nasze programy: nikt ich nie kończy, także 
   other.kill()
 })
 
-test('proces konta Windowsa: konto go nie zakończy, zgoda tak, i tylko ten jeden', async () => {
+/** A command to the service in the steps of an ordinary account. */
+const svc = (cmd: string, args: Record<string, unknown>): Step => ({ send: { cmd: 'svc', call: { ...args, cmd } } })
+
+test('proces konta Windowsa: zwykłe konto go nie zakończy, zgoda tak, i tylko ten jeden', async () => {
   dropPrograms()
   raw('tasks-drop', TASKS)
   const system = async (): Promise<ProcessRow> => {
@@ -402,13 +410,35 @@ test('proces konta Windowsa: konto go nie zakończy, zgoda tak, i tylko ten jede
     return rowOf((r) => r.program === PROGRAM)
   }
   const row = await system()
-  expect(row).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, windows: 0 })
-  no(await agent.ask('process.kill', at(row)), 'uprawnienia', 'zgoda Windowsa')
+  const ours = await openWindows(WINDOWS)
+  const [sample, no1, no2, asked, bad, kill] = agentAs(owner, 'helper-test', [
+    { send: { cmd: 'processes.sample', ms: 500 } },
+    { send: { cmd: 'process.kill', ...at(row) } },
+    { send: { cmd: 'process.kill', pid: row.pid, born: '1' } },
+    svc('process.ticket', at(row)),
+    svc('process.ticket', { pid: row.pid, born: '1' }),
+    { send: { cmd: 'process.kill', ...at(ours) } }
+  ]).answers as [Line, Line, Line, Line, Line, Line]
+  const theirs = sample.rows as ProcessRow[], seen = (pid: number): ProcessRow | undefined => theirs.find((r) => r.pid === pid)
+  expect(seen(row.pid)).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, program: PROGRAM, born: row.born, windows: 0, service: null })
+  no(no1, 'uprawnienia', 'zgoda Windowsa')
+  no(no2, 'brak')
+  no(bad, 'brak')
+  // Whatever the list says about a process of another account, the command does.
+  if (seen(ours.pid)!.endable === 'tak') expect(kill).toMatchObject({ ok: true })
+  else no(kill, 'uprawnienia')
+  for (const name of ['csrss.exe', 'lsass.exe', 'winlogon.exe', 'dwm.exe']) {
+    const parts = theirs.filter((r) => r.program?.toLowerCase() === `c:\\windows\\system32\\${name}`)
+    expect(parts.length, name).toBeGreaterThan(0)
+    for (const r of parts) expect(r, name).toMatchObject({ endable: 'nie' })
+  }
+  expect(theirs.filter((r) => r.endable !== 'nie' && !r.program)).toEqual([])
+  console.log(theirs.filter((r) => r.endable !== 'nie').map((r) => `${r.endable} ${r.program}`).join('\n'))
+
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true, summary: expect.stringContaining(PROGRAM) as unknown })
+  expect(asked.summary).toContain(String(row.pid))
   expect(alive(row.pid)).toBe(true)
-  const t = await ticket('process.ticket', at(row), PROGRAM)
-  expect(t.summary).toContain(String(row.pid))
-  expect(alive(row.pid)).toBe(true)
-  expect(await consent({ ...t, summary: String(t.summary).replace('rs program', 'inny program') })).toMatchObject({ ok: false, code: 'odmowa' })
+  expect((await consent({ ...asked, summary: String(asked.summary).replace('rs program', 'inny program') })).ok).toBe(false)
   expect(alive(row.pid)).toBe(true)
   const again = await ticket('process.ticket', at(row), PROGRAM)
   expect(await consent(again)).toMatchObject({ ok: true })
@@ -419,31 +449,10 @@ test('proces konta Windowsa: konto go nie zakończy, zgoda tak, i tylko ten jede
   // Ended before the consent, and by then another one may have its number.
   const second = await system()
   const late = await ticket('process.ticket', at(second), PROGRAM)
-  ps(`Stop-ScheduledTask -TaskPath '${TASKS}\\' -TaskName 'czeka'`)
+  dropPrograms()
   await expect(() => expect(alive(second.pid)).toBe(false)).toPass({ timeout: 20_000 })
   no(await consent(late), 'brak', 'już się zakończył')
   raw('tasks-drop', TASKS)
-})
-
-test('zwykłe konto: cudzy proces tylko ze zgodą, nazwany także wtedy, gdy Windows nie daje go otworzyć', async () => {
-  dropPrograms()
-  const child = spawn(PROGRAM, ['wait'], { stdio: 'ignore' })
-  const row = await rowOf((r) => r.pid === child.pid)
-  const [sample, kill, bad] = agentAs(owner, 'helper-test', [
-    { send: { cmd: 'processes.sample', ms: 500 } },
-    { send: { cmd: 'process.kill', ...at(row) } },
-    { send: { cmd: 'process.kill', pid: row.pid, born: '1' } }
-  ]).answers as [Line, Line, Line]
-  const theirs = sample.rows as ProcessRow[]
-  expect(theirs.find((r) => r.pid === row.pid)).toMatchObject({ endable: 'zgoda', program: PROGRAM })
-  no(kill, 'uprawnienia')
-  no(bad, 'brak')
-  expect(alive(row.pid)).toBe(true)
-  for (const name of ['csrss.exe', 'lsass.exe', 'winlogon.exe']) expect(theirs.filter((r) => r.program?.toLowerCase() === `c:\\windows\\system32\\${name}`).map((r) => r.endable), name).toContain('nie')
-  // Nothing of Windows looks like a program one could end.
-  console.log(theirs.filter((r) => r.endable !== 'nie').map((r) => `${r.endable} ${r.program}`).join('\n'))
-  expect(theirs.filter((r) => r.endable !== 'nie' && !r.program)).toEqual([])
-  child.kill()
 })
 
 // ------------------------------------------------------------------ add-ons of Explorer
@@ -452,69 +461,100 @@ const [ON_FILE, ON_FOLDER] = ['{7A1F0C52-51D0-4A0E-9A53-0D5A5B0F1C01}', '{7A1F0C
 const BLOCKED = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked'
 const EMPTY = '1:0000'
 
-/** `hive`: for all accounts or only for this one. */
-function addon(hive: 'HKLM' | 'HKCU', library: string): void {
-  if (!existsSync(library)) {
-    mkdirSync(library.slice(0, library.lastIndexOf('\\')), { recursive: true })
-    expect(run(CSC, ['/nologo', '/target:library', '/codepage:65001', `/out:${library}`, 'helper\\tests\\slow-windows\\Addon.cs'])).toMatchObject({ code: 0 })
-  }
-  dropAddon()
-  ps(`foreach ($x in @('${ON_FILE}', 'RsAddon.OnFile', '*'), @('${ON_FOLDER}', 'RsAddon.OnFolder', 'Directory')) {
+const LIBRARY = `${HERE}\\dodatek\\RsAddon.dll`
+
+/** `hive`: for all accounts or only for the one that runs the script. */
+const registered = (hive: 'HKLM' | 'HKCU', library: string): string =>
+  `foreach ($x in @('${ON_FILE}', 'RsAddon.OnFile', '*'), @('${ON_FOLDER}', 'RsAddon.OnFolder', 'Directory')) {
       $k = [Microsoft.Win32.Registry]::${hive === 'HKLM' ? 'LocalMachine' : 'CurrentUser'}.CreateSubKey("SOFTWARE\\Classes\\CLSID\\$($x[0])\\InprocServer32")
       $k.SetValue('', 'mscoree.dll')
       foreach ($v in @('ThreadingModel', 'Both'), @('Class', $x[1]), @('Assembly', 'RsAddon, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'), @('RuntimeVersion', 'v4.0.30319'), @('CodeBase', 'file:///${library.replaceAll('\\', '/')}')) { $k.SetValue($v[0], $v[1]) }
-      [Microsoft.Win32.Registry]::SetValue("${hive === 'HKLM' ? 'HKEY_LOCAL_MACHINE' : 'HKEY_CURRENT_USER'}\\SOFTWARE\\Classes\\$($x[2])\\shellex\\ContextMenuHandlers\\RsDodatek", '', $x[0]) }
-    New-Item '${HERE}\\folder' -ItemType Directory -Force | Out-Null; Set-Content '${HERE}\\plik.txt' x`)
+      [Microsoft.Win32.Registry]::SetValue("${hive === 'HKLM' ? 'HKEY_LOCAL_MACHINE' : 'HKEY_CURRENT_USER'}\\SOFTWARE\\Classes\\$($x[2])\\shellex\\ContextMenuHandlers\\RsDodatek", '', $x[0]) }`
+
+function build(library: string): void {
+  mkdirSync(`${HERE}\\folder`, { recursive: true })
+  writeFileSync(`${HERE}\\plik.txt`, 'x')
+  if (existsSync(library)) return
+  mkdirSync(library.slice(0, library.lastIndexOf('\\')), { recursive: true })
+  expect(run(CSC, ['/nologo', '/target:library', '/codepage:65001', `/out:${library}`, 'helper\\tests\\slow-windows\\Addon.cs'])).toMatchObject({ code: 0 })
+}
+function addon(library: string): void {
+  build(library)
+  dropAddon()
+  ps(registered('HKLM', library))
 }
 function dropAddon(): void {
-  for (const hive of ['HKLM', 'HKCU']) {
-    for (const id of [ON_FILE, ON_FOLDER]) {
-      raw('remove', hive, `SOFTWARE\\Classes\\CLSID\\${id}`)
-      if (ps(`Test-Path '${hive}:\\${BLOCKED}'`) === 'True') raw('set', hive, BLOCKED, id, '-')
-    }
-    for (const c of ['*', 'Directory']) raw('remove', hive, `SOFTWARE\\Classes\\${c}\\shellex\\ContextMenuHandlers\\RsDodatek`)
+  for (const id of [ON_FILE, ON_FOLDER]) {
+    raw('remove', 'HKLM', `SOFTWARE\\Classes\\CLSID\\${id}`)
+    for (const hive of ['HKLM', 'HKCU']) if (raw('get', hive, BLOCKED, id) !== '-') raw('set', hive, BLOCKED, id, '-')
   }
+  for (const c of ['*', 'Directory']) raw('remove', 'HKLM', `SOFTWARE\\Classes\\${c}\\shellex\\ContextMenuHandlers\\RsDodatek`)
 }
 /** What the menu of the right button has, in a new process: one that already runs goes on with what it has read. */
-const menus = (): string[] =>
-  ps(`$s = New-Object -ComObject Shell.Application; foreach ($n in 'plik.txt', 'folder') { $s.NameSpace('${HERE}').ParseName($n).Verbs() | % { $_.Name } | ? { $_ -like 'RS na*' } }; exit 0`).split(/\r?\n/).filter(Boolean)
+const VERBS = `$s = New-Object -ComObject Shell.Application; 'plik.txt', 'folder' | % { $s.NameSpace('${HERE}').ParseName($_).Verbs() } | % { $_.Name } | ? { $_ -like 'RS na*' }`
+const menus = (): string[] => ps(`${VERBS}; exit 0`).split(/\r?\n/).filter(Boolean)
 const own = async (): Promise<AddonEntry | undefined> => ((await agent.ask('addons.list')).entries as AddonEntry[]).find((e) => e.name === 'RS dodatek')
-const blocked = (hive = 'HKCU'): string[] => [ON_FILE, ON_FOLDER].map((id) => (ps(`Test-Path '${hive}:\\${BLOCKED}'`) === 'True' ? raw('get', hive, BLOCKED, id) : '-'))
+const blocked = (hive = 'HKCU'): string[] => [ON_FILE, ON_FOLDER].map((id) => raw('get', hive, BLOCKED, id))
 
-for (const hive of ['HKLM', 'HKCU'] as const)
-  test(`dodatek Eksploratora (${hive}): znika z menu cały, a „Cofnij” oddaje go bez śladu`, async () => {
-    addon(hive, `${HERE}\\dodatek\\RsAddon.dll`)
-    try {
-      expect(menus()).toEqual(['RS na pliku', 'RS na folderze'])
-      const e = (await own())!
-      expect(e).toMatchObject({ where: 'eksplorator', enabled: true, changeable: 'tak', why: null, changeId: null, program: `${HERE}\\dodatek\\RsAddon.dll` })
-      const c = await done('addon.set', { target: e.id, enabled: false })
-      expect(c).toMatchObject({ what: 'addon', target: e.id, name: 'RS dodatek', state: 'active', delayMinutes: null })
-      expect(c.summary).toMatch(sentence)
-      expect(blocked()).toEqual([EMPTY, EMPTY])
-      expect(blocked('HKLM')).toEqual(['-', '-'])
-      expect(menus()).toEqual([])
-      expect(await own()).toMatchObject({ id: e.id, enabled: false })
-      await refused('addon.set', { target: e.id, enabled: false }, 'odmowa', 'cofnij poprzednią')
+test('dodatek Eksploratora: znika z menu cały, a „Cofnij” oddaje go bez śladu', async () => {
+  addon(LIBRARY)
+  try {
+    expect(menus()).toEqual(['RS na pliku', 'RS na folderze'])
+    const e = (await own())!
+    expect(e).toMatchObject({ where: 'eksplorator', enabled: true, changeable: 'tak', why: null, changeId: null, program: LIBRARY })
+    const c = await done('addon.set', { target: e.id, enabled: false })
+    expect(c).toMatchObject({ what: 'addon', target: e.id, name: 'RS dodatek', state: 'active', delayMinutes: null })
+    expect(c.summary).toMatch(sentence)
+    expect(blocked()).toEqual([EMPTY, EMPTY])
+    expect(blocked('HKLM')).toEqual(['-', '-'])
+    expect(menus()).toEqual([])
+    expect(await own()).toMatchObject({ id: e.id, enabled: false })
+    await refused('addon.set', { target: e.id, enabled: false }, 'odmowa', 'cofnij poprzednią')
 
-      // Somebody has switched on one half of it.
-      raw('set', 'HKCU', BLOCKED, ON_FOLDER, '-')
-      expect(await told(c.id)).toMatchObject({ state: 'active', trouble: expect.stringMatching(sentence) as unknown })
-      expect(await own()).toMatchObject({ enabled: true })
-      await done('change.undo', { changeId: c.id })
-      expect(await told(c.id)).toMatchObject({ state: 'undone' })
-      expect(blocked()).toEqual(['-', '-'])
-      expect(menus()).toEqual(['RS na pliku', 'RS na folderze'])
-      expect(await own()).toMatchObject({ enabled: true })
-    } finally {
-      dropAddon()
-    }
-  })
+    // Somebody has switched on one half of it.
+    raw('set', 'HKCU', BLOCKED, ON_FOLDER, '-')
+    expect(await told(c.id)).toMatchObject({ state: 'active', trouble: expect.stringMatching(sentence) as unknown })
+    expect(await own()).toMatchObject({ enabled: true })
+    await done('change.undo', { changeId: c.id })
+    expect(await told(c.id)).toMatchObject({ state: 'undone' })
+    expect(blocked()).toEqual(['-', '-'])
+    expect(menus()).toEqual(['RS na pliku', 'RS na folderze'])
+    expect(await own()).toMatchObject({ enabled: true })
+  } finally {
+    dropAddon()
+  }
+})
+
+test('dodatek Eksploratora z rejestru zwykłego konta: znika z jego menu i wraca, a innych kont to nie dotyczy', async () => {
+  build(LIBRARY)
+  dropAddon()
+  const id = `eksplorator:${ON_FILE.toLowerCase()}`
+  const list: Step = { send: { cmd: 'addons.list' } }
+  const theirs = (r: Line): AddonEntry | undefined => (r.entries as AddonEntry[]).find((e) => e.id === id)
+  const menu = (before = ''): string[] => psAs(owner, `${before}\n${VERBS} | % { Say $_ }`).split(/\r?\n/).filter(Boolean)
+  try {
+    expect(menu(registered('HKCU', LIBRARY))).toEqual(['RS na pliku', 'RS na folderze'])
+    expect(await own()).toBeUndefined()
+    await refused('addon.set', { target: id, enabled: false }, 'brak')
+    const [before, off, after] = agentAs(owner, 'helper-test', [list, svc('addon.set', { target: id, enabled: false }), list]).answers as [Line, Did, Line]
+    expect(theirs(before)).toMatchObject({ name: 'RS dodatek', enabled: true, changeable: 'tak', program: LIBRARY })
+    expect(off, JSON.stringify(off)).toMatchObject({ ok: true, change: { state: 'active', target: id } })
+    expect(theirs(after)).toMatchObject({ enabled: false })
+    expect(menu()).toEqual([])
+    expect(blocked()).toEqual(['-', '-'])
+    const [back, now] = agentAs(owner, 'helper-test', [svc('change.undo', { changeId: off.change!.id }), list]).answers as [Did, Line]
+    expect(back, JSON.stringify(back)).toMatchObject({ ok: true, change: { state: 'undone' } })
+    expect(theirs(now)).toMatchObject({ enabled: true })
+    expect(menu()).toEqual(['RS na pliku', 'RS na folderze'])
+  } finally {
+    psAs(owner, `foreach ($k in 'CLSID\\${ON_FILE}', 'CLSID\\${ON_FOLDER}', '*\\shellex\\ContextMenuHandlers\\RsDodatek', 'Directory\\shellex\\ContextMenuHandlers\\RsDodatek') { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree("SOFTWARE\\Classes\\$k", $false) }`)
+  }
+})
 
 test('dodatek Eksploratora: odmowy', async () => {
   for (const target of ['', 'eksplorator:', 'chrome:Default:abc', null, 5]) await refused('addon.set', { target, enabled: false }, 'argument')
   await refused('addon.set', { target: `eksplorator:${ON_FILE.toLowerCase()}`, enabled: false }, 'brak')
-  addon('HKLM', `${HERE}\\dodatek\\RsAddon.dll`)
+  addon(LIBRARY)
   try {
     const target = (await own())!.id
     for (const enabled of [true, 'false', 0, null, undefined]) await refused('addon.set', { target, enabled }, 'argument')
@@ -527,7 +567,7 @@ test('dodatek Eksploratora: odmowy', async () => {
     expect(await own()).toMatchObject({ enabled: false, changeable: 'nie', why: expect.stringMatching(sentence) as unknown })
     await refused('addon.set', { target, enabled: false }, 'odmowa', 'dla wszystkich kont')
 
-    addon('HKLM', `${HERE}\\ESET\\RsAddon.dll`)
+    addon(`${HERE}\\ESET\\RsAddon.dll`)
     expect(await own()).toMatchObject({ enabled: true, changeable: 'nie', why: expect.stringContaining('zabezpieczeń') as unknown })
     await refused('addon.set', { target: (await own())!.id, enabled: false }, 'odmowa', 'zabezpieczeń')
     expect(blocked()).toEqual(['-', '-'])

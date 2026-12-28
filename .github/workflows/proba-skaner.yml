@@ -1,0 +1,38 @@
+# Temporary: checks the test disk and the second scanner on a real Windows. Deleted before the branch is handed over.
+name: Próba skanera
+on:
+  push:
+    branches: ['claude/w-skaner']
+    paths: ['.github/workflows/proba-skaner.yml']
+permissions:
+  contents: read
+jobs:
+  dysk:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        klaster: [4096, 65536]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Zbuduj
+        shell: pwsh
+        run: tests/windows/dysk-testowy.ps1 -Zbuduj -Klaster ${{ matrix.klaster }}
+      - name: Sprawdz przy otwartych plikach
+        shell: pwsh
+        run: tests/windows/dysk-testowy.ps1 -Sprawdz
+      - name: Szczegoly
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Get-Content D:\rs-test.vhdx.json
+          fsutil fsinfo ntfsinfo X:
+          vssadmin list shadows; vssadmin list shadowstorage
+          fltmc instances -v X:
+          python -c "import json;d=json.load(open(r'D:\rs-test.vhdx.drugi.json'));[print(f) for f in d['pliki'] if 'Deleted' in ascii(f) or 'Otwarte' in ascii(f) or 'WOF' in ascii(f) or 'System Volume' in ascii(f)]"
+      - name: Sprzatnij
+        if: always()
+        shell: pwsh
+        run: tests/windows/dysk-testowy.ps1 -Sprzatnij

@@ -7,6 +7,7 @@ import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { keepFocus } from '../../lib/focus'
 import { useToastLift } from '../../lib/useToastLift'
 import { go } from '../../store/nav'
+import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
 import { PurgeDialog } from './PurgeDialog'
@@ -244,6 +245,9 @@ export function ContentTab() {
   const gaps = useBin((s) => s.gaps)
   const items = useBin((s) => s.items)
   const error = useBin((s) => s.error)
+  const noHelper = useHelperInTheWay()
+  // The banner above says what is wrong and offers the way out; a second try would end the same.
+  if (error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co leży w kwarantannie.</p>
   if (error)
     return (
       <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="bin-error">

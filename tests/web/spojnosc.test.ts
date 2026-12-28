@@ -12,6 +12,7 @@ import { useDisk } from '../../src/renderer/features/scan/store'
 import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { startMove, useMove } from '../../src/renderer/features/move/store'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
+import { QuarantinePage } from '../../src/renderer/features/quarantine/QuarantinePage'
 import { JournalTab } from '../../src/renderer/features/quarantine/JournalTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
 import { DoneDialog } from '../../src/renderer/features/clean/Dialogs'
@@ -181,4 +182,30 @@ it('zadanie bez daty nie ma kreski: „nigdy” i „nie odczytano” to jedno �
   await show(h(TasksTab))
   const row = document.querySelector('[data-testid="table-row"]')!
   expect(Array.from(row.querySelectorAll('[role="gridcell"]'), (c) => c.textContent).slice(-2)).toEqual(['nie wiadomo', 'nie wiadomo'])
+})
+
+it('kwarantanna bez pomocnika ma ten sam pasek co inne strony, a nie błąd z „Spróbuj ponownie”', async () => {
+  const no = { ok: false as const, code: 'brak', error: 'Pomocnik nie jest zainstalowany.' }
+  let installed = false
+  answers({ bin: rest({ list: async () => (installed ? { ok: true, value: { items: [], gaps: [] } } : no), journal: async () => (installed ? { ok: true, value: { rows: [], total: 0 } } : no) }) })
+  useApp.setState({ helper: { agent: 'running', helper: { state: 'missing' } } as never })
+  await show(h(QuarantinePage))
+  expect(at('helper-banner-state')!.textContent).toBe('Pomocnik nie jest zainstalowany.')
+  expect(at('disk-helper-install')).not.toBeNull()
+  const again = (): boolean => Array.from(document.querySelectorAll('button')).some((b) => b.textContent === 'Spróbuj ponownie')
+  expect([at('bin-error'), again()]).toEqual([null, false])
+  expect(at('bin-content')!.textContent).toBe('Nie wiadomo, co leży w kwarantannie.')
+  await act(async () => useBin.setState({ tab: 'journal' }))
+  await settle()
+  expect(again()).toBe(false)
+  expect(at('bin-journal')!.textContent).toBe('Nie wiadomo, co jest w dzienniku.')
+  // With the helper both are read by themselves.
+  installed = true
+  await act(async () => useApp.setState({ helper: { agent: 'running', helper: { state: 'ready' } } as never }))
+  await settle()
+  expect(at('helper-banner')).toBeNull()
+  expect(at('journal-empty')).not.toBeNull()
+  await act(async () => useBin.setState({ tab: 'content' }))
+  await settle()
+  expect(at('bin-empty')).not.toBeNull()
 })

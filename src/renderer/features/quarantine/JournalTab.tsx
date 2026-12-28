@@ -7,6 +7,7 @@ import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { keepFocus } from '../../lib/focus'
 import { usePagedRows, type PagedRows } from '../../lib/pagedRows'
 import { useToastLift } from '../../lib/useToastLift'
+import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
 import { openSlow } from '../slow/store'
 import { restore, useBin } from './store'
@@ -20,7 +21,11 @@ export function JournalTab() {
     return r.value
   }, [])
   const rows = usePagedRows<JournalEntry>(source, 'journal', changes)
+  const noHelper = useHelperInTheWay()
+  // Read again when the helper is there: the button of a failed read is not shown without it.
+  useEffect(() => void (!noHelper && rows.error && rows.reload()), [noHelper])
 
+  if (rows.error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co jest w dzienniku.</p>
   if (rows.error)
     return (
       <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="journal-error">

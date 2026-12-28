@@ -11,8 +11,15 @@ Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
 - Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
 - „Małe pliki” na ekranie „Dysk” mówią, która kategoria opróżni taki folder, i prowadzą prosto do niej.
 - Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
+- O rzeczy administratora ze wszystkich kategorii Windows pyta razem, a „Nie” dotyczy ich wszystkich.
+- Baza danych przeglądarki jest przenoszona w całości albo wcale.
 - Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
 - Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.
+- W „Co zamula” wyłączysz autostart, zadanie, usługę i dodatek Eksploratora. Każdą taką zmianę cofniesz.
+- „Na żywo” i przy winnym z nagrania zakończysz program i wyłączysz to, co go uruchamia.
+- Usługę można zatrzymać tylko na teraz, bez zmiany jej startu.
+- Dodatki przeglądarki otworzysz na jej własnej stronie dodatków, bo tylko ona może je zmienić.
+- „Odinstaluj program” jest też w „Co zamula”.
 
 ## 0.3.0
 
@@ -26,6 +33,9 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
 - Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+- Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
+- „Co przybyło” mówi, gdy plik z kilkoma nazwami liczy się teraz przy innej nazwie. Na dyskach ReFS taki plik liczy się raz.
+- Kopia dysku albo inny dysk pod tą samą literą nie pokazuje już cudzych wyników w „Do zrobienia”.
 
 ## 0.2.0
 

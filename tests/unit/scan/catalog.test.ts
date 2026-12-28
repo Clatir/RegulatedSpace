@@ -82,9 +82,10 @@ describe('findCategory', () => {
     expect([paths(r).sort(), r.tooNew]).toEqual([['Temp\\plik', 'Temp\\stary'], 2])
     expect(r.items.find((i) => i.dir)!.used).toBe(NOW - 20 * DAY - 3600)
     // Looking into a folder is an opening of the folder, not of what is in it.
-    v.s.atime[at('\\stary')] = NOW - 60
-    const picked = findCategory(open({ tree: local({ Temp: { x: { a: old } } }), header: { lastAccessOn: true } }), category({ pick: true, minAgeDays: 7 }), places, NOW * 1000)
-    expect(picked).toMatchObject({ date: 'otwarcie', count: 1 })
+    const looked = open({ tree: local({ Temp: { x: { a: old } } }), header: { lastAccessOn: true } })
+    looked.s.mtime[findPath(looked.s, looked.t, `${places.LOCALAPPDATA}\\Temp\\x`)] = NOW - 20 * DAY
+    looked.s.atime[findPath(looked.s, looked.t, `${places.LOCALAPPDATA}\\Temp\\x`)] = NOW - 60
+    expect(findCategory(looked, category({ pick: true, minAgeDays: 7 }), places, NOW * 1000)).toMatchObject({ date: 'otwarcie', count: 1 })
   })
 
   it('never touches „nie ruszać”, the cloud, code or a link', () => {

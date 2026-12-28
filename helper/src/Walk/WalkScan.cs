@@ -19,6 +19,9 @@ namespace RegulatedSpace.Walk
         public long Created, Accessed, Modified;
         /// <summary>0 = the file system has none.</summary>
         public ulong FileId;
+        /// <summary>ReFS numbers its files with 128 bits: the upper half, when the list gave it.</summary>
+        public ulong FileIdHigh;
+        public bool WideId;
     }
 
     /// <summary>Why a folder could not be listed; Reason as in docs/kontrakty.md 2.</summary>
@@ -85,7 +88,9 @@ namespace RegulatedSpace.Walk
         readonly List<int> parent = new List<int>();
         readonly List<long> alloc = new List<long>(), size = new List<long>();
         readonly List<uint> flags = new List<uint>(), modified = new List<uint>(), accessed = new List<uint>(), created = new List<uint>();
-        readonly List<ulong> fileId = new List<ulong>();
+        readonly List<ulong> fileId = new List<ulong>(), fileIdHigh = new List<ulong>();
+        /// <summary>A file was listed without the upper half of its number.</summary>
+        bool narrow;
         int[] primary;
         readonly List<string[]> skipped = new List<string[]>();
         int moreSkipped;
@@ -230,7 +235,7 @@ namespace RegulatedSpace.Walk
             if (id == 0 || id == ulong.MaxValue || modified[node] == 0) return false;
             for (int up = parent[node]; up > 0; up = parent[up])
             {
-                if (fileId[up] == id && created[up] == created[node] && modified[up] == modified[node]) return true;
+                if (fileId[up] == id && fileIdHigh[up] == fileIdHigh[node] && created[up] == created[node] && modified[up] == modified[node]) return true;
             }
             return false;
         }
@@ -273,6 +278,8 @@ namespace RegulatedSpace.Walk
             accessed.Add(Seconds(e.Accessed));
             created.Add(Seconds(e.Created));
             fileId.Add(e.FileId);
+            fileIdHigh.Add(e.FileIdHigh);
+            if (!dir && !e.WideId) narrow = true;
             return node;
         }
 
@@ -307,21 +314,30 @@ namespace RegulatedSpace.Walk
 
         // ------------------------------------------------------------ files with more than one name
 
+        /// <summary>A plain pair of numbers would put most files of a folder into one slot of the dictionary.</summary>
+        struct FileKey : IEquatable<FileKey>
+        {
+            public ulong High, Low;
+            public bool Equals(FileKey other) { return High == other.High && Low == other.Low; }
+            public override bool Equals(object other) { return other is FileKey && Equals((FileKey)other); }
+            public override int GetHashCode() { return unchecked((High * 0x9E3779B97F4A7C15UL + Low).GetHashCode()); }
+        }
+
         /// <summary>
-        /// The number of a file is trusted only on NTFS, and only when the names agree about its size: other file systems and
-        /// servers give zeros or numbers of their own invention.
+        /// The number of a file is trusted only on NTFS, on ReFS when every list gave all of it, and only when the names agree about
+        /// its size: other file systems and servers give zeros or numbers of their own invention.
         /// </summary>
         void FindLinks()
         {
             primary = new int[name.Count];
             for (int i = 0; i < primary.Length; i++) primary[i] = -1;
-            if (facts.Fs != "NTFS") return;
-            Dictionary<ulong, int> first = new Dictionary<ulong, int>();
-            Dictionary<ulong, List<int>> many = new Dictionary<ulong, List<int>>();
+            if (facts.Fs != "NTFS" && (facts.Fs != "ReFS" || narrow)) return;
+            Dictionary<FileKey, int> first = new Dictionary<FileKey, int>();
+            Dictionary<FileKey, List<int>> many = new Dictionary<FileKey, List<int>>();
             for (int i = 1; i < name.Count; i++)
             {
-                ulong id = fileId[i];
-                if (id == 0 || id == ulong.MaxValue || (flags[i] & Dir) != 0) continue;
+                FileKey id = new FileKey { High = fileIdHigh[i], Low = fileId[i] };
+                if (id.High == 0 && id.Low == 0 || id.Low == ulong.MaxValue || (flags[i] & Dir) != 0) continue;
                 int one;
                 if (!first.TryGetValue(id, out one)) { first[id] = i; continue; }
                 List<int> list;

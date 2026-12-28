@@ -9,7 +9,7 @@ let progress: (p: BinProgress | null) => void = () => undefined
   rs: { bin: { restore: (ids: string[]) => answer(ids), list: async () => ({ ok: true, value: { items: [], gaps: [] } }), onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
 }
 const { pressToast, useToasts } = await import('../../src/renderer/store/toasts')
-const { restore, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
+const { removedWords, restore, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
 
 const texts = (): string[] => useToasts.getState().toasts.map((t) => t.text)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -23,6 +23,11 @@ describe('„Cofnij” of a move', () => {
     toastMoved([{ path: 'C:\\x\\list.txt', id: 'q1' }], () => 4096)
     toastMoved([{ path: 'C:\\a', id: 'q2' }, { path: 'C:\\b', id: 'q3' }], () => 1024)
     expect(texts().map((t) => t.split('. ')[0])).toEqual(['Przeniesiono do kwarantanny: „list.txt”, 4,0\u00a0KB', 'Przeniesiono do kwarantanny: 2\u00a0pozycje, 2,0\u00a0KB'])
+  })
+  it('says that a place taken under another name does not come back, after a move and after a removal', () => {
+    toastMoved([{ path: 'C:\\a', id: 'q1', shared: true }], () => 4096)
+    for (const said of [texts()[0]!, removedWords({ files: 1, bytes: 4096 }, true)]) expect(said).toContain('które mają jeszcze inne nazwy, nie wróci')
+    expect(removedWords({ files: 1, bytes: 4096 })).toBe('Usunięto trwale: 1\u00a0plik, 4,0\u00a0KB.')
   })
   it('pressed twice in a row brings back both', async () => {
     const asked: string[][] = []

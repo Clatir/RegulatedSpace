@@ -116,15 +116,20 @@ describe('atrapa agenta', () => {
     const first = (await a.svc('q.put', { items, ...order })).results as Message[]
     expect(first.map((r) => r.code)).toEqual(['uprawnienia', 'uprawnienia', 'uprawnienia', undefined])
     const there = await a.svc('q.allow', { items: items.slice(0, 3), ...order })
-    expect(there).toMatchObject({ ok: true, files: 3, bytes: 300 })
+    // The folder of the third one is another: it needs a consent of its own.
+    expect(there).toMatchObject({ ok: true, paths: items.slice(0, 2).map((i) => i.path), files: 2, bytes: 200, summary: expect.stringContaining('(2 rzeczy)') as string })
+    const rest = await a.svc('q.allow', { items: items.slice(2, 3), ...order })
+    expect(rest).toMatchObject({ ok: true, paths: [items[2]!.path], files: 1 })
     expect(await a.svc('q.put', { ticketId: there.ticketId })).toMatchObject({ ok: false, code: 'brak' })
-    expect(await consent(there)).toMatchObject({ ok: true })
-    const ids = ((await a.svc('q.put', { ticketId: there.ticketId })).results as Message[]).map((r) => r.id)
+    const ids: unknown[] = []
+    for (const t of [there, rest]) {
+      expect(await consent(t)).toMatchObject({ ok: true })
+      ids.push(...((await a.svc('q.put', { ticketId: t.ticketId })).results as Message[]).map((r) => r.id))
+    }
     expect(await a.svc('q.put', { ticketId: there.ticketId })).toMatchObject({ ok: false, code: 'brak' })
 
     expect((await a.svc('q.restore', { ids: [...ids, first[3]!.id] })).results).toMatchObject([{ code: 'uprawnienia' }, { code: 'uprawnienia' }, { code: 'uprawnienia' }, { path: 'D:\\moje.txt' }])
     const back = await a.svc('q.allowBack', { ids })
-    // The folder of the third one is another: it needs a consent of its own.
     expect(back).toMatchObject({ ok: true, ids: ids.slice(0, 2), files: 2, summary: expect.stringContaining('C:\\Program Files\\Stary') as string })
     await consent(back)
     expect((await a.svc('q.restore', { ticketId: back.ticketId })).results).toMatchObject([{ path: items[0]!.path }, { path: items[1]!.path }])
@@ -138,6 +143,47 @@ describe('atrapa agenta', () => {
     expect(await a.ask('admin.run', { ticketId: back.ticketId, summary: back.summary })).toMatchObject({ ok: false, code: 'zgoda' })
     expect(await a.svc('q.restore', { ticketId: back.ticketId })).toMatchObject({ ok: false, code: 'brak' })
     expect(await a.svc('q.list', { offset: 0 })).toMatchObject({ total: 3 })
+  })
+
+  it('usługa: wyłączona razem z zatrzymaniem, a gdy nie stanęła, mówi dlaczego; cofnięcie ją uruchamia', async () => {
+    const a = agent()
+    const one = async (id: string) => ((await a.ask('services.list')).entries as Message[]).find((e) => e.id === id)
+    const done = await a.svc('service.set', { target: 'service:GwiazdaUpdater', start: 'disabled', stopNow: true, ack: false })
+    expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'disabled', running: false })
+    expect(await a.svc('service.set', { target: 'service:GwiazdaUpdater', start: 'manual', stopNow: false, ack: false })).toMatchObject({ ok: false, code: 'odmowa' })
+    await a.svc('change.undo', { changeId: (done.change as Message).id })
+    expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'auto', running: true })
+    expect(((await a.svc('service.set', { target: 'service:DrukarkaStatus', start: 'disabled', stopNow: true, ack: false })).change as Message).trouble).toContain('Zależy od niej')
+    expect(await a.svc('service.stop', { target: 'service:DrukarkaStatus', ack: false })).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('30 s') })
+  })
+
+  it('proces: prośba, siła i zgoda, zawsze dla tego jednego', async () => {
+    const a = agent()
+    const rows = async () => (await a.ask('processes.sample', { ms: 1 })).rows as Message[]
+    const first = await rows()
+    const one = (name: string) => {
+      const { pid, born } = first.find((r) => r.name === name)!
+      return { pid, born }
+    }
+    expect(await a.ask('process.close', { ...one('gwiazdozbior.exe'), born: '1', ack: false })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.ask('process.close', { ...one('gwiazdozbior.exe'), ack: false })).toMatchObject({ ok: true, closed: true })
+    expect(await a.ask('process.close', { ...one('ArgusMonitor.exe'), ack: false })).toMatchObject({ ok: false, code: 'ostrzezenie' })
+    expect(await a.ask('process.kill', one('OneDrive.exe'))).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await a.ask('process.close', { ...one('kopia.exe'), ack: false })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.ask('process.kill', one('czat.exe'))).toMatchObject({ ok: false, code: 'uprawnienia' })
+    const { ticketId, summary } = await a.svc('process.ticket', one('czat.exe'))
+    expect(await a.ask('admin.run', { ticketId, summary })).toMatchObject({ ok: true })
+    expect((await rows()).map((r) => r.name)).not.toEqual(expect.arrayContaining(['czat.exe']))
+    expect((await rows()).map((r) => r.name)).toContain('kopia.exe')
+  })
+
+  it('dodatek Eksploratora wyłącza się i wraca', async () => {
+    const a = agent()
+    const done = await a.svc('addon.set', { target: 'eksplorator:{1}', enabled: false })
+    expect(done.change).toMatchObject({ what: 'addon', target: 'eksplorator:{1}' })
+    await a.svc('change.undo', { changeId: (done.change as Message).id })
+    expect(((await a.ask('addons.list')).entries as Message[])[0]).toMatchObject({ enabled: true })
+    expect(await a.ask('addon.open', { where: 'opera', profile: 'Default' })).toMatchObject({ ok: false, code: 'argument' })
   })
 
   it('kończy się na quit', async () => {

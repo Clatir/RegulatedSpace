@@ -23,7 +23,11 @@ namespace RegulatedSpace.NtfsCli
             internal long From = 1;
             internal long To = 1;
             internal long Reads;
+            /// <summary>Shown so long after the opening, however many times it is read; 0 = the reads count.</summary>
+            internal long Ms;
         }
+
+        private readonly System.Diagnostics.Stopwatch open = System.Diagnostics.Stopwatch.StartNew();
 
         internal FileSource(string path, int sector)
         {
@@ -50,12 +54,13 @@ namespace RegulatedSpace.NtfsCli
         }
 
         /// <summary>A disk that changes under the scan: `place:bytes`, the first read of this place gets these bytes, later ones what
-        /// the image holds. `2-3@place:bytes`: the second and the third read.</summary>
+        /// the image holds. `2-3@place:bytes`: the second and the third read. `700ms@place:bytes`: every read of the first 700 ms.</summary>
         internal void Show(string text)
         {
             Change change = new Change();
             string[] parts = text.Split('@');
-            if (parts.Length == 2)
+            if (parts.Length == 2 && parts[0].EndsWith("ms", StringComparison.Ordinal)) change.Ms = long.Parse(parts[0].Substring(0, parts[0].Length - 2), CultureInfo.InvariantCulture);
+            else if (parts.Length == 2)
             {
                 string[] reads = parts[0].Split('-');
                 change.From = long.Parse(reads[0], CultureInfo.InvariantCulture);
@@ -75,7 +80,7 @@ namespace RegulatedSpace.NtfsCli
             {
                 if (change.At < offset || change.At + change.Bytes.Length > offset + count) continue;
                 change.Reads++;
-                if (change.Reads < change.From || change.Reads > change.To) continue;
+                if (change.Ms > 0 ? open.ElapsedMilliseconds > change.Ms : change.Reads < change.From || change.Reads > change.To) continue;
                 Buffer.BlockCopy(change.Bytes, 0, buffer, index + (int)(change.At - offset), change.Bytes.Length);
             }
         }

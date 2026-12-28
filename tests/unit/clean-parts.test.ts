@@ -355,6 +355,20 @@ describe('the cleaning', () => {
     expect(await t.go('temp')).toMatchObject([{ moved: { files: 1, bytes: 2 * MB }, refused: [{ code: 'uzywane' }], shared: true }])
   })
 
+  it('a folder with something of „nie ruszać” inside stays, also when it was marked after the scan', async () => {
+    let keep: string[] = []
+    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: { gra: { zapis: file(1) }, inny: file(2) } }) }], settings: () => ({ keep }) })
+    keep = [`${LOCAL}\\Temp\\gra\\zapis`]
+    expect(await t.measure('temp')).toMatchObject([{ places: 1, dropped: [{ path: `${LOCAL}\\Temp\\gra`, why: 'Oznaczone „nie ruszać”.' }] }])
+  })
+
+  it('asks again only when there is more than one question holds', async () => {
+    const many = Object.fromEntries(Array.from({ length: 2100 }, (_, i) => [`f${i}`, file(1)]))
+    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: many }) }], put: (_, allowed) => (allowed ? undefined : { code: 'uprawnienia', error: 'Wymaga zgody.' }) })
+    expect(await t.go('temp')).toMatchObject([{ moved: { files: 2100 }, refused: [] }])
+    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(2)
+  })
+
   it('asks Windows once for all the categories, and after „Nie” about none of the rest', async () => {
     const own = ['temp', 'shaders-windows', 'memory-dumps', 'windows-logs', 'windows-update', 'error-reports']
     const disks: Disk[] = [{ letter: 'C', tree: { ...local({ Temp: { 'stary.tmp': file(1), admin: file(1) }, D3DSCache: { admin: file(1) } }), Windows: { Minidump: { admin: file(1) }, Logs: { CBS: { admin: file(1) } }, SoftwareDistribution: { Download: { admin: file(1) } } }, ProgramData: { Microsoft: { Windows: { WER: { ReportArchive: { admin: file(1) } } } } } } }]
@@ -463,6 +477,51 @@ describe('a database goes with all its files or not at all', () => {
     const t = setup({ disks: fox, put: (path, allowed) => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty.' } : allowed ? undefined : { code: 'uprawnienia', error: 'Wymaga zgody.' }) })
     expect(await t.go('firefox-cookies')).toMatchObject([{ moved: { files: 0 }, refused: [{ code: 'zestaw', error: 'Zostaje razem z plikiem „cookies.sqlite-wal”, bo to jedna baza danych.' }, { error: 'Otwarty.' }, {}] }])
     expect(t.calls).not.toContain('ZGODA')
+  })
+
+  it('never waits in halves for the consent of Windows', async () => {
+    const wal = (path: string, allowed: boolean): Partial<PutResult> | undefined => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty.' } : path.includes('MEMORY') && !allowed ? { code: 'uprawnienia', error: 'Wymaga zgody.' } : undefined)
+    const disks: Disk[] = [{ letter: 'C', tree: { ...fox[0]!.tree, Windows: { 'MEMORY.DMP': file(4) } } }]
+    let lying: string[] = ['?']
+    const t = setup({ disks, put: wal, consent: () => ((lying = t.lying.map((q) => q.path)), ok()) })
+    await t.go('firefox-cookies', 'memory-dumps')
+    expect(lying).toEqual([])
+    expect(t.lying.map((q) => q.path)).toEqual(['C:\\Windows\\MEMORY.DMP'])
+  })
+
+  it('goes on when a part of it is gone since the question', async () => {
+    const t = setup({ disks: fox, put: (path) => (path.endsWith('-wal') ? { code: 'brak', error: 'Nie ma takiego pliku.' } : undefined) })
+    expect(await t.go('firefox-cookies')).toMatchObject([{ moved: { files: 2 }, refused: [{ code: 'brak' }] }])
+    expect(t.calls.some((c) => c.startsWith('q.restore'))).toBe(false)
+  })
+
+  it('that comes back under another name says so', async () => {
+    const t = setup({ disks: fox, put: (path) => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty.' } : undefined), back: (path) => (path.endsWith('.sqlite') ? { path: `${FOX}\\cookies (przywrócone).sqlite` } : undefined) })
+    expect(await t.go('firefox-cookies')).toMatchObject([{ refused: [{ error: expect.stringContaining('Wróciło jako „cookies (przywrócone).sqlite”') }, {}, {}] }])
+  })
+
+  it('takes with one ticked file the rest of its database, and says which goes with which', async () => {
+    const downloads = `${HOME}\\Downloads`
+    const disks: Disk[] = [{ letter: 'C', tree: local({}, { Downloads: { 'dane.db': file(50), 'dane.db-wal': file(1), 'film.mkv': file(9) } }) }]
+    const t = setup({ disks })
+    const r = await t.clean.measure([{ id: 'downloads', only: [`${downloads}\\dane.db-wal`] }], 0)
+    const items = r.ok ? r.value[0]!.items : []
+    expect(items.map((i) => [i.path.replace(`${downloads}\\`, ''), i.along]).sort()).toEqual([['dane.db', 'dane.db-wal'], ['dane.db-wal', undefined]])
+  })
+
+  it('a ticked file that is a folder now is named among what stays, and takes nothing with it', async () => {
+    const downloads = `${HOME}\\Downloads`
+    const disks: Disk[] = [{ letter: 'C', tree: local({}, { Downloads: { 'dane.db': file(50), 'dane.db-wal': file(1) } }) }]
+    const t = setup({ disks, disk: (path) => (path.endsWith('.db') ? { dir: true } : undefined) })
+    expect(await t.clean.measure([{ id: 'downloads', only: [`${downloads}\\dane.db`] }], 0)).toMatchObject({ value: [{ places: 0, droppedCount: 1, dropped: [{ path: `${downloads}\\dane.db`, why: 'Teraz jest tu folder, a skan widział plik.' }] }] })
+  })
+
+  it('is not asked for under a name longer than Windows allows', async () => {
+    const long = `${'x'.repeat(251)}.db`
+    const seen: string[] = []
+    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: { [long]: file(1) } }) }], disk: (path) => void seen.push(path.split('\\').at(-1)!) })
+    expect(await t.measure('temp')).toMatchObject([{ places: 1 }])
+    expect(seen.every((n) => n.length <= 255)).toBe(true)
   })
 
   it('a folder is no part of one, and beside a file of Windows itself nothing is looked for', async () => {

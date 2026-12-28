@@ -126,6 +126,30 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Przy obu jest napisane, że program jest otwarty, i kategoria jest pomijana.
 - **Co oznacza błąd:** Kategorię da się zaznaczyć mimo otwartego programu: nie czyść jej i napisz, jak nazywa się proces w Menedżerze zadań.
 
+### O43 Jedna zgoda na kilka kategorii (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Czyszczenie” → zaznacz dwie kategorie, przy których jest napisane, że Windows zapyta o zgodę → „Wyczyść”. Drugi raz to samo, ale w oknie Windowsa kliknij „Nie”.
+- **Oczekiwany efekt:** Windows pyta raz o wszystko. Po „Nie” rzeczy administratora zostają na miejscu z tym powodem, reszta jest w kwarantannie, a drugie pytanie się nie pojawia.
+- **Co oznacza błąd:** Kilka okien zgody pod rząd: zgłoś, ile ich było i przy jakich kategoriach.
+
+### O44 Zamknięcie i zakończenie programu (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Na żywo”. Otwórz Notatnik, wpisz coś bez zapisywania i wybierz przy nim „Zakończ”. Potem to samo z programem uruchomionym jako administrator.
+- **Oczekiwany efekt:** Notatnik najpierw sam pyta o zapis. Zakończenie siłą to osobne okno z ostrzeżeniem, a przy programie administratora pyta też Windows.
+- **Co oznacza błąd:** Notatnik znika bez pytania: zgłoś, to błąd blokujący.
+
+### O45 Wyłączenie usługi, od której zależą inne (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → usługa programu, której nie potrzebujesz (np. aktualizator) → „Wyłącz”. Uruchom komputer ponownie i wybierz „Cofnij”.
+- **Oczekiwany efekt:** Usługa staje od razu i nie rusza po starcie. Gdy coś od niej zależy, okno mówi co. „Cofnij” przywraca poprzedni sposób startu.
+- **Co oznacza błąd:** Po starcie działa: program sam ją włącza, zgłoś jaki.
+
+### O46 Dodatki przeglądarek i Eksploratora (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Dodatki”. Przy dodatku Chrome, Edge i Firefoksa otwórz stronę dodatków. Wyłącz jeden dodatek Eksploratora i zaloguj się ponownie.
+- **Oczekiwany efekt:** Otwiera się strona dodatków w tym profilu, z którego jest dodatek. Dodatek Eksploratora znika z menu, a „Cofnij” go przywraca.
+- **Co oznacza błąd:** Otwiera się inny profil albo pusta karta: podaj przeglądarkę.
+
 ### O33 Opóźniony wpis wspólny na dwóch kontach (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Na komputerze z dwoma kontami opóźnij o 2 min program, który startuje dla wszystkich, i zaloguj się kolejno na oba konta.

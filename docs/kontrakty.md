@@ -131,6 +131,12 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
 
 - `src/scan` (bez Electrona i bez Node poza typami): `openScan(buffer)`, sumy, bilans, strona drzewa, mapa, największe pliki, rodzaje,
   chmura, porównanie dwóch skanów. Każda liczba na ekranie pochodzi stąd (RS-3).
+- `NodeRow.outside`: ile z `alloc` folderu należy do plików, które mają nazwę także poza nim (brak pola = nic). Tyle nie wróci po usunięciu
+  folderu, więc pytania i wyniki to odejmują. Rodzaj `kwarantanna`: foldery `$RegulatedSpace.Quarantine*` w korzeniu dysku, poza innymi
+  rodzajami, „Małymi plikami” i starymi plikami.
+- `GrowthRow.counted` (`tutaj`, `gdzie indziej`): plik z kilkoma nazwami liczy się teraz przy tej albo przy innej nazwie; sumy bez zmian.
+- `engine.places(paths, present)`: `present` to dyski, które są teraz w komputerze (numer seryjny i litera); skan innego dysku się nie liczy.
+- `windows.usedBefore` to stan sprzed całego skanu, także gdy dysk był czytany dwa razy (T385).
 - `src/main/scan`: wątek (`worker_threads`), w którym leżą wczytane skany, historia na dysku i rozmowa z agentem.
 - Historia: `<dane programu>\scans\<id>.rss.gz` i `<id>.json` (podsumowanie). Do 8 skanów każdego dysku: 4 ostatnie i starsze, wśród nich
   zawsze jeden sprzed co najmniej 7 dni (T107).
@@ -201,6 +207,8 @@ Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go n
 | `service.set` | dochodzi `start: 'disabled'` i `stopNow: boolean` | `disabled` tylko dla usług programów. `stopNow`: po zapisie zatrzymuje, do 30 s. Nie dało się zatrzymać = zmiana zostaje, a odpowiedź ma `trouble` ze zdaniem i nazwami usług, które od niej zależą (tych nie zatrzymuje). `change.undo` przywraca start, a usługę, która wtedy działała, uruchamia |
 | `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu i bez wpisu w `journal\changes`. Odpowiedź: `running: boolean`, `trouble` |
 
+Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa wyłączona nadal działa albo że cofnięta nie ruszyła.
+
 Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
 z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
 
@@ -208,16 +216,18 @@ z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy n
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
 | `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę |
-| `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak` |
-| `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Nigdy `protected` (D22) ani `endable: 'nie'` |
+| `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak`. Okno programu z prawami administratora: kod `uprawnienia` |
+| `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
 | `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
 
 `nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki), nasze własne i procesy usług (`why` mówi, jaka to
-usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej).
+usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej). Program z listy chronionej też ma `nie`, ale poza
+`zabezpieczenia` można go poprosić o zamknięcie (`process.close` z `ack`).
 
 **Dodatki**: `addon.set {target, enabled: false}` (usługa pomocnika, podszywając się pod klienta) wyłącza dodatek Eksploratora na tym koncie i jest zwykłą
 zmianą z „Cofnij” (`Change.what: 'addon'`); działa od ponownego uruchomienia Eksploratora albo logowania. Dodatki przeglądarek zmienia
 tylko przeglądarka: `addon.open {where, profile}` (agent; `profile` = nazwa folderu profilu) otwiera jej stronę dodatków; adres pochodzi z zamkniętej listy.
+Odpowiedź: `page` (czy przeglądarka sama otwiera tę stronę; Chrome pomija taki adres z wiersza poleceń) i `address` do wklejenia.
 
 **Co uruchamia program** (okno, czysta funkcja `src/shared/starters.ts`): wpisy autostartu, zadania i usługi, których `program` to ten sam plik
 (pewne) albo plik z folderu tego samego zainstalowanego programu (pokazane, niezaznaczone). „Wyłącz to, co go uruchamia” to zwykłe
@@ -235,9 +245,18 @@ Typy: `src/shared/quarantine.ts`.
   folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
 - **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
   `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
-- **Zmienione prawa folderu**: właściciel SYSTEM → program je naprawia i zapisuje to w logu, a wpis dostaje na stałe znacznik `opened`:
-  taka rzecz wraca tylko tam, gdzie jej właściciel sam może pisać. Zmieniony właściciel → folderu z wpisami program nie używa i nie
-  przemianowuje, a `q.put` odmawia.
+- **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
+  otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
+  folderu; brakujący folder powstaje jako folder tego konta, z prawami dziedziczonymi). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
+  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
+  którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Pieczęć**: rzecz zabrana za zgodą dostaje w ProgramData, gdzie konto nie pisze, zapis skrótu `meta.json` i znacznika rzeczy. Powrót za
+  zgodą wymaga zgodności z tym zapisem, bo okno zgody pokazuje ścieżkę, a nie prawa ani resztę opisu. Brak albo niezgodność (np. po
+  „Kontynuuj” w Eksploratorze) = odmowa; rzecz zostaje w kwarantannie i da się ją trwale usunąć albo skopiować jako administrator.
+- **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
+  z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
+- **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
+  (dowiązanie na drodze), bez pytania dysku sieciowego.
 - **Kopia dysku i inne konto**: `q.restore` i `q.ticket` odmawiają, `gaps` mówi, że tam leżą (o innym koncie tylko liczbę).
 - **Dziennik bez zapisu** (pełny dysk): lista, przywracanie i usuwanie działają, wpisy dochodzą później.
 - **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
@@ -269,11 +288,13 @@ Typy: `src/shared/quarantine.ts`.
 **Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
-| `q.allow` | jak `q.put` | `ticketId`, `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
+| `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 2000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
+| `q.allow` | jak `q.put` | `ticketId`, `paths` (których dotyczy zgoda: tyle, ile nazw mieści się w jej treści), `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
-| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.restore` | `ids` (≤ 2000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
+| `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (których dotyczy zgoda: tyle pierwszych, ile miejsc mieści się w jej treści), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości |
+| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 
@@ -362,9 +383,10 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
   `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
-  reszty = reszta wraca (`bin.restore`), a wynik mówi to przy każdym pliku (kod `zestaw`).
+  reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku
+  (kod `zestaw`). W `items` część spoza zaznaczenia ma `along`: nazwę zaznaczonego pliku, z którym idzie.
 - **Zgoda na przeniesienie**: `bin.putMeasured(items, reason, false)` zostawia rzeczy administratora z kodem `uprawnienia`, a po ostatniej
-  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz (krok `pozwolenie`). Odmowa dotyczy wszystkich.
+  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz na 2000 rzeczy (krok `pozwolenie`). Odmowa dotyczy wszystkich.
 - `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii. Bez `pick`, bez `component-cleanup`
   i bez usuwanych w całości, gdy coś je wstrzymuje. Skan dysku, którego Czyszczenie teraz nie liczy, daje pustą listę.
 - Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json` z numerem dysku (`diskKey`), więc wcześniejszy skan tego

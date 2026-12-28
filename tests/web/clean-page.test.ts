@@ -66,7 +66,7 @@ describe('zamykanie programu', () => {
 describe('pytanie przed czyszczeniem', () => {
   it('zapowiada zgodę Windowsa, a w jej trakcie mówi, o co Windows pyta, i nie obiecuje przerwania', async () => {
     await render(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
-    expect(text('clean-confirm-back')).toContain('Windows zapyta o zgodę: raz')
+    expect(text('clean-confirm-back')).toContain('Windows zapyta o zgodę na końcu')
     const step: CleanStep = { id: 'temp', what: 'pozwolenie', since: 0 }
     await act(async () => {
       useClean.setState({ running: true, step })

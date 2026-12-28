@@ -2,6 +2,7 @@
 // traces of their use, the quarantine with its tickets and the journal. Nothing here touches a file.
 //
 //   RS_FAKE_PROGRAMS=1        a computer with programs; without it the list is empty; =fail, it cannot be read
+//   RS_FAKE_PROGRAMS=zamula   the programs whose entries and processes „Co zamula” shows (slow-data.mjs)
 //   RS_FAKE_QUARANTINE=1      the quarantine and the journal start with things in them, otherwise empty
 //   RS_FAKE_BIN_MANY=<n>      so many more small things in the quarantine
 //   RS_FAKE_BIN_MS=<n>        how long one q.put or q.restore takes
@@ -69,11 +70,23 @@ function computer(now) {
   return { entries, traces, coverage: [{ source: 'prefetch', since: ago(900) }, { source: 'bam', since: ago(14) }] }
 }
 
+/** The programs behind some of the entries of slow-data.mjs. */
+const slowComputer = () => ({
+  entries: [
+    program('win:Gwiazdozbior', 'Gwiazdozbiór – klient gier', { publisher: 'Zmyślone Gry sp. z o.o.', folder: 'C:\\Program Files (x86)\\Gwiazdozbiór' }),
+    program('win:ZmyslonaKopia', 'Zmyślona Kopia', { publisher: 'Zmyślona Kopia', folder: 'C:\\Program Files\\Zmyślona Kopia', quiet: true }),
+    program('win:Drukarka', 'Drukarka domowa', { publisher: 'Drukarka domowa SA', folder: 'C:\\Program Files\\Drukarka domowa', essential: 'sterownik' }),
+    program('win:Czytnik', 'Czytnik kanałów', { publisher: 'Zmyślona Firma', folder: 'C:\\Program Files (x86)\\Czytnik kanałów', canUninstall: false })
+  ],
+  traces: { user: [], system: [] },
+  coverage: []
+})
+
 export function createProgramsData(env) {
   const started = Date.now()
   const ago = (days) => started - days * DAY
   const full = env.RS_FAKE_PROGRAMS === '1'
-  const pc = full ? computer(started) : { entries: [], traces: { user: [], system: [] }, coverage: [] }
+  const pc = full ? computer(started) : env.RS_FAKE_PROGRAMS === 'zamula' ? slowComputer() : { entries: [], traces: { user: [], system: [] }, coverage: [] }
   /** Path of each thing in the quarantine by its id. */
   const bin = new Map()
   /** Rises with every change of the quarantine: pages of two versions do not make one list. */
@@ -84,7 +97,7 @@ export function createProgramsData(env) {
 
   const has = (path, what) => !!what && path.toLowerCase().includes(what.toLowerCase())
   const note = (what, summary, o = {}) => journal.unshift({ id: `j${++number}`, at: Date.now(), what, summary, path: null, files: 0, bytes: 0, ok: true, undo: null, ...o })
-  const keepIn = (id, item) => bin.set(id, { id, expired: Date.now() - item.movedAt >= QUARANTINE_DAYS * DAY, ...item })
+  const keepIn = (id, item) => bin.set(id, { id, expired: Date.now() - item.movedAt >= QUARANTINE_DAYS * DAY, ...item, ...(has(item.path, env.RS_FAKE_SHARED) && { shared: true }) })
 
   if (env.RS_FAKE_QUARANTINE === '1') {
     const seed = [
@@ -131,21 +144,23 @@ export function createProgramsData(env) {
 
   const stale = () => no('brak', 'Przygotowana operacja jest już nieaktualna. Zacznij jeszcze raz.')
 
+  /** One consent names every folder it is about, so it may cover only some of them: `paths` = which. Here one folder at a time. */
   function allow(call) {
-    const files = sum(call.items, 'files')
-    return ask('take', `Przeniesienie do kwarantanny rzeczy należących do administratora: ${files} plików: ${call.items[0].path}`, call, { files, bytes: sum(call.items, 'bytes') })
+    const folder = (path) => path.replace(/\\[^\\]*$/, '')
+    const items = call.items.filter((i) => folder(i.path) === folder(call.items[0].path))
+    const paths = items.map((i) => i.path), files = sum(items, 'files')
+    return ask('take', `Do kwarantanny: ${files} plików: ${items.length > 1 ? `${folder(paths[0])}\\ (${items.length} rzeczy)` : paths[0]}`, { ...call, items }, { paths, files, bytes: sum(items, 'bytes') })
   }
 
-  /** One consent names every folder it puts something into, so it may cover only the first of them: `ids` = which. */
+  /** The same for the way back: `ids` = which. */
   function allowBack(call) {
     const folder = (id) => bin.get(id).path.replace(/\\[^\\]*$/, '')
     const missing = call.ids.find((id) => !bin.has(id))
     if (missing) return no('brak', 'Tej pozycji nie ma już w kwarantannie.')
-    const other = call.ids.findIndex((id) => folder(id) !== folder(call.ids[0]))
-    const ids = other < 0 ? call.ids : call.ids.slice(0, other)
+    const ids = call.ids.filter((id) => folder(id) === folder(call.ids[0]))
     const items = ids.map((id) => bin.get(id))
     const files = sum(items, 'files')
-    return ask('back', `Przywrócenie z kwarantanny: ${files} plików: ${ids.length > 1 ? folder(ids[0]) : items[0].path}`, { ids }, { ids, files, bytes: sum(items, 'bytes') })
+    return ask('back', `Powrót z kwarantanny: ${files} plików: ${ids.length > 1 ? `${folder(ids[0])}\\ (${ids.length} rzeczy)` : items[0].path}`, { ids }, { ids, files, bytes: sum(items, 'bytes') })
   }
 
   function put(call, consent = false) {
@@ -155,10 +170,11 @@ export function createProgramsData(env) {
       if (has(i.path, env.RS_FAKE_IN_USE)) return { path: i.path, code: 'uzywane', error: 'Plik jest otwarty w innym programie.', detail: 'Odtwarzacz' }
       if (theirs(i.path) && !consent) return { path: i.path, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
       const id = `q-${randomBytes(6).toString('hex')}`
-      keepIn(id, { path: i.path, dir: !/\.[A-Za-z0-9]{1,5}$/.test(i.path), bytes: i.bytes, files: i.files, movedAt: Date.now(), reason: call.reason })
+      const shared = has(i.path, env.RS_FAKE_SHARED) && { shared: true }
+      keepIn(id, { path: i.path, dir: !/\.[A-Za-z0-9]{1,5}$/.test(i.path), bytes: i.bytes, files: i.files, movedAt: Date.now(), reason: call.reason, ...shared })
       note('przeniesienie', 'Przeniesiono do kwarantanny.', { path: i.path, files: i.files, bytes: i.bytes, undo: { kind: 'kwarantanna', id } })
       if (has(i.path, env.RS_FAKE_CHANGED)) return { path: i.path, id, code: 'zmienione', error: 'Zmienił się w ostatniej chwili. Leży w kwarantannie razem ze zmianą.' }
-      return { path: i.path, id, ...(has(i.path, env.RS_FAKE_SHARED) && { shared: true }) }
+      return { path: i.path, id, ...shared }
     })
     return ok({ results })
   }

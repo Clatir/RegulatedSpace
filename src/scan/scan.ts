@@ -93,3 +93,23 @@ export function pathOf(s: Scan, i: number): string {
   for (let k = i; k > 0; k = s.parent[k]!) parts.push(nameOf(s, k))
   return s.header.volume.path + parts.reverse().join('\\')
 }
+
+/** All the names of the file behind a node, none for a file with only one; the scan is read once, when somebody first asks. */
+export function namesOf(s: Scan): (i: number) => number[] {
+  let by: Map<number, number[]> | null = null
+  return (i) => {
+    const main = s.primary[i]!
+    if (main < 0) return []
+    if (!by) {
+      by = new Map()
+      for (let k = 0; k < s.n; k++) {
+        const m = s.primary[k]!
+        if (m < 0) continue
+        const list = by.get(m)
+        if (list) list.push(k)
+        else by.set(m, [k])
+      }
+    }
+    return by.get(main) ?? []
+  }
+}

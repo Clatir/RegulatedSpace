@@ -52,7 +52,32 @@ function environment(userData: string, extra: Record<string, string>): Record<st
 
 const appArgs = (): string[] => [...(EXECUTABLE ? [] : [resolve('.')]), ...(process.platform === 'win32' ? [] : ['--no-sandbox'])]
 
-export async function launch(opts: { userData?: string; env?: Record<string, string> } = {}): Promise<Launched> {
+/**
+ * About one start in a hundred on a busy Linux machine leaves a window that is shown and never draws a frame, so no click in it
+ * is ever „stable”. Never seen in 1000 starts of the program alone, nor on Windows. Said aloud, with what brought it back.
+ */
+async function drawing(app: ElectronApplication, page: Page): Promise<boolean> {
+  const frames = (): Promise<boolean> =>
+    page.evaluate(() => new Promise<boolean>((done) => {
+      setTimeout(() => done(false), 5000)
+      requestAnimationFrame(() => requestAnimationFrame(() => done(true)))
+    }))
+  if (await frames()) return true
+  const state = await page.evaluate(() => `${document.visibilityState}, ${document.hasFocus() ? 'z fokusem' : 'bez fokusu'}`)
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.invalidate())
+  let helped = (await frames()) && 'pomogło odświeżenie'
+  if (helped) return (console.warn(`OKNO NIE RYSOWAŁO (${state}): ${helped}`), true)
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0]!
+    w.hide()
+    w.show()
+  })
+  helped = (await frames()) && 'pomogło ponowne pokazanie'
+  console.warn(`OKNO NIE RYSOWAŁO (${state}): ${helped || 'nic nie pomogło'}`)
+  return !!helped
+}
+
+export async function launch(opts: { userData?: string; env?: Record<string, string> } = {}, again = process.platform === 'linux'): Promise<Launched> {
   const userData = opts.userData ?? newUserData()
   const app = await electron.launch({ ...(EXECUTABLE ? { executablePath: EXECUTABLE } : {}), args: appArgs(), env: environment(userData, opts.env ?? {}) })
   const page = await app.firstWindow()
@@ -70,6 +95,11 @@ export async function launch(opts: { userData?: string; env?: Record<string, str
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const run = { app, page, userData, errors }
   opened.push(run)
+  // Started once more, on Linux only: a fault of the program's own would come back.
+  if (!(await drawing(app, page)) && again) {
+    await app.close()
+    return launch({ ...opts, userData }, false)
+  }
   return run
 }
 

@@ -224,7 +224,7 @@ describe.skipIf(!able)('health of a disk', () => {
   }
 
   it('NVMe: good with its wear and temperature', () => {
-    expect(nvme({})).toEqual({ health: 'dobry', celsius: 40, detail: 'Zużycie według producenta: 3%, zapas: 100%.' })
+    expect(nvme({})).toMatchObject({ health: 'dobry', celsius: 40, detail: 'Zużycie według producenta: 3%, zapas: 100%.' })
   })
 
   it('NVMe: each warning of the disk has its sentence', () => {
@@ -244,6 +244,18 @@ describe.skipIf(!able)('health of a disk', () => {
     expect(one({ of: 'nvme', hex: '00'.repeat(512) })).toMatchObject({ health: null, celsius: null })
     expect(one({ of: 'nvme', hex: '01' })).toMatchObject({ health: null })
     expect(nvme({ celsius: -273 }).celsius).toBeNull()
+  })
+
+  it('the counters are given as they are, and only those the disk has', () => {
+    expect(nvme({ errors: 12n }).numbers).toEqual({ used: 3, spare: 100, errors: 12, written: 0, moved: null, waiting: null, lost: null })
+    expect(smart([[5, [3, 1]], [197, [0]]]).numbers).toEqual({ used: null, spare: null, errors: null, written: null, moved: 259, waiting: 0, lost: null })
+    // One data unit of NVMe is a thousand blocks of 512 bytes.
+    const b = Buffer.alloc(512)
+    b.writeUInt16LE(273 + 40, 1)
+    b[3] = 100
+    b[4] = 10
+    b.writeBigUInt64LE(1_000_000n, 48)
+    expect(one({ of: 'nvme', hex: b.toString('hex') }).numbers).toMatchObject({ written: 512e9 })
   })
 
   const smart = (attributes: [number, number[]][], failing = false, broken = false): Answer => {

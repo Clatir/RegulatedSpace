@@ -251,8 +251,23 @@ test('what the window should say before the start: other accounts and a cloud', 
   ps(`icacls '${mine}' /grant '*S-1-5-32-545:(OI)(CI)R' | Out-Null`)
   expect(await notes(`${mine}\\umowa.pdf`, `${DISK}x`)).toEqual([])
 
+  // Only a name that looks like a cloud's: a warning.
+  mkdirSync(`${mine}\\Dysk Google`)
+  expect(await notes(`${mine}\\Dysk Google`, `${DISK}x`)).toEqual([expect.stringContaining('znikną też z chmury')])
+  // Where the quarantine would not take the original from, it says so now and not after the copying.
+  const no = async (path: string, why: string): Promise<void> => expect(await agent.ask('move.check', { path, to: `${DISK}x`, test: LIMITS }), path).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining(why) })
   mkdirSync(`${mine}\\Mój dysk`)
-  expect(await notes(`${mine}\\Mój dysk`, `${DISK}x`)).toEqual([expect.stringContaining('znikną też z chmury')])
+  await no(`${mine}\\Mój dysk`, 'synchronizowany')
+  for (const mark of ['.tmp.driveupload', '.tmp.drivedownload', '.sync']) {
+    mkdirSync(`${mine}\\Kopia${mark}\\${mark}`, { recursive: true })
+    writeFileSync(`${mine}\\Kopia${mark}\\umowa.pdf`, 'x')
+    for (const path of [`${mine}\\Kopia${mark}`, `${mine}\\Kopia${mark}\\umowa.pdf`]) await no(path, 'synchronizowany')
+  }
+  for (const n of ['objects', 'refs']) mkdirSync(`${mine}\\gołe\\${n}`, { recursive: true })
+  writeFileSync(`${mine}\\gołe\\opis.txt`, 'x')
+  expect(await agent.ask('move.check', { path: `${mine}\\gołe\\opis.txt`, to: `${DISK}x`, test: LIMITS })).toMatchObject({ ok: true })
+  writeFileSync(`${mine}\\gołe\\HEAD`, 'ref: refs/heads/main')
+  await no(`${mine}\\gołe\\opis.txt`, 'repozytorium')
   mkdirSync(`${DISK}Inna chmura\\.tmp.driveupload`, { recursive: true })
   expect(await notes(`${mine}\\Umowy`, `${DISK}Inna chmura\\x`)).toEqual([expect.stringContaining('zostaną tam wysłane')])
   expect(await agent.ask('move.check', { path: `${mine}\\Umowy`, to: `${DISK}Inna chmura`, test: LIMITS })).toMatchObject({ ok: false, code: 'odmowa' })

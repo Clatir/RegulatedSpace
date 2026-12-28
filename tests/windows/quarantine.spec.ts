@@ -865,6 +865,39 @@ test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony 
   expect((await measure(`${dir}\\Edytor`))[0]!.error).toBeUndefined()
 })
 
+test('files.measure przed przeniesieniem odmawia tam, gdzie kwarantanna potem nie weźmie oryginału: repozytorium i folder w zgodzie z chmurą', async () => {
+  const dir = fresh('Przed kopiowaniem')
+  const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
+  const kinds: [string, (folder: string) => void, string][] = [
+    ['wysyłane', (f) => mkdirSync(`${f}\\.tmp.driveupload`), 'synchronizowany'],
+    ['pobierane', (f) => mkdirSync(`${f}\\.tmp.drivedownload`), 'synchronizowany'],
+    ['w zgodzie', (f) => mkdirSync(`${f}\\.sync`), 'synchronizowany'],
+    ['repozytorium', (f) => mkdirSync(`${f}\\.git`), 'repozytorium'],
+    ['gołe repozytorium', (f) => ['HEAD', 'objects', 'refs'].forEach((n) => (n === 'HEAD' ? void file(`${f}\\${n}`, 'ref: refs/heads/main') : mkdirSync(`${f}\\${n}`))), 'repozytorium']
+  ]
+  for (const [name, mark, why] of kinds) {
+    const folder = `${dir}\\${name}\\Środek`
+    mkdirSync(`${folder}\\Głębiej`, { recursive: true })
+    const film = file(`${folder}\\Głębiej\\film.txt`, 'treść')
+    expect((await leaving(film)).stamp, name).toMatch(/^[0-9a-f]{48}$/)
+    mark(folder)
+    // The file in it, the folder itself, and the folder that holds it.
+    for (const path of [film, folder, `${dir}\\${name}`]) {
+      const refused = await leaving(path)
+      expect(refused, path).toMatchObject({ code: 'odmowa', error: expect.stringContaining(why) })
+      // The same as after the copying, when it would be too late.
+      const [m] = await measure(path)
+      expect((await putAs([exact(m!)]))[0], path).toMatchObject({ code: 'odmowa', error: refused.error })
+      expect(existsSync(film)).toBe(true)
+    }
+  }
+  mkdirSync(`${dir}\\Dysk\\Mój dysk`, { recursive: true })
+  const drive = file(`${dir}\\Dysk\\Mój dysk\\film.txt`, 'treść')
+  for (const path of [drive, `${dir}\\Dysk\\Mój dysk`, `${dir}\\Dysk`]) expect(await leaving(path), path).toMatchObject({ code: 'odmowa', error: expect.stringContaining('synchronizowany') })
+  // Somebody only counts what is there: these rules are for what is to leave.
+  expect((await measure(`${dir}\\Dysk`))[0]!.stamp).toMatch(/^[0-9a-f]{48}$/)
+})
+
 test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią', async () => {
   const dir = fresh('Ostatnia chwila')
   const folder = `${dir}\\Folder`

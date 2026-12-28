@@ -233,17 +233,27 @@ namespace RegulatedSpace.Files
 
         DiskItem There(IMoveItem folder, Listed name)
         {
-            const int isDirectory = unchecked((int)0xC00000BA), deletePending = unchecked((int)0xC0000056);
-            uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL | (name.Folder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE);
+            const int deletePending = unchecked((int)0xC0000056);
+            const uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL;
             SafeFileHandle root = null, h;
             try
             {
                 // By its path: the handle that is open follows a thing that somebody has moved, also into the bin.
                 if (folder == null) root = PathGuard.OpenRoot(top.Volume);
                 int status = NtFile.Open(root ?? ((DiskItem)folder).Handle, folder == null ? top.Path.Substring(3) : name.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h);
-                if (status == NtFile.STATUS_NOT_A_DIRECTORY || status == isDirectory || status == deletePending) throw Disk.Problem(false, DiskProblem.FileNotFound);
+                if (status == NtFile.STATUS_NOT_A_DIRECTORY || status == deletePending) throw Disk.Problem(false, DiskProblem.FileNotFound);
                 if (status < 0) throw Disk.Problem(false, Disk.Code(status));
-                return new DiskItem(h, false, false, (int)top.Volume.ClusterBytes, null);
+                DiskItem item = new DiskItem(h, false, false, (int)top.Volume.ClusterBytes, null);
+                bool same = false;
+                try
+                {
+                    uint tag;
+                    same = Disk.Ask(false, delegate { return (Folders.Attributes(h, out tag) & Native.ATTR_DIRECTORY) != 0; }) == name.Folder;
+                    // A folder in the place of a file, or the other way: not this thing.
+                    if (!same) throw Disk.Problem(false, DiskProblem.FileNotFound);
+                    return item;
+                }
+                finally { if (!same) item.Dispose(); }
             }
             catch (Refusal e) { throw new DiskProblem(false, 0, e.Message); }
             finally { if (root != null) root.Dispose(); }

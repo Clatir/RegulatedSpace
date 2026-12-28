@@ -118,12 +118,15 @@ async function bringBack(ids: string[], paths: ReadonlyMap<string, string>): Pro
   }
 }
 
+/** Said of files, not of what was removed as a whole: the other name may have gone together with this one. */
+const STAYS_TAKEN = ' Miejsce po plikach, które mają jeszcze inne nazwy, nie wróci.'
+
 /** After a move: the message with „Cofnij”, which puts exactly these back. */
 export function toastMoved(results: readonly PutResult[], sizes: (path: string) => number): void {
   const moved = results.filter((r) => r.id && !r.error)
   if (!moved.length) return
   const bytes = moved.reduce((a, r) => a + sizes(r.path), 0)
-  const shared = moved.some((r) => r.shared) ? ' Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.' : ''
+  const shared = moved.some((r) => r.shared) ? STAYS_TAKEN : ''
   const what = moved.length === 1 ? `„${moved[0]!.path.slice(moved[0]!.path.lastIndexOf('\\') + 1)}”` : positions(moved.length)
   const paths = new Map(moved.map((r) => [r.id!, r.path]))
   toastUndo(`Przeniesiono do kwarantanny: ${what}, ${formatSize(bytes)}. Miejsce wróci dopiero po opróżnieniu kwarantanny.${shared}`, () => restoreInTurn([...paths.keys()], paths))
@@ -136,4 +139,4 @@ export function apartFromStopped(refused: readonly PutResult[]): PutResult[] {
   return refused.filter((r) => r.code !== STOPPED)
 }
 
-export const removedWords = (t: BinTotals): string => `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.`
+export const removedWords = (t: BinTotals, shared = false): string => `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`

@@ -20,6 +20,18 @@ export const sortQuarantine = (items: readonly QuarantineItem[]): QuarantineItem
 
 export const totalsOf = (items: readonly QuarantineItem[]): BinTotals => items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
 
+/** What the sizes promise; null = all of it comes back, and there is nothing to add. */
+export function returnWords(items: readonly QuarantineItem[]): string | null {
+  const unsure = items.filter((i) => i.shared)
+  if (!unsure.length) return null
+  if (unsure.length === items.length) return 'Są tu pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.'
+  const sure = totalsOf(items.filter((i) => !i.shared))
+  return `Wróci ${formatSize(sure.bytes)}. Reszta to ${counted(unsure.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(unsure).bytes)}: tam są pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.`
+}
+/** The same of one thing, beside its path: the words of the question on the disk page. */
+export const sharedNote = (i: QuarantineItem): string | undefined =>
+  !i.shared ? undefined : i.dir ? 'Część plików ma inne nazwy poza tym folderem: ich miejsce nie wróci, dopóki one zostają.' : 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'
+
 export const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {
   przeniesienie: 'Do kwarantanny',
   przywrocenie: 'Przywrócenie',

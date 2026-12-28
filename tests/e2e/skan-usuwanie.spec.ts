@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { formatSize } from '../../src/shared/format'
+import type { ScanVolume } from '../../src/shared/scanFormat'
+import { buildScan } from '../helpers/rsscan'
 import { otherVolumes, sampleScan } from '../helpers/sampleScan'
 import { launch, test } from './app'
 
@@ -209,7 +211,45 @@ test('czego nie da się usunąć: powód przy przycisku, w menu i przy ścieżce
   await row(folders, 'Koncert z balkonu.mp4').click()
   await page.getByTestId('detail-remove').click()
   await dialog(page).getByTestId('remove-move').click()
-  await expect(toasts(page).last()).toContainText('nie wróci, bo mają jeszcze inne nazwy')
+  await expect(toasts(page).last()).toContainText('które mają jeszcze inne nazwy, nie wróci')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('folder, którego plik ma nazwę także poza nim, i kwarantanna na tym samym dysku', async () => {
+  const GB = 1024 ** 3
+  const file = join(mkdtempSync(join(tmpdir(), 'rs-e2e-scan-')), 'scan.rss')
+  const film = { alloc: 6 * GB, link: 'film' }
+  const now = Date.now()
+  const tree = {
+    '$RegulatedSpace.Quarantine': { '{0a1b2c}': { 'item.mkv': 9 * GB, 'meta.json': 4096 } },
+    '$Recycle.Bin': { 'S-1-5-21-1001': { 'stary.mkv': GB } },
+    Users: { Test: { Videos: { Seriale: { 'odcinek.mkv': { ...film }, 'inny.mkv': 2 * GB }, 'Biblioteka na filmy': { 'odcinek.mkv': { ...film } } } } }
+  }
+  const env = disk()
+  const [volume] = JSON.parse(env.RS_FAKE_VOLUMES!) as [ScanVolume]
+  writeFileSync(file, buildScan({ tree, header: { startedAt: now - 60_000, finishedAt: now, volume } }))
+  const { app, page, errors } = await launch({ env: { ...env, RS_FAKE_SCAN: file } })
+  const folders = await scanned(page)
+  await page.getByRole('radio', { name: 'Rodzaje' }).click()
+  const kinds = page.getByTestId('kinds-table')
+  await expect(row(kinds, 'Kwarantanna').getByTestId('row-size')).toHaveText('9,0 GB')
+  await expect(row(kinds, 'Kosz').getByTestId('row-size')).toHaveText('1,0 GB')
+  await expect(row(kinds, 'Filmy i nagrania').getByTestId('row-size')).toHaveText('8,0 GB')
+  await shot(page, 'dysk-rodzaje-kwarantanna')
+  await page.getByRole('radio', { name: 'Największe pliki' }).click()
+  await expect(page.getByTestId('largest-table').getByTestId('table-row').first()).toContainText('Część kwarantanny.')
+  await shot(page, 'dysk-najwieksze-kwarantanna')
+  await page.getByRole('radio', { name: 'Foldery' }).click()
+
+  await open(folders, 'Videos')
+  await row(folders, 'Seriale').click()
+  await page.getByTestId('detail-remove').click()
+  await expect(dialog(page).getByTestId('path-row')).toContainText('6,0 GB nie wróci, dopóki one zostają')
+  await expect(dialog(page).getByTestId('remove-erase')).toHaveText('Usuń trwale: 8,0 GB')
+  await shot(page, 'dysk-usun-inne-nazwy')
+  await dialog(page).getByTestId('remove-erase').click()
+  await expect(toasts(page).last()).toContainText('które mają jeszcze inne nazwy, nie wróci')
   expect(errors).toEqual([])
   await app.close()
 })

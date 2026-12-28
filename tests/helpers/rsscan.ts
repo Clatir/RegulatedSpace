@@ -10,13 +10,15 @@ export interface TestFile {
   ctime?: number
   /** Files with the same `link` are one file; the first in the tree order given here is its main name. */
   link?: string
+  /** The number of the file in the file table; otherwise its place in this tree. */
+  record?: number
 }
 export interface TestDir {
   [name: string]: TestDir | TestFile | number
 }
 
 const isFile = (v: TestDir | TestFile | number): v is TestFile | number =>
-  typeof v === 'number' || Object.keys(v).some((k) => ['alloc', 'size', 'flags', 'link', 'mtime', 'atime', 'ctime'].includes(k) && typeof (v as Record<string, unknown>)[k] !== 'object')
+  typeof v === 'number' || Object.keys(v).some((k) => ['alloc', 'size', 'flags', 'link', 'mtime', 'atime', 'ctime', 'record'].includes(k) && typeof (v as Record<string, unknown>)[k] !== 'object')
 
 export interface TestScan {
   tree: TestDir
@@ -28,7 +30,7 @@ export interface TestScan {
 }
 
 export function buildScan(o: TestScan): Uint8Array {
-  const rows: { name: string; parent: number; primary: number; alloc: number; size: number; flags: number; mtime: number; atime: number; ctime: number }[] = []
+  const rows: { name: string; parent: number; primary: number; alloc: number; size: number; flags: number; mtime: number; atime: number; ctime: number; record?: number }[] = []
   const links = new Map<string, number>()
   rows.push({ name: '', parent: -1, primary: -1, alloc: 0, size: 0, flags: F.DIR, mtime: 0, atime: 0, ctime: 0 })
   const walk = (dir: TestDir, parent: number, path: string): void => {
@@ -38,7 +40,7 @@ export function buildScan(o: TestScan): Uint8Array {
       if (isFile(v)) {
         const f = typeof v === 'number' ? { alloc: v } : v
         const alloc = f.alloc ?? 0
-        const row = { name, parent, primary: -1, alloc, size: f.size ?? alloc, flags: f.flags ?? 0, mtime: f.mtime ?? 0, atime: f.atime ?? 0, ctime: f.ctime ?? 0 }
+        const row = { name, parent, primary: -1, alloc, size: f.size ?? alloc, flags: f.flags ?? 0, mtime: f.mtime ?? 0, atime: f.atime ?? 0, ctime: f.ctime ?? 0, ...(f.record !== undefined && { record: f.record }) }
         if (f.link !== undefined) {
           const main = links.get(f.link)
           if (main === undefined) {
@@ -98,7 +100,7 @@ export function buildScan(o: TestScan): Uint8Array {
       else if (col === 'parent' || col === 'primary') dv.setInt32(p, r[col], true)
       else if (col === 'nameLen') dv.setUint8(p, r.name.length)
       else if (col === 'seq') dv.setUint16(p, 1, true)
-      else dv.setUint32(p, col === 'nameAt' ? starts[i]! : col === 'record' ? i : r[col], true)
+      else dv.setUint32(p, col === 'nameAt' ? starts[i]! : col === 'record' ? (r.record ?? i) : r[col], true)
     })
     at += pad(n * width)
   }

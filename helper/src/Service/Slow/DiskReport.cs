@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace RegulatedSpace
 {
@@ -14,8 +16,13 @@ namespace RegulatedSpace
         public string Health;
         public int? Celsius;
         public string Detail;
-        /// <summary>The same disk on another day; null = it gave no serial number.</summary>
+        /// <summary>
+        /// The same disk on another day: its number in Windows may change, its serial number does not. Only a sum of it leaves
+        /// the service. null = nobody can tell this disk from another one.
+        /// </summary>
         public string Key;
+        /// <summary>false = the disk has no serial number; null = it did not answer.</summary>
+        public bool? Serial;
         /// <summary>The disk's own counters, for a comparison with an earlier day; null = this disk has none like it.</summary>
         public long? Used, Spare, Errors, Written, Moved, Waiting, Lost;
 
@@ -27,6 +34,25 @@ namespace RegulatedSpace
             DiskReport r = new DiskReport();
             r.Detail = why;
             return r;
+        }
+
+        /// <summary>`about`: STORAGE_DEVICE_DESCRIPTOR, null = no answer.</summary>
+        public void Name(byte[] about)
+        {
+            if (about == null) return;
+            string serial = Text(about, 24);
+            Serial = serial.Trim('0', '_', '.', ' ').Length > 0;
+            if (Serial == false) return;
+            using (SHA256 sum = SHA256.Create())
+                Key = BitConverter.ToString(sum.ComputeHash(Encoding.UTF8.GetBytes(Text(about, 12) + "|" + Text(about, 16) + "|" + serial)), 0, 8).Replace("-", "").ToLowerInvariant();
+        }
+
+        static string Text(byte[] b, int at)
+        {
+            int from = BitConverter.ToInt32(b, at);
+            if (from <= 0 || from >= b.Length) return "";
+            int end = Array.IndexOf(b, (byte)0, from);
+            return Encoding.ASCII.GetString(b, from, (end < 0 ? b.Length : end) - from).Trim();
         }
 
         static string N(ulong n) { return n.ToString(CultureInfo.InvariantCulture); }

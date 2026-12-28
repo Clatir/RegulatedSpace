@@ -3,8 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
@@ -45,7 +43,7 @@ namespace RegulatedSpace
                     for (long left; !q.Done && (left = LimitMs - q.Age.ElapsedMilliseconds) > 0; ) Monitor.Wait(Asked, (int)left);
                     DiskReport d = q.Done ? q.Report : DiskReport.Unknown("Dysk nie odpowiada.");
                     if (d != null) rows.Add(new JObj().Set("id", "dysk:" + q.Disk).Set("celsius", d.Celsius).Set("health", d.Health).Set("detail", d.Detail)
-                        .Set("key", d.Key).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)));
+                        .Set("key", d.Key).Set("serial", d.Serial).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)));
                 }
             r.Set("rows", rows);
         }
@@ -90,7 +88,7 @@ namespace RegulatedSpace
             {
                 if (h.IsInvalid) return null;
                 DiskReport d = Ask(disk, h);
-                d.Key = Key(h);
+                d.Name(About(h));
                 return d;
             }
         }
@@ -133,27 +131,6 @@ namespace RegulatedSpace
         {
             byte[] about = About(h);
             return about == null ? -1 : BitConverter.ToInt32(about, 28);
-        }
-
-        /// <summary>
-        /// The same disk on another day: its number in Windows may change, its serial number does not. Only a sum of it leaves
-        /// the service. null = the disk has no serial number, so nobody can tell it from another one.
-        /// </summary>
-        static string Key(SafeFileHandle h)
-        {
-            byte[] about = About(h);
-            string serial = about == null ? "" : Text(about, 24);
-            if (serial.Trim('0', '_', '.', ' ').Length == 0) return null;
-            using (SHA256 sum = SHA256.Create())
-                return BitConverter.ToString(sum.ComputeHash(Encoding.UTF8.GetBytes(Text(about, 12) + "|" + Text(about, 16) + "|" + serial)), 0, 8).Replace("-", "").ToLowerInvariant();
-        }
-
-        static string Text(byte[] b, int at)
-        {
-            int from = BitConverter.ToInt32(b, at);
-            if (from <= 0 || from >= b.Length) return "";
-            int end = Array.IndexOf(b, (byte)0, from);
-            return Encoding.ASCII.GetString(b, from, (end < 0 ? b.Length : end) - from).Trim();
         }
 
         static byte[] NvmeLog(SafeFileHandle h)

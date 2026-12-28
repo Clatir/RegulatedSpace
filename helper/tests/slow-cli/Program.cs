@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml;
 
 namespace RegulatedSpace.SlowCli
 {
@@ -89,11 +91,24 @@ namespace RegulatedSpace.SlowCli
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
                 case "delay":
-                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")));
+                    List<string> others = new List<string>();
+                    if (q.ContainsKey("others")) foreach (object o in (List<object>)q["others"]) others.Add((string)o);
+                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")), new OtherAccounts(Json.Str(q, "own"), Json.Str(q, "profiles") ?? "C:\\Users", others));
                     r.Set("row", delay == null ? null : new JObj().Set("at", delay.At).Set("phase", delay.Phase).Set("kind", delay.Kind).Set("name", delay.Name).Set("path", delay.Path).Set("totalMs", delay.TotalMs).Set("extraMs", delay.ExtraMs));
                     break;
                 case "trouble":
                     r.Set("row", TroubleEvent.From(LogEvent.Read(Json.Str(q, "xml"))));
+                    break;
+                case "troubles":
+                    Troubles(q, r);
+                    break;
+                case "card":
+                    r.Set("row", CardLimits.Row("Karta", (ulong)Json.Long(q, "why", 0)));
+                    break;
+                case "named":
+                    DiskReport named = new DiskReport();
+                    named.Name(Json.Str(q, "hex") == null ? null : Hex(Json.Str(q, "hex")));
+                    r.Set("key", named.Key).Set("serial", named.Serial);
                     break;
                 case "firmware":
                     FirmwareFacts f = FirmwareFacts.Read(Hex(Json.Str(q, "hex")));
@@ -104,6 +119,46 @@ namespace RegulatedSpace.SlowCli
                 default:
                     throw new FormatException("nieznane pytanie");
             }
+        }
+
+        /// <summary>The logs of a made-up computer, the newest event first, asked with the very queries Windows gets.</summary>
+        static void Troubles(Dictionary<string, object> q, JObj r)
+        {
+            List<KeyValuePair<string, XmlDocument>> events = new List<KeyValuePair<string, XmlDocument>>();
+            foreach (object o in (List<object>)q["events"])
+            {
+                Dictionary<string, object> e = (Dictionary<string, object>)o;
+                XmlDocument d = new XmlDocument();
+                // XPath of Windows knows nothing of namespaces.
+                d.LoadXml(Regex.Replace(Json.Str(e, "xml"), " xmlns='[^']*'", ""));
+                events.Add(new KeyValuePair<string, XmlDocument>(Json.Str(e, "log"), d));
+            }
+            string fails = Json.Str(q, "fails"), slow = Json.Str(q, "slow");
+            int broken = (int)Json.Long(q, "broken", 0);
+            object oldest;
+            q.TryGetValue("oldest", out oldest);
+            TroubleList.Fill(r, delegate(string log, string query, int most, Action<LogEvent> take)
+            {
+                LogRead got = new LogRead();
+                got.Broken = broken;
+                broken = 0;
+                got.Failed = fails != null && query.Contains(fails);
+                got.All = slow == null || !query.Contains(slow);
+                if (got.Failed || !got.All) return got;
+                // The age of an event is the only thing plain XPath cannot ask for.
+                string plain = Regex.Replace(query, "TimeCreated\\[[^\\]]*\\]", "true()");
+                if (plain == query) throw new FormatException("pytanie bez terminu");
+                int taken = 0;
+                foreach (KeyValuePair<string, XmlDocument> e in events)
+                {
+                    if (e.Key != log || e.Value.SelectSingleNode(plain) == null) continue;
+                    if (taken++ == most) { got.All = false; break; }
+                    LogEvent read = LogEvent.Read(e.Value.OuterXml);
+                    got.Oldest = read.At;
+                    take(read);
+                }
+                return got;
+            }, delegate(string log) { return oldest == null || !((Dictionary<string, object>)oldest).ContainsKey(log) ? null : (long?)Json.Long((Dictionary<string, object>)oldest, log, 0); }, Json.Long(q, "now", 0));
         }
 
         static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)); }

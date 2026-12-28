@@ -80,7 +80,7 @@ namespace RegulatedSpace
                 {
                     ulong? why = nvml.HeldBack(i);
                     if (why == null) continue;
-                    rows.Add(new JObj().Set("name", nvml.Name(i) ?? "Karta graficzna").Set("heat", (why.Value & Nvml.Heat) != 0).Set("power", (why.Value & Nvml.Power) != 0).Set("idle", (why.Value & Nvml.Idle) != 0));
+                    rows.Add(CardLimits.Row(nvml.Name(i) ?? "Karta graficzna", why.Value));
                 }
                 return rows.Count == 0 ? null : rows;
             }

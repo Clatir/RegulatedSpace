@@ -154,6 +154,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
 | T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
 | T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
+| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”. |
+| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
+| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze się nie liczą. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |

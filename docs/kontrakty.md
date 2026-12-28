@@ -265,7 +265,7 @@ Typy: `src/shared/programs.ts`.
 
 | Polecenie | Kto | Odpowiedź |
 | --- | --- | --- |
-| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy), więc pyta okno |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
 | `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
@@ -273,6 +273,9 @@ Typy: `src/shared/programs.ts`.
 - **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
   śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.
 - Własna historia uruchomień leży w danych programu (`usage.json`: program → daty ze źródłem); każde otwarcie dopisuje nowe daty.
+- Do którego programu należy folder, mówi `src/shared/owner.ts` (menu, szczegóły, „Małe pliki”, okno „Usuń” mają tę samą odpowiedź); bez
+  pewności `null`, czyli „nie wiadomo”.
+- `removed.json`: foldery, które zniknęły razem z programem; skan sprzed odinstalowania pokazuje przy nich „usunięte”.
 - „Zostaw” z powodem (`raz w roku`, `na studia`, inny) zapisuje się w ustawieniach po identyfikatorze programu.
 - **Pozostałe foldery** szuka czysta funkcja nad świeżą listą folderów i listą programów: folder instalacji oraz foldery o dokładnie tej
   samej nazwie (po uproszczeniu) w `AppData` i `ProgramData`. Folder instalacji tylko wtedy, gdy nazywa się jak program. Folder

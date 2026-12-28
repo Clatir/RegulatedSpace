@@ -12,6 +12,8 @@ export interface QuarantineItem {
   /** 14 days have passed: ready to be removed, and waiting for the user. */
   expired: boolean
   reason: string
+  /** A removal for good was broken off in the middle: a part is already gone, and the numbers are what is left. */
+  partial?: boolean
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -21,6 +23,8 @@ export interface PutItem {
   seq: number
   bytes: number
   files: number
+  /** From `files.measure`: the service moves it only while not a single file inside has changed. */
+  stamp?: string
 }
 
 export interface PutResult {

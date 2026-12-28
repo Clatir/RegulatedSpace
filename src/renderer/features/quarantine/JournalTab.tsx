@@ -1,0 +1,128 @@
+/** The journal: what happened, when, from where, how much space it was about and whether it can be taken back. */
+import { useCallback, useState } from 'react'
+import { counted, formatDateTime, shownName } from '@shared/format'
+import type { JournalEntry } from '@shared/quarantine'
+import { cx, EmptyState } from '../../components/ui'
+import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { usePagedRows, type PagedRows } from '../../lib/pagedRows'
+import { useToastLift } from '../../lib/useToastLift'
+import { go } from '../../store/nav'
+import { copyPath } from '../scan/store'
+import { restore, useBin } from './store'
+import { JOURNAL_WHAT, journalRoom, journalUndo } from './words'
+
+export function JournalTab() {
+  const changes = useBin((s) => s.changes)
+  const source = useCallback(async (offset: number, limit: number) => {
+    const r = await window.rs.bin.journal({ offset, limit })
+    if (!r.ok) throw new Error(r.error)
+    return r.value
+  }, [])
+  const rows = usePagedRows<JournalEntry>(source, 'journal', changes)
+
+  if (rows.error)
+    return (
+      <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="journal-error">
+        <p className="text-danger">Nie udało się odczytać dziennika. {rows.error}</p>
+        <button type="button" className="btn btn-accent" onClick={rows.reload}>
+          Spróbuj ponownie
+        </button>
+      </div>
+    )
+  if (rows.total === null) return <p className="px-5 py-4 text-muted">Czytam dziennik…</p>
+  if (rows.total === 0) return <EmptyState why="Dziennik jest pusty. Pojawią się tu przeniesienia, przywrócenia, usunięcia i zmiany." data-testid="journal-empty" />
+  return <Entries rows={rows} total={rows.total} />
+}
+
+function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number }) {
+  const items = useBin((s) => s.items)
+  // A new entry on top moves the others down: the chosen one is known by its number, not by its place.
+  const [chosen, setChosen] = useState<{ at: number; id: string } | null>(null)
+  const bar = useToastLift<HTMLElement>()
+  const here = items ? new Set(items.map((i) => i.id)) : null
+  const selected = chosen && rows.rowAt(chosen.at)?.id === chosen.id ? chosen.at : -1
+  const row = rows.rowAt(selected)
+
+  const columns: Column<JournalEntry>[] = [
+    {
+      id: 'at',
+      header: 'Kiedy',
+      width: '104px',
+      cell: (e) => {
+        const [date, time] = formatDateTime(e.at).split(/,\s/)
+        return (
+          <span className="num flex flex-col text-[12px] leading-tight">
+            <span>{date}</span>
+            <span className="text-muted">{time}</span>
+          </span>
+        )
+      }
+    },
+    {
+      id: 'what',
+      header: 'Co',
+      width: '144px',
+      cell: (e) => (
+        <span className="flex min-w-0 flex-col text-[12px] leading-tight">
+          <span className="truncate">{JOURNAL_WHAT[e.what]}</span>
+          {!e.ok && <span className="text-danger">nie udało się</span>}
+        </span>
+      )
+    },
+    {
+      id: 'path',
+      header: 'Skąd albo opis',
+      width: 'minmax(0,1fr)',
+      cell: (e) => (
+        <span className={cx('line-clamp-2 text-[12px] leading-tight whitespace-normal', e.path !== null && 'break-all')} title={e.path ?? e.summary}>
+          {shownName(e.path ?? e.summary)}
+        </span>
+      )
+    },
+    { id: 'bytes', header: 'Miejsce', width: '108px', align: 'right', cell: (e) => <span className="text-[12px]">{journalRoom(e)}</span> },
+    { id: 'undo', header: 'Da się cofnąć?', width: '132px', cell: (e) => <span className="text-[12px]">{journalUndo(e, here)}</span> }
+  ]
+  const undo = row?.undo
+  return (
+    <>
+      <div className="flex min-h-[160px] flex-1 flex-col">
+        <VirtualTable label="Dziennik" data-testid="journal-table" columns={columns} total={total} rowAt={rows.rowAt} onRange={rows.ensure} rowHeight={44} selected={selected} onSelect={(at) => {
+            const id = rows.rowAt(at)?.id
+            if (id) setChosen({ at, id })
+          }} />
+      </div>
+      <section ref={bar} className="flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5" aria-label="Zaznaczony wpis" data-testid="journal-details">
+        {row ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="min-w-[320px] flex-1">
+              <div className="selectable font-medium break-words">{row.summary}</div>
+              {row.path !== null && <div className="selectable text-[12px] break-all">{shownName(row.path)}</div>}
+              <div className="num text-[12px] text-muted">
+                {[formatDateTime(row.at), JOURNAL_WHAT[row.what], row.files ? counted(row.files, 'plik', 'pliki', 'plików') : null, `miejsce: ${journalRoom(row)}`, `da się cofnąć: ${journalUndo(row, here)}`].filter(Boolean).join(' · ')}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {undo?.kind === 'kwarantanna' && here?.has(undo.id) && (
+                <button type="button" className="btn" onClick={() => void restore([undo.id])} data-testid="journal-restore">
+                  Przywróć
+                </button>
+              )}
+              {undo?.kind === 'zmiana' && (
+                <button type="button" className="btn" onClick={() => go('slow')}>
+                  Przejdź do „Co zamula”
+                </button>
+              )}
+              {row.path !== null && (
+                <button type="button" className="btn" onClick={() => copyPath(row.path!)}>
+                  Kopiuj ścieżkę
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="text-muted">Zaznacz wpis, żeby zobaczyć go w całości.</p>
+        )}
+      </section>
+    </>
+  )
+}

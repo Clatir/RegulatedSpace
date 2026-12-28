@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { impactWords, slowTodos } from '@shared/slowTodo'
+import { impactWords, slowTodos, uncheckedWords } from '@shared/slowTodo'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
 
 const MB = 1024 ** 2
@@ -66,5 +66,16 @@ describe('impactWords', () => {
   it('is „nie zmierzono” without a row', () => {
     expect(impactWords(undefined)).toBe('nie zmierzono')
     expect(impactWords(cost('x', 90, 3 * MB))).toBe('procesor 0,1\u00a0s, dysk 3,0\u00a0MB')
+  })
+})
+
+describe('what was not checked', () => {
+  const ok = <T,>(value: T) => ({ ok: true as const, value })
+  const no = (error: string) => ({ ok: false as const, error })
+  const disk = (health: 'dobry' | null) => ({ id: 'dysk:0', kind: 'dysk' as const, name: 'Dysk', celsius: null, health, detail: '' })
+  it('is named with its reason, and nothing is said when all was read', () => {
+    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: ok([]), sensors: ok([disk('dobry')]) })).toBeNull()
+    expect(uncheckedWords({ boots: no('Nie ma pomocnika.'), impact: ok([]), startup: ok([]), sensors: ok([disk(null)]) })).toBe('Nie udało się sprawdzić: stan dysków, czas startu Windowsa. Nie ma pomocnika.')
+    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: no('Rejestr nie odpowiada.'), sensors: ok([]) })).toBe('Nie udało się sprawdzić: programy, które ruszają z Windowsem. Rejestr nie odpowiada.')
   })
 })

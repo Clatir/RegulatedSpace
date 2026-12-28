@@ -12,7 +12,7 @@ namespace RegulatedSpace
 {
     public static class Recorder
     {
-        const int StepMs = 250, KeepMs = 120000, MaxDisks = 32;
+        const int StepMs = 250, KeepMs = 120000, MaxDisks = 32, SleptMs = 1000;
         const uint IOCTL_DISK_PERFORMANCE = 0x70020;
 
         sealed class Sample
@@ -128,13 +128,26 @@ namespace RegulatedSpace
                 CpuTimes cpu = CpuTimes.Read();
                 Dictionary<long, ProcessState> before = ProcessTable.Read();
                 foreach (Drive d in drives) d.Before = Performance(d.Handle);
-                long last = clock.ElapsedMilliseconds, due = last + StepMs;
+                long last = clock.ElapsedMilliseconds, due = last + StepMs, awake = Awake();
                 while (!stop)
                 {
                     int wait = (int)(due - clock.ElapsedMilliseconds);
                     if (wait > 0) Thread.Sleep(wait);
                     if (stop) return;
-                    long now = clock.ElapsedMilliseconds;
+                    long now = clock.ElapsedMilliseconds, awakeNow = Awake();
+                    if (now - last - (awakeNow - awake) > SleptMs)
+                    {
+                        // The computer slept: that is no stall, and what was before it says nothing about the time after.
+                        lock (Gate) Ring.Clear();
+                        cpu = CpuTimes.Read();
+                        before = ProcessTable.Read();
+                        foreach (Drive d in drives) d.Before = Performance(d.Handle);
+                        last = clock.ElapsedMilliseconds;
+                        due = last + StepMs;
+                        awake = Awake();
+                        continue;
+                    }
+                    awake = awakeNow;
                     Sample s = new Sample();
                     s.T = now;
                     s.Late = Math.Max(0, now - due);
@@ -181,6 +194,13 @@ namespace RegulatedSpace
                 foreach (Drive d in drives) d.Dispose();
                 if (nvml != null) nvml.Dispose();
             }
+        }
+
+        static long Awake()
+        {
+            ulong time;
+            Native.QueryUnbiasedInterruptTime(out time);
+            return (long)(time / 10000);
         }
 
         static string ShownName(ProcessState p)

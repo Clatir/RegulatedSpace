@@ -1,7 +1,8 @@
 /** The disk by kind of thing. A kind opens to its largest places; the rows add up to the files of the disk. */
 import { useState } from 'react'
 import type { KindRow, NodeRow, ScanOverview } from '@shared/api'
-import { formatExactBytes, formatNumber, formatSize } from '@shared/format'
+import { formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { cx } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { KindOfRow, Marks, Share, sizeOf, Swatch } from '../parts'
@@ -42,10 +43,10 @@ export function KindsView({ overview, kinds }: { overview: ScanOverview; kinds: 
             </span>
           </span>
         ) : (
-          <span className="flex min-w-0 items-center gap-1.5 pl-[26px]" title={line.place.path}>
+          <span className="flex min-w-0 items-center gap-1.5 pl-[26px]" title={shortPath(line.place.path)}>
             <KindOfRow dir={line.place.dir} />
             <span className="min-w-0 truncate" data-testid="row-name">
-              {line.place.path}
+              {shownName(line.place.path)}
             </span>
             <Marks row={line.place} />
           </span>
@@ -59,9 +60,7 @@ export function KindsView({ overview, kinds }: { overview: ScanOverview; kinds: 
       align: 'right',
       cell: (line) =>
         line.kind === 'kind' ? (
-          <span title={formatExactBytes(line.row.alloc)} data-testid="row-size">
-            {formatSize(line.row.alloc)}
-          </span>
+          <Size bytes={line.row.alloc} data-testid="row-size" />
         ) : (
           <span title={formatExactBytes(line.place.alloc)} data-testid="row-size">
             {sizeOf(line.place)}
@@ -113,7 +112,7 @@ export function KindsView({ overview, kinds }: { overview: ScanOverview; kinds: 
       />
       <div className="num flex shrink-0 justify-between border-t border-line px-5 py-1.5 text-[12px] text-muted">
         <span>Każdy plik liczy się do jednego rodzaju.</span>
-        <span data-testid="kinds-total">Razem pliki na dysku: {formatSize(overview.balance.files)}</span>
+        <span data-testid="kinds-total">Razem pliki na dysku: <Size bytes={overview.balance.files} /></span>
       </div>
     </>
   )

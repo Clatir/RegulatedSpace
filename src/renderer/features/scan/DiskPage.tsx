@@ -2,15 +2,17 @@
 import { useEffect } from 'react'
 import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState, PageFrame } from '../../components/ui'
+import { isEditable, modalOpen } from '../../lib/escape'
 import { diskList, diskName } from './disks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { HelperBanner } from './HelperBanner'
 import { itemMenu } from './itemMenu'
 import { LoadError } from './LoadError'
 import { NamesDialog } from './NamesDialog'
+import { RemoveDialog } from './RemoveDialog'
 import { ScanResult } from './ScanResult'
 import { ScanStatus } from './ScanStatus'
-import { copyPath, currentDisk, currentScan, loadDisk, reloadScans, startScan, useDisk } from './store'
+import { askRemoval, copyPath, currentDisk, currentScan, loadDisk, reloadScans, startScan, useDisk } from './store'
 
 function NoScan() {
   const volumes = useDisk((s) => s.volumes)
@@ -42,7 +44,16 @@ export function DiskPage() {
   return (
     <PageFrame title="Dysk" fill>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        onKeyDown={(e) => {
+          // Delete acts on the result only, never from a field or from the disks above it.
+          const inResult = e.target instanceof HTMLElement && e.target.closest('[data-testid^="view-"], [data-testid="details"]')
+          if (e.key !== 'Delete' || !inResult || modalOpen() || isEditable(e.target)) return
+          e.preventDefault()
+          void askRemoval()
+        }}
+      >
         <DiskStrip />
         <HelperBanner />
         <ScanStatus />
@@ -53,10 +64,11 @@ export function DiskPage() {
           label={menu.path}
           at={menu.at}
           onClose={() => useDisk.setState({ menu: null })}
-          items={menu.row ? itemMenu(scan.id, menu.row, view) : [{ label: 'Kopiuj ścieżkę', onPick: () => copyPath(menu.path), testId: 'menu-copy' }]}
+          items={menu.row ? itemMenu(scan.id, menu.row, view, scan.volume) : [{ label: 'Kopiuj ścieżkę', onPick: () => copyPath(menu.path), testId: 'menu-copy' }]}
         />
       )}
       {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}
+      <RemoveDialog />
     </PageFrame>
   )
 }

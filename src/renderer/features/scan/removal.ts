@@ -1,0 +1,50 @@
+/**
+ * What the disk page may offer to remove, and what its button adds up to. The service has the last word on every path
+ * (docs/kontrakty.md 6); here is only what the window already knows, so that such a button is off with its reason.
+ */
+import type { NodeRow } from '@shared/api'
+import type { BinTotals } from '@shared/bin'
+import { F, type ScanVolume } from '@shared/scanFormat'
+
+const BOOT = new Set(['pagefile.sys', 'hiberfil.sys', 'swapfile.sys', 'dumpstack.log.tmp', 'bootmgr', 'bootnxt', 'boot', 'efi', 'recovery'])
+/** Never taken whole; what lies inside them may be. */
+const WHOLE = new Set(['program files', 'program files (x86)', 'programdata', 'users', '$recycle.bin'])
+
+function placeReason(segments: string[]): string | null {
+  const [first = '', second = ''] = segments
+  if (segments.includes('$regulatedspace.quarantine')) return 'To kwarantanna programu. Opróżnisz ją na ekranie „Kwarantanna”.'
+  if (first === 'windows') return 'Folder Windowsa jest zablokowany: od niego zależy działanie komputera.'
+  if (first === 'system volume information') return 'Tu Windows trzyma punkty przywracania i sam nimi zarządza.'
+  if (BOOT.has(first)) return 'To plik rozruchowy albo systemowy: Windows go potrzebuje.'
+  if (segments.length === 1 && WHOLE.has(first)) return 'Tego folderu nie da się usunąć w całości. Wybierz coś w środku.'
+  if (segments.length === 2 && first === 'users') return 'To cały profil użytkownika. Wybierz coś w środku.'
+  if (first === 'program files' && second === 'windowsapps') return 'Tu leżą aplikacje ze Sklepu. Odinstalujesz je na ekranie „Programy”.'
+  if (first === 'programdata' && second === 'microsoft') return 'To dane składników Windowsa.'
+  return null
+}
+
+/** Why this place cannot be removed, null = it may be offered. */
+export function blockReason(row: NodeRow, volume: ScanVolume): string | null {
+  if (row.inBin) return 'Już jest w kwarantannie.'
+  if (row.keep) return 'Oznaczone „nie ruszać”. Zdejmij oznaczenie, jeśli chcesz to usunąć.'
+  if (volume.kind === 'network') return 'To dysk sieciowy: kwarantanna na nim nie działa, więc usunięcie byłoby ostateczne.'
+  if (volume.fs.toUpperCase() !== 'NTFS') return 'Ten dysk nie ma systemu plików NTFS, więc kwarantanna na nim nie działa.'
+  if (row.id === 0) return 'To cały dysk.'
+  if (row.flags & F.RECALL) return 'Treść jest tylko w chmurze: przeniesienie pobrałoby ją albo skasowało w chmurze.'
+  if (row.flags & F.CLOUD) return 'To rzecz z chmury: przeniesienie usunęłoby ją także w chmurze.'
+  const place = placeReason(row.path.slice(volume.path.length).toLowerCase().split('\\').filter(Boolean))
+  if (place) return place
+  if (row.flags & F.DENIED) return 'Tego folderu nie udało się odczytać, więc nie wiadomo, co w nim jest.'
+  return null
+}
+
+const inside = (path: string, folder: string): boolean => path.toLowerCase().startsWith(`${folder.toLowerCase().replace(/\\+$/, '')}\\`)
+
+/** The chosen places without those that lie in another chosen folder: each thing goes, and counts, once. */
+export function outermost(rows: readonly NodeRow[]): NodeRow[] {
+  const unique = [...new Map(rows.map((r) => [r.id, r])).values()]
+  return unique.filter((r) => !unique.some((other) => other.dir && other.id !== r.id && inside(r.path, other.path)))
+}
+
+/** The same sum the main process makes of these places, from the same numbers of the scan. */
+export const removalTotals = (rows: readonly NodeRow[]): BinTotals => rows.reduce((a, r) => ({ files: a.files + r.files, bytes: a.bytes + r.alloc }), { files: 0, bytes: 0 })

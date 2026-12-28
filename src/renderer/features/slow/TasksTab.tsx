@@ -1,16 +1,16 @@
 /** The scheduled tasks. Windows' own are shown on request and never changed. */
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { formatDateTime } from '@shared/format'
 import type { TaskEntry } from '@shared/slow'
-import { EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
-import { change, load, undoChange, useSlow } from './store'
+import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
+import { change, load, undoChange, useSlow, type Filters } from './store'
 import { cx } from '../../components/ui'
-import { isSecurity, NEVER_SECURITY, whereToEnable } from './words'
+import { isSecurity, NEVER_SECURITY, unknownWho, whereToEnable } from './words'
 
-const state = (t: TaskEntry): string => (!t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
+const state = (t: TaskEntry): string => (t.changeTrouble ? 'zmienione, wymaga uwagi' : !t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
 const when = (ms: number | null): string => (ms === null ? '–' : formatDateTime(ms))
 
-function Actions({ task }: { task: TaskEntry }) {
+function Actions({ task, unknown }: { task: TaskEntry; unknown?: string }) {
   const block = useChangeBlock()
   const busy = useSlow((s) => s.busy)
   if (task.changeId)
@@ -19,10 +19,10 @@ function Actions({ task }: { task: TaskEntry }) {
         <button type="button" className="btn btn-accent" disabled={block !== null} onClick={() => void undoChange(task.changeId!)} data-testid="slow-undo">
           Cofnij
         </button>
-        {block && !busy && <Why>{block}</Why>}
+        {((block && !busy) || task.changeTrouble) && <Why>{block && !busy ? block : task.changeTrouble}</Why>}
       </>
     )
-  if (!task.enabled) return <Why>{whereToEnable('task')}</Why>
+  if (!task.enabled) return <Why>{unknown && !task.microsoft ? unknownWho(unknown) : whereToEnable('task')}</Why>
   if (isSecurity(task)) return <Why>{NEVER_SECURITY}</Why>
   const why = task.microsoft ? 'To zadanie Windowsa. Program go nie zmienia.' : busy ? null : block
   return (
@@ -37,28 +37,34 @@ function Actions({ task }: { task: TaskEntry }) {
 
 export function TasksTab() {
   const read = useSlow((s) => s.read.tasks)
-  const [windows, setWindows] = useState(false)
-  const [atStart, setAtStart] = useState(false)
+  const { tasksOfWindows: windows, tasksAtStart: atStart } = useSlow((s) => s.filters)
+  const filter = (f: Partial<Filters>) => useSlow.setState((s) => ({ filters: { ...s.filters, ...f } }))
   useEffect(() => void load('tasks'), [])
   if (!read.data) return <Waiting of={read} id="tasks" />
-  const rows = read.data.entries.filter((t) => (windows || !t.microsoft) && (!atStart || t.atStart)).sort((a, b) => a.path.localeCompare(b.path, 'pl'))
   return (
     <>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-5 py-1.5 text-[12px]">
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={atStart} onChange={(e) => setAtStart(e.target.checked)} data-testid="tasks-at-start" />
-          Tylko te, które ruszają przy logowaniu lub starcie
-        </label>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={windows} onChange={(e) => setWindows(e.target.checked)} data-testid="tasks-windows" />
-          Także zadania Windowsa
-        </label>
-      </div>
-      <Gaps gaps={read.data.gaps} />
       <EntryList
         tab="tasks"
         label="Zaplanowane zadania"
-        rows={rows}
+        noun={['zadanie', 'zadania', 'zadań']}
+        entries={read.data.entries}
+        only={(t) => (windows || !t.microsoft) && (!atStart || t.atStart)}
+        filters={
+          <>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={atStart} onChange={(e) => filter({ tasksAtStart: e.target.checked })} data-testid="tasks-at-start" />
+              Tylko te, które ruszają przy logowaniu lub starcie
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={windows} onChange={(e) => filter({ tasksOfWindows: e.target.checked })} data-testid="tasks-windows" />
+              Także zadania Windowsa
+            </label>
+          </>
+        }
+        gaps={read.data.gaps}
+        text={(t) => `${t.path} ${t.publisher ?? ''} ${t.command ?? ''}`}
+        first={{ key: 'name', desc: false }}
+        by={{ name: { by: (t) => t.path }, state: { by: state }, last: { by: (t) => t.lastRun, desc: true }, next: { by: (t) => t.nextRun } }}
         empty="Nie ma takich zadań."
         columns={[
           { id: 'name', header: 'Zadanie', width: 'minmax(0,1fr)', cell: (t) => <Name name={t.name} below={t.path} tags={[t.protected && 'chronione', t.hidden && 'ukryte']} /> },
@@ -81,7 +87,7 @@ export function TasksTab() {
               {t.protected && <p className="text-[12px] leading-snug text-warn">{t.protected.warning}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Actions task={t} />
+              <Actions task={t} unknown={read.data!.changesUnknown} />
             </div>
           </>
         )}

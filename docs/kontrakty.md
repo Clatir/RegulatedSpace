@@ -69,8 +69,8 @@ nazwy u16[nameUnits]
 PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, junction, punkt montowania) · 524288 READONLY.
 
 **Pominięte** (`skipped`): `reason` = `denied` (brak dostępu) · `damaged` (rekord nieczytelny: sygnatura inna niż `FILE` przy zajętym
-rekordzie albo zły fixup) · `busy` · `changed` (zniknął w trakcie) · `offline` (dysk sieciowy przestał odpowiadać) · `too-many`
-(lista ucięta po 5000, `detail` = ile dalej).
+rekordzie, zły fixup albo części pliku niezgodne z jego spisem; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
+`offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej).
 
 ## 3. Programy pomocnika (T1–T5)
 
@@ -107,7 +107,7 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | --- | --- | --- |
 | `volumes` | – | `volumes: VolumeInfo[]` (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
 | `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
-| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda` |
+| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy; wtedy zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
 | `walk.cancel` | `scanId` | działa też przed ruszeniem skanu |
 | `svc` | `call: {cmd, …}` | uruchamia usługę, gdy stoi, przekazuje polecenie i jej odpowiedź bez zmian; zdarzenia usługi też bez zmian |
@@ -163,8 +163,8 @@ nigdy zgadnięta wartość.
 | `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
-| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
-| `changes.list` | – | `entries: Change[]` |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
+| `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa; kłopot jednej zmiany nie blokuje innych |
 
 `target` = `id` wpisu z listy. Argument nigdy nie nazywa się `id` ani `cmd`: to nazwy protokołu i agent je nadpisuje (typ `CommandArgs`).
 
@@ -220,16 +220,18 @@ Typy: `src/shared/quarantine.ts`.
 **Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `q.put` | `items: {path, record, seq, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
-| `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
-| `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
-| `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
+| `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
+| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version` (rośnie z każdą zmianą: strony dwóch wersji nie są jedną listą, okno czyta od nowa), `gaps`: czego nie da się pokazać, choć leży. `partial: true`: to, co zostało po przerwanym usuwaniu |
+| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 
-**Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, code?, error?}[]`: ten sam licznik, którym usługa
+**Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]` (`stamp`: skrót wszystkiego, co jest w środku; z nim `q.put` odmawia, gdy cokolwiek się zmieniło, choćby liczby były te same): ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
 
-**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list`, `restore`, `purge`, `erase`, `journal`, `onChange`. `purge` i
+**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
+jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
+`erase` wszystko wraca i okna zgody nie ma. Pomocnika nie da się usunąć, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić. `purge` i
 `erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Wiersz
 skanu ma `inBin`: miejsce przeniesione po tym skanie; nie wchodzi drugi raz do list ani do kwarantanny.
 

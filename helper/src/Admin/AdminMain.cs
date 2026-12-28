@@ -51,6 +51,8 @@ namespace RegulatedSpace
                 case CleanTickets.Components:
                 case CleanTickets.OldWindows:
                 case CleanTickets.Bin: return WindowsCleanup.Run(ticket);
+                case "service.set": return ServiceChange.Set(ticket);
+                case "service.undo": return ServiceChange.Undo(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

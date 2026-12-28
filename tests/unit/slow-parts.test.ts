@@ -1,5 +1,5 @@
 /** „Co zamula” in the main process: the lists joined with the changes, the measurement around a change, the recording. */
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,12 +27,17 @@ function api(answers: Answers) {
     const a = answers[cmd] ?? no('nieznane', `nie ma ${cmd}`)
     return Promise.resolve(typeof a === 'function' ? a(args ?? {}) : a)
   }
+  let lastStart = async (): Promise<number | null> => null
   const s = createSlowApi({
     link: { agent: ask, service: ask, consent: (ticketId, summary) => ask('zgoda', { ticketId, summary }) },
     browsers: () => ({ entries: [], gaps: ['Profil Edge jest zajęty.'] }),
-    measure: (take) => createMeasure({ file: join(dir, 'pomiary.json'), sample: take, bootedAt: () => 0, now: () => 5000, log: () => undefined })
+    measure: (take, start) => {
+      lastStart = start
+      return createMeasure({ file: join(dir, 'pomiary.json'), sample: take, bootedAt: async () => 0, now: () => 5000, log: () => undefined })
+    },
+    now: () => 5000
   })
-  return { s, asked }
+  return { s, asked, lastStart: () => lastStart() }
 }
 
 describe('lists', () => {
@@ -44,11 +49,18 @@ describe('lists', () => {
     expect(r.ok && r.value.entries).toEqual([{ id: 'run-user:A', changeId: 'c1', delayMinutes: 3 }, { id: 'run-user:B', changeId: null, delayMinutes: null }])
   })
 
+  it('what is wrong with a change is said at its entry, not at one that was undone', async () => {
+    const { s } = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': reply({ entries: [change('c1', 'run-user:A', { trouble: 'Nie ma już pliku.' }), change('c2', 'run-user:B', { state: 'undone', trouble: 'Stare.' })] }) })
+    const r = await s.startup()
+    expect(r.ok && r.value.entries.map((e) => e.changeTrouble)).toEqual(['Nie ma już pliku.', undefined])
+  })
+
   it('without the helper the list stays; when the helper fails, the list says what is not known', async () => {
     const missing = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': no('brak', 'Nie ma pomocnika.') })
-    expect(await missing.s.startup()).toMatchObject({ ok: true, value: { gaps: [] } })
+    // The changes made before the helper was removed are still in force: nobody knows whose an entry is.
+    expect(await missing.s.startup()).toMatchObject({ ok: true, value: { gaps: [], changesUnknown: 'Nie ma pomocnika.' } })
     const broken = api({ 'startup.list': reply({ entries, gaps: ['Coś.'] }), 'changes.list': no('blad', 'Dziennik jest zajęty.') })
-    expect(await broken.s.startup()).toMatchObject({ ok: true, value: { gaps: ['Coś.', 'Nie wiadomo, które wpisy zmienił RegulatedSpace. Dziennik jest zajęty.'] } })
+    expect(await broken.s.startup()).toMatchObject({ ok: true, value: { gaps: ['Coś.', 'Nie wiadomo, które wpisy zmienił RegulatedSpace. Dziennik jest zajęty.'], changesUnknown: 'Dziennik jest zajęty.' } })
   })
 
   it('add-ons of the browsers stay when Explorer’s cannot be read', async () => {
@@ -93,15 +105,29 @@ describe('changes', () => {
     expect(await lost.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: false })
   })
 
+  it('a change that happened though its list cannot be read is said to have happened, and „before” is measured', async () => {
+    const prepared = reply({ ticketId: 't1', summary: 'Usługa „Test”: start ręczny', changeId: 'c7' })
+    const unseen = api({ 'service.set': prepared, zgoda: reply({}), 'changes.list': no('blad', 'Dziennik jest zajęty.'), 'processes.sample': reply({ ...sample(1100) }) })
+    expect(await unseen.s.setService('service:Test', 'manual', true)).toMatchObject({ ok: false, error: expect.stringMatching(/^Windows wprowadził zmianę, ale nie udało się odczytać listy zmian\. Dziennik jest zajęty\./) })
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(join(dir, 'pomiary.json'), 'utf8')).c7).toMatchObject({ at: 5000, before: { at: 1100 } }))
+  })
+
+  it('the last start is the one in Windows’ own log, also when it was a fast one', async () => {
+    const boot = (at: number, kind: string) => ({ at, ms: 30_000, mainMs: null, kind })
+    expect(await api({ 'boot.history': reply({ rows: [boot(100, 'pelny'), boot(900, 'szybki')] }) }).lastStart()).toBe(900)
+    expect(await api({ 'boot.history': reply({ rows: [] }) }).lastStart()).toBeNull()
+    expect(await api({ 'boot.history': no('blad', 'Dziennik wyłączony.') }).lastStart()).toBeNull()
+  })
+
   it('without measured starts the effect says nothing', async () => {
     const { s } = api({ 'changes.list': reply({ entries: [change('c1', 'run-user:A')] }), 'boot.history': no('blad', 'Dziennik wyłączony.') })
-    expect(await s.effect('c1')).toMatchObject({ ok: true, value: { boot: { verdict: 'za-malo', before: null, after: null }, before: null, after: null } })
+    expect(await s.effect('c1')).toMatchObject({ ok: true, value: { boot: { verdict: 'za-malo', before: null, after: null }, bootError: 'Dziennik wyłączony.', before: null, after: null } })
   })
 })
 
 describe('the quiet moment before and after', () => {
   const measureWith = (o: { bootedAt: number; now: number; samples: ProcessSample[] }) =>
-    createMeasure({ file: join(dir, 'p.json'), sample: () => Promise.resolve({ ok: true, value: o.samples.shift() ?? sample(o.now) }), bootedAt: () => o.bootedAt, now: () => o.now, log: () => undefined })
+    createMeasure({ file: join(dir, 'p.json'), sample: () => Promise.resolve({ ok: true, value: o.samples.shift() ?? sample(o.now) }), bootedAt: async () => o.bootedAt, now: () => o.now, log: () => undefined })
 
   it('„after” waits for a start of Windows and for the end of its own work', async () => {
     const before = measureWith({ bootedAt: 0, now: 2000, samples: [sample(2000)] })
@@ -127,6 +153,25 @@ describe('the quiet moment before and after', () => {
   it('a damaged file starts anew', () => {
     writeFileSync(join(dir, 'p.json'), '{"c1": 7')
     expect(measureWith({ bootedAt: 0, now: 0, samples: [] }).of('c1')).toEqual({ before: null, after: null })
+    // What it held is not thrown away.
+    expect(readFileSync(join(dir, 'p.uszkodzone.json'), 'utf8')).toBe('{"c1": 7')
+  })
+
+  it('a file held by another program is not taken for empty: nothing is written over it, and it reads again later', async () => {
+    const first = measureWith({ bootedAt: 0, now: 2000, samples: [sample(2000)] })
+    await first.changed('c1', 1000)
+    const whole = readFileSync(join(dir, 'p.json'), 'utf8')
+    rmSync(join(dir, 'p.json'))
+    // A folder in its place refuses the reading the same way on every system.
+    mkdirSync(join(dir, 'p.json'))
+    const m = measureWith({ bootedAt: 0, now: 3000, samples: [sample(3000)] })
+    await m.changed('c2', 3000)
+    expect(m.of('c1').before).toBeNull()
+    rmSync(join(dir, 'p.json'), { recursive: true })
+    writeFileSync(join(dir, 'p.json'), whole)
+    expect(m.of('c1').before).toMatchObject({ at: 2000 })
+    await m.changed('c3', 4000)
+    expect(Object.keys(JSON.parse(readFileSync(join(dir, 'p.json'), 'utf8')) as object)).toEqual(['c1', 'c3'])
   })
 })
 
@@ -135,7 +180,7 @@ describe('recording', () => {
     format: 1, startedAt: 0, markedAt: 4000, memoryTotal: 16e9, cores: 2, gpu: null, processes: { 7: 'gra', 9: 'kopia' },
     samples: Array.from({ length: 16 }, (_, i) => ({ t: i * 250, late: 0, cpu: i > 11 ? [100, 100] : [10, 10], interrupts: 0, memoryUsed: 8e9, hardFaults: 0, disks: [], gpuBusy: null, gpuMemoryUsed: null, top: [[7, 5, 1e9, 0, 0, 0, -1], ...(i > 11 ? [[9, 90, 1e8, 0, 0, 0, -1] as Recording['samples'][number]['top'][number]] : [])] }))
   })
-  function recorder(o: { free?: boolean; start?: HelperReply } = {}) {
+  function recorder(o: { free?: boolean; start?: HelperReply; mark?: HelperReply; samples?: number } = {}) {
     let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
     const listeners = new Set<(s: Settings) => void>()
     const shortcuts = new Map<string, () => void>()
@@ -147,7 +192,8 @@ describe('recording', () => {
       dir: join(dir, 'recordings'),
       agent: (cmd, args) => {
         if (cmd === 'rec.start' && o.start) return Promise.resolve(o.start)
-        if (cmd === 'rec.mark') writeFileSync(String(args!.out), JSON.stringify(rec()))
+        if (cmd === 'rec.mark' && o.mark) return Promise.resolve(o.mark)
+        if (cmd === 'rec.mark') writeFileSync(String(args!.out), JSON.stringify({ ...rec(), samples: rec().samples.slice(0, o.samples) }))
         return Promise.resolve(reply({}))
       },
       onGone: (cb) => ((gone = cb), () => undefined),
@@ -164,7 +210,9 @@ describe('recording', () => {
   it('holds the shortcut only while recording, and follows its change', async () => {
     const { r, shortcuts, set } = recorder()
     expect([...shortcuts.keys()]).toEqual([])
+    expect(r.busy()).toBeNull()
     await r.record(true)
+    expect(r.busy()).toMatchObject({ what: 'Trwa nagrywanie zacięć.' })
     expect([...shortcuts.keys()]).toEqual(['Ctrl+Shift+F9'])
     set('Alt+Shift+R')
     expect([...shortcuts.keys()]).toEqual(['Alt+Shift+R'])
@@ -186,6 +234,27 @@ describe('recording', () => {
     expect((await r.recorder()).on).toBe(true)
     await r.removeRecording(saved!.id)
     expect(readdirSync(join(dir, 'recordings'))).toEqual([])
+  })
+
+  it('says how long it is, and keeps nothing while there is nothing yet', async () => {
+    const { r } = recorder()
+    await r.record(true)
+    expect(await r.mark()).toMatchObject({ ok: true, value: { seconds: 4 } })
+    expect((await r.recordings())[0]!.seconds).toBe(4)
+    rmSync(join(dir, 'recordings'), { recursive: true })
+    const empty = recorder({ samples: 0 })
+    await empty.r.record(true)
+    expect(await empty.r.mark()).toMatchObject({ ok: false, error: expect.stringContaining('dopiero się zaczęło') })
+    expect(readdirSync(join(dir, 'recordings'))).toEqual([])
+  })
+
+  it('a folder that cannot be made or read is said, by the shortcut too', async () => {
+    writeFileSync(join(dir, 'recordings'), 'nie folder')
+    const { r, shortcuts } = recorder()
+    await r.record(true)
+    shortcuts.get('Ctrl+Shift+F9')!()
+    await vi.waitFor(async () => expect((await r.recorder()).note).toContain('Nie udało się utworzyć folderu nagrań'))
+    await expect(r.recordings()).rejects.toThrow()
   })
 
   it('a taken shortcut, a refused start and an agent that ended are said', async () => {
@@ -217,13 +286,25 @@ describe('recording', () => {
     expect(await r.record(true)).toMatchObject({ ok: true })
   })
 
-  it('a damaged recording is left out of the list and stays on the disk', async () => {
+  it('a recording the shortcut could not save is said in the window, not only in the log', async () => {
+    const { r, shortcuts, beep } = recorder({ mark: no('blad', 'Na dysku zabrakło miejsca.') })
+    await r.record(true)
+    shortcuts.get('Ctrl+Shift+F9')!()
+    await vi.waitFor(async () => expect((await r.recorder()).note).toMatch(/^Skrót o \d\d:\d\d nie zapisał nagrania\. Na dysku zabrakło miejsca\.$/))
+    expect(beep).not.toHaveBeenCalled()
+    expect((await r.recorder()).on).toBe(true)
+  })
+
+  it('a damaged recording is on the list as one that does not read, and stays on the disk', async () => {
     const { r } = recorder()
     await r.record(true)
     await r.mark()
     writeFileSync(join(dir, 'recordings', '5.json'), '{')
     writeFileSync(join(dir, 'recordings', 'notatka.txt'), 'x')
-    expect(await r.recordings()).toHaveLength(1)
+    const list = await r.recordings()
+    expect(list).toHaveLength(2)
+    expect(list[0]).not.toHaveProperty('unreadable')
+    expect(list[1]).toEqual({ id: '5', at: 5, moments: [], seconds: 0, unreadable: true })
     expect(readFileSync(join(dir, 'recordings', '5.json'), 'utf8')).toBe('{')
   })
 })

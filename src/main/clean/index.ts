@@ -5,6 +5,7 @@ import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { CleanApi, CleanDone, CleanPlace, CleanRow, CleanSeen, LeftWhy, RunningApp } from '@shared/clean'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { PutResult } from '@shared/quarantine'
+import type { Busy } from '../features'
 import type { CleanDisk, RemoteEngine } from '../scan/engine'
 
 /** The tool of Windows works on the store of components for many minutes. */
@@ -22,6 +23,8 @@ export interface CleanDeps {
   put(reason: string, scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>>
   places: Places
   now(): number
+  /** The computer does not fall asleep while this goes on. */
+  awake<T>(work: () => Promise<T>): Promise<T>
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
 
@@ -37,7 +40,8 @@ const HELD: Record<LeftWhy, string> = {
 
 const names = (apps: RunningApp[]): string => [...new Set(apps.map((a) => a.name))].join(', ')
 
-export function createClean(d: CleanDeps): CleanApi {
+export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
+  let working = false
   /** The user's account, told by the agent beside the open programs; null = nie wiadomo. */
   let sid: string | null = null
   const scanned = (only?: string): Promise<CleanDisk[]> => d.engine.clean({ ...d.places, sid }, d.now(), only)
@@ -110,10 +114,22 @@ export function createClean(d: CleanDeps): CleanApi {
     return { ...done, freed: won.ok && typeof won.freed === 'number' && won.freed >= 0 ? won.freed : null }
   }
 
+  /** Two cleanings at once would count each other's files. */
+  const alone = async (work: () => Promise<Outcome<CleanDone[]>>): Promise<Outcome<CleanDone[]>> => {
+    if (working) return { ok: false, code: 'zajete', error: 'Czyszczenie już trwa. Poczekaj, aż się skończy.' }
+    working = true
+    try {
+      return await d.awake(work)
+    } finally {
+      working = false
+    }
+  }
+
   return {
     list,
     places: async (id) => ({ ok: true, value: placesIn(await scanned(id)) }),
-    run: async (seen: CleanSeen[]) => {
+    busy: () => (working ? { what: 'Trwa czyszczenie.', loss: 'To, co już zostało sprzątnięte, zostanie sprzątnięte. Reszta zostanie na swoim miejscu.' } : null),
+    run: (seen: CleanSeen[]) => alone(async () => {
       const chosen = seen.map((s) => ({ seen: s, category: CATALOG.find((c) => c.id === s.id)!, places: [] as CleanPlace[], disks: [] as CleanDisk[] }))
       if (chosen.some((c) => !c.category) || new Set(seen.map((s) => s.id)).size !== seen.length) return { ok: false, code: 'argument', error: 'Nie ma takiej kategorii.' }
       for (const c of chosen) {
@@ -137,7 +153,7 @@ export function createClean(d: CleanDeps): CleanApi {
       }
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }
-    },
+    }),
     close: async (pid, force) => {
       const r = await d.link.agent(force ? 'app.kill' : 'app.close', { pid })
       return r.ok ? { ok: true, value: undefined } : { ok: false, error: r.error ?? 'Nie udało się zamknąć programu.', ...(r.code && { code: r.code }) }

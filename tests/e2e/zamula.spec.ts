@@ -5,9 +5,9 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { browserAddonsEnv } from '../helpers/browserAddons'
-import { launch, type Launched } from './app'
+import { launch, test, type Launched } from './app'
 
 async function slow(env: Record<string, string> = {}): Promise<Launched> {
   const run = await launch({ env })
@@ -85,6 +85,34 @@ test('autostart: wyłącz, opóźnij, cofnij', async () => {
   await (await find(page, 'startup-table', 'Komunikator')).click()
   await expect(page.getByTestId('slow-why')).toContainText('Ustawieniach Windowsa: Aplikacje, potem Autostart')
   await expect(page.getByTestId('startup-off')).toHaveCount(0)
+  await done(run)
+})
+
+test('pasek z przyciskami zostaje przy tym samym programie, gdy lista zmieni kolejność', async () => {
+  const run = await slow()
+  const { page } = run
+  await page.getByTestId('startup-table').getByRole('button', { name: 'Stan', exact: true }).click()
+  // No row was clicked, so the bar has the one that was on top at first. Switched off it goes to the end of this order.
+  const name = await page.getByTestId('slow-name').innerText()
+  await page.getByTestId('startup-off').click()
+  await page.getByTestId('warn-confirm').click()
+  await expect(bar(page).getByTestId('slow-undo')).toBeVisible()
+  await expect(page.getByTestId('slow-name')).toHaveText(name)
+  await expect(page.getByTestId('startup-table').getByTestId('row-name').first()).not.toHaveText(name)
+  await done(run)
+})
+
+test('zmiana, z którą jest kłopot, mówi o nim na liście i w „Zmianach”, a „Cofnij” zostaje', async () => {
+  const run = await slow({ RS_FAKE_TROUBLE: 'Opóźnienie nie działa: pliku programu już nie ma.' })
+  const { page } = run
+  const game = await find(page, 'startup-table', 'Gwiazdozbiór – klient gier')
+  await game.click()
+  await page.getByTestId('startup-delay').click()
+  await expect(game).toContainText('zmieniony, wymaga uwagi')
+  await expect(page.getByTestId('slow-why')).toHaveText('Opóźnienie nie działa: pliku programu już nie ma.')
+  await expect(bar(page).getByTestId('slow-undo')).toBeEnabled()
+  await tab(page, 'Zmiany')
+  await expect(page.getByTestId('change-trouble').first()).toHaveText('Opóźnienie nie działa: pliku programu już nie ma.')
   await done(run)
 })
 

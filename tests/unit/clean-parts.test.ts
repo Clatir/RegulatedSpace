@@ -55,6 +55,7 @@ function setup(o: { scanned?: boolean; apps?: () => RunningApp[] | null; put?: (
     },
     places,
     now: () => NOW,
+    awake: (work) => work(),
     log: () => undefined
   })
   const rows = async (): Promise<CleanRow[]> => {
@@ -86,6 +87,16 @@ describe('cleaning', () => {
     const r = await t.clean.run(await t.seen('temp'))
     expect(r).toEqual({ ok: true, value: [{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, refused: [], skipped: null, freed: null }] })
     expect(t.calls.filter((c) => c.startsWith('Czyszczenie'))).toEqual(['Czyszczenie: Pliki tymczasowe'])
+  })
+  it('cleans once at a time, and says so to whoever wants to close the program', async () => {
+    const t = setup()
+    const seen = await t.seen('temp')
+    expect(t.clean.busy()).toBeNull()
+    const first = t.clean.run(seen)
+    expect(t.clean.busy()).toMatchObject({ what: 'Trwa czyszczenie.' })
+    expect(await t.clean.run(seen)).toMatchObject({ ok: false, code: 'zajete' })
+    expect(await first).toMatchObject({ ok: true })
+    expect(t.clean.busy()).toBeNull()
   })
   it('moves nothing at all when one number is no longer what the button said', async () => {
     const t = setup()

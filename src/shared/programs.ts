@@ -71,6 +71,7 @@ export interface Leftover {
   files: number
   record: number
   seq: number
+  stamp?: string
 }
 
 export interface UninstallResult {

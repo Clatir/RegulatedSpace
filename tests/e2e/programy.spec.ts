@@ -1,0 +1,196 @@
+/** „Programy”: the list with its honest unknowns, the threshold, „Zostaw”, the program's own uninstaller and what stays. */
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { otherVolumes, sampleScan } from '../helpers/sampleScan'
+import { launch, test } from './app'
+
+/** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
+const shot = async (page: Page, name: string): Promise<void> => {
+  if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` })
+}
+
+
+/** The made-up computer with programs, a disk to scan and data folders one of the programs leaves behind. */
+function computer(extra: Record<string, string> = {}): Record<string, string> {
+  const dir = mkdtempSync(join(tmpdir(), 'rs-e2e-prog-'))
+  const scan = join(dir, 'scan.rss')
+  const sample = sampleScan({ now: Date.now() })
+  writeFileSync(scan, sample.bytes)
+  for (const at of ['Local', 'Roaming']) mkdirSync(join(dir, at, 'Stary Odtwarzacz'), { recursive: true })
+  return { RS_FAKE_PROGRAMS: '1', RS_FAKE_SCAN: scan, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]), LOCALAPPDATA: join(dir, 'Local'), APPDATA: join(dir, 'Roaming'), ...extra }
+}
+
+const small = (app: ElectronApplication): Promise<void> => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
+const sideways = (page: Page): Promise<string[]> =>
+  page.evaluate(() => Array.from(document.querySelectorAll('*')).filter((e) => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)).map((e) => e.outerHTML.slice(0, 120)))
+
+const table = (page: Page): Locator => page.getByTestId('programs-table')
+const row = (page: Page, name: string): Locator => table(page).getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText(name, { exact: true }) })
+const toasts = (page: Page): Locator => page.getByTestId('toast').filter({ hasNotText: 'jest gotowy' })
+const total = (page: Page): Locator => page.getByTestId('unused-total')
+
+async function openPrograms(env: Record<string, string>) {
+  const launched = await launch({ env })
+  await small(launched.app)
+  await launched.page.getByTestId('nav-programs').click()
+  return launched
+}
+
+async function scanFirst(page: Page): Promise<void> {
+  await page.getByTestId('nav-disk').click()
+  await page.getByTestId('disk-C').getByTestId('scan-start').click()
+  await expect(page.getByTestId('scan-history').locator('option')).toHaveCount(1, { timeout: 30_000 })
+  await expect(page.getByTestId('scan-progress')).toHaveCount(0)
+  await page.getByTestId('nav-programs').click()
+}
+
+test('lista: rozmiar ze skanu albo „nie wiadomo”, ta sama liczba co w „Dysku”, filtry, szukanie i próg', async () => {
+  const { app, page, errors } = await openPrograms(computer())
+  await expect(row(page, 'Edytor Grafiki 4.2').getByTestId('row-size')).toHaveText('nie wiadomo')
+  await scanFirst(page)
+  const size = await row(page, 'Edytor Grafiki 4.2').getByTestId('row-size').innerText()
+  expect(size).toMatch(/GB|MB/)
+  await expect(row(page, 'Edytor Grafiki 4.2').getByTestId('row-state')).toHaveText('nieużywany')
+  await expect(row(page, 'Pakiet Biurowy').getByTestId('row-state')).toHaveText('używany')
+  await expect(row(page, 'Wiadomości').getByTestId('row-state')).toHaveText('nie wiadomo')
+  await expect(total(page)).toContainText('Nieużywane: 4 programy')
+  await expect(page.getByTestId('programs-about')).toContainText('Lista może być niepełna.')
+  await row(page, 'Edytor Grafiki 4.2').click()
+  await shot(page, 'programy')
+  expect(await sideways(page)).toEqual([])
+
+  // The same folder has the same size on the disk page.
+  await page.getByTestId('program-disk').click()
+  await expect(page.getByTestId('folders-table').getByTestId('table-row').filter({ hasText: 'Edytor Grafiki' }).getByTestId('row-size')).toHaveText(size)
+  await page.getByTestId('nav-programs').click()
+
+  // A long name stays on its row and is whole below it.
+  await row(page, 'Kreślarz – rysunek techniczny dla studentów, wydanie rozszerzone z biblioteką części').click()
+  await expect(page.getByTestId('program-facts')).toContainText('to nie jest pomiar')
+  await row(page, 'Wiadomości').click()
+  await expect(page.getByTestId('program-builtin')).toContainText('pobrać ponownie ze Sklepu Microsoft')
+  await shot(page, 'programy-wbudowany')
+  await row(page, 'Sterownik drukarki testowej').click()
+  await expect(page.getByTestId('program-facts')).toContainText('terownik')
+
+  await page.getByTestId('programs-search').fill('studio')
+  await expect(table(page).getByTestId('table-row')).toHaveCount(2)
+  await page.getByTestId('programs-search').fill('czegoś takiego nie ma')
+  await expect(page.getByTestId('programs-empty')).toContainText('Nic nie pasuje')
+  await page.getByRole('button', { name: 'Pokaż wszystkie' }).click()
+
+  await page.getByRole('radio', { name: 'Nieużywane (4)' }).click()
+  await expect(table(page).getByTestId('table-row')).toHaveCount(4)
+  await page.getByTestId('months').focus()
+  for (let k = 0; k < 6; k++) await page.keyboard.press('ArrowRight')
+  await expect(page.getByTestId('months-value')).toContainText('12')
+  await expect(total(page)).toContainText('Nieużywane: 2 programy')
+  // The threshold is a setting: it is the same after leaving the page.
+  await page.getByTestId('nav-settings').click()
+  await page.getByTestId('nav-programs').click()
+  await expect(page.getByTestId('months-value')).toContainText('12')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('„Zostaw” z powodem i cofnięciem; „Do zrobienia” liczy to samo', async () => {
+  const { app, page, errors } = await openPrograms(computer())
+  await scanFirst(page)
+  await expect(total(page)).toContainText('Nieużywane: 4 programy')
+  const sum = /na dysku ([^.]*\s[KMGT]B)/.exec(await total(page).innerText())![1]!
+
+  await page.getByTestId('nav-todo').click()
+  const todo = page.getByTestId('todo-item').filter({ hasText: 'Nieużywane programy: 4' })
+  await expect(todo.getByTestId('todo-amount')).toHaveText(sum)
+  await shot(page, 'do-zrobienia-programy')
+  await todo.click()
+  await expect(table(page).getByTestId('table-row')).toHaveCount(4)
+
+  await row(page, 'Stary Odtwarzacz').click()
+  await page.getByTestId('program-keep').click()
+  await page.getByTestId('keep-dialog').getByLabel('na studia').check()
+  await shot(page, 'programy-zostaw')
+  await page.getByTestId('keep-confirm').click()
+  await expect(toasts(page)).toContainText('Zostawiono „Stary Odtwarzacz” (na studia).')
+  await expect(total(page)).toContainText('Nieużywane: 3 programy')
+  await toasts(page).getByTestId('toast-action').click()
+  await expect(total(page)).toContainText('Nieużywane: 4 programy')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('odinstalowanie: pytanie bez cofnięcia, czekanie, a resztki tylko po zaznaczeniu', async () => {
+  const { app, page, errors } = await openPrograms(computer({ RS_FAKE_UNINSTALL_MS: '2500' }))
+  await row(page, 'Stary Odtwarzacz').click()
+  await page.getByTestId('program-uninstall').click()
+  const ask = page.getByTestId('uninstall-dialog')
+  await expect(ask).toContainText('Bez cofnięcia.')
+  await expect(ask.getByRole('button', { name: 'Anuluj' })).toBeFocused()
+  await shot(page, 'programy-odinstaluj')
+  await page.getByTestId('uninstall-confirm').click()
+  await expect(page.getByTestId('uninstalling')).toContainText('Trwa odinstalowanie „Stary Odtwarzacz”: dokończ w oknie deinstalatora.')
+  await row(page, 'Pakiet Biurowy').click()
+  await expect(page.getByTestId('program-uninstall')).toBeDisabled()
+  await expect(page.getByTestId('uninstall-block')).toContainText('po jednym')
+  await shot(page, 'programy-trwa')
+
+  const done = page.getByTestId('finished-dialog')
+  await expect(done).toContainText('Odinstalowano „Stary Odtwarzacz”')
+  await expect(done.getByTestId('leftover')).toHaveCount(2)
+  for (const box of await done.getByRole('checkbox').all()) await expect(box).not.toBeChecked()
+  await expect(done.getByTestId('leftovers-move')).toBeDisabled()
+  await done.getByRole('checkbox').first().check()
+  await expect(done.getByTestId('leftovers-move')).toHaveText('Przenieś do kwarantanny: 150 MB')
+  await shot(page, 'programy-resztki')
+  await done.getByTestId('leftovers-move').click()
+  await expect(done).toHaveCount(0)
+  await expect(toasts(page)).toContainText('Przeniesiono do kwarantanny: 1 pozycja, 150 MB.')
+  await expect(row(page, 'Stary Odtwarzacz')).toHaveCount(0)
+
+  await page.getByTestId('nav-quarantine').click()
+  await expect(page.getByTestId('bin-table')).toContainText('Stary Odtwarzacz')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('gra z biblioteki i deinstalator, który nic nie usunął', async () => {
+  const { app, page } = await openPrograms(computer({ RS_FAKE_UNINSTALL: 'stays' }))
+  await row(page, 'Gwiezdny Szlak').click()
+  await page.getByTestId('program-uninstall').click()
+  await page.getByTestId('uninstall-confirm').click()
+  await expect(page.getByTestId('finished-dialog')).toContainText('Dokończ w bibliotece gier')
+  await page.getByTestId('finished-dialog').getByRole('button', { name: 'Zamknij' }).click()
+
+  await row(page, 'Stary Odtwarzacz').click()
+  await page.getByTestId('program-uninstall').click()
+  await page.getByTestId('uninstall-confirm').click()
+  await expect(page.getByTestId('finished-dialog')).toContainText('„Stary Odtwarzacz” nadal jest zainstalowany')
+  await expect(page.getByTestId('finished-dialog').getByTestId('leftover')).toHaveCount(0)
+  await page.getByTestId('finished-dialog').getByRole('button', { name: 'Zamknij' }).click()
+
+  await row(page, 'Przenośne Narzędzie').click()
+  await expect(page.getByTestId('program-uninstall')).toBeDisabled()
+  await expect(page.getByTestId('uninstall-block')).toContainText('nie ma deinstalatora')
+  await app.close()
+})
+
+test('pusta lista, błąd i brak pomocnika', async () => {
+  const empty = await openPrograms({})
+  await expect(empty.page.getByTestId('programs-empty')).toContainText('nie ma żadnych programów')
+  await shot(empty.page, 'programy-puste')
+  expect(empty.errors).toEqual([])
+  await empty.app.close()
+
+  const failed = await openPrograms({ RS_FAKE_PROGRAMS: 'fail' })
+  await expect(failed.page.getByTestId('programs-error')).toContainText('Lista programów Windowsa nie odpowiada.')
+  await shot(failed.page, 'programy-blad')
+  await failed.app.close()
+
+  const bare = await openPrograms(computer({ RS_FAKE_HELPER: 'missing' }))
+  await expect(bare.page.getByTestId('programs-about')).toContainText('Bez pomocnika nie widać części śladów')
+  await shot(bare.page, 'programy-bez-pomocnika')
+  expect(await sideways(bare.page)).toEqual([])
+  await bare.app.close()
+})

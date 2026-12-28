@@ -77,19 +77,25 @@ it('pusty dysk to sam korzeń i konta', () => {
   expect(scan.account('reserved')).toBe(0)
 })
 
-it('nagłówek: liczby Windowsa, a miejsce zarezerwowane z różnicy, gdy Windows go nie podaje', () => {
+it('nagłówek: liczby Windowsa', () => {
   const disk = image()
   const plain = disk.scan()
   const free = plain.header.volume.totalBytes - plain.header.bitmapUsed!
   expect(plain.header.windows).toEqual({ usedBefore: plain.header.bitmapUsed, usedAfter: plain.header.bitmapUsed, freeAfter: free })
-  const held = 5 * 4096
-  const scan = disk.scan('--used', String(plain.header.bitmapUsed! + held), '--free', String(free - held))
-  expect(scan.account('reserved')).toBe(held)
-  expect(scan.total).toBe(scan.header.windows.usedAfter)
-  expect(scan.header.windows.usedBefore).toBe(plain.header.bitmapUsed! + held)
+  const used = plain.header.bitmapUsed! + 5 * 4096
+  const scan = disk.scan('--used', String(used), '--free', String(free - 5 * 4096), '--reserved', '0')
+  expect(scan.header.windows).toEqual({ usedBefore: used, usedAfter: used, freeAfter: free - 5 * 4096 })
   expect(scan.header).toMatchObject({ format: 1, source: 'mft', lastAccessOn: null, volume: { letter: 'T', path: 'T:\\', label: 'Test', fs: 'NTFS', kind: 'internal', system: false } })
-  // More free space in Windows than in the map: files went away in between, and nothing is reserved.
-  expect(disk.scan('--used', '1', '--free', String(free + held)).account('reserved')).toBe(0)
+})
+
+it('miejsce zarezerwowane, którego Windows nie podał: nic nie zgadujemy, a skan mówi dlaczego', () => {
+  const disk = image()
+  const { bitmapUsed, volume } = disk.scan().header
+  const used = bitmapUsed! + 3 * MIB
+  const scan = disk.scan('--used', String(used), '--free', String(volume.totalBytes - used))
+  expect(scan.account('reserved')).toBe(0)
+  expect(used - scan.total).toBe(3 * MIB)
+  expect(scan.header.skipped).toEqual([{ path: 'T:\\', reason: 'damaged', detail: 'Windows nie podał, ile miejsca trzyma w rezerwie na tym dysku.' }])
 })
 
 it('miejsce zarezerwowane podane przez Windows: zmiany w trakcie skanu zostają niewyjaśnione', () => {
@@ -405,3 +411,85 @@ describe('zapełnione i pofragmentowane dyski', () => {
     expect(compare(disk).problems).toEqual([])
   })
 })
+
+describe('duże dyski i pliki', () => {
+  it('plik ponad 4 GB i mapa zajętości ponad 4 MB', () => {
+    const disk = image({ bytes: 200_000 * MIB })
+    disk.mounted((root) => writeFileSync(join(root, 'duży'), randomBytes(5000)))
+    const { record } = view(disk.scan(), '\\duży')
+    const raw = new Disk(disk.file)
+    const clusters = 1_300_000
+    const size = clusters * 4096 - 100
+    raw.change(record, (b) => {
+      const { at } = raw.find(b, ATTR.data)!
+      const run = Buffer.from([0x33, 0, 0, 0, 0, 0, 0, 0])
+      run.writeUIntLE(clusters, 1, 3)
+      run.writeUIntLE(3_000_000, 4, 3)
+      run.copy(b, at + b.readUInt16LE(at + 0x20))
+      b.writeBigInt64LE(BigInt(clusters - 1), at + 0x18)
+      b.writeBigInt64LE(BigInt(clusters * 4096), at + 0x28)
+      for (const place of [0x30, 0x38]) b.writeBigInt64LE(BigInt(size), at + place)
+    })
+    // The last byte of the map: the mark of clusters that nothing else would miss.
+    const map = raw.record(6)
+    const run = raw.runs(map, raw.find(map, ATTR.data)!).at(-1)!
+    expect(raw.clusters / 8).toBeGreaterThan(4 * MIB)
+    const last = Math.floor((raw.clusters - 1) / 8) - run.vcn * raw.clusterBytes
+    const before = raw.usedClusters()
+    raw.write(run.lcn * raw.clusterBytes + last, Buffer.from([0xff]))
+    expect(raw.usedClusters()).toBeGreaterThan(before)
+    const scan = disk.scan()
+    expect(view(scan, '\\duży')).toMatchObject({ alloc: clusters * 4096, size })
+    expect(scan.header.bitmapUsed).toBe(raw.usedClusters() * 4096)
+    raw.close()
+  })
+
+  it('główny strumień, który zaczyna się w innym rekordzie niż nazwa pliku', () => {
+    const disk = image()
+    disk.mounted((root) => {
+      writeFileSync(join(root, 'plik'), randomBytes(50_000))
+      for (let i = 0; i < 8; i++) linkSync(join(root, 'plik'), join(root, `druga nazwa tego samego pliku ${i}`))
+    })
+    const whole = disk.scan()
+    const { record, alloc, size } = view(whole, '\\plik')
+    const raw = new Disk(disk.file)
+    const base = raw.record(record)
+    const other = raw.list(base).find((e) => e.record !== record)!.record
+    moveOut(raw, record, ATTR.data, other)
+    expect(raw.find(raw.record(record), ATTR.data)).toBeUndefined()
+    raw.close()
+    const { scan, problems } = compare(disk)
+    expect(problems).toEqual([])
+    expect(view(scan, '\\plik')).toMatchObject({ alloc, size: 50_000 })
+    expect(size).toBe(50_000)
+    expect(scan.total).toBe(whole.total)
+  })
+})
+
+/** Moves an attribute of a file from its first record to another one of its records, as NTFS does when it needs room. */
+function moveOut(raw: Disk, record: number, type: number, to: number): void {
+  const base = raw.record(record)
+  const a = raw.find(base, type)!
+  const moved = Buffer.from(base.subarray(a.at, a.at + a.length))
+  const seq = raw.record(to).readUInt16LE(0x10)
+  const instance = raw.record(to).readUInt16LE(0x28)
+  moved.writeUInt16LE(instance, 14)
+  raw.change(to, (b) => {
+    b.writeUInt16LE(instance + 1, 0x28)
+    const used = b.readUInt32LE(0x18)
+    moved.copy(b, used - 8)
+    b.writeUInt32LE(0xffffffff, used - 8 + moved.length)
+    b.writeUInt32LE(used + moved.length, 0x18)
+  })
+  raw.changeList(record, (e) => {
+    if (e.readUInt32LE(0) !== type) return
+    e.writeUIntLE(to, 16, 6)
+    e.writeUInt16LE(seq, 22)
+    e.writeUInt16LE(instance, 24)
+  })
+  raw.change(record, (b) => {
+    const used = b.readUInt32LE(0x18)
+    b.copyWithin(a.at, a.at + a.length, used)
+    b.writeUInt32LE(used - a.length, 0x18)
+  })
+}

@@ -62,6 +62,40 @@ describe('walk of folders', () => {
     expect(v.s.flags[find(v, 'zakazany')]! & F.DENIED).toBeTruthy()
   })
 
+  it('says „nie wiadomo” about every folder it could not read, whatever the reason', () => {
+    const reasons = ['denied', 'busy', 'damaged', 'changed']
+    const v = walk(reasons.flatMap((r) => [`D|${r}`, `E|${r}\\|${r}|0`]))
+    expect(v.s.header.skipped.map((s) => s.reason).sort()).toEqual([...reasons].sort())
+    for (const r of reasons) expect(v.s.flags[find(v, r)]! & F.DENIED, r).toBeTruthy()
+  })
+
+  it('a disk that went away: every folder is named or counted, and none is said to be empty', () => {
+    const v = walk(Array.from({ length: 30 }, (_, i) => [`D|f${i}`, `E|f${i}\\|offline|0`]).flat())
+    const skipped = v.s.header.skipped
+    const named = skipped.filter((s) => s.path !== 'N:\\').length
+    const counted = Number(/nie dotarł: (\d+)\.$/.exec(skipped.at(-1)!.detail)![1])
+    expect(named + counted).toBe(30)
+    expect(Array.from({ length: 30 }, (_, i) => v.s.flags[find(v, `f${i}`)]! & F.DENIED).every(Boolean)).toBe(true)
+  })
+
+  it('does not go round when a server follows links that lead back up', () => {
+    const film = 'film'
+    const inside = walk(['D|a|5', 'D|a\\b|6', file(`a\\b\\${film}`, 1 << 30, { id: 7 }), 'L|a\\b\\w górę|a|5', 'L|a\\b\\w miejscu|a\\b|6'], 'inny')
+    expect(inside.s.n).toBe(6)
+    expect(inside.s.header.skipped).toEqual([])
+    expect(inside.summary().balance.files).toBe(1 << 30)
+    expect(inside.s.flags[find(inside, 'w górę')]! & F.SURROGATE).toBeTruthy()
+    // The number of the root itself is not known, so the first of these links is entered once, and the file is still counted once.
+    const root = walk([file(film, 1 << 30, { id: 7 }), 'L|w1||3', 'L|w2||3', 'L|w3||3'])
+    expect(root.s.n).toBe(1 + 4 + 3 * 4)
+    expect(root.summary().balance.files).toBe(1 << 30)
+  })
+
+  it('enters a folder whose number repeats although it is another folder', () => {
+    const v = walk(['D|a|5|133000000000000000', 'D|a\\b|5|133100000000000000', file('a\\b\\x', 4096), 'D|c|0', 'D|c\\d|0', file('c\\d\\y', 4096)], 'inny')
+    expect(v.summary().balance.files).toBe(8192)
+  })
+
   it('tries again after a break in the network, and says so when the disk is gone', () => {
     const lines = ['D|a', file('a\\x', 4096)]
     expect(walk([...lines, 'E|a\\|offline|2']).s.header.skipped).toEqual([])

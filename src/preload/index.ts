@@ -49,6 +49,8 @@ const api: RsApi = {
     progress: call(CH.scanProgress),
     onProgress: listen(CH.scanProgressChanged),
     list: call(CH.scanList),
+    damaged: call(CH.scanDamaged),
+    removeDamaged: call(CH.scanRemoveDamaged),
     remove: call(CH.scanRemove),
     overview: call(CH.scanOverview),
     children: call(CH.scanChildren),
@@ -95,6 +97,8 @@ const api: RsApi = {
     restore: call(CH.binRestore),
     purge: call(CH.binPurge),
     erase: call(CH.binErase),
+    onProgress: listen(CH.binProgress),
+    stop: call(CH.binStop),
     journal: call(CH.binJournal)
   },
   clean: {

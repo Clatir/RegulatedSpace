@@ -34,6 +34,10 @@ namespace RegulatedSpace
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
+            new SlowCommands(config).AddTo(delegate(string name, Action<Client, Dictionary<string, object>, JObj> work)
+            {
+                table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
+            });
 #if RS_TEST
             this.config = config;
             guard = new PathGuard(config.Owner, config.TestRoot);

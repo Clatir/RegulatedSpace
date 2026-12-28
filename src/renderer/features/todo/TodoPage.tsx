@@ -2,10 +2,11 @@
 import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
-import { formatDuration, formatSize } from '@shared/format'
+import { formatDuration } from '@shared/format'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
-import { slowTodos } from '@shared/slowTodo'
-import { scanTodos, type TodoItem } from '@shared/todo'
+import { slowTodos, uncheckedWords } from '@shared/slowTodo'
+import { binTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
+import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
@@ -13,6 +14,8 @@ import { diskList } from '../scan/disks'
 import { loadDisk, openTodo, reloadScans, useDisk } from '../scan/store'
 import { useAsked } from '../scan/useAsked'
 import { openSlow } from '../slow/store'
+import { loadPrograms, usePrograms } from '../programs/store'
+import { useBin } from '../quarantine/store'
 
 let visits = 0
 
@@ -22,7 +25,7 @@ const GROUPS = [
 ] as const
 
 function Item({ item, path }: { item: TodoItem; path: string | null }) {
-  const amount = item.bytes !== null ? formatSize(item.bytes) : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
+  const amount = item.bytes !== null ? <Size bytes={item.bytes} /> : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
   return (
     <li className="border-b border-line last:border-b-0">
       <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => (item.page === 'slow' ? openSlow(item.open) : openTodo(item))} data-testid="todo-item">
@@ -49,21 +52,25 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
   )
 }
 
-/** What the helper measured about speed; a reading that fails gives no item, the page of its own says why. */
+/** What the helper measured about speed. A reading that fails gives no item, so the page has to say that it was not checked. */
 interface Speed {
   boots: BootRow[]
   impact: StartupImpactRow[]
   startup: StartupEntry[]
   sensors: SensorRow[]
+  /** What could not be checked, and why. */
+  unchecked: string | null
 }
 
 async function speed(): Promise<Speed> {
   const [boots, impact, startup, sensors] = await Promise.all([window.rs.slow.boots(), window.rs.slow.impact(), window.rs.slow.startup(), window.rs.slow.sensors()])
-  return { boots: boots.ok ? boots.value : [], impact: impact.ok ? impact.value : [], startup: startup.ok ? startup.value.entries : [], sensors: sensors.ok ? sensors.value : [] }
+  return { boots: boots.ok ? boots.value : [], impact: impact.ok ? impact.value : [], startup: startup.ok ? startup.value.entries : [], sensors: sensors.ok ? sensors.value : [], unchecked: uncheckedWords({ boots, impact, startup, sensors }) }
 }
 
 export function TodoPage() {
   useEffect(loadDisk, [])
+  // Asked on every visit, which also lets the program's own history of starts grow (D27).
+  useEffect(loadPrograms, [])
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
   const error = useDisk((s) => s.volumesError)
@@ -72,6 +79,7 @@ export function TodoPage() {
   const rev = useDisk((s) => s.rev)
   const scanning = useDisk((s) => s.progress !== null)
   const agent = useApp((s) => s.helper?.agent)
+  const problem = useApp((s) => s.settings?.problem)
 
   const ready = volumes !== null && scans !== null
   const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
@@ -87,11 +95,16 @@ export function TodoPage() {
   // Asked on every visit: what starts with Windows may have been changed on its page.
   const [visit] = useState(() => ++visits)
   const fast = useAsked<Speed>(agent === 'running' ? `todo speed ${visit} ${helper ?? ''}` : null, 0, speed)
-  // The list of places does not wait for the measurements; they join it when they come.
-  const items = ready && asked.data ? [...scanTodos({ volumes, scans, silent, ...asked.data, now: Date.now() }), ...(fast.data ? slowTodos(fast.data) : [])] : null
-  // Without the agent no measurement is coming.
-  const settled = fast.data !== null || fast.error !== null || (agent !== undefined && agent !== 'running')
+  const programs = usePrograms((s) => s.data)
+  const programsAsked = usePrograms((s) => s.data !== null || s.error !== null)
+  const binned = useBin((s) => s.items)
+  // The list of places does not wait for the measurements or the programs; they join it when they come.
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : [])]) : null
+  const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
+  // Without the agent nothing more is coming.
+  const settled = ((fast.data !== null || fast.error !== null) && programsAsked) || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
+  const unchecked = fast.error ?? fast.data?.unchecked ?? null
   const toDisk = { label: 'Przejdź do Dysku', run: () => go('disk') }
 
   return (
@@ -103,10 +116,10 @@ export function TodoPage() {
       ) : lost ? (
         <EmptyState why={`Nie udało się odczytać historii skanów, więc nie wiadomo, co jest do zrobienia. ${lost}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadScans() }} />
       ) : items.length === 0 && !settled ? (
-        <p className="text-muted">Czytam pomiary startu…</p>
+        <p className="text-muted">Czytam pomiary startu i listę programów…</p>
       ) : items.length === 0 ? (
         <EmptyState
-          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
+          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : unchecked ? 'Dyski wewnętrzne są zeskanowane i nie ma na nich nic do zrobienia.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
           action={toDisk}
           data-testid="todo-empty"
         />
@@ -124,6 +137,11 @@ export function TodoPage() {
             </Section>
           )
         })
+      )}
+      {items !== null && unchecked && (
+        <p className="mt-3 leading-snug text-warn" data-testid="todo-unchecked">
+          {unchecked}
+        </p>
       )}
     </PageFrame>
   )

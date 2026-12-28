@@ -14,6 +14,8 @@ Var rsPs
 Var rsModules
 
 !define RS_SERVICE_KEY "SYSTEM\CurrentControlSet\Services\RegulatedSpaceHelper"
+; Under ProgramData, as Names.Folder of the helper.
+!define RS_HELPER_FOLDER "RegulatedSpace"
 ; The app's own copy, as the app itself uses it: the helper's folder in Program Files has none, and a program could not
 ; remove the folder it runs from.
 !define RS_HELPER_SETUP "$INSTDIR\resources\helper\rs-setup.exe"
@@ -25,8 +27,9 @@ Var rsModules
 ; The PowerShell of the search, the close and the kill (tests/unit/installer-nsh.test.ts runs it on Windows). Its text has
 ; only single quotes and no backticks – it goes into a backtick string and a command line – and every $ is $$ (one $ for
 ; NSIS). The values come from the environment (rsSetupEnv), never pasted into the text: an apostrophe in a folder cannot
-; break it. $$u: every process under the installation (the folder with its backslash) but this installer.
-!define RS_PS_UNDER "$$d = $$env:RS_SETUP_INSTDIR.TrimEnd('\') + '\'; \
+; break it. Only Windows' own modules: at its first command PowerShell reads every module it finds, and a computer with many
+; of them made each step take over half a minute. $$u: every process under the installation (the folder with its backslash) but this installer.
+!define RS_PS_UNDER "$$env:PSModulePath = $$PSHOME + '\Modules'; $$d = $$env:RS_SETUP_INSTDIR.TrimEnd('\') + '\'; \
   $$u = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $$_.ProcessId -ne [int]$$env:RS_SETUP_SELF -and $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$d, [StringComparison]::OrdinalIgnoreCase) });"
 ; Find: exit 0 = something of the installation runs (the app, its agent), 1 = nothing, 2 = the search failed (never
 ; „nothing”). electron-builder's FIND_PROCESS misses a single process – a lone CimInstance has no .Count in Windows
@@ -282,6 +285,19 @@ Var rsModules
           MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
         ${endIf}
         ClearErrors
+      ${else}
+        ; The folder stays only with the journal of changes that are still in force (rs-setup, „remove”).
+        SetShellVarContext all
+        ${if} ${FileExists} "$APPDATA\${RS_HELPER_FOLDER}"
+          DetailPrint "Zmiany wprowadzone w „Co zamula” zostają w mocy."
+          ${GetParameters} $R1
+          ${GetOptions} $R1 "/S" $R2
+          ${if} ${Errors}
+            MessageBox MB_OK|MB_ICONINFORMATION "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy. Ich poprzednie ustawienia są w folderze:$\r$\n$APPDATA\${RS_HELPER_FOLDER}$\r$\n$\r$\nŻeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”."
+          ${endIf}
+          ClearErrors
+        ${endIf}
+        SetShellVarContext current
       ${endIf}
     ${endIf}
     Pop $R2

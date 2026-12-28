@@ -4,14 +4,15 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { NodeRow, ScanOverview, SortKey, SpecialRow } from '@shared/api'
-import { formatDate, formatExactBytes, formatNumber, formatSize } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { F } from '@shared/scanFormat'
 import { cx } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { toastError } from '../../../store/toasts'
 import { LoadError } from '../LoadError'
 import { KindOfRow, Marks, Share, sizeOf } from '../parts'
-import { revealInExplorer, select, useDisk } from '../store'
+import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 import { TreeModel, type TreeRow } from '../treeModel'
 
 /** Kept over a change of view or page, so the folders stay open; one per scan. */
@@ -59,6 +60,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
   const rev = useDisk((s) => s.rev)
   const selected = useDisk((s) => s.selected)
   const jump = useDisk((s) => s.show)
+  const marked = useDisk((s) => s.marked)
   const model = useMemo(() => modelFor(scanId, sort, rev), [scanId, sort, rev])
   const version = useSyncExternalStore(model.subscribe, () => model.version)
   const [waiting, setWaiting] = useState<number | null>(null)
@@ -132,7 +134,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
         const row = line.row
         if (!row) return <span className="text-muted" style={{ paddingLeft: line.depth * 16 + 20 }}>Wczytuję…</span>
         return (
-          <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: line.depth * 16 }} title={row.note ? `${row.path}\n${row.note}` : row.path}>
+          <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: line.depth * 16 }} title={row.note ? `${shortPath(row.path)}\n${row.note}` : shortPath(row.path)}>
             {expandable(row) ? (
               <button
                 type="button"
@@ -157,7 +159,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
             <KindOfRow dir={row.dir} />
             {/* The name stays whole as long as it fits the column; the marks give way first. */}
             <span className="max-w-full shrink-0 truncate" data-testid="row-name" title={row.name}>
-              {row.name}
+              {shownName(row.name)}
             </span>
             <Marks row={row} />
           </span>
@@ -177,7 +179,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
       align: 'right',
       sortKey: 'alloc',
       cell: (line) => {
-        if (line.kind === 'special') return <span data-testid="row-size">{formatSize(line.special.bytes)}</span>
+        if (line.kind === 'special') return <Size bytes={line.special.bytes} data-testid="row-size" />
         return line.row ? (
           <span title={formatExactBytes(line.row.alloc)} data-testid="row-size">
             {sizeOf(line.row)}
@@ -211,8 +213,16 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
         const line = lineAt(i)
         return line?.kind === 'node' ? { level: line.depth + 1, expanded: expandable(line.row) ? line.open : undefined } : { level: 1 }
       }}
+      marks={tableMarks(
+        marked,
+        (i) => {
+          const line = lineAt(i)
+          return line?.kind === 'node' ? line.row : undefined
+        },
+        at
+      )}
       sort={sort}
-      onSort={(key) => useDisk.setState({ sort: { key: key as SortKey, desc: sort.key === key ? !sort.desc : key !== 'name' }, selected: null, scroll: {} })}
+      onSort={(key) => useDisk.setState({ sort: { key: key as SortKey, desc: sort.key === key ? !sort.desc : key !== 'name' }, selected: null, scroll: {}, marked: [] })}
       onActivate={(i) => {
         const line = lineAt(i)
         if (line?.kind !== 'node' || !line.row) return

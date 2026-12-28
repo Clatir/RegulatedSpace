@@ -14,7 +14,7 @@ import { extname, posix } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // An allow-list: data formats have too many names to list the forbidden ones.
-const TYPES = new Set(['', '.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json', '.md', '.css', '.html', '.yml', '.yaml', '.sh', '.ps1', '.cmd', '.cs', '.csproj', '.manifest', '.config', '.nsh', '.txt', '.svg', '.props'])
+const TYPES = new Set(['', '.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.json', '.md', '.css', '.html', '.yml', '.yaml', '.sh', '.ps1', '.cmd', '.cs', '.csproj', '.manifest', '.config', '.nsh', '.txt', '.svg', '.props', '.py'])
 const DOTFILES = new Set(['.gitignore', '.gitattributes', '.node-version', '.npmrc', '.editorconfig'])
 // Pictures: the icon and screenshots of screens drawn from made-up data, each folder named here.
 const PICTURES = new Set(['.png', '.ico', '.webp'])

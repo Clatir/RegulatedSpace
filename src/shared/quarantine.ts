@@ -42,8 +42,19 @@ export interface PutResult {
 export interface RestoreResult {
   id: string
   path?: string
+  /** `uprawnienia` = where it came from only an administrator may write, so Windows has to be asked (`q.allowBack`). */
   code?: string
   error?: string
+}
+
+/** The reply to `q.allowBack {ids}`; after the consent `q.restore {ticketId}` answers for `ids`, in this order. */
+export interface BackTicket {
+  ticketId: string
+  /** The first of those asked for, at least one: the consent names every folder it puts something into. The rest needs another. */
+  ids: string[]
+  files: number
+  bytes: number
+  summary: string
 }
 
 export interface PurgeTicket {

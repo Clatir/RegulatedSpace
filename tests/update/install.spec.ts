@@ -82,11 +82,13 @@ test('instalator uruchomiony przy działającym programie zamyka go i kończy pr
   const dir = installed()!.dir
   await launch(dir)
   expect(processes().length).toBeGreaterThan(0)
-  // Not spawnSync: the app ends only once Playwright, its debugger, lets go of it, and a blocked test would not.
+  // Not spawnSync: Playwright holds the app's pipes, and a blocked test could not let go of them.
   const started = Date.now()
   const code = await new Promise((done) => spawn(FROM, ['/S'], { stdio: 'ignore' }).once('exit', done))
   expect(code).toBe(0)
-  console.log(`instalator przy działającym programie: ${Math.round((Date.now() - started) / 1000)} s`)
+  const seconds = Math.round((Date.now() - started) / 1000)
+  console.log(`instalator przy działającym programie: ${seconds} s`)
+  expect(seconds).toBeLessThan(60)
   await expect.poll(processes, { timeout: 30_000 }).toEqual([])
   expect(existsSync(join(dir, APP_EXE))).toBe(true)
   expect(existsSync(join(dir, 'resources', 'rs-installed'))).toBe(true)

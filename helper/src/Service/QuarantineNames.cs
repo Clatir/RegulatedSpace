@@ -9,13 +9,12 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
-    /// <summary>For one look at the computer: which letter is which disk is asked once.</summary>
     public sealed class QuarantineNames
     {
         const uint Options = NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_COMPLETE_IF_OPLOCKED | NtFile.FILE_OPEN_NO_RECALL;
 
         readonly QuarantineFacts facts;
-        readonly Dictionary<string, VolumeFacts> volumes = new Dictionary<string, VolumeFacts>();
+        readonly RealPlace places = new RealPlace();
 
         public QuarantineNames(QuarantineFacts facts) { this.facts = facts; }
 
@@ -26,21 +25,27 @@ namespace RegulatedSpace
             return p == null || p.IndexOf('~') < 0 ? p : Long(p);
         }
 
-        /// <summary>null = not an internal NTFS disk, and from there nothing goes to the quarantine anyway.</summary>
-        VolumeFacts VolumeOf(string path)
+        /// <summary>Adds the place, and the one it really is when a link leads there: a thing is only ever moved under its real name.</summary>
+        public void Note(List<string> into, string place)
         {
-            string letter = path.Substring(0, 1).ToUpperInvariant();
-            VolumeFacts v;
-            if (volumes.TryGetValue(letter, out v)) return v;
-            try { v = Volumes.NeedInternalNtfs(letter); }
-            catch (Refusal) { v = null; }
-            return volumes[letter] = v;
+            if (place == null) return;
+            into.Add(place);
+            string real = places.Of(place);
+            if (real != null && !string.Equals(real, place, StringComparison.OrdinalIgnoreCase)) into.Add(real);
+        }
+
+        public void Note(List<QuarantinePlace> into, string place, string name)
+        {
+            List<string> both = new List<string>();
+            Note(both, place);
+            foreach (string p in both) into.Add(new QuarantinePlace(p, name));
         }
 
         /// <summary>null = it is not there, or there is a link on the way.</summary>
         SafeFileHandle Open(string path, uint access, uint kind)
         {
-            VolumeFacts v = VolumeOf(path);
+            // From another disk nothing goes to the quarantine anyway.
+            VolumeFacts v = places.VolumeOf(path);
             if (v == null || path.Length <= 3) return null;
             using (SafeFileHandle root = PathGuard.OpenRoot(v))
             {
@@ -62,7 +67,7 @@ namespace RegulatedSpace
                 try
                 {
                     using (SafeFileHandle h = Open(p, Native.FILE_READ_ATTRIBUTES, 0))
-                        if (h != null) return p.Substring(0, 2) + PathGuard.PathOnVolume(h, VolumeOf(p)).TrimEnd('\\') + end;
+                        if (h != null) return p.Substring(0, 2) + PathGuard.PathOnVolume(h, places.VolumeOf(p)).TrimEnd('\\') + end;
                 }
                 catch (Refusal) { return path; }
                 int cut = p.LastIndexOf('\\');

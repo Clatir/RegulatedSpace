@@ -42,6 +42,7 @@ namespace RegulatedSpace
             table["q.allow"] = q.Allow;
             table["q.list"] = q.List;
             table["q.restore"] = q.Restore;
+            table["q.allowBack"] = q.AllowBack;
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;

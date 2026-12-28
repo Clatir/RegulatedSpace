@@ -26,12 +26,17 @@ jobs:
         include:
           - { obszar: scan, nazwa: Skan }
           - { obszar: helper, nazwa: Pomocnik }
-          - { obszar: system-odczyt, nazwa: Odczyt systemu }
-          - { obszar: system-czyszczenie, nazwa: Czyszczenie }
+          - { obszar: system-odczyt, nazwa: Odczyt systemu 1/2, czesc: 1/2, wynik: system-odczyt-1 }
+          - { obszar: system-odczyt, nazwa: Odczyt systemu 2/2, czesc: 2/2, wynik: system-odczyt-2 }
+          - { obszar: system-czyszczenie, nazwa: Czyszczenie 1/3, czesc: 1/3, wynik: system-czyszczenie-1 }
+          - { obszar: system-czyszczenie, nazwa: Czyszczenie 2/3, czesc: 2/3, wynik: system-czyszczenie-2 }
+          - { obszar: system-czyszczenie, nazwa: Czyszczenie 3/3, czesc: 3/3, wynik: system-czyszczenie-3 }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
-          - { obszar: quarantine, nazwa: Kwarantanna 1/2, czesc: 1/2, wynik: quarantine-1 }
-          - { obszar: quarantine, nazwa: Kwarantanna 2/2, czesc: 2/2, wynik: quarantine-2 }
+          - { obszar: quarantine, nazwa: Kwarantanna 1/4, czesc: 1/4, wynik: quarantine-1 }
+          - { obszar: quarantine, nazwa: Kwarantanna 2/4, czesc: 2/4, wynik: quarantine-2 }
+          - { obszar: quarantine, nazwa: Kwarantanna 3/4, czesc: 3/4, wynik: quarantine-3 }
+          - { obszar: quarantine, nazwa: Kwarantanna 4/4, czesc: 4/4, wynik: quarantine-4 }
     steps:
       - uses: actions/checkout@v5
         with:

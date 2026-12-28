@@ -22,6 +22,7 @@ namespace RegulatedSpace
             this.scans = scans;
             table["hello"] = Hello;
             table["scan.start"] = ScanStart;
+            table["usage.system"] = delegate(Client c, Dictionary<string, object> a, JObj r) { UsageReader.Fill(r, config.Owner); return null; };
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
 #if RS_TEST

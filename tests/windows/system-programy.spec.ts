@@ -1,0 +1,155 @@
+/** Installed programs and the traces of their use against what Windows' own tools say (docs/kontrakty.md 7). Windows CI only. */
+import { expect, test } from '@playwright/test'
+import { copyFileSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
+import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService } from './tools'
+
+const APPS = `${ROOT}\\aplikacje`
+const UNINSTALL = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+let agent: Agent
+test.beforeAll(() => {
+  rmSync(ROOT, { recursive: true, force: true })
+  for (const d of [PROGRAMS, APPS]) mkdirSync(d, { recursive: true })
+  cpSync(resolve('build/helper'), join(PROGRAMS, 'helper'), { recursive: true })
+  const r = run(exe('helper', 'rs-setup'), ['install'])
+  if (r.code !== 0) throw new Error(`rs-setup install: ${r.code} ${r.out}`)
+  agent = Agent.open('helper')
+})
+test.afterAll(async () => {
+  await agent?.close()
+  await stopService(REAL)
+  run(exe('helper', 'rs-setup'), ['remove'])
+  ps(`Remove-Item '${UNINSTALL}\\Rs*' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'HKCU:\\Software\\Valve' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'C:\\ProgramData\\Epic' -Recurse -Force -ErrorAction SilentlyContinue`)
+})
+
+const programs = async (): Promise<{ entries: ProgramEntry[]; gaps: string[] }> => {
+  const from = Date.now()
+  const r = await agent.ask('programs.list')
+  expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true })
+  console.log(`programs.list: ${Date.now() - from} ms, ${(r.entries as unknown[]).length}`)
+  return r as unknown as { entries: ProgramEntry[]; gaps: string[] }
+}
+interface Usage {
+  traces: UsageTrace[]
+  coverage: UsageCoverage[]
+  gaps: string[]
+}
+
+test('the list has the programs of Windows’ own list, and only those', async () => {
+  mkdirSync(`${APPS}\\Edytor\\bin`, { recursive: true })
+  for (const f of ['edytor.exe', 'bin\\pomoc.exe', 'unins000.exe']) copyFileSync('C:\\Windows\\System32\\where.exe', `${APPS}\\Edytor\\${f}`)
+  ps(`
+    function Add($key, $values) { New-Item "${UNINSTALL}\\$key" -Force | Out-Null; foreach ($n in $values.Keys) { Set-ItemProperty "${UNINSTALL}\\$key" $n $values[$n] } }
+    Add RsEdytor @{ DisplayName = 'Edytor próbny'; Publisher = 'Wydawca'; DisplayVersion = '1.2'; InstallDate = '20250301'; EstimatedSize = 2048; InstallLocation = '"${APPS}\\Edytor\\"'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" /x' }
+    Add RsIkona @{ DisplayName = 'Tylko ikona'; DisplayIcon = '"${APPS}\\Edytor\\edytor.exe",0'; UninstallString = 'MsiExec.exe /X{00000000-0000-0000-0000-000000000000}' }
+    Add RsSzeroki @{ DisplayName = 'Szeroki folder'; InstallLocation = 'C:\\Program Files'; UninstallString = 'x' }
+    Add RsUkryty @{ DisplayName = 'Ukryty'; SystemComponent = 1 }
+    Add RsCzesc @{ DisplayName = 'Poprawka'; ParentKeyName = 'RsEdytor' }
+    Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
+    Add RsPusty @{ Publisher = 'bez nazwy' }`)
+  const { entries, gaps } = await programs()
+  expect(gaps).toEqual([])
+  const one = (id: string): ProgramEntry | undefined => entries.find((e) => e.id === `hkcu:${id}`)
+  expect(one('RsEdytor')).toMatchObject({ name: 'Edytor próbny', publisher: 'Wydawca', version: '1.2', source: 'windows', folder: `${APPS}\\Edytor`, claimedBytes: 2048 * 1024, canUninstall: true, essential: null, installedAt: new Date(2025, 2, 1).getTime() })
+  expect(one('RsEdytor')!.executables.map((e) => e.toLowerCase()).sort()).toEqual([`${APPS}\\Edytor\\bin\\pomoc.exe`, `${APPS}\\Edytor\\edytor.exe`].map((e) => e.toLowerCase()))
+  expect(one('RsIkona')).toMatchObject({ folder: `${APPS}\\Edytor`, canUninstall: true })
+  expect(one('RsIkona')!.installedAt).toBeGreaterThan(Date.now() - 3600_000)
+  expect(one('RsSzeroki')).toMatchObject({ folder: null, executables: [], installedAt: null })
+  expect(one('RsSterownik')).toMatchObject({ essential: 'sterownik', canUninstall: false })
+  for (const id of ['RsUkryty', 'RsCzesc', 'RsPusty']) expect(one(id), id).toBeUndefined()
+
+  const theirs = ps(`
+    $all = foreach ($k in 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*') { Get-ItemProperty $k -ErrorAction SilentlyContinue }
+    $all | Where-Object { $_.DisplayName -and $_.DisplayName.Trim() -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName -and -not $_.ReleaseType } | ForEach-Object { $_.DisplayName.Trim() } | Sort-Object -Unique`).split(/\r?\n/).filter(Boolean)
+  const ours = new Set(entries.filter((e) => e.id.startsWith('hklm')).map((e) => e.name))
+  expect(theirs.length).toBeGreaterThan(5)
+  expect([...ours].sort()).toEqual([...new Set(theirs)].sort())
+  for (const e of entries) expect(e.folder ?? 'x', e.name).not.toMatch(/^C:\\(Windows|Program Files( \(x86\))?|ProgramData)?$/i)
+  console.log(entries.filter((e) => e.essential).map((e) => `${e.essential}: ${e.name}`).join('\n'))
+})
+
+test('apps of the Store are the packages of the account that have something to open', async () => {
+  const { entries } = await programs()
+  const theirs = ps(`Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.IsResourcePackage -and $_.SignatureKind -ne 'System' -and $_.InstallLocation -and $_.InstallLocation -notlike 'C:\\Windows\\*' } | ForEach-Object { 'store:' + $_.PackageFamilyName }`).split(/\r?\n/).filter(Boolean)
+  const ours = entries.filter((e) => e.id.startsWith('store:'))
+  console.log(`Sklep: Windows ${theirs.length}, RS ${ours.length}: ${ours.map((e) => e.name).join(', ')}`)
+  for (const e of ours) {
+    expect(theirs, e.name).toContain(e.id)
+    expect(e.name).not.toMatch(/^(ms-resource|@\{)/)
+    expect(e.executables.some((x) => x.includes('!')), e.name).toBe(true)
+  }
+})
+
+test('games come from the libraries of Steam and Epic, with the day of the last play', async () => {
+  const steam = `${ROOT}\\Steam`
+  const second = `${ROOT}\\Gry`
+  for (const d of [`${steam}\\steamapps\\common\\Pierwsza gra`, `${steam}\\userdata\\1\\config`, `${second}\\steamapps\\common\\Druga`, `${APPS}\\EpicGra`]) mkdirSync(d, { recursive: true })
+  const slash = (p: string): string => p.replace(/\\/g, '\\\\')
+  writeFileSync(`${steam}\\steamapps\\libraryfolders.vdf`, `"libraryfolders"\n{\n"0"\n{\n"path" "${slash(steam)}"\n}\n"1"\n{\n"path" "${slash(second)}"\n}\n}`)
+  writeFileSync(`${steam}\\steamapps\\appmanifest_10.acf`, '"AppState"\n{\n"appid" "10"\n"name" "Gra pierwsza"\n"installdir" "Pierwsza gra"\n"LastPlayed" "1700000000"\n}')
+  writeFileSync(`${second}\\steamapps\\appmanifest_20.acf`, '"AppState"\n{\n"appid" "20"\n"name" "Gra druga"\n"installdir" "Druga"\n"LastPlayed" "0"\n}')
+  writeFileSync(`${steam}\\userdata\\1\\config\\localconfig.vdf`, '"UserLocalConfigStore"\n{\n"Software"\n{\n"Valve"\n{\n"Steam"\n{\n"apps"\n{\n"10"\n{\n"LastPlayed" "1710000000"\n}\n}\n}\n}\n}\n}')
+  mkdirSync('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests', { recursive: true })
+  writeFileSync('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests\\a.item', JSON.stringify({ DisplayName: 'Gra Epic', AppName: 'abc', AppVersionString: '3', InstallLocation: `${APPS}\\EpicGra` }))
+  writeFileSync('C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests\\b.item', '{ zepsuty')
+  ps(`New-Item 'HKCU:\\Software\\Valve\\Steam' -Force | Out-Null; Set-ItemProperty 'HKCU:\\Software\\Valve\\Steam' SteamPath '${steam.replace(/\\/g, '/').toLowerCase()}'`)
+  const { entries, gaps } = await programs()
+  expect(gaps).toEqual(['Jedna z gier Epic Games ma nieczytelny opis.'])
+  expect(entries.find((e) => e.id === 'steam:10')).toMatchObject({ name: 'Gra pierwsza', source: 'steam', canUninstall: true })
+  expect(entries.find((e) => e.id === 'steam:20')!.folder!.toLowerCase()).toBe(`${second}\\steamapps\\common\\Druga`.toLowerCase())
+  expect(entries.find((e) => e.id === 'epic:abc')).toMatchObject({ name: 'Gra Epic', source: 'epic', version: '3', folder: `${APPS}\\EpicGra`, canUninstall: false })
+
+  const COUNT = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count'
+  // „{System32}\rs-slad.exe” and a full path, written as Explorer does.
+  const rot = (s: string): string => s.replace(/[a-z]/gi, (c) => String.fromCharCode(c.charCodeAt(0) + (c.toLowerCase() < 'n' ? 13 : -13)))
+  ps(`
+    if (-not (Test-Path '${COUNT}')) { New-Item '${COUNT}' -Force | Out-Null }
+    $b = New-Object byte[] 72; [BitConverter]::GetBytes(([DateTime]'2025-02-03T04:05:06Z').ToFileTimeUtc()).CopyTo($b, 60)
+    Set-ItemProperty '${COUNT}' '${rot('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\rs-slad.exe')}' $b -Type Binary
+    Set-ItemProperty '${COUNT}' '${rot(`${APPS}\\Edytor\\edytor.exe`)}' $b -Type Binary
+    Set-ItemProperty '${COUNT}' '${rot('UEME_CTLSESSION')}' $b -Type Binary`)
+  const r = (await agent.ask('usage.user')) as unknown as Usage
+  const at = Date.parse('2025-02-03T04:05:06Z')
+  expect(r.traces).toContainEqual({ source: 'userassist', program: 'C:\\Windows\\system32\\rs-slad.exe', at })
+  expect(r.traces).toContainEqual({ source: 'userassist', program: `${APPS}\\Edytor\\edytor.exe`, at })
+  expect(r.traces.some((t) => t.program.startsWith('UEME'))).toBe(false)
+  expect(r.traces.filter((t) => t.source === 'launcher').map((t) => t.at)).toEqual([1710000000000])
+  expect(r.coverage).toEqual([{ source: 'launcher', since: 0 }])
+})
+
+test('the service reads the starts Windows wrote down, and says how far they reach', async () => {
+  // A server keeps no Prefetch by itself, so a file of it is made here, packed the way Windows packs them.
+  const made = Date.parse('2025-05-06T07:08:09Z')
+  const name = 'RS-SLAD.EXE'
+  ps(`
+    Add-Type -Namespace Rs -Name Pack -MemberDefinition '
+      [DllImport("ntdll.dll")] public static extern uint RtlGetCompressionWorkSpaceSize(ushort f, out uint a, out uint b);
+      [DllImport("ntdll.dll")] public static extern uint RtlCompressBuffer(ushort f, byte[] i, int il, byte[] o, int ol, int chunk, out int n, byte[] w);'
+    $serial = '{0:x8}' -f [Convert]::ToUInt32((Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeSerialNumber, 16)
+    $path = "\\VOLUME{01d5a1b2c3d4e5f6-$serial}\\RS-TEST\\${name}"
+    $list = [Text.Encoding]::Unicode.GetBytes("$path\`0")
+    $b = New-Object byte[] (0x130 + $list.Length)
+    [BitConverter]::GetBytes(31).CopyTo($b, 0); [Text.Encoding]::ASCII.GetBytes('SCCA').CopyTo($b, 4); [Text.Encoding]::Unicode.GetBytes('${name}').CopyTo($b, 16)
+    [BitConverter]::GetBytes(0x130).CopyTo($b, 0x64); [BitConverter]::GetBytes($list.Length).CopyTo($b, 0x68)
+    [BitConverter]::GetBytes(([DateTime]'2025-05-06T07:08:09Z').ToFileTimeUtc()).CopyTo($b, 0x80); $list.CopyTo($b, 0x130)
+    $a = [uint32]0; $f = [uint32]0; [Rs.Pack]::RtlGetCompressionWorkSpaceSize(4, [ref]$a, [ref]$f) | Out-Null
+    $o = New-Object byte[] ($b.Length * 2 + 1024); $n = 0
+    $s = [Rs.Pack]::RtlCompressBuffer(4, $b, $b.Length, $o, $o.Length, 4096, [ref]$n, (New-Object byte[] $a)); if ($s -ne 0) { throw "pakowanie: $s" }
+    New-Item 'C:\\Windows\\Prefetch' -ItemType Directory -Force | Out-Null
+    $w = [IO.File]::Create('C:\\Windows\\Prefetch\\${name}-0BADF00D.pf'); $w.Write([Text.Encoding]::ASCII.GetBytes('MAM'), 0, 3); $w.WriteByte(4); $w.Write([BitConverter]::GetBytes($b.Length), 0, 4); $w.Write($o, 0, $n); $w.Close()`)
+  const first = (await agent.service('usage.system')) as unknown as Usage
+  console.log(JSON.stringify({ coverage: first.coverage, gaps: first.gaps, n: first.traces.length, przyklad: first.traces.slice(0, 5) }))
+  expect(first).toMatchObject({ ok: true, gaps: [] })
+  expect(first.traces).toContainEqual({ source: 'prefetch', program: `C:\\RS-TEST\\${name}`, at: made })
+  const prefetch = first.coverage.find((c) => c.source === 'prefetch')!
+  expect(prefetch.since === null || prefetch.since <= Date.now()).toBe(true)
+
+  // One file nobody can read may be about any program: nothing is said about what is missing.
+  writeFileSync('C:\\Windows\\Prefetch\\RS-ZLY.EXE-00000001.pf', Buffer.from('4d414d0410000000ffff', 'hex'))
+  const second = (await agent.service('usage.system')) as unknown as Usage
+  expect(second.coverage.find((c) => c.source === 'prefetch')).toEqual({ source: 'prefetch', since: null })
+  expect(second.gaps.join(' ')).toContain('Prefetch')
+  rmSync('C:\\Windows\\Prefetch\\RS-ZLY.EXE-00000001.pf')
+  rmSync(`C:\\Windows\\Prefetch\\${name}-0BADF00D.pf`)
+})

@@ -117,6 +117,12 @@ namespace RegulatedSpace
                 case "system.facts":
                     Later(id, SystemFacts.Fill);
                     break;
+                case "programs.list":
+                    Later(id, ProgramList.Fill);
+                    break;
+                case "usage.user":
+                    Later(id, UserUsage.Fill);
+                    break;
                 case "rec.start":
                     Later(id, Recorder.Start);
                     break;

@@ -59,7 +59,7 @@ export function usageOf(p: ProgramEntry, o: { traces: readonly UsageTrace[]; cov
   if (lastUsed && lastUsed.at >= limit) return { lastUsed, state: 'uzywany', why: null }
   const unknown = (why: string): Usage => ({ lastUsed, state: 'nie-wiadomo', why })
   if (p.essential) {
-    return unknown({ sterownik: 'To sterownik. Działa bez otwierania.', zabezpieczenia: 'To zabezpieczenie. Działa bez otwierania.', skladnik: 'To składnik, z którego korzystają inne programy.' }[p.essential])
+    return unknown({ sterownik: 'To sterownik. Działa bez otwierania.', zabezpieczenia: 'To zabezpieczenie. Działa bez otwierania.', skladnik: 'To składnik, z którego korzystają inne programy.', 'w-tle': 'Ten program działa w tle, bez otwierania.' }[p.essential])
   }
   if (p.installedAt === null) return unknown('Nie wiadomo, kiedy program został zainstalowany.')
   if (p.installedAt > limit) return unknown('Program jest zainstalowany krócej niż wybrany czas.')

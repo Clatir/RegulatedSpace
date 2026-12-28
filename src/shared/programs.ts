@@ -15,8 +15,8 @@ export interface ProgramEntry {
   canUninstall: boolean
   /** Comes with Windows and can be fetched again from the Store. */
   builtIn: boolean
-  /** A driver, a runtime or protection: never called unused. */
-  essential: 'sterownik' | 'zabezpieczenia' | 'skladnik' | null
+  /** A driver, a runtime, protection or something that works without a window: never called unused. */
+  essential: 'sterownik' | 'zabezpieczenia' | 'skladnik' | 'w-tle' | null
 }
 
 export type UsageSource = 'userassist' | 'prefetch' | 'bam' | 'srum' | 'launcher' | 'historia'

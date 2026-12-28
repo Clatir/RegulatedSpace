@@ -14,6 +14,8 @@ export interface QuarantineItem {
   reason: string
   /** A removal for good was broken off in the middle: a part is already gone, and the numbers are what is left. */
   partial?: boolean
+  /** Some of its files had another name elsewhere when it came: removing it will not give all of `bytes` back. */
+  shared?: boolean
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -47,10 +49,10 @@ export interface RestoreResult {
   error?: string
 }
 
-/** The reply to `q.allowBack {ids}`; after the consent `q.restore {ticketId}` answers for `ids`, in this order. */
+/** The reply to `q.allowBack {ids}`; after the consent `q.restore {ticketId}` answers for `ids`, in this order. `q.allow` says `paths` in place of `ids`. */
 export interface BackTicket {
   ticketId: string
-  /** The first of those asked for, at least one: the consent names every folder it puts something into. The rest needs another. */
+  /** Some of those asked for, at least one, always with all that goes to the same folder: the consent names every folder. The rest needs another. */
   ids: string[]
   files: number
   bytes: number

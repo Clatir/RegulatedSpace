@@ -209,6 +209,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
+  /** The file does not read: nothing can be said about it, only that it is there. */
+  unreadable?: true
 }
 
 export interface SlowApi {

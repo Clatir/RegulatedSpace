@@ -72,6 +72,8 @@ namespace RegulatedSpace
 
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool CloseHandle(IntPtr handle);
         [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+        /// <summary>Time since the start of Windows without the sleep, in 100 ns.</summary>
+        [DllImport("kernel32.dll")] public static extern bool QueryUnbiasedInterruptTime(out ulong time);
         [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
         [DllImport("kernel32.dll", SetLastError = true)] public static extern bool ProcessIdToSessionId(uint pid, out uint session);
         [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);

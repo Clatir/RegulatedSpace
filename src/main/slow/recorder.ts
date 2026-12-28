@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Outcome, Settings } from '@shared/api'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
+import { formatDateTime } from '@shared/format'
 import { findMoments } from '@shared/recording'
 import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
 import type { Busy } from '../features'
@@ -43,10 +44,17 @@ export function createRecorder(d: RecorderDeps) {
     letGo()
     const shortcut = d.settings.get().recording.shortcut
     try {
-      if (d.shortcuts.register(shortcut, () => void mark().then((r) => !r.ok && d.log('warn', `nagranie nie zostało zapisane: ${r.error}`)))) held = shortcut
+      if (d.shortcuts.register(shortcut, () => void mark().then((r) => !r.ok && unsaved(r.error)))) held = shortcut
     } catch (e) {
       d.log('warn', 'nie udało się włączyć skrótu nagrywania', e)
     }
+  }
+
+  /** Nobody looks at the window during a game: no sound now, and the reason waits here. */
+  const unsaved = (why: string): void => {
+    d.log('warn', `nagranie nie zostało zapisane: ${why}`)
+    note = `Skrót o ${formatDateTime(d.now()).split(',')[1]!.trim()} nie zapisał nagrania. ${why}`
+    tell()
   }
 
   const record = async (want: boolean): Promise<Outcome> => {
@@ -95,7 +103,7 @@ export function createRecorder(d: RecorderDeps) {
       const id = FILE.exec(name)?.[1]
       if (!id) continue
       const r = await recording(id)
-      if (r.ok) out.push({ id, at: Number(id), moments: findMoments(r.value) })
+      out.push({ id, at: Number(id), moments: r.ok ? findMoments(r.value) : [], ...(!r.ok && { unreadable: true }) })
     }
     return out.sort((a, b) => b.at - a.at)
   }

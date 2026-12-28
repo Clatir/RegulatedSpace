@@ -63,22 +63,10 @@ function Numbers({ recording }: { recording: Recording }) {
   )
 }
 
-function Detail({ saved }: { saved: SavedRecording }) {
-  const asked = useAsked(`recording ${saved.id}`, 0, () => window.rs.slow.recording(saved.id))
+function Report({ saved, recording }: { saved: SavedRecording; recording: Recording }) {
   const [show, setShow] = useState<'chart' | 'numbers'>('chart')
-  const [asking, setAsking] = useState(false)
-  const r = asked.data
-  if (!r) return <p className="text-muted">{asked.error ?? 'Czytam nagranie…'}</p>
-  if (!r.ok) return <p className="text-danger">{r.error}</p>
-  const recording = r.value
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="num text-[14px] font-medium">Nagranie z {formatDateTime(saved.at)}</h2>
-        <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => setAsking(true)} data-testid="recording-remove">
-          Usuń nagranie
-        </button>
-      </div>
       {saved.moments.length === 0 ? (
         <p data-testid="moment">W tych 2 minutach nic nie było u granicy: ani procesor, ani pamięć, dysk, karta graficzna czy sterowniki.</p>
       ) : (
@@ -111,6 +99,24 @@ function Detail({ saved }: { saved: SavedRecording }) {
         />
       </div>
       {show === 'chart' ? <RecordingChart recording={recording} moments={saved.moments} /> : <Numbers recording={recording} />}
+    </>
+  )
+}
+
+function Detail({ saved }: { saved: SavedRecording }) {
+  const asked = useAsked(`recording ${saved.id}`, 0, () => window.rs.slow.recording(saved.id))
+  const [asking, setAsking] = useState(false)
+  const r = asked.data
+  const recording = r?.ok ? r.value : null
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="num text-[14px] font-medium">Nagranie z {formatDateTime(saved.at)}</h2>
+        <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => setAsking(true)} data-testid="recording-remove">
+          Usuń nagranie
+        </button>
+      </div>
+      {recording ? <Report saved={saved} recording={recording} /> : !r ? <p className="text-muted">{asked.error ?? 'Czytam nagranie…'}</p> : <p className="text-danger">{r.ok ? '' : r.error}</p>}
       {asking && (
         <Dialog
           title="Usunąć to nagranie?"
@@ -159,7 +165,7 @@ export function RecordingTab() {
                   data-testid="recording-row"
                 >
                   <span className="block">{formatDateTime(r.at)}</span>
-                  <span className="block text-[12px] text-muted">{r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'}</span>
+                  <span className="block text-[12px] text-muted">{r.unreadable ? 'nie da się odczytać' : r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'}</span>
                 </button>
               </li>
             ))}

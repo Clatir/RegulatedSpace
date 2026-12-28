@@ -105,7 +105,8 @@ test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla wł
   expect(c).toContain(`"${TEST.programs}\\rs-service.exe"`)
   expect(c).toMatch(/START_TYPE\s*: 3/)
   expect(c).toMatch(/SERVICE_START_NAME\s*: LocalSystem/)
-  const rights = run('sc.exe', ['sdshow', TEST.service]).out.trim()
+  // Without the part about auditing (S:), which names everyone.
+  const rights = run('sc.exe', ['sdshow', TEST.service]).out.trim().split('S:(')[0]!
   expect(rights).toContain(`(A;;CCLCRPRC;;;${owner.sid})`)
   expect(rights).not.toMatch(/;;;(AU|IU|WD|BU|SU)\)/)
   expect(psAs(owner, `sc.exe config ${TEST.service} binPath= C:\\x.exe | Out-Null; Say $LASTEXITCODE`)).toBe('5')

@@ -68,16 +68,21 @@ export function makeAccount(name: string): Account {
   return { name, word, sid }
 }
 
-let runs = 0
-const start = (a: Account, file: string, args: string, wait: boolean): string =>
-  ps(`
+/** A name of its own per run: a new worker of Playwright would count from one again. */
+const place = (): string => `${SHARED}\\${randomBytes(6).toString('hex')}`
+
+function start(a: Account, file: string, args: string, wait: boolean): void {
+  const script = `
     $c = New-Object PSCredential('${a.name}', (ConvertTo-SecureString '${a.word}' -AsPlainText -Force))
-    $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''}
-    $p.Id`)
+    $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''}`
+  if (wait) ps(script)
+  // Its output would stay open as long as the program it started runs.
+  else if (spawnSync('powershell.exe', encoded(script), { stdio: 'ignore', timeout: 60_000, env: PLAIN }).status !== 0) throw new Error(`${file} nie ruszył na koncie ${a.name}`)
+}
 
 /** A PowerShell script on an ordinary account: what it wrote with `Say`, errors as „BŁĄD …”. */
 export function psAs(a: Account, script: string, wait = true): string {
-  const base = `${SHARED}\\${++runs}`
+  const base = place()
   writeFileSync(`${base}.ps1`, `\ufeff$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'\nfunction Say($t) { [IO.File]::AppendAllText('${base}.txt', "$t\`n") }\ntry {\n${script}\n} catch { Say "BŁĄD $($_.Exception.GetBaseException().GetType().Name): $($_.Exception.GetBaseException().Message)" }\n`)
   start(a, 'powershell.exe', `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${base}.ps1`, wait)
   return wait ? (existsSync(`${base}.txt`) ? readFileSync(`${base}.txt`, 'utf8').trim() : '') : `${base}.txt`
@@ -99,7 +104,7 @@ export interface Step {
 
 /** rs-agent.exe on an ordinary account, step by step; the answers in order and all lines. */
 export function agentAs(a: Account, build: string, steps: Step[]): { answers: Line[]; lines: Line[] } {
-  const base = `${SHARED}\\${++runs}`
+  const base = place()
   writeFileSync(`${base}.json`, JSON.stringify(steps))
   start(a, `${PROGRAMS}\\node.exe`, `${PROGRAMS}\\agent-steps.mjs ${exe(build, 'rs-agent')} ${base}.json ${base}.out`, true)
   if (!existsSync(`${base}.out`)) throw new Error(`rs-agent na koncie ${a.name} nic nie zapisał`)

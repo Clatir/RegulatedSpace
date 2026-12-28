@@ -12,6 +12,7 @@ namespace RegulatedSpace
     public static class ServicePower
     {
         public const int WaitMs = 30000;
+        public const int NotThere = 1060;
         const uint CONTROL_STOP = 1, PAUSED = 7;
         const int ERROR_ACCESS_DENIED = 5, ERROR_DEPENDENT_SERVICES_RUNNING = 1051, ERROR_INVALID_SERVICE_CONTROL = 1052, ERROR_SERVICE_REQUEST_TIMEOUT = 1053,
             ERROR_SERVICE_ALREADY_RUNNING = 1056, ERROR_SERVICE_CANNOT_ACCEPT_CTRL = 1061, ERROR_SERVICE_NOT_ACTIVE = 1062;
@@ -21,17 +22,27 @@ namespace RegulatedSpace
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool StartService(ServiceHandle service, int count, IntPtr args);
 
-        /// <summary>The process it runs in; 0 = it does not run. A service that is just stopping still does.</summary>
-        public static uint Pid(string key)
+        static SERVICE_STATUS_PROCESS Status(string key)
         {
             using (ServiceHandle manager = Manager())
             using (ServiceHandle s = ServiceControl.OpenService(manager, key, ServiceControl.QUERY_STATUS))
             {
                 if (s.IsInvalid) throw new Win32Exception();
-                SERVICE_STATUS_PROCESS now = ServiceControl.Status(s);
-                return now.State == ServiceControl.STOPPED ? 0 : now.ProcessId;
+                return ServiceControl.Status(s);
             }
         }
+
+        /// <summary>The process it runs in; 0 = it does not run. A service that is just stopping still does.</summary>
+        public static uint Pid(string key)
+        {
+            SERVICE_STATUS_PROCESS now = Status(key);
+            return now.State == ServiceControl.STOPPED ? 0 : now.ProcessId;
+        }
+
+        static bool Up(SERVICE_STATUS_PROCESS now) { return now.State == ServiceControl.RUNNING || now.State == PAUSED; }
+
+        /// <summary>It has started and is not stopping.</summary>
+        public static bool Runs(string key) { return Up(Status(key)); }
 
         static ServiceHandle Manager()
         {
@@ -55,9 +66,16 @@ namespace RegulatedSpace
                 : "Usługa nadal działa, bo potrzebują jej usługi " + Words.Listed(names) + ". RegulatedSpace ich nie zatrzymuje.";
         }
 
-        /// <summary>null = it does not run any more; otherwise why it does.</summary>
-        public static string Stop(string key)
+        /// <summary>What Stop and Start give back when nobody wants it any more: how it ended is not known then.</summary>
+        public const string NotWanted = "";
+
+        /// <summary>
+        /// null = it does not run any more; otherwise why it does. `wanted` is asked again before every step, because this may
+        /// take half a minute. `asked`: it has taken the order, so it may still stop later.
+        /// </summary>
+        public static string Stop(string key, Func<bool> wanted, out bool asked)
         {
+            asked = false;
             try
             {
                 using (ServiceHandle manager = Manager())
@@ -65,8 +83,7 @@ namespace RegulatedSpace
                 {
                     if (s.IsInvalid) return WhyRuns(Marshal.GetLastWin32Error());
                     Stopwatch time = Stopwatch.StartNew();
-                    bool asked = false;
-                    while (true)
+                    while (wanted())
                     {
                         uint state = ServiceControl.Status(s).State;
                         if (state == ServiceControl.STOPPED) return null;
@@ -87,6 +104,7 @@ namespace RegulatedSpace
                             return asked || state == ServiceControl.STOP_PENDING ? "Usługa dostała polecenie zatrzymania, ale po 30 sekundach nadal działa." : "Usługa nadal działa, bo nie przyjmuje teraz polecenia zatrzymania.";
                         Thread.Sleep(100);
                     }
+                    return NotWanted;
                 }
             }
             catch (Win32Exception e) { return WhyRuns(e.NativeErrorCode); }
@@ -103,8 +121,8 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>null = it runs; otherwise why it does not.</summary>
-        public static string Start(string key)
+        /// <summary>null = it runs; otherwise why it does not. `wanted` as in Stop.</summary>
+        public static string Start(string key, Func<bool> wanted)
         {
             try
             {
@@ -114,10 +132,10 @@ namespace RegulatedSpace
                     if (s.IsInvalid) return WhyStands(Marshal.GetLastWin32Error());
                     Stopwatch time = Stopwatch.StartNew();
                     bool started = false;
-                    while (true)
+                    while (wanted())
                     {
                         SERVICE_STATUS_PROCESS now = ServiceControl.Status(s);
-                        if (now.State == ServiceControl.RUNNING || now.State == PAUSED) return null;
+                        if (Up(now)) return null;
                         if (now.State == ServiceControl.STOPPED)
                         {
                             // A program that has nothing to do may end by itself right after its start: that is not a failure.
@@ -129,15 +147,16 @@ namespace RegulatedSpace
                                 if (e != ERROR_SERVICE_ALREADY_RUNNING && e != ERROR_SERVICE_CANNOT_ACCEPT_CTRL) return WhyStands(e);
                             }
                         }
-                        if (time.ElapsedMilliseconds > WaitMs) return "Start usługi jest przywrócony, ale po cofnięciu zmiany nie uruchomiła się w 30 sekund.";
+                        if (time.ElapsedMilliseconds > WaitMs) return "Usługa nie uruchomiła się w 30 sekund.";
                         Thread.Sleep(100);
                     }
+                    return NotWanted;
                 }
             }
             catch (Win32Exception e) { return WhyStands(e.NativeErrorCode); }
         }
 
-        static string WhyStands(int error) { return "Start usługi jest przywrócony, ale po cofnięciu zmiany jej program się nie uruchomił: " + Sentence(error); }
+        static string WhyStands(int error) { return "Usługa się nie uruchomiła: " + Sentence(error); }
 
         static string Sentence(int error) { return new Win32Exception(error).Message.TrimEnd('.', ' ') + "."; }
     }

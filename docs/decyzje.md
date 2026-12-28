@@ -52,3 +52,4 @@ techniczne (T) są w `docs/decyzje-techniczne.md`. Szukaj po numerze.
 | D45 | (28.12) Skan kilku dysków naraz: wybór dysków, osobny postęp i „Przerwij” każdego. |
 | D46 | (28.12) Program widoczny w strukturze dysku można od razu odinstalować: przycisk uruchamia jego deinstalator. |
 | D47 | (28.12) Po przeglądzie konkurencji dochodzą funkcje spoza zlecenia, w granicach zasad z rozdziału 3. Nic z gotowych rzeczy nie znika, chyba że zastępuje je coś lepszego. |
+| D48 | (28.12) W „Co zamula” każdą rzecz (proces, usługę, autostart, zadanie, dodatek) da się stąd wyłączyć albo odinstalować razem z programem. Czego program nie rusza, przy tym mówi dlaczego. |

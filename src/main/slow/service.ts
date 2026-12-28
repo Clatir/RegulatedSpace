@@ -2,7 +2,7 @@
 import type { Outcome } from '@shared/api'
 import { bootEffect } from '@shared/effect'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
-import type { AddonEntry, BootRow, Change, Listed, ProcessSample, SensorRow, ServiceEntry, SlowApi, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
+import type { AddonEntry, BootRow, Change, Listed, ProcessRef, ProcessSample, SensorRow, ServiceEntry, SlowApi, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
 import type { createMeasure } from './measure'
 
 type Recording = 'recorder' | 'record' | 'mark' | 'onRecorder' | 'onRecording' | 'recordings' | 'recording' | 'removeRecording'
@@ -90,8 +90,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     tasks: () => withChanges(listed<TaskEntry>('tasks.list', 'Nie udało się odczytać zadań.'), mark),
     services: () => withChanges(listed<ServiceEntry>('services.list', 'Nie udało się odczytać usług.'), mark),
     addons: async () => {
-      const [explorer, browsers] = await Promise.all([listed<AddonEntry>('addons.list', 'Nie udało się odczytać dodatków Eksploratora.'), d.browsers()])
-      return { ok: true, value: { entries: [...browsers.entries, ...(explorer.ok ? explorer.value.entries : [])], gaps: [...browsers.gaps, ...(explorer.ok ? explorer.value.gaps : [explorer.error])] } }
+      const [explorer, browsers] = await Promise.all([withChanges(listed<AddonEntry>('addons.list', 'Nie udało się odczytać dodatków Eksploratora.'), mark), d.browsers()])
+      return { ok: true, value: { ...(explorer.ok && explorer.value.changesUnknown && { changesUnknown: explorer.value.changesUnknown }), entries: [...browsers.entries, ...(explorer.ok ? explorer.value.entries : [])], gaps: [...browsers.gaps, ...(explorer.ok ? explorer.value.gaps : [explorer.error])] } }
     },
     processes,
     sensors: async () => {
@@ -120,7 +120,33 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     },
     setStartup: (id, wish, ack) => change('startup.set', { target: id, ...wish, ack }),
     disableTask: (id, ack) => change('task.set', { target: id, enabled: false, ack }),
-    setService: (id, start, ack) => change('service.set', { target: id, start, ack }),
+    setService: (id, start, stopNow, ack) => change('service.set', { target: id, start, stopNow, ack }),
+    stopService: async (id, ack) => {
+      const r = await d.link.service('service.stop', { target: id, ack })
+      const done = await agreed(r)
+      if (!done.ok) return said(done, 'Nie udało się zatrzymać usługi.')
+      if (r === done) return { ok: true, value: { running: r.running === true, trouble: typeof r.trouble === 'string' ? r.trouble : null } }
+      // After a consent only the list knows what became of it.
+      const now = await listed<ServiceEntry>('services.list', 'Nie udało się sprawdzić, czy usługa nadal działa.')
+      const still = now.ok && now.value.entries.some((s) => s.id === id && s.running)
+      return now.ok ? { ok: true, value: { running: still, trouble: still ? 'Windows nie zatrzymał tej usługi.' : null } } : now
+    },
+    setAddon: (id) => change('addon.set', { target: id, enabled: false }),
+    openAddons: async (id) => {
+      // „chrome:Default:<number of the add-on>”, as `addons.ts` makes it.
+      const [where, profile] = id.split(':')
+      const r = await d.link.agent('addon.open', { where, profile })
+      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się otworzyć przeglądarki.')
+    },
+    closeProcess: async ({ pid, born }: ProcessRef, ack) => {
+      const r = await d.link.agent('process.close', { pid, born, ack })
+      return r.ok ? { ok: true, value: { closed: r.closed === true } } : said(r, 'Nie udało się poprosić programu o zamknięcie.')
+    },
+    killProcess: async ({ pid, born }: ProcessRef) => {
+      const own = await d.link.agent('process.kill', { pid, born })
+      const r = own.ok || own.code !== 'uprawnienia' ? own : await agreed(await d.link.service('process.ticket', { pid, born }))
+      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się zakończyć procesu.')
+    },
     undo: async (changeId) => {
       const r = await agreed(await d.link.service('change.undo', { changeId }))
       return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się cofnąć zmiany.')

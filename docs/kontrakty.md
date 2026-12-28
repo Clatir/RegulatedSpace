@@ -191,6 +191,38 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 - **Rozbiór nagrania** to czysta funkcja `src/shared/recording.ts`: z próbek wskazuje chwilę, przyczynę (procesor, pamięć, dysk, karta,
   przerwania sterowników) i proces. Skrót działa tylko w trakcie nagrywania, na start `Ctrl+Shift+F9`, zmieniany w ustawieniach.
 
+### Wyłączanie i pozbywanie się (0.4.0, D48)
+Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go nie ma. Zawsze te same słowa: „Wyłącz” (z „Cofnij”), „Zakończ”
+(teraz, bez zmiany na później), „Odinstaluj program” (gdy `ownerOf(program)` zna właściciela).
+
+**Usługi** (usługa pomocnika):
+| Polecenie | Argumenty | Uwagi |
+| --- | --- | --- |
+| `service.set` | dochodzi `start: 'disabled'` i `stopNow: boolean` | `disabled` tylko dla usług programów. `stopNow`: po zapisie zatrzymuje, do 30 s. Nie dało się zatrzymać = zmiana zostaje, a odpowiedź ma `trouble` ze zdaniem i nazwami usług, które od niej zależą (tych nie zatrzymuje). `change.undo` przywraca start, a usługę, która wtedy działała, uruchamia |
+| `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu i bez wpisu w `journal\changes`. Odpowiedź: `running: boolean`, `trouble` |
+
+Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
+z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
+
+**Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
+| Polecenie | Argumenty | Uwagi |
+| --- | --- | --- |
+| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę |
+| `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak` |
+| `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Nigdy `protected` (D22) ani `endable: 'nie'` |
+| `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
+
+`nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki), nasze własne i procesy usług (`why` mówi, jaka to
+usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej).
+
+**Dodatki**: `addon.set {target, enabled: false}` (usługa pomocnika, podszywając się pod klienta) wyłącza dodatek Eksploratora na tym koncie i jest zwykłą
+zmianą z „Cofnij” (`Change.what: 'addon'`); działa od ponownego uruchomienia Eksploratora albo logowania. Dodatki przeglądarek zmienia
+tylko przeglądarka: `addon.open {where, profile}` (agent; `profile` = nazwa folderu profilu) otwiera jej stronę dodatków; adres pochodzi z zamkniętej listy.
+
+**Co uruchamia program** (okno, czysta funkcja `src/shared/starters.ts`): wpisy autostartu, zadania i usługi, których `program` to ten sam plik
+(pewne) albo plik z folderu tego samego zainstalowanego programu (pokazane, niezaznaczone). „Wyłącz to, co go uruchamia” to zwykłe
+zmiany po kolei, każda z „Cofnij”.
+
 ## 6. Kwarantanna i trwałe usuwanie
 
 Typy: `src/shared/quarantine.ts`.

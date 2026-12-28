@@ -26,7 +26,7 @@ function Actions({ service, unknown }: { service: ServiceEntry; unknown?: string
     )
   const still = service.start === 'manual' || service.start === 'disabled'
   const no = service.changeable === 'nie'
-  const set = (start: 'delayed' | 'manual') => change(service, (ack) => window.rs.slow.setService(service.id, start, ack))
+  const set = (start: 'delayed' | 'manual') => change(service, (ack) => window.rs.slow.setService(service.id, start, false, ack))
   const why = no
     ? service.why
     : service.start === 'disabled'

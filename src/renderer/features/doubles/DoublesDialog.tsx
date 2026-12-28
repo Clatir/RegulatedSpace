@@ -47,7 +47,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
       actions={
         offer ? (
           <>
-            <button type="button" className="btn mr-auto" onClick={close} disabled={step.at === 'move'}>
+            <button type="button" className="btn" onClick={close} disabled={step.at === 'move'}>
               Anuluj
             </button>
             <button type="button" className="btn btn-accent" onClick={() => void move()} disabled={step.at === 'move'} data-autofocus="" data-testid="doubles-move">

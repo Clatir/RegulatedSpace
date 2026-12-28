@@ -94,7 +94,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       actions={
         offer ? (
           <>
-            <button type="button" className="btn mr-auto" onClick={close} disabled={busy}>
+            <button type="button" className="btn" onClick={close} disabled={busy}>
               Anuluj
             </button>
             <button type="button" className="btn" onClick={() => void erase()} disabled={busy} data-testid="remove-erase">

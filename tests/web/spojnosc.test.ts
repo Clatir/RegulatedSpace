@@ -5,6 +5,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import type { Relocated } from '@shared/files'
+import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
+import { RemoveDialog } from '../../src/renderer/features/scan/RemoveDialog'
+import { useDisk } from '../../src/renderer/features/scan/store'
 import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { startMove, useMove } from '../../src/renderer/features/move/store'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
@@ -105,5 +108,26 @@ describe('koniec przenoszenia na inny dysk', () => {
 
   it('nie mówi, że oryginał leży w kwarantannie, gdy tam nie leży', async () => {
     expect(await move('todo', { ok: true, value: result('place') })).toEqual(['„Filmy”: kopia gotowa, oryginał został. Szczegóły są na ekranie „Dysk”.'])
+  })
+})
+
+const file = (o: object = {}): NodeRow => ({ id: 1, name: 'a.bin', path: 'C:\\Users\\Test\\a.bin', dir: false, size: 4096, alloc: 4096, files: 1, mtime: 1, atime: 1, flags: 0, kind: 'inne', otherNames: 0, keep: false, ...o }) as NodeRow
+const volume = { letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'A', clusterBytes: 4096, totalBytes: 1, kind: 'internal' as const, system: true }
+const buttons = (id: string): HTMLButtonElement[] => Array.from(at(id)!.querySelectorAll('button'))
+
+describe('okna przed przeniesieniem', () => {
+  afterEach(() => useDisk.setState({ removal: null }))
+
+  it('„Anuluj” stoi przy głównym przycisku, jak w każdym innym oknie, a fokus zostaje na głównym', async () => {
+    useDisk.setState({ removal: { scanId: 'C', volume, rows: [file()] } })
+    await show(h(RemoveDialog))
+    const taken = { scanId: 'C', node: 1, path: 'C:\\a', alloc: 1, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
+    for (const [id, main] of [['remove-dialog', 'remove-move'], ['doubles-dialog', 'doubles-move']] as const) {
+      if (id === 'doubles-dialog') await show(h(DoublesDialog, { asked: { run: 1, files: [taken], bytes: 1, disk: 'C:\\' } }))
+      expect(buttons(id)[0]!.textContent).toBe('Anuluj')
+      // `mr-auto` would push it to the other end of the window.
+      expect(at(id)!.querySelector('button.mr-auto')).toBeNull()
+      expect(document.activeElement).toBe(at(main))
+    }
   })
 })

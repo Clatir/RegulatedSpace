@@ -53,6 +53,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 ## Odłożone z przeglądu 0.1.0
 - Przed 0.3.0: znaki zmiany kierunku pisma w nazwie pliku pokazywać jako widoczny symbol; kwarantanna odmawia, gdy lista „nie ruszać” jest
   nieznana.
+- 0.2.0: skan, którego odpowiedź przyszła po limicie okna, trzeba przerwać; wynik, którego nie dało się skasować, zostaje na liście usługi;
+  aplikacja bez rozpoznanej nazwy i dodatek .NET Eksploratora mają być na liście, a padły wątek nagrywania ma być widać.
 - 0.2.0: sklonowany dysk z tym samym numerem seryjnym to osobny dysk; „Największe pliki” nie gubią miejsca po End i po „nie ruszać”;
   bardzo długa ścieżka w dymku i w szczegółach jest skracana.
 

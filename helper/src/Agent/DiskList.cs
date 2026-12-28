@@ -9,55 +9,64 @@ namespace RegulatedSpace
 {
     public static class DiskList
     {
-        /// <summary>A server that is away can hold a question for a minute: then the letter is reported as not answering.</summary>
-        const int NetworkMs = 8000;
+        /// <summary>A server that is away can hold a question for a minute, a failing disk for as long: then the letter is
+        /// reported as not answering and the others are still there. A disk that slept needs some ten seconds to turn.</summary>
+        const int NetworkMs = 8000, DiskMs = 20000;
+
+        sealed class Asked
+        {
+            public string Letter;
+            public bool Network;
+            public Thread Thread;
+            /// <summary>Set by the thread: the row, null = no answer.</summary>
+            public JObj Row;
+            /// <summary>A stick, a card or a letter that only stands for a folder.</summary>
+            public bool NotOurs;
+        }
 
         public static void Fill(JObj r)
         {
-            List<object> volumes = new List<object>(), silent = new List<object>();
-            List<Thread> asked = new List<Thread>();
-            Dictionary<string, JObj> answers = new Dictionary<string, JObj>();
-            List<string> network = new List<string>();
+            List<Asked> asked = new List<Asked>();
             uint mask = Native.GetLogicalDrives();
             for (int i = 0; i < 26; i++)
             {
                 if ((mask & (1u << i)) == 0) continue;
-                string letter = ((char)('A' + i)).ToString();
-                int type = Native.GetDriveType(letter + ":\\");
-                if (type == Native.DRIVE_FIXED)
-                {
-                    if (!Volumes.RealDisk(Volumes.Device(letter)) || Volumes.Pluggable(letter)) continue;
-                    VolumeFacts v = Volumes.Read(letter + ":\\");
-                    if (v == null) silent.Add(Silent(letter + ":\\", "Dysk nie odpowiada albo jest zablokowany."));
-                    else volumes.Add(Row(letter, v, false, v.Label));
-                }
-                else if (type == Native.DRIVE_REMOTE)
-                {
-                    network.Add(letter);
-                    Thread t = new Thread(delegate()
-                    {
-                        VolumeFacts v = Volumes.Read(letter + ":\\");
-                        if (v == null) return;
-                        JObj row = Row(letter, v, true, v.Label.Length > 0 ? v.Label : Remote(letter));
-                        lock (answers) answers[letter] = row;
-                    });
-                    t.IsBackground = true;
-                    t.Start();
-                    asked.Add(t);
-                }
+                Asked a = new Asked();
+                a.Letter = ((char)('A' + i)).ToString();
+                int type = Native.GetDriveType(a.Letter + ":\\");
+                if (type != Native.DRIVE_FIXED && type != Native.DRIVE_REMOTE) continue;
+                a.Network = type == Native.DRIVE_REMOTE;
+                a.Thread = new Thread(delegate() { Ask(a); });
+                a.Thread.IsBackground = true;
+                a.Thread.Start();
+                asked.Add(a);
             }
-            DateTime until = DateTime.UtcNow.AddMilliseconds(NetworkMs);
-            foreach (Thread t in asked) t.Join((int)Math.Max(0, (until - DateTime.UtcNow).TotalMilliseconds));
-            foreach (string letter in network)
-            {
-                JObj row;
-                lock (answers) answers.TryGetValue(letter, out row);
-                if (row != null) volumes.Add(row);
-                else silent.Add(Silent(letter + ":\\", "Dysk sieciowy nie odpowiada."));
-            }
+            DateTime from = DateTime.UtcNow;
+            List<object> volumes = new List<object>(), silent = new List<object>();
+            // The disks of this computer first.
+            foreach (bool network in new[] { false, true })
+                foreach (Asked a in asked)
+                {
+                    if (a.Network != network) continue;
+                    bool ended = a.Thread.Join((int)Math.Max(0, (from.AddMilliseconds(network ? NetworkMs : DiskMs) - DateTime.UtcNow).TotalMilliseconds));
+                    if (ended && a.NotOurs) continue;
+                    if (ended && a.Row != null) volumes.Add(a.Row);
+                    else silent.Add(Silent(a.Letter + ":\\", network ? "Dysk sieciowy nie odpowiada." : "Dysk nie odpowiada albo jest zablokowany."));
+                }
             r.Set("volumes", volumes);
             // Beside the contract: a disk left out has to be seen somewhere.
             r.Set("silent", silent);
+        }
+
+        static void Ask(Asked a)
+        {
+            try
+            {
+                if (!a.Network && (!Volumes.RealDisk(Volumes.Device(a.Letter)) || Volumes.Pluggable(a.Letter))) { a.NotOurs = true; return; }
+                VolumeFacts v = Volumes.Read(a.Letter + ":\\");
+                if (v != null) a.Row = Row(a.Letter, v, a.Network, a.Network && v.Label.Length == 0 ? Remote(a.Letter) : v.Label);
+            }
+            catch (Exception e) { Log.Warn("dysk " + a.Letter + ": " + e.Message); }
         }
 
         static JObj Silent(string path, string why) { return new JObj().Set("path", path).Set("detail", why); }

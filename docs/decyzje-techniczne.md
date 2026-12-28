@@ -41,6 +41,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T124 | Nieczytelne ustawienia wyłączają sieć do kliknięcia, a lista „nie ruszać” jest wtedy nieznana albo niepełna i program to mówi. |
 | T125 | Pobrana wersja, której nie ma już na stronie wydań, znika z komputera i nie da się jej zainstalować. |
 | T126 | Odpowiedź silnika o miejscu z innego skanu niż pokazywany jest odrzucana; po błędzie odczytu zostaje to, co było wiadomo. |
+| T127 | Na czas podmiany plików i usuwania start usługi jest wyłączony: program, który ją w kółko uruchamia, nie zablokuje aktualizacji. |
+| T128 | Nieudana instalacja pomocnika przywraca pliki, właściciela i prawa. Gdy się nie da, pomocnika nie ma wcale (kod 23), zamiast zepsutego. |
+| T129 | Dyski wewnętrzne są pytane równolegle z limitem 20 s; milczący trafia na listę „nie odpowiada” i nie ukrywa pozostałych. |
 | T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
 | T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
 | T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |

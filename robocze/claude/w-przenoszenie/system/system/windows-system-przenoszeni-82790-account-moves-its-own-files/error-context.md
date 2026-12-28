@@ -7,24 +7,24 @@
 # Test info
 
 - Name: windows\system-przenoszenie.spec.ts >> an ordinary account moves its own files
-- Location: tests\windows\system-przenoszenie.spec.ts:215:1
+- Location: tests\windows\system-przenoszenie.spec.ts:244:1
 
 # Error details
 
 ```
-Error: oryginał:
-jest: . | atr 30 | utw 130955616062872817 | zm 131474016037109959 | otw 134429552066132650 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 1407374884960134 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615830016 | strumień :na wierzchu 3000 2033428ef0ca0e49e9a7a2a1
-jest: \Długa | atr 10 | utw 130955616031611336 | zm 131474016066897000 | otw 134429552066152860 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117833 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615829704
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616069657211 | zm 131474016094273842 | otw 134429552066152860 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117834 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615829168
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616094237962 | zm 131474016000646941 | otw 134429552066152860 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117836 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615828240
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616040910487 | zm 131474016075106588 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117838 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615827312
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616088834416 | zm 131474016053826154 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117840 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615826384
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616034250110 | zm 131474016016466071 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117842 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615825152
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\5dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616013819728 | zm 131474016008076027 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff01
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\5dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\6dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616014263418 | zm 131474016056423566 | otw 134429552
-jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\5dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\6dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\7dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
-jest: \Pusty | atr 10 | utw 130955616055818024 | zm 131474016000756688 | otw 134429552066184771 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117822 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615820488
-jest: \Pusty\W środku | atr 10 | utw 130955616059379684 | zm 131474016015556455 | otw 134429552066184771 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117823 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615820336
+Error: oryginał (4):
+\Tylko odczyt
+    jest: otw 134429561807733299
+    było: otw 134429561398778654
+\Tylko odczyt\głębiej
+    jest: otw 134429561807733299
+    było: otw 134429561398778654
+\Tylko odczyt\głębiej\plik.txt
+    jest: otw 134429561807733299
+    było: otw 131214816016446719
+\Tylko odczyt\w środku.txt
+    jest: otw 134429561807733299
+    było: otw 131214816041088759
 ```
 
 # Test source
@@ -64,109 +64,116 @@ jest: \Pusty\W środku | atr 10 | utw 130955616059379684 | zm 131474016015556455
   32  |     .join('\n')
   33  | const same = (is: string, was: string, what: string): void => {
   34  |   if (is === was) return
-  35  |   const a = is.split('\n')
-  36  |   const b = was.split('\n')
-  37  |   const lines = [...a.filter((l) => !b.includes(l)).map((l) => `jest: ${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `było: ${l}`)].slice(0, 12)
-> 38  |   throw new Error(`${what}:\n${lines.map((l) => l.slice(0, 1500)).join('\n')}`)
-      |         ^ Error: oryginał:
-  39  | }
-  40  | const diskpart = (...lines: string[]): void => {
-  41  |   const file = `${ROOT}\\diskpart.txt`
-  42  |   writeFileSync(file, lines.join('\r\n'))
-  43  |   const r = run('diskpart.exe', ['/s', file])
-  44  |   if (r.code !== 0) throw new Error(`diskpart: ${r.out}`)
-  45  | }
-  46  | const attach = (): void => {
-  47  |   diskpart(`select vdisk file=${VHD}`, 'attach vdisk')
-  48  |   for (let i = 0; i < 100 && !existsSync(DISK); i++) ps('Start-Sleep -Milliseconds 100')
-  49  | }
-  50  | const detach = (): void => diskpart(`select vdisk file=${VHD}`, 'detach vdisk')
-  51  | const leftovers = (): string[] => readdirSync(DISK).filter((n) => n.startsWith('~RegulatedSpace'))
-  52  | const ended = (l: Line): boolean => ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type))
-  53  | 
-  54  | test.beforeAll(() => {
-  55  |   prepare()
-  56  |   const csc = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', `/out:${PROBA}`, resolve('helper/tests/move-windows/Proba.cs')])
-  57  |   if (csc.code !== 0) throw new Error(csc.out)
-  58  |   // The disk should note every opening of a file, so that one left behind by reading would be seen.
-  59  |   console.log(run('fsutil.exe', ['behavior', 'set', 'disablelastaccess', '0']).out, run('fsutil.exe', ['behavior', 'query', 'disablelastaccess']).out)
-  60  |   run('reg.exe', ['add', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem', '/v', 'NtfsEnableDirCaseSensitivity', '/t', 'REG_DWORD', '/d', '1', '/f'])
-  61  |   // A failed test starts this file anew.
-  62  |   if (existsSync(VHD)) {
-  63  |     if (!existsSync(DISK)) attach()
-  64  |     return
-  65  |   }
-  66  |   mkdirSync(FROM, { recursive: true })
-  67  |   diskpart(`create vdisk file=${VHD} maximum=1200 type=expandable`, `select vdisk file=${VHD}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=RSCEL', `assign letter=${LETTER}`)
-  68  | })
-  69  | test.afterAll(() => {
-  70  |   if (existsSync(DISK)) detach()
-  71  | })
-  72  | 
-  73  | test('PRÓBA: prawa i drugie nazwy', () => {
-  74  |   console.log(run(PROBA, ['experiment', `${DISK}próba`], {}, 60_000).out)
-  75  |   console.log(ps(`(Get-Acl 'V:\\').Sddl; icacls 'V:\\próba' /T`))
-  76  | })
-  77  | 
-  78  | let agent: Agent
-  79  | /** The build with the limits of a test, after it has cleaned up. */
-  80  | async function fresh(): Promise<Agent> {
-  81  |   agent = Agent.open('helper-test')
-  82  |   expect(await agent.ask('init')).toMatchObject({ ok: true })
-  83  |   return agent
-  84  | }
-  85  | test.afterEach(async () => agent?.close())
-  86  | 
-  87  | interface Pause {
-  88  |   at: 'checked' | 'copied' | 'compared' | 'ready' | 'named'
-  89  |   then: () => void | Promise<void>
-  90  | }
-  91  | /** One move to its end, with something done in a pause. */
-  92  | async function move(path: string, to: string, pause?: Pause): Promise<Line> {
-  93  |   const before = agent.lines.length
-  94  |   const started = await agent.ask('move.start', { path, to, test: { ...LIMITS, pause: pause?.at } })
-  95  |   if (!started.ok) return started
-  96  |   if (pause) {
-  97  |     await agent.until((l) => agent.lines.indexOf(l) >= before && l.type === 'move.test' && l.moveId === started.moveId, 120_000)
-  98  |     await pause.then()
-  99  |     await agent.ask('move.test.go')
-  100 |   }
-  101 |   return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
-  102 | }
-  103 | const tree = (name: string, megabytes: number): string => {
-  104 |   const path = `${FROM}\\${name}`
-  105 |   if (!existsSync(path)) {
-  106 |     const made = proba('tree', path, String(megabytes))
-  107 |     console.log(made)
-  108 |     expect(made, 'maszyna odmówiła zbyt wielu przypadków').not.toMatch(/(BRAK[^]*){3}/)
-  109 |   }
-  110 |   return path
-  111 | }
-  112 | 
-  113 | test('a copy has everything the original has, and the original is as it was', async () => {
-  114 |   const path = tree('Wszystko', 64)
-  115 |   const before = exact(path)
-  116 |   const was = picture(path)
-  117 |   await fresh()
-  118 |   const from = Date.now()
-  119 |   const end = await move(path, `${DISK}Wszystko`)
-  120 |   console.log(`przeniesienie: ${Date.now() - from} ms`, JSON.stringify(end))
-  121 |   expect(end).toMatchObject({ type: 'move.done', path, to: `${DISK}Wszystko`, shared: false })
-  122 |   same(picture(`${DISK}Wszystko`), was, 'kopia różni się od oryginału')
-  123 |   same(exact(path), before, 'oryginał się zmienił')
-  124 |   expect(leftovers()).toEqual([])
-  125 |   const record = BigInt(ps(`(fsutil file queryFileID '${path}') -replace '.*0x','0x' -replace '\\s',''`).trim())
-  126 |   const done = end as unknown as MoveDone
-  127 |   expect(BigInt(done.record) | (BigInt(done.seq) << 48n)).toBe(record & 0xffffffffffffffffn)
-  128 |   const progress = agent.lines.filter((l) => l.type === 'move.progress')
-  129 |   expect(new Set(progress.map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
-  130 |   for (let i = 1; i < progress.length; i++) expect(Number(progress[i]!.done)).toBeGreaterThanOrEqual(Number(progress[i - 1]!.done))
-  131 |   // move.json holds nothing once everything has ended.
-  132 |   expect(statSync(`${process.env.LOCALAPPDATA}\\RegulatedSpace Test\\move.json`).size).toBe(0)
-  133 | })
-  134 | 
-  135 | test('a single file moves too, to a folder and under a new name', async () => {
-  136 |   const path = `${FROM}\\jeden plik.bin`
-  137 |   proba('tree', `${FROM}\\Do pliku`, '8')
-  138 |   renameSync(`${FROM}\\Do pliku\\ze strumieniem.txt`, path)
+  35  |   const fields = (text: string): Map<string, string[]> => new Map(text.trim().split('\n').map((l) => l.split(' | ')).map((f) => [f[0]!, f.slice(1)]))
+  36  |   const a = fields(is)
+  37  |   const b = fields(was)
+  38  |   const lines: string[] = []
+  39  |   for (const path of new Set([...a.keys(), ...b.keys()])) {
+  40  |     const [now, before] = [a.get(path), b.get(path)]
+  41  |     const differs = (x: string[] | undefined, y: string[] | undefined): string => (x ? x.filter((f) => !y?.includes(f)).join(' | ').slice(0, 400) : 'nie ma')
+  42  |     const [is, was] = [differs(now, before), differs(before, now)]
+  43  |     if (is || was) lines.push(`${path.length > 90 ? `${path.slice(0, 40)}…${path.slice(-40)}` : path}\n    jest: ${is}\n    było: ${was}`)
+  44  |   }
+> 45  |   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
+      |         ^ Error: oryginał (4):
+  46  | }
+  47  | const diskpart = (...lines: string[]): void => {
+  48  |   const file = `${ROOT}\\diskpart.txt`
+  49  |   writeFileSync(file, lines.join('\r\n'))
+  50  |   const r = run('diskpart.exe', ['/s', file])
+  51  |   if (r.code !== 0) throw new Error(`diskpart: ${r.out}`)
+  52  | }
+  53  | const attach = (): void => {
+  54  |   diskpart(`select vdisk file=${VHD}`, 'attach vdisk')
+  55  |   for (let i = 0; i < 100 && !existsSync(DISK); i++) ps('Start-Sleep -Milliseconds 100')
+  56  | }
+  57  | const detach = (): void => diskpart(`select vdisk file=${VHD}`, 'detach vdisk')
+  58  | const leftovers = (): string[] => readdirSync(DISK).filter((n) => n.startsWith('~RegulatedSpace'))
+  59  | const ended = (l: Line): boolean => ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type))
+  60  | 
+  61  | test.beforeAll(() => {
+  62  |   prepare()
+  63  |   const csc = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', `/out:${PROBA}`, resolve('helper/tests/move-windows/Proba.cs')])
+  64  |   if (csc.code !== 0) throw new Error(csc.out)
+  65  |   // The disk should note every opening of a file, so that one left behind by reading would be seen.
+  66  |   console.log(run('fsutil.exe', ['behavior', 'set', 'disablelastaccess', '0']).out, run('fsutil.exe', ['behavior', 'query', 'disablelastaccess']).out)
+  67  |   run('reg.exe', ['add', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem', '/v', 'NtfsEnableDirCaseSensitivity', '/t', 'REG_DWORD', '/d', '1', '/f'])
+  68  |   // A failed test starts this file anew.
+  69  |   if (existsSync(VHD)) {
+  70  |     if (!existsSync(DISK)) attach()
+  71  |     return
+  72  |   }
+  73  |   mkdirSync(FROM, { recursive: true })
+  74  |   diskpart(`create vdisk file=${VHD} maximum=1200 type=expandable`, `select vdisk file=${VHD}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=RSCEL', `assign letter=${LETTER}`)
+  75  | })
+  76  | test.afterAll(() => {
+  77  |   if (existsSync(DISK)) detach()
+  78  | })
+  79  | 
+  80  | let agent: Agent
+  81  | /** The build with the limits of a test, after it has cleaned up. */
+  82  | async function fresh(): Promise<Agent> {
+  83  |   agent = Agent.open('helper-test')
+  84  |   expect(await agent.ask('init')).toMatchObject({ ok: true })
+  85  |   return agent
+  86  | }
+  87  | test.afterEach(async () => agent?.close())
+  88  | 
+  89  | interface Pause {
+  90  |   at: 'checked' | 'copied' | 'compared' | 'ready' | 'named'
+  91  |   then: () => void | Promise<void>
+  92  | }
+  93  | /** One move to its end, with something done in a pause. */
+  94  | async function move(path: string, to: string, pause?: Pause): Promise<Line> {
+  95  |   const before = agent.lines.length
+  96  |   const started = await agent.ask('move.start', { path, to, test: { ...LIMITS, pause: pause?.at } })
+  97  |   if (!started.ok) return started
+  98  |   if (pause) {
+  99  |     await agent.until((l) => agent.lines.indexOf(l) >= before && l.type === 'move.test' && l.moveId === started.moveId, 120_000)
+  100 |     await pause.then()
+  101 |     await agent.ask('move.test.go')
+  102 |   }
+  103 |   return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
+  104 | }
+  105 | /** A copy is as true as to have the folder nobody may write to or delete from. */
+  106 | const wipe = (copy: string): void => {
+  107 |   const closed = `${copy}\\Tylko odczyt`
+  108 |   if (existsSync(closed)) ps(`icacls '${closed}' /reset /T /Q | Out-Null`)
+  109 |   rmSync(copy, { recursive: true, force: true })
+  110 | }
+  111 | const tree = (name: string, megabytes: number): string => {
+  112 |   const path = `${FROM}\\${name}`
+  113 |   if (!existsSync(path)) {
+  114 |     const made = proba('tree', path, String(megabytes))
+  115 |     console.log(made)
+  116 |     expect(made, 'maszyna odmówiła zbyt wielu przypadków').not.toMatch(/(BRAK[^]*){3}/)
+  117 |   }
+  118 |   return path
+  119 | }
+  120 | 
+  121 | test('on a freshly formatted disk the copy has its own rights and those every new file there gets', async () => {
+  122 |   // Such a disk does not mark what a file took over from its folder, and Windows then does not add it to a given list.
+  123 |   const path = `${FROM}\\prawa`
+  124 |   mkdirSync(path, { recursive: true })
+  125 |   for (const n of ['zwykły.txt', 'własne.txt']) writeFileSync(`${path}\\${n}`, 'x')
+  126 |   ps(`icacls '${path}\\własne.txt' /grant '*S-1-5-32-546:R' | Out-Null`)
+  127 |   mkdirSync(`${DISK}wzór`)
+  128 |   writeFileSync(`${DISK}wzór\\plik.txt`, 'x')
+  129 |   await fresh()
+  130 |   expect(await move(path, `${DISK}prawa`)).toMatchObject({ type: 'move.done' })
+  131 |   const rights = (p: string): string => ps(`(Get-Acl -LiteralPath '${p}').GetSecurityDescriptorSddlForm('Access')`)
+  132 |   console.log(rights(DISK), rights(`${DISK}prawa`), rights(`${DISK}prawa\\własne.txt`))
+  133 |   expect(rights(`${DISK}prawa`)).toBe(rights(`${DISK}wzór`))
+  134 |   expect(rights(`${DISK}prawa\\zwykły.txt`)).toBe(rights(`${DISK}wzór\\plik.txt`))
+  135 |   const entries = (p: string): string[] => rights(p).match(/\([^)]*\)/g)!.map((e) => e.replace(/^\(A;ID;/, '(A;;'))
+  136 |   expect(entries(`${DISK}prawa\\własne.txt`)).toEqual(['(A;;FR;;;BG)', ...entries(`${DISK}wzór\\plik.txt`)])
+  137 |   // From now on the disk marks them, as one whose rights somebody has once set in Windows.
+  138 |   ps(`icacls '${DISK}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null`)
+  139 |   console.log(rights(DISK))
+  140 | })
+  141 | 
+  142 | test('a copy has everything the original has, and the original is as it was', async () => {
+  143 |   const path = tree('Wszystko', 64)
+  144 |   const before = exact(path)
+  145 |   const was = picture(path)
 ```

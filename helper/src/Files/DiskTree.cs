@@ -60,10 +60,12 @@ namespace RegulatedSpace.Files
         public readonly SafeFileHandle Handle;
         readonly bool copy, dated;
         readonly int cluster;
+        readonly string account;
 
         /// <summary>`dated`: the handle may write attributes, so reading can leave no trace in the dates.</summary>
-        public DiskItem(SafeFileHandle handle, bool copy, bool dated, int cluster)
+        public DiskItem(SafeFileHandle handle, bool copy, bool dated, int cluster, string account)
         {
+            this.account = account;
             Handle = handle;
             this.copy = copy;
             this.dated = dated;
@@ -128,7 +130,11 @@ namespace RegulatedSpace.Files
 
         public void SetLetterCase() { Disk.Do(copy, delegate { FileApi.SetLetterCase(Handle); }); }
 
-        public void Finish(ItemFacts like, byte[] rights)
+        public void SetRights(byte[] rights) { Disk.Do(copy, delegate { FileApi.SetOwnRights(Handle, rights, account); }); }
+
+        public bool HasRights(byte[] rights) { return Disk.Ask(copy, delegate { return FileApi.HasOwnRights(Handle, rights); }); }
+
+        public void Finish(ItemFacts like)
         {
             const uint settable = ItemFacts.ReadOnly | ItemFacts.Hidden | ItemFacts.SystemFile | ItemFacts.Archive | ItemFacts.Temporary | ItemFacts.NotIndexed;
             // „None of them”: zero would mean „leave as it is”.
@@ -138,7 +144,6 @@ namespace RegulatedSpace.Files
                 bool packed = (like.Attributes & ItemFacts.Compressed) != 0;
                 // New files in a compressed folder are compressed; the folder itself may have taken that from the one above.
                 if (like.Folder && FileApi.Compressed(Handle) != packed) FileApi.SetCompressed(Handle, packed);
-                FileApi.SetOwnRights(Handle, rights);
                 uint attributes = like.Attributes & settable;
                 FileApi.SetBasic(Handle, like.Created, like.Accessed, like.Written, attributes != 0 ? attributes : normal);
             });
@@ -220,7 +225,7 @@ namespace RegulatedSpace.Files
             if (status == NtFile.STATUS_SHARING_VIOLATION) throw new DiskProblem(false, DiskProblem.SharingViolation, UsedBy(root, text, options));
             if (status < 0) throw Disk.Problem(false, Disk.Code(status));
             if (dated) Disk.KeepAccessed(h);
-            return new DiskItem(h, false, dated, (int)top.Volume.ClusterBytes);
+            return new DiskItem(h, false, dated, (int)top.Volume.ClusterBytes, null);
         }
 
         static string UsedBy(SafeFileHandle root, string text, uint options)
@@ -265,7 +270,7 @@ namespace RegulatedSpace.Files
 
         SafeFileHandle Of(IMoveItem folder) { return folder == null ? chosen : ((DiskItem)folder).Handle; }
 
-        DiskItem Item(SafeFileHandle h) { return new DiskItem(h, true, false, ClusterBytes); }
+        DiskItem Item(SafeFileHandle h) { return new DiskItem(h, true, false, ClusterBytes, account); }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use)
         {
@@ -285,7 +290,12 @@ namespace RegulatedSpace.Files
         {
             SafeFileHandle h;
             if (NtFile.Open(folder, name, Native.READ_CONTROL | Native.WRITE_DAC, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h) < 0) return false;
-            using (h) return Native.SetKernelObjectSecurity(h, 4, FileApi.WorkingRights(null, account));
+            using (h)
+            {
+                try { FileApi.SetWorkingRights(h, null, account); }
+                catch (Win32Exception) { return false; }
+                return true;
+            }
         }
 
         public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights)
@@ -293,9 +303,19 @@ namespace RegulatedSpace.Files
             SafeFileHandle h;
             uint access = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | FileApi.FILE_APPEND_DATA | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES
                 | Native.READ_CONTROL | Native.WRITE_DAC | Native.DELETE;
-            int status = NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, FileApi.WorkingRights(rights, account), out h);
+            int status = NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out h);
             if (status < 0) throw Files.Disk.Problem(true, Files.Disk.Code(status));
-            return Item(h);
+            DiskItem made = Item(h);
+            try { Files.Disk.Do(true, delegate { FileApi.SetWorkingRights(h, rights, account); }); }
+            catch
+            {
+                // Nobody else knows of it yet.
+                try { FileApi.Remove(h); }
+                catch (Win32Exception) { }
+                made.Dispose();
+                throw;
+            }
+            return made;
         }
 
         public void Link(IMoveItem file, IMoveItem folder, string name)

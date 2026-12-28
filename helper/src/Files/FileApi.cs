@@ -157,7 +157,7 @@ namespace RegulatedSpace.Files
         /// <summary>What was given to this file itself: the inherited entries come again from the new folder. null = nothing.</summary>
         public static byte[] OwnRights(SafeFileHandle h)
         {
-            RawSecurityDescriptor sd = Folders.SecurityOf(h, 4);
+            RawSecurityDescriptor sd = Folders.SecurityOf(h, Dacl);
             bool alone = (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0;
             RawAcl own = null;
             if (sd.DiscretionaryAcl != null)
@@ -177,36 +177,68 @@ namespace RegulatedSpace.Files
             return b;
         }
 
+        static CommonAce Working(string account) { return new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x1F01FF, new SecurityIdentifier(account), false, null); }
+
         /// <summary>
-        /// The rights a copy is made with: those of the original and, first, all rights for this account to this one thing, or a
-        /// folder nobody may write to could not be filled. Finish takes that entry away. Windows adds those inherited from the
-        /// folder above.
+        /// The rights a copy has until it is finished, set right after it was made and so has only what the folder above gives:
+        /// first all rights for this account to this one thing, or a folder nobody may write to could not be filled, then those
+        /// of the original, because what is made inside takes them over.
         /// </summary>
-        public static byte[] WorkingRights(byte[] own, string account)
+        public static void SetWorkingRights(SafeFileHandle h, byte[] own, string account)
         {
-            RawSecurityDescriptor sd = own == null ? null : new RawSecurityDescriptor(own, 0);
-            if (sd != null && sd.DiscretionaryAcl == null) return own;
-            RawAcl acl = sd == null ? new RawAcl(2, 1) : sd.DiscretionaryAcl;
-            acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x1F01FF, new SecurityIdentifier(account), false, null));
-            return Bytes(acl, sd == null ? ControlFlags.None : sd.ControlFlags & ControlFlags.DiscretionaryAclProtected);
+            RawSecurityDescriptor now = Folders.SecurityOf(h, Dacl), want = own == null ? null : new RawSecurityDescriptor(own, 0);
+            // No list at all = everybody may do everything.
+            if (want != null ? want.DiscretionaryAcl == null : now.DiscretionaryAcl == null) return;
+            RawAcl acl = Joined(now, want);
+            acl.InsertAce(0, Working(account));
+            SetRights(h, acl, Alone(want));
         }
 
-        /// <summary>The own entries exactly as in the original, then those inherited from the new folder.</summary>
-        public static void SetOwnRights(SafeFileHandle h, byte[] own)
+        /// <summary>Takes the working entry away: the own entries stay exactly as in the original, then those of the new folder.</summary>
+        public static void SetOwnRights(SafeFileHandle h, byte[] own, string account)
         {
-            const uint dacl = 4, protectedDacl = 0x80000000, unprotectedDacl = 0x20000000;
-            RawSecurityDescriptor now = Folders.SecurityOf(h, dacl);
-            RawSecurityDescriptor want = own == null ? null : new RawSecurityDescriptor(own, 0);
-            bool alone = want != null && (want.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0;
-            RawAcl acl = null;
-            if (want == null || want.DiscretionaryAcl != null)
+            RawSecurityDescriptor now = Folders.SecurityOf(h, Dacl), want = own == null ? null : new RawSecurityDescriptor(own, 0);
+            if (now.DiscretionaryAcl != null && now.DiscretionaryAcl.Count > 0 && now.DiscretionaryAcl[0].Equals(Working(account))) now.DiscretionaryAcl.RemoveAce(0);
+            SetRights(h, want != null && want.DiscretionaryAcl == null ? null : Joined(now, want), Alone(want));
+        }
+
+        /// <summary>
+        /// The own entries and none but inherited ones. A folder that gives nothing on makes Windows put its usual list on a new
+        /// file; a file that had no own entries keeps that one, because without it nobody could open it.
+        /// </summary>
+        public static bool HasOwnRights(SafeFileHandle h, byte[] own)
+        {
+            byte[] now = OwnRights(h);
+            if (now == null || own == null)
             {
-                acl = new RawAcl(want != null ? want.DiscretionaryAcl.Revision : now.DiscretionaryAcl == null ? (byte)2 : now.DiscretionaryAcl.Revision, 8);
-                if (want != null) foreach (GenericAce ace in want.DiscretionaryAcl) acl.InsertAce(acl.Count, ace);
-                if (!alone && now.DiscretionaryAcl != null) foreach (GenericAce ace in now.DiscretionaryAcl) if ((ace.AceFlags & AceFlags.Inherited) != 0) acl.InsertAce(acl.Count, ace);
+                if (now == own) return true;
+                if (own != null) return false;
+                foreach (GenericAce ace in Folders.SecurityOf(h, Dacl).DiscretionaryAcl) if ((ace.AceFlags & AceFlags.Inherited) != 0) return false;
+                return true;
             }
+            if (now.Length != own.Length) return false;
+            for (int i = 0; i < now.Length; i++) if (now[i] != own[i]) return false;
+            return true;
+        }
+
+        const uint Dacl = 4;
+
+        static bool Alone(RawSecurityDescriptor sd) { return sd != null && (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0; }
+
+        static RawAcl Joined(RawSecurityDescriptor now, RawSecurityDescriptor want)
+        {
+            RawAcl acl = new RawAcl(want != null ? want.DiscretionaryAcl.Revision : now.DiscretionaryAcl == null ? (byte)2 : now.DiscretionaryAcl.Revision, 8);
+            if (want != null) foreach (GenericAce ace in want.DiscretionaryAcl) acl.InsertAce(acl.Count, ace);
+            if (!Alone(want) && now.DiscretionaryAcl != null)
+                foreach (GenericAce ace in now.DiscretionaryAcl) if (want == null || (ace.AceFlags & AceFlags.Inherited) != 0) acl.InsertAce(acl.Count, ace);
+            return acl;
+        }
+
+        static void SetRights(SafeFileHandle h, RawAcl acl, bool alone)
+        {
+            const uint protectedDacl = 0x80000000, unprotectedDacl = 0x20000000;
             byte[] b = Bytes(acl, ControlFlags.DiscretionaryAclAutoInheritRequired | ControlFlags.DiscretionaryAclAutoInherited | (alone ? ControlFlags.DiscretionaryAclProtected : ControlFlags.None));
-            Need(Native.SetKernelObjectSecurity(h, dacl | (alone ? protectedDacl : unprotectedDacl), b));
+            Need(Native.SetKernelObjectSecurity(h, Dacl | (alone ? protectedDacl : unprotectedDacl), b));
         }
 
         /// <summary>Extended attributes, without those only the kernel may set; null = there are none.</summary>

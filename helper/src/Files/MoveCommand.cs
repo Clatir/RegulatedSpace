@@ -23,15 +23,25 @@ namespace RegulatedSpace.Files
 
         static void Take(string what)
         {
+            const int patience = 20000;
             lock (Gate)
             {
+                // Cleaning after the last run is short: the first move of a day waits for it instead of failing.
+                if (running == "sweep") Monitor.Wait(Gate, patience);
                 if (running != null) throw new Refusal(Codes.Busy, running == "sweep" ? "Program sprząta po przerwanym przenoszeniu. Spróbuj za chwilę." : "Inne przenoszenie jeszcze trwa.");
                 running = what;
                 cancelled = false;
             }
         }
 
-        static void Leave() { lock (Gate) running = null; }
+        static void Leave()
+        {
+            lock (Gate)
+            {
+                running = null;
+                Monitor.PulseAll(Gate);
+            }
+        }
 
         public static void Cancel(string moveId)
         {
@@ -157,10 +167,15 @@ namespace RegulatedSpace.Files
         public static void Start(long id, Dictionary<string, object> m)
         {
             string moveId = Guid.NewGuid().ToString("N");
-            Take(moveId);
             Thread t = new Thread(delegate()
             {
                 JObj end;
+                try { Take(moveId); }
+                catch (Refusal e)
+                {
+                    AgentProgram.Send(Lines.No(id, e.Code, e.Message));
+                    return;
+                }
                 try { end = Whole(id, moveId, m); }
                 // Before the last word: the window may start the next one right after it.
                 finally { Leave(); }
@@ -307,6 +322,7 @@ namespace RegulatedSpace.Files
         static void Failed(JObj end, Move v, string code, string why)
         {
             string left = v.Mover.Left;
+            if (v.Mover.Technical != null) AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "przenoszenie: " + v.Mover.Technical));
             string rest = left == null ? "" : left == v.Left.Name ? " Niedokończona kopia została na dysku " + v.Folder.Volume.Letter + ":; program usunie ją przy następnym uruchomieniu." : " Kopia została pod nazwą „" + v.To + "”.";
             end.Set("type", "move.failed").Set("moveId", v.Id).Set("code", code).Set("error", why + Untouched + rest);
         }

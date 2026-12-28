@@ -70,6 +70,11 @@ test.afterAll(() => {
   if (existsSync(DISK)) detach()
 })
 
+test('PRÓBA: prawa i drugie nazwy', () => {
+  console.log(run(PROBA, ['experiment', `${DISK}próba`], {}, 60_000).out)
+  console.log(ps(`(Get-Acl 'V:\\').Sddl; icacls 'V:\\próba' /T`))
+})
+
 let agent: Agent
 /** The build with the limits of a test, after it has cleaned up. */
 async function fresh(): Promise<Agent> {
@@ -187,7 +192,7 @@ test('the ordinary build follows its rules on places and moves a file', async ()
   for (const [from, to, code, why] of [
     ['C:\\Program Files\\Common Files', `${DISK}x`, 'odmowa', 'zainstalowanych programów'],
     ['C:\\ProgramData\\Microsoft', `${DISK}x`, 'odmowa', 'wspólne dla całego komputera'],
-    [process.env.USERPROFILE!, `${DISK}x`, 'odmowa', 'cały folder konta'],
+    [process.env.USERPROFILE!, `${DISK}x`, 'odmowa', 'pliki programu RegulatedSpace'],
     [`${process.env.USERPROFILE}\\Desktop`, `${DISK}x`, 'odmowa', 'Windows i programy oczekują'],
     [`${process.env.LOCALAPPDATA}\\Temp`, `${DISK}x`, 'odmowa', 'dane programów'],
     [PROGRAMS, `${DISK}x`, 'odmowa', 'Stąd działa'],
@@ -404,6 +409,7 @@ test('only in the cloud: asks the cloud, refuses what it does not have yet, down
     writeFileSync(`${FROM}\\zwykły poza chmurą.txt`, 'x')
     const outside = await free(`${FROM}\\zwykły poza chmurą.txt`)
     expect(outside).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('jedyna kopia') })
+    expect(await free(tree('Zmieniany', 8))).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie ma plików z chmury') })
 
     expect(await free(`${cloud}\\zsynchronizowany.bin`)).toMatchObject({ ok: true, freed: 1, skipped: 0 })
     expect(await free(`${cloud}\\przypięty.bin`)).toMatchObject({ ok: true, freed: 1 })

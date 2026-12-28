@@ -230,8 +230,12 @@ namespace RegulatedSpace.Files
 
         Refusal Unfaithful(string what) { return new Refusal(Codes.Failed, "Kopia różni się od oryginału: " + what + "." + Where()); }
 
+        /// <summary>What Windows itself said, for the log; null = nothing went wrong on a disk.</summary>
+        public string Technical { get; private set; }
+
         Refusal Sentence(DiskProblem p)
         {
+            Technical = (p.Copy ? "cel" : "źródło") + ", etap " + phase + ", błąd " + p.Error.ToString(CultureInfo.InvariantCulture) + ": " + p.Message + " " + p.StackTrace;
             string disk = p.Copy ? "Dysk " + target.Disk : "Dysk z oryginałem";
             if (p.Copy && p.Full) return new Refusal(Codes.Failed, "Na dysku " + target.Disk + " skończyło się miejsce.");
             if (p.Lost) return new Refusal(Codes.Failed, disk + " przestał odpowiadać. " + p.Message);
@@ -271,7 +275,7 @@ namespace RegulatedSpace.Files
                 }
                 named = true;
                 // A new name marks a file as not archived; the original's mark comes back.
-                copy.Finish(all[0].Facts, all[0].Rights);
+                copy.Finish(all[0].Facts);
                 Faithful(copy, all[0]);
                 target.Flush(copy);
                 At("named");
@@ -524,7 +528,8 @@ namespace RegulatedSpace.Files
                     open = true;
                     return Both(i, from, to);
                 }
-                to.Finish(e.Facts, e.Rights);
+                to.SetRights(e.Rights);
+                to.Finish(e.Facts);
                 Faithful(to, e);
                 return null;
             }
@@ -557,7 +562,8 @@ namespace RegulatedSpace.Files
             Entry e = all[s.Index];
             // Nothing but what was copied: every entry was opened by its name, so the number is enough.
             if (s.To.List().Count != e.Children) throw Unfaithful("w folderze jest coś, czego nie ma w oryginale");
-            s.To.Finish(e.Facts, e.Rights);
+            s.To.SetRights(e.Rights);
+            s.To.Finish(e.Facts);
             Faithful(s.To, e);
         }
 
@@ -573,7 +579,7 @@ namespace RegulatedSpace.Files
         {
             List<string> wrong = new List<string>();
             Differences(to.Facts(), e.Facts, wrong);
-            if (!Equal(to.Rights(), e.Rights)) wrong.Add("uprawnienia");
+            if (!to.HasRights(e.Rights)) wrong.Add("uprawnienia");
             if (wrong.Count > 0) throw Unfaithful("nie udało się przenieść: " + string.Join(", ", wrong.ToArray()));
         }
 

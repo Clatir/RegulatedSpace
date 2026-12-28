@@ -119,8 +119,12 @@ namespace RegulatedSpace.Files
         // Only for a copy.
         void SetExtra(byte[] extra);
         void SetLetterCase();
-        /// <summary>Rights, dates and attributes of the original; the last thing done to a copy.</summary>
-        void Finish(ItemFacts like, byte[] rights);
+        /// <summary>The rights of the original instead of those the copy was made with; once.</summary>
+        void SetRights(byte[] rights);
+        /// <summary>It has these rights and none but inherited ones besides.</summary>
+        bool HasRights(byte[] rights);
+        /// <summary>Dates and attributes of the original; the last thing done to a copy.</summary>
+        void Finish(ItemFacts like);
     }
 
     public enum Use

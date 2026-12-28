@@ -47,6 +47,8 @@ namespace RegulatedSpace.Files
         sealed class Count
         {
             public long Freed, Skipped, Already, Bytes;
+            /// <summary>Something of a cloud was there.</summary>
+            public bool Any;
             readonly Dictionary<string, long> reasons = new Dictionary<string, long>();
             readonly Dictionary<string, string> examples = new Dictionary<string, string>();
 
@@ -80,7 +82,7 @@ namespace RegulatedSpace.Files
                 else
                 {
                     Folder(g, c);
-                    if (c.Freed == 0 && c.Already == 0 && c.Skipped == 0) throw new Refusal(Codes.Refused, "W tym folderze nie ma plików z chmury.");
+                    if (!c.Any && !InSyncRoot(g.Handle)) throw new Refusal(Codes.Refused, "W tym folderze nie ma plików z chmury.");
                 }
                 c.Fill(r);
             }
@@ -141,6 +143,7 @@ namespace RegulatedSpace.Files
                 return;
             }
             bool cloud = state != INVALID && (state & PLACEHOLDER) != 0;
+            if (cloud) c.Any = true;
             // The names in it are not on this disk yet, and asking for them would fetch them.
             if (cloud && (attributes & ItemFacts.RecallOnOpen) != 0) return;
             // „Always keep on this device” of a folder is taken over by every new file in it.
@@ -169,6 +172,7 @@ namespace RegulatedSpace.Files
             uint attributes = Folders.Attributes(h, out tag), state = CfGetPlaceholderStateFromAttributeTag(attributes, tag);
             if (state == INVALID || (state & PLACEHOLDER) == 0)
                 return InSyncRoot(top) ? "Chmura nie ma jeszcze tego pliku. Poczekaj, aż się zsynchronizuje." : "To nie jest plik z chmury: jego jedyna kopia jest na tym dysku.";
+            c.Any = true;
             if ((state & IN_SYNC) == 0) return "Chmura nie ma jeszcze ostatnich zmian tego pliku. Poczekaj, aż się zsynchronizuje.";
             byte[] standard = new byte[24];
             if (!Native.GetFileInformationByHandleEx(h, 1, standard, standard.Length)) throw new Win32Exception(Marshal.GetLastWin32Error());

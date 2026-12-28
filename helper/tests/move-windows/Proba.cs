@@ -55,6 +55,7 @@ static class Proba
             switch (args[0])
             {
                 case "tree": Tree(args[1], int.Parse(args[2])); break;
+                case "experiment": Experiment(args[1]); break;
                 case "picture": Picture(args[1], args.Length > 2); break;
                 case "cloud-make": CloudTree.Make(args[1]); break;
                 case "cloud-state": CloudTree.State(args[1]); break;
@@ -271,6 +272,65 @@ static class Proba
             // Down to the 100 ns that NTFS keeps.
             for (int i = 0; i < 3; i++) BitConverter.GetBytes(start + (i + 1) * 300 * day + Chance.Next(100000000)).CopyTo(b, 8 * i);
             using (SafeFileHandle h = Open(p, 0x100, 7)) if (!SetFileInformationByHandle(h, 0, b, 40)) throw new Win32Exception(Marshal.GetLastWin32Error(), p);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct Sa { public int Length; public IntPtr Sd; public int Inherit; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateFileW")] static extern SafeFileHandle CreateWith(string name, uint access, uint share, ref Sa security, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateDirectoryW(string name, ref Sa security);
+    [DllImport("ntdll.dll")] static extern int NtSetInformationFile(SafeFileHandle h, out Io io, byte[] info, int length, int what);
+
+    static string Sddl(string path)
+    {
+        using (SafeFileHandle h = Open(path, ReadControl, 7))
+        {
+            int needed;
+            GetKernelObjectSecurity(h, 7, null, 0, out needed);
+            byte[] sd = new byte[needed];
+            GetKernelObjectSecurity(h, 7, sd, needed, out needed);
+            return new RawSecurityDescriptor(sd, 0).GetSddlForm(AccessControlSections.Access | AccessControlSections.Owner);
+        }
+    }
+
+    static int LinkTo(SafeFileHandle file, SafeFileHandle folder, string name)
+    {
+        byte[] n = Encoding.Unicode.GetBytes(name), info = new byte[20 + n.Length + 8];
+        if (folder != null) BitConverter.GetBytes(folder.DangerousGetHandle().ToInt64()).CopyTo(info, 8);
+        BitConverter.GetBytes(n.Length).CopyTo(info, 16);
+        n.CopyTo(info, 20);
+        Io io;
+        return NtSetInformationFile(file, out io, info, info.Length, 11);
+    }
+
+    static void Experiment(string top)
+    {
+        string me = WindowsIdentity.GetCurrent().User.Value;
+        RawAcl acl = new RawAcl(2, 1);
+        acl.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x1F01FF, new SecurityIdentifier(me), false, null));
+        RawSecurityDescriptor sd = new RawSecurityDescriptor(ControlFlags.SelfRelative | ControlFlags.DiscretionaryAclPresent, null, null, null, acl);
+        byte[] b = new byte[sd.BinaryLength];
+        sd.GetBinaryForm(b, 0);
+        Sa sa = new Sa();
+        sa.Length = Marshal.SizeOf(typeof(Sa));
+        sa.Sd = Marshal.AllocHGlobal(b.Length);
+        Marshal.Copy(b, 0, sa.Sd, b.Length);
+        Console.WriteLine("ja " + me + " podane " + sd.GetSddlForm(AccessControlSections.Access));
+        Console.WriteLine("folder z podanym opisem: " + CreateDirectoryW(top, ref sa) + " " + Sddl(top));
+        using (SafeFileHandle h = CreateWith(top + "\\z opisem.txt", 0xC0010100, 7, ref sa, 1, 0, IntPtr.Zero)) Console.WriteLine("plik z podanym opisem: " + h.IsInvalid + " " + Sddl(top + "\\z opisem.txt"));
+        File.WriteAllText(top + "\\bez opisu.txt", "x");
+        Console.WriteLine("plik bez opisu: " + Sddl(top + "\\bez opisu.txt"));
+        Directory.CreateDirectory(top + "-zwykły");
+        File.WriteAllText(top + "-zwykły\\plik.txt", "x");
+        Console.WriteLine("zwykły folder: " + Sddl(top + "-zwykły") + " plik " + Sddl(top + "-zwykły\\plik.txt"));
+        foreach (string folder in new[] { top, top + "-zwykły" })
+        {
+            string file = folder == top ? top + "\\z opisem.txt" : top + "-zwykły\\plik.txt";
+            foreach (uint fileAccess in new[] { 0x100u, 0x1F01FFu })
+                foreach (uint folderAccess in new[] { 0x80u, 0x20u, 0x3u, 0x1F01FFu })
+                    using (SafeFileHandle f = Open(file, fileAccess, 7))
+                    using (SafeFileHandle d = Open(folder, folderAccess, 7))
+                        Console.WriteLine(folder + " plik " + fileAccess.ToString("x") + " folder " + folderAccess.ToString("x") + ": uchwyt 0x" + LinkTo(f, d, "l" + fileAccess.ToString("x") + "-" + folderAccess.ToString("x")).ToString("X8") + ", pełna nazwa 0x" + LinkTo(f, null, "\\??\\" + folder + "\\p" + fileAccess.ToString("x") + "-" + folderAccess.ToString("x")).ToString("X8"));
+            Console.WriteLine(folder + " CreateHardLink: " + CreateHardLinkW(folder + "\\zwykły link", file, IntPtr.Zero) + " " + Marshal.GetLastWin32Error());
         }
     }
 

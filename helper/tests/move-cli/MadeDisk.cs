@@ -18,7 +18,7 @@ namespace RegulatedSpace.MoveCli
         public uint Attributes;
         public int Links;
         public byte[] Rights, Extra;
-        /// <summary>Set by Create and taken away by Finish, like the entry the real disk adds for the time of the work.</summary>
+        /// <summary>Set by Create and taken away by SetRights, like the entry the real disk adds for the time of the work.</summary>
         public bool Unfinished;
         public readonly SortedDictionary<string, Made> Inside = new SortedDictionary<string, Made>(StringComparer.Ordinal);
         public readonly SortedDictionary<string, MadeData> Data = new SortedDictionary<string, MadeData>(StringComparer.Ordinal);
@@ -94,12 +94,24 @@ namespace RegulatedSpace.MoveCli
         public void SetExtra(byte[] extra) { Change(); M.Extra = extra; world.Touch(M, false); }
         public void SetLetterCase() { Change(); if (M.Inside.Count > 0) throw new InvalidOperationException("folder nie jest pusty"); M.LetterCase = true; }
 
-        public void Finish(ItemFacts like, byte[] rights)
+        public void SetRights(byte[] rights)
         {
             Change();
             world.Touch(M, false);
             M.Rights = rights;
             M.Unfinished = false;
+        }
+
+        public bool HasRights(byte[] rights)
+        {
+            byte[] now = Rights();
+            return now == null || rights == null ? now == rights : now.SequenceEqual(rights);
+        }
+
+        public void Finish(ItemFacts like)
+        {
+            Change();
+            world.Touch(M, false);
             M.Attributes = like.Attributes;
             M.Created = like.Created;
             M.Written = like.Written;

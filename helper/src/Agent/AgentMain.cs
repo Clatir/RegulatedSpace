@@ -135,7 +135,7 @@ namespace RegulatedSpace
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });
                     break;
                 case "move.start":
-                    Try(id, delegate() { MoveCommand.Start(id, m); });
+                    MoveCommand.Start(id, m);
                     break;
                 case "move.cancel":
                     Try(id, delegate() { MoveCommand.Cancel(Json.Str(m, "moveId")); Send(Lines.Ok(id)); });

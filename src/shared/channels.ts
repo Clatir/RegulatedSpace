@@ -31,6 +31,7 @@ export const CH = {
   scanCloud: 'rs:scan.cloud',
   scanNames: 'rs:scan.names',
   scanGrowth: 'rs:scan.growth',
+  scanOld: 'rs:scan.old',
   scanReveal: 'rs:scan.reveal',
   scanKeep: 'rs:scan.keep',
   slowStartup: 'rs:slow.startup',

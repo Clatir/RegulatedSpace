@@ -3,20 +3,12 @@
  * game goes with its owner. The date is the last opening only when Windows writes it down; otherwise it is the last change
  * and the screen has to call it so.
  */
-import type { KindId, NodeRow } from '@shared/api'
+import type { KindId, OldFiles } from '@shared/api'
 import { F } from '@shared/scanFormat'
 import { KINDS } from './kinds'
 import { largestOf } from './top'
 import type { ScanView } from './view'
 
-export interface OldFiles {
-  rows: NodeRow[]
-  total: number
-  /** Of all of them, not only of the page. */
-  alloc: number
-  /** What the days were counted from. */
-  date: 'otwarcie' | 'zmiana'
-}
 
 /** More than anybody will go through; the list says so when it ends here. */
 export const OLD_LIMIT = 5000

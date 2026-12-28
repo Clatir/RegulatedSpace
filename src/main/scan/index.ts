@@ -149,6 +149,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     cloud: (id) => d.engine.cloud(id),
     names: (id, node) => d.engine.names(id, node),
     growth: (id, older) => d.engine.growth(id, older),
+    old: (id, o) => d.engine.old(id, { ...o, now: Date.now() }),
 
     reveal: async (id, node) => {
       const { path } = await d.engine.row(id, node)

@@ -58,6 +58,7 @@ const api: RsApi = {
     cloud: call(CH.scanCloud),
     names: call(CH.scanNames),
     growth: call(CH.scanGrowth),
+    old: call(CH.scanOld),
     reveal: call(CH.scanReveal),
     keep: call(CH.scanKeep)
   },

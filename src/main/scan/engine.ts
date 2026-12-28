@@ -1,7 +1,8 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { CloudPlace, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { CloudPlace, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import { compareScans } from '@scan/growth'
+import { oldFiles } from '@scan/old'
 import { specialRows } from '@scan/balance'
 import { CATALOG } from '@shared/catalog'
 import type { Places } from '@shared/catalog/types'
@@ -127,6 +128,10 @@ export class ScanEngine {
   names(id: string, node: number): string[] {
     const v = this.view(id)
     return v.otherNames(this.node(v, node))
+  }
+
+  old(id: string, o: { minBytes: number; days: number; offset: number; limit: number; now: number }): OldFiles {
+    return oldFiles(this.view(id), o)
   }
 
   growth(newerId: string, olderId: string): Growth {

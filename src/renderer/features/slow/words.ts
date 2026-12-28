@@ -39,6 +39,7 @@ export const isSecurity = (e: { protected: Protected | null }): boolean => e.pro
 
 /** `known`: whether the list of this program's changes could be read. */
 export function startupState(e: StartupEntry, known = true): string {
+  if (e.changeTrouble) return 'zmieniony, wymaga uwagi'
   if (e.delayMinutes !== null && e.changeId) return `opóźniony o ${e.delayMinutes}\u00a0min`
   if (e.enabled) return 'włączony'
   return e.changeId ? 'wyłączony przez RegulatedSpace' : known ? 'wyłączony poza programem' : 'wyłączony, nie wiadomo przez kogo'

@@ -7,7 +7,7 @@ import { change, load, undoChange, useSlow, type Filters } from './store'
 import { cx } from '../../components/ui'
 import { isSecurity, NEVER_SECURITY, unknownWho, whereToEnable } from './words'
 
-const state = (t: TaskEntry): string => (!t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
+const state = (t: TaskEntry): string => (t.changeTrouble ? 'zmienione, wymaga uwagi' : !t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
 const when = (ms: number | null): string => (ms === null ? '–' : formatDateTime(ms))
 
 function Actions({ task, unknown }: { task: TaskEntry; unknown?: string }) {
@@ -19,7 +19,7 @@ function Actions({ task, unknown }: { task: TaskEntry; unknown?: string }) {
         <button type="button" className="btn btn-accent" disabled={block !== null} onClick={() => void undoChange(task.changeId!)} data-testid="slow-undo">
           Cofnij
         </button>
-        {block && !busy && <Why>{block}</Why>}
+        {((block && !busy) || task.changeTrouble) && <Why>{block && !busy ? block : task.changeTrouble}</Why>}
       </>
     )
   if (!task.enabled) return <Why>{unknown && !task.microsoft ? unknownWho(unknown) : whereToEnable('task')}</Why>

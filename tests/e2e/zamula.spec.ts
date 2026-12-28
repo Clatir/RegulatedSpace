@@ -102,6 +102,20 @@ test('pasek z przyciskami zostaje przy tym samym programie, gdy lista zmieni kol
   await done(run)
 })
 
+test('zmiana, z którą jest kłopot, mówi o nim na liście i w „Zmianach”, a „Cofnij” zostaje', async () => {
+  const run = await slow({ RS_FAKE_TROUBLE: 'Opóźnienie nie działa: pliku programu już nie ma.' })
+  const { page } = run
+  const game = await find(page, 'startup-table', 'Gwiazdozbiór – klient gier')
+  await game.click()
+  await page.getByTestId('startup-delay').click()
+  await expect(game).toContainText('zmieniony, wymaga uwagi')
+  await expect(page.getByTestId('slow-why')).toHaveText('Opóźnienie nie działa: pliku programu już nie ma.')
+  await expect(bar(page).getByTestId('slow-undo')).toBeEnabled()
+  await tab(page, 'Zmiany')
+  await expect(page.getByTestId('change-trouble').first()).toHaveText('Opóźnienie nie działa: pliku programu już nie ma.')
+  await done(run)
+})
+
 test('program chroniony: najpierw ostrzeżenie, dopiero potem zmiana', async () => {
   const run = await slow()
   const { page } = run

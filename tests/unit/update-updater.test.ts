@@ -21,7 +21,7 @@ beforeEach(async () => {
   seen.length = started.length = quits = 0
 })
 afterEach(async () => {
-  for (const u of updaters.splice(0)) u.stop()
+  for (const u of updaters.splice(0)) void u.stop()
   await rel.close()
   rmSync(root, { recursive: true, force: true, maxRetries: 5 })
 })
@@ -150,6 +150,17 @@ describe('pobieranie', () => {
     expect(await u.download()).toMatchObject({ state: 'failed', error: expect.stringContaining('tylko resztę') })
     rel.fault = {}
     expect((await u.download()).state).toBe('ready')
+    expect(rel.hits.at(-1)!.range).toMatch(/^bytes=\d+-$/)
+  })
+
+  it('program zamknięty w trakcie: następny start dokańcza', async () => {
+    rel.fault = { hangAt: 100_000 }
+    const u = await start()
+    void u.download()
+    await until(() => seen.some((s) => s.state === 'downloading' && s.percent! > 0))
+    await u.stop()
+    rel.fault = {}
+    expect((await (await start()).download()).state).toBe('ready')
     expect(rel.hits.at(-1)!.range).toMatch(/^bytes=\d+-$/)
   })
 

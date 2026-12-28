@@ -166,9 +166,10 @@ export class Updater {
     this.d.onStatus(this.status())
   }
 
-  /** The app is ending. */
-  stop(): void {
+  /** The app is ending: what has arrived of a download is written out for the next time. */
+  async stop(): Promise<void> {
     this.running.abort()
+    await this.busy?.work
   }
 
   /**

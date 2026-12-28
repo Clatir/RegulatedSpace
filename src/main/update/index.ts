@@ -23,7 +23,7 @@ export interface UpdateDeps {
 /** Without cookies and without a copy in the browser's cache: the installer has about 100 MB. */
 const fetchFile: FetchLike = (url, init) => net.fetch(url, { ...init, credentials: 'omit', cache: 'no-store' } as RequestInit)
 
-export function registerUpdates(d: UpdateDeps): RsApi['updates'] & { dispose: () => void } {
+export function registerUpdates(d: UpdateDeps): RsApi['updates'] & { dispose: () => Promise<void> } {
   const feed = updateFeed(d.identity.kind, process.env)
   // A copy that no installer made (development, win-unpacked) has nothing to update; a test gives it a feed.
   const active = d.identity.kind === 'production' || feed != null
@@ -57,7 +57,6 @@ export function registerUpdates(d: UpdateDeps): RsApi['updates'] & { dispose: ()
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    /** The end of the app: a download under way stops, and the next one takes up what it has. */
     dispose: () => updater.stop()
   }
 }

@@ -18,7 +18,8 @@ export function HelperSection() {
     setBusy(true)
     try {
       const done = await window.rs.helper[what]()
-      if (!done.ok) toastError(done.error)
+      // A refused consent window is your choice, not a failure.
+      if (!done.ok) (done.code === 'zgoda' ? toast : toastError)(done.error)
       else toast(what === 'install' ? 'Pomocnik został zainstalowany.' : 'Pomocnik został usunięty.')
       useApp.setState({ helper: await window.rs.helper.status() })
     } catch (e) {
@@ -32,7 +33,7 @@ export function HelperSection() {
     <Section title="Pomocnik" data-testid="settings-helper">
       <p className="leading-snug text-muted">
         Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku. Bez niego skan nie
-        zobaczy wszystkiego. Windows zapyta o zgodę raz, przy instalacji, i ponownie tylko wtedy, gdy nowa wersja programu zmieni samego pomocnika. Uruchamia się,
+        zobaczy wszystkiego. Windows zapyta o zgodę przy instalacji, a potem już tylko przy usunięciu pomocnika i wtedy, gdy nowa wersja programu zmieni jego samego. Uruchamia się,
         gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.
       </p>
       <StateLine text={view.text} tone={view.tone} data-testid="helper-state" />

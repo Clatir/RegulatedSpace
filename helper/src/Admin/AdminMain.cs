@@ -53,7 +53,8 @@ namespace RegulatedSpace
                 case CleanTickets.Bin: return WindowsCleanup.Run(ticket);
                 case "service.set": return ServiceChange.Set(ticket);
                 case "service.undo": return ServiceChange.Undo(ticket);
-                case QuarantineConsent.Kind: return QuarantineConsent.Give(ticket);
+                case QuarantineConsent.Out:
+                case QuarantineConsent.Back: return QuarantineConsent.Give(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

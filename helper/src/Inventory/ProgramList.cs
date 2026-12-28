@@ -13,6 +13,8 @@ namespace RegulatedSpace
     public sealed class Installed
     {
         public string Id, Name, Publisher, Version, Source = "windows", Folder, Essential;
+        /// <summary>`Folder` as the list of programs names it, when that leads there through a link; null = it is the same.</summary>
+        public string Through;
         /// <summary>The program's own command for removing it; for the Store the full name of the package.</summary>
         public string Uninstall;
         public long InstalledAt = -1, ClaimedBytes = -1, LastPlayed = -1;
@@ -55,21 +57,46 @@ namespace RegulatedSpace
         static List<Installed> Read(List<object> gaps, List<Installed> hidden, out bool blind)
         {
             List<Installed> all = new List<Installed>();
-            FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, all, hidden);
-            FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, all, hidden);
-            FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, all, hidden);
+            RealPlace places = new RealPlace();
+            FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, places, all, hidden);
+            FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, places, all, hidden);
+            FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, places, all, hidden);
             FromStore(all, gaps);
             int before = gaps.Count;
             Games.Add(all, gaps);
             blind = gaps.Count > before;
             Dictionary<string, bool> background = Background();
+            foreach (Installed p in hidden) Real(p, places);
             foreach (Installed p in all)
             {
+                Real(p, places);
                 if (p.Folder != null) Fold(p);
                 if (p.Essential == null) p.Essential = Kind(p, background);
             }
             return all;
         }
+
+        /// <summary>
+        /// A program moved to another disk leaves a link behind, and its entry keeps the old path. The folder is then the one where
+        /// it really lies: the scan has its size there. Windows writes the traces of use down with either path.
+        /// </summary>
+        static void Real(Installed p, RealPlace places)
+        {
+            foreach (string file in p.Executables.ToArray())
+            {
+                // A name of a package is no path.
+                if (file.Length < 4 || file[1] != ':') continue;
+                string real = places.Of(file);
+                if (real != null && !p.Executables.Exists(delegate(string e) { return Same(e, real); })) p.Executables.Add(real);
+            }
+            if (p.Folder == null) return;
+            string folder = places.Of(p.Folder);
+            if (folder != null && Same(folder, p.Folder)) return;
+            p.Through = p.Folder;
+            p.Folder = folder == null || Shared(folder) ? null : folder;
+        }
+
+        static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
 
         /// <summary>What works without being opened is never „unused”, whatever its traces say (D31).</summary>
         static string Kind(Installed p, Dictionary<string, bool> background)
@@ -80,7 +107,8 @@ namespace RegulatedSpace
             if (Driver.IsMatch(p.Name)) return "sterownik";
             if (Part.IsMatch(p.Name)) return "skladnik";
             if (p.Folder != null)
-                foreach (string file in background.Keys) if (file.StartsWith(p.Folder + "\\", StringComparison.OrdinalIgnoreCase)) return "w-tle";
+                foreach (string file in background.Keys)
+                    if (file.StartsWith(p.Folder + "\\", StringComparison.OrdinalIgnoreCase) || (p.Through != null && file.StartsWith(p.Through + "\\", StringComparison.OrdinalIgnoreCase))) return "w-tle";
             return null;
         }
 
@@ -115,7 +143,7 @@ namespace RegulatedSpace
             return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
         }
 
-        static void FromUninstall(string id, RegistryHive hive, RegistryView view, List<Installed> all, List<Installed> parts)
+        static void FromUninstall(string id, RegistryHive hive, RegistryView view, RealPlace places, List<Installed> all, List<Installed> parts)
         {
             using (RegistryKey root = RegistryKey.OpenBaseKey(hive, view))
             using (RegistryKey list = root.OpenSubKey(UninstallKey))
@@ -135,7 +163,7 @@ namespace RegulatedSpace
                             Installed part = new Installed();
                             part.Name = name;
                             part.Publisher = Text(k, "Publisher");
-                            part.Folder = FolderOf(Text(k, "InstallLocation"));
+                            part.Folder = FolderOf(Text(k, "InstallLocation"), places);
                             parts.Add(part);
                             continue;
                         }
@@ -149,8 +177,8 @@ namespace RegulatedSpace
                         if (claimed is int && (int)claimed > 0) p.ClaimedBytes = (long)(uint)(int)claimed * 1024;
                         DateTime day;
                         if (DateTime.TryParseExact(Text(k, "InstallDate"), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out day)) p.InstalledAt = Ms(day);
-                        string icon = IconFile(Text(k, "DisplayIcon"));
-                        p.Folder = FolderOf(Text(k, "InstallLocation")) ?? FolderOf(Parent(icon)) ?? FolderOf(Parent(OwnUninstaller(p.Uninstall)));
+                        string icon = IconFile(Text(k, "DisplayIcon"), places);
+                        p.Folder = FolderOf(Text(k, "InstallLocation"), places) ?? FolderOf(Parent(icon), places) ?? FolderOf(Parent(OwnUninstaller(p.Uninstall, places)), places);
                         if (icon != null && icon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !ServiceList.InWindows(icon)) p.Executables.Add(icon);
                         // The 32-bit view shows some keys of the 64-bit one again.
                         if (all.Exists(delegate(Installed o) { return o.Name == p.Name && o.Version == p.Version && o.Uninstall == p.Uninstall; })) continue;
@@ -170,49 +198,58 @@ namespace RegulatedSpace
         }
 
         /// <summary>`"C:\x\y.exe",0` → the file, when it is there.</summary>
-        static string IconFile(string raw)
+        static string IconFile(string raw, RealPlace places)
         {
             if (raw == null) return null;
             int comma = raw.LastIndexOf(',');
             int number;
             if (comma > 0 && int.TryParse(raw.Substring(comma + 1).Trim(), out number)) raw = raw.Substring(0, comma);
-            return ProgramFile.Of(raw.Trim().Trim('"').Length == 0 ? null : "\"" + raw.Trim().Trim('"') + "\"");
+            return ProgramFile.Of(raw.Trim().Trim('"').Length == 0 ? null : "\"" + raw.Trim().Trim('"') + "\"", places);
         }
 
         /// <summary>The uninstaller when it lies with the program: Windows' own and those kept in a shared cache say nothing of its folder.</summary>
-        static string OwnUninstaller(string command)
+        static string OwnUninstaller(string command, RealPlace places)
         {
-            string f = ProgramFile.Of(command);
+            string f = ProgramFile.Of(command, places);
             return f == null || ServiceList.InWindows(f) || f.IndexOf("\\Package Cache\\", StringComparison.OrdinalIgnoreCase) >= 0 || f.IndexOf("\\InstallShield", StringComparison.OrdinalIgnoreCase) >= 0 ? null : f;
         }
 
         static string Parent(string file) { return file == null ? null : Path.GetDirectoryName(file); }
 
         /// <summary>A folder of one program: never a root, Windows or a folder in which programs of many makers lie.</summary>
-        public static string FolderOf(string raw)
+        public static string FolderOf(string raw) { return FolderOf(raw, new RealPlace()); }
+
+        static string FolderOf(string raw, RealPlace places)
         {
             if (raw == null) return null;
             try
             {
                 string f = Path.GetFullPath(Environment.ExpandEnvironmentVariables(raw.Trim().Trim('"'))).TrimEnd('\\');
-                if (f.Length < 4 || f[1] != ':' || ServiceList.InWindows(f + "\\") || !Directory.Exists(f)) return null;
-                List<string> shelves = new List<string>();
-                // Downloads have no name in .NET. An installer that lies there is an entry's icon often enough.
-                shelves.Add(UserUsage.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B")) ?? "");
-                foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
-                    Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory,
-                    Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyVideos }) shelves.Add(Environment.GetFolderPath(s).TrimEnd('\\'));
-                foreach (string shared in shelves)
-                {
-                    // The folder itself or one above it.
-                    if (shared.Length > 0 && (shared + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)) return null;
-                }
-                return string.Equals(Path.GetFileName(f), "Programs", StringComparison.OrdinalIgnoreCase) ? null : f;
+                // A link may lead to a network: whether something is there is not asked then.
+                return Shared(f) || places.Of(f) == null || !Directory.Exists(f) ? null : f;
             }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
+        }
+
+        /// <summary>A root, Windows, or a folder in which programs of many makers or things of the person lie.</summary>
+        static bool Shared(string f)
+        {
+            if (f.Length < 4 || f[1] != ':' || ServiceList.InWindows(f + "\\")) return true;
+            List<string> shelves = new List<string>();
+            // Downloads have no name in .NET. An installer that lies there is an entry's icon often enough.
+            shelves.Add(UserUsage.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B")) ?? "");
+            foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
+                Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory,
+                Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyVideos }) shelves.Add(Environment.GetFolderPath(s).TrimEnd('\\'));
+            foreach (string shared in shelves)
+            {
+                // The folder itself or one above it.
+                if (shared.Length > 0 && (shared + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return string.Equals(Path.GetFileName(f), "Programs", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>The programs in the folder and the day it was put there, when the entry did not say.</summary>
@@ -240,9 +277,12 @@ namespace RegulatedSpace
                             DateTime made = File.GetCreationTimeUtc(f);
                             if (made > newest) newest = made;
                         }
-                        if (seen.ContainsKey(f) || p.Executables.Count >= MaxExecutables) continue;
-                        seen[f] = true;
-                        p.Executables.Add(f);
+                        foreach (string name in new[] { f, p.Through == null ? f : p.Through + f.Substring(p.Folder.Length) })
+                        {
+                            if (seen.ContainsKey(name) || p.Executables.Count >= MaxExecutables) continue;
+                            seen[name] = true;
+                            p.Executables.Add(name);
+                        }
                     }
                     if (at.Value < 3)
                         foreach (string d in Directory.GetDirectories(at.Key))

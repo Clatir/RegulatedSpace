@@ -4,7 +4,7 @@
  * Windows CI only.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
@@ -184,10 +184,11 @@ async function put(...paths: string[]): Promise<PutResult[]> {
 }
 /** The code of the refusal for a path nothing may be done with. */
 const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
-/** For a thing that is there and would be moved, if not for the rules. */
+/** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
 const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
   const [m] = await measure(path)
-  return (await putAs([m!.code ? { path, record: 5, seq: 5, bytes: 0, files: 0 } : wish(m!)], keep))[0]!
+  const { ino } = lstatSync(path, { bigint: true })
+  return (await putAs([m!.code ? { path, record: Number(ino & 0xffff_ffff_ffffn), seq: Number(ino >> 48n), bytes: 0, files: 0 } : wish(m!)], keep))[0]!
 }
 const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
 /** Everything has to come back. */
@@ -270,7 +271,7 @@ test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty
   expect(existsSync(top)).toBe(false)
   // The same things, down to their numbers in the file table: moved, not copied.
   expect(snap(itemOf(moved!.id!)).slice(1)).toEqual(before.slice(1))
-  expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 9 }])
+  expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 10 }])
   expect((await restore(moved!.id!))[0]).toEqual({ id: moved!.id, path: top })
   expect(snap(top)).toEqual(before)
   expect(await list()).toEqual([])
@@ -409,13 +410,13 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   symlinkSync(target, `${dir}\\dowiązanie`, 'junction')
   symlinkSync(`${target}\\cenne.txt`, `${dir}\\symlink.txt`, 'file')
   const guid = ps(`(Get-Volume -DriveLetter T).UniqueId`)
-  // So that there is a folder of the quarantine to ask for.
-  await back((await put(path))[0]!.id!)
+  // So that there is something in the quarantine to ask for.
+  const [kept] = await put(file(`${dir}\\w kwarantannie.txt`))
   const before = snap(DRIVE.slice(0, 2) + '\\Straz').concat(snap(target))
   for (const p of [
     `${dir}\\..\\Straz\\Folder o długiej nazwie\\Plik.txt`, `${dir}\\.\\Folder o długiej nazwie`, `\\\\?\\${path}`, `\\\\.\\${path}`, `${guid}Straz\\Folder o długiej nazwie`, `\\??\\${path}`, `\\\\localhost\\T$\\Straz\\Folder o długiej nazwie`,
     `${path}:strumień`, `${path}::$DATA`, path.replaceAll('\\', '/'), 'T:Straz\\x', 'T:', 'T:\\', `${dir}\\FOLDER~1`, `${dir}\\FOLDER~1\\Plik.txt`, `${dir}\\`, `${dir}\\\\Folder o długiej nazwie`, `${dir}\\Plik*.txt`,
-    `${dir}\\dowiązanie`, `${dir}\\dowiązanie\\cenne.txt`, `${dir}\\symlink.txt`, HOLD, `${HOLD}\\x`
+    `${dir}\\dowiązanie`, `${dir}\\dowiązanie\\cenne.txt`, `${dir}\\symlink.txt`, HOLD, `${HOLD}\\${kept!.id}`, itemOf(kept!.id!), `${HOLD}\\${kept!.id}\\meta.json`
   ]) expect(await refuse(p), p).toMatchObject({ code: 'odmowa', error: expect.any(String) })
   // Names that are only not there.
   for (const p of [`${dir}\\Folder o długiej nazwie.`, `${path} `, `${dir}\\brak`]) expect(await refuse(p), p).toMatchObject({ code: 'brak' })
@@ -425,7 +426,7 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   const [r] = await putAs([wish(m!)])
   expect(r!.error).toBeUndefined()
   expect((await list())[0]!.path).toBe(path)
-  await back(r!.id!)
+  await back(r!.id!, kept!.id!)
 })
 
 test('straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury', async () => {
@@ -950,11 +951,13 @@ function once(v: Victims, why: string): void {
   expect([...textsBelow(v.dir), ...textsKept()].sort(), why).toEqual([...v.texts].sort())
 }
 
-async function killService(): Promise<void> {
-  const { pid } = service(TEST)
-  run('taskkill.exe', ['/F', '/PID', String(pid)])
-  await pipe.gone()
-}
+/** So long before the end the order to kill has to go out: taskkill needs a moment itself. */
+const KILL_MS = 80
+/** A random moment of something that takes so long. */
+const moment = (random: () => number, took: number): number => Math.max(0, Math.floor(random() * took) - KILL_MS)
+/** So many times it has to be cut off before its end, and so many tries are enough for that. */
+const CUTS = 50
+const MOST = 120
 
 test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz', async () => {
   test.setTimeout(20 * 60_000)
@@ -1026,22 +1029,26 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
   const random = chance(SEED)
   let cut = 0
   let half = 0
-  let took = { 'q.put': 1500, 'q.restore': 1500 }
-  for (let n = 0; n < 60; n++) {
+  let tries = 0
+  const took = { 'q.put': 0, 'q.restore': 0 }
+  for (let n = 0; cut < CUTS && n < MOST; n++) {
     const what = n % 2 ? 'q.restore' : 'q.put'
-    const v = victims('Losowe', 24, 3, `los${n}`)
+    const v = victims('Losowe', 40, 3, `los${n}`)
     const items = (await measure(...v.paths)).map(wish)
     const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
+    const { pid } = await good('hello')
     const from = Date.now()
     const answer = pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).then(() => Date.now() - from, () => 0)
     // The first two only measure the time.
-    const delay = n < 2 ? -1 : Math.floor(random() * took[what] * 1.05)
+    const delay = n < 2 ? -1 : moment(random, took[what])
     if (delay >= 0) {
+      tries++
       await sleep(delay)
-      await killService()
+      run('taskkill.exe', ['/F', '/PID', String(pid)])
+      await pipe.gone()
     }
     const ms = await answer
-    if (delay < 0) took = { ...took, [what]: ms }
+    if (delay < 0) took[what] = ms
     else if (!ms) cut++
     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms`)
     await ready()
@@ -1052,8 +1059,8 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
     if (kept.length) expect((await restore(...kept.map((i) => i.id))).filter((r) => r.error)).toEqual([])
     expect(textsBelow(v.dir).sort()).toEqual([...v.texts].sort())
   }
-  say(`usługa zabita ${cut} razy w trakcie (ziarno ${SEED}), w tym ${half} razy między rzeczami; całość trwa ${took['q.put']} i ${took['q.restore']} ms`)
-  expect(cut).toBeGreaterThanOrEqual(50)
+  say(`usługa zabita ${tries} razy, z tego ${cut} w trakcie (ziarno ${SEED}), w tym ${half} razy między rzeczami; całość trwa ${took['q.put']} i ${took['q.restore']} ms`)
+  expect(cut).toBe(CUTS)
 })
 
 test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, reszta wraca cała', async () => {
@@ -1061,9 +1068,10 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
   const random = chance(SEED + 1)
   let cut = 0
   let half = 0
-  let took = 1500
-  for (let n = 0; n < 56; n++) {
-    const v = victims('Losowe', 15, 6, `adm${n}`)
+  let tries = 0
+  let took = 0
+  for (let n = 0; cut < CUTS && n < MOST; n++) {
+    const v = victims('Losowe', 24, 12, `adm${n}`)
     const beside = victims('Obok', 2, 2, `ob${n}`)
     const moved = await put(...v.paths, ...beside.paths)
     const ids = moved.slice(0, v.paths.length).map((r) => r.id!)
@@ -1071,8 +1079,10 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
     const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
-    const delay = n < 1 ? -1 : Math.floor(random() * took * 1.05)
+    // The first start of the program is slow, the second one is measured.
+    const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
+      tries++
       await sleep(delay)
       child.kill()
     }
@@ -1095,8 +1105,8 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     expect(textsBelow(v.dir).sort(), why).toEqual(n % 2 ? [] : texts.filter((x) => v.texts.includes(x)).sort())
     expect(held(), why).toEqual([])
   }
-  say(`rs-admin zabity ${cut} razy (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
-  expect(cut).toBeGreaterThanOrEqual(45)
+  say(`rs-admin zabity ${tries} razy, z tego ${cut} w trakcie (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
+  expect(cut).toBe(CUTS)
 })
 
 // ------------------------------------------------------------------ the journal, the system disk

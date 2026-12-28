@@ -4,7 +4,7 @@ import type { AwayPlace } from '@shared/bin'
 import { F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
 import { findCrowds, type Crowd } from './crowds'
-import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
+import { buildKinds, extOf, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
 import { buildNotes, worthPlaces } from './places'
 import { isDir, nameOf, openScan, pathOf, type Scan } from './scan'
@@ -15,6 +15,7 @@ import { buildTree, childrenOf, findPath, type Tree } from './tree'
 /** How far down the list of the largest files goes. */
 export const LARGEST_LIMIT = 5000
 const TOP_PER_KIND = 6
+const EXTS_PER_KIND = 8
 
 const names = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' })
 
@@ -217,9 +218,17 @@ export class ScanView {
     const { kind, pure } = this.kinds
     const alloc = new Float64Array(KINDS.length)
     const files = new Uint32Array(KINDS.length)
+    const exts = KINDS.map(() => new Map<string, KindRow['exts'][number]>())
     for (let i = 0; i < s.n; i++) {
       alloc[kind[i]!]! += s.alloc[i]!
-      if (!(s.flags[i]! & (F.DIR | F.LINK))) files[kind[i]!]!++
+      if (s.flags[i]! & (F.DIR | F.LINK)) continue
+      files[kind[i]!]!++
+      const ext = extOf(s, i)
+      const known = exts[kind[i]!]!.get(ext)
+      if (known) {
+        known.alloc += s.alloc[i]!
+        known.files++
+      } else exts[kind[i]!]!.set(ext, { ext, alloc: s.alloc[i]!, files: 1 })
     }
     return KINDS.map((id, k) => ({
       kind: id,
@@ -227,7 +236,8 @@ export class ScanView {
       alloc: alloc[k]!,
       files: files[k]!,
       // Whole folders of one kind, or single files where the folder around them is mixed.
-      top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND).map((i) => this.row(i))
+      top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND).map((i) => this.row(i)),
+      exts: [...exts[k]!.values()].filter((e) => e.alloc > 0).sort((a, b) => b.alloc - a.alloc || (a.ext < b.ext ? -1 : 1)).slice(0, EXTS_PER_KIND)
     }))
       .filter((r) => r.alloc > 0 || r.files > 0)
       .sort((a, b) => b.alloc - a.alloc)

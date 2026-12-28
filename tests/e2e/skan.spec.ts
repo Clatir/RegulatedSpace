@@ -96,6 +96,13 @@ test('skan od kliknięcia do wyniku, a ta sama rzecz ma tę samą liczbę w czte
   expect(await sizeIn(kinds, 'C:\\Users\\Test\\Videos')).toBe(videos)
   await expect(page.getByTestId('kinds-total')).toHaveText(`Razem pliki na dysku: ${await page.getByTestId('sum-files').innerText()}`)
 
+  // A type of file inside the kind leads to all its files, with the same number.
+  const movs = await sizeIn(kinds, 'Pliki .mov')
+  await row(kinds, 'Pliki .mov').dblclick()
+  await expect(page.getByTestId('search-text')).toHaveValue('*.mov')
+  await expect(page.getByTestId('search-sum')).toContainText(`razem na dysku ${movs}`)
+  await view(page, 'Rodzaje')
+
   // The map: the chosen place is shown on it, and Enter goes into it.
   await row(kinds, 'C:\\Users\\Test\\Videos').click({ button: 'right' })
   await page.getByTestId('menu-map').click()

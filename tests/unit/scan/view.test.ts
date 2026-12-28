@@ -135,6 +135,26 @@ describe('kinds', () => {
   })
 })
 
+describe('endings of names within a kind', () => {
+  it('the largest first, any letter case together, files without one apart; a second name of a file does not count twice', () => {
+    const v = open({ tree: { a: { 'x.PSD': 5 * MB, 'y.psd': 2 * MB, 'z.jpg': 3 * MB }, b: { 'k.jpg': { alloc: MB, size: MB, link: 'l' }, 'm.jpg': { alloc: MB, size: MB, link: 'l' } } } })
+    const row = v.kindRows().find((r) => r.kind === 'zdjecia')!
+    expect(row.exts).toEqual([
+      { ext: 'psd', alloc: 7 * MB, files: 2 },
+      { ext: 'jpg', alloc: 4 * MB, files: 2 }
+    ])
+    const other = open({ tree: { README: MB, '.profile': MB, 'dane.': MB, 'a.bardzo-dlugie-zakonczenie': MB, 'plik.qqq': 2 * MB } }).kindRows().find((r) => r.kind === 'inne')!
+    expect(other.exts).toEqual([
+      { ext: '', alloc: 4 * MB, files: 4 },
+      { ext: 'qqq', alloc: 2 * MB, files: 1 }
+    ])
+  })
+  it('what it says is what „Szukaj” finds for it', () => {
+    const v = open(disk)
+    for (const r of v.kindRows()) for (const e of r.exts) if (e.ext) expect(v.search({ text: `*.${e.ext}`, what: 'files', kind: r.kind, offset: 0, limit: 1 }).bytes).toBe(e.alloc)
+  })
+})
+
 describe('cloud', () => {
   it('tells what lies on the disk from what lies only in the cloud', () => {
     expect(open(disk).cloud()).toEqual([{ id: expect.any(Number), path: 'C:\\Users\\Test\\OneDrive', onDisk: 2 * MB, onlyInCloud: 700 * MB, filesOnDisk: 1, filesInCloud: 1 }])

@@ -160,6 +160,8 @@ export interface KindRow {
   files: number
   /** The largest places of this kind. */
   top: NodeRow[]
+  /** The endings of names that take the most, without the dot; '' = files without one. */
+  exts: { ext: string; alloc: number; files: number }[]
 }
 
 /** What to look for in a scan; everything given has to be true. Dates in ms UTC. */

@@ -4,7 +4,7 @@
  * uninstaller leaves – and the service of the helper, which goes with the app but never at an update.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, renameSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { APP_EXE, CURRENT, FROM, PRODUCT, SERVICE, dump, install, installed, launch, localData, powershell, processes, productionData, result, service, stopAll, uninstall } from './util'
@@ -19,9 +19,9 @@ test.afterEach(async ({}, info) => {
   await stopAll()
 })
 test.afterAll(async () => {
-  // A service left by a failed test must not reach the next job's steps.
-  if (service()) spawnSync('sc.exe', ['delete', SERVICE], { stdio: 'ignore' })
+  // The uninstaller takes the service too; one left by a failed test must not reach the next step of the job.
   await uninstall()
+  if (service()) for (const what of ['stop', 'delete']) spawnSync('sc.exe', [what, SERVICE], { stdio: 'ignore' })
 })
 
 test('instalacja cicha: pliki, jeden skrót w menu Start, bez drugiej kopii instalatora', async () => {
@@ -93,7 +93,7 @@ async function withHelper(dir: string): Promise<void> {
   await app.close()
   expect(r).toMatchObject({ ok: true })
   expect(service()).not.toBeNull()
-  expect(existsSync(join(helperFolder(), 'rs-setup.exe'))).toBe(true)
+  expect(existsSync(join(helperFolder(), 'rs-service.exe'))).toBe(true)
 }
 
 test('odinstalowanie programu usuwa też usługę pomocnika i jej folder w Program Files', async () => {
@@ -107,17 +107,19 @@ test('odinstalowanie programu usuwa też usługę pomocnika i jej folder w Progr
 })
 
 test('gdy usługi nie da się usunąć, program i tak się odinstalowuje', async () => {
-  await withHelper(await install())
+  const dir = await install()
+  await withHelper(dir)
   // As after a refused consent: the setup of the service never runs.
-  const setup = join(helperFolder(), 'rs-setup.exe')
-  renameSync(setup, `${setup}.obok`)
+  const setup = join(dir, 'resources', 'helper', 'rs-setup.exe')
+  const aside = join(process.env.RUNNER_TEMP ?? process.env.TEMP!, 'rs-setup.exe')
+  copyFileSync(setup, aside)
+  rmSync(setup)
   try {
     expect(await uninstall()).toBe(true)
     expect(installed()).toBeNull()
     expect(service()).not.toBeNull()
   } finally {
-    renameSync(`${setup}.obok`, setup)
-    spawnSync(setup, ['remove'], { stdio: 'ignore', timeout: 120_000 })
+    spawnSync(aside, ['remove'], { stdio: 'ignore', timeout: 120_000 })
   }
   await expect.poll(() => service(), { timeout: 30_000 }).toBeNull()
 })

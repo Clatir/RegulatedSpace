@@ -4,7 +4,7 @@ name: CI
 on:
   # A branch is tested through its pull request (one run per change, not two); main also at the push (publishing).
   push:
-    branches: [main]
+    branches: [main, claude/w-ci] # TYMCZASOWE: claude/w-ci
   pull_request:
   workflow_dispatch:
 
@@ -207,7 +207,7 @@ jobs:
       - name: Wyniki na gałąź ci-wyniki
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: ./.github/actions/zapisz-wyniki
         with:
           nazwa: ci/e2e
           blad: ${{ steps.bieg.outcome == 'failure' }}
@@ -376,7 +376,7 @@ jobs:
       - name: Wyniki na gałąź ci-wyniki
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: ./.github/actions/zapisz-wyniki
         with:
           nazwa: ci/instalacja
           blad: ${{ steps.instalacja.outcome == 'failure' || steps.aktualizacja.outcome == 'failure' }}
@@ -401,14 +401,14 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci-verdict.mjs same-tree windows-build
       - uses: actions/download-artifact@v4
-        if: ${{ success() && !cancelled() && github.event_name == 'push' }}
+        if: ${{ success() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         with:
           name: windows-instalator
           path: dist
       # Every new version on main becomes a GitHub release – the app updates itself from it. To release: a higher
       # "version" in package.json and its section in CHANGELOG.md.
       - name: Publish v<version> (once per version)
-        if: ${{ success() && !cancelled() && github.event_name == 'push' }}
+        if: ${{ success() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -65,8 +65,8 @@ describe('odinstalowanie a pomocnik', () => {
     })
   })
 
-  it('usuwa go tylko kopia z Program Files i tylko przez okno zgody', () => {
-    expect(nsh).toContain('!define RS_HELPER_SETUP "$PROGRAMFILES64\\RegulatedSpace\\rs-setup.exe"')
+  it('usuwa go rs-setup.exe tego programu i tylko przez okno zgody', () => {
+    expect(nsh).toContain('!define RS_HELPER_SETUP "$INSTDIR\\resources\\helper\\rs-setup.exe"')
     const runs = body.split('\n').filter((l) => /\b(Exec|ExecWait|ExecShell|ExecShellWait|nsExec::\w+)\b/.test(l)).map((l) => l.trim())
     expect(runs).toEqual(['ExecShellWait "runas" "${RS_HELPER_SETUP}" "remove" SW_SHOWNORMAL'])
   })

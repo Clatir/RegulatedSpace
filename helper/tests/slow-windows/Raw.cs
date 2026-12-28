@@ -240,6 +240,9 @@ static class Raw
             case "task-rights":
                 Console.WriteLine(Call(Call(Tasks(), "GetTask", a[1]), "GetSecurityDescriptor", 7));
                 return 0;
+            case "task-secure":
+                Call(Call(Tasks(), "GetTask", a[1]), "SetSecurityDescriptor", a[2], 0);
+                return 0;
             case "task-switch":
                 Put(Call(Tasks(), "GetTask", a[1]), "Enabled", a[2] == "on");
                 return 0;

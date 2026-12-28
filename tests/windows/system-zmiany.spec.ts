@@ -111,6 +111,18 @@ const switchOf = (p: Place): string => get(p.hive, p.switches, p.name)
 function shortcut(file: string, target: string, args: string): void {
   raw('shortcut', file, target, args, HERE)
 }
+/** A shortcut whose target has variables: the shell would replace them already while it writes one. */
+function shortcutTo(target: string): Buffer {
+  const head = Buffer.alloc(76), variables = Buffer.alloc(0x314 + 4)
+  head.writeUInt32LE(76, 0)
+  Buffer.from('0114020000000000c000000000000046', 'hex').copy(head, 4)
+  head.writeUInt32LE(0x280, 20)
+  variables.writeUInt32LE(0x314, 0)
+  variables.writeUInt32LE(0xa0000001, 4)
+  variables.write(target, 8, 'latin1')
+  variables.write(target, 8 + 260, 'utf16le')
+  return Buffer.concat([head, variables])
+}
 function makeEntries(): void {
   for (const p of PLACES) {
     if (p.run) set(p.hive, p.run, p.name, text(command('/x "a b"')))
@@ -531,8 +543,9 @@ test('czego nie da się odczytać: inne zmiany działają, a stan tej nie jest z
   }
   const before = await done('startup.set', { target: other.id, state: 'off' })
   const late = await done('startup.set', { target: p.id, state: 'delay', minutes: 2 })
-  const file = taskFile((await ownTasks())[0]!.path), good = readFileSync(file), left = switchOf(p)
-  writeFileSync(file, 'to nie jest zadanie')
+  const path = (await ownTasks())[0]!.path, rights = raw('task-rights', path), left = switchOf(p)
+  // Not even Windows itself may read this task.
+  raw('task-secure', path, 'D:P(D;;FA;;;SY)(A;;FA;;;BA)')
   try {
     expect(await told(late.id)).toEqual({ ...late, trouble: expect.stringMatching(/zadania „[^”]*” [\s\S]*\.$/) as unknown })
     expect(await told(before.id)).toEqual(before)
@@ -542,7 +555,7 @@ test('czego nie da się odczytać: inne zmiany działają, a stan tej nie jest z
     await done('change.undo', { changeId: before.id })
     await works()
   } finally {
-    writeFileSync(file, good)
+    raw('task-secure', path, rights.slice(rights.indexOf('D:')))
   }
   expect(await told(late.id)).toEqual(late)
   await done('change.undo', { changeId: late.id })
@@ -590,8 +603,7 @@ test('zmienna w poleceniu wspólnego wpisu: straż ocenia je z ustawień kompute
   const wpis = PLACES[1]!, skrot = PLACES[4]!
   try {
     set(wpis.hive, wpis.run!, wpis.name, text(`%${name}%\\rs.exe /x`, 2))
-    rmSync(skrot.file!)
-    shortcut(skrot.file!, `%${name}%\\rs.exe`, '')
+    writeFileSync(skrot.file!, shortcutTo(`%${name}%\\rs.exe`))
     for (const p of [wpis, skrot]) {
       for (const [computer, account, code, word] of [[dirname(GUARDED), `${sly} `, 'ostrzezenie', 'Tailscale'], [defender, `${sly} `, 'odmowa', 'zabezpieczeń'], [plain, dirname(GUARDED), 'ostrzezenie', 'Tailscale'], [plain, defender, 'odmowa', 'zabezpieczeń'], [dirname(GUARDED), defender, 'odmowa', 'zabezpieczeń']] as const) {
         set('HKLM', system, name, text(computer))

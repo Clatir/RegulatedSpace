@@ -8,8 +8,6 @@
  *
  *   --test              the test build (RS_TEST) into build/helper-test
  *   --version <x.y.z>   another number and --out <folder> another place; only with --test (an update of the helper in tests)
- *
- * Until helper/src/Ntfs exists, the service gets a stand-in for the scan (RS_STUB) and the script says so.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -55,9 +53,7 @@ function sources(dir) {
   const p = join(src, dir)
   return existsSync(p) ? readdirSync(p, { recursive: true }).map(String).filter((f) => f.endsWith('.cs')).sort().map((f) => join(p, f)) : []
 }
-const stub = sources('Ntfs').length === 0
-if (stub) console.log('Brak helper/src/Ntfs: usługa dostaje zaślepkę skanu (RS_STUB). Takiego pomocnika nie wolno wydać.')
-const defines = [...(test ? ['RS_TEST'] : []), ...(stub ? ['RS_STUB'] : [])]
+const defines = test ? ['RS_TEST'] : []
 
 /** What Windows shows about the file (also in the consent window), and what the programs know about themselves. */
 function assemblyInfo(p) {

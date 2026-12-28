@@ -97,16 +97,23 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { Finish(r, Programs.Ticket(Json.Str(m, "ticketId"), Json.Str(m, "summary"), Window(m))); });
                     break;
                 case "walk.start":
-                    Send(Lines.No(id, Codes.Failed, "Skan przez foldery jest jeszcze niedostępny."));
+                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
                     break;
                 case "walk.cancel":
-                    Send(Lines.No(id, Codes.Missing, "Ten skan już się nie toczy."));
+                    Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });
                     break;
                 default:
                     Send(Lines.No(id, Codes.Unknown, "Nieznane polecenie."));
                     break;
             }
             return true;
+        }
+
+        /// <summary>For a command that sends its own answer; a refusal is the answer of the rest.</summary>
+        static void Try(long id, Action work)
+        {
+            try { work(); }
+            catch (Refusal e) { Send(Lines.No(id, e.Code, e.Message)); }
         }
 
         /// <summary>A consent waits for a person and a network disk for its server: the other commands go on meanwhile.</summary>

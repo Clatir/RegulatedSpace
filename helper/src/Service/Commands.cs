@@ -1,0 +1,98 @@
+// The closed table of the service's commands (docs/kontrakty.md 3). Any program of the user's account can send any line, so
+// each command checks its arguments as if from a stranger, and what is not in the table does not exist.
+using System;
+using System.Collections.Generic;
+
+namespace RegulatedSpace
+{
+    public sealed class Commands
+    {
+        /// <summary>Fills the answer in; returns what to do after it was sent (null = nothing).</summary>
+        delegate Action Command(Client client, Dictionary<string, object> args, JObj answer);
+
+        readonly Dictionary<string, Command> table = new Dictionary<string, Command>(StringComparer.Ordinal);
+        readonly Scans scans;
+#if RS_TEST
+        readonly Config config;
+        readonly PathGuard guard;
+#endif
+
+        public Commands(Config config, Scans scans)
+        {
+            this.scans = scans;
+            table["hello"] = Hello;
+            table["scan.start"] = ScanStart;
+            table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
+            table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
+#if RS_TEST
+            this.config = config;
+            guard = new PathGuard(config.Owner, config.TestRoot);
+            table["guard.check"] = GuardCheck;
+            table["ticket.test"] = delegate(Client c, Dictionary<string, object> a, JObj r) { r.Set("ticketId", Tickets.Create("test", Json.Str(a, "summary")).Id); return null; };
+#endif
+        }
+
+        public void OnLine(Client client, string line)
+        {
+            long id = 0;
+            JObj answer;
+            Action after = null;
+            try
+            {
+                Dictionary<string, object> m = Json.ParseObject(line);
+                id = Json.Long(m, "id", 0);
+                Command command;
+                string cmd = Json.Str(m, "cmd");
+                if (cmd == null || !table.TryGetValue(cmd, out command)) answer = Lines.No(id, Codes.Unknown, "Pomocnik nie zna takiego polecenia.");
+                else
+                {
+                    answer = Lines.Ok(id);
+                    after = command(client, m, answer);
+                }
+            }
+            catch (FormatException) { answer = Lines.No(id, Codes.Argument, "Nieczytelne polecenie."); }
+            catch (Refusal e) { answer = Lines.No(id, e.Code, e.Message); }
+            catch (Exception e)
+            {
+                Log.Error("polecenie: " + e);
+                answer = Lines.No(id, Codes.Failed, "Pomocnik nie wykonał polecenia: " + e.Message);
+            }
+            client.Send(answer);
+            if (after != null) after();
+        }
+
+        static Action Hello(Client c, Dictionary<string, object> args, JObj r)
+        {
+            r.Set("version", Build.Version).Set("pid", (long)Native.GetCurrentProcessId()).Set("test", Names.Test);
+            return null;
+        }
+
+        static string ScanId(Dictionary<string, object> args)
+        {
+            string id = Json.Str(args, "scanId");
+            if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer skanu.");
+            return id;
+        }
+
+        Action ScanStart(Client c, Dictionary<string, object> args, JObj r)
+        {
+            VolumeFacts v = Volumes.NeedInternalNtfs(Json.Str(args, "letter"));
+#if RS_TEST
+            if (!string.Equals(v.Letter + ":", config.TestRoot.Substring(0, 2), StringComparison.OrdinalIgnoreCase))
+                throw new Refusal(Codes.RefusedTest, "Wersja testowa skanuje tylko dysk z miejscem testu.");
+#endif
+            Scan scan = scans.Reserve(c, v);
+            r.Set("scanId", scan.Id);
+            return delegate() { scans.Begin(scan); };
+        }
+
+#if RS_TEST
+        Action GuardCheck(Client c, Dictionary<string, object> args, JObj r)
+        {
+            using (GuardedPath g = guard.Open(Json.Str(args, "path"), 0))
+                r.Set("path", g.Path).Set("volume", g.Volume.Serial).Set("fileId", g.FileId).Set("dir", g.Directory).Set("links", g.Links);
+            return null;
+        }
+#endif
+    }
+}

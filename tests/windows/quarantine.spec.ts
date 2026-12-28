@@ -655,15 +655,18 @@ test('znacznik nie zmienia się sam: Windows zapisuje daty folderów w tablicy p
 
 test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc oryginał idzie do kwarantanny, a zmieniony w trakcie zostaje', async () => {
   const dir = fresh('Na inny dysk')
-  const target = `${ROOT}\\na-inny-dysk`
-  rmSync(target, { recursive: true, force: true })
-  mkdirSync(target)
+  // The test build writes below the place of the test, never into that folder itself.
+  const place = `${ROOT}\\na-inny-dysk`
+  const target = `${place}\\Cel`
+  rmSync(place, { recursive: true, force: true })
+  mkdirSync(target, { recursive: true })
   const agent = Agent.open('helper-test')
   try {
     expect(await agent.ask('init')).toMatchObject({ ok: true })
     const move = async (path: string, to: string): Promise<Line> => {
       const from = agent.lines.length
-      expect(await agent.ask('move.start', { path, to, test: { from: DRIVE, to: target } })).toMatchObject({ ok: true })
+      const started = await agent.ask('move.start', { path, to, test: { from: DRIVE, to: place } })
+      expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
       return agent.until((l) => agent.lines.indexOf(l) >= from && ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type)), 120_000)
     }
     for (const name of ['Album', 'sam.bin', 'Zmieniony']) {
@@ -694,7 +697,7 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
     }
   } finally {
     await agent.close()
-    rmSync(target, { recursive: true, force: true })
+    rmSync(place, { recursive: true, force: true })
   }
 })
 

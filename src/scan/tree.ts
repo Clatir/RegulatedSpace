@@ -60,10 +60,17 @@ export const childrenOf = (t: Tree, i: number): Uint32Array => t.childIds.subarr
 /** Windows compares names without letter case; a plain lower case is enough to look one up. */
 export const fold = (name: string): string => name.toLowerCase()
 
+/** Names that differ only in letter case may stand side by side (a folder of WSL), so the exact one goes first. */
 export function childNamed(s: Scan, t: Tree, i: number, name: string): number {
   const want = fold(name)
-  for (const c of childrenOf(t, i)) if (s.nameLen[c] === name.length && fold(nameOf(s, c)) === want) return c
-  return -1
+  let near = -1
+  for (const c of childrenOf(t, i)) {
+    if (s.nameLen[c] !== name.length) continue
+    const has = nameOf(s, c)
+    if (has === name) return c
+    if (near < 0 && fold(has) === want) near = c
+  }
+  return near
 }
 
 /** The node of a full path; −1 = not in this scan. */

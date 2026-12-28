@@ -127,7 +127,7 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { Recorder.Stop(); });
                     break;
                 case "walk.start":
-                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
+                    Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out"), Json.Str(m, "scanId")); });
                     break;
                 case "walk.cancel":
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });

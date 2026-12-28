@@ -38,7 +38,7 @@ export function balanceOf(h: ScanHeader, filesAlloc: number): ScanBalance {
     if (n) reasons.push(`${counted(n, one, few, many)} ${tail}`)
   }
   say('denied', 'folder', 'foldery', 'folderów', 'bez prawa odczytu.')
-  say('damaged', 'nieczytelny wpis', 'nieczytelne wpisy', 'nieczytelnych wpisów', 'w tablicy plików.')
+  say('damaged', 'nieczytelny wpis', 'nieczytelne wpisy', 'nieczytelnych wpisów', h.source === 'walk' ? 'na dysku.' : 'w tablicy plików.')
   say('busy', 'miejsce zajęte', 'miejsca zajęte', 'miejsc zajętych', 'przez inny program.')
   say('changed', 'element zniknął', 'elementy zniknęły', 'elementów zniknęło', 'w trakcie skanu.')
   if (by.has('offline')) reasons.push('Dysk sieciowy przestał odpowiadać.')

@@ -22,22 +22,32 @@ export function compareScans(older: Side, newer: Side): { files: number; rows: G
   const gone = new Map<number, number[]>()
   /** The sum of all changes below, without + and − cancelling out. */
   const gross = new Float64Array(b.s.n)
+  /** A folder that one of the scans could not read: what it says about the inside is no news about the disk. */
+  const unread = (i: number): boolean => was[i]! >= 0 && ((b.s.flags[i]! | a.s.flags[was[i]!]!) & F.DENIED) !== 0
   was[0] = 0
   for (let k = 0; k < b.s.n; k++) {
     const i = b.t.order[k]!
     const w = was[i]!
-    if (w < 0 || !(b.s.flags[i]! & F.DIR)) continue
-    const old = new Map<string, number>()
-    for (const c of childrenOf(a.t, w)) old.set(nameOf(a.s, c), c)
+    if (w < 0 || !(b.s.flags[i]! & F.DIR) || unread(i)) continue
+    /** A scan of a living disk may have seen one name twice, so a name has a list. */
+    const old = new Map<string, number[]>()
+    for (const c of childrenOf(a.t, w)) {
+      const name = nameOf(a.s, c)
+      const same = old.get(name)
+      if (same) same.push(c)
+      else old.set(name, [c])
+    }
+    const pair = (name: string, c: number): boolean => {
+      const same = old.get(name)
+      const at = same?.findIndex((m) => sameSort(a, m, b, c)) ?? -1
+      if (at < 0) return false
+      was[c] = same!.splice(at, 1)[0]!
+      if (!same!.length) old.delete(name)
+      return true
+    }
     const unmatched: number[] = []
     for (const c of childrenOf(b.t, i)) {
-      const name = nameOf(b.s, c)
-      const m = old.get(name)
-      if (m === undefined) unmatched.push(c)
-      else if (sameSort(a, m, b, c)) {
-        was[c] = m
-        old.delete(name)
-      }
+      if (!pair(nameOf(b.s, c), c)) unmatched.push(c)
     }
     // A rename that only changes letter case is the same file for Windows.
     if (unmatched.length && old.size) {
@@ -45,24 +55,21 @@ export function compareScans(older: Side, newer: Side): { files: number; rows: G
       for (const name of old.keys()) folded.set(fold(name), name)
       for (const c of unmatched) {
         const name = folded.get(fold(nameOf(b.s, c)))
-        const m = name === undefined ? undefined : old.get(name)
-        if (m !== undefined && sameSort(a, m, b, c)) {
-          was[c] = m
-          old.delete(name!)
-        }
+        if (name !== undefined) pair(name, c)
       }
     }
-    if (old.size) gone.set(i, [...old.values()])
+    if (old.size) gone.set(i, [...old.values()].flat())
   }
   for (let k = b.s.n - 1; k >= 0; k--) {
     const i = b.t.order[k]!
     const w = was[i]!
     if (w < 0) gross[i] = b.t.alloc[i]!
+    else if (unread(i)) gross[i] = Math.abs(b.t.alloc[i]! - a.t.alloc[w]!)
     else {
       gross[i]! += Math.abs(b.s.alloc[i]! - a.s.alloc[w]!)
       for (const g of gone.get(i) ?? []) gross[i]! += a.t.alloc[g]!
     }
-    if (i > 0 && was[b.s.parent[i]!]! >= 0) gross[b.s.parent[i]!]! += gross[i]!
+    if (i > 0 && was[b.s.parent[i]!]! >= 0 && !unread(b.s.parent[i]!)) gross[b.s.parent[i]!]! += gross[i]!
   }
   const files = b.t.alloc[0]! - a.t.alloc[0]!
   const change = (i: number): number => b.t.alloc[i]! - (was[i]! < 0 ? 0 : a.t.alloc[was[i]!]!)
@@ -71,6 +78,12 @@ export function compareScans(older: Side, newer: Side): { files: number; rows: G
     const c = rest ?? change(i)
     return { path: pathOf(b.s, i), id: i, dir: (b.s.flags[i]! & F.DIR) !== 0, before, after: b.t.alloc[i]!, change: c, state: was[i]! < 0 ? 'nowe' : c >= 0 ? 'większe' : 'mniejsze', rest: rest !== null }
   }
+  const unreadRow = (i: number): GrowthRow => ({
+    ...newRow(i, null),
+    before: a.s.flags[was[i]!]! & F.DENIED ? null : a.t.alloc[was[i]!]!,
+    after: b.s.flags[i]! & F.DENIED ? null : b.t.alloc[i]!,
+    state: 'nie wiadomo'
+  })
   const goneRow = (g: number): GrowthRow => ({
     path: pathOf(a.s, g),
     id: null,
@@ -90,6 +103,10 @@ export function compareScans(older: Side, newer: Side): { files: number; rows: G
       const i = b.t.order[k]!
       if (was[i]! < 0) continue
       if (!worth(i)) continue
+      if (unread(i)) {
+        rows.push(unreadRow(i))
+        continue
+      }
       if (!(b.s.flags[i]! & F.DIR)) {
         rows.push(newRow(i, null))
         continue

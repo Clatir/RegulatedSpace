@@ -51,12 +51,10 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
 
 ## Odłożone z przeglądu 0.1.0
-- Przed 0.3.0: znaki zmiany kierunku pisma w nazwie pliku pokazywać jako widoczny symbol; kwarantanna odmawia, gdy lista „nie ruszać” jest
-  nieznana.
-- 0.2.0: skan, którego odpowiedź przyszła po limicie okna, trzeba przerwać; wynik, którego nie dało się skasować, zostaje na liście usługi;
-  aplikacja bez rozpoznanej nazwy i dodatek .NET Eksploratora mają być na liście, a padły wątek nagrywania ma być widać.
-- 0.2.0: sklonowany dysk z tym samym numerem seryjnym to osobny dysk; „Największe pliki” nie gubią miejsca po End i po „nie ruszać”;
-  bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+- Przed 0.3.0: znaki zmiany kierunku pisma w nazwie pliku pokazywać jako widoczny symbol.
+- 0.4.0: jedno repozytorium w Koszu nie może zerować całego Kosza (`src/scan/catalog.ts`), pominięte ma mieć powód.
+- 0.2.0: „Największe pliki” nie gubią miejsca po End i po „nie ruszać”; bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+- Bez terminu: wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 
 ## Pytania do właściciela
 - Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.

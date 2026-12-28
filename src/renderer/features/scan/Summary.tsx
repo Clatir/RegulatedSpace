@@ -102,6 +102,11 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
           ))}
         </ul>
       )}
+      {overview.unsaved && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="scan-unsaved">
+          Ten skan nie został zapisany i zniknie po zamknięciu programu. {overview.unsaved}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
         <label className="flex items-center gap-1.5">
           Skan z

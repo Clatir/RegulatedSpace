@@ -5,13 +5,15 @@
 import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '@shared/diagnosis'
-import type { AddonEntry, BootRow, Change, Listed, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
+import type { AddonEntry, BootRow, Change, Listed, ProcessRow, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
 import { errorText } from '../../lib/errors'
+import type { Starter } from '@shared/starters'
 import type { Order } from '../../lib/lists'
 import { isOrder, oneOf, remember } from '../../lib/remember'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
-import { CAUSE, spanWords } from './words'
+import { copyPath } from '../scan/store'
+import { CAUSE, isSecurity, spanWords } from './words'
 
 export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'diagnosis' | 'sensors' | 'recording' | 'changes'
 
@@ -45,6 +47,32 @@ export interface Target {
   protected: { warning: string } | null
 }
 
+/** The question before something is done to a protected program. */
+export interface Warn {
+  title: string
+  warning: string
+  /** What of it can be taken back, and where. */
+  note: string | null
+  yes: string
+  no: string
+  go: () => void
+}
+type Asking = Pick<Warn, 'title' | 'note' | 'yes' | 'no'>
+
+/** A process that did not close when it was asked, or cannot be asked: only by force, and only after a yes. */
+export interface Forced {
+  row: ProcessRow
+  why: 'dziala' | 'bez-okien'
+  /** Windows has to be asked. */
+  consent: boolean
+}
+
+/** What starts a program, as it was when the question was opened: the list does not move under the person's hand. */
+export interface StartersAsked {
+  name: string
+  starters: readonly Starter[]
+}
+
 export interface Filters {
   services: 'programs' | 'windows' | 'all'
   tasksAtStart: boolean
@@ -67,7 +95,15 @@ export interface SlowState {
   /** A change is under way or the lists are read after it: the buttons wait, also while Windows asks for consent. */
   busy: boolean
   /** The warning of a protected program, shown before the change (D22). */
-  warn: { name: string; warning: string; go: () => void } | null
+  warn: Warn | null
+  /** The process chosen in „Na żywo” as it was last seen; the program may end while it is on view. */
+  process: ProcessRow | null
+  /** The process that was asked to close and has not answered yet. */
+  closing: ProcessRow | null
+  forced: Forced | null
+  starters: StartersAsked | null
+  /** Grows when a process was ended here. */
+  ended: number
   recorder: RecorderState | null
   recordings: SavedRecording[] | null
   recordingsError: string | null
@@ -88,6 +124,11 @@ export const useSlow = create<SlowState>(() => ({
   order: {},
   busy: false,
   warn: null,
+  process: null,
+  closing: null,
+  forced: null,
+  starters: null,
+  ended: 0,
   recorder: null,
   recordings: null,
   recordingsError: null,
@@ -153,12 +194,16 @@ export async function load(...ids: ReadingId[]): Promise<void> {
   )
 }
 
+/** „Na żywo” with only the processes of this name. */
+export const openLive = (search: string): void => set((s) => ({ tab: 'live', search: { ...s.search, live: search } }))
+
 /** A refused consent window is your choice, not a failure. */
 const said = (r: { error: string; code?: string }): void => void (r.code === 'zgoda' ? toast(r.error) : toastError(r.error))
 
 async function afterChange(): Promise<void> {
   set((s) => ({ rev: s.rev + 1 }))
-  await load('changes', 'startup', 'tasks', 'services')
+  // The add-ons are read from the browsers' files too: only when somebody has looked at them.
+  await load('changes', 'startup', 'tasks', 'services', ...(useSlow.getState().read.addons.data ? (['addons'] as const) : []))
 }
 
 let turn: Promise<void> = Promise.resolve()
@@ -175,31 +220,154 @@ async function inTurn(work: () => Promise<void>): Promise<void> {
   if (--waiting === 0) set({ busy: false })
 }
 
-export const undoChange = (changeId: string): Promise<void> =>
-  inTurn(async () => {
+/** True when it was taken back. */
+export async function undoChange(changeId: string): Promise<boolean> {
+  let done = false
+  await inTurn(async () => {
     const r = await window.rs.slow.undo(changeId)
-    if (r.ok) toast('Cofnięto zmianę.')
+    done = r.ok
+    if (r.ok) toast(['Cofnięto zmianę.', r.value.trouble].filter(Boolean).join(' '))
     else said(r)
   })
+  return done
+}
+
+const CHANGE = (name: string): Asking => ({ title: `Zmienić „${name}”?`, note: 'Zmianę można potem cofnąć w zakładce „Zmiany”.', yes: 'Mimo to zmień', no: 'Zostaw bez zmian' })
 
 /**
- * Makes a change of an entry. A protected program is warned about first and changed only after the answer (`ack`); the
- * service checks the same list again and may ask for that answer itself.
+ * Does something to an entry. A protected program is warned about first and touched only after the answer (`ack`); the
+ * helper checks the same list again and may ask for that answer itself.
  */
-export function change(target: Target, run: (ack: boolean) => Promise<Outcome<Change>>): void {
-  if (useSlow.getState().busy) return
+function acked<T>(target: Target, asking: Asking, run: (ack: boolean) => Promise<Outcome<T>>, done: (value: T) => void, turn: (work: () => Promise<void>) => Promise<void> = inTurn): void {
   const attempt = (ack: boolean): void => {
     set({ warn: null })
-    void inTurn(async () => {
+    void turn(async () => {
       const r = await run(ack)
-      if (r.ok) toastUndo(r.value.summary, () => undoChange(r.value.id))
-      else if (r.code === 'ostrzezenie' && !ack) set({ warn: { name: target.name, warning: r.error, go: () => attempt(true) } })
+      if (r.ok) done(r.value)
+      else if (r.code === 'ostrzezenie' && !ack) set({ warn: { ...asking, warning: r.error, go: () => attempt(true) } })
       else said(r)
     })
   }
-  if (target.protected) set({ warn: { name: target.name, warning: target.protected.warning, go: () => attempt(true) } })
+  if (target.protected) set({ warn: { ...asking, warning: target.protected.warning, go: () => attempt(true) } })
   else attempt(false)
 }
+
+/** Makes a change that „Cofnij” takes back. */
+export function change(target: Target, run: (ack: boolean) => Promise<Outcome<Change>>): void {
+  if (useSlow.getState().busy) return
+  acked(target, CHANGE(target.name), run, (c) => toastUndo([c.summary, c.trouble].filter(Boolean).join(' '), () => undoChange(c.id)))
+}
+
+/** Stops a service now; how it starts stays as it was. */
+export function stopService(s: ServiceEntry): void {
+  if (useSlow.getState().busy) return
+  acked(
+    s,
+    { title: `Zatrzymać usługę „${s.name}”?`, note: 'To działa tylko teraz: usługa ruszy znowu tak jak dotąd.', yes: 'Mimo to zatrzymaj', no: 'Zostaw bez zmian' },
+    (ack) => window.rs.slow.stopService(s.id, ack),
+    ({ running, trouble }) => (running ? toastError(trouble ?? `Usługa „${s.name}” nadal działa.`) : toast([`Zatrzymano usługę „${s.name}”. Jej start się nie zmienił.`, trouble].filter(Boolean).join(' ')))
+  )
+}
+
+/** `name`: the browser's. */
+export async function openAddons(id: string, name: string): Promise<void> {
+  try {
+    const r = await window.rs.slow.openAddons(id)
+    if (!r.ok) return said(r)
+    const { page, address } = r.value
+    if (!page) toast(`${name} jest otwarty. Wklej w pasku adresu: ${address}`, { action: { label: 'Kopiuj', run: () => copyPath(address, 'Skopiowano adres.') } })
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+/** Whether this very process is still there, null when that could not be read. */
+async function stillThere(row: ProcessRow): Promise<boolean | null> {
+  const r = await window.rs.slow.processes(500)
+  return r.ok ? r.value.rows.some((p) => p.pid === row.pid && p.born === row.born) : null
+}
+
+const ended = (text: string): void => {
+  toast(text)
+  set((s) => ({ ended: s.ended + 1 }))
+}
+
+/** Protected programs too can be asked to close, but never the computer's protection. */
+export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && (row.endable !== 'nie' || (row.protected !== null && !isSecurity(row)))
+
+/** Asks the program to close, as a click on its × does. Force is a question of its own, and never comes for a protected one. */
+export function endProcess(row: ProcessRow): void {
+  if (useSlow.getState().closing) return
+  const force = (why: Forced['why'], consent = row.endable === 'zgoda'): void => {
+    if (!row.protected) set({ forced: { row, why, consent } })
+    else toastError(`„${row.name}” nadal działa. To program chroniony, więc RegulatedSpace nie kończy go siłą: zamknij go w jego własnym oknie.`)
+  }
+  if (!canAsk(row)) {
+    if (row.endable !== 'nie' && !row.protected) force('bez-okien')
+    return
+  }
+  acked(
+    row,
+    { title: `Zakończyć „${row.name}”?`, note: null, yes: 'Mimo to zakończ', no: 'Zostaw bez zmian' },
+    async (ack) => {
+      const r = await window.rs.slow.closeProcess({ pid: row.pid, born: row.born }, ack)
+      // No right to its windows: the same as a program that does not listen.
+      if (!r.ok && r.code === 'uprawnienia') return { ok: true, value: 'uprawnienia' as const }
+      if (r.ok) return { ok: true, value: r.value.closed ? ('koniec' as const) : ('dziala' as const) }
+      if (r.code !== 'brak') return r
+      // It ended by itself, or closed its last window a moment ago: only the first leaves nothing to do.
+      const there = await stillThere(row)
+      return there === null ? r : { ok: true, value: there ? ('bez-okien' as const) : ('koniec' as const) }
+    },
+    (now) => (now === 'koniec' ? ended(`Zakończono „${row.name}”.`) : now === 'uprawnienia' ? force('dziala', true) : force(now)),
+    async (work) => {
+      set({ closing: row })
+      await work().catch((e: unknown) => void toastError(e))
+      set({ closing: null })
+    }
+  )
+}
+
+/** After a yes in its own window; asks Windows for consent when the account has no right to it. */
+export async function forceProcess(row: ProcessRow): Promise<void> {
+  if (useSlow.getState().closing) return
+  set({ forced: null, closing: row })
+  try {
+    const r = await window.rs.slow.killProcess({ pid: row.pid, born: row.born })
+    if (r.ok) ended(`Zakończono siłą „${row.name}”.`)
+    else said(r)
+  } catch (e) {
+    toastError(e)
+  }
+  set({ closing: null })
+}
+
+export interface Switched {
+  changeId: string | null
+  /** What happened, or why nothing did. */
+  text: string
+}
+
+const switchOff = ({ kind, entry }: Starter): Promise<Outcome<Change>> => {
+  // The warning of a protected one stands beside it in the window with the list.
+  const ack = entry.protected !== null
+  if (kind === 'startup') return window.rs.slow.setStartup(entry.id, { state: 'off' }, ack)
+  if (kind === 'task') return window.rs.slow.disableTask(entry.id, ack)
+  return window.rs.slow.setService(entry.id, 'disabled', true, ack)
+}
+
+/** One after another: a refusal of one does not stop the rest. */
+export const switchOffAll = (starters: readonly Starter[], told: (id: string, r: Switched) => void): Promise<void> =>
+  inTurn(async () => {
+    for (const s of starters) {
+      try {
+        const r = await switchOff(s)
+        told(s.entry.id, r.ok ? { changeId: r.value.id, text: [r.value.summary, r.value.trouble].filter(Boolean).join(' ') } : { changeId: null, text: r.error })
+      } catch (e) {
+        told(s.entry.id, { changeId: null, text: errorText(e) })
+      }
+    }
+  })
 
 export async function loadRecordings(): Promise<void> {
   try {

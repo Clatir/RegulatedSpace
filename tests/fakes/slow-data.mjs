@@ -6,6 +6,9 @@
 //   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
 //   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs.
+//
+// „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
+// they are asked, notatki.exe has a window that belongs to an administrator, and czat.exe can be ended only with Windows' consent.
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { createDiagnosisData } from './diagnosis-data.mjs'
@@ -143,9 +146,9 @@ export function createSlowData(env = process.env) {
   ]
 
   const addons = [
-    { id: 'eksplorator:{1}', where: 'eksplorator', profile: null, name: 'Pakowanie plików – menu', version: '23.1', enabled: true, program: `${PF}\\Pakowacz\\menu.dll` },
-    { id: 'eksplorator:{2}', where: 'eksplorator', profile: null, name: 'Znaczki synchronizacji kopii', version: null, enabled: true, program: `${PF}\\Zmyślona Kopia\\nakladki.dll` },
-    { id: 'eksplorator:{3}', where: 'eksplorator', profile: null, name: 'Podgląd projektów', version: '2.0', enabled: null, program: `${PF}\\Stary program\\podglad.dll` }
+    { id: 'eksplorator:{1}', where: 'eksplorator', profile: null, name: 'Pakowanie plików – menu', version: '23.1', enabled: true, program: `${PF}\\Pakowacz\\menu.dll`, changeable: 'tak', why: null, changeId: null },
+    { id: 'eksplorator:{2}', where: 'eksplorator', profile: null, name: 'Znaczki synchronizacji kopii', version: null, enabled: true, program: `${PF}\\Zmyślona Kopia\\nakladki.dll`, changeable: 'tak', why: null, changeId: null },
+    { id: 'eksplorator:{3}', where: 'eksplorator', profile: null, name: 'Podgląd projektów', version: '2.0', enabled: null, program: `${PF}\\Stary program\\podglad.dll`, changeable: 'nie', why: 'Nie udało się odczytać, czy ten dodatek działa, więc program go nie zmienia.', changeId: null }
   ]
 
   const facts = { hypervisor: true, coreIsolation: true, fastStartup: true, powerPlan: 'Zrównoważony', memoryTotal: 16 * GB, memoryUsed: 9.4 * GB, virtualBox: { running: 1, memoryBytes: 4 * GB } }
@@ -192,7 +195,7 @@ export function createSlowData(env = process.env) {
     { program: PROGRAMS.security, diskBytes: 3 * MB, cpuMs: 90 }
   ]
 
-  const all = () => [...startupList, ...tasks, ...services]
+  const all = () => [...startupList, ...tasks, ...services, ...addons]
   const entry = (id) => all().find((e) => e.id === id)
   const fail = (code, error) => ({ ok: false, code, error })
 
@@ -204,9 +207,8 @@ export function createSlowData(env = process.env) {
     return { ok: true, ticketId, summary, changeId }
   }
 
-  const made = (what, target, summary, delayMinutes, back, id = randomBytes(8).toString('hex')) => {
-    const change = { id, at: Date.now(), what, target: target.id, name: target.name, summary, delayMinutes, state: 'active' }
-    for (const c of changes) if (c.target === target.id && c.state === 'active') c.state = 'undone'
+  const made = (what, target, summary, delayMinutes, back, id = randomBytes(8).toString('hex'), trouble = null) => {
+    const change = { id, at: Date.now(), what, target: target.id, name: target.name, summary, delayMinutes, state: 'active', ...(trouble && { trouble }) }
     changes.unshift(change)
     restore.set(change.id, back)
     return { ok: true, change: { ...change } }
@@ -220,6 +222,16 @@ export function createSlowData(env = process.env) {
     if (e.protected && ack !== true) return fail('ostrzezenie', e.protected.warning)
     return null
   }
+  const twice = (e) => (changes.some((c) => c.target === e.id && c.state === 'active') ? fail('odmowa', 'RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.') : null)
+
+  /** Null when it stopped, else why not. */
+  const stop = (e) => {
+    if (!e.running) return null
+    if (e.key === 'DrukarkaStatus') return `Usługa „${e.name}” nie zatrzymała się w 30 s. Zależy od niej: Skaner drukarki domowej.`
+    e.running = false
+    e.pid = null
+    return null
+  }
 
   const commands = {
     'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c, ...(env.RS_FAKE_TROUBLE && c.state === 'active' ? { trouble: env.RS_FAKE_TROUBLE } : {}) })), gaps: env.RS_FAKE_CHANGES_GAP ? [env.RS_FAKE_CHANGES_GAP] : [] }),
@@ -228,34 +240,58 @@ export function createSlowData(env = process.env) {
     'disks.health': () => ({ ok: true, rows: health }),
     'startup.set': ({ target, state, minutes, ack }) => {
       const e = startupList.find((x) => x.id === target)
-      const no = refused(e, ack)
+      const no = refused(e, ack) ?? twice(e)
       if (no) return no
-      const ours = changes.find((c) => c.target === target && c.state === 'active')
-      if (!e.enabled && !ours) return fail('odmowa', 'Ten wpis wyłączono poza RegulatedSpace, więc program go nie zmienia.')
+      if (!e.enabled) return fail('odmowa', 'Ten wpis wyłączono poza RegulatedSpace, więc program go nie zmienia.')
       const summary = state === 'delay' ? `„${e.name}” rusza ${minutes} min po zalogowaniu zamiast od razu.` : `Wyłączono „${e.name}” z autostartu.`
       e.enabled = false
       return made('startup', e, summary, state === 'delay' ? minutes : null, () => (e.enabled = true))
     },
     'task.set': ({ target, ack }) => {
       const e = tasks.find((x) => x.id === target)
-      const no = refused(e, ack)
+      const no = refused(e, ack) ?? twice(e)
       if (no) return no
       if (e.microsoft) return fail('odmowa', 'Zadań Windowsa program nie zmienia.')
       e.enabled = false
       return made('task', e, `Wyłączono zadanie „${e.name}”.`, null, () => (e.enabled = true))
     },
-    'service.set': ({ target, start, ack }) => {
+    'service.set': ({ target, start, stopNow, ack }) => {
+      const e = services.find((x) => x.id === target)
+      if (e && e.changeable === 'nie') return fail('odmowa', e.why)
+      const no = refused(e, ack) ?? twice(e)
+      if (no) return no
+      const summary = start === 'disabled' ? `Wyłączono usługę „${e.name}”.` : `Usługa „${e.name}” rusza ${start === 'delayed' ? 'z opóźnieniem' : 'tylko na żądanie'}.`
+      const apply = (id) => {
+        const before = { start: e.start, running: e.running, pid: e.pid }
+        e.start = start
+        const trouble = stopNow === true ? stop(e) : null
+        return made('service', e, summary, null, () => Object.assign(e, before), id, trouble)
+      }
+      return e.changeable === 'zgoda' ? prepare(summary, apply) : apply()
+    },
+    'service.stop': ({ target, ack }) => {
       const e = services.find((x) => x.id === target)
       if (e && e.changeable === 'nie') return fail('odmowa', e.why)
       const no = refused(e, ack)
       if (no) return no
-      const summary = `Usługa „${e.name}” rusza ${start === 'delayed' ? 'z opóźnieniem' : 'tylko na żądanie'}.`
-      const apply = (id) => {
-        const before = e.start
-        e.start = start
-        return made('service', e, summary, null, () => (e.start = before), id)
+      const apply = () => {
+        const trouble = stop(e)
+        return { ok: true, running: e.running, trouble }
       }
-      return e.changeable === 'zgoda' ? prepare(summary, apply) : apply()
+      return e.changeable === 'zgoda' ? prepare(`Zatrzymaj usługę „${e.name}”.`, apply) : apply()
+    },
+    'addon.set': ({ target, enabled }) => {
+      const e = addons.find((x) => x.id === target)
+      const no = refused(e, true) ?? twice(e)
+      if (no) return no
+      if (e.changeable === 'nie' || enabled !== false) return fail('odmowa', e.why ?? 'Dodatek można tylko wyłączyć.')
+      e.enabled = false
+      return made('addon', e, `Wyłączono dodatek Eksploratora „${e.name}”.`, null, () => (e.enabled = true))
+    },
+    'process.ticket': ({ pid, born }) => {
+      const p = alive(pid, born)
+      if (!p) return gone()
+      return p.endable === 'zgoda' || p.name === 'notatki.exe' ? prepare(`Zakończ „${p.name}” (${p.program}).`, () => ended.add(pid)) : fail('odmowa', p.why ?? 'Tego procesu program nie kończy.')
     },
     'change.undo': ({ changeId }) => {
       const c = changes.find((x) => x.id === changeId)
@@ -270,36 +306,54 @@ export function createSlowData(env = process.env) {
     }
   }
 
+  const IN_WINDOWS = { publisher: 'Microsoft Windows', endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }
+  const ASKED = { endable: 'nie', why: 'To program chroniony: można go tylko poprosić o zamknięcie.' }
+  const processList = [
+    ['VirtualBoxVM.exe', `${PF}\\Oracle\\VirtualBox\\VirtualBoxVM.exe`, 11.5, 4.1 * GB, 1.2 * MB, 0.6 * MB, { publisher: 'Oracle Corporation', windows: 1 }],
+    ['przegladarka.exe', `${PF}\\Przeglądarka\\przegladarka.exe`, 6.2, 1.3 * GB, 0.1 * MB, 0.4 * MB, { publisher: 'Zmyślona Przeglądarka', windows: 3 }],
+    ['kopia.exe', PROGRAMS.backup, 4.8, 210 * MB, 14 * MB, 9 * MB, { publisher: 'Zmyślona Kopia' }],
+    ['gwiazdozbior.exe', PROGRAMS.games, 2.1, 640 * MB, 0.3 * MB, 0, { publisher: 'Zmyślone Gry sp. z o.o.', windows: 1 }],
+    ['MsMpEng.exe', `${PF}\\Windows Defender\\MsMpEng.exe`, 1.9, 380 * MB, 2.4 * MB, 0.1 * MB, { publisher: 'Microsoft Corporation', protected: guarded('zabezpieczenia'), endable: 'nie', why: 'To proces usługi „Usługa antywirusowa Microsoft Defender”.', service: 'service:WinDefend' }],
+    ['czat.exe', PROGRAMS.voice, 1.2, 290 * MB, 0, 0, { publisher: 'Zmyślony Czat Inc.', windows: 1, endable: 'zgoda' }],
+    ['explorer.exe', 'C:\\Windows\\explorer.exe', 0.8, 160 * MB, 0, 0, { ...IN_WINDOWS, windows: 2 }],
+    ['dwm.exe', 'C:\\Windows\\System32\\dwm.exe', 0.7, 110 * MB, 0, 0, IN_WINDOWS],
+    ['notatki.exe', PROGRAMS.notes, 0.1, 85 * MB, 0, 0, { windows: 1 }],
+    ['SearchIndexer.exe', 'C:\\Windows\\System32\\SearchIndexer.exe', 0.6, 75 * MB, 3.1 * MB, 1.4 * MB, { ...IN_WINDOWS, why: 'To proces usługi „Windows Search”.', service: 'service:WSearch' }],
+    ['OneDrive.exe', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB, { publisher: 'Microsoft Corporation', protected: guarded('onedrive'), ...ASKED }],
+    ['System', null, 1.4, 12 * MB, 0.8 * MB, 2.2 * MB, { endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }],
+    ['svchost.exe', svchost, 0.2, 48 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usług „Klient DHCP” i „Dziennik zdarzeń systemu Windows”.', service: 'service:Dhcp', services: ['Klient DHCP', 'Dziennik zdarzeń systemu Windows'] }],
+    ['svchost.exe', svchost, 0.1, 21 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usługi „Bufor wydruku”.', service: 'service:Spooler', services: ['Bufor wydruku'] }],
+    ['ArgusMonitor.exe', PROGRAMS.argus, 0.2, 60 * MB, 0, 0, { publisher: 'Argotronic UG', protected: guarded('argus'), windows: 1, ...ASKED }],
+    ['status.exe', `${PF}\\Drukarka domowa\\status.exe`, 0.1, 18 * MB, 0, 0, { publisher: 'Drukarka domowa SA', endable: 'nie', why: 'To proces usługi „Stan drukarki domowej”.', service: 'service:DrukarkaStatus' }]
+  ].map(([name, program, cpu, memory, read, write, more], i) => ({
+    pid: 1000 + i * 4,
+    born: String(133_800_000_000_000_000 + i),
+    name,
+    program,
+    publisher: null,
+    protected: null,
+    windows: 0,
+    endable: 'tak',
+    why: null,
+    service: null,
+    services: [],
+    ...more,
+    cpu,
+    memoryBytes: Math.round(memory),
+    readBytesPerSec: Math.round(read),
+    writeBytesPerSec: Math.round(write)
+  }))
+  /** The numbers of the processes that were closed or ended. */
+  const ended = new Set()
+  const alive = (pid, born) => processList.find((p) => p.pid === pid && p.born === born && !ended.has(pid))
+  const gone = () => fail('brak', 'Ten program jest już zamknięty.')
+
   let samples = 0
   /** A quiet computer with a few programs; every reading moves a little, the same way in every run. */
   const processes = (ms) => {
     samples++
     const wave = (i, amount) => amount * (((samples * 7 + i * 13) % 11) / 10 - 0.5)
-    const rows = [
-      ['VirtualBoxVM.exe', `${PF}\\Oracle\\VirtualBox\\VirtualBoxVM.exe`, 11.5, 4.1 * GB, 1.2 * MB, 0.6 * MB],
-      ['przegladarka.exe', `${PF}\\Przeglądarka\\przegladarka.exe`, 6.2, 1.3 * GB, 0.1 * MB, 0.4 * MB],
-      ['kopia.exe', PROGRAMS.backup, 4.8, 210 * MB, 14 * MB, 9 * MB],
-      ['gwiazdozbior.exe', PROGRAMS.games, 2.1, 640 * MB, 0.3 * MB, 0],
-      ['MsMpEng.exe', null, 1.9, 380 * MB, 2.4 * MB, 0.1 * MB],
-      ['czat.exe', PROGRAMS.voice, 1.2, 290 * MB, 0, 0],
-      ['explorer.exe', 'C:\\Windows\\explorer.exe', 0.8, 160 * MB, 0, 0],
-      ['dwm.exe', 'C:\\Windows\\System32\\dwm.exe', 0.7, 110 * MB, 0, 0],
-      ['notatki.exe', PROGRAMS.notes, 0.1, 85 * MB, 0, 0],
-      ['SearchIndexer.exe', 'C:\\Windows\\System32\\SearchIndexer.exe', 0.6, 75 * MB, 3.1 * MB, 1.4 * MB],
-      ['OneDrive.exe', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB],
-      ['System', null, 1.4, 12 * MB, 0.8 * MB, 2.2 * MB],
-      ['svchost.exe', svchost, 0.2, 48 * MB, 0, 0, ['Klient DHCP', 'Dziennik zdarzeń systemu Windows']],
-      ['svchost.exe', svchost, 0.1, 21 * MB, 0, 0, ['Bufor wydruku']]
-    ].map(([name, program, cpu, memory, read, write, services = []], i) => ({
-      pid: 1000 + i * 4,
-      name,
-      program,
-      cpuPercent: Math.max(0, Math.round((cpu + wave(i, cpu / 3)) * 10) / 10),
-      memoryBytes: Math.round(memory),
-      readBytesPerSec: Math.round(read),
-      writeBytesPerSec: Math.round(write),
-      services
-    }))
+    const rows = processList.map(({ cpu, ...p }, i) => ({ ...p, cpuPercent: Math.max(0, Math.round((cpu + wave(i, cpu / 3)) * 10) / 10) })).filter((p) => !ended.has(p.pid))
     return { ok: true, at: Date.now(), ms, cpuPercent: Math.round(rows.reduce((s, r) => s + r.cpuPercent, 0) * 10) / 10, memoryUsed: facts.memoryUsed, memoryTotal: facts.memoryTotal, rows }
   }
 
@@ -347,6 +401,27 @@ export function createSlowData(env = process.env) {
           return { ok: true, entries: addons, gaps: [] }
         case 'processes.sample':
           return { delay: m.ms, reply: () => processes(m.ms) }
+        case 'process.close': {
+          const p = alive(m.pid, m.born)
+          if (!p) return gone()
+          if (p.endable === 'nie' && (!p.protected || p.protected.id === 'zabezpieczenia')) return fail('odmowa', p.why)
+          if (p.protected && m.ack !== true) return fail('ostrzezenie', p.protected.warning)
+          if (!p.windows) return fail('brak', 'Ten program nie ma okien.')
+          if (p.name === 'notatki.exe') return fail('uprawnienia', 'Okno tego programu działa z prawami administratora.')
+          const stays = ['VirtualBoxVM.exe', 'czat.exe'].includes(p.name)
+          if (!stays) ended.add(p.pid)
+          return { delay: 300, reply: () => ({ ok: true, closed: !stays }) }
+        }
+        case 'process.kill': {
+          const p = alive(m.pid, m.born)
+          if (!p) return gone()
+          if (p.endable === 'nie' || p.protected) return fail('odmowa', p.why ?? 'Tego programu RegulatedSpace nie kończy siłą.')
+          if (p.endable === 'zgoda' || p.name === 'notatki.exe') return fail('uprawnienia', 'Ten program działa z prawami administratora.')
+          ended.add(p.pid)
+          return { ok: true }
+        }
+        case 'addon.open':
+          return ['chrome', 'edge', 'firefox'].includes(m.where) && typeof m.profile === 'string' ? { ok: true, page: m.where !== 'chrome', address: m.where === 'firefox' ? 'about:addons' : `${m.where}://extensions` } : fail('argument', 'Nieznana przeglądarka.')
         case 'sensors.read':
           return { ok: true, rows: sensors }
         case 'system.facts':

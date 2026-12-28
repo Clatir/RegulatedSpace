@@ -2,6 +2,7 @@
 // traces of their use, the quarantine with its tickets and the journal. Nothing here touches a file.
 //
 //   RS_FAKE_PROGRAMS=1        a computer with programs; without it the list is empty; =fail, it cannot be read
+//   RS_FAKE_PROGRAMS=zamula   the programs whose entries and processes „Co zamula” shows (slow-data.mjs)
 //   RS_FAKE_QUARANTINE=1      the quarantine and the journal start with things in them, otherwise empty
 //   RS_FAKE_BIN_MANY=<n>      so many more small things in the quarantine
 //   RS_FAKE_BIN_MS=<n>        how long one q.put or q.restore takes
@@ -69,11 +70,23 @@ function computer(now) {
   return { entries, traces, coverage: [{ source: 'prefetch', since: ago(900) }, { source: 'bam', since: ago(14) }] }
 }
 
+/** The programs behind some of the entries of slow-data.mjs. */
+const slowComputer = () => ({
+  entries: [
+    program('win:Gwiazdozbior', 'Gwiazdozbiór – klient gier', { publisher: 'Zmyślone Gry sp. z o.o.', folder: 'C:\\Program Files (x86)\\Gwiazdozbiór' }),
+    program('win:ZmyslonaKopia', 'Zmyślona Kopia', { publisher: 'Zmyślona Kopia', folder: 'C:\\Program Files\\Zmyślona Kopia', quiet: true }),
+    program('win:Drukarka', 'Drukarka domowa', { publisher: 'Drukarka domowa SA', folder: 'C:\\Program Files\\Drukarka domowa', essential: 'sterownik' }),
+    program('win:Czytnik', 'Czytnik kanałów', { publisher: 'Zmyślona Firma', folder: 'C:\\Program Files (x86)\\Czytnik kanałów', canUninstall: false })
+  ],
+  traces: { user: [], system: [] },
+  coverage: []
+})
+
 export function createProgramsData(env) {
   const started = Date.now()
   const ago = (days) => started - days * DAY
   const full = env.RS_FAKE_PROGRAMS === '1'
-  const pc = full ? computer(started) : { entries: [], traces: { user: [], system: [] }, coverage: [] }
+  const pc = full ? computer(started) : env.RS_FAKE_PROGRAMS === 'zamula' ? slowComputer() : { entries: [], traces: { user: [], system: [] }, coverage: [] }
   /** Path of each thing in the quarantine by its id. */
   const bin = new Map()
   /** Rises with every change of the quarantine: pages of two versions do not make one list. */

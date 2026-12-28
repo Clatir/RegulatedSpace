@@ -219,7 +219,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T418 | Do „Do zrobienia” idą: pogarszający się dysk, zdarzenia dysku, niebieski ekran, poważny błąd sprzętu, brak pamięci, za niska częstotliwość monitora i oszczędzanie energii na prądzie. |
 | T419 | svchost.exe pokazuje nazwy działających w nim usług. `services: null` = nie wiadomo, pusta lista = to nie svchost. |
 | T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
-| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (500 rzeczy). |
+| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
 | T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
 | T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |
 | T450 | Każde z 10 źródeł „Awarii” ma własne zapytanie, limit 500 wpisów i 3 s, razem 20 s. Zastępuje wspólny limit z T400 i T401: zalew drobnych błędów nie ukryje niebieskiego ekranu. Gdy limit zadziałał, okno mówi „co najmniej”. |
@@ -232,3 +232,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T457 | Pole, którego starsza usługa nie zna, to „nie wiadomo” ze zdaniem o nowszym pomocniku. Jeden nieudany odczyt nie zabiera innych. |
 | T458 | Powtórzony numer seryjny wyłącza historię tych dysków. Zapisy z przyszłości zostają w pliku, ale nie są porównywane. |
 | T459 | Program w „Awariach” poznaje się po ścieżce bez numeru wersji w folderze. Wpis bez ścieżki dołącza tylko, gdy znana jest dokładnie jedna. |
+| T468 | „Co zamula”: pasek i menu wiersza biorą działania i powody z jednego miejsca (`offers.ts`), więc nie mówią różnych rzeczy. |
+| T469 | Zakończenie siłą to zawsze osobne pytanie: po nieudanej prośbie albo gdy program nie ma okna. Czy proces zniknął, mówi świeża próbka. |
+| T470 | Plik, który uruchamia cokolwiek (`rundll32`, `cmd`, `java`), to dopasowanie niepewne i niezaznaczone. svchost liczy się tylko przez własną usługę. |
+| T471 | Wpis zmieniony już przez RegulatedSpace trzeba najpierw cofnąć. Zadań `\RegulatedSpace\` nie wyłącza się w „Co zamula”. |
+| T472 | Winny z nagrania to pid z nazwą, a gdy go nie ma, jedyny proces o tej nazwie. Przy kilku okno prowadzi do „Na żywo”. |
+| T473 | Odinstalowanie z „Co zamula” i z „Dysku” liczy ta sama funkcja (`uninstallsAt`). |
+| T474 | Po „Cofnij” okno czyta z listy zmian, czy wszystko wróciło, i pokazuje kłopot. |

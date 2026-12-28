@@ -8,6 +8,7 @@ import { VirtualTable } from '../../components/VirtualTable'
 import { go } from '../../store/nav'
 import { useAsked } from '../scan/useAsked'
 import { series } from './chart'
+import { Culprits } from './Culprits'
 import { RecordingChart } from './RecordingChart'
 import { keepRecording, loadRecordings, removeRecording, toggleRecording, useSlow } from './store'
 import { momentWords, spanWords } from './words'
@@ -86,6 +87,7 @@ function Report({ saved, recording }: { saved: SavedRecording; recording: Record
           })}
         </ol>
       )}
+      <Culprits id={saved.id} moments={saved.moments} />
       <div>
         <Segmented
           aria-label="Przebieg nagrania jako"

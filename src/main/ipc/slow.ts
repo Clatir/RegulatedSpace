@@ -12,6 +12,7 @@ export interface SlowDeps {
 
 /** An entry's id comes from the list; the service looks it up there again, so here only its size matters. */
 const EntryId = z.string().min(1).max(2048)
+const Process = z.strictObject({ pid: z.number().int().min(1).max(0xffffffff), born: z.string().regex(/^\d{1,20}$/) })
 const ChangeId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/)
 /** The time of a recording: it names a file. */
 const RecordingId = z.string().regex(/^\d{1,16}$/)
@@ -36,7 +37,12 @@ export function registerSlow(d: SlowDeps): void {
   d.handle(CH.slowOpenSettings, z.tuple([z.enum(Object.keys(SETTINGS_PAGES) as [SettingsPage, ...SettingsPage[]])]), (page) => s.openSettings(page))
   d.handle(CH.slowSetStartup, z.tuple([EntryId, Wish, z.boolean()]), (id, wish, ack) => s.setStartup(id, wish, ack))
   d.handle(CH.slowDisableTask, z.tuple([EntryId, z.boolean()]), (id, ack) => s.disableTask(id, ack))
-  d.handle(CH.slowSetService, z.tuple([EntryId, z.enum(['delayed', 'manual']), z.boolean()]), (id, start, ack) => s.setService(id, start, ack))
+  d.handle(CH.slowSetService, z.tuple([EntryId, z.enum(['delayed', 'manual', 'disabled']), z.boolean(), z.boolean()]), (id, start, stopNow, ack) => s.setService(id, start, stopNow, ack))
+  d.handle(CH.slowStopService, z.tuple([EntryId, z.boolean()]), (id, ack) => s.stopService(id, ack))
+  d.handle(CH.slowSetAddon, z.tuple([EntryId]), (id) => s.setAddon(id))
+  d.handle(CH.slowOpenAddons, z.tuple([EntryId]), (id) => s.openAddons(id))
+  d.handle(CH.slowCloseProcess, z.tuple([Process, z.boolean()]), (p, ack) => s.closeProcess(p, ack))
+  d.handle(CH.slowKillProcess, z.tuple([Process]), (p) => s.killProcess(p))
   d.handle(CH.slowUndo, z.tuple([ChangeId]), (id) => s.undo(id))
   d.handle(CH.slowChanges, none, () => s.changes())
   d.handle(CH.slowEffect, z.tuple([ChangeId]), (id) => s.effect(id))

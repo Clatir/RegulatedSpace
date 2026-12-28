@@ -22,6 +22,8 @@ const CHROMIUM = [
   { where: 'chrome', name: 'Chrome', dir: ['Google', 'Chrome', 'User Data'] },
   { where: 'edge', name: 'Edge', dir: ['Microsoft', 'Edge', 'User Data'] }
 ] as const
+/** What such an entry says about being changed here. */
+const IN_BROWSER = { changeable: 'nie', why: 'Ten dodatek włącza się i wyłącza tylko w przeglądarce.', changeId: null } as const
 /** Parts of the browser itself: Chromium's ManifestLocation COMPONENT and EXTERNAL_COMPONENT. */
 const BUILT_IN = new Set([5, 10])
 
@@ -83,7 +85,7 @@ async function chromium(local: string, b: (typeof CHROMIUM)[number], out: Addons
       const reasons = s.disable_reasons
       const off = Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === 'number' ? reasons !== 0 : null
       const enabled = typeof s.state === 'number' ? s.state === 1 : off === null ? null : !off
-      out.entries.push({ id: `${b.where}:${dir}:${id}`, where: b.where, profile, name: (await named(rawName, manifest, folder)) ?? id, version: text(manifest.version), enabled, program: null })
+      out.entries.push({ id: `${b.where}:${dir}:${id}`, where: b.where, profile, name: (await named(rawName, manifest, folder)) ?? id, version: text(manifest.version), enabled, program: null, ...IN_BROWSER })
     }
   }
 }
@@ -107,7 +109,7 @@ async function firefox(roaming: string, out: Addons): Promise<void> {
         const id = text(a.id)
         // `app-system-defaults`, `app-builtin`: parts of Firefox itself.
         if (!id || a.type !== 'extension' || /^app-(system|builtin)/.test(String(a.location))) continue
-        out.entries.push({ id: `firefox:${dir}:${id}`, where: 'firefox', profile, name: text(obj(a.defaultLocale).name) ?? id, version: text(a.version), enabled: typeof a.active === 'boolean' ? a.active : null, program: null })
+        out.entries.push({ id: `firefox:${dir}:${id}`, where: 'firefox', profile, name: text(obj(a.defaultLocale).name) ?? id, version: text(a.version), enabled: typeof a.active === 'boolean' ? a.active : null, program: null, ...IN_BROWSER })
       }
     } catch (e) {
       if (!missing(e)) out.gaps.push(`Nie udało się odczytać dodatków Firefoksa w profilu „${profile}”.`)

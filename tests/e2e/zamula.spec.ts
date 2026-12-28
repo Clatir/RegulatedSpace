@@ -34,6 +34,16 @@ async function find(page: Page, table: string, name: string): Promise<Locator> {
 }
 const toasts = (page: Page): Locator => page.getByTestId('toast')
 const bar = (page: Page): Locator => page.getByTestId('slow-bar')
+/** Pictures for a look by eye in the usual and in the smallest window, only when asked for: RS_SHOTS=<folder>. A menu is closed by a new size (`still`). */
+async function shot({ app, page }: Launched, name: string, still = false): Promise<void> {
+  if (!process.env.RS_SHOTS) return
+  if (still) return void (await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}.png` }))
+  for (const [width, height] of [[1280, 800], [1000, 680]] as const) {
+    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), { width, height })
+    await page.waitForTimeout(250)
+    await page.screenshot({ path: `${process.env.RS_SHOTS}/${name}-${width}.png` })
+  }
+}
 const plain = async (locator: Locator): Promise<string> => (await locator.innerText()).replace(/\u00a0/g, ' ')
 
 async function done(run: Launched): Promise<void> {
@@ -356,5 +366,248 @@ test('skrót nagrywania zmienia się przez naciśnięcie klawiszy', async () => 
   await change.click()
   await page.keyboard.press('Escape')
   await expect(change).toHaveText('Zmień skrót')
+  await done(run)
+})
+
+/** The names of the commands the agent got since the last look. */
+function commandLog(): { env: Record<string, string>; got: (match: RegExp) => string[] } {
+  const file = join(mkdtempSync(join(tmpdir(), 'rs-e2e-log-')), 'agent.log')
+  return { env: { RS_FAKE_LOG: file }, got: (match) => readFileSync(file, 'utf8').split('\n').filter((l) => match.test(l)) }
+}
+
+test('usługa: „Wyłącz” od razu ją zatrzymuje, „Zatrzymaj teraz” zostawia start, a gdy nie stanęła, widać dlaczego', async () => {
+  const run = await slow({ RS_FAKE_PROGRAMS: 'zamula' })
+  const { page } = run
+  await tab(page, 'Usługi')
+  const game = row(page, 'services-table', 'Aktualizacje Gwiazdozbioru')
+  await game.click()
+  await expect(bar(page).getByRole('button')).toHaveText(['Wyłącz', 'Zatrzymaj teraz', 'Tylko na żądanie', 'Uruchamiaj z opóźnieniem', 'Odinstaluj program'])
+  await expect(page.getByTestId('slow-why')).toContainText('„Zatrzymaj teraz” niczego nie zmienia na później')
+  await shot(run, 'uslugi')
+  await page.getByTestId('service-stop').click()
+  await expect(toasts(page)).toContainText('Zatrzymano usługę „Aktualizacje Gwiazdozbioru”. Jej start się nie zmienił.')
+  await expect(game).toContainText('stoi')
+  await expect(game).toContainText('od razu')
+  await expect(page.getByTestId('service-stop')).toBeDisabled()
+  await page.getByTestId('service-off').click()
+  await expect(game).toContainText('wyłączona')
+  await bar(page).getByTestId('slow-undo').click()
+  await expect(game).toContainText('od razu')
+
+  await row(page, 'services-table', 'Stan drukarki domowej').click()
+  await page.getByTestId('service-off').click()
+  await expect(page.getByTestId('slow-why')).toContainText('Zależy od niej: Skaner drukarki domowej.')
+  await expect(bar(page).getByRole('button')).toHaveText(['Cofnij', 'Zatrzymaj teraz', 'Odinstaluj program'])
+  await shot(run, 'uslugi-klopot')
+  await done(run)
+})
+
+test('dodatki: Eksploratora wyłącza się i cofa tutaj, przeglądarki otwiera się na jej stronie dodatków', async () => {
+  const log = commandLog()
+  const run = await slow({ ...browserAddonsEnv(), ...log.env })
+  const { page } = run
+  await tab(page, 'Dodatki')
+  const menu = row(page, 'addons-table', 'Pakowanie plików – menu')
+  await menu.click()
+  await expect(page.getByTestId('slow-why')).toHaveText('Zmiana działa od ponownego uruchomienia Eksploratora albo od następnego logowania.')
+  await shot(run, 'dodatki-eksplorator')
+  await page.getByTestId('addon-off').click()
+  await expect(menu).toContainText('wyłączony przez RegulatedSpace')
+  await tab(page, 'Zmiany')
+  const made = page.getByTestId('change').filter({ hasText: 'Pakowanie plików – menu' })
+  await expect(made).toContainText('Dodatek')
+  await shot(run, 'zmiany')
+  await made.getByTestId('change-undo').click()
+  await expect(made).toContainText('cofnięta')
+  await tab(page, 'Dodatki')
+  await expect(menu).toContainText('włączony')
+
+  await row(page, 'addons-table', 'Podgląd projektów').click()
+  await expect(page.getByTestId('slow-why')).toContainText('Nie udało się odczytać, czy ten dodatek działa')
+  await row(page, 'addons-table', 'Zmyślony słownik').click()
+  await expect(page.getByTestId('addon-address')).toHaveText('about:addons')
+  await page.getByRole('button', { name: 'Otwórz dodatki w Firefoksie' }).click()
+  await expect.poll(() => log.got(/^addon\.open$/).length).toBe(1)
+  // Chrome takes no such address from outside: it is said, and can be copied.
+  await row(page, 'addons-table', 'Zmyślone kupony').click()
+  await page.getByRole('button', { name: 'Otwórz dodatki w Chrome' }).click()
+  const told = toasts(page).filter({ hasText: 'Chrome jest otwarty. Wklej w pasku adresu: chrome://extensions' })
+  await expect(told).toBeVisible()
+  await shot(run, 'dodatki-chrome')
+  await told.getByRole('button', { name: 'Kopiuj' }).click()
+  await expect(toasts(page).filter({ hasText: 'Skopiowano adres.' })).toBeVisible()
+  await done(run)
+})
+
+test('na żywo: „Zakończ” najpierw prosi, siła ma osobne okno, a wybór zostaje przy procesie', async () => {
+  const log = commandLog()
+  const run = await slow({ ...log.env, RS_FAKE_PROGRAMS: 'zamula' })
+  const { page } = run
+  await tab(page, 'Na żywo')
+  await shot(run, 'na-zywo-bez-wyboru')
+  const game = row(page, 'live-table', 'gwiazdozbior.exe')
+  await game.click()
+  await expect(page.getByTestId('starters')).toHaveText(/^Uruchamia go: autostart „Gwiazdozbiór – klient gier”\. Może go też uruchamiać: /)
+  await shot(run, 'na-zywo')
+  // The list is measured again and again; the bar stays with this very process, and Delete ends nothing.
+  await page.keyboard.press('Delete')
+  const at = await page.getByTestId('live-at').innerText()
+  await expect(page.getByTestId('live-at')).not.toHaveText(at)
+  await expect(bar(page).getByTestId('slow-name')).toHaveText('gwiazdozbior.exe')
+  expect(log.got(/^process\./)).toEqual([])
+  await page.getByTestId('process-end').click()
+  await expect(toasts(page)).toContainText('Zakończono „gwiazdozbior.exe”.')
+  await expect(game).toHaveCount(0)
+  // Another process took its row, and none took its place in the bar.
+  await expect(bar(page).getByTestId('slow-name')).toHaveText('gwiazdozbior.exe')
+  await expect(page.getByTestId('slow-why')).toHaveText('Ten proces już nie działa.')
+  await expect(page.getByTestId('process-end')).toHaveCount(0)
+  await expect(page.getByTestId('starters-open')).toBeEnabled()
+
+  // It stays after a plain request: only then force, in its own window.
+  await row(page, 'live-table', 'VirtualBoxVM.exe').click()
+  await page.getByTestId('process-end').click()
+  const force = page.getByTestId('force-dialog')
+  await expect(force).toContainText('To, czego program nie zapisał, przepadnie.')
+  await shot(run, 'na-zywo-sila')
+  await force.getByRole('button', { name: 'Zostaw go' }).click()
+  expect(log.got(/^process\.kill$/)).toEqual([])
+  await page.getByTestId('process-end').click()
+  await page.getByTestId('force-confirm').click()
+  await expect(row(page, 'live-table', 'VirtualBoxVM.exe')).toHaveCount(0)
+
+  // One with an administrator's rights: Windows asks.
+  await row(page, 'live-table', 'czat.exe').click()
+  await expect(page.getByTestId('slow-why')).toContainText('Windows zapyta o zgodę.')
+  await page.getByTestId('process-end').click()
+  await expect(force).toContainText('Windows zapyta o zgodę.')
+  await page.getByTestId('force-confirm').click()
+  await expect(row(page, 'live-table', 'czat.exe')).toHaveCount(0)
+  expect(log.got(/^(process\.(kill|ticket)|admin\.run)$/)).toEqual(['process.kill', 'process.kill', 'process.ticket', 'admin.run'])
+  await done(run)
+})
+
+test('na żywo: chronionego tylko się prosi, części Windowsa się nie rusza, a proces usługi prowadzi do usługi', async () => {
+  const log = commandLog()
+  const run = await slow(log.env)
+  const { page } = run
+  await tab(page, 'Na żywo')
+  await row(page, 'live-table', 'OneDrive.exe').click()
+  await expect(page.getByTestId('process-end')).toBeDisabled()
+  await expect(page.getByTestId('slow-why')).toContainText('nie kończy siłą')
+  await row(page, 'live-table', 'dwm.exe').click()
+  await expect(page.getByTestId('process-end')).toBeDisabled()
+  await expect(page.getByTestId('slow-why')).toContainText('To część Windowsa.')
+  await shot(run, 'na-zywo-windows')
+  const fans = await find(page, 'live-table', 'ArgusMonitor.exe')
+  await fans.click()
+  await page.getByTestId('process-end').click()
+  await expect(page.getByTestId('warn-text')).toContainText('steruje wentylatorami')
+  await page.getByTestId('warn-confirm').click()
+  await expect(toasts(page)).toContainText('Zakończono „ArgusMonitor.exe”.')
+
+  // The menu of the row has the same actions.
+  await (await find(page, 'live-table', 'status.exe')).click({ button: 'right' })
+  await expect(page.getByTestId('menu-process-end')).toContainText('To proces usługi „Stan drukarki domowej”.')
+  await shot(run, 'na-zywo-menu', true)
+  await page.getByTestId('menu-process-service').click()
+  await expect(page.getByTestId('tab-services')).toBeVisible()
+  await expect(bar(page).getByTestId('slow-name')).toContainText('Stan drukarki domowej')
+  expect(log.got(/^process\.kill$/)).toEqual([])
+  await done(run)
+})
+
+test('to, co uruchamia program: ten sam plik zaznaczony, inny tylko pokazany, każdą zmianę da się cofnąć', async () => {
+  const run = await slow({ RS_FAKE_PROGRAMS: 'zamula', RS_FAKE_BUSY: 'Zmyślona Kopia – usługa' })
+  const { page } = run
+  await tab(page, 'Na żywo')
+  await row(page, 'live-table', 'gwiazdozbior.exe').click()
+  await page.getByTestId('starters-open').click()
+  const dialog = page.getByTestId('starters-dialog')
+  const starters = page.getByTestId('starter')
+  await expect(starters).toHaveCount(3)
+  expect(await starters.getByRole('checkbox').evaluateAll((all) => all.map((c) => (c as HTMLInputElement).checked))).toEqual([true, false, false])
+  await expect(starters.nth(1)).toContainText('Inny plik tego samego programu.')
+  await shot(run, 'co-uruchamia')
+  await starters.nth(1).getByRole('checkbox').check()
+  await page.getByTestId('starters-confirm').click()
+  await expect(dialog).toContainText(/Co się udało: 2 z 2/)
+  await shot(run, 'co-uruchamia-wynik')
+  await starters.first().getByTestId('starter-undo').click()
+  await expect(starters.first()).toContainText('Cofnięto.')
+  await dialog.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(page.getByTestId('starters')).toContainText('autostart „Gwiazdozbiór – klient gier”')
+  await expect(page.getByTestId('starters')).not.toContainText('Aktualizacja przy logowaniu')
+
+  // What was refused is told apart from what was done.
+  await row(page, 'live-table', 'kopia.exe').click()
+  await page.getByTestId('starters-open').click()
+  await page.getByTestId('starters-confirm').click()
+  await expect(dialog).toContainText('Co się udało: 1 z 2')
+  await expect(page.getByTestId('starter-result').filter({ hasText: 'zmieniło się w międzyczasie' })).toHaveClass(/danger/)
+  await dialog.getByRole('button', { name: 'Zamknij' }).click()
+
+  await row(page, 'live-table', 'przegladarka.exe').click()
+  await expect(page.getByTestId('starters')).toContainText('ruszył od Ciebie')
+  await expect(page.getByTestId('starters-open')).toHaveCount(0)
+  await done(run)
+})
+
+test('nagranie: winnego da się zakończyć i wyłączyć, dopóki działa; potem zostaje to, co go uruchamia', async () => {
+  const run = await slow({ RS_FAKE_PROGRAMS: 'zamula' })
+  const { page } = run
+  await tab(page, 'Nagrywanie')
+  await page.getByTestId('record-toggle').click()
+  await page.getByTestId('record-mark').click()
+  const guilty = page.getByTestId('culprit').filter({ has: page.getByTestId('slow-name').getByText('kopia.exe', { exact: true }) })
+  await expect(guilty.getByRole('button')).toHaveText(['Zakończ', 'Wyłącz to, co go uruchamia', 'Odinstaluj program'])
+  await guilty.scrollIntoViewIfNeeded()
+  await shot(run, 'nagranie')
+  await guilty.getByTestId('process-end').click()
+  await expect(page.getByTestId('force-dialog')).toContainText('nie ma okna')
+  await page.getByTestId('force-confirm').click()
+  await expect(guilty.getByTestId('slow-why')).toHaveText('Ten program teraz nie działa.')
+  await expect(guilty.getByRole('button')).toHaveText(['Wyłącz to, co go uruchamia', 'Odinstaluj program'])
+  await expect(guilty.getByTestId('slow-command')).toHaveText('C:\\Program Files\\Zmyślona Kopia\\kopia.exe')
+  // A window that is recording asks before it closes.
+  await page.getByTestId('record-toggle').click()
+  await done(run)
+})
+
+test('„Odinstaluj program” rusza stąd tak samo jak z „Dysku”, a wpisy znikają razem z nim', async () => {
+  const run = await slow({ RS_FAKE_PROGRAMS: 'zamula', RS_FAKE_UNINSTALL_MS: '1500' })
+  const { page } = run
+  await (await find(page, 'startup-table', 'Gwiazdozbiór – klient gier')).click()
+  await expect(page.getByTestId('slow-program')).toHaveText('Program: Gwiazdozbiór – klient gier.')
+  await shot(run, 'autostart')
+  await page.getByTestId('slow-uninstall').click()
+  await expect(page.getByTestId('uninstalling')).toContainText('Trwa odinstalowanie „Gwiazdozbiór – klient gier”')
+  await expect(page.getByTestId('slow-uninstall')).toBeDisabled()
+  await expect(page.getByTestId('finished-dialog')).toContainText('Odinstalowano „Gwiazdozbiór – klient gier”')
+  await page.getByTestId('finished-dialog').getByRole('button', { name: 'Zamknij' }).click()
+  await expect(page.getByTestId('slow-uninstall')).toHaveCount(0)
+
+  await (await find(page, 'startup-table', 'Czytnik kanałów')).click()
+  await expect(page.getByTestId('slow-uninstall')).toBeDisabled()
+  await expect(page.getByTestId('slow-program')).toContainText('nie ma deinstalatora')
+  // One that asks nothing by itself is asked about here first, also from the menu.
+  await tab(page, 'Zadania')
+  await row(page, 'tasks-table', 'Kopia co godzinę').click({ button: 'right' })
+  await shot(run, 'zadania-menu', true)
+  await page.getByTestId('menu-slow-uninstall').click()
+  await expect(page.getByTestId('uninstall-dialog')).toContainText('Odinstalować „Zmyślona Kopia”?')
+  await page.getByTestId('uninstall-dialog').getByRole('button', { name: 'Anuluj' }).click()
+  await shot(run, 'zadania')
+  await done(run)
+})
+
+test('menu wiersza otwiera klawiatura, a działa tak jak przycisk', async () => {
+  const run = await slow()
+  const { page } = run
+  await (await find(page, 'startup-table', 'Czytnik kanałów')).click()
+  await page.keyboard.press('Shift+F10')
+  await expect(page.getByTestId('context-menu')).toContainText('Opóźnij o')
+  await page.keyboard.press('Enter')
+  await expect(row(page, 'startup-table', 'Czytnik kanałów')).toContainText('wyłączony przez RegulatedSpace')
   await done(run)
 })

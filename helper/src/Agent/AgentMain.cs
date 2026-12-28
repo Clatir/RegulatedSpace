@@ -84,6 +84,10 @@ namespace RegulatedSpace
                     // One queue, because a cancel must not overtake the start it belongs to.
                     link.Post(id, Json.Obj(m, "call"));
                     break;
+                case "files.measure":
+                    // The sizes of the scan are in the file table, and an ordinary account cannot read that: the service does.
+                    link.Post(id, m);
+                    break;
                 case "volumes":
                     Later(id, delegate(JObj r) { DiskList.Fill(r); });
                     break;
@@ -91,8 +95,15 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { HelperState.Fill(r); });
                     break;
                 case "helper.install":
+                    Later(id, delegate(JObj r) { Finish(r, Programs.Setup(true, Window(m))); });
+                    break;
                 case "helper.remove":
-                    Later(id, delegate(JObj r) { Finish(r, Programs.Setup(cmd == "helper.install", Window(m))); });
+                    Later(id, delegate(JObj r)
+                    {
+                        int code = Programs.Setup(false, Window(m)), kept = ExitCode.KeptChanges(code);
+                        r.Set("activeChanges", Math.Max(kept, 0));
+                        Finish(r, kept < 0 ? code : ExitCode.Ok);
+                    });
                     break;
                 case "admin.run":
                     Later(id, delegate(JObj r) { Finish(r, Programs.Ticket(Json.Str(m, "ticketId"), Json.Str(m, "summary"), Window(m))); });
@@ -123,6 +134,22 @@ namespace RegulatedSpace
                     break;
                 case "programs.uninstall":
                     Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program")); });
+                    break;
+                case "bin.check":
+                    Later(id, delegate(JObj r)
+                    {
+                        using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
+                            foreach (BinOfDisk b in CleanTickets.Bins(m)) if (RecycleBin.Newer(b, me.User.Value)) throw new Refusal(ExitCode.ProtocolCode(ExitCode.BinChanged), ExitCode.Text(ExitCode.BinChanged));
+                    });
+                    break;
+                case "app.list":
+                    Later(id, delegate(JObj r) { OpenPrograms.List(r, m.ContainsKey("names") ? m["names"] as List<object> : null); });
+                    break;
+                case "app.close":
+                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0)); });
+                    break;
+                case "app.kill":
+                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0)); });
                     break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);

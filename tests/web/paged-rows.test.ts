@@ -67,6 +67,25 @@ describe('strony długiej listy', () => {
     expect([c.error, c.rowAt(0)]).toEqual([null, 'a'])
   })
 
+  it('odświeżenie zostawia stare wiersze na widoku, aż dojdą nowe, i pyta tylko o te, które widać', async () => {
+    let mark = 'a'
+    const asked: number[] = []
+    const c = new PageCache(async (offset: number, limit: number) => (asked.push(offset), { total: 300, rows: Array.from({ length: limit }, (_, i) => `${mark}${offset + i}`) }), 100)
+    c.ensure(0, 201)
+    await settled()
+    mark = 'b'
+    c.refresh()
+    expect([c.total, c.rowAt(205)]).toEqual([300, 'a205'])
+    c.ensure(200, 210)
+    expect(c.rowAt(205)).toBe('a205')
+    await settled()
+    expect([c.rowAt(205), c.rowAt(5)]).toEqual(['b205', 'a5'])
+    expect(asked).toEqual([0, 100, 200, 200])
+    c.ensure(0, 1)
+    await settled()
+    expect(c.rowAt(5)).toBe('b5')
+  })
+
   it('odpowiedź sprzed resetu jest porzucana', async () => {
     let answer: (v: { total: number; rows: string[] }) => void = () => undefined
     const c = new PageCache<string>(() => new Promise((r) => (answer = r)))

@@ -1,6 +1,9 @@
 /** „Do zrobienia” (D7): the largest gain first, space and speed apart. Every page adds its own items. */
-import type { ScanOverview, ScanSummary, SilentVolume, VolumeInfo } from './api'
-import { formatSize, plural } from './format'
+import type { CleanRow } from './clean'
+import type { ScanOverview, ScanSummary, Settings, SilentVolume, VolumeInfo } from './api'
+import { counted, formatSize, plural } from './format'
+import type { ProgramRow, ProgramsList } from './programs'
+import { QUARANTINE_DAYS, type QuarantineItem } from './quarantine'
 
 export interface TodoItem {
   id: string
@@ -12,6 +15,8 @@ export interface TodoItem {
   seconds: number | null
   /** The page that deals with it and what to show there. */
   page: string
+  /** Above every other item, whatever its number. */
+  top?: boolean
   open?: { scanId?: string; node?: number; volume?: string; tab?: string; entry?: string }
 }
 
@@ -31,11 +36,23 @@ export interface ScanTodoInput {
   silent?: ReadonlyArray<SilentVolume>
   /** Scans whose result did not open. */
   unopened?: ReadonlyArray<{ id: string; error: string }>
+  /** The settings could not be read whole: „nie ruszać” may be lost. */
+  settings?: Settings['problem']
   now: number
 }
 
 export function scanTodos(o: ScanTodoInput): TodoItem[] {
   const out: TodoItem[] = (o.silent ?? []).map((v) => ({ id: `milczy-${v.path}`, group: 'miejsce', title: `Nie da się teraz zeskanować ${v.path}`, detail: v.detail, bytes: null, seconds: null, page: 'disk' }))
+  if (o.settings)
+    out.push({
+      id: 'ustawienia',
+      group: 'miejsce',
+      title: 'Sprawdź listę „nie ruszać”',
+      detail: o.settings === 'damaged' ? 'Plik ustawień był uszkodzony, więc na liście może czegoś brakować.' : 'Nie udało się odczytać pliku ustawień, więc nie wiadomo, co jest na liście.',
+      bytes: null,
+      seconds: null,
+      page: 'settings'
+    })
   for (const v of o.volumes) {
     if (v.kind !== 'internal') continue
     const last = o.scans.filter((s) => s.volume.serial === v.serial).sort((a, b) => b.finishedAt - a.finishedAt)[0]
@@ -53,13 +70,68 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
     if (lost) out.push({ ...base, id: `nieotwarty-${v.serial}`, title: `Nie udało się otworzyć skanu ${diskOf(v)}`, detail: lost.error, bytes: null, open: { scanId: last.id } })
     if (!last.balance.complete) out.push({ ...base, id: `niepelny-${v.serial}`, title: `Skan ${diskOf(v)} jest niepełny`, detail: last.balance.reasons.join(' '), bytes: null, open: { scanId: last.id } })
     for (const p of o.overviews.find((x) => x.id === last.id)?.places ?? []) {
-      if (p.keep) continue
+      if (p.keep || p.inBin) continue
       out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail: p.note ?? p.path, bytes: p.alloc, open: { scanId: last.id, node: p.id } })
     }
   }
   return sortTodos(out)
 }
 
-/** What has no number comes first when it stands in the way of the numbers, the rest from the largest. */
+/** What the quarantine holds past its time: it waits for the user and nothing else (D5). */
+export function binTodos(items: readonly QuarantineItem[]): TodoItem[] {
+  const ready = items.filter((i) => i.expired)
+  if (!ready.length) return []
+  const bytes = ready.reduce((a, i) => a + i.bytes, 0)
+  const files = ready.reduce((a, i) => a + i.files, 0)
+  const detail = `${counted(ready.length, 'pozycja', 'pozycje', 'pozycji')}, ${counted(files, 'plik', 'pliki', 'plików')}. Leżą w kwarantannie ponad ${QUARANTINE_DAYS} dni i czekają na Twoją decyzję.`
+  return [{ id: 'kwarantanna', group: 'miejsce', title: `Kwarantanna: gotowe do usunięcia ${formatSize(bytes)}`, detail, bytes, seconds: null, page: 'quarantine', top: true }]
+}
+
+/** Below this the list would only grow longer. */
+export const WORTH_CLEANING = 500 * 1024 * 1024
+
+/** Only what its maker calls safe: the rest needs a look at the page, so it is not called something to do. */
+export function cleanTodos(rows: readonly CleanRow[]): TodoItem[] {
+  const safe = rows.filter((r) => r.category.group === 'bezpieczne' && !r.category.sensitive && r.bytes)
+  const bytes = safe.reduce((a, r) => a + (r.bytes ?? 0), 0)
+  if (bytes < WORTH_CLEANING) return []
+  const names = [...safe].sort((a, b) => b.bytes! - a.bytes!).slice(0, 2).map((r) => r.category.name)
+  return [{ id: 'czyszczenie', group: 'miejsce', title: 'Bezpieczne pliki do wyczyszczenia', detail: `${counted(safe.length, 'kategoria', 'kategorie', 'kategorii')}, najwięcej: ${names.join(', ')}.`, bytes, seconds: null, page: 'clean' }]
+}
+
+const folderKey = (folder: string): string => folder.toLowerCase().replace(/\\+$/, '')
+
+/**
+ * The programs called unused and what their folders take, for this list and for the page „Programy”. A folder counts
+ * once, also when two programs share it or one lies inside another. `bytes` null = no size is known at all.
+ */
+export function unusedTotal(rows: readonly ProgramRow[]): { count: number; bytes: number | null; unknown: number } {
+  const unused = rows.filter((r) => r.state === 'nieuzywany')
+  const known = unused.flatMap((r) => (r.bytes === null || r.folder === null ? [] : [{ at: folderKey(r.folder), bytes: r.bytes }]))
+  const counted: string[] = []
+  let bytes = 0
+  for (const k of known.sort((a, b) => a.at.length - b.at.length)) {
+    if (counted.some((c) => k.at === c || k.at.startsWith(`${c}\\`))) continue
+    counted.push(k.at)
+    bytes += k.bytes
+  }
+  return { count: unused.length, bytes: known.length ? bytes : null, unknown: unused.length - known.length }
+}
+
+export function programTodos(list: ProgramsList): TodoItem[] {
+  const { count, bytes, unknown } = unusedTotal(list.rows)
+  if (!count) return []
+  const since = `Bez śladu używania od ${counted(list.months, 'miesiąca', 'miesięcy', 'miesięcy')}.`
+  const missing = unknown ? ` Rozmiaru ${unknown} z nich nie wiadomo.` : ''
+  return [{ id: 'programy', group: 'miejsce', title: `Nieużywane programy: ${count}`, detail: since + missing, bytes, seconds: null, page: 'programs' }]
+}
+
+/** An unscanned or partly read disk has no number and hides numbers; unused programs of unknown size hide none. */
+const inTheWay = (t: TodoItem): boolean => t.page === 'disk' && t.bytes === null && t.seconds === null
+
+/**
+ * What stands on top comes first, then what has no number when it stands in the way of the numbers, the rest from the
+ * largest.
+ */
 export const sortTodos = (items: TodoItem[]): TodoItem[] =>
-  [...items].sort((a, b) => Number(b.bytes === null && b.seconds === null) - Number(a.bytes === null && a.seconds === null) || (b.bytes ?? b.seconds ?? 0) - (a.bytes ?? a.seconds ?? 0))
+  [...items].sort((a, b) => Number(b.top ?? false) - Number(a.top ?? false) || Number(inTheWay(b)) - Number(inTheWay(a)) || (b.bytes ?? b.seconds ?? 0) - (a.bytes ?? a.seconds ?? 0))

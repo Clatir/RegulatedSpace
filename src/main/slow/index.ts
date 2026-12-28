@@ -24,7 +24,9 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
   const api = createSlowApi({
     link,
     browsers: () => browserAddons({ local: process.env.LOCALAPPDATA ?? '', roaming: process.env.APPDATA ?? '' }),
-    measure: (sample) => createMeasure({ file: join(d.userData, 'measurements.json'), sample, bootedAt: () => Date.now() - uptime() * 1000, now: Date.now, log: d.log })
+    // With fast startup „Zamknij” only puts the core of Windows to sleep, and the time it counts goes on: its log knows better.
+    measure: (sample, lastStart) => createMeasure({ file: join(d.userData, 'measurements.json'), sample, bootedAt: async () => Math.max(Date.now() - uptime() * 1000, (await lastStart()) ?? 0), now: Date.now, log: d.log }),
+    now: Date.now
   })
   // Not in the way of the window that is just opening.
   const first = setTimeout(() => void api.catchUp(), 60_000)

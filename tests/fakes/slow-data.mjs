@@ -3,6 +3,7 @@
 // usual names of Windows are real.
 //
 //   RS_FAKE_BOOT=brak     Windows wrote no measurement of the newest start
+//   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
@@ -215,7 +216,7 @@ export function createSlowData(env = process.env) {
   }
 
   const commands = {
-    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c })) }),
+    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c, ...(env.RS_FAKE_TROUBLE && c.state === 'active' ? { trouble: env.RS_FAKE_TROUBLE } : {}) })), gaps: env.RS_FAKE_CHANGES_GAP ? [env.RS_FAKE_CHANGES_GAP] : [] }),
     'boot.history': () => ({ ok: true, rows: boots }),
     'startup.impact': () => ({ ok: true, rows: impact }),
     'disks.health': () => ({ ok: true, rows: health }),
@@ -362,6 +363,7 @@ export function createSlowData(env = process.env) {
       t.apply()
       return { ok: true }
     },
+    active: () => changes.filter((c) => c.state === 'active').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
       return commands[call?.cmd]?.(call) ?? null

@@ -1,0 +1,308 @@
+// The changes of the autostart, tasks and services (docs/kontrakty.md 5): one at a time, first in the journal, then in the
+// system, and back again exactly as it was. What a change of the user's own registry needs is done as the user.
+using System;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace RegulatedSpace
+{
+    public sealed class Changes
+    {
+        const int WaitMs = 15000;
+        /// <summary>rs-admin works on a change in its own process; one it has just touched is still its.</summary>
+        const long AdminMs = 60000;
+
+        readonly object gate = new object();
+
+        sealed class Turn : IDisposable
+        {
+            readonly object gate;
+            public Turn(object gate)
+            {
+                if (!Monitor.TryEnter(gate, WaitMs)) throw new Refusal(Codes.Busy, "Trwa inna zmiana. Spróbuj za chwilę.");
+                this.gate = gate;
+            }
+            public void Dispose() { Monitor.Exit(gate); }
+        }
+
+        public IDisposable Alone() { return new Turn(gate); }
+
+        /// <summary>Runs `work` for one place with the rights it calls for; the user's only as the user the record belongs to.</summary>
+        static void With(Client c, ChangeRecord r, ChangePart p, Action work)
+        {
+            if (!p.OfUser) { work(); return; }
+            c.As(delegate(ClientAccount who)
+            {
+                if (who.Sid != r.Account) throw new Refusal(Codes.Refused, "Tę zmianę zrobiło inne konto Windowsa.");
+                work();
+            });
+        }
+
+        static bool Unfinished(ChangeRecord r) { return r.State == ChangeState.Pending || r.State == ChangeState.Undoing; }
+
+        static bool WithAdmin(ChangeRecord r)
+        {
+            long age = Tickets.NowMs() - r.TouchedAt;
+            return r.Consent && Unfinished(r) && age >= 0 && age < AdminMs;
+        }
+
+        /// <summary>The state the system itself shows. `settle`: the change was interrupted, so the record learns what is there.</summary>
+        static string StateOf(Client c, ChangeRecord r, bool settle)
+        {
+            Holds[] h = new Holds[r.Parts.Count];
+            for (int i = 0; i < h.Length; i++)
+            {
+                int at = i;
+                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account) : Parts.Compare(r.Parts[at], r.Account); });
+                if (r.Parts[at].Trouble != null) Log.Warn("zmiana " + r.Id + ": " + r.Parts[at].Trouble);
+            }
+            int after = 0, before = 0;
+            foreach (Holds x in h)
+            {
+                if (x == Holds.After) after++;
+                if (x == Holds.Before) before++;
+            }
+            if (after == h.Length) return ChangeState.Active;
+            if (before == h.Length) return ChangeState.Undone;
+            // Switched off, but the task that would start it later is not there: it is simply off.
+            if (settle && after == 1 && before == h.Length - 1 && h[0] == Holds.After)
+            {
+                r.Parts.RemoveRange(1, h.Length - 1);
+                r.Summary = r.FirstPartSummary;
+                r.Delay = 0;
+                return ChangeState.Active;
+            }
+            return ChangeState.Elsewhere;
+        }
+
+        static void Settle(Client c, ChangeRecord r)
+        {
+            string was = r.State;
+            r.State = StateOf(c, r, true);
+            r.Ticket = null;
+            ChangeJournal.Save(r);
+            Log.Warn("przerwana zmiana " + r.Id + " (" + was + "): " + r.State);
+        }
+
+        /// <summary>
+        /// At the start of the service. What lies in a user's own registry waits for that user's first question (Seen), because
+        /// only the client can lend the rights to look there.
+        /// </summary>
+        public void Recover()
+        {
+            using (Alone())
+            {
+                foreach (ChangeRecord r in ChangeJournal.All())
+                {
+                    if (!Unfinished(r) || r.OfUser || WithAdmin(r)) continue;
+                    try { Settle(null, r); }
+                    catch (Exception e) { Log.Error("przerwana zmiana " + r.Id + ": " + e); }
+                }
+                ChangeJournal.Tidy();
+            }
+        }
+
+        public static string SidOf(Client c)
+        {
+            string sid = null;
+            c.As(delegate(ClientAccount who) { sid = who.Sid; });
+            return sid;
+        }
+
+        /// <summary>The changes this client may know of, each with its true state; the interrupted ones are settled on the way.</summary>
+        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid)
+        {
+            int unreadable;
+            return Seen(c, sid, out unreadable);
+        }
+
+        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid, out int unreadable)
+        {
+            List<KeyValuePair<ChangeRecord, string>> seen = new List<KeyValuePair<ChangeRecord, string>>();
+            foreach (ChangeRecord r in ChangeJournal.All(out unreadable))
+            {
+                if (r.State == ChangeState.Waiting || (r.OfUser && r.Account != sid)) continue;
+                string state = r.State;
+                if (WithAdmin(r)) state = StateOf(c, r, false);
+                else if (Unfinished(r)) { Settle(c, r); state = r.State; }
+                else if (state == ChangeState.Active)
+                {
+                    state = StateOf(c, r, false);
+                    Note(r, state);
+                }
+                seen.Add(new KeyValuePair<ChangeRecord, string>(r, state));
+            }
+            return seen;
+        }
+
+        /// <summary>For the removal of the helper, which cannot look into a user's registry (ChangeJournal.InForce).</summary>
+        static void Note(ChangeRecord r, string state)
+        {
+            string seen = state == ChangeState.Active ? null : state;
+            // Not read this time is not known, so the change goes on being in force.
+            foreach (ChangePart p in r.Parts) if (p.Trouble != null) seen = null;
+            if (r.Seen == seen) return;
+            r.Seen = seen;
+            try { ChangeJournal.Save(r); }
+            catch (Exception e) { Log.Warn("zmiana " + r.Id + ": " + e.Message); }
+        }
+
+        public void List(Client c, JObj r)
+        {
+            List<object> entries = new List<object>(), gaps = new List<object>();
+            int unreadable;
+            using (Alone())
+                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, SidOf(c), out unreadable)) entries.Add(x.Key.ToJson(x.Value));
+            if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
+            r.Set("entries", entries).Set("gaps", gaps);
+        }
+
+        public List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid)
+        {
+            return Seen(c, sid).FindAll(delegate(KeyValuePair<ChangeRecord, string> x) { return x.Value == ChangeState.Active; });
+        }
+
+        public static ChangeRecord New(string account, string what, string target, string name)
+        {
+            ChangeRecord r = new ChangeRecord();
+            r.Id = Guid.NewGuid().ToString("N");
+            r.At = Tickets.NowMs();
+            r.Account = account;
+            r.What = what;
+            r.Target = target;
+            r.Name = name;
+            return r;
+        }
+
+        /// <summary>
+        /// Before a new change of `target`: one change in force at a time, so that „Cofnij” always leads back to the state from
+        /// before this program. The older ones keep the state they have now for good.
+        /// </summary>
+        public static void NeedFree(Client c, string sid, string target)
+        {
+            foreach (ChangeRecord r in ChangeJournal.All())
+                if (r.State == ChangeState.Waiting && string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) ChangeJournal.Drop(r.Id);
+            foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
+            {
+                ChangeRecord r = x.Key;
+                if (!string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) continue;
+                if (WithAdmin(r)) throw new Refusal(Codes.Busy, "Ta zmiana właśnie trwa.");
+                if (x.Value == ChangeState.Active) throw new Refusal(Codes.Refused, "RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.");
+                if (r.State != ChangeState.Active) continue;
+                r.State = x.Value;
+                r.Ticket = null;
+                ChangeJournal.Save(r);
+            }
+        }
+
+        /// <summary>The change itself. A failure on the way takes back what was already done.</summary>
+        public static void Make(Client c, ChangeRecord r)
+        {
+            r.State = ChangeState.Pending;
+            ChangeJournal.Save(r);
+            Breaks.Here("journal");
+            try
+            {
+                for (int i = 0; i < r.Parts.Count; i++)
+                {
+                    ChangePart p = r.Parts[i];
+                    With(c, r, p, delegate() { Parts.Do(p, r.Account); });
+                    Breaks.Here("part" + (i + 1));
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("zmiana " + r.Id + ", " + r.Target + ": " + e);
+                TakeBack(c, r);
+                if (e is Refusal) throw new Refusal(((Refusal)e).Code, e.Message);
+                throw new Refusal(Codes.Failed, "Windows nie przyjął zmiany: " + e.Message);
+            }
+            r.State = ChangeState.Active;
+            ChangeJournal.Save(r);
+            Log.Info("zmiana " + r.Id + ": " + r.Target);
+        }
+
+        static void TakeBack(Client c, ChangeRecord r)
+        {
+            try
+            {
+                for (int i = r.Parts.Count - 1; i >= 0; i--)
+                {
+                    ChangePart p = r.Parts[i];
+                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account) == Holds.After) Parts.Undo(p, r.Account); });
+                }
+                Settle(c, r);
+            }
+            // The record stays unfinished, so the next question or the next start of the service settles it.
+            catch (Exception e) { Log.Error("wycofanie zmiany " + r.Id + ": " + e); }
+        }
+
+        /// <summary>
+        /// Puts everything back, or refuses and touches nothing. A change made with Windows' consent is undone the same way:
+        /// then the answer has a ticket, and the record comes back unchanged.
+        /// </summary>
+        public ChangeRecord Undo(Client c, string id, out Ticket ticket)
+        {
+            ticket = null;
+            using (Alone())
+            {
+                string sid = SidOf(c);
+                ChangeRecord r = null;
+                string state = null;
+                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
+                    if (x.Key.Id == id) { r = x.Key; state = x.Value; }
+                if (r == null) throw new Refusal(Codes.Missing, "Nie ma takiej zmiany.");
+                if (WithAdmin(r)) throw new Refusal(Codes.Busy, "Ta zmiana właśnie trwa.");
+                if (r.State == ChangeState.Undone) throw new Refusal(Codes.Missing, "Ta zmiana jest już cofnięta.");
+                if (state == ChangeState.Undone)
+                {
+                    // Somebody has put it back to the byte: nothing is left to do.
+                    r.State = ChangeState.Undone;
+                    ChangeJournal.Save(r);
+                    return r;
+                }
+                if (state != ChangeState.Active) throw new Refusal(Codes.Changed, Elsewhere(r));
+                if (r.Consent)
+                {
+                    ticket = Tickets.Create("service.undo", ServiceText.Ticket("Cofnij zmianę usługi", r.Name, r.Parts[0].Key, null));
+                    r.Ticket = ticket.Id;
+                    ChangeJournal.Save(r);
+                    return r;
+                }
+                r.State = ChangeState.Undoing;
+                ChangeJournal.Save(r);
+                Breaks.Here("undo-journal");
+                try
+                {
+                    for (int i = r.Parts.Count - 1; i >= 0; i--)
+                    {
+                        ChangePart p = r.Parts[i];
+                        With(c, r, p, delegate() { Parts.Undo(p, r.Account); });
+                        Breaks.Here("undo-part" + (i + 1));
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Error("cofnięcie " + r.Id + ", " + r.Target + ": " + e);
+                    try { Settle(c, r); }
+                    catch (Exception x) { Log.Error("cofnięcie " + r.Id + ": " + x); }
+                    if (e is Refusal) throw new Refusal(((Refusal)e).Code, e.Message);
+                    throw new Refusal(Codes.Failed, "Windows nie przyjął cofnięcia: " + e.Message);
+                }
+                r.State = ChangeState.Undone;
+                ChangeJournal.Save(r);
+                Log.Info("cofnięcie " + r.Id + ": " + r.Target);
+                return r;
+            }
+        }
+
+        static string Elsewhere(ChangeRecord r)
+        {
+            string s = "To ustawienie zmienił potem ktoś inny (Ty w Windowsie albo sam program), więc RegulatedSpace niczego nie ruszył.";
+            // Its own task would go on starting the program a second time; the list of tasks can switch it off.
+            foreach (ChangePart p in r.Parts)
+                if (p.Kind == ChangePart.Task && Parts.Compare(p, r.Account) != Holds.Before) s += " Zadanie „" + p.Key + "” nadal uruchamia ten program z opóźnieniem. Wyłączysz je na liście zadań.";
+            return s;
+        }
+    }
+}

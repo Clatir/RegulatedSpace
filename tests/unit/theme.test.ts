@@ -38,6 +38,11 @@ describe('wygląd 6a, tylko ciemny', () => {
     expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('wyłączony przycisk jest czytelny: kolor tekstu, nie przezroczystość', () => {
+    expect(css).not.toMatch(/:disabled[^}]*opacity/)
+    for (const rule of css.match(/\.btn(-accent)?:disabled \{[^}]*\}/g) ?? []) expect(rule).toContain('color: var(--color-muted)')
+  })
+
   it('każdy kolor rodzaju przyjmuje ciemny napis i odcina się od tła', () => {
     const kinds = (Object.keys(t) as (keyof ThemeTokens)[]).filter((k) => k.startsWith('kind'))
     expect(kinds.length).toBe(11)

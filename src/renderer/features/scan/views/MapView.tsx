@@ -1,7 +1,8 @@
 /** The map of rectangles: the area of a tile is its size on the disk, the colour its kind. */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { KindRow, MapTile, ScanOverview } from '@shared/api'
-import { formatSize } from '@shared/format'
+import { formatSize, shortPath, shownName } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { ContextMenu, isMenuKey, menuPoint, type Point } from '../../../components/ContextMenu'
 import { cx } from '../../../components/ui'
 import { errorText } from '../../../lib/errors'
@@ -185,10 +186,10 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
                 type="button"
                 className={cx('max-w-[260px] truncate rounded px-1.5 py-0.5', i === all.length - 1 ? 'font-medium' : 'text-muted hover:bg-hover hover:text-fg')}
                 aria-current={i === all.length - 1 ? 'location' : undefined}
-                title={row.path}
+                title={shortPath(row.path)}
                 onClick={() => enter(row.id)}
               >
-                {row.name}
+                {shownName(row.name)}
               </button>
             ) : (
               <button type="button" className="rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" aria-label="Pozostałe foldery ścieżki" onClick={(e) => setHidden(menuPoint(null, e.currentTarget))}>
@@ -197,7 +198,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
             )}
           </span>
         ))}
-        {trail.length > 0 && <span className="num ml-2 text-[12px] text-muted">{formatSize(trail.at(-1)!.alloc)}</span>}
+        {trail.length > 0 && <Size bytes={trail.at(-1)!.alloc} className="num ml-2 text-[12px] text-muted" />}
         <button type="button" className="btn ml-auto" disabled={folder === 0} onClick={up} data-testid="map-up">
           W górę
         </button>
@@ -253,7 +254,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
             }}
             data-testid="map-tip"
           >
-            <div className="font-medium break-all">{tip.id < 0 ? `Mniejsze rzeczy, razem ${formatSize(tip.alloc)}` : tip.path}</div>
+            <div className="font-medium break-all">{tip.id < 0 ? `Mniejsze rzeczy, razem ${formatSize(tip.alloc)}` : shortPath(tip.path)}</div>
             {tip.id >= 0 && (
               <div className="num text-muted">
                 {formatSize(tip.alloc)} · {kinds.find((k) => k.kind === tip.kind)?.name}

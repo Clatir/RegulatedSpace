@@ -1,7 +1,8 @@
 /** What came and what went between an older scan of the disk and the one on view. */
 import { useState } from 'react'
 import type { Growth, GrowthRow, ScanOverview, ScanSummary, SpecialRow } from '@shared/api'
-import { formatDateTime, formatSize, formatSizeChange } from '@shared/format'
+import { formatDateTime, shortPath } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { cx, EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { LoadError } from '../LoadError'
@@ -50,7 +51,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         const { row } = line
         const name = lastPart(row.path)
         return (
-          <span className="flex min-w-0 flex-col leading-tight" title={row.path}>
+          <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
             <span className="flex min-w-0 items-center gap-1.5">
               <KindOfRow dir={row.dir} />
               <span className="min-w-0 truncate" data-testid="row-name">
@@ -63,8 +64,8 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
       }
     },
     { id: 'state', header: 'Co się stało', width: '104px', cell: (line) => (line.kind === 'place' ? <span className="text-[12px]">{line.row.state}</span> : null) },
-    { id: 'before', header: 'Było', width: '88px', align: 'right', cell: (line) => (line.kind === 'place' && !line.row.rest ? formatSize(line.row.before) : '') },
-    { id: 'after', header: 'Jest', width: '88px', align: 'right', cell: (line) => (line.kind === 'place' && !line.row.rest ? formatSize(line.row.after) : '') },
+    { id: 'before', header: 'Było', width: '88px', align: 'right', cell: (line) => (line.kind === 'place' && !line.row.rest ? <Size bytes={line.row.before} /> : '') },
+    { id: 'after', header: 'Jest', width: '88px', align: 'right', cell: (line) => (line.kind === 'place' && !line.row.rest ? <Size bytes={line.row.after} /> : '') },
     {
       id: 'change',
       header: 'Zmiana',
@@ -73,9 +74,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
       cell: (line) => {
         const change = unknown(line) ? null : line.kind === 'place' ? line.row.change : line.special.bytes
         return (
-          <span className={cx('font-medium', tone(change ?? 0))} data-testid="row-change">
-            {formatSizeChange(change)}
-          </span>
+          <Size bytes={change} change className={cx('font-medium', tone(change ?? 0))} data-testid="row-change" />
         )
       }
     }
@@ -97,8 +96,8 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         {growth && (
           <p className="num" data-testid="growth-total">
             Od {formatDateTime(growth.older.finishedAt)} do {formatDateTime(growth.newer.finishedAt)} zajęte miejsce:{' '}
-            <span className={cx('font-semibold', tone(growth.change))}>{formatSizeChange(growth.change)}</span>, w tym pliki{' '}
-            <span className={cx('font-semibold', tone(growth.files))}>{formatSizeChange(growth.files)}</span>.
+            <Size bytes={growth.change} change className={cx('font-semibold', tone(growth.change))} />, w tym pliki{' '}
+            <Size bytes={growth.files} change className={cx('font-semibold', tone(growth.files))} />.
           </p>
         )}
       </div>

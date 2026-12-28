@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron as electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
 
 export interface Launched {
   app: ElectronApplication
@@ -13,6 +13,20 @@ export interface Launched {
   /** Uncaught renderer errors and console.error messages. */
   errors: string[]
 }
+
+const opened: Launched[] = []
+
+/** Every test ends with a look at what the windows it opened complained about. A test that breaks one on purpose empties `errors`. */
+export const test = base.extend<{ quiet: void }>({
+  quiet: [
+    async ({}, use) => {
+      opened.length = 0
+      await use()
+      expect(opened.flatMap((o) => o.errors), 'błędy w oknie').toEqual([])
+    },
+    { auto: true }
+  ]
+})
 
 export const FAKE_AGENT = resolve('tests/fakes/fake-agent.mjs')
 
@@ -54,7 +68,9 @@ export async function launch(opts: { userData?: string; env?: Record<string, str
   // The window shows at its first painting, which can be an empty one: keys pressed before the page is drawn are lost.
   await page.getByTestId('side-menu').waitFor()
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  return { app, page, userData, errors }
+  const run = { app, page, userData, errors }
+  opened.push(run)
+  return run
 }
 
 /** Closes the window as a person does and waits until the program's process is gone. */

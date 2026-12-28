@@ -14,7 +14,9 @@ export interface SlowDeps {
     consent(ticketId: string, summary: string): Promise<HelperReply>
   }
   browsers(): Promise<Listed<AddonEntry>> | Listed<AddonEntry>
-  measure(sample: (ms: number) => Promise<Outcome<ProcessSample>>): ReturnType<typeof createMeasure>
+  /** `lastStart`: when Windows last started as its own log says, null when it does not say. */
+  measure(sample: (ms: number) => Promise<Outcome<ProcessSample>>, lastStart: () => Promise<number | null>): ReturnType<typeof createMeasure>
+  now(): number
 }
 
 export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp(): Promise<void>; dispose(): void } {
@@ -26,19 +28,22 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: r.entries as T[], gaps: texts(r.gaps) } } : said(r, or)
   }
 
-  const changes = async (): Promise<Outcome<Change[]>> => {
+  const changes = async (): Promise<Outcome<Listed<Change>>> => {
     const r = await d.link.service('changes.list')
-    return r.ok && Array.isArray(r.entries) ? { ok: true, value: (r.entries as Change[]).sort((a, b) => b.at - a.at) } : said(r, 'Nie udało się odczytać listy zmian.')
+    return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: (r.entries as Change[]).sort((a, b) => b.at - a.at), gaps: texts(r.gaps) } } : said(r, 'Nie udało się odczytać listy zmian.')
   }
 
-  /** The agent does not know the changes: they are the service's. Without the service nothing was ever changed by it. */
+  /** The agent does not know the changes: they are the service's, and stay in force when the helper is removed (T285). */
   const withChanges = async <T extends { id: string; changeId: string | null }>(list: Promise<Outcome<Listed<T>>>, join: (e: T, c: Change) => T): Promise<Outcome<Listed<T>>> => {
     const [r, made] = await Promise.all([list, changes()])
     if (!r.ok) return r
-    if (!made.ok) return made.code === 'brak' ? r : { ok: true, value: { ...r.value, gaps: [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
-    const active = new Map(made.value.filter((c) => c.state === 'active').map((c) => [c.target, c]))
-    return { ok: true, value: { ...r.value, entries: r.value.entries.map((e) => (active.has(e.id) ? join(e, active.get(e.id)!) : e)) } }
+    // Without the helper the list as such is whole: only an entry that is off says that nobody knows who did it.
+    if (!made.ok) return { ok: true, value: { ...r.value, changesUnknown: made.error, gaps: made.code === 'brak' ? r.value.gaps : [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
+    const active = new Map(made.value.entries.filter((c) => c.state === 'active').map((c) => [c.target, c]))
+    // An entry changed by a lost change would pass for one changed elsewhere.
+    return { ok: true, value: { gaps: [...r.value.gaps, ...made.value.gaps], entries: r.value.entries.map((e) => (active.has(e.id) ? join(told(e, active.get(e.id)!), active.get(e.id)!) : e)) } }
   }
+  const told = <T extends object>(e: T, c: Change): T => (c.trouble ? { ...e, changeTrouble: c.trouble } : e)
   const mark = <T extends { changeId: string | null }>(e: T, c: Change): T => ({ ...e, changeId: c.id })
 
   const processes = async (ms: number): Promise<Outcome<ProcessSample>> => {
@@ -47,7 +52,15 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     const { at, cpuPercent, memoryUsed, memoryTotal, rows } = r as unknown as ProcessSample
     return { ok: true, value: { at, ms: Number(r.ms), cpuPercent, memoryUsed, memoryTotal, rows } }
   }
-  const measure = d.measure(processes)
+  const boots = async (): Promise<Outcome<BootRow[]>> => {
+    const r = await d.link.service('boot.history')
+    return r.ok && Array.isArray(r.rows) ? { ok: true, value: (r.rows as BootRow[]).sort((a, b) => b.at - a.at) } : said(r, 'Nie udało się odczytać czasu startu Windowsa.')
+  }
+
+  const measure = d.measure(processes, async () => {
+    const r = await boots()
+    return r.ok ? (r.value[0]?.at ?? null) : null
+  })
 
   /** A change that needs Windows' consent is only prepared by the service: it happens once the person says yes. */
   const agreed = async (r: HelperReply): Promise<HelperReply> => (r.ok && typeof r.ticketId === 'string' && typeof r.summary === 'string' ? await d.link.consent(r.ticketId, r.summary) : r)
@@ -59,18 +72,17 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     let made = r.change as Change | null | undefined
     if (!made && typeof r.changeId === 'string') {
       const all = await changes()
-      if (!all.ok) return all
-      made = all.value.find((c) => c.id === r.changeId && c.state === 'active')
+      if (!all.ok) {
+        // It happened, only its entry is out of sight: „before” is measured now or never.
+        void measure.changed(r.changeId, d.now())
+        return { ok: false, error: `Windows wprowadził zmianę, ale nie udało się odczytać listy zmian. ${all.error} Gdy lista da się odczytać, cofniesz ją w zakładce „Zmiany”.` }
+      }
+      made = all.value.entries.find((c) => c.id === r.changeId && c.state === 'active')
     }
     if (!made) return { ok: false, error: 'Windows przyjął zmianę, ale nie widać jej na liście zmian. Odśwież stronę i sprawdź jej stan.' }
     // The window does not wait for it: the change works from the next start, so this is still „before”.
     void measure.changed(made.id, made.at)
     return { ok: true, value: made }
-  }
-
-  const boots = async (): Promise<Outcome<BootRow[]>> => {
-    const r = await d.link.service('boot.history')
-    return r.ok && Array.isArray(r.rows) ? { ok: true, value: (r.rows as BootRow[]).sort((a, b) => b.at - a.at) } : said(r, 'Nie udało się odczytać czasu startu Windowsa.')
   }
 
   return {
@@ -90,6 +102,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
         ok: true,
         value: (r.rows as SensorRow[]).map((row) => {
           const h = health.get(row.id)
+          if (row.kind === 'dysk' && !own.ok) return { ...row, detail: [row.detail, `Stanu dysku nie udało się odczytać. ${own.error ?? ''}`.trim()].filter(Boolean).join(' ') }
           return h ? { ...row, celsius: row.celsius ?? h.celsius, health: h.health, detail: h.detail || (row.celsius === null && h.celsius === null ? row.detail : '') } : row
         })
       }
@@ -116,7 +129,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     effect: async (changeId) => {
       const [made, starts] = await Promise.all([changes(), boots()])
       if (!made.ok) return made
-      return { ok: true, value: { boot: bootEffect(changeId, made.value, starts.ok ? starts.value : []), ...measure.of(changeId) } }
+      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries, starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
     },
     catchUp: measure.catchUp,
     dispose: measure.dispose

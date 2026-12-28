@@ -49,7 +49,7 @@ export const CATALOG: readonly CleanCategory[] = [
   safe('temp', 'Windows', 'Pliki tymczasowe', {
     places: ['%LOCALAPPDATA%\\Temp\\*', '%WINDIR%\\Temp\\*'],
     minAgeDays: 7,
-    effect: 'Zwykle żaden. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.',
+    effect: 'Zwykle nic nie zauważysz. Zostają pliki młodsze niż 7 dni, bo program może ich jeszcze używać.',
     back: 'Programy tworzą nowe, gdy ich potrzebują.',
     source: SOURCES.freeUp
   }),
@@ -106,8 +106,8 @@ export const CATALOG: readonly CleanCategory[] = [
     effect: 'Trudniej będzie sprawdzić, dlaczego nie udała się dawna aktualizacja.',
     back: 'Windows zapisuje nowe dzienniki.'
   }),
-  look('recycle-bin', 'Windows', 'Kosz', {
-    places: ['%DRIVE%\\$Recycle.Bin'],
+  look('recycle-bin', 'Windows', 'Twój Kosz', {
+    places: ['%BIN%\\$R*'],
     how: 'recycle-bin',
     undo: false,
     effect: 'Plików z Kosza nie będzie można przywrócić.',

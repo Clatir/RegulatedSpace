@@ -1,11 +1,12 @@
 /** The catalog as data: what must be true of every category, whoever adds the next one (D32–D37, spec 3 and 9). */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATALOG } from '@shared/catalog'
 import { TOKENS } from '@shared/catalog/types'
 import { segmentsOf } from '@scan/catalog'
 
 const HOME = 'C:\\Users\\Test'
-const places = { LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, USERPROFILE: HOME, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows' }
+const places = { LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, USERPROFILE: HOME, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows', sid: 'S-1-5-21-1' }
 const all = CATALOG.flatMap((c) => c.places.map((p) => ({ c, p, path: `C:\\${segmentsOf(p, places, 'C:\\')!.join('\\')}` })))
 
 describe('cleaning catalog', () => {
@@ -19,6 +20,20 @@ describe('cleaning catalog', () => {
       for (const text of [c.effect, c.back]) expect(text, c.id).toMatch(/\.$/)
       for (const o of c.owner) expect(o, c.id).not.toMatch(/\.exe$/i)
     }
+  })
+
+  it('asks only about owners the helper knows', () => {
+    const helper = readFileSync('helper/src/Inventory/OpenPrograms.cs', 'utf8')
+    const list = (name: string): string[] => [...new RegExp(`string\\[\\] ${name} =\\s*\\{([^}]*)\\}`).exec(helper)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!)
+    expect([...list('Owners'), ...list('OfWindows')].sort()).toEqual([...new Set(CATALOG.flatMap((c) => c.owner))].sort())
+  })
+
+  it('takes from the Windows folder only what the helper lets out of it', () => {
+    const helper = readFileSync('helper/src/Common/WindowsPlaces.cs', 'utf8')
+    const list = (name: string): string[] => [...new RegExp(`string\\[\\] ${name} =\\s*\\{([^}]*)\\}`).exec(helper)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!.replaceAll('\\\\', '\\'))
+    const mine = CATALOG.filter((c) => c.how === 'kwarantanna').flatMap((c) => c.places).filter((p) => p.startsWith('%WINDIR%\\')).map((p) => p.slice('%WINDIR%\\'.length))
+    expect([...list('Folders').map((f) => `${f}\\*`), ...list('Files')].sort()).toEqual([...mine].sort())
+    expect(list('Folders').join().toLowerCase()).not.toMatch(/winsxs|system32|installer|servicing|assembly/)
   })
 
   it('calls nothing safe without a source of the maker', () => {
@@ -55,7 +70,7 @@ describe('cleaning catalog', () => {
 
   it('leaves WinSxS, the previous Windows and the bin to Windows, and says that they do not come back', () => {
     for (const c of CATALOG) expect(c.undo, c.id).toBe(c.how === 'kwarantanna')
-    expect(all.filter((x) => x.c.how !== 'kwarantanna').map((x) => x.path)).toEqual(['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin'])
+    expect(all.filter((x) => x.c.how !== 'kwarantanna').map((x) => x.path)).toEqual(['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin\\S-1-5-21-1\\$R*'])
   })
 
   it('gives every place to one category only, so that no file is counted twice', () => {

@@ -26,7 +26,10 @@ export interface CleanCategory {
   sensitive: boolean
 }
 
-export const TOKENS = ['LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'PROGRAMDATA', 'WINDIR', 'DRIVE'] as const
+export const TOKENS = ['LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'PROGRAMDATA', 'WINDIR', 'DRIVE', 'BIN'] as const
 export type Token = (typeof TOKENS)[number]
-/** Full paths without the ending backslash; DRIVE is each scanned disk (`C:`). */
-export type Places = Record<Exclude<Token, 'DRIVE'>, string>
+/**
+ * Full paths without the ending backslash; DRIVE is each scanned disk (`C:`), BIN the user's own recycle bin on it, which
+ * needs the number of the account (`sid`; null = nie wiadomo, and then there is no such place).
+ */
+export type Places = Record<Exclude<Token, 'DRIVE' | 'BIN'>, string> & { sid?: string | null }

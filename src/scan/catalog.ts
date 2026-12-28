@@ -39,7 +39,9 @@ const DAY = 24 * 60 * 60
 export function segmentsOf(pattern: string, places: Places, root: string): string[] | null {
   const m = /^%([A-Z]+)%(?:\\(.*))?$/.exec(pattern)
   if (!m) throw new Error(`Zły wzorzec: ${pattern}`)
-  const base = m[1] === 'DRIVE' ? root.replace(/\\$/, '') : places[m[1] as keyof Places]
+  if (m[1] === 'BIN' && !places.sid) return null
+  const drive = root.replace(/\\$/, '')
+  const base = m[1] === 'DRIVE' ? drive : m[1] === 'BIN' ? `${drive}\\$Recycle.Bin\\${places.sid}` : places[m[1] as Exclude<keyof Places, 'sid'>]
   if (base === undefined) throw new Error(`Nieznany znacznik: ${pattern}`)
   const full = m[2] ? `${base}\\${m[2]}` : base
   if (!fold(`${full}\\`).startsWith(fold(root))) return null

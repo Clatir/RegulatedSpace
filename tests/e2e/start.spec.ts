@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { fakeRelease } from '../helpers/fakeRelease'
-import { closeWindow, launch, launchSecondCopy, newUserData } from './app'
+import { closeWindow, launch, launchSecondCopy, newUserData, test } from './app'
 
 test('okno się otwiera, menu prowadzi po stronach, w konsoli nie ma błędów', async () => {
   const { app, page, errors } = await launch()
@@ -37,7 +37,7 @@ test('strona nie ma dostępu do Node i nie da się jej wyprowadzić gdzie indzie
   expect(await page.evaluate(() => [typeof (window as { require?: unknown }).require, typeof (window as { process?: unknown }).process, Object.keys(window.rs)])).toEqual([
     'undefined',
     'undefined',
-    ['app', 'settings', 'helper', 'updates', 'scan', 'slow']
+    ['app', 'settings', 'helper', 'updates', 'scan', 'slow', 'bin', 'clean', 'programs']
   ])
   const before = page.url()
   expect(await page.evaluate(() => window.open('https://example.invalid/') === null)).toBe(true)
@@ -45,6 +45,8 @@ test('strona nie ma dostępu do Node i nie da się jej wyprowadzić gdzie indzie
   await page.waitForTimeout(500)
   expect(page.url()).toBe(before)
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
+  // Chromium fetches dictionaries by itself, and the network is for updates only.
+  expect(await app.evaluate(({ session }) => session.defaultSession.isSpellCheckerEnabled())).toBe(false)
   // A call with arguments of the wrong shape is refused by the main process.
   await expect(page.evaluate(() => window.rs.settings.set({ keep: 5 } as never))).rejects.toThrow('Nieprawidłowe polecenie.')
   expect(errors).toEqual([])
@@ -125,15 +127,26 @@ test('nowa wersja jest widoczna w menu, zanim ktoś zajrzy do ustawień', async 
 })
 
 test('strona, która padła, wczytuje się ponownie', async () => {
-  const { app, page } = await launch()
+  // No agent: on Linux one started in the same moment can inherit the page's connection, and then nobody sees the page end.
+  const { app, page } = await launch({ env: { RS_AGENT_PATH: '/brak/agenta.mjs' } })
   await page.getByTestId('nav-settings').click()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer())
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.executeJavaScript(`document.querySelector('[data-testid="side-menu"]') !== null`).catch(() => false)), { timeout: 30_000 }).toBe(true)
+  // A question put to the page while it is dying is never answered, so each has its own limit.
+  const back = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      Promise.race([
+        BrowserWindow.getAllWindows()[0]!
+          .webContents.executeJavaScript(`document.querySelector('[data-testid="side-menu"]') !== null`)
+          .catch(() => false),
+        new Promise((done) => setTimeout(() => done(false), 1000))
+      ])
+    )
+  await expect.poll(back, { timeout: 30_000 }).toBe(true)
   await app.close()
 })
 
 test('„Otwórz folder z logami” otwiera folder logów programu', async () => {
-  const { app, page, userData } = await launch()
+  const { app, page, userData, errors } = await launch()
   // Nothing really opens: the test records what would.
   await app.evaluate(({ shell }) => {
     shell.openPath = async (path: string) => {
@@ -148,6 +161,7 @@ test('„Otwórz folder z logami” otwiera folder logów programu', async () =>
   // What goes wrong in the window is written there too.
   await page.evaluate(() => console.error('próbny błąd okna'))
   await expect.poll(() => readFileSync(join(userData, 'logs', 'main.log'), 'utf8')).toContain('próbny błąd okna')
+  errors.length = 0
   await app.close()
 })
 

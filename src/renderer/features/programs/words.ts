@@ -1,0 +1,61 @@
+/** What the page „Programy” shows, in what order, and the sentences where a number is missing. */
+import { counted } from '@shared/format'
+import type { ProgramEntry, ProgramRow } from '@shared/programs'
+
+export type ProgramFilter = 'nieuzywane' | 'nie-wiadomo' | 'wszystkie'
+export type ProgramSortKey = 'name' | 'source' | 'bytes' | 'used' | 'state'
+
+export const SOURCE_LABEL: Record<ProgramEntry['source'], string> = {
+  windows: 'Windows',
+  store: 'Sklep Microsoft',
+  steam: 'Steam',
+  epic: 'Epic Games',
+  gog: 'GOG',
+  ubisoft: 'Ubisoft',
+  ea: 'EA',
+  riot: 'Riot Games',
+  xbox: 'Xbox'
+}
+
+export const STATE_LABEL: Record<ProgramRow['state'], string> = { uzywany: 'używany', nieuzywany: 'nieużywany', 'nie-wiadomo': 'nie wiadomo', zostaw: 'zostawiony' }
+
+export const ESSENTIAL_WORDS: Record<NonNullable<ProgramEntry['essential']>, string> = {
+  sterownik: 'To sterownik: działa bez otwierania. Po odinstalowaniu jakieś urządzenie może przestać działać.',
+  zabezpieczenia: 'To zabezpieczenie: działa bez otwierania. Po odinstalowaniu komputer będzie słabiej chroniony.',
+  skladnik: 'To składnik, z którego korzystają inne programy. Po odinstalowaniu mogą przestać się uruchamiać.',
+  'w-tle': 'Ten program działa w tle, bez otwierania.'
+}
+
+export const monthsWords = (n: number): string => counted(n, 'miesiąc', 'miesiące', 'miesięcy')
+
+export function filterPrograms(rows: readonly ProgramRow[], filter: ProgramFilter, query: string): ProgramRow[] {
+  const q = query.trim().toLocaleLowerCase('pl')
+  const state = filter === 'nieuzywane' ? 'nieuzywany' : filter === 'nie-wiadomo' ? 'nie-wiadomo' : null
+  return rows.filter((r) => (!state || r.state === state) && (!q || `${r.name}\n${r.publisher ?? ''}`.toLocaleLowerCase('pl').includes(q)))
+}
+
+const names = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' })
+const STATE_ORDER: Record<ProgramRow['state'], number> = { nieuzywany: 0, 'nie-wiadomo': 1, uzywany: 2, zostaw: 3 }
+
+const value = (r: ProgramRow, key: Exclude<ProgramSortKey, 'name' | 'source'>): number | null => (key === 'bytes' ? r.bytes : key === 'used' ? (r.lastUsed?.at ?? null) : STATE_ORDER[r.state])
+
+export function sortPrograms(rows: readonly ProgramRow[], sort: { key: ProgramSortKey; desc: boolean }): ProgramRow[] {
+  const sign = sort.desc ? -1 : 1
+  const { key } = sort
+  return [...rows].sort((a, b) => {
+    if (key === 'name') return sign * names.compare(a.name, b.name)
+    if (key === 'source') return sign * names.compare(SOURCE_LABEL[a.source], SOURCE_LABEL[b.source]) || names.compare(a.name, b.name)
+    const x = value(a, key)
+    const y = value(b, key)
+    // What is not known has no place in an order: it stays at the end both ways.
+    if (x === null || y === null) return Number(x === null) - Number(y === null) || names.compare(a.name, b.name)
+    return sign * (x - y) || names.compare(a.name, b.name)
+  })
+}
+
+/** Why the size of a program is not known, null when it is. */
+export function sizeWhy(r: ProgramRow): string | null {
+  if (r.bytes !== null) return null
+  if (!r.folder) return 'Windows nie podaje folderu tego programu.'
+  return 'Żaden zapisany skan nie obejmuje tego folderu. Zeskanuj dysk na ekranie „Dysk”.'
+}

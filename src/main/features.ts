@@ -2,9 +2,11 @@
  * The parts of the main process that are built beside the window: the privileged helper (src/main/helper), the updates
  * (src/main/update), the scans (src/main/scan) and „Co zamula” (src/main/slow). This is the only place that names them.
  */
+import { powerSaveBlocker } from 'electron'
 import type { RsApi } from '@shared/api'
 import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
+import { createAwake } from './awake'
 import { createBin } from './quarantine'
 import { createClean } from './clean'
 import { createHelper } from './helper'
@@ -33,7 +35,16 @@ export interface FeatureDeps {
   windowHandle: () => string | null
 }
 
+/** Something the end of the program would cut short. */
+export interface Busy {
+  /** „Trwa skan dysku C:.” */
+  what: string
+  /** What becomes of it: „Skan zostanie przerwany.” */
+  loss: string
+}
+
 interface Feature {
+  busy?: () => Busy | null
   /** Called once when the program ends; a promise delays the end until it settles (a few seconds at most). */
   dispose?: () => void | Promise<void>
 }
@@ -65,7 +76,8 @@ export function createFeatures(deps: FeatureDeps): Features {
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => { path: string; movedAt: number }[] = () => []
   const { engine, ...scan } = createScan(deps, helper.link, () => moved())
-  const { moved: content, refresh: _refresh, putFor, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), log: deps.log })
+  const awake = createAwake(powerSaveBlocker)
+  const { moved: content, putFor, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const programs = createPrograms({
     link: helper.link,
@@ -84,7 +96,14 @@ export function createFeatures(deps: FeatureDeps): Features {
     put: putFor,
     places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
     now: Date.now,
+    awake,
     log: deps.log
   })
-  return { helper, updates: registerUpdates(deps), scan, slow: createSlow(deps, helper.link), bin, programs, clean }
+  const slow = createSlow(deps, helper.link)
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs, clean }) })
+  return { helper, updates, scan, slow, bin, programs, clean }
 }
+
+/** Everything that is going on right now. */
+export const busyNow = (parts: Partial<Record<keyof Features, Feature>>): Busy[] =>
+  Object.values(parts).flatMap((part) => part.busy?.() ?? [])

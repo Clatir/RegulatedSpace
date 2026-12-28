@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Moment } from '@shared/recording'
 import type { Recording } from '@shared/slow'
-import { sampleAt, series } from './chart'
+import { linePath, sampleAt, series } from './chart'
 
 const PANEL = 40
 const LABEL = 16
@@ -41,7 +41,7 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
       className="relative outline-none focus-visible:outline-2 focus-visible:outline-accent"
       tabIndex={0}
       role="group"
-      aria-label={`Przebieg nagrania. Strzałki w lewo i w prawo przesuwają wskaźnik czasu.${chosen ? ` ${before(chosen.t)} s przed zachowaniem: ${panels.map((p) => `${p.name} ${p.write(p.values[at!]!)}`).join(', ')}.` : ''}`}
+      aria-label={`Przebieg nagrania. Strzałki w lewo i w prawo przesuwają wskaźnik czasu.${chosen ? ` ${before(chosen.t)} s przed zachowaniem: ${panels.map((p) => `${p.name} ${p.write(p.values[at!] ?? null)}`).join(', ')}.` : ''}`}
       onPointerMove={(e) => {
         const left = e.currentTarget.getBoundingClientRect().left
         move(sampleAt(samples, first + ((e.clientX - left) / width) * span))
@@ -72,8 +72,8 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
                 skala do {p.write(p.max)}
               </text>
               <line x1={0} x2={width} y1={y(0) + 0.5} y2={y(0) + 0.5} stroke="var(--color-line-strong)" />
-              <path d={p.values.map((v, k) => `${k ? 'L' : 'M'}${x(samples[k]!.t).toFixed(1)} ${y(v).toFixed(1)}`).join('')} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinejoin="round" data-line={p.id} />
-              {chosen && <circle cx={x(chosen.t)} cy={y(p.values[at!]!)} r={4} fill="var(--color-accent)" stroke="var(--color-bg)" strokeWidth={2} />}
+              <path d={linePath(p.values, (k) => x(samples[k]!.t), y)} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinejoin="round" data-line={p.id} />
+              {chosen && p.values[at!] !== null && <circle cx={x(chosen.t)} cy={y(p.values[at!]!)} r={4} fill="var(--color-accent)" stroke="var(--color-bg)" strokeWidth={2} />}
             </g>
           )
         })}
@@ -98,7 +98,7 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
           {panels.map((p) => (
             <p key={p.id} className="num flex justify-between gap-4">
               <span className="text-muted">{p.name}</span>
-              <b>{p.write(p.values[at!]!)}</b>
+              <b>{p.write(p.values[at!] ?? null)}</b>
             </p>
           ))}
         </div>

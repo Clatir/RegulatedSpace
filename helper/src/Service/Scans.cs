@@ -11,6 +11,8 @@ namespace RegulatedSpace
     public sealed class Scan : IScanProgress
     {
         const long EveryMs = 200;
+        /// <summary>What has to stay free on the disk of Windows beside the result.</summary>
+        const long SpareBytes = 16L << 20;
 
         public readonly string Id = Guid.NewGuid().ToString("N");
         public readonly Client Client;
@@ -29,6 +31,17 @@ namespace RegulatedSpace
         public static string PathOf(string id) { return Places.Scans + "\\" + id + ".rss"; }
         public bool Cancelled { get { return cancelled; } }
         public void Cancel() { cancelled = true; }
+
+        /// <summary>The disk that is being cleaned up is often the one with no room for the result: said before writing, in a sentence.</summary>
+        public void Writing(long bytes)
+        {
+            ulong available, total, free;
+            if (!Native.GetDiskFreeSpaceEx(Places.Scans, out available, out total, out free)) return;
+            if (available >= (ulong)(bytes + SpareBytes)) return;
+            throw new NtfsException("Na dysku " + Places.Scans.Substring(0, 2) + " brakuje miejsca na wynik skanu: potrzeba " + Megabytes(bytes + SpareBytes + (1 << 20) - 1) + ", a wolne jest " + Megabytes((long)available) + ". Zwolnij trochę miejsca, na przykład opróżnij Kosz, i skanuj jeszcze raz.");
+        }
+
+        static string Megabytes(long bytes) { return (bytes >> 20).ToString(System.Globalization.CultureInfo.InvariantCulture) + " MB"; }
 
         public void Report(string phase, long done, long total)
         {

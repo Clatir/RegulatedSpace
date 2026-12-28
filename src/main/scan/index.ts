@@ -4,6 +4,8 @@ import { lstat, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Outcome, RsApi, ScanProgress, ScanSummary, Settings, SilentVolume, VolumeInfo } from '@shared/api'
 import type { HelperEvent, HelperReply, ScanEvent } from '@shared/protocol'
+import { errorSentence as text } from '@shared/systemErrors'
+import type { Busy } from '../features'
 import type { RemoteEngine } from './engine'
 
 export interface ScanDeps {
@@ -26,11 +28,10 @@ export interface ScanDeps {
   silentMs?: number
 }
 
-export type ScanHandlers = Omit<RsApi['scan'], 'onProgress'>
+export type ScanHandlers = Omit<RsApi['scan'], 'onProgress'> & { busy(): Busy | null }
 
 const fail = (error: string, code?: string): { ok: false; error: string; code?: string } => (code ? { ok: false, error, code } : { ok: false, error })
 const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => fail(r.error ?? or, r.code)
-const text = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 export function registerScan(d: ScanDeps): ScanHandlers {
   let current: { progress: ScanProgress; cancelled: boolean; cancel: () => void } | null = null
@@ -156,7 +157,10 @@ export function registerScan(d: ScanDeps): ScanHandlers {
       current.cancel()
     },
     progress: async () => current?.progress ?? null,
+    busy: () => current && { what: `Trwa skan ${current.progress.volume.replace(/^([A-Za-z]:)\\?$/, 'dysku $1')}.`, loss: 'Skan zostanie przerwany, a jego wynik nie powstanie.' },
     list: () => d.engine.list(),
+    damaged: () => d.engine.damaged(),
+    removeDamaged: () => d.engine.removeDamaged(),
     remove: (id) => d.engine.remove(id),
     overview: (id) => d.engine.overview(id),
     children: (id, node, o) => d.engine.children(id, node, o),

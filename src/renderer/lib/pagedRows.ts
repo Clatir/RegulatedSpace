@@ -2,7 +2,7 @@
  * The rows of a long list, fetched a page at a time as they come into view. Only the last used pages are kept, so a list
  * of millions of rows takes no more memory than one of thousands.
  */
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Page } from '@shared/api'
 import { errorText } from './errors'
 
@@ -15,6 +15,8 @@ export class PageCache<R> {
   version = 0
   private readonly pages = new Map<number, R[]>()
   private readonly asked = new Set<number>()
+  /** Pages on view until their newer answer comes. */
+  private stale = new Set<number>()
   private readonly listeners = new Set<() => void>()
   private generation = 0
 
@@ -34,7 +36,7 @@ export class PageCache<R> {
     const to = Math.floor(Math.max(first, last - 1) / this.pageSize)
     for (let page = Math.floor(first / this.pageSize); page <= to; page++) {
       const rows = this.pages.get(page)
-      if (rows) {
+      if (rows && !this.stale.has(page)) {
         // Used now: moved to the end of the line of those to be dropped.
         this.pages.delete(page)
         this.pages.set(page, rows)
@@ -42,10 +44,20 @@ export class PageCache<R> {
     }
   }
 
+  /** The list may have changed: everything is asked again, the old rows staying on view meanwhile. */
+  refresh(): void {
+    this.generation++
+    this.asked.clear()
+    this.stale = new Set(this.pages.keys())
+    this.error = null
+    this.changed()
+  }
+
   /** Forgets everything: the next `ensure` asks anew. */
   reset(): void {
     this.generation++
     this.pages.clear()
+    this.stale.clear()
     this.asked.clear()
     this.total = null
     this.error = null
@@ -64,6 +76,8 @@ export class PageCache<R> {
       const got = await this.source(page * this.pageSize, this.pageSize)
       if (generation !== this.generation) return
       this.total = got.total
+      this.stale.delete(page)
+      this.pages.delete(page)
       this.pages.set(page, got.rows)
       for (const old of this.pages.keys()) {
         if (this.pages.size <= this.keep) break
@@ -91,9 +105,18 @@ export interface PagedRows<R> {
   reload: () => void
 }
 
-/** `key` names what is listed (the scan, the folder, the order): a new key starts an empty list. */
-export function usePagedRows<R>(source: FetchPage<R>, key: string): PagedRows<R> {
+/**
+ * `key` names what is listed (the scan, the folder, the order): a new key starts an empty list. A new `rev` asks for the
+ * same list again without leaving the place where it was scrolled.
+ */
+export function usePagedRows<R>(source: FetchPage<R>, key: string, rev = 0): PagedRows<R> {
   const cache = useMemo(() => new PageCache<R>(source), [key])
+  const seen = useRef(rev)
+  useEffect(() => {
+    if (seen.current === rev) return
+    seen.current = rev
+    cache.refresh()
+  }, [cache, rev])
   const version = useSyncExternalStore(cache.subscribe, () => cache.version)
   const [round, setRound] = useState(0)
   useEffect(() => cache.ensure(0, 1), [cache, round])

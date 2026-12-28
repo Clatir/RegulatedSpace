@@ -1,6 +1,6 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { CloudPlace, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { CloudPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import { compareScans } from '@scan/growth'
 import { oldFiles } from '@scan/old'
 import { specialRows } from '@scan/balance'
@@ -9,6 +9,7 @@ import type { Places } from '@shared/catalog/types'
 import { type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
+import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
 
 export interface ScanItem {
@@ -20,6 +21,16 @@ export interface ScanItem {
   files: number
   keep: boolean
   inBin: boolean
+}
+
+/** What the categories found in the newest scan of one disk. */
+export interface CleanDisk {
+  at: number
+  /** What came to the disk after this moment may be missing from the scan. */
+  startedAt: number
+  letter: string | null
+  scanId: string
+  found: CleanFound[]
 }
 
 export interface ScanPlace {
@@ -88,7 +99,7 @@ export class ScanEngine {
       this.unsaved = null
       return summary
     } catch (e) {
-      last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : `Powód: ${e instanceof Error ? e.message : String(e)}` }
+      last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : errorSentence(e) }
       return last.summary
     }
   }
@@ -96,6 +107,14 @@ export class ScanEngine {
   list(): ScanSummary[] {
     const kept = this.history.list()
     return this.unsaved ? [this.unsaved.summary, ...kept].sort((a, b) => b.finishedAt - a.finishedAt) : kept
+  }
+
+  damaged(): DamagedScan[] {
+    return this.history.damaged()
+  }
+
+  removeDamaged(): void {
+    this.history.removeDamaged()
   }
 
   remove(id: string): void {
@@ -185,13 +204,13 @@ export class ScanEngine {
   }
 
   /** What each category of the catalog finds in the newest scan of every disk whose files can go to the quarantine. */
-  clean(places: Places, now: number, only?: string): { at: number; scanId: string; found: CleanFound[] }[] {
+  clean(places: Places, now: number, only?: string): CleanDisk[] {
     const scans = this.list().filter((s) => s.volume.fs === 'NTFS' && s.volume.kind !== 'network')
     const newest = scans.filter((s, i) => scans.findIndex((x) => x.volume.path === s.volume.path) === i)
     return newest.map((s) => {
       const v = this.view(s.id)
       const found = CATALOG.filter((c) => !only || c.id === only).map((c) => findCategory(v, c, places, now))
-      return { at: s.finishedAt, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
+      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
     })
   }
 

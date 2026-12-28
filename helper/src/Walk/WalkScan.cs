@@ -77,6 +77,8 @@ namespace RegulatedSpace.Walk
         int working;
         int offlineInARow;
         bool gone;
+        /// <summary>Folders left unread by a disk that went away, besides those named one by one.</summary>
+        int unreached;
         Exception failure;
 
         readonly List<string> name = new List<string>();
@@ -130,6 +132,16 @@ namespace RegulatedSpace.Walk
             }
             if (failure != null) throw new InvalidOperationException(failure.Message, failure);
             if (cancelled()) throw new WalkCancelled();
+            if (!gone) return;
+            foreach (Place p in waiting) Unreached(p);
+            // One line instead of one for each folder.
+            Skip(facts.Path, "offline", "Dysk przestał odpowiadać. Folderów, do których skan nie dotarł: " + unreached.ToString(CultureInfo.InvariantCulture) + ".");
+        }
+
+        void Unreached(Place at)
+        {
+            flags[at.Node] |= Denied;
+            unreached++;
         }
 
         void Work()
@@ -200,26 +212,41 @@ namespace RegulatedSpace.Walk
                         continue;
                     }
                     int node = Add(e, at.Node);
-                    if ((e.Attributes & 0x10) != 0 && (flags[node] & Surrogate) == 0) waiting.Push(new Place { Node = node, Path = path + "\\" });
+                    if ((e.Attributes & 0x10) == 0 || (flags[node] & Surrogate) != 0) continue;
+                    if (LeadsBack(node)) flags[node] |= Reparse | Surrogate;
+                    else waiting.Push(new Place { Node = node, Path = path + "\\" });
                 }
                 Monitor.PulseAll(gate);
             }
+        }
+
+        /// <summary>A server may follow links by itself (Samba does): the folder then looks like any other, and only its number says that
+        /// we are already inside it. The dates have to agree too, because some servers make the numbers up.</summary>
+        bool LeadsBack(int node)
+        {
+            ulong id = fileId[node];
+            if (id == 0 || id == ulong.MaxValue || modified[node] == 0) return false;
+            for (int up = parent[node]; up > 0; up = parent[up])
+            {
+                if (fileId[up] == id && created[up] == created[node] && modified[up] == modified[node]) return true;
+            }
+            return false;
         }
 
         void Failed(Place at, FolderException e)
         {
             lock (gate)
             {
-                if (gone) return;
+                if (gone) { Unreached(at); return; }
                 if (e.Reason != "offline") offlineInARow = 0;
                 else if (++offlineInARow >= OfflineInARow || at.Node == 0)
                 {
-                    // One line instead of one for each folder that was still waiting.
                     gone = true;
-                    Skip(facts.Path, "offline", "Dysk przestał odpowiadać. Folderów, do których skan nie dotarł: " + (waiting.Count + 1).ToString(CultureInfo.InvariantCulture) + ".");
+                    Unreached(at);
                     return;
                 }
-                if (e.Reason == "denied") flags[at.Node] |= Denied;
+                // Whatever the reason, what is inside is not known, and that is not the same as nothing.
+                flags[at.Node] |= Denied;
                 Skip(at.Path, e.Reason, e.Message);
             }
         }
@@ -243,7 +270,7 @@ namespace RegulatedSpace.Walk
             modified.Add(Seconds(e.Modified));
             accessed.Add(Seconds(e.Accessed));
             created.Add(Seconds(e.Created));
-            fileId.Add(dir ? 0 : e.FileId);
+            fileId.Add(e.FileId);
             return node;
         }
 
@@ -358,7 +385,7 @@ namespace RegulatedSpace.Walk
             at = Pad(w, at + 4L * n);
             foreach (int v in primary) w.Write(v);
             at = Pad(w, at + 4L * n);
-            for (int i = 0; i < n; i++) w.Write(unchecked((uint)fileId[i]));
+            for (int i = 0; i < n; i++) w.Write((flags[i] & Dir) != 0 ? 0u : unchecked((uint)fileId[i]));
             at = Pad(w, at + 4L * n);
             uint nameAt = 0;
             foreach (string s in name) { w.Write(nameAt); nameAt += (uint)s.Length; }

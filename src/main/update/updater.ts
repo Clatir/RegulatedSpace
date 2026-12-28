@@ -10,6 +10,7 @@
 import { existsSync, promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { errorSentence } from '@shared/systemErrors'
 import type { Outcome, UpdateStatus } from '@shared/api'
 import { ChecksumError, HttpError, downloadVerified, fetchText, sha256File, type FetchLike } from './download'
 import { DOWNLOAD_PREFIX, GITHUB_API, RELEASES_PAGE, REPO, SETUP_ASSET, compareVersions, expectedSha256, isNewerVersion, parseChecksums, parseReleases, parseVersion, type ReleaseInfo } from './releases'
@@ -26,6 +27,8 @@ export interface UpdaterDeps {
   feed: string | null
   startInstaller: (setup: string) => Promise<void>
   quit: () => void
+  /** What the end of the program would cut short: the installation waits for it. */
+  busy?: () => { what: string }[]
   log: (level: 'info' | 'warn' | 'error', message: string, detail?: unknown) => void
   onStatus: (status: UpdateStatus) => void
   now?: () => number
@@ -72,7 +75,7 @@ function describe(e: unknown, during: 'check' | 'download'): string {
   if ((err as NodeJS.ErrnoException).code === 'ENOSPC') return 'Na dysku brakuje miejsca na pobranie aktualizacji.'
   if (NETWORK_ERROR.test(`${err.message} ${cause?.code ?? ''} ${cause?.message ?? ''}`))
     return during === 'download' ? 'Połączenie zostało zerwane. Następna próba pobierze tylko resztę pliku.' : 'Brak połączenia z GitHubem. Sprawdź internet i spróbuj ponownie.'
-  return err.message
+  return errorSentence(err)
 }
 
 type Phase = 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'failed'
@@ -277,11 +280,18 @@ export class Updater {
   }
 
   /** „Zainstaluj”: the installer takes over and the app ends. */
+  private waitsFor(): string | null {
+    const going = this.d.busy?.() ?? []
+    return going.length ? `${going.map((b) => b.what).join(' ')} Poczekaj, aż się skończy, albo to przerwij, i zainstaluj aktualizację.` : null
+  }
+
   async install(): Promise<Outcome> {
     const no = (error: string): Outcome => ({ ok: false, error })
     if (!this.enabled) return no('Aktualizacje są wyłączone w ustawieniach.')
     if (!this.d.installed) return no('Ta kopia programu nie pochodzi z instalatora, więc sama się nie zaktualizuje.')
     if (this.installing) return no('Instalacja już się zaczęła.')
+    const waits = this.waitsFor()
+    if (waits) return no(waits)
     const ready = this.ready
     if (!ready || this.phase !== 'ready') return no('Aktualizacja nie jest jeszcze pobrana.')
     this.installing = true
@@ -294,6 +304,12 @@ export class Updater {
         throw new ChecksumError('Pobrany instalator zmienił się na dysku, więc program go usunął. Pobierz aktualizację jeszcze raz.')
       }
       if (!this.enabled) throw new Error('Aktualizacje są wyłączone w ustawieniach.')
+      // The sum of 100 MB takes a moment, enough to click „Skanuj”.
+      const begun = this.waitsFor()
+      if (begun) {
+        this.installing = false
+        return no(begun)
+      }
       await fs.writeFile(this.path('attempt.json'), `${JSON.stringify({ version: ready.version })}\n`)
       await this.d.startInstaller(ready.file)
     } catch (e) {

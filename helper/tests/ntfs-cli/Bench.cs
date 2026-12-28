@@ -132,6 +132,11 @@ namespace RegulatedSpace.NtfsCli
             return record >= FirstFile && record % 8 == 0;
         }
 
+        private bool IsExtension(int record)
+        {
+            return record > FirstFile && record < records && !IsFolder(record) && record % 100 == 1;
+        }
+
         private int ParentOf(int record)
         {
             int folder = record % 8 != 0 ? record / 8 * 8 : chain ? record - 8 : record / 64 * 8;
@@ -150,7 +155,7 @@ namespace RegulatedSpace.NtfsCli
             Put(b, 0x30, 1, 2);
             int at = 0x38;
             bool folder = record == 5 || record == 11 || IsFolder(record);
-            bool extension = record > FirstFile && !folder && record % 100 == 1;
+            bool extension = IsExtension(record);
             bool free = record > FirstFile && !folder && !extension && record % 10 == 9;
             Put(b, 0x16, (free || record > 11 && record < FirstFile ? 0 : 1) | (folder ? 2 : 0), 2);
             if (extension)
@@ -161,6 +166,7 @@ namespace RegulatedSpace.NtfsCli
             else
             {
                 at = Info(b, at);
+                if (IsExtension(record + 1)) at = List(b, at, record + 1);
                 if (record == 0)
                 {
                     at = Name(b, at, 5, "$MFT");
@@ -200,6 +206,20 @@ namespace RegulatedSpace.NtfsCli
             for (int i = 0; i < 4; i++) Put(b, at + 0x18 + i * 8, 133000000000000000, 8);
             Put(b, at + 0x38, 0x20, 4);
             return at + 0x60;
+        }
+
+        /// <summary>The list of attributes of a file whose main stream goes on in another record.</summary>
+        private static int List(byte[] b, int at, int other)
+        {
+            Put(b, at, 0x20, 4);
+            Put(b, at + 4, 0x38, 4);
+            Put(b, at + 0x10, 0x20, 4);
+            Put(b, at + 0x14, 0x18, 2);
+            Put(b, at + 0x18, 0x80, 4);
+            Put(b, at + 0x1C, 0x20, 2);
+            Put(b, at + 0x20, 100, 8);
+            Put(b, at + 0x28, other + (1L << 48), 8);
+            return at + 0x38;
         }
 
         private static int Name(byte[] b, int at, int parent, string name)

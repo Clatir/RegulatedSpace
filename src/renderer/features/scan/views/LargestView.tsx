@@ -1,13 +1,13 @@
 /** The largest files of the disk with the folders they lie in; one kind or all. */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KindId, KindRow, NodeRow, ScanOverview } from '@shared/api'
-import { formatDate, formatExactBytes, formatNumber } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
 import { LoadError } from '../LoadError'
 import { folderOf, Marks, sizeOf, Swatch } from '../parts'
-import { revealInExplorer, select, useDisk } from '../store'
+import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 
 /** How far down the engine's list goes (src/scan/view.ts). */
 const LIMIT = 5000
@@ -17,15 +17,26 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
   const kind = useDisk((s) => s.largestKind)
   const rev = useDisk((s) => s.rev)
   const selected = useDisk((s) => s.selected)
+  const marked = useDisk((s) => s.marked)
   const [cursor, setCursor] = useState(-1)
   const source = useCallback(
     (offset: number, limit: number) => window.rs.scan.largest(scanId, { ...(kind ? { kind } : {}), offset, limit }),
     [scanId, kind]
   )
-  const rows = usePagedRows<NodeRow>(source, `${scanId} ${kind} ${rev}`)
+  const rows = usePagedRows<NodeRow>(source, `${scanId} ${kind}`, rev)
   const node = selected && 'node' in selected ? selected.node : null
   const loaded = rows.rowAt(cursor)
-  const at = node !== null && loaded?.id === node ? cursor : -1
+  // End goes to a row that is still on its way: it is chosen as soon as it comes.
+  const waits = cursor >= 0 && !loaded && rows.total !== null
+  const at = waits || (node !== null && loaded?.id === node) ? cursor : -1
+  const missed = useRef(false)
+  useEffect(() => {
+    if (waits) missed.current = true
+    else if (missed.current && loaded) {
+      missed.current = false
+      select({ node: loaded.id })
+    }
+  }, [waits, loaded])
   const nameOfKind = (id: KindId) => kinds.find((k) => k.kind === id)?.name ?? ''
 
   const columns: Column<NodeRow>[] = [
@@ -34,10 +45,10 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
       header: 'Nazwa i folder',
       width: 'minmax(0,1fr)',
       cell: (row) => (
-        <span className="flex min-w-0 flex-col leading-tight" title={row.path}>
+        <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate" data-testid="row-name">
-              {row.name}
+              {shownName(row.name)}
             </span>
             <Marks row={row} />
           </span>
@@ -82,7 +93,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
             value={kind}
             onChange={(e) => {
               setCursor(-1)
-              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {} })
+              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {}, marked: [] })
             }}
             data-testid="largest-kind"
           >
@@ -110,6 +121,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
           onRange={rows.ensure}
           rowHeight={44}
           selected={at}
+          marks={tableMarks(marked, rows.rowAt, at)}
           onSelect={(i) => {
             setCursor(i)
             const row = rows.rowAt(i)

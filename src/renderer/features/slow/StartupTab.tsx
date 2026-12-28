@@ -2,12 +2,12 @@
 import { useEffect, useState } from 'react'
 import { impactOf, impactWords } from '@shared/slowTodo'
 import type { StartupEntry } from '@shared/slow'
-import { Bar, EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
+import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
 import { change, load, undoChange, useSlow } from './store'
 import { cx } from '../../components/ui'
-import { isSecurity, NEVER_SECURITY, sourceWords, startupState, whereToEnable } from './words'
+import { isSecurity, NEVER_SECURITY, sourceWords, startupState, unknownWho, whereToEnable } from './words'
 
-function Actions({ entry }: { entry: StartupEntry }) {
+function Actions({ entry, unknown }: { entry: StartupEntry; unknown?: string }) {
   const block = useChangeBlock()
   const busy = useSlow((s) => s.busy)
   const [minutes, setMinutes] = useState(3)
@@ -18,10 +18,10 @@ function Actions({ entry }: { entry: StartupEntry }) {
         <button type="button" className="btn btn-accent" disabled={off} onClick={() => void undoChange(entry.changeId!)} data-testid="slow-undo">
           Cofnij
         </button>
-        {block && !busy && <Why>{block}</Why>}
+        {((block && !busy) || entry.changeTrouble) && <Why>{block && !busy ? block : entry.changeTrouble}</Why>}
       </>
     )
-  if (!entry.enabled) return <Why>{whereToEnable('startup', entry.source)}</Why>
+  if (!entry.enabled) return <Why>{unknown ? unknownWho(unknown) : whereToEnable('startup', entry.source)}</Why>
   if (isSecurity(entry)) return <Why>{NEVER_SECURITY}</Why>
   return (
     <>
@@ -50,19 +50,28 @@ export function StartupTab() {
   const impact = useSlow((s) => s.read.impact)
   useEffect(() => void load('startup', 'impact'), [])
   if (!read.data) return <Waiting of={read} id="startup" />
-  const rows = read.data.entries
+  const unknown = read.data.changesUnknown
+  const state = (e: StartupEntry) => startupState(e, !unknown)
   const used = (e: StartupEntry) => impactOf(e.program, impact.data ?? [])
   return (
     <>
-      <Gaps gaps={[...read.data.gaps, ...(impact.error ? [`Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]} />
       <EntryList
         tab="startup"
         label="Programy, które ruszają z Windowsem"
-        rows={rows}
+        noun={['wpis', 'wpisy', 'wpisów']}
+        entries={read.data.entries}
+        gaps={[...read.data.gaps, ...(impact.error ? [`Nie wiadomo, ile co zajmuje przy starcie. ${impact.error}`] : [])]}
+        text={(e) => `${e.name} ${e.publisher ?? ''} ${e.command}`}
+        first={{ key: 'name', desc: false }}
+        by={{
+          name: { by: (e) => e.name },
+          state: { by: state },
+          impact: { by: (e) => used(e)?.cpuMs ?? null, desc: true }
+        }}
         empty="Z Windowsem nie rusza żaden program."
         columns={[
           { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca nieznany'} tags={[e.protected && 'chroniony', !e.program && 'bez pliku']} /> },
-          { id: 'state', header: 'Stan', width: '210px', cell: (e) => <span className={e.enabled ? undefined : 'leading-tight whitespace-normal text-muted'}>{startupState(e)}</span> },
+          { id: 'state', header: 'Stan', width: '210px', cell: (e) => <span className={e.enabled ? undefined : 'leading-tight whitespace-normal text-muted'}>{state(e)}</span> },
           { id: 'impact', header: 'Przy ostatnim starcie', width: '210px', cell: (e) => <span className={used(e) ? 'num' : 'text-muted'}>{impact.data ? impactWords(used(e)) : 'nie wiadomo'}</span> }
         ]}
         bar={(e) => (
@@ -81,7 +90,7 @@ export function StartupTab() {
               {e.protected && <p className="text-[12px] leading-snug text-warn">{e.protected.warning}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Actions key={e.id} entry={e} />
+              <Actions key={e.id} entry={e} unknown={unknown} />
             </div>
           </>
         )}

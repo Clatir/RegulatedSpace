@@ -1,5 +1,20 @@
 # Zmiany
 
+## 0.2.0
+
+„Co zamula”: co rusza z Windowsem, co działa teraz i co przycina grę. Każdą zmianę da się cofnąć.
+
+- Autostart z pomiarem ostatniego startu: ile który program zajął procesora i dysku. Program można wyłączyć albo opóźnić o kilka minut.
+- Zaplanowane zadania i usługi programów. Usługi Windowsa widać, ale nie da się ich jeszcze zmieniać.
+- Program chroniony (na przykład OneDrive) pokazuje przed zmianą, co przestanie działać. Zabezpieczeń komputera program nie zmienia nigdy.
+- „Zmiany”: lista wszystkiego, co zmienił RegulatedSpace, z „Cofnij” i z czasem startu przed zmianą i po niej.
+- „Na żywo”: procesor, pamięć i dysk każdego programu.
+- Dyski i temperatury. Dysk, który sam zgłasza kłopot, trafia do „Do zrobienia”.
+- Nagrywanie zacięć: włącz przed grą, a skrót zachowa ostatnie 2 minuty i powie, co było u granicy i który program najwięcej brał.
+- Dodatki Chrome, Edge, Firefoksa i Eksploratora, tylko do obejrzenia.
+- Listy można przeszukać i sortować, a program pamięta ich ustawienie i ostatni widok dysku.
+- „Co nowego” po każdej aktualizacji i w ustawieniach.
+
 ## 0.1.0
 
 Pierwsze wydanie: pełny skan dysku. Program niczego jeszcze nie usuwa ani nie zmienia.
@@ -12,4 +27,5 @@ Pierwsze wydanie: pełny skan dysku. Program niczego jeszcze nie usuwa ani nie z
 - Oznaczenie „nie ruszać” dla plików i folderów.
 - „Do zrobienia”: od największej pozycji.
 - Skan wymaga pomocnika z uprawnieniami. Windows pyta o zgodę raz, przy jego instalacji.
+- Zamknięcie okna w trakcie skanu najpierw pyta, a aktualizacja czeka, aż skan się skończy.
 - Program sam sprawdza, czy jest nowa wersja, i instaluje ją po kliknięciu. Sprawdzanie można wyłączyć w ustawieniach.

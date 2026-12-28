@@ -6,9 +6,11 @@ import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import type { AddonEntry, BootRow, Change, Listed, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
 import { errorText } from '../../lib/errors'
+import type { Order } from '../../lib/lists'
+import { isOrder, oneOf, remember } from '../../lib/remember'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
-import { CAUSE } from './words'
+import { CAUSE, spanWords } from './words'
 
 export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'sensors' | 'recording' | 'changes'
 
@@ -28,7 +30,7 @@ interface Readings {
   impact: StartupImpactRow[]
   facts: SystemFacts
   sensors: SensorRow[]
-  changes: Change[]
+  changes: Listed<Change>
 }
 export type ReadingId = keyof Readings
 
@@ -38,18 +40,32 @@ export interface Target {
   protected: { warning: string } | null
 }
 
+export interface Filters {
+  services: 'programs' | 'windows' | 'all'
+  tasksAtStart: boolean
+  tasksOfWindows: boolean
+}
+const FIRST: Filters = { services: 'programs', tasksAtStart: false, tasksOfWindows: false }
+const ALL: Partial<Record<TabId, Partial<Filters>>> = { services: { services: 'all' }, tasks: { tasksAtStart: false, tasksOfWindows: true } }
+
 export interface SlowState {
   tab: TabId
   read: { [K in ReadingId]: Loaded<Readings[K]> }
   selected: Partial<Record<TabId, string>>
+  /** Forgotten with the program, unlike the filters and the order. */
+  search: Partial<Record<TabId, string>>
+  scroll: Partial<Record<TabId, number>>
+  filters: Filters
+  order: Partial<Record<TabId, Order>>
   /** A new value: the chosen row is to be brought into view (a jump from another page). */
   jump?: number
-  /** A change is under way: the buttons wait, also while Windows asks for consent. */
+  /** A change is under way or the lists are read after it: the buttons wait, also while Windows asks for consent. */
   busy: boolean
   /** The warning of a protected program, shown before the change (D22). */
   warn: { name: string; warning: string; go: () => void } | null
   recorder: RecorderState | null
   recordings: SavedRecording[] | null
+  recordingsError: string | null
   recording: string | null
   /** Grows with every change made or undone: what was asked about changes is asked again. */
   rev: number
@@ -61,15 +77,40 @@ export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
   read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, changes: unread },
   selected: {},
+  search: {},
+  scroll: {},
+  filters: FIRST,
+  order: {},
   busy: false,
   warn: null,
   recorder: null,
   recordings: null,
+  recordingsError: null,
   recording: null,
   rev: 0
 }))
 
 const set = useSlow.setState
+
+const TABS: readonly TabId[] = ['startup', 'tasks', 'services', 'addons', 'live', 'sensors', 'recording', 'changes']
+const ORDERS: Partial<Record<TabId, string[]>> = {
+  startup: ['name', 'state', 'impact'],
+  tasks: ['name', 'state', 'last', 'next'],
+  services: ['name', 'running', 'start', 'change'],
+  addons: ['name', 'version', 'state'],
+  live: ['name', 'cpu', 'memory', 'disk']
+}
+remember(useSlow, 'slow', {
+  tab: oneOf(...TABS),
+  filters: (v) => {
+    const f = v as Partial<Filters> | null
+    return !!f && ['programs', 'windows', 'all'].includes(f.services!) && typeof f.tasksAtStart === 'boolean' && typeof f.tasksOfWindows === 'boolean'
+  },
+  order: (v) => typeof v === 'object' && v !== null && Object.entries(v).every(([tab, o]) => isOrder(...(ORDERS[tab as TabId] ?? []))(o))
+})
+
+/** The whole list again: no search and no filter. */
+export const showAll = (tab: TabId): void => set((s) => ({ search: { ...s.search, [tab]: '' }, filters: { ...s.filters, ...ALL[tab] } }))
 
 const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   startup: () => window.rs.slow.startup(),
@@ -111,50 +152,51 @@ async function afterChange(): Promise<void> {
   await load('changes', 'startup', 'tasks', 'services')
 }
 
-export async function undoChange(changeId: string): Promise<void> {
-  if (useSlow.getState().busy) return
+let turn: Promise<void> = Promise.resolve()
+let waiting = 0
+
+/** One change after another. „Cofnij” in a message is gone once pressed, so it waits for its turn and is never dropped. */
+async function inTurn(work: () => Promise<void>): Promise<void> {
+  waiting++
   set({ busy: true })
-  try {
+  const mine = turn.then(work).catch((e: unknown) => void toastError(e))
+  turn = mine
+  await mine
+  await afterChange()
+  if (--waiting === 0) set({ busy: false })
+}
+
+export const undoChange = (changeId: string): Promise<void> =>
+  inTurn(async () => {
     const r = await window.rs.slow.undo(changeId)
     if (r.ok) toast('Cofnięto zmianę.')
     else said(r)
-    await afterChange()
-  } catch (e) {
-    toastError(e)
-  } finally {
-    set({ busy: false })
-  }
-}
+  })
 
 /**
  * Makes a change of an entry. A protected program is warned about first and changed only after the answer (`ack`); the
  * service checks the same list again and may ask for that answer itself.
  */
 export function change(target: Target, run: (ack: boolean) => Promise<Outcome<Change>>): void {
-  const attempt = async (ack: boolean): Promise<void> => {
-    if (useSlow.getState().busy) return
-    set({ busy: true, warn: null })
-    try {
+  if (useSlow.getState().busy) return
+  const attempt = (ack: boolean): void => {
+    set({ warn: null })
+    void inTurn(async () => {
       const r = await run(ack)
       if (r.ok) toastUndo(r.value.summary, () => undoChange(r.value.id))
-      else if (r.code === 'ostrzezenie' && !ack) set({ warn: { name: target.name, warning: r.error, go: () => void attempt(true) } })
+      else if (r.code === 'ostrzezenie' && !ack) set({ warn: { name: target.name, warning: r.error, go: () => attempt(true) } })
       else said(r)
-      await afterChange()
-    } catch (e) {
-      toastError(e)
-    } finally {
-      set({ busy: false })
-    }
+    })
   }
-  if (target.protected) set({ warn: { name: target.name, warning: target.protected.warning, go: () => void attempt(true) } })
-  else void attempt(false)
+  if (target.protected) set({ warn: { name: target.name, warning: target.protected.warning, go: () => attempt(true) } })
+  else attempt(false)
 }
 
 export async function loadRecordings(): Promise<void> {
   try {
-    set({ recordings: await window.rs.slow.recordings() })
+    set({ recordings: await window.rs.slow.recordings(), recordingsError: null })
   } catch (e) {
-    toastError(e)
+    set({ recordings: null, recordingsError: errorText(e) })
   }
 }
 
@@ -190,6 +232,7 @@ let jumps = 0
 
 export function openSlow(to: { tab?: string; entry?: string } | undefined): void {
   const tab = (to?.tab ?? 'startup') as TabId
+  if (to?.entry) showAll(tab)
   set((s) => (to?.entry ? { tab, selected: { ...s.selected, [tab]: to.entry }, jump: ++jumps } : { tab }))
   go('slow')
 }
@@ -214,6 +257,6 @@ export function watchRecorder(): void {
     set({ recording: saved.id })
     const first = saved.moments[0]
     const found = first ? `U granicy: ${CAUSE[first.cause]}${first.culprits[0] ? `, najwięcej brał ${first.culprits[0].name}` : ''}` : 'Nic nie było u granicy'
-    toast(`Zachowano ostatnie 2 minuty. ${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
+    toast(`Zachowano ${spanWords(saved.seconds)}. ${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
   })
 }

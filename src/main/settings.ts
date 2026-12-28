@@ -11,7 +11,7 @@ import type { Settings } from '@shared/api'
 import { KEEP_REASONS } from '@shared/programs'
 import { shortcutAllowed } from '@shared/shortcut'
 import { DEFAULT_UNUSED_MONTHS } from '@shared/usage'
-import { writeFileAtomic } from './atomic'
+import { retriedSync, writeFileAtomic } from './atomic'
 import type { LogLevel } from './log'
 
 /** Free in Windows, in the games checked and on a Polish keyboard: AltGr is Ctrl+Alt, so no shortcut may have both. */
@@ -32,8 +32,43 @@ type Listener = (s: Settings) => void
 
 interface Read {
   value: Settings
+  /** What a newer version of the program keeps in the file: not understood here, written back as it was. */
+  foreign?: Foreign
   /** `unreadable`: the file exists but cannot be read now – nothing may be written over it. */
   problem?: Settings['problem']
+}
+
+type Fields = Record<string, unknown>
+interface Foreign {
+  /** Whole parts. */
+  top: Fields
+  /** Fields inside the parts this version knows. */
+  inside: Record<string, Fields>
+}
+
+const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Divides the file into what this version knows and what it does not. */
+function divide(raw: Fields): { known: Fields; foreign: Foreign } {
+  const known: Fields = {}
+  const foreign: Foreign = { top: {}, inside: {} }
+  for (const [part, value] of Object.entries(raw)) {
+    const schema = Object.hasOwn(SettingsPatch.shape, part) ? SettingsPatch.shape[part as keyof typeof SettingsPatch.shape].unwrap() : null
+    if (!schema) foreign.top[part] = value
+    else if (!(schema instanceof z.ZodObject) || !isObject(value)) known[part] = value
+    else {
+      const fields = Object.entries(value)
+      known[part] = Object.fromEntries(fields.filter(([k]) => Object.hasOwn(schema.shape, k)))
+      foreign.inside[part] = Object.fromEntries(fields.filter(([k]) => !Object.hasOwn(schema.shape, k)))
+    }
+  }
+  return { known, foreign }
+}
+
+function joined(value: Settings, foreign: Foreign | undefined): Fields {
+  const out: Fields = { ...foreign?.top, ...value }
+  for (const [part, fields] of Object.entries(foreign?.inside ?? {})) if (isObject(out[part])) out[part] = { ...(out[part] as Fields), ...fields }
+  return out
 }
 
 const OFFLINE: Settings = { ...DEFAULT_SETTINGS, updates: { enabled: false } }
@@ -41,7 +76,8 @@ const OFFLINE: Settings = { ...DEFAULT_SETTINGS, updates: { enabled: false } }
 function read(file: string, log: Log): Read {
   let text: string
   try {
-    text = readFileSync(file, 'utf8')
+    // Editors of text put a mark in front of the file; it is not a damage.
+    text = retriedSync(() => readFileSync(file, 'utf8')).replace(/^\uFEFF/, '')
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { value: DEFAULT_SETTINGS }
     log('warn', 'nie można odczytać ustawień', e)
@@ -53,12 +89,12 @@ function read(file: string, log: Log): Read {
   } catch {
     raw = null
   }
-  const whole = SettingsPatch.safeParse(raw)
-  if (whole.success) return { value: { ...DEFAULT_SETTINGS, ...whole.data } }
+  const { known: object, foreign } = divide(isObject(raw) ? raw : {})
+  const whole = isObject(raw) ? SettingsPatch.safeParse(object) : null
+  if (whole?.success) return { value: { ...DEFAULT_SETTINGS, ...whole.data }, foreign }
 
-  const object = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   // A part that is not there was never set; one that does not read is lost.
-  const lost = (part: string, reads: boolean): boolean => raw !== object || (part in object && !reads)
+  const lost = (part: string, reads: boolean): boolean => !isObject(raw) || (part in object && !reads)
   const updates = UpdatesSchema.safeParse(object.updates)
   const keep = Array.isArray(object.keep) ? object.keep.filter((p): p is string => KeptPath.safeParse(p).success) : []
   const recording = RecordingSchema.safeParse(object.recording)
@@ -79,6 +115,7 @@ function read(file: string, log: Log): Read {
       recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording,
       programs: programs.success ? programs.data : DEFAULT_SETTINGS.programs
     },
+    foreign,
     ...(damaged ? { problem: 'damaged' as const } : {})
   }
 }
@@ -123,7 +160,7 @@ export class SettingsStore {
     const patch = SettingsPatch.safeParse(change(this.state.value))
     if (!patch.success) throw new Error('Nieprawidłowe ustawienia – nic nie zostało zapisane.')
     const value = { ...this.state.value, ...patch.data }
-    await writeFileAtomic(this.file, `${JSON.stringify(value, null, 2)}\n`)
+    await writeFileAtomic(this.file, `${JSON.stringify(joined(value, this.state.foreign), null, 2)}\n`)
     // What a damaged file lost stays lost until the next start, also after this write.
     this.state = { ...this.state, value }
     const now = this.get()

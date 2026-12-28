@@ -1,19 +1,18 @@
 /** The services. Programs' own can be changed, Windows' only from a short approved list (D20). */
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { ServiceEntry } from '@shared/slow'
 import { Segmented } from '../../components/ui'
-import { EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
-import { change, load, undoChange, useSlow } from './store'
-import { changeableWords, serviceStartWords } from './words'
+import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
+import { change, load, undoChange, useSlow, type Filters } from './store'
+import { changeableWords, serviceStartWords, unknownWho, whereToEnable } from './words'
 
-type Filter = 'programs' | 'windows' | 'all'
 const FILTERS = [
   { value: 'programs', label: 'Programów' },
   { value: 'windows', label: 'Windowsa' },
   { value: 'all', label: 'Wszystkie' }
 ] as const
 
-function Actions({ service }: { service: ServiceEntry }) {
+function Actions({ service, unknown }: { service: ServiceEntry; unknown?: string }) {
   const block = useChangeBlock()
   const busy = useSlow((s) => s.busy)
   if (service.changeId)
@@ -22,7 +21,7 @@ function Actions({ service }: { service: ServiceEntry }) {
         <button type="button" className="btn btn-accent" disabled={block !== null} onClick={() => void undoChange(service.changeId!)} data-testid="slow-undo">
           Cofnij
         </button>
-        {(block && !busy) || service.changeable === 'zgoda' ? <Why>{block && !busy ? block : 'Windows zapyta o zgodę.'}</Why> : null}
+        {(block && !busy) || service.changeTrouble || service.changeable === 'zgoda' ? <Why>{block && !busy ? block : (service.changeTrouble ?? 'Windows zapyta o zgodę.')}</Why> : null}
       </>
     )
   const still = service.start === 'manual' || service.start === 'disabled'
@@ -30,13 +29,17 @@ function Actions({ service }: { service: ServiceEntry }) {
   const set = (start: 'delayed' | 'manual') => change(service, (ack) => window.rs.slow.setService(service.id, start, ack))
   const why = no
     ? service.why
-    : still
-      ? 'Ta usługa nie rusza sama przy starcie, więc nie ma czego zmieniać.'
-      : block && !busy
-        ? block
-        : service.changeable === 'zgoda'
-          ? 'Windows zapyta o zgodę. Zmiana działa od następnego startu.'
-          : 'Zmiana działa od następnego startu Windowsa.'
+    : service.start === 'disabled'
+      ? unknown
+        ? unknownWho(unknown)
+        : `Ta usługa jest wyłączona poza programem. ${whereToEnable('service')}`
+      : still
+        ? 'Ta usługa nie rusza sama przy starcie, więc nie ma czego zmieniać.'
+        : block && !busy
+          ? block
+          : service.changeable === 'zgoda'
+            ? 'Windows zapyta o zgodę. Zmiana działa od następnego startu.'
+            : 'Zmiana działa od następnego startu Windowsa.'
   return (
     <>
       <button type="button" className="btn btn-accent" disabled={no || still || service.start === 'delayed' || block !== null} onClick={() => set('delayed')} data-testid="service-delayed">
@@ -52,20 +55,23 @@ function Actions({ service }: { service: ServiceEntry }) {
 
 export function ServicesTab() {
   const read = useSlow((s) => s.read.services)
-  const [filter, setFilter] = useState<Filter>('programs')
+  const filter = useSlow((s) => s.filters.services)
+  const setFilter = (services: Filters['services']) => useSlow.setState((s) => ({ filters: { ...s.filters, services } }))
   useEffect(() => void load('services'), [])
   if (!read.data) return <Waiting of={read} id="services" />
-  const rows = read.data.entries.filter((s) => filter === 'all' || s.windows === (filter === 'windows')).sort((a, b) => a.name.localeCompare(b.name, 'pl'))
   return (
     <>
-      <div className="flex shrink-0 items-center gap-3 border-b border-line px-5 py-1.5">
-        <Segmented aria-label="Które usługi" value={filter} options={FILTERS} onChange={setFilter} data-testid="services-filter" />
-      </div>
-      <Gaps gaps={read.data.gaps} />
       <EntryList
         tab="services"
         label="Usługi"
-        rows={rows}
+        noun={['usługa', 'usługi', 'usług']}
+        entries={read.data.entries}
+        only={(s) => filter === 'all' || s.windows === (filter === 'windows')}
+        filters={<Segmented aria-label="Które usługi" value={filter} options={FILTERS} onChange={setFilter} data-testid="services-filter" />}
+        gaps={read.data.gaps}
+        text={(s) => `${s.name} ${s.key} ${s.publisher ?? ''} ${s.program ?? ''}`}
+        first={{ key: 'name', desc: false }}
+        by={{ name: { by: (s) => s.name }, running: { by: (s) => (s.running ? 0 : 1) }, start: { by: serviceStartWords }, change: { by: (s) => ['tak', 'zgoda', 'nie'].indexOf(s.changeable) } }}
         empty="Nie ma takich usług."
         columns={[
           { id: 'name', header: 'Usługa', width: 'minmax(0,1fr)', cell: (s) => <Name name={s.name} below={s.key} tags={[s.protected && 'chroniona']} /> },
@@ -86,7 +92,7 @@ export function ServicesTab() {
               {s.protected && s.protected.warning !== s.why && <p className="text-[12px] leading-snug text-warn">{s.protected.warning}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Actions service={s} />
+              <Actions service={s} unknown={read.data!.changesUnknown} />
             </div>
           </>
         )}

@@ -1,6 +1,9 @@
 /** The pages of the program, in the menu's order. A new page is one entry here. */
 import type { ComponentType } from 'react'
-import { DiskIcon, SettingsIcon, SlowIcon, TodoIcon } from '../components/icons'
+import { CleanIcon, DiskIcon, ProgramsIcon, QuarantineIcon, SettingsIcon, SlowIcon, TodoIcon } from '../components/icons'
+import { CleanPage } from '../features/clean/CleanPage'
+import { ProgramsPage } from '../features/programs/ProgramsPage'
+import { QuarantinePage } from '../features/quarantine/QuarantinePage'
 import { DiskPage } from '../features/scan/DiskPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { SlowPage } from '../features/slow/SlowPage'
@@ -18,6 +21,9 @@ const DEFS: PageDef[] = [
   { id: 'todo', name: 'Do zrobienia', icon: TodoIcon, Component: TodoPage, order: 10 },
   { id: 'disk', name: 'Dysk', icon: DiskIcon, Component: DiskPage, order: 20 },
   { id: 'slow', name: 'Co zamula', icon: SlowIcon, Component: SlowPage, order: 30 },
+  { id: 'programs', name: 'Programy', icon: ProgramsIcon, Component: ProgramsPage, order: 40 },
+  { id: 'clean', name: 'Czyszczenie', icon: CleanIcon, Component: CleanPage, order: 45 },
+  { id: 'quarantine', name: 'Kwarantanna', icon: QuarantineIcon, Component: QuarantinePage, order: 50 },
   { id: 'settings', name: 'Ustawienia', icon: SettingsIcon, Component: SettingsPage, order: 1000 }
 ]
 

@@ -14,6 +14,10 @@ namespace RegulatedSpace
         public const string Missing = "brak";
         public const string Consent = "zgoda";
         public const string Failed = "blad";
+        /// <summary>A protected program: the sentence says what stops working, and the command waits for `ack`.</summary>
+        public const string Warning = "ostrzezenie";
+        /// <summary>The thing is no longer as this program left it, so nothing was touched.</summary>
+        public const string Changed = "zmienione";
     }
 
     /// <summary>A refusal with a code and a sentence the window may show.</summary>
@@ -46,6 +50,7 @@ namespace RegulatedSpace
         public const int AlreadyRunning = 21;
         public const int TestRoot = 22;
         public const int Undo = 23;
+        public const int LeftoversKept = 24;
 
         public const int NoTicket = 30;
         public const int Expired = 31;
@@ -53,14 +58,33 @@ namespace RegulatedSpace
         public const int UnknownKind = 33;
         public const int NotFromService = 34;
         public const int OtherVersion = 35;
+        public const int ChangedMeanwhile = 36;
+        public const int NotAllowed = 37;
+        public const int ServiceChange = 38;
 
         /// <summary>The service's own exit codes (ERROR_SERVICE_SPECIFIC_ERROR).</summary>
         public const int ServiceFolder = 40;
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
 
+        public const int OtherAccount = 60;
+        public const int BinChanged = 61;
+        public const int NoTool = 62;
+        public const int ToolFailed = 63;
+        public const int NotAll = 64;
+        public const int NothingToClean = 65;
+        /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
+        public const int Kept = 1000;
+        const int MostKept = 999;
+
+        public static int WithKept(int changes) { return Kept + Math.Min(changes, MostKept); }
+
+        /// <summary>−1 = another code.</summary>
+        public static int KeptChanges(int code) { return code >= Kept && code <= Kept + MostKept ? code - Kept : -1; }
+
         public static string Text(int code)
         {
+            if (KeptChanges(code) >= 0) return "Pomocnik jest odinstalowany. Zmiany w starcie Windowsa, które wprowadził, zostają: cofniesz je po ponownej instalacji pomocnika.";
             switch (code)
             {
                 case Ok: return "Gotowe.";
@@ -76,6 +100,7 @@ namespace RegulatedSpace
                 case Undo: return "Nowy pomocnik nie uruchomił się, a poprzedniego nie udało się przywrócić. Pomocnika teraz nie ma, zainstaluj go jeszcze raz.";
                 case Quarantine: return "Kwarantanna nie jest pusta. Najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
+                case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";
                 case TestRoot: return "Miejsce testu nie jest zwykłym folderem na stałym dysku NTFS.";
                 case NoTicket: return "Nie ma takiej operacji albo została już wykonana.";
@@ -84,9 +109,18 @@ namespace RegulatedSpace
                 case UnknownKind: return "Nieznany rodzaj operacji. Nic nie zostało zmienione.";
                 case NotFromService: return "Operacja nie pochodzi od usługi RegulatedSpace. Nic nie zostało zmienione.";
                 case OtherVersion: return "Pomocnik jest w połowie aktualizacji. Zainstaluj go jeszcze raz.";
+                case ChangedMeanwhile: return "Ustawienie zmieniło się od przygotowania operacji. Nic nie zostało zmienione.";
+                case NotAllowed: return "Tej usługi program nie zmienia. Nic nie zostało zmienione.";
+                case ServiceChange: return "Windows nie pozwolił zmienić ustawień tej usługi. Zostały takie, jakie były.";
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
                 case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
+                case OtherAccount: return "Zgody udzieliło inne konto Windowsa, więc opróżniłby się jego Kosz. Nic nie zostało usunięte. Opróżnij Kosz na pulpicie.";
+                case BinChanged: return "Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz.";
+                case NoTool: return "Ten Windows nie ma narzędzia „Oczyszczanie dysku”. Usuń poprzedniego Windowsa w Ustawieniach: System → Pamięć → Pliki tymczasowe.";
+                case ToolFailed: return "Narzędzie Windowsa zgłosiło błąd i mogło nie dokończyć sprzątania. Uruchom komputer ponownie i spróbuj jeszcze raz.";
+                case NotAll: return "Windows nie usunął wszystkiego. Reszta została na swoim miejscu, a nowy skan pokaże, ile jej jest.";
+                case NothingToClean: return "Na dyskach nie ma już poprzedniego Windowsa.";
                 default: return "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }
@@ -95,7 +129,13 @@ namespace RegulatedSpace
         {
             switch (code)
             {
-                case NoTicket: return Codes.Missing;
+                case NoTicket:
+                case NoTool:
+                case NothingToClean: return Codes.Missing;
+                case ChangedMeanwhile: return Codes.Changed;
+                case OtherAccount:
+                case BinChanged:
+                case NotAllowed:
                 case Expired:
                 case OtherSummary:
                 case UnknownKind:

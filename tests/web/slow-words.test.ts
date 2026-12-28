@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bootWords, effectWords, factWords, momentWords, shortcutRefusal, sortProcesses, startupState, whereToEnable } from '../../src/renderer/features/slow/words'
+import { bootWords, effectWords, factWords, momentWords, shortcutRefusal, startupState, whereToEnable } from '../../src/renderer/features/slow/words'
 import type { BootEffect } from '../../src/shared/effect'
 import type { Moment } from '../../src/shared/recording'
 import type { ChangeEffect, ProcessRow, StartupEntry, SystemFacts } from '../../src/shared/slow'
@@ -56,8 +56,13 @@ describe('startupState', () => {
 describe('effectWords', () => {
   const boot = (o: Partial<BootEffect>): BootEffect => ({ kind: 'pelny', before: { ms: 96_800, count: 3 }, after: { ms: 71_400, count: 2 }, verdict: 'lepiej', together: [], ...o })
   const rest = { at: 1, cpuPercent: 6.4, memoryUsed: 5 * GB, disturbed: null }
-  const effect = (b: Partial<BootEffect>, o: Partial<ChangeEffect> = {}): string => all(effectWords({ boot: boot(b), before: null, after: null, ...o }))
+  const effect = (b: Partial<BootEffect>, o: Partial<ChangeEffect> = {}): string => all(effectWords({ boot: boot(b), bootError: null, before: null, after: null, ...o }))
 
+  it('starts that could not be read are not starts that were not measured', () => {
+    const text = effect({ kind: null, before: null, after: null, verdict: 'za-malo' }, { bootError: 'Dziennik wyłączony.' })
+    expect(text).toContain('Nie wiadomo, czy to pomogło, bo nie udało się odczytać czasu startów. Dziennik wyłączony.')
+    expect(text).not.toContain('nie zmierzył')
+  })
   it('gives before, after and how many starts', () => {
     expect(effect({})).toContain('Start Windowsa (pełny start): przed zmianą 1 min 37 s (liczba startów: 3), po zmianie 1 min 11 s (liczba startów: 2). Po zmianie Windows startuje szybciej.')
     expect(effect({ verdict: 'gorzej' })).toContain('startuje wolniej')
@@ -97,16 +102,6 @@ describe('momentWords', () => {
     const two = momentWords(moment({ cause: 'pamiec', value: 2300, usual: 3, culprits: [{ pid: 1, name: 'a.exe', value: 90, usual: 0 }, { pid: 2, name: 'b.exe', value: 40, usual: 1 }] }), 111_000)
     expect(plain(two.when)).toBe('od 3 s przed zachowaniem do samego końca')
     expect(plain(two.culprit)).toBe('Winni: a.exe, 90 stron na sekundę (zwykle 0); b.exe, 40 stron na sekundę (zwykle 1).')
-  })
-})
-
-describe('sortProcesses', () => {
-  const row = (name: string, cpuPercent: number, memoryBytes: number, readBytesPerSec: number, writeBytesPerSec: number): ProcessRow => ({ pid: name.length, name, program: null, cpuPercent, memoryBytes, readBytesPerSec, writeBytesPerSec })
-  const rows = [row('a', 1, 30, 5, 5), row('bb', 9, 10, 0, 1), row('ccc', 3, 20, 50, 0)]
-  it('sorts by the processor, the memory or the disk', () => {
-    expect(sortProcesses(rows, 'cpu').map((r) => r.name)).toEqual(['bb', 'ccc', 'a'])
-    expect(sortProcesses(rows, 'memory').map((r) => r.name)).toEqual(['a', 'ccc', 'bb'])
-    expect(sortProcesses(rows, 'disk').map((r) => r.name)).toEqual(['ccc', 'a', 'bb'])
   })
 })
 

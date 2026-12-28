@@ -86,6 +86,14 @@ describe('odinstalowanie a pomocnik', () => {
     expect(body).not.toMatch(/^\s*(Quit|Abort)\b/m)
     expect(body).toContain('zostaje na komputerze')
   })
+
+  it('zmiany, które zostają w mocy po usunięciu pomocnika, są powiedziane, a folder zmiennych wraca do konta', () => {
+    const names = readFileSync('helper/src/Common/Names.cs', 'utf8')
+    expect(names).toContain(`Folder = "${/!define RS_HELPER_FOLDER "([^"]+)"/.exec(nsh)![1]}"`)
+    const told = body.slice(body.indexOf('SetShellVarContext all'), body.indexOf('SetShellVarContext current'))
+    expect(told).toContain('zostają w mocy')
+    expect(told).toContain('$APPDATA\\${RS_HELPER_FOLDER}')
+  })
 })
 
 const win = process.platform === 'win32'

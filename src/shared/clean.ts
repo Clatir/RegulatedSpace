@@ -63,6 +63,8 @@ export interface CleanDone {
   id: string
   /** Moved to the quarantine; for the tools of Windows zero. */
   moved: BinTotals
+  /** What „Cofnij” puts back. */
+  ids: string[]
   refused: PutResult[]
   /** Why the category was left alone or stopped half-way: a full sentence. */
   skipped: string | null

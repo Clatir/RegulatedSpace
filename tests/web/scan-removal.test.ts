@@ -1,0 +1,47 @@
+/** What „Usuń” on the disk page may offer at all, and what the numbers of its button are. */
+import { describe, expect, it } from 'vitest'
+import type { NodeRow } from '@shared/api'
+import { F, type ScanVolume } from '@shared/scanFormat'
+import { blockReason, outermost, removalTotals } from '../../src/renderer/features/scan/removal'
+
+const GB = 1024 ** 3
+const volume: ScanVolume = { letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 500 * GB, kind: 'internal', system: true }
+const row = (path: string, o: Partial<NodeRow> = {}): NodeRow => ({ id: 7, name: path.split('\\').at(-1)!, path, dir: true, alloc: GB, size: GB, files: 3, mtime: 0, atime: 0, flags: F.DIR, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, ...o })
+const why = (path: string, o: Partial<NodeRow> = {}, v: Partial<ScanVolume> = {}) => blockReason(row(path, o), { ...volume, ...v })
+
+describe('blockReason', () => {
+  it('lets the user’s own files and folders go', () => {
+    for (const path of ['C:\\Users\\Test\\Videos\\film.mp4', 'C:\\Users\\Test\\Downloads', 'C:\\Windows.old', 'C:\\XboxGames\\Gra', 'C:\\Program Files\\Stary Program', 'C:\\$Recycle.Bin\\S-1-5-21-1\\stary.mp4', 'C:\\ProgramData\\Gra'])
+      expect(why(path), path).toBeNull()
+  })
+  it('says why for what the user marked or already moved', () => {
+    expect(why('C:\\Users\\Test\\a', { keep: true })).toContain('nie ruszać')
+    expect(why('C:\\Users\\Test\\a', { inBin: true })).toContain('w kwarantannie')
+  })
+  it('keeps off a network disk and a disk without NTFS', () => {
+    expect(why('N:\\a', {}, { kind: 'network', path: 'N:\\' })).toContain('sieciowy')
+    expect(why('E:\\a', {}, { fs: 'exFAT', path: 'E:\\' })).toContain('NTFS')
+  })
+  it('keeps off the cloud', () => {
+    expect(why('C:\\Users\\Test\\OneDrive\\a.docx', { flags: F.CLOUD })).toContain('chmur')
+    expect(why('C:\\Users\\Test\\OneDrive\\b.docx', { flags: F.CLOUD | F.RECALL })).toContain('chmur')
+  })
+  it('keeps off Windows, the boot files and the folders nobody may take whole', () => {
+    for (const path of ['C:\\Windows', 'C:\\WINDOWS\\Temp\\x.log', 'C:\\pagefile.sys', 'C:\\hiberfil.sys', 'C:\\swapfile.sys', 'C:\\EFI\\boot', 'C:\\System Volume Information', 'C:\\$Recycle.Bin', 'C:\\Program Files', 'C:\\Program Files (x86)', 'C:\\ProgramData', 'C:\\Users', 'C:\\Users\\Test', 'C:\\Program Files\\WindowsApps\\a', 'C:\\ProgramData\\Microsoft\\x', 'D:\\$RegulatedSpace.Quarantine\\x'])
+      expect(why(path), path).not.toBeNull()
+  })
+  it('keeps off the whole disk and a folder nobody could read', () => {
+    expect(why('C:\\', { id: 0 })).not.toBeNull()
+    expect(why('C:\\Users\\Test\\tajne', { flags: F.DIR | F.DENIED })).toContain('nie wiadomo')
+  })
+})
+
+describe('the chosen places', () => {
+  const folder = row('C:\\Users\\Test\\Videos', { id: 1, alloc: 10 * GB, files: 5 })
+  const inside = row('C:\\Users\\Test\\Videos\\film.mp4', { id: 2, dir: false, alloc: 4 * GB, files: 1 })
+  const beside = row('C:\\Users\\Test\\Videos 2', { id: 3, alloc: GB, files: 2 })
+  it('counts what lies in a chosen folder once', () => {
+    expect(outermost([inside, folder, beside, folder])).toEqual([folder, beside])
+    expect(removalTotals(outermost([inside, folder, beside]))).toEqual({ files: 7, bytes: 11 * GB })
+  })
+})

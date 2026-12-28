@@ -5,7 +5,7 @@ import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
 import { slowTodos, uncheckedWords } from '@shared/slowTodo'
-import { binTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
+import { binTodos, programTodos, scanTodos, sortTodos, takesNow, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -41,7 +41,7 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
             <span className="num block text-[15px] font-semibold" data-testid="todo-amount">
               {amount}
             </span>
-            <span className="block text-[11px] text-muted">{item.bytes !== null ? 'zajmuje teraz' : 'ostatni start'}</span>
+            <span className="block text-[11px] text-muted">{item.bytes === null ? 'ostatni start' : takesNow(item) ? 'zajmuje teraz' : 'według skanu'}</span>
           </span>
         )}
         <span aria-hidden="true" className="shrink-0 text-muted">

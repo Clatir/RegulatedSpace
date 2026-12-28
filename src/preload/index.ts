@@ -104,7 +104,9 @@ const api: RsApi = {
   clean: {
     list: call(CH.cleanList),
     places: call(CH.cleanPlaces),
+    measure: call(CH.cleanMeasure),
     run: call(CH.cleanRun),
+    onStep: listen(CH.cleanStep),
     close: call(CH.cleanClose)
   },
   programs: {

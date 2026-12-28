@@ -1,18 +1,20 @@
 /** What „Czyszczenie” says about a category; kept apart from the screen, so that it can be tested as text. */
-import type { CleanDone, CleanLeft, CleanRow, RunningApp } from '@shared/clean'
+import type { CleanDone, CleanLeft, CleanPlace, CleanReady, CleanRow, RunningApp } from '@shared/clean'
 import type { BinTotals } from '@shared/bin'
-import { counted, formatSize } from '@shared/format'
+import { programName } from '@shared/catalog'
+import type { CleanCategory } from '@shared/catalog/types'
+import { counted, formatDate, formatSize } from '@shared/format'
 
 export type Shelf = 'bezpieczne' | 'do-przejrzenia' | 'osobno'
 export const SHELVES: { id: Shelf; name: string; hint: string }[] = [
   { id: 'bezpieczne', name: 'Bezpieczne', hint: 'Producent Windowsa albo programu sam pisze, że można to usunąć.' },
-  { id: 'do-przejrzenia', name: 'Do przejrzenia', hint: 'Usunięcie ma skutek, który zauważysz, albo nie ma na to źródła u producenta. Przeczytaj opis, zanim zaznaczysz.' },
+  { id: 'do-przejrzenia', name: 'Do przejrzenia', hint: 'Usunięcie ma skutek, który zauważysz, albo nie mamy na to źródła producenta. Przeczytaj opis, zanim zaznaczysz.' },
   { id: 'osobno', name: 'Ciasteczka, historia i zalogowane konta', hint: 'Te dane też są Twoje, więc zaznaczasz je osobno.' }
 ]
 export const shelfOf = (r: CleanRow): Shelf => (r.category.sensitive ? 'osobno' : r.category.group)
 
 /** Nothing to take and nothing to say about it. */
-export const isEmpty = (r: CleanRow): boolean => r.bytes === 0 && r.leftCount === 0 && r.tooNew === 0
+export const isEmpty = (r: CleanRow): boolean => r.bytes === 0 && r.places === 0 && r.leftCount === 0 && r.tooNew === 0
 /** Null = it can be ticked. */
 export function whyNot(r: CleanRow): string | null {
   if (r.category.how === 'component-cleanup') return null
@@ -20,20 +22,55 @@ export function whyNot(r: CleanRow): string | null {
   return r.places === 0 ? 'Nie ma tu teraz nic do wyczyszczenia.' : null
 }
 
-const appNames = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) => a.name))].join(', ')
+const appNames = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) => programName(a.name)))].join(', ')
+const heldWords = (r: CleanRow): string | null => (r.running === null ? 'nie wiadomo, czy ten program jest otwarty' : r.running.length ? `otwarty jest program: ${appNames(r.running)}` : null)
 export function runningWords(r: CleanRow): string | null {
   if (r.running === null) return 'Nie wiadomo, czy ten program jest otwarty, więc jego pliki zostaną pominięte.'
   return r.running.length ? `Otwarty jest program: ${appNames(r.running)}. Dopóki działa, jego pliki zostaną pominięte.` : null
 }
+/** The request goes to every window of the program, so the button does not name one of them. */
+export const closeWords = (a: RunningApp): string => `Zamknij ${programName(a.name)}${a.windows > 1 ? ` (${counted(a.windows, 'okno', 'okna', 'okien')})` : ''}`
 
 const LEFT: Record<CleanLeft['why'], string> = {
   'nie ruszać': 'oznaczone „nie ruszać”',
   chmura: 'plik z chmury',
-  kod: 'repozytorium z kodem',
+  kod: 'folder z kodem',
   nieodczytane: 'nie udało się odczytać całości',
   dowiązanie: 'dowiązanie do innego miejsca'
 }
 export const leftWords = (l: CleanLeft): string => LEFT[l.why]
+
+export const usedWords = (p: CleanPlace, date: CleanRow['date']): string => (p.used === null ? 'nie wiadomo' : `${date === 'otwarcie' ? 'otwarte' : 'zmienione'} ${formatDate(p.used)}`)
+export const ageWords = (date: CleanRow['date']): string =>
+  date === 'otwarcie' ? 'Wiek liczy się od ostatniego otwarcia, a gdy zmiana była później, od niej.' : 'Nie wiadomo, kiedy te pliki były otwierane, więc wiek liczy się od ostatniej zmiany.'
+
+/** One category, or the ticked things of it, as it is to be taken. */
+export interface Taken extends BinTotals {
+  id: string
+  how: CleanCategory['how']
+  /** Only Windows knows how much this is. */
+  unknown: boolean
+}
+
+/** The ticked categories without what an open program holds, and a sentence for each part that waits. */
+export function takenOf(rows: readonly CleanRow[], ticked: ReadonlySet<string>, picked: ReadonlyMap<string, CleanPlace>): { taken: Taken[]; waiting: string[] } {
+  const taken: Taken[] = []
+  const waiting: string[] = []
+  for (const r of rows) {
+    const { id, how, name, pick } = r.category
+    if (pick) {
+      if (picked.size) taken.push({ id, how, unknown: false, ...sumOf([...picked.values()]) })
+      continue
+    }
+    if (!ticked.has(id) || whyNot(r)) continue
+    const held = heldWords(r)
+    if (held) waiting.push(`${name} (${held})`)
+    if (held && r.places - r.held.places <= 0) continue
+    taken.push({ id, how, unknown: r.bytes === null, files: r.files - r.held.files, bytes: r.bytes === null ? 0 : r.bytes - r.held.bytes })
+  }
+  return { taken, waiting }
+}
+const sumOf = (all: readonly BinTotals[]): BinTotals => all.reduce<BinTotals>((a, b) => ({ files: a.files + b.files, bytes: a.bytes + b.bytes }), { files: 0, bytes: 0 })
 
 export interface Chosen {
   count: number
@@ -44,19 +81,12 @@ export interface Chosen {
   /** Categories whose number only Windows knows. */
   unknown: number
 }
-export function chosenOf(rows: readonly CleanRow[]): Chosen {
-  const out: Chosen = { count: rows.length, back: { files: 0, bytes: 0 }, gone: { files: 0, bytes: 0 }, unknown: 0 }
-  for (const r of rows) {
-    if (r.bytes === null) {
-      out.unknown++
-      continue
-    }
-    const to = r.category.how === 'kwarantanna' ? out.back : out.gone
-    to.bytes += r.bytes
-    to.files += r.files
-  }
-  return out
-}
+export const chosenOf = (all: readonly Taken[]): Chosen => ({
+  count: all.length,
+  back: sumOf(all.filter((t) => t.how === 'kwarantanna')),
+  gone: sumOf(all.filter((t) => t.how !== 'kwarantanna')),
+  unknown: all.filter((t) => t.unknown).length
+})
 /** „1,2 GB”, „1,2 GB i jeszcze nie wiadomo ile”, or that alone. */
 export function amountWords(c: Chosen): string {
   const bytes = c.back.bytes + c.gone.bytes
@@ -65,12 +95,24 @@ export function amountWords(c: Chosen): string {
 }
 
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
+const things = (n: number): string => counted(n, 'rzecz', 'rzeczy', 'rzeczy')
+
+/** What was thrown away already goes with the bin, also when elsewhere it would stay. */
+export const specialWords = (n: number): string | null => (n ? `W Koszu są też ${things(n)} z kodem albo z plikami z chmury. Znikną razem z resztą.` : null)
+/** What Windows removes for good, with the disk it is on. */
+export const goneWords = (r: { name: string; disks: readonly string[] }): string => (r.disks.length ? `${r.name} (${r.disks.length > 1 ? 'dyski' : 'dysk'} ${r.disks.join(', ')})` : r.name)
+/** Why a category in the question goes only in part or not at all. */
+export const readyWords = (r: CleanReady): string | null => r.skipped ?? (r.waiting ? `Część pominięta teraz: ${r.waiting}` : null)
 
 export function doneWords(d: CleanDone): string {
-  if (d.skipped && !d.moved.files) return d.skipped
-  const moved = d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : ''
+  const won = d.freed ? `Wolnego miejsca jest więcej o ${formatSize(d.freed)}.` : null
+  const moved = d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
+  const stayed = d.refused.length ? `Zostało na miejscu: ${counted(d.refused.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
+  const own = d.going || d.skipped
+  // Empty folders are things too, and they lie in the quarantine.
+  const folders = moved ? 0 : d.ids.length - d.refused.filter((r) => r.id).length
+  const empty = folders ? `Do kwarantanny: ${counted(folders, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : null
   // A tool of Windows says nothing itself: the number is the free space before and after.
-  const tool = !d.moved.files && !d.refused.length ? (d.freed === null ? 'Wyczyszczone. Ile miejsca wróciło, nie wiadomo.' : `Wyczyszczone. Wolnego miejsca jest więcej o ${formatSize(d.freed)}.`) : ''
-  const stayed = d.refused.length ? `Zostało na miejscu: ${counted(d.refused.length, 'pozycja', 'pozycje', 'pozycji')}.` : ''
-  return [moved || tool, stayed, d.skipped].filter(Boolean).join(' ')
+  const tool = own || moved || empty || stayed ? null : d.freed === null ? 'Wyczyszczone. Ile miejsca wróciło, nie wiadomo.' : `Wyczyszczone. Wolnego miejsca jest więcej o ${formatSize(d.freed)}.`
+  return [moved ?? empty ?? tool, stayed, own, own ? won : null].filter(Boolean).join(' ')
 }

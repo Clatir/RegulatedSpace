@@ -179,7 +179,7 @@ input.on('line', (line) => {
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {
-      const result = slow.agent(m) ?? programs.agent(m) ?? clean.agent(m)
+      const result = slow.agent(m) ?? clean.agent(m) ?? programs.agent(m)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

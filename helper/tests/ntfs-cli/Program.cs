@@ -9,7 +9,7 @@ namespace RegulatedSpace.NtfsCli
     internal static class Program
     {
         private const string Usage =
-            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@|CZASms@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--live OBRAZ [--answers N]] [--room BAJTY]\n" +
+            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--live OBRAZ [--answers N]] [--room BAJTY]\n" +
             "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
             "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
 

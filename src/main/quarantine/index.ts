@@ -194,7 +194,7 @@ export function createBin(d: BinDeps): Bin {
       }
       left.unshift(...part.filter((i) => !covered.includes(i)))
       part = covered
-      tell({ what: 'pozwolenie', done: 0, total: part.length })
+      tell({ what: 'pozwolenie', done: 0, total: part.length, ...(typeof t.warning === 'string' ? { note: t.warning } : {}) })
       const yes = await d.link.consent(t.ticketId, String(t.summary))
       if (!yes.ok) {
         const error = yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.')

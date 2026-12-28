@@ -23,7 +23,7 @@ const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true,
 const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function bin(o: { cannot?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
+function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -49,7 +49,7 @@ function bin(o: { cannot?: string; closed?: string[]; covers?: number; allowBack
       const bad = asked.find((i) => i.path === o.cannot)
       if (bad) return no('zmienione', `${bad.path}: Zawartość jest inna niż podczas skanu.`)
       asked = asked.slice(0, o.covers ?? asked.length)
-      return ok({ ticketId: 'pozwolenie', paths: asked.map((i) => i.path), summary: 'Przenieś', files: 1, bytes: 1 })
+      return ok({ ticketId: 'pozwolenie', paths: asked.map((i) => i.path), summary: 'Przenieś', files: 1, bytes: 1, ...(o.warning ? { warning: o.warning } : {}) })
     }
     if (cmd === 'q.put') {
       const results = (args.ticketId ? asked : (args.items as typeof asked)).map((i) => {
@@ -187,6 +187,18 @@ describe('the quarantine', () => {
     const again = bin({ journal })
     await again.b.list()
     expect(['C:\\a', 'C:\\a\\b', 'C:\\d'].map((p) => again.engine.row(S, again.node(p)).gone)).toEqual([false, true, false])
+  })
+  it('shows what the service warns of before the consent, and only then', async () => {
+    const admin = { code: 'uprawnienia', error: 'To należy do administratora komputera.' }
+    const said = async (warning?: string): Promise<(string | undefined)[]> => {
+      const t = bin({ put: () => admin, warning })
+      const notes: (string | undefined)[] = []
+      t.b.onProgress((p) => p && notes.push(`${p.what}: ${p.note ?? ''}`))
+      await t.b.put(S, [t.node('C:\\d')])
+      return notes
+    }
+    expect(await said('Są tu pliki, które mają też inne nazwy.')).toEqual(['przeniesienie: ', 'pozwolenie: Są tu pliki, które mają też inne nazwy.', 'przeniesienie: '])
+    expect(await said()).toEqual(['przeniesienie: ', 'pozwolenie: ', 'przeniesienie: '])
   })
   it('asks Windows once for all that belongs to the administrator, and leaves it without the consent', async () => {
     const admin = { code: 'uprawnienia', error: 'To należy do administratora komputera.' }

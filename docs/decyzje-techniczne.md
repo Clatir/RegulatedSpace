@@ -95,6 +95,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T283 | Opóźniony skrót to program, argumenty i folder ze skrótu, bo harmonogram gubi jego argumenty. Skrót bez programu albo „jako administrator” dostaje odmowę ze zdaniem. |
 | T284 | Zadanie, którego konto nie widzi, dla usługi nie istnieje. |
 | T285 | Usunięcie pomocnika zostawia dziennik, gdy jest w nim zmiana w mocy albo nieczytelny wpis. |
+| T286 | Wpis dziennika zmian jest podpisany kluczem z rejestru, który otwiera tylko Windows i administrator. Sam folder nie jest dowodem: „Kontynuuj” w Eksploratorze daje kontu pełne prawa do niego. Folder o zmienionych prawach jest odkładany, a z jego dziennika wracają tylko podpisane wpisy. |
+| T287 | Wspólny wpis autostartu straż ocenia z ustawień komputera i z ustawień konta, i bierze surowszy wynik: Windows czyta go przy logowaniu ze zmiennymi konta. |
+| T288 | Opóźnienie wspólnego wpisu jest zadaniem dla każdego konta, które się zaloguje, bez podniesienia. |
+| T289 | Stan, którego nie da się teraz odczytać, nie jest zapisywany: lista pokazuje ostatni znany i zdanie, a pozostałe zmiany działają. |
+| T290 | Zadanie, które zostało samo po opóźnieniu, bo program włączono gdzie indziej, znika przy „Cofnij” i przy następnej zmianie. |
+| T291 | Dysk, który nie odpowiada, dostaje wiersz z powodem po 10 s. Długie pytania idą poza kolejką klienta, więc nie wstrzymują innych poleceń. |
 | T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
 | T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
 | T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |

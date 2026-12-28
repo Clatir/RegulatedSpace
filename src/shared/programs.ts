@@ -1,5 +1,6 @@
 /** Installed programs, traces of their use and what they leave behind (docs/kontrakty.md 7). null = nie wiadomo. */
 import type { Outcome } from './api'
+import type { Protected } from './slow'
 
 export interface ProgramEntry {
   id: string
@@ -21,6 +22,8 @@ export interface ProgramEntry {
   builtIn: boolean
   /** A driver, a runtime, protection or something that works without a window: never called unused. */
   essential: 'sterownik' | 'zabezpieczenia' | 'skladnik' | 'w-tle' | null
+  /** What stops working without it (D22), said before its uninstaller starts. */
+  protected?: Protected | null
 }
 
 /** Installed, but without a row on Windows' own list. */

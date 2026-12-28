@@ -51,6 +51,19 @@ describe('findMoments', () => {
     expect(m!.culprits[0]).toMatchObject({ value: 60, usual: 1 })
   })
 
+  it('the culprit carries when it was made and its file, as far as the recording knows them', () => {
+    const busy = record((s) => {
+      s.top[1]![1] = 60
+      s.cpu = [100, 100, 100, 100]
+    })
+    const known = { born: '133', program: 'C:\\Program Files\\Indeks\\indeks.exe' }
+    const culprit = (origins?: Recording['origins']) => findMoments({ ...busy, ...(origins && { origins }) })[0]!.culprits[0]
+    expect(culprit({ 20: known, 10: { born: '1' } })).toMatchObject({ pid: 20, name: 'indeks.exe', ...known })
+    expect(culprit({ 20: { born: '133' } })).not.toHaveProperty('program')
+    // A recording of an older version.
+    expect(culprit()).not.toHaveProperty('born')
+  })
+
   it('tells a disk from a processor and names the disk', () => {
     const [m] = findMoments(
       record((s) => {

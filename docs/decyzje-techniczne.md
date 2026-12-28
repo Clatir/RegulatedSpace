@@ -244,3 +244,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
 | T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
 | T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |
+| T480 | Nagranie zapisuje przy zachowaniu, kiedy powstał każdy wymieniony proces i z jakiego jest pliku (`origins`). Winny jest pewny tylko przy tym samym numerze i pliku. Inny proces o tej nazwie to „może być” i da się go tylko zakończyć. |
+| T481 | „Co zamula” pokazuje jedno okno pytania naraz. Późniejsze czeka, aż człowiek zamknie wcześniejsze. |
+| T482 | Usługa Windowsa z zatwierdzonej listy niesie w `only` jedyną sprawdzoną zmianę. Okno pokazuje tylko ją i jej skutek. |
+| T483 | Ostrzeżenie D22 idzie z listą programów, więc przed deinstalatorem jest takie samo z każdego ekranu. |
+| T484 | Menu wiersza zamyka kółko myszy, a nie samo przesunięcie listy. Wybór w menu trzyma się pozycji, nie jej numeru. |

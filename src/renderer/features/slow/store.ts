@@ -62,7 +62,8 @@ type Asking = Pick<Warn, 'title' | 'note' | 'yes' | 'no'>
 /** A process that did not close when it was asked, or cannot be asked: only by force, and only after a yes. */
 export interface Forced {
   row: ProcessRow
-  why: 'dziala' | 'bez-okien'
+  /** `prawa`: Windows did not pass the request on, so the program never got it. */
+  why: 'dziala' | 'bez-okien' | 'prawa'
   /** Windows has to be asked. */
   consent: boolean
 }
@@ -71,6 +72,8 @@ export interface Forced {
 export interface StartersAsked {
   name: string
   starters: readonly Starter[]
+  /** Every list was read without a gap, so nothing else is known to be missing. */
+  whole: boolean
 }
 
 export interface Filters {
@@ -108,6 +111,8 @@ export interface SlowState {
   recordings: SavedRecording[] | null
   recordingsError: string | null
   recording: string | null
+  /** The recording that is asked about before it is removed. */
+  removing: SavedRecording | null
   /** Grows with every change made or undone: what was asked about changes is asked again. */
   rev: number
 }
@@ -133,6 +138,7 @@ export const useSlow = create<SlowState>(() => ({
   recordings: null,
   recordingsError: null,
   recording: null,
+  removing: null,
   rev: 0
 }))
 
@@ -220,12 +226,12 @@ async function inTurn(work: () => Promise<void>): Promise<void> {
   if (--waiting === 0) set({ busy: false })
 }
 
-/** True when it was taken back. */
-export async function undoChange(changeId: string): Promise<boolean> {
-  let done = false
+/** Null when it was not taken back; `trouble` = it was, but not all is as before. */
+export async function undoChange(changeId: string): Promise<{ trouble: string | null } | null> {
+  let done: { trouble: string | null } | null = null
   await inTurn(async () => {
     const r = await window.rs.slow.undo(changeId)
-    done = r.ok
+    done = r.ok ? r.value : null
     if (r.ok) toast(['Cofnięto zmianę.', r.value.trouble].filter(Boolean).join(' '))
     else said(r)
   })
@@ -311,7 +317,6 @@ export function endProcess(row: ProcessRow): void {
     { title: `Zakończyć „${row.name}”?`, note: null, yes: 'Mimo to zakończ', no: 'Zostaw bez zmian' },
     async (ack) => {
       const r = await window.rs.slow.closeProcess({ pid: row.pid, born: row.born }, ack)
-      // No right to its windows: the same as a program that does not listen.
       if (!r.ok && r.code === 'uprawnienia') return { ok: true, value: 'uprawnienia' as const }
       if (r.ok) return { ok: true, value: r.value.closed ? ('koniec' as const) : ('dziala' as const) }
       if (r.code !== 'brak') return r
@@ -319,7 +324,7 @@ export function endProcess(row: ProcessRow): void {
       const there = await stillThere(row)
       return there === null ? r : { ok: true, value: there ? ('bez-okien' as const) : ('koniec' as const) }
     },
-    (now) => (now === 'koniec' ? ended(`Zakończono „${row.name}”.`) : now === 'uprawnienia' ? force('dziala', true) : force(now)),
+    (now) => (now === 'koniec' ? ended(`Zakończono „${row.name}”.`) : now === 'uprawnienia' ? force('prawa', true) : force(now)),
     async (work) => {
       set({ closing: row })
       await work().catch((e: unknown) => void toastError(e))
@@ -335,6 +340,8 @@ export async function forceProcess(row: ProcessRow): Promise<void> {
   try {
     const r = await window.rs.slow.killProcess({ pid: row.pid, born: row.born })
     if (r.ok) ended(`Zakończono siłą „${row.name}”.`)
+    // It ended by itself meanwhile. The same code also means that there is no helper to ask, hence the look.
+    else if (r.code === 'brak' && (await stillThere(row)) === false) ended(`Zakończono „${row.name}”.`)
     else said(r)
   } catch (e) {
     toastError(e)
@@ -346,6 +353,8 @@ export interface Switched {
   changeId: string | null
   /** What happened, or why nothing did. */
   text: string
+  /** The answer in Windows' own window was no: your choice, not a failure. */
+  declined?: boolean
 }
 
 const switchOff = ({ kind, entry }: Starter): Promise<Outcome<Change>> => {
@@ -362,7 +371,7 @@ export const switchOffAll = (starters: readonly Starter[], told: (id: string, r:
     for (const s of starters) {
       try {
         const r = await switchOff(s)
-        told(s.entry.id, r.ok ? { changeId: r.value.id, text: [r.value.summary, r.value.trouble].filter(Boolean).join(' ') } : { changeId: null, text: r.error })
+        told(s.entry.id, r.ok ? { changeId: r.value.id, text: [r.value.summary, r.value.trouble].filter(Boolean).join(' ') } : { changeId: null, text: r.error, ...(r.code === 'zgoda' && { declined: true }) })
       } catch (e) {
         told(s.entry.id, { changeId: null, text: errorText(e) })
       }

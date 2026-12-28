@@ -113,7 +113,9 @@ namespace RegulatedSpace
                 .Set("start", start == 2 ? Number(k, "DelayedAutostart", 0) == 1 ? "delayed" : "auto" : start == 4 ? "disabled" : "manual")
                 .Set("triggered", triggered).Set("running", now != null && now.State != ServiceControl.STOPPED)
                 .Set("pid", now == null || now.Pid == 0 ? null : (object)(long)now.Pid)
-                .Set("windows", windows).Set("changeable", changeable).Set("why", why);
+                .Set("windows", windows).Set("changeable", changeable).Set("why", why)
+                // Of an approved service of Windows only this one change was checked (D20); ServiceRules takes no other.
+                .Set("only", listed != null && changeable == "zgoda" ? listed.Start : null);
         }
     }
 }

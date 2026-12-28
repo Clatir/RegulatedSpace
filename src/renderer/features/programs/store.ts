@@ -116,7 +116,7 @@ export async function keepProgram(row: ProgramRow, reason: KeepReason | null): P
 
 /** Pointed at on the disk: its uninstaller starts at once. Our question comes first only where no other would, or where more than the program is at stake. */
 export function uninstallHere(row: ProgramRow): void {
-  if (row.quiet || row.builtIn || row.essential) set({ asking: row })
+  if (row.quiet || row.builtIn || row.essential || row.protected) set({ asking: row })
   else void uninstall(row)
 }
 

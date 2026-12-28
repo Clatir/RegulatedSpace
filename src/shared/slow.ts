@@ -73,7 +73,10 @@ export interface ServiceEntry extends Entry {
   windows: boolean
   /** `tak` at once, `zgoda` with Windows' consent window, `nie` never. */
   changeable: 'tak' | 'zgoda' | 'nie'
+  /** For an approved service of Windows: what the change in `only` does. */
   why: string | null
+  /** The one change that was checked for this service of Windows (D20); null or absent = not a service of that list. */
+  only?: 'delayed' | 'manual' | null
 }
 
 export interface AddonEntry {
@@ -207,6 +210,8 @@ export interface Recording {
   cores: number
   gpu: string | null
   processes: Record<string, string>
+  /** Which process each number was: when it was made and its file, unless it ended before the recording was saved. Older recordings have none. */
+  origins?: Record<string, { born: string; program?: string }>
   samples: RecordingSample[]
 }
 

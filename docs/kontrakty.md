@@ -225,9 +225,15 @@ Typy: `src/shared/quarantine.ts`.
   folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
 - **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
   `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
-- **Zmienione prawa folderu**: właściciel SYSTEM → program je naprawia i zapisuje to w logu, a wpis dostaje na stałe znacznik `opened`:
-  taka rzecz wraca tylko tam, gdzie jej właściciel sam może pisać. Zmieniony właściciel → folderu z wpisami program nie używa i nie
-  przemianowuje, a `q.put` odmawia.
+- **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
+  otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
+  folderu; brakujący folder o innym właścicielu wymaga praw administratora). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
+  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
+  którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
+  z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
+- **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
+  (dowiązanie na drodze), bez pytania dysku sieciowego.
 - **Kopia dysku i inne konto**: `q.restore` i `q.ticket` odmawiają, `gaps` mówi, że tam leżą (o innym koncie tylko liczbę).
 - **Dziennik bez zapisu** (pełny dysk): lista, przywracanie i usuwanie działają, wpisy dochodzą później.
 - **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
@@ -263,7 +269,9 @@ Typy: `src/shared/quarantine.ts`.
 | `q.allow` | jak `q.put` | `ticketId`, `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
-| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
+| `q.allowBack` | `ids` (≤ 1000) | `ticketId`, `ids` (których dotyczy zgoda: tyle pierwszych, ile miejsc mieści się w jej treści), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości |
+| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 

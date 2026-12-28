@@ -69,7 +69,7 @@ nazwy u16[nameUnits]
 PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, junction, punkt montowania) · 524288 READONLY.
 
 **Pominięte** (`skipped`): `reason` = `denied` (brak dostępu) · `damaged` (rekord nieczytelny: sygnatura inna niż `FILE` przy zajętym
-rekordzie, zły fixup albo części pliku niezgodne z jego spisem; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
+rekordzie, zły fixup, części pliku niezgodne z jego spisem albo spis na dysku starszy niż wpis pliku; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
 `offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej).
 
 ## 3. Programy pomocnika (T1–T5)
@@ -212,10 +212,16 @@ Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że us�
 Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
 z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
 
+Usługa Windowsa (`windows: true`) to także usługa z `Program Files\Windows *` i zbudowana razem z Windowsem („WinBuild” w wersji pliku).
+
+**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno niczego
+wtedy nie proponuje, a każde polecenie zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po
+wydaniu biletu, `rs-admin.exe` odpowiada `odmowa`.
+
 **Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę |
+| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę. Pid musi być dokładnym numerem procesu, inaczej kod `brak` (T461) |
 | `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak`. Okno programu z prawami administratora: kod `uprawnienia` |
 | `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
 | `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
@@ -228,6 +234,7 @@ usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej)
 zmianą z „Cofnij” (`Change.what: 'addon'`); działa od ponownego uruchomienia Eksploratora albo logowania. Dodatki przeglądarek zmienia
 tylko przeglądarka: `addon.open {where, profile}` (agent; `profile` = nazwa folderu profilu) otwiera jej stronę dodatków; adres pochodzi z zamkniętej listy.
 Odpowiedź: `page` (czy przeglądarka sama otwiera tę stronę; Chrome pomija taki adres z wiersza poleceń) i `address` do wklejenia.
+Dodatek, którego biblioteki nie da się ustalić, ma `changeable: 'nie'`. Dodatki nie mają ostrzeżeń D22, a dodatku zabezpieczeń program nie wyłącza.
 
 **Co uruchamia program** (okno, czysta funkcja `src/shared/starters.ts`): wpisy autostartu, zadania i usługi, których `program` to ten sam plik
 (pewne) albo plik z folderu tego samego zainstalowanego programu (pokazane, niezaznaczone). „Wyłącz to, co go uruchamia” to zwykłe
@@ -248,11 +255,19 @@ Typy: `src/shared/quarantine.ts`.
 - **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
   otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
   folderu; brakujący folder powstaje jako folder tego konta, z prawami dziedziczonymi). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
-  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
-  którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
-- **Pieczęć**: rzecz zabrana za zgodą dostaje w ProgramData, gdzie konto nie pisze, zapis skrótu `meta.json` i znacznika rzeczy. Powrót za
-  zgodą wymaga zgodności z tym zapisem, bo okno zgody pokazuje ścieżkę, a nie prawa ani resztę opisu. Brak albo niezgodność (np. po
-  „Kontynuuj” w Eksploratorze) = odmowa; rzecz zostaje w kwarantannie i da się ją trwale usunąć albo skopiować jako administrator.
+  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana z pełną ścieżką docelową, a rzecz musi zgadzać się z pieczęcią. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Pieczęć**: `ProgramData\RegulatedSpace\seals\<id>.json`, podpisana (rodzaj „pieczęć”): `id`, `meta` (skrót `meta.json`), `log` (numer
+  dziennika zmian dysku), `stamp` (rzecz po przeniesieniu). Ma ją każda rzecz z dysku z dziennikiem. Przed przeniesieniem powstaje wstępna,
+  bez `log` i `stamp`; gdy taka zostanie, przeniesienie zostało przerwane albo ktoś dosięgnął rzeczy. Usługa nie rusza, gdy do `seals`
+  może pisać ktoś poza administratorem.
+- **Powrót za zgodą** wymaga zgodnej pieczęci. Osobne zdania odmowy: brak pieczęci, uszkodzona albo obca, wstępna, dziennik dysku wyłączony
+  albo założony na nowo („nie wiadomo”), plik z innymi nazwami („nie wiadomo”), ktoś miał dostęp. Rzecz zostaje w kwarantannie: można ją
+  trwale usunąć albo skopiować jako administrator. Po zmianie nazwy jest porównywana jeszcze raz i przy różnicy zabierana z powrotem.
+- **Dysk bez dziennika zmian**: rzecz z miejsca administratora zostaje na miejscu (`odmowa` już przy `q.allow`). Własna rzecz konta idzie
+  bez pieczęci, a `meta.json` ma `noLog: true`.
+- **Nieudany zapis pieczęci albo policzenie po przeniesieniu**: rzecz wraca na miejsce, kod `blad` z powodem. Rzecz administratora, której
+  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`.
+- **Kilka nazw jednego pliku**: nazwa leżąca w kwarantannie liczy się pod swoją dawną ścieżką, więc liczby są wszędzie te same.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
 - **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
@@ -289,19 +304,20 @@ Typy: `src/shared/quarantine.ts`.
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 2000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
-| `q.allow` | jak `q.put` | `ticketId`, `paths` (których dotyczy zgoda: tyle, ile nazw mieści się w jej treści), `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
+| `q.allow` | jak `q.put` | `ticketId`, `paths` (całe foldery, które mieszczą się w opisie, niekoniecznie pierwsze z listy), `summary`, `files`, `bytes`, `warning?` (zdanie o plikach z innymi nazwami; okno pokazuje je przy pytaniu). Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód”. Powtórzona ścieżka albo rzecz leżąca w innej z listy: `argument` |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
-| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
+| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu; `shared: true`: pliki z innymi nazwami. Takie rzeczy są liczone na nowo przy każdej liście |
 | `q.restore` | `ids` (≤ 2000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
-| `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (których dotyczy zgoda: tyle pierwszych, ile miejsc mieści się w jej treści), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości |
-| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
+| `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (całe foldery, o ile odpowiedź je zmieści; reszta w następnej zgodzie), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości; niezgodna pieczęć: `odmowa` |
+| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą. Niezgodna pieczęć także po zgodzie: `odmowa`; nazwa zajęta po zgodzie: `zmienione` |
 | `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 
 **Znacznik `stamp`** (nieobowiązkowy): skrót z tablicy plików dla każdej rzeczy w środku: nazwa, numer, daty (bez daty otwarcia), atrybuty,
 rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znacznikiem z `files.measure` przenosi tylko to, w czym od
 tamtej chwili nic się nie zmieniło; inaczej `zmienione` i nic się nie rusza. Sprawdza go po zajęciu rzeczy, a folder drugi raz po zmianie
-nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży.
+nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży. Przy rzeczy
+za zgodą usługa porównuje stan sprzed i po przeniesieniu także bez `stamp`.
 „Przenieś na inny dysk” pobiera znacznik **przed** kopiowaniem. Nie wykryje zapisu przez plik zmapowany w pamięci, którego
 program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 

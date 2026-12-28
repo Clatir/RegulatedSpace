@@ -3,7 +3,7 @@
  * of the machine has to add up to 0,1 % (D10), the test disk byte by byte with the second scanner. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { F } from '../../src/shared/scanFormat'
 import { findPath } from '../../src/scan/tree'
@@ -43,16 +43,24 @@ test.afterAll(async () => {
 })
 
 /** The scan by the service: the finished event and the file as the window would open it. */
-async function scan(letter: string, during?: (id: string) => void): Promise<{ view: ScanView; file: string; ms: number }> {
+async function scan(letter: string, during?: (id: string) => void): Promise<{ view: ScanView; file: string; ms: number; second: number | null }> {
   const from = Date.now()
   const started = await agent.service('scan.start', { letter })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
   const id = started.scanId!
+  // When each phase began: a table read after the names is the second reading.
+  const steps: { phase: unknown; at: number }[] = []
+  const watch = setInterval(() => {
+    const phase = agent.lines.findLast((l) => l.scanId === id && l.type === 'scan.progress')?.phase
+    if (phase !== undefined && phase !== steps.at(-1)?.phase) steps.push({ phase, at: Date.now() })
+  }, 20)
   during?.(id)
   const end = await agent.until((l: Line) => l.scanId === id && ['scan.done', 'scan.failed', 'scan.cancelled'].includes(String(l.type)), 9 * 60_000)
+  clearInterval(watch)
+  const again = steps.findIndex((x, i) => x.phase === 'mft' && steps[i - 1]?.phase === 'names')
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
   const file = String(end.file)
-  return { view: new ScanView(id, readFileSync(file)), file, ms: Date.now() - from }
+  return { view: new ScanView(id, readFileSync(file)), file, ms: Date.now() - from, second: again < 0 ? null : (steps.slice(again).find((x) => x.phase === 'write')?.at ?? Date.now()) - steps[again]!.at }
 }
 
 const report = (what: string, v: ScanView, ms: number): void => {
@@ -133,26 +141,73 @@ test('what was deleted just before the scan is not counted: Windows writes its t
   }
 })
 
+/** Does the work when the scan of C: has read most of the table: its records then show what is no longer true. */
+async function scanWhile(what: string, work: () => void): Promise<ScanView> {
+  let done = false
+  const { view, ms, second } = await scan('C', (id) => {
+    const wait = agent.until((l: Line) => l.scanId === id && l.phase === 'mft' && Number(l.done) > Number(l.total) * 0.9, 5 * 60_000)
+    void wait.then(() => {
+      work()
+      done = true
+    })
+  })
+  expect(done).toBe(true)
+  report(`C: ${what}`, view, ms)
+  say(`  drugi odczyt: ${second === null ? 'nie' : `${second} ms`}`)
+  return view
+}
+const addsUp = (view: ScanView): void => {
+  const b = view.summary().balance
+  expect(view.s.header.skipped).toEqual([])
+  expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+  expect(b.complete).toBe(true)
+}
+/** Takes its place on the disk at once, without the writing. */
+const big = (file: string): void => {
+  writeFileSync(file, '')
+  truncateSync(file, 512 * 1024 * 1024)
+}
+
 test('a big file deleted while the disk is read does not spoil the sum: the disk is read once more', async () => {
   const file = `${ROOT}\\znika w trakcie.bin`
   ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
   await new Promise((r) => setTimeout(r, 10_000))
-  let gone = false
-  const { view, ms } = await scan('C', (id) => {
-    const wait = agent.until((l: Line) => l.scanId === id && l.phase === 'mft' && Number(l.done) > Number(l.total) * 0.9, 5 * 60_000)
-    void wait.then(() => {
-      rmSync(file)
-      gone = true
-    })
-  })
-  expect(gone).toBe(true)
-  report('C: plik 512 MB usunięty w trakcie', view, ms)
-  const phases = agent.lines.filter((l) => l.scanId === view.id && l.type === 'scan.progress').map((l) => l.phase)
-  say(`  drugi odczyt: ${phases.lastIndexOf('mft') > phases.indexOf('names') ? 'tak' : 'nie'}`)
-  const b = view.summary().balance
+  const view = await scanWhile('plik 512 MB usunięty w trakcie', () => rmSync(file))
   expect(at(view, file)).toBe(-1)
-  expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
-  expect(b.complete).toBe(true)
+  addsUp(view)
+})
+
+test('a big file made while the disk is read is in the result', async () => {
+  const file = `${ROOT}\\powstaje w trakcie.bin`
+  try {
+    const view = await scanWhile('plik 512 MB utworzony w trakcie', () => big(file))
+    expect(view.row(at(view, file))).toMatchObject({ alloc: 512 * 1024 * 1024, size: 512 * 1024 * 1024 })
+    addsUp(view)
+  } finally {
+    rmSync(file, { force: true })
+  }
+})
+
+test('a file and a full folder moved while the disk is read are where they are now', async () => {
+  const [from, to] = [`${ROOT}\\skąd`, `${ROOT}\\dokąd`]
+  mkdirSync(`${from}\\folder\\głębiej`, { recursive: true })
+  mkdirSync(to)
+  try {
+    for (const f of ['znika.bin', 'plik.bin', 'folder\\głębiej\\plik.bin']) big(`${from}\\${f}`)
+    await new Promise((r) => setTimeout(r, 10_000))
+    const view = await scanWhile('plik i folder przeniesione, inny plik usunięty', () => {
+      renameSync(`${from}\\plik.bin`, `${to}\\plik.bin`)
+      renameSync(`${from}\\folder`, `${to}\\inna nazwa`)
+      // Moving alone does not change the sum, and only a sum that is off makes the scan look again.
+      rmSync(`${from}\\znika.bin`)
+    })
+    expect(view.row(at(view, from))).toMatchObject({ files: 0 })
+    expect(at(view, `${from}\\folder`)).toBe(-1)
+    for (const f of ['plik.bin', 'inna nazwa\\głębiej\\plik.bin']) expect(view.row(at(view, `${to}\\${f}`)), f).toMatchObject({ alloc: 512 * 1024 * 1024 })
+    addsUp(view)
+  } finally {
+    for (const f of [from, to]) rmSync(f, { recursive: true, force: true })
+  }
 })
 
 /** A scan through folders by the agent. */

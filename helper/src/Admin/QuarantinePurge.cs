@@ -112,7 +112,11 @@ namespace RegulatedSpace
                 foreach (Thing x in things)
                 {
                     QuarantineVolume volume;
-                    if (!volumes.TryGetValue(x.Letter, out volume)) volumes[x.Letter] = volume = new QuarantineVolume(stores[x.Letter].Volume);
+                    if (!volumes.TryGetValue(x.Letter, out volume))
+                    {
+                        volumes[x.Letter] = volume = new QuarantineVolume(stores[x.Letter].Volume);
+                        volume.Origin = stores[x.Letter].Origin;
+                    }
                     using (QuarantineEntry e = stores[x.Letter].Open(x.Id))
                     {
                         if (e == null || !e.Kept) { Log.Error("nie ma w kwarantannie: " + x.Id); return false; }

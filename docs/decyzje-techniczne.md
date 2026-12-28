@@ -179,6 +179,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
 | T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
 | T335 | Brak zapisu w dzienniku nie blokuje odzyskania plików. |
+| T336 | Pieczęć rzeczy w kwarantannie jest podpisana kluczem pomocnika i ma numer dziennika zmian dysku. Folder w ProgramData niczego nie dowodzi, gdy ktoś dostanie do niego prawa, a bez dziennika nie widać podmiany treści o tej samej długości z cofniętą datą. |
+| T337 | Rzecz administratora jest porównywana zaraz po przeniesieniu i jeszcze raz po powrocie. Gdy ktoś mógł jej dosięgnąć w kwarantannie, zostaje tam i nie wraca w miejsce administratora. |
+| T338 | Gdy zmienia się jedna nazwa pliku, jego druga nazwa leżąca w kwarantannie dostaje nową pieczęć od razu, a nie po całej paczce. Zanik prądu nie zostawia wtedy wielu rzeczy bez pieczęci. |
+| T339 | Zgoda Windowsa wymienia każdy folder, a nie każdą rzecz. Czego opis nie mieści, to dostaje następną zgodę. |
 | T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
 | T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
 | T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |
@@ -197,11 +201,19 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
-| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka i czyta go drugi, ostatni raz. Czeka po 5 s, najwyżej 30 s, aż mapa zajętości na dysku zgodzi się z liczbą Windowsa: Windows zapisuje zmiany z opóźnieniem (bieg 52396833955: 5 s nie wystarczyło). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czyta go drugi, ostatni raz (jak: T505). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
 | T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
 | T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
 | T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
 | T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |
+| T460 | O tym, czy proces wolno zakończyć, decyduje lista w danych; sama nazwa liczy się tylko dla pliku z folderu Windowsa albo o nieznanej ścieżce. |
+| T461 | Proces jest trzymany jednym uchwytem od sprawdzenia do końca, a numer otwartego procesu musi być równy podanemu, bo Windows pomija dwa najniższe bity. |
+| T462 | Fakty o procesie czytamy raz na parę pid i `born`; ponownie tylko dla młodszych niż 10 s i nieodczytanych. |
+| T463 | Okno zgody pokazuje prawdziwą ścieżkę i pid, a prawo do cudzych procesów (`SeDebugPrivilege`) ma tylko `rs-admin.exe`. |
+| T464 | Zatrzymanie i start usługi idą poza kolejką zmian, usług zależnych nie zatrzymujemy, a powód nieudanego zatrzymania zostaje przy zmianie z pid, którego dotyczy. |
+| T465 | Wydawca pliku ma trzy odpowiedzi (jest, nie ma, nie wiadomo), „nie wiadomo” wstrzymuje każdą zmianę, a usługę Windowsa poznajemy po folderze albo po „WinBuild”. |
+| T466 | Dodatek Eksploratora to wszystkie numery jego biblioteki, wyłączane w `Shell Extensions\Blocked` konta; działa to na CI, ale opisu Microsoftu nie znaleźliśmy. |
+| T467 | `addon.open` zna zamkniętą listę przeglądarek z App Paths; Chrome i Edge nie otwierają swojej strony z zewnątrz, więc okno dostaje `page: false` i adres. |
 | T468 | „Co zamula”: pasek i menu wiersza biorą działania i powody z jednego miejsca (`offers.ts`), więc nie mówią różnych rzeczy. |
 | T469 | Zakończenie siłą to zawsze osobne pytanie: po nieudanej prośbie albo gdy program nie ma okna. Czy proces zniknął, mówi świeża próbka. |
 | T470 | Plik, który uruchamia cokolwiek (`rundll32`, `cmd`, `java`), to dopasowanie niepewne i niezaznaczone. svchost liczy się tylko przez własną usługę. |
@@ -219,3 +231,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T482 | Usługa Windowsa z zatwierdzonej listy niesie w `only` jedyną sprawdzoną zmianę. Okno pokazuje tylko ją i jej skutek. |
 | T483 | Ostrzeżenie D22 idzie z listą programów, więc przed deinstalatorem jest takie samo z każdego ekranu. |
 | T484 | Menu wiersza zamyka kółko myszy, a nie samo przesunięcie listy. Wybór w menu trzyma się pozycji, nie jej numeru. |
+| T505 | Drugi odczyt czyta tablicę bez czekania, a potem bierze z pamięci Windowsa (`FSCTL_GET_NTFS_FILE_RECORD`) wpisy plików, które dziennik USN podaje jako zmienione od 5 minut przed tym odczytem albo nadal otwarte, z ich folderami i częściami. Zastępuje czekanie do 30 s z T385. Pełny odczyt przez pytania odpadł: 235 s, gdy tablicy nie ma w pamięci (bieg 52405141130). Wynik: niewyjaśnione 0 B w 16 próbach, drugi odczyt ok. 5 s (bieg 52407133560). |
+| T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
+| T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |
+| T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |
+| T519 | Zaplanowane zadanie chroni swój program, skrypt i folder startowy tylko wtedy, gdy jest włączone. |
+| T520 | O tym, czy zastany folder kwarantanny jest nasz, rozstrzyga dziennik operacji, a nie sama nazwa folderu. |
+| T521 | Prawdziwe miejsce za dowiązaniem ustalamy krok po kroku, bez pytania dysku sieciowego. |
+| T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |

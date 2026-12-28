@@ -79,9 +79,9 @@ namespace RegulatedSpace
 
         static JObj Row(string source, string name, string shown, string command, string program, bool on)
         {
-            string publisher = ProgramFile.Publisher(program);
-            Guarded guard = Guarded.Find(null, program, command, publisher);
-            return new JObj().Set("id", source + ":" + name).Set("name", shown).Set("program", program).Set("publisher", publisher)
+            Maker maker = ProgramFile.MakerOf(program);
+            Guarded guard = Guarded.Find(null, program, command, maker);
+            return new JObj().Set("id", source + ":" + name).Set("name", shown).Set("program", program).Set("publisher", maker.Name)
                 .Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
                 .Set("source", source).Set("command", command).Set("enabled", on).Set("delayMinutes", null);
         }

@@ -57,7 +57,8 @@ namespace RegulatedSpace.SlowCli
                     r.Set("link", link == null ? null : new JObj().Set("target", link.Target).Set("arguments", link.Arguments).Set("folder", link.Folder).Set("elevated", link.Elevated).Set("installer", link.Installer));
                     break;
                 case "guard":
-                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, Json.Str(q, "publisher"));
+                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, MakerOf(q, "unread"));
+                    if (q.ContainsKey("and")) g = Guarded.Stricter(g, Guarded.Find(null, Json.Str(q, "and"), null, MakerOf(q, "unreadToo")));
                     r.Set("guard", g == null ? null : g.Id);
                     break;
                 case "task":
@@ -99,10 +100,10 @@ namespace RegulatedSpace.SlowCli
                     f.Critical = Json.Bool(q, "critical", false);
                     f.Shielded = Json.Bool(q, "shielded", false);
                     f.Allowed = Json.Bool(q, "allowed", false);
-                    f.Guard = Guarded.Find(null, f.Program ?? f.Name, null, Json.Str(q, "publisher"));
+                    f.Guard = Guarded.Find(null, f.Program ?? f.Name, null, MakerOf(q, "unread"));
                     if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) f.Services.Add((string)x);
                     ProcessAnswer a = ProcessRules.Judge(f);
-                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable);
+                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
                     break;
                 case "follow":
                     Computer.Answer(q, r);
@@ -120,6 +121,8 @@ namespace RegulatedSpace.SlowCli
                     throw new FormatException("nieznane pytanie");
             }
         }
+
+        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), null); }
 
         static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail); }
     }

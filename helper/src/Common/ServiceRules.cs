@@ -35,6 +35,18 @@ namespace RegulatedSpace
         }
 
         /// <summary>
+        /// A service of Windows itself. Some lie in „Program Files\Windows …”, others only say in their file that they were built with
+        /// it. One without a file counts too: nobody knows whose it is.
+        /// </summary>
+        public static bool OfWindows(string program, Maker maker)
+        {
+            if (program == null || maker.OfWindows) return true;
+            foreach (string start in new[] { Places.Windows + "\\", Places.ProgramFiles + "\\Windows ", Places.ProgramFiles + " (x86)\\Windows " })
+                if (program.StartsWith(start, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        /// <summary>
         /// Throws a Refusal with a sentence when this is not allowed. `start`: `delayed`, `manual` or `disabled`; null = only
         /// stopping it now, with the start as it is.
         /// </summary>
@@ -54,10 +66,11 @@ namespace RegulatedSpace
                 foreach (string n in root.GetSubKeyNames()) if (string.Equals(n, key, StringComparison.OrdinalIgnoreCase)) f.Key = n;
                 f.Name = ProgramFile.Text(Value(k, "DisplayName") as string) ?? f.Key;
                 f.Program = CodeOf(k);
-                f.Guard = Guarded.Find(f.Key, f.Program, null, ProgramFile.Publisher(f.Program));
+                Maker maker = ProgramFile.MakerOf(f.Program);
+                f.Guard = Guarded.Find(f.Key, f.Program, null, maker);
                 if (f.Key.StartsWith("RegulatedSpaceHelper", StringComparison.OrdinalIgnoreCase)) throw No("To pomocnik programu RegulatedSpace. Startuje tylko wtedy, gdy program o to poprosi.");
-                if (f.Guard != null && f.Guard.Id == Guarded.Security) throw No("To część zabezpieczeń komputera. Program nigdy ich nie zmienia.");
-                if (f.Program == null || f.Program.StartsWith(Places.Windows + "\\", StringComparison.OrdinalIgnoreCase))
+                if (f.Guard != null && f.Guard.Never != null) throw f.Guard.Never;
+                if (OfWindows(f.Program, maker))
                 {
                     WindowsService listed = WindowsService.Find(f.Key);
                     if (listed == null) throw No(f.Program == null ? "Nie wiadomo, do jakiego programu należy ta usługa." : "To usługa Windowsa spoza sprawdzonej listy.");

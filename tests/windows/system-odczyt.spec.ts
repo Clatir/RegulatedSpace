@@ -65,17 +65,24 @@ test('autostart has the entries and the switches of Task Manager', async () => {
 test('tasks are the ones the scheduler shows, hidden ones too', async () => {
   ps(`$a = New-ScheduledTaskAction -Execute 'C:\\Windows\\System32\\cmd.exe' -Argument '/c exit'; $t = New-ScheduledTaskTrigger -AtLogOn
     Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName ukryte -Action $a -Trigger $t -Settings (New-ScheduledTaskSettingsSet -Hidden) -Force | Out-Null
-    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' -Action $a -Force | Out-Null; Disable-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' | Out-Null`)
-  const { entries } = await list<TaskEntry>('tasks.list')
-  const theirs = json<{ p: string; on: boolean; hidden: boolean }>("Get-ScheduledTask | ForEach-Object { @{ p = $_.TaskPath + $_.TaskName; on = $_.State -ne 'Disabled'; hidden = $_.Settings.Hidden } }")
-  expect(theirs.length).toBeGreaterThan(50)
-  const ours = new Map(entries.map((e) => [e.path, e]))
-  const missing = theirs.filter((t) => !ours.has(t.p)).map((t) => t.p)
-  expect(missing).toEqual([])
-  expect(entries.length).toBe(theirs.length)
-  expect(theirs.filter((t) => ours.get(t.p)!.enabled !== t.on || ours.get(t.p)!.hidden !== t.hidden).map((t) => t.p)).toEqual([])
+    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' -Action $a -Force | Out-Null; Disable-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' | Out-Null
+    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'z sieci' -Action (New-ScheduledTaskAction -Execute '//localhost/C$\\Windows\\System32\\notepad.exe') -Force | Out-Null`)
+  let ours = new Map<string, TaskEntry>()
+  // Windows itself switches some of its tasks on and off between the two readings (PrintJobCleanupTask); a real difference stays.
+  await expect(async () => {
+    const { entries } = await list<TaskEntry>('tasks.list')
+    const theirs = json<{ p: string; on: boolean; hidden: boolean }>("Get-ScheduledTask | ForEach-Object { @{ p = $_.TaskPath + $_.TaskName; on = $_.State -ne 'Disabled'; hidden = $_.Settings.Hidden } }")
+    expect(theirs.length).toBeGreaterThan(50)
+    ours = new Map(entries.map((e) => [e.path, e]))
+    const missing = theirs.filter((t) => !ours.has(t.p)).map((t) => t.p)
+    expect(missing).toEqual([])
+    expect(entries.length).toBe(theirs.length)
+    expect(theirs.filter((t) => ours.get(t.p)!.enabled !== t.on || ours.get(t.p)!.hidden !== t.hidden).map((t) => t.p)).toEqual([])
+  }).toPass({ timeout: 90_000 })
   expect(ours.get('\\RS test\\ukryte')).toMatchObject({ hidden: true, enabled: true, atStart: true, microsoft: false, command: 'C:\\Windows\\System32\\cmd.exe /c exit', lastRun: null })
   expect(ours.get('\\RS test\\wyłączone')).toMatchObject({ enabled: false, atStart: false, nextRun: null })
+  // The file is there and could be opened, but nobody looks for it: the service would do that as Windows itself.
+  expect(ours.get('\\RS test\\z sieci')).toMatchObject({ program: null, publisher: null })
 })
 
 test('services have the names, the start and the state Windows gives them', async () => {
@@ -165,15 +172,21 @@ test('processes: what may be done with each is read once, so a sample every few 
     if (r.endable === 'tak') expect(r.why).toBeNull()
     else expect(r.why).toMatch(/^[A-ZŻ].*\.$/)
   }
-  const makers = new Map(json<{ Id: number; C: string | null }>('Get-Process | Where-Object Path | Select-Object Id, @{n="C";e={$_.MainModule.FileVersionInfo.CompanyName}}').map((p) => [p.Id, p.C?.trim() || null]))
-  const same = rows.filter((r) => makers.has(r.pid))
+  // One that ended meanwhile may have left its number to another program.
+  const makers = new Map(json<{ Id: number; P: string; C: string | null }>('Get-Process | Where-Object Path | Select-Object Id, @{n="P";e={$_.Path}}, @{n="C";e={$_.MainModule.FileVersionInfo.CompanyName}}').map((p) => [`${p.Id} ${p.P.toLowerCase()}`, p.C?.trim() || null]))
+  const same = rows.filter((r) => makers.has(`${r.pid} ${r.program?.toLowerCase()}`))
   expect(same.length).toBeGreaterThan(20)
-  for (const r of same) expect([r.pid, r.program, r.publisher]).toEqual([r.pid, r.program, makers.get(r.pid)])
-  // The services with a program of their own lead to the list of services.
-  const services = new Map((await list<ServiceEntry>('services.list')).entries.filter((s) => s.pid !== null).map((s) => [s.id, s.pid]))
-  const led = rows.filter((r) => r.service !== null && services.has(r.service))
+  for (const r of same) expect([r.pid, r.program, r.publisher]).toEqual([r.pid, r.program, makers.get(`${r.pid} ${r.program!.toLowerCase()}`)])
+
+  // The services with a program of their own lead to the list of services. One that started again between the lists has another
+  // number in each, so only those count that have the same one before and after.
+  const services = async (): Promise<Map<string, number | null>> => new Map((await list<ServiceEntry>('services.list')).entries.map((s) => [s.id, s.pid]))
+  const before = await services()
+  rows = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+  const after = await services(), still = [...before].filter(([id, pid]) => pid !== null && after.get(id) === pid)
+  const led = rows.filter((r) => r.service !== null && still.some(([id]) => id === r.service))
   expect(led.length).toBeGreaterThan(0)
-  for (const r of led) expect([r.name, r.endable, services.get(r.service!)]).toEqual([r.name, 'nie', r.pid])
+  for (const r of led) expect([r.name, r.endable, before.get(r.service!)]).toEqual([r.name, 'nie', r.pid])
 })
 
 test('the page of add-ons: only a browser of the list and a profile that is there', async () => {
@@ -183,17 +196,20 @@ test('the page of add-ons: only a browser of the list and a profile that is ther
 
   const profile = `${process.env.APPDATA}\\Mozilla\\Firefox\\Profiles\\rs.proba`
   mkdirSync(profile, { recursive: true })
-  mkdirSync(`${process.env.LOCALAPPDATA}\\Google\\Chrome\\User Data\\rs proba`, { recursive: true })
-  const commands = (name: string): string[] => ps(`Get-CimInstance Win32_Process -Filter "Name='${name}'" | % CommandLine`).split(/\r?\n/)
+  for (const d of ['Google\\Chrome', 'Microsoft\\Edge']) mkdirSync(`${process.env.LOCALAPPDATA}\\${d}\\User Data\\rs proba`, { recursive: true })
+  // The browser starts itself once more and writes the quotes its own way.
+  const commands = (name: string): string[] => ps(`Get-CimInstance Win32_Process -Filter "Name='${name}'" | % CommandLine`).replaceAll('"', '').split(/\r?\n/)
   try {
     expect(await open('firefox', 'rs.proba')).toMatchObject({ ok: true, page: true, address: 'about:addons' })
     await expect(() => expect(ps(`Get-Process firefox -ErrorAction SilentlyContinue | % MainWindowTitle; exit 0`)).toMatch(/Add-ons Manager|dodat/i)).toPass({ timeout: 90_000 })
-    expect(commands('firefox.exe').some((c) => c.endsWith(`-profile "${profile}" about:addons`))).toBe(true)
-    // Chrome opens the right profile, but no page of its own from outside: the window says so.
-    expect(await open('chrome', 'rs proba')).toMatchObject({ ok: true, page: false, address: 'chrome://extensions' })
-    await expect(() => expect(commands('chrome.exe').some((c) => c.endsWith('--profile-directory="rs proba" chrome://extensions'))).toBe(true)).toPass({ timeout: 60_000 })
+    expect(commands('firefox.exe').some((c) => c.endsWith(`-profile ${profile} about:addons`)), commands('firefox.exe').join('\n')).toBe(true)
+    // These open the right profile, but no page of their own from outside: the window says so.
+    for (const [where, file] of [['chrome', 'chrome.exe'], ['edge', 'msedge.exe']]) {
+      expect(await open(where, 'rs proba')).toMatchObject({ ok: true, page: false, address: `${where}://extensions` })
+      await expect(() => expect(commands(file!).some((c) => c.endsWith(`--profile-directory=rs proba ${where}://extensions`)), commands(file!).join('\n')).toBe(true)).toPass({ timeout: 60_000 })
+    }
   } finally {
-    ps(`Get-Process chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`)
+    ps(`Get-Process chrome, msedge, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`)
   }
 })
 

@@ -1,6 +1,6 @@
 // The proof that a file in ProgramData was written by this helper: HMAC-SHA256 with a key in the registry that only Windows
 // and administrators can open. The folder itself proves nothing for long: „Kontynuuj” in the Explorer gives an account full
-// rights to it. For the journal of changes now, for the list of the quarantine later.
+// rights to it. For the journal of changes and the seals of the quarantine.
 using System;
 using System.Collections.Generic;
 using System.Security.AccessControl;

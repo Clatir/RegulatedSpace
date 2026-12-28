@@ -35,6 +35,19 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T118 | „Przed” mierzy się tuż po kliknięciu, bo zmiana działa od następnego startu; „po” najwcześniej 10 minut po starcie Windowsa, w spokojnej chwili. |
 | T119 | Skrót nagrywania nie może mieć samego Ctrl+Alt z literą (to AltGr) ani jednego klawisza; potwierdza go dźwięk, bo nic nie rysujemy nad grą. |
 | T120 | Przeniesienie do kwarantanny sprawdza numer i sekwencję rekordu ze skanu, nie samą ścieżkę. |
+| T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
+| T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
+| T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |
+| T133 | Ścieżki pomocnika pochodzą z rejestru systemu i API, nigdy ze zmiennych środowiskowych. |
+| T134 | Usługa ma tylko prawa, których wymagają jej polecenia; każde następne dochodzi razem z poleceniem. |
+| T135 | Setup zmienia nazwę zastanego cudzego folderu na `<nazwa>.obcy-…` i nie kasuje jego zawartości. |
+| T136 | Nowa wersja pomocnika musi wystartować i podać swój numer, inaczej wracają poprzednie pliki. |
+| T137 | Straż ścieżek oddaje uchwyt; dalsze operacje używają uchwytu, nigdy tekstu ścieżki. |
+| T138 | Plik z drugą nazwą w chronionym miejscu jest chroniony, tak samo foldery nadrzędne (`ProgramData`, `Program Files`). |
+| T139 | Bilet: właściciel SYSTEM, ta sama wersja, usuwany przed sprawdzeniem, ważny 10 minut, opis identyczny z oknem zgody. |
+| T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. |
+| T141 | Pomocnik należy do konta z sesji Windowsa; instalacja z innego konta go przejmuje. |
+| T142 | Usługa trzyma najwyżej 4 wyniki skanów i czyści je przy starcie i końcu. |
 | T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
 | T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
 | T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |

@@ -17,7 +17,8 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 ### O3 Okno zgody Windowsa przy instalacji pomocnika (0.1.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Pierwsze uruchomienie → „Zainstaluj pomocnika”.
-- **Oczekiwany efekt:** Jedno okno zgody z nazwą RegulatedSpace. Przy następnym skanie okno się nie pojawia.
+- **Oczekiwany efekt:** Jedno okno zgody z nazwą RegulatedSpace. Kliknij najpierw „Nie”: program mówi, że nic się nie zmieniło. Przy następnym
+  skanie po instalacji okno się nie pojawia.
 - **Co oznacza błąd:** Okno przy każdym skanie: usługa nie przyjęła prawa do uruchomienia przez Twoje konto.
 
 ### O4 Zmiana wielkości ekranu i czytnik (0.1.0)

@@ -6,10 +6,11 @@ folder indexes ($INDEX_ROOT, $INDEX_ALLOCATION); the record of every file found 
 leads to is looked up afterwards in the table's own bitmap. Two different roads that end in the same numbers are a proof;
 the same road walked twice is not.
 
-  python3 drugi_skaner.py <image | \\\\.\\X:> [--pliki] [--wynik out.json] [--wolne BYTES]
+  python3 drugi_skaner.py <image | \\\\.\\X:> [--pliki] [--wynik out.json] [--wolne BYTES] [--zablokuj]
 
   --pliki   adds every name of every file, with the clusters of each of its attributes
   --wynik   writes the JSON to a file instead of the standard output
+  --zablokuj  Windows: locks the volume for the time of the scan; fails when somebody has a file open there
   --wolne   free bytes according to Windows ("total free" of GetDiskFreeSpaceEx): gives the account "reserved"
 
 The numbers mean what docs/kontrakty.md, chapter 1, says. The exit code is 0 also when the clusters do not add up: the
@@ -165,8 +166,10 @@ class Attribute:
 class Volume:
     """Reads a volume or its image: bytes, clusters and records. Knows nothing about folders and accounts."""
 
-    def __init__(self, path):
+    def __init__(self, path, lock=False):
         self.file = open(path, 'rb', buffering=0)
+        if lock:
+            lock_volume(self.file)
         self.sector = 4096  # until the boot sector says otherwise; a volume can be read only in whole sectors
         boot = self.read(0, 512)
         if boot[3:11] != b'NTFS    ':
@@ -281,9 +284,19 @@ class File:
         return self.is_folder and kind in (INDEX_ALLOCATION, BITMAP_ATTR) and name == I30
 
 
+def lock_volume(file):
+    """FSCTL_LOCK_VOLUME. Windows lets go of the volume when the file is closed."""
+    import ctypes
+    import msvcrt
+    kernel, got = ctypes.WinDLL('kernel32', use_last_error=True), ctypes.c_ulong()
+    handle = ctypes.c_void_p(msvcrt.get_osfhandle(file.fileno()))
+    if not kernel.DeviceIoControl(handle, 0x90018, None, 0, None, 0, ctypes.byref(got), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 class Scan:
-    def __init__(self, path):
-        self.volume = Volume(path)
+    def __init__(self, path, lock=False):
+        self.volume = Volume(path, lock)
         self.files = {}
         self.useless = set()  # records that were looked at and hold no file
         self.damaged = set()
@@ -601,11 +614,12 @@ def main(argv):
     parser.add_argument('--pliki', action='store_true', help='dodaj wynik na każdy plik')
     parser.add_argument('--wynik', help='plik JSON; bez niego wynik idzie na standardowe wyjście')
     parser.add_argument('--wolne', type=int, help='wolne bajty według Windowsa (konto „reserved”)')
+    parser.add_argument('--zablokuj', action='store_true', help='zablokuj wolumin na czas skanu (tylko Windows)')
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding='utf-8', errors='backslashreplace')
     try:
-        scan = Scan(args.zrodlo)
+        scan = Scan(args.zrodlo, args.zablokuj)
     except (Damaged, OSError) as e:
         print('Nie da się przeskanować %s: %s' % (args.zrodlo, e), file=sys.stderr)
         return 2

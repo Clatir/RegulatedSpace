@@ -5,6 +5,7 @@ A test disk made by the real Windows: a VHDX with NTFS, filled with everything t
 
   dysk-testowy.ps1 -Zbuduj    [-Litera X] [-Plik D:\rs-test.vhdx] [-RozmiarMB 1500] [-Klaster 4096]
   dysk-testowy.ps1 -Sprawdz   the second scanner against $Bitmap and against what Windows says is used
+                   -Zablokuj  closes the held files first and locks the volume for the time of the scan
   dysk-testowy.ps1 -Sprzatnij closes the held files, deletes the shadow copies, detaches and deletes the disk
 
 -Zbuduj writes <Plik>.json: the letter, the cases that worked and those the machine refused, and the process that holds the
@@ -12,7 +13,7 @@ deleted files open. A refused case is not an error of the script: servers differ
 could not be made, or when -Sprawdz finds a difference.
 #>
 param(
-  [switch]$Zbuduj, [switch]$Sprawdz, [switch]$Sprzatnij,
+  [switch]$Zbuduj, [switch]$Sprawdz, [switch]$Zablokuj, [switch]$Sprzatnij,
   [string]$Litera = 'X', [string]$Plik = 'D:\rs-test.vhdx', [int]$RozmiarMB = 1500, [int]$Klaster = 4096,
   [string]$Wynik = ''
 )
@@ -52,6 +53,7 @@ function Zbuduj {
   function Przypadek([string]$nazwa, [scriptblock]$zrob) {
     try { & $zrob | Out-Null; $wyniki[$nazwa] = 'OK' } catch { $wyniki[$nazwa] = "$_" -replace '\s+', ' ' }
     Write-Host ('{0,-34} {1}' -f $nazwa, $wyniki[$nazwa])
+    if ($wyniki[$nazwa] -ne 'OK') { Write-Host "::warning::Dysk testowy bez przypadku „$nazwa”: $($wyniki[$nazwa])" }
   }
   function Nazwa([string]$nowa, [string]$stara) {
     if (-not [Rs.Kernel]::CreateHardLinkW($nowa, $stara, [IntPtr]::Zero)) { throw "CreateHardLink: błąd $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
@@ -66,19 +68,21 @@ function Zbuduj {
     foreach ($n in 0, 1, 500, 700, 4095, 4096, 4097, 65536, 1000000) { Plik "$f\plik $n.bin" $n }
     Plik "$d\w korzeniu.bin" 300000
   }
-  Przypadek 'kompresja NTFS' {
+  # Windows compresses only on volumes with clusters up to 4 KB.
+  if ($Klaster -le 4096) { Przypadek 'kompresja NTFS' {
     $f = Folder "$d\Kompresja"
     Uruchom compact @('/c', $f)
     [IO.File]::WriteAllBytes("$f\tekst.txt", (Tekst 5000000))
     Plik "$f\losowy.bin" 3000000
     $s = [IO.File]::Create("$f\na zmiane.bin")
     # A run for nearly every 64 KB: the list of runs does not fit in one record.
-    for ($i = 0; $i -lt 800; $i++) { $b = if ($i % 2) { Bajty 30000 } else { [byte[]]::new(0) }; $s.Write($b); $s.Write([byte[]]::new(65536 - $b.Length)) }
+    $zera = [byte[]]::new(65536)
+    for ($i = 0; $i -lt 1600; $i++) { if ($i % 2) { $s.Write((Bajty 30000), 0, 30000); $s.Write($zera, 0, 35536) } else { $s.Write($zera, 0, 65536) } }
     $s.Close()
     [IO.File]::WriteAllBytes("$d\skompresowany pozniej.txt", (Tekst 2000000))
     Uruchom compact @('/c', '/i', "$d\skompresowany pozniej.txt")
     [IO.File]::WriteAllBytes("$f\tekst.txt:strumien", (Tekst 900000))
-  }
+  } }
   Przypadek 'WOF: podłączenie filtra' { Uruchom fltmc @('attach', 'wof', $d) }
   foreach ($a in 'xpress4k', 'xpress8k', 'xpress16k', 'lzx') {
     Przypadek "WOF: $a" {
@@ -163,9 +167,10 @@ function Zbuduj {
     # The owner goes last: after that even an administrator has nothing to say here.
     Uruchom icacls @($f, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F')
     Uruchom icacls @($f, '/setowner', '*S-1-5-18')
+    # A file, not the folder: the CI machine runs with the backup privilege on, and that opens every folder.
     $dostep = $true
-    try { [void][IO.Directory]::GetFiles($f) } catch { $dostep = $false }
-    if ($dostep) { throw 'administrator nadal widzi zawartość' }
+    try { [IO.File]::OpenRead("$f\tajny.bin").Close() } catch { $dostep = $false }
+    if ($dostep) { throw 'administrator nadal może czytać' }
   }
   Przypadek 'kopia w tle' {
     $w = Uruchom vssadmin @('create', 'shadow', "/for=$d")
@@ -194,13 +199,15 @@ function Zbuduj {
 function Sprawdz {
   $py = "$PSScriptRoot\..\ntfs\drugi\drugi_skaner.py"
   $json = if ($Wynik) { $Wynik } else { "$Plik.drugi.json" }
+  $argumenty = @($py, "\\.\$d", '--pliki', '--wynik', $json)
+  if ($Zablokuj) { Pusc; $argumenty += '--zablokuj' }
   # Nothing writes to this disk any more; the flush puts on the disk what Windows still keeps in memory.
   Write-VolumeCache -DriveLetter $Litera
   $wolne = [IO.DriveInfo]::new($d).TotalFreeSpace; $rozmiar = [IO.DriveInfo]::new($d).TotalSize
   Write-Host (Uruchom fsutil @('volume', 'diskfree', $d))
   $info = Uruchom fsutil @('fsinfo', 'ntfsinfo', $d)
   $zarezerwowane = [long](([regex]'Total Reserved Clusters\s*:\s*([\d,.\s]+?)\s*\(').Match($info).Groups[1].Value -replace '\D')
-  Uruchom python @($py, "\\.\$d", '--pliki', '--wolne', "$wolne", '--wynik', $json) | Write-Host
+  Uruchom python ($argumenty + '--wolne', "$wolne") | Write-Host
   $w = Get-Content $json -Raw | ConvertFrom-Json -AsHashtable
   $w.konta.GetEnumerator() | ForEach-Object { Write-Host ('{0,-12} {1,14:N0} B' -f $_.Key, $_.Value.bajty) }
   Write-Host "pliki i konta: $($w.suma) B, mapa zajętości: $($w.mapa.bajty) B, różnica: $($w.mapa.roznica) klastrów"
@@ -216,11 +223,15 @@ function Sprawdz {
   Write-Host 'Zgodne co do klastra.'
 }
 
+# Lets go of the deleted files that another process keeps open.
+function Pusc {
+  if (-not (Test-Path $stan)) { return }
+  $s = Get-Content $stan -Raw | ConvertFrom-Json
+  if ($s.proces) { Stop-Process -Id $s.proces -Force -ErrorAction SilentlyContinue; Wait-Process -Id $s.proces -ErrorAction SilentlyContinue }
+}
+
 function Sprzatnij {
-  if (Test-Path $stan) {
-    $s = Get-Content $stan -Raw | ConvertFrom-Json
-    if ($s.proces) { Stop-Process -Id $s.proces -Force -ErrorAction SilentlyContinue }
-  }
+  Pusc
   if (Test-Path "$d\") { vssadmin delete shadows /for=$d /all /quiet | Out-Null }
   if (Test-Path $Plik) { try { PoleceniaDysku @("select vdisk file=$Plik", 'detach vdisk') | Out-Null } catch { Write-Host "Odłączanie: $_" } }
   Start-Sleep 1

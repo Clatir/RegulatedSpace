@@ -13,27 +13,64 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        klaster: [4096, 65536]
+        klaster: [4096, 65536, 512]
     steps:
       - uses: actions/checkout@v5
       - name: Zbuduj
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Zbuduj -Klaster ${{ matrix.klaster }}
-      - name: Sprawdz przy otwartych plikach
-        shell: pwsh
-        run: tests/windows/dysk-testowy.ps1 -Sprawdz
       - name: Szczegoly
-        if: always()
         shell: pwsh
         continue-on-error: true
         run: |
-          Get-Content D:\rs-test.vhdx.json
-          fsutil fsinfo ntfsinfo X:
-          vssadmin list shadows; vssadmin list shadowstorage
-          fltmc instances -v X:
-          python -c "import json;d=json.load(open(r'D:\rs-test.vhdx.drugi.json'));[print(f) for f in d['pliki'] if 'Deleted' in ascii(f) or 'Otwarte' in ascii(f) or 'WOF' in ascii(f) or 'System Volume' in ascii(f)]"
+          whoami /priv
+          $env:PYTHONIOENCODING = 'utf-8:backslashreplace'
+          @'
+          import sys
+          sys.dont_write_bytecode = True
+          sys.path.insert(0, 'tests/ntfs/drugi')
+          import drugi_skaner as d
+          s = d.Scan(r'\\.\X:')
+          b = s.whole(0, 0xB0)
+          print('mapa rekordow', b[:8].hex(), 'rekordy', s.volume.records, 'rozszerzajace', len(s.volume.extensions))
+          for n in range(12, 30):
+              r = s.volume.read_attribute(s.volume.table, n * s.volume.record_size, s.volume.record_size)
+              print(n, r[:4], 'flagi', d.u16(r, 22), 'baza', d.u64(r, 32), 'zera' if not any(r) else '')
+          for f in s.files.values():
+              if f.account or f.number < 24 or len({p for p, _, _ in f.names}) > 1:
+                  print(f.number, f.account, f.is_folder, f.alloc, f.index, f.names[:6], f.nodes[:6])
+          print(s.errors)
+          '@ | Out-File D:\szczegoly.py -Encoding utf8
+          python D:\szczegoly.py
+      - name: Sprawdz przy otwartych plikach
+        shell: pwsh
+        run: tests/windows/dysk-testowy.ps1 -Sprawdz
+      - name: Sprawdz zablokowany
+        if: always()
+        shell: pwsh
+        run: tests/windows/dysk-testowy.ps1 -Sprawdz -Zablokuj
       - name: Sprzatnij
         if: always()
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Sprzatnij
-# 2
+  caly:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Kopia dysku C i skan
+        shell: pwsh
+        run: |
+          $w = vssadmin create shadow /for=C: | Out-String
+          $w
+          $kopia = [regex]::Match($w, '\\\\\?\\GLOBALROOT\\Device\\HarddiskVolumeShadowCopy\d+').Value
+          Measure-Command { python tests/ntfs/drugi/drugi_skaner.py $kopia --wynik D:\c.json | Out-Host } | Select-Object TotalSeconds
+          @'
+          import json
+          d = json.load(open(r'D:\c.json'))
+          print(d['wolumin'], d['suma'], d['mapa'])
+          print({k: v['bajty'] for k, v in d['konta'].items()})
+          print('plikow', d['foldery'][0], 'folderow', len(d['foldery']))
+          print(len(d['bledy']), ascii(d['bledy'][:20]))
+          '@ | Out-File D:\p.py -Encoding utf8
+          python D:\p.py

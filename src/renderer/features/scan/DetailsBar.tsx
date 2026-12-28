@@ -1,5 +1,6 @@
 /** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
 import type { NodeRow, ScanOverview } from '@shared/api'
+import { useEffect, useRef } from 'react'
 import { counted, formatDate, formatSize } from '@shared/format'
 import { menuPoint } from '../../components/ContextMenu'
 import { keepLabel, revealLabel } from './itemMenu'
@@ -39,7 +40,7 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
         <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
           {revealLabel(row)}
         </button>
-        <button type="button" className="btn" onClick={() => void copyPath(row.path)}>
+        <button type="button" className="btn" onClick={() => copyPath(row.path)}>
           Kopiuj ścieżkę
         </button>
         {row.id !== 0 && (
@@ -66,6 +67,18 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
   const rev = useDisk((s) => s.rev)
   const node = selected && 'node' in selected ? selected.node : null
   const row = useAsked(node === null ? null : `row ${overview.id} ${node}`, rev, async () => (await window.rs.scan.trail(overview.id, node!)).at(-1)!)
+
+  // The bar has its buttons where the messages appear: they are lifted above it, however tall it is.
+  const bar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const root = document.documentElement.style
+    const watch = new ResizeObserver(() => root.setProperty('--toast-lift', `${bar.current?.offsetHeight ?? 0}px`))
+    watch.observe(bar.current!)
+    return () => {
+      watch.disconnect()
+      root.removeProperty('--toast-lift')
+    }
+  }, [])
 
   let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć jej pełną ścieżkę i to, co można z nią zrobić.</p>
   if (node !== null) {
@@ -100,14 +113,14 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
           <div className="selectable font-medium break-all">{selected.gone}</div>
           <div className="text-[12px] text-muted">W nowszym skanie tego miejsca już nie ma.</div>
         </div>
-        <button type="button" className="btn" onClick={() => void copyPath(selected.gone)}>
+        <button type="button" className="btn" onClick={() => copyPath(selected.gone)}>
           Kopiuj ścieżkę
         </button>
       </div>
     )
   }
   return (
-    <section className={BOX} aria-label="Zaznaczona pozycja" data-testid="details">
+    <section ref={bar} className={BOX} aria-label="Zaznaczona pozycja" data-testid="details">
       {body}
     </section>
   )

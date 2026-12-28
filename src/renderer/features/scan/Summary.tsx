@@ -95,7 +95,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
         </span>
       </div>
       {!balance.complete && (
-        <ul className="text-[12px] leading-snug text-warn" data-testid="scan-reasons">
+        <ul className="flex flex-wrap gap-x-3 text-[12px] leading-snug text-warn" data-testid="scan-reasons">
           {balance.reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}

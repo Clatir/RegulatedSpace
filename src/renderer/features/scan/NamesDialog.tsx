@@ -27,7 +27,7 @@ export function NamesDialog({ scanId, row }: { scanId: string; row: NodeRow }) {
         {[row.path, ...(names.data ?? [])].map((path) => (
           <li key={path} className="flex items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0" data-testid="names-row">
             <span className="selectable min-w-0 flex-1 break-all">{path}</span>
-            <button type="button" className="btn shrink-0" onClick={() => void copyPath(path)} aria-label={`Kopiuj ścieżkę: ${path}`}>
+            <button type="button" className="btn shrink-0" onClick={() => copyPath(path)} aria-label={`Kopiuj ścieżkę: ${path}`}>
               Kopiuj
             </button>
           </li>

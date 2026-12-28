@@ -64,7 +64,7 @@ function Card({ entry, chosen, block }: { entry: DiskEntry; chosen: boolean; blo
         <div className="text-[12px] text-warn">Teraz niepodłączony</div>
       )}
       <div className="num text-[12px] text-muted">{last ? `Ostatni skan: ${formatDateTime(last.finishedAt)}` : 'Jeszcze nie skanowany'}</div>
-      {network && <div className="text-[11.5px] leading-snug text-muted">Tylko to, do czego konto ma dostęp.</div>}
+      {network && <div className="text-[11.5px] leading-snug text-muted">Widać tylko to, do czego masz dostęp.</div>}
     </div>
   )
 }

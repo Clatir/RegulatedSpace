@@ -39,7 +39,7 @@ export function Marks({ row }: { row: NodeRow }) {
   return (
     <>
       {flagWords(row).map((word) => (
-        <span key={word} className="shrink-0 rounded-[4px] border border-line-strong px-1 text-[11px] leading-[15px] text-muted">
+        <span key={word} title={word} className="min-w-0 truncate rounded-[4px] border border-line-strong px-1 text-[11px] leading-[15px] text-muted">
           {word}
         </span>
       ))}

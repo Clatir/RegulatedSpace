@@ -212,13 +212,17 @@ export async function revealInExplorer(scanId: string, node: number): Promise<vo
   }
 }
 
-export async function copyPath(path: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(path)
-    toast('Skopiowano ścieżkę.')
-  } catch (e) {
-    toastError(e)
+/** The window is given no permissions, so `navigator.clipboard` refuses. The copy command inside a click or key press needs none. */
+export function copyPath(path: string): void {
+  const put = (e: ClipboardEvent) => {
+    e.clipboardData?.setData('text/plain', path)
+    e.preventDefault()
   }
+  document.addEventListener('copy', put, { once: true })
+  const done = document.execCommand('copy')
+  document.removeEventListener('copy', put)
+  if (done) toast('Skopiowano ścieżkę.')
+  else toastError(new Error('Nie udało się skopiować ścieżki.'))
 }
 
 export async function setKeep(scanId: string, row: NodeRow, on: boolean): Promise<void> {

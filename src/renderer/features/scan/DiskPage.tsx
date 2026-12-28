@@ -50,7 +50,7 @@ export function DiskPage() {
           label={menu.path}
           at={menu.at}
           onClose={() => useDisk.setState({ menu: null })}
-          items={menu.row && scan ? itemMenu(scan.id, menu.row, view) : [{ label: 'Kopiuj ścieżkę', onPick: () => void copyPath(menu.path), testId: 'menu-copy' }]}
+          items={menu.row && scan ? itemMenu(scan.id, menu.row, view) : [{ label: 'Kopiuj ścieżkę', onPick: () => copyPath(menu.path), testId: 'menu-copy' }]}
         />
       )}
       {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}

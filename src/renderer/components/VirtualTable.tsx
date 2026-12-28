@@ -104,6 +104,16 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     setScrollTop(el.scrollTop)
     return true
   }
+  const lastViewport = useRef(viewport)
+  useLayoutEffect(() => {
+    const before = lastViewport.current
+    lastViewport.current = viewport
+    // A bar that grows under the list (the details of the chosen row) must not cover the row it describes.
+    if (viewport >= before || p.selected < 0) return
+    const top = box.current!.scrollTop
+    if (scrollToShow(p.selected, top, before, rowHeight, p.total) === top) show(p.selected)
+  }, [viewport])
+
   const choose = (index: number) => {
     if (!p.total) return
     const i = Math.max(0, Math.min(p.total - 1, index))

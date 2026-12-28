@@ -9,7 +9,7 @@ export const keepLabel = (row: NodeRow): string => (row.keep ? 'Zdejmij oznaczen
 export function itemMenu(scanId: string, row: NodeRow, view: ViewId): MenuEntry[] {
   const out: MenuEntry[] = [
     { label: revealLabel(row), onPick: () => void revealInExplorer(scanId, row.id), testId: 'menu-reveal' },
-    { label: 'Kopiuj ścieżkę', onPick: () => void copyPath(row.path), testId: 'menu-copy' }
+    { label: 'Kopiuj ścieżkę', onPick: () => copyPath(row.path), testId: 'menu-copy' }
   ]
   // The disk itself has no place in the tree and is not marked.
   if (row.id === 0) return out

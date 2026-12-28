@@ -154,7 +154,8 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
               <span className="w-4 shrink-0" />
             )}
             <KindOfRow dir={row.dir} />
-            <span className="min-w-0 truncate" data-testid="row-name">
+            {/* The name stays whole as long as it fits the column; the marks give way first. */}
+            <span className="max-w-full shrink-0 truncate" data-testid="row-name" title={row.name}>
               {row.name}
             </span>
             <Marks row={row} />

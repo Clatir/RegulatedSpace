@@ -31,6 +31,11 @@ export interface Settings {
   keep: string[]
   /** The recording's shortcut, as Electron writes it; works only while recording. */
   recording: { shortcut: string }
+  /**
+   * What is wrong with the file, never written to it: `unreadable` = it cannot be read now, so what it holds is unknown;
+   * `damaged` = parts of it were lost at this start.
+   */
+  problem?: 'unreadable' | 'damaged'
 }
 
 export type UpdateStatus =
@@ -180,7 +185,9 @@ export interface RsApi {
   }
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: Partial<Omit<Settings, 'problem'>>): Promise<Settings>
+    /** One path put on „nie ruszać” (at its former place, null = at the end) or taken off it. */
+    keep(path: string, on: boolean, at: number | null): Promise<Settings>
     onChange(cb: (s: Settings) => void): () => void
   }
   helper: {

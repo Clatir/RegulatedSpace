@@ -50,6 +50,12 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
     podmienić pliki przed oknem zgody.
 13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
 
+## Odłożone z przeglądu 0.1.0
+- Przed 0.3.0: znaki zmiany kierunku pisma w nazwie pliku pokazywać jako widoczny symbol; kwarantanna odmawia, gdy lista „nie ruszać” jest
+  nieznana.
+- 0.2.0: sklonowany dysk z tym samym numerem seryjnym to osobny dysk; „Największe pliki” nie gubią miejsca po End i po „nie ruszać”;
+  bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+
 ## Pytania do właściciela
 - Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.
 - Jednorazowy pomiar następnego startu Windowsa: budować?

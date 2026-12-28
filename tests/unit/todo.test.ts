@@ -39,5 +39,12 @@ describe('scanTodos', () => {
     const bad = scan({ balance: { ...scan().balance, complete: false, reasons: ['Powód.'] }, places: [place('Windows.old', 9 * GB)] })
     expect(todo([volume({ freeBytes: 8 * GB })], [bad]).map((r) => r.id)).toEqual(['malo-c', 'niepelny-c', 'miejsce-C:\\Windows.old'])
   })
+  it('says what could not be looked at: a silent disk, a result that does not open', () => {
+    const rows = scanTodos({ volumes: [volume()], scans: [scan()], overviews: [], silent: [{ path: 'E:\\', detail: 'Dysk jest zablokowany.' }], unopened: [{ id: 's1', error: 'Plik jest zajęty.' }], now: 100 * DAY })
+    expect(rows.map((r) => [r.title, r.detail])).toEqual([
+      ['Nie da się teraz zeskanować E:\\', 'Dysk jest zablokowany.'],
+      ['Nie udało się otworzyć skanu dysku C:', 'Plik jest zajęty.']
+    ])
+  })
   it('asks again after two weeks', () => expect(todo([volume()], [scan()], 121 * DAY)[0]).toMatchObject({ title: 'Zeskanuj dysk C: ponownie', detail: 'Ostatni skan ma 21 dni.' }))
 })

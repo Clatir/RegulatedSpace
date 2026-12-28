@@ -19,7 +19,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('ustawienia', () => {
   it('bez pliku dają wartości domyślne (aktualizacje włączone, pusta lista) i niczego nie zapisują', () => {
-    expect(store().get()).toEqual({ updates: { enabled: true }, keep: [], recording: DEFAULT_SETTINGS.recording })
+    expect(store().get()).toEqual({ updates: { enabled: true }, keep: [], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
     expect(readdirSync(dir)).toEqual([])
     expect(logged).toEqual([])
   })
@@ -28,14 +28,14 @@ describe('ustawienia', () => {
     const s = store()
     await s.set({ updates: { enabled: false } })
     await s.set({ keep: ['C:\\Users\\Test\\Wideo'] })
-    expect(store().get()).toEqual({ updates: { enabled: false }, keep: ['C:\\Users\\Test\\Wideo'], recording: DEFAULT_SETTINGS.recording })
+    expect(store().get()).toEqual({ updates: { enabled: false }, keep: ['C:\\Users\\Test\\Wideo'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
     expect(readdirSync(dir)).toEqual(['settings.json'])
   })
 
   it('dwa zapisy naraz nie gubią się nawzajem', async () => {
     const s = store()
     await Promise.all([s.set({ updates: { enabled: false } }), s.set({ keep: ['D:\\Archiwum'] })])
-    expect(onDisk()).toEqual({ updates: { enabled: false }, keep: ['D:\\Archiwum'], recording: DEFAULT_SETTINGS.recording })
+    expect(onDisk()).toEqual({ updates: { enabled: false }, keep: ['D:\\Archiwum'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
   })
 
   it('zmiana z funkcji widzi wynik poprzedniej zmiany', async () => {
@@ -67,9 +67,13 @@ describe('ustawienia', () => {
     expect(logged.join('\n')).toContain('warn')
   })
 
+  it('„Zostaw” ma tylko znane powody, a zły zapis nie kasuje reszty', () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: { enabled: false }, programs: { months: 6, keep: { 'hkcu:X': 'bo tak' } } }))
+    expect(store().get()).toMatchObject({ updates: { enabled: false }, programs: { months: 6, keep: {} } })
+  })
   it('zła jedna część nie kasuje drugiej: lista „nie ruszać” zostaje', () => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: { enabled: 'tak' }, keep: ['D:\\Ważne', 7, ''] }))
-    expect(store().get()).toEqual({ updates: { enabled: false }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording, problem: 'damaged' })
+    expect(store().get()).toEqual({ updates: { enabled: false }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs, problem: 'damaged' })
     expect(readdirSync(dir)).toContain('settings.uszkodzone.json')
   })
 
@@ -84,7 +88,7 @@ describe('ustawienia', () => {
     // Once it reads, what it holds is back and the change joins it.
     rmSync(join(dir, 'settings.json'), { recursive: true })
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: { enabled: false }, keep: ['D:\\Ważne'] }))
-    expect(await s.set({ updates: { enabled: true } })).toEqual({ updates: { enabled: true }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording })
+    expect(await s.set({ updates: { enabled: true } })).toEqual({ updates: { enabled: true }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
   })
 
   it('utracona odpowiedź o sieci to brak sieci, a brak części w pliku to wartość domyślna', async () => {
@@ -97,15 +101,15 @@ describe('ustawienia', () => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: 1, keep: ['D:\\A'] }))
     const s = store()
     expect(await s.set({ updates: { enabled: true } })).toMatchObject({ updates: { enabled: true }, problem: 'damaged' })
-    expect(onDisk()).toEqual({ updates: { enabled: true }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording })
+    expect(onDisk()).toEqual({ updates: { enabled: true }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
     expect(store().get().problem).toBeUndefined()
   })
 
   it('ustawienia nowszej wersji przeżywają powrót do starszej i nie są uszkodzeniem', async () => {
-    const newer = { updates: { enabled: false, channel: 'x' }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: { days: 180, left: { a: 'na studia' } } }
+    const newer = { updates: { enabled: false, channel: 'x' }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: { ...DEFAULT_SETTINGS.programs, order: 'rozmiar' }, przyszle: { days: 180 } }
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(newer))
     const s = store()
-    expect(s.get()).toEqual({ updates: { enabled: false }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording })
+    expect(s.get()).toEqual({ updates: { enabled: false }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
     await s.set({ updates: { enabled: true }, keep: [] })
     expect(onDisk()).toEqual({ ...newer, updates: { enabled: true, channel: 'x' }, keep: [] })
     expect(readdirSync(dir)).toEqual(['settings.json'])

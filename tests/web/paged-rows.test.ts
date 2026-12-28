@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PageCache } from '../../src/renderer/lib/pagedRows'
+import { PageCache, wholeRange } from '../../src/renderer/lib/pagedRows'
 
 const settled = () => new Promise((r) => setTimeout(r, 0))
 
@@ -24,6 +24,26 @@ describe('strony długiej listy', () => {
     expect(c.total).toBe(1000)
     expect(c.rowAt(42)).toBe(42)
     expect(c.rowAt(100)).toBeUndefined()
+  })
+
+  it('cały zakres przychodzi także spoza widoku, a błąd kończy czekanie', async () => {
+    const s = source(1000)
+    const c = new PageCache(s.fetch, 100)
+    c.ensure(0, 10)
+    await wholeRange(c, 50, 640, (i) => c.rowAt(i) !== undefined)
+    expect([c.rowAt(50), c.rowAt(333), c.rowAt(639)]).toEqual([50, 333, 639])
+    const bad = new PageCache<number>(async () => Promise.reject(new Error('Dysk nie odpowiada.')), 100)
+    await wholeRange(bad, 0, 300, () => false)
+    expect(bad.error).toContain('Dysk nie odpowiada.')
+  })
+
+  it('długi zakres sprawdza każdy wiersz raz, a nie od początku po każdej stronie', async () => {
+    let here = 0
+    let looked = 0
+    let tell = (): void => undefined
+    const list = { error: null, ensure: () => queueMicrotask(() => ((here += 100), tell())), subscribe: (cb: () => void) => ((tell = cb), () => undefined) }
+    await wholeRange(list, 0, 20_000, (i) => (looked++, i < here))
+    expect(looked).toBeLessThan(21_000)
   })
 
   it('zakres na granicy stron bierze obie', async () => {

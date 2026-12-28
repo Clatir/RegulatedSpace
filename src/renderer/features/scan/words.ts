@@ -1,12 +1,14 @@
 /** Plain words for what the engine marks: flags of a row, phases of a scan, why a place was skipped. */
-import type { NodeRow, ScanProgress } from '@shared/api'
-import { plural } from '@shared/format'
+import type { CrowdPlace, NodeRow, ScanProgress } from '@shared/api'
+import { counted, formatSize, plural } from '@shared/format'
 import { F, type ScanSkip } from '@shared/scanFormat'
 
 /** The short marks of a row. */
 export function flagWords(row: NodeRow): string[] {
   const f = row.flags
   const out: string[] = []
+  if (row.inBin) out.push('w kwarantannie')
+  if (row.gone) out.push('usunięte')
   if (row.keep) out.push('nie ruszać')
   if (f & F.DENIED) out.push('nieodczytany')
   if (f & F.SURROGATE) out.push('dowiązanie')
@@ -27,6 +29,15 @@ export function warningFor(row: NodeRow): string | null {
   if (f & F.SURROGATE) return 'To dowiązanie prowadzi w inne miejsce. Skan przez nie tam nie zagląda, więc nic nie liczy się dwa razy.'
   if (f & F.RECALL) return 'Treść tego pliku jest tylko w chmurze. Otwarcie go ją pobierze.'
   return null
+}
+
+/** The sum over „Małe pliki”: the places take room only with what lies on this disk. */
+export function crowdsWords(crowds: readonly CrowdPlace[]): string {
+  const sum = (of: (c: CrowdPlace) => number): number => crowds.reduce((a, c) => a + of(c), 0)
+  const here = sum((c) => c.here)
+  const away = sum((c) => c.row.files) - here
+  const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
+  return `${counted(crowds.length, 'folder', 'foldery', 'folderów')}, ${crowds.length === 1 ? 'w którym' : 'w których'} leży co najmniej 1000 małych plików: razem ${files(here)}, ${formatSize(sum((c) => c.row.alloc))}. Z tego ${formatSize(sum((c) => c.lost))} to puste końcówki, bo każdy plik zajmuje na dysku całe klastry.${away ? ` Tylko w chmurze: jeszcze ${files(away)}.` : ''}`
 }
 
 const PHASE: Record<ScanProgress['phase'], string> = {

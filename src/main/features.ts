@@ -3,8 +3,13 @@
  * (src/main/update), the scans (src/main/scan) and „Co zamula” (src/main/slow). This is the only place that names them.
  */
 import type { RsApi } from '@shared/api'
+import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
+import { join } from 'node:path'
+import { createBin } from './quarantine'
 import { createHelper } from './helper'
+import { createPrograms } from './programs'
+import { createHistory, createRemoved } from './programs/history'
 import { createScan } from './scan/feature'
 import { createSlow } from './slow'
 import { registerUpdates } from './update'
@@ -48,19 +53,45 @@ export type UpdatesFeature = RsApi['updates'] & Feature
 export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
+export type BinFeature = RsApi['bin'] & Feature
+export type ProgramsFeature = RsApi['programs'] & Feature
+
 export interface Features {
   helper: HelperFeature
   updates: UpdatesFeature
   scan: ScanFeature
   slow: SlowFeature
+  bin: BinFeature
+  programs: ProgramsFeature
 }
+
+const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
 
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
-  const scan = createScan(deps, helper.link)
+  // The scan thread asks for the quarantine's content when it starts, which is after both exist.
+  let moved: () => AwayPlace[] = () => []
+  const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
+  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
+  const { moved: content, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), log: deps.log })
+  moved = content
+  const programs = createPrograms({
+    link: helper.link,
+    engine,
+    removed: async (path) => {
+      await removed.add(path, Date.now())
+      await engine.bin([...moved(), ...removed.list()])
+    },
+    history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
+    settings: deps.settings,
+    dataFolders: dataFolders(process.env),
+    profile: process.env.USERPROFILE ?? null,
+    now: Date.now,
+    log: deps.log
+  })
   const slow = createSlow(deps, helper.link)
-  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow }) })
-  return { helper, updates, scan, slow }
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs }) })
+  return { helper, updates, scan, slow, bin, programs }
 }
 
 /** Everything that is going on right now. */

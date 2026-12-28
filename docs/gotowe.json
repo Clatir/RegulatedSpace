@@ -1,16 +1,93 @@
 {
-  "etap": "0.2.0 – E3 Spis i pomiar, E4 Zmiany i nagrywanie",
+  "etap": "0.3.0 – E5 Kwarantanna, E6 Nieużywane programy",
   "items": [
-    { "id": "E3.1", "opis": "Autostart zgodny z tym, co pokazuje Windows: rejestr, foldery, aplikacje ze Sklepu, stan włączony i wyłączony", "test": "tests/windows/system-odczyt.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Odczyt systemu” 9/9" },
-    { "id": "E3.2", "opis": "Zadania, usługi, dodatki i procesy odczytane na Windowsie, a czego nie udało się odczytać, to widać", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/addons.test.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Odczyt systemu” 9/9; jednostkowe w CI pull requesta" },
-    { "id": "E3.3", "opis": "Pomiar startu i obciążenia zapisuje „przed”, a „po” dopiero po następnym starcie i w spokojnej chwili", "test": "tests/unit/slow-parts.test.ts, tests/unit/effect.test.ts", "passes": true, "dowod": "testy jednostkowe w CI pull requesta: tests/unit/slow-parts.test.ts, effect.test.ts" },
-    { "id": "E4.1", "opis": "Każda zmiana (autostart, zadanie, usługa) ma „Cofnij” do dokładnie poprzedniego stanu", "test": "tests/windows/system-zmiany.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Zmiany w systemie” 27/27" },
-    { "id": "E4.2", "opis": "Zmiana przerwana w połowie nie zostawia stanu, którego nie da się cofnąć", "test": "tests/windows/system-zmiany.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Zmiany w systemie” 27/27" },
-    { "id": "E4.3", "opis": "Usługa Windowsa i program chroniony: zgoda Windowsa albo ostrzeżenie; zabezpieczeń nie da się zmienić", "test": "tests/windows/system-zmiany.spec.ts, tests/e2e/zamula.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Zmiany w systemie” 27/27; okna w E2E" },
-    { "id": "E4.4", "opis": "Nagranie sztucznego przycięcia wskazuje właściwy proces", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/recording.test.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: sztuczne przycięcie, wskazany proces „node” (97,6% procesora wobec zwykłych 3,6%)" },
-    { "id": "E4.5", "opis": "Nagrywanie bierze najwyżej 2% procesora", "test": "tests/windows/system-odczyt.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: 0,08% z sześciu rdzeni" },
-    { "id": "E4.6", "opis": "Aktualizacja z 0.1.0 zachowuje ustawienia i historię, a pomocnik proponuje aktualizację", "test": "tests/update/update.spec.ts, tests/windows/helper.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Pomocnik” 26/26; aktualizacja z 0.1.0 w CI pull requesta („Windows – instalacja i aktualizacja”)" },
-    { "id": "E4.8", "opis": "Kilka dysków skanuje się naraz, każdy ma swój postęp i „Przerwij”, a wyniki nie psują sumy dysku z Windowsem", "test": "tests/windows/scan.spec.ts, tests/unit/scan/service.test.ts, tests/e2e/skan.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Skan” 8/8, C: i D: naraz, niewyjaśnione 0 B" },
-    { "id": "E4.7", "opis": "Ekrany „Co zamula” obejrzane na zrzutach", "test": "docs/zrzuty/zamula-*.png", "passes": true, "dowod": "obejrzane 28.12.2026; docs/zrzuty/zamula-*.png i dysk-kilka.png" }
+    {
+      "id": "E5.1",
+      "opis": "Plik i folder wracają z tymi samymi uprawnieniami, datami, atrybutami i strumieniami",
+      "test": "tests/windows/quarantine.spec.ts",
+      "passes": true,
+      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56"
+    },
+    {
+      "id": "E5.2",
+      "opis": "Przerwanie w dowolnym punkcie przenoszenia, przywracania i usuwania nie gubi pliku",
+      "test": "tests/windows/quarantine.spec.ts",
+      "passes": true,
+      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56, z przerwaniem w każdym punkcie"
+    },
+    {
+      "id": "E5.3",
+      "opis": "Trwałe usunięcie odmawia bez zgody Windowsa i bez ważnego biletu, a znika tylko to, co było w bilecie",
+      "test": "tests/windows/quarantine.spec.ts, tests/unit/bin-parts.test.ts",
+      "passes": true,
+      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56; bin-parts.test.ts"
+    },
+    {
+      "id": "E5.4",
+      "opis": "Podmiana folderu na dowiązanie w trakcie nie zabiera cudzego pliku; miejsca zakazane i pliki z chmury dostają odmowę",
+      "test": "tests/windows/quarantine.spec.ts, tests/unit/quarantine-rules.test.ts",
+      "passes": true,
+      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56; quarantine-rules.test.ts 37/37"
+    },
+    {
+      "id": "E5.5",
+      "opis": "Pomocnika i programu nie da się odinstalować bez ostrzeżenia, gdy w kwarantannie coś leży",
+      "test": "tests/windows/quarantine.spec.ts, tests/windows/ (instalator)",
+      "passes": false
+    },
+    {
+      "id": "E5.6",
+      "opis": "Świeży recenzent szukał sposobu, by program usunął coś, czego nie powinien; potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
+      "passes": false
+    },
+    {
+      "id": "E6.1",
+      "opis": "Przy każdej dacie używania jest źródło, a program bez śladów ma „nie wiadomo”",
+      "test": "tests/unit/usage.test.ts, tests/windows/",
+      "passes": true,
+      "dowod": "bieg na Windowsie 52399887080: „Odczyt systemu” 9/9; usage.test.ts"
+    },
+    {
+      "id": "E6.2",
+      "opis": "Odinstalowanie działa jednym kliknięciem, a pozostałe foldery trafiają do kwarantanny",
+      "test": "tests/e2e/programy.spec.ts, tests/unit/bin-parts.test.ts",
+      "passes": true,
+      "dowod": "E2E programy.spec.ts i kwarantanna.spec.ts po połączeniu z poprawkami liczb: zielone; bin-parts.test.ts"
+    },
+    {
+      "id": "E6.3",
+      "opis": "„Usuń” ze skanu: kwarantanna z „Cofnij” albo trwale za zgodą",
+      "test": "tests/e2e/skan-usuwanie.spec.ts",
+      "passes": true,
+      "dowod": "E2E skan-usuwanie.spec.ts po połączeniu z poprawkami liczb: zielone"
+    },
+    {
+      "id": "E6.4",
+      "opis": "Aktualizacja z 0.2.0 zachowuje ustawienia, historię i zmiany z „Co zamula”",
+      "test": "tests/update/update.spec.ts, tests/windows/helper.spec.ts",
+      "passes": false
+    },
+    {
+      "id": "E6.5",
+      "opis": "Ekrany „Programy” i „Kwarantanna” obejrzane na zrzutach",
+      "test": "docs/zrzuty/",
+      "passes": true,
+      "dowod": "docs/zrzuty/programy.png, programy-resztki.png, kwarantanna.png, dysk-usun-okno.png obejrzane"
+    },
+    {
+      "id": "E6.6",
+      "opis": "„Odinstaluj” ze struktury dysku od razu uruchamia deinstalator, a folder bez pewnego programu nie ma przycisku",
+      "test": "tests/e2e/programy.spec.ts, tests/unit/owner.test.ts, tests/windows/system-programy.spec.ts",
+      "passes": true,
+      "dowod": "bieg na Windowsie 52399887080: „Programy” 6/6; E2E programy.spec.ts; owner.test.ts"
+    },
+    {
+      "id": "E6.7",
+      "opis": "„Małe pliki”: skupiska rozłączne, liczby jak w „Folderach”, przy każdym program albo „nie wiadomo”",
+      "test": "tests/unit/scan/crowds.test.ts, tests/e2e/programy.spec.ts",
+      "passes": true,
+      "dowod": "crowds.test.ts; E2E programy.spec.ts"
+    }
   ]
 }

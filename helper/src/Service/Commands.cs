@@ -28,12 +28,23 @@ namespace RegulatedSpace
             this.scans = scans;
             table["hello"] = Hello;
             table["scan.start"] = ScanStart;
+            table["usage.system"] = delegate(Client c, Dictionary<string, object> a, JObj r) { UsageReader.Fill(r, config.Owner); return null; };
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
             new SlowCommands(config).AddTo(delegate(string name, Action<Client, Dictionary<string, object>, JObj> work)
             {
                 table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
             }, beside.Add);
+            QuarantineCommands q = new QuarantineCommands(config);
+            table["q.put"] = q.Put;
+            table["q.allow"] = q.Allow;
+            table["q.list"] = q.List;
+            table["q.restore"] = q.Restore;
+            table["q.allowBack"] = q.AllowBack;
+            table["q.ticket"] = q.Ticket;
+            table["files.measure"] = q.Measure;
+            table["journal.list"] = q.Journal;
+            q.Start();
 #if RS_TEST
             this.config = config;
             guard = new PathGuard(config.Owner, config.TestRoot);

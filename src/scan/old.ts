@@ -21,7 +21,7 @@ export interface OldFiles {
 /** More than anybody will go through; the list says so when it ends here. */
 export const OLD_LIMIT = 5000
 const DAY = 24 * 60 * 60
-const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz'])
+const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz', 'kwarantanna'])
 
 export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offset: number; limit: number; now: number }): OldFiles {
   const { s } = v
@@ -35,7 +35,7 @@ export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offse
       // A file copied yesterday keeps the old date of its change: it is not old here yet.
       const date = Math.max(opened ? s.atime[i]! : 0, s.mtime[i]!, s.ctime[i]!)
       // No date at all is „nie wiadomo”, not „very old”.
-      return date > 0 && date <= before && !v.isKept(i)
+      return date > 0 && date <= before && !v.isKept(i) && !v.isAway(i)
     },
     OLD_LIMIT
   )

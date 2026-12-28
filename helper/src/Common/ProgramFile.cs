@@ -13,7 +13,10 @@ namespace RegulatedSpace
         static extern int SHLoadIndirectString(string source, StringBuilder text, int size, IntPtr reserved);
 
         /// <summary>The program of a command line; null = not a file that is there. Unquoted paths with spaces are tried the way Windows tries them.</summary>
-        public static string Of(string command)
+        public static string Of(string command) { return Of(command, null); }
+
+        /// <summary>`places`: nothing is looked for through a link that leads to a network, because that could take half a minute.</summary>
+        public static string Of(string command, RealPlace places)
         {
             if (command == null) return null;
             string c = Environment.ExpandEnvironmentVariables(command.Trim());
@@ -25,17 +28,17 @@ namespace RegulatedSpace
             if (c[0] == '"')
             {
                 int end = c.IndexOf('"', 1);
-                return end < 0 ? null : There(c.Substring(1, end - 1));
+                return end < 0 ? null : There(c.Substring(1, end - 1), places);
             }
             for (int at = c.IndexOf(' '); at >= 0; at = c.IndexOf(' ', at + 1))
             {
-                string found = There(c.Substring(0, at));
+                string found = There(c.Substring(0, at), places);
                 if (found != null) return found;
             }
-            return There(c);
+            return There(c, places);
         }
 
-        static string There(string path)
+        static string There(string path, RealPlace places)
         {
             try
             {
@@ -48,6 +51,7 @@ namespace RegulatedSpace
                     return null;
                 }
                 if (!Path.IsPathRooted(path) || path.StartsWith("\\\\", StringComparison.Ordinal)) return null;
+                if (places != null && path.Length > 3 && path[1] == ':' && places.Of(Path.GetFullPath(path)) == null) return null;
                 if (File.Exists(path)) return Path.GetFullPath(path);
                 return File.Exists(path + ".exe") ? Path.GetFullPath(path + ".exe") : null;
             }

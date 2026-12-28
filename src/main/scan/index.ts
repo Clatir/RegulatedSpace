@@ -255,6 +255,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     trail: (id, node) => d.engine.trail(id, node),
     map: (id, node, w, h) => d.engine.map(id, node, w, h),
     largest: (id, o) => d.engine.largest(id, o),
+    crowds: (id) => d.engine.crowds(id),
     kinds: (id) => d.engine.kinds(id),
     cloud: (id) => d.engine.cloud(id),
     names: (id, node) => d.engine.names(id, node),

@@ -1,13 +1,13 @@
 /** The largest files of the disk with the folders they lie in; one kind or all. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KindId, KindRow, NodeRow, ScanOverview } from '@shared/api'
-import { formatDate, formatExactBytes, formatNumber, shortPath } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
 import { LoadError } from '../LoadError'
 import { folderOf, Marks, sizeOf, Swatch } from '../parts'
-import { revealInExplorer, select, useDisk } from '../store'
+import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 
 /** How far down the engine's list goes (src/scan/view.ts). */
 const LIMIT = 5000
@@ -17,6 +17,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
   const kind = useDisk((s) => s.largestKind)
   const rev = useDisk((s) => s.rev)
   const selected = useDisk((s) => s.selected)
+  const marked = useDisk((s) => s.marked)
   const [cursor, setCursor] = useState(-1)
   const source = useCallback(
     (offset: number, limit: number) => window.rs.scan.largest(scanId, { ...(kind ? { kind } : {}), offset, limit }),
@@ -47,11 +48,11 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
         <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate" data-testid="row-name">
-              {row.name}
+              {shownName(row.name)}
             </span>
             <Marks row={row} />
           </span>
-          <span className="truncate text-[12px] text-muted">{folderOf(row.path, row.name)}</span>
+          <span className="truncate text-[12px] text-muted">{row.kind === 'kwarantanna' && row.note ? row.note : folderOf(row.path, row.name)}</span>
         </span>
       )
     },
@@ -92,7 +93,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
             value={kind}
             onChange={(e) => {
               setCursor(-1)
-              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {} })
+              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {}, marked: [] })
             }}
             data-testid="largest-kind"
           >
@@ -120,6 +121,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
           onRange={rows.ensure}
           rowHeight={44}
           selected={at}
+          marks={tableMarks(marked, rows.rowAt, at, rows.whole)}
           onSelect={(i) => {
             setCursor(i)
             const row = rows.rowAt(i)

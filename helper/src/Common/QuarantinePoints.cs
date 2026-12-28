@@ -1,0 +1,58 @@
+// The moments between two writes, by name. In a test build a file in the data folder can stop the program at one of them for
+// good (as a cut of power would) or for a while (so that the test can swap a folder); in the program itself they are nothing.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace RegulatedSpace
+{
+    public static class QuarantinePoints
+    {
+#if RS_TEST
+        [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
+
+        static int left;
+        static string pauseAt, failAt;
+        static int pauseMs, passes;
+
+        static string File_ { get { return Places.Data + "\\test-point.json"; } }
+#endif
+
+        /// <summary>
+        /// An operation begins: reads what the test wants of it. {"crash": 5} = end at the fifth point, {"pause": "put.checked", "ms": 2000},
+        /// {"fail": "back.check", "passes": 1} = as if the disk could not be read there, the second time.
+        /// </summary>
+        [Conditional("RS_TEST")]
+        public static void Begin()
+        {
+#if RS_TEST
+            left = 0;
+            pauseAt = failAt = null;
+            if (!File.Exists(File_)) return;
+            Dictionary<string, object> o = Json.ParseObject(File.ReadAllText(File_));
+            left = (int)Json.Long(o, "crash", 0);
+            pauseAt = Json.Str(o, "pause");
+            pauseMs = (int)Json.Long(o, "ms", 0);
+            failAt = Json.Str(o, "fail");
+            passes = (int)Json.Long(o, "passes", 0);
+#endif
+        }
+
+        [Conditional("RS_TEST")]
+        public static void At(string point)
+        {
+#if RS_TEST
+            if (left > 0 && --left == 0) TerminateProcess(Native.GetCurrentProcess(), 99);
+            if (failAt == point && passes-- == 0) throw new IOException("odczyt przerwany przez test");
+            if (pauseAt != point) return;
+            pauseAt = null;
+            // Says that it waits here, so that the test does not have to guess the moment.
+            File.WriteAllText(File_ + ".here", point);
+            Thread.Sleep(pauseMs);
+#endif
+        }
+    }
+}

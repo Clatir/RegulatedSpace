@@ -1,15 +1,16 @@
 /** The main process's end of the scan thread. A thread that ended (out of memory) starts again with the next question. */
 import { Worker } from 'node:worker_threads'
+import type { AwayPlace } from '@shared/bin'
 import type { EngineCall, EngineReply, RemoteEngine } from './engine'
 
-const METHODS: (keyof RemoteEngine)[] = ['take', 'save', 'list', 'damaged', 'removeDamaged', 'remove', 'keep', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'row']
+const METHODS: (keyof RemoteEngine)[] = ['take', 'save', 'list', 'damaged', 'removeDamaged', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'crowds', 'kinds', 'cloud', 'names', 'growth', 'items', 'places', 'row']
 
 export interface EngineThread {
   engine: RemoteEngine
   stop(): Promise<void>
 }
 
-export function startEngine(o: { file: string; dir: string; keep: () => string[]; log: (msg: string, e?: unknown) => void }): EngineThread {
+export function startEngine(o: { file: string; dir: string; keep: () => string[]; bin?: () => AwayPlace[]; log: (msg: string, e?: unknown) => void }): EngineThread {
   let worker: Worker | null = null
   let clean = true
   let nextId = 1
@@ -40,6 +41,7 @@ export function startEngine(o: { file: string; dir: string; keep: () => string[]
     })
     w.on('exit', () => ended(w, 'Nie udało się odczytać skanu.'))
     send(w, 'keep', [o.keep()]).catch(() => undefined)
+    if (o.bin) send(w, 'bin', [o.bin()]).catch(() => undefined)
     return w
   }
 

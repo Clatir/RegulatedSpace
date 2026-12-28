@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { NodeRow, Page } from '@shared/api'
 import { TreeModel } from '../../src/renderer/features/scan/treeModel'
 
-const node = (id: number, dir = false, alloc = 0): NodeRow => ({ id, name: `n${id}`, path: `C:\\n${id}`, dir, alloc, size: alloc, files: dir ? 0 : 1, mtime: 0, atime: 0, flags: dir ? 1 : 0, kind: 'inne', otherNames: 0, note: null, keep: false })
+const node = (id: number, dir = false, alloc = 0): NodeRow => ({ id, name: `n${id}`, path: `C:\\n${id}`, dir, alloc, size: alloc, files: dir ? 0 : 1, mtime: 0, atime: 0, flags: dir ? 1 : 0, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false })
 
 /** A made-up disk: folder → its children in the order the engine gives them. */
 function disk(children: Record<number, NodeRow[]>) {

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The parts of the quarantine that do not call Windows: rules, description, records. The helper itself is built by csc.exe, hence C# 5. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <AssemblyName>quarantine-cli</AssemblyName>
+    <RootNamespace>RegulatedSpace.QuarantineCli</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../src/Common/QuarantineRules.cs" />
+    <Compile Include="../../src/Common/QuarantineMeta.cs" />
+    <Compile Include="../../src/Common/QuarantineRecord.cs" />
+    <Compile Include="../../src/Common/QuarantineWords.cs" />
+    <Compile Include="../../src/Common/QuarantineTexts.cs" />
+    <Compile Include="../../src/Common/LinkTarget.cs" />
+    <Compile Include="../../src/Common/QuarantineExit.cs" />
+    <Compile Include="../../src/Common/Codes.cs" />
+    <Compile Include="../../src/Common/Guarded.cs" />
+    <Compile Include="../../src/Common/Json.cs" />
+  </ItemGroup>
+</Project>

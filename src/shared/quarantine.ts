@@ -1,6 +1,14 @@
 /** Quarantine, tickets and the journal (docs/kontrakty.md 6). */
 export const QUARANTINE_DAYS = 14
 
+const FOLDER = '$regulatedspace.quarantine'
+/** What a folder in the root of a disk is, by its name (helper/src/Common/QuarantineStore.cs); `obcy` = set aside, because nobody knows who made it. */
+export function quarantineFolder(name: string): 'własny' | 'obcy' | null {
+  const low = name.toLowerCase()
+  if (!low.startsWith(FOLDER)) return null
+  return low.includes('.obcy-') ? 'obcy' : 'własny'
+}
+
 export interface QuarantineItem {
   id: string
   /** Where it came from and where it goes back to. */
@@ -12,6 +20,10 @@ export interface QuarantineItem {
   /** 14 days have passed: ready to be removed, and waiting for the user. */
   expired: boolean
   reason: string
+  /** A removal for good was broken off in the middle: a part is already gone, and the numbers are what is left. */
+  partial?: boolean
+  /** Some of its files had another name elsewhere when it came: removing it will not give all of `bytes` back. */
+  shared?: boolean
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -21,11 +33,14 @@ export interface PutItem {
   seq: number
   bytes: number
   files: number
+  /** From `files.measure`: the service moves it only while not a single file inside has changed. */
+  stamp?: string
 }
 
 export interface PutResult {
   path: string
   id?: string
+  /** `uprawnienia` = the account itself could not move it, so Windows has to be asked (`q.allow`). */
   code?: string
   error?: string
   /** The program that has it open. */
@@ -37,15 +52,30 @@ export interface PutResult {
 export interface RestoreResult {
   id: string
   path?: string
+  /** `uprawnienia` = where it came from only an administrator may write, so Windows has to be asked (`q.allowBack`). */
   code?: string
   error?: string
+}
+
+/** The reply to `q.allowBack {ids}`; after the consent `q.restore {ticketId}` answers for `ids`, in this order. `q.allow` says `paths` in place of `ids`. */
+export interface BackTicket {
+  ticketId: string
+  /** Some of those asked for, at least one, always with all that goes to the same folder: the consent names every folder. The rest needs another. */
+  ids: string[]
+  files: number
+  bytes: number
+  summary: string
 }
 
 export interface PurgeTicket {
   ticketId: string
   files: number
   bytes: number
+  /** What the message had room for; `morePaths` = how many are left out. */
   paths: string[]
+  morePaths?: number
+  /** What Windows' consent will say; the ticket is valid only with exactly this. */
+  summary: string
 }
 
 export interface JournalEntry {

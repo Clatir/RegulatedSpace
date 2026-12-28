@@ -26,8 +26,8 @@ export function toast(text: string, options: { kind?: ToastKind; action?: Toast[
   const id = nextId++
   const next: Toast = { id, text, kind: options.kind ?? 'info', action: options.action }
   useToasts.setState((s) => {
-    // The same thing said again takes the place of the first; its time starts anew.
-    const others = s.toasts.filter((t) => t.kind !== next.kind || t.text !== text)
+    // The same thing said again takes the place of the first; its time starts anew. Two „Cofnij” are two things to take back.
+    const others = s.toasts.filter((t) => t.kind !== next.kind || t.text !== text || t.action || next.action)
     const plain = [...others, next].filter((t) => t.kind === 'info' && !t.action)
     const crowded = new Set(plain.slice(0, -MOST))
     return { toasts: [...others.filter((t) => !crowded.has(t)), next] }

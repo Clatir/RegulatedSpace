@@ -30,6 +30,7 @@ export const CH = {
   scanTrail: 'rs:scan.trail',
   scanMap: 'rs:scan.map',
   scanLargest: 'rs:scan.largest',
+  scanCrowds: 'rs:scan.crowds',
   scanKinds: 'rs:scan.kinds',
   scanCloud: 'rs:scan.cloud',
   scanNames: 'rs:scan.names',
@@ -58,7 +59,21 @@ export const CH = {
   slowRecording: 'rs:slow.recording',
   slowRemoveRecording: 'rs:slow.removeRecording',
   slowRecorderChanged: 'rs:slow.recorder.changed',
-  slowRecordingKept: 'rs:slow.recording.kept'
+  slowRecordingKept: 'rs:slow.recording.kept',
+  binList: 'rs:bin.list',
+  binChanged: 'rs:bin.changed',
+  binPut: 'rs:bin.put',
+  binPutMeasured: 'rs:bin.putMeasured',
+  binRestore: 'rs:bin.restore',
+  binPurge: 'rs:bin.purge',
+  binErase: 'rs:bin.erase',
+  binJournal: 'rs:bin.journal',
+  binProgress: 'rs:bin.progress',
+  binStop: 'rs:bin.stop',
+  programsList: 'rs:programs.list',
+  programsKeep: 'rs:programs.keep',
+  programsUninstall: 'rs:programs.uninstall',
+  programsLeftovers: 'rs:programs.leftovers'
 } as const
 
 export type Channel = (typeof CH)[keyof typeof CH]

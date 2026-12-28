@@ -1,7 +1,7 @@
 /** The folders of a cloud drive: what lies on this disk and what only in the cloud. */
 import { useState } from 'react'
 import type { CloudPlace, ScanOverview } from '@shared/api'
-import { formatNumber, shortPath } from '@shared/format'
+import { formatNumber, shortPath, shownName } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { openMenu, select, showInFolders, useDisk } from '../store'
@@ -19,7 +19,7 @@ export function CloudView({ overview, places }: { overview: ScanOverview; places
       width: 'minmax(0,1fr)',
       cell: (p) => (
         <span title={shortPath(p.path)} data-testid="row-name">
-          {p.path}
+          {shownName(p.path)}
         </span>
       )
     },

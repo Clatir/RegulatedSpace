@@ -13,6 +13,7 @@ namespace RegulatedSpace.Ntfs
         private const int RetryRecords = 64;
         private const int MaxFailedReads = 10000;
         private const int MaxRounds = 3;
+        private const int MaxWaits = 6;
         private const int MaxSkipped = 5000;
         private const int MaxSkippedPath = 4096;
 
@@ -32,8 +33,8 @@ namespace RegulatedSpace.Ntfs
         private readonly Stream output;
         private readonly IScanProgress progress;
         private readonly BootSector boot;
-        private readonly MasterFileTable table;
-        private readonly RecordStore store;
+        private MasterFileTable table;
+        private RecordStore store;
         private readonly byte[] buffer = new byte[BlockBytes];
         private List<Trouble> troubles = new List<Trouble>();
         private readonly List<Trouble> gaps = new List<Trouble>();
@@ -57,15 +58,19 @@ namespace RegulatedSpace.Ntfs
 
         internal void Run()
         {
-            ReadTable();
-            ReadLists(troubles);
-            Reread();
-            if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
-            CountBitmap();
-            WindowsAfter after = readAfter();
-            ReadFarMarks();
-            Tree tree = new Tree(store, delegate (long done, long total) { Step("names", done, total); });
-            tree.Build();
+            WindowsAfter after;
+            Tree tree = ReadAll(out after);
+            if (Apart(tree, after))
+            {
+                // A file deleted after its record was read is in the sum and not in the number of Windows. The second reading is
+                // the last one: what does not agree after it is shown as it is.
+                tree = null;
+                Forget();
+                AwaitWindows();
+                table = new MasterFileTable(volume, boot);
+                store = new RecordStore(boot);
+                tree = ReadAll(out after);
+            }
 
             ScanSummary summary = new ScanSummary();
             summary.Facts = facts;
@@ -83,6 +88,73 @@ namespace RegulatedSpace.Ntfs
             summary.Skipped = Describe(tree, reservedKnown);
             summary.FinishedAtMs = (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
             new ScanWriter(output, store, tree, delegate (long done, long total) { Step("write", done, total); }, progress.Writing).Write(summary);
+        }
+
+        private Tree ReadAll(out WindowsAfter after)
+        {
+            ReadTable();
+            ReadLists(troubles);
+            Reread();
+            if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
+            CountBitmap();
+            after = readAfter();
+            ReadFarMarks();
+            Tree tree = new Tree(store, delegate (long done, long total) { Step("names", done, total); });
+            tree.Build();
+            return tree;
+        }
+
+        /// <summary>Whether a second reading can help: the disk is in use, all of it could be read, and the sum is further from
+        /// Windows than half of what a full scan may leave unexplained.</summary>
+        private bool Apart(Tree tree, WindowsAfter after)
+        {
+            if (facts.SettleMs == 0 || after == null || after.Reserved < 0 || failedReads > 0 || gaps.Count > 0) return false;
+            return Far(after, tree.Total());
+        }
+
+        private static bool Far(WindowsAfter windows, long counted)
+        {
+            return Math.Abs(windows.UsedAfter - windows.Reserved - counted) > windows.UsedAfter / 2000;
+        }
+
+        /// <summary>Windows tells its own number at once and writes the change down later, on a busy disk after more than one
+        /// pause. The map of the disk is small and says when that has happened; the table may come a moment after it, so a map
+        /// that was late is followed by one more pause.</summary>
+        private void AwaitWindows()
+        {
+            Settle();
+            for (int round = 1; round < MaxWaits; round++)
+            {
+                WindowsAfter windows = readAfter();
+                table = new MasterFileTable(volume, boot);
+                bitmapUsed = -1;
+                CountBitmap();
+                bool there = bitmapUsed < 0 || windows.Reserved < 0 || !Far(windows, bitmapUsed);
+                if (there && round == 1) break;
+                Settle();
+                if (there) break;
+            }
+            bitmapUsed = -1;
+        }
+
+        private void Forget()
+        {
+            table = null;
+            store = null;
+            troubles.Clear();
+            owners.Clear();
+            tableDone = 0;
+            listBytes = 0;
+            bitmapUsed = -1;
+        }
+
+        private void Settle()
+        {
+            for (int waited = 0; waited < facts.SettleMs; waited += 50)
+            {
+                Check();
+                Thread.Sleep(50);
+            }
         }
 
         private void Step(string phase, long done, long total)
@@ -205,11 +277,7 @@ namespace RegulatedSpace.Ntfs
             if (!broken) return;
             // Windows writes its changes of the table with a delay and not all at once: for a few seconds the records on a healthy disk
             // can disagree, or a new one is not there yet.
-            for (int waited = 0; waited < facts.SettleMs; waited += 50)
-            {
-                Check();
-                Thread.Sleep(50);
-            }
+            Settle();
             if (facts.SettleMs > 0)
             {
                 // A file may have got a part in a record added meanwhile.

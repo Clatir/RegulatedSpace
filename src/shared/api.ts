@@ -1,6 +1,8 @@
 /** `window.rs`: what the window can ask of the main process. Changed by the leading session only (docs/kontrakty.md 4). */
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
 import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from './protocol'
+import type { BinApi } from './bin'
+import type { KeepReason, ProgramsApi } from './programs'
 import type { SlowApi } from './slow'
 
 export type { HelperInstallStatus, SilentVolume, VolumeInfo }
@@ -41,6 +43,8 @@ export interface Settings {
   keep: string[]
   /** The recording's shortcut, as Electron writes it; works only while recording. */
   recording: { shortcut: string }
+  /** After how many months without a trace a program is „nieużywany”, and the ones left alone with the reason. */
+  programs: { months: number; keep: Record<string, KeepReason> }
   /**
    * What is wrong with the file, never written to it: `unreadable` = it cannot be read now, so what it holds is unknown;
    * `damaged` = parts of it were lost at this start.
@@ -53,7 +57,7 @@ export type UpdateStatus =
   | { state: 'available' | 'downloading' | 'ready'; version: string; notes: string; percent: number | null }
   | { state: 'failed'; error: string }
 
-export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'kosz' | 'inne'
+export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'kosz' | 'kwarantanna' | 'inne'
 
 /** One row of a folder, a list or a map. `id` is the node of this scan. */
 export interface NodeRow {
@@ -73,10 +77,16 @@ export interface NodeRow {
   kind: KindId
   /** How many other names the file has. */
   otherNames: number
+  /** Of a folder's `alloc`: files that have a name outside it too, so removing it does not give this back. Absent = none. */
+  outside?: number
   /** A plain sentence for a known place (pagefile.sys, WinSxS, System Volume Information …). */
   note: string | null
   /** Marked „nie ruszać”, itself or above it. */
   keep: boolean
+  /** Moved to the quarantine after this scan, itself or with a folder above it. */
+  inBin: boolean
+  /** Removed for good after this scan: it is not there any more, though the numbers of the scan still have it. */
+  gone: boolean
 }
 
 export interface Page<T> {
@@ -163,6 +173,19 @@ export interface KindRow {
   top: NodeRow[]
 }
 
+/** A folder crowded with small files: one place with the numbers of its row. */
+export interface CrowdPlace {
+  row: NodeRow
+  /** Files that lie on this disk; the rest of `row.files` is only in the cloud. */
+  here: number
+  /** What rounding each file up to whole clusters takes. */
+  lost: number
+  /** ms UTC of the newest change inside; 0 = nie wiadomo. */
+  newest: number
+  /** Most of the files have names a program made up. */
+  random: boolean
+}
+
 export interface CloudPlace {
   id: number
   path: string
@@ -185,6 +208,8 @@ export interface GrowthRow {
   state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte' | 'nie wiadomo'
   /** The small changes of this folder that have no row of their own; the rows of a comparison add up to its `files`. */
   rest: boolean
+  /** The content of a file with several names moved in the count and not on the disk: it counts at this name now (`tutaj`), or at another one. */
+  counted?: 'tutaj' | 'gdzie indziej'
 }
 
 export interface Growth {
@@ -250,6 +275,7 @@ export interface RsApi {
     trail(scanId: string, node: number): Promise<NodeRow[]>
     map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
     largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
+    crowds(scanId: string): Promise<CrowdPlace[]>
     kinds(scanId: string): Promise<KindRow[]>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */
@@ -259,4 +285,6 @@ export interface RsApi {
     keep(scanId: string, node: number, on: boolean): Promise<Outcome>
   }
   slow: SlowApi
+  bin: BinApi
+  programs: ProgramsApi
 }

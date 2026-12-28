@@ -186,12 +186,13 @@
       border-color 120ms ease-out,
       color 120ms ease-out;
   }
-  .btn:hover:not(:disabled) {
+  .btn:hover:not(:disabled, [aria-disabled]) {
     background: var(--color-hover);
     border-color: color-mix(in srgb, var(--color-line-strong), var(--color-fg) 20%);
   }
   /* Off, and still read: what cannot be pressed often says why. */
-  .btn:disabled {
+  .btn:disabled,
+  .btn[aria-disabled] {
     border-color: var(--color-line);
     background: transparent;
     color: var(--color-muted);

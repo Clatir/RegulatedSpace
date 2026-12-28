@@ -21,7 +21,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
   const calls: [string, Record<string, unknown> | undefined][] = []
   const progress: ScanProgress[][] = []
   const opened: string[] = []
-  let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' } }
+  let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
   const emit = (e: HelperEvent): void => events.forEach((cb) => cb(e))
   const file = join(dir, 'wynik.bin')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB } } }))
@@ -190,7 +190,7 @@ describe('scans of several disks at once', () => {
       dir: join(dir, 'scans'),
       engine,
       helper: { agent: answer, service: answer, onEvent: (cb) => (listeners.add(cb), () => listeners.delete(cb)), onGone: () => () => undefined },
-      settings: { get: () => ({ updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' } }), update: async () => ({}) as Settings },
+      settings: { get: () => ({ updates: { enabled: true }, keep: [], programs: { months: 6, keep: {} }, recording: { shortcut: 'Ctrl+Shift+F9' } }), update: async () => ({}) as Settings },
       shell: { showItemInFolder: () => undefined, openPath: async () => '' },
       progress: () => undefined,
       log: () => undefined

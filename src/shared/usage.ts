@@ -26,6 +26,9 @@ export interface Usage {
 const fold = (s: string): string => s.toLowerCase().replace(/\//g, '\\')
 const base = (p: string): string => p.slice(p.lastIndexOf('\\') + 1)
 
+/** The root of a disk or a folder that many programs share: a trace from there is no trace of this one. `folder` is folded. */
+const SHARED = /^[a-z]:\\(?:(?:program files(?: \(x86\))?(?:\\common files)?|programdata|windows|users(?:\\[^\\]+)?)\\)?$/
+
 /** The traces of a program: a file inside its folder, one of its executables, or – when a trace keeps no path – its name. */
 export function tracesOf(p: ProgramEntry, traces: readonly UsageTrace[], ambiguous: ReadonlySet<string>): UsageTrace[] {
   const folder = p.folder ? `${fold(p.folder).replace(/\\+$/, '')}\\` : null
@@ -34,7 +37,7 @@ export function tracesOf(p: ProgramEntry, traces: readonly UsageTrace[], ambiguo
   return traces.filter((t) => {
     const at = fold(t.program)
     if (!at.includes('\\')) return names.has(at)
-    return programs.has(at) || (folder !== null && folder.split('\\').length > 3 && at.startsWith(folder))
+    return programs.has(at) || (folder !== null && !SHARED.test(folder) && at.startsWith(folder))
   })
 }
 
@@ -59,7 +62,7 @@ export function usageOf(p: ProgramEntry, o: { traces: readonly UsageTrace[]; cov
   if (lastUsed && lastUsed.at >= limit) return { lastUsed, state: 'uzywany', why: null }
   const unknown = (why: string): Usage => ({ lastUsed, state: 'nie-wiadomo', why })
   if (p.essential) {
-    return unknown({ sterownik: 'To sterownik. Działa bez otwierania.', zabezpieczenia: 'To zabezpieczenie. Działa bez otwierania.', skladnik: 'To składnik, z którego korzystają inne programy.' }[p.essential])
+    return unknown({ sterownik: 'To sterownik. Działa bez otwierania.', zabezpieczenia: 'To zabezpieczenie. Działa bez otwierania.', skladnik: 'To składnik, z którego korzystają inne programy.', 'w-tle': 'Ten program działa w tle, bez otwierania.' }[p.essential])
   }
   if (p.installedAt === null) return unknown('Nie wiadomo, kiedy program został zainstalowany.')
   if (p.installedAt > limit) return unknown('Program jest zainstalowany krócej niż wybrany czas.')

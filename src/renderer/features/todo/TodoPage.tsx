@@ -5,7 +5,7 @@ import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
 import { slowTodos, uncheckedWords } from '@shared/slowTodo'
-import { scanTodos, type TodoItem } from '@shared/todo'
+import { binTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -14,6 +14,8 @@ import { diskList } from '../scan/disks'
 import { loadDisk, openTodo, reloadScans, useDisk } from '../scan/store'
 import { useAsked } from '../scan/useAsked'
 import { openSlow } from '../slow/store'
+import { loadPrograms, usePrograms } from '../programs/store'
+import { loadBin, useBin } from '../quarantine/store'
 
 let visits = 0
 
@@ -67,6 +69,9 @@ async function speed(): Promise<Speed> {
 
 export function TodoPage() {
   useEffect(loadDisk, [])
+  // Asked on every visit, which also lets the program's own history of starts grow (D27).
+  useEffect(loadPrograms, [])
+  useEffect(loadBin, [])
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
   const error = useDisk((s) => s.volumesError)
@@ -91,12 +96,24 @@ export function TodoPage() {
   // Asked on every visit: what starts with Windows may have been changed on its page.
   const [visit] = useState(() => ++visits)
   const fast = useAsked<Speed>(agent === 'running' ? `todo speed ${visit} ${helper ?? ''}` : null, 0, speed)
-  // The list of places does not wait for the measurements; they join it when they come.
-  const items = ready && asked.data ? [...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...(fast.data ? slowTodos(fast.data) : [])] : null
-  // Without the agent no measurement is coming.
-  const settled = fast.data !== null || fast.error !== null || (agent !== undefined && agent !== 'running')
+  const programs = usePrograms((s) => s.data)
+  const noPrograms = usePrograms((s) => s.error)
+  const binned = useBin((s) => s.items)
+  const noBin = useBin((s) => s.error)
+  const hidden = useBin((s) => s.gaps)
+  // The list of places does not wait for the measurements or the programs; they join it when they come.
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : [])]) : null
+  const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
+  // Without the agent nothing more is coming.
+  const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null)) || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
-  const unchecked = fast.error ?? fast.data?.unchecked ?? null
+  const unchecked = [
+    fast.error ?? fast.data?.unchecked,
+    noPrograms && `Nie udało się sprawdzić programów. ${noPrograms}`,
+    programs?.gaps.length ? `Lista programów może być niepełna. ${programs.gaps.join(' ')}` : null,
+    noBin && `Nie udało się sprawdzić kwarantanny. ${noBin}`,
+    hidden.length ? `Nie widać całej kwarantanny. ${hidden.join(' ')}` : null
+  ].filter((x): x is string => !!x)
   const toDisk = { label: 'Przejdź do Dysku', run: () => go('disk') }
 
   return (
@@ -108,10 +125,10 @@ export function TodoPage() {
       ) : lost ? (
         <EmptyState why={`Nie udało się odczytać historii skanów, więc nie wiadomo, co jest do zrobienia. ${lost}`} action={{ label: 'Spróbuj ponownie', run: () => void reloadScans() }} />
       ) : items.length === 0 && !settled ? (
-        <p className="text-muted">Czytam pomiary startu…</p>
+        <p className="text-muted">Czytam pomiary startu, listę programów i kwarantannę…</p>
       ) : items.length === 0 ? (
         <EmptyState
-          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : unchecked ? 'Dyski wewnętrzne są zeskanowane i nie ma na nich nic do zrobienia.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
+          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : unchecked.length ? 'Dyski wewnętrzne są zeskanowane i nie ma na nich nic do zrobienia.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
           action={toDisk}
           data-testid="todo-empty"
         />
@@ -130,10 +147,12 @@ export function TodoPage() {
           )
         })
       )}
-      {items !== null && unchecked && (
-        <p className="mt-3 leading-snug text-warn" data-testid="todo-unchecked">
-          {unchecked}
-        </p>
+      {items !== null && unchecked.length > 0 && (
+        <div className="mt-3 flex flex-col gap-1 leading-snug break-words text-warn" data-testid="todo-unchecked">
+          {unchecked.map((u) => (
+            <p key={u}>{u}</p>
+          ))}
+        </div>
       )}
     </PageFrame>
   )

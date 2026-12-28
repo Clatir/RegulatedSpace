@@ -15,17 +15,24 @@ Wiadomości po polsku. Co pytać, a co rozstrzygać samemu: skill `profil-decyzj
 3. **Tabela prac** (FI D96): zadanie · wykonawca, model i thinking · pliki · zakres T · szacunek · zysk wobec pracy po kolei.
 4. `docs/gotowe.json`: „gotowe, gdy” jako `items` (`id`, `opis`, `test`, `passes: false`).
 
-## Fale wykonawców (spec. 11)
-- Najpierw kontrakt w `docs/kontrakty.md` i typy w `src/shared`, wypchnięte. Potem do 5 wykonawców naraz, każdy we własnym
-  drzewie, z listą plików i zakresem T. Dwóch nie zmienia tego samego pliku. Kto skończy, dostaje następne zadanie.
+## Równolegle, ile się da (D49)
+- **Dzieli się:** wykonawców, przeglądy, poprawki po przeglądzie (według plików, nie jeden na całą listę), wersje i maszyny testowe.
+  **Nie dzieli się:** kontraktu, scaleń, kolejności wydań, listy poleceń pomocnika ani silnika kwarantanny z trwałym usuwaniem.
+- Najpierw kontrakt w `docs/kontrakty.md` i typy w `src/shared`, wypchnięte. Potem tylu wykonawców, ile jest zadań bez wspólnych
+  plików (do 10; powyżej 5 bez ciężkich zadań lokalnie), każdy we własnym drzewie, z listą plików i zakresem T. Kto skończy,
+  dostaje następne zadanie.
+- **Przegląd zaczyna się, gdy część ma commit**, nie gdy gotowa jest cała paczka. Każda część ma własnego recenzenta.
+- **Następne wersje nie czekają:** każda ma swoją gałąź z poprzednią w środku; poprawka idzie do najwcześniejszej i w przód.
+- **Pełny bieg na GitHubie dla każdej gałęzi:** `gh api -X POST repos/Clatir/RegulatedSpace/actions/workflows/ci.yml/dispatches
+  -f ref=<gałąź>`. To samo co w PR, bez wydania; naraz najwyżej dwa (limit maszyn). Lokalnie tylko powiązane pliki.
+- **Jakość bez zmian:** te same przeglądy, testy i progi; wydanie tylko po zielonym biegu dokładnie tego kodu, który wychodzi.
 - Agent `general-purpose` z modelem i `effort`: Opus xhigh – silnik, pomocnik, kwarantanna, zmiany w systemie; Sonnet
   high – ekrany na gotowej logice. Polecenie każe przeczytać `.claude/wykonawca.md`.
 - Drzewo: `git worktree`, `ln -s <repo>/node_modules`. Integracja: `git merge` gałęzi wykonawcy do gałęzi paczki, po każdej
-  powiązane testy. Pełny zestaw raz, przed PR.
-- Nie dzielisz: scaleń, wydań, listy poleceń pomocnika, silnika kwarantanny z trwałym usuwaniem.
+  powiązane testy. Pełny zestaw raz: PR uruchamia go w całości, więc przed nim nie powtarzasz pełnego biegu tego samego kodu.
 
 ## Po etapie
-1. `npm run typecheck`, `npm test`, `npm run test:ntfs`, `npm run build`, `npm run lint`, `xvfb-run -a npx playwright test`.
+1. `npm run typecheck`, `npm run build`, `npm run lint` i powiązane testy lokalnie; `npm test`, `npm run test:ntfs`, E2E i Windows w biegu na GitHubie.
    Obejrzyj zrzut każdego zmienionego ekranu.
 2. `/code-review`: **xhigh** – silnik skanu, pomocnik z uprawnieniami, kwarantanna, trwałe usuwanie, zmiany w systemie;
    **high** – reszta kodu; **medium** – dokumenty. Najwyżej trzy rundy: druga i trzecia tylko na poprawkach. Brak

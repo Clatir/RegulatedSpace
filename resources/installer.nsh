@@ -246,6 +246,52 @@ Var rsModules
   !endif
 !macroend
 
+; _RETURN: the fixed disks where something lies in the quarantine („C:, D:”), "" = none. The helper removes its folder with the
+; last thing in it, so the name alone is the answer: what is inside only administrators can see.
+!macro rsQuarantine _RETURN
+  Push $R7
+  Push $R8
+  Push $R9
+  StrCpy ${_RETURN} ""
+  ${For} $R8 65 90
+    IntFmt $R9 "%c" $R8
+    System::Call 'kernel32::GetDriveType(t "$R9:\") i .R7'
+    ${if} $R7 = 3
+    ${andIf} ${FileExists} "$R9:\$$RegulatedSpace.Quarantine"
+      ${if} ${_RETURN} != ""
+        StrCpy ${_RETURN} "${_RETURN}, "
+      ${endIf}
+      StrCpy ${_RETURN} "${_RETURN}$R9:"
+    ${endIf}
+  ${Next}
+  ClearErrors
+  Pop $R9
+  Pop $R8
+  Pop $R7
+!macroend
+
+; Before anything is removed: without the app nobody can put the files of the quarantine back or remove them.
+!macro customUnInit
+  ${ifNot} ${isUpdated}
+    Push $R1
+    Push $R2
+    ${GetParameters} $R1
+    ${GetOptions} $R1 "/S" $R2
+    ${if} ${Errors}
+      !insertmacro rsQuarantine $R2
+      ${if} $R2 != ""
+        ; Without /SD: a one-click uninstaller is silent by now also when you started it by hand, and /SD would answer for you.
+        MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "W kwarantannie leżą pliki. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?" IDYES rsUninstallAnyway
+        Quit
+        rsUninstallAnyway:
+      ${endIf}
+    ${endIf}
+    ClearErrors
+    Pop $R2
+    Pop $R1
+  ${endIf}
+!macroend
+
 !macro customUnInstall
   ; An update never touches the helper: the new version of the app asks for it, and only when the helper itself changed.
   ${ifNot} ${isUpdated}
@@ -282,7 +328,12 @@ Var rsModules
         ${GetParameters} $R1
         ${GetOptions} $R1 "/S" $R2
         ${if} ${Errors}
-          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
+          !insertmacro rsQuarantine $R2
+          ${if} $R2 != ""
+            MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale w kwarantannie leżą pliki (dysk $R2) i nadal tam będą. Zostaje też pomocnik (usługa Windowsa RegulatedSpaceHelper), bo tylko on potrafi je przywrócić.$\r$\n$\r$\nŻeby je przywrócić albo usunąć, zainstaluj program ponownie i otwórz ekran „Kwarantanna”."
+          ${else}
+            MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
+          ${endIf}
         ${endIf}
         ClearErrors
       ${else}

@@ -108,6 +108,43 @@ describe('atrapa agenta', () => {
     expect(await a.ask('helper.status')).toMatchObject({ state: 'missing' })
   })
 
+  it('rzecz administratora idzie do kwarantanny i wraca tylko za zgodą, każda zgoda działa raz', async () => {
+    const a = agent({ RS_FAKE_ADMIN: 'Program Files' })
+    const items = ['C:\\Program Files\\Stary\\a.log', 'C:\\Program Files\\Stary\\b.log', 'C:\\Program Files\\Inny\\c.log', 'D:\\moje.txt'].map((path, record) => ({ path, record, seq: 1, bytes: 100, files: 1 }))
+    const order = { reason: 'test', keep: [] }
+    const consent = (t: Message) => a.ask('admin.run', { ticketId: t.ticketId, summary: t.summary })
+    const first = (await a.svc('q.put', { items, ...order })).results as Message[]
+    expect(first.map((r) => r.code)).toEqual(['uprawnienia', 'uprawnienia', 'uprawnienia', undefined])
+    const there = await a.svc('q.allow', { items: items.slice(0, 3), ...order })
+    // The folder of the third one is another: it needs a consent of its own.
+    expect(there).toMatchObject({ ok: true, paths: items.slice(0, 2).map((i) => i.path), files: 2, bytes: 200, summary: expect.stringContaining('(2 rzeczy)') as string })
+    const rest = await a.svc('q.allow', { items: items.slice(2, 3), ...order })
+    expect(rest).toMatchObject({ ok: true, paths: [items[2]!.path], files: 1 })
+    expect(await a.svc('q.put', { ticketId: there.ticketId })).toMatchObject({ ok: false, code: 'brak' })
+    const ids: unknown[] = []
+    for (const t of [there, rest]) {
+      expect(await consent(t)).toMatchObject({ ok: true })
+      ids.push(...((await a.svc('q.put', { ticketId: t.ticketId })).results as Message[]).map((r) => r.id))
+    }
+    expect(await a.svc('q.put', { ticketId: there.ticketId })).toMatchObject({ ok: false, code: 'brak' })
+
+    expect((await a.svc('q.restore', { ids: [...ids, first[3]!.id] })).results).toMatchObject([{ code: 'uprawnienia' }, { code: 'uprawnienia' }, { code: 'uprawnienia' }, { path: 'D:\\moje.txt' }])
+    const back = await a.svc('q.allowBack', { ids })
+    expect(back).toMatchObject({ ok: true, ids: ids.slice(0, 2), files: 2, summary: expect.stringContaining('C:\\Program Files\\Stary') as string })
+    await consent(back)
+    expect((await a.svc('q.restore', { ticketId: back.ticketId })).results).toMatchObject([{ path: items[0]!.path }, { path: items[1]!.path }])
+    expect(await a.svc('q.restore', { ticketId: back.ticketId })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.svc('q.list', { offset: 0 })).toMatchObject({ total: 1 })
+  })
+
+  it('bez zgody nic nie wraca, a odmówionej nie da się użyć', async () => {
+    const a = agent({ RS_FAKE_QUARANTINE: '1', RS_FAKE_ADMIN: 'Nagrania', RS_FAKE_CONSENT: 'deny' })
+    const back = await a.svc('q.allowBack', { ids: ['q-nagranie'] })
+    expect(await a.ask('admin.run', { ticketId: back.ticketId, summary: back.summary })).toMatchObject({ ok: false, code: 'zgoda' })
+    expect(await a.svc('q.restore', { ticketId: back.ticketId })).toMatchObject({ ok: false, code: 'brak' })
+    expect(await a.svc('q.list', { offset: 0 })).toMatchObject({ total: 3 })
+  })
+
   it('kończy się na quit', async () => {
     const a = agent()
     await a.ask('init')

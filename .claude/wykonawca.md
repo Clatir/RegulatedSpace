@@ -20,7 +20,7 @@ robi pełne testy, `/code-review`, dokumenty, PR i scalanie. Ty piszesz test i k
 
 ## Testy i środowisko
 - W trakcie tylko powiązany plik: `npx vitest run <plik> --reporter=dot`; na końcu `npm run typecheck`.
-- Pełne E2E i budowanie instalatora robi sesja główna. Własny ekran obejrzyj na zrzucie (`xvfb-run`), zanim oddasz.
+- Pełne E2E i pełny bieg na Windowsie idą na GitHubie (sesja główna). Lokalnie tylko powiązane pliki. Własny ekran obejrzyj na zrzucie (`xvfb-run`), zanim oddasz.
 - Windows: testy w `tests/windows/` uruchamia tylko CI. Napisz je tak, żeby wynik dało się odczytać z logu.
 - Drzewo robocze: `node_modules` to dowiązanie do głównego repozytorium. Nigdy `npm ci`, `git stash` ani usuwania drzew.
 - Ciężkie rzeczy (pełne E2E, `electron-builder`) nie równolegle z innymi.

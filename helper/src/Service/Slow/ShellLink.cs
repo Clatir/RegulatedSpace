@@ -14,8 +14,10 @@ namespace RegulatedSpace
         public string Folder;
         /// <summary>„Run as administrator”.</summary>
         public bool Elevated;
+        /// <summary>Windows Installer finds the program itself (and mends it first); the file named here is often only the icon.</summary>
+        public bool Installer;
 
-        const int HasIdList = 1, HasLinkInfo = 2, HasName = 4, HasRelativePath = 8, HasWorkingDir = 0x10, HasArguments = 0x20, HasIcon = 0x40, IsUnicode = 0x80, HasExpString = 0x200, RunAsUser = 0x2000;
+        const int HasIdList = 1, HasLinkInfo = 2, HasName = 4, HasRelativePath = 8, HasWorkingDir = 0x10, HasArguments = 0x20, HasIcon = 0x40, IsUnicode = 0x80, HasExpString = 0x200, HasDarwinId = 0x1000, RunAsUser = 0x2000;
         const uint EnvironmentBlock = 0xA0000001;
 
         static readonly byte[] Head = { 0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
@@ -35,6 +37,7 @@ namespace RegulatedSpace
             int flags = BitConverter.ToInt32(b, 20), at = 76;
             ShellLink link = new ShellLink();
             link.Elevated = (flags & RunAsUser) != 0;
+            link.Installer = (flags & HasDarwinId) != 0;
             if ((flags & HasIdList) != 0) at += 2 + BitConverter.ToUInt16(b, at);
             if ((flags & HasLinkInfo) != 0)
             {

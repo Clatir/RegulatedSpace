@@ -58,7 +58,7 @@ async function scan(letter: string, during?: (id: string) => void): Promise<{ vi
 const report = (what: string, v: ScanView, ms: number): void => {
   const s = v.summary()
   const b = s.balance
-  say(`${what}: ${s.files} plików, ${s.folders} folderów, ${ms} ms; Windows ${b.usedByWindows} B, pliki ${b.files} B, konta ${b.accounts} B, niewyjaśnione ${b.unexplained} B (${((100 * b.unexplained) / b.usedByWindows).toFixed(4)} %), pominięte ${v.s.header.skipped.length}`)
+  say(`${what}: ${s.files} plików, ${s.folders} folderów, ${ms} ms; Windows ${b.usedByWindows} B (w trakcie ${b.changedDuring} B, mapa zajętości ${v.s.header.bitmapUsed} B), pliki ${b.files} B, konta ${b.accounts} B, niewyjaśnione ${b.unexplained} B (${((100 * b.unexplained) / b.usedByWindows).toFixed(4)} %), pominięte ${v.s.header.skipped.length}`)
   for (const x of v.s.header.skipped.slice(0, 20)) say(`  pominięte: ${x.reason} ${x.path} ${x.detail}`)
 }
 
@@ -111,6 +111,49 @@ for (const { cluster, file } of DISKS) {
     }
   })
 }
+
+test('what was deleted just before the scan is not counted: Windows writes its table down with a delay', async () => {
+  const image = DISKS[0]!.file
+  pwsh('dysk-testowy.ps1', '-Zbuduj', '-Klaster', '4096', '-Plik', image)
+  try {
+    // Three times, because the writing down can fall on any moment.
+    for (let i = 1; i <= 3; i++) {
+      mkdirSync('X:\\do usunięcia')
+      writeFileSync('X:\\do usunięcia\\duży.bin', Buffer.alloc(200 * 1024 * 1024, i))
+      for (let k = 0; k < 2000; k++) writeFileSync(`X:\\do usunięcia\\${k}.bin`, Buffer.alloc(20_000, i))
+      await new Promise((r) => setTimeout(r, 10_000))
+      rmSync('X:\\do usunięcia', { recursive: true })
+      const { view, ms } = await scan('X')
+      report(`X: zaraz po usunięciu (${i})`, view, ms)
+      expect.soft(at(view, 'X:\\do usunięcia')).toBe(-1)
+      expect.soft(view.summary().balance).toMatchObject({ unexplained: 0, complete: true })
+    }
+  } finally {
+    pwsh('dysk-testowy.ps1', '-Sprzatnij', '-Plik', image)
+  }
+})
+
+test('a big file deleted while the disk is read does not spoil the sum: the disk is read once more', async () => {
+  const file = `${ROOT}\\znika w trakcie.bin`
+  ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
+  await new Promise((r) => setTimeout(r, 10_000))
+  let gone = false
+  const { view, ms } = await scan('C', (id) => {
+    const wait = agent.until((l: Line) => l.scanId === id && l.phase === 'mft' && Number(l.done) > Number(l.total) * 0.9, 5 * 60_000)
+    void wait.then(() => {
+      rmSync(file)
+      gone = true
+    })
+  })
+  expect(gone).toBe(true)
+  report('C: plik 512 MB usunięty w trakcie', view, ms)
+  const phases = agent.lines.filter((l) => l.scanId === view.id && l.type === 'scan.progress').map((l) => l.phase)
+  say(`  drugi odczyt: ${phases.lastIndexOf('mft') > phases.indexOf('names') ? 'tak' : 'nie'}`)
+  const b = view.summary().balance
+  expect(at(view, file)).toBe(-1)
+  expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+  expect(b.complete).toBe(true)
+})
 
 /** A scan through folders by the agent. */
 async function walk(path: string, name: string): Promise<{ view: ScanView; ms: number }> {

@@ -520,6 +520,24 @@ namespace RegulatedSpace.Ntfs
             return parent == Nobody ? orphanNode : parent == Root ? 0 : nodeOf[(int)parent];
         }
 
+        /// <summary>The root and the folder of orphans take no space of their own: the root's clusters are in the accounts. Of the
+        /// names of a file only the main one has its size.</summary>
+        internal bool IsMain(int node)
+        {
+            if (node == 0 || IsOrphanFolder(node)) return false;
+            int primary = NodePrimary[node];
+            return primary < 0 || primary == node;
+        }
+
+        /// <summary>All the bytes the scan has found: the files and the accounts.</summary>
+        internal long Total()
+        {
+            long sum = 0;
+            foreach (long bytes in AccountBytes) sum = Bytes.Add(sum, bytes);
+            for (int i = 0; i < Nodes; i++) if (IsMain(i)) sum = Bytes.Add(sum, store.Alloc[RecordOf(i)]);
+            return sum;
+        }
+
         internal int RecordOf(int node)
         {
             return (int)store.NameOwner[NodeName[node]];

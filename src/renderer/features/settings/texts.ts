@@ -1,6 +1,6 @@
 /** What the settings say about the updates and the helper in each of their states, and which buttons they offer. */
-import type { HelperStatus, UpdateStatus } from '@shared/api'
-import { formatDateTime } from '@shared/format'
+import type { HelperRemoved, HelperStatus, UpdateStatus } from '@shared/api'
+import { counted, formatDateTime, plural } from '@shared/format'
 
 export type Tone = 'plain' | 'good' | 'warn' | 'error'
 
@@ -68,4 +68,15 @@ export function helperView(s: HelperStatus | null): HelperView {
     case 'error':
       return { text: `Pomocnik nie działa.${h.detail ? ` ${h.detail}` : ''}`, tone: 'error', actions: ['repair', 'remove'] }
   }
+}
+
+/** The changes themselves are Windows' settings: they stay without the helper, only the way back waits for it. */
+export const stayWords = (n: number): string => `${plural(n, 'Zostaje', 'Zostają', 'Zostaje')} w mocy ${counted(n, 'zmiana', 'zmiany', 'zmian')} z „Co zamula”.`
+
+export function removedWords({ activeChanges, left }: HelperRemoved): string {
+  const said = ['Pomocnik został usunięty.']
+  if (activeChanges === null) said.push('Część zmian z „Co zamula” mogła zostać w mocy, ale ich zapisu nie da się odczytać.')
+  else if (activeChanges > 0) said.push(stayWords(activeChanges))
+  if (left.length > 0) said.push(`Na dysku ${left.length === 1 ? 'zostaje odłożony folder' : 'zostają odłożone foldery'}: ${left.join(', ')}.`)
+  return said.join(' ')
 }

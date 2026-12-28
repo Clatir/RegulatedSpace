@@ -60,7 +60,9 @@ export const removalTotals = (rows: readonly NodeRow[]): BinTotals => rows.reduc
 
 /** WSL and Docker keep a whole system in one file that looks like a leftover. */
 const MACHINE = 'To dysk maszyny wirtualnej: razem z nim znika wszystko, co jest w środku, a maszyna się nie uruchomi.'
+/** The person's own code often has no other copy, and nothing here can tell. What a tool made again (node_modules) is told apart by nobody either. */
+const CODE = 'To folder z kodem albo projektem. Sprawdź, czy masz jego kopię: program tego nie wie.'
 
 /** What to know before this place goes, besides its size. */
 export const removalNote = (row: NodeRow, owner: Owner<ProgramRow> | null): string | undefined =>
-  [row.kind === 'maszyny' && MACHINE, owner && ownerWarning(owner), row.otherNames > 0 && 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'].filter(Boolean).join(' ') || undefined
+  [row.kind === 'maszyny' && MACHINE, row.dir && row.kind === 'kod' && CODE, owner && ownerWarning(owner), row.otherNames > 0 && 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'].filter(Boolean).join(' ') || undefined

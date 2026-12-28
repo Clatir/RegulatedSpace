@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -18,7 +19,7 @@ namespace RegulatedSpace
 
     public static class Scheduler
     {
-        const int WithHidden = 1, Create = 2, InteractiveToken = 3, ActionExec = 0, ActionCom = 5;
+        const int WithHidden = 1, Create = 2, InteractiveToken = 3, OfGroup = 4, ActionExec = 0, ActionCom = 5;
         static readonly Guid Class = new Guid("0f87369f-a4e5-4cfc-bd3e-73e6154572dd");
 
         /// <summary>The folder of the tasks this program makes.</summary>
@@ -64,6 +65,10 @@ namespace RegulatedSpace
         /// <summary>null = there is no such task.</summary>
         public static string Xml(string path)
         {
+#if RS_TEST
+            // The scheduler keeps a good copy in its memory, so a test cannot spoil a task for real.
+            if (File.Exists(Places.Data + "\\zadania-nieczytelne")) throw new COMException("The task image is corrupt or has been tampered with.", unchecked((int)0x80041321));
+#endif
             object task = Find(path);
             return task == null ? null : (string)Get(task, "Xml");
         }
@@ -132,18 +137,23 @@ namespace RegulatedSpace
             for (int i = 1; i <= Convert.ToInt32(Get(folders, "Count")); i++) Commands(Do(folders, "Item", BindingFlags.GetProperty, i), all);
         }
 
-        /// <summary>
-        /// Whether the caller, impersonated, may see this task: its file has the rights of the task. A task hidden from the
-        /// account is not on the agent's list, so nobody can ask for it in good faith.
-        /// </summary>
-        public static bool Visible(string path)
+        /// <summary>The file of a task by its disk, not by a letter, which means to the client whatever the client wants it to.</summary>
+        public static string FileOf(string path)
         {
-            try
-            {
-                using (new FileStream(Places.System32 + "\\Tasks" + path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) return true;
-            }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (IOException) { return false; }
+            return Volumes.Device(Places.SystemDrive.Substring(0, 1)) + Places.System32.Substring(2) + "\\Tasks" + path;
+        }
+
+        /// <summary>
+        /// Whether the caller, impersonated, may see the task of this file (FileOf): the file has the rights of the task. A task
+        /// hidden from the account is not on the agent's list, so nobody can ask for it in good faith.
+        /// </summary>
+        public static bool Visible(string file)
+        {
+            SafeFileHandle h;
+            int status = NtFile.Open(null, file, Native.FILE_READ_DATA, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, null, out h);
+            if (status >= 0) h.Dispose();
+            // Rights are looked at before anybody else's hold on the file.
+            return status >= 0 || status == NtFile.STATUS_SHARING_VIOLATION;
         }
 
         public static void Switch(string path, bool on)
@@ -153,14 +163,14 @@ namespace RegulatedSpace
             Do(task, "Enabled", BindingFlags.SetProperty, on);
         }
 
-        /// <summary>Makes a task in the program's own folder. The account may see it and start it, not change it.</summary>
+        /// <summary>Makes a task in the program's own folder. The account (null = every one) may see it and start it, not change it.</summary>
         public static void Make(string path, string xml, string sid)
         {
             object root = Root();
             try { Call(root, "GetFolder", Own); }
             catch (FileNotFoundException) { Call(root, "CreateFolder", Own, null); }
             catch (DirectoryNotFoundException) { Call(root, "CreateFolder", Own, null); }
-            Call(root, "RegisterTask", path, xml, Create, null, null, InteractiveToken, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;" + sid + ")");
+            Call(root, "RegisterTask", path, xml, Create, null, null, sid == null ? OfGroup : InteractiveToken, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;" + (sid ?? "BU") + ")");
         }
 
         /// <summary>Removes a task of the program, and its folder once nothing is left there.</summary>

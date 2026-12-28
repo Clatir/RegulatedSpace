@@ -108,6 +108,23 @@ test('bez zgody Windowsa nic nie znika; zajęta stara nazwa jest powiedziana', a
   await app.close()
 })
 
+test('powrót w miejsce administratora: jedno okno zgody, a bez zgody rzecz zostaje w kwarantannie i jest powiedziane dlaczego', async () => {
+  const refused = await openBin({ ...FULL, RS_FAKE_ADMIN: 'lot nad', RS_FAKE_CONSENT: 'deny' })
+  await rows(refused.page).nth(2).click()
+  await refused.page.getByTestId('row-restore').click()
+  await expect(toasts(refused.page)).toContainText('Do tego miejsca może pisać tylko administrator komputera, a zgody Windowsa nie było. Zostaje w kwarantannie.')
+  await expect(rows(refused.page)).toHaveCount(3)
+  await refused.app.close()
+
+  const { app, page, errors } = await openBin({ ...FULL, RS_FAKE_ADMIN: 'lot nad' })
+  await rows(page).nth(2).click()
+  await page.getByTestId('row-restore').click()
+  await expect(toasts(page)).toContainText('Przywrócono: 1 pozycja.')
+  await expect(rows(page)).toHaveCount(2)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('długa kwarantanna: wszystko na liście, postęp przywracania i „Przerwij”, a wybór zostaje przy tym, co zostało', async () => {
   const { app, page, errors } = await openBin({ RS_FAKE_BIN_MANY: '130', RS_FAKE_BIN_MS: '700', RS_FAKE_BIN_GAPS: 'Kwarantanny na dysku D: nie da się teraz odczytać.' })
   await expect(page.getByTestId('bin-sum')).toHaveText('W kwarantannie: 130 pozycji, 130 plików, 130 MB.')

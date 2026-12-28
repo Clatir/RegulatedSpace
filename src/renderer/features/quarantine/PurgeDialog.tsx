@@ -4,9 +4,10 @@ import { formatNumber, formatSize } from '@shared/format'
 import type { QuarantineItem } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
-import { ProgressBar } from '../../components/ui'
+import { cx } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
+import { BinProgress } from './BinProgress'
 import { reloadBin, removedWords } from './store'
 import { totalsOf } from './words'
 
@@ -14,7 +15,7 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
   // As asked: the numbers of the button are the ones the service is held to.
   const [asked] = useState(() => ({ items, sum: totalsOf(items) }))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; refused: boolean } | null>(null)
   const amount = formatSize(asked.sum.bytes)
   const close = () => {
     if (!busy) onClose()
@@ -31,11 +32,11 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
         toast(removedWords(r.value))
         return onClose()
       }
-      setError(r.error)
+      setError({ text: r.error, refused: r.code === 'zgoda' })
       // The list may no longer be what it was: read it again behind the window.
       void reloadBin()
     } catch (e) {
-      setError(errorText(e))
+      setError({ text: errorText(e), refused: false })
     }
     setBusy(false)
   }
@@ -69,14 +70,11 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
       <PathList label="Co zniknie" testId="purge-paths" rows={asked.items.map((i) => ({ path: i.path, amount: formatSize(i.bytes) }))} />
       <p className="leading-snug">Tego nie da się cofnąć. Windows zapyta o zgodę.</p>
       {busy && (
-        <div role="status">
-          <ProgressBar value={null} label="Usuwanie" />
-          <p className="mt-1 text-[12px] text-muted">Czekam na odpowiedź w oknie zgody Windowsa…</p>
-        </div>
+        <BinProgress or="zgoda" />
       )}
       {error && (
-        <p className="leading-snug text-danger" role="alert" data-testid="purge-error">
-          {error}
+        <p className={cx('leading-snug', !error.refused && 'text-danger')} role="alert" data-testid="purge-error">
+          {error.text}
         </p>
       )}
     </Dialog>

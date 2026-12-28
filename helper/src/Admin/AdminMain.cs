@@ -45,6 +45,8 @@ namespace RegulatedSpace
             Log.Info("bilet " + ticket.Id + ", rodzaj " + ticket.Kind);
             switch (ticket.Kind)
             {
+                case "service.set": return ServiceChange.Set(ticket);
+                case "service.undo": return ServiceChange.Undo(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

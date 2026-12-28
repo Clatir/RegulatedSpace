@@ -1,7 +1,7 @@
 /** Add-ons of the browsers and of Explorer: shown only, each is switched in its own program. */
 import { useEffect } from 'react'
 import type { AddonEntry } from '@shared/slow'
-import { EntryList, Gaps, Name, Waiting } from './parts'
+import { EntryList, Name, Waiting } from './parts'
 import { load, useSlow } from './store'
 
 const WHERE: Record<AddonEntry['where'], string> = { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', eksplorator: 'Eksplorator Windows' }
@@ -21,11 +21,15 @@ export function AddonsTab() {
   return (
     <>
       <p className="shrink-0 border-b border-line px-5 py-1.5 text-[12px] text-muted">RegulatedSpace tylko pokazuje dodatki. Włącza się je i wyłącza w programach, do których należą.</p>
-      <Gaps gaps={read.data.gaps} />
       <EntryList
         tab="addons"
         label="Dodatki przeglądarek i Eksploratora"
-        rows={read.data.entries}
+        noun={['dodatek', 'dodatki', 'dodatków']}
+        entries={read.data.entries}
+        gaps={read.data.gaps}
+        text={(a) => `${a.name} ${where(a)} ${a.program ?? ''}`}
+        first={{ key: 'name', desc: false }}
+        by={{ name: { by: (a) => a.name }, version: { by: (a) => a.version }, state: { by: state } }}
         empty="Nie znaleziono żadnych dodatków."
         columns={[
           { id: 'name', header: 'Dodatek', width: 'minmax(0,1fr)', cell: (a) => <Name name={a.name} below={where(a)} /> },

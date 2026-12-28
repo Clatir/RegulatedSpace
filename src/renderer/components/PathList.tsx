@@ -1,4 +1,5 @@
 /** Paths in full with what each takes and, where something is wrong with one, what. */
+import { shownName } from '@shared/format'
 
 export interface PathRow {
   path: string
@@ -19,7 +20,7 @@ export function PathList({ rows, label, testId }: { rows: readonly PathRow[]; la
         {rows.slice(0, SHOWN).map((r, i) => (
           <li key={`${i} ${r.path}`} className="flex items-start gap-3 border-b border-line px-3 py-1 last:border-b-0" data-testid="path-row">
             <span className="min-w-0 flex-1">
-              <span className="selectable block leading-snug break-all">{r.path}</span>
+              <span className="selectable block leading-snug break-all">{shownName(r.path)}</span>
               {r.note && <span className={r.bad ? 'block text-[12px] leading-snug text-danger' : 'block text-[12px] leading-snug text-muted'}>{r.note}</span>}
             </span>
             {r.amount && <span className="num shrink-0 text-[12px] text-muted">{r.amount}</span>}

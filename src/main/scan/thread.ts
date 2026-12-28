@@ -2,7 +2,7 @@
 import { Worker } from 'node:worker_threads'
 import type { EngineCall, EngineReply, RemoteEngine } from './engine'
 
-const METHODS: (keyof RemoteEngine)[] = ['take', 'save', 'list', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'items', 'places', 'row']
+const METHODS: (keyof RemoteEngine)[] = ['take', 'save', 'list', 'damaged', 'removeDamaged', 'remove', 'keep', 'bin', 'overview', 'children', 'trail', 'map', 'largest', 'kinds', 'cloud', 'names', 'growth', 'items', 'places', 'row']
 
 export interface EngineThread {
   engine: RemoteEngine

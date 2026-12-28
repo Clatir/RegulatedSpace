@@ -160,13 +160,6 @@ export function momentWords(m: Moment, markedAt: number): MomentText {
   }
 }
 
-export type ProcessSort = 'cpu' | 'memory' | 'disk'
-
-export function sortProcesses(rows: readonly ProcessRow[], by: ProcessSort): ProcessRow[] {
-  const value = { cpu: (r: ProcessRow) => r.cpuPercent, memory: (r: ProcessRow) => r.memoryBytes, disk: (r: ProcessRow) => r.readBytesPerSec + r.writeBytesPerSec }[by]
-  return [...rows].sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name, 'pl'))
-}
-
 /** Why a pressed shortcut cannot be the recording's one, null when it can. */
 export function shortcutRefusal(text: string): string | null {
   if (shortcutAllowed(text)) return null

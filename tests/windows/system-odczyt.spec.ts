@@ -182,6 +182,19 @@ test('Explorer add-ons: only what does not come with Windows, each once', async 
   expect(entries.length).toBeGreaterThan(0)
 })
 
+test('the recording costs at most 2% of six processors (spec. 6, i5-8400)', async () => {
+  const used = () => Number(ps(`[math]::Round((Get-Process -Id ${agent.child.pid}).TotalProcessorTime.TotalMilliseconds)`))
+  expect(await agent.ask('rec.start')).toMatchObject({ ok: true })
+  // The first readings open the disks and the card.
+  await new Promise((r) => setTimeout(r, 2000))
+  const [from, before] = [Date.now(), used()]
+  await new Promise((r) => setTimeout(r, 15_000))
+  const [took, spent] = [Date.now() - from, used() - before]
+  expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
+  console.log(`nagrywanie: ${spent} ms procesora na ${took} ms, czyli ${((100 * spent) / took / 6).toFixed(2)}% z sześciu rdzeni`)
+  expect(spent / took / 6).toBeLessThan(0.02)
+})
+
 test('the recording finds the program that slowed the computer down', async () => {
   const out = join(ROOT, 'nagranie.json')
   expect(await agent.ask('rec.mark', { out })).toMatchObject({ ok: false, code: 'brak' })

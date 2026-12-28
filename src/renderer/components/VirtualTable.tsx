@@ -172,6 +172,8 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     }
     if (e.ctrlKey) return
     if (p.selected < 0) return
+    // A held key does it once.
+    if (e.repeat && (e.key === 'Enter' || e.key === 'Delete')) return e.preventDefault()
     if (e.key === 'Enter' && p.onActivate) {
       e.preventDefault()
       return p.onActivate(p.selected)

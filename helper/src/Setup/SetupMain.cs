@@ -331,7 +331,8 @@ namespace RegulatedSpace
         {
             // The place of the check „the quarantine is not empty” (ExitCode.Quarantine): files the user can still restore would
             // lose the list of where they belong. There is no quarantine before 0.3.0.
-            bool clean;
+            bool clean, keep = false;
+            int changes = 0;
             using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
             {
                 // Started again between its end and its removal, the service would go on running with nobody to stop it.
@@ -341,9 +342,21 @@ namespace RegulatedSpace
                 finally { if (!ended) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                 ServiceSetup.Remove();
-                clean = Drop(Places.Data);
+                // Only what the service itself would believe; the next installation takes the folder over by the same rule.
+                if (Folders.DistrustAt(Places.Data) == null && Folders.DistrustAt(Places.Journal) == null)
+                {
+                    try { changes = ChangeJournal.InForce(out keep); }
+                    catch (Exception e)
+                    {
+                        Log.Error("dziennik zmian: " + e.Message);
+                        keep = true;
+                    }
+                }
+                clean = Drop(Places.Data, keep ? Places.Journal : null);
             }
-            return Drop(Places.Programs) && clean ? ExitCode.Ok : ExitCode.Leftovers;
+            clean = Drop(Places.Programs, null) && clean;
+            if (keep) return clean ? ExitCode.WithKept(changes) : ExitCode.LeftoversKept;
+            return clean ? ExitCode.Ok : ExitCode.Leftovers;
         }
 
         static void DropFile(string path)
@@ -353,34 +366,38 @@ namespace RegulatedSpace
             catch (UnauthorizedAccessException) { }
         }
 
-        /// <summary>Removes a folder of ours with everything in it; a link inside is removed itself, not what it leads to.</summary>
-        static bool Drop(string top)
+        /// <summary>
+        /// Removes a folder of ours with everything in it; a link inside is removed itself, not what it leads to. `keep`: a
+        /// folder directly in it that stays, and `top` with it; null = none.
+        /// </summary>
+        static bool Drop(string top, string keep)
         {
             string why = Folders.DistrustAt(top);
             if (why == "nie istnieje") return true;
             if (why != null) return false;
             for (int i = 0; i < 40; i++)
             {
-                try { Empty(new DirectoryInfo(top)); return true; }
+                try { Empty(new DirectoryInfo(top), keep); return true; }
                 catch (IOException) { Thread.Sleep(250); }
                 catch (UnauthorizedAccessException) { Thread.Sleep(250); }
             }
             return false;
         }
 
-        static void Empty(DirectoryInfo d)
+        static void Empty(DirectoryInfo d, string keep)
         {
             foreach (FileSystemInfo x in d.GetFileSystemInfos())
             {
+                if (keep != null && string.Equals(x.FullName, keep, StringComparison.OrdinalIgnoreCase)) continue;
                 DirectoryInfo sub = x as DirectoryInfo;
-                if (sub != null && (sub.Attributes & FileAttributes.ReparsePoint) == 0) Empty(sub);
+                if (sub != null && (sub.Attributes & FileAttributes.ReparsePoint) == 0) Empty(sub, null);
                 else
                 {
                     if (sub == null && (x.Attributes & FileAttributes.ReadOnly) != 0) x.Attributes = FileAttributes.Normal;
                     x.Delete();
                 }
             }
-            d.Delete();
+            if (keep == null) d.Delete();
         }
     }
 }

@@ -27,6 +27,26 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Nic nie jest ucięte, a Narrator czyta nazwę i rozmiar wiersza.
 - **Co oznacza błąd:** Ucięty tekst albo cisza: ekran nie był sprawdzony w tej skali.
 
+### O8 Zamknięcie w trakcie skanu i odinstalowanie (0.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zacznij skan i zamknij okno. Wybierz „Zostań”, potem zamknij jeszcze raz i wybierz „Zamknij i przerwij”. Na końcu testów
+  odinstaluj program i w oknie zgody kliknij „Nie”.
+- **Oczekiwany efekt:** Po „Zostań” skan trwa dalej. Po odmowie program znika, a komunikat mówi, że pomocnik został i jak go usunąć.
+- **Co oznacza błąd:** Program zamyka się bez pytania albo odinstalowanie milczy o pomocniku.
+
+### O9 Pomiar startu i zdrowie dysków (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom Windowsa ponownie, po 10 minutach otwórz „Co zamula”. Zajrzyj do „Autostartu” i do „Dysków i temperatur”.
+- **Oczekiwany efekt:** Widać czas ostatniego startu, przy programach czas procesora i MB dysku, a przy dyskach ich stan.
+- **Co oznacza błąd:** „Nie wiadomo” przy wszystkim: Windows na tym komputerze nie zapisuje pomiaru startu albo zapisuje go w innym kształcie.
+  Maszyna testowa nie ma ani prawdziwego pomiaru, ani prawdziwego dysku NVMe.
+
+### O10 Opóźniony start (0.2.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Opóźnij o 3 minuty zwykły program z autostartu i uruchom Windowsa ponownie. Potem „Cofnij”.
+- **Oczekiwany efekt:** Program rusza po około 3 minutach. Po „Cofnij” i następnym starcie rusza od razu.
+- **Co oznacza błąd:** Program nie rusza wcale: harmonogram zadań nie uruchomił go na tym koncie.
+
 ### O5 Aktualizacja z prawdziwej strony wydań (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Mając 0.1.0, otwórz program po wydaniu 0.2.0 i kliknij „Zainstaluj” przy nowej wersji.

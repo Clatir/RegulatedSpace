@@ -40,7 +40,8 @@ export function skipWords(skip: ScanSkip): string {
     case 'denied':
       return 'brak prawa odczytu'
     case 'damaged':
-      return 'nieczytelny wpis w spisie plików'
+      // The engine says in a sentence what exactly did not read.
+      return skip.detail || 'nieczytelny wpis w spisie plików'
     case 'busy':
       return 'zajęte przez inny program'
     case 'changed':

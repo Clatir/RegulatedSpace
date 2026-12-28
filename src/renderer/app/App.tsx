@@ -3,9 +3,11 @@
  * The window: the side menu and the chosen page. Ctrl+1…9 switch the pages, Ctrl+, opens the settings, Ctrl+Z presses the
  * newest „Cofnij”.
  */
-import { useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Toasts } from '../components/Toasts'
+import { NewsDialog, tellAboutUpdate } from '../features/news/News'
 import { isEditable, modalOpen } from '../lib/escape'
+import { useApp } from '../store/app'
 import { go, START_PAGE, useNav } from '../store/nav'
 import { undoLatest } from '../store/toasts'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -33,6 +35,8 @@ function useHotkeys(): void {
 
 export function App() {
   useHotkeys()
+  const version = useApp((s) => s.info?.version)
+  useEffect(() => void (version && tellAboutUpdate(version)), [version])
   const id = useNav((s) => s.page)
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]!
   return (
@@ -47,6 +51,7 @@ export function App() {
           <page.Component />
         </ErrorBoundary>
       </main>
+      <NewsDialog />
       <Toasts />
     </div>
   )

@@ -19,13 +19,14 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 function fakeIpc(ours = true) {
   const handlers = new Map<string, (e: unknown, ...args: unknown[]) => Promise<unknown>>()
   const logged: string[] = []
+  const details: unknown[] = []
   const handle = createHandle({
     ipcMain: { handle: (channel: string, fn: never) => void handlers.set(channel, fn) },
     isOurs: () => ours,
-    log: (m) => void logged.push(m)
+    log: (m, detail) => (logged.push(m), void details.push(detail))
   })
   const call = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
-  return { handle, call, logged }
+  return { handle, call, logged, details }
 }
 
 describe('brama poleceń okna', () => {
@@ -40,6 +41,25 @@ describe('brama poleceń okna', () => {
     foreign.handle(CH.scanRemove, z.tuple([z.number()]), run)
     await expect(foreign.call(CH.scanRemove, 1)).rejects.toThrow('spoza okna programu')
     expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('odmowa trafia do logu z kodem, a bez ścieżek i nazw plików', async () => {
+    const ipc = fakeIpc()
+    const no = { ok: false, code: 'zajete', error: 'Nie można usunąć C:\\Users\\Test\\Mój list.docx\nani \\\\serwer\\zdjęcia' }
+    ipc.handle(CH.scanStart, z.tuple([]), () => no)
+    expect(await ipc.call(CH.scanStart)).toBe(no)
+    expect(ipc.logged).toEqual([`odmowa ${CH.scanStart} (zajete): Nie można usunąć [ścieżka]\nani [ścieżka]`])
+  })
+
+  it('błąd systemu dochodzi do okna po polsku, a do logu taki, jaki był', async () => {
+    const ipc = fakeIpc()
+    ipc.handle(CH.scanList, z.tuple([]), () => {
+      throw Object.assign(new Error('EBUSY: resource busy or locked, open C:\\Users\\Test\\x'), { code: 'EBUSY' })
+    })
+    await expect(ipc.call(CH.scanList)).rejects.toThrow(/^Plik jest zajęty przez inny program\.$/)
+    expect(ipc.logged).toEqual([`błąd wywołania ${CH.scanList}`])
+    const detail = ipc.details[0] as Error
+    expect(detail.stack).toMatch(/^Error: EBUSY: resource busy or locked, open \[ścieżka\]\n\s+at /)
   })
 
   it('skan nie dostaje identyfikatora ze ścieżką ani prośby o więcej niż 500 wierszy', async () => {

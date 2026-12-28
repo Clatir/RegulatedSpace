@@ -60,6 +60,13 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={heading}
         data-testid={rest['data-testid']}
+        // The second click of a double click, and a key still held since the button that opened this window, agree to nothing.
+        onClickCapture={(e) => {
+          if (e.detail > 1 && (e.target as Element).closest('button')) e.stopPropagation()
+        }}
+        onKeyDownCapture={(e) => {
+          if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest('button')) e.preventDefault()
+        }}
         className={cx('flex w-full animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
       >
         <h2 id={heading} className="border-b border-line px-4 py-2.5 text-[14px] font-medium">

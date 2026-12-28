@@ -2,10 +2,11 @@
 import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
-import { formatDuration, formatSize } from '@shared/format'
+import { formatDuration } from '@shared/format'
 import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
 import { slowTodos } from '@shared/slowTodo'
 import { binTodos, programTodos, scanTodos, sortTodos, type TodoItem } from '@shared/todo'
+import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
@@ -24,7 +25,7 @@ const GROUPS = [
 ] as const
 
 function Item({ item, path }: { item: TodoItem; path: string | null }) {
-  const amount = item.bytes !== null ? formatSize(item.bytes) : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
+  const amount = item.bytes !== null ? <Size bytes={item.bytes} /> : item.seconds !== null ? formatDuration(item.seconds * 1000) : null
   return (
     <li className="border-b border-line last:border-b-0">
       <button type="button" className="flex w-full items-center gap-4 px-4 py-2.5 text-left hover:bg-hover" onClick={() => (item.page === 'slow' ? openSlow(item.open) : openTodo(item))} data-testid="todo-item">
@@ -76,6 +77,7 @@ export function TodoPage() {
   const rev = useDisk((s) => s.rev)
   const scanning = useDisk((s) => s.progress !== null)
   const agent = useApp((s) => s.helper?.agent)
+  const problem = useApp((s) => s.settings?.problem)
 
   const ready = volumes !== null && scans !== null
   const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
@@ -95,7 +97,7 @@ export function TodoPage() {
   const programsAsked = usePrograms((s) => s.data !== null || s.error !== null)
   const binned = useBin((s) => s.items)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
-  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : [])]) : null
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : [])]) : null
   const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
   // Without the agent nothing more is coming.
   const settled = ((fast.data !== null || fast.error !== null) && programsAsked) || (agent !== undefined && agent !== 'running')

@@ -20,7 +20,7 @@ namespace RegulatedSpace.Ntfs
     /// <summary>The file table: where its records lie, how many there are and which of them it says are in use.</summary>
     internal sealed class MasterFileTable
     {
-        private const int MaxListBytes = 1 << 20;
+        internal const int MaxListBytes = 1 << 20;
         private const int WindowBytes = 1 << 16;
 
         private struct Piece
@@ -54,8 +54,8 @@ namespace RegulatedSpace.Ntfs
             get { return data.Map; }
         }
 
-        /// <summary>Reads the map of the table again, because a running Windows makes the table longer. False: nothing usable,
-        /// the previous map stays.</summary>
+        /// <summary>Reads the map of the table again, because a running Windows makes the table longer. False: nothing better than
+        /// the previous map, which stays: a table never gets shorter, but a record of its list can be caught in the middle of a write.</summary>
         internal bool Load()
         {
             byte[] first = new byte[boot.RecordBytes];
@@ -68,6 +68,7 @@ namespace RegulatedSpace.Ntfs
             long mapped = table.Map.NextVcn * boot.ClusterBytes / boot.RecordBytes;
             long records = Math.Min(expected, mapped);
             if (records > int.MaxValue - Column<int>.Size) throw new NtfsException("Tablica plików jest większa, niż program potrafi odczytać.");
+            if (data != null && (records < Records || table.Incomplete && !data.Incomplete)) return false;
             data = table;
             Records = records;
             MissingAtEnd = expected - records;

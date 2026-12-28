@@ -1,6 +1,6 @@
 /** The journal: what happened, when, from where, how much space it was about and whether it can be taken back. */
 import { useCallback, useState } from 'react'
-import { counted, formatDateTime } from '@shared/format'
+import { counted, formatDateTime, shownName } from '@shared/format'
 import type { JournalEntry } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
@@ -18,7 +18,7 @@ export function JournalTab() {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }, [])
-  const rows = usePagedRows<JournalEntry>(source, `journal ${changes}`)
+  const rows = usePagedRows<JournalEntry>(source, 'journal', changes)
 
   if (rows.error)
     return (
@@ -36,9 +36,11 @@ export function JournalTab() {
 
 function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number }) {
   const items = useBin((s) => s.items)
-  const [selected, setSelected] = useState(-1)
+  // A new entry on top moves the others down: the chosen one is known by its number, not by its place.
+  const [chosen, setChosen] = useState<{ at: number; id: string } | null>(null)
   const bar = useToastLift<HTMLElement>()
   const here = items ? new Set(items.map((i) => i.id)) : null
+  const selected = chosen && rows.rowAt(chosen.at)?.id === chosen.id ? chosen.at : -1
   const row = rows.rowAt(selected)
 
   const columns: Column<JournalEntry>[] = [
@@ -73,7 +75,7 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
       width: 'minmax(0,1fr)',
       cell: (e) => (
         <span className={cx('line-clamp-2 text-[12px] leading-tight whitespace-normal', e.path !== null && 'break-all')} title={e.path ?? e.summary}>
-          {e.path ?? e.summary}
+          {shownName(e.path ?? e.summary)}
         </span>
       )
     },
@@ -84,14 +86,17 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
   return (
     <>
       <div className="flex min-h-[160px] flex-1 flex-col">
-        <VirtualTable label="Dziennik" data-testid="journal-table" columns={columns} total={total} rowAt={rows.rowAt} onRange={rows.ensure} rowHeight={44} selected={selected} onSelect={setSelected} />
+        <VirtualTable label="Dziennik" data-testid="journal-table" columns={columns} total={total} rowAt={rows.rowAt} onRange={rows.ensure} rowHeight={44} selected={selected} onSelect={(at) => {
+            const id = rows.rowAt(at)?.id
+            if (id) setChosen({ at, id })
+          }} />
       </div>
       <section ref={bar} className="flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5" aria-label="Zaznaczony wpis" data-testid="journal-details">
         {row ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <div className="min-w-[320px] flex-1">
               <div className="selectable font-medium break-words">{row.summary}</div>
-              {row.path !== null && <div className="selectable text-[12px] break-all">{row.path}</div>}
+              {row.path !== null && <div className="selectable text-[12px] break-all">{shownName(row.path)}</div>}
               <div className="num text-[12px] text-muted">
                 {[formatDateTime(row.at), JOURNAL_WHAT[row.what], row.files ? counted(row.files, 'plik', 'pliki', 'plików') : null, `miejsce: ${journalRoom(row)}`, `da się cofnąć: ${journalUndo(row, here)}`].filter(Boolean).join(' · ')}
               </div>

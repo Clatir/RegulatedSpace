@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { counted, formatDate, formatDateTime, formatDuration, formatExactBytes, formatNumber, formatPercent, formatSize, formatSizeChange, plural, UNKNOWN } from '@shared/format'
+import { counted, formatDate, formatDateTime, formatDuration, formatExactBytes, formatNumber, formatPercent, formatSize, formatSizeChange, plural, shortPath, UNKNOWN } from '@shared/format'
 
 /** The groups of digits and the unit are held together by a no-break space; the tests read them as plain spaces. */
 const plain = (s: string): string => s.replace(/\u00a0/g, ' ')
@@ -114,4 +114,17 @@ describe('daty i czas', () => {
     [3_600_000, '1 godz.'],
     [3_780_000, '1 godz. 3 min']
   ])('%d ms → %s', (ms, text) => expect(plain(formatDuration(ms))).toBe(text))
+})
+
+describe('shortPath', () => {
+  it('zostawia początek i koniec, a krótkiej ścieżki nie rusza', () => {
+    expect(shortPath('C:\\Users\\Test')).toBe('C:\\Users\\Test')
+    const long = `C:\\${'a'.repeat(32_000)}\\plik.txt`
+    const cut = shortPath(long)
+    expect(cut.length).toBeLessThanOrEqual(400)
+    expect(cut).toMatch(/^C:\\a+ … a+\\plik\.txt$/)
+  })
+  it('nie przecina znaku zapisanego dwiema jednostkami', () => {
+    for (const lead of ['', 'x']) expect(() => encodeURIComponent(shortPath(lead + '😀'.repeat(500)))).not.toThrow()
+  })
 })

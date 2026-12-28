@@ -1,11 +1,12 @@
 /** What runs now. Read again and again, only while this tab and the window are on view. */
 import { useEffect, useState } from 'react'
 import { formatDateTime, formatPercent, formatSize } from '@shared/format'
-import type { ProcessSample } from '@shared/slow'
+import type { ProcessRow, ProcessSample } from '@shared/slow'
 import { VirtualTable } from '../../components/VirtualTable'
 import { errorText } from '../../lib/errors'
-import { Name } from './parts'
-import { sortProcesses, type ProcessSort } from './words'
+import { matches, nextOrder, ordered, type By } from '../../lib/lists'
+import { ListTools, Name, NothingFits } from './parts'
+import { useSlow } from './store'
 
 /** How long one measurement of the processor lasts. */
 const SAMPLE_MS = 2000
@@ -49,15 +50,27 @@ function useProcesses(): { sample: ProcessSample | null; error: string | null } 
   return state
 }
 
+const BY: Record<string, By<ProcessRow>> = {
+  name: { by: (r) => r.name },
+  cpu: { by: (r) => r.cpuPercent, desc: true },
+  memory: { by: (r) => r.memoryBytes, desc: true },
+  disk: { by: (r) => r.readBytesPerSec + r.writeBytesPerSec, desc: true }
+}
+
 const percent = (n: number): string => formatPercent(n, 100)
 const clock = (ms: number): string => `${formatDateTime(ms).slice(-5)}:${String(new Date(ms).getSeconds()).padStart(2, '0')}`
 
 export function LiveTab() {
   const { sample, error } = useProcesses()
-  const [sort, setSort] = useState<ProcessSort>('cpu')
-  const [pid, setPid] = useState<number | null>(null)
+  const order = useSlow((s) => s.order.live) ?? { key: 'cpu', desc: true }
+  const chosen = useSlow((s) => s.selected.live)
+  const search = useSlow((s) => s.search.live ?? '')
   if (!sample) return <p className={error ? 'px-5 py-4 text-danger' : 'px-5 py-4 text-muted'}>{error ?? 'Mierzę, co teraz działa…'}</p>
-  const rows = sortProcesses(sample.rows, sort)
+  const rows = ordered(
+    sample.rows.filter((r) => matches(`${r.name} ${r.program ?? ''}`, search)),
+    order,
+    BY
+  )
   return (
     <>
       <div className="num flex shrink-0 flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-line px-5 py-1.5" data-testid="live-totals">
@@ -72,19 +85,23 @@ export function LiveTab() {
         </span>
       </div>
       {error && <p className="shrink-0 px-5 py-1 text-[12px] text-danger">{error}</p>}
-      <div className="flex min-h-[120px] flex-1 flex-col">
+      <ListTools tab="live" shown={rows.length} total={sample.rows.length} noun={['proces', 'procesy', 'procesów']} />
+      {!rows.length && <NothingFits tab="live" />}
+      <div className={rows.length ? 'flex min-h-[120px] flex-1 flex-col' : 'hidden'}>
         <VirtualTable
           label="Działające programy"
           total={rows.length}
           rowAt={(i) => rows[i]}
           rowHeight={44}
-          selected={rows.findIndex((r) => r.pid === pid)}
-          onSelect={(i) => setPid(rows[i]!.pid)}
-          sort={{ key: sort, desc: true }}
-          onSort={(key) => setSort(key as ProcessSort)}
+          selected={rows.findIndex((r) => String(r.pid) === chosen)}
+          onSelect={(i) => useSlow.setState((s) => ({ selected: { ...s.selected, live: String(rows[i]!.pid) } }))}
+          initialScroll={useSlow.getState().scroll.live}
+          onScrollTop={(live) => useSlow.setState((s) => ({ scroll: { ...s.scroll, live } }))}
+          sort={order}
+          onSort={(key) => useSlow.setState((s) => ({ order: { ...s.order, live: nextOrder(order, key, BY) } }))}
           data-testid="live-table"
           columns={[
-            { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (r) => <Name name={r.name} below={r.program ?? 'nie wiadomo, z którego pliku'} /> },
+            { id: 'name', header: 'Program', width: 'minmax(0,1fr)', sortKey: 'name', cell: (r) => <Name name={r.name} below={r.program ?? 'nie wiadomo, z którego pliku'} /> },
             { id: 'cpu', header: 'Procesor', width: '110px', align: 'right', sortKey: 'cpu', cell: (r) => <span className="num">{percent(r.cpuPercent)}</span> },
             { id: 'memory', header: 'Pamięć', width: '110px', align: 'right', sortKey: 'memory', cell: (r) => <span className="num">{formatSize(r.memoryBytes)}</span> },
             { id: 'disk', header: 'Dysk', width: '130px', align: 'right', sortKey: 'disk', cell: (r) => <span className="num">{formatSize(r.readBytesPerSec + r.writeBytesPerSec)}/s</span> }

@@ -6,6 +6,7 @@ import { type FolderAt, leftoversOf } from '@shared/leftovers'
 import type { Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { ambiguousNames, usageOf } from '@shared/usage'
+import type { Busy } from '../features'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
 
@@ -40,7 +41,9 @@ export async function foldersOf(roots: readonly string[], installation: string |
   return out
 }
 
-export function createPrograms(d: ProgramsDeps): ProgramsApi {
+export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null } {
+  /** The program whose own uninstaller works now. */
+  let going: string | null = null
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
   const installed = async (): Promise<Outcome<{ entries: ProgramEntry[]; gaps: string[] }>> => {
@@ -104,13 +107,14 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi {
     for (const f of found) {
       const m = items.find((x) => x.path === f.path)
       if (!m || m.error) gaps.push(`${f.path}: ${m?.error ?? 'nie udało się zmierzyć.'}`)
-      else out.push({ path: m.path, why: f.why, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq })
+      else out.push({ path: m.path, why: f.why, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
     }
     return { leftovers: out, gaps }
   }
 
   return {
     list,
+    busy: () => (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
     keep: async (id, reason) => {
       await d.settings.update((s) => {
         const { [id]: _was, ...rest } = s.programs.keep
@@ -123,7 +127,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi {
       if (!before.ok) return before
       const program = before.value.entries.find((e) => e.id === id)
       if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
-      const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS)
+      going = program.name
+      const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS).finally(() => (going = null))
       if (!r.ok) return said(r, 'Nie udało się uruchomić deinstalatora.')
       const gone = r.gone === true
       return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftovers(program) : { leftovers: [], gaps: [] }) } }

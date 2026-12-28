@@ -100,6 +100,13 @@ export interface ScanBalance {
   reasons: string[]
 }
 
+export interface DamagedScan {
+  id: string
+  bytes: number
+  /** Another program holds it: the scan itself may well be whole. */
+  held: boolean
+}
+
 export interface ScanSummary {
   id: string
   volume: ScanVolume
@@ -203,7 +210,8 @@ export interface RsApi {
   helper: {
     status(): Promise<HelperStatus>
     install(): Promise<Outcome>
-    remove(): Promise<Outcome>
+    /** `activeChanges`: what the program changed in Windows and what stays changed; the way back waits for the next helper. */
+    remove(): Promise<Outcome<{ activeChanges: number }>>
     onStatus(cb: (s: HelperStatus) => void): () => void
   }
   updates: {
@@ -226,6 +234,10 @@ export interface RsApi {
     onProgress(cb: (p: ScanProgress | null) => void): () => void
     /** The history, newest first. */
     list(): Promise<ScanSummary[]>
+    /** Saved scans that the last `list` could not read. */
+    damaged(): Promise<DamagedScan[]>
+    /** Removes those that are still damaged now; one held by another program stays. */
+    removeDamaged(): Promise<void>
     remove(scanId: string): Promise<void>
     overview(scanId: string): Promise<ScanOverview>
     children(scanId: string, node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Promise<Page<NodeRow>>

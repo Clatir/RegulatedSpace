@@ -22,6 +22,8 @@ export const CH = {
   scanProgress: 'rs:scan.progress',
   scanProgressChanged: 'rs:scan.progress.changed',
   scanList: 'rs:scan.list',
+  scanDamaged: 'rs:scan.damaged',
+  scanRemoveDamaged: 'rs:scan.removeDamaged',
   scanRemove: 'rs:scan.remove',
   scanOverview: 'rs:scan.overview',
   scanChildren: 'rs:scan.children',
@@ -65,6 +67,8 @@ export const CH = {
   binPurge: 'rs:bin.purge',
   binErase: 'rs:bin.erase',
   binJournal: 'rs:bin.journal',
+  binProgress: 'rs:bin.progress',
+  binStop: 'rs:bin.stop',
   programsList: 'rs:programs.list',
   programsKeep: 'rs:programs.keep',
   programsUninstall: 'rs:programs.uninstall'

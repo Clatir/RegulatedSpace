@@ -2,10 +2,10 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { formatSize } from '../../src/shared/format'
 import { otherVolumes, sampleScan } from '../helpers/sampleScan'
-import { launch } from './app'
+import { launch, test } from './app'
 
 /** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
 const shot = async (page: Page, name: string): Promise<void> => {

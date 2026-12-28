@@ -1,5 +1,5 @@
 /** „Co zamula” in the main process: the lists joined with the changes, the measurement around a change, the recording. */
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -127,6 +127,25 @@ describe('the quiet moment before and after', () => {
   it('a damaged file starts anew', () => {
     writeFileSync(join(dir, 'p.json'), '{"c1": 7')
     expect(measureWith({ bootedAt: 0, now: 0, samples: [] }).of('c1')).toEqual({ before: null, after: null })
+    // What it held is not thrown away.
+    expect(readFileSync(join(dir, 'p.uszkodzone.json'), 'utf8')).toBe('{"c1": 7')
+  })
+
+  it('a file held by another program is not taken for empty: nothing is written over it, and it reads again later', async () => {
+    const first = measureWith({ bootedAt: 0, now: 2000, samples: [sample(2000)] })
+    await first.changed('c1', 1000)
+    const whole = readFileSync(join(dir, 'p.json'), 'utf8')
+    rmSync(join(dir, 'p.json'))
+    // A folder in its place refuses the reading the same way on every system.
+    mkdirSync(join(dir, 'p.json'))
+    const m = measureWith({ bootedAt: 0, now: 3000, samples: [sample(3000)] })
+    await m.changed('c2', 3000)
+    expect(m.of('c1').before).toBeNull()
+    rmSync(join(dir, 'p.json'), { recursive: true })
+    writeFileSync(join(dir, 'p.json'), whole)
+    expect(m.of('c1').before).toMatchObject({ at: 2000 })
+    await m.changed('c3', 4000)
+    expect(Object.keys(JSON.parse(readFileSync(join(dir, 'p.json'), 'utf8')) as object)).toEqual(['c1', 'c3'])
   })
 })
 
@@ -135,7 +154,7 @@ describe('recording', () => {
     format: 1, startedAt: 0, markedAt: 4000, memoryTotal: 16e9, cores: 2, gpu: null, processes: { 7: 'gra', 9: 'kopia' },
     samples: Array.from({ length: 16 }, (_, i) => ({ t: i * 250, late: 0, cpu: i > 11 ? [100, 100] : [10, 10], interrupts: 0, memoryUsed: 8e9, hardFaults: 0, disks: [], gpuBusy: null, gpuMemoryUsed: null, top: [[7, 5, 1e9, 0, 0, 0, -1], ...(i > 11 ? [[9, 90, 1e8, 0, 0, 0, -1] as Recording['samples'][number]['top'][number]] : [])] }))
   })
-  function recorder(o: { free?: boolean; start?: HelperReply } = {}) {
+  function recorder(o: { free?: boolean; start?: HelperReply; mark?: HelperReply } = {}) {
     let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
     const listeners = new Set<(s: Settings) => void>()
     const shortcuts = new Map<string, () => void>()
@@ -147,6 +166,7 @@ describe('recording', () => {
       dir: join(dir, 'recordings'),
       agent: (cmd, args) => {
         if (cmd === 'rec.start' && o.start) return Promise.resolve(o.start)
+        if (cmd === 'rec.mark' && o.mark) return Promise.resolve(o.mark)
         if (cmd === 'rec.mark') writeFileSync(String(args!.out), JSON.stringify(rec()))
         return Promise.resolve(reply({}))
       },
@@ -164,7 +184,9 @@ describe('recording', () => {
   it('holds the shortcut only while recording, and follows its change', async () => {
     const { r, shortcuts, set } = recorder()
     expect([...shortcuts.keys()]).toEqual([])
+    expect(r.busy()).toBeNull()
     await r.record(true)
+    expect(r.busy()).toMatchObject({ what: 'Trwa nagrywanie zacięć.' })
     expect([...shortcuts.keys()]).toEqual(['Ctrl+Shift+F9'])
     set('Alt+Shift+R')
     expect([...shortcuts.keys()]).toEqual(['Alt+Shift+R'])
@@ -217,13 +239,25 @@ describe('recording', () => {
     expect(await r.record(true)).toMatchObject({ ok: true })
   })
 
-  it('a damaged recording is left out of the list and stays on the disk', async () => {
+  it('a recording the shortcut could not save is said in the window, not only in the log', async () => {
+    const { r, shortcuts, beep } = recorder({ mark: no('blad', 'Na dysku zabrakło miejsca.') })
+    await r.record(true)
+    shortcuts.get('Ctrl+Shift+F9')!()
+    await vi.waitFor(async () => expect((await r.recorder()).note).toMatch(/^Skrót o \d\d:\d\d nie zapisał nagrania\. Na dysku zabrakło miejsca\.$/))
+    expect(beep).not.toHaveBeenCalled()
+    expect((await r.recorder()).on).toBe(true)
+  })
+
+  it('a damaged recording is on the list as one that does not read, and stays on the disk', async () => {
     const { r } = recorder()
     await r.record(true)
     await r.mark()
     writeFileSync(join(dir, 'recordings', '5.json'), '{')
     writeFileSync(join(dir, 'recordings', 'notatka.txt'), 'x')
-    expect(await r.recordings()).toHaveLength(1)
+    const list = await r.recordings()
+    expect(list).toHaveLength(2)
+    expect(list[0]).not.toHaveProperty('unreadable')
+    expect(list[1]).toEqual({ id: '5', at: 5, moments: [], unreadable: true })
     expect(readFileSync(join(dir, 'recordings', '5.json'), 'utf8')).toBe('{')
   })
 })

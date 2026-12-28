@@ -1,12 +1,15 @@
 /** The quarantine as the window sees it (docs/kontrakty.md 6): the scan says what a thing was, the service moves it only when it still is. */
 import type { Outcome, Settings } from '@shared/api'
-import type { BinApi, BinTotals } from '@shared/bin'
+import { STOPPED, type BinApi, type BinContent, type BinProgress, type BinTotals } from '@shared/bin'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
+import type { Busy } from '../features'
 import type { RemoteEngine } from '../scan/engine'
 
-/** The service takes so many at once (docs/kontrakty.md 6). */
-const BATCH = 1000
+/** Few enough that the window has something to count and „Przerwij” does not wait long; the service would take 1000. */
+const BATCH = 40
+/** A list that changes between two pages is read again so many times. */
+const READS = 5
 const REASON = 'Usunięte z ekranu „Dysk”'
 
 export interface BinDeps {
@@ -22,18 +25,71 @@ export interface BinDeps {
 
 type Fail = { ok: false; error: string; code?: string }
 
-export function createBin(d: BinDeps): BinApi & { moved(): { path: string; movedAt: number }[]; refresh(): Promise<void> } {
+const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals>((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
+
+export interface Bin extends BinApi {
+  moved(): { path: string; movedAt: number }[]
+  busy(): Busy | null
+  dispose(): void
+}
+
+const LOSS: Record<BinProgress['what'], string> = {
+  przeniesienie: 'To, co już jest w kwarantannie, zostanie w niej. Reszta zostanie na swoim miejscu.',
+  przywrocenie: 'To, co już wróciło, zostanie na swoim miejscu. Reszta zostanie w kwarantannie.',
+  zgoda: 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki znikną, ale program nie pokaże wyniku.'
+}
+const WHAT: Record<BinProgress['what'], string> = { przeniesienie: 'Trwa przenoszenie do kwarantanny.', przywrocenie: 'Trwa przywracanie z kwarantanny.', zgoda: 'Trwa trwałe usuwanie.' }
+
+export function createBin(d: BinDeps): Bin {
   const listeners = new Set<() => void>()
+  const watchers = new Set<(p: BinProgress | null) => void>()
+  let now: BinProgress | null = null
+  let working = false
+  let stopping = false
+  const tell = (p: BinProgress | null): void => {
+    now = p
+    for (const cb of [...watchers]) cb(p)
+  }
+  /** One thing at a time: two at once would mix their numbers, and „Przerwij” would stop both. */
+  const alone = async <T>(work: () => Promise<Outcome<T>>): Promise<Outcome<T>> => {
+    if (working) return { ok: false, code: 'zajete', error: 'Trwa już inna operacja na kwarantannie. Poczekaj, aż się skończy.' }
+    working = true
+    stopping = false
+    try {
+      return await work()
+    } finally {
+      working = false
+      tell(null)
+    }
+  }
   let content: { path: string; movedAt: number }[] = []
   const said = (r: HelperReply, or: string): Fail => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
-  const read = async (): Promise<Outcome<QuarantineItem[]>> => {
-    const r = await d.link.service('q.list')
-    if (!r.ok || !Array.isArray(r.items)) return said(r, 'Nie udało się odczytać kwarantanny.')
-    const items = (r.items as QuarantineItem[]).sort((a, b) => b.movedAt - a.movedAt)
-    content = items.map(({ path, movedAt }) => ({ path, movedAt }))
+  /** All pages of one state: the service gives a page as long as a message may be. */
+  const pages = async (): Promise<Outcome<BinContent>> => {
+    for (let again = 0; again < READS; again++) {
+      const items: QuarantineItem[] = []
+      let version: unknown
+      for (;;) {
+        const r = await d.link.service('q.list', { offset: items.length })
+        if (!r.ok || !Array.isArray(r.items)) return said(r, 'Nie udało się odczytać kwarantanny.')
+        if (items.length && r.version !== version) break
+        version = r.version
+        items.push(...(r.items as QuarantineItem[]))
+        const total = Number(r.total)
+        if (items.length >= total) return { ok: true, value: { items, gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter((g): g is string => typeof g === 'string') } }
+        if (!r.items.length) return { ok: false, error: `Pomocnik pokazał ${items.length} z ${total} pozycji kwarantanny.` }
+      }
+    }
+    return { ok: false, error: 'Kwarantanna zmieniała się w trakcie odczytu.' }
+  }
+  const read = async (): Promise<Outcome<BinContent>> => {
+    const r = await pages()
+    if (!r.ok) return r
+    r.value.items.sort((a, b) => b.movedAt - a.movedAt)
+    content = r.value.items.map(({ path, movedAt }) => ({ path, movedAt }))
     await d.engine.bin(content).catch(() => undefined)
-    return { ok: true, value: items }
+    return r
   }
   /** After anything that may have changed the content, also after a failure in the middle. */
   const changed = async (): Promise<void> => {
@@ -47,6 +103,11 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
     const results: PutResult[] = []
     try {
       for (let at = 0; at < items.length; at += BATCH) {
+        if (stopping) {
+          results.push(...items.slice(at).map((i) => ({ path: i.path, code: STOPPED, error: 'Przerwano, zanim przyszła na to kolej.' })))
+          break
+        }
+        tell({ what: 'przeniesienie', done: at, total: items.length })
         const part = items.slice(at, at + BATCH)
         const r = await d.link.service('q.put', { items: part, reason, keep: d.settings().keep })
         if (!r.ok || !Array.isArray(r.results)) {
@@ -76,9 +137,27 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
   }
 
   const restore = async (ids: string[]): Promise<Outcome<RestoreResult[]>> => {
-    const r = await d.link.service('q.restore', { ids })
-    await changed()
-    return r.ok && Array.isArray(r.results) ? { ok: true, value: r.results as RestoreResult[] } : said(r, 'Nie udało się przywrócić.')
+    const results: RestoreResult[] = []
+    try {
+      for (let at = 0; at < ids.length; at += BATCH) {
+        if (stopping) {
+          results.push(...ids.slice(at).map((id) => ({ id, code: STOPPED, error: 'Przerwano, zanim przyszła na to kolej.' })))
+          break
+        }
+        tell({ what: 'przywrocenie', done: at, total: ids.length })
+        const r = await d.link.service('q.restore', { ids: ids.slice(at, at + BATCH) })
+        if (!r.ok || !Array.isArray(r.results)) {
+          const f = said(r, 'Nie udało się przywrócić.')
+          if (!results.length) return f
+          results.push(...ids.slice(at).map((id) => ({ id, code: f.code ?? 'blad', error: f.error })))
+          break
+        }
+        results.push(...(r.results as RestoreResult[]))
+      }
+      return { ok: true, value: results }
+    } finally {
+      await changed()
+    }
   }
 
   const purge = async (ids: string[], seen: BinTotals): Promise<Outcome<BinTotals>> => {
@@ -86,6 +165,7 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
     if (!r.ok || typeof r.ticketId !== 'string') return said(r, 'Nie udało się przygotować usunięcia.')
     const t = r as unknown as PurgeTicket
     if (t.files !== seen.files || t.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' }
+    tell({ what: 'zgoda', done: 0, total: ids.length })
     const done = await d.link.consent(t.ticketId, t.summary)
     await changed()
     if (!done.ok) return said(done, 'Nie udało się usunąć.')
@@ -93,45 +173,60 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
     return { ok: true, value: { files: t.files, bytes: t.bytes } }
   }
 
+  const erase = async (scanId: string, nodes: number[], seen: BinTotals): Promise<Outcome<{ removed: BinTotals; refused: PutResult[] }>> => {
+    // A damaged list may lack an entry: the quarantine gives a thing back, a permanent removal does not.
+    if (d.settings().problem === 'damaged') return { ok: false, code: 'odmowa', error: 'Plik ustawień był uszkodzony i lista „nie ruszać” może być niepełna. Sprawdź ją w ustawieniach i uruchom program ponownie. Do tego czasu działa tylko kwarantanna.' }
+    const { items, refused } = await pick(scanId, nodes)
+    const sum = sumOf(items)
+    if (!items.length) return { ok: true, value: { removed: sum, refused } }
+    if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte.' }
+    const moved = await move(items, 'Usuń trwale')
+    if (!moved.ok) return moved
+    // One that changed at the last moment lies there with an error: it is not what the user saw, so it is not removed.
+    const ids = moved.value.flatMap((m) => (m.id && !m.error ? [m.id] : []))
+    const stayed = [...refused, ...moved.value.filter((m) => !m.id || m.error)]
+    let done: Outcome<BinTotals>
+    if (moved.value.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
+    else if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0 }, refused: stayed } }
+    else {
+      const lying = await read()
+      const mine = lying.ok ? lying.value.items.filter((q) => ids.includes(q.id)) : []
+      done = lying.ok && mine.length === ids.length ? await purge(ids, sumOf(mine)) : { ok: false, error: lying.ok ? 'Kwarantanna nie pokazuje przeniesionych plików.' : lying.error }
+    }
+    if (done.ok) return { ok: true, value: { removed: done.value, refused: stayed } }
+    if (!ids.length) return done
+    // No consent, no removal: everything goes back to where it was, whatever „Przerwij” said about the way there.
+    stopping = false
+    const back = await restore(ids)
+    const left = back.ok ? back.value.filter((b) => b.error) : ids
+    return { ...done, error: `${done.error} ${left.length ? 'Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”.' : 'Pliki wróciły na swoje miejsce.'}` }
+  }
+
   return {
     list: read,
-    refresh: async () => void (await read()),
     moved: () => content,
+    busy: () => (working ? { what: WHAT[now?.what ?? 'przeniesienie'], loss: LOSS[now?.what ?? 'przeniesienie'] } : null),
+    dispose: () => void (stopping = true),
+    stop: async () => void (stopping = true),
+    onProgress: (cb) => {
+      watchers.add(cb)
+      return () => void watchers.delete(cb)
+    },
     onChange: (cb) => {
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    put: async (scanId, nodes) => {
-      const { items, refused } = await pick(scanId, nodes)
-      if (!items.length) return { ok: true, value: refused }
-      const r = await move(items, REASON)
-      return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
-    },
-    putMeasured: (items, reason) => move(items, reason),
-    restore,
-    purge,
-    erase: async (scanId, nodes, seen) => {
-      // A damaged list may lack an entry: the quarantine gives a thing back, a permanent removal does not.
-      if (d.settings().problem === 'damaged') return { ok: false, code: 'odmowa', error: 'Plik ustawień był uszkodzony i lista „nie ruszać” może być niepełna. Sprawdź ją w ustawieniach i uruchom program ponownie. Do tego czasu działa tylko kwarantanna.' }
-      const { items, refused } = await pick(scanId, nodes)
-      const sum = items.reduce((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
-      if (!items.length) return { ok: true, value: { removed: sum, refused } }
-      if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte.' }
-      const moved = await move(items, 'Usuń trwale')
-      if (!moved.ok) return moved
-      const ids = moved.value.flatMap((m) => (m.id ? [m.id] : []))
-      const stayed = [...refused, ...moved.value.filter((m) => !m.id)]
-      if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0 }, refused: stayed } }
-      const lying = await read()
-      const mine = lying.ok ? lying.value.filter((q) => ids.includes(q.id)) : []
-      const now = mine.reduce((a, q) => ({ files: a.files + q.files, bytes: a.bytes + q.bytes }), { files: 0, bytes: 0 })
-      const done: Outcome<BinTotals> = lying.ok && mine.length === ids.length ? await purge(ids, now) : { ok: false, error: lying.ok ? 'Kwarantanna nie pokazuje przeniesionych plików.' : lying.error }
-      if (done.ok) return { ok: true, value: { removed: done.value, refused: stayed } }
-      // No consent, no removal: everything goes back to where it was.
-      const back = await restore(ids)
-      const left = back.ok ? back.value.filter((b) => b.error) : ids
-      return left.length ? { ...done, error: `${done.error} Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”.` } : { ...done, error: `${done.error} Pliki wróciły na swoje miejsce.` }
-    },
+    put: (scanId, nodes) =>
+      alone(async () => {
+        const { items, refused } = await pick(scanId, nodes)
+        if (!items.length) return { ok: true, value: refused }
+        const r = await move(items, REASON)
+        return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
+      }),
+    putMeasured: (items, reason) => alone(() => move(items, reason)),
+    restore: (ids) => alone(() => restore(ids)),
+    purge: (ids, seen) => alone(() => purge(ids, seen)),
+    erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     journal: async (o) => {
       const r = await d.link.service('journal.list', o)
       return r.ok && Array.isArray(r.entries) ? { ok: true, value: { rows: r.entries as JournalEntry[], total: Number(r.total) || 0 } } : said(r, 'Nie udało się odczytać dziennika.')

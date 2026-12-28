@@ -84,6 +84,22 @@ export function formatDate(ms: Maybe): string {
   return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`
 }
 
+/** Characters that turn the direction of the text (or cannot be seen): with them „gpj.exe” reads as „exe.jpg”. */
+const HIDDEN = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\u061C\uFEFF\u0000-\u001F\u007F]/g
+/** A name as it really is: what would hide or turn a part of it is written out. For the eyes only, never for a command. */
+export const shownName = (name: string): string => name.replace(HIDDEN, (c) => `[U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`)
+
+/** A path for a tooltip: Windows allows 32 767 characters, more than any screen shows. The whole one is in the details. */
+export function shortPath(whole: string, most = 400): string {
+  const path = shownName(whole)
+  if (path.length <= most) return path
+  const half = Math.floor((most - 3) / 2)
+  // Never the half of a character written with two units.
+  const head = path.slice(0, half).replace(/[\uD800-\uDBFF]$/, '')
+  const tail = path.slice(-half).replace(/^[\uDC00-\uDFFF]/, '')
+  return `${head} … ${tail}`
+}
+
 export function formatDateTime(ms: Maybe): string {
   if (!known(ms) || ms <= 0) return UNKNOWN
   const d = new Date(ms)

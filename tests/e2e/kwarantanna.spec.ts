@@ -1,6 +1,6 @@
 /** „Kwarantanna”: what lies there, putting back, removal for good, the journal, and its line on „Do zrobienia”. */
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test'
-import { launch } from './app'
+import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import { launch, test } from './app'
 
 /** A picture for a look by eye, only when asked for: RS_SHOTS=<folder>. */
 const shot = async (page: Page, name: string): Promise<void> => {

@@ -1,14 +1,15 @@
 /** The windows of „Programy”: the question before an uninstall, what it left behind, and „Zostaw” with its reason. */
 import { useState } from 'react'
 import { builtInNote } from '@shared/builtin'
-import { counted, formatSize } from '@shared/format'
+import { counted, formatSize, shownName } from '@shared/format'
 import { KEEP_REASONS, type KeepReason, type Leftover, type ProgramRow } from '@shared/programs'
 import type { PutResult } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
-import { toastMoved } from '../quarantine/store'
+import { BinProgress } from '../quarantine/BinProgress'
+import { toastMoved, apartFromStopped } from '../quarantine/store'
 import { keepProgram, uninstall, usePrograms } from './store'
 import { ESSENTIAL_WORDS, SOURCE_LABEL } from './words'
 
@@ -119,12 +120,12 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
     setBusy(true)
     setError(null)
     try {
-      const items = chosen.map(({ path, record, seq, bytes, files }) => ({ path, record, seq, bytes, files }))
+      const items = chosen.map(({ path, record, seq, bytes, files, stamp }) => ({ path, record, seq, bytes, files, ...(stamp && { stamp }) }))
       const r = await window.rs.bin.putMeasured(items, `Pozostałość po programie „${program.name}”`.slice(0, 200))
       if (!r.ok) setError(r.error)
       else {
         toastMoved(r.value, (path) => chosen.find((l) => l.path === path)?.bytes ?? 0)
-        const failed = r.value.filter((x) => !x.id || x.error)
+        const failed = apartFromStopped(r.value.filter((x) => !x.id || x.error))
         if (!failed.length) return void usePrograms.setState({ finished: null })
         const moved = new Set(r.value.filter((x) => x.id && !x.error).map((x) => x.path))
         setRefused(failed)
@@ -184,7 +185,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
                       onChange={(e) => setTicked(e.target.checked ? [...ticked, l.path] : ticked.filter((p) => p !== l.path))}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block leading-snug break-all">{l.path}</span>
+                      <span className="block leading-snug break-all">{shownName(l.path)}</span>
                       <span className="block text-[12px] leading-snug text-muted">{blocked ? 'Oznaczone „nie ruszać”.' : l.why}</span>
                     </span>
                     <span className="num shrink-0 text-right text-[12px] text-muted">
@@ -208,6 +209,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
           ))}
         </ul>
       )}
+      {busy && <BinProgress or="przeniesienie" />}
       {program.builtIn && result.gone && builtInNote(program.id) && <p className="text-muted">Wrócisz do niego przez Sklep Microsoft.</p>}
       {error && (
         <p className="text-danger" role="alert">

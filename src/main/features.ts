@@ -32,7 +32,16 @@ export interface FeatureDeps {
   windowHandle: () => string | null
 }
 
+/** Something the end of the program would cut short. */
+export interface Busy {
+  /** „Trwa skan dysku C:.” */
+  what: string
+  /** What becomes of it: „Skan zostanie przerwany.” */
+  loss: string
+}
+
 interface Feature {
+  busy?: () => Busy | null
   /** Called once when the program ends; a promise delays the end until it settles (a few seconds at most). */
   dispose?: () => void | Promise<void>
 }
@@ -62,7 +71,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => { path: string; movedAt: number }[] = () => []
   const { engine, ...scan } = createScan(deps, helper.link, () => moved())
-  const { moved: content, refresh: _refresh, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), log: deps.log })
+  const { moved: content, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), log: deps.log })
   moved = content
   const programs = createPrograms({
     link: helper.link,
@@ -73,5 +82,11 @@ export function createFeatures(deps: FeatureDeps): Features {
     now: Date.now,
     log: deps.log
   })
-  return { helper, updates: registerUpdates(deps), scan, slow: createSlow(deps, helper.link), bin, programs }
+  const slow = createSlow(deps, helper.link)
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs }) })
+  return { helper, updates, scan, slow, bin, programs }
 }
+
+/** Everything that is going on right now. */
+export const busyNow = (parts: Partial<Record<keyof Features, Feature>>): Busy[] =>
+  Object.values(parts).flatMap((part) => part.busy?.() ?? [])

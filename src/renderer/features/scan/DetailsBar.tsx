@@ -1,6 +1,7 @@
 /** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
 import type { NodeRow, ScanOverview } from '@shared/api'
-import { counted, formatDate, formatSize } from '@shared/format'
+import { counted, formatDate, shownName, formatSize } from '@shared/format'
+import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
 import { keepLabel, revealLabel } from './itemMenu'
@@ -26,8 +27,8 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <div className="min-w-[272px] flex-1">
-        <div className="selectable font-medium break-all" data-testid="detail-path">
-          {row.path}
+        <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all" data-testid="detail-path">
+          {shownName(row.path)}
         </div>
         <div className="num text-[12px] text-muted" data-testid="detail-facts">
           {facts.join(' · ')}
@@ -124,7 +125,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
       body = (
         <div>
           <div className="font-medium">
-            {special.name} <span className="num ml-2 font-normal">{formatSize(special.bytes)}</span>
+            {special.name} <Size bytes={special.bytes} className="num ml-2 font-normal" />
           </div>
           <div className="text-[12px] text-muted" data-testid="detail-note">
             {special.note}
@@ -135,7 +136,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
     body = (
       <div>
         <div className="font-medium">
-          Mniejsze rzeczy, razem <span className="num">{formatSize(selected.bytes)}</span>
+          Mniejsze rzeczy, razem <Size bytes={selected.bytes} className="num" />
         </div>
         <div className="text-[12px] text-muted">Są za małe, żeby narysować je osobno. Wszystkie są na liście w widoku „Foldery”.</div>
       </div>
@@ -144,7 +145,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
     body = (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="min-w-[320px] flex-1">
-          <div className="selectable font-medium break-all">{selected.gone}</div>
+          <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all">{selected.gone}</div>
           <div className="text-[12px] text-muted">W nowszym skanie tego miejsca już nie ma.</div>
         </div>
         <button type="button" className="btn" onClick={() => copyPath(selected.gone)}>

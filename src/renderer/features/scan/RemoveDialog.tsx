@@ -4,19 +4,21 @@
  */
 import { useState } from 'react'
 import type { NodeRow } from '@shared/api'
-import { counted, formatNumber, formatSize } from '@shared/format'
+import { counted, formatNumber, formatSize, shownName } from '@shared/format'
+import { STOPPED } from '@shared/bin'
 import type { PutResult } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
-import { ProgressBar } from '../../components/ui'
+import { cx } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
-import { removedWords, toastMoved } from '../quarantine/store'
+import { BinProgress } from '../quarantine/BinProgress'
+import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalTotals } from './removal'
 import { useDisk, type DiskState } from './store'
 
-type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string } | { at: 'refused'; refused: PutResult[] }
+type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean } | { at: 'refused'; refused: PutResult[] }
 
 const refusal = (r: PutResult): string => `${r.error ?? 'Nie udało się usunąć.'}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
 
@@ -36,7 +38,8 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const nodes = offered.map((r) => r.id)
   const bytesOf = (path: string): number => offered.find((r) => r.path === path)?.alloc ?? 0
 
-  const finish = (refused: PutResult[]) => {
+  const finish = (all: PutResult[]) => {
+    const refused = apartFromStopped(all)
     useDisk.setState({ marked: [] })
     if (refused.length) setStep({ at: 'refused', refused })
     else useDisk.setState({ removal: null })
@@ -58,7 +61,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     setStep({ at: 'erase' })
     try {
       const r = await window.rs.bin.erase(scanId, nodes, sum)
-      if (!r.ok) return setStep({ at: 'failed', error: r.error })
+      if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
       if (r.value.removed.files || r.value.removed.bytes) toast(removedWords(r.value.removed))
       finish(r.value.refused)
     } catch (e) {
@@ -71,7 +74,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     step.at === 'refused'
       ? 'Nie wszystko udało się usunąć'
       : offered.length === 1
-        ? `Usunąć „${offered[0]!.name}”?`
+        ? `Usunąć „${shownName(offered[0]!.name)}”?`
         : offered.length
           ? `Usunąć zaznaczone: ${counted(offered.length, 'pozycję', 'pozycje', 'pozycji')}?`
           : 'Tego nie da się usunąć'
@@ -125,16 +128,11 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
             </>
           )}
           {step.at === 'failed' && (
-            <p className="leading-snug text-danger" role="alert" data-testid="remove-error">
+            <p className={cx('leading-snug', !step.refused && 'text-danger')} role="alert" data-testid="remove-error">
               {step.error}
             </p>
           )}
-          {busy && (
-            <div role="status">
-              <ProgressBar value={null} label="Usuwanie" />
-              <p className="mt-1 text-[12px] text-muted">{step.at === 'erase' ? 'Czekam na odpowiedź w oknie zgody Windowsa…' : 'Przenoszę do kwarantanny…'}</p>
-            </div>
-          )}
+          {busy && <BinProgress or="przeniesienie" />}
         </>
       )}
     </Dialog>

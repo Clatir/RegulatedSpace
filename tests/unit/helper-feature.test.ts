@@ -44,7 +44,7 @@ describe('window.rs.helper', () => {
     expect((await h.status()).helper?.state).toBe('missing')
     expect(await h.install()).toEqual({ ok: true, value: undefined })
     expect(seen.at(-1)?.helper?.state).toBe('ready')
-    expect(await h.remove()).toEqual({ ok: true, value: undefined })
+    expect(await h.remove()).toEqual({ ok: true, value: { activeChanges: 1 } })
     expect(seen.at(-1)?.helper?.state).toBe('missing')
   })
 

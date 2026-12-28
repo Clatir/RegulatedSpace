@@ -4,7 +4,7 @@ import { formatDateTime } from '@shared/format'
 import type { Change } from '@shared/slow'
 import { cx } from '../../components/ui'
 import { useAsked } from '../scan/useAsked'
-import { Waiting, useChangeBlock } from './parts'
+import { Gaps, Waiting, useChangeBlock } from './parts'
 import { load, undoChange, useSlow } from './store'
 import { effectWords } from './words'
 
@@ -57,14 +57,18 @@ export function ChangesTab() {
   const read = useSlow((s) => s.read.changes)
   useEffect(() => void load('changes'), [])
   if (!read.data) return <Waiting of={read} id="changes" />
-  if (!read.data.length) return <p className="px-5 py-4 text-muted">RegulatedSpace niczego jeszcze nie zmienił.</p>
+  const { entries, gaps } = read.data
+  if (!entries.length && !gaps.length) return <p className="px-5 py-4 text-muted">RegulatedSpace niczego jeszcze nie zmienił.</p>
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
-      <ul className="flex max-w-[860px] flex-col gap-3">
-        {read.data.map((c) => (
-          <Card key={c.id} change={c} />
-        ))}
-      </ul>
-    </div>
+    <>
+      <Gaps gaps={gaps} />
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
+        <ul className="flex max-w-[860px] flex-col gap-3">
+          {entries.map((c) => (
+            <Card key={c.id} change={c} />
+          ))}
+        </ul>
+      </div>
+    </>
   )
 }

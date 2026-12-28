@@ -54,6 +54,12 @@ describe('ustawienia', () => {
     expect(seen).toEqual([false])
   })
 
+  it('znacznik BOM z notatnika to nie uszkodzenie', () => {
+    writeFileSync(join(dir, 'settings.json'), '\uFEFF{"keep":["D:\\\\Zdjęcia"]}')
+    expect(store().get()).toEqual({ ...DEFAULT_SETTINGS, keep: ['D:\\Zdjęcia'] })
+    expect(readdirSync(dir)).toEqual(['settings.json'])
+  })
+
   it('uszkodzony plik nie zatrzymuje startu: wartości domyślne, a stary plik zostaje obok', () => {
     writeFileSync(join(dir, 'settings.json'), '{"keep": [')
     expect(store().get()).toEqual({ ...DEFAULT_SETTINGS, updates: { enabled: false }, problem: 'damaged' })
@@ -97,6 +103,17 @@ describe('ustawienia', () => {
     expect(await s.set({ updates: { enabled: true } })).toMatchObject({ updates: { enabled: true }, problem: 'damaged' })
     expect(onDisk()).toEqual({ updates: { enabled: true }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
     expect(store().get().problem).toBeUndefined()
+  })
+
+  it('ustawienia nowszej wersji przeżywają powrót do starszej i nie są uszkodzeniem', async () => {
+    const newer = { updates: { enabled: false, channel: 'x' }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: { days: 180, left: { a: 'na studia' } } }
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify(newer))
+    const s = store()
+    expect(s.get()).toEqual({ updates: { enabled: false }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording })
+    await s.set({ updates: { enabled: true }, keep: [] })
+    expect(onDisk()).toEqual({ ...newer, updates: { enabled: true, channel: 'x' }, keep: [] })
+    expect(readdirSync(dir)).toEqual(['settings.json'])
+    expect(logged).toEqual([])
   })
 
   it('dwa usunięcia z „nie ruszać” naraz nie przywracają się nawzajem, a cofnięcie wraca na swoje miejsce', async () => {

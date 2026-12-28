@@ -6,6 +6,8 @@ import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import type { AddonEntry, BootRow, Change, Listed, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
 import { errorText } from '../../lib/errors'
+import type { Order } from '../../lib/lists'
+import { isOrder, oneOf, remember } from '../../lib/remember'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import { CAUSE } from './words'
@@ -28,7 +30,7 @@ interface Readings {
   impact: StartupImpactRow[]
   facts: SystemFacts
   sensors: SensorRow[]
-  changes: Change[]
+  changes: Listed<Change>
 }
 export type ReadingId = keyof Readings
 
@@ -38,10 +40,23 @@ export interface Target {
   protected: { warning: string } | null
 }
 
+export interface Filters {
+  services: 'programs' | 'windows' | 'all'
+  tasksAtStart: boolean
+  tasksOfWindows: boolean
+}
+const FIRST: Filters = { services: 'programs', tasksAtStart: false, tasksOfWindows: false }
+const ALL: Filters = { services: 'all', tasksAtStart: false, tasksOfWindows: true }
+
 export interface SlowState {
   tab: TabId
   read: { [K in ReadingId]: Loaded<Readings[K]> }
   selected: Partial<Record<TabId, string>>
+  /** Forgotten with the program, unlike the filters and the order. */
+  search: Partial<Record<TabId, string>>
+  scroll: Partial<Record<TabId, number>>
+  filters: Filters
+  order: Partial<Record<TabId, Order>>
   /** A new value: the chosen row is to be brought into view (a jump from another page). */
   jump?: number
   /** A change is under way: the buttons wait, also while Windows asks for consent. */
@@ -61,6 +76,10 @@ export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
   read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, changes: unread },
   selected: {},
+  search: {},
+  scroll: {},
+  filters: FIRST,
+  order: {},
   busy: false,
   warn: null,
   recorder: null,
@@ -70,6 +89,26 @@ export const useSlow = create<SlowState>(() => ({
 }))
 
 const set = useSlow.setState
+
+const TABS: readonly TabId[] = ['startup', 'tasks', 'services', 'addons', 'live', 'sensors', 'recording', 'changes']
+const ORDERS: Partial<Record<TabId, string[]>> = {
+  startup: ['name', 'state', 'impact'],
+  tasks: ['name', 'state', 'last', 'next'],
+  services: ['name', 'running', 'start', 'change'],
+  addons: ['name', 'version', 'state'],
+  live: ['name', 'cpu', 'memory', 'disk']
+}
+remember(useSlow, 'slow', {
+  tab: oneOf(...TABS),
+  filters: (v) => {
+    const f = v as Partial<Filters> | null
+    return !!f && ['programs', 'windows', 'all'].includes(f.services!) && typeof f.tasksAtStart === 'boolean' && typeof f.tasksOfWindows === 'boolean'
+  },
+  order: (v) => typeof v === 'object' && v !== null && Object.entries(v).every(([tab, o]) => isOrder(...(ORDERS[tab as TabId] ?? []))(o))
+})
+
+/** The whole list again: no search and no filter. */
+export const showAll = (tab: TabId): void => set((s) => ({ search: { ...s.search, [tab]: '' }, filters: ALL }))
 
 const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   startup: () => window.rs.slow.startup(),
@@ -190,6 +229,7 @@ let jumps = 0
 
 export function openSlow(to: { tab?: string; entry?: string } | undefined): void {
   const tab = (to?.tab ?? 'startup') as TabId
+  if (to?.entry) showAll(tab)
   set((s) => (to?.entry ? { tab, selected: { ...s.selected, [tab]: to.entry }, jump: ++jumps } : { tab }))
   go('slow')
 }

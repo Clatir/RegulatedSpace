@@ -1,7 +1,7 @@
 /** „Programy”: what is installed, what it takes, when it was last used, and its own uninstaller (D26–D31). */
 import { useEffect, useMemo, useState } from 'react'
 import { builtInNote } from '@shared/builtin'
-import { counted, formatDate, formatSize, UNKNOWN } from '@shared/format'
+import { counted, formatDate, formatSize, UNKNOWN, shownName } from '@shared/format'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
 import { unusedTotal } from '@shared/todo'
 import { DEFAULT_UNUSED_MONTHS, SOURCE_NAME } from '@shared/usage'
@@ -82,7 +82,7 @@ function Details({ row, onAsk }: { row: ProgramRow; onAsk: (what: Asked['what'])
     <>
       <div className="flex flex-wrap items-baseline gap-x-3">
         <span className="selectable font-medium break-all" data-testid="program-name">
-          {row.name}
+          {shownName(row.name)}
         </span>
         <span className="text-[12px] text-muted">{facts.join(' · ')}</span>
       </div>
@@ -137,7 +137,7 @@ const columns: Column<ProgramRow>[] = [
     cell: (r) => (
       <span className="flex min-w-0 flex-col leading-tight">
         <span className="truncate" data-testid="row-name" title={r.name}>
-          {r.name}
+          {shownName(r.name)}
         </span>
         <span className="truncate text-[12px] text-muted">
           {r.publisher ?? 'wydawca: nie wiadomo'}

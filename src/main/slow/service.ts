@@ -26,9 +26,9 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: r.entries as T[], gaps: texts(r.gaps) } } : said(r, or)
   }
 
-  const changes = async (): Promise<Outcome<Change[]>> => {
+  const changes = async (): Promise<Outcome<Listed<Change>>> => {
     const r = await d.link.service('changes.list')
-    return r.ok && Array.isArray(r.entries) ? { ok: true, value: (r.entries as Change[]).sort((a, b) => b.at - a.at) } : said(r, 'Nie udało się odczytać listy zmian.')
+    return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: (r.entries as Change[]).sort((a, b) => b.at - a.at), gaps: texts(r.gaps) } } : said(r, 'Nie udało się odczytać listy zmian.')
   }
 
   /** The agent does not know the changes: they are the service's. Without the service nothing was ever changed by it. */
@@ -36,8 +36,9 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     const [r, made] = await Promise.all([list, changes()])
     if (!r.ok) return r
     if (!made.ok) return made.code === 'brak' ? r : { ok: true, value: { ...r.value, gaps: [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
-    const active = new Map(made.value.filter((c) => c.state === 'active').map((c) => [c.target, c]))
-    return { ok: true, value: { ...r.value, entries: r.value.entries.map((e) => (active.has(e.id) ? join(e, active.get(e.id)!) : e)) } }
+    const active = new Map(made.value.entries.filter((c) => c.state === 'active').map((c) => [c.target, c]))
+    // An entry changed by a lost change would pass for one changed elsewhere.
+    return { ok: true, value: { gaps: [...r.value.gaps, ...made.value.gaps], entries: r.value.entries.map((e) => (active.has(e.id) ? join(e, active.get(e.id)!) : e)) } }
   }
   const mark = <T extends { changeId: string | null }>(e: T, c: Change): T => ({ ...e, changeId: c.id })
 
@@ -60,7 +61,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     if (!made && typeof r.changeId === 'string') {
       const all = await changes()
       if (!all.ok) return all
-      made = all.value.find((c) => c.id === r.changeId && c.state === 'active')
+      made = all.value.entries.find((c) => c.id === r.changeId && c.state === 'active')
     }
     if (!made) return { ok: false, error: 'Windows przyjął zmianę, ale nie widać jej na liście zmian. Odśwież stronę i sprawdź jej stan.' }
     // The window does not wait for it: the change works from the next start, so this is still „before”.
@@ -116,7 +117,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     effect: async (changeId) => {
       const [made, starts] = await Promise.all([changes(), boots()])
       if (!made.ok) return made
-      return { ok: true, value: { boot: bootEffect(changeId, made.value, starts.ok ? starts.value : []), ...measure.of(changeId) } }
+      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries, starts.ok ? starts.value : []), ...measure.of(changeId) } }
     },
     catchUp: measure.catchUp,
     dispose: measure.dispose

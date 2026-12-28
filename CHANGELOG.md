@@ -12,6 +12,7 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
 - Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+- Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
 
 ## 0.2.0
 

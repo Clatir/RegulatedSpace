@@ -133,6 +133,28 @@ test('what was deleted just before the scan is not counted: Windows writes its t
   }
 })
 
+test('a big file deleted while the disk is read does not spoil the sum: the disk is read once more', async () => {
+  const file = `${ROOT}\\znika w trakcie.bin`
+  ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
+  await new Promise((r) => setTimeout(r, 10_000))
+  let gone = false
+  const { view, ms } = await scan('C', (id) => {
+    const wait = agent.until((l: Line) => l.scanId === id && l.phase === 'mft' && Number(l.done) > Number(l.total) * 0.9, 5 * 60_000)
+    void wait.then(() => {
+      rmSync(file)
+      gone = true
+    })
+  })
+  expect(gone).toBe(true)
+  report('C: plik 512 MB usunięty w trakcie', view, ms)
+  const phases = agent.lines.filter((l) => l.scanId === view.id && l.type === 'scan.progress').map((l) => l.phase)
+  say(`  drugi odczyt: ${phases.lastIndexOf('mft') > phases.indexOf('names') ? 'tak' : 'nie'}`)
+  const b = view.summary().balance
+  expect(at(view, file)).toBe(-1)
+  expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+  expect(b.complete).toBe(true)
+})
+
 /** A scan through folders by the agent. */
 async function walk(path: string, name: string): Promise<{ view: ScanView; ms: number }> {
   const out = `${OUT}\\${name}.rss`

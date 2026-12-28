@@ -6,6 +6,7 @@ namespace RegulatedSpace
         public static string Programs { get { return "C:\\Program Files\\RegulatedSpace"; } }
         public static string Data { get { return "C:\\ProgramData\\RegulatedSpace"; } }
         public static string Windows { get { return "C:\\Windows"; } }
+        public static string ProgramData { get { return "C:\\ProgramData"; } }
         public static string Profile(string owner) { return null; }
     }
 }

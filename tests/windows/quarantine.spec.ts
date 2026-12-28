@@ -771,6 +771,8 @@ const strange = (): string[] => readdirSync(DRIVE).filter((n) => n.startsWith('$
 
 test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, nie wstawia pliku tam, gdzie właściciel nie może', async () => {
   const dir = fresh('Kontynuuj')
+  // A folder of the account, as Documents.
+  ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
   const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
   const [a, b, c] = results.map((r) => r.id!)
   const rights = sddl(HOLD), entry = sddl(`${HOLD}\\${a}`)
@@ -795,7 +797,8 @@ test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, k
   const [sample] = await put(probe)
   const theirs = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
   await back(sample!.id!)
-  open(`${HOLD}\\${b}`)
+  // With /T, because the files in it do not take rights from their folder any more.
+  ps(`icacls '${HOLD}\\${b}' /grant '*${owner.sid}:(OI)(CI)F' /T | Out-Null`)
   const forged = { ...(JSON.parse(readFileSync(meta, 'utf8')) as object), path: '\\Cudze programy\\b.txt', parents: theirs.parents }
   writeFileSync(`${dir}\\podmiana.json`, JSON.stringify(forged))
   expect(psAs(owner, `[IO.File]::WriteAllBytes('${meta}', [IO.File]::ReadAllBytes('${dir}\\podmiana.json')); Say 'zapisane'`)).toBe('zapisane')
@@ -813,7 +816,7 @@ test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, k
   expect(readFileSync(`${target}\\b.txt`, 'utf8')).toBe('b')
   open(`${HOLD}\\${c}`)
   rmSync(dir, { recursive: true })
-  ps(`icacls 'T:\\' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  ps(`icacls 'T:\\' /grant '*${owner.sid}:M' | Out-Null`)
   try {
     await back(c!)
     expect(readFileSync(`${dir}\\c.txt`, 'utf8')).toBe('c')

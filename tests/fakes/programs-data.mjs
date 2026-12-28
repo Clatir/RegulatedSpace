@@ -1,0 +1,202 @@
+// The made-up computer behind „Programy”, „Kwarantanna” and „Usuń” (docs/kontrakty.md 6 and 7): installed programs, the
+// traces of their use, the quarantine with its tickets and the journal. Nothing here touches a file.
+//
+//   RS_FAKE_PROGRAMS=1        a computer with programs; without it the list is empty; =fail, it cannot be read
+//   RS_FAKE_QUARANTINE=1      the quarantine and the journal start with things in them, otherwise empty
+//   RS_FAKE_JOURNAL=<n>       so many more lines in the journal
+//   RS_FAKE_IN_USE=<text>     a path with this text is open in another program: q.put refuses it
+//   RS_FAKE_SHARED=<text>     a path with this text has files with other names elsewhere
+//   RS_FAKE_TAKEN=<text>      the old name of a path with this text is taken: it comes back under another one
+//   RS_FAKE_BIN_FAIL=1        the quarantine cannot be read
+//   RS_FAKE_UNINSTALL_MS      how long an uninstaller takes (default 200)
+//   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
+//   RS_FAKE_CONSENT=deny      the consent window is refused
+import { randomBytes } from 'node:crypto'
+
+const DAY = 24 * 60 * 60_000
+const GB = 1024 ** 3
+/** A size in bytes, whole as the service gives it. */
+const gb = (n) => Math.round(n * GB)
+const MB = 1024 ** 2
+const QUARANTINE_DAYS = 14
+
+const program = (id, name, o = {}) => ({
+  id,
+  name,
+  publisher: null,
+  version: null,
+  source: 'windows',
+  installedAt: null,
+  folder: null,
+  executables: [],
+  claimedBytes: null,
+  canUninstall: true,
+  essential: null,
+  ...o
+})
+
+function computer(now) {
+  const ago = (days) => now - days * DAY
+  const entries = [
+    program('win:EdytorGrafiki', 'Edytor Grafiki 4.2', { publisher: 'Studio Przykład', version: '4.2.0', installedAt: ago(800), folder: 'C:\\Program Files\\Edytor Grafiki', executables: ['C:\\Program Files\\Edytor Grafiki\\grafika.exe'] }),
+    program('win:PakietBiurowy', 'Pakiet Biurowy', { publisher: 'Biuro Testowe', version: '12.1', installedAt: ago(700), folder: 'C:\\Program Files\\Pakiet Biurowy', executables: ['C:\\Program Files\\Pakiet Biurowy\\edytor.exe'] }),
+    program('win:StaryOdtwarzacz', 'Stary Odtwarzacz', { publisher: 'Dawna Firma', version: '1.3', installedAt: ago(1500), folder: 'C:\\Program Files (x86)\\Stary Odtwarzacz', executables: ['C:\\Program Files (x86)\\Stary Odtwarzacz\\odtwarzacz.exe'] }),
+    program('steam:100', 'Gwiezdny Szlak', { source: 'steam', installedAt: ago(500), folder: 'C:\\XboxGames\\Gwiezdny Szlak', executables: ['C:\\XboxGames\\Gwiezdny Szlak\\GwiezdnySzlak.exe'] }),
+    program('win:Kreslarz', 'Kreślarz – rysunek techniczny dla studentów, wydanie rozszerzone z biblioteką części', { publisher: 'Uczelniane Narzędzia i Spółka', version: '2024.1', installedAt: ago(600), claimedBytes: gb(2.1), executables: ['C:\\Kreslarz\\kreslarz.exe'] }),
+    program('win:Sterownik', 'Sterownik drukarki testowej', { publisher: 'Drukarki Testowe', installedAt: ago(900), essential: 'sterownik' }),
+    program('win:Nowy', 'Nowy Notatnik', { publisher: 'Studio Przykład', installedAt: ago(20), executables: ['C:\\Notatnik\\notatnik.exe'] }),
+    program('store:Microsoft.BingNews_8wekyb3d8bbwe', 'Wiadomości', { publisher: 'Microsoft', source: 'store', installedAt: ago(400), executables: [] }),
+    program('win:BezDeinstalatora', 'Przenośne Narzędzie', { installedAt: null, canUninstall: false })
+  ]
+  const traces = {
+    user: [
+      { source: 'userassist', program: 'C:\\Program Files\\Pakiet Biurowy\\edytor.exe', at: ago(3) },
+      { source: 'userassist', program: 'C:\\Program Files\\Edytor Grafiki\\grafika.exe', at: ago(380) },
+      { source: 'launcher', program: 'C:\\XboxGames\\Gwiezdny Szlak\\GwiezdnySzlak.exe', at: ago(250) }
+    ],
+    system: [
+      { source: 'prefetch', program: 'C:\\Program Files (x86)\\Stary Odtwarzacz\\odtwarzacz.exe', at: ago(430) },
+      { source: 'prefetch', program: 'C:\\Kreslarz\\kreslarz.exe', at: ago(270) }
+    ]
+  }
+  return { entries, traces, coverage: [{ source: 'prefetch', since: ago(900) }, { source: 'bam', since: ago(14) }] }
+}
+
+export function createProgramsData(env) {
+  const started = Date.now()
+  const ago = (days) => started - days * DAY
+  const full = env.RS_FAKE_PROGRAMS === '1'
+  const pc = full ? computer(started) : { entries: [], traces: { user: [], system: [] }, coverage: [] }
+  /** Path of each thing in the quarantine by its id. */
+  const bin = new Map()
+  const journal = []
+  const tickets = new Map()
+  let number = 0
+
+  const has = (path, what) => !!what && path.toLowerCase().includes(what.toLowerCase())
+  const note = (what, summary, o = {}) => journal.unshift({ id: `j${++number}`, at: Date.now(), what, summary, path: null, files: 0, bytes: 0, ok: true, undo: null, ...o })
+  const keepIn = (id, item) => bin.set(id, { id, expired: Date.now() - item.movedAt >= QUARANTINE_DAYS * DAY, ...item })
+
+  if (env.RS_FAKE_QUARANTINE === '1') {
+    const seed = [
+      ['q-instalator', { path: 'C:\\Users\\Test\\Downloads\\instalator starego edytora.exe', dir: false, bytes: gb(1.2), files: 1, movedAt: ago(20), reason: 'Usunięte z ekranu „Dysk”' }],
+      ['q-resztki', { path: 'C:\\Users\\Test\\AppData\\Local\\Studio Przykład\\Edytor Grafiki 3 – ustawienia, pamięć podręczna i kopie robocze projektów\\wersja poprzednia', dir: true, bytes: 340 * MB, files: 812, movedAt: ago(16), reason: 'Pozostałość po programie „Edytor Grafiki 3”' }],
+      ['q-nagranie', { path: 'D:\\Nagrania\\lot nad jeziorem.mp4', dir: false, bytes: 4 * GB, files: 1, movedAt: ago(2), reason: 'Usunięte z ekranu „Dysk”' }]
+    ]
+    for (const [id, item] of seed) {
+      keepIn(id, item)
+      note('przeniesienie', 'Przeniesiono do kwarantanny.', { at: item.movedAt, path: item.path, files: item.files, bytes: item.bytes, undo: { kind: 'kwarantanna', id } })
+    }
+    note('zmiana', 'Wyłączono „Gwiazdozbiór – klient gier” z autostartu.', { at: ago(1), undo: { kind: 'zmiana', id: 'c1' } })
+    note('usuniecie', 'Usunięto trwale 3 pliki.', { at: ago(1) - 60_000, files: 3, bytes: 2 * GB })
+    note('odinstalowanie', 'Odinstalowano „Stary Konwerter”.', { at: ago(3) })
+    note('przeniesienie', 'Plik jest otwarty w innym programie.', { at: ago(4), path: 'C:\\Users\\Test\\Documents\\arkusz.xlsx', files: 1, bytes: 2 * MB, ok: false })
+    journal.sort((a, b) => b.at - a.at)
+  }
+  for (let k = 1; k <= Number(env.RS_FAKE_JOURNAL ?? 0); k++)
+    journal.push({ id: `old${k}`, at: ago(30 + k), what: 'przywrocenie', summary: 'Przywrócono z kwarantanny.', path: `C:\\Users\\Test\\Documents\\stary plik ${k}.txt`, files: 1, bytes: 1024 * k, ok: true, undo: null })
+
+  const ok = (extra = {}) => ({ ok: true, ...extra })
+  const no = (code, error) => ({ ok: false, code, error })
+
+  function put(call) {
+    const results = call.items.map((i) => {
+      if ((call.keep ?? []).some((k) => i.path === k || i.path.startsWith(`${k}\\`))) return { path: i.path, code: 'odmowa', error: 'Oznaczone „nie ruszać”.' }
+      if (has(i.path, env.RS_FAKE_IN_USE)) return { path: i.path, code: 'uzywane', error: 'Plik jest otwarty w innym programie.', detail: 'Odtwarzacz' }
+      const id = `q-${randomBytes(6).toString('hex')}`
+      keepIn(id, { path: i.path, dir: !/\.[A-Za-z0-9]{1,5}$/.test(i.path), bytes: i.bytes, files: i.files, movedAt: Date.now(), reason: call.reason })
+      note('przeniesienie', 'Przeniesiono do kwarantanny.', { path: i.path, files: i.files, bytes: i.bytes, undo: { kind: 'kwarantanna', id } })
+      return { path: i.path, id, ...(has(i.path, env.RS_FAKE_SHARED) && { shared: true }) }
+    })
+    return ok({ results })
+  }
+
+  function restore(call) {
+    const results = call.ids.map((id) => {
+      const item = bin.get(id)
+      if (!item) return { id, code: 'brak', error: 'Tej pozycji nie ma już w kwarantannie.' }
+      bin.delete(id)
+      const path = has(item.path, env.RS_FAKE_TAKEN) ? item.path.replace(/(\.[^.\\]*)?$/, ' (przywrócone)$1') : item.path
+      note('przywrocenie', 'Przywrócono z kwarantanny.', { path, files: item.files, bytes: item.bytes })
+      return { id, path }
+    })
+    return ok({ results })
+  }
+
+  function ticket(call) {
+    const items = call.ids.map((id) => bin.get(id))
+    if (items.some((i) => !i)) return no('brak', 'Części pozycji nie ma już w kwarantannie.')
+    const ticketId = randomBytes(8).toString('hex')
+    const files = items.reduce((a, i) => a + i.files, 0)
+    const bytes = items.reduce((a, i) => a + i.bytes, 0)
+    const summary = `Usunięcie na stałe: ${files} plików`
+    tickets.set(ticketId, { ids: call.ids, summary })
+    return ok({ ticketId, files, bytes, paths: items.map((i) => i.path), summary })
+  }
+
+  function admin(m) {
+    const t = tickets.get(m.ticketId)
+    if (!t || t.summary !== m.summary) return no('argument', 'Nie ma takiego biletu.')
+    tickets.delete(m.ticketId)
+    if (env.RS_FAKE_CONSENT === 'deny') return no('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic nie zostało usunięte.')
+    for (const id of t.ids) {
+      const item = bin.get(id)
+      bin.delete(id)
+      note('usuniecie', 'Usunięto trwale.', { path: item.path, files: item.files, bytes: item.bytes })
+    }
+    return ok()
+  }
+
+  /** The reply to a command of the agent, null when it is none of these. */
+  function agent(m) {
+    switch (m.cmd) {
+      case 'programs.list':
+        if (env.RS_FAKE_PROGRAMS === 'fail') return no('blad', 'Lista programów Windowsa nie odpowiada.')
+        return ok({ entries: pc.entries, gaps: full ? ['Nie udało się odczytać listy gier z jednej biblioteki.'] : [] })
+      case 'usage.user':
+        return ok({ traces: pc.traces.user })
+      case 'programs.uninstall': {
+        const entry = pc.entries.find((e) => e.id === m.program)
+        if (!entry) return no('brak', 'Tego programu nie ma na liście.')
+        return {
+          delay: Number(env.RS_FAKE_UNINSTALL_MS ?? 200),
+          reply: () => {
+            if (entry.source !== 'windows' && entry.source !== 'store') return ok({ gone: false, launcher: true })
+            if (env.RS_FAKE_UNINSTALL === 'stays') return ok({ gone: false, launcher: false })
+            pc.entries = pc.entries.filter((e) => e !== entry)
+            note('odinstalowanie', `Odinstalowano „${entry.name}”.`)
+            return ok({ gone: true, launcher: false })
+          }
+        }
+      }
+      case 'files.measure':
+        return ok({ items: m.paths.map((path, k) => ({ path, dir: true, record: 100 + k, seq: 1, bytes: (k + 1) * 150 * MB, files: (k + 1) * 42 })) })
+      case 'admin.run':
+        return admin(m)
+      default:
+        return null
+    }
+  }
+
+  /** The reply to a command of the service, null when it is none of these. */
+  function service(call) {
+    switch (call.cmd) {
+      case 'usage.system':
+        return ok({ traces: pc.traces.system, coverage: pc.coverage, gaps: [] })
+      case 'q.put':
+        return put(call)
+      case 'q.list':
+        return env.RS_FAKE_BIN_FAIL === '1' ? no('blad', 'Folderu kwarantanny na dysku D: nie da się odczytać.') : ok({ items: [...bin.values()] })
+      case 'q.restore':
+        return restore(call)
+      case 'q.ticket':
+        return ticket(call)
+      case 'journal.list':
+        return ok({ entries: journal.slice(call.offset, call.offset + call.limit), total: journal.length })
+      default:
+        return null
+    }
+  }
+
+  return { agent, service }
+}

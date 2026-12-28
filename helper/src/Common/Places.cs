@@ -74,6 +74,7 @@ namespace RegulatedSpace
         public static string Scans { get { return Data + "\\scans"; } }
         public static string Tickets { get { return Data + "\\tickets"; } }
         public static string Journal { get { return Data + "\\journal"; } }
+        public static string Seals { get { return Data + "\\seals"; } }
         public static string LogFolder { get { return Data + "\\log"; } }
         public static string Config { get { return Data + "\\config.json"; } }
         public static string ServiceExe { get { return Programs + "\\" + Names.ServiceExe; } }

@@ -41,7 +41,7 @@ namespace RegulatedSpace
             return text;
         }
 
-        static readonly Regex Program = new Regex("(?:[A-Za-z]:|%[^%\"]+%)[\\\\/][^\"<>|*?]*?\\.(?:exe|dll|bat|cmd|ps1|vbs|js|wsf|msi|jar|py)\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex Program = new Regex("(?:[A-Za-z]:|%[^%\"]+%)[\\\\/][^\":<>|*?]*?\\.(?:exe|dll|bat|cmd|ps1|vbs|js|wsf|msi|jar|pyw?)\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>Programs and scripts a command line names after its own program: `cmd /c`, `powershell -File`, `rundll32`.</summary>
         public static List<string> Programs(string arguments)

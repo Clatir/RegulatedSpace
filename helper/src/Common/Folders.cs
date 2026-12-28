@@ -33,6 +33,7 @@ namespace RegulatedSpace
             d["scans"] = ScanRights(owner);
             d["tickets"] = DataRights;
             d["journal"] = DataRights;
+            d["seals"] = DataRights;
             d["log"] = DataRights;
             return d;
         }

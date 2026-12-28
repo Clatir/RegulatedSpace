@@ -105,7 +105,7 @@ namespace RegulatedSpace
             return f;
         }
 
-        /// <summary>Of every action that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written.</summary>
+        /// <summary>Of every action of an enabled task that starts a program: the name of the task, the program, its arguments and the folder it starts in, as they are written.</summary>
         public static List<string[]> Commands()
         {
             List<string[]> all = new List<string[]>();
@@ -121,6 +121,7 @@ namespace RegulatedSpace
                 object task = Do(tasks, "Item", BindingFlags.GetProperty, i);
                 try
                 {
+                    if (!Convert.ToBoolean(Get(task, "Enabled"))) continue;
                     object actions = Get(Get(task, "Definition"), "Actions");
                     for (int k = 1; k <= Convert.ToInt32(Get(actions, "Count")); k++)
                     {

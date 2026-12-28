@@ -26,7 +26,7 @@ namespace RegulatedSpace.QuarantineCli
         {
             switch (of)
             {
-                case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
+                case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Json.Bool(q, "dir", false), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
                 case "system": a.Set("why", QuarantineRules.SystemReason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")))); break;
                 case "inside": a.Set("why", QuarantineRules.InsideReason(Json.Str(q, "name"), Json.Bool(q, "dir", false), (uint)Json.Long(q, "attributes", 0), (uint)Json.Long(q, "tag", 0))); break;
                 case "next": a.Set("name", QuarantineRules.NextName(Json.Str(q, "name"), Json.Bool(q, "dir", false), (int)Json.Long(q, "attempt", 0))); break;
@@ -51,10 +51,13 @@ namespace RegulatedSpace.QuarantineCli
                     foreach (string v in QuarantineTexts.Values(Json.Str(q, "text"), Json.Str(q, "key"))) values.Add(v);
                     a.Set("values", values);
                     break;
-                case "allow":
-                    Said(a, QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Json.Str(q, "largest"), (int)Json.Long(q, "things", 0)));
+                case "consent":
+                    string what = Json.Bool(q, "back", false) ? QuarantineWords.Back : QuarantineWords.Out;
+                    List<string> asked = Texts(q, "paths");
+                    List<string> fit = QuarantineWords.Fit(what, asked).ConvertAll<string>(delegate(int i) { return asked[i]; });
+                    Said(a, QuarantineWords.Consent(what, Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), fit));
+                    a.Set("paths", fit.ConvertAll<object>(delegate(string p) { return p; }));
                     break;
-                case "allowBack": Said(a, QuarantineWords.Back(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"))); break;
                 case "link":
                     byte[] link = Convert.FromBase64String(Json.Str(q, "bytes"));
                     a.Set("target", LinkTarget.Of(link, link.Length, Json.Str(q, "folder")));
@@ -118,6 +121,8 @@ namespace RegulatedSpace.QuarantineCli
             Places(q, "programs", f.Programs);
             Places(q, "services", f.Services);
             Places(q, "tasks", f.Tasks);
+            Places(q, "scripts", f.Scripts);
+            Places(q, "starts", f.Starts);
             Places(q, "running", f.Running);
             return f;
         }

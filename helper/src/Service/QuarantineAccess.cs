@@ -7,36 +7,50 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
-    public static class QuarantineAccess
+    public sealed class QuarantineAccess
     {
         const uint AddFile = 2, AddFolder = 4, DeleteChild = 0x40, FullControl = 0x1F01FF;
         const string Administrators = "O:BAG:BAD:(A;;FA;;;BA)";
         /// <summary>Owner, group, rights and the level of integrity: all that Windows itself decides from.</summary>
         const uint Everything = 1 | 2 | 4 | 0x10;
 
+        readonly Client client;
+
+        public QuarantineAccess(Client client) { this.client = client; }
+
         /// <summary>
         /// Asked about the open handles, so about the very thing that is moved next. As in Windows, either the right to delete the
         /// thing or the right to delete what lies in its folder is enough.
         /// </summary>
-        public static bool MayTake(Client client, SafeFileHandle thing, SafeFileHandle folder)
+        public bool MayTake(SafeFileHandle thing, SafeFileHandle folder)
         {
             byte[] one = Binary(thing), above = Binary(folder);
-            return Asked(client, delegate(ClientAccount who) { return May(who, one, Native.DELETE) || May(who, above, DeleteChild); });
+            return Asked(delegate(ClientAccount who) { return May(who, one, Native.DELETE) || May(who, above, DeleteChild); });
         }
 
-        /// <summary>
-        /// Whether the client could make a file, or a folder, in this one. `gone` = the folders below it that have to be made again:
-        /// with somebody else as the owner only an administrator could do that.
-        /// </summary>
-        public static bool MayPut(Client client, SafeFileHandle folder, bool directory, IList<QuarantineParent> gone)
+        /// <summary>Whether the client could make a file, or a folder, in this one.</summary>
+        public bool MayPut(SafeFileHandle folder, bool directory)
         {
-            byte[] there = Binary(folder), administrators = Folders.Descriptor(Administrators);
-            return Asked(client, delegate(ClientAccount who)
-            {
-                if (!May(who, there, directory || gone.Count > 0 ? AddFolder : AddFile)) return false;
-                foreach (QuarantineParent p in gone) if (OwnerOf(p.Security) != who.Sid) return May(who, administrators, FullControl);
-                return true;
-            });
+            byte[] there = Binary(folder);
+            return Asked(delegate(ClientAccount who) { return May(who, there, directory ? AddFolder : AddFile); });
+        }
+
+        /// <summary>Whether the client could give a new folder this owner and these rights: its own, or anybody's for an administrator.</summary>
+        public bool MayGive(byte[] security)
+        {
+            byte[] administrators = Folders.Descriptor(Administrators);
+            string owner = OwnerOf(security);
+            return Asked(delegate(ClientAccount who) { return who.Sid == owner || May(who, administrators, FullControl); });
+        }
+
+        /// <summary>A new folder as the client makes one: its own, with what the folder above gives. Returns the status of Windows.</summary>
+        public int Make(SafeFileHandle at, string name, uint access, out SafeFileHandle made)
+        {
+            SafeFileHandle h = null;
+            int status = 0;
+            client.As(delegate(ClientAccount who) { status = NtFile.Open(at, name, access, NtFile.FILE_CREATE, QuarantineContent.FolderOptions, Native.SHARE_ALL, null, out h); });
+            made = h;
+            return status;
         }
 
         /// <summary>null = the description of the thing has no rights that can be read there.</summary>
@@ -50,7 +64,7 @@ namespace RegulatedSpace
             catch (ArgumentException) { return null; }
         }
 
-        static bool Asked(Client client, Func<ClientAccount, bool> question)
+        bool Asked(Func<ClientAccount, bool> question)
         {
             bool may = false;
             client.As(delegate(ClientAccount who) { may = question(who); });

@@ -90,12 +90,22 @@ describe.skipIf(!able)('guard of the quarantine', () => {
     allowed(['D:\\Przenośne\\Program\\stare.log', 'D:\\Przenośne\\Inny'], { running })
   })
 
+  const off = ' Wyłącz to zadanie na ekranie „Zadania”, jeśli go nie potrzebujesz.'
+
   it('keeps what scheduled tasks start, for its name would be free for anybody', () => {
     const tasks = ['C:\\ProgramData\\Dostawca\\bin\\aktualizacja.exe|Aktualizacja']
     const why = reasons(['C:\\ProgramData\\Dostawca', 'C:\\ProgramData\\Dostawca\\bin', 'C:\\ProgramData\\Dostawca\\bin\\aktualizacja.exe', 'C:\\ProgramData\\Dostawca\\bin\\obok.dll'], { tasks })
-    for (const w of why.slice(0, 3)) expect(w).toBe('Stąd działa zaplanowane zadanie „Aktualizacja”.')
-    expect(why[3]).toBe('To część programu z zaplanowanym zadaniem „Aktualizacja”.')
+    for (const w of why.slice(0, 3)) expect(w).toBe(`Stąd działa zaplanowane zadanie „Aktualizacja”.${off}`)
+    expect(why[3]).toBe(`To część programu z zaplanowanym zadaniem „Aktualizacja”.${off}`)
     allowed(['C:\\ProgramData\\Dostawca\\bin\\logs\\1.log', 'C:\\ProgramData\\Dostawca\\dane', 'C:\\ProgramData\\Inny'], { tasks })
+  })
+
+  it('keeps the script of a task and the files right in the folder it starts in, not the data beside them', () => {
+    const facts = { scripts: ['D:\\Kopie\\kopia.cmd|Kopia'], starts: ['D:\\Dane|Nocne', 'D:\\|Z korzenia', `${home}\\Downloads|Z pobranych`] }
+    const why = (path: string, dir = false): unknown => tool.ask({ of: 'reason', path, dir, facts, keep: [] })[0]!.why
+    expect([why('D:\\Kopie', true), why('D:\\Kopie\\kopia.cmd')]).toEqual(Array(2).fill(`Stąd działa zaplanowane zadanie „Kopia”.${off}`))
+    expect([why('D:\\Dane', true), why('D:\\Dane\\nocne.cmd')]).toEqual(Array(2).fill(`W tym folderze zaczyna zaplanowane zadanie „Nocne”.${off}`))
+    for (const [path, dir] of [['D:\\Kopie\\stary.zip'], ['D:\\Kopie\\2024', true], ['D:\\Kopie\\2024\\obraz.vhdx'], ['D:\\Dane\\Filmy', true], ['D:\\Dane\\Filmy\\film.mkv'], ['D:\\film.mkv'], [`${home}\\Downloads\\x.zip`]] as [string, boolean?][]) expect(why(path, dir), path).toBeNull()
   })
 
   it('keeps what the user marked, also when it lies deeper', () => {
@@ -168,6 +178,9 @@ describe.skipIf(!able)('places other programs write down', () => {
     expect(programs('-NoProfile -File "C:\\ProgramData\\Do stawca\\czysc.ps1" -x D:\\Dane')).toEqual(['C:\\ProgramData\\Do stawca\\czysc.ps1'])
     expect(programs('/c %ProgramData%\\Dostawca\\a.cmd & C:/Narzędzia/b.exe -f')).toEqual(['%ProgramData%\\Dostawca\\a.cmd', 'C:/Narzędzia/b.exe'])
     expect(programs('C:\\ProgramData\\Dostawca\\x.dll,Start 5')).toEqual(['C:\\ProgramData\\Dostawca\\x.dll'])
+    // Two paths without quotes are two, not one with everything between them.
+    expect(programs('-NoProfile -WorkingDirectory C:\\Skrypty -File C:\\Moje skrypty\\kopia.ps1')).toEqual(['C:\\Moje skrypty\\kopia.ps1'])
+    expect(programs('C:\\Skrypty\\kopia.pyw')).toEqual(['C:\\Skrypty\\kopia.pyw'])
     for (const text of ['', 'D:\\Foto E:\\Kopie /MIR', '-x y.exe', '\\\\serwer\\x.exe']) expect(programs(text), text).toEqual([])
   })
 
@@ -278,6 +291,10 @@ describe.skipIf(!able)('description beside the thing', () => {
     expect(a.name).toBe('plik.txt')
     const half = { ...good, path: '\\Dane\\Folder. \\\ud83d', shortName: null }
     expect(JSON.parse(parse(half).json as string)).toEqual(half)
+    // Its files have other names elsewhere; the descriptions written before this was noted say nothing about it.
+    const shared = { ...good, shared: true }
+    expect(JSON.parse(parse(shared).json as string)).toEqual(shared)
+    expect(parse({ ...good, shared: 'tak' }).error).toMatch(/shared/)
   })
 
   it('is ready to be removed after 14 days, not a moment sooner', () => {
@@ -318,42 +335,54 @@ describe.skipIf(!able)('description of a removal', () => {
   })
 })
 
-describe.skipIf(!able)('description of a consent to take what belongs to an administrator', () => {
-  const said = (largest: string, things = 1, files = 12, bytes = 1.2 * 2 ** 30): { text: string; valid: boolean } => tool.ask({ of: 'allow', files, bytes: Math.round(bytes), largest, things })[0]! as unknown as { text: string; valid: boolean }
-  const start = 'Przeniesienie do kwarantanny rzeczy należących do administratora: 12\u00a0plików, 1,2\u00a0GB: '
+describe.skipIf(!able)('description of a consent to take what belongs to an administrator, or to put it back', () => {
+  type Said = { text: string; valid: boolean; paths: string[] }
+  const said = (paths: string[], o: { back?: boolean; files?: number; bytes?: number } = {}): Said => tool.ask({ of: 'consent', files: 12, bytes: 5 * 2 ** 20, ...o, paths })[0]! as unknown as Said
+  const start = 'Do kwarantanny: 12\u00a0plików, 5,0\u00a0MB: '
+  const many = (folder: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${folder}\\plik ${i}.tmp`)
 
-  it('says how much and what, in a text the window of Windows shows whole', () => {
-    expect(said('C:\\ProgramData\\Dostawca')).toEqual({ text: `${start}C:\\ProgramData\\Dostawca`, valid: true })
-    expect(said('C:\\ProgramData\\Dostawca', 3)).toEqual({ text: `${start}C:\\ProgramData\\Dostawca i jeszcze 2`, valid: true })
+  it('names a single thing whole and the things of one folder together, by name while they are few', () => {
+    const one = ['C:\\Program Files\\App\\version.dll']
+    expect(said(one)).toEqual({ text: `${start}${one[0]}`, valid: true, paths: one })
+    expect(said(one, { back: true }).text).toBe(`Powrót z kwarantanny: 12\u00a0plików, 5,0\u00a0MB: ${one[0]}`)
+    const few = ['C:\\App\\czytaj.txt', 'D:\\x', 'c:\\app\\version.dll']
+    expect(said(few)).toEqual({ text: `${start}C:\\App\\ (czytaj.txt, version.dll); D:\\x`, valid: true, paths: few })
+    expect(said(['D:\\x', 'D:\\y']).text).toBe(`${start}D:\\ (x, y)`)
+    expect(said(many('C:\\App', 4)).text).toBe(`${start}C:\\App\\ (4\u00a0rzeczy)`)
+    // Names there is no room for: the number is always there.
+    expect(said(['a', 'b'].map((n) => `C:\\App\\${n.repeat(100)}`)).text).toBe(`${start}C:\\App\\ (2\u00a0rzeczy)`)
     // Nothing that could turn the text around or end it.
-    expect(said('C:\\ProgramData\\a\u202Egpj\ud83d\ude00\u0007\u2028.txt')).toEqual({ text: `${start}C:\\ProgramData\\a?gpj????.txt`, valid: true })
-    for (const n of [100, 150, 240]) {
-      const long = said(`C:\\ProgramData\\${'x'.repeat(n)}\\koniec nazwy`, 2, 1_234_567, 2 ** 45)
-      expect(long.valid, String(n)).toBe(true)
-      expect(long.text).toMatch(/: C:\\ProgramData\\x*(…x*)?\\koniec nazwy i jeszcze 1$/)
-      expect(long.text.length).toBeLessThanOrEqual(200)
+    expect(said(['C:\\a\u202Egpj\ud83d\ude00\u0007\u2028.txt', 'C:\\b\\c'])).toMatchObject({ text: `${start}C:\\a?gpj????.txt; C:\\b\\c`, valid: true })
+  })
+
+  it('is one for a whole heap of rubbish, which does not hide the small folder beside it', () => {
+    for (const back of [false, true]) {
+      const paths = [...many('C:\\Windows\\Temp', 600), 'C:\\Program Files\\App\\version.dll', ...many('c:\\windows\\temp', 1200).slice(600)]
+      const r = said(paths, { back, files: 1201, bytes: 2 ** 40 })
+      expect(r.paths).toEqual(paths)
+      expect(r.text).toMatch(/: C:\\Windows\\Temp\\ \(1\u00a0200\u00a0rzeczy\); C:\\Program Files\\App\\version\.dll$/)
     }
   })
-})
 
-describe.skipIf(!able)('description of a consent to put things where only an administrator writes', () => {
-  const said = (...paths: string[]): { text: string | null; valid: boolean } => tool.ask({ of: 'allowBack', files: 12, bytes: 5 * 2 ** 20, paths })[0]! as unknown as { text: string; valid: boolean }
-  const start = 'Przywrócenie z kwarantanny tam, gdzie może pisać tylko administrator: 12\u00a0plików, 5,0\u00a0MB: '
-
-  it('names every place: one thing by its path, more of them by their folder', () => {
-    expect(said('C:\\Program Files\\App\\version.dll')).toEqual({ text: `${start}C:\\Program Files\\App\\version.dll`, valid: true })
-    expect(said('C:\\App\\a', 'D:\\x', 'c:\\app\\b')).toEqual({ text: `${start}C:\\App\\ (2\u00a0rzeczy); D:\\x`, valid: true })
-    expect(said('D:\\x', 'D:\\y')).toEqual({ text: `${start}D:\\ (2\u00a0rzeczy)`, valid: true })
-    expect(said('C:\\a\u202Egpj.txt', 'C:\\b\\c')).toEqual({ text: `${start}C:\\a?gpj.txt; C:\\b\\c`, valid: true })
-  })
-
-  it('leaves no place out: what does not fit needs another consent', () => {
-    const folder = (n: number): string => `C:\\Program Files\\Folder numer ${n}\\plik.txt`
-    expect(said(folder(1), folder(2)).text).toContain(folder(2))
-    expect(said(folder(1), folder(2), folder(3)).text).toBeNull()
-    // A single one no text would have room for: its beginning and its end.
-    const long = said(`C:\\Program Files\\${'x'.repeat(200)}\\koniec`)
-    expect(long).toMatchObject({ valid: true, text: expect.stringMatching(/: C:\\Program Files\\x+…x+\\koniec$/) })
+  it('leaves no folder out: what does not fit needs another consent, with all of its folder', () => {
+    const all = Array.from({ length: 12 }, (_, i) => `C:\\Program Files\\Folder ${i}`).flatMap((f) => [`${f}\\a`, `${f}\\b`])
+    let left = all
+    for (let rounds = 0; left.length; rounds++) {
+      expect(rounds).toBeLessThan(6)
+      const r = said(left)
+      expect(r.valid).toBe(true)
+      const folders = new Set(r.paths.map((p) => p.slice(0, -1)))
+      expect(r.paths).toEqual(left.filter((p) => folders.has(p.slice(0, -1))))
+      for (const f of new Set(all.map((p) => p.slice(0, -1)))) expect(r.text.includes(f), `${f} w „${r.text}”`).toBe(folders.has(f))
+      expect(r.text).not.toMatch(/jeszcze|…/)
+      left = left.filter((p) => !r.paths.includes(p))
+    }
+    // One no text would have room for goes alone: its beginning and its end.
+    for (const n of [100, 150, 240]) {
+      const long = `C:\\Program Files\\${'x'.repeat(n)}\\koniec nazwy`
+      const r = said([long, `${long}\\głębiej\\y`], { files: 999_999_999, bytes: 1023 * 2 ** 40 })
+      expect(r, String(n)).toMatchObject({ valid: true, paths: [long], text: expect.stringMatching(/: C:\\Program Files\\x*(…x*)?\\koniec nazwy$/) })
+    }
   })
 })
 

@@ -38,7 +38,8 @@ namespace RegulatedSpace
         public string Id;
         /// <summary>The full path without the letter: the disk may get another one.</summary>
         public string Path;
-        public bool Directory;
+        /// <summary>`Shared`: some of its files had another name elsewhere, so its removal will not give all of its space back.</summary>
+        public bool Directory, Shared;
         public long Reference, Bytes, Files, MovedAtMs;
         public string Reason, ShortName;
         public uint Attributes;
@@ -51,7 +52,7 @@ namespace RegulatedSpace
 
         public bool Expired(long nowMs) { return nowMs - MovedAtMs >= Days * DayMs; }
 
-        /// <summary>The mark of a description, by which a consent of Windows knows it again.</summary>
+        /// <summary>The mark of a description, by which it is known again (QuarantineSeal).</summary>
         public static string HashOf(byte[] text)
         {
             using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(text)).Replace("-", "").ToLowerInvariant();
@@ -77,9 +78,10 @@ namespace RegulatedSpace
             List<object> parents = new List<object>();
             foreach (QuarantineParent p in Parents) parents.Add(new JObj().Set("name", p.Name).Set("security", Convert.ToBase64String(p.Security)));
             // Numbers of Windows go as text: the reader of numbers keeps 53 bits.
-            return Json.Write(new JObj().Set("version", VersionNow).Set("id", Id).Set("path", Path).Set("dir", Directory).Set("reference", Whole(Reference)).Set("bytes", Bytes).Set("files", Files)
+            JObj o = new JObj().Set("version", VersionNow).Set("id", Id).Set("path", Path).Set("dir", Directory).Set("reference", Whole(Reference)).Set("bytes", Bytes).Set("files", Files)
                 .Set("movedAt", MovedAtMs).Set("reason", Reason).Set("shortName", ShortName).Set("attributes", (long)Attributes)
-                .Set("times", new List<object> { Whole(Times[0]), Whole(Times[1]), Whole(Times[2]), Whole(Times[3]) }).Set("parents", parents));
+                .Set("times", new List<object> { Whole(Times[0]), Whole(Times[1]), Whole(Times[2]), Whole(Times[3]) }).Set("parents", parents);
+            return Json.Write(Shared ? o.Set("shared", true) : o);
         }
 
         // ------------------------------------------------------------ reading
@@ -124,6 +126,9 @@ namespace RegulatedSpace
             object dir;
             if (!o.TryGetValue("dir", out dir) || !(dir is bool)) throw Bad("dir");
             m.Directory = (bool)dir;
+            object shared;
+            if (o.TryGetValue("shared", out shared) && !(shared is bool)) throw Bad("shared");
+            m.Shared = shared is bool && (bool)shared;
             m.Reference = Text(o.ContainsKey("reference") ? o["reference"] : null, "reference");
             m.Bytes = Number(o, "bytes", 1L << 53);
             m.Files = Number(o, "files", 1L << 53);

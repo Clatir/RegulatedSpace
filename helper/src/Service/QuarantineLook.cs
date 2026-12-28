@@ -61,20 +61,21 @@ namespace RegulatedSpace
             {
                 foreach (string[] task in Scheduler.Commands())
                 {
-                    List<string> files = QuarantineTexts.Programs(task[2]);
-                    files.Insert(0, task[1]);
-                    // A script is often named only by its name, from this folder: any of its files may be the one.
-                    if (task[3].Length > 0) files.Add(task[3].Trim().Trim('"').TrimEnd('\\') + "\\*");
-                    foreach (string raw in files)
-                    {
-                        string file = Exe(raw, names);
-                        if (file != null && !Protected.Within(file, f.Windows)) names.Note(f.Tasks, file, task[0]);
-                    }
+                    string program = Exe(task[1], names);
+                    Note(program == null || program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? f.Tasks : f.Scripts, program, task[0], f, names);
+                    foreach (string script in QuarantineTexts.Programs(task[2])) Note(f.Scripts, names.Place(script), task[0], f, names);
+                    Note(f.Starts, names.Place(task[3]), task[0], f, names);
                 }
             }
             catch (COMException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
             catch (IOException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
+        }
+
+        /// <summary>Below the folder of Windows nothing is ever touched, so nothing there has to be known.</summary>
+        static void Note(List<QuarantinePlace> into, string place, string name, QuarantineFacts f, QuarantineNames names)
+        {
+            if (place != null && !Protected.Within(place, f.Windows)) names.Note(into, place, name);
         }
 
         /// <summary>Only whose folder is whose: quick, for a list.</summary>
@@ -200,7 +201,7 @@ namespace RegulatedSpace
                     // Relative to Windows, and below its folder nothing is ever touched.
                     if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase) || c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
                     string file = Exe(c, names);
-                    if (file != null && !Protected.Within(file, f.Windows)) names.Note(f.Services, file, shown);
+                    Note(f.Services, file, shown, f, names);
                 }
             });
         }

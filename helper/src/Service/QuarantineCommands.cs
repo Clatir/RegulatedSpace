@@ -8,7 +8,7 @@ namespace RegulatedSpace
 {
     public sealed class QuarantineCommands
     {
-        const int MostItems = 1000, MostIds = 20000, MostPaths = 200, MostKeep = 5000, MostLines = 500;
+        const int MostItems = 2000, MostIds = 20000, MostPaths = 200, MostKeep = 5000, MostLines = 500;
         /// <summary>An answer has to fit into one line of the protocol (1 MB).</summary>
         const int MostText = 600 * 1024;
         const long NumberMask = 0xFFFFFFFFFFFFL;
@@ -55,9 +55,6 @@ namespace RegulatedSpace
         }
 
         delegate void Work(List<QuarantineStore> stores);
-
-        /// <summary>Longer than this it would push the things themselves out of the answer.</summary>
-        const int MostGaps = 50;
 
         /// <summary>Under the lock, with everything a cut-off left behind put in order first.</summary>
         void Alone(Work work)
@@ -144,6 +141,16 @@ namespace RegulatedSpace
             return result;
         }
 
+        /// <summary>
+        /// One thing of those a consent is asked for: what goes wrong with it refuses all of them, so the window has to be told
+        /// which one it is to ask again about the others. `path` = „C:\\Folder\\plik.txt: ”.
+        /// </summary>
+        static void Named(string path, Action work)
+        {
+            JObj one = Each(new JObj(), work);
+            if (one.Contains("code")) throw new Refusal((string)one["code"], path + (string)one["error"]);
+        }
+
         static void Failed(JObj result, Exception e)
         {
             Log.Error("kwarantanna: " + e);
@@ -194,36 +201,37 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Prepares the consent for things the client could not move itself. The ticket keeps the very wishes, so what the consent
-        /// window says is what `q.put` with its number moves, or nothing.
+        /// window says is what `q.put` with its number moves, or nothing. It names every folder, so it may cover only a part of
+        /// what was asked for; the answer says which.
         /// </summary>
         public Action Allow(Client c, Dictionary<string, object> args, JObj r)
         {
             Order order = OrderOf(args);
             Ready();
             long files = 0, bytes = 0;
-            QuarantineWish largest = order.Wishes[0];
+            List<string> paths = new List<string>();
             List<object> items = new List<object>();
             using (QuarantineMover mover = new QuarantineMover(config))
-                foreach (QuarantineWish w in order.Wishes)
+                foreach (int i in QuarantineWords.Fit(QuarantineWords.Out, order.Wishes.ConvertAll<string>(delegate(QuarantineWish x) { return x.Path; })))
                 {
-                    try { mover.Check(w, order.Keep); }
-                    catch (Refusal e) { throw new Refusal(e.Code, w.Path + ": " + e.Message); }
+                    QuarantineWish w = order.Wishes[i];
+                    Named(w.Path + ": ", delegate() { mover.Check(w, order.Keep); });
                     files += w.Files;
                     bytes += w.Bytes;
-                    if (w.Bytes > largest.Bytes) largest = w;
+                    paths.Add(w.Path);
                     JObj item = new JObj().Set("path", w.Path).Set("record", w.Reference & NumberMask).Set("seq", w.Reference >> 48 & 0xFFFF).Set("bytes", w.Bytes).Set("files", w.Files);
                     items.Add(w.Stamp == null ? item : item.Set("stamp", w.Stamp));
                 }
-            string summary = QuarantineWords.Allow(files, bytes, largest.Path, order.Wishes.Count);
+            string summary = QuarantineWords.Consent(QuarantineWords.Out, files, bytes, paths);
             Ticket t = Tickets.Create(QuarantineConsent.Out, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items)
                 .Set("reason", order.Reason).Set("keep", order.Keep.ConvertAll<object>(delegate(string k) { return k; })));
-            r.Set("ticketId", t.Id).Set("summary", summary).Set("files", files).Set("bytes", bytes);
+            r.Set("ticketId", t.Id).Set("paths", paths.ConvertAll<object>(delegate(string p) { return p; })).Set("summary", summary).Set("files", files).Set("bytes", bytes);
             return null;
         }
 
         public Action Put(Client c, Dictionary<string, object> args, JObj r)
         {
-            Func<Microsoft.Win32.SafeHandles.SafeFileHandle, Microsoft.Win32.SafeHandles.SafeFileHandle, bool> mayTake = null;
+            QuarantineAccess who = null;
             Order order;
             if (args.ContainsKey("ticketId"))
             {
@@ -233,7 +241,7 @@ namespace RegulatedSpace
             else
             {
                 order = OrderOf(args);
-                mayTake = delegate(Microsoft.Win32.SafeHandles.SafeFileHandle thing, Microsoft.Win32.SafeHandles.SafeFileHandle folder) { return QuarantineAccess.MayTake(c, thing, folder); };
+                who = new QuarantineAccess(c);
             }
             List<object> results = new List<object>();
             Alone(delegate(List<QuarantineStore> stores)
@@ -245,7 +253,7 @@ namespace RegulatedSpace
                         results.Add(Each(one, delegate()
                         {
                             bool shared;
-                            string id = mover.Put(w, order.Reason, order.Keep, mayTake, out shared);
+                            string id = mover.Put(w, order.Reason, order.Keep, who, out shared);
                             one.Set("id", id);
                             if (shared) one.Set("shared", true);
                         }));
@@ -353,8 +361,9 @@ namespace RegulatedSpace
                 page.Add(all[(int)i]);
             }
             List<object> told = new List<object>();
-            for (int i = 0; i < said.Count && i < MostGaps; i++) told.Add(said[i]);
-            if (said.Count > MostGaps) told.Add("I jeszcze " + (said.Count - MostGaps) + " innych rzeczy, których nie da się odczytać. Nadal leżą w kwarantannie.");
+            for (int i = 0; i < said.Count && i < QuarantineGaps.Most; i++) told.Add(said[i]);
+            int more = said.Count - told.Count + gaps.More;
+            if (more > 0) told.Add("I jeszcze " + more + " innych rzeczy, których nie da się odczytać. Nadal leżą w kwarantannie.");
             r.Set("items", page).Set("total", all.Count).Set("version", VersionOf(all)).Set("gaps", told);
             return null;
         }
@@ -398,6 +407,7 @@ namespace RegulatedSpace
                 catch (Refusal x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
             }
             JObj o = new JObj().Set("id", e.Id).Set("path", s.Volume.Letter + ":" + m.Path).Set("dir", m.Directory).Set("bytes", bytes).Set("files", files).Set("movedAt", m.MovedAtMs).Set("expired", m.Expired(now)).Set("reason", m.Reason);
+            if (m.Shared) o.Set("shared", true);
             return partial ? o.Set("partial", true) : o;
         }
 
@@ -425,8 +435,8 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// Prepares the consent for things that go where the client could not put them itself. It names every place, so it covers
-        /// only as many of the first things as its text has room for; the answer says which.
+        /// Prepares the consent for things that go where the client could not put them itself. It names every folder, so it may
+        /// cover only a part of what was asked for; the answer says which.
         /// </summary>
         public Action AllowBack(Client c, Dictionary<string, object> args, JObj r)
         {
@@ -435,26 +445,34 @@ namespace RegulatedSpace
             Alone(delegate(List<QuarantineStore> stores)
             {
                 long files = 0, bytes = 0;
-                string summary = null;
                 List<object> covered = new List<object>(), items = new List<object>();
-                List<string> paths = new List<string>();
+                List<QuarantineStore> homes = ids.ConvertAll<QuarantineStore>(delegate(string id) { return StoreOf(stores, id); });
+                List<string> places = new List<string>(), paths = new List<string>();
                 HashSet<string> taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 using (QuarantineMover mover = new QuarantineMover(config))
-                    foreach (string id in ids)
+                {
+                    for (int i = 0; i < ids.Count; i++)
                     {
-                        QuarantineStore s = StoreOf(stores, id);
-                        QuarantineWayBack back;
-                        try { back = mover.CheckBack(s, id, taken); }
-                        catch (Refusal e) { throw new Refusal(e.Code, PathOf(s, id, accounts) + e.Message); }
-                        paths.Add(back.Path);
-                        string longer = QuarantineWords.Back(files + back.Files, bytes + back.Bytes, paths);
-                        if (longer == null) break;
-                        summary = longer;
-                        files += back.Files;
-                        bytes += back.Bytes;
-                        covered.Add(id);
-                        items.Add(new JObj().Set("id", id).Set("path", back.Path).Set("meta", back.Meta).Set("stamp", back.Stamp));
+                        string id = ids[i];
+                        QuarantineStore s = homes[i];
+                        Named(PathOf(s, id, accounts), delegate() { places.Add(mover.WayBack(s, id, taken)); });
                     }
+                    foreach (int i in QuarantineWords.Fit(QuarantineWords.Back, places))
+                    {
+                        string id = ids[i];
+                        QuarantineStore s = homes[i];
+                        Named(PathOf(s, id, accounts), delegate()
+                        {
+                            QuarantineContent now = mover.CheckBack(s, id);
+                            files += now.Files;
+                            bytes += now.Bytes;
+                        });
+                        paths.Add(places[i]);
+                        covered.Add(id);
+                        items.Add(new JObj().Set("id", id).Set("path", places[i]));
+                    }
+                }
+                string summary = QuarantineWords.Consent(QuarantineWords.Back, files, bytes, paths);
                 Ticket t = Tickets.Create(QuarantineConsent.Back, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items));
                 r.Set("ticketId", t.Id).Set("ids", covered).Set("summary", summary).Set("files", files).Set("bytes", bytes);
             });
@@ -481,9 +499,7 @@ namespace RegulatedSpace
                 QuarantineWayBack back = new QuarantineWayBack();
                 back.Id = Json.Str(i, "id");
                 back.Path = Json.Str(i, "path");
-                back.Meta = Json.Str(i, "meta");
-                back.Stamp = Json.Str(i, "stamp");
-                if (!Tickets.ValidId(back.Id) || back.Path == null || back.Meta == null || !QuarantineContent.ValidStamp(back.Stamp)) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja w przygotowanej operacji.");
+                if (!Tickets.ValidId(back.Id) || back.Path == null) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja w przygotowanej operacji.");
                 all.Add(back);
             }
             return all;
@@ -491,7 +507,7 @@ namespace RegulatedSpace
 
         public Action Restore(Client c, Dictionary<string, object> args, JObj r)
         {
-            QuarantineMayPut mayPut = null;
+            QuarantineAccess who = null;
             List<QuarantineWayBack> order;
             if (args.ContainsKey("ticketId"))
             {
@@ -506,7 +522,7 @@ namespace RegulatedSpace
                     back.Id = id;
                     return back;
                 });
-                mayPut = delegate(Microsoft.Win32.SafeHandles.SafeFileHandle folder, bool directory, IList<QuarantineParent> gone) { return QuarantineAccess.MayPut(c, folder, directory, gone); };
+                who = new QuarantineAccess(c);
             }
             List<object> results = new List<object>();
             Alone(delegate(List<QuarantineStore> stores)
@@ -522,7 +538,7 @@ namespace RegulatedSpace
                             if (text > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
                             QuarantineStore s = StoreOf(stores, id);
                             if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
-                            string path = mover.Restore(s, id, mayPut, mayPut == null ? back : null);
+                            string path = mover.Restore(s, id, who, who == null ? back : null);
                             text += 3 * path.Length;
                             one.Set("path", path);
                         }));

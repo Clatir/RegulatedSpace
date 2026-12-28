@@ -33,8 +33,11 @@ namespace RegulatedSpace
         public readonly List<QuarantinePlace> Programs = new List<QuarantinePlace>();
         /// <summary>The files of services and drivers, and of the programs that run now.</summary>
         public readonly List<QuarantinePlace> Services = new List<QuarantinePlace>();
-        /// <summary>The programs of scheduled tasks. One that runs with every right would run whatever takes a name that is free.</summary>
-        public readonly List<QuarantinePlace> Tasks = new List<QuarantinePlace>();
+        /// <summary>
+        /// The programs of scheduled tasks. One that runs with every right would run whatever takes a name that is free. Their
+        /// scripts and the folders they start in often lie among other files, so with those only themselves are kept.
+        /// </summary>
+        public readonly List<QuarantinePlace> Tasks = new List<QuarantinePlace>(), Scripts = new List<QuarantinePlace>(), Starts = new List<QuarantinePlace>();
         public readonly List<QuarantinePlace> Running = new List<QuarantinePlace>();
     }
 
@@ -207,7 +210,7 @@ namespace RegulatedSpace
         }
 
         /// <summary>All the rules for taking this away. `keep` = the places the user marked, and repositories the window knows of.</summary>
-        public static string Reason(string path, QuarantineFacts f, IList<string> keep)
+        public static string Reason(string path, bool directory, QuarantineFacts f, IList<string> keep)
         {
             string why = PlaceReason(path, f);
             if (why != null) return why;
@@ -217,10 +220,23 @@ namespace RegulatedSpace
                 if (Within(p.Path, path)) return "W tym miejscu jest zainstalowany program „" + p.Name + "”. Odinstaluj go zamiast usuwać jego folder.";
                 if (Within(path, p.Path) && !Wide(p.Path, f) && !Remade(path, p.Path)) return "To część zainstalowanego programu „" + p.Name + "”. Bez niej przestałby działać.";
             }
-            why = Started(path, f, f.Services, "Stąd działa usługa albo sterownik", "To część programu z usługą albo sterownikiem")
-                ?? Started(path, f, f.Tasks, "Stąd działa zaplanowane zadanie", "To część programu z zaplanowanym zadaniem");
+            why = Started(path, f, f.Services, "Stąd działa usługa albo sterownik", "To część programu z usługą albo sterownikiem");
             if (why != null) return why;
+            why = Task(path, directory, f);
+            if (why != null) return why + " Wyłącz to zadanie na ekranie „Zadania”, jeśli go nie potrzebujesz.";
             foreach (QuarantinePlace r in f.Running) if (Within(r.Path, path)) return "Stąd działa teraz program „" + r.Name + "”. Zamknij go i spróbuj jeszcze raz.";
+            return null;
+        }
+
+        static string Task(string path, bool directory, QuarantineFacts f)
+        {
+            const string from = "Stąd działa zaplanowane zadanie";
+            string why = Started(path, f, f.Tasks, from, "To część programu z zaplanowanym zadaniem");
+            if (why != null) return why;
+            foreach (QuarantinePlace s in f.Scripts) if (Within(s.Path, path)) return from + " „" + s.Name + "”.";
+            // A script is often named only by its name, from this folder: any file right in it may be the one.
+            foreach (QuarantinePlace s in f.Starts)
+                if (!Wide(s.Path, f) && (Within(s.Path, path) || (!directory && Same(Folder(path), s.Path)))) return "W tym folderze zaczyna zaplanowane zadanie „" + s.Name + "”.";
             return null;
         }
 

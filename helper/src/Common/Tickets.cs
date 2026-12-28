@@ -25,6 +25,8 @@ namespace RegulatedSpace
         /// <summary>The ending of a ticket and of the consent rs-admin has turned it into (QuarantineConsent).</summary>
         const string Asked = ".json";
         public const string Allowed = ".allowed";
+        /// <summary>What rs-admin signs. A ticket under the name of a consent is none, although the owner of both can be trusted.</summary>
+        public const string Consent = "zgoda";
 
         public static long NowMs()
         {
@@ -92,7 +94,7 @@ namespace RegulatedSpace
             return t;
         }
 
-        /// <summary>The service's side of a consent: the same, for the file only rs-admin writes.</summary>
+        /// <summary>The service's side of a consent: the same, for the ticket rs-admin has signed.</summary>
         public static Ticket TakeAllowed(string id)
         {
             return Take(id, Allowed, Folders.DistrustRights);
@@ -120,7 +122,12 @@ namespace RegulatedSpace
                     using (FileStream f = new FileStream(h, FileAccess.Read, 4096, false))
                     using (StreamReader r = new StreamReader(f, new UTF8Encoding(false, true)))
                     {
-                        try { o = Json.ParseObject((text = r.ReadToEnd()).TrimEnd('\n')); }
+                        try
+                        {
+                            text = r.ReadToEnd().TrimEnd('\n');
+                            if (ending == Allowed) text = Json.Str(Signature.Open(Consent, text), "ticket") ?? "";
+                            o = Json.ParseObject(text);
+                        }
                         catch (FormatException e) { throw new Stop(ExitCode.NotFromService, e.Message); }
                     }
                 }

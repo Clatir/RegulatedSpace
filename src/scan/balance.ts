@@ -57,7 +57,7 @@ export function specialRows(s: Scan, t: Tree): SpecialRow[] {
     rows.push({
       id: 'unexplained',
       name: 'Niewyjaśnione',
-      note: b.unexplained < 0 ? 'Skan znalazł tyle więcej, niż podaje Windows. Pliki zmieniały się w trakcie.' : 'Różnica między liczbą Windowsa a sumą skanu. Zwykle to pliki zmienione w trakcie.',
+      note: s.header.source === 'walk' && b.unexplained >= 0 ? 'Ten dysk nie ma systemu plików NTFS, więc skan widzi tylko pliki. Reszta to spisy folderów i dane systemu plików.' : b.unexplained < 0 ? 'Skan znalazł tyle więcej, niż podaje Windows. Pliki zmieniały się w trakcie.' : 'Różnica między liczbą Windowsa a sumą skanu. Zwykle to pliki zmienione w trakcie.',
       bytes: b.unexplained
     })
   }

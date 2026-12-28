@@ -42,8 +42,8 @@ export function ps(script: string): string {
   return r.stdout.trim()
 }
 
-export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}): Ran {
-  const r = spawnSync(file, args, { encoding: 'utf8', timeout: 180_000, env: { ...process.env, ...env }, windowsHide: true })
+export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {
+  const r = spawnSync(file, args, { encoding: 'utf8', timeout: ms, env: { ...process.env, ...env }, windowsHide: true })
   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}` }
 }
 

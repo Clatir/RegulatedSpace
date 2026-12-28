@@ -2,7 +2,7 @@
 paths:
   - "tests/**"
   - "playwright*.config.ts"
-  - "vitest.config.ts"
+  - "vitest.config.mts"
 ---
 
 # Testy

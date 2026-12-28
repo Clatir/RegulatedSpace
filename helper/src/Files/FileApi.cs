@@ -182,16 +182,23 @@ namespace RegulatedSpace.Files
         /// <summary>
         /// The rights a copy has until it is finished, set right after it was made and so has only what the folder above gives:
         /// first all rights for this account to this one thing, or a folder nobody may write to could not be filled, then those
-        /// of the original, because what is made inside takes them over.
+        /// of the original, because what is made inside takes them over. They are not given at the creation, because Windows
+        /// then leaves out those of the folder above when that one has no mark of inheriting, as a freshly formatted disk.
+        /// `given` = the folder above has something to give; otherwise there is only the usual list of this account.
         /// </summary>
-        public static void SetWorkingRights(SafeFileHandle h, byte[] own, string account)
+        public static void SetWorkingRights(SafeFileHandle h, byte[] own, string account, bool given)
         {
             RawSecurityDescriptor now = Folders.SecurityOf(h, Dacl), want = own == null ? null : new RawSecurityDescriptor(own, 0);
             // No list at all = everybody may do everything.
             if (want != null ? want.DiscretionaryAcl == null : now.DiscretionaryAcl == null) return;
+            if (want != null && now.DiscretionaryAcl != null)
+            {
+                if (!given) while (now.DiscretionaryAcl.Count > 0) now.DiscretionaryAcl.RemoveAce(0);
+                foreach (GenericAce ace in now.DiscretionaryAcl) ace.AceFlags |= AceFlags.Inherited;
+            }
             RawAcl acl = Joined(now, want);
             acl.InsertAce(0, Working(account));
-            SetRights(h, acl, Alone(want));
+            SetRights(h, acl, now, want);
         }
 
         /// <summary>Takes the working entry away: the own entries stay exactly as in the original, then those of the new folder.</summary>
@@ -199,12 +206,12 @@ namespace RegulatedSpace.Files
         {
             RawSecurityDescriptor now = Folders.SecurityOf(h, Dacl), want = own == null ? null : new RawSecurityDescriptor(own, 0);
             if (now.DiscretionaryAcl != null && now.DiscretionaryAcl.Count > 0 && now.DiscretionaryAcl[0].Equals(Working(account))) now.DiscretionaryAcl.RemoveAce(0);
-            SetRights(h, want != null && want.DiscretionaryAcl == null ? null : Joined(now, want), Alone(want));
+            SetRights(h, want != null && want.DiscretionaryAcl == null ? null : Joined(now, want), now, want);
         }
 
         /// <summary>
-        /// The own entries and none but inherited ones. A folder that gives nothing on makes Windows put its usual list on a new
-        /// file; a file that had no own entries keeps that one, because without it nobody could open it.
+        /// The own entries and none but inherited ones. A file that had no own entries keeps what Windows gave a new one there,
+        /// which on a disk without the mark of inheriting is not told apart from own entries.
         /// </summary>
         public static bool HasOwnRights(SafeFileHandle h, byte[] own)
         {
@@ -221,6 +228,15 @@ namespace RegulatedSpace.Files
             return true;
         }
 
+        /// <summary>A new file or a new folder in this folder takes over some rights.</summary>
+        public static bool GivesRights(SafeFileHandle folder, bool toFolders)
+        {
+            RawSecurityDescriptor sd = Folders.SecurityOf(folder, Dacl);
+            if (sd.DiscretionaryAcl == null) return false;
+            foreach (GenericAce ace in sd.DiscretionaryAcl) if ((ace.AceFlags & (toFolders ? AceFlags.ContainerInherit | AceFlags.ObjectInherit : AceFlags.ObjectInherit)) != 0) return true;
+            return false;
+        }
+
         const uint Dacl = 4;
 
         static bool Alone(RawSecurityDescriptor sd) { return sd != null && (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0; }
@@ -234,10 +250,13 @@ namespace RegulatedSpace.Files
             return acl;
         }
 
-        static void SetRights(SafeFileHandle h, RawAcl acl, bool alone)
+        static void SetRights(SafeFileHandle h, RawAcl acl, RawSecurityDescriptor now, RawSecurityDescriptor want)
         {
             const uint protectedDacl = 0x80000000, unprotectedDacl = 0x20000000;
-            byte[] b = Bytes(acl, ControlFlags.DiscretionaryAclAutoInheritRequired | ControlFlags.DiscretionaryAclAutoInherited | (alone ? ControlFlags.DiscretionaryAclProtected : ControlFlags.None));
+            bool alone = Alone(want);
+            // The mark of inheriting stays as Windows gave it, unless the entries now tell their own from the inherited.
+            bool marked = want != null || (now.ControlFlags & ControlFlags.DiscretionaryAclAutoInherited) != 0;
+            byte[] b = Bytes(acl, (marked ? ControlFlags.DiscretionaryAclAutoInheritRequired | ControlFlags.DiscretionaryAclAutoInherited : ControlFlags.None) | (alone ? ControlFlags.DiscretionaryAclProtected : ControlFlags.None));
             Need(Native.SetKernelObjectSecurity(h, Dacl | (alone ? protectedDacl : unprotectedDacl), b));
         }
 

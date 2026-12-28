@@ -292,7 +292,7 @@ namespace RegulatedSpace.Files
             if (NtFile.Open(folder, name, Native.READ_CONTROL | Native.WRITE_DAC, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h) < 0) return false;
             using (h)
             {
-                try { FileApi.SetWorkingRights(h, null, account); }
+                try { FileApi.SetWorkingRights(h, null, account, false); }
                 catch (Win32Exception) { return false; }
                 return true;
             }
@@ -306,7 +306,7 @@ namespace RegulatedSpace.Files
             int status = NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out h);
             if (status < 0) throw Files.Disk.Problem(true, Files.Disk.Code(status));
             DiskItem made = Item(h);
-            try { Files.Disk.Do(true, delegate { FileApi.SetWorkingRights(h, rights, account); }); }
+            try { Files.Disk.Do(true, delegate { FileApi.SetWorkingRights(h, rights, account, rights != null && FileApi.GivesRights(Of(folder), isFolder)); }); }
             catch
             {
                 // Nobody else knows of it yet.

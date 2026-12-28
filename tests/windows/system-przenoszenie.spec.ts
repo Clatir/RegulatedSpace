@@ -32,10 +32,17 @@ const picture = (path: string): string =>
     .join('\n')
 const same = (is: string, was: string, what: string): void => {
   if (is === was) return
-  const a = is.split('\n')
-  const b = was.split('\n')
-  const lines = [...a.filter((l) => !b.includes(l)).map((l) => `jest: ${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `było: ${l}`)].slice(0, 12)
-  throw new Error(`${what}:\n${lines.map((l) => l.slice(0, 1500)).join('\n')}`)
+  const fields = (text: string): Map<string, string[]> => new Map(text.trim().split('\n').map((l) => l.split(' | ')).map((f) => [f[0]!, f.slice(1)]))
+  const a = fields(is)
+  const b = fields(was)
+  const lines: string[] = []
+  for (const path of new Set([...a.keys(), ...b.keys()])) {
+    const [now, before] = [a.get(path), b.get(path)]
+    const differs = (x: string[] | undefined, y: string[] | undefined): string => (x ? x.filter((f) => !y?.includes(f)).join(' | ').slice(0, 400) : 'nie ma')
+    const [is, was] = [differs(now, before), differs(before, now)]
+    if (is || was) lines.push(`${path.length > 90 ? `${path.slice(0, 40)}…${path.slice(-40)}` : path}\n    jest: ${is}\n    było: ${was}`)
+  }
+  throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
 }
 const diskpart = (...lines: string[]): void => {
   const file = `${ROOT}\\diskpart.txt`
@@ -70,11 +77,6 @@ test.afterAll(() => {
   if (existsSync(DISK)) detach()
 })
 
-test('PRÓBA: prawa i drugie nazwy', () => {
-  console.log(run(PROBA, ['experiment', `${DISK}próba`], {}, 60_000).out)
-  console.log(ps(`(Get-Acl 'V:\\').Sddl; icacls 'V:\\próba' /T`))
-})
-
 let agent: Agent
 /** The build with the limits of a test, after it has cleaned up. */
 async function fresh(): Promise<Agent> {
@@ -100,6 +102,12 @@ async function move(path: string, to: string, pause?: Pause): Promise<Line> {
   }
   return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
 }
+/** A copy is as true as to have the folder nobody may write to or delete from. */
+const wipe = (copy: string): void => {
+  const closed = `${copy}\\Tylko odczyt`
+  if (existsSync(closed)) ps(`icacls '${closed}' /reset /T /Q | Out-Null`)
+  rmSync(copy, { recursive: true, force: true })
+}
 const tree = (name: string, megabytes: number): string => {
   const path = `${FROM}\\${name}`
   if (!existsSync(path)) {
@@ -109,6 +117,27 @@ const tree = (name: string, megabytes: number): string => {
   }
   return path
 }
+
+test('on a freshly formatted disk the copy has its own rights and those every new file there gets', async () => {
+  // Such a disk does not mark what a file took over from its folder, and Windows then does not add it to a given list.
+  const path = `${FROM}\\prawa`
+  mkdirSync(path, { recursive: true })
+  for (const n of ['zwykły.txt', 'własne.txt']) writeFileSync(`${path}\\${n}`, 'x')
+  ps(`icacls '${path}\\własne.txt' /grant '*S-1-5-32-546:R' | Out-Null`)
+  mkdirSync(`${DISK}wzór`)
+  writeFileSync(`${DISK}wzór\\plik.txt`, 'x')
+  await fresh()
+  expect(await move(path, `${DISK}prawa`)).toMatchObject({ type: 'move.done' })
+  const rights = (p: string): string => ps(`(Get-Acl -LiteralPath '${p}').GetSecurityDescriptorSddlForm('Access')`)
+  console.log(rights(DISK), rights(`${DISK}prawa`), rights(`${DISK}prawa\\własne.txt`))
+  expect(rights(`${DISK}prawa`)).toBe(rights(`${DISK}wzór`))
+  expect(rights(`${DISK}prawa\\zwykły.txt`)).toBe(rights(`${DISK}wzór\\plik.txt`))
+  const entries = (p: string): string[] => rights(p).match(/\([^)]*\)/g)!.map((e) => e.replace(/^\(A;ID;/, '(A;;'))
+  expect(entries(`${DISK}prawa\\własne.txt`)).toEqual(['(A;;FR;;;BG)', ...entries(`${DISK}wzór\\plik.txt`)])
+  // From now on the disk marks them, as one whose rights somebody has once set in Windows.
+  ps(`icacls '${DISK}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null`)
+  console.log(rights(DISK))
+})
 
 test('a copy has everything the original has, and the original is as it was', async () => {
   const path = tree('Wszystko', 64)
@@ -324,7 +353,7 @@ test('the program ended at any moment leaves the original whole, and the next st
   const from = Date.now()
   expect(await move(path, target)).toMatchObject({ type: 'move.done' })
   const whole = Date.now() - from
-  rmSync(target, { recursive: true, force: true })
+  wipe(target)
   await agent.close()
 
   const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000)
@@ -351,7 +380,7 @@ test('the program ended at any moment leaves the original whole, and the next st
     if (done) {
       // The name comes last; only the mark „to be archived” of the folder itself may still wait.
       same(picture(target), was, `${what}: niecała kopia pod nazwą docelową`)
-      rmSync(target, { recursive: true, force: true })
+      wipe(target)
     }
     const next = Agent.open('helper-test')
     await next.ask('init')
@@ -384,7 +413,7 @@ test('cleaning takes only its own copy', async () => {
   await sleep(2000)
   expect(statSync(join(DISK, name!, 'cudzy.txt')).size).toBe(5)
   expect(existsSync(`${DISK}odsunięta`)).toBe(true)
-  rmSync(join(DISK, name!), { recursive: true })
+  wipe(join(DISK, name!))
 })
 
 test('only in the cloud: asks the cloud, refuses what it does not have yet, downloads nothing', async () => {

@@ -115,7 +115,7 @@ namespace RegulatedSpace.Files
             Chosen c = new Chosen();
             if (path.Length > 3)
             {
-                GuardedPath g = Guard(account, testRoot).Open(path, 0);
+                GuardedPath g = Guard(account, testRoot).Open(path, Native.READ_CONTROL);
                 c.Handle = g.Handle;
                 c.Volume = g.Volume;
                 c.Path = g.Path;
@@ -132,7 +132,7 @@ namespace RegulatedSpace.Files
 #endif
                 c.Volume = Volumes.NeedInternalNtfs(path.Substring(0, 1).ToUpperInvariant());
                 c.Path = c.Volume.Root;
-                int status = NtFile.Open(null, c.Volume.Device + "\\", Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out c.Handle);
+                int status = NtFile.Open(null, c.Volume.Device + "\\", Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE | Native.READ_CONTROL, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out c.Handle);
                 if (status < 0) throw new Refusal(Codes.Failed, "Dysk " + c.Volume.Letter + ": nie dał się otworzyć (" + NtFile.Error(status, "korzeń").Message + ").");
             }
             c.Serial = SerialOf(c.Handle);

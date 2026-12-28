@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const { options, wanted } = (await import(new URL('../../scripts/windows-tests.mjs', import.meta.url).href)) as {
+const { needed, options, wanted } = (await import(new URL('../../scripts/windows-tests.mjs', import.meta.url).href)) as {
   wanted: (message: string) => string | null
+  needed: (sources: string[], o: { part?: string; grep: string | null }) => boolean
   options: (path: string, o: { part?: string; grep?: string | null }) => string[]
 }
 
@@ -17,6 +18,13 @@ describe('the short run of a working branch', () => {
     expect(new RegExp(p).test('system-zmiany › prawa dołożone („Kontynuuj”) do folderu')).toBe(true)
     expect(new RegExp(p).test('usługa (1.5) x')).toBe(true)
     expect(new RegExp(p).test('usługa 1x5')).toBe(false)
+  })
+  it('gives up the machines without the named tests, and none in a full run', () => {
+    const files = ["test('usługa zabita (x)', () => {})", "test('inne', () => {})"]
+    expect(needed(files, { grep: null, part: '2/2' })).toBe(true)
+    expect(needed(files, { grep: wanted('a\n\nTesty-Windows: usługa zabita (x)'), part: '1/2' })).toBe(true)
+    expect(needed(files, { grep: wanted('a\n\nTesty-Windows: usługa zabita (x)'), part: '2/2' })).toBe(false)
+    expect(needed(files, { grep: wanted('a\n\nTesty-Windows: czegoś takiego nie ma') })).toBe(false)
   })
   it('a part keeps the whole area between the machines; a short run is not cut', () => {
     expect(options('tests/windows/quarantine', { part: '2/2' })).toContain('--shard=2/2')

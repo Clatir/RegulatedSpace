@@ -482,6 +482,56 @@ test('bilet: raz, na czas, z tym samym opisem i tylko od usługi', async () => {
   pipe.close()
 })
 
+/** A program of the owner that starts the service over and over, from another process, until `stop`. */
+async function starter(): Promise<{ stop: () => Promise<number> }> {
+  const end = `${SHARED}\\dosc-${Date.now()}`
+  const said = psAs(owner, `
+    Add-Type -AssemblyName System.ServiceProcess; $n = 0; $s = New-Object ServiceProcess.ServiceController('${TEST.service}'); Say 'gotowe'
+    while (-not (Test-Path '${end}')) { try { $s.Start(); $n++ } catch { } }
+    Say "starty $n"`, false)
+  const text = (): string => (existsSync(said) ? readFileSync(said, 'utf8') : '')
+  for (let i = 0; i < 100 && !text().includes('gotowe'); i++) await sleep(200)
+  expect(text()).toContain('gotowe')
+  return {
+    stop: async () => {
+      writeFileSync(end, '')
+      for (let i = 0; i < 100 && !text().includes('starty'); i++) await sleep(200)
+      return Number(/starty (\d+)/.exec(text())?.[1] ?? 0)
+    }
+  }
+}
+
+test('ktoś w kółko uruchamia usługę: aktualizacja, cofnięcie i usunięcie i tak się udają', async () => {
+  await ready()
+  await stopService(TEST)
+  const old = versionOf(`${TEST.programs}\\rs-service.exe`)
+  const loop = await starter()
+  for (let i = 0; i < 50 && service(TEST).state !== 4; i++) await sleep(100)
+
+  // The new version starts and is given up all the same: both files, the service and its owner come back.
+  const failed = setup('helper-test-next', 'install', '--test-root', PLACE, '--test-owner', stranger.sid, '--test-fail', 'trial')
+  expect(failed.code, failed.out).toBe(18)
+  for (const f of ['rs-service', 'rs-admin']) expect(versionOf(`${TEST.programs}\\${f}.exe`), f).toBe(old)
+  expect(readdirSync(TEST.programs).filter((f) => f.endsWith('.old') || f.endsWith('.new'))).toEqual([])
+  expect(JSON.parse(readFileSync(`${TEST.data}\\config.json`, 'utf8'))).toEqual({ owner: owner.sid, testRoot: PLACE })
+  expect(psAs(stranger, `Get-ChildItem '${TEST.data}\\scans' | Out-Null; Say 'widać'`)).toMatch(/BŁĄD/)
+  const back = agentAs(owner, 'helper-test', [{ send: { cmd: 'helper.status' } }, { send: { cmd: 'svc', call: { cmd: 'hello' } } }]).answers
+  expect(back[0]).toMatchObject({ ok: true, state: 'ready', installed: old })
+  expect(back[1]).toMatchObject({ ok: true, version: old })
+
+  const updated = install('helper-test-next')
+  expect(updated.code, updated.out).toBe(0)
+  expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(NEXT)
+
+  const removed = setup('helper-test-next', 'remove')
+  expect(removed.code, removed.out).toBe(0)
+  expect(await loop.stop()).toBeGreaterThan(0)
+  expect(service(TEST).exists).toBe(false)
+  expect(existsSync(TEST.programs)).toBe(false)
+  expect(existsSync(TEST.data)).toBe(false)
+  expect(ps(`@(Get-Process rs-service -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*Test*' }).Count`)).toBe('0')
+})
+
 test('aktualizacja przy działającej usłudze: nowa wersja, bez resztek', async () => {
   await ready()
   const agent = Agent.open('helper-test')

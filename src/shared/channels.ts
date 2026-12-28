@@ -4,6 +4,7 @@ export const CH = {
   appOpenLogs: 'rs:app.openLogs',
   settingsGet: 'rs:settings.get',
   settingsSet: 'rs:settings.set',
+  settingsKeep: 'rs:settings.keep',
   settingsChanged: 'rs:settings.changed',
   helperStatus: 'rs:helper.status',
   helperInstall: 'rs:helper.install',

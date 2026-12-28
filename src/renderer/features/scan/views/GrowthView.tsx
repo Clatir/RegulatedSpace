@@ -4,6 +4,7 @@ import type { Growth, GrowthRow, ScanOverview, ScanSummary, SpecialRow } from '@
 import { formatDateTime, formatSize, formatSizeChange } from '@shared/format'
 import { cx, EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
+import { LoadError } from '../LoadError'
 import { folderOf, KindOfRow } from '../parts'
 import { openMenu, select, showInFolders, useDisk } from '../store'
 import { useAsked } from '../useAsked'
@@ -100,9 +101,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         )}
       </div>
       {asked.error ? (
-        <p className="px-5 py-3 text-danger" role="alert">
-          {asked.error}
-        </p>
+        <LoadError>{asked.error}</LoadError>
       ) : !growth ? (
         <p className="px-5 py-3 text-muted">Porównuję skany…</p>
       ) : lines.length === 0 ? (
@@ -131,7 +130,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
             const line = lines[i]
             if (line?.kind !== 'place') return
             if (line.row.id !== null) void openMenu(overview.id, line.row.id, point)
-            else useDisk.setState({ menu: { at: point, row: null, path: line.row.path } })
+            else useDisk.setState({ menu: { at: point, row: null, path: line.row.path, scanId: overview.id } })
           }}
         />
       )}

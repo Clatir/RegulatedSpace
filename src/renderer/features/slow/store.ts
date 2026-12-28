@@ -1,0 +1,219 @@
+/**
+ * The state of „Co zamula”: the tab, what was last read (kept on view while it is read again), the chosen rows and the
+ * one change under way. Changes go through here, so that every list sees them.
+ */
+import { create } from 'zustand'
+import type { Outcome } from '@shared/api'
+import type { AddonEntry, BootRow, Change, Listed, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
+import { errorText } from '../../lib/errors'
+import { go } from '../../store/nav'
+import { toast, toastError, toastUndo } from '../../store/toasts'
+import { CAUSE } from './words'
+
+export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'sensors' | 'recording' | 'changes'
+
+export interface Loaded<T> {
+  data: T | null
+  error: string | null
+  /** The code of the refusal, `brak` = no helper. */
+  code?: string
+}
+
+interface Readings {
+  startup: Listed<StartupEntry>
+  tasks: Listed<TaskEntry>
+  services: Listed<ServiceEntry>
+  addons: Listed<AddonEntry>
+  boots: BootRow[]
+  impact: StartupImpactRow[]
+  facts: SystemFacts
+  sensors: SensorRow[]
+  changes: Change[]
+}
+export type ReadingId = keyof Readings
+
+/** An entry that can be changed, as far as the change needs to know it. */
+export interface Target {
+  name: string
+  protected: { warning: string } | null
+}
+
+export interface SlowState {
+  tab: TabId
+  read: { [K in ReadingId]: Loaded<Readings[K]> }
+  selected: Partial<Record<TabId, string>>
+  /** A new value: the chosen row is to be brought into view (a jump from another page). */
+  jump?: number
+  /** A change is under way: the buttons wait, also while Windows asks for consent. */
+  busy: boolean
+  /** The warning of a protected program, shown before the change (D22). */
+  warn: { name: string; warning: string; go: () => void } | null
+  recorder: RecorderState | null
+  recordings: SavedRecording[] | null
+  recording: string | null
+  /** Grows with every change made or undone: what was asked about changes is asked again. */
+  rev: number
+}
+
+const unread = { data: null, error: null }
+
+export const useSlow = create<SlowState>(() => ({
+  tab: 'startup',
+  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, changes: unread },
+  selected: {},
+  busy: false,
+  warn: null,
+  recorder: null,
+  recordings: null,
+  recording: null,
+  rev: 0
+}))
+
+const set = useSlow.setState
+
+const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
+  startup: () => window.rs.slow.startup(),
+  tasks: () => window.rs.slow.tasks(),
+  services: () => window.rs.slow.services(),
+  addons: () => window.rs.slow.addons(),
+  boots: () => window.rs.slow.boots(),
+  impact: () => window.rs.slow.impact(),
+  facts: () => window.rs.slow.facts(),
+  sensors: () => window.rs.slow.sensors(),
+  changes: () => window.rs.slow.changes()
+}
+
+const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read: { ...s.read, [id]: value } }))
+
+/** The number of the newest question of each reading: an older answer that comes late is dropped. */
+const asked: Partial<Record<ReadingId, number>> = {}
+
+export async function load(...ids: ReadingId[]): Promise<void> {
+  await Promise.all(
+    ids.map(async (id) => {
+      const mine = (asked[id] = (asked[id] ?? 0) + 1)
+      try {
+        const r = await ASK[id]()
+        if (asked[id] !== mine) return
+        put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
+      } catch (e) {
+        if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
+      }
+    })
+  )
+}
+
+/** A refused consent window is your choice, not a failure. */
+const said = (r: { error: string; code?: string }): void => void (r.code === 'zgoda' ? toast(r.error) : toastError(r.error))
+
+async function afterChange(): Promise<void> {
+  set((s) => ({ rev: s.rev + 1 }))
+  await load('changes', 'startup', 'tasks', 'services')
+}
+
+export async function undoChange(changeId: string): Promise<void> {
+  if (useSlow.getState().busy) return
+  set({ busy: true })
+  try {
+    const r = await window.rs.slow.undo(changeId)
+    if (r.ok) toast('Cofnięto zmianę.')
+    else said(r)
+    await afterChange()
+  } catch (e) {
+    toastError(e)
+  } finally {
+    set({ busy: false })
+  }
+}
+
+/**
+ * Makes a change of an entry. A protected program is warned about first and changed only after the answer (`ack`); the
+ * service checks the same list again and may ask for that answer itself.
+ */
+export function change(target: Target, run: (ack: boolean) => Promise<Outcome<Change>>): void {
+  const attempt = async (ack: boolean): Promise<void> => {
+    if (useSlow.getState().busy) return
+    set({ busy: true, warn: null })
+    try {
+      const r = await run(ack)
+      if (r.ok) toastUndo(r.value.summary, () => undoChange(r.value.id))
+      else if (r.code === 'ostrzezenie' && !ack) set({ warn: { name: target.name, warning: r.error, go: () => void attempt(true) } })
+      else said(r)
+      await afterChange()
+    } catch (e) {
+      toastError(e)
+    } finally {
+      set({ busy: false })
+    }
+  }
+  if (target.protected) set({ warn: { name: target.name, warning: target.protected.warning, go: () => void attempt(true) } })
+  else void attempt(false)
+}
+
+export async function loadRecordings(): Promise<void> {
+  try {
+    set({ recordings: await window.rs.slow.recordings() })
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+export async function toggleRecording(on: boolean): Promise<void> {
+  try {
+    const r = await window.rs.slow.record(on)
+    if (!r.ok) said(r)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+export async function keepRecording(): Promise<void> {
+  try {
+    const r = await window.rs.slow.mark()
+    if (!r.ok) said(r)
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+export async function removeRecording(id: string): Promise<void> {
+  try {
+    await window.rs.slow.removeRecording(id)
+    set((s) => ({ recording: s.recording === id ? null : s.recording }))
+    await loadRecordings()
+  } catch (e) {
+    toastError(e)
+  }
+}
+
+let jumps = 0
+
+export function openSlow(to: { tab?: string; entry?: string } | undefined): void {
+  const tab = (to?.tab ?? 'startup') as TabId
+  set((s) => (to?.entry ? { tab, selected: { ...s.selected, [tab]: to.entry }, jump: ++jumps } : { tab }))
+  go('slow')
+}
+
+let watching = false
+
+/** Once for the whole window: a recording kept by the shortcut is told about on whatever page is open. */
+export function watchRecorder(): void {
+  if (watching) return
+  watching = true
+  let told = false
+  window.rs.slow.onRecorder((recorder) => {
+    told = true
+    set({ recorder })
+  })
+  void window.rs.slow
+    .recorder()
+    .then((recorder) => !told && set({ recorder }))
+    .catch(toastError)
+  window.rs.slow.onRecording((saved) => {
+    void loadRecordings()
+    set({ recording: saved.id })
+    const first = saved.moments[0]
+    const found = first ? `U granicy: ${CAUSE[first.cause]}${first.culprits[0] ? `, najwięcej brał ${first.culprits[0].name}` : ''}` : 'Nic nie było u granicy'
+    toast(`Zachowano ostatnie 2 minuty. ${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
+  })
+}

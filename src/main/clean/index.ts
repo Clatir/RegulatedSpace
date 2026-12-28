@@ -3,7 +3,7 @@ import type { Outcome } from '@shared/api'
 import { CATALOG } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { CleanApi, CleanDone, CleanPlace, CleanRow, CleanSeen, RunningApp } from '@shared/clean'
-import type { HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { PutResult } from '@shared/quarantine'
 import type { RemoteEngine } from '../scan/engine'
 
@@ -14,8 +14,8 @@ const BY_WINDOWS = 'Ile się zwolni, wiadomo dopiero po sprzątaniu: część ty
 
 export interface CleanDeps {
   link: {
-    agent(cmd: string, args?: Record<string, unknown>, ms?: number): Promise<HelperReply>
-    service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+    agent(cmd: string, args?: CommandArgs, ms?: number): Promise<HelperReply>
+    service(cmd: string, args?: CommandArgs): Promise<HelperReply>
     consent(ticketId: string, summary: string, ms?: number): Promise<HelperReply>
   }
   engine: Pick<RemoteEngine, 'clean'>

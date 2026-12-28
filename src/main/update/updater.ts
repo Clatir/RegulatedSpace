@@ -213,8 +213,16 @@ export class Updater {
     try {
       const headers = { ...this.headers, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
       const text = await fetchText(this.d.fetch, `${this.d.feed ?? GITHUB_API}/repos/${REPO}/releases?per_page=20`, { headers, signal })
-      const newest = parseReleases(JSON.parse(text)).find((r) => isNewerVersion(r.version, this.d.version)) ?? null
+      const releases = parseReleases(JSON.parse(text))
+      const newest = releases.find((r) => isNewerVersion(r.version, this.d.version)) ?? null
       if (!on()) return
+      if (this.ready && !releases.some((r) => r.version === this.ready?.version)) {
+        // Taken off the page after it was downloaded: whoever published it does not want it installed.
+        this.d.log('warn', `wersja ${this.ready.version} została wycofana`)
+        await fs.rm(this.path(this.ready.version), { recursive: true, force: true }).catch(() => undefined)
+        this.ready = null
+        if (!on()) return
+      }
       this.found = newest
       this.checkedAt = this.now
       await this.save()

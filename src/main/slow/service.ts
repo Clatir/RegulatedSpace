@@ -1,7 +1,7 @@
 /** The reading and the changes of „Co zamula” (docs/kontrakty.md 5). Joins the agent's lists with the service's changes. */
 import type { Outcome } from '@shared/api'
 import { bootEffect } from '@shared/effect'
-import type { HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { AddonEntry, BootRow, Change, Listed, ProcessSample, SensorRow, ServiceEntry, SlowApi, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
 import type { createMeasure } from './measure'
 
@@ -9,8 +9,9 @@ type Recording = 'recorder' | 'record' | 'mark' | 'onRecorder' | 'onRecording' |
 
 export interface SlowDeps {
   link: {
-    agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
-    service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+    agent(cmd: string, args?: CommandArgs): Promise<HelperReply>
+    service(cmd: string, args?: CommandArgs): Promise<HelperReply>
+    consent(ticketId: string, summary: string): Promise<HelperReply>
   }
   browsers(): Promise<Listed<AddonEntry>> | Listed<AddonEntry>
   measure(sample: (ms: number) => Promise<Outcome<ProcessSample>>): ReturnType<typeof createMeasure>
@@ -48,10 +49,20 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
   }
   const measure = d.measure(processes)
 
-  const change = async (cmd: string, args: Record<string, unknown>): Promise<Outcome<Change>> => {
+  /** A change that needs Windows' consent is only prepared by the service: it happens once the person says yes. */
+  const agreed = async (r: HelperReply): Promise<HelperReply> => (r.ok && typeof r.ticketId === 'string' && typeof r.summary === 'string' ? await d.link.consent(r.ticketId, r.summary) : r)
+
+  const change = async (cmd: string, args: CommandArgs): Promise<Outcome<Change>> => {
     const r = await d.link.service(cmd, args)
-    if (!r.ok || typeof r.change !== 'object' || r.change === null) return said(r, 'Nie udało się wprowadzić zmiany.')
-    const made = r.change as Change
+    const done = await agreed(r)
+    if (!done.ok) return said(done, 'Nie udało się wprowadzić zmiany.')
+    let made = r.change as Change | null | undefined
+    if (!made && typeof r.changeId === 'string') {
+      const all = await changes()
+      if (!all.ok) return all
+      made = all.value.find((c) => c.id === r.changeId && c.state === 'active')
+    }
+    if (!made) return { ok: false, error: 'Windows przyjął zmianę, ale nie widać jej na liście zmian. Odśwież stronę i sprawdź jej stan.' }
     // The window does not wait for it: the change works from the next start, so this is still „before”.
     void measure.changed(made.id, made.at)
     return { ok: true, value: made }
@@ -94,11 +105,11 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
       const r = await d.link.service('startup.impact')
       return r.ok && Array.isArray(r.rows) ? { ok: true, value: r.rows as StartupImpactRow[] } : said(r, 'Nie udało się odczytać pomiaru programów przy starcie.')
     },
-    setStartup: (id, wish, ack) => change('startup.set', { id, ...wish, ack }),
-    disableTask: (id, ack) => change('task.set', { id, enabled: false, ack }),
-    setService: (id, start, ack) => change('service.set', { id, start, ack }),
+    setStartup: (id, wish, ack) => change('startup.set', { target: id, ...wish, ack }),
+    disableTask: (id, ack) => change('task.set', { target: id, enabled: false, ack }),
+    setService: (id, start, ack) => change('service.set', { target: id, start, ack }),
     undo: async (changeId) => {
-      const r = await d.link.service('change.undo', { changeId })
+      const r = await agreed(await d.link.service('change.undo', { changeId }))
       return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się cofnąć zmiany.')
     },
     changes,

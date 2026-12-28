@@ -48,7 +48,8 @@ function bin(o: { cannot?: string; closed?: string[]; covers?: number; allowBack
       asked = args.items as typeof asked
       const bad = asked.find((i) => i.path === o.cannot)
       if (bad) return no('zmienione', `${bad.path}: Zawartość jest inna niż podczas skanu.`)
-      return ok({ ticketId: 'pozwolenie', summary: 'Przenieś', files: 1, bytes: 1 })
+      asked = asked.slice(0, o.covers ?? asked.length)
+      return ok({ ticketId: 'pozwolenie', paths: asked.map((i) => i.path), summary: 'Przenieś', files: 1, bytes: 1 })
     }
     if (cmd === 'q.put') {
       const results = (args.ticketId ? asked : (args.items as typeof asked)).map((i) => {
@@ -218,6 +219,19 @@ describe('the quarantine', () => {
     const r = await refused.b.restore(['q1'])
     expect(r.ok && r.value[0]).toMatchObject({ code: 'zgoda', error: expect.stringContaining('Zostaje w kwarantannie.') })
     expect(refused.lying()).toHaveLength(1)
+  })
+  it('„Nie” in the window of Windows is an answer about everything that waits, not only about what that window named', async () => {
+    const closed = ['C:\\a\\b', 'C:\\d']
+    const t = bin({ closed, covers: 1, allowBack: () => no('zgoda', 'Nie.') })
+    await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])
+    expect(await t.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', code: 'zgoda' }, { id: 'q2', code: 'zgoda' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+  })
+  it('a consent to move that names only some of the things is asked again for the others', async () => {
+    const admin = { code: 'uprawnienia', error: 'Należy do administratora.' }
+    const t = bin({ put: () => admin, covers: 1 })
+    expect(await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\a\\b', id: 'q1' }, { path: 'C:\\d', id: 'q2' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(2)
   })
   it('after a refused removal asks no second time: what lay in a place of the administrator waits in the quarantine', async () => {
     const t = bin({ closed: ['C:\\a\\b'], consent: () => no('zgoda', 'Nie było zgody.') })

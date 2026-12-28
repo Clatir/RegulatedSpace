@@ -161,10 +161,10 @@ export function createBin(d: BinDeps): Bin {
 
   /**
    * What only an administrator may do: Windows asks once for all of it, and without the consent everything stays. `path`: how
-   * the service names the thing in its refusal; `covers`: the consent may be about fewer than were asked for, so that it can
+   * the service names the thing in its refusal; `named`: the consent may be about fewer than were asked for, so that it can
    * name every place; `result`: the answer about a thing that did not move.
    */
-  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; covers?(part: T[], reply: HelperReply): T[]; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
+  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; named(item: T, reply: HelperReply): boolean; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
     const results: R[] = []
     const stay = (part: T[], code: string, error: string): void => void results.push(...part.map((i) => o.result(i, code, error)))
     const left = [...all]
@@ -182,13 +182,20 @@ export function createBin(d: BinDeps): Bin {
         if (bad) left.unshift(...part.filter((i) => i !== bad))
         continue
       }
-      const covered = o.covers?.(part, t) ?? part
-      left.unshift(...part.slice(covered.length))
+      const covered = part.filter((i) => o.named(i, t))
+      if (!covered.length) {
+        stay(part, 'blad', 'Nie udało się przygotować pytania o zgodę.')
+        continue
+      }
+      left.unshift(...part.filter((i) => !covered.includes(i)))
       part = covered
       tell({ what: 'pozwolenie', done: 0, total: part.length })
       const yes = await d.link.consent(t.ticketId, String(t.summary))
       if (!yes.ok) {
-        stay(part, yes.code ?? 'blad', yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.'))
+        const error = yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.')
+        stay(part, yes.code ?? 'blad', error)
+        // „Nie” is about all of it: a window for every next part would only wear the person down to a „Tak”.
+        if (yes.code === 'zgoda') stay(left.splice(0), 'zgoda', error)
         continue
       }
       tell({ what: o.what, done: 0, total: part.length })
@@ -229,6 +236,7 @@ export function createBin(d: BinDeps): Bin {
           ask: (part) => d.link.service('q.allow', { items: part, reason, keep: d.settings().keep }),
           act: (ticketId) => d.link.service('q.put', { ticketId }),
           path: (i) => i.path,
+          named: (i, r) => !Array.isArray(r.paths) || r.paths.includes(i.path),
           result: (i, code, error) => ({ path: i.path, code, error }),
           what: 'przeniesienie',
           refused: 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.'
@@ -279,7 +287,7 @@ export function createBin(d: BinDeps): Bin {
         ask: (part) => d.link.service('q.allowBack', { ids: part }),
         act: (ticketId) => d.link.service('q.restore', { ticketId }),
         path: (id) => from.get(id) ?? id,
-        covers: (part, r) => part.slice(0, Math.max(1, Array.isArray(r.ids) ? r.ids.length : part.length)),
+        named: (id, r) => !Array.isArray(r.ids) || r.ids.includes(id),
         result: (id, code, error) => ({ id, code, error }),
         what: 'przywrocenie',
         refused: 'Do tego miejsca może pisać tylko administrator komputera, a zgody Windowsa nie było. Zostaje w kwarantannie.'

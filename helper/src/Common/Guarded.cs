@@ -64,6 +64,9 @@ namespace RegulatedSpace
             return null;
         }
 
+        /// <summary>The one that forbids more.</summary>
+        public static Guarded Stricter(Guarded a, Guarded b) { return a == null || (b != null && b.Id == Security) ? b : a; }
+
         public JObj ToJson() { return new JObj().Set("id", Id).Set("warning", Warning); }
     }
 }

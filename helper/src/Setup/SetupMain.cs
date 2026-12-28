@@ -97,7 +97,6 @@ namespace RegulatedSpace
                 try
                 {
                     DataFolders(owner);
-                    Log.Init(Places.LogFolder + "\\setup.log");
                     Log.Info("instalacja " + Build.Version + " dla " + owner);
                     Unpack();
                     // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in use.
@@ -126,10 +125,28 @@ namespace RegulatedSpace
             return ExitCode.Ok;
         }
 
-        static void DataFolders(string owner)
+        /// <summary>
+        /// The data folder as it has to be, and out of one that was set aside the changes this helper has signed. It is hidden like
+        /// a part of Windows: „Kontynuuj” in the Explorer would give the account full rights to it. `owner`: null = only the
+        /// journal. true = something was set aside.
+        /// </summary>
+        static bool DataFolders(string owner)
         {
-            Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder);
-            foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner)) Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder);
+            bool signed = Signature.Ready;
+            Signature.Prepare();
+            List<string> aside = Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder), journals = new List<string>();
+            foreach (string old in aside) journals.Add(old + "\\journal");
+            foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner))
+            {
+                if (owner == null && f.Key != "journal") continue;
+                List<string> old = Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder);
+                if (f.Key == "journal") journals.AddRange(old);
+            }
+            File.SetAttributes(Places.Data, FileAttributes.Hidden | FileAttributes.System);
+            if (owner != null) Log.Init(Places.LogFolder + "\\setup.log");
+            // Without the key until now, nothing in there can be ours.
+            if (signed) foreach (string j in journals) ChangeJournal.TakeOver(j);
+            return aside.Count > 0;
         }
 
         /// <summary>Whose the helper was until now, null = nobody's we know. A folder somebody else made is not believed.</summary>
@@ -207,9 +224,11 @@ namespace RegulatedSpace
         /// <summary>
         /// Makes `name` in `parent` with exactly these rights, or takes over the one that is there when it is ours. Anything
         /// else (a folder of another owner, a link, a file) is renamed and left alone: what is in it is not ours to delete.
+        /// The answer: where it went.
         /// </summary>
-        static void Folder(string parent, string name, string rights, int code)
+        static List<string> Folder(string parent, string name, string rights, int code)
         {
+            List<string> aside = new List<string>();
             const uint access = Native.READ_CONTROL | Native.WRITE_DAC | Native.WRITE_OWNER | Native.FILE_READ_ATTRIBUTES;
             const uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT;
             using (SafeFileHandle above = Native.CreateFile(parent, Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
@@ -220,7 +239,7 @@ namespace RegulatedSpace
                 {
                     SafeFileHandle h;
                     int status = NtFile.Open(above, name, access, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, Folders.Descriptor(rights), out h);
-                    if (status >= 0) { h.Dispose(); return; }
+                    if (status >= 0) { h.Dispose(); return aside; }
                     if (status != NtFile.STATUS_OBJECT_NAME_COLLISION) throw new Stop(code, NtFile.Error(status, name).Message);
 
                     status = NtFile.Open(above, name, access, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h);
@@ -229,13 +248,14 @@ namespace RegulatedSpace
                         using (h)
                         {
                             string why = Folders.Distrust(h);
-                            if (why == null) { Folders.SetSecurity(h, rights); return; }
+                            if (why == null) { Folders.SetSecurity(h, rights); return aside; }
                             last = why;
                         }
                         status = NtFile.Open(above, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h);
+                        string to = name + ".obcy-" + Guid.NewGuid().ToString("N").Substring(0, 8);
                         if (status >= 0)
-                            using (h) status = NtFile.Rename(h, name + ".obcy-" + Guid.NewGuid().ToString("N").Substring(0, 8));
-                        if (status >= 0) continue;
+                            using (h) status = NtFile.Rename(h, to);
+                        if (status >= 0) { aside.Add(parent + "\\" + to); continue; }
                     }
                     last += " " + NtFile.Error(status, name).Message;
                     // Somebody holds it open; let them finish.
@@ -331,7 +351,7 @@ namespace RegulatedSpace
         {
             // The place of the check „the quarantine is not empty” (ExitCode.Quarantine): files the user can still restore would
             // lose the list of where they belong. There is no quarantine before 0.3.0.
-            bool clean, keep = false;
+            bool clean, keep = false, aside = false;
             int changes = 0;
             using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
             {
@@ -342,21 +362,22 @@ namespace RegulatedSpace
                 finally { if (!ended) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                 ServiceSetup.Remove();
-                // Only what the service itself would believe; the next installation takes the folder over by the same rule.
-                if (Folders.DistrustAt(Places.Data) == null && Folders.DistrustAt(Places.Journal) == null)
+                if (Folders.DistrustAt(Places.Data) != "nie istnieje")
                 {
-                    try { changes = ChangeJournal.InForce(out keep); }
-                    catch (Exception e)
+                    try
                     {
-                        Log.Error("dziennik zmian: " + e.Message);
-                        keep = true;
+                        aside = DataFolders(null);
+                        changes = ChangeJournal.InForce(out keep);
                     }
+                    // What cannot be counted may be in force.
+                    catch (Exception) { keep = true; }
                 }
                 clean = Drop(Places.Data, keep ? Places.Journal : null);
+                if (!keep) Signature.Forget();
             }
             clean = Drop(Places.Programs, null) && clean;
             if (keep) return clean ? ExitCode.WithKept(changes) : ExitCode.LeftoversKept;
-            return clean ? ExitCode.Ok : ExitCode.Leftovers;
+            return clean && !aside ? ExitCode.Ok : ExitCode.Leftovers;
         }
 
         static void DropFile(string path)

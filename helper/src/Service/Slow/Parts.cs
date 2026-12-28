@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace RegulatedSpace
 {
     /// <summary>Whose value is there now.</summary>
-    public enum Holds { After, Before, Other }
+    public enum Holds { After, Before, Other, Unknown }
 
     public static class Parts
     {
@@ -20,27 +20,37 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>To the byte. A place that cannot be opened any more (turned into a link) holds something else.</summary>
-        public static Holds Compare(ChangePart p, string account)
+        /// <summary>To the byte. Unknown: it cannot be read just now, `trouble` says why.</summary>
+        public static Holds Compare(ChangePart p, string account, out Exception trouble)
         {
+            trouble = null;
             string now;
             try { now = Now(p, account); }
-            catch (Refusal e)
+            // One broken task or one closed key must not hide the other changes. Not to the log from here: this may run as the
+            // client, who cannot write there.
+            catch (Exception e)
             {
-                // Not to the log from here: this may run as the client, who cannot write there.
-                p.Trouble = e.Message;
-                return Holds.Other;
+                trouble = e;
+                return Holds.Unknown;
             }
             return now == p.After ? Holds.After : now == p.Before ? Holds.Before : Holds.Other;
+        }
+
+        /// <summary>For the user: what could not be read.</summary>
+        public static string Sentence(ChangePart p, Exception trouble)
+        {
+            if (trouble is Refusal) return trouble.Message;
+            string what = p.Kind == ChangePart.Value ? "klucza rejestru „" + p.Key + "”" : p.Kind == ChangePart.Service ? "ustawień usługi „" + p.Key + "”" : "zadania „" + p.Key + "”";
+            return "Windows nie odczytał " + what + ", więc nie wiadomo, czy ta zmiana jest jeszcze w mocy.";
         }
 
         /// <summary>
         /// For an interrupted change: Windows writes tasks and services in its own words, so the journal knows only what was
         /// meant. What is found becomes the value the change has left.
         /// </summary>
-        public static Holds Settle(ChangePart p, string account)
+        public static Holds Settle(ChangePart p, string account, out Exception trouble)
         {
-            Holds h = Compare(p, account);
+            Holds h = Compare(p, account, out trouble);
             if (h != Holds.Other || p.Kind == ChangePart.Value) return h;
             string now = Now(p, account);
             if (now == null) return Holds.Other;

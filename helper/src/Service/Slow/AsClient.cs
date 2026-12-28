@@ -25,7 +25,15 @@ namespace RegulatedSpace
         static extern bool ExpandEnvironmentStringsForUser(IntPtr token, string source, StringBuilder target, int size);
 
         /// <summary>%APPDATA% of the client, not of the service.</summary>
-        public string Expand(string text)
+        public string Expand(string text) { return Expand(token, text); }
+
+        /// <summary>
+        /// With the variables of the computer alone, as they are now: the service keeps those from the start of Windows. Outside
+        /// the client's rights.
+        /// </summary>
+        public static string OfComputer(string text) { return Expand(IntPtr.Zero, text); }
+
+        static string Expand(IntPtr token, string text)
         {
             if (text == null || text.IndexOf('%') < 0) return text;
             StringBuilder sb = new StringBuilder(32 * 1024);

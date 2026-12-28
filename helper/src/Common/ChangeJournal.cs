@@ -1,11 +1,12 @@
 // The changes made in the system (docs/kontrakty.md 5): each in a file of its own in `journal\changes`, with the whole value
 // before and after, on the disk before the system is touched. The service writes them, and rs-admin for those Windows has to
-// consent to. Only administrators can open the folder, so what is in it is ours.
+// consent to. Each is signed (Signature): what is put back is only what this helper has taken away.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -36,8 +37,6 @@ namespace RegulatedSpace
         public string Key;
         public string Name;
         public string Before, After;
-        /// <summary>Not kept: why this place could not be read just now.</summary>
-        public string Trouble;
 
         public bool OfUser { get { return Kind == Value && Place != RawKey.Machine; } }
     }
@@ -57,6 +56,10 @@ namespace RegulatedSpace
         /// <summary>The ticket that waits for the consent; null = none.</summary>
         public string Ticket;
         public List<ChangePart> Parts = new List<ChangePart>();
+        /// <summary>Not kept: what to know about it before „Cofnij”, a sentence. null = nothing.</summary>
+        public string Trouble;
+        /// <summary>Not kept: only the task is left of a delay, because the program was switched on again elsewhere.</summary>
+        public bool OnlyTask;
 
         public bool OfUser
         {
@@ -70,8 +73,9 @@ namespace RegulatedSpace
         /// <summary>`Change` of src/shared/slow.ts.</summary>
         public JObj ToJson(string state)
         {
-            return new JObj().Set("id", Id).Set("at", At).Set("what", What).Set("target", Target).Set("name", Name).Set("summary", Summary)
+            JObj o = new JObj().Set("id", Id).Set("at", At).Set("what", What).Set("target", Target).Set("name", Name).Set("summary", Summary)
                 .Set("delayMinutes", Delay == 0 ? null : (object)Delay).Set("state", state);
+            return Trouble == null ? o : o.Set("trouble", Trouble);
         }
     }
 
@@ -79,6 +83,8 @@ namespace RegulatedSpace
     {
         /// <summary>Finished changes kept for reading; those in force are never dropped.</summary>
         const int KeptFinished = 300;
+        const string Paper = "changes", Unreadable = "{}";
+        const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100;
 
         static string Folder { get { return Places.Journal + "\\changes"; } }
         static string PathOf(string id) { return Folder + "\\" + id + ".json"; }
@@ -92,20 +98,25 @@ namespace RegulatedSpace
             JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
                 .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
                 .Set("consent", r.Consent).Set("ticket", r.Ticket).Set("parts", parts);
-            byte[] b = Lines.Bytes(Json.Write(o));
+            Write(r.Id, Signature.Seal(Paper, o));
+        }
+
+        static void Write(string id, string text)
+        {
+            byte[] b = Lines.Bytes(text);
             Directory.CreateDirectory(Folder);
-            string tmp = Folder + "\\" + r.Id + ".new";
+            string tmp = Folder + "\\" + id + ".new";
             using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
             {
                 f.Write(b, 0, b.Length);
                 f.Flush(true);
             }
-            if (!Native.MoveFileEx(tmp, PathOf(r.Id), Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new Win32Exception();
+            if (!Native.MoveFileEx(tmp, PathOf(id), Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new Win32Exception();
         }
 
         static ChangeRecord Parse(string text)
         {
-            Dictionary<string, object> o = Json.ParseObject(text);
+            Dictionary<string, object> o = Signature.Open(Paper, text);
             ChangeRecord r = new ChangeRecord();
             r.Id = Json.Str(o, "id");
             r.At = Json.Long(o, "at", 0);
@@ -190,6 +201,56 @@ namespace RegulatedSpace
         {
             try { File.Delete(PathOf(id)); }
             catch (IOException e) { Log.Warn("dziennik zmian: " + e.Message); }
+        }
+
+        /// <summary>
+        /// rs-setup: the entries of a journal it had to set aside. Only the signed ones are taken; each of the others leaves an
+        /// unreadable one behind, so that changes.list says it. Whoever could write there may still be at it: nothing is opened
+        /// by its path, no link is followed and nobody is waited for.
+        /// </summary>
+        public static void TakeOver(string journal)
+        {
+            const uint options = NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_COMPLETE_IF_OPLOCKED;
+            int unsigned = 0;
+            using (SafeFileHandle top = Native.CreateFile(Places.ProgramData, Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
+            {
+                if (top.IsInvalid) throw new Win32Exception();
+                SafeFileHandle folder;
+                int status = NtFile.Open(top, journal.Substring(Places.ProgramData.Length + 1) + "\\changes", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out folder);
+                // A link in its place: whatever it leads to was never the journal.
+                if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND || status == NtFile.STATUS_REPARSE_POINT_ENCOUNTERED) return;
+                if (status < 0)
+                {
+                    Log.Error("dziennik zmian, " + NtFile.Error(status, journal).Message);
+                    Write(Guid.NewGuid().ToString("N"), Unreadable);
+                    return;
+                }
+                using (folder)
+                    foreach (string name in NtFile.Names(folder))
+                    {
+                        string id = Path.GetFileNameWithoutExtension(name);
+                        if (name != id + ".json" || !Tickets.ValidId(id)) continue;
+                        try
+                        {
+                            SafeFileHandle h;
+                            status = NtFile.Open(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out h);
+                            if (status < 0) throw NtFile.Error(status, name);
+                            using (FileStream f = new FileStream(h, FileAccess.Read, 4096, false))
+                            using (StreamReader r = new StreamReader(f, new UTF8Encoding(false, true)))
+                            {
+                                if (f.Length > MaxBytes) throw new FormatException("za duży plik");
+                                string text = r.ReadToEnd();
+                                Signature.Open(Paper, text);
+                                Write(id, text.TrimEnd('\n'));
+                            }
+                        }
+                        catch (Exception e)
+                        {
+                            Log.Error("dziennik zmian, " + name + ": " + e.Message);
+                            if (++unsigned <= MostUnsigned) Write(id, Unreadable);
+                        }
+                    }
+            }
         }
 
         /// <summary>

@@ -84,21 +84,21 @@ namespace RegulatedSpace
             using (changes.Alone())
             {
                 string sid = Changes.SidOf(c);
-                Changes.NeedFree(c, sid, id);
+                ChangeRecord left = Changes.NeedFree(c, sid, id);
                 StartupEntry e = StartupEntries.Find(id, c.As);
-                NeedWord(Guarded.Find(null, e.Program, e.Command, e.Publisher), args);
+                ChangePart off = StartupEntries.SwitchOf(e, c.As);
+                NeedWord(e.Guard, args);
                 if (minutes > 0 && e.NoDelay != null) throw new Refusal(Codes.Refused, e.NoDelay);
 #if RS_TEST
                 if (e.Family == null || !e.Family.StartsWith("Rs.Test", StringComparison.Ordinal)) NeedTestPlace(e.Program);
 #endif
                 ChangeRecord change = Changes.New(sid, "startup", id, e.Name);
-                string off = "Program „" + e.Name + "” nie uruchamia się już razem z Windowsem.";
-                change.Summary = off;
-                change.Parts.Add(e.Switch);
+                change.Summary = "Program „" + e.Name + "” nie uruchamia się już razem z Windowsem.";
+                change.Parts.Add(off);
                 if (minutes > 0)
                 {
                     change.Delay = minutes;
-                    change.FirstPartSummary = off;
+                    change.FirstPartSummary = change.Summary;
                     change.Summary = "Program „" + e.Name + "” uruchamia się " + minutes + " min po zalogowaniu zamiast od razu.";
                     ChangePart task = new ChangePart();
                     task.Kind = ChangePart.Task;
@@ -107,7 +107,7 @@ namespace RegulatedSpace
                     catch (FormatException) { throw new Refusal(Codes.Refused, "Polecenie tego wpisu ma znaki, których harmonogram Windowsa nie przyjmie. Możesz go tylko wyłączyć."); }
                     change.Parts.Add(task);
                 }
-                Changes.Make(c, change);
+                Changes.Make(c, change, left);
                 r.Set("change", change.ToJson(change.State));
             }
         }
@@ -139,10 +139,10 @@ namespace RegulatedSpace
                 foreach (string[] a in t.Actions)
                 {
                     Guarded g = Guarded.Find(null, a[0], a[1], ProgramFile.Publisher(a[2]));
-                    if (g != null && (guard == null || g.Id == Guarded.Security)) guard = g;
+                    guard = Guarded.Stricter(guard, g);
                     program = program ?? a[2];
                 }
-                NeedWord(guard == null || (byPath != null && byPath.Id == Guarded.Security) ? byPath : guard, args);
+                NeedWord(Guarded.Stricter(guard, byPath), args);
                 NeedTestPlace(program);
                 ChangeRecord change = Changes.New(sid, "task", "task:" + t.Path, t.Name);
                 change.Summary = "Zadanie „" + t.Path + "” jest wyłączone.";
@@ -152,7 +152,7 @@ namespace RegulatedSpace
                 part.Before = t.Xml;
                 part.After = DelayTask.SwitchedOff(t.Xml);
                 change.Parts.Add(part);
-                Changes.Make(c, change);
+                Changes.Make(c, change, null);
                 r.Set("change", change.ToJson(change.State));
             }
         }
@@ -181,7 +181,7 @@ namespace RegulatedSpace
                 change.Parts.Add(part);
                 if (!f.Consent)
                 {
-                    Changes.Make(c, change);
+                    Changes.Make(c, change, null);
                     r.Set("change", change.ToJson(change.State));
                     return;
                 }

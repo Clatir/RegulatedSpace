@@ -1,6 +1,7 @@
 // Opening files relative to a folder's handle, without following any link on the way (OBJ_DONT_REPARSE). A path checked as
 // text and then opened by Win32 can lead elsewhere a moment later; a handle cannot.
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -13,6 +14,8 @@ namespace RegulatedSpace
     {
         public const uint FILE_OPEN = 1, FILE_CREATE = 2;
         public const uint FILE_DIRECTORY_FILE = 1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40;
+        /// <summary>Another program may hold a file so that whoever opens it waits for that program; with this the answer is STATUS_SHARING_VIOLATION.</summary>
+        public const uint FILE_COMPLETE_IF_OPLOCKED = 0x100;
         public const uint FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x200000, FILE_OPEN_NO_RECALL = 0x400000;
 
         const uint OBJ_CASE_INSENSITIVE = 0x40, OBJ_DONT_REPARSE = 0x1000;
@@ -26,7 +29,8 @@ namespace RegulatedSpace
         public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
         public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
         public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
-        const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005);
+        const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005), STATUS_OPLOCK_BREAK_IN_PROGRESS = 0x108;
+        const int FullDirectoryInfo = 14, FullDirectoryRestartInfo = 15, NoMoreFiles = 18;
 
         [StructLayout(LayoutKind.Sequential)]
         struct UNICODE_STRING
@@ -101,7 +105,11 @@ namespace RegulatedSpace
                     if (handle != null) handle.SetHandleAsInvalid();
                     handle = null;
                 }
-                return status;
+                if (status != STATUS_OPLOCK_BREAK_IN_PROGRESS) return status;
+                // It is open, but reading it would wait all the same.
+                handle.Dispose();
+                handle = null;
+                return STATUS_SHARING_VIOLATION;
             }
             finally
             {
@@ -134,6 +142,27 @@ namespace RegulatedSpace
         {
             IO_STATUS_BLOCK io;
             return NtSetInformationFile(file, out io, new byte[] { 1 }, 1, FileDispositionInformation);
+        }
+
+        /// <summary>The names in a folder, by its handle (opened with FILE_READ_DATA): not of what now stands at its path.</summary>
+        public static List<string> Names(SafeFileHandle folder)
+        {
+            List<string> names = new List<string>();
+            byte[] b = new byte[64 * 1024];
+            for (int what = FullDirectoryRestartInfo; Native.GetFileInformationByHandleEx(folder, what, b, b.Length); what = FullDirectoryInfo)
+            {
+                int next;
+                for (int at = 0; ; at += next)
+                {
+                    // FILE_FULL_DIR_INFO: NextEntryOffset, …, FileNameLength in bytes, EaSize, FileName.
+                    next = BitConverter.ToInt32(b, at);
+                    names.Add(Encoding.Unicode.GetString(b, at + 68, BitConverter.ToInt32(b, at + 60)));
+                    if (next == 0) break;
+                }
+            }
+            int e = Marshal.GetLastWin32Error();
+            if (e != NoMoreFiles) throw new Win32Exception(e);
+            return names;
         }
 
         public class Link

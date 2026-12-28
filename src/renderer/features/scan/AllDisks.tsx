@@ -126,7 +126,7 @@ export function AllDisks({ here, away }: NewestScans) {
                 </td>
                 {k.alloc.map((bytes, i) => (
                   <td key={data.scans[i]!.id} className="px-2 py-1 text-right">
-                    {bytes ? <Size bytes={bytes} /> : <span className="text-dim">–</span>}
+                    <Size bytes={bytes} className={bytes ? undefined : 'text-dim'} />
                   </td>
                 ))}
                 <td className="py-1 pl-2 text-right font-medium">

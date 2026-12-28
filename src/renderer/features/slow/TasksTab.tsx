@@ -1,13 +1,13 @@
 /** The scheduled tasks. Windows' own are shown on request and never changed. */
 import { useEffect } from 'react'
-import { formatDateTime } from '@shared/format'
+import { formatDateTime, UNKNOWN } from '@shared/format'
 import type { TaskEntry } from '@shared/slow'
 import { taskOffer } from './offers'
 import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
 import { load, useSlow, type Filters } from './store'
 
 const state = (t: TaskEntry): string => (t.changeTrouble ? 'zmienione, wymaga uwagi' : !t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
-const when = (ms: number | null): string => (ms === null ? '–' : formatDateTime(ms))
+const when = (ms: number | null): string => (ms === null ? UNKNOWN : formatDateTime(ms))
 
 export function TasksTab() {
   const read = useSlow((s) => s.read.tasks)

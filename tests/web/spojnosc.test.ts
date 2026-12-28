@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import type { Relocated } from '@shared/files'
+import type { TaskEntry } from '@shared/slow'
 import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
 import { RemoveDialog } from '../../src/renderer/features/scan/RemoveDialog'
 import { useDisk } from '../../src/renderer/features/scan/store'
@@ -18,6 +19,7 @@ import { useClean } from '../../src/renderer/features/clean/store'
 import { FinishedDialog } from '../../src/renderer/features/programs/Dialogs'
 import { usePrograms } from '../../src/renderer/features/programs/store'
 import { useSlow } from '../../src/renderer/features/slow/store'
+import { TasksTab } from '../../src/renderer/features/slow/TasksTab'
 import { useApp } from '../../src/renderer/store/app'
 import { go, useNav } from '../../src/renderer/store/nav'
 import { useToasts } from '../../src/renderer/store/toasts'
@@ -171,4 +173,12 @@ describe('powód odmowy', () => {
     await settle()
     expect(at('leftovers-refused')!.textContent).toContain(said)
   })
+})
+
+it('zadanie bez daty nie ma kreski: „nigdy” i „nie odczytano” to jedno „nie wiadomo”', async () => {
+  const task = { id: 'z1', name: 'Zadanie', path: '\\Zadanie', enabled: true, running: false, atStart: false, microsoft: false, hidden: false, publisher: null, command: null, program: null, lastRun: null, nextRun: null, protected: null, changeId: null, changeTrouble: false } as unknown as TaskEntry
+  answers({ slow: rest({ tasks: async () => ({ ok: true, value: { entries: [task], gaps: [] } }) }) })
+  await show(h(TasksTab))
+  const row = document.querySelector('[data-testid="table-row"]')!
+  expect(Array.from(row.querySelectorAll('[role="gridcell"]'), (c) => c.textContent).slice(-2)).toEqual(['nie wiadomo', 'nie wiadomo'])
 })

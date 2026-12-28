@@ -32,9 +32,10 @@ const disk = (letter: string, serial: string) => ({ letter, path: `${letter}:\\`
 const now = (letter: string, serial: string): VolumeInfo => ({ ...disk(letter, serial), usedBytes: 1, freeBytes: 1, method: 'mft', drives: [0] })
 const put = (letter: string, serial: string, tree: TestDir, day: number): void =>
   void views.push(new ScanView(`${letter} ${day}`, buildScan({ tree, header: { volume: disk(letter, serial), startedAt: day * DAY, finishedAt: day * DAY } })))
+let noneOfKind = false
 const across = async (ids: string[]): Promise<AcrossDisks> => ({
   scans: ids.map((id) => by(id).summary()),
-  kinds: [{ kind: 'inne', name: 'Inne', alloc: ids.map((id) => by(id).summary().balance.files) }],
+  kinds: [{ kind: 'inne', name: 'Inne', alloc: ids.map((id, i) => (noneOfKind && i ? 0 : by(id).summary().balance.files)) }],
   largest: ids.flatMap((scanId) => by(scanId).largest({ offset: 0, limit: 9 }).rows.map((row) => ({ scanId, row })))
 })
 const at = (test: string): HTMLElement | null => host.querySelector(`[data-testid="${test}"]`)
@@ -54,6 +55,7 @@ const press = async (el: HTMLElement | null): Promise<void> => {
 
 beforeEach(() => {
   views = []
+  noneOfKind = false
   world.rs = rest({
     scan: rest({
       volumes: async () => volumes,
@@ -108,6 +110,16 @@ describe('the sum over all disks', () => {
     await press(at('all-disks'))
     expect([plain(at('all-files-C')), plain(at('all-files-E')), ...totals()]).toEqual(['3,0 GB', '4,0 GB', '7,0 GB', '7,0 GB'])
     expect(at('all-away')).toBeNull()
+  })
+
+  it('a disk with nothing of a kind says 0 B: that is known, not missing', async () => {
+    put('C', 'A', { a: 3 * GB }, 21)
+    put('E', 'B', { b: 4 * GB }, 51)
+    volumes = { ok: true, value: [now('C', 'A'), now('E', 'B')] }
+    noneOfKind = true
+    await show()
+    await press(at('all-disks'))
+    expect(Array.from(at('all-kinds')!.querySelectorAll<HTMLElement>('tbody tr:first-child td'), plain)).toEqual(['Inne', '3,0 GB', '0 B', '3,0 GB'])
   })
 
   it('there is no sum when no scan is of a disk that is here, or nobody knows which are', async () => {

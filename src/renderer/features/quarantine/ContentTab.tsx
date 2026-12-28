@@ -132,7 +132,7 @@ function List({ items }: { items: QuarantineItem[] }) {
             disabled={busy}
             data-testid="bin-empty-ready"
           >
-            Opróżnij gotowe do usunięcia: {formatSize(totalsOf(ready).bytes)}
+            Opróżnij gotowe do usunięcia: {formatSize(totalsOf(ready).bytes)}…
           </button>
         )}
       </div>
@@ -151,7 +151,7 @@ function List({ items }: { items: QuarantineItem[] }) {
                 Przywróć zaznaczone
               </button>
               <button type="button" className="btn" onClick={() => askPurge(chosen)} disabled={busy} data-testid="bin-purge">
-                Usuń trwale: {formatSize(totalsOf(chosen).bytes)}
+                Usuń trwale: {formatSize(totalsOf(chosen).bytes)}…
               </button>
             </span>
           </>
@@ -207,7 +207,7 @@ function List({ items }: { items: QuarantineItem[] }) {
                 Przywróć
               </button>
               <button type="button" className="btn" onClick={() => askPurge([row])} disabled={busy} data-testid="row-purge">
-                Usuń trwale: {formatSize(row.bytes)}
+                Usuń trwale: {formatSize(row.bytes)}…
               </button>
               <button type="button" className="btn" onClick={() => copyPath(row.path)}>
                 Kopiuj ścieżkę

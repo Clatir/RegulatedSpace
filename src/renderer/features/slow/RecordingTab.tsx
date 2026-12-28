@@ -115,7 +115,7 @@ function Detail({ saved }: { saved: SavedRecording }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="num text-[14px] font-medium">Nagranie z {formatDateTime(saved.at)}</h2>
         <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => setAsking(true)} data-testid="recording-remove">
-          Usuń nagranie
+          Usuń nagranie…
         </button>
       </div>
       {recording ? <Report saved={saved} recording={recording} /> : !r ? <p className="text-muted">{asked.error ?? 'Czytam nagranie…'}</p> : <p className="text-danger">{r.ok ? '' : r.error}</p>}

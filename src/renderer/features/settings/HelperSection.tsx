@@ -10,7 +10,7 @@ import { useAsked } from '../scan/useAsked'
 import { StateLine } from './StateLine'
 import { helperView, removedWords, stayWords } from './texts'
 
-const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie', remove: 'Usuń pomocnika' } as const
+const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie', remove: 'Usuń pomocnika…' } as const
 
 /** The answers are kept by their subject, and this one has to be new each time. */
 let askings = 0

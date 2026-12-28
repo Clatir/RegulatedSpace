@@ -6,9 +6,9 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - **0.1.0 Skan** wydane 28.12.2026, 19:51. **0.2.0 Co zamula** wydane 28.12.2026, 22:27: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2).
   Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.3.0** na `claude/w-programy`: kwarantanna po drugiej rundzie wrogiego przeglądu i poprawki liczb (W16) połączone. PR z pełnym biegiem idzie
-  równolegle z trzecią rundą przeglądu kwarantanny; blokująca uwaga zatrzymuje wydanie.
-- **Praca równoległa** (D49, od 28.12, 23:45): poprawki 0.4.0 (W17), 0.5.0 (W18) i 0.6.0 (W19) oraz przeglądy 1.0.0 idą naraz; pełny bieg każdej
+- **0.3.0** na `claude/w-programy`, [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Wydanie trzymają dwie rzeczy: trzecia runda przeglądu
+  kwarantanny (2 blokujące uwagi o zwracaniu, poprawia W8) i drugi odczyt skanu (W22): po 30 s czekania mapa dysku nadal bywa stara (bieg 52402850786).
+- **Praca równoległa** (D49, od 28.12, 23:45): 0.4.0 (W14, W21), 0.5.0 (W18) i 1.0.0 (W20 i dwa przeglądy końcowe) idą naraz; pełny bieg każdej
   gałęzi na GitHubie. Zasady: `.claude/skills/etap`.
 - Kolejność gałęzi, każda zawiera poprzednią: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0; do niej `claude/w-wylacz`) → `claude/w-diagnoza`
   (0.5.0) → `claude/w-szukanie` (0.6.0) → `claude/w-stare` (1.0.0).
@@ -28,7 +28,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | wydane |
 | W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | zamknięte |
-| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | połączone; trzecia runda przeglądu |
+| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | trzecia runda: 2 blokujące, 1 poważna, 4 drobne; poprawia |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
@@ -38,10 +38,15 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W13 Poprawki diagnozy (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T450–T459 | połączone; druga runda przeglądu |
 | W14 „Wyłącz” w „Co zamula”: pomocnik (0.4.0, D48) | Opus xhigh | `claude/w-wylacz-pomocnik` | T460–T467 | trwa |
 | W15 „Wyłącz” w „Co zamula”: ekrany (0.4.0, D48) | Opus high | `claude/w-wylacz-okno` | T468–T474 | połączone; przegląd |
-| W16 Poprawki liczb (0.3.0 i 0.6.0) | Opus xhigh | `claude/w-liczby` | T475–T479 | część 0.3.0 połączona |
-| W17 Poprawki ekranów „Wyłącz” (0.4.0) | Opus high | `claude/w-wylacz-poprawki` | T480–T484 | trwa |
-| W18 Poprawki diagnozy, runda 2 (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T485–T489 | trwa |
-| W19 Liczby w 0.6.0: duplikaty, szukanie, wszystkie dyski | Opus xhigh | `claude/w-liczby-060` | T490–T494 | trwa |
+| W16 Poprawki liczb (0.3.0) | Opus xhigh | `claude/w-liczby` | T475–T479 | połączone |
+| W17 Poprawki ekranów „Wyłącz” (0.4.0) | Opus high | `claude/w-wylacz-poprawki` | T480–T484 | połączone |
+| W18 Poprawki diagnozy, runda 2 (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T485–T489 | połączone |
+| W19 Liczby w 0.6.0: duplikaty, szukanie, wszystkie dyski | Opus xhigh | `claude/w-liczby-060` | T490–T494 | połączone |
+| W20 Poprawki przenoszenia i chmury (1.0.0) | Opus xhigh | `claude/w-stare-poprawki-2` | T500–T504 | trwa; przegląd: 1 blokująca, 1 poważna, 8 drobnych |
+| W21 Dziennik zmian i „Cofnij” usług (0.4.0) | Opus xhigh | `claude/w-wylacz-dziennik` | T495–T499 | trwa; przegląd pomocnika D48: 1 blokująca, 1 poważna, 10 drobnych |
+| W22 Drugi odczyt skanu na żywo (0.3.0) | Opus xhigh | `claude/w-skan-zywy` | T505–T507 | trwa |
+| W23 Drobne uwagi o uprawnieniach (1.0.0) | Opus xhigh | `claude/w-uprawnienia` | T509–T513 | trwa; przegląd całości: 0 blokujących, 2 poważne, 7 drobnych |
+| W24 Spójność ekranów (1.0.0) | Sonnet high | `claude/w-stare-ekrany` | T514–T516 | trwa; przegląd: 4 poważne, 21 drobnych |
 | Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | przegląd zamknięty (15 uwag), testy na Windowsie |
 | Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | wydane |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |

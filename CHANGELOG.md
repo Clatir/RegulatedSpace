@@ -31,6 +31,7 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
 - „Co przybyło” mówi, gdy plik z kilkoma nazwami liczy się teraz przy innej nazwie. Na dyskach ReFS taki plik liczy się raz.
 - Kopia dysku albo inny dysk pod tą samą literą nie pokazuje już cudzych wyników w „Do zrobienia”.
+- Pomocnik nie szuka już w sieci programu, który ktoś wpisał w zaplanowanym zadaniu.
 
 ## 0.2.0
 

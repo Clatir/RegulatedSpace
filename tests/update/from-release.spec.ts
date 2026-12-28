@@ -34,12 +34,13 @@ test.afterAll(async () => {
   await github?.close()
 })
 
-/** Is the program of the test in the autostart of Windows, as the app itself reads it. */
+/** The program of the test in the autostart of Windows, as the app itself reads it; its name there is the one its file gives. */
 const entry = (page: Page) =>
-  page.evaluate(async (name) => {
+  page.evaluate(async (id) => {
     const r = await window.rs.slow.startup()
-    return r.ok ? r.value.entries.find((e) => e.name === name) : undefined
-  }, ENTRY)
+    if (!r.ok) throw new Error(r.error)
+    return r.value.entries.find((e) => e.id === id)
+  }, `run-user:${ENTRY}`)
 
 const changes = (page: Page): Promise<Change[]> =>
   page.evaluate(async () => {
@@ -65,8 +66,9 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
   if (!scan.ok) throw new Error(scan.error)
   let change: Change | undefined
   if (withChanges) {
-    const id = (await entry(old.page))!.id
-    const r = await old.page.evaluate((i) => window.rs.slow.setStartup(i, { state: 'off' }, true), id)
+    const own = await entry(old.page)
+    expect(own).toMatchObject({ enabled: true })
+    const r = await old.page.evaluate((id) => window.rs.slow.setStartup(id, { state: 'off' }, true), own!.id)
     if (!r.ok) throw new Error(r.error)
     change = r.value
   }
@@ -103,7 +105,7 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
   // What the old version switched off is still known, and can still be undone.
   if (change) {
     expect(await entry(page)).toMatchObject({ enabled: false })
-    expect((await changes(page)).find((c) => c.id === change.id)).toMatchObject({ name: ENTRY, state: 'active' })
+    expect((await changes(page)).find((c) => c.id === change.id)).toMatchObject({ name: change.name, state: 'active' })
     expect(await page.evaluate((id) => window.rs.slow.undo(id), change.id)).toMatchObject({ ok: true })
     expect(await entry(page)).toMatchObject({ enabled: true })
   }

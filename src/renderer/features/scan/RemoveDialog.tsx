@@ -77,11 +77,13 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const title =
     step.at === 'refused'
       ? 'Nie wszystko udało się usunąć'
-      : offered.length === 1
-        ? `Usunąć „${shownName(offered[0]!.name)}”?`
-        : offered.length
-          ? `Usunąć zaznaczone: ${counted(offered.length, 'pozycję', 'pozycje', 'pozycji')}?`
-          : 'Tego nie da się usunąć'
+      : step.at === 'failed'
+        ? 'Nie usunięto wszystkiego'
+        : offered.length === 1
+          ? `Usunąć „${shownName(offered[0]!.name)}”?`
+          : offered.length
+            ? `Usunąć zaznaczone: ${counted(offered.length, 'pozycję', 'pozycje', 'pozycji')}?`
+            : 'Tego nie da się usunąć'
   const offer = offered.length > 0 && (step.at === 'ask' || busy)
   const note = (r: NodeRow): string | undefined => removalNote(r, ownerOf(r.path))
 
@@ -120,9 +122,13 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
               <p className="num" data-testid="remove-sum">
                 Liczba plików: {formatNumber(sum.files)}. Rozmiar na dysku: {amount}.
               </p>
-              <PathList label="Co zniknie" testId="remove-paths" rows={offered.map((r) => ({ path: r.path, amount: sizeOf(r), note: note(r) }))} />
-              <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
-              <p className="leading-snug text-muted">„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.</p>
+              <PathList label={step.at === 'failed' ? 'Co było zaznaczone' : 'Co zniknie'} testId="remove-paths" rows={offered.map((r) => ({ path: r.path, amount: sizeOf(r), note: note(r) }))} />
+              {step.at !== 'failed' && (
+                <>
+                  <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
+                  <p className="leading-snug text-muted">„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.</p>
+                </>
+              )}
             </>
           )}
           {kept.length > 0 && (

@@ -15,6 +15,7 @@ const entry = (name: string, extra: Partial<StartupEntry> = {}): StartupEntry =>
   command: name,
   enabled: true,
   delayMinutes: null,
+  gone: false,
   ...extra
 })
 const cost = (name: string, cpuMs: number, diskBytes = MB): StartupImpactRow => ({ program: `c:\\program files\\${name}\\${name}.EXE`, cpuMs, diskBytes })
@@ -48,8 +49,8 @@ describe('slowTodos', () => {
   it('leaves out what is already off, delayed, protected or not measured', () => {
     const items = slowTodos({
       ...nothing,
-      startup: [entry('Wyłączona', { enabled: false }), entry('Chroniona', { protected: { id: 'onedrive', warning: 'Uwaga.' } }), entry('Bezpliku', { program: null })],
-      impact: [cost('Wyłączona', 9000), cost('Chroniona', 9000)]
+      startup: [entry('Wyłączona', { enabled: false }), entry('Chroniona', { protected: { id: 'onedrive', warning: 'Uwaga.' } }), entry('Bezpliku', { program: null }), entry('Zasady', { source: 'policy-machine' })],
+      impact: [cost('Wyłączona', 9000), cost('Chroniona', 9000), cost('Zasady', 9000)]
     })
     expect(items).toEqual([])
   })
@@ -74,8 +75,9 @@ describe('what was not checked', () => {
   const no = (error: string) => ({ ok: false as const, error })
   const disk = (health: 'dobry' | null) => ({ id: 'dysk:0', kind: 'dysk' as const, name: 'Dysk', celsius: null, health, detail: '' })
   it('is named with its reason, and nothing is said when all was read', () => {
-    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: ok([]), sensors: ok([disk('dobry')]) })).toBeNull()
-    expect(uncheckedWords({ boots: no('Nie ma pomocnika.'), impact: ok([]), startup: ok([]), sensors: ok([disk(null)]) })).toBe('Nie udało się sprawdzić: stan dysków, czas startu Windowsa. Nie ma pomocnika.')
-    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: no('Rejestr nie odpowiada.'), sensors: ok([]) })).toBe('Nie udało się sprawdzić: programy, które ruszają z Windowsem. Rejestr nie odpowiada.')
+    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: ok([]), sensors: ok([disk('dobry')]), facts: ok({}), troubles: ok({}) })).toBeNull()
+    expect(uncheckedWords({ boots: no('Nie ma pomocnika.'), impact: ok([]), startup: ok([]), sensors: ok([disk(null)]), facts: ok({}), troubles: ok({}) })).toBe('Nie udało się sprawdzić: stan dysków, czas startu Windowsa. Nie ma pomocnika.')
+    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: no('Rejestr nie odpowiada.'), sensors: ok([]), facts: ok({}), troubles: ok({}) })).toBe('Nie udało się sprawdzić: programy, które ruszają z Windowsem. Rejestr nie odpowiada.')
+    expect(uncheckedWords({ boots: ok([]), impact: ok([]), startup: ok([]), sensors: ok([]), facts: ok({}), troubles: no('Dziennik jest zajęty.') })).toBe('Nie udało się sprawdzić: awarie z dziennika Windowsa. Dziennik jest zajęty.')
   })
 })

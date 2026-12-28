@@ -32,16 +32,21 @@ const KIND = { pelny: 'Pełny start', szybki: 'Start z szybkim uruchamianiem', h
 type Asked<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** Silence would pass for „checked and fine”: what could not be read is named, with the first reason. */
-export function uncheckedWords(o: { boots: Asked<BootRow[]>; impact: Asked<unknown>; startup: Asked<unknown>; sensors: Asked<SensorRow[]> }): string | null {
+export function uncheckedWords(o: { boots: Asked<BootRow[]>; impact: Asked<unknown>; startup: Asked<unknown>; sensors: Asked<SensorRow[]>; facts: Asked<unknown>; troubles: Asked<unknown> }): string | null {
   const disks = o.sensors.ok ? o.sensors.value.filter((s) => s.kind === 'dysk') : []
   const what: string[] = []
   if (!o.sensors.ok || (disks.length > 0 && disks.every((s) => s.health === null))) what.push('stan dysków')
   if (!o.boots.ok) what.push('czas startu Windowsa')
   if (!o.startup.ok || !o.impact.ok) what.push('programy, które ruszają z Windowsem')
+  if (!o.troubles.ok) what.push('awarie z dziennika Windowsa')
+  if (!o.facts.ok) what.push('ustawienia, które mogą spowalniać')
   if (!what.length) return null
-  const why = [o.boots, o.impact, o.startup, o.sensors].find((r) => !r.ok)
+  const why = [o.boots, o.impact, o.startup, o.sensors, o.troubles, o.facts].find((r) => !r.ok)
   return `Nie udało się sprawdzić: ${what.join(', ')}.${why && !why.ok ? ` ${why.error}` : ''}`
 }
+
+/** Only what this program can switch off is something to do. */
+export const isOther = (e: Pick<StartupEntry, 'source'>): boolean => /^(once|policy|logon)-/.test(e.source)
 
 export function slowTodos(o: { boots: BootRow[]; impact: StartupImpactRow[]; startup: StartupEntry[]; sensors: SensorRow[] }): TodoItem[] {
   const base = { group: 'szybkosc' as const, bytes: null, seconds: null, page: 'slow' }
@@ -56,7 +61,7 @@ export function slowTodos(o: { boots: BootRow[]; impact: StartupImpactRow[]; sta
   }
 
   o.startup
-    .filter((e) => e.enabled && !e.protected)
+    .filter((e) => e.enabled && !e.protected && !isOther(e))
     .flatMap((e) => {
       const used = impactOf(e.program, o.impact)
       return used && (used.cpuMs >= BUSY_CPU_MS || used.diskBytes >= BUSY_DISK_BYTES) ? [{ e, used }] : []

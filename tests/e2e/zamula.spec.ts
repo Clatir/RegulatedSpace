@@ -65,7 +65,7 @@ test('autostart: wyłącz, opóźnij, cofnij', async () => {
   await expect(game).toContainText('włączony')
   expect(await plain(game)).toContain('procesor 6,2 s, dysk 310 MB')
   const orphan = await find(page, 'startup-table', 'StaryAktualizator')
-  await expect(orphan).toContainText('bez pliku')
+  await expect(orphan).toContainText('pliku już nie ma')
   await expect(orphan).toContainText('nie zmierzono')
 
   await (await find(page, 'startup-table', 'Gwiazdozbiór – klient gier')).click()

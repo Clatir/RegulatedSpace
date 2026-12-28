@@ -41,6 +41,7 @@ export const isSecurity = (e: { protected: Protected | null }): boolean => e.pro
 export function startupState(e: StartupEntry, known = true): string {
   if (e.changeTrouble) return 'zmieniony, wymaga uwagi'
   if (e.delayMinutes !== null && e.changeId) return `opóźniony o ${e.delayMinutes}\u00a0min`
+  if (e.source?.startsWith('once-')) return 'raz, przy następnym logowaniu'
   if (e.enabled) return 'włączony'
   return e.changeId ? 'wyłączony przez RegulatedSpace' : known ? 'wyłączony poza programem' : 'wyłączony, nie wiadomo przez kogo'
 }
@@ -62,9 +63,31 @@ const SOURCE: Record<StartupEntry['source'], string> = {
   'run-machine-32': 'autostart wszystkich kont w rejestrze (programy 32-bitowe)',
   'folder-user': 'Twój folder Autostart',
   'folder-common': 'folder Autostart wszystkich kont',
-  store: 'aplikacja ze Sklepu'
+  store: 'aplikacja ze Sklepu',
+  'once-user': 'jednorazowo przy następnym logowaniu',
+  'once-machine': 'jednorazowo przy następnym logowaniu, dla wszystkich kont',
+  'once-machine-32': 'jednorazowo przy następnym logowaniu, dla wszystkich kont (programy 32-bitowe)',
+  'policy-user': 'zasady Windowsa dla Twojego konta',
+  'policy-machine': 'zasady Windowsa dla wszystkich kont',
+  'logon-shell-user': 'pulpit Twojego konta (wpis Winlogon)',
+  'logon-shell': 'pulpit wszystkich kont (wpis Winlogon)',
+  'logon-init': 'początek logowania (wpis Winlogon)'
 }
 export const sourceWords = (source: StartupEntry['source']): string => SOURCE[source]
+
+/** Why this program leaves an entry of the rarer places alone. */
+export function otherWords(source: StartupEntry['source']): string {
+  if (source.startsWith('once-')) return 'Uruchomi się raz i sam zniknie z listy. Zwykle kończy instalację albo aktualizację, więc program go nie zmienia.'
+  if (source.startsWith('policy-')) return 'Ustawiły to zasady Windowsa, zwykle administrator albo inny program. Tutaj tego nie zmienisz.'
+  return 'Windows uruchamia to przy każdym logowaniu zamiast swojego zwykłego programu albo obok niego. Zwykle nic tu nie ma, więc sprawdź, skąd się wzięło. Tutaj tego nie zmienisz.'
+}
+
+/** Of a host of services, which services it is running: its own name is the same for all of them. */
+export function belowProcess(r: Pick<ProcessRow, 'program' | 'services'>): string {
+  if (r.services === null) return `usługi: nie wiadomo jakie${r.program ? ` · ${r.program}` : ''}`
+  if (r.services.length) return `${plural(r.services.length, 'usługa', 'usługi', 'usługi')}: ${r.services.join(', ')}`
+  return r.program ?? 'nie wiadomo, z którego pliku'
+}
 
 export function serviceStartWords(s: Pick<ServiceEntry, 'start' | 'triggered'>): string {
   const base = { auto: 'od razu', delayed: 'z opóźnieniem', manual: 'na żądanie', disabled: 'wyłączona' }[s.start]

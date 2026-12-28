@@ -175,6 +175,8 @@ export interface Recording {
 export interface Listed<T> {
   entries: T[]
   gaps: string[]
+  /** Why nobody knows which entries this program changed; absent = `changeId` can be believed. */
+  changesUnknown?: string
 }
 
 /** `ack`: the warning of a protected program was shown and accepted. Without it the outcome has the code `ostrzezenie`. */
@@ -191,6 +193,8 @@ export interface RestSample {
 
 export interface ChangeEffect {
   boot: BootEffect
+  /** Why the starts could not be read; null = they were, and what is missing was not measured. */
+  bootError: string | null
   before: RestSample | null
   after: RestSample | null
 }
@@ -209,6 +213,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
+  /** How long it really is: at most two minutes, less right after a start or after sleep; 0 = not known. */
+  seconds: number
   /** The file does not read: nothing can be said about it, only that it is there. */
   unreadable?: true
 }

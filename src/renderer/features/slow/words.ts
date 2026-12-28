@@ -37,11 +37,15 @@ export function factWords(f: SystemFacts): string[] {
 export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.'
 export const isSecurity = (e: { protected: Protected | null }): boolean => e.protected?.id === 'zabezpieczenia'
 
-export function startupState(e: StartupEntry): string {
+/** `known`: whether the list of this program's changes could be read. */
+export function startupState(e: StartupEntry, known = true): string {
   if (e.delayMinutes !== null && e.changeId) return `opóźniony o ${e.delayMinutes}\u00a0min`
   if (e.enabled) return 'włączony'
-  return e.changeId ? 'wyłączony przez RegulatedSpace' : 'wyłączony poza programem'
+  return e.changeId ? 'wyłączony przez RegulatedSpace' : known ? 'wyłączony poza programem' : 'wyłączony, nie wiadomo przez kogo'
 }
+
+/** An entry that is off while the changes of this program are out of sight: switched on elsewhere it might start twice. */
+export const unknownWho = (why: string): string => `Nie wiadomo, kto to wyłączył. ${why} Jeśli RegulatedSpace, najpierw przywróć pomocnika w Ustawieniach, a potem użyj tu „Cofnij”.`
 
 /** Where to switch on what was switched off outside this program (the program only switches on what it switched off). */
 export function whereToEnable(what: 'startup' | 'task' | 'service', source?: StartupEntry['source']): string {
@@ -73,11 +77,12 @@ const percent = (n: number): string => `${formatNumber(Math.round(n))}%`
 const resting = (r: RestSample): string => `procesor ${percent(r.cpuPercent)}, pamięć ${formatSize(r.memoryUsed)}`
 
 /** Before and after a change, and whether that says anything (D17). No share of improvement is ever given. */
-export function effectWords({ boot, before, after }: ChangeEffect): string[] {
+export function effectWords({ boot, bootError, before, after }: ChangeEffect): string[] {
   const out: string[] = []
   const count = { before: boot.before?.count ?? 0, after: boot.after?.count ?? 0 }
   const side = (x: { ms: number; count: number }) => `${formatDuration(x.ms)} (liczba startów: ${x.count})`
-  if (boot.verdict === 'za-malo' || !boot.before || !boot.after || !boot.kind) {
+  if (bootError) out.push(`Nie wiadomo, czy to pomogło, bo nie udało się odczytać czasu startów. ${bootError}`)
+  else if (boot.verdict === 'za-malo' || !boot.before || !boot.after || !boot.kind) {
     const so = boot.kind
       ? `Zmierzone starty (${KIND[boot.kind]}) przed zmianą: ${count.before}, po zmianie: ${count.after}. Do porównania potrzeba po 2 z każdej strony.`
       : 'Windows nie zmierzył dotąd startów, które można porównać.'
@@ -95,6 +100,9 @@ export function effectWords({ boot, before, after }: ChangeEffect): string[] {
   else out.push('Pomiaru w spoczynku nie ma, więc o procesorze i pamięci nic nie wiadomo.')
   return out
 }
+
+/** How much a recording holds: the ring is two minutes long, but starts empty. */
+export const spanWords = (seconds: number): string => (seconds >= 115 ? 'ostatnie 2 minuty' : `ostatnie ${counted(seconds, 'sekundę', 'sekundy', 'sekund')}`)
 
 export const CAUSE: Record<Cause, string> = { procesor: 'procesor', pamiec: 'pamięć', dysk: 'dysk', karta: 'karta graficzna', sterowniki: 'sterowniki', zatrzymanie: 'zatrzymanie komputera' }
 

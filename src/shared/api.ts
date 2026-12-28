@@ -14,6 +14,8 @@ export interface AppInfo {
   name: string
   installed: boolean
   platform: string
+  /** The program has been closed on this account before: it is not the first start. */
+  usedBefore: boolean
 }
 
 /** The agent: the user's own small program beside the window. */

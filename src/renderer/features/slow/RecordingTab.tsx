@@ -10,7 +10,7 @@ import { useAsked } from '../scan/useAsked'
 import { series } from './chart'
 import { RecordingChart } from './RecordingChart'
 import { keepRecording, loadRecordings, removeRecording, toggleRecording, useSlow } from './store'
-import { momentWords } from './words'
+import { momentWords, spanWords } from './words'
 
 function Controls() {
   const r = useSlow((s) => s.recorder)
@@ -56,7 +56,7 @@ function Numbers({ recording }: { recording: Recording }) {
         onSelect={setAt}
         columns={[
           { id: 't', header: 'Przed skrótem', width: '110px', cell: (i) => <span className="num">{formatNumber(Math.max(0, Math.round((recording.markedAt - recording.samples[i]!.t) / 1000)))} s</span> },
-          ...panels.map((p) => ({ id: p.id, header: p.short, width: 'minmax(0,1fr)', align: 'right' as const, cell: (i: number) => <span className="num">{p.write(p.values[i]!)}</span> }))
+          ...panels.map((p) => ({ id: p.id, header: p.short, width: 'minmax(0,1fr)', align: 'right' as const, cell: (i: number) => <span className="num">{p.write(p.values[i] ?? null)}</span> }))
         ]}
       />
     </div>
@@ -68,7 +68,7 @@ function Report({ saved, recording }: { saved: SavedRecording; recording: Record
   return (
     <>
       {saved.moments.length === 0 ? (
-        <p data-testid="moment">W tych 2 minutach nic nie było u granicy: ani procesor, ani pamięć, dysk, karta graficzna czy sterowniki.</p>
+        <p data-testid="moment">W tym nagraniu ({spanWords(saved.seconds)}) nic nie było u granicy: ani procesor, ani pamięć, dysk, karta graficzna czy sterowniki.</p>
       ) : (
         <ol className="flex flex-col gap-2">
           {saved.moments.map((m) => {
@@ -142,13 +142,18 @@ function Detail({ saved }: { saved: SavedRecording }) {
 
 export function RecordingTab() {
   const recordings = useSlow((s) => s.recordings)
+  const error = useSlow((s) => s.recordingsError)
   const chosen = useSlow((s) => s.recording)
   useEffect(() => void loadRecordings(), [])
   const saved = recordings?.find((r) => r.id === chosen) ?? recordings?.[0]
   return (
     <>
       <Controls />
-      {!recordings ? (
+      {error ? (
+        <p className="px-5 py-3 text-danger" role="alert">
+          Nie udało się odczytać listy nagrań. {error}
+        </p>
+      ) : !recordings ? (
         <p className="px-5 py-3 text-muted">Czytam listę nagrań…</p>
       ) : !saved ? (
         <p className="px-5 py-3 text-muted">Nie ma jeszcze żadnego nagrania.</p>

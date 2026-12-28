@@ -84,7 +84,8 @@ export const useDisk = create<DiskState>(() => ({
 }))
 
 remember(useDisk, 'disk', {
-  disk: (v) => v === null || typeof v === 'string',
+  // A network folder is known by its path, and no path is kept here.
+  disk: (v) => v === null || (typeof v === 'string' && /^(\S+ )?[a-z]:\\$/.test(v)),
   view: oneOf('folders', 'map', 'largest', 'kinds', 'cloud', 'growth'),
   sort: isOrder('alloc', 'size', 'name', 'files', 'mtime')
 })

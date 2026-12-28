@@ -4,7 +4,7 @@ import type { ServiceEntry } from '@shared/slow'
 import { Segmented } from '../../components/ui'
 import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
 import { change, load, undoChange, useSlow, type Filters } from './store'
-import { changeableWords, serviceStartWords } from './words'
+import { changeableWords, serviceStartWords, unknownWho, whereToEnable } from './words'
 
 const FILTERS = [
   { value: 'programs', label: 'Programów' },
@@ -12,7 +12,7 @@ const FILTERS = [
   { value: 'all', label: 'Wszystkie' }
 ] as const
 
-function Actions({ service }: { service: ServiceEntry }) {
+function Actions({ service, unknown }: { service: ServiceEntry; unknown?: string }) {
   const block = useChangeBlock()
   const busy = useSlow((s) => s.busy)
   if (service.changeId)
@@ -29,7 +29,11 @@ function Actions({ service }: { service: ServiceEntry }) {
   const set = (start: 'delayed' | 'manual') => change(service, (ack) => window.rs.slow.setService(service.id, start, ack))
   const why = no
     ? service.why
-    : still
+    : service.start === 'disabled'
+      ? unknown
+        ? unknownWho(unknown)
+        : `Ta usługa jest wyłączona poza programem. ${whereToEnable('service')}`
+      : still
       ? 'Ta usługa nie rusza sama przy starcie, więc nie ma czego zmieniać.'
       : block && !busy
         ? block
@@ -88,7 +92,7 @@ export function ServicesTab() {
               {s.protected && s.protected.warning !== s.why && <p className="text-[12px] leading-snug text-warn">{s.protected.warning}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Actions service={s} />
+              <Actions service={s} unknown={read.data!.changesUnknown} />
             </div>
           </>
         )}

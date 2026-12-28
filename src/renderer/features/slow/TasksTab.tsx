@@ -5,12 +5,12 @@ import type { TaskEntry } from '@shared/slow'
 import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
 import { change, load, undoChange, useSlow, type Filters } from './store'
 import { cx } from '../../components/ui'
-import { isSecurity, NEVER_SECURITY, whereToEnable } from './words'
+import { isSecurity, NEVER_SECURITY, unknownWho, whereToEnable } from './words'
 
 const state = (t: TaskEntry): string => (!t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
 const when = (ms: number | null): string => (ms === null ? '–' : formatDateTime(ms))
 
-function Actions({ task }: { task: TaskEntry }) {
+function Actions({ task, unknown }: { task: TaskEntry; unknown?: string }) {
   const block = useChangeBlock()
   const busy = useSlow((s) => s.busy)
   if (task.changeId)
@@ -22,7 +22,7 @@ function Actions({ task }: { task: TaskEntry }) {
         {block && !busy && <Why>{block}</Why>}
       </>
     )
-  if (!task.enabled) return <Why>{whereToEnable('task')}</Why>
+  if (!task.enabled) return <Why>{unknown && !task.microsoft ? unknownWho(unknown) : whereToEnable('task')}</Why>
   if (isSecurity(task)) return <Why>{NEVER_SECURITY}</Why>
   const why = task.microsoft ? 'To zadanie Windowsa. Program go nie zmienia.' : busy ? null : block
   return (
@@ -87,7 +87,7 @@ export function TasksTab() {
               {t.protected && <p className="text-[12px] leading-snug text-warn">{t.protected.warning}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Actions task={t} />
+              <Actions task={t} unknown={read.data!.changesUnknown} />
             </div>
           </>
         )}

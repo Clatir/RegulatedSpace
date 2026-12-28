@@ -88,6 +88,20 @@ test('autostart: wyłącz, opóźnij, cofnij', async () => {
   await done(run)
 })
 
+test('pasek z przyciskami zostaje przy tym samym programie, gdy lista zmieni kolejność', async () => {
+  const run = await slow()
+  const { page } = run
+  await page.getByTestId('startup-table').getByRole('button', { name: 'Stan', exact: true }).click()
+  // No row was clicked, so the bar has the one that was on top at first. Switched off it goes to the end of this order.
+  const name = await page.getByTestId('slow-name').innerText()
+  await page.getByTestId('startup-off').click()
+  await page.getByTestId('warn-confirm').click()
+  await expect(bar(page).getByTestId('slow-undo')).toBeVisible()
+  await expect(page.getByTestId('slow-name')).toHaveText(name)
+  await expect(page.getByTestId('startup-table').getByTestId('row-name').first()).not.toHaveText(name)
+  await done(run)
+})
+
 test('program chroniony: najpierw ostrzeżenie, dopiero potem zmiana', async () => {
   const run = await slow()
   const { page } = run

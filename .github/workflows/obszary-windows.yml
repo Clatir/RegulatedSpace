@@ -60,10 +60,9 @@ jobs:
           Set-Culture pl-PL
       - name: Testy
         if: steps.testy.outputs.jest == 'true'
-        shell: bash
-        run: node scripts/windows-tests.mjs "tests/windows/$OBSZAR"
+        # Never bash: Git's own folder stands first in its PATH, and its `whoami` and `find` are not those of Windows.
+        run: node scripts/windows-tests.mjs tests/windows/${{ matrix.obszar }}
         env:
-          OBSZAR: ${{ matrix.obszar }}
           RS_PART: ${{ matrix.czesc }}
           RS_SHORT: ${{ inputs.krotki }}
           RS_REPORT: ${{ matrix.wynik || matrix.obszar }}

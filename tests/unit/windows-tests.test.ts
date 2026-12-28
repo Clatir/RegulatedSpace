@@ -29,6 +29,7 @@ it('only the light run may be short: a pull request and main never', () => {
   expect(file('ci.yml')).not.toContain('krotki')
   expect(file('windows-robocze.yml')).toContain('krotki: true')
   expect(file('obszary-windows.yml')).toMatch(/krotki:[\s\S]*?default: false/)
+  expect(file('obszary-windows.yml')).not.toMatch(/shell: bash\n\s+run: node scripts\/windows-tests/)
   const parts = [...file('obszary-windows.yml').matchAll(/obszar: quarantine, .*czesc: (\d)\/(\d)/g)].map((m) => `${m[1]}/${m[2]}`)
   expect(parts).toEqual(['1/2', '2/2'])
 })

@@ -22,6 +22,8 @@ namespace RegulatedSpace
                 .Set("onBattery", PowerMode.OnBattery())
                 .Set("bios", f == null || f.BiosDate == null ? null : new JObj().Set("date", f.BiosDate).Set("version", f.BiosVersion))
                 .Set("batteries", Part(Battery.Read, "Nie udało się zapytać baterii o jej stan.", gaps))
+                .Set("zones", Part(Throttle.Zones, "Nie udało się sprawdzić, czy temperatura spowalnia procesor.", gaps))
+                .Set("cards", Part(Throttle.Cards, "Nie udało się sprawdzić, czy coś spowalnia kartę graficzną.", gaps))
                 .Set("gaps", gaps);
         }
 

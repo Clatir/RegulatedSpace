@@ -140,8 +140,11 @@ function Marked({ rows, volume }: { rows: NodeRow[]; volume: ScanOverview['volum
   )
 }
 
-/** `move`: „Przenieś…” stands where most pages offer the path, which is in the menu too. */
-export function DetailsBar({ overview, move }: { overview: ScanOverview; move?: boolean }) {
+/**
+ * `move`: „Przenieś…” stands where most pages offer the path, which is in the menu too.
+ * `several`: the list above can have several rows marked.
+ */
+export function DetailsBar({ overview, move, several }: { overview: ScanOverview; move?: boolean; several?: boolean }) {
   const marked = useDisk((s) => s.marked)
   const selected = useDisk((s) => s.selected)
   const rev = useDisk((s) => s.rev)
@@ -151,7 +154,7 @@ export function DetailsBar({ overview, move }: { overview: ScanOverview; move?: 
   const bar = useToastLift<HTMLElement>()
 
   // One line at the smallest window: a taller bar takes a row from the table.
-  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć ścieżkę i działania. Kilka naraz: Ctrl albo Shift w folderach.</p>
+  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć ścieżkę i działania.{several && ' Kilka naraz: Ctrl albo Shift.'}</p>
   if (marked.length > 0) {
     body = <Marked rows={marked} volume={overview.volume} />
   } else if (node !== null) {

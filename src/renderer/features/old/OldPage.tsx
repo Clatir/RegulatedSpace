@@ -118,7 +118,7 @@ function List({ overview }: { overview: ScanOverview }) {
           />
         )}
       </div>
-      <DetailsBar overview={overview} move />
+      <DetailsBar overview={overview} move several />
     </>
   )
 }

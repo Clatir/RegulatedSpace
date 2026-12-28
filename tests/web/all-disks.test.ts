@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { AcrossDisks, VolumeInfo } from '@shared/api'
 import { ScanView } from '@scan/view'
 import { DiskPage } from '../../src/renderer/features/scan/DiskPage'
-import { reloadScans, reloadVolumes, useDisk } from '../../src/renderer/features/scan/store'
+import { reloadScans, reloadVolumes, setView, useDisk, type ViewId } from '../../src/renderer/features/scan/store'
 import { buildScan, type TestDir } from '../helpers/rsscan'
 
 const GB = 1024 ** 3
@@ -67,6 +67,7 @@ beforeEach(() => {
       usage: async () => [],
       trail: async (id: string, n: number) => by(id).trail(n),
       children: async (id: string, n: number, o: never) => by(id).children(n, o),
+      largest: async (id: string, o: never) => by(id).largest(o),
       across
     }),
     ...Object.fromEntries(['doubles', 'bin', 'programs', 'settings', 'helper', 'app', 'slow', 'updates'].map((k) => [k, rest()]))
@@ -123,4 +124,17 @@ describe('the sum over all disks', () => {
     expect(plain(at('disk-D'))).toContain('Nie wiadomo, czy jest podłączony')
     expect(at('all-disks')).toBeNull()
   })
+})
+
+it('the bar under a result speaks of marking several only where several can be marked', async () => {
+  put('C', 'A', { a: 3 * GB }, 20)
+  volumes = { ok: true, value: [now('C', 'A')] }
+  await show()
+  const bar = async (view: ViewId): Promise<string> => {
+    await act(async () => setView(view))
+    await settle()
+    return plain(at('details'))
+  }
+  for (const view of ['folders', 'largest', 'search'] as const) expect(await bar(view)).toBe('Zaznacz pozycję, żeby zobaczyć ścieżkę i działania. Kilka naraz: Ctrl albo Shift.')
+  expect(await bar('kinds')).toBe('Zaznacz pozycję, żeby zobaczyć ścieżkę i działania.')
 })

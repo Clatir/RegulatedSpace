@@ -45,6 +45,7 @@ namespace RegulatedSpace
         public const int Leftovers = 20;
         public const int AlreadyRunning = 21;
         public const int TestRoot = 22;
+        public const int Undo = 23;
 
         public const int NoTicket = 30;
         public const int Expired = 31;
@@ -71,7 +72,8 @@ namespace RegulatedSpace
                 case ServiceStop: return "Poprzednia wersja pomocnika nie dała się zatrzymać. Uruchom komputer ponownie i spróbuj jeszcze raz.";
                 case Replace: return "Nie udało się podmienić plików pomocnika, bo są używane. Poprzednia wersja działa dalej.";
                 case ServiceCreate: return "Windows nie pozwolił utworzyć usługi pomocnika.";
-                case Trial: return "Nowy pomocnik nie uruchomił się, więc wróciła poprzednia wersja. Sprawdź, czy nie zablokował go antywirus.";
+                case Trial: return "Nowy pomocnik nie uruchomił się, więc wszystko jest jak przed instalacją. Sprawdź, czy nie zablokował go antywirus.";
+                case Undo: return "Nowy pomocnik nie uruchomił się, a poprzedniego nie udało się przywrócić. Pomocnika teraz nie ma, zainstaluj go jeszcze raz.";
                 case Quarantine: return "Kwarantanna nie jest pusta. Najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";

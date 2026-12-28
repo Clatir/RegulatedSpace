@@ -9,6 +9,7 @@ on:
       - 'helper/**'
       - 'tests/windows/**'
       - 'scripts/build-helper.mjs'
+      - 'scripts/helper-programs.mjs'
       - '.github/workflows/windows-robocze.yml'
       - '.github/workflows/obszary-windows.yml'
 
@@ -17,11 +18,18 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   obszary:
     name: Windows
     uses: ./.github/workflows/obszary-windows.yml
+  wyniki:
+    name: Wyniki
+    needs: obszary
+    if: always()
+    permissions:
+      contents: write
+    uses: ./.github/workflows/zapis-wynikow.yml
     with:
-      wyniki: robocze/${{ github.ref_name }}
+      folder: robocze/${{ github.ref_name }}

@@ -9,7 +9,7 @@ Wspólne formaty i protokoły. Zmienia je tylko sesja główna. Typy TypeScript:
 zajęte według Windowsa = rozmiar − wolne (GetDiskFreeSpaceEx, kolumna „total free”)
 zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśnione
 ```
-- Skan jest **pełny**, gdy |niewyjaśnione| ≤ 0,1% zajętego (odczyt po skanie) i `skipped` jest puste albo dotyczy tylko dysku sieciowego.
+- Skan jest **pełny**, gdy |niewyjaśnione| ≤ 0,1% zajętego (odczyt po skanie) i `skipped` jest puste. Dysku sieciowego próg nie dotyczy.
   Inaczej: „skan niepełny” i lista powodów.
 - `alloc` pliku = suma klastrów **wszystkich** jego atrybutów nierezydentnych (każdy strumień `$DATA`, `$EA`, `$REPARSE_POINT`,
   `$ATTRIBUTE_LIST` i inne), liczona z list fragmentów: tylko fragmenty z prawdziwym LCN. Fragment rzadki to 0. Dane rezydentne to 0.
@@ -108,8 +108,8 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | `volumes` | – | `volumes: VolumeInfo[]` (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
 | `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
 | `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda` |
-| `walk.start` | `path`, `out` | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
-| `walk.cancel` | `scanId` | |
+| `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
+| `walk.cancel` | `scanId` | działa też przed ruszeniem skanu |
 | `svc` | `call: {cmd, …}` | uruchamia usługę, gdy stoi, przekazuje polecenie i jej odpowiedź bez zmian; zdarzenia usługi też bez zmian |
 | `admin.run` | `ticketId`, `summary` | uruchamia `rs-admin.exe` z oknem zgody, czeka, zwraca jego wynik |
 
@@ -133,7 +133,8 @@ Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich f
   zawsze jeden sprzed co najmniej 7 dni (T107).
 - Okno dostaje tylko widoczne wiersze (`limit` ≤ 500).
 - Każda funkcja procesu głównego ma własny moduł `register<Nazwa>(deps)`; `src/main/index.ts` tylko je łączy.
-- „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Takiej pozycji program nigdzie nie
+- „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Przy `problem: 'unreadable'`
+  lista jest nieznana, więc niczego nie wolno usuwać ani przenosić. Takiej pozycji program nigdzie nie
   proponuje do usunięcia ani przeniesienia.
 
 ## 5. Co zamula
@@ -219,8 +220,15 @@ Typy: `src/shared/quarantine.ts`.
 | `q.put` | `items: {path, record, seq, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
 | `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
 | `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
-| `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) |
+| `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
+
+**Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, code?, error?}[]`: ten sam licznik, którym usługa
+sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
+
+**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list`, `restore`, `purge`, `erase`, `journal`, `onChange`. `purge` i
+`erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Wiersz
+skanu ma `inBin`: miejsce przeniesione po tym skanie; nie wchodzi drugi raz do list ani do kwarantanny.
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
 z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
@@ -235,7 +243,7 @@ Typy: `src/shared/programs.ts`.
 | --- | --- | --- |
 | `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
-| `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch, BAM, SRUM; `coverage` = od kiedy każdy ślad naprawdę obejmuje |
+| `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
 | `programs.uninstall` | agent | `{id}`: uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
 
 - **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i

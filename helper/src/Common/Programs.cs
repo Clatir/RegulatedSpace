@@ -108,7 +108,7 @@ namespace RegulatedSpace
         public static bool Trap(string name)
         {
             string n = name.ToUpperInvariant();
-            return n.StartsWith("COR_", StringComparison.Ordinal) || n.StartsWith("COMPLUS_", StringComparison.Ordinal) || n == "DEVPATH" || n == "WINDIR" || n == "SYSTEMROOT" || n == "SYSTEMDRIVE";
+            return n.StartsWith("COR_", StringComparison.Ordinal) || n.StartsWith("COMPLUS_", StringComparison.Ordinal) || n.StartsWith("APPDOMAIN_MANAGER_", StringComparison.Ordinal) || n == "DEVPATH" || n == "WINDIR" || n == "SYSTEMROOT" || n == "SYSTEMDRIVE";
         }
 
         public static string Find()

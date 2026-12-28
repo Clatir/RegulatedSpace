@@ -5,8 +5,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - Gałąź paczki 0.1.0: `claude/hopeful-bardeen-1arrvc`. Silnik, pomocnik i ekrany skanu są połączone.
-- Następny krok: dołączyć W3 (instalator i aktualizacja na zielono), przegląd xhigh silnika i pomocnika, poprawki, suma w
-  `helper/version.json`, pełne E2E, PR 0.1.0, wydanie.
+- Następny krok: poprawki z trzech przeglądów, suma w `helper/version.json`, pełne E2E, PR 0.1.0, zielone CI, wydanie.
+- Kod 0.2.0–1.0.0 czeka na gałęziach swoich paczek i nie wchodzi do 0.1.0.
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 
 ## Zadania
@@ -14,7 +14,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | --- | --- | --- | --- | --- |
 | W1 Okno, wygląd, ustawienia, atrapa pomocnika | Sonnet high | `claude/w-okno` | T100–T106 | scalone |
 | W2 Pomocnik: usługa, agent, instalacja, odmowy | Opus xhigh | `claude/w-pomocnik` | T130–T179 | scalone |
-| W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | T180–T209 | ostatni bieg |
+| W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | T180–T209 | instalacja i aktualizacja na Windowsie zielone, połączone; końcówka |
 | W4 Parser MFT i zapis wyniku | Opus xhigh | `claude/w-parser` | T210–T239 | scalone |
 | W5 Generator obrazów NTFS i niezależny skaner | Opus xhigh | `claude/w-skaner` | T240–T259 | scalone |
 | W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | T260–T279 | scalone |
@@ -22,7 +22,9 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | trwa |
 | W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | trwa |
 | W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | trwa |
-| Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | odczyt gotowy, testy na Windowsie w toku |
+| Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | odczyt, odinstalowanie i proces główny gotowe; ekrany czekają |
+| W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | trwa |
+| Przeglądy 0.1.0: silnik (xhigh), pomocnik (xhigh), okno i CI (high) | świeże subagenty | tylko odczyt | – | trwają |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |
@@ -47,6 +49,12 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 12. Instalator i pomocnik nie mają podpisu (jest płatny). Windows może ostrzec przy pierwszej instalacji, a obcy program na Twoim koncie mógłby
     podmienić pliki przed oknem zgody.
 13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
+
+## Odłożone z przeglądu 0.1.0
+- Przed 0.3.0: znaki zmiany kierunku pisma w nazwie pliku pokazywać jako widoczny symbol.
+- 0.4.0: jedno repozytorium w Koszu nie może zerować całego Kosza (`src/scan/catalog.ts`), pominięte ma mieć powód.
+- 0.2.0: „Największe pliki” nie gubią miejsca po End i po „nie ruszać”; bardzo długa ścieżka w dymku i w szczegółach jest skracana.
+- Bez terminu: wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 
 ## Pytania do właściciela
 - Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.

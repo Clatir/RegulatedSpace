@@ -51,6 +51,8 @@ export async function launch(opts: { userData?: string; env?: Record<string, str
   await expect
     .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).map((w) => w.getTitle())), { timeout: 30_000 })
     .toEqual([expect.stringMatching(WINDOW_TITLE)])
+  // The window shows at its first painting, which can be an empty one: keys pressed before the page is drawn are lost.
+  await page.getByTestId('side-menu').waitFor()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   return { app, page, userData, errors }
 }

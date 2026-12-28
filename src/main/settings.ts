@@ -1,7 +1,8 @@
 /**
  * The settings of this computer (`settings.json` in the app data). A damaged file never stops the start: each part that
  * still reads is kept, the rest falls back to the default, and the damaged file is copied aside. A file that cannot be
- * read at all is never written over – „nie ruszać” lives in it.
+ * read at all is never written over – „nie ruszać” lives in it. A lost answer about the network means no network: only
+ * the user turns it on again.
  */
 import { copyFileSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -19,7 +20,7 @@ const UpdatesSchema = z.strictObject({ enabled: z.boolean() })
 /** Two of the modifiers or one with F1–F24, never Ctrl+Alt alone (AltGr writes „ą” with it). */
 const Shortcut = z.string().refine(shortcutAllowed)
 const RecordingSchema = z.strictObject({ shortcut: Shortcut })
-const KeptPath = z.string().min(1).max(32767)
+export const KeptPath = z.string().min(1).max(32767)
 export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath), recording: RecordingSchema }).partial()
 
 type Log = (level: LogLevel, message: string, detail?: unknown) => void
@@ -27,18 +28,20 @@ type Listener = (s: Settings) => void
 
 interface Read {
   value: Settings
-  /** The file exists but cannot be read now: nothing may be written over it. */
-  unreadable: boolean
+  /** `unreadable`: the file exists but cannot be read now – nothing may be written over it. */
+  problem?: Settings['problem']
 }
+
+const OFFLINE: Settings = { ...DEFAULT_SETTINGS, updates: { enabled: false } }
 
 function read(file: string, log: Log): Read {
   let text: string
   try {
     text = readFileSync(file, 'utf8')
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { value: DEFAULT_SETTINGS, unreadable: false }
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { value: DEFAULT_SETTINGS }
     log('warn', 'nie można odczytać ustawień', e)
-    return { value: DEFAULT_SETTINGS, unreadable: true }
+    return { value: OFFLINE, problem: 'unreadable' }
   }
   let raw: unknown
   try {
@@ -47,12 +50,16 @@ function read(file: string, log: Log): Read {
     raw = null
   }
   const whole = SettingsPatch.safeParse(raw)
-  if (whole.success) return { value: { ...DEFAULT_SETTINGS, ...whole.data }, unreadable: false }
+  if (whole.success) return { value: { ...DEFAULT_SETTINGS, ...whole.data } }
 
   const object = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  // A part that is not there was never set; one that does not read is lost.
+  const lost = (part: string, reads: boolean): boolean => raw !== object || (part in object && !reads)
   const updates = UpdatesSchema.safeParse(object.updates)
   const keep = Array.isArray(object.keep) ? object.keep.filter((p): p is string => KeptPath.safeParse(p).success) : []
   const recording = RecordingSchema.safeParse(object.recording)
+  const updatesLost = lost('updates', updates.success)
+  const damaged = updatesLost || lost('keep', Array.isArray(object.keep) && keep.length === object.keep.length) || lost('recording', recording.success)
   const aside = join(dirname(file), 'settings.uszkodzone.json')
   try {
     copyFileSync(file, aside)
@@ -60,7 +67,14 @@ function read(file: string, log: Log): Read {
     log('warn', 'nie udało się odłożyć uszkodzonych ustawień', e)
   }
   log('warn', `ustawienia są uszkodzone – część wróciła do wartości domyślnych, poprzedni plik: ${aside}`)
-  return { value: { updates: updates.success ? updates.data : DEFAULT_SETTINGS.updates, keep, recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording }, unreadable: false }
+  return {
+    value: {
+      updates: updates.success ? updates.data : updatesLost ? OFFLINE.updates : DEFAULT_SETTINGS.updates,
+      keep,
+      recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording
+    },
+    ...(damaged ? { problem: 'damaged' as const } : {})
+  }
 }
 
 export class SettingsStore {
@@ -76,7 +90,8 @@ export class SettingsStore {
   }
 
   get(): Settings {
-    return this.state.value
+    const { value, problem } = this.state
+    return problem ? { ...value, problem } : value
   }
 
   onChange(cb: Listener): () => void {
@@ -97,14 +112,16 @@ export class SettingsStore {
   }
 
   private async write(change: (now: Settings) => Partial<Settings>): Promise<Settings> {
-    if (this.state.unreadable) this.state = read(this.file, this.log)
-    if (this.state.unreadable) throw new Error(`Nie można odczytać pliku ustawień ${this.file}, więc zmiana nie została zapisana.`)
+    if (this.state.problem === 'unreadable') this.state = read(this.file, this.log)
+    if (this.state.problem === 'unreadable') throw new Error(`Nie można odczytać pliku ustawień ${this.file}, więc zmiana nie została zapisana.`)
     const patch = SettingsPatch.safeParse(change(this.state.value))
     if (!patch.success) throw new Error('Nieprawidłowe ustawienia – nic nie zostało zapisane.')
     const value = { ...this.state.value, ...patch.data }
     await writeFileAtomic(this.file, `${JSON.stringify(value, null, 2)}\n`)
-    this.state = { value, unreadable: false }
-    for (const cb of this.listeners) cb(value)
-    return value
+    // What a damaged file lost stays lost until the next start, also after this write.
+    this.state = { ...this.state, value }
+    const now = this.get()
+    for (const cb of this.listeners) cb(now)
+    return now
   }
 }

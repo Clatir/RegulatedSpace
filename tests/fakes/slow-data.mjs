@@ -216,7 +216,7 @@ export function createSlowData(env = process.env) {
   }
 
   const commands = {
-    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c, ...(env.RS_FAKE_TROUBLE && c.state === 'active' ? { trouble: env.RS_FAKE_TROUBLE } : {}) })), gaps: env.RS_FAKE_JOURNAL ? [env.RS_FAKE_JOURNAL] : [] }),
+    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c, ...(env.RS_FAKE_TROUBLE && c.state === 'active' ? { trouble: env.RS_FAKE_TROUBLE } : {}) })), gaps: env.RS_FAKE_CHANGES_GAP ? [env.RS_FAKE_CHANGES_GAP] : [] }),
     'boot.history': () => ({ ok: true, rows: boots }),
     'startup.impact': () => ({ ok: true, rows: impact }),
     'disks.health': () => ({ ok: true, rows: health }),

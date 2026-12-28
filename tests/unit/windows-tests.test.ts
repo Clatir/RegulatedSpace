@@ -38,6 +38,13 @@ it('only the light run may be short: a pull request and main never', () => {
   expect(file('windows-robocze.yml')).toContain('krotki: true')
   expect(file('obszary-windows.yml')).toMatch(/krotki:[\s\S]*?default: false/)
   expect(file('obszary-windows.yml')).not.toMatch(/shell: bash\n\s+run: node scripts\/windows-tests/)
-  const parts = [...file('obszary-windows.yml').matchAll(/obszar: quarantine, .*czesc: (\d)\/(\d)/g)].map((m) => `${m[1]}/${m[2]}`)
-  expect(parts).toEqual(['1/2', '2/2'])
+  // An area cut in parts has all of them, each with a report of its own: a missing one would pass as green.
+  const areas = new Map<string, { part: number; of: number; report: string }[]>()
+  for (const m of file('obszary-windows.yml').matchAll(/obszar: ([\w-]+), .*czesc: (\d)\/(\d), wynik: ([\w-]+)/g)) areas.set(m[1]!, [...(areas.get(m[1]!) ?? []), { part: +m[2]!, of: +m[3]!, report: m[4]! }])
+  expect([...areas.keys()]).toContain('quarantine')
+  for (const [area, parts] of areas) {
+    expect(parts.map((p) => p.part)).toEqual(parts.map((_, i) => i + 1))
+    expect(parts.map((p) => p.of)).toEqual(parts.map(() => parts.length))
+    expect(parts.map((p) => p.report)).toEqual(parts.map((p) => `${area}-${p.part}`))
+  }
 })

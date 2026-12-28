@@ -52,3 +52,4 @@ techniczne (T) są w `docs/decyzje-techniczne.md`. Szukaj po numerze.
 | D45 | (28.12) Skan kilku dysków naraz: wybór dysków, osobny postęp i „Przerwij” każdego. |
 | D46 | (28.12) Program widoczny w strukturze dysku można od razu odinstalować: przycisk uruchamia jego deinstalator. |
 | D47 | (28.12) Po przeglądzie konkurencji dochodzą funkcje spoza zlecenia, w granicach zasad z rozdziału 3. Nic z gotowych rzeczy nie znika, chyba że zastępuje je coś lepszego. |
+| D49 | (28.12) Praca nad programem idzie równolegle wszędzie, gdzie się da, bez utraty jakości: przeglądy, testy i progi zostają te same. Zasady: `.claude/skills/etap`. |

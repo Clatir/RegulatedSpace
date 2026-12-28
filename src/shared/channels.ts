@@ -15,6 +15,7 @@ export const CH = {
   updatesInstall: 'rs:updates.install',
   updatesChanged: 'rs:updates.changed',
   scanVolumes: 'rs:scan.volumes',
+  scanSilent: 'rs:scan.silent',
   scanStart: 'rs:scan.start',
   scanCancel: 'rs:scan.cancel',
   scanProgress: 'rs:scan.progress',

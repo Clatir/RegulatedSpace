@@ -29,3 +29,43 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T112 | Kategorie ciasteczek i historii nie obejmują zapisanych haseł ani historii Firefoksa (leży w jednym pliku z zakładkami). |
 | T113 | Pobrane pliki aktualizacji Windowsa są „do przejrzenia”, choć Microsoft opisuje ich usuwanie, bo opis dotyczy naprawy przy zatrzymanej usłudze. |
 | T114 | Dodatki przeglądarek czyta proces główny okna, nie agent: to zwykłe pliki JSON na koncie użytkownika, a test działa na każdym systemie. |
+| T115 | Konto „zarezerwowane” bierze liczbę od Windowsa, a nie różnicę odczytów: różnica wchłaniała zmiany w trakcie skanu i „niewyjaśnione” zawsze wychodziło 0. |
+| T116 | Temperatura procesora ma „brak danych”: układu danych Argus Monitora nie potwierdza żadne publiczne źródło producenta, a własnego sterownika nie ma. |
+| T117 | Usługi, które Windows kopiuje dla każdego zalogowania (`cbdhsvc_d3a22`), są na liście raz, pod nazwą oryginału. |
+| T118 | „Przed” mierzy się tuż po kliknięciu, bo zmiana działa od następnego startu; „po” najwcześniej 10 minut po starcie Windowsa, w spokojnej chwili. |
+| T119 | Skrót nagrywania nie może mieć samego Ctrl+Alt z literą (to AltGr) ani jednego klawisza; potwierdza go dźwięk, bo nic nie rysujemy nad grą. |
+| T120 | Przeniesienie do kwarantanny sprawdza numer i sekwencję rekordu ze skanu, nie samą ścieżkę. |
+| T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
+| T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
+| T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |
+| T133 | Ścieżki pomocnika pochodzą z rejestru systemu i API, nigdy ze zmiennych środowiskowych. |
+| T134 | Usługa ma tylko prawa, których wymagają jej polecenia; każde następne dochodzi razem z poleceniem. |
+| T135 | Setup zmienia nazwę zastanego cudzego folderu na `<nazwa>.obcy-…` i nie kasuje jego zawartości. |
+| T136 | Nowa wersja pomocnika musi wystartować i podać swój numer, inaczej wracają poprzednie pliki. |
+| T137 | Straż ścieżek oddaje uchwyt; dalsze operacje używają uchwytu, nigdy tekstu ścieżki. |
+| T138 | Plik z drugą nazwą w chronionym miejscu jest chroniony, tak samo foldery nadrzędne (`ProgramData`, `Program Files`). |
+| T139 | Bilet: właściciel SYSTEM, ta sama wersja, usuwany przed sprawdzeniem, ważny 10 minut, opis identyczny z oknem zgody. |
+| T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. |
+| T141 | Pomocnik należy do konta z sesji Windowsa; instalacja z innego konta go przejmuje. |
+| T142 | Usługa trzyma najwyżej 4 wyniki skanów i czyści je przy starcie i końcu. |
+| T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
+| T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
+| T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |
+| T213 | Plik bez nazwy i fragment bez pliku głównego mają własny wiersz w „(bez folderu)”, żeby ich klastry nie znikały z sumy. |
+| T214 | Flagę ORPHAN mają folder „(bez folderu)” i jego bezpośrednia zawartość. |
+| T215 | SURROGATE wynika z bitu Windowsa „zastępuje inną nazwę”, więc obejmuje też dowiązania z WSL. |
+| T216 | Gdy Windows nie podaje rezerwy, ujemna różnica daje 0, a nie ujemne konto. |
+| T217 | Rekord uszkodzony częściowo zostaje w drzewie z tym, co dało się policzyć, i jest na liście pominiętych. |
+| T218 | Uszkodzony rekord 0 jest czytany z kopii tablicy (`$MFTMirr`), a skan ma wtedy wpis o uszkodzeniu. |
+| T219 | Po 10 000 nieudanych odczytów skan kończy się błędem „Dysk nie oddaje danych”. |
+| T220 | Błąd dysku to `NtfsException` ze zdaniem po polsku; wyjątek w środku oznacza błąd programu albo brak pamięci i trafia do logu. |
+| T221 | Nagłówek wyniku jest dopełniony spacjami do wielokrotności 8, a znaki spoza ASCII są zapisane jako `\u`. |
+| T240 | Drugi skaner idzie po indeksach folderów, a mapy tablicy plików używa tylko do rekordów systemowych i zgubionych; zgodność oznacza ten sam zbiór klastrów. |
+| T241 | Plik z nazwą w `$Extend\$Deleted` i drugą w zwykłym folderze należy do drzewa, a nazwa w `$Extend` nie jest węzłem. |
+| T242 | Rekord wolny według `$MFT:$BITMAP` nie jest uszkodzony, nawet bez sygnatury. |
+| T243 | Obrazy testowe powstają w folderze tymczasowym pod nazwą z sumą źródeł generatora i nie trafiają do repozytorium. |
+| T245 | Pełną zgodność dysku systemowego w CI sprawdzono na migawce VSS, bo żywy zmienia się w trakcie skanu. |
+| T260 | Drzewo folderów to jedna wirtualizowana lista, a dzieci dociągane są stronami po 500. |
+| T261 | Rodzaje mają 8 sprawdzonych kolorów i 3 szarości, a muzyka dzieli kolor z filmami. |
+| T262 | Ścieżkę kopiuje zdarzenie `copy`, bo okno nie dostaje żadnych uprawnień. |
+| T263 | Strona z paskiem przycisków na dole podnosi dymki przez `--toast-lift`. |

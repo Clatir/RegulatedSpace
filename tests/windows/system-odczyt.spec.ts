@@ -108,7 +108,8 @@ test('services have the names, the start and the state Windows gives them', asyn
 
 test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {
   const loops = spawn('node', ['-e', 'for (;;) { }'], { stdio: 'ignore' })
-  const writes = spawn('node', ['-e', 'const b = Buffer.alloc(300 * 1024 * 1024, 7); const fs = require("fs"); const f = process.env.TEMP + "/rs-pisanie.bin"; for (;;) { fs.writeFileSync(f, b); b[0]++ }'], { stdio: 'ignore' })
+  // In pieces, as programs do: Windows counts a write when it ends, and one of 300 MB can outlast the sample.
+  const writes = spawn('node', ['-e', 'const b = Buffer.alloc(300 * 1024 * 1024, 7); const fs = require("fs"); const f = fs.openSync(process.env.TEMP + "/rs-pisanie.bin", "w"); for (let at = 0; ; at = (at + 4194304) % b.length) fs.writeSync(f, b, at, Math.min(4194304, b.length - at), at)'], { stdio: 'ignore' })
   try {
     await new Promise((r) => setTimeout(r, 6000))
     const s = (await agent.ask('processes.sample', { ms: 2000 })) as unknown as ProcessSample

@@ -1,9 +1,18 @@
 {
-  "etap": "0.1.0 – E0 Fundament",
+  "etap": "0.1.0 – E0 Fundament, E1 Silnik skanu, E2 Ekrany skanu",
   "items": [
     { "id": "E0.1", "opis": "Program instaluje się i uruchamia na Windowsie w CI", "test": "tests/update/install.spec.ts", "passes": false },
-    { "id": "E0.2", "opis": "Testy na Linuksie i Windowsie są zielone", "test": "bieg CI", "passes": false },
+    { "id": "E0.2", "opis": "Testy na Linuksie i Windowsie są zielone", "test": "bieg CI pull requesta", "passes": false },
     { "id": "E0.3", "opis": "Aktualizacja do następnej wersji działa w CI", "test": "tests/update/update.spec.ts", "passes": false },
-    { "id": "E0.4", "opis": "Pomocnik odrzuca nieznane polecenie i ścieżkę spoza zakresu", "test": "tests/windows/helper.spec.ts", "passes": false }
+    { "id": "E0.4", "opis": "Pomocnik odrzuca nieznane polecenie i ścieżkę spoza zakresu", "test": "tests/windows/helper.spec.ts", "passes": false },
+    { "id": "E1.1", "opis": "Suma co do klastra na obrazach NTFS: dowiązania, strumienie, rzadkie, skompresowane, WOF, długie ścieżki, folder bez dostępu", "test": "tests/ntfs/parser.test.ts, parser-tablica.test.ts", "passes": false },
+    { "id": "E1.2", "opis": "Suma co do klastra na dyskach VHDX z klastrem 512 B, 4 KB i 64 KB", "test": "tests/windows/scan.spec.ts", "passes": false },
+    { "id": "E1.3", "opis": "Drugi, niezależny skaner daje te same sumy folderów", "test": "tests/ntfs/zgodnosc.test.ts, tests/windows/scan.spec.ts", "passes": false },
+    { "id": "E1.4", "opis": "Dysk C: maszyny CI: niewyjaśnione ≤ 0,1%, nic pominięte bez powodu", "test": "tests/windows/scan.spec.ts", "passes": false },
+    { "id": "E1.5", "opis": "Uszkodzony dysk nie zawiesza skanu i daje listę pominiętych", "test": "tests/ntfs/parser-uszkodzenia.test.ts", "passes": false },
+    { "id": "E2.1", "opis": "Cztery widoki pokazują te same liczby", "test": "tests/e2e/skan*.spec.ts, tests/unit/scan", "passes": false },
+    { "id": "E2.2", "opis": "Historia skanów, otwieranie folderu, „nie ruszać”", "test": "tests/e2e/skan*.spec.ts, tests/e2e/start.spec.ts", "passes": false },
+    { "id": "E2.3", "opis": "Skan nie pobiera pliku z chmury", "test": "tests/windows/scan.spec.ts", "passes": false },
+    { "id": "E2.4", "opis": "Zrzuty ekranów skanu obejrzane, dwa układy zapisane", "test": "docs/zrzuty/dysk-uklad-1.png, -2.png", "passes": false }
   ]
 }

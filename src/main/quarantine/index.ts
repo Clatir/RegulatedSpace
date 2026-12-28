@@ -7,15 +7,17 @@ import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, Res
 import type { Busy } from '../features'
 import type { RemoteEngine } from '../scan/engine'
 
-/** Few enough that the window has something to count and „Przerwij” does not wait long; the service would take 1000. */
+/** Few enough that the window has something to count and „Przerwij” does not wait long; the service would take 2000. */
 const BATCH = 40
 /** A list that changes between two pages is read again so many times. */
 const READS = 5
 /** So many entries of the journal are asked for at once, and so many times at most. */
 const JOURNAL_PAGE = 500
 const JOURNAL_PAGES = 20
-/** One consent for all that needs it, unless there are more than one message to the helper can hold. */
-const ALLOWED = 500
+/** One consent for all that needs it, unless there are more things or bytes than one message to the helper may have (contract 4: 1 MB). */
+const ALLOWED = 2000
+const MESSAGE = 900_000
+const bytesOf = (o: unknown): number => Buffer.byteLength(JSON.stringify(o)) + 1
 const REASON = 'Usunięte z ekranu „Dysk”'
 
 export interface BinDeps {
@@ -168,8 +170,11 @@ export function createBin(d: BinDeps): Bin {
     const results: R[] = []
     const stay = (part: T[], code: string, error: string): void => void results.push(...part.map((i) => o.result(i, code, error)))
     const left = [...all]
+    const room = MESSAGE - bytesOf(d.settings().keep)
     while (left.length) {
-      let part = left.splice(0, ALLOWED)
+      let [n, size] = [1, bytesOf(left[0])]
+      while (n < Math.min(left.length, ALLOWED) && (size += bytesOf(left[n])) <= room) n++
+      let part = left.splice(0, n)
       if (stopping) {
         stay(part, STOPPED, 'Przerwano, zanim przyszła na to kolej.')
         continue

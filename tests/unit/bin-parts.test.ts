@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Settings } from '@shared/api'
 import type { ProgramEntry } from '@shared/programs'
 import type { HelperReply } from '@shared/protocol'
-import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
+import type { JournalEntry, PutItem, QuarantineItem } from '@shared/quarantine'
 import { MONTH_MS } from '@shared/usage'
 import { createBin } from '../../src/main/quarantine'
 import { createPrograms, foldersOf } from '../../src/main/programs'
@@ -232,6 +232,23 @@ describe('the quarantine', () => {
     const t = bin({ put: () => admin, covers: 1 })
     expect(await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\a\\b', id: 'q1' }, { path: 'C:\\d', id: 'q2' }] })
     expect(t.names().filter((c) => c === 'consent')).toHaveLength(2)
+  })
+  it('asks once about two thousand things, and never sends the helper more than one message holds', async () => {
+    const admin = { code: 'uprawnienia', error: 'Należy do administratora.' }
+    const many = (n: number, more = ''): PutItem[] => Array.from({ length: n }, (_, i) => ({ path: `C:\\Windows\\Temp\\${more}${i}`, record: i + 1, seq: 1, bytes: 1, files: 1 }))
+    const asks = async (items: PutItem[], keep: string[] = []): Promise<number[]> => {
+      const t = bin({ put: () => admin, keep })
+      const r = await t.b.putMeasured(items, 'Próba')
+      expect(r.ok && r.value.every((x) => x.id)).toBe(true)
+      const sent = t.calls.filter(([c]) => c === 'q.allow').map(([, a]) => a as { items: PutItem[] })
+      expect(sent.every((a) => Buffer.byteLength(JSON.stringify(a)) < 1_000_000)).toBe(true)
+      expect(t.names().filter((c) => c === 'consent')).toHaveLength(sent.length)
+      return sent.map((a) => a.items.length)
+    }
+    expect(await asks(many(1200))).toEqual([1200])
+    expect(await asks(many(2100))).toEqual([2000, 100])
+    expect((await asks(many(1000, 'ż'.repeat(900)))).length).toBe(3)
+    expect((await asks(many(1000, 'x'.repeat(400)), Array.from({ length: 2000 }, (_, i) => `D:\\${'y'.repeat(240)}${i}`))).length).toBeGreaterThan(1)
   })
   it('after a refused removal asks no second time: what lay in a place of the administrator waits in the quarantine', async () => {
     const t = bin({ closed: ['C:\\a\\b'], consent: () => no('zgoda', 'Nie było zgody.') })

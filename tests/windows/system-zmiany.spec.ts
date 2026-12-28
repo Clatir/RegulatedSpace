@@ -1247,6 +1247,9 @@ test('prawa dołożone do folderu danych („Kontynuuj” w Eksploratorze): zmia
 
     // Somebody holds an entry (by another name of its file, or the folder could not even be moved) while it has to be taken
     // over: nothing is counted as nothing, and the setup that can read it takes it.
+    const before = switchOf(p)
+    // As the undone delay above has left it.
+    expect(before).toBe(TURNED_ON)
     const c = await done('startup.set', { target: p.id, state: 'off' }), second = `${HERE}\\drugi wpis.json`
     await stopService(TEST)
     rmSync(second, { force: true })
@@ -1267,8 +1270,7 @@ test('prawa dołożone do folderu danych („Kontynuuj” w Eksploratorze): zmia
     expect(await told(c.id)).toEqual(c)
     expect(await gaps()).toEqual([])
     await done('change.undo', { changeId: c.id })
-    // As the undone delay above has left it.
-    expect(switchOf(p)).toBe(TURNED_ON)
+    expect(switchOf(p)).toBe(before)
   } finally {
     dropAside()
     await ready()

@@ -1,0 +1,9 @@
+2026-12-28T18:12:32.954Z INFO start 0.1.0, proces 1164
+2026-12-28T18:12:33.047Z INFO zatrzymanie na polecenie Windowsa
+2026-12-28T18:12:33.199Z INFO start 0.1.0, proces 4356
+2026-12-28T18:12:34.894Z WARN wpis kwarantanny 07a707a8ba5c4d1295c6b2d9922af151: obcy właściciel pliku meta.json
+2026-12-28T18:12:34.896Z WARN wpis kwarantanny 4697bdaf4bcc46059566f76d41499dc3: obcy właściciel pliku meta.json
+2026-12-28T18:12:34.896Z WARN wpis kwarantanny 8cd1592cd1d548ab87ad1a2cf8593d8d: obcy właściciel pliku meta.json
+2026-12-28T18:12:34.896Z WARN wpis kwarantanny 955a36fb51774733904b9488ac45ff0c: obcy właściciel pliku meta.json
+2026-12-28T18:12:34.896Z WARN wpis kwarantanny fce2e7d45e6e47ea97bbac0da1306a02: obcy właściciel pliku meta.json
+2026-12-28T18:12:34.902Z WARN wpis kwarantanny 955a36fb51774733904b9488ac45ff0c: obcy właściciel pliku meta.json

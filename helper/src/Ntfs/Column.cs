@@ -65,7 +65,7 @@ namespace RegulatedSpace.Ntfs
 
         private char[] Room(int units)
         {
-            if (used + units > Size)
+            if (count == 0 || used + units > Size)
             {
                 if (count == 1 << (32 - Shift)) throw new NtfsException("Na dysku jest więcej nazw plików, niż program potrafi zapamiętać.");
                 if (count == blocks.Length) Array.Resize(ref blocks, count * 2);

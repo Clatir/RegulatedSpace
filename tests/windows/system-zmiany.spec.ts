@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { expect, test } from '@playwright/test'
@@ -199,6 +199,25 @@ test.beforeAll(async () => {
   makeEntries()
   await ready()
   agent = Agent.open('helper-test')
+})
+
+/** Every entry of the journal and of the ones set aside: which file it is, by how many names, and when it was written. */
+function journals(): string {
+  return [JOURNAL, ...aside(TEST).map((f) => `${f}\\journal\\changes`)].map((folder) => {
+    const files = existsSync(folder) ? readdirSync(folder).map((n) => ({ n, s: statSync(`${folder}\\${n}`, { bigint: true }) })) : []
+    return `--- ${folder}\n${files.map(({ n, s }) => `${n} plik ${s.ino} nazw ${s.nlink} zapis ${new Date(Number(s.mtimeMs)).toISOString()}`).join('\n')}`
+  }).join('\n')
+}
+
+/** The computer of the CI is gone after the run: what the helper itself wrote is the only witness of a failure. */
+test.afterEach(({}, info) => {
+  if (info.status === info.expectedStatus) return
+  for (const log of ['service.log', 'setup.log']) {
+    const file = `${TEST.data}\\log\\${log}`
+    console.log(`--- ${log}\n${existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).slice(-40).join('\n') : 'brak'}`)
+  }
+  console.log(journals())
+  console.log(`--- awarie\n${ps("Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='.NET Runtime','Application Error'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | % { \"$($_.TimeCreated.ToString('o')) $($_.Message)\" }; exit 0").slice(0, 4000)}`)
 })
 
 test.afterAll(async () => {
@@ -1229,10 +1248,11 @@ test('prawa dołożone do folderu danych („Kontynuuj” w Eksploratorze): zmia
     rmSync(second, { force: true })
     linkSync(`${JOURNAL}\\${c.id}.json`, second)
     const holder = await holding('hold', second, '600000', 'alone')
+    expect(() => readFileSync(`${JOURNAL}\\${c.id}.json`), 'trzymany pod drugą nazwą').toThrow(/EBUSY/)
     grant(TEST.data)
     const gone = await agent.ask('helper.remove', {}, 180_000), [old, ...more] = aside(TEST)
     expect(more).toEqual([])
-    expect(gone, JSON.stringify(gone)).toMatchObject({ ok: true, activeChanges: null, left: [old] })
+    expect(gone, `${JSON.stringify(gone)}\n${second} plik ${statSync(second, { bigint: true }).ino}\n${journals()}`).toMatchObject({ ok: true, activeChanges: null, left: [old] })
     expect(get('HKLM', HELPER_KEY, 'UnknownChanges')).toBe('4:01000000')
     await ready()
     expect(await told(c.id)).toBeUndefined()

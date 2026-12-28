@@ -197,6 +197,17 @@ Typy: `src/shared/quarantine.ts`.
 
 - **Miejsce**: `X:\$RegulatedSpace.Quarantine\<guid>\` na dysku pliku: `item` (przeniesiony plik albo folder) i `meta.json`. Folder jest
   ukryty, właściciel i dostęp: SYSTEM i Administratorzy, DACL chroniony. Zastany cudzy folder albo dowiązanie dostaje inną nazwę, nie jest używany.
+  Folder znika z ostatnią rzeczą, więc jego obecność znaczy „coś tu leży”: widzi ją każde konto (pyta o nią deinstalator), a zawartość
+  tylko administrator.
+- **Prawa klienta**: `q.put {items}` przenosi tylko to, co klient sam mógłby zabrać: `DELETE` na rzeczy albo `FILE_DELETE_CHILD` na
+  folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
+- **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
+  `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
+- **Zmienione prawa folderu**: właściciel SYSTEM → program je naprawia i zapisuje to w logu, a wpis dostaje na stałe znacznik `opened`:
+  taka rzecz wraca tylko tam, gdzie jej właściciel sam może pisać. Zmieniony właściciel → folderu z wpisami program nie używa i nie
+  przemianowuje, a `q.put` odmawia.
+- **Kopia dysku i inne konto**: `q.restore` i `q.ticket` odmawiają, `gaps` mówi, że tam leżą (o innym koncie tylko liczbę).
+- **Dziennik bez zapisu** (pełny dysk): lista, przywracanie i usuwanie działają, wpisy dochodzą później.
 - **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
   względem uchwytu folderu docelowego. Tylko w obrębie dysku, bez kopiowania. Stan wynika z tego, co jest na dysku: `item` istnieje =
   w kwarantannie; `meta.json` bez `item` = przeniesienie nie doszło do skutku i sam wpis jest sprzątany.
@@ -218,7 +229,9 @@ Typy: `src/shared/quarantine.ts`.
 3. profilu innego użytkownika,
 4. pliku z chmury i folderu synchronizowanego (przeniesienie skasowałoby go w chmurze albo pobrało),
 5. folderu zainstalowanego programu, folderu z plikiem usługi albo sterownika i folderu z działającym programem,
-6. repozytorium i folderu z kodem oraz folderów „nie ruszać” (te podaje okno, więc sprawdza je okno i usługa: `keep` w poleceniu).
+6. repozytorium (także „bare”) i folderu z kodem oraz folderów „nie ruszać” (te podaje okno, więc sprawdza je okno i usługa: `keep` w poleceniu),
+7. kluczy i haseł konta (`Protect`, `Crypto`, `Credentials`, `Vault`), `inetpub`, `Common Files`, `Windows NT`, `dotnet` i folderów w `Users\Public`,
+8. gier Steam, Epic i GOG z ich bibliotek; w folderze programu wolno tylko to, co program odtwarza sam, na 1. i 2. poziomie.
 
 **Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
 | Polecenie | Argumenty | Odpowiedź |
@@ -242,10 +255,12 @@ program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 ostatnio przeniesionej, przy tej samej chwili po `id`. Okno pyta dalej z `offset` = liczba już odebranych, aż ma `total`. `version` to skrót
 całej listy, ten sam na każdej stronie: inny niż na pierwszej znaczy, że coś w międzyczasie przybyło, ubyło albo zmniejszyło się, więc
 okno zaczyna od zera. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
-dysk): na którym dysku i że rzecz nadal tam leży. Takiej pozycji nie ma w `items` ani w `total`.
+dysk, kopia kwarantanny na drugim dysku, rzeczy innego konta, folder `.obcy-*`): na którym dysku i że rzecz nadal tam leży. Takiej pozycji
+nie ma w `items` ani w `total`.
 
 **Odinstalowanie pomocnika** (`rs-setup.exe remove`) kończy się kodem 19 i niczego nie zmienia, gdy na którymkolwiek dysku coś leży w
-kwarantannie albo nie da się tego sprawdzić.
+kwarantannie albo nie da się tego sprawdzić. Sprawdza drugi raz po zatrzymaniu usługi: gdy coś doszło, uruchamia ją z powrotem. Deinstalator
+okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w trybie cichym (`/S`) nie pyta.
 
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.

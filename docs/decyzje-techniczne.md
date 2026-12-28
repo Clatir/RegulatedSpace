@@ -143,6 +143,15 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T324 | Znacznik (`stamp`) z pomiaru wraca przy przenoszeniu. Gdy plik albo folder zmienił się między pytaniem a przeniesieniem, zostaje na miejscu. |
 | T325 | Daty folderów do znacznika są czytane z otwartego folderu, bo spis w folderze nadrzędnym bywa nieaktualny. |
 | T326 | Po usunięciu pomocnika z dziennika znikają nazwy i ścieżki, a zostają daty i liczby. |
+| T327 | Pusty folder kwarantanny znika z dysku, więc sama jego nazwa odpowiada deinstalatorowi, czy coś tam leży. |
+| T328 | Prawo do przeniesienia sprawdzamy żetonem klienta i tylko na przenoszonej rzeczy, nie na każdym pliku w środku. |
+| T329 | Zgodę Windowsa zapisuje `rs-admin.exe`, a przenosi zawsze usługa: jeden program i jeden zestaw reguł. |
+| T330 | Zgoda przepada przed pracą, także gdy praca się nie uda. |
+| T331 | Opis wpisu, który przez chwilę był otwarty dla innych, na zawsze przestaje być dowodem (`opened`), więc nikt nie wstawi nim pliku w chronione miejsce. |
+| T332 | Folderu z rzeczami z kwarantanny program nigdy nie przemianowuje. |
+| T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
+| T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
+| T335 | Brak zapisu w dzienniku nie blokuje odzyskania plików. |
 | T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
 | T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
 | T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |

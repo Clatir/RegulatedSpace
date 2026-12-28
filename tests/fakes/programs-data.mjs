@@ -15,6 +15,7 @@
 //   RS_FAKE_UNINSTALL_MS      how long an uninstaller takes (default 200)
 //   RS_FAKE_UNINSTALL=stays   the uninstaller ends and the program is still on the list
 //   RS_FAKE_CONSENT=deny      the consent window is refused
+//   RS_FAKE_CONSENT=part      the removal starts and stops half-way: some of it is gone, the rest lies in the quarantine
 import { randomBytes } from 'node:crypto'
 
 const DAY = 24 * 60 * 60_000

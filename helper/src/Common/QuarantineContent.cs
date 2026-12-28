@@ -20,6 +20,8 @@ namespace RegulatedSpace
     {
         public const uint FolderAccess = Native.FILE_READ_DATA | Native.FILE_TRAVERSE | Native.FILE_READ_ATTRIBUTES;
         public const uint OpenOptions = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL;
+        /// <summary>For what has to be a folder: Windows does not take „no recall” together with that, a folder has no content to fetch.</summary>
+        public const uint FolderOptions = NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT;
         const long NumberMask = 0xFFFFFFFFFFFFL;
 
         /// <summary>Files and size on disk, each file with more than one name once and at its main name, as in the scan (T8).</summary>
@@ -157,7 +159,7 @@ namespace RegulatedSpace
                     }
                     FolderItem item = f.Items[f.Next++];
                     Folder below = new Folder();
-                    int status = NtFile.OpenExact(f.Handle, item.Name, FolderAccess, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | OpenOptions, Native.SHARE_ALL, out below.Handle);
+                    int status = NtFile.OpenExact(f.Handle, item.Name, FolderAccess, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, out below.Handle);
                     if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_NOT_A_DIRECTORY) throw Changing();
                     if (status < 0) throw new Refusal(Codes.Failed, "Folder „" + asked.Inside(f.Path + "\\" + item.Name) + "” nie dał się przeczytać (" + NtFile.Error(status, "folder").Message + ").");
                     open.Add(below);
@@ -315,7 +317,7 @@ namespace RegulatedSpace
             for (int i = 0; i < 20; i++)
             {
                 // While it is open others may only read the folder: nobody can move a thing of somebody else into it.
-                status = NtFile.OpenExact(parent, name, Native.DELETE | FolderAccess, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | OpenOptions, 1, out h);
+                status = NtFile.OpenExact(parent, name, Native.DELETE | FolderAccess, NtFile.FILE_OPEN, FolderOptions, 1, out h);
                 if (status == NtFile.STATUS_NOT_A_DIRECTORY)
                     status = NtFile.OpenExact(parent, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | OpenOptions, Native.SHARE_ALL, out h);
                 if (status != NtFile.STATUS_SHARING_VIOLATION) break;

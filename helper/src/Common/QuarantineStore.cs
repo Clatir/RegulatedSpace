@@ -32,7 +32,7 @@ namespace RegulatedSpace
     {
         const string Rights = "O:SYG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
         const uint Look = Native.FILE_READ_DATA | Native.FILE_TRAVERSE | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL;
-        const uint FolderOptions = NtFile.FILE_DIRECTORY_FILE | QuarantineContent.OpenOptions, FileOptions_ = NtFile.FILE_NON_DIRECTORY_FILE | QuarantineContent.OpenOptions;
+        const uint FolderOptions = QuarantineContent.FolderOptions;
         const long MostMeta = 4 * 1024 * 1024, MostContent = 512L * 1024 * 1024;
 
         public readonly VolumeFacts Volume;

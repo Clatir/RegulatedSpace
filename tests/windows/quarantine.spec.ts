@@ -204,6 +204,8 @@ function file(path: string, size: number | string = 5000): string {
   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
   return path
 }
+/** The entries on the disk, also those the list does not show. */
+const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
 const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
 
 // ------------------------------------------------------------------ there and back
@@ -256,7 +258,7 @@ test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z d
   const dir = fresh('Pliki')
   const path = file(`${dir}\\Raport o długiej nazwie.docx`, 30_000)
   writeFileSync(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n')
-  ps(`icacls '${path}' /inheritance:r /grant '*${owner.sid}:RX' | Out-Null; $i = Get-Item -LiteralPath '${path}'; $i.LastWriteTime = '2012-03-04 05:06:07'; $i.Attributes = 'ReadOnly'`)
+  ps(`$i = Get-Item -LiteralPath '${path}'; $i.LastWriteTime = '2012-03-04 05:06:07'; $i.Attributes = 'ReadOnly'; icacls '${path}' /inheritance:r /grant '*${owner.sid}:RX' | Out-Null`)
   const before = snap(path)
   expect(before[0]).toMatch(/RAPORT~1/)
   const [moved] = await put(path)
@@ -384,6 +386,8 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   symlinkSync(target, `${dir}\\dowiązanie`, 'junction')
   symlinkSync(`${target}\\cenne.txt`, `${dir}\\symlink.txt`, 'file')
   const guid = ps(`(Get-Volume -DriveLetter T).UniqueId`)
+  // So that there is a folder of the quarantine to ask for.
+  await restore((await put(path))[0]!.id!)
   const before = snap(DRIVE.slice(0, 2) + '\\Straz').concat(snap(target))
   for (const p of [
     `${dir}\\..\\Straz\\Folder o długiej nazwie\\Plik.txt`, `${dir}\\.\\Folder o długiej nazwie`, `\\\\?\\${path}`, `\\\\.\\${path}`, `${guid}Straz\\Folder o długiej nazwie`, `\\??\\${path}`, `\\\\localhost\\T$\\Straz\\Folder o długiej nazwie`,
@@ -478,7 +482,7 @@ test('inny plik pod tą samą nazwą i inna zawartość folderu: „zmienione”
   expect((await putAs([wish(again!)]))[0]).toMatchObject({ code: 'zmienione' })
   expect(readdirSync(dir).sort()).toEqual(['Folder', 'Tamten', 'plik', 'stary'])
   expect(await list()).toEqual([])
-  expect(readdirSync(HOLD)).toEqual([])
+  expect(held()).toEqual([])
   for (const items of [[], null, [{ path: `${dir}\\plik` }], [{ ...wish(one!), record: -1 }], [{ ...wish(one!), bytes: 1.5e300 }], [null], Array.from({ length: 1001 }, () => wish(one!))]) expect(await pipe.ask('q.put', { items, reason: 'x', keep: [] }), JSON.stringify(items)?.slice(0, 80)).toMatchObject({ ok: false, code: 'argument' })
 })
 
@@ -486,26 +490,41 @@ const waitFor = async (path: string): Promise<void> => {
   for (const end = Date.now() + 20_000; !existsSync(path); await sleep(20)) if (Date.now() > end) throw new Error(`nie ma ${path}`)
 }
 
-test('folder podmieniony na dowiązanie między sprawdzeniem a zajęciem: cel dowiązania zostaje', async () => {
+test('rzecz podmieniona między sprawdzeniem a zajęciem: ani nowa rzecz, ani cel dowiązania nie znika', async () => {
   const dir = fresh('Wyscig')
   const target = fresh('Cel')
   mkdirSync(`${dir}\\a`)
-  file(`${dir}\\a\\plik.txt`, 'mój')
+  const inside = file(`${dir}\\a\\plik.txt`, 'mój')
   file(`${target}\\plik.txt`, 'cenny')
-  for (const what of [`${dir}\\a\\plik.txt`, `${dir}\\a`]) {
+  const swapped = async (what: string, swap: () => void): Promise<void> => {
     const [m] = await measure(what)
-    writeFileSync(POINT, '{"pause":"put.seen","ms":2500}')
+    writeFileSync(POINT, '{"pause":"put.seen","ms":4000}')
     const answer = putAs([wish(m!)])
+    // Whatever comes first: a swap that fails must not leave this answer without a listener.
+    answer.catch(() => null)
     await waitFor(`${POINT}.here`)
-    renameSync(`${dir}\\a`, `${dir}\\b`)
-    symlinkSync(target, `${dir}\\a`, 'junction')
+    swap()
     expect((await answer)[0], what).toMatchObject({ code: expect.stringMatching(/^(odmowa|zmienione)$/) })
     expect(readFileSync(`${target}\\plik.txt`, 'utf8')).toBe('cenny')
-    expect(readFileSync(`${dir}\\b\\plik.txt`, 'utf8')).toBe('mój')
-    rmSync(`${dir}\\a`)
-    renameSync(`${dir}\\b`, `${dir}\\a`)
     await ready()
   }
+  await swapped(inside, () => {
+    // Windows itself does not let anybody rename a folder while something in it is open.
+    expect(() => renameSync(`${dir}\\a`, `${dir}\\b`)).toThrow(/EPERM|EBUSY|EACCES/)
+    renameSync(inside, `${inside}.mój`)
+    file(inside, 'mój')
+  })
+  expect(readdirSync(`${dir}\\a`).sort()).toEqual(['plik.txt', 'plik.txt.mój'])
+  await swapped(inside, () => {
+    rmSync(inside)
+    symlinkSync(`${target}\\plik.txt`, inside, 'file')
+  })
+  await swapped(`${dir}\\a`, () => {
+    renameSync(`${dir}\\a`, `${dir}\\b`)
+    symlinkSync(target, `${dir}\\a`, 'junction')
+  })
+  expect(readFileSync(`${dir}\\b\\plik.txt.mój`, 'utf8')).toBe('mój')
+  expect(await list()).toEqual([])
 })
 
 test('między ostatnim sprawdzeniem a zmianą nazwy nikt nie podmieni ani pliku, ani folderu nad nim', async () => {
@@ -514,8 +533,9 @@ test('między ostatnim sprawdzeniem a zmianą nazwy nikt nie podmieni ani pliku,
   file(`${dir}\\a\\b\\plik.txt`, 'mój')
   for (const what of [`${dir}\\a\\b\\plik.txt`, `${dir}\\a\\b`]) {
     const [m] = await measure(what)
-    writeFileSync(POINT, '{"pause":"put.checked","ms":2500}')
+    writeFileSync(POINT, '{"pause":"put.checked","ms":4000}')
     const answer = putAs([wish(m!)])
+    answer.catch(() => null)
     await waitFor(`${POINT}.here`)
     for (const held of [what, `${dir}\\a`]) expect(() => renameSync(held, `${held} inny`), held).toThrow(/EPERM|EBUSY|EACCES/)
     // At the same time: only one operation that changes anything.
@@ -699,7 +719,7 @@ test('trwałe usunięcie: tylko z biletu, tylko to, co w nim jest, dowiązanie j
   expect(purge(t)).toBe(0)
   const result = JSON.parse(readFileSync(`${TEST.data}\\tickets\\${t.ticketId}.result`, 'utf8')) as { items: { ok: boolean }[] }
   expect(result.items.map((i) => i.ok)).toEqual([true, true])
-  expect(readdirSync(HOLD)).toEqual([stays!.id])
+  expect(held()).toEqual([stays!.id])
   expect(readdirSync(target)).toEqual(['cenne.txt'])
   expect(statSync(`${dir}\\druga nazwa a`)).toMatchObject({ size: 9000, nlink: 1 })
   expect((await journal(3)).map((e) => [e.what, e.path, e.ok, e.undo])).toEqual([['usuniecie', `${dir}\\plik.txt`, true, null], ['usuniecie', `${dir}\\Folder`, true, null], ['przeniesienie', `${dir}\\zostaje.txt`, true, { kind: 'kwarantanna', id: stays!.id }]])
@@ -809,7 +829,7 @@ function textsBelow(path: string): string[] {
   if (!statSync(path).isDirectory()) return [readFileSync(path, 'utf8')]
   return readdirSync(path).flatMap((n) => textsBelow(join(path, n)))
 }
-const textsKept = (): string[] => readdirSync(HOLD).flatMap((id) => textsBelow(itemOf(id)))
+const textsKept = (): string[] => held().flatMap((id) => textsBelow(itemOf(id)))
 /** Every file is there exactly once, in its place or in the quarantine. */
 function once(v: Victims, why: string): void {
   expect([...textsBelow(v.dir), ...textsKept()].sort(), why).toEqual([...v.texts].sort())
@@ -838,7 +858,7 @@ test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest
       once(v, `${what}, punkt ${n}, po uruchomieniu`)
       // Whatever is not in its place is on the list, with a description, and the journal knows it.
       expect(kept.map((i) => i.path), `${what} ${n}`).toEqual(existsSync(v.paths[0]!) ? [] : v.paths)
-      expect(readdirSync(HOLD), `${what} ${n}`).toEqual(kept.map((i) => i.id))
+      expect(held(), `${what} ${n}`).toEqual(kept.map((i) => i.id))
       const last = (await journal(5)).filter((e) => e.path === v.paths[0])
       if (kept.length) expect(last[0], `${what} ${n}`).toMatchObject({ what: 'przeniesienie', undo: { id: kept[0]!.id } })
       else if (what === 'q.restore') expect(last[0], `${what} ${n}`).toMatchObject({ what: 'przywrocenie' })
@@ -871,7 +891,7 @@ test('rs-admin przerwany w każdym punkcie usuwania: reszta jest cała, a usuwan
     for (const x of texts) expect([...v.texts, ...beside.texts], `punkt ${n}`).toContain(x)
     for (const x of beside.texts) expect(texts, `punkt ${n}`).toContain(x)
     const left = ids.filter((id) => kept.some((i) => i.id === id))
-    expect(readdirSync(HOLD).length, `punkt ${n}`).toBe(kept.length)
+    expect(held().length, `punkt ${n}`).toBe(kept.length)
     const removed = (await journal(40)).filter((e) => e.what === 'usuniecie' && e.ok && v.paths.includes(e.path!)).length
     expect(removed, `punkt ${n}: dziennik`).toBeGreaterThanOrEqual(ids.length - left.length)
     if (left.length) expect(purge(await ticket(...left)), `punkt ${n}: dokończenie`).toBe(0)
@@ -958,7 +978,7 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     if (rest.length) expect((await restore(...rest.map((i) => i.id))).filter((r) => r.error), why).toEqual([])
     expect(textsBelow(beside.dir).sort(), why).toEqual([...beside.texts].sort())
     expect(textsBelow(v.dir).sort(), why).toEqual(n % 2 ? [] : texts.filter((x) => v.texts.includes(x)).sort())
-    expect(readdirSync(HOLD), why).toEqual([])
+    expect(held(), why).toEqual([])
   }
   say(`rs-admin zabity ${cut} razy (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
   expect(cut).toBeGreaterThanOrEqual(45)

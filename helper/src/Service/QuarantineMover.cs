@@ -101,7 +101,7 @@ namespace RegulatedSpace
         static SafeFileHandle Again(SafeFileHandle root, GuardedPath g)
         {
             SafeFileHandle h;
-            int status = NtFile.Open(root, g.Path.Substring(3), QuarantineContent.FolderAccess, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | QuarantineContent.OpenOptions, Native.SHARE_ALL, null, out h);
+            int status = NtFile.Open(root, g.Path.Substring(3), QuarantineContent.FolderAccess, NtFile.FILE_OPEN, QuarantineContent.FolderOptions, Native.SHARE_ALL, null, out h);
             if (status < 0) throw PathGuard.Failure(status);
             if (QuarantineContent.ReferenceOf(h) == g.Reference) return h;
             h.Dispose();
@@ -391,7 +391,7 @@ namespace RegulatedSpace
         {
             const uint access = Attributes | Native.FILE_TRAVERSE | Native.READ_CONTROL | Native.WRITE_DAC | Native.WRITE_OWNER;
             SafeFileHandle h;
-            int status = NtFile.Open(at, p.Name, access, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | QuarantineContent.OpenOptions, Native.SHARE_ALL, p.Security, out h);
+            int status = NtFile.Open(at, p.Name, access, NtFile.FILE_CREATE, QuarantineContent.FolderOptions, Native.SHARE_ALL, p.Security, out h);
             if (status < 0) throw new Refusal(Codes.Failed, "Nie udało się odtworzyć folderu „" + p.Name + "” (" + NtFile.Error(status, "folder").Message + ").");
             // At the creation Windows mixes in what the folder above gives; this sets exactly what was there.
             if (!Native.SetKernelObjectSecurity(h, Folders.OwnerAndDacl | 2, QuarantineRights.Whole(p.Security)))

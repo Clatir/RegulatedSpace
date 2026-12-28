@@ -59,7 +59,7 @@ namespace RegulatedSpace
                     if (all.TryGetValue(p.Parent, out above) && above.Created <= p.Created && string.Equals(above.Name, p.Name, StringComparison.OrdinalIgnoreCase)) continue;
                     List<IntPtr> own;
                     string title = windows.TryGetValue(p.Pid, out own) ? ProgramWindows.Title(own) : null;
-                    bool guarded = ofWindows || Guarded.Find(null, ProcessTable.PathOf(p.Pid) ?? p.Name, null, null) != null;
+                    bool guarded = ofWindows || Guarded.Find(null, ProcessTable.PathOf(p.Pid) ?? p.Name, null, Maker.Nobody) != null;
                     Told[p.Pid] = p.Created;
                     apps.Add(new JObj().Set("pid", p.Pid).Set("born", HeldProcess.Text(p.Created)).Set("name", name).Set("title", title).Set("windows", own == null ? 0 : own.Count).Set("guarded", guarded));
                 }
@@ -77,7 +77,7 @@ namespace RegulatedSpace
             ProcessState p;
             // Asked by its birth too: another program of the list may have its number by now, and the window meant the first one.
             if (HeldProcess.Text(told) != born || !ProcessTable.Read().TryGetValue(pid, out p) || p.Created != told) throw new Refusal(Codes.Missing, "Ten program jest już zamknięty.");
-            if (!Among(Owners, Bare(p.Name)) || Session(pid) != Session(Native.GetCurrentProcessId()) || Guarded.Find(null, ProcessTable.PathOf(pid) ?? p.Name, null, null) != null)
+            if (!Among(Owners, Bare(p.Name)) || Session(pid) != Session(Native.GetCurrentProcessId()) || Guarded.Find(null, ProcessTable.PathOf(pid) ?? p.Name, null, Maker.Nobody) != null)
                 throw new Refusal(Codes.Refused, "Tego programu RegulatedSpace nie zamyka.");
             return p;
         }

@@ -1,6 +1,7 @@
 /** What the tabs of „Co zamula” share: what could not be read, a list with the chosen row's bar, the warning dialog. */
 import { useEffect, useState, type ReactNode } from 'react'
 import { formatNumber, plural, shortPath } from '@shared/format'
+import type { Protected } from '@shared/slow'
 import { ContextMenu, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { Dialog } from '../../components/Dialog'
 import { cx } from '../../components/ui'
@@ -259,12 +260,13 @@ export function useUninstall(program: string | null): { actions: Action[]; words
 }
 
 /** What stands in the bar of a chosen entry: its details, then what can be done with it. */
-export function EntryBar({ children, offer, program, beside }: { children: ReactNode; offer: Offer; program: string | null; beside?: Record<string, ReactNode> }) {
+export function EntryBar({ children, offer, program, guarded, beside }: { children: ReactNode; offer: Offer; program: string | null; guarded?: Protected | null; beside?: Record<string, ReactNode> }) {
   const uninstall = useUninstall(program)
   return (
     <>
       <div className="min-w-0">
         {children}
+        {guarded && guarded.warning !== offer.why && <p className="text-[12px] leading-snug text-warn">{guarded.warning}</p>}
         {uninstall.words && (
           <p className="text-[12px] text-muted" data-testid="slow-program">
             {uninstall.words}

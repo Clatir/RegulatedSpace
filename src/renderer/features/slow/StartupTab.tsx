@@ -7,7 +7,7 @@ import type { StartupEntry, StartupList } from '@shared/slow'
 import { startupOffer } from './offers'
 import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
 import { load, useSlow } from './store'
-import { sourceWords, startupState } from './words'
+import { guardTag, sourceWords, startupState } from './words'
 
 function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: string | null; unknown?: string }) {
   const now = useNow()
@@ -16,6 +16,7 @@ function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: st
     <EntryBar
       offer={startupOffer(entry, now, minutes, unknown)}
       program={entry.program}
+      guarded={entry.protected}
       beside={{
         'startup-delay': (
           <select className="input num w-auto" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="O ile minut opóźnić" data-testid="startup-minutes">
@@ -43,7 +44,6 @@ function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: st
           {delayed}
         </p>
       )}
-      {entry.protected && <p className="text-[12px] leading-snug text-warn">{entry.protected.warning}</p>}
     </EntryBar>
   )
 }
@@ -114,7 +114,7 @@ export function StartupTab() {
         }}
         empty="Z Windowsem nie rusza żaden program."
         columns={[
-          { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca: nie wiadomo'} tags={[e.isNew ? 'nowy' : null, e.protected && 'chroniony', e.gone ? 'pliku już nie ma' : !e.program && 'bez pliku']} /> },
+          { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca: nie wiadomo'} tags={[e.isNew ? 'nowy' : null, guardTag(e, 'chroniony'), e.gone ? 'pliku już nie ma' : !e.program && 'bez pliku']} /> },
           { id: 'state', header: 'Stan', width: '210px', cell: (e) => <span className={e.enabled ? undefined : 'leading-tight whitespace-normal text-muted'}>{state(e)}</span> },
           { id: 'impact', header: 'Przy ostatnim starcie', width: '210px', cell: (e) => <span className={used(e) ? 'num' : 'text-muted'}>{impact.data ? impactWords(used(e)) : 'nie wiadomo'}</span> }
         ]}

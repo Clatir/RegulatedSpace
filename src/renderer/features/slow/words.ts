@@ -37,7 +37,12 @@ export function factWords(f: SystemFacts): string[] {
 
 /** The computer's protection is not even offered: the helper refuses it whatever the answer to a warning. */
 export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.'
-export const isSecurity = (e: { protected: Protected | null }): boolean => e.protected?.id === 'zabezpieczenia'
+/** Why nothing at all is offered for a thing: it is the computer's protection, or nobody knows that it is not. */
+export function untouchable({ protected: p }: { protected: Protected | null }): string | null {
+  return p?.id === 'zabezpieczenia' ? NEVER_SECURITY : p?.id === 'nie-wiadomo' ? p.warning : null
+}
+/** „chroniony” only where it is known. */
+export const guardTag = (e: { protected: Protected | null }, word: string): string | false => (!e.protected ? false : e.protected.id === 'nie-wiadomo' ? 'plik nieodczytany' : word)
 
 /** `known`: whether the list of this program's changes could be read. */
 export function startupState(e: StartupEntry, known = true): string {
@@ -116,7 +121,8 @@ export function switchBlock({ kind, entry }: Pick<Starter, 'kind' | 'entry'>): s
     if (s.only) return 'To usługa Windowsa. Da się tylko zmienić to, kiedy rusza, w zakładce „Usługi”.'
   }
   if (kind === 'startup' && isOther(entry as StartupEntry)) return otherWords((entry as StartupEntry).source)
-  if (isSecurity(entry)) return NEVER_SECURITY
+  const never = untouchable(entry)
+  if (never) return never
   if (kind === 'task') {
     const t = entry as TaskEntry
     if (t.path.startsWith(OURS)) return 'To opóźniony start, który ustawił RegulatedSpace. Cofniesz go w zakładce „Zmiany”.'

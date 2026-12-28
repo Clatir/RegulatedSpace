@@ -26,14 +26,8 @@ namespace RegulatedSpace
             f.Windows = Places.Windows;
             f.Session = Native.ProcessIdToSessionId((uint)pid, out session) ? session : uint.MaxValue;
             foreach (ServiceNow s in services) if (s.Pid == pid) f.Services.Add(s.Name);
-            f.Guard = Guarded.Find(null, program ?? name, null, OfThisComputer(program) ? ProgramFile.Publisher(program) : null);
+            f.Guard = Guarded.Find(null, program ?? name, null, ProgramFile.OnDisk(program) ? ProgramFile.MakerOf(program) : Maker.Unread);
             return f;
-        }
-
-        /// <summary>A program may run from a network; its file is not opened then, because that would greet the server as Windows itself.</summary>
-        static bool OfThisComputer(string program)
-        {
-            return program != null && program.Length > 3 && program[1] == ':' && Native.GetDriveType(program.Substring(0, 3)) != Native.DRIVE_REMOTE;
         }
     }
 }

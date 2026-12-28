@@ -73,7 +73,7 @@ export function ProcessCard({ of }: { of: Subject }) {
   const service = services?.entries.find((s) => s.id === of.service)
   const facts = [of.publisher ?? 'wydawca: nie wiadomo', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
   return (
-    <EntryBar offer={offer} program={of.guess ? null : of.program}>
+    <EntryBar offer={offer} program={of.guess ? null : of.program} guarded={of.running?.protected}>
       <p className="selectable font-medium break-all" data-testid="slow-name">
         {of.name}
       </p>
@@ -86,7 +86,6 @@ export function ProcessCard({ of }: { of: Subject }) {
           {words}
         </p>
       )}
-      {of.running?.protected && <p className="text-[12px] leading-snug text-warn">{of.running.protected.warning}</p>}
     </EntryBar>
   )
 }

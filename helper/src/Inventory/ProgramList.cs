@@ -112,7 +112,7 @@ namespace RegulatedSpace
         static Guarded GuardOf(Installed p, string folder)
         {
             string inside = folder == null ? null : folder + "\\";
-            return Guarded.Find(null, p.Executables.Count > 0 ? p.Executables[0] : inside, inside, p.Publisher);
+            return Guarded.Find(null, p.Executables.Count > 0 ? p.Executables[0] : inside, inside, new Maker(p.Publisher, null));
         }
 
         /// <summary>What works without being opened is never „unused”, whatever its traces say (D31).</summary>

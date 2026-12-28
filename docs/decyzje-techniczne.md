@@ -258,6 +258,14 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T457 | Pole, którego starsza usługa nie zna, to „nie wiadomo” ze zdaniem o nowszym pomocniku. Jeden nieudany odczyt nie zabiera innych. |
 | T458 | Powtórzony numer seryjny wyłącza historię tych dysków. Zapisy z przyszłości zostają w pliku, ale nie są porównywane. |
 | T459 | Program w „Awariach” poznaje się po ścieżce bez numeru wersji w folderze. Wpis bez ścieżki dołącza tylko, gdy znana jest dokładnie jedna. |
+| T460 | O tym, czy proces wolno zakończyć, decyduje lista w danych; sama nazwa liczy się tylko dla pliku z folderu Windowsa albo o nieznanej ścieżce. |
+| T461 | Proces jest trzymany jednym uchwytem od sprawdzenia do końca, a numer otwartego procesu musi być równy podanemu, bo Windows pomija dwa najniższe bity. |
+| T462 | Fakty o procesie czytamy raz na parę pid i `born`; ponownie tylko dla młodszych niż 10 s i nieodczytanych. |
+| T463 | Okno zgody pokazuje prawdziwą ścieżkę i pid, a prawo do cudzych procesów (`SeDebugPrivilege`) ma tylko `rs-admin.exe`. |
+| T464 | Zatrzymanie i start usługi idą poza kolejką zmian, usług zależnych nie zatrzymujemy, a powód nieudanego zatrzymania zostaje przy zmianie z pid, którego dotyczy. |
+| T465 | Wydawca pliku ma trzy odpowiedzi (jest, nie ma, nie wiadomo), „nie wiadomo” wstrzymuje każdą zmianę, a usługę Windowsa poznajemy po folderze albo po „WinBuild”. |
+| T466 | Dodatek Eksploratora to wszystkie numery jego biblioteki, wyłączane w `Shell Extensions\Blocked` konta; działa to na CI, ale opisu Microsoftu nie znaleźliśmy. |
+| T467 | `addon.open` zna zamkniętą listę przeglądarek z App Paths; Chrome i Edge nie otwierają swojej strony z zewnątrz, więc okno dostaje `page: false` i adres. |
 | T468 | „Co zamula”: pasek i menu wiersza biorą działania i powody z jednego miejsca (`offers.ts`), więc nie mówią różnych rzeczy. |
 | T469 | Zakończenie siłą to zawsze osobne pytanie: po nieudanej prośbie albo gdy program nie ma okna. Czy proces zniknął, mówi świeża próbka. |
 | T470 | Plik, który uruchamia cokolwiek (`rundll32`, `cmd`, `java`), to dopasowanie niepewne i niezaznaczone. svchost liczy się tylko przez własną usługę. |
@@ -293,3 +301,5 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T520 | O tym, czy zastany folder kwarantanny jest nasz, rozstrzyga dziennik operacji, a nie sama nazwa folderu. |
 | T521 | Prawdziwe miejsce za dowiązaniem ustalamy krok po kroku, bez pytania dysku sieciowego. |
 | T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |
+| T523 | Zgodę Windowsa na przeniesienie podpisuje `rs-admin.exe` osobnym rodzajem podpisu („zgoda”), a nie dowodzi jej sama nazwa pliku i właściciel: bilet usługi ma te same prawa i tego samego rodzaju właściciela. |
+| T524 | Usługa i `rs-admin.exe` trzymają w każdym swoim folderze w ProgramData otwarty plik `uzywany-<proces>`. Folderu z otwartym plikiem Windows nie przemianuje, nie usunie ani nie zamieni w dowiązanie, więc sprawdzona ścieżka zostaje tą, do której się pisze. Prawa folderów sprawdza przed każdym poleceniem, nie tylko przy starcie. |

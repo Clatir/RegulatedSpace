@@ -14,6 +14,18 @@ type Line = { kind: 'place'; row: GrowthRow } | { kind: 'special'; special: Spec
 
 const unknown = (line: Line): boolean => line.kind === 'place' && line.row.state === 'nie wiadomo'
 
+const COUNTED: Record<NonNullable<GrowthRow['counted']>, string> = {
+  tutaj: 'Przedtem ten plik liczył się przy innej nazwie. ',
+  'gdzie indziej': 'Ten plik liczy się teraz przy innej nazwie. '
+}
+
+/** What the numbers of a row do not say goes before the folder. */
+function secondLine(row: GrowthRow, name: string): string {
+  if (row.state === 'nie wiadomo') return 'Jeden z tych skanów nie odczytał tego folderu.'
+  if (row.rest) return row.path
+  return `${row.counted ? COUNTED[row.counted] : ''}${folderOf(row.path, name)}`
+}
+
 const lastPart = (path: string): string => path.replace(/\\$/, '').split('\\').at(-1) ?? path
 
 /** More taken is the one to look at, less is what came back; the sign says the same without colour. */
@@ -58,7 +70,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
                 {row.rest ? `Drobne zmiany w folderze ${name}` : name}
               </span>
             </span>
-            <span className="truncate text-[12px] text-muted">{unknown(line) ? 'Jeden z tych skanów nie odczytał tego folderu.' : row.rest ? row.path : folderOf(row.path, name)}</span>
+            <span className="truncate text-[12px] text-muted">{secondLine(row, name)}</span>
           </span>
         )
       }

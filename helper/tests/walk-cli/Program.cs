@@ -1,7 +1,7 @@
 // Reads made-up folders from stdin and writes the scan of them: tests/ntfs/walk.test.ts.
 //   D|path[|id[|created]]   an empty folder     E|path|reason|times   listing it fails, `times` times (0 = always)
 //   L|path|target|id        a folder that shows what the target holds: a link the server follows by itself
-//   F|path|alloc|size|attributes(hex)|tag(hex)|id
+//   F|path|alloc|size|attributes(hex)|tag(hex)|id[|upper half of a 128-bit id]
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -93,6 +93,7 @@ namespace RegulatedSpace.WalkCli
                     e.Attributes = uint.Parse(p[4], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     e.ReparseTag = uint.Parse(p[5], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                     e.FileId = ulong.Parse(p[6], CultureInfo.InvariantCulture);
+                    if (p.Length > 7) { e.FileIdHigh = ulong.Parse(p[7], CultureInfo.InvariantCulture); e.WideId = true; }
                 }
                 made.Folders[root + p[1].Substring(0, cut + 1)].Add(e);
             }

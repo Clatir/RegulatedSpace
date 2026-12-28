@@ -604,3 +604,110 @@ describe('places of the autostart', () => {
     expect(service).toContain(`const string Current = "${run}"`)
   })
 })
+
+describe.skipIf(!able)('which process may be ended', () => {
+  const WIN = 'C:\\Windows'
+  type Facts = { name?: string; program?: string | null; pid?: number; session?: number; ours?: boolean; critical?: boolean; shielded?: boolean; services?: string[]; publisher?: string; allowed?: boolean }
+  const judge = (f: Facts): { endable: string; why: string | null; askable: boolean } => {
+    const r = one({ of: 'process', name: String(f.program).split('\\').pop(), pid: 100, session: 1, allowed: true, ...f, windows: WIN })
+    if (r.error) throw new Error(r.error)
+    return r as unknown as { endable: string; why: string | null; askable: boolean }
+  }
+  /** Every sentence is a whole one: a capital at the beginning, a full stop at the end. */
+  const never = (f: Facts, word: string): void => {
+    const r = judge(f)
+    expect({ ...f, ...r }).toMatchObject({ endable: 'nie', why: expect.stringMatching(/^[A-ZŻ].*\.$/) as unknown })
+    expect(r.why).toContain(word)
+  }
+
+  it('a program of the user, also one from the folder of Windows', () => {
+    for (const program of ['C:\\Program Files\\App\\app.exe', `${WIN}\\System32\\notepad.exe`, `${WIN}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, `${WIN}\\SysWOW64\\wscript.exe`, `${WIN}\\System32\\mmc.exe`]) {
+      expect(judge({ program })).toEqual({ endable: 'tak', why: null, askable: true })
+      expect(judge({ program, allowed: false })).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, askable: true })
+    }
+    // A worker of a service, on Windows' own account: not a part of Windows.
+    expect(judge({ program: 'C:\\Program Files\\App\\worker.exe', session: 0, allowed: false }).endable).toBe('zgoda')
+  })
+
+  it('never the shell, the session and the logon, in any letters', () => {
+    const names = ['csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'smss', 'svchost', 'dwm', 'fontdrvhost', 'sihost', 'ctfmon', 'taskhostw', 'LogonUI', 'userinit', 'consent', 'RuntimeBroker', 'ApplicationFrameHost', 'ShellHost', 'conhost']
+    for (const n of names) never({ program: `${WIN}\\System32\\${n}.exe` }, 'Windowsa')
+    never({ program: `${WIN}\\explorer.exe` }, 'Windowsa')
+    never({ program: `c:\\WINDOWS\\EXPLORER.EXE` }, 'Windowsa')
+    for (const n of ['StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost', 'TextInputHost', 'LockApp']) never({ program: `${WIN}\\SystemApps\\${n}_cw5n1h2txyewy\\${n}.exe` }, 'Windowsa')
+    // Windows did not say where it lies: the name is enough to leave it alone.
+    never({ name: 'csrss.exe', program: null }, 'Windowsa')
+  })
+
+  it('only the name of such a part does not make one', () => {
+    for (const program of ['C:\\Users\\Test\\AppData\\Local\\Temp\\csrss.exe', 'C:\\WindowsApp\\explorer.exe', 'D:\\Windows\\System32\\lsass.exe']) expect({ program, ...judge({ program }) }).toMatchObject({ endable: 'tak' })
+  })
+
+  it('never the kernel, what works in the background of Windows, and what nobody can name', () => {
+    never({ name: 'System', program: null, pid: 4, session: 0 }, 'jądro')
+    for (const name of ['Registry', 'Memory Compression', 'Secure System']) never({ name, program: null, session: 0 }, 'jądro')
+    never({ program: `${WIN}\\System32\\WUDFHost.exe`, session: 0 }, 'Windowsa')
+    never({ program: `${WIN}\\System32\\nowy skladnik.exe`, session: 0, allowed: false }, 'Windowsa')
+    never({ name: 'vmmemWSL', program: null }, 'nie wiadomo')
+  })
+
+  it('never what Windows itself guards, whoever it belongs to', () => {
+    const program = 'C:\\Program Files\\App\\app.exe'
+    never({ program, critical: true }, 'Windows')
+    never({ program, shielded: true }, 'Windows')
+  })
+
+  it('never this program, wherever it lies', () => {
+    for (const n of ['RegulatedSpace.exe', 'rs-agent.exe', 'rs-service.exe', 'rs-admin.exe', 'rs-setup.exe']) never({ program: `C:\\Users\\Test\\AppData\\Local\\Programs\\RegulatedSpace\\${n}` }, 'RegulatedSpace')
+    never({ program: 'C:\\dev\\electron.exe', ours: true }, 'RegulatedSpace')
+  })
+
+  it('a service is named, because it is stopped elsewhere', () => {
+    const program = 'C:\\Program Files\\App\\service.exe'
+    never({ program, session: 0, services: ['Usługa Żółwia'] }, 'usługi „Usługa Żółwia”')
+    never({ program: `${WIN}\\System32\\svchost.exe`, session: 0, services: ['A', 'B', 'C', 'D', 'E'] }, '„A”, „B”, „C” i jeszcze 2')
+    never({ program: `${WIN}\\System32\\svchost.exe`, session: 0, services: ['A', 'B'] }, '„A” i „B”')
+    expect(judge({ program, services: ['A'] }).askable).toBe(false)
+  })
+
+  it('security never, another protected program may only be asked to close', () => {
+    const security = judge({ program: 'C:\\Program Files\\ESET\\ESET Security\\egui.exe' })
+    expect(security).toMatchObject({ endable: 'nie', askable: false, why: expect.stringContaining('zabezpiecze') as unknown })
+    expect(judge({ program: 'C:\\x\\a.exe', publisher: 'Malwarebytes' })).toMatchObject({ endable: 'nie', askable: false })
+    for (const program of ['C:\\Program Files\\Riot Vanguard\\vgtray.exe', 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', 'C:\\Users\\Test\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe', 'C:\\Program Files\\ArgusMonitor\\ArgusMonitor.exe']) {
+      for (const allowed of [true, false]) expect({ program, ...judge({ program, allowed }) }).toMatchObject({ endable: 'nie', askable: true, why: expect.stringContaining('poprosić o zamknięcie') as unknown })
+    }
+    // What nobody may end is not asked either, protected program or not.
+    expect(judge({ program: 'C:\\Program Files\\Tailscale\\tailscaled.exe', services: ['Tailscale'], session: 0 }).askable).toBe(false)
+    expect(judge({ program: `${WIN}\\explorer.exe` }).askable).toBe(false)
+  })
+})
+
+describe.skipIf(!able)('the page of add-ons of a browser', () => {
+  const page = (where: string, profile: string): Answer => one({ of: 'browser', where, profile, home: 'C:\\Users\\Test\\Profile' })
+
+  it('has one address for each browser and takes only the name of a folder', () => {
+    expect(page('chrome', 'Profile 1')).toEqual({ program: 'chrome.exe', address: 'chrome://extensions', arguments: '--profile-directory="Profile 1" chrome://extensions' })
+    expect(page('edge', 'Default')).toEqual({ program: 'msedge.exe', address: 'edge://extensions', arguments: '--profile-directory="Default" edge://extensions' })
+    expect(page('firefox', 'ab12.default-release')).toEqual({ program: 'firefox.exe', address: 'about:addons', arguments: '-profile "C:\\Users\\Test\\Profile\\ab12.default-release" about:addons' })
+  })
+
+  it('refuses every name that could be more than a folder', () => {
+    for (const profile of ['', '.', '..', 'a\\b', 'a/b', 'C:', 'a"b', 'Default" --load-extension="C:\\x', 'a\nb', '%APPDATA%', 'a:b', 'a*', ' ', 'a.', 'a ', 'x'.repeat(200)]) expect([profile, page('chrome', profile).error]).toEqual([profile, expect.any(String)])
+    for (const where of ['', 'opera', 'chrome.exe', 'CHROME']) expect(page(where, 'Default').error).toBeTruthy()
+  })
+})
+
+describe.skipIf(!able)('the library of an add-on of .NET', () => {
+  const path = (uri: string | null): unknown => one({ of: 'uri', uri }).path
+
+  it('is the file its address names', () => {
+    expect(path('file:///C:/Program Files/Żółw/a b.dll')).toBe('C:\\Program Files\\Żółw\\a b.dll')
+    expect(path('file:///C:/Program%20Files/%C5%BB%C3%B3%C5%82w/50%25%23.dll')).toBe('C:\\Program Files\\Żółw\\50%#.dll')
+    expect(path('FILE:///c:/x/100%.dll')).toBe('c:\\x\\100%.dll')
+  })
+
+  it('is unknown when the address leads to a network or is no address', () => {
+    for (const uri of [null, '', 'C:\\a.dll', 'file://server/share/a.dll', 'file:////server/share/a.dll', 'http://x/a.dll', 'file:///C:', 'file:///a/b.dll']) expect([uri, path(uri)]).toEqual([uri, null])
+  })
+})

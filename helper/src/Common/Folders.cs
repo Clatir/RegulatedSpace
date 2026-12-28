@@ -33,6 +33,7 @@ namespace RegulatedSpace
             d["scans"] = ScanRights(owner);
             d["tickets"] = DataRights;
             d["journal"] = DataRights;
+            d["seals"] = DataRights;
             d["log"] = DataRights;
             return d;
         }
@@ -131,7 +132,7 @@ namespace RegulatedSpace
         /// <summary>The service and rs-admin use the data folder only when it and its subfolders are as rs-setup left them.</summary>
         public static string DistrustData()
         {
-            foreach (string p in new[] { Places.Data, Places.Scans, Places.Tickets, Places.Journal, Places.LogFolder })
+            foreach (string p in new[] { Places.Data, Places.Scans, Places.Tickets, Places.Journal, Places.Seals, Places.LogFolder })
             {
                 string why = DistrustAt(p);
                 if (why != null) return p + ": " + why;

@@ -67,7 +67,6 @@ namespace RegulatedSpace.Ntfs
                 tree = null;
                 Forget();
                 AwaitWindows();
-                facts.UsedBefore = readAfter().UsedAfter;
                 table = new MasterFileTable(volume, boot);
                 store = new RecordStore(boot);
                 tree = ReadAll(out after);

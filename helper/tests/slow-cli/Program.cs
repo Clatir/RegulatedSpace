@@ -116,6 +116,31 @@ namespace RegulatedSpace.SlowCli
                     foreach (MemoryModule m in f.Modules) modules.Add(new JObj().Set("bytes", m.Bytes).Set("declared", m.Declared).Set("running", m.Running).Set("place", m.Place));
                     r.Set("modules", modules).Set("slots", f.Slots).Set("date", f.BiosDate).Set("version", f.BiosVersion);
                     break;
+                case "process":
+                    ProcessFacts facts = new ProcessFacts();
+                    facts.Pid = Json.Long(q, "pid", 0);
+                    facts.Name = Json.Str(q, "name");
+                    facts.Program = Json.Str(q, "program");
+                    facts.Windows = Json.Str(q, "windows");
+                    facts.Session = (uint)Json.Long(q, "session", 0);
+                    facts.Ours = Json.Bool(q, "ours", false);
+                    facts.Critical = Json.Bool(q, "critical", false);
+                    facts.Shielded = Json.Bool(q, "shielded", false);
+                    facts.Allowed = Json.Bool(q, "allowed", false);
+                    facts.Guard = Guarded.Find(null, facts.Program ?? facts.Name, null, Json.Str(q, "publisher"));
+                    if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) facts.Services.Add((string)x);
+                    ProcessAnswer a = ProcessRules.Judge(facts);
+                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable);
+                    break;
+                case "uri":
+                    r.Set("path", FileUri.PathOf(Json.Str(q, "uri")));
+                    break;
+                case "browser":
+                    BrowserPage page = BrowserPage.Find(Json.Str(q, "where"));
+                    if (page == null) throw new FormatException("nieznana przeglądarka");
+                    if (!BrowserPage.ValidProfile(Json.Str(q, "profile"))) throw new FormatException("nazwa profilu");
+                    r.Set("program", page.Program).Set("address", page.Address).Set("arguments", page.Arguments(Json.Str(q, "home"), Json.Str(q, "profile")));
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }

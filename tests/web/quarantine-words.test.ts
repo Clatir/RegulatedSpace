@@ -1,7 +1,7 @@
 /** What the page „Kwarantanna” says about time, order and the journal. */
 import { describe, expect, it } from 'vitest'
 import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
-import { journalRoom, journalUndo, leftWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+import { journalRoom, journalUndo, leftWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
 
 const DAY = 24 * 60 * 60_000
 const NOW = 100 * DAY
@@ -24,6 +24,17 @@ describe('the list of the quarantine', () => {
     expect(sortQuarantine([item('new', 1), item('ready-new', 15), item('soon', 10), item('ready-old', 30)]).map((i) => i.id)).toEqual(['ready-old', 'ready-new', 'soon', 'new'])
   })
   it('adds up files and bytes', () => expect(totalsOf([item('a', 1, { bytes: 5, files: 2 }), item('b', 1)])).toEqual({ files: 3, bytes: 15 }))
+})
+
+describe('what comes back after a removal for good', () => {
+  const GB = 1024 ** 3
+  const own = item('a', 20, { bytes: 4 * GB })
+  const shared = item('b', 20, { bytes: 5 * GB, shared: true })
+  it('is said only when a file has a name outside the quarantine', () => expect(returnWords([own])).toBeNull())
+  it('promises the rest and names what nobody knows', () => {
+    expect(returnWords([own, shared])).toBe('Wróci 4,0\u00a0GB. Reszta to 1\u00a0pozycja, 5,0\u00a0GB: tam są pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.')
+    expect(returnWords([shared, { ...shared, id: 'c' }])).toBe('Są tu pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.')
+  })
 })
 
 const entry = (o: Partial<JournalEntry>): JournalEntry => ({ id: 'j', at: 0, what: 'przeniesienie', summary: '', path: null, files: 1, bytes: 1024, ok: true, undo: null, ...o })

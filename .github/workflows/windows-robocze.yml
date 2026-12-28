@@ -7,7 +7,8 @@ run-name: "${{ contains(github.event.head_commit.message, 'Testy-Windows:') && '
 
 on:
   push:
-    branches: ['claude/**']
+    # The branch of the release always has its pull request, and ci.yml runs the same areas there.
+    branches: ['claude/**', '!claude/hopeful-bardeen-1arrvc']
     paths:
       - 'helper/**'
       - 'tests/windows/**'

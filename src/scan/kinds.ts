@@ -1,5 +1,6 @@
 /** What kind of thing a file is (D13). The place decides first, then the extension; whatever neither knows is „inne”. */
 import type { KindId } from '@shared/api'
+import { quarantineFolder } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
 import { childNamed, childrenOf, findPath, fold, type Tree } from './tree'
 import { nameOf, type Scan } from './scan'
@@ -16,6 +17,7 @@ export const KIND_NAME: Record<KindId, string> = {
   archiwa: 'Archiwa i instalatory',
   maszyny: 'Maszyny wirtualne',
   kosz: 'Kosz',
+  kwarantanna: 'Kwarantanna',
   inne: 'Inne'
 }
 
@@ -100,7 +102,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
     for (const c of childrenOf(t, 0)) {
       const name = fold(nameOf(s, c))
       if (flags[c]! & F.DIR) {
-        const k = ROOT[name]
+        const k = quarantineFolder(name) ? 'kwarantanna' : ROOT[name]
         if (k) set(c, k)
       } else if (ROOT_FILES.has(name)) set(c, 'system')
     }
@@ -115,13 +117,15 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
     }
   }
   const PLACE = 255
+  /** Whatever was put there: it is not in use any more, so it is no game and no machine. */
+  const away = (k: number): boolean => k === K.kosz || k === K.kwarantanna
   const from = new Uint8Array(n).fill(PLACE)
   for (let k = 0; k < n; k++) {
     const i = t.order[k]!
     const up = i === 0 ? PLACE : from[parent[i]!]!
     let mine = own.get(i) ?? up
     if (flags[i]! & F.DIR) {
-      if (own.get(i) === undefined && s.nameLen[i]! === 9 && fold(nameOf(s, i)) === 'steamapps') mine = K.gry
+      if (own.get(i) === undefined && !away(mine) && s.nameLen[i]! === 9 && fold(nameOf(s, i)) === 'steamapps') mine = K.gry
       if (mine === PLACE || mine === K.programy) {
         for (const c of childrenOf(t, i)) {
           if (codeMark(s, c)) {
@@ -135,7 +139,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
     } else {
       // A virtual disk is one wherever it lies: Docker and WSL keep theirs in AppData.
       const byExt = extKind(s, i)
-      kind[i] = byExt === K.maszyny && mine !== K.system && mine !== K.kosz ? byExt : mine !== PLACE ? mine : byExt
+      kind[i] = byExt === K.maszyny && mine !== K.system && !away(mine) ? byExt : mine !== PLACE ? mine : byExt
     }
   }
   const pure = kind.slice()

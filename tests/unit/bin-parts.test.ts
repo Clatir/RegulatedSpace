@@ -380,7 +380,7 @@ describe('the own history of starts', () => {
 describe('programs', () => {
   const NOW = Date.now()
   const entry = (o: Partial<ProgramEntry>): Partial<ProgramEntry> => ({ id: 'hklm64:A', name: 'Edytor', publisher: 'Firma', version: '1', source: 'windows', installedAt: NOW - 20 * MONTH_MS, folder: 'C:\\a', executables: ['C:\\a\\b'], claimedBytes: null, canUninstall: true, essential: null, ...o })
-  function programs(o: { entries?: Partial<ProgramEntry>[]; after?: Partial<ProgramEntry>[]; agent?: (cmd: string, args: Record<string, unknown>) => HelperReply | null; service?: () => HelperReply; dataFolders?: string[] } = {}) {
+  function programs(o: { entries?: Partial<ProgramEntry>[]; after?: Partial<ProgramEntry>[]; agent?: (cmd: string, args: Record<string, unknown>) => HelperReply | null; service?: () => HelperReply; disk?: string; dataFolders?: string[] } = {}) {
     const { engine } = bin()
     let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
     let removed = false
@@ -390,6 +390,7 @@ describe('programs', () => {
         agent: async (cmd, args = {}) => {
           const own = o.agent?.(cmd, args)
           if (own) return own
+          if (cmd === 'volumes') return ok({ volumes: [{ letter: 'C', path: 'C:\\', serial: o.disk ?? '0011-2233', kind: 'internal' }] })
           if (cmd === 'programs.list') return ok({ entries: removed ? (o.after ?? []) : (o.entries ?? [entry({})]), gaps: [] })
           if (cmd === 'usage.user') return ok({ traces: [{ source: 'userassist', program: 'C:\\A\\B', at: NOW - 9 * MONTH_MS }], coverage: [], gaps: [] })
           if (cmd === 'programs.uninstall') return (removed = true), ok({ gone: true, launcher: false })
@@ -420,6 +421,12 @@ describe('programs', () => {
   it('says „nie wiadomo” and why when the service is missing', async () => {
     const r = await programs({ service: () => no('brak', 'Pomocnik nie jest zainstalowany.') }).api.list()
     expect(r).toMatchObject({ ok: true, value: { rows: [{ state: 'nie-wiadomo' }], gaps: ['Bez pomocnika nie widać części śladów używania programów. Pomocnik nie jest zainstalowany.'] } })
+  })
+  it('gives no size from the scan of another disk that had this letter before', async () => {
+    const size = async (o: Parameters<typeof programs>[0]) => ((await programs(o).api.list()) as { value: { rows: { bytes: number | null }[] } }).value.rows[0]!.bytes
+    expect(await size({})).toBe(8 * MB)
+    expect(await size({ disk: 'inny' })).toBeNull()
+    expect(await size({ agent: (cmd) => (cmd === 'volumes' ? no('blad', 'nie wiadomo') : null) })).toBeNull()
   })
   it('gives no size without a scan of that disk', async () => {
     expect(await programs({ entries: [entry({ folder: 'E:\\x' }), entry({ id: 'b', folder: null })] }).api.list()).toMatchObject({ ok: true, value: { rows: [{ bytes: null, scan: null }, { bytes: null, scan: null }] } })

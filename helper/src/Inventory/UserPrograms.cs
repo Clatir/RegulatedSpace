@@ -1,4 +1,5 @@
-// The programs the agent starts on the user's ordinary account: only the uninstaller an installed program names itself (D28).
+// The programs the agent starts on the user's ordinary account: the uninstaller an installed program names itself (D28) and a
+// browser at the page of its add-ons (D48).
 // Part of the agent alone, so the service and rs-admin do not even contain it.
 using System;
 using System.ComponentModel;
@@ -54,6 +55,9 @@ namespace RegulatedSpace
                 throw new Refusal(Codes.Argument, "Nieprawidłowa nazwa aplikacji ze Sklepu.");
             return Start(Places.System32 + "\\WindowsPowerShell\\v1.0\\powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"Remove-AppxPackage -Package '" + full + "'\"", SW_HIDE);
         }
+
+        /// <summary>Both from AddonPage: a browser of the closed list and arguments made there.</summary>
+        public static void Browser(string file, string parameters) { Start(file, parameters, SW_SHOWNORMAL); }
 
         static long Start(string file, string parameters, int show)
         {

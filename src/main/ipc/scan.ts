@@ -15,7 +15,7 @@ const Node = z.number().int().min(0)
 const Offset = z.number().int().min(0)
 /** The window asks only for the rows it shows (docs/kontrakty.md 4). */
 const Limit = z.number().int().min(1).max(500)
-const Kind = z.enum(['gry', 'filmy', 'zdjecia', 'muzyka', 'programy', 'system', 'dokumenty', 'kod', 'archiwa', 'maszyny', 'kosz', 'inne'])
+const Kind = z.enum(['gry', 'filmy', 'zdjecia', 'muzyka', 'programy', 'system', 'dokumenty', 'kod', 'archiwa', 'maszyny', 'kosz', 'kwarantanna', 'inne'])
 const Pixels = z.number().min(0).max(32767)
 const Sort = z.enum(['alloc', 'size', 'name', 'files', 'mtime'])
 const Scan = z.tuple([ScanId])

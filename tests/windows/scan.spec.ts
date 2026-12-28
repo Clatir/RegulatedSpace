@@ -3,7 +3,7 @@
  * of the machine has to add up to 0,1 % (D10), the test disk byte by byte with the second scanner. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { F } from '../../src/shared/scanFormat'
 import { findPath } from '../../src/scan/tree'
@@ -177,15 +177,25 @@ const put = (root: string): void => {
 }
 const bytes = FILES.reduce((s, [, n]) => s + n, 0)
 
-test('an internal disk with exFAT is scanned through its folders', async () => {
-  const image = 'D:\\rs-exfat.vhdx'
+/** A disk of its own as Y:, with another file system; it takes only the place that is used. */
+async function onDisk(fs: string, megabytes: number, work: () => Promise<void>): Promise<void> {
+  const image = `D:\\rs-${fs}.vhdx`
   const diskpart = (lines: string[]): void => {
     writeFileSync(`${OUT}\\diskpart.txt`, lines.join('\r\n'))
     const r = run('diskpart.exe', ['/s', `${OUT}\\diskpart.txt`])
     if (r.code !== 0) throw new Error(r.out)
   }
-  diskpart([`create vdisk file=${image} maximum=500 type=expandable`, `select vdisk file=${image}`, 'attach vdisk', 'create partition primary', 'format fs=exfat quick label=RSEXFAT', 'assign letter=Y'])
+  diskpart([`create vdisk file=${image} maximum=${megabytes} type=expandable`, `select vdisk file=${image}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick label=RS${fs.toUpperCase()}`, 'assign letter=Y'])
   try {
+    await work()
+  } finally {
+    diskpart([`select vdisk file=${image}`, 'detach vdisk'])
+    rmSync(image, { force: true })
+  }
+}
+
+test('an internal disk with exFAT is scanned through its folders', async () => {
+  await onDisk('exfat', 500, async () => {
     put('Y:\\')
     const refused = await agent.service('scan.start', { letter: 'Y' })
     expect(refused).toMatchObject({ ok: false, code: 'odmowa' })
@@ -199,10 +209,33 @@ test('an internal disk with exFAT is scanned through its folders', async () => {
     const b = view.summary().balance
     expect(b.unexplained).toBeGreaterThanOrEqual(0)
     expect(b.unexplained).toBeLessThan(16 * cluster)
-  } finally {
-    diskpart([`select vdisk file=${image}`, 'detach vdisk'])
-    rmSync(image, { force: true })
-  }
+  })
+})
+
+test('a disk with ReFS: two names of one file count once, and copies may share their place', async () => {
+  await onDisk('refs', 10_000, async () => {
+    // More than ReFS keeps for itself, so that place shared by the copies shows in the balance.
+    const size = 700 * 1024 * 1024
+    mkdirSync('Y:\\biblioteka')
+    writeFileSync('Y:\\film.bin', Buffer.alloc(size, 7))
+    linkSync('Y:\\film.bin', 'Y:\\biblioteka\\film.bin')
+    // The lower half of the number starts anew in every folder: these are three files, not one.
+    for (const k of [1, 2, 3]) {
+      mkdirSync(`Y:\\f${k}`)
+      writeFileSync(`Y:\\f${k}\\plik.bin`, Buffer.alloc(1024 * 1024, k))
+      copyFileSync('Y:\\film.bin', `Y:\\f${k}\\kopia.bin`)
+    }
+    const { view, ms } = await walk('Y:\\', 'refs')
+    report('Y: ReFS', view, ms)
+    expect(view.s.header).toMatchObject({ source: 'walk', volume: { fs: 'ReFS', kind: 'internal' } })
+    // An account without raised rights is not let in there; nothing else may be missing.
+    expect(view.s.header.skipped.filter((s) => s.path !== 'Y:\\System Volume Information\\')).toEqual([])
+    expect(view.row(at(view, 'Y:\\film.bin'))).toMatchObject({ alloc: size, otherNames: 1 })
+    expect(view.row(at(view, 'Y:\\biblioteka'))).toMatchObject({ alloc: 0, files: 0 })
+    for (const k of [1, 2, 3]) expect(view.row(at(view, `Y:\\f${k}`))).toMatchObject({ alloc: size + 1024 * 1024, files: 2 })
+    const b = view.summary().balance
+    if (b.unexplained < 0) expect(b.reasons.join(' ')).toContain('mogą mieć wspólne miejsce')
+  })
 })
 
 test('a network disk is scanned with the rights of the account', async () => {

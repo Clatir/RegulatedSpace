@@ -119,7 +119,7 @@ namespace RegulatedSpace
                     Later(id, ServiceList.Fill);
                     break;
                 case "addons.list":
-                    Later(id, ExplorerAddons.Fill);
+                    Later(id, AddonList.Fill);
                     break;
                 case "processes.sample":
                     Later(id, delegate(JObj r) { ProcessTable.Sample(r, (int)Json.Long(m, "ms", 1000)); });
@@ -160,6 +160,15 @@ namespace RegulatedSpace
                     break;
                 case "app.kill":
                     Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
+                    break;
+                case "process.close":
+                    Later(id, delegate(JObj r) { OneProcess.Close(r, Json.Long(m, "pid", 0), Json.Str(m, "born"), Json.Bool(m, "ack", false)); });
+                    break;
+                case "process.kill":
+                    Later(id, delegate(JObj r) { OneProcess.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
+                    break;
+                case "addon.open":
+                    Later(id, delegate(JObj r) { AddonPage.Open(r, Json.Str(m, "where"), Json.Str(m, "profile")); });
                     break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);

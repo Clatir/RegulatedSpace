@@ -62,6 +62,55 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T144 | Wynik, którego nie da się zapisać (pełny dysk), jest pokazany z pamięci z powodem; po oddaniu pliku pomocnika program próbuje zapisać go jeszcze raz. |
 | T145 | Folder nieodczytany w jednym z porównywanych skanów ma stan „nie wiadomo”, a nie „usunięte” albo „nowe”. |
 | T146 | Magistrala SD albo MMC oznacza dysk zewnętrzny tylko przy wyjmowanym nośniku: wlutowana pamięć eMMC jest dyskiem komputera. |
+| T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
+| T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
+| T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
+| T150 | Odmowa `ok:false` trafia do logu z kodem, a ścieżki są w nim zastąpione słowem [ścieżka]. |
+| T151 | Komunikat z błędem albo z „Cofnij” nie jest wypychany przez inne; ten sam tekst nie powtarza się. |
+| T152 | Sumy, porównanie skanów, przerzedzanie historii i zapis rozmiarów mają testy własności (`tests/unit/wlasnosci`). W fast-check 5 `fc.assert` wymaga `await`. |
+| T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
+| T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
+| T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
+| T156 | „Co nowego” czyta `CHANGELOG.md` wbudowany w program, nie sieć. |
+| T157 | Nowy numer rewizji odświeża listę stronami, a stare wiersze zostają na widoku, aż dojdą nowe. |
+| T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
+| T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
+| T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T161 | Miejsca katalogu z folderu Windowsa przechodzą obie straże z jednej listy `WindowsPlaces`. |
+| T162 | Poprzedni Windows tylko z dysku systemowego, a drugi `Windows.old` wstrzymuje wszystko, bo `cleanmgr` idzie przez każdy dysk. |
+| T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
+| T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
+| T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
+| T166 | Przed pytaniem pomiar na dysku. Wiek to najnowsza data rzeczy i wszystkiego w środku, także folderów, tak samo w skanie i w usłudze. |
+| T167 | Plik bez daty nie jest stary. |
+| T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
+| T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
+| T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
+| T171 | Baza przeglądarki idzie jako zestaw. Kolejność i wyjątki zastąpiła T440. |
+| T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
+| T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
+| T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
+| T175 | Liczą się tylko skany dysków obecnych teraz, rozpoznanych po numerze seryjnym. |
+| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
+| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”, także folder nazwany jak program, który jest też producentem innego. Program zainstalowany dla jednego konta nie ma nic w profilu drugiego. |
+| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
+| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
+| T180 | Instalator jest dla jednego użytkownika, po polsku, bez uprawnień administratora. |
+| T181 | Budowanie na Windowsie przerywa się, gdy brakuje `rs-agent.exe` albo `rs-setup.exe`. |
+| T182 | Program sprawdza listę wydań najwyżej raz na 12 h, a pobiera i instaluje dopiero po kliknięciu. |
+| T183 | `SHA256SUMS.txt` jest obowiązkowy, a suma jest sprawdzana drugi raz tuż przed instalacją. |
+| T184 | Zastępczy serwer wydań działa tylko w teście albo w CI i tylko pod `127.0.0.1`. |
+| T185 | Postęp aktualizacji pokazuje okno samego instalatora. |
+| T186 | Po nieudanej instalacji następny start mówi o tym raz (`attempt.json`). |
+| T187 | Instalator usuwa swoją zapasową kopię (ok. 100 MB), której program nie używa. |
+| T188 | Odinstalowanie uruchamia `rs-setup.exe remove` z folderu programu za zgodą Windowsa, a odmowa tylko informuje. |
+| T189 | Po odinstalowaniu ustawienia i historia w `%APPDATA%\RegulatedSpace` zostają, a pobrane aktualizacje znikają. |
+| T190 | Instalator prosi program o zamknięcie i czeka 15 s, dopiero potem go kończy, także gdy w programie wybrano „Zostań”. Aktualizacja z programu nie zaczyna się, gdy coś trwa. |
+| T191 | Kroki PowerShella w instalatorze używają tylko modułów Windowsa. |
+| T192 | Bez zapisanego znacznika instalacja kończy się błędem i nie zostawia programu do uruchomienia. |
+| T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
+| T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
+| T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
 | T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
 | T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
 | T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |
@@ -104,52 +153,6 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T292 | Połowa opóźnienia (samo zadanie albo sam przełącznik) to zmiana w mocy z wyjaśnieniem; „Cofnij” zdejmuje to, co zostało. |
 | T293 | Nazwa odłożonego dziennika trafia do rejestru przed zmianą nazwy folderu, a każda instalacja i usunięcie kończy zaległe przejęcie. Oryginału program nie kasuje. |
 | T294 | Liczba zmian w mocy może być nieznana i wtedy program mówi to wprost (kod 25), zamiast podać zero. |
-| T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
-| T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
-| T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
-| T156 | „Co nowego” czyta `CHANGELOG.md` wbudowany w program, nie sieć. |
-| T157 | Nowy numer rewizji odświeża listę stronami, a stare wiersze zostają na widoku, aż dojdą nowe. |
-| T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
-| T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
-| T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
-| T161 | Miejsca katalogu z folderu Windowsa przechodzą obie straże z jednej listy `WindowsPlaces`. |
-| T162 | Poprzedni Windows tylko z dysku systemowego, a drugi `Windows.old` wstrzymuje wszystko, bo `cleanmgr` idzie przez każdy dysk. |
-| T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
-| T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
-| T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
-| T166 | Przed pytaniem pomiar na dysku. Wiek to najnowsza data rzeczy i wszystkiego w środku, także folderów, tak samo w skanie i w usłudze. |
-| T167 | Plik bez daty nie jest stary. |
-| T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
-| T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
-| T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
-| T171 | Baza przeglądarki idzie jako zestaw. Kolejność i wyjątki zastąpiła T440. |
-| T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
-| T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
-| T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
-| T175 | Liczą się tylko skany dysków obecnych teraz, rozpoznanych po numerze seryjnym. |
-| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
-| T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
-| T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
-| T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
-| T150 | Odmowa `ok:false` trafia do logu z kodem, a ścieżki są w nim zastąpione słowem [ścieżka]. |
-| T151 | Komunikat z błędem albo z „Cofnij” nie jest wypychany przez inne; ten sam tekst nie powtarza się. |
-| T152 | Sumy, porównanie skanów, przerzedzanie historii i zapis rozmiarów mają testy własności (`tests/unit/wlasnosci`). W fast-check 5 `fc.assert` wymaga `await`. |
-| T180 | Instalator jest dla jednego użytkownika, po polsku, bez uprawnień administratora. |
-| T181 | Budowanie na Windowsie przerywa się, gdy brakuje `rs-agent.exe` albo `rs-setup.exe`. |
-| T182 | Program sprawdza listę wydań najwyżej raz na 12 h, a pobiera i instaluje dopiero po kliknięciu. |
-| T183 | `SHA256SUMS.txt` jest obowiązkowy, a suma jest sprawdzana drugi raz tuż przed instalacją. |
-| T184 | Zastępczy serwer wydań działa tylko w teście albo w CI i tylko pod `127.0.0.1`. |
-| T185 | Postęp aktualizacji pokazuje okno samego instalatora. |
-| T186 | Po nieudanej instalacji następny start mówi o tym raz (`attempt.json`). |
-| T187 | Instalator usuwa swoją zapasową kopię (ok. 100 MB), której program nie używa. |
-| T188 | Odinstalowanie uruchamia `rs-setup.exe remove` z folderu programu za zgodą Windowsa, a odmowa tylko informuje. |
-| T189 | Po odinstalowaniu ustawienia i historia w `%APPDATA%\RegulatedSpace` zostają, a pobrane aktualizacje znikają. |
-| T190 | Instalator prosi program o zamknięcie i czeka 15 s, dopiero potem go kończy, także gdy w programie wybrano „Zostań”. Aktualizacja z programu nie zaczyna się, gdy coś trwa. |
-| T191 | Kroki PowerShella w instalatorze używają tylko modułów Windowsa. |
-| T192 | Bez zapisanego znacznika instalacja kończy się błędem i nie zostawia programu do uruchomienia. |
-| T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
-| T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
-| T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
 | T310 | Rozmiar tego, co leży w kwarantannie, pomocnik liczy z tablicy plików: ta sama liczba co w skanie, a plik z wieloma nazwami raz. |
 | T311 | Trwale znika tylko to, co stoi na liście zawartości zapisanej przy wejściu do kwarantanny. Plik dołożony potem zostaje. |
 | T312 | Stan pozycji wynika z tego, co leży na dysku, a zapis obok jest opisem. Po przerwaniu następny start usługi porównuje jedno z drugim. |
@@ -171,7 +174,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T328 | Prawo do przeniesienia sprawdzamy żetonem klienta i tylko na przenoszonej rzeczy, nie na każdym pliku w środku. |
 | T329 | Zgodę Windowsa zapisuje `rs-admin.exe`, a przenosi zawsze usługa: jeden program i jeden zestaw reguł. |
 | T330 | Zgoda przepada przed pracą, także gdy praca się nie uda. |
-| T331 | Opis wpisu, który przez chwilę był otwarty dla innych, na zawsze przestaje być dowodem (`opened`), więc nikt nie wstawi nim pliku w chronione miejsce. |
+| T331 | Przywrócenie w miejsce, w którym konto samo nie może pisać, zawsze za zgodą Windowsa (`q.allowBack`). Opis wpisu mówi tylko, skąd rzecz pochodzi, i nie daje prawa do tego miejsca. |
 | T332 | Folderu z rzeczami z kwarantanny program nigdy nie przemianowuje. |
 | T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
 | T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
@@ -189,9 +192,6 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
 | T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
 | T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
-| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”, także folder nazwany jak program, który jest też producentem innego. Program zainstalowany dla jednego konta nie ma nic w profilu drugiego. |
-| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
-| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
@@ -239,3 +239,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T472 | Winny z nagrania to pid z nazwą, a gdy go nie ma, jedyny proces o tej nazwie. Przy kilku okno prowadzi do „Na żywo”. |
 | T473 | Odinstalowanie z „Co zamula” i z „Dysku” liczy ta sama funkcja (`uninstallsAt`). |
 | T474 | Po „Cofnij” okno czyta z listy zmian, czy wszystko wróciło, i pokazuje kłopot. |
+| T475 | Folder wie, ile jego bajtów należy do plików, które mają nazwę także poza nim (`outside`). Pytania i wyniki obiecują tylko to, co na pewno wróci. |
+| T476 | Własna kwarantanna to osobny rodzaj: nie wchodzi do „Kosza”, filmów, gier, „Małych plików” ani starych plików, więc „Do zrobienia” nie liczy jej drugi raz. |
+| T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
+| T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
+| T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |

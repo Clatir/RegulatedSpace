@@ -353,6 +353,55 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  # A computer in use goes from a published version to this one with the updater of that version: the oldest and the last one.
+  windows-z-wydanej:
+    name: Windows – z wydanej wersji (${{ matrix.ktora }})
+    needs: [same-tree, windows-build]
+    if: needs.same-tree.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        ktora: [najstarsza, ostatnia]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-instalator
+          path: release
+      - name: Wydana wersja
+        id: wydana
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/wydana-wersja.sh ${{ matrix.ktora }} wydane >> "$GITHUB_OUTPUT"
+      - name: Aktualizacja z wydanej wersji
+        shell: pwsh
+        run: |
+          tzutil /s "Central European Standard Time"
+          Set-Culture pl-PL
+          npx playwright test -c playwright.windows.config.ts tests/update/from-release.spec.ts
+        env:
+          RS_REPORT: z-wydanej-${{ matrix.ktora }}
+          RS_RELEASED: ${{ steps.wydana.outputs.wersja }}
+      - name: Wyniki do zadania „Wyniki na ci-wyniki”
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wyniki-z-wydanej-${{ matrix.ktora }}
+          path: wyniki/
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
   # The Windows jobs do not wait for Linux: a pull request's failure there cancels the run, so they stop too. A job of its
   # own, because the token that may cancel never enters a job that runs npm or the tests. A push to main never cancels (it
   # publishes).
@@ -374,7 +423,7 @@ jobs:
   # Also after a failed job and in a cancelled run: that is when the results are read.
   wyniki:
     name: Wyniki
-    needs: [e2e, windows-areas, windows-install]
+    needs: [e2e, windows-areas, windows-install, windows-z-wydanej]
     if: ${{ always() && needs.e2e.result != 'skipped' }}
     permissions:
       contents: write
@@ -387,7 +436,7 @@ jobs:
   # passing verdict, never in a cancelled run (`success() && !cancelled()`).
   wynik:
     name: Wynik i wydanie
-    needs: [same-tree, test, helper, ntfs, e2e, node-gate, windows-build, windows-tests, windows-areas, windows-install]
+    needs: [same-tree, test, helper, ntfs, e2e, node-gate, windows-build, windows-tests, windows-areas, windows-install, windows-z-wydanej]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -449,7 +498,7 @@ jobs:
   # tested in full. success(): never after a failed, skipped or cancelled job.
   tested-tree:
     name: Stan sprawdzony – znacznik dla main
-    needs: [test, helper, ntfs, e2e, node-gate, windows-build, windows-tests, windows-areas, windows-install]
+    needs: [test, helper, ntfs, e2e, node-gate, windows-build, windows-tests, windows-areas, windows-install, windows-z-wydanej]
     if: ${{ success() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:

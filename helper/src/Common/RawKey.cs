@@ -177,6 +177,8 @@ namespace RegulatedSpace
             return type == Number && b.Length == 4 ? (int?)BitConverter.ToInt32(b, 0) : null;
         }
 
+        public static string OfText(string value) { return Join(Text, Encoding.Unicode.GetBytes(value + "\0")); }
+
         public static string OfNumber(int value) { return Join(Number, BitConverter.GetBytes(value)); }
     }
 }

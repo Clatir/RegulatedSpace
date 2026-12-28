@@ -1,0 +1,7 @@
+2026-12-28T20:04:21.971Z INFO start 0.3.0, proces 9204
+2026-12-28T20:05:32.705Z WARN wpis kwarantanny 3615e1f37d224effa5c5404214e86736: jej folder ma zmienione uprawnienia: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-28T20:05:32.705Z WARN folder kwarantanny na T dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-28T20:05:32.705Z WARN wpis kwarantanny 3615e1f37d224effa5c5404214e86736: jej folder ma zmienione uprawnienia: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-28T20:05:32.707Z WARN wpis kwarantanny 9dd9d4e00a4b45beb4488cae0c303211: jej folder ma zmienione uprawnienia: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-28T20:05:32.825Z WARN wpis kwarantanny 3615e1f37d224effa5c5404214e86736: jej folder ma zmienione uprawnienia: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-28T20:05:32.948Z WARN wpis kwarantanny 9dd9d4e00a4b45beb4488cae0c303211: jej folder ma zmienione uprawnienia: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003

@@ -1558,17 +1558,13 @@ const described = (id: string, now: string): string => {
 }
 const descriptionOf = (id: string): string => readFileSync(`${HOLD}\\${id}\\meta.json`, 'utf8')
 
-test('pomiar: z czego są znaczniki przy pieczęci i przy powrocie', async () => {
-  const dir = programFiles('Pomiar')
-  const plain = file(`${dir}\\bez archiwum.dll`)
-  ps(`attrib -A '${plain}'`)
-  mkdirSync(`${dir}\\Folder`)
-  file(`${dir}\\Folder\\w.dll`)
-  for (const path of [file(`${dir}\\plik.dll`), plain, `${dir}\\Folder`]) {
-    const [id] = (await taken(path)) as [string]
-    say(JSON.stringify(returned(id)))
-  }
-  say(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split(/\r?\n/).filter((l) => l.includes('pomiar') && l.includes('Pomiar')).join('\n'))
+test('nietknięty plik wraca za zgodą, także ten bez znacznika archiwum, który Windows dopisuje przy zmianie nazwy', async () => {
+  const dir = programFiles('Archiwum')
+  const paths = [file(`${dir}\\ze znacznikiem.dll`), file(`${dir}\\bez znacznika.dll`)]
+  ps(`attrib -A '${paths[1]}'`)
+  const before = paths.map(snap)
+  for (const [i, id] of (await taken(...paths)).entries()) expect.soft(returned(id)).toEqual({ id, path: paths[i] })
+  expect(paths.map(snap)).toEqual(before)
 })
 
 test('opis jednej nazwy pliku zmieniony, gdy przenosi się druga, nie dostaje pieczęci', async () => {

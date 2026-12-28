@@ -42,6 +42,9 @@ namespace RegulatedSpace
         /// <summary>The number of the last change of the thing itself, and the newest one of what lies in it (DiskLog).</summary>
         public long Last, Newest;
 
+#if RS_TEST
+        public string Parts;
+#endif
         const int StampTop = 16, StampBelow = 32;
         string top, kept, inside;
         long except;
@@ -210,6 +213,13 @@ namespace RegulatedSpace
             c.Add(asked, facts, reference, "");
             bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
             c.Last = facts.Usn;
+#if RS_TEST
+            long[] times = new long[4];
+            uint seen = 0;
+            if (top != null) QuarantineFile.Basic(top, times, out seen);
+            c.Parts = "tablica: usn=" + facts.Usn + " utworzony=" + facts.Created + " zapisany=" + facts.Written + " zmieniony=" + facts.Changed + " atrybuty=" + facts.Attributes + " nazw=" + facts.Names.Count + " bajtow=" + facts.Bytes + " prawa=" + facts.Security
+                + "; uchwyt: " + (top == null ? "brak" : "utworzony=" + times[0] + " zapisany=" + times[2] + " zmieniony=" + times[3] + " atrybuty=" + seen);
+#endif
             c.top = Mark(Trace(facts, reference, "", walk ? top : null));
             c.kept = Mark(Lasting(facts, reference, walk ? top : null));
             using (c.below)

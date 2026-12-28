@@ -313,6 +313,14 @@ namespace RegulatedSpace
                     shared = m.Shared = content.Shared;
                     m.Reason = reason;
                     Move(g, m, content, c);
+#if RS_TEST
+                    g.Handle.Dispose();
+                    using (QuarantineEntry e = StoreOf(g.Volume, true).Open(m.Id))
+                    {
+                        QuarantineContent after = QuarantineStore.Count(e, VolumeOf(g.Volume));
+                        Log.Info("pomiar po zamknieciu " + g.Path + " " + after.Stamp + " " + after.Parts);
+                    }
+#endif
                     return m.Id;
                 }
             }
@@ -421,6 +429,9 @@ namespace RegulatedSpace
                     now = c.Log == null && !c.Same ? content : Arrived(entry, volume, out busy, ref failed);
                     // Somebody else had a way to it in the quarantine: what it is now may be their work.
                     reached = c.Log != null && (busy || DiskLog.Last(entry.Folder) != entry.Last || (now != null && (now.Last != last || now.Newest > last)));
+#if RS_TEST
+                    if (now != null) Log.Info("pomiar pieczec " + g.Path + " koniec=" + last + " " + now.Stamp + " " + now.Parts);
+#endif
                     bool intact = now != null && !reached && now.Kept == content.Kept;
                     differs = busy || (c.Same && now != null && !intact);
                     if (c.Log != null && now != null && !reached && failed == null) failed = Written(delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Stamp, c.Log); });
@@ -640,6 +651,9 @@ namespace RegulatedSpace
         QuarantineContent NeedSeal(QuarantineEntry e, QuarantineStore store)
         {
             QuarantineContent now = QuarantineStore.Count(e, VolumeOf(store.Volume));
+#if RS_TEST
+            Log.Info("pomiar powrot " + e.Meta.Path + " " + now.Stamp + " " + now.Parts);
+#endif
             string why = QuarantineSeal.Broken(e, now, VolumeOf(store.Volume).Log);
             if (why != null) throw No(why);
             return now;

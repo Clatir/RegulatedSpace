@@ -1,7 +1,7 @@
 /** The map of rectangles: the area of a tile is its size on the disk, the colour its kind. */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { KindRow, MapTile, ScanOverview } from '@shared/api'
-import { formatSize } from '@shared/format'
+import { formatSize, shortPath } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { ContextMenu, isMenuKey, menuPoint, type Point } from '../../../components/ContextMenu'
 import { cx } from '../../../components/ui'
@@ -186,7 +186,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
                 type="button"
                 className={cx('max-w-[260px] truncate rounded px-1.5 py-0.5', i === all.length - 1 ? 'font-medium' : 'text-muted hover:bg-hover hover:text-fg')}
                 aria-current={i === all.length - 1 ? 'location' : undefined}
-                title={row.path}
+                title={shortPath(row.path)}
                 onClick={() => enter(row.id)}
               >
                 {row.name}
@@ -254,7 +254,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
             }}
             data-testid="map-tip"
           >
-            <div className="font-medium break-all">{tip.id < 0 ? `Mniejsze rzeczy, razem ${formatSize(tip.alloc)}` : tip.path}</div>
+            <div className="font-medium break-all">{tip.id < 0 ? `Mniejsze rzeczy, razem ${formatSize(tip.alloc)}` : shortPath(tip.path)}</div>
             {tip.id >= 0 && (
               <div className="num text-muted">
                 {formatSize(tip.alloc)} · {kinds.find((k) => k.kind === tip.kind)?.name}

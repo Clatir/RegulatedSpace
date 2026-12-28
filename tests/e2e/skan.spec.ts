@@ -392,6 +392,29 @@ test('„nie ruszać” z „Cofnij”', async () => {
   await app.close()
 })
 
+test('„Największe pliki”: End wybiera ostatni, a „nie ruszać” zostawia listę na miejscu', async () => {
+  const d = disk()
+  const { app, page } = await launch({ env: d.env })
+  await scan(page)
+  await view(page, 'Największe pliki')
+  const table = page.getByTestId('largest-table')
+  await table.getByTestId('table-row').first().click()
+  await table.focus()
+  await page.keyboard.press('End')
+  const chosen = table.locator('[aria-selected="true"]')
+  await expect(chosen).toBeInViewport()
+  const name = await chosen.getByTestId('row-name').innerText()
+  await expect(page.getByTestId('detail-path')).toContainText(name)
+  const place = await table.evaluate((el) => el.scrollTop)
+  expect(place).toBeGreaterThan(10_000)
+  await page.getByTestId('detail-keep').click()
+  await expect(chosen).toContainText('nie ruszać')
+  await expect(chosen).toBeInViewport()
+  // The bar below may have grown by a line; the row stays above it.
+  expect(Math.abs((await table.evaluate((el) => el.scrollTop)) - place)).toBeLessThan(44)
+  await app.close()
+})
+
 test('historia skanów i „Co przybyło”', async () => {
   const d = disk()
   const { app, page, errors } = await launch({ env: d.env })

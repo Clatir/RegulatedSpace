@@ -1,6 +1,5 @@
 /** The chosen place in full: its whole path, sizes, marks and what can be done with it. */
 import type { NodeRow, ScanOverview } from '@shared/api'
-import { useEffect, useRef } from 'react'
 import { counted, formatDate } from '@shared/format'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
@@ -26,7 +25,7 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <div className="min-w-[320px] flex-1">
-        <div className="selectable font-medium break-all" data-testid="detail-path">
+        <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all" data-testid="detail-path">
           {row.path}
         </div>
         <div className="num text-[12px] text-muted" data-testid="detail-facts">
@@ -102,7 +101,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
     body = (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="min-w-[320px] flex-1">
-          <div className="selectable font-medium break-all">{selected.gone}</div>
+          <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all">{selected.gone}</div>
           <div className="text-[12px] text-muted">W nowszym skanie tego miejsca już nie ma.</div>
         </div>
         <button type="button" className="btn" onClick={() => copyPath(selected.gone)}>

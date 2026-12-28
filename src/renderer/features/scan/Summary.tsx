@@ -1,7 +1,7 @@
 /** The scan in one look: what Windows says is used and what it is made of, whether it is whole, when it was made. */
 import { useState, type ReactNode } from 'react'
 import type { ScanOverview, ScanSummary } from '@shared/api'
-import { counted, formatDateTime, formatDuration, formatNumber, formatSizeChange } from '@shared/format'
+import { counted, formatDateTime, formatDuration, formatNumber, formatSizeChange, shortPath } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
@@ -84,7 +84,7 @@ function SkippedDialog({ overview, onClose }: { overview: ScanOverview; onClose:
               header: 'Ścieżka',
               width: 'minmax(0,1fr)',
               cell: (r) => (
-                <span className="selectable line-clamp-2 leading-tight break-all whitespace-normal" title={r.path}>
+                <span className="selectable line-clamp-2 leading-tight break-all whitespace-normal" title={shortPath(r.path)}>
                   {r.path || '–'}
                 </span>
               )

@@ -84,6 +84,16 @@ export function formatDate(ms: Maybe): string {
   return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`
 }
 
+/** A path for a tooltip: Windows allows 32 767 characters, more than any screen shows. The whole one is in the details. */
+export function shortPath(path: string, most = 400): string {
+  if (path.length <= most) return path
+  const half = Math.floor((most - 3) / 2)
+  // Never the half of a character written with two units.
+  const head = path.slice(0, half).replace(/[\uD800-\uDBFF]$/, '')
+  const tail = path.slice(-half).replace(/^[\uDC00-\uDFFF]/, '')
+  return `${head} … ${tail}`
+}
+
 export function formatDateTime(ms: Maybe): string {
   if (!known(ms) || ms <= 0) return UNKNOWN
   const d = new Date(ms)

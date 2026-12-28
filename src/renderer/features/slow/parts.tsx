@@ -1,6 +1,6 @@
 /** What the tabs of „Co zamula” share: what could not be read, a list with the chosen row's bar, the warning dialog. */
 import type { ReactNode } from 'react'
-import { formatNumber, plural } from '@shared/format'
+import { formatNumber, plural, shortPath } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { useApp } from '../../store/app'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
@@ -174,7 +174,7 @@ export function Name({ name, below, tags }: { name: string; below: string; tags?
           </span>
         ))}
       </span>
-      <span className="truncate text-[12px] text-muted" title={below}>
+      <span className="truncate text-[12px] text-muted" title={shortPath(below)}>
         {below}
       </span>
     </span>

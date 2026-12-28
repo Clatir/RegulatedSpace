@@ -1,7 +1,7 @@
 /** The disk by kind of thing. A kind opens to its largest places; the rows add up to the files of the disk. */
 import { useState } from 'react'
 import type { KindRow, NodeRow, ScanOverview } from '@shared/api'
-import { formatExactBytes, formatNumber } from '@shared/format'
+import { formatExactBytes, formatNumber, shortPath } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { cx } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
@@ -43,7 +43,7 @@ export function KindsView({ overview, kinds }: { overview: ScanOverview; kinds: 
             </span>
           </span>
         ) : (
-          <span className="flex min-w-0 items-center gap-1.5 pl-[26px]" title={line.place.path}>
+          <span className="flex min-w-0 items-center gap-1.5 pl-[26px]" title={shortPath(line.place.path)}>
             <KindOfRow dir={line.place.dir} />
             <span className="min-w-0 truncate" data-testid="row-name">
               {line.place.path}

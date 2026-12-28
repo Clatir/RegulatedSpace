@@ -7,6 +7,7 @@ import { F, type ScanSkip } from '@shared/scanFormat'
 export function flagWords(row: NodeRow): string[] {
   const f = row.flags
   const out: string[] = []
+  if (row.inBin) out.push('w kwarantannie')
   if (row.keep) out.push('nie ruszać')
   if (f & F.DENIED) out.push('brak dostępu')
   if (f & F.SURROGATE) out.push('dowiązanie')

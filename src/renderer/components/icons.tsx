@@ -29,6 +29,18 @@ export const SlowIcon = () => (
   </Icon>
 )
 
+export const ProgramsIcon = () => (
+  <Icon>
+    <path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" />
+  </Icon>
+)
+
+export const QuarantineIcon = () => (
+  <Icon>
+    <path d="M1.5 3h13v3h-13zM2.5 6v7.5h11V6M6 9h4" />
+  </Icon>
+)
+
 export const SettingsIcon = () => (
   <Icon>
     <path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" />

@@ -6,7 +6,7 @@ import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
 import { folderOf, Marks, sizeOf, Swatch } from '../parts'
-import { revealInExplorer, select, useDisk } from '../store'
+import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 
 /** How far down the engine's list goes (src/scan/view.ts). */
 const LIMIT = 5000
@@ -16,6 +16,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
   const kind = useDisk((s) => s.largestKind)
   const rev = useDisk((s) => s.rev)
   const selected = useDisk((s) => s.selected)
+  const marked = useDisk((s) => s.marked)
   const [cursor, setCursor] = useState(-1)
   const source = useCallback(
     (offset: number, limit: number) => window.rs.scan.largest(scanId, { ...(kind ? { kind } : {}), offset, limit }),
@@ -81,7 +82,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
             value={kind}
             onChange={(e) => {
               setCursor(-1)
-              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {} })
+              useDisk.setState({ largestKind: e.target.value as KindId | '', scroll: {}, marked: [] })
             }}
             data-testid="largest-kind"
           >
@@ -111,6 +112,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
           onRange={rows.ensure}
           rowHeight={44}
           selected={at}
+          marks={tableMarks(marked, rows.rowAt, at)}
           onSelect={(i) => {
             setCursor(i)
             const row = rows.rowAt(i)

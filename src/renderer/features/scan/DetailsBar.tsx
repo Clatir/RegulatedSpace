@@ -5,14 +5,16 @@ import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
 import { keepLabel, revealLabel } from './itemMenu'
 import { flagWords, warningFor } from './words'
-import { copyPath, revealInExplorer, setKeep, useDisk } from './store'
+import { blockReason, outermost, removalTotals } from './removal'
+import { askRemoval, askRemovalOf, copyPath, revealInExplorer, setKeep, useDisk } from './store'
 import { useAsked } from './useAsked'
 import { sizeOf } from './parts'
 
 const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5'
 
-function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastAccess: boolean }) {
+function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume'] }) {
   const warning = warningFor(row)
+  const blocked = blockReason(row, volume)
   const facts = [
     `na dysku ${sizeOf(row)}`,
     `rozmiar ${sizeOf({ ...row, alloc: row.size })}`,
@@ -35,6 +37,11 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
             {text}
           </div>
         ))}
+        {blocked && (
+          <div id="detail-block" className="text-[12px] text-muted" data-testid="detail-block">
+            Nie można usunąć. {blocked}
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
@@ -48,6 +55,9 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
             {keepLabel(row)}
           </button>
         )}
+        <button type="button" className="btn" disabled={blocked !== null} aria-describedby={blocked ? 'detail-block' : undefined} onClick={() => askRemovalOf([row])} data-testid="detail-remove">
+          Usuń…
+        </button>
         <button
           type="button"
           className="btn"
@@ -62,7 +72,35 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
   )
 }
 
+/** Several places marked together: their sum and what to do with them. */
+function Marked({ rows, volume }: { rows: NodeRow[]; volume: ScanOverview['volume'] }) {
+  const once = outermost(rows)
+  const sum = removalTotals(once)
+  const blocked = once.filter((r) => blockReason(r, volume)).length
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="min-w-[320px] flex-1">
+        <div className="num font-medium" data-testid="marked-sum">
+          Zaznaczone: {counted(rows.length, 'pozycja', 'pozycje', 'pozycji')} · na dysku {formatSize(sum.bytes)} · {counted(sum.files, 'plik', 'pliki', 'plików')}
+        </div>
+        <div className="text-[12px] text-muted">
+          {[once.length < rows.length && 'Co leży w zaznaczonym folderze, liczy się raz.', blocked > 0 && `Nie da się usunąć ${blocked} z nich: powód będzie w oknie usuwania.`].filter(Boolean).join(' ')}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => useDisk.setState({ marked: [] })}>
+          Odznacz
+        </button>
+        <button type="button" className="btn" onClick={() => void askRemoval()} data-testid="marked-remove">
+          Usuń zaznaczone…
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function DetailsBar({ overview }: { overview: ScanOverview }) {
+  const marked = useDisk((s) => s.marked)
   const selected = useDisk((s) => s.selected)
   const rev = useDisk((s) => s.rev)
   const node = selected && 'node' in selected ? selected.node : null
@@ -70,9 +108,15 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
 
   const bar = useToastLift<HTMLElement>()
 
-  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć jej pełną ścieżkę i to, co można z nią zrobić.</p>
-  if (node !== null) {
-    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} />
+  let body = (
+    <p className="text-muted">
+      Zaznacz pozycję, żeby zobaczyć jej pełną ścieżkę i to, co można z nią zrobić. Delete usuwa, a Ctrl i Shift zaznaczają kilka w folderach i na liście największych plików.
+    </p>
+  )
+  if (marked.length > 0) {
+    body = <Marked rows={marked} volume={overview.volume} />
+  } else if (node !== null) {
+    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} volume={overview.volume} />
     else body = <p className={row.error ? 'text-danger' : 'text-muted'}>{row.error ?? 'Wczytuję…'}</p>
   } else if (selected && 'special' in selected) {
     const special = overview.special.find((s) => s.id === selected.special)

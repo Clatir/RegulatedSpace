@@ -10,7 +10,10 @@ import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import type { Point } from '../../components/ContextMenu'
+import { usePrograms } from '../programs/store'
+import { loadBin, useBin } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
+import { blockReason } from './removal'
 
 export type ViewId = 'folders' | 'map' | 'largest' | 'kinds' | 'cloud' | 'growth'
 
@@ -52,9 +55,13 @@ export interface DiskState {
   menu: { at: Point; row: NodeRow | null; path: string } | null
   namesOf: NodeRow | null
   scroll: Partial<Record<ViewId, number>>
+  /** Rows chosen together, to be removed at once; empty = only the selected place counts. */
+  marked: NodeRow[]
+  /** The window of „Usuń” with the places asked about. */
+  removal: { scanId: string; volume: ScanSummary['volume']; rows: NodeRow[] } | null
 }
 
-const fresh = { selected: null, mapNode: 0, growthOlder: null, menu: null, namesOf: null, scroll: {} }
+const fresh = { selected: null, mapNode: 0, growthOlder: null, menu: null, namesOf: null, scroll: {}, marked: [] }
 
 export const useDisk = create<DiskState>(() => ({
   volumes: null,
@@ -72,6 +79,7 @@ export const useDisk = create<DiskState>(() => ({
   sort: { key: 'alloc', desc: true },
   rev: 0,
   show: 0,
+  removal: null,
   ...fresh
 }))
 
@@ -120,8 +128,14 @@ function takeProgress(progress: ScanProgress | null): void {
 let started = false
 /** The first use: listen, then ask. The disks are read anew on every later visit, their free space moves. */
 export function loadDisk(): void {
+  // What has gone to the quarantine is marked in the rows of a scan from before.
+  loadBin()
   if (started) return void reloadVolumes()
   started = true
+  useBin.subscribe((now, was) => {
+    const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')
+    if (places(now.items) !== places(was.items)) set((s) => ({ rev: s.rev + 1 }))
+  })
   let told = false
   window.rs.scan.onProgress((p) => {
     told = true
@@ -189,17 +203,69 @@ export async function removeScan(id: string): Promise<void> {
 }
 
 export const select = (selected: Selection): void => set({ selected })
-export const setView = (view: ViewId): void => set({ view, menu: null })
+export const setView = (view: ViewId): void => set({ view, menu: null, marked: [] })
+
+/** The marks of a table whose rows are places of the scan; `chosen` is the row of the selected one. */
+export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) => NodeRow | undefined, chosen: number) {
+  return {
+    any: marked.length > 0,
+    has: (i: number): boolean => {
+      const row = rowAt(i)
+      return !!row && marked.some((m) => m.id === row.id)
+    },
+    toggle: (i: number): void => {
+      const row = rowAt(i)
+      if (!row) return
+      const first = !marked.length && chosen !== i ? rowAt(chosen) : undefined
+      const without = marked.filter((m) => m.id !== row.id)
+      set({ marked: without.length < marked.length ? without : [...marked, ...(first ? [first] : []), row] })
+    },
+    range: (from: number, to: number): void => {
+      const rows: NodeRow[] = []
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+        const row = rowAt(i)
+        if (row) rows.push(row)
+      }
+      set({ marked: rows })
+    },
+    clear: (): void => {
+      if (get().marked.length) set({ marked: [] })
+    }
+  }
+}
+
+/** Opens the window of „Usuń” for these places; one that cannot go only says why. */
+export function askRemovalOf(rows: NodeRow[]): void {
+  const scan = currentScan(get())
+  if (!scan || !rows.length) return
+  const why = rows.length === 1 ? blockReason(rows[0]!, scan.volume) : null
+  if (why) return void toast(`Nie można usunąć ${rows[0]!.path}. ${why}`)
+  set({ removal: { scanId: scan.id, volume: scan.volume, rows }, menu: null })
+}
+
+/** The Delete key and „Usuń zaznaczone”: the marked places, else the selected one, as the scan knows them now. */
+export async function askRemoval(): Promise<void> {
+  const scan = currentScan(get())
+  const { marked, selected } = get()
+  const nodes = marked.length ? marked.map((m) => m.id) : selected && 'node' in selected ? [selected.node] : []
+  if (!scan || !nodes.length) return
+  try {
+    const rows = await Promise.all(nodes.map(async (node) => (await window.rs.scan.trail(scan.id, node)).at(-1)!))
+    askRemovalOf(rows)
+  } catch (e) {
+    toastError(e)
+  }
+}
 
 export function showInFolders(node: number): void {
-  set((s) => ({ view: 'folders', selected: { node }, show: s.show + 1 }))
+  set((s) => ({ view: 'folders', selected: { node }, show: s.show + 1, marked: [] }))
 }
 
 /** The map of the folder that holds the node, with the node chosen; the disk itself has its own map. */
 export async function showOnMap(scanId: string, node: number): Promise<void> {
   try {
     const trail = await window.rs.scan.trail(scanId, node)
-    set((s) => ({ view: 'map', mapNode: trail.at(-2)?.id ?? 0, selected: node === 0 ? null : { node }, show: s.show + 1 }))
+    set((s) => ({ view: 'map', mapNode: trail.at(-2)?.id ?? 0, selected: node === 0 ? null : { node }, show: s.show + 1, marked: [] }))
   } catch (e) {
     toastError(e)
   }
@@ -253,6 +319,8 @@ export async function openMenu(scanId: string, node: number, at: Point): Promise
 /** A click on „Do zrobienia”: the disk, the scan and the place the item speaks of. */
 export function openTodo(item: TodoItem): void {
   go(item.page)
+  if (item.page === 'programs') usePrograms.setState({ filter: 'nieuzywane', query: '' })
+  if (item.page === 'quarantine') useBin.setState({ tab: 'content' })
   if (item.page !== 'disk') return
   const { scans, volumes } = get()
   const scan = scans?.find((s) => s.id === item.open?.scanId)

@@ -1,0 +1,221 @@
+/** What lies in the quarantine: the ready ones on top, several to be chosen, put back or removed for good. */
+import { useEffect, useRef, useState } from 'react'
+import { counted, formatDate, formatDateTime, formatSize } from '@shared/format'
+import { QUARANTINE_DAYS, type QuarantineItem } from '@shared/quarantine'
+import { cx, EmptyState } from '../../components/ui'
+import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { useToastLift } from '../../lib/useToastLift'
+import { go } from '../../store/nav'
+import { copyPath } from '../scan/store'
+import { PurgeDialog } from './PurgeDialog'
+import { reloadBin, restore, useBin } from './store'
+import { leftWords, sortQuarantine, totalsOf } from './words'
+
+type Purge = { items: QuarantineItem[]; title: string }
+
+const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
+const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
+
+function AllBox({ all, some, onChange }: { all: boolean; some: boolean; onChange: (on: boolean) => void }) {
+  const box = useRef<HTMLInputElement>(null)
+  useEffect(() => void (box.current!.indeterminate = some && !all), [some, all])
+  return (
+    <label className="flex items-center gap-2 text-[12px]">
+      <input ref={box} type="checkbox" className="accent-accent" checked={all} onChange={(e) => onChange(e.target.checked)} data-testid="bin-all" />
+      Zaznacz wszystkie
+    </label>
+  )
+}
+
+function List({ items }: { items: QuarantineItem[] }) {
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [selected, setSelected] = useState<string | null>(null)
+  const [purge, setPurge] = useState<Purge | null>(null)
+  const bar = useToastLift<HTMLElement>()
+  const now = Date.now()
+  const rows = sortQuarantine(items)
+  const at = rows.findIndex((r) => r.id === selected)
+  const row = rows[at]
+  const chosen = rows.filter((r) => ticked.has(r.id))
+  const ready = rows.filter((r) => r.expired)
+  const sum = totalsOf(rows)
+
+  const tick = (id: string) =>
+    setTicked((was) => {
+      const next = new Set(was)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const askPurge = (what: QuarantineItem[]) => {
+    if (what.length) setPurge({ items: what, title: 'Usunąć trwale?' })
+  }
+
+  const columns: Column<QuarantineItem>[] = [
+    {
+      id: 'tick',
+      header: '',
+      width: '40px',
+      cell: (r) => (
+        <input
+          type="checkbox"
+          tabIndex={-1}
+          className="accent-accent"
+          aria-label={`Zaznacz: ${r.path}`}
+          checked={ticked.has(r.id)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={() => tick(r.id)}
+          data-testid="bin-tick"
+        />
+      )
+    },
+    {
+      id: 'path',
+      header: 'Skąd',
+      width: 'minmax(0,1fr)',
+      cell: (r) => (
+        <span className="line-clamp-2 leading-tight break-all whitespace-normal" title={r.path} data-testid="row-path">
+          {r.path}
+        </span>
+      )
+    },
+    { id: 'when', header: 'Przeniesiono', width: '104px', align: 'right', cell: (r) => formatDate(r.movedAt) },
+    {
+      id: 'bytes',
+      header: 'Rozmiar',
+      width: '92px',
+      align: 'right',
+      cell: (r) => <span data-testid="row-size">{formatSize(r.bytes)}</span>
+    },
+    {
+      id: 'left',
+      header: 'Zostało',
+      width: '152px',
+      cell: (r) => (
+        <span className={cx('text-[12px]', r.expired ? 'font-medium text-warn' : 'text-muted')} data-testid="row-left">
+          {leftWords(r, now)}
+        </span>
+      )
+    }
+  ]
+
+  return (
+    <>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-1.5">
+        <div className="min-w-[280px] flex-1">
+          <p className="num font-medium" data-testid="bin-sum">
+            W kwarantannie: {positions(rows.length)}, {files(sum.files)}, {formatSize(sum.bytes)}.
+          </p>
+          <p className="text-[12px] leading-snug text-muted">Miejsce wróci dopiero po usunięciu stąd. Nic nie znika samo, także po {QUARANTINE_DAYS} dniach.</p>
+        </div>
+        {ready.length > 0 && (
+          <button
+            type="button"
+            className="btn btn-accent"
+            onClick={() => setPurge({ items: ready, title: 'Opróżnić to, co jest gotowe do usunięcia?' })}
+            data-testid="bin-empty-ready"
+          >
+            Opróżnij gotowe do usunięcia: {formatSize(totalsOf(ready).bytes)}
+          </button>
+        )}
+      </div>
+      <div className="flex min-h-[40px] shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-1">
+        <AllBox all={chosen.length === rows.length} some={chosen.length > 0} onChange={(on) => setTicked(new Set(on ? rows.map((r) => r.id) : []))} />
+        {chosen.length > 0 ? (
+          <>
+            <span className="num text-[12px] text-muted" data-testid="bin-chosen">
+              Zaznaczone: {positions(chosen.length)}, {formatSize(totalsOf(chosen).bytes)}
+            </span>
+            <span className="ml-auto flex flex-wrap gap-2">
+              <button type="button" className="btn" onClick={() => void restore(chosen.map((r) => r.id))} data-testid="bin-restore">
+                Przywróć zaznaczone
+              </button>
+              <button type="button" className="btn" onClick={() => askPurge(chosen)} data-testid="bin-purge">
+                Usuń trwale: {formatSize(totalsOf(chosen).bytes)}
+              </button>
+            </span>
+          </>
+        ) : (
+          <span className="text-[12px] text-muted">Zaznacz pola (albo wciśnij spację), żeby przywrócić lub usunąć kilka naraz.</span>
+        )}
+      </div>
+      <div className="flex min-h-[160px] flex-1 flex-col">
+        <VirtualTable
+          label="Zawartość kwarantanny"
+          data-testid="bin-table"
+          columns={columns}
+          total={rows.length}
+          rowAt={(i) => rows[i]}
+          rowHeight={48}
+          selected={at}
+          onSelect={(i) => setSelected(rows[i]!.id)}
+          onKey={(e, i) => {
+            if (e.key === ' ') {
+              e.preventDefault()
+              tick(rows[i]!.id)
+            } else if (e.key === 'Delete') {
+              e.preventDefault()
+              askPurge(chosen.length ? chosen : [rows[i]!])
+            }
+          }}
+        />
+      </div>
+      <section ref={bar} className="flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5" aria-label="Zaznaczona pozycja" data-testid="bin-details">
+        {row ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="min-w-[320px] flex-1">
+              <div className="selectable font-medium break-all" data-testid="bin-path">
+                {row.path}
+              </div>
+              <div className="num text-[12px] leading-snug text-muted">
+                {[`przeniesiono ${formatDateTime(row.movedAt)}`, row.reason, row.dir ? files(row.files) : null, formatSize(row.bytes), leftWords(row, now)].filter(Boolean).join(' · ')}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn" onClick={() => void restore([row.id])} data-testid="row-restore">
+                Przywróć
+              </button>
+              <button type="button" className="btn" onClick={() => askPurge([row])} data-testid="row-purge">
+                Usuń trwale: {formatSize(row.bytes)}
+              </button>
+              <button type="button" className="btn" onClick={() => copyPath(row.path)}>
+                Kopiuj ścieżkę
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-muted">Zaznacz pozycję, żeby zobaczyć pełną ścieżkę, przywrócić ją albo usunąć.</p>
+        )}
+      </section>
+      {purge && <PurgeDialog items={purge.items} title={purge.title} onClose={() => setPurge(null)} />}
+    </>
+  )
+}
+
+export function ContentTab() {
+  const items = useBin((s) => s.items)
+  const error = useBin((s) => s.error)
+  if (error)
+    return (
+      <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="bin-error">
+        <p className="text-danger">Nie udało się odczytać kwarantanny, więc nie wiadomo, co w niej leży. {error}</p>
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" onClick={() => void reloadBin()}>
+            Spróbuj ponownie
+          </button>
+          <button type="button" className="btn" onClick={() => go('settings')}>
+            Przejdź do Ustawień
+          </button>
+        </div>
+      </div>
+    )
+  if (!items) return <p className="px-5 py-4 text-muted">Czytam kwarantannę…</p>
+  if (!items.length)
+    return (
+      <EmptyState
+        why="Kwarantanna jest pusta. Trafia tu to, co usuwasz na ekranie „Dysk”, i to, co zostaje po odinstalowanych programach. Czeka, aż sam to usuniesz."
+        action={{ label: 'Przejdź do Dysku', run: () => go('disk') }}
+        data-testid="bin-empty"
+      />
+    )
+  return <List items={items} />
+}

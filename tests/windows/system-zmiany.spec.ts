@@ -59,6 +59,7 @@ async function changes(): Promise<Change[]> {
   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
   return r.entries as Change[]
 }
+const gaps = async (): Promise<unknown> => (await ask('changes.list')).gaps
 const stateOf = async (id: string): Promise<string | undefined> => (await changes()).find((c) => c.id === id)?.state
 async function list<T>(cmd: string): Promise<T[]> {
   const r = await agent.ask(cmd, {}, 180_000)
@@ -599,11 +600,27 @@ test('dziennik: pełna wartość przed zmianą, uszkodzony wpis nie zasłania in
   const files = readdirSync(JOURNAL).filter((f) => f.endsWith('.json'))
   const entry = files.map((f) => JSON.parse(readFileSync(`${JOURNAL}\\${f}`, 'utf8')) as { state: string; target: string; parts: unknown[] }).find((r) => r.state === 'pending')!
   expect(entry).toMatchObject({ target: p.id, parts: [{ kind: 'value', place: 'machine', name: 'RS wpis', before: '3:0600aabbcc', after: expect.stringMatching(/^3:03000000/) as unknown }] })
-  writeFileSync(`${JOURNAL}\\${'a'.repeat(32)}.json`, '{"id":')
-  writeFileSync(`${JOURNAL}\\${'b'.repeat(32)}.new`, 'x')
-  expect((await changes())[0]).toMatchObject({ target: p.id, state: 'undone' })
-  rmSync(`${JOURNAL}\\${'a'.repeat(32)}.json`)
-  rmSync(`${JOURNAL}\\${'b'.repeat(32)}.new`)
+  expect(await gaps()).toEqual([])
+  const known = (await changes()).length
+  // Half a file, a part that is no part, another change's entry, a state nobody knows, a foreign name; the last one is only an unfinished write.
+  const good = { target: p.id, state: 'active', parts: [{ kind: 'value', place: 'machine', key: 'x', name: 'x' }] }
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((x) => x.repeat(32)) as [string, string, string, string]
+  const broken: [string, string][] = [
+    [`${a}.json`, '{"id":'], [`${b}.json`, JSON.stringify({ ...good, id: b, parts: ['x'] })], [`${c}.json`, JSON.stringify({ ...good, id: a })],
+    [`${d}.json`, JSON.stringify({ ...good, id: d, state: 'x' })], ['notatki.json', '{}'], [`${a}.new`, 'x']
+  ]
+  try {
+    writeFileSync(`${JOURNAL}\\${broken[0]![0]}`, broken[0]![1])
+    expect(await gaps()).toEqual([expect.stringMatching(/^Jednego wpisu w dzienniku zmian nie da się odczytać\. /)])
+    for (const [name, body] of broken) writeFileSync(`${JOURNAL}\\${name}`, body)
+    const said = await gaps()
+    expect(said).toEqual([expect.stringMatching(/^Nieczytelne wpisy w dzienniku zmian: 5\. [^\\]*\.$/)])
+    expect(await changes()).toHaveLength(known)
+    expect((await changes())[0]).toMatchObject({ target: p.id, state: 'undone' })
+  } finally {
+    for (const [name] of broken) rmSync(`${JOURNAL}\\${name}`, { force: true })
+  }
+  expect(await gaps()).toEqual([])
 })
 
 // ------------------------------------------------------------------ with Windows' consent
@@ -790,6 +807,58 @@ test('historia startu, wpływ programów i stan dysków', async () => {
 })
 
 // ------------------------------------------------------------------ a pipe that is not the service's; last, because it breaks the installation
+
+test('usunięcie pomocnika: zmiany w mocy zostają w dzienniku, a po ponownej instalacji dają się cofnąć', async () => {
+  const p = PLACES[0]!, machine = PLACES[1]!
+  const setup = (): { code: number | null } => run(exe('helper-test', 'rs-setup'), ['remove'])
+  const remove = async (active: number): Promise<void> => {
+    const r = await agent.ask('helper.remove', {}, 180_000)
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true, exitCode: 0, activeChanges: active })
+    expect(service(TEST).exists).toBe(false)
+    expect(existsSync(TEST.programs)).toBe(false)
+  }
+  makeEntries()
+  for (const c of await changes()) if (c.state === 'active') await done('change.undo', { changeId: c.id })
+
+  // Somebody has switched it on again: there is nothing left to undo, so nothing is left behind.
+  const gone = await done('startup.set', { target: machine.id, state: 'off' })
+  set(machine.hive, machine.switches, machine.name, '-')
+  expect(await stateOf(gone.id)).toBe('changed-elsewhere')
+  await remove(0)
+  expect(existsSync(TEST.data)).toBe(false)
+
+  await ready()
+  expect(await changes()).toEqual([])
+  const undone = await done('startup.set', { target: machine.id, state: 'off' })
+  await done('change.undo', { changeId: undone.id })
+  const kept = await done('startup.set', { target: p.id, state: 'delay', minutes: 2 })
+  const task = (await list<TaskEntry>('tasks.list')).find((t) => t.path.startsWith('\\RegulatedSpace Test\\'))!.path
+  const left = switchOf(p)
+  await remove(1)
+  expect(readdirSync(TEST.data)).toEqual(['journal'])
+  expect(readdirSync(JOURNAL).sort()).toEqual([`${kept.id}.json`, `${undone.id}.json`].sort())
+  expect(ps(`(Get-Acl '${JOURNAL}').Access.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value | Sort-Object -Unique`).split(/\s+/)).toEqual(['S-1-5-18', 'S-1-5-32-544'])
+  // What was changed in Windows is as it was: only the journal knows how to take it back.
+  expect(switchOf(p)).toBe(left)
+  expect(existsSync(taskFile(task))).toBe(true)
+  // Once more there is only the journal, and it stays again.
+  expect(setup().code).toBe(1001)
+  expect(readdirSync(TEST.data)).toEqual(['journal'])
+
+  await ready()
+  expect((await changes()).map((c) => [c.id, c.state])).toEqual([[kept.id, 'active'], [undone.id, 'undone']])
+  expect(await done('change.undo', { changeId: kept.id })).toMatchObject({ state: 'undone' })
+  expect(switchOf(p)).toBe('-')
+  expect(existsSync(taskFile(task))).toBe(false)
+
+  // What cannot be read may be a change in force.
+  writeFileSync(`${JOURNAL}\\${'a'.repeat(32)}.json`, '{"id":')
+  await remove(0)
+  expect(readdirSync(TEST.data)).toEqual(['journal'])
+  await ready()
+  expect(await gaps()).toHaveLength(1)
+  rmSync(`${JOURNAL}\\${'a'.repeat(32)}.json`)
+})
 
 test('podstawiony potok nie dostaje ani bajtu i nie może się podszyć pod agenta', async () => {
   await agent.close()

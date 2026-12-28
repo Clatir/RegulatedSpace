@@ -45,6 +45,8 @@ describe('what the question says besides the size', () => {
     expect(removalNote(row('C:\\x'), { programs: [program], how: 'dane', why: '' })).toContain('może stracić ustawienia')
     expect(removalNote(row('C:\\x'), { programs: [program, { ...program, name: 'Gra' }], how: 'wokol', why: '' })).toBe('Leżą tu programy: „Edytor”, „Gra”. Lepiej je odinstalować.')
     expect(removalNote(row('C:\\x'), null)).toBeUndefined()
+    expect(removalNote(row('D:\\strona', { kind: 'kod' }), null)).toContain('czy masz jego kopię')
+    expect(removalNote(row('D:\\dane.json', { dir: false, kind: 'kod' }), null)).toBeUndefined()
   })
 })
 

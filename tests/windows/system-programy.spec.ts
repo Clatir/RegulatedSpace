@@ -52,6 +52,7 @@ test('the list has the programs of Windows’ own list, and only those', async (
     function Add($key, $values) { New-Item "${UNINSTALL}\\$key" -Force | Out-Null; foreach ($n in $values.Keys) { Set-ItemProperty "${UNINSTALL}\\$key" $n $values[$n] } }
     Add RsEdytor @{ DisplayName = 'Edytor próbny'; Publisher = 'Wydawca'; DisplayVersion = '1.2'; InstallDate = '20250301'; EstimatedSize = 2048; InstallLocation = '"${APPS}\\Edytor\\"'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" /x' }
     Add RsIkona @{ DisplayName = 'Tylko ikona'; DisplayIcon = '"${APPS}\\Edytor\\edytor.exe",0'; UninstallString = 'MsiExec.exe /X{00000000-0000-0000-0000-000000000000}' }
+    Add RsPakiet @{ DisplayName = 'Pakiet'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" /uninstall' }
     Add RsCichy @{ DisplayName = 'Cichy'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" --uninstall -s' }
     Add RsSzeroki @{ DisplayName = 'Szeroki folder'; InstallLocation = 'C:\\Program Files'; UninstallString = 'x' }
     Add RsPobrane @{ DisplayName = 'Instalator w pobranych'; InstallLocation = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; UninstallString = 'x' }
@@ -70,6 +71,8 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect([one('RsEdytor'), one('RsIkona')].map((e) => e!.quiet)).toEqual([false, false])
   // Chat programs of this kind go away without a word.
   expect(one('RsCichy')).toMatchObject({ quiet: true })
+  // Installers made with WiX: some of them ask, some do not, and the entry does not tell which.
+  expect(one('RsPakiet')).toMatchObject({ quiet: true })
   expect(one('RsIkona')!.installedAt).toBeGreaterThan(Date.now() - 3600_000)
   expect(one('RsSzeroki')).toMatchObject({ folder: null, executables: [], installedAt: null })
   // Wherever the person keeps the downloads: what lies there is theirs, not a part of the program.

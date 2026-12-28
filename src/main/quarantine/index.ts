@@ -42,7 +42,7 @@ export interface Bin extends BinApi {
 const LOSS: Record<BinProgress['what'], string> = {
   przeniesienie: 'To, co już jest w kwarantannie, zostanie w niej. Reszta zostanie na swoim miejscu.',
   przywrocenie: 'To, co już wróciło, zostanie na swoim miejscu. Reszta zostanie w kwarantannie.',
-  pozwolenie: 'Okno zgody Windowsa zostanie otwarte. To, co już jest w kwarantannie, zostanie w niej, a reszta zostanie na swoim miejscu.',
+  pozwolenie: 'Okno zgody Windowsa zostanie otwarte. To, co już się przeniosło, zostanie w nowym miejscu, a reszta się nie ruszy.',
   zgoda: 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki znikną, ale program nie pokaże wyniku.'
 }
 const WHAT: Record<BinProgress['what'], string> = { przeniesienie: 'Trwa przenoszenie do kwarantanny.', przywrocenie: 'Trwa przywracanie z kwarantanny.', pozwolenie: 'Windows pyta o zgodę na przeniesienie.', zgoda: 'Trwa trwałe usuwanie.' }
@@ -50,7 +50,11 @@ const WHAT: Record<BinProgress['what'], string> = { przeniesienie: 'Trwa przenos
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 /** Where everything is after it was given back; `was`: from where each thing had been taken. */
 function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, string>): string {
-  if (!back.ok || back.value.some((b) => b.error)) return 'Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”.'
+  if (!back.ok || back.value.some((b) => b.error)) {
+    const all = !back.ok || back.value.every((b) => b.error)
+    const asks = back.ok && back.value.some((b) => b.code === 'uprawnienia')
+    return `${all ? 'Pliki zostały' : 'Część plików została'} w kwarantannie: przywrócisz je z ekranu „Kwarantanna”${asks ? ', za zgodą Windowsa, bo leżały w miejscu administratora' : ''}.`
+  }
   const renamed = back.value.flatMap((b) => (b.path && b.path !== was.get(b.id) ? [b.path] : []))
   if (!renamed.length) return 'Pliki wróciły na swoje miejsce.'
   return `Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: ${renamed.slice(0, 3).join(', ')}${renamed.length > 3 ? ` i ${renamed.length - 3} więcej` : ''}.`
@@ -79,6 +83,7 @@ export function createBin(d: BinDeps): Bin {
     }
   }
   let content: AwayPlace[] = []
+  let lying: QuarantineItem[] = []
   const told = new Map<string, JournalEntry>()
   let newest: string | undefined
   const said = (r: HelperReply, or: string): Fail => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
@@ -135,6 +140,7 @@ export function createBin(d: BinDeps): Bin {
     const r = await pages()
     if (!r.ok) return r
     r.value.items.sort((a, b) => b.movedAt - a.movedAt)
+    lying = r.value.items
     await readJournal()
     content = [...r.value.items.map(({ path, movedAt }) => ({ path, movedAt, gone: false })), ...goneFor()]
     await d.engine.bin(content).catch(() => undefined)
@@ -153,35 +159,38 @@ export function createBin(d: BinDeps): Bin {
     for (const cb of [...listeners]) cb()
   }
 
-  /** What only an administrator may take away: Windows asks once for all of it, and without the consent it stays. */
-  const allowed = async (items: PutItem[], reason: string): Promise<PutResult[]> => {
-    const results: PutResult[] = []
-    const all = (part: PutItem[], code: string, error: string): void => void results.push(...part.map((i) => ({ path: i.path, code, error })))
-    const left = [...items]
+  /**
+   * What only an administrator may do: Windows asks once for all of it, and without the consent everything stays. `path`: how
+   * the service names the thing in its refusal; `result`: the answer about a thing that did not move.
+   */
+  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
+    const results: R[] = []
+    const stay = (part: T[], code: string, error: string): void => void results.push(...part.map((i) => o.result(i, code, error)))
+    const left = [...all]
     while (left.length) {
       const part = left.splice(0, ALLOWED)
       if (stopping) {
-        all(part, STOPPED, 'Przerwano, zanim przyszła na to kolej.')
+        stay(part, STOPPED, 'Przerwano, zanim przyszła na to kolej.')
         continue
       }
-      const t = await d.link.service('q.allow', { items: part, reason, keep: d.settings().keep })
+      const t = await o.ask(part)
       if (!t.ok || typeof t.ticketId !== 'string') {
         // One thing that cannot go refuses the whole question and is named in it: the others are asked about without it.
-        const bad = part.find((i) => t.error?.startsWith(`${i.path}: `))
-        all(bad ? [bad] : part, t.code ?? 'blad', t.error?.slice(bad ? bad.path.length + 2 : 0) ?? 'Nie udało się przygotować pytania o zgodę.')
+        const bad = part.find((i) => t.error?.startsWith(`${o.path(i)}: `))
+        stay(bad ? [bad] : part, t.code ?? 'blad', t.error?.slice(bad ? o.path(bad).length + 2 : 0) ?? 'Nie udało się przygotować pytania o zgodę.')
         if (bad) left.unshift(...part.filter((i) => i !== bad))
         continue
       }
       tell({ what: 'pozwolenie', done: 0, total: part.length })
       const yes = await d.link.consent(t.ticketId, String(t.summary))
       if (!yes.ok) {
-        all(part, yes.code ?? 'blad', yes.code === 'zgoda' ? 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.' : (yes.error ?? 'Nie udało się zapytać o zgodę.'))
+        stay(part, yes.code ?? 'blad', yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.'))
         continue
       }
-      tell({ what: 'przeniesienie', done: 0, total: part.length })
-      const r = await d.link.service('q.put', { ticketId: t.ticketId })
-      if (r.ok && Array.isArray(r.results)) results.push(...(r.results as PutResult[]))
-      else all(part, r.code ?? 'blad', r.error ?? 'Nie udało się przenieść do kwarantanny.')
+      tell({ what: o.what, done: 0, total: part.length })
+      const r = await o.act(t.ticketId)
+      if (r.ok && Array.isArray(r.results)) results.push(...(r.results as R[]))
+      else stay(part, r.code ?? 'blad', r.error ?? 'Nie udało się przenieść.')
     }
     return results
   }
@@ -210,7 +219,18 @@ export function createBin(d: BinDeps): Bin {
       }
       const asks = new Set(results.filter((r) => r.code === 'uprawnienia').map((r) => r.path))
       if (!asks.size) return { ok: true, value: results }
-      const after = new Map((await allowed(items.filter((i) => asks.has(i.path)), reason)).map((r) => [r.path, r]))
+      const given = await withConsent<PutItem, PutResult>(
+        items.filter((i) => asks.has(i.path)),
+        {
+          ask: (part) => d.link.service('q.allow', { items: part, reason, keep: d.settings().keep }),
+          act: (ticketId) => d.link.service('q.put', { ticketId }),
+          path: (i) => i.path,
+          result: (i, code, error) => ({ path: i.path, code, error }),
+          what: 'przeniesienie',
+          refused: 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.'
+        }
+      )
+      const after = new Map(given.map((r) => [r.path, r]))
       return { ok: true, value: results.map((r) => (asks.has(r.path) ? (after.get(r.path) ?? r) : r)) }
     } finally {
       await changed()
@@ -229,7 +249,8 @@ export function createBin(d: BinDeps): Bin {
     return { items, refused }
   }
 
-  const restore = async (ids: string[]): Promise<Outcome<RestoreResult[]>> => {
+  /** `ask`: after a refused removal nobody is asked a second time, so what needs a consent to go back stays in the quarantine. */
+  const restore = async (ids: string[], ask = true): Promise<Outcome<RestoreResult[]>> => {
     const results: RestoreResult[] = []
     try {
       for (let at = 0; at < ids.length; at += BATCH) {
@@ -247,7 +268,19 @@ export function createBin(d: BinDeps): Bin {
         }
         results.push(...(r.results as RestoreResult[]))
       }
-      return { ok: true, value: results }
+      const asks = new Set(results.filter((r) => r.code === 'uprawnienia').map((r) => r.id))
+      if (!asks.size || !ask) return { ok: true, value: results }
+      const from = new Map(lying.map((i) => [i.id, i.path]))
+      const given = await withConsent<string, RestoreResult>([...asks], {
+        ask: (part) => d.link.service('q.allowBack', { ids: part }),
+        act: (ticketId) => d.link.service('q.restore', { ticketId }),
+        path: (id) => from.get(id) ?? id,
+        result: (id, code, error) => ({ id, code, error }),
+        what: 'przywrocenie',
+        refused: 'Do tego miejsca może pisać tylko administrator komputera, a zgody Windowsa nie było. Zostaje w kwarantannie.'
+      })
+      const after = new Map(given.map((r) => [r.id, r]))
+      return { ok: true, value: results.map((r) => (asks.has(r.id) ? (after.get(r.id) ?? r) : r)) }
     } finally {
       await changed()
     }
@@ -284,12 +317,12 @@ export function createBin(d: BinDeps): Bin {
     if (stopping || moved.value.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
     else if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0 }, refused: stayed } }
     else {
-      const lying = await read()
-      const mine = lying.ok ? lying.value.items.filter((q) => ids.includes(q.id)) : []
-      if (lying.ok && mine.length === ids.length) {
+      const now = await read()
+      const mine = now.ok ? now.value.items.filter((q) => ids.includes(q.id)) : []
+      if (now.ok && mine.length === ids.length) {
         asked = sumOf(mine)
         done = await purge(ids, asked)
-      } else done = { ok: false, error: lying.ok ? 'Kwarantanna nie pokazuje przeniesionych plików.' : lying.error }
+      } else done = { ok: false, error: now.ok ? 'Kwarantanna nie pokazuje przeniesionych plików.' : now.error }
     }
     if (done.ok) return { ok: true, value: { removed: done.value, refused: stayed } }
     if (!ids.length) return done
@@ -307,7 +340,7 @@ export function createBin(d: BinDeps): Bin {
     }
     // Nothing was removed: everything goes back to where it was, whatever „Przerwij” said about the way there.
     stopping = false
-    return { ...done, error: `${done.error} ${backWords(await restore(ids), new Map(moved.value.map((m) => [m.id!, m.path])))}` }
+    return { ...done, error: `${done.error} ${backWords(await restore(ids, false), new Map(moved.value.map((m) => [m.id!, m.path])))}` }
   }
 
   return {

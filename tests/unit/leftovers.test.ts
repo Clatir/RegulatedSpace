@@ -43,7 +43,9 @@ describe('leftoversOf', () => {
     expect(paths(program({ name: 'Edytor Grafiki 4.2', folder: 'D:\\Edytor' }), [], [at('D:\\Edytor')])).toEqual(['D:\\Edytor'])
   })
   it('says that a folder with data may hold what is the person’s own', () => {
-    const [, data] = leftoversOf(program({}), [], [at('C:\\Program Files\\EdytorPro'), at(`${ROAMING}\\Edytor Pro`)])
+    const [folder, data] = leftoversOf(program({}), [], [at('C:\\Program Files\\EdytorPro'), at(`${ROAMING}\\Edytor Pro`)])
+    // The uninstaller left it: whatever is still there, the program did not call its own.
+    expect(folder!.why).toBe('Tu był zainstalowany. Mogą tu być też Twoje pliki, jeśli program trzymał je u siebie.')
     expect(data!.why).toBe('Nazywa się tak samo jak program. Mogą tu być Twoje zapisy i ustawienia.')
   })
   it('leaves what another installed program could be using', () => {

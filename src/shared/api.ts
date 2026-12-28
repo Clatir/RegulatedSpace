@@ -1,9 +1,9 @@
 /** `window.rs`: what the window can ask of the main process. Changed by the leading session only (docs/kontrakty.md 4). */
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
-import type { HelperInstallStatus, ScanPhase, VolumeInfo } from './protocol'
+import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from './protocol'
 import type { SlowApi } from './slow'
 
-export type { HelperInstallStatus, VolumeInfo }
+export type { HelperInstallStatus, SilentVolume, VolumeInfo }
 
 /** An action's outcome: `error` is a sentence in Polish that the window can show as it is. */
 export type Outcome<T = undefined> = { ok: true; value: T } | { ok: false; error: string; code?: string }
@@ -199,6 +199,8 @@ export interface RsApi {
   }
   scan: {
     volumes(): Promise<Outcome<VolumeInfo[]>>
+    /** The disks that did not answer when the list was last read. */
+    silent(): Promise<SilentVolume[]>
     /** Resolves when the scan is over; the summary of the new scan, or why there is none. */
     start(volumePath: string): Promise<Outcome<ScanSummary>>
     cancel(): Promise<void>

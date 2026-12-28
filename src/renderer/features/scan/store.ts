@@ -3,7 +3,7 @@
  * page, and a scan under way is followed also while another page is shown.
  */
 import { create } from 'zustand'
-import type { KindId, NodeRow, ScanProgress, ScanSummary, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
+import type { KindId, NodeRow, ScanProgress, ScanSummary, SilentVolume, SortKey, SpecialRow, VolumeInfo } from '@shared/api'
 import type { TodoItem } from '@shared/todo'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
@@ -29,6 +29,7 @@ export type Selection =
 export interface DiskState {
   volumes: VolumeInfo[] | null
   volumesError: string | null
+  silent: SilentVolume[]
   scans: ScanSummary[] | null
   progress: ScanProgress | null
   /** The scan under way has reported a phase of work (see words.phaseWords). */
@@ -58,6 +59,7 @@ const fresh = { selected: null, mapNode: 0, growthOlder: null, menu: null, names
 export const useDisk = create<DiskState>(() => ({
   volumes: null,
   volumesError: null,
+  silent: [],
   scans: null,
   progress: null,
   worked: false,
@@ -95,7 +97,7 @@ export function currentScan(s: DiskState): ScanSummary | null {
 export async function reloadVolumes(): Promise<void> {
   try {
     const r = await window.rs.scan.volumes()
-    set(r.ok ? { volumes: r.value, volumesError: null } : { volumes: [], volumesError: r.error })
+    set(r.ok ? { volumes: r.value, volumesError: null, silent: await window.rs.scan.silent() } : { volumes: [], volumesError: r.error })
   } catch (e) {
     set({ volumes: [], volumesError: errorText(e) })
   }

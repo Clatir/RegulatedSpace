@@ -42,8 +42,8 @@ namespace RegulatedSpace
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern ServiceHandle OpenService(ServiceHandle manager, string name, uint access);
         [DllImport("advapi32.dll", SetLastError = true)] public static extern bool CloseServiceHandle(IntPtr handle);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool QueryServiceStatusEx(ServiceHandle service, int level, out SERVICE_STATUS_PROCESS status, int size, out int needed);
-        [DllImport("advapi32.dll", SetLastError = true)] static extern bool QueryServiceConfig(ServiceHandle service, IntPtr config, int size, out int needed);
-        [DllImport("advapi32.dll", SetLastError = true)] static extern bool StartService(ServiceHandle service, int count, IntPtr args);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool QueryServiceConfig(ServiceHandle service, IntPtr config, int size, out int needed);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool StartService(ServiceHandle service, int count, IntPtr args);
 
         public static SERVICE_STATUS_PROCESS Status(ServiceHandle service)
         {

@@ -28,7 +28,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
   const start = o.onStart ?? ((send) => (queueMicrotask(() => send({ type: 'scan.done', scanId: 's1', file })), { re: 1, ok: true, scanId: 's1' }))
   const answer = async (cmd: string, args?: Record<string, unknown>): Promise<HelperReply> => {
     calls.push([cmd, args])
-    if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })] }
+    if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })], silent: [{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }] }
     if (cmd === 'scan.start' || cmd === 'walk.start') return start(emit, args!)
     if (cmd === 'hello') return o.hello ?? { re: 1, ok: true }
     return { re: 1, ok: true }
@@ -49,6 +49,12 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
 }
 
 describe('a scan', () => {
+  it('names the disks that did not answer', async () => {
+    const t = setup()
+    expect(await t.scan.silent()).toEqual([])
+    await t.scan.volumes()
+    expect(await t.scan.silent()).toEqual([{ path: 'E:\\', detail: 'Dysk nie odpowiada albo jest zablokowany.' }])
+  })
   it('runs in the service, lands in the history and gives the helper its file back', async () => {
     const t = setup()
     const r = await t.scan.start('c:\\')

@@ -32,7 +32,7 @@ namespace RegulatedSpace
         delegate void ServiceMain(int count, IntPtr args);
         delegate int Handler(int control, int eventType, IntPtr data, IntPtr context);
 
-        [DllImport("advapi32.dll", SetLastError = true)] static extern bool StartServiceCtrlDispatcher(IntPtr table);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool StartServiceCtrlDispatcher(IntPtr table);
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr RegisterServiceCtrlHandlerEx(string name, Handler handler, IntPtr context);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceStatus(IntPtr service, ref SERVICE_STATUS status);
 

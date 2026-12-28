@@ -74,6 +74,7 @@ export function DiskStrip() {
   const scans = useDisk((s) => s.scans)
   const chosen = useDisk(currentDisk)
   const error = useDisk((s) => s.volumesError)
+  const silent = useDisk((s) => s.silent)
   const blocked = useScanBlock()
   if (!volumes || !scans) return <p className="px-5 pt-3 text-muted">Wczytuję listę dysków…</p>
   return (
@@ -88,6 +89,11 @@ export function DiskStrip() {
           <Card key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} />
         ))}
       </div>
+      {silent.map((v) => (
+        <p key={v.path} className="mt-1.5 text-[12px] text-warn" data-testid="disk-silent">
+          {v.path} – nie da się teraz zeskanować. {v.detail}
+        </p>
+      ))}
     </div>
   )
 }

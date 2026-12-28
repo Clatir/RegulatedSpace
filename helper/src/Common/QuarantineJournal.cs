@@ -113,12 +113,37 @@ namespace RegulatedSpace
             return all;
         }
 
-        /// <summary>Whether it says that this thing was moved, restored or removed whole.</summary>
-        public static bool Has(List<string> lines, string what, string item)
+        /// <summary>
+        /// For rs-setup, when the folder of the journal stays although the quarantine is empty: these lines are names of files,
+        /// and nothing needs them any more. false = something stayed.
+        /// </summary>
+        public static bool Forget()
         {
-            string a = "\"what\":\"" + what + "\"", b = "\"ok\":true,\"item\":\"" + item + "\"";
-            for (int i = lines.Count - 1; i >= 0; i--) if (lines[i].EndsWith(b + "}", StringComparison.Ordinal) && lines[i].IndexOf(a, StringComparison.Ordinal) >= 0) return true;
-            return false;
+            if (Folders.DistrustAt(Places.Data) != null || Folders.DistrustAt(Places.Journal) != null) return true;
+            bool all = true;
+            foreach (string f in new[] { File_, File_ + ".new", Places.Journal + "\\quarantine.lock" })
+            {
+                try { File.Delete(f); }
+                catch (IOException e) { Log.Warn("dziennik: " + e.Message); all = false; }
+                catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); all = false; }
+            }
+            return all;
         }
+
+        /// <summary>What the lines say was moved, restored or removed whole, as `Mark` names it.</summary>
+        public static HashSet<string> Done(List<string> lines)
+        {
+            HashSet<string> done = new HashSet<string>();
+            foreach (string line in lines)
+            {
+                Dictionary<string, object> o;
+                try { o = Json.ParseObject(line); }
+                catch (FormatException) { continue; }
+                if (Json.Bool(o, "ok", false)) done.Add(Mark(Json.Str(o, "what"), Json.Str(o, "item")));
+            }
+            return done;
+        }
+
+        public static string Mark(string what, string item) { return what + " " + item; }
     }
 }

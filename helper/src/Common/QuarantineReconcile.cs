@@ -11,21 +11,21 @@ namespace RegulatedSpace
         /// <summary>The caller holds the lock.</summary>
         public static void Run(List<QuarantineStore> stores)
         {
-            List<string> journal = null;
+            HashSet<string> journal = null;
             foreach (QuarantineStore s in stores)
                 foreach (string id in s.Ids(null))
                     try { One(s, id, ref journal); }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
         }
 
-        static void One(QuarantineStore s, string id, ref List<string> journal)
+        static void One(QuarantineStore s, string id, ref HashSet<string> journal)
         {
             using (QuarantineEntry e = s.Open(id))
             {
                 if (e == null || e.State == QuarantineState.Unknown) return;
-                if (journal == null) journal = QuarantineJournal.Read();
+                if (journal == null) journal = QuarantineJournal.Done(QuarantineJournal.Read());
                 string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
-                if (e.State != QuarantineState.NotMoved && e.Meta != null && !QuarantineJournal.Has(journal, what, id))
+                if (e.State != QuarantineState.NotMoved && e.Meta != null && !journal.Contains(QuarantineJournal.Mark(what, id)))
                 {
                     Log.Info("dziennik uzupełniony po przerwaniu: " + what + " " + id);
                     QuarantineJournal.Add(what, id, s.Volume.Letter + ":" + (e.State == QuarantineState.Restored ? WentTo(e) : e.Meta.Path), e.Meta.Files, e.Meta.Bytes, true, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs());

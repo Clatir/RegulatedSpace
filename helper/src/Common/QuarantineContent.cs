@@ -30,6 +30,38 @@ namespace RegulatedSpace
         public bool Shared;
         /// <summary>Every file and folder, the top one included.</summary>
         public readonly HashSet<long> References = new HashSet<long>();
+        /// <summary>
+        /// Two counts of a thing nobody changed between them have the same: made of the name, number, dates (not that of the last
+        /// reading), attributes and last change of everything in it. No content is read for it.
+        /// </summary>
+        public string Stamp { get { return top.Substring(0, StampTop) + Below; } }
+        /// <summary>The same without the thing itself, which its own rename changes.</summary>
+        public string Below;
+        /// <summary>When something last came into the counted folder or left it.</summary>
+        public long Written;
+
+        const int StampTop = 16, StampBelow = 32;
+        string top;
+        System.Security.Cryptography.SHA256 below = System.Security.Cryptography.SHA256.Create();
+
+        public static bool ValidStamp(string text)
+        {
+            if (text == null || text.Length != StampTop + StampBelow) return false;
+            foreach (char c in text) if ((c < '0' || c > '9') && (c < 'a' || c > 'f')) return false;
+            return true;
+        }
+
+        static byte[] Trace(RecordFacts f, long reference, string path)
+        {
+            long[] numbers = { reference, f.Created, f.Written, f.Changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length };
+            byte[] b = new byte[numbers.Length * 8 + path.Length * 2];
+            for (int i = 0; i < numbers.Length; i++) BitConverter.GetBytes(numbers[i]).CopyTo(b, i * 8);
+            // Not through Encoding: half of a surrogate pair must stay what it is.
+            for (int i = 0; i < path.Length; i++) BitConverter.GetBytes(path[i]).CopyTo(b, numbers.Length * 8 + i * 2);
+            return b;
+        }
+
+        static string Hex(byte[] hash) { return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant(); }
 
         static Refusal Changing()
         {
@@ -122,7 +154,14 @@ namespace RegulatedSpace
             asked.Check = check;
             RecordFacts facts = Facts(asked, reference, "");
             c.Add(asked, facts, reference, "");
-            if (facts.Directory && !QuarantineRules.Link(facts.Tag)) c.Walk(asked, top, facts);
+            c.Written = facts.Written;
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) c.top = Hex(h.ComputeHash(Trace(facts, reference, "")));
+            using (c.below)
+            {
+                if (facts.Directory && !QuarantineRules.Link(facts.Tag)) c.Walk(asked, top, facts);
+                c.below.TransformFinalBlock(new byte[0], 0, 0);
+                c.Below = Hex(c.below.Hash).Substring(0, StampBelow);
+            }
             c.Finish(asked);
             return c;
         }
@@ -182,6 +221,8 @@ namespace RegulatedSpace
                 string why = asked.Check == null ? null : asked.Check(item, facts);
                 if (why != null) throw new Refusal(Codes.Refused, why + " (" + asked.Inside(below) + ")");
                 Add(asked, facts, item.Reference, below);
+                byte[] trace = Trace(facts, item.Reference, below);
+                this.below.TransformBlock(trace, 0, trace.Length, trace, 0);
                 if (facts.Directory && !QuarantineRules.Link(facts.Tag)) f.Items.Add(item);
             }
         }

@@ -342,7 +342,8 @@ namespace RegulatedSpace
                 finally { if (!ended) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                 ServiceSetup.Remove();
-                clean = Drop(Places.Data);
+                clean = QuarantineJournal.Forget();
+                clean = Drop(Places.Data) && clean;
             }
             return Drop(Places.Programs) && clean ? ExitCode.Ok : ExitCode.Leftovers;
         }

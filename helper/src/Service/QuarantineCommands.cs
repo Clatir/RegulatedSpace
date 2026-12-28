@@ -103,6 +103,8 @@ namespace RegulatedSpace
                 result.Set("code", e.Code).Set("error", e.Message);
                 QuarantineBusy busy = e as QuarantineBusy;
                 if (busy != null && busy.Program != null) result.Set("detail", busy.Program);
+                QuarantineStranded stranded = e as QuarantineStranded;
+                if (stranded != null) result.Set("id", stranded.Id);
             }
             catch (Win32Exception e) { Failed(result, e); }
             catch (IOException e) { Failed(result, e); }
@@ -129,6 +131,8 @@ namespace RegulatedSpace
                 long record = Json.Long(i, "record", -1), seq = Json.Long(i, "seq", -1);
                 w.Bytes = Json.Long(i, "bytes", -1);
                 w.Files = Json.Long(i, "files", -1);
+                object stamp;
+                if (i != null && i.TryGetValue("stamp", out stamp) && stamp != null && !QuarantineContent.ValidStamp(w.Stamp = stamp as string)) throw new Refusal(Codes.Argument, "Nieprawidłowy znacznik na liście „items”.");
                 if (w.Path == null || record < 0 || record > NumberMask || seq < 0 || seq > 0xFFFF || w.Bytes < 0 || w.Files < 0) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja na liście „items”.");
                 w.Reference = seq << 48 | record;
                 wishes.Add(w);

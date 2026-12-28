@@ -267,7 +267,9 @@ namespace RegulatedSpace
         /// <summary>As `Open`, but what cannot be read becomes a sentence for the person: the thing is still there.</summary>
         public QuarantineEntry OpenOrTell(string id, List<string> gaps)
         {
-            const int attempts = 3, waitMs = 50;
+            // With many of them the waiting would add up, and then it is no operation that is just taking one away.
+            const int waitMs = 50, many = 20;
+            int attempts = gaps != null && gaps.Count < many ? 3 : 1;
             for (int i = 1; ; i++)
             {
                 string why = null;

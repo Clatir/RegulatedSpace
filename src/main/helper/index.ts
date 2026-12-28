@@ -3,7 +3,7 @@
  * it, the service with rights. Whether the service is installed is known only from the agent, never guessed.
  */
 import type { HelperInstallStatus, HelperStatus, Outcome } from '@shared/api'
-import type { HelperEvent, HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperEvent, HelperReply } from '@shared/protocol'
 import type { FeatureDeps, HelperFeature } from '../features'
 import { AgentClient } from './client'
 
@@ -14,9 +14,11 @@ const CONSENT_MS = 30 * 60_000
 
 export interface HelperLink {
   /** A command of the user's own agent; never rejects. */
-  agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  agent(cmd: string, args?: CommandArgs, ms?: number): Promise<HelperReply>
   /** A command of the service, passed on by the agent; never rejects. */
-  service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  service(cmd: string, args?: CommandArgs): Promise<HelperReply>
+  /** One prepared operation with rights, after Windows' consent; never rejects. */
+  consent(ticketId: string, summary: string, ms?: number): Promise<HelperReply>
   onEvent(cb: (e: HelperEvent) => void): () => void
   /** The agent ended: whatever it was doing will not end by itself. */
   onGone(cb: () => void): () => void
@@ -71,8 +73,9 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
     },
     dispose: () => client.stop(),
     link: {
-      agent: (cmd, args) => client.request(cmd, args),
+      agent: (cmd, args, ms) => client.request(cmd, args, ms),
       service: (cmd, args) => client.request('svc', { call: { ...args, cmd } }, SERVICE_MS),
+      consent: (ticketId, summary, ms = CONSENT_MS) => client.request('admin.run', { ticketId, summary, ...(window() && { hwnd: window() }) }, ms),
       onEvent: (cb) => client.onEvent(cb),
       onGone: (cb) => client.onGone(cb)
     }

@@ -12,224 +12,215 @@
 # Error details
 
 ```
-Error: expect(received).toEqual(expected) // deep equality
+Error: expect(received).toBe(expected) // Object.is equality
 
-- Expected  - 1
-+ Received  + 7
-
-- Array []
-+ Array [
-+   Object {
-+     "code": "odmowa",
-+     "error": "Ktoś zmieniał uprawnienia tej rzeczy w kwarantannie, więc program przywraca ją tylko tam, gdzie sam możesz zapisywać, a w tym folderze nie możesz. Skopiuj ją w Eksploratorze z „T:\\$RegulatedSpace.Quarantine Test\\5a673ddf41c44368beed1b5e3d402681\\item”.",
-+     "id": "5a673ddf41c44368beed1b5e3d402681",
-+   },
-+ ]
+Expected: "zapisane"
+Received: "BŁĄD UnauthorizedAccessException: Access to the path 'T:\\$RegulatedSpace.Quarantine Test\\146bb1db95fa4d31b680cb3f3e5fb029\\meta.json' is denied."
 ```
 
 # Test source
 
 ```ts
-  99  |   const { out } = run(TOOL, ['snap', path])
-  100 |   // Two equal errors would look like two equal files.
-  101 |   if (/\| B.{1,2}D \d+/.test(out)) throw new Error(out)
-  102 |   return out.trim().split(/\r?\n/)
-  103 | }
-  104 | 
-  105 | /** The test helper with this place of the test, running, and an open pipe to it. */
-  106 | async function ready(place = DRIVE): Promise<void> {
-  107 |   rmSync(POINT, { force: true })
-  108 |   rmSync(`${POINT}.here`, { force: true })
-  109 |   const config = `${TEST.data}\\config.json`
-  110 |   let changed = !pipe
-  111 |   if (!service(TEST).exists || !existsSync(config) || (JSON.parse(readFileSync(config, 'utf8')) as { testRoot: string }).testRoot !== place) {
-  112 |     pipe?.close()
-  113 |     changed = true
-  114 |     await stopService(TEST)
-  115 |     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
-  116 |     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
-  117 |   }
-  118 |   await startService(TEST)
-  119 |   if (changed || pipe.closed) pipe = await Pipe.open(TEST)
-  120 | }
-  121 | 
-  122 | test.beforeAll(async () => {
-  123 |   prepare()
-  124 |   buildTool()
-  125 |   owner = makeAccount('rs-wlasciciel')
-  126 |   // His first sign-in makes his folder.
-  127 |   psAs(owner, `Say 'jestem'`)
-  128 |   attach(DISK, 'T', 'ntfs')
-  129 |   run('fsutil.exe', ['8dot3name', 'set', 'T:', '0'])
-  130 |   await ready()
-  131 | })
-  132 | 
-  133 | test.afterAll(async () => {
-  134 |   pipe?.close()
-  135 |   mkdirSync('wyniki', { recursive: true })
-  136 |   for (const f of ['service.log', 'admin.log']) if (existsSync(`${TEST.data}\\log\\${f}`)) copyFileSync(`${TEST.data}\\log\\${f}`, `wyniki\\${test.info().workerIndex}-${f}`)
-  137 |   await stopService(TEST)
-  138 |   // A failed test may have left things in the quarantine, and with them the helper would stay. Without its disk they are gone.
-  139 |   detach(DISK)
-  140 |   rmSync(`${PLACE}\\$RegulatedSpace.Quarantine Test`, { recursive: true, force: true })
-  141 |   for (const [build, names] of [['helper-test', TEST], ['helper', REAL]] as const) if (service(names).exists) run(exe(build, 'rs-setup'), ['remove'])
-  142 | })
-  143 | 
-  144 | test.beforeEach(async () => {
-  145 |   await ready()
-  146 | })
-  147 | 
-  148 | // ------------------------------------------------------------------ the commands
-  149 | 
-  150 | interface Measured {
-  151 |   path: string
-  152 |   dir: boolean
-  153 |   record: number
-  154 |   seq: number
-  155 |   bytes: number
-  156 |   files: number
-  157 |   stamp?: string
-  158 |   code?: string
-  159 |   error?: string
-  160 | }
-  161 | 
-  162 | const LONG = 5 * 60_000
-  163 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  164 |   const r = await pipe.ask(cmd, args, LONG)
-  165 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  166 |   return r
-  167 | }
-  168 | const measure = async (...paths: string[]): Promise<Measured[]> => (await good('files.measure', { paths })).items as Measured[]
-  169 | const wish = ({ path, record, seq, bytes, files }: Measured): Record<string, unknown> => ({ path, record, seq, bytes, files })
-  170 | /** And nothing in it may have changed since it was measured. */
-  171 | const exact = (m: Measured): Record<string, unknown> => ({ ...wish(m), stamp: m.stamp })
-  172 | 
-  173 | async function putAs(items: Record<string, unknown>[], keep: string[] = []): Promise<PutResult[]> {
-  174 |   return (await good('q.put', { items, reason: 'Test', keep })).results as PutResult[]
-  175 | }
-  176 | /** Every one has to succeed: a test that removes the old place next would otherwise remove the thing itself. */
-  177 | async function moved(items: Record<string, unknown>[]): Promise<PutResult[]> {
-  178 |   const results = await putAs(items)
-  179 |   expect(results.filter((r) => !r.id)).toEqual([])
-  180 |   return results
-  181 | }
-  182 | /** Measured and moved. */
-  183 | async function put(...paths: string[]): Promise<PutResult[]> {
-  184 |   const items = await measure(...paths)
-  185 |   expect(items.filter((i) => i.code)).toEqual([])
-  186 |   return moved(items.map(exact))
-  187 | }
-  188 | /** The code of the refusal for a path nothing may be done with. */
-  189 | const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
-  190 | /** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
-  191 | const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
-  192 |   const [m] = await measure(path)
-  193 |   const { ino } = lstatSync(path, { bigint: true })
-  194 |   return (await putAs([m!.code ? { path, record: Number(ino & 0xffff_ffff_ffffn), seq: Number(ino >> 48n), bytes: 0, files: 0 } : wish(m!)], keep))[0]!
-  195 | }
-  196 | const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
-  197 | /** Everything has to come back. */
-  198 | async function back(...ids: string[]): Promise<void> {
-> 199 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
-      |                                                          ^ Error: expect(received).toEqual(expected) // deep equality
-  200 | }
-  201 | interface Page {
-  202 |   items: QuarantineItem[]
-  203 |   total: number
-  204 |   version: string
-  205 |   gaps: string[]
-  206 | }
-  207 | const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset })) as unknown as Page
-  208 | const list = async (): Promise<QuarantineItem[]> => (await page()).items
-  209 | const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
-  210 | 
-  211 | interface TicketLine {
-  212 |   ticketId: string
-  213 |   files: number
-  214 |   bytes: number
-  215 |   paths: string[]
-  216 |   summary: string
-  217 | }
-  218 | const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
-  219 | const ADMIN = `${TEST.programs}\\rs-admin.exe`
-  220 | const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
-  221 | const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
-  222 | 
-  223 | /** A fresh folder on the test disk. */
-  224 | function fresh(name: string): string {
-  225 |   const path = DRIVE + name
-  226 |   rmSync(raw(path), { recursive: true, force: true })
-  227 |   mkdirSync(path, { recursive: true })
-  228 |   return path
-  229 | }
-  230 | function file(path: string, size: number | string = 5000): string {
-  231 |   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
-  232 |   return path
-  233 | }
-  234 | /** The entries on the disk, also those the list does not show. */
-  235 | const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
-  236 | const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
-  237 | 
-  238 | // ------------------------------------------------------------------ there and back
-  239 | 
-  240 | test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy', async () => {
-  241 |   const top = `${fresh('Dane')}\\Folder z bardzo długą nazwą`
-  242 |   mkdirSync(top)
-  243 |   file(`${top}\\zwykły plik.txt`)
-  244 |   file(`${top}\\strumień.bin`)
-  245 |   writeFileSync(`${top}\\strumień.bin:drugi`, Buffer.alloc(70_000, 1))
-  246 |   writeFileSync(`${top}:na folderze`, 'x')
-  247 |   file(`${top}\\tylko do odczytu.txt`)
-  248 |   file(`${top}\\ukryty.txt`)
-  249 |   run('attrib.exe', ['+R', `${top}\\tylko do odczytu.txt`])
-  250 |   run('attrib.exe', ['+H', '+S', `${top}\\ukryty.txt`])
-  251 |   file(`${top}\\kropka na końcu.`)
-  252 |   file(`${top}\\spacja na końcu `)
-  253 |   mkdirSync(raw(`${top}\\folder z kropką.`))
-  254 |   file(`${top}\\folder z kropką.\\w środku.txt`)
-  255 |   expect(run(TOOL, ['half', top]).code).toBe(0)
-  256 |   let deep = top
-  257 |   for (let i = 0; i < 12; i++) {
-  258 |     deep += `\\${String(i).padStart(3, '0')} poziom o nazwie, która zajmuje sporo`
-  259 |     mkdirSync(raw(deep))
-  260 |   }
-  261 |   expect(deep.length).toBeGreaterThan(400)
-  262 |   file(`${deep}\\na dnie.txt`)
-  263 |   linkSync(file(`${top}\\jeden.bin`, 20_000), `${top}\\dwa.bin`)
-  264 |   ps(`
-  265 |     icacls '${top}\\zwykły plik.txt' /inheritance:r /grant '*${owner.sid}:R' '*S-1-5-18:F' | Out-Null
-  266 |     icacls '${top}\\ukryty.txt' /setowner '*${owner.sid}' | Out-Null
-  267 |     icacls '${top}' /deny '*S-1-5-32-546:(OI)(CI)W' | Out-Null
-  268 |     $i = Get-Item -LiteralPath '${top}'; $i.CreationTime = '2011-02-03 04:05:06'; $i.LastWriteTime = '2012-03-04 05:06:07'`)
-  269 |   const before = snap(top)
-  270 |   expect(before.length).toBeGreaterThan(22)
-  271 |   expect(before[0]).toMatch(/~1/)
-  272 | 
-  273 |   const [moved] = await put(top)
-  274 |   expect(existsSync(top)).toBe(false)
-  275 |   // The same things, down to their numbers in the file table: moved, not copied.
-  276 |   expect(snap(itemOf(moved!.id!)).slice(1)).toEqual(before.slice(1))
-  277 |   expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 10 }])
-  278 |   expect((await restore(moved!.id!))[0]).toEqual({ id: moved!.id, path: top })
-  279 |   expect(snap(top)).toEqual(before)
-  280 |   expect(await list()).toEqual([])
-  281 |   expect(existsSync(`${HOLD}\\${moved!.id}`)).toBe(false)
-  282 | })
-  283 | 
-  284 | test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej', async () => {
-  285 |   const dir = fresh('Pliki')
-  286 |   const path = file(`${dir}\\Raport o długiej nazwie.docx`, 30_000)
-  287 |   writeFileSync(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n')
-  288 |   ps(`$i = Get-Item -LiteralPath '${path}'; $i.LastWriteTime = '2012-03-04 05:06:07'; $i.Attributes = 'ReadOnly'; icacls '${path}' /inheritance:r /grant '*${owner.sid}:RX' | Out-Null`)
-  289 |   const before = snap(path)
-  290 |   expect(before[0]).toMatch(/RAPORT~1/)
-  291 |   const [moved] = await put(path)
-  292 |   expect(moved!.shared).toBeUndefined()
-  293 |   expect((await restore(moved!.id!))[0]!.path).toBe(path)
-  294 |   expect(snap(path)).toEqual(before)
-  295 | 
-  296 |   const other = `${dir}\\x`
-  297 |   linkSync(file(`${dir}\\dłuższa nazwa`, 30_000), other)
-  298 |   // The shorter path is the main one: this name has no size of its own.
-  299 |   expect((await measure(`${dir}\\dłuższa nazwa`, other)).map((m) => [m.files, m.bytes > 0])).toEqual([[0, false], [1, true]])
+  704 |   renameSync(`${dir} inna`, dir)
+  705 |   await back(stays.id!)
+  706 |   expect(readFileSync(inside, 'utf8')).toBe('treść 2')
+  707 | })
+  708 | 
+  709 | // ------------------------------------------------------------------ chance: one seed for every random number
+  710 | 
+  711 | const SEED = Number(process.env.RS_SEED ?? Date.now() % 1_000_000_000)
+  712 | function chance(seed: number): () => number {
+  713 |   let a = seed >>> 0
+  714 |   return () => {
+  715 |     a = (a + 0x6d2b79f5) >>> 0
+  716 |     let t = Math.imul(a ^ (a >>> 15), 1 | a)
+  717 |     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  718 |     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  719 |   }
+  720 | }
+  721 | 
+  722 | test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi cudzych plików', async () => {
+  723 |   test.setTimeout(15 * 60_000)
+  724 |   const dir = fresh('Podmiany')
+  725 |   const target = fresh('Cel')
+  726 |   mkdirSync(`${dir}\\real`)
+  727 |   file(`${dir}\\real\\plik.txt`, 'mój')
+  728 |   file(`${target}\\plik.txt`, 'cenny')
+  729 |   symlinkSync(target, `${dir}\\link`, 'junction')
+  730 |   const swap = `
+  731 |     const fs = require('fs'), d = ${JSON.stringify(dir)}; let n = 0
+  732 |     const move = (a, b) => { for (;;) try { fs.renameSync(d + '\\\\' + a, d + '\\\\' + b); return } catch (e) { if (fs.existsSync(d + '\\\\stop')) process.exit(0); if (e.code === 'ENOENT') return } }
+  733 |     const wait = () => { for (const end = Date.now() + Math.random() * 30; Date.now() < end; ); }
+  734 |     while (!fs.existsSync(d + '\\\\stop')) { move('real', 'a'); wait(); move('a', 'real'); move('link', 'a'); wait(); move('a', 'link'); n++ }
+  735 |     fs.writeFileSync(d + '\\\\ile', String(n))`
+  736 |   const [real] = await measure(`${dir}\\real`)
+  737 |   const [cenny] = await measure(target)
+  738 |   const worker = spawn(process.execPath, ['-e', swap], { stdio: 'inherit' })
+  739 |   const codes: Record<string, number> = {}
+  740 |   try {
+  741 |     for (let i = 0; i < 150; i++) {
+  742 |       // Even what the foreign program would like: the numbers of the target itself.
+  743 |       const w = i % 3 === 0 ? cenny! : real!
+  744 |       const [r] = await putAs([{ ...wish(w), path: `${dir}\\a` }])
+  745 |       codes[r!.code ?? 'ok'] = (codes[r!.code ?? 'ok'] ?? 0) + 1
+  746 |       expect(readFileSync(`${target}\\plik.txt`, 'utf8')).toBe('cenny')
+  747 |       if (!r!.id) continue
+  748 |       expect(readFileSync(`${itemOf(r!.id)}\\plik.txt`, 'utf8')).toBe('mój')
+  749 |       expect((await restore(r!.id)).map((x) => x.error)).toEqual([undefined])
+  750 |       // Back under the name „a”, or beside the link that took it: the worker goes on with „real”.
+  751 |       for (const n of readdirSync(dir)) if (n.startsWith('a') && existsSync(`${dir}\\${n}\\plik.txt`) && readFileSync(`${dir}\\${n}\\plik.txt`, 'utf8') === 'mój') try { renameSync(`${dir}\\${n}`, `${dir}\\real`) } catch { /* the worker was faster */ }
+  752 |     }
+  753 |   } finally {
+  754 |     file(`${dir}\\stop`)
+  755 |     await new Promise((r) => worker.on('exit', r))
+  756 |   }
+  757 |   say(`podmiany w kółko: 150 prób, wyniki ${JSON.stringify(codes)}`)
+  758 |   // Both sides of the race were seen.
+  759 |   expect(codes.ok).toBeGreaterThan(0)
+  760 |   expect(codes.odmowa).toBeGreaterThan(0)
+  761 |   expect(readFileSync(`${target}\\plik.txt`, 'utf8')).toBe('cenny')
+  762 |   expect(await list()).toEqual([])
+  763 | })
+  764 | 
+  765 | // ------------------------------------------------------------------ foreign things in the quarantine
+  766 | 
+  767 | // ------------------------------------------------------------------ who else may change what lies there
+  768 | 
+  769 | const uninstall = (): number | null => run(exe('helper-test', 'rs-setup'), ['remove']).code
+  770 | const strange = (): string[] => readdirSync(DRIVE).filter((n) => n.startsWith('$RegulatedSpace.Quarantine Test.obcy-'))
+  771 | 
+  772 | test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, nie wstawia pliku tam, gdzie właściciel nie może', async () => {
+  773 |   const dir = fresh('Kontynuuj')
+  774 |   // A folder of the account, as Documents.
+  775 |   ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  776 |   const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+  777 |   const [a, b, c] = results.map((r) => r.id!)
+  778 |   const rights = sddl(HOLD), entry = sddl(`${HOLD}\\${a}`)
+  779 |   // „Kontynuuj” in Explorer: the account gets rights and Windows stays the owner.
+  780 |   const open = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+  781 |   open(HOLD)
+  782 |   for (const id of [a, b]) open(`${HOLD}\\${id}`)
+  783 |   expect(psAs(owner, `Say ([IO.File]::ReadAllText('${itemOf(b!)}'))`)).toBe('b')
+  784 |   expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  785 |   expect(sddl(HOLD)).toBe(rights)
+  786 |   for (const id of [a, b]) expect(sddl(`${HOLD}\\${id}`)).toBe(entry)
+  787 |   expect(sddl(`${HOLD}\\${b}\\meta.json`)).not.toContain(owner.sid)
+  788 |   expect(psAs(owner, `Say ([IO.File]::ReadAllText('${HOLD}\\${b}\\meta.json'))`)).toMatch(/BŁĄD UnauthorizedAccess/)
+  789 |   await back(a!)
+  790 |   expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+  791 | 
+  792 |   // While it was open, a program of the account wrote another way back into it, with the very rights that place has.
+  793 |   const target = fresh('Cudze programy')
+  794 |   ps(`icacls '${target}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null`)
+  795 |   const meta = `${HOLD}\\${b}\\meta.json`
+  796 |   const probe = file(`${target}\\wzor.txt`, 'x')
+  797 |   const [sample] = await put(probe)
+  798 |   const theirs = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
+  799 |   await back(sample!.id!)
+  800 |   // With /T, because the files in it do not take rights from their folder any more.
+  801 |   ps(`icacls '${HOLD}\\${b}' /grant '*${owner.sid}:(OI)(CI)F' /T | Out-Null`)
+  802 |   const forged = { ...(JSON.parse(readFileSync(meta, 'utf8')) as object), path: '\\Cudze programy\\b.txt', parents: theirs.parents }
+  803 |   writeFileSync(`${dir}\\podmiana.json`, JSON.stringify(forged))
+> 804 |   expect(psAs(owner, `[IO.File]::WriteAllBytes('${meta}', [IO.File]::ReadAllBytes('${dir}\\podmiana.json')); Say 'zapisane'`)).toBe('zapisane')
+      |                                                                                                                                ^ Error: expect(received).toBe(expected) // Object.is equality
+  805 |   expect((await page()).total).toBe(2)
+  806 |   const [no] = await restore(b!)
+  807 |   expect(no).toMatchObject({ code: 'odmowa' })
+  808 |   expect(no!.error).toContain(itemOf(b!))
+  809 |   expect(readdirSync(target)).toEqual(['wzor.txt'])
+  810 |   // The rights are whole again and the description is still not believed.
+  811 |   expect(sddl(`${HOLD}\\${b}`)).toBe(entry)
+  812 |   expect((await restore(b!))[0]).toMatchObject({ code: 'odmowa' })
+  813 |   // Where the account itself may write, it comes back; a folder that is gone gets the rights of the one above.
+  814 |   ps(`icacls '${target}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
+  815 |   await back(b!)
+  816 |   expect(readFileSync(`${target}\\b.txt`, 'utf8')).toBe('b')
+  817 |   open(`${HOLD}\\${c}`)
+  818 |   rmSync(dir, { recursive: true })
+  819 |   ps(`icacls 'T:\\' /grant '*${owner.sid}:M' | Out-Null`)
+  820 |   try {
+  821 |     await back(c!)
+  822 |     expect(readFileSync(`${dir}\\c.txt`, 'utf8')).toBe('c')
+  823 |     expect(sddl(dir)).toMatch(new RegExp(`^O:${owner.sid}`))
+  824 |     expect(sddl(dir)).not.toMatch(/D:P/)
+  825 |   } finally {
+  826 |     ps(`icacls 'T:\\' /remove '*${owner.sid}' | Out-Null`)
+  827 |   }
+  828 | })
+  829 | 
+  830 | test('kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje', async () => {
+  831 |   const dir = fresh('Przejeta')
+  832 |   const [r] = await put(file(`${dir}\\umowa.docx`, 'umowa'))
+  833 |   const id = r!.id!
+  834 |   const other = file(`${dir}\\inny.txt`, 'inny')
+  835 |   const [items] = [(await measure(other)).map(wish)]
+  836 |   const take = (sid: string, path = HOLD): void => void ps(`icacls '${path}' /setowner '*${sid}' /T /C | Out-Null`)
+  837 |   const told = async (where: string): Promise<void> => {
+  838 |     const p = await page()
+  839 |     expect(p.total).toBe(0)
+  840 |     const about = p.gaps.filter((g) => g.includes(id))
+  841 |     expect(about).toHaveLength(1)
+  842 |     expect(about[0]).toContain(`${where}\\${id}\\item`)
+  843 |     expect(about[0]).toContain(`${dir}\\umowa.docx`)
+  844 |   }
+  845 |   take(owner.sid)
+  846 |   await told(HOLD)
+  847 |   const [no] = await putAs(items)
+  848 |   expect(no).toMatchObject({ code: 'odmowa' })
+  849 |   expect(no!.error).toContain(HOLD)
+  850 |   expect(strange()).toEqual([])
+  851 |   expect(held()).toEqual([id])
+  852 |   expect(readFileSync(other, 'utf8')).toBe('inny')
+  853 |   expect(uninstall()).toBe(19)
+  854 |   // Only the entry and what is in it.
+  855 |   ps(`icacls '${HOLD}' /setowner '*S-1-5-18' | Out-Null`)
+  856 |   await told(HOLD)
+  857 |   expect(uninstall()).toBe(19)
+  858 |   // Set aside by an older version of the program, with things of the person in it.
+  859 |   const old = `${HOLD}.obcy-0123abcd`
+  860 |   renameSync(HOLD, old)
+  861 |   await told(old)
+  862 |   expect(uninstall()).toBe(19)
+  863 |   renameSync(old, HOLD)
+  864 |   take('S-1-5-18')
+  865 |   expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  866 |   await back(id)
+  867 | })
+  868 | 
+  869 | test('rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywrócić i usunąć ich stąd nie można', async () => {
+  870 |   const dir = fresh('Profil obcego')
+  871 |   const mine = fresh('Moje')
+  872 |   const [theirs, own] = await put(file(`${dir}\\list.txt`, 'list'), file(`${mine}\\list.txt`, 'mój'))
+  873 |   const key = `HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\S-1-5-21-1-2-3-7777`
+  874 |   ps(`New-Item '${key}' -Force | New-ItemProperty -Name ProfileImagePath -Value '${dir}' -PropertyType ExpandString | Out-Null`)
+  875 |   try {
+  876 |     const p = await page()
+  877 |     expect(p.items.map((i) => i.id)).toEqual([own!.id])
+  878 |     expect(p.total).toBe(1)
+  879 |     expect(p.gaps).toHaveLength(1)
+  880 |     expect(p.gaps[0]).toMatch(/^1 rzecz innego konta Windowsa/)
+  881 |     expect(JSON.stringify(p)).not.toContain('Profil obcego')
+  882 |     for (const cmd of ['q.ticket', 'q.restore']) {
+  883 |       const r = await pipe.ask(cmd, { ids: [theirs!.id] })
+  884 |       expect(cmd === 'q.ticket' ? r : (r.results as RestoreResult[])[0], cmd).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/innego konta/) })
+  885 |     }
+  886 |     await back(own!.id!)
+  887 |     expect(uninstall()).toBe(19)
+  888 |   } finally {
+  889 |     ps(`Remove-Item '${key}' -Recurse`)
+  890 |   }
+  891 |   await back(theirs!.id!)
+  892 | })
+  893 | 
+  894 | test('dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później', async () => {
+  895 |   const dir = fresh('Pelny')
+  896 |   await back((await put(file(`${dir}\\zerowy.txt`, '0')))[0]!.id!)
+  897 |   const book = `${TEST.data}\\journal\\operations.jsonl`
+  898 |   const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${book}', 'Open', 'ReadWrite', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  899 |   await new Promise((go) => hold.stdout!.once('data', go))
+  900 |   let ids: string[] = []
+  901 |   try {
+  902 |     const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+  903 |     ids = results.map((r) => r.id!)
+  904 |     expect(await page()).toMatchObject({ total: 3, gaps: [] })
 ```

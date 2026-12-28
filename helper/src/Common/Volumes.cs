@@ -59,7 +59,8 @@ namespace RegulatedSpace
             }
         }
 
-        static List<string> Disks(string letter)
+        /// <summary>`\\.\PhysicalDrive0` of every disk the letter lies on; empty = not known.</summary>
+        public static List<string> Disks(string letter)
         {
             List<string> disks = new List<string>();
             using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))

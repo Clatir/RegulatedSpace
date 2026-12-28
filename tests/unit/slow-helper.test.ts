@@ -385,6 +385,50 @@ describe.skipIf(!able)('what went wrong', () => {
   })
 })
 
+describe.skipIf(!able)('the table of the firmware', () => {
+  /** One structure of SMBIOS: type, its length, a handle, the fields, then the texts. */
+  const structure = (type: number, length: number, fill: (b: Buffer) => void, texts: string[] = []): Buffer => {
+    const b = Buffer.alloc(length)
+    b[0] = type
+    b[1] = length
+    fill(b)
+    return Buffer.concat([b, Buffer.from(texts.length ? texts.map((t) => `${t}\0`).join('') : '\0', 'latin1'), Buffer.alloc(1)])
+  }
+  const module = (o: { mb?: number; kind?: number; declared?: number; running?: number; large?: number; length?: number }): Buffer =>
+    structure(17, o.length ?? 92, (b) => {
+      b.writeUInt16LE(o.large ? 0x7fff : (o.mb ?? 8192), 0x0c)
+      if (o.large) b.writeUInt32LE(o.large, 0x1c)
+      b[0x10] = 1
+      b[0x12] = o.kind ?? 0x1a
+      b.writeUInt16LE(Math.min(o.declared ?? 3200, 0xffff), 0x15)
+      if (b.length > 0x22) b.writeUInt16LE(Math.min(o.running ?? 2133, 0xffff), 0x20)
+      if (b.length > 0x5b) {
+        b.writeUInt32LE(o.declared ?? 0, 0x54)
+        b.writeUInt32LE(o.running ?? 0, 0x58)
+      }
+    }, ['DIMM 0', 'BANK 0'])
+  const bios = (date: string): Buffer => structure(0, 24, (b) => b.set([1, 2, 0, 0, 3], 4), ['Producent', '1.40', date])
+  const array = (slots: number, use = 3): Buffer => structure(16, 23, (b) => { b[5] = use; b.writeUInt16LE(slots, 0x0d) })
+  const read = (...parts: Buffer[]) => one({ of: 'firmware', hex: Buffer.concat([...parts, structure(127, 4, () => {})]).toString('hex') })
+
+  it('the modules, the places for them and the date of the BIOS', () => {
+    expect(read(bios('05/14/2023'), array(4), module({}), module({ mb: 0 }), module({}))).toEqual({ modules: [1, 2].map(() => ({ bytes: 8 * 1024 ** 3, declared: 3200, running: 2133, place: 'DIMM 0' })), slots: 4, date: '2023-05-14', version: '1.40' })
+  })
+
+  it('large modules, large speeds and a short old structure', () => {
+    expect(read(module({ large: 65536 })).modules).toMatchObject([{ bytes: 64 * 1024 ** 3 }])
+    expect(read(module({ declared: 70_000, running: 66_000 })).modules).toMatchObject([{ declared: 70_000, running: 66_000 }])
+    expect(read(module({ declared: 0, length: 27 })).modules).toMatchObject([{ declared: null, running: null }])
+  })
+
+  it('the chip of the BIOS and an array of a card are not memory; a broken table ends the reading', () => {
+    expect(read(module({ kind: 0x09 }), array(8, 4))).toMatchObject({ modules: [], slots: null, date: null })
+    expect(read(bios('kiedyś')).date).toBeNull()
+    expect(one({ of: 'firmware', hex: '11ff0000' })).toMatchObject({ modules: [] })
+    expect(one({ of: 'firmware', hex: '' })).toMatchObject({ modules: [] })
+  })
+})
+
 describe('places of the autostart', () => {
   // The service has its own small table, because the lists of the agent are not built into it.
   it('are the same in the service as in the agent, in the same order', () => {

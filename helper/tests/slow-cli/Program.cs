@@ -91,6 +91,12 @@ namespace RegulatedSpace.SlowCli
                 case "trouble":
                     r.Set("row", TroubleEvent.From(LogEvent.Read(Json.Str(q, "xml"))));
                     break;
+                case "firmware":
+                    FirmwareFacts f = FirmwareFacts.Read(Hex(Json.Str(q, "hex")));
+                    List<object> modules = new List<object>();
+                    foreach (MemoryModule m in f.Modules) modules.Add(new JObj().Set("bytes", m.Bytes).Set("declared", m.Declared).Set("running", m.Running).Set("place", m.Place));
+                    r.Set("modules", modules).Set("slots", f.Slots).Set("date", f.BiosDate).Set("version", f.BiosVersion);
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }

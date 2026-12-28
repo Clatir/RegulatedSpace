@@ -95,8 +95,9 @@ namespace RegulatedSpace
             const int step = 500;
             while (!stop.WaitOne(step))
             {
-                // The next start says why there is no service; what has begun may end.
-                if (distrusted && !server.Working && !scans.Busy) return;
+                // A command that has begun ends, for half a change is worse; a scan does not: it would write into that folder. The
+                // next start says why there is no service.
+                if (distrusted && !server.Working) return;
                 server.DropSilent(Silence());
                 if (server.Count > 0 || scans.Busy) idle = 0;
                 else if ((idle += step) >= Names.IdleMs)

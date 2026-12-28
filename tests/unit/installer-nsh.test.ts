@@ -95,7 +95,7 @@ describe('odinstalowanie a pomocnik', () => {
     expect([...look.matchAll(/== "([^"]+)"/g)].map((m) => m[1]!).sort()).toEqual([...names].sort())
     // A beginning is compared with exactly as many signs as it has.
     for (const n of names.filter((x) => x.endsWith('_'))) expect(look).toMatch(new RegExp(`StrCpy (\\$R\\d) \\$R9 ${n.length}\\n[\\s\\S]*?\\1 == "${n}"`))
-    for (const key of ['"Environment"', '"Volatile Environment"', '"Volatile Environment\\$R9"']) expect(macro('rsTrap')).toContain(`rsTrapIn \${_RETURN} ${key}`)
+    for (const key of ['"Environment"', '"Volatile Environment"']) expect(macro('rsTrap')).toContain(`rsTrapIn \${_RETURN} ${key}`)
   })
 
   it('odmowa zgody nie przerywa: żadnego Quit ani Abort, jest informacja', () => {

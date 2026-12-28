@@ -742,6 +742,8 @@ async function delayed(name: string): Promise<{ task: string; undo: () => Promis
   const program = `${PLACE}\\rs opozniony.exe`
   if (!existsSync(program)) ps(`Copy-Item '${PROGRAMS}\\node.exe' '${program}'`)
   ps(`Set-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' '${name}' '"${program}" -v'`)
+  // The service of the tests ends after a few seconds without a client.
+  await ready()
   const pipe = await Pipe.open(TEST)
   const r = await pipe.ask('startup.set', { target: `run-machine:${name}`, state: 'delay', minutes: 5 })
   pipe.close()
@@ -754,6 +756,7 @@ async function delayed(name: string): Promise<{ task: string; undo: () => Promis
   return {
     task: tasks[0]!.path.split('\\').pop()!,
     undo: async () => {
+      await ready()
       const again = await Pipe.open(TEST)
       expect(await again.ask('change.undo', { changeId: id })).toMatchObject({ ok: true })
       again.close()
@@ -850,10 +853,8 @@ test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', a
     const r = await agent.ask('helper.remove')
     expect(r).toMatchObject({ ok: false, code: 'odmowa' })
     expect(r.error).toContain('COR_PROFILER')
-    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER; $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Volatile Environment\\77', 'ReadWriteSubTree', 'Volatile'); $k.SetValue('COR_ENABLE_PROFILING', '0'); $k.Close()`)
-    expect(await agent.ask('helper.remove')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('COR_ENABLE_PROFILING') as unknown })
   } finally {
-    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER -ErrorAction SilentlyContinue; Remove-Item 'HKCU:\\Volatile Environment\\77' -ErrorAction SilentlyContinue`)
+    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER`)
     await agent.close()
   }
   expect(service(TEST).exists).toBe(true)

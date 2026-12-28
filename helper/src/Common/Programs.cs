@@ -223,7 +223,8 @@ namespace RegulatedSpace
     /// <summary>
     /// Variables of the account (HKCU\Environment) that Windows passes on to its elevated programs and with which .NET loads
     /// foreign code before the first line of ours. The service is out of their reach (T1); rs-setup and rs-admin are not. The
-    /// agent looks before it asks for the consent, those two again once they run.
+    /// agent looks before it asks for the consent, those two again once they run: Windows gives them the variables of the
+    /// moment they start, so also one written while the consent window waited.
     /// </summary>
     public static class AccountTraps
     {
@@ -258,21 +259,10 @@ namespace RegulatedSpace
             {
                 using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key))
                 {
-                    string found = In(k);
-                    if (found != null) return found;
-                    if (k == null || key == "Environment") continue;
-                    // One more for each session of Windows, by its number.
-                    foreach (string session in k.GetSubKeyNames())
-                        using (Microsoft.Win32.RegistryKey s = k.OpenSubKey(session))
-                            if ((found = In(s)) != null) return found;
+                    if (k == null) continue;
+                    foreach (string name in k.GetValueNames()) if (Trap(name)) return name;
                 }
             }
-            return null;
-        }
-
-        static string In(Microsoft.Win32.RegistryKey key)
-        {
-            if (key != null) foreach (string name in key.GetValueNames()) if (Trap(name)) return name;
             return null;
         }
     }

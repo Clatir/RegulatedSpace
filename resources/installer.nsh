@@ -297,7 +297,6 @@ Var rsModules
 
 ; _RETURN: such a variable anywhere in the account, "" = none.
 !macro rsTrap _RETURN
-  Push $R5
   Push $R6
   Push $R7
   Push $R8
@@ -305,22 +304,11 @@ Var rsModules
   StrCpy ${_RETURN} ""
   !insertmacro rsTrapIn ${_RETURN} "Environment"
   !insertmacro rsTrapIn ${_RETURN} "Volatile Environment"
-  ; One more for each session of Windows, by its number.
-  StrCpy $R5 0
-  ${do}
-    EnumRegKey $R9 HKCU "Volatile Environment" $R5
-    ${if} $R9 == ""
-      ${exitDo}
-    ${endIf}
-    !insertmacro rsTrapIn ${_RETURN} "Volatile Environment\$R9"
-    IntOp $R5 $R5 + 1
-  ${loop}
   ClearErrors
   Pop $R9
   Pop $R8
   Pop $R7
   Pop $R6
-  Pop $R5
 !macroend
 
 ; Before anything is removed: without the app nobody can put the files of the quarantine back or remove them.

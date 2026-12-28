@@ -15,6 +15,8 @@ const RELEASED = process.env.RS_RELEASED ?? ''
 const OLD_SETUP = join(resolve('wydane'), SETUP)
 const RUN = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
 const ENTRY = 'RS Test Autostart'
+/** Delayed by the old version, so its task lies in the folder that version made. */
+const LATE = 'RS Test Opozniony'
 
 test.skip(process.platform !== 'win32' || !RELEASED || !existsSync(OLD_SETUP) || !existsSync(FROM), 'tylko Windows w CI: potrzebna wydana wersja w wydane i ta w release')
 test.describe.configure({ mode: 'serial' })
@@ -28,19 +30,22 @@ test.afterEach(async ({}, info) => {
   await stopAll()
 })
 test.afterAll(async () => {
-  powershell(`Remove-ItemProperty -LiteralPath '${RUN}' -Name '${ENTRY}' -ErrorAction SilentlyContinue`)
+  powershell(`Remove-ItemProperty -LiteralPath '${RUN}' -Name '${ENTRY}','${LATE}' -ErrorAction SilentlyContinue; Get-ScheduledTask -TaskPath '\\RegulatedSpace\\' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false`)
   await uninstall()
   if (service()) for (const what of ['stop', 'delete']) spawnSync('sc.exe', [what, SERVICE], { stdio: 'ignore' })
   await github?.close()
 })
 
 /** The program of the test in the autostart of Windows, as the app itself reads it; its name there is the one its file gives. */
-const entry = (page: Page) =>
+const entry = (page: Page, name = ENTRY) =>
   page.evaluate(async (id) => {
     const r = await window.rs.slow.startup()
     if (!r.ok) throw new Error(r.error)
     return r.value.entries.find((e) => e.id === id)
-  }, `run-user:${ENTRY}`)
+  }, `run-user:${name}`)
+
+/** The names of the tasks in the folder of the helper. */
+const tasks = (): string[] => powershell(`Get-ScheduledTask -TaskPath '\\RegulatedSpace\\' -ErrorAction SilentlyContinue | ForEach-Object { $_.TaskName }`).split(/\r?\n/).filter(Boolean)
 
 const changes = (page: Page): Promise<Change[]> =>
   page.evaluate(async () => {
@@ -64,13 +69,18 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
   })
   const scan = await old.page.evaluate((path) => window.rs.scan.start(path!), disk)
   if (!scan.ok) throw new Error(scan.error)
-  let change: Change | undefined
+  let change: Change | undefined, late: Change | undefined
   if (withChanges) {
     const own = await entry(old.page)
     expect(own).toMatchObject({ enabled: true })
     const r = await old.page.evaluate((id) => window.rs.slow.setStartup(id, { state: 'off' }, true), own!.id)
     if (!r.ok) throw new Error(r.error)
     change = r.value
+    powershell(`Set-ItemProperty -LiteralPath '${RUN}' -Name '${LATE}' -Value '"${process.execPath}" --version'`)
+    const d = await old.page.evaluate((id) => window.rs.slow.setStartup(id, { state: 'delay', minutes: 5 }, true), (await entry(old.page, LATE))!.id)
+    if (!d.ok) throw new Error(d.error)
+    late = d.value
+    expect(tasks()).toHaveLength(1)
   }
 
   expect(await old.page.evaluate(() => window.rs.updates.check())).toMatchObject({ state: 'available', version: CURRENT })
@@ -108,6 +118,22 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
     expect((await changes(page)).find((c) => c.id === change.id)).toMatchObject({ name: change.name, state: 'active' })
     expect(await page.evaluate((id) => window.rs.slow.undo(id), change.id)).toMatchObject({ ok: true })
     expect(await entry(page)).toMatchObject({ enabled: true })
+  }
+
+  // The delayed one still starts, also once this version has put its own beside it, and each can be undone.
+  if (late) {
+    const [task] = tasks()
+    const own = await page.evaluate((id) => window.rs.slow.setStartup(id, { state: 'delay', minutes: 5 }, true), `run-user:${ENTRY}`)
+    if (!own.ok) throw new Error(own.error)
+    expect(tasks()).toHaveLength(2)
+    const known = (await changes(page)).find((c) => c.id === late.id)
+    expect(known).toMatchObject({ state: 'active' })
+    expect(known!.trouble).toBeUndefined()
+    const code = powershell(`$t = @{ TaskPath = '\\RegulatedSpace\\'; TaskName = '${task}' }; Start-ScheduledTask @t; for ($i = 0; $i -lt 60 -and (Get-ScheduledTaskInfo @t).LastTaskResult -ne 0; $i++) { Start-Sleep -Milliseconds 500 }; (Get-ScheduledTaskInfo @t).LastTaskResult`)
+    expect(code).toBe('0')
+    for (const id of [late.id, own.value.id]) expect(await page.evaluate((i) => window.rs.slow.undo(i), id)).toMatchObject({ ok: true })
+    expect(await entry(page, LATE)).toMatchObject({ enabled: true })
+    expect(tasks()).toEqual([])
   }
 
   // A new scan compares with the old one.

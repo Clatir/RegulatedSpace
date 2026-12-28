@@ -9,7 +9,7 @@ namespace RegulatedSpace.NtfsCli
     internal static class Program
     {
         private const string Usage =
-            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N] [--sector N] [--fail OD-DO]\n" +
+            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N] [--sector N] [--fail OD-DO] [--first GDZIE:BAJTY,...] [--cancel N]\n" +
             "ntfs-cli bench [<obraz>] [--records N]\n" +
             "ntfs-cli fuzz <obraz> [--seed N] [--rounds N]";
 
@@ -30,6 +30,11 @@ namespace RegulatedSpace.NtfsCli
                 // A crash inside the engine hides behind the described error; here it has to show.
                 Console.Error.WriteLine(e.InnerException == null ? e.GetType().Name + ": " + e.Message : e.ToString());
                 return e.InnerException == null ? 1 : 3;
+            }
+            catch (OperationCanceledException)
+            {
+                Console.Error.WriteLine("Przerwano");
+                return 4;
             }
             Console.Error.WriteLine(Usage);
             return 2;
@@ -74,9 +79,15 @@ namespace RegulatedSpace.NtfsCli
                     source.FailFrom = long.Parse(range[0], CultureInfo.InvariantCulture);
                     source.FailTo = long.Parse(range[1], CultureInfo.InvariantCulture);
                 }
+                string first;
+                if (options.TryGetValue("--first", out first))
+                {
+                    foreach (string change in first.Split(',')) source.ShowFirst(change);
+                }
                 using (FileStream output = new FileStream(result, FileMode.Create, FileAccess.Write))
                 {
                     Watch watch = new Watch();
+                    watch.QuestionsLeft = Number(options, "--cancel", long.MaxValue);
                     NtfsScan.Run(source, Facts(used), delegate
                     {
                         if (used < 0 && free < 0) return null;

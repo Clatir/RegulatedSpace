@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using RegulatedSpace.Ntfs;
 
@@ -13,6 +14,7 @@ namespace RegulatedSpace.NtfsCli
         private readonly int sector;
         internal long FailFrom = -1;
         internal long FailTo = -1;
+        private readonly List<KeyValuePair<long, byte[]>> changes = new List<KeyValuePair<long, byte[]>>();
 
         internal FileSource(string path, int sector)
         {
@@ -38,7 +40,29 @@ namespace RegulatedSpace.NtfsCli
             }
         }
 
+        /// <summary>The first read of this place gets these bytes, later ones what the image holds: a disk that changes under
+        /// the scan.</summary>
+        internal void ShowFirst(string change)
+        {
+            string[] parts = change.Split(':');
+            byte[] bytes = new byte[parts[1].Length / 2];
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = byte.Parse(parts[1].Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            changes.Add(new KeyValuePair<long, byte[]>(long.Parse(parts[0], CultureInfo.InvariantCulture), bytes));
+        }
+
         public void Read(long offset, byte[] buffer, int index, int count)
+        {
+            ReadFile(offset, buffer, index, count);
+            for (int i = changes.Count - 1; i >= 0; i--)
+            {
+                KeyValuePair<long, byte[]> change = changes[i];
+                if (change.Key < offset || change.Key + change.Value.Length > offset + count) continue;
+                Buffer.BlockCopy(change.Value, 0, buffer, index + (int)(change.Key - offset), change.Value.Length);
+                changes.RemoveAt(i);
+            }
+        }
+
+        private void ReadFile(long offset, byte[] buffer, int index, int count)
         {
             CheckRange(offset, count, sector, file.Length);
             if (offset < FailTo && offset + count > FailFrom) throw new IOException("Błąd odczytu z testu");
@@ -65,6 +89,8 @@ namespace RegulatedSpace.NtfsCli
         private readonly List<string> phases = new List<string>();
         private readonly List<long> starts = new List<long>();
         internal long LimitMs = long.MaxValue;
+        /// <summary>The scan is cancelled at this question about it.</summary>
+        internal long QuestionsLeft = long.MaxValue;
 
         public void Report(string phase, long done, long total)
         {
@@ -76,7 +102,7 @@ namespace RegulatedSpace.NtfsCli
 
         public bool Cancelled
         {
-            get { return clock.ElapsedMilliseconds > LimitMs; }
+            get { return --QuestionsLeft < 0 || clock.ElapsedMilliseconds > LimitMs; }
         }
 
         internal long ElapsedMs

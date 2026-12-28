@@ -381,6 +381,45 @@ jobs:
           nazwa: ci/instalacja
           blad: ${{ steps.instalacja.outcome == 'failure' || steps.aktualizacja.outcome == 'failure' }}
 
+  # TYMCZASOWE: czasy instalatora
+  czasy:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-instalator
+          path: release
+      - shell: pwsh
+        run: |
+          Add-Type -Namespace N -Name P -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);'
+          function Bieg($nazwa) {
+            Write-Host "=== $nazwa"
+            $w = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process release\RegulatedSpace-Setup.exe '/S' -PassThru
+            $byly = @{}
+            while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt 420) {
+              $sa = @{}
+              foreach ($x in Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|cmd|tasklist|taskkill|Regulated|rs-agent|old-uninst' }) {
+                $sa[$x.ProcessId] = 1
+                if (-not $byly[$x.ProcessId]) { $c = "$($x.CommandLine)"; Write-Host ("{0,6:n1} + {1} {2} {3}" -f $w.Elapsed.TotalSeconds, $x.ProcessId, $x.Name, $c.Substring([Math]::Max(0, $c.Length - 130))) }
+              }
+              foreach ($k in @($byly.Keys)) { if (-not $sa[$k]) { Write-Host ("{0,6:n1} - {1}" -f $w.Elapsed.TotalSeconds, $k) } }
+              $byly = $sa
+              Start-Sleep -Milliseconds 400
+            }
+            Write-Host ("koniec: {0:n1} s, kod {1}" -f $w.Elapsed.TotalSeconds, $p.ExitCode)
+          }
+          $exe = "$env:LOCALAPPDATA\Programs\regulated-space\RegulatedSpace.exe"
+          Bieg 'pierwsza instalacja'
+          Start-Process $exe
+          Start-Sleep 20
+          foreach ($x in Get-Process RegulatedSpace) { [N.P]::NtSuspendProcess($x.Handle) | Out-Null }
+          Bieg 'przy zawieszonym programie'
+          Get-Process RegulatedSpace, rs-agent -ErrorAction SilentlyContinue | Out-String | Write-Host
+          exit 0
+
   # The result of Linux and Windows under one name, and the release. It runs also after a failed job and in a cancelled
   # run – skipped, it would pass as green; its verdict fails then (scripts/ci-verdict.mjs). The release follows only a
   # passing verdict, never in a cancelled run (`success() && !cancelled()`).

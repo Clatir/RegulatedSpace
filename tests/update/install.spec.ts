@@ -3,7 +3,7 @@
  * Windows CI: the installer on a clean machine. What it puts there, who the installed app says it is, what the
  * uninstaller leaves – and the service of the helper, which goes with the app but never at an update.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -68,8 +68,11 @@ test('instalator uruchomiony przy działającym programie zamyka go i kończy pr
   const dir = installed()!.dir
   await launch(dir)
   expect(processes().length).toBeGreaterThan(0)
-  const r = spawnSync(FROM, ['/S'], { stdio: 'ignore', timeout: 300_000 })
-  expect(r.status).toBe(0)
+  // Not spawnSync: the app ends only once Playwright, its debugger, lets go of it, and a blocked test would not.
+  const started = Date.now()
+  const code = await new Promise((done) => spawn(FROM, ['/S'], { stdio: 'ignore' }).once('exit', done))
+  expect(code).toBe(0)
+  console.log(`instalator przy działającym programie: ${Math.round((Date.now() - started) / 1000)} s`)
   await expect.poll(processes, { timeout: 30_000 }).toEqual([])
   expect(existsSync(join(dir, APP_EXE))).toBe(true)
   expect(existsSync(join(dir, 'resources', 'rs-installed'))).toBe(true)

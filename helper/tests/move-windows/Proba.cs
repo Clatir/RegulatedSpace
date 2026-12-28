@@ -444,7 +444,11 @@ static class CloudTree
 
     public static void Make(string folder)
     {
+        // Work with a repository and a project in it, both kept in step like everything around them.
+        string[] work = { "Praca", "Praca\\Repo", "Praca\\Repo\\.git", "Praca\\Projekt", "Praca\\Projekt\\node_modules" };
+        string[] workFiles = { "Praca\\film.bin", "Praca\\Repo\\kod.bin", "Praca\\Repo\\.git\\HEAD", "Praca\\Projekt\\strona.bin", "Praca\\Projekt\\node_modules\\paczka.bin" };
         Directory.CreateDirectory(folder + "\\Folder\\Głębiej");
+        foreach (string f in work) Directory.CreateDirectory(folder + "\\" + f);
         Registration r = new Registration();
         r.Name = "RegulatedSpace test";
         r.Version = "1";
@@ -461,6 +465,10 @@ static class CloudTree
         foreach (string f in new[] { "Folder\\Głębiej", "Folder", "zsynchronizowany.bin", "przypięty.bin", "Folder\\zsynchronizowany.bin", "Folder\\Głębiej\\przypięty.bin" }) Convert(folder + "\\" + f, InSync);
         foreach (string f in new[] { "niezsynchronizowany.bin", "Folder\\Głębiej\\niezsynchronizowany.bin" }) Convert(folder + "\\" + f, 0);
         foreach (string f in new[] { "przypięty.bin", "Folder\\Głębiej", "Folder\\Głębiej\\przypięty.bin" }) Pin(folder + "\\" + f);
+        foreach (string f in workFiles) File.WriteAllBytes(folder + "\\" + f, data);
+        foreach (string f in work) Convert(folder + "\\" + f, InSync);
+        foreach (string f in workFiles) Convert(folder + "\\" + f, InSync);
+        Pin(folder + "\\Praca\\Repo\\kod.bin");
         long now = DateTime.UtcNow.ToFileTimeUtc();
         foreach (string f in new[] { folder, folder + "\\Folder" })
         {

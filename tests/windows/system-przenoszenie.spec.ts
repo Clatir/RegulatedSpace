@@ -616,8 +616,9 @@ test('only in the cloud: asks the cloud, refuses what it does not have yet, down
     expect(outside).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie wie nic o jego kopii') })
     expect(await free(tree('Zmieniany', 8))).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('nie ma plików z chmury') })
 
-    expect(await free(`${cloud}\\zsynchronizowany.bin`)).toMatchObject({ ok: true, freed: 1, skipped: 0 })
-    expect(await free(`${cloud}\\przypięty.bin`)).toMatchObject({ ok: true, freed: 1 })
+    expect(await free(`${cloud}\\zsynchronizowany.bin`)).toMatchObject({ ok: true, freed: 1, skipped: 0, unpinned: 0 })
+    // „Always keep on this device” goes away with it, and the answer says so.
+    expect(await free(`${cloud}\\przypięty.bin`)).toMatchObject({ ok: true, freed: 1, unpinned: 1 })
     expect(await free(`${cloud}\\tylko w chmurze.bin`)).toMatchObject({ ok: true, freed: 0, already: 1, bytes: 0 })
     let now = states()
     expect(now['zsynchronizowany.bin']!.pin).toBe('unpinned')
@@ -625,7 +626,7 @@ test('only in the cloud: asks the cloud, refuses what it does not have yet, down
 
     const all = (await free(`${cloud}\\Folder`)) as unknown as CloudFreed & Line
     console.log(JSON.stringify(all))
-    expect(all).toMatchObject({ ok: true, freed: 2, already: 1, skipped: 2 })
+    expect(all).toMatchObject({ ok: true, freed: 2, already: 1, skipped: 2, unpinned: 2 })
     expect(all.reasons.map((r) => r.count)).toEqual([1, 1])
     expect(all.bytes).toBeGreaterThanOrEqual(600_000)
     now = states()
@@ -634,6 +635,21 @@ test('only in the cloud: asks the cloud, refuses what it does not have yet, down
     for (const n of ['Folder\\nowy.bin', 'Folder\\Głębiej\\niezsynchronizowany.bin']) expect(now[n], n).toEqual(before[n])
     // Nobody stands behind this cloud, so a fetched file would show as an error, and one byte of it as space on the disk.
     for (const n of ['tylko w chmurze.bin', 'Folder\\tylko w chmurze.bin']) expect(now[n], n).toMatchObject({ here: 0, recall: true })
+
+    // Code stays on the disk, whole: alone, from inside and as a part of a bigger folder.
+    const code = Object.entries(states()).filter(([n]) => /^Praca\\(Repo|Projekt)/.test(n))
+    expect(code).toHaveLength(8)
+    await refused('Praca\\Repo', 'repozytorium kodu')
+    await refused('Praca\\Repo\\kod.bin', 'repozytorium kodu')
+    await refused('Praca\\Repo\\.git\\HEAD', 'repozytorium kodu')
+    await refused('Praca\\Projekt', 'z kodem')
+    await refused('Praca\\Projekt\\node_modules\\paczka.bin', 'z kodem')
+    const work = (await free(`${cloud}\\Praca`)) as unknown as CloudFreed & Line
+    expect(work).toMatchObject({ ok: true, freed: 1, skipped: 2, unpinned: 0 })
+    expect(work.reasons.map((r) => r.example).sort()).toEqual([`${cloud}\\Praca\\Projekt`, `${cloud}\\Praca\\Repo`])
+    now = states()
+    expect(now['Praca\\film.bin']!.pin).toBe('unpinned')
+    for (const [n, was] of code) expect(now[n], n).toEqual(was)
 
     // Nothing of a cloud moves to another disk.
     for (const p of [`${cloud}\\zsynchronizowany.bin`, `${cloud}\\nowy.bin`, `${cloud}\\Folder`, cloud]) expect(await move(p, `${DISK}z chmury`), p).toMatchObject({ code: 'odmowa' })

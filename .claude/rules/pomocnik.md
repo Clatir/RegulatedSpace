@@ -1,0 +1,18 @@
+---
+paths:
+  - "helper/src/**"
+  - "scripts/build-helper.mjs"
+  - "tests/windows/**"
+  - "src/main/helper/**"
+---
+
+# Pomocnik w C#
+
+- C# 5 i `csc.exe` z ostrzeżeniami jako błędy: bez `$""`, `?.`, `nameof`, krotek, `out var`. Szybka próba: `RS_HELPER_ROSLYN=1 npm run build:helper`.
+- `Json.Long`, `Json.Str`; odmowa to `Refusal(Codes.X, "zdanie po polsku.")`. Nowe polecenie: `Agent/AgentMain.cs` albo `Service/Commands.cs`.
+- Programy uruchamia tylko `Common/Programs.cs`. Stałe miejsca daje `Common/Places.cs`, nigdy zmienne środowiskowe (zwykły program może je zmienić).
+- `Guarded.cs` = chronione programy (D22), `Protected.cs` i `PathGuard.cs` = chronione ścieżki.
+- `EnumServicesStatusEx` przyjmuje bufor do 256 KB. Kopie usług dla zalogowania (typ 0x80) pomija się, zostaje oryginał (T117).
+- Windows liczy bajty zapisu dopiero po zakończeniu wywołania: jeden zapis 300 MB może nie być widoczny w próbce 2 s.
+- Maszyna CI to Windows Server i różni się od Windowsa 11: na serwerze nie ma Prefetch, a Sklep ma mało aplikacji.
+- Każda zmiana źródeł zmienia sumę: przed PR podnieś `helper/version.json` i wpisz wynik `node scripts/check-code.mjs --helper-sum`.

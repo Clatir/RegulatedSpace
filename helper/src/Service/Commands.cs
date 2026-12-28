@@ -25,6 +25,8 @@ namespace RegulatedSpace
             table["usage.system"] = delegate(Client c, Dictionary<string, object> a, JObj r) { UsageReader.Fill(r, config.Owner); return null; };
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
+            table["clean.ticket"] = delegate(Client c, Dictionary<string, object> a, JObj r) { CleanTickets.Create(a, r); return null; };
+            table["clean.result"] = delegate(Client c, Dictionary<string, object> a, JObj r) { CleanTickets.Freed(a, r); return null; };
             QuarantineCommands q = new QuarantineCommands(config);
             table["q.put"] = q.Put;
             table["q.list"] = q.List;

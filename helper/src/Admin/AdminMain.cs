@@ -48,6 +48,9 @@ namespace RegulatedSpace
             switch (ticket.Kind)
             {
                 case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
+                case CleanTickets.Components:
+                case CleanTickets.OldWindows:
+                case CleanTickets.Bin: return WindowsCleanup.Run(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

@@ -1,5 +1,5 @@
 // The only place in the helper that starts a program (scripts/check-code.mjs), and the whole list of what it can start: two
-// programs of its own, with fixed commands, both through Windows' consent.
+// programs of its own through Windows' consent, and two tools of Windows, which rs-admin starts after it. The commands are fixed.
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -45,6 +45,40 @@ namespace RegulatedSpace
             if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer operacji.");
             if (!Tickets.ValidSummary(summary)) throw new Refusal(Codes.Argument, "Nieprawidłowy opis operacji.");
             return Elevated(Places.AdminExe, "run --ticket " + id + " --summary \"" + summary + "\"", window);
+        }
+
+        public static int CleanComponents() { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet"); }
+
+        /// <summary>Disk Cleanup with a selection saved under this number.</summary>
+        public static int DiskCleanup(int selection) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+
+        /// <summary>
+        /// A tool of Windows from its own folder, waited for. It gets an environment of its own: the one inherited here has the
+        /// variables of the user's account, and DISM would unpack a program of its own into that account's TEMP and run it.
+        /// </summary>
+        static int Tool(string name, string arguments)
+        {
+            System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(Places.System32 + "\\" + name, arguments);
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            info.WorkingDirectory = Places.System32;
+            System.Collections.Specialized.StringDictionary env = info.EnvironmentVariables;
+            env.Clear();
+            env["SystemDrive"] = Places.SystemDrive;
+            env["SystemRoot"] = Places.Windows;
+            env["windir"] = Places.Windows;
+            env["ProgramData"] = Places.ProgramData;
+            env["ProgramFiles"] = Places.ProgramFiles;
+            env["TEMP"] = Places.Windows + "\\Temp";
+            env["TMP"] = Places.Windows + "\\Temp";
+            env["PATH"] = Places.System32 + ";" + Places.Windows + ";" + Places.System32 + "\\Wbem";
+            env["PATHEXT"] = ".COM;.EXE";
+            env["ComSpec"] = Places.System32 + "\\cmd.exe";
+            using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(info))
+            {
+                p.WaitForExit();
+                return p.ExitCode;
+            }
         }
 
         /// <summary>Asks for the consent, waits for the program's end and returns its exit code.</summary>

@@ -13,6 +13,7 @@ import { buildScan } from '../helpers/rsscan'
 
 const MB = 1024 * 1024
 const S = '11111111-2222-3333-4444-555555555555'
+const SID = 'S-1-5-21-1-2-3-1001'
 const NOW = Date.now()
 const OLD = Math.floor(NOW / 1000) - 40 * 86_400
 let dir = ''
@@ -23,13 +24,13 @@ const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, 
 const HOME = 'C:\\Users\\Test'
 const places = { USERPROFILE: HOME, LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows' }
 
-function setup(o: { scanned?: boolean; apps?: () => RunningApp[] | null; put?: (path: string) => PutResult | null; consent?: () => HelperReply; ticket?: HelperReply } = {}) {
+function setup(o: { scanned?: boolean; apps?: () => RunningApp[] | null; put?: (path: string) => PutResult | null; consent?: () => HelperReply; freed?: HelperReply; ticket?: HelperReply; account?: string | null; oldWindows?: Record<string, unknown>; bin?: HelperReply } = {}) {
   const engine = new ScanEngine(join(dir, 'scans'))
   const file = (mb: number) => ({ alloc: mb * MB, mtime: OLD })
   const save = (extra: Record<string, ReturnType<typeof file>> = {}): void => {
     writeFileSync(
       join(dir, 'x.rss'),
-      buildScan({ tree: { Users: { Test: { AppData: { Local: { Temp: { a: file(3), b: file(2), ...extra }, Google: { Chrome: { 'User Data': { Default: { Cache: { Cache_Data: { x: file(7) } } } } } } } } } }, Windows: { WinSxS: { y: file(50) } } } })
+      buildScan({ tree: { Users: { Test: { AppData: { Local: { Temp: { a: file(3), b: file(2), ...extra }, Google: { Chrome: { 'User Data': { Default: { Cache: { Cache_Data: { x: file(7) } } } } } } } } } }, Windows: { WinSxS: { y: file(50) } }, '$Recycle.Bin': { [SID]: { $RAAAAAA: file(4), $IAAAAAA: file(0), $RBBBBBB: { z: file(6) }, $IBBBBBB: file(0) }, 'S-1-5-21-9': { $RCCCCCC: file(100) } }, 'Windows.old': o.oldWindows ?? {} } })
     )
     engine.take(S, join(dir, 'x.rss'))
   }
@@ -39,12 +40,13 @@ function setup(o: { scanned?: boolean; apps?: () => RunningApp[] | null; put?: (
     link: {
       agent: async (cmd, args) => {
         calls.push(cmd)
+        if (cmd === 'bin.check') return calls.push(JSON.stringify(args)), o.bin ?? ok()
         if (cmd !== 'app.list') return ok()
         const apps = o.apps ? o.apps() : []
-        return apps ? ok({ apps: apps.filter((a) => (args!.names as string[]).includes(a.name)) }) : no('blad', 'Agent nie działa.')
+        return apps ? ok({ apps: apps.filter((a) => (args!.names as string[]).includes(a.name)), account: o.account === undefined ? SID : o.account }) : no('blad', 'Agent nie działa.')
       },
-      service: async (cmd, args) => (calls.push(`${cmd} ${String(args?.what)}`), o.ticket ?? ok({ ticketId: 't', summary: 'Sprzątanie składników Windowsa' })),
-      consent: async (_id, summary) => (calls.push(`zgoda: ${summary}`), o.consent?.() ?? ok({ freed: 9 * MB }))
+      service: async (cmd, args) => (calls.push(`${cmd} ${String(args?.what ?? args?.ticketId)}`), cmd === 'clean.result' ? (o.freed ?? ok({ freed: 9 * MB })) : o.ticket ?? ok({ ticketId: 't', summary: 'Sprzątanie składników Windowsa' })),
+      consent: async (_id, summary) => (calls.push(`zgoda: ${summary}`), o.consent?.() ?? ok())
     },
     engine: { clean: async (...a: Parameters<ScanEngine['clean']>) => engine.clean(...a) } as never,
     put: async (reason, scanId, nodes) => {
@@ -110,15 +112,41 @@ describe('cleaning', () => {
     const t = setup({ put: (path) => (path.endsWith('\\a') ? { path, code: 'uzywane', error: 'Otwarty w innym programie.' } : null) })
     expect(await t.clean.run(await t.seen('temp'))).toMatchObject({ ok: true, value: [{ moved: { files: 1, bytes: 2 * MB }, refused: [{ code: 'uzywane' }] }] })
   })
+  it('empties only the bin of this account, and only when nothing was thrown away after the scan', async () => {
+    const t = setup()
+    expect((await t.rows()).find((r) => r.category.id === 'recycle-bin')).toMatchObject({ bytes: 10 * MB, files: 2, places: 2, why: null })
+    const seen = await t.seen('recycle-bin')
+    t.calls.length = 0
+    expect(await t.clean.run(seen)).toMatchObject({ ok: true, value: [{ id: 'recycle-bin', skipped: null, freed: 9 * MB }] })
+    expect(t.calls).toEqual(['bin.check', expect.stringMatching(/^\{"bins":\[\{"letter":"C","seenAt":\d+\}\]\}$/), 'clean.ticket recycle-bin', expect.stringContaining('zgoda'), 'clean.result t'])
+    const newer = setup({ bin: no('odmowa', 'Od skanu do Kosza trafiły nowe rzeczy.') })
+    expect(await newer.clean.run(await newer.seen('recycle-bin'))).toMatchObject({ ok: true, value: [{ skipped: 'Od skanu do Kosza trafiły nowe rzeczy.' }] })
+    expect(newer.calls.join()).not.toContain('zgoda')
+  })
+  it('does not guess whose bin it is', async () => {
+    const t = setup({ account: null })
+    expect((await t.rows()).find((r) => r.category.id === 'recycle-bin')).toMatchObject({ bytes: null, why: expect.stringContaining('który Kosz') })
+    expect(await t.clean.run([{ id: 'recycle-bin', files: 0, bytes: 0 }])).toMatchObject({ ok: true, value: [{ skipped: expect.stringContaining('nic tu nie było') }] })
+    expect(t.calls.join()).not.toContain('ticket')
+  })
+  it('does not hand the previous Windows over while something in it has to stay', async () => {
+    const t = setup({ oldWindows: { Users: { repo: { '.git': { HEAD: { alloc: MB, mtime: OLD } } } } } })
+    const seen = await t.seen('windows-old')
+    expect(seen).toEqual([{ id: 'windows-old', files: 0, bytes: 0 }])
+    expect(await t.clean.run(seen)).toMatchObject({ ok: true, value: [{ skipped: 'Pominięte, bo jest tam repozytorium z kodem: C:\\Windows.old' }] })
+    expect(t.calls.join()).not.toContain('ticket')
+    const plain = setup({ oldWindows: { Windows: { x: { alloc: 20 * MB, mtime: OLD } } } })
+    expect(await plain.clean.run(await plain.seen('windows-old'))).toMatchObject({ ok: true, value: [{ skipped: null, freed: 9 * MB }] })
+  })
   it('gives the store of components to Windows, last, after its consent', async () => {
     const store = CATALOG.find((c) => c.how === 'component-cleanup')!
     const t = setup()
     const seen = await t.seen(store.id, 'temp')
     expect(await t.clean.run([...seen].reverse())).toMatchObject({ ok: true, value: [{ id: 'temp' }, { id: store.id, freed: 9 * MB, skipped: null }] })
-    expect(t.calls.slice(-2)).toEqual(['clean.ticket component-cleanup', 'zgoda: Sprzątanie składników Windowsa'])
+    expect(t.calls.slice(-3)).toEqual(['clean.ticket component-cleanup', 'zgoda: Sprzątanie składników Windowsa', 'clean.result t'])
     const refused = setup({ consent: () => no('zgoda', 'Okno zgody zostało odrzucone.') })
     expect(await refused.clean.run(await refused.seen(store.id))).toMatchObject({ ok: true, value: [{ freed: null, skipped: 'Okno zgody zostało odrzucone.' }] })
-    const silent = setup({ consent: () => ok() })
+    const silent = setup({ freed: no('blad', 'Usługa nie działa.') })
     expect(await silent.clean.run(await silent.seen(store.id))).toMatchObject({ ok: true, value: [{ freed: null, skipped: null }] })
   })
 })

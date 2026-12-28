@@ -106,8 +106,8 @@ export const CATALOG: readonly CleanCategory[] = [
     effect: 'Trudniej będzie sprawdzić, dlaczego nie udała się dawna aktualizacja.',
     back: 'Windows zapisuje nowe dzienniki.'
   }),
-  look('recycle-bin', 'Windows', 'Kosz', {
-    places: ['%DRIVE%\\$Recycle.Bin'],
+  look('recycle-bin', 'Windows', 'Twój Kosz', {
+    places: ['%BIN%\\$R*'],
     how: 'recycle-bin',
     undo: false,
     effect: 'Plików z Kosza nie będzie można przywrócić.',

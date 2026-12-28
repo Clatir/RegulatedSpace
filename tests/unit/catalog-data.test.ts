@@ -6,7 +6,7 @@ import { TOKENS } from '@shared/catalog/types'
 import { segmentsOf } from '@scan/catalog'
 
 const HOME = 'C:\\Users\\Test'
-const places = { LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, USERPROFILE: HOME, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows' }
+const places = { LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, USERPROFILE: HOME, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows', sid: 'S-1-5-21-1' }
 const all = CATALOG.flatMap((c) => c.places.map((p) => ({ c, p, path: `C:\\${segmentsOf(p, places, 'C:\\')!.join('\\')}` })))
 
 describe('cleaning catalog', () => {
@@ -70,7 +70,7 @@ describe('cleaning catalog', () => {
 
   it('leaves WinSxS, the previous Windows and the bin to Windows, and says that they do not come back', () => {
     for (const c of CATALOG) expect(c.undo, c.id).toBe(c.how === 'kwarantanna')
-    expect(all.filter((x) => x.c.how !== 'kwarantanna').map((x) => x.path)).toEqual(['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin'])
+    expect(all.filter((x) => x.c.how !== 'kwarantanna').map((x) => x.path)).toEqual(['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin\\S-1-5-21-1\\$R*'])
   })
 
   it('gives every place to one category only, so that no file is counted twice', () => {

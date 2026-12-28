@@ -128,6 +128,13 @@ namespace RegulatedSpace
                 case "programs.uninstall":
                     Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program")); });
                     break;
+                case "bin.check":
+                    Later(id, delegate(JObj r)
+                    {
+                        using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
+                            foreach (BinOfDisk b in CleanTickets.Bins(m)) if (RecycleBin.Newer(b, me.User.Value)) throw new Refusal(ExitCode.ProtocolCode(ExitCode.BinChanged), ExitCode.Text(ExitCode.BinChanged));
+                    });
+                    break;
                 case "app.list":
                     Later(id, delegate(JObj r) { OpenPrograms.List(r, m.ContainsKey("names") ? m["names"] as List<object> : null); });
                     break;

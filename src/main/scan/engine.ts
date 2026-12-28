@@ -21,6 +21,16 @@ export interface ScanItem {
   inBin: boolean
 }
 
+/** What the categories found in the newest scan of one disk. */
+export interface CleanDisk {
+  at: number
+  /** What came to the disk after this moment may be missing from the scan. */
+  startedAt: number
+  letter: string | null
+  scanId: string
+  found: CleanFound[]
+}
+
 export interface ScanPlace {
   scanId: string
   node: number
@@ -180,13 +190,13 @@ export class ScanEngine {
   }
 
   /** What each category of the catalog finds in the newest scan of every disk whose files can go to the quarantine. */
-  clean(places: Places, now: number, only?: string): { at: number; scanId: string; found: CleanFound[] }[] {
+  clean(places: Places, now: number, only?: string): CleanDisk[] {
     const scans = this.list().filter((s) => s.volume.fs === 'NTFS' && s.volume.kind !== 'network')
     const newest = scans.filter((s, i) => scans.findIndex((x) => x.volume.path === s.volume.path) === i)
     return newest.map((s) => {
       const v = this.view(s.id)
       const found = CATALOG.filter((c) => !only || c.id === only).map((c) => findCategory(v, c, places, now))
-      return { at: s.finishedAt, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
+      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
     })
   }
 

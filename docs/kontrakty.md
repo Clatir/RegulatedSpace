@@ -264,7 +264,7 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
   których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` ·
   `component-cleanup` · `windows-old` · `recycle-bin`), `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
 - **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
-  (każdy przeskanowany dysk); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
+  (każdy przeskanowany dysk), `%BIN%` (Kosz tego konta na każdym dysku; cudzych Koszy program nie liczy i nie opróżnia); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
 - Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
 - Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
 - Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
@@ -272,9 +272,13 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
   (narzędzie Windowsa), `recycle-bin`.
 - **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list`, `places(id)`, `run(seen)`, `close(pid, force)`. `run` dostaje liczby z przycisku;
   jedna niezgodna = nic się nie rusza. Kategoria z otwartym właścicielem jest pomijana, a „nie wiadomo, czy otwarty” też znaczy pominięcie.
-- **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin'}` → `ticketId`, `summary`; potem `admin.run` jak w
-  rozdz. 6. Odpowiedź ma `freed` (przyrost wolnego miejsca zmierzony przed i po) albo nie ma go wcale. Nic poza tymi trzema nazwami.
-- **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, name, title, guarded}[]`, tylko z sesji użytkownika i tylko nazwy z
+- **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?}` → `ticketId`, `summary`; potem
+  `admin.run` jak w rozdz. 6 i `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca zmierzony przed i po) albo nic, czyli „nie
+  wiadomo”; czyta się raz. Nic poza tymi trzema nazwami.
+- **Kosz**: `bins: {letter, seenAt}[]`, `seenAt` = początek skanu, z którego są liczby. Rzecz wyrzucona później = odmowa i nic nie znika
+  (`bin.check {bins}` agenta przed zgodą, `rs-admin` po niej). Zgoda innego konta = odmowa, bo opróżniłby się jego Kosz.
+- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać”, z chmury, z kodem albo nieodczytana wstrzymuje całość.
+- **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, name, title, guarded}[]`, `account` (SID), tylko z sesji użytkownika i tylko nazwy z
   zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`) do okien
   programu, `app.kill {pid}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych, a numer procesu porównuje z czasem startu.
 - Skan `WinSxS` nie mówi, ile się zwolni (te same pliki mają nazwy w `System32`), więc rozmiar tej kategorii to „nie wiadomo”.

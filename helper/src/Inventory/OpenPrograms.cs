@@ -112,6 +112,8 @@ namespace RegulatedSpace
                 }
             }
             r.Set("apps", apps);
+            // Whose bin the cleaning may empty.
+            using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent()) r.Set("account", me.User.Value);
         }
 
         /// <summary>The process the window asks about, still the same one, of this user and allowed to be closed.</summary>

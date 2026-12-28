@@ -2,10 +2,10 @@
 import type { Outcome } from '@shared/api'
 import { CATALOG } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
-import type { CleanApi, CleanDone, CleanPlace, CleanRow, CleanSeen, RunningApp } from '@shared/clean'
+import type { CleanApi, CleanDone, CleanPlace, CleanRow, CleanSeen, LeftWhy, RunningApp } from '@shared/clean'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { PutResult } from '@shared/quarantine'
-import type { RemoteEngine } from '../scan/engine'
+import type { CleanDisk, RemoteEngine } from '../scan/engine'
 
 /** The tool of Windows works on the store of components for many minutes. */
 const TOOL_MS = 2 * 60 * 60_000
@@ -25,14 +25,29 @@ export interface CleanDeps {
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
 
+const NO_ACCOUNT = 'Nie udało się ustalić, który Kosz należy do Twojego konta.'
+/** Windows removes these whole, so one thing to be left alone in them stops the rest. */
+const HELD: Record<LeftWhy, string> = {
+  'nie ruszać': 'jest tam coś oznaczonego „nie ruszać”',
+  chmura: 'są tam pliki z chmury',
+  kod: 'jest tam repozytorium z kodem',
+  nieodczytane: 'części nie udało się odczytać, więc nie wiadomo, co by zniknęło',
+  dowiązanie: 'to dowiązanie do innego miejsca'
+}
+
 const names = (apps: RunningApp[]): string => [...new Set(apps.map((a) => a.name))].join(', ')
 
 export function createClean(d: CleanDeps): CleanApi {
+  /** The user's account, told by the agent beside the open programs; null = nie wiadomo. */
+  let sid: string | null = null
+  const scanned = (only?: string): Promise<CleanDisk[]> => d.engine.clean({ ...d.places, sid }, d.now(), only)
+
   /** Who of the owners is open; null = the agent did not say. */
   const open = async (categories: readonly CleanCategory[]): Promise<RunningApp[] | null> => {
     const wanted = [...new Set(categories.flatMap((c) => c.owner))]
     if (!wanted.length) return []
     const r = await d.link.agent('app.list', { names: wanted })
+    if (r.ok && typeof r.account === 'string') sid = r.account
     return r.ok && Array.isArray(r.apps) ? (r.apps as RunningApp[]) : null
   }
   const ofCategory = (c: CleanCategory, apps: RunningApp[] | null): RunningApp[] | null => {
@@ -41,19 +56,20 @@ export function createClean(d: CleanDeps): CleanApi {
   }
 
   const list: CleanApi['list'] = async () => {
-    const [disks, apps] = await Promise.all([d.engine.clean(d.places, d.now()), open(CATALOG)])
+    const apps = await open(CATALOG)
+    const disks = await scanned()
     const gaps = apps ? [] : ['Nie udało się sprawdzić, które programy są otwarte, dlatego ich pliki zostaną pominięte.']
     const rows = CATALOG.map((category): CleanRow => {
       const found = disks.flatMap((x) => x.found.filter((f) => f.id === category.id))
       const sum = (pick: (f: (typeof found)[number]) => number): number => found.reduce((a, f) => a + pick(f), 0)
-      const why = !disks.length ? NO_SCAN : category.how === 'component-cleanup' ? BY_WINDOWS : null
+      const why = !disks.length ? NO_SCAN : category.how === 'component-cleanup' ? BY_WINDOWS : category.how === 'recycle-bin' && !sid ? NO_ACCOUNT : null
       return { category, bytes: why ? null : sum((f) => f.alloc), files: sum((f) => f.files), places: sum((f) => f.count), tooNew: sum((f) => f.tooNew), left: found.flatMap((f) => f.left), leftCount: sum((f) => f.leftCount), why, running: ofCategory(category, apps) }
     })
     return { ok: true, value: { rows, scannedAt: disks.length ? Math.min(...disks.map((x) => x.at)) : null, gaps } }
   }
 
-  const placesOf = async (id: string): Promise<CleanPlace[]> =>
-    (await d.engine.clean(d.places, d.now(), id)).flatMap((x) => x.found.flatMap((f) => f.items.map((i) => ({ scanId: x.scanId, node: i.node, path: i.path, dir: i.dir, bytes: i.alloc, files: i.files }))))
+  const placesIn = (disks: CleanDisk[]): CleanPlace[] =>
+    disks.flatMap((x) => x.found.flatMap((f) => f.items.map((i) => ({ scanId: x.scanId, node: i.node, path: i.path, dir: i.dir, bytes: i.alloc, files: i.files }))))
 
   const move = async (c: CleanCategory, places: CleanPlace[]): Promise<CleanDone> => {
     const done: CleanDone = { id: c.id, moved: { files: 0, bytes: 0 }, refused: [], skipped: null, freed: null }
@@ -70,23 +86,39 @@ export function createClean(d: CleanDeps): CleanApi {
     return done
   }
 
-  const byWindows = async (c: CleanCategory): Promise<CleanDone> => {
+  const byWindows = async (c: CleanCategory, disks: CleanDisk[]): Promise<CleanDone> => {
     const done: CleanDone = { id: c.id, moved: { files: 0, bytes: 0 }, refused: [], skipped: null, freed: null }
-    const t = await d.link.service('clean.ticket', { what: c.how })
+    let bins: { letter: string; seenAt: number }[] | null = null
+    if (c.how !== 'component-cleanup') {
+      const held = disks.flatMap((x) => x.found.flatMap((f) => f.left))[0]
+      if (held) return { ...done, skipped: `Pominięte, bo ${HELD[held.why]}: ${held.path}` }
+      const full = disks.filter((x) => x.letter && x.found.some((f) => f.items.length))
+      if (!full.length) return { ...done, skipped: 'Pominięte, bo w ostatnim skanie nic tu nie było.' }
+      if (c.how === 'recycle-bin') {
+        bins = full.map((x) => ({ letter: x.letter!, seenAt: x.startedAt }))
+        // Asked before the consent: rs-admin checks the same again after it.
+        const same = await d.link.agent('bin.check', { bins })
+        if (!same.ok) return { ...done, skipped: same.error ?? 'Nie udało się sprawdzić, czy Kosz się nie zmienił.' }
+      }
+    }
+    const t = await d.link.service('clean.ticket', { what: c.how, ...(bins && { bins }) })
     if (!t.ok || typeof t.ticketId !== 'string' || typeof t.summary !== 'string') return { ...done, skipped: t.error ?? 'Nie udało się przygotować sprzątania.' }
     const r = await d.link.consent(t.ticketId, t.summary, TOOL_MS)
     if (!r.ok) return { ...done, skipped: r.error ?? 'Windows nie dokończył sprzątania.' }
-    return { ...done, freed: typeof r.freed === 'number' && r.freed >= 0 ? r.freed : null }
+    // A failed question takes only the number away, not the cleaning.
+    const won = await d.link.service('clean.result', { ticketId: t.ticketId })
+    return { ...done, freed: won.ok && typeof won.freed === 'number' && won.freed >= 0 ? won.freed : null }
   }
 
   return {
     list,
-    places: async (id) => ({ ok: true, value: await placesOf(id) }),
+    places: async (id) => ({ ok: true, value: placesIn(await scanned(id)) }),
     run: async (seen: CleanSeen[]) => {
-      const chosen = seen.map((s) => ({ seen: s, category: CATALOG.find((c) => c.id === s.id)!, places: [] as CleanPlace[] }))
+      const chosen = seen.map((s) => ({ seen: s, category: CATALOG.find((c) => c.id === s.id)!, places: [] as CleanPlace[], disks: [] as CleanDisk[] }))
       if (chosen.some((c) => !c.category) || new Set(seen.map((s) => s.id)).size !== seen.length) return { ok: false, code: 'argument', error: 'Nie ma takiej kategorii.' }
       for (const c of chosen) {
-        c.places = await placesOf(c.seen.id)
+        c.disks = await scanned(c.seen.id)
+        c.places = placesIn(c.disks)
         if (c.category.how === 'component-cleanup') continue
         const files = c.places.reduce((a, p) => a + p.files, 0)
         const bytes = c.places.reduce((a, p) => a + p.bytes, 0)
@@ -101,7 +133,7 @@ export function createClean(d: CleanDeps): CleanApi {
           out.push({ id: c.category.id, moved: { files: 0, bytes: 0 }, refused: [], skipped: apps ? `Pominięte, bo otwarty jest program: ${names(apps)}.` : 'Pominięte, bo nie udało się sprawdzić, czy program jest otwarty.', freed: null })
           continue
         }
-        out.push(c.category.how === 'kwarantanna' ? await move(c.category, c.places) : await byWindows(c.category))
+        out.push(c.category.how === 'kwarantanna' ? await move(c.category, c.places) : await byWindows(c.category, c.disks))
       }
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }

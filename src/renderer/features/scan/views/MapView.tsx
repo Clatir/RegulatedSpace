@@ -4,8 +4,10 @@ import type { KindRow, MapTile, ScanOverview } from '@shared/api'
 import { formatSize } from '@shared/format'
 import { ContextMenu, isMenuKey, menuPoint, type Point } from '../../../components/ContextMenu'
 import { cx } from '../../../components/ui'
+import { errorText } from '../../../lib/errors'
 import { toastError } from '../../../store/toasts'
 import { drawMap, tileLabel } from '../drawMap'
+import { LoadError } from '../LoadError'
 import { crumbsAbove, folderAt, neighbour, openFolders, tileAt, type ArrowKey } from '../mapGeometry'
 import { kindGroup, Swatch, type KindGroup } from '../parts'
 import { openMenu, select, useDisk } from '../store'
@@ -85,7 +87,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
     let gone = false
     window.rs.scan.map(scanId, folder, size.w, size.h).then(
       (tiles) => !gone && (setError(null), setDrawn({ key, width: size.w, height: size.h, tiles })),
-      (e: unknown) => !gone && setError(e instanceof Error ? e.message : String(e))
+      (e: unknown) => !gone && setError(errorText(e))
     )
     return () => void (gone = true)
   }, [key, size.w, size.h])
@@ -210,9 +212,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
         data-testid="map"
       >
         {error ? (
-          <p className="text-danger" role="alert">
-            {error}
-          </p>
+          <LoadError>{error}</LoadError>
         ) : (
           <canvas
             ref={canvas}

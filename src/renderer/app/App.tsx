@@ -3,7 +3,7 @@
  * The window: the side menu and the chosen page. Ctrl+1…9 switch the pages, Ctrl+, opens the settings, Ctrl+Z presses the
  * newest „Cofnij”.
  */
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { Toasts } from '../components/Toasts'
 import { isEditable, modalOpen } from '../lib/escape'
 import { go, START_PAGE, useNav } from '../store/nav'
@@ -13,7 +13,8 @@ import { PAGES, pageOfCode } from './pages'
 import { SideMenu } from './SideMenu'
 
 function useHotkeys(): void {
-  useEffect(() => {
+  // Before the menu is on the screen: whoever sees it can already use the keys.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || modalOpen()) return
       if (e.code === 'KeyZ') {

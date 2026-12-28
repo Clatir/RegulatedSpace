@@ -42,7 +42,8 @@ jobs:
       # The ordinary helper and the test one (RS_TEST), which refuses every path outside the place of the test.
       - name: Pomocnik zwykły i testowy
         if: steps.testy.outputs.jest == 'true'
-        run: node scripts/build-helper.mjs
+        shell: bash
+        run: node scripts/build-helper.mjs && node scripts/build-helper.mjs --test
       # A name's order, a decimal comma, a date: as on the user's computer.
       - name: Strefa i kultura jak u użytkownika
         if: steps.testy.outputs.jest == 'true'
@@ -59,7 +60,7 @@ jobs:
       - name: Wyniki na gałąź ci-wyniki
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         continue-on-error: true
-        uses: ./.github/actions/wyniki
+        uses: ./.github/actions/zapisz-wyniki
         with:
           nazwa: ${{ inputs.wyniki }}/${{ matrix.obszar }}
           blad: ${{ steps.bieg.outcome == 'failure' }}

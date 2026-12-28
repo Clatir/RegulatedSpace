@@ -88,7 +88,7 @@ export class Updater {
   private installing = false
   /** What is under way; the switch aborts it. A new one for every stretch of time the updates are on. */
   private running = new AbortController()
-  private busy: { work: Promise<void>; signal: AbortSignal } | null = null
+  private busy: { kind: 'check' | 'download'; work: Promise<void>; signal: AbortSignal } | null = null
 
   constructor(private readonly d: UpdaterDeps) {}
 
@@ -173,17 +173,18 @@ export class Updater {
   }
 
   /**
-   * One thing at a time: a second click joins what is under way. `task` learns through `on` whether the updates are still
-   * on – after the switch it changes nothing any more.
+   * One thing at a time: a second click joins what is under way, but a download only waits for a check – joined to it, the
+   * click would end without a download. `task` learns through `on` whether the updates are still on – after the switch it
+   * changes nothing any more.
    */
-  private async run(task: (on: () => boolean, signal: AbortSignal) => Promise<void>): Promise<UpdateStatus> {
+  private async run(kind: 'check' | 'download', task: (on: () => boolean, signal: AbortSignal) => Promise<void>): Promise<UpdateStatus> {
     // Off and on again: the end of what the switch has cut short, never its result.
-    while (this.busy?.signal.aborted) await this.busy.work
+    while (this.busy && (this.busy.signal.aborted || (kind === 'download' && this.busy.kind === 'check'))) await this.busy.work
     if (!this.busy) {
       const { signal } = this.running
       if (signal.aborted) return this.status()
       const work = task(() => !signal.aborted, signal).finally(() => (this.busy = null))
-      this.busy = { work, signal }
+      this.busy = { kind, work, signal }
     }
     await this.busy.work
     return this.status()
@@ -191,12 +192,12 @@ export class Updater {
 
   async check(byUser = true): Promise<UpdateStatus> {
     if (!this.enabled || this.installing) return this.status()
-    return this.run((on, signal) => this.doCheck(byUser, on, signal))
+    return this.run('check', (on, signal) => this.doCheck(byUser, on, signal))
   }
 
   async download(): Promise<UpdateStatus> {
     if (!this.enabled || this.installing) return this.status()
-    return this.run(async (on, signal) => {
+    return this.run('download', async (on, signal) => {
       if (!this.found && !this.ready) await this.doCheck(true, on, signal)
       if (on() && this.found && !(this.ready && compareVersions(this.ready.version, this.found.version) >= 0)) await this.doDownload(this.found, on, signal)
       else if (on() && this.phase !== 'failed') this.settle()
@@ -212,8 +213,16 @@ export class Updater {
     try {
       const headers = { ...this.headers, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
       const text = await fetchText(this.d.fetch, `${this.d.feed ?? GITHUB_API}/repos/${REPO}/releases?per_page=20`, { headers, signal })
-      const newest = parseReleases(JSON.parse(text)).find((r) => isNewerVersion(r.version, this.d.version)) ?? null
+      const releases = parseReleases(JSON.parse(text))
+      const newest = releases.find((r) => isNewerVersion(r.version, this.d.version)) ?? null
       if (!on()) return
+      if (this.ready && !releases.some((r) => r.version === this.ready?.version)) {
+        // Taken off the page after it was downloaded: whoever published it does not want it installed.
+        this.d.log('warn', `wersja ${this.ready.version} została wycofana`)
+        await fs.rm(this.path(this.ready.version), { recursive: true, force: true }).catch(() => undefined)
+        this.ready = null
+        if (!on()) return
+      }
       this.found = newest
       this.checkedAt = this.now
       await this.save()

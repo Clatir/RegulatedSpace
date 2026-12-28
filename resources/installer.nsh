@@ -14,7 +14,9 @@ Var rsPs
 Var rsModules
 
 !define RS_SERVICE_KEY "SYSTEM\CurrentControlSet\Services\RegulatedSpaceHelper"
-!define RS_HELPER_SETUP "$PROGRAMFILES64\RegulatedSpace\rs-setup.exe"
+; The app's own copy, as the app itself uses it: the helper's folder in Program Files has none, and a program could not
+; remove the folder it runs from.
+!define RS_HELPER_SETUP "$INSTDIR\resources\helper\rs-setup.exe"
 
 ; How long the app has to end by its own way out once it is asked to; the kill comes only after it. The close ends as soon
 ; as the processes do.
@@ -227,8 +229,7 @@ Var rsModules
     Push $R2
     ReadRegStr $R0 HKLM "${RS_SERVICE_KEY}" "ImagePath"
     ${if} $R0 != ""
-      ; Only the copy in Program Files, where nobody but an administrator writes – and not with the app's folder as the
-      ; working folder of a program with administrator rights.
+      ; Not with the app's folder as the working folder of a program with administrator rights.
       ${if} ${FileExists} "${RS_HELPER_SETUP}"
         SetOutPath "$SYSDIR"
         ClearErrors
@@ -255,7 +256,7 @@ Var rsModules
         ${GetParameters} $R1
         ${GetOptions} $R1 "/S" $R2
         ${if} ${Errors}
-          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, naciśnij klawisze Windows + R, wpisz poniższy wiersz i zgódź się w oknie Windowsa:$\r$\n$\r$\n$\"${RS_HELPER_SETUP}$\" remove"
+          MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
         ${endIf}
         ClearErrors
       ${endIf}

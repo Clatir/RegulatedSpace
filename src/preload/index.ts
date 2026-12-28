@@ -25,6 +25,7 @@ const api: RsApi = {
   settings: {
     get: call(CH.settingsGet),
     set: call(CH.settingsSet),
+    keep: call(CH.settingsKeep),
     onChange: listen(CH.settingsChanged)
   },
   helper: {
@@ -42,6 +43,7 @@ const api: RsApi = {
   },
   scan: {
     volumes: call(CH.scanVolumes),
+    silent: call(CH.scanSilent),
     start: call(CH.scanStart),
     cancel: call(CH.scanCancel),
     progress: call(CH.scanProgress),

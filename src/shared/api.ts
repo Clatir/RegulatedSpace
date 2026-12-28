@@ -1,9 +1,9 @@
 /** `window.rs`: what the window can ask of the main process. Changed by the leading session only (docs/kontrakty.md 4). */
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
-import type { HelperInstallStatus, ScanPhase, VolumeInfo } from './protocol'
+import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from './protocol'
 import type { SlowApi } from './slow'
 
-export type { HelperInstallStatus, VolumeInfo }
+export type { HelperInstallStatus, SilentVolume, VolumeInfo }
 
 /** An action's outcome: `error` is a sentence in Polish that the window can show as it is. */
 export type Outcome<T = undefined> = { ok: true; value: T } | { ok: false; error: string; code?: string }
@@ -31,6 +31,11 @@ export interface Settings {
   keep: string[]
   /** The recording's shortcut, as Electron writes it; works only while recording. */
   recording: { shortcut: string }
+  /**
+   * What is wrong with the file, never written to it: `unreadable` = it cannot be read now, so what it holds is unknown;
+   * `damaged` = parts of it were lost at this start.
+   */
+  problem?: 'unreadable' | 'damaged'
 }
 
 export type UpdateStatus =
@@ -180,7 +185,9 @@ export interface RsApi {
   }
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: Partial<Omit<Settings, 'problem'>>): Promise<Settings>
+    /** One path put on „nie ruszać” (at its former place, null = at the end) or taken off it. */
+    keep(path: string, on: boolean, at: number | null): Promise<Settings>
     onChange(cb: (s: Settings) => void): () => void
   }
   helper: {
@@ -199,6 +206,8 @@ export interface RsApi {
   }
   scan: {
     volumes(): Promise<Outcome<VolumeInfo[]>>
+    /** The disks that did not answer when the list was last read. */
+    silent(): Promise<SilentVolume[]>
     /** Resolves when the scan is over; the summary of the new scan, or why there is none. */
     start(volumePath: string): Promise<Outcome<ScanSummary>>
     cancel(): Promise<void>

@@ -52,7 +52,7 @@ function Node({ scanId, row, lastAccess }: { scanId: string; row: NodeRow; lastA
           type="button"
           className="btn"
           aria-haspopup="menu"
-          onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path } })}
+          onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path, scanId } })}
           data-testid="detail-more"
         >
           Więcej

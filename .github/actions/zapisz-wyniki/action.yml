@@ -1,0 +1,27 @@
+# The results of a job (pictures, logs) on the branch ci-wyniki, in a folder of their own (T10). The job needs
+# `permissions: contents: write`. Never for a pull request from a fork: its token cannot write, and its files are not ours.
+name: Wyniki na gałąź ci-wyniki
+description: Zapisuje folder wyniki/ (i test-results/ po błędzie) na gałęzi ci-wyniki
+inputs:
+  nazwa:
+    description: Folder na gałęzi ci-wyniki
+    required: true
+  blad:
+    description: '„true”, gdy zadanie padło – wtedy także test-results/'
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAZWA: ${{ inputs.nazwa }}
+        BLAD: ${{ inputs.blad }}
+      run: |
+        if [ "$BLAD" = true ] && [ -d test-results ]; then
+          mkdir -p wyniki
+          # Pictures and descriptions of the failures; traces and videos are too large for a branch.
+          (cd test-results && find . -type f \( -name '*.png' -o -name '*.md' -o -name '*.txt' -o -name '*.log' -o -name '*.json' \) -size -2M -print0 | tar -cf - --null -T -) | tar -xf - -C wyniki
+        fi
+        bash scripts/ci-wyniki.sh wyniki "$NAZWA"

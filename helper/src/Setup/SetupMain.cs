@@ -51,6 +51,10 @@ namespace RegulatedSpace
             catch (IOException) { }
         }
 
+#if RS_TEST
+        static bool failTrial;
+#endif
+
         static int Run(string[] args)
         {
             if (!Hardening.Elevated()) return ExitCode.NotElevated;
@@ -62,6 +66,7 @@ namespace RegulatedSpace
             {
                 if (what != "install" || i + 1 >= args.Length) return ExitCode.Arguments;
                 if (args[i] == "--test-root") testRoot = args[i + 1];
+                else if (args[i] == "--test-fail" && args[i + 1] == "trial") failTrial = true;
                 else if (args[i] == "--test-owner") owner = Folders.PersonSid(args[i + 1]);
                 else return ExitCode.Arguments;
             }
@@ -87,17 +92,18 @@ namespace RegulatedSpace
             Folder(Places.ProgramFiles, Names.Folder, Folders.ProgramRights, ExitCode.ProgramFolder);
             using (FileStream alone = Alone())
             {
-                Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder);
-                foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner)) Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder);
-                Log.Init(Places.LogFolder + "\\setup.log");
-                Log.Info("instalacja " + Build.Version + " dla " + owner);
-
+                Config before = Before();
                 bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
-                Unpack();
-                if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
-                Swap(update);
                 try
                 {
+                    DataFolders(owner);
+                    Log.Init(Places.LogFolder + "\\setup.log");
+                    Log.Info("instalacja " + Build.Version + " dla " + owner);
+                    Unpack();
+                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in use.
+                    ServiceSetup.Block();
+                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
+                    Swap(update);
                     Config c = new Config();
                     c.Owner = owner;
                     c.TestRoot = testRoot;
@@ -109,13 +115,7 @@ namespace RegulatedSpace
                 catch (Exception e)
                 {
                     Log.Error("cofnięcie: " + e.Message);
-                    ServiceSetup.Stop();
-                    if (update) Restore();
-                    else
-                    {
-                        ServiceSetup.Remove();
-                        foreach (string f in Files) DropFile(Places.Programs + "\\" + f);
-                    }
+                    if (!Undo(update, before)) throw new Stop(ExitCode.Undo, e.Message);
                     if (e is Stop) throw new Stop(((Stop)e).Code, e.Message);
                     throw;
                 }
@@ -124,6 +124,75 @@ namespace RegulatedSpace
             }
             DropFile(LockFile);
             return ExitCode.Ok;
+        }
+
+        static void DataFolders(string owner)
+        {
+            Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder);
+            foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner)) Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder);
+        }
+
+        /// <summary>Whose the helper was until now, null = nobody's we know. A folder somebody else made is not believed.</summary>
+        static Config Before()
+        {
+            if (Folders.DistrustAt(Places.Data) != null) return null;
+            try { return Config.Load(); }
+            catch (Exception e) { Log.Warn("poprzednie ustawienia: " + e.Message); return null; }
+        }
+
+        /// <summary>
+        /// Everything as it was: the files, the owner, the rights and the start of the service. False = the previous helper did
+        /// not come back; then there is none, so that nobody takes a broken one for a working one.
+        /// </summary>
+        static bool Undo(bool update, Config before)
+        {
+            bool whole = true;
+            if (Swapped.Count == 0)
+            {
+                // Only the rights of the folders and the start of the service were touched.
+                try
+                {
+                    if (before != null) DataFolders(before.Owner);
+                    ServiceSetup.Allow();
+                }
+                catch (Exception e) { Log.Error("cofnięcie: " + e.Message); }
+            }
+            else
+            {
+                // The new service may be running, and its owner's account may start it over and over.
+                try
+                {
+                    ServiceSetup.Block();
+                    if (!ServiceSetup.Stop()) Log.Error("cofnięcie: usługa nie zatrzymała się");
+                }
+                catch (Win32Exception e) { Log.Error("cofnięcie: " + e.Message); }
+                whole = update && Restore();
+                if (whole)
+                    try
+                    {
+                        if (before == null) ServiceSetup.Allow();
+                        else
+                        {
+                            DataFolders(before.Owner);
+                            before.Save();
+                            ServiceSetup.Install(before.Owner);
+                        }
+                    }
+                    catch (Exception e) { Log.Error("cofnięcie: " + e.Message); whole = false; }
+                if (!whole)
+                {
+                    try { ServiceSetup.Remove(); }
+                    catch (Win32Exception e) { Log.Error("cofnięcie: " + e.Message); }
+                    foreach (string f in Files) DropFile(Places.Programs + "\\" + f);
+                }
+            }
+            foreach (string f in Files)
+            {
+                DropFile(Places.Programs + "\\" + f + ".new");
+                DropFile(Places.Programs + "\\" + f + ".old");
+            }
+            // A first installation has nothing to go back to: nothing left behind is all there is to undo.
+            return whole || !update;
         }
 
         static string LockFile { get { return Places.Programs + "\\setup.lock"; } }
@@ -203,25 +272,34 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>Each file changes in one step, never missing in between; a failure puts the previous ones back.</summary>
+        /// <summary>Each file changes in one step, never missing in between.</summary>
         static void Swap(bool update)
         {
             if (update) foreach (string f in Files) File.Copy(Places.Programs + "\\" + f, Places.Programs + "\\" + f + ".old", true);
             foreach (string f in Files)
             {
-                if (Move(Places.Programs + "\\" + f + ".new", Places.Programs + "\\" + f)) continue;
-                if (update) Restore();
-                throw new Stop(ExitCode.Replace, f);
+                if (!Move(Places.Programs + "\\" + f + ".new", Places.Programs + "\\" + f)) throw new Stop(ExitCode.Replace, f);
+                Swapped.Add(f);
             }
         }
 
-        static void Restore()
+        /// <summary>The files that are new now; the others were never touched.</summary>
+        static readonly List<string> Swapped = new List<string>();
+
+        static bool Restore()
         {
-            foreach (string f in Files)
+            bool whole = true;
+            foreach (string f in Swapped)
             {
-                string old = Places.Programs + "\\" + f + ".old";
-                if (File.Exists(old)) Move(old, Places.Programs + "\\" + f);
+                string at = Places.Programs + "\\" + f;
+                if (Move(at + ".old", at)) continue;
+                // A running program cannot be written over but can be renamed; it goes with the next start of Windows.
+                string aside = at + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".old";
+                bool moved = Native.MoveFileEx(at, aside, Native.MOVEFILE_WRITE_THROUGH);
+                if (moved) Native.MoveFileEx(aside, null, Native.MOVEFILE_DELAY_UNTIL_REBOOT);
+                if (!moved || !Move(at + ".old", at)) whole = false;
             }
+            return whole;
         }
 
         /// <summary>The new service has to start and say its version, before the previous one is given up.</summary>
@@ -239,6 +317,9 @@ namespace RegulatedSpace
                     t.Start();
                     if (!t.Join(15000) || line == null) throw new Stop(ExitCode.Trial, "usługa nie odpowiedziała");
                     if (Json.Str(Json.ParseObject(line), "version") != Build.Version) throw new Stop(ExitCode.Trial, "inna wersja: " + line);
+#if RS_TEST
+                    if (failTrial) throw new Stop(ExitCode.Trial, "nieudana na życzenie testu");
+#endif
                 }
             }
             catch (Refusal e) { throw new Stop(ExitCode.Trial, e.Message); }
@@ -250,9 +331,18 @@ namespace RegulatedSpace
         {
             // The place of the check „the quarantine is not empty” (ExitCode.Quarantine): files the user can still restore would
             // lose the list of where they belong. There is no quarantine before 0.3.0.
-            if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
-            ServiceSetup.Remove();
-            bool clean = Drop(Places.Data);
+            bool clean;
+            using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
+            {
+                // Started again between its end and its removal, the service would go on running with nobody to stop it.
+                ServiceSetup.Block();
+                bool ended = false;
+                try { ended = ServiceSetup.Stop(); }
+                finally { if (!ended) ServiceSetup.Allow(); }
+                if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
+                ServiceSetup.Remove();
+                clean = Drop(Places.Data);
+            }
             return Drop(Places.Programs) && clean ? ExitCode.Ok : ExitCode.Leftovers;
         }
 

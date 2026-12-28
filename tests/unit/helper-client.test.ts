@@ -27,7 +27,7 @@ describe('rozmowa z rs-agent', () => {
   let dir: string
   let logs: string[]
   let client: AgentClient
-  const make = (program: string): AgentClient => (client = new AgentClient({ program, cwd: dir, log: (_l, m) => logs.push(m) }))
+  const make = (program: string, silentMs?: number): AgentClient => (client = new AgentClient({ program, cwd: dir, log: (_l, m) => logs.push(m), silentMs }))
   const script = (code: string): string => {
     const file = join(dir, 'agent.mjs')
     writeFileSync(file, `import { createInterface } from 'node:readline'\nconst out = (m) => process.stdout.write(JSON.stringify(m) + '\\n')\ncreateInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); ${code} })\n`)
@@ -69,6 +69,18 @@ describe('rozmowa z rs-agent', () => {
   it('argument nie podmieni nazwy polecenia ani numeru', async () => {
     make(script(`out({ re: m.id, ok: true, got: m.cmd })`)).start()
     expect(await client.request('volumes', { cmd: 'quit', id: 999 })).toMatchObject({ ok: true, got: 'volumes' })
+  })
+
+  it('agent żywy, ale bez pierwszej odpowiedzi, jest zamykany i startuje od nowa, zamiast wisieć w „starting”', async () => {
+    make(script(`setInterval(() => out({ type: 'alive' }), 50)`), 300).start()
+    await until(() => logs.some((l) => l.startsWith('rs-agent zakończył się')))
+    expect(logs.join('\n')).toContain('ponowny start za 5 s')
+  })
+
+  it('agent, który ginie zaraz po pierwszej odpowiedzi, startuje coraz rzadziej', async () => {
+    make(script(`out({ re: m.id, ok: true }); setTimeout(() => process.exit(3), 50)`)).start()
+    for (let i = 0; i < 100 && !logs.some((l) => l.includes('za 10 s')); i++) await new Promise((r) => setTimeout(r, 100))
+    expect(logs.filter((l) => l.startsWith('rs-agent zakończył się')).map((l) => /za (\d+) s/.exec(l)?.[1])).toEqual(['5', '10'])
   })
 
   it('śmieci na wyjściu nie psują rozmowy', async () => {

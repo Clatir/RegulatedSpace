@@ -125,7 +125,7 @@ namespace RegulatedSpace
             return new Win32Exception(RtlNtStatusToDosError(status), what + ": 0x" + status.ToString("X8", System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        /// <summary>Renames within the same folder, by the handle (opened with DELETE).</summary>
+        /// <summary>Renames by the handle (opened with DELETE): within the same folder, or to a full NT path on the same volume.</summary>
         public static int Rename(SafeFileHandle file, string newName)
         {
             byte[] name = Encoding.Unicode.GetBytes(newName);

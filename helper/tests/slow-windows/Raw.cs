@@ -275,9 +275,11 @@ static class Raw
                 Remap(a[1], a[2], File.ReadAllText(a[3]), a[4]);
                 return 0;
             case "hold":
-                // Nobody can replace or remove the file meanwhile; „alone”: nor read it.
-                using (new FileStream(a[1], FileMode.Open, FileAccess.Read, a.Length > 3 ? FileShare.None : FileShare.ReadWrite))
+                // Nobody can replace or remove the file meanwhile; „alone”: nor read it. The lock too, because rs-setup has been
+                // seen to open and read a file that was only not shared.
+                using (FileStream held = new FileStream(a[1], FileMode.Open, FileAccess.Read, a.Length > 3 ? FileShare.None : FileShare.ReadWrite))
                 {
+                    if (a.Length > 3) held.Lock(0, long.MaxValue);
                     Console.WriteLine("trzyma");
                     Thread.Sleep(int.Parse(a[2]));
                 }

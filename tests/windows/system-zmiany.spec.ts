@@ -425,7 +425,11 @@ test('opóźniony start, który nie uruchamia już tego, co wpis, mówi o tym, a
   const file = `${JOURNAL}\\${far.id}.json`, { signature, ...entry } = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
   expect(signature).toBeTruthy()
   writeFileSync(file, sealed({ ...entry, program: 'Q:\\programy\\rs.exe' }))
-  expect(await told(far.id)).toEqual(far)
+  // The first question after every start of the service has to be answered too: once in CI the connection broke right here.
+  for (let i = 0; i < 20; i++) {
+    expect(await told(far.id), `start ${i + 1}`).toEqual(far)
+    await stopService(TEST)
+  }
   await done('change.undo', { changeId: far.id })
   makeEntries()
 })
@@ -1252,7 +1256,7 @@ test('prawa dołożone do folderu danych („Kontynuuj” w Eksploratorze): zmia
     grant(TEST.data)
     const gone = await agent.ask('helper.remove', {}, 180_000), [old, ...more] = aside(TEST)
     expect(more).toEqual([])
-    expect(gone, `${JSON.stringify(gone)}\n${second} plik ${statSync(second, { bigint: true }).ino}\n${journals()}`).toMatchObject({ ok: true, activeChanges: null, left: [old] })
+    expect(gone, `${JSON.stringify(gone)}\ntrzymający: ${holder.exitCode ?? 'działa'}\n${second} plik ${statSync(second, { bigint: true }).ino}\n${journals()}`).toMatchObject({ ok: true, activeChanges: null, left: [old] })
     expect(get('HKLM', HELPER_KEY, 'UnknownChanges')).toBe('4:01000000')
     await ready()
     expect(await told(c.id)).toBeUndefined()

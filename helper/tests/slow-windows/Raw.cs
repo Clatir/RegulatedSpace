@@ -121,8 +121,8 @@ static class Raw
         s.Write(b, 0, b.Length);
     }
 
-    /// <summary>A line sent to the service while the letter C: of this sign-in leads to another folder (or volume).</summary>
-    static void Remap(string pipe, string folder, string line)
+    /// <summary>A line sent to the service while the letter C: of this sign-in leads to another folder. `there`: a file only that folder has.</summary>
+    static void Remap(string pipe, string folder, string line, string there)
     {
         const int Raw_ = 1, Remove = 2, Exact = 4, Quietly = 8;
         StringBuilder device = new StringBuilder(1024);
@@ -136,7 +136,7 @@ static class Raw
             Line(s);
             if (!DefineDosDevice(Raw_ | Quietly, "C:", target)) throw new Exception("C: " + Marshal.GetLastWin32Error());
             string answer;
-            try { Say(s, line); answer = Line(s); }
+            try { Say(s, line); answer = File.Exists(there) + "\n" + Line(s); }
             finally { DefineDosDevice(Raw_ | Remove | Exact | Quietly, "C:", target); }
             Console.WriteLine(answer);
         }
@@ -261,8 +261,8 @@ static class Raw
                 Call(link, "Save");
                 return 0;
             case "remap":
-                // pipe, folder that C: becomes, file with the line
-                Remap(a[1], a[2], File.ReadAllText(a[3]));
+                // pipe, folder that C: becomes, file with the line, file to look for
+                Remap(a[1], a[2], File.ReadAllText(a[3]), a[4]);
                 return 0;
             case "hold":
                 // Nobody can replace or remove the file meanwhile.

@@ -164,6 +164,7 @@ input.on('line', (line) => {
     case 'helper.install':
       return consent(id, () => (helper = 'ready'))
     case 'helper.remove':
+      if (programs.lying()) return no(id, 'odmowa', 'W kwarantannie coś leży, więc pomocnik zostaje.')
       return consent(id, () => (helper = 'missing'), () => ({ activeChanges: slow.active() }))
     case 'svc':
       // The agent numbers the call itself: an argument called `id` never reaches the service.

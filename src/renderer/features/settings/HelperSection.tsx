@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { counted, plural } from '@shared/format'
+import { counted, formatSize, plural } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { ProgressBar, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
+import { go } from '../../store/nav'
 import { toast, toastError } from '../../store/toasts'
+import { totalsOf } from '../quarantine/words'
 import { useAsked } from '../scan/useAsked'
 import { StateLine } from './StateLine'
 import { helperView } from './texts'
@@ -16,8 +18,49 @@ const stayWords = (n: number): string => `${plural(n, 'Zostaje', 'Zostają', 'Zo
 /** The answers are kept by their subject, and this one has to be new each time. */
 let askings = 0
 
-function RemoveWords() {
+function RemoveDialog({ onClose, onRemove }: { onClose: () => void; onRemove: () => void }) {
   const [asking] = useState(() => ++askings)
+  // What lies in the quarantine can be put back or removed only by the helper, so it stays as long as anything does.
+  const bin = useAsked(`quarantine before removal ${asking}`, 0, () => window.rs.bin.list())
+  const lying = bin.data?.ok ? bin.data.value : null
+  const full = lying !== null && (lying.items.length > 0 || lying.gaps.length > 0)
+  const asked = bin.data !== null || bin.error !== null
+  return (
+    <Dialog
+      title={full ? 'Pomocnik jest jeszcze potrzebny' : 'Usunąć pomocnika?'}
+      onClose={onClose}
+      data-testid="helper-remove-dialog"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={onClose} data-autofocus="">
+            Anuluj
+          </button>
+          {full ? (
+            <button type="button" className="btn btn-accent" onClick={() => go('quarantine')} data-testid="helper-remove-bin">
+              Przejdź do Kwarantanny
+            </button>
+          ) : (
+            <button type="button" className="btn btn-accent" disabled={!asked} onClick={onRemove} data-testid="helper-remove-confirm">
+              Usuń pomocnika
+            </button>
+          )}
+        </>
+      }
+    >
+      {full ? (
+        <p className="leading-snug" data-testid="helper-remove-full">
+          {lying.items.length > 0 && `W kwarantannie ${plural(lying.items.length, 'leży', 'leżą', 'leży')} ${counted(lying.items.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(lying.items).bytes)}. `}
+          {lying.gaps.length > 0 && 'Części kwarantanny nie da się teraz odczytać. '}
+          Tylko pomocnik umie to przywrócić na stare miejsce, więc najpierw opróżnij kwarantannę: przywróć to, czego potrzebujesz, a resztę usuń trwale.
+        </p>
+      ) : (
+        <RemoveWords asking={asking} />
+      )}
+    </Dialog>
+  )
+}
+
+function RemoveWords({ asking }: { asking: number }) {
   // The question also makes the service notice what somebody else has changed since.
   const asked = useAsked(`changes before removal ${asking}`, 0, () => window.rs.slow.changes())
   const r = asked.data
@@ -65,8 +108,8 @@ export function HelperSection() {
   return (
     <Section title="Pomocnik" data-testid="settings-helper">
       <p className="leading-snug text-muted">
-        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku i do zmian w „Co zamula”. Bez niego skan nie
-        zobaczy wszystkiego, a zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się,
+        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku, do kwarantanny i do zmian w „Co zamula”.
+        Bez niego skan nie zobaczy wszystkiego, a usuwać ani zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, przy trwałym usuwaniu plików i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się,
         gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.
       </p>
       <StateLine text={view.text} tone={view.tone} data-testid="helper-state" />
@@ -93,31 +136,13 @@ export function HelperSection() {
         </div>
       )}
       {asking && (
-        <Dialog
-          title="Usunąć pomocnika?"
+        <RemoveDialog
           onClose={() => setAsking(false)}
-          data-testid="helper-remove-dialog"
-          actions={
-            <>
-              <button type="button" className="btn" onClick={() => setAsking(false)} data-autofocus="">
-                Anuluj
-              </button>
-              <button
-                type="button"
-                className="btn btn-accent"
-                onClick={() => {
-                  setAsking(false)
-                  void run('remove')
-                }}
-                data-testid="helper-remove-confirm"
-              >
-                Usuń pomocnika
-              </button>
-            </>
-          }
-        >
-          <RemoveWords />
-        </Dialog>
+          onRemove={() => {
+            setAsking(false)
+            void run('remove')
+          }}
+        />
       )}
     </Section>
   )

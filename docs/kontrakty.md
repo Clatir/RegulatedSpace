@@ -147,7 +147,7 @@ nigdy zgadnięta wartość.
 | `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
 | `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
 | `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
-| `addons.list` | `entries: AddonEntry[]`: Chrome, Edge, Firefox (pliki profili) i dodatki Eksploratora |
+| `addons.list` | `entries: AddonEntry[]`: dodatki Eksploratora (menu, kolumny, podglądy spoza Windowsa). Dodatki przeglądarek czyta okno z plików profili: `src/main/slow/addons.ts` |
 | `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
 | `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
 | `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |

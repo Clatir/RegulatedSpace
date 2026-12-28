@@ -28,3 +28,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T111 | **Źródło kategorii „bezpieczne”** to strona producenta programu albo Microsoftu. Wpis na forum, także forum producenta, nie wystarcza: raporty o błędach, zrzuty pamięci, dzienniki CBS, Discord, Steam, Opera i Brave są „do przejrzenia”. |
 | T112 | Kategorie ciasteczek i historii nie obejmują zapisanych haseł ani historii Firefoksa (leży w jednym pliku z zakładkami). |
 | T113 | Pobrane pliki aktualizacji Windowsa są „do przejrzenia”, choć Microsoft opisuje ich usuwanie, bo opis dotyczy naprawy przy zatrzymanej usłudze. |
+| T114 | Dodatki przeglądarek czyta proces główny okna, nie agent: to zwykłe pliki JSON na koncie użytkownika, a test działa na każdym systemie. |

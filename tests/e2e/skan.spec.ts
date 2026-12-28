@@ -374,3 +374,34 @@ test('„Do zrobienia” prowadzi do właściwego dysku i miejsca', async () => 
   expect(errors).toEqual([])
   await app.close()
 })
+
+test('w niskim oknie karty dysków zwijają się po skanie, a tabela ma co najmniej 10 wierszy', async () => {
+  // The incomplete scan has the tallest summary: its reasons take lines of their own.
+  const d = disk({ incomplete: true })
+  const { app, page, errors } = await launch({ env: d.env })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
+  await page.getByTestId('nav-disk').click()
+  // Before there is a result the cards are whole.
+  await expect(page.getByTestId('disk-C')).toContainText('Jeszcze nie skanowany')
+  await scan(page)
+  const folders = page.getByTestId('folders-table')
+  await open(folders, 'Users', 'Test')
+  const whole = () =>
+    folders.evaluate((box) => {
+      const bottom = box.getBoundingClientRect().bottom + 0.5
+      return [...box.querySelectorAll('[data-testid="table-row"]')].filter((r) => r.getBoundingClientRect().bottom <= bottom).length
+    })
+  await expect.poll(whole).toBeGreaterThanOrEqual(10)
+
+  // The other disks are still there to choose, and a disk without a result gets its whole cards back.
+  await expect(page.getByTestId('disk-C').getByTestId('scan-start')).toBeEnabled()
+  await page.getByTestId('disk-D').getByRole('button').first().click()
+  await expect(page.getByTestId('disk-D')).toContainText('Jeszcze nie skanowany')
+  await page.getByTestId('disk-C').getByRole('button').first().click()
+  await expect(folders).toBeVisible()
+
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
+  await expect(page.getByTestId('disk-C')).toContainText('Ostatni skan:')
+  expect(errors).toEqual([])
+  await app.close()
+})

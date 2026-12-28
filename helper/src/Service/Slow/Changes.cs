@@ -54,6 +54,7 @@ namespace RegulatedSpace
             {
                 int at = i;
                 With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account) : Parts.Compare(r.Parts[at], r.Account); });
+                if (r.Parts[at].Trouble != null) Log.Warn("zmiana " + r.Id + ": " + r.Parts[at].Trouble);
             }
             int after = 0, before = 0;
             foreach (Holds x in h)

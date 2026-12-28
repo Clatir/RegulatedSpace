@@ -34,6 +34,8 @@ namespace RegulatedSpace
         public string Key;
         public string Name;
         public string Before, After;
+        /// <summary>Not kept: why this place could not be read just now.</summary>
+        public string Trouble;
 
         public bool OfUser { get { return Kind == Value && Place != RawKey.Machine; } }
     }

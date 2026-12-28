@@ -27,7 +27,8 @@ namespace RegulatedSpace
             try { now = Now(p, account); }
             catch (Refusal e)
             {
-                Log.Warn("zmiana, " + p.Key + ": " + e.Message);
+                // Not to the log from here: this may run as the client, who cannot write there.
+                p.Trouble = e.Message;
                 return Holds.Other;
             }
             return now == p.After ? Holds.After : now == p.Before ? Holds.Before : Holds.Other;

@@ -65,17 +65,12 @@ namespace RegulatedSpace
         {
             if (!ImpersonateNamedPipeClient(pipe)) throw No("błąd " + Marshal.GetLastWin32Error());
             IntPtr token = IntPtr.Zero;
+            string wrong;
             try
             {
-                if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY | TOKEN_IMPERSONATE | TOKEN_DUPLICATE, true, out token)) throw No("żeton, błąd " + Marshal.GetLastWin32Error());
-                byte[] b = new byte[4];
-                int needed;
-                // Without the right to impersonate, Windows lowers the level and says nothing.
-                if (!GetTokenInformation(token, TokenImpersonationLevel, b, b.Length, out needed) || BitConverter.ToInt32(b, 0) < SecurityImpersonation)
-                    throw No("poziom żetonu " + BitConverter.ToInt32(b, 0));
-                string sid = Folders.PersonSid(SidOf(token));
-                if (sid == null) throw No("to nie konto osoby");
-                work(new ClientAccount(sid, token));
+                string sid;
+                wrong = Look(out token, out sid);
+                if (wrong == null) work(new ClientAccount(sid, token));
             }
             finally
             {
@@ -83,6 +78,21 @@ namespace RegulatedSpace
                 // Going on with somebody else's identity, or not knowing with whose, is worse than ending.
                 if (!RevertToSelf()) Environment.FailFast("RegulatedSpace: nie udało się wrócić na konto usługi.");
             }
+            if (wrong != null) throw No(wrong);
+        }
+
+        /// <summary>Whose identity this thread has now, and whether it is one to act with; null = all is well.</summary>
+        static string Look(out IntPtr token, out string sid)
+        {
+            sid = null;
+            if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY | TOKEN_IMPERSONATE | TOKEN_DUPLICATE, true, out token)) return "żeton, błąd " + Marshal.GetLastWin32Error();
+            byte[] b = new byte[4];
+            int needed;
+            // Without the right to impersonate, Windows lowers the level and says nothing.
+            if (!GetTokenInformation(token, TokenImpersonationLevel, b, b.Length, out needed)) return "poziom żetonu, błąd " + Marshal.GetLastWin32Error();
+            if (BitConverter.ToInt32(b, 0) < SecurityImpersonation) return "poziom żetonu " + BitConverter.ToInt32(b, 0);
+            sid = Folders.PersonSid(SidOf(token));
+            return sid == null ? "to nie konto osoby" : null;
         }
 
         static string SidOf(IntPtr token)

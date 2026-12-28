@@ -1,7 +1,7 @@
 {
   "name": "regulated-space",
   "productName": "RegulatedSpace",
-  "version": "1.0.0",
+  "version": "0.6.0",
   "description": "RegulatedSpace – co zajmuje dysk, co zamula i co można usunąć",
   "private": true,
   "author": "RegulatedSpace",

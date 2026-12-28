@@ -25,7 +25,7 @@ function NoScan() {
   const lost = useDisk((s) => s.scansError)
   if (!volumes || !scans) return null
   const entry = diskList(volumes, scans).find((d) => d.key === chosen)
-  if (progress.some((p) => p.volume === entry?.volume?.path)) return <EmptyState why="Wynik pojawi się, gdy skan się skończy. W tym czasie można przejść na inną stronę." />
+  if (progress.some((p) => p.volume === entry?.volume?.path)) return <EmptyState why="Wynik pojawi się, gdy skan się skończy. W tym czasie można przejść na inny ekran." />
   if (!entry) return <EmptyState why="Nie ma jeszcze żadnego dysku do pokazania." />
   if (lost) return <LoadError retry={() => void reloadScans()}>Nie udało się odczytać historii skanów, więc nie wiadomo, czy dysk {diskName(entry.info)} był skanowany. {lost}</LoadError>
   const volume = entry.volume

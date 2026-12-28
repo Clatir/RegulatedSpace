@@ -88,6 +88,31 @@ namespace RegulatedSpace.SlowCli
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
+                case "process":
+                    ProcessFacts f = new ProcessFacts();
+                    f.Pid = Json.Long(q, "pid", 0);
+                    f.Name = Json.Str(q, "name");
+                    f.Program = Json.Str(q, "program");
+                    f.Windows = Json.Str(q, "windows");
+                    f.Session = (uint)Json.Long(q, "session", 0);
+                    f.Ours = Json.Bool(q, "ours", false);
+                    f.Critical = Json.Bool(q, "critical", false);
+                    f.Shielded = Json.Bool(q, "shielded", false);
+                    f.Allowed = Json.Bool(q, "allowed", false);
+                    f.Guard = Guarded.Find(null, f.Program ?? f.Name, null, Json.Str(q, "publisher"));
+                    if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) f.Services.Add((string)x);
+                    ProcessAnswer a = ProcessRules.Judge(f);
+                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable);
+                    break;
+                case "uri":
+                    r.Set("path", FileUri.PathOf(Json.Str(q, "uri")));
+                    break;
+                case "browser":
+                    BrowserPage page = BrowserPage.Find(Json.Str(q, "where"));
+                    if (page == null) throw new FormatException("nieznana przeglądarka");
+                    if (!BrowserPage.ValidProfile(Json.Str(q, "profile"))) throw new FormatException("nazwa profilu");
+                    r.Set("program", page.Program).Set("address", page.Address).Set("arguments", page.Arguments(Json.Str(q, "home"), Json.Str(q, "profile")));
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }

@@ -66,7 +66,7 @@ namespace RegulatedSpace
                 Command command;
                 string cmd = Json.Str(m, "cmd");
                 Func<Client, Dictionary<string, object>, Action<JObj>> question;
-                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, question(client, m)); return; }
+                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, delegate() { return question(client, m); }); return; }
                 if (cmd == null || !table.TryGetValue(cmd, out command)) answer = Lines.No(id, Codes.Unknown, "Pomocnik nie zna takiego polecenia.");
                 else
                 {
@@ -85,12 +85,20 @@ namespace RegulatedSpace
             if (after != null) after();
         }
 
-        void Beside(Client client, long id, Action<JObj> work)
+        /// <summary>A place is taken before the question is asked: one that has already changed something may not be turned away.</summary>
+        void Beside(Client client, long id, Func<Action<JObj>> question)
         {
             if (Interlocked.Increment(ref working) > MostBeside)
             {
                 Interlocked.Decrement(ref working);
                 throw new Refusal(Codes.Busy, "Pomocnik odpowiada już na kilka takich pytań. Spróbuj za chwilę.");
+            }
+            Action<JObj> work;
+            try { work = question(); }
+            catch
+            {
+                Interlocked.Decrement(ref working);
+                throw;
             }
             Thread t = new Thread(delegate()
             {

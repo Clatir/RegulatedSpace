@@ -35,6 +35,8 @@ namespace RegulatedSpace
                 throw new Stop(ExitCode.ChangedMeanwhile, p.Key);
             }
             r.At = Tickets.NowMs();
+            // Between the question and the consent it may have started or stopped.
+            ServiceFollow.Expect(r);
             return Move(r, p, p.After, ChangeState.Pending, ChangeState.Active);
         }
 
@@ -44,6 +46,17 @@ namespace RegulatedSpace
             ChangePart p = r.Parts[0];
             if (ServiceSettings.Now(p.Key) != p.After) throw new Stop(ExitCode.ChangedMeanwhile, p.Key);
             return Move(r, p, p.Before, ChangeState.Undoing, ChangeState.Undone);
+        }
+
+        /// <summary>With the start as it is, so the journal knows nothing of it. What may be stopped is judged once more.</summary>
+        public static int OnlyStop(Ticket ticket)
+        {
+            string key = Json.Str(ticket.Body, "service");
+            try { ServiceRules.Judge(key, null); }
+            catch (Refusal e) { throw new Stop(ExitCode.NotAllowed, key + ": " + e.Message); }
+            string why = ServicePower.Stop(key);
+            Log.Info("usługa " + key + ": " + (why ?? "zatrzymana"));
+            return why == null ? ExitCode.Ok : ExitCode.ServiceRuns;
         }
 
         static int Move(ChangeRecord r, ChangePart p, string to, string during, string end)
@@ -61,9 +74,16 @@ namespace RegulatedSpace
                 return ExitCode.ServiceChange;
             }
             if (end == ChangeState.Active) p.After = ServiceSettings.Now(p.Key);
+            else r.Note = null;
             r.State = end;
             ChangeJournal.Save(r);
             Log.Info("usługa " + p.Key + ": " + from + " → " + ServiceSettings.Now(p.Key));
+            // The change holds whatever becomes of this; what did not work is in its note.
+            if (end == ChangeState.Active ? !ServiceFollow.Stops(r) : !ServiceFollow.Starts(r)) return ExitCode.Ok;
+            if (end == ChangeState.Active) ServiceFollow.Stop(r);
+            else ServiceFollow.Start(r);
+            if (r.Note != null) Log.Warn("usługa " + p.Key + ": " + r.Note);
+            ChangeJournal.Save(r);
             return ExitCode.Ok;
         }
     }

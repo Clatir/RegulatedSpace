@@ -13,6 +13,7 @@ namespace RegulatedSpace
     public sealed class ProcessState
     {
         public long Pid, Parent, Created, CpuTicks, PrivateBytes, ReadBytes, WriteBytes, HardFaults;
+        public uint Session;
         public string Name;
     }
 
@@ -23,8 +24,6 @@ namespace RegulatedSpace
 
         [DllImport("ntdll.dll")]
         static extern uint NtQuerySystemInformation(int what, IntPtr buffer, int size, out int needed);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
 
         [StructLayout(LayoutKind.Sequential)]
         struct MEMORYSTATUSEX
@@ -88,6 +87,7 @@ namespace RegulatedSpace
                 p.PrivateBytes = BitConverter.ToInt64(b, at + 8);
                 p.HardFaults = BitConverter.ToUInt32(b, at + 16);
                 p.Created = BitConverter.ToInt64(b, at + 32);
+                p.Session = BitConverter.ToUInt32(b, at + 100);
                 p.CpuTicks = BitConverter.ToInt64(b, at + 40) + BitConverter.ToInt64(b, at + 48);
                 p.ReadBytes = BitConverter.ToInt64(b, at + 232);
                 p.WriteBytes = BitConverter.ToInt64(b, at + 240);
@@ -105,15 +105,8 @@ namespace RegulatedSpace
         /// <summary>Of a process of another account Windows may not tell; then the name alone has to do.</summary>
         public static string PathOf(long pid)
         {
-            IntPtr h = Native.OpenProcess(0x1000, false, (uint)pid);
-            if (h == IntPtr.Zero) return null;
-            try
-            {
-                StringBuilder sb = new StringBuilder(32768);
-                int size = sb.Capacity;
-                return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
-            }
-            finally { Native.CloseHandle(h); }
+            bool denied;
+            using (HeldProcess h = HeldProcess.ToLook(pid, out denied)) return h == null ? null : h.Program;
         }
 
         public static void Memory(out long total, out long used)
@@ -125,11 +118,10 @@ namespace RegulatedSpace
             used = (long)(m.Total - m.Available);
         }
 
-        static string Shown(ProcessState p, string program)
+        static string Shown(ProcessState p, KnownProcess k)
         {
             if (p.Pid == 4) return "System";
-            string title = ProgramFile.Title(program);
-            if (title != null) return title;
+            if (k.Title != null) return k.Title;
             return p.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p.Name.Substring(0, p.Name.Length - 4) : p.Name;
         }
 
@@ -143,14 +135,19 @@ namespace RegulatedSpace
             Dictionary<long, ProcessState> after = Read();
             double seconds = clock.Elapsed.TotalSeconds;
             CpuTimes cpuAfter = CpuTimes.Read();
+            Dictionary<long, KnownProcess> known = KnownProcesses.Of(after);
+            Dictionary<long, List<IntPtr>> windows = ProgramWindows.All();
             List<object> rows = new List<object>();
             foreach (ProcessState p in after.Values)
             {
                 ProcessState b;
                 // A process born in between has used what it shows; one with a used-again number is another process.
                 if (!before.TryGetValue(p.Pid, out b) || b.Created != p.Created) b = new ProcessState();
-                string program = p.Pid == 4 ? null : PathOf(p.Pid);
-                rows.Add(new JObj().Set("pid", p.Pid).Set("name", Shown(p, program)).Set("program", program)
+                KnownProcess k = known[p.Pid];
+                List<IntPtr> own;
+                rows.Add(new JObj().Set("pid", p.Pid).Set("born", HeldProcess.Text(p.Created)).Set("name", Shown(p, k)).Set("program", k.Program)
+                    .Set("publisher", k.Publisher).Set("protected", k.Guard == null ? null : k.Guard.ToJson()).Set("windows", windows.TryGetValue(p.Pid, out own) ? own.Count : 0)
+                    .Set("endable", k.Answer.Endable).Set("why", k.Answer.Why).Set("service", k.Service)
                     .Set("cpuPercent", Math.Round(Math.Min(100, Math.Max(0, (p.CpuTicks - b.CpuTicks) / 1e5 / seconds / Environment.ProcessorCount)), 2))
                     .Set("memoryBytes", p.PrivateBytes)
                     .Set("readBytesPerSec", (long)(Math.Max(0, p.ReadBytes - b.ReadBytes) / seconds))

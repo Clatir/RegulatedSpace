@@ -96,6 +96,15 @@ namespace RegulatedSpace
                 case "admin.run":
                     Later(id, delegate(JObj r) { Finish(r, Programs.Ticket(Json.Str(m, "ticketId"), Json.Str(m, "summary"), Window(m))); });
                     break;
+                case "startup.list":
+                    Later(id, StartupList.Fill);
+                    break;
+                case "tasks.list":
+                    Later(id, TaskList.Fill);
+                    break;
+                case "services.list":
+                    Later(id, ServiceList.Fill);
+                    break;
                 case "walk.start":
                     Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
                     break;

@@ -1,0 +1,100 @@
+/** What the agent says about autostart, tasks and services against what Windows' own tools say. Windows CI only. */
+import { expect, test } from '@playwright/test'
+import { cpSync, mkdirSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { ServiceEntry, StartupEntry, TaskEntry } from '../../src/shared/slow'
+import { Agent, PROGRAMS, ps, ROOT } from './tools'
+
+let agent: Agent
+test.beforeAll(() => {
+  rmSync(ROOT, { recursive: true, force: true })
+  mkdirSync(PROGRAMS, { recursive: true })
+  cpSync(resolve('build/helper'), join(PROGRAMS, 'helper'), { recursive: true })
+  agent = Agent.open('helper')
+})
+test.afterAll(() => agent?.close())
+
+async function list<T>(cmd: string): Promise<{ entries: T[]; gaps: string[] }> {
+  const r = await agent.ask(cmd)
+  expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true })
+  return r as unknown as { entries: T[]; gaps: string[] }
+}
+const json = <T,>(script: string): T[] => {
+  const text = ps(`${script} | ConvertTo-Json -Compress -Depth 3`)
+  const v = JSON.parse(text || '[]') as T | T[]
+  return Array.isArray(v) ? v : [v]
+}
+
+test('autostart has the entries and the switches of Task Manager', async () => {
+  const RUN = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+  const APPROVED = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved'
+  ps(`
+    foreach ($k in '${RUN}', '${APPROVED}\\Run', '${APPROVED}\\StartupFolder', 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run32') { if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null } }
+    Set-ItemProperty '${RUN}' RsWlaczony '"C:\\Windows\\System32\\notepad.exe" /p'
+    Set-ItemProperty '${RUN}' RsNowy 'C:\\Windows\\System32\\cmd.exe'
+    Set-ItemProperty '${RUN}' RsWylaczony '%windir%\\System32\\notepad.exe'
+    Set-ItemProperty '${RUN}' RsBrakPliku 'C:\\nie ma\\takiego programu.exe -x'
+    Set-ItemProperty '${RUN}' RsChmura '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background'
+    Set-ItemProperty '${APPROVED}\\Run' RsWlaczony ([byte[]](2,0,0,0,0,0,0,0,0,0,0,0)) -Type Binary
+    Set-ItemProperty '${APPROVED}\\Run' RsWylaczony ([byte[]](3,0,0,0,1,2,3,4,5,6,7,8)) -Type Binary
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run' Rs32 'C:\\Windows\\System32\\notepad.exe'
+    Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run32' Rs32 ([byte[]](1,0,0,0,0,0,0,0,0,0,0,0)) -Type Binary
+    $s = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup') + '\\Rs skrót.lnk'); $s.TargetPath = 'C:\\Windows\\System32\\notepad.exe'; $s.Arguments = 'a b'; $s.Save()
+    Set-ItemProperty '${APPROVED}\\StartupFolder' 'Rs skrót.lnk' ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Type Binary`)
+  const { entries, gaps } = await list<StartupEntry>('startup.list')
+  expect(gaps).toEqual([])
+  const one = (id: string): StartupEntry => entries.find((e) => e.id === id)!
+  const notepad = 'C:\\Windows\\System32\\notepad.exe'
+  expect(one('run-user:RsWlaczony')).toMatchObject({ enabled: true, source: 'run-user', command: `"${notepad}" /p`, publisher: 'Microsoft Corporation', protected: null })
+  expect(one('run-user:RsWlaczony').program!.toLowerCase()).toBe(notepad.toLowerCase())
+  expect(one('run-user:RsNowy').enabled).toBe(true)
+  expect(one('run-user:RsWylaczony').enabled).toBe(false)
+  expect(one('run-user:RsWylaczony').program!.toLowerCase()).toBe(notepad.toLowerCase())
+  expect(one('run-user:RsBrakPliku')).toMatchObject({ enabled: true, program: null, publisher: null, name: 'RsBrakPliku' })
+  expect(one('run-user:RsChmura').protected).toMatchObject({ id: 'onedrive' })
+  expect(one('run-machine-32:Rs32').enabled).toBe(false)
+  expect(one('folder-user:Rs skrót.lnk')).toMatchObject({ enabled: false, command: `${notepad} a b` })
+  const theirs = json<{ Name: string }>("Get-CimInstance Win32_StartupCommand | Where-Object { $_.Location -like 'HK*Run' } | Select-Object Name")
+  for (const t of theirs) expect(entries.some((e) => e.id.endsWith(`:${t.Name}`)), t.Name).toBe(true)
+})
+
+test('tasks are the ones the scheduler shows, hidden ones too', async () => {
+  ps(`$a = New-ScheduledTaskAction -Execute 'C:\\Windows\\System32\\cmd.exe' -Argument '/c exit'; $t = New-ScheduledTaskTrigger -AtLogOn
+    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName ukryte -Action $a -Trigger $t -Settings (New-ScheduledTaskSettingsSet -Hidden) -Force | Out-Null
+    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' -Action $a -Force | Out-Null; Disable-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' | Out-Null`)
+  const { entries } = await list<TaskEntry>('tasks.list')
+  const theirs = json<{ p: string; on: boolean; hidden: boolean }>("Get-ScheduledTask | ForEach-Object { @{ p = $_.TaskPath + $_.TaskName; on = $_.State -ne 'Disabled'; hidden = $_.Settings.Hidden } }")
+  expect(theirs.length).toBeGreaterThan(50)
+  const ours = new Map(entries.map((e) => [e.path, e]))
+  const missing = theirs.filter((t) => !ours.has(t.p)).map((t) => t.p)
+  expect(missing).toEqual([])
+  expect(entries.length).toBe(theirs.length)
+  expect(theirs.filter((t) => ours.get(t.p)!.enabled !== t.on || ours.get(t.p)!.hidden !== t.hidden).map((t) => t.p)).toEqual([])
+  expect(ours.get('\\RS test\\ukryte')).toMatchObject({ hidden: true, enabled: true, atStart: true, microsoft: false, command: 'C:\\Windows\\System32\\cmd.exe /c exit', lastRun: null })
+  expect(ours.get('\\RS test\\wyłączone')).toMatchObject({ enabled: false, atStart: false, nextRun: null })
+})
+
+test('services have the names, the start and the state Windows gives them', async () => {
+  const { entries, gaps } = await list<ServiceEntry>('services.list')
+  expect(gaps).toEqual([])
+  const theirs = json<{ Name: string; DisplayName: string; StartMode: string; State: string; ProcessId: number; DelayedAutoStart: boolean }>('Get-CimInstance Win32_Service | Select-Object Name, DisplayName, StartMode, State, ProcessId, DelayedAutoStart')
+  expect(theirs.length).toBeGreaterThan(100)
+  const ours = new Map(entries.map((e) => [e.key.toLowerCase(), e]))
+  const wrong: string[] = []
+  let states = 0
+  for (const t of theirs) {
+    const o = ours.get(t.Name.toLowerCase())
+    if (!o) { wrong.push(`brak ${t.Name}`); continue }
+    const start = t.StartMode === 'Auto' ? (t.DelayedAutoStart ? 'delayed' : 'auto') : t.StartMode === 'Disabled' ? 'disabled' : 'manual'
+    if (o.start !== start) wrong.push(`${t.Name}: start ${o.start}, Windows ${start}`)
+    if (o.name !== t.DisplayName) wrong.push(`${t.Name}: nazwa „${o.name}”, Windows „${t.DisplayName}”`)
+    // A service can start or stop between the two lists.
+    if (o.running !== (t.State !== 'Stopped')) states++
+  }
+  expect(wrong).toEqual([])
+  expect(states).toBeLessThan(8)
+  expect(ours.get('windefend')).toMatchObject({ changeable: 'nie', protected: { id: 'zabezpieczenia' } })
+  expect(ours.get('wuauserv')).toMatchObject({ windows: true, changeable: 'nie' })
+  // Waiting for the owner's word (D20): every one of the short list is still refused.
+  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', why: expect.stringContaining('czeka na zatwierdzenie') })
+})

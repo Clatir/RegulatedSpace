@@ -1,4 +1,4 @@
-/** The parts of the main process that run without Electron: the gate of the window's calls, the window's place, the stand-ins. */
+/** The parts of the main process that run without Electron: the gate of the window's calls, the window's place. */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,10 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { minimumSize, windowBounds } from '@shared/bounds'
 import { CH } from '@shared/channels'
-import { unavailableHelper, unavailableScan, unavailableUpdates } from '../../src/main/features'
+import type { ScanFeature } from '../../src/main/features'
 import { createHandle } from '../../src/main/ipc/handle'
 import { registerScan } from '../../src/main/ipc/scan'
-import { SettingsStore } from '../../src/main/settings'
 import { readPlace, writePlace } from '../../src/main/windowPlace'
 import { keepOnPage } from '../../src/main/windows/navigation'
 
@@ -45,40 +44,13 @@ describe('brama poleceń okna', () => {
 
   it('skan nie dostaje identyfikatora ze ścieżką ani prośby o więcej niż 500 wierszy', async () => {
     const ipc = fakeIpc()
-    const scan = unavailableScan()
     const children = vi.fn(async () => ({ rows: [], total: 0 }))
-    registerScan({ handle: ipc.handle, send: () => undefined, scan: { ...scan, children } })
+    registerScan({ handle: ipc.handle, send: () => undefined, scan: { children, onProgress: () => () => undefined } as unknown as ScanFeature })
     const o = { sort: 'alloc', desc: true, offset: 0, limit: 500 }
     await ipc.call(CH.scanChildren, 'a1b2', 0, o)
     for (const bad of [['../x', 0, o], ['..', 0, o], ['a\\b', 0, o], ['a1', -1, o], ['a1', 0, { ...o, limit: 501 }], ['a1', 0, { ...o, sort: 'path' }]])
       await expect(ipc.call(CH.scanChildren, ...bad), JSON.stringify(bad)).rejects.toThrow('Nieprawidłowe polecenie.')
     expect(children).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('części jeszcze niepodłączone', () => {
-  it('odmawiają zdaniem po polsku i nie zmyślają danych', async () => {
-    const scan = unavailableScan()
-    expect(await scan.volumes()).toEqual({ ok: false, error: 'Skanowanie nie jest dostępne w tej wersji programu.' })
-    expect(await scan.start('C:\\')).toMatchObject({ ok: false })
-    expect(await scan.list()).toEqual([])
-    expect(await scan.progress()).toBeNull()
-    await expect(scan.overview('x')).rejects.toThrow('nie jest dostępne')
-    const helper = unavailableHelper()
-    expect(await helper.status()).toMatchObject({ agent: 'unavailable', helper: null })
-    expect(await helper.install()).toMatchObject({ ok: false })
-  })
-
-  it('aktualizacje: wyłącznik w ustawieniach daje „wyłączone” i powiadamia okno', async () => {
-    const settings = new SettingsStore(join(dir, 'settings.json'), () => undefined)
-    const updates = unavailableUpdates(settings)
-    const seen: string[] = []
-    updates.onStatus((s) => void seen.push(s.state))
-    expect((await updates.status()).state).toBe('failed')
-    await settings.set({ updates: { enabled: false } })
-    expect((await updates.check()).state).toBe('off')
-    expect(seen).toEqual(['off'])
-    expect(await updates.install()).toMatchObject({ ok: false })
   })
 })
 

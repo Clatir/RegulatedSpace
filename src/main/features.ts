@@ -1,10 +1,12 @@
 /**
  * The three parts of the main process that are built beside the window: the privileged helper (src/main/helper), the
- * updates (src/main/update) and the scans (src/main/scan). This is the only place that names them. Until a part is
- * wired in here, it answers „niedostępne” and never invents data.
+ * updates (src/main/update) and the scans (src/main/scan). This is the only place that names them.
  */
-import type { HelperStatus, Outcome, RsApi, UpdateStatus } from '@shared/api'
+import type { RsApi } from '@shared/api'
 import type { Identity } from '@shared/identity'
+import { createHelper } from './helper'
+import { createScan } from './scan/feature'
+import { registerUpdates } from './update'
 import type { LogLevel } from './log'
 import type { SettingsStore } from './settings'
 
@@ -21,6 +23,8 @@ export interface FeatureDeps {
   log: (level: LogLevel, message: string, detail?: unknown) => void
   /** Closes the program (before the installer of an update starts). */
   quit: () => void
+  /** The program's window as Windows knows it, so that the consent window opens in front of it. */
+  windowHandle: () => string | null
 }
 
 interface Feature {
@@ -39,63 +43,7 @@ export interface Features {
   scan: ScanFeature
 }
 
-const NO_HELPER = 'Ta wersja programu nie ma jeszcze pomocnika.'
-const NO_UPDATES = 'Aktualizacje nie są dostępne w tej wersji programu.'
-const NO_SCAN = 'Skanowanie nie jest dostępne w tej wersji programu.'
-
-const never = (): (() => void) => () => undefined
-const refused = <T = undefined>(error: string): Promise<Outcome<T>> => Promise.resolve({ ok: false, error })
-const rejected = (): Promise<never> => Promise.reject(new Error(NO_SCAN))
-
-export function unavailableHelper(): HelperFeature {
-  const status: HelperStatus = { agent: 'unavailable', helper: null, note: NO_HELPER }
-  return {
-    status: () => Promise.resolve(status),
-    install: () => refused(NO_HELPER),
-    remove: () => refused(NO_HELPER),
-    onStatus: never
-  }
-}
-
-export function unavailableUpdates(settings: SettingsStore): UpdatesFeature {
-  const status = (): UpdateStatus => (settings.get().updates.enabled ? { state: 'failed', error: NO_UPDATES } : { state: 'off', checkedAt: null })
-  const now = (): Promise<UpdateStatus> => Promise.resolve(status())
-  return {
-    status: now,
-    check: now,
-    download: now,
-    install: () => refused(NO_UPDATES),
-    onStatus: (cb) => settings.onChange(() => cb(status()))
-  }
-}
-
-export function unavailableScan(): ScanFeature {
-  return {
-    volumes: () => refused(NO_SCAN),
-    start: () => refused(NO_SCAN),
-    cancel: () => Promise.resolve(),
-    progress: () => Promise.resolve(null),
-    onProgress: never,
-    list: () => Promise.resolve([]),
-    remove: () => Promise.resolve(),
-    overview: rejected,
-    children: rejected,
-    trail: rejected,
-    map: rejected,
-    largest: rejected,
-    kinds: rejected,
-    cloud: rejected,
-    names: rejected,
-    growth: rejected,
-    reveal: () => refused(NO_SCAN),
-    keep: () => refused(NO_SCAN)
-  }
-}
-
 export function createFeatures(deps: FeatureDeps): Features {
-  return {
-    helper: unavailableHelper(),
-    updates: unavailableUpdates(deps.settings),
-    scan: unavailableScan()
-  }
+  const helper = createHelper(deps, deps.windowHandle)
+  return { helper, updates: registerUpdates(deps), scan: createScan(deps, helper.link) }
 }

@@ -61,7 +61,8 @@ async function main(): Promise<void> {
     agentPath: (!identity.installed && process.env.RS_AGENT_PATH) || join(helperDir, 'rs-agent.exe'),
     settings,
     log,
-    quit: () => app.quit()
+    quit: () => app.quit(),
+    windowHandle: () => (process.platform === 'win32' && win && !win.isDestroyed() ? win.getNativeWindowHandle().readBigUInt64LE().toString() : null)
   })
 
   const handle = createHandle({

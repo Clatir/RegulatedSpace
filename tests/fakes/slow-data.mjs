@@ -447,7 +447,7 @@ export function createSlowData(env = process.env) {
       t.apply()
       return { ok: true }
     },
-    active: () => changes.filter((c) => c.state === 'active').length,
+    active: () => changes.filter((c) => c.state === 'active' && c.what !== 'stop').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
       return commands[call?.cmd]?.(call) ?? null

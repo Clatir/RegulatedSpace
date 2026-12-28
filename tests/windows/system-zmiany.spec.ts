@@ -1267,7 +1267,8 @@ test('prawa dołożone do folderu danych („Kontynuuj” w Eksploratorze): zmia
     expect(await told(c.id)).toEqual(c)
     expect(await gaps()).toEqual([])
     await done('change.undo', { changeId: c.id })
-    expect(switchOf(p)).toBe('-')
+    // As the undone delay above has left it.
+    expect(switchOf(p)).toBe(TURNED_ON)
   } finally {
     dropAside()
     await ready()

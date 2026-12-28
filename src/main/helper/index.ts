@@ -1,0 +1,80 @@
+/**
+ * `window.rs.helper` and the way of the other parts to the helper: the agent (rs-agent.exe, the user's own) and, through
+ * it, the service with rights. Whether the service is installed is known only from the agent, never guessed.
+ */
+import type { HelperInstallStatus, HelperStatus, Outcome } from '@shared/api'
+import type { HelperEvent, HelperReply } from '@shared/protocol'
+import type { FeatureDeps, HelperFeature } from '../features'
+import { AgentClient } from './client'
+
+/** Starting the service and its first answer. */
+const SERVICE_MS = 60_000
+/** Windows' consent window waits for a person. */
+const CONSENT_MS = 30 * 60_000
+
+export interface HelperLink {
+  /** A command of the user's own agent; never rejects. */
+  agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  /** A command of the service, passed on by the agent; never rejects. */
+  service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+  onEvent(cb: (e: HelperEvent) => void): () => void
+  /** The agent ended: whatever it was doing will not end by itself. */
+  onGone(cb: () => void): () => void
+}
+
+const STATES: readonly string[] = ['missing', 'outdated', 'ready', 'error'] satisfies HelperInstallStatus['state'][]
+const textOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null)
+
+/** `window`: the handle of the program's window as a decimal text, so that Windows shows its consent in front of it. */
+export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 'log'>, window: () => string | null = () => null): HelperFeature & { link: HelperLink } {
+  const client = new AgentClient({ program: deps.agentPath, cwd: deps.userData, log: deps.log })
+  const listeners = new Set<(s: HelperStatus) => void>()
+  let installed: HelperInstallStatus | null = null
+
+  const now = (): HelperStatus => ({ agent: client.status.state, helper: client.status.state === 'running' ? installed : null, note: client.status.note })
+  const tell = (): void => {
+    for (const cb of [...listeners]) cb(now())
+  }
+
+  const read = async (): Promise<HelperStatus> => {
+    const r = await client.request('helper.status')
+    if (client.status.state === 'running') {
+      installed =
+        r.ok && STATES.includes(String(r.state))
+          ? { state: r.state as HelperInstallStatus['state'], installed: textOrNull(r.installed), bundled: textOrNull(r.bundled), detail: textOrNull(r.detail) }
+          : { state: 'error', installed: null, bundled: null, detail: r.error ?? 'Nie udało się sprawdzić pomocnika.' }
+    }
+    return now()
+  }
+
+  const change = async (cmd: 'helper.install' | 'helper.remove'): Promise<Outcome> => {
+    const hwnd = window()
+    const r = await client.request(cmd, hwnd ? { hwnd } : {}, CONSENT_MS)
+    await read()
+    tell()
+    return r.ok ? { ok: true, value: undefined } : { ok: false, error: r.error ?? 'Nie udało się zmienić pomocnika.', ...(r.code && { code: r.code }) }
+  }
+
+  client.onStatus((s) => {
+    if (s.state !== 'running') return tell()
+    void read().then(tell)
+  })
+  client.start()
+
+  return {
+    status: read,
+    install: () => change('helper.install'),
+    remove: () => change('helper.remove'),
+    onStatus: (cb) => {
+      listeners.add(cb)
+      return () => void listeners.delete(cb)
+    },
+    dispose: () => client.stop(),
+    link: {
+      agent: (cmd, args) => client.request(cmd, args),
+      service: (cmd, args) => client.request('svc', { call: { ...args, cmd } }, SERVICE_MS),
+      onEvent: (cb) => client.onEvent(cb),
+      onGone: (cb) => client.onGone(cb)
+    }
+  }
+}

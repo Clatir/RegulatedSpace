@@ -27,10 +27,10 @@ function Uruchom([string]$program, [string[]]$argumenty) {
   $tekst
 }
 
-function Diskpart([string[]]$polecenia) {
+function PoleceniaDysku([string[]]$polecenia) {
   $f = New-TemporaryFile
   $polecenia | Out-File $f -Encoding ascii
-  try { Uruchom diskpart @('/s', "$f") } finally { Remove-Item $f }
+  try { Uruchom diskpart.exe @('/s', "$f") } finally { Remove-Item $f }
 }
 
 # The same bytes on every run: the sums can then be compared between two runs.
@@ -43,7 +43,7 @@ function Tekst([int]$ile) { , [Text.Encoding]::ASCII.GetBytes(('To samo zdanie w
 function Zbuduj {
   if (Test-Path $Plik) { throw "Plik $Plik już istnieje: najpierw -Sprzatnij" }
   if (Test-Path "$d\") { throw "Litera $d jest zajęta" }
-  Diskpart @("create vdisk file=$Plik maximum=$RozmiarMB type=expandable", "select vdisk file=$Plik", 'attach vdisk', 'create partition primary',
+  PoleceniaDysku @("create vdisk file=$Plik maximum=$RozmiarMB type=expandable", "select vdisk file=$Plik", 'attach vdisk', 'create partition primary',
     "format fs=ntfs quick label=RSTEST unit=$Klaster", "assign letter=$Litera") | Out-Null
   Add-Type -Namespace Rs -Name Kernel -MemberDefinition @'
 [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool CreateHardLinkW(string name, string existing, IntPtr security);
@@ -222,7 +222,7 @@ function Sprzatnij {
     if ($s.proces) { Stop-Process -Id $s.proces -Force -ErrorAction SilentlyContinue }
   }
   if (Test-Path "$d\") { vssadmin delete shadows /for=$d /all /quiet | Out-Null }
-  if (Test-Path $Plik) { try { Diskpart @("select vdisk file=$Plik", 'detach vdisk') | Out-Null } catch { Write-Host "Odłączanie: $_" } }
+  if (Test-Path $Plik) { try { PoleceniaDysku @("select vdisk file=$Plik", 'detach vdisk') | Out-Null } catch { Write-Host "Odłączanie: $_" } }
   Start-Sleep 1
   Remove-Item $Plik, $stan, "$Plik.otwarte", "$Plik.drugi.json" -Force -ErrorAction SilentlyContinue
   if (Test-Path $Plik) { throw "Nie udało się usunąć $Plik" }

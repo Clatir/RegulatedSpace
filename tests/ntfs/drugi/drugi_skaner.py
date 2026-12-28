@@ -286,6 +286,7 @@ class Scan:
         self.volume = Volume(path)
         self.files = {}
         self.useless = set()  # records that were looked at and hold no file
+        self.damaged = set()
         self.cut = set()  # folders that lie in themselves
         self.errors = []
         self.accounts = {name: [0, 0] for name in ACCOUNTS}  # bytes, files
@@ -310,6 +311,7 @@ class Scan:
                 self.error('rekord %d rozszerza rekord %d, który o nim nie wie' % (number, split_reference(record.base)[0]))
         except Damaged as e:
             self.error(str(e))
+            self.damaged.add(number)
         self.useless.add(number)
         return None
 
@@ -412,6 +414,8 @@ class Scan:
             first = file is None
             if first:
                 file = self.open(number)
+            if file is None and number in self.damaged:
+                continue  # already on the list of errors
             if file is None or file.sequence != sequence:
                 self.error('wpis „%s” w folderze %d prowadzi do rekordu %d, który jest wolny albo zajęty ponownie' % (name, parent, number))
                 continue

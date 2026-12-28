@@ -36,3 +36,4 @@ jobs:
         if: always()
         shell: pwsh
         run: tests/windows/dysk-testowy.ps1 -Sprzatnij
+# 2

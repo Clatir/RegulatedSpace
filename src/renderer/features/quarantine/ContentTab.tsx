@@ -263,7 +263,7 @@ export function ContentTab() {
   if (!items.length)
     return (
       <EmptyState
-        why="Kwarantanna jest pusta. Trafia tu to, co usuwasz na ekranie „Dysk”, i to, co zostaje po odinstalowanych programach. Czeka, aż sam to usuniesz."
+        why="Kwarantanna jest pusta. Trafia tu to, co usuwasz na ekranach „Dysk”, „Stare pliki” i „Czyszczenie”, oryginały plików przeniesionych na inny dysk i to, co zostaje po odinstalowanych programach. Nic nie znika stąd samo."
         action={{ label: 'Przejdź do Dysku', run: () => go('disk') }}
         data-testid="bin-empty"
       />

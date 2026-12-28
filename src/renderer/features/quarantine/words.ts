@@ -38,7 +38,7 @@ export const refusal = (r: PutResult, otherwise = 'Nie udało się przenieść.'
 export const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {
   przeniesienie: 'Do kwarantanny',
   przywrocenie: 'Przywrócenie',
-  usuniecie: 'Usunięcie na stałe',
+  usuniecie: 'Usunięcie trwałe',
   zmiana: 'Zmiana w systemie',
   cofniecie: 'Cofnięcie zmiany',
   odinstalowanie: 'Odinstalowanie',

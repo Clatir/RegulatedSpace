@@ -25,7 +25,7 @@ async function openBin(env: Record<string, string>) {
 
 test('pusta kwarantanna mówi, skąd się coś w niej bierze, i prowadzi do „Dysku”', async () => {
   const { app, page, errors } = await openBin({})
-  await expect(page.getByTestId('bin-empty')).toContainText('Kwarantanna jest pusta.')
+  await expect(page.getByTestId('bin-empty')).toContainText('Nic nie znika stąd samo.')
   await shot(page, 'kwarantanna-pusta')
   await page.getByRole('radio', { name: 'Dziennik' }).click()
   await expect(page.getByTestId('journal-empty')).toBeVisible()

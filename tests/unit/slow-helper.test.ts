@@ -271,6 +271,56 @@ describe.skipIf(!able)('health of a disk', () => {
   })
 })
 
+/** An event as Windows writes it as XML; a value without a name is one of an old source. */
+const event = (provider: string, id: number, data: [string | null, string | number][], level = 3): string =>
+  `<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='${provider}'/><EventID Qualifiers='0'>${id}</EventID><Version>0</Version><Level>${level}</Level><TimeCreated SystemTime='2026-12-20T08:00:00.1234567Z'/><Channel>X</Channel><Security/></System><EventData>${data.map(([n, v]) => `<Data${n === null ? '' : ` Name='${n}'`}>${v}</Data>`).join('')}</EventData></Event>`
+const AT = Date.UTC(2026, 11, 20, 8, 0, 0, 123)
+
+describe.skipIf(!able)('what delayed a start', () => {
+  const delay = (id: number, data: [string | null, string | number][]) => one({ of: 'delay', xml: event('Microsoft-Windows-Diagnostics-Performance', id, data) })
+  const about: [string, string | number][] = [
+    ['StartTime', '2026-12-20T07:55:00.5000000Z'],
+    ['NameLength', 8],
+    ['Name', 'gra.exe'],
+    ['FriendlyName', 'Zmyślona gra'],
+    ['TotalTime', 14200],
+    ['DegradationTime', 9300],
+    ['Path', 'C:\\Gry\\gra.exe'],
+    ['ProductName', 'Gry']
+  ]
+
+  it('names the program, its file and how much longer it took', () => {
+    expect(delay(101, about).row).toEqual({ at: Date.UTC(2026, 11, 20, 7, 55, 0, 500), phase: 'start', kind: 'program', name: 'Zmyślona gra', path: 'C:\\Gry\\gra.exe', totalMs: 14200, extraMs: 9300 })
+  })
+
+  it('the number says when and what', () => {
+    const of = (id: number) => delay(id, about).row as { phase: string; kind: string } | null
+    expect([102, 103, 109, 201, 203, 301, 351].map((id) => [of(id)!.phase, of(id)!.kind])).toEqual([
+      ['start', 'sterownik'],
+      ['start', 'usluga'],
+      ['start', 'urzadzenie'],
+      ['zamykanie', 'program'],
+      ['zamykanie', 'usluga'],
+      ['usypianie', 'program'],
+      ['wybudzanie', 'sterownik']
+    ])
+    // These three are about the whole, not about somebody.
+    expect([100, 200, 300, 400].map(of)).toEqual([null, null, null, null])
+  })
+
+  it('what is missing or impossible is null, and the time of the event stands in', () => {
+    expect(delay(101, [['Name', 'gra.exe'], ['TotalTime', -1], ['DegradationTime', 'dużo']]).row).toEqual({ at: AT, phase: 'start', kind: 'program', name: 'gra.exe', path: null, totalMs: null, extraMs: null })
+    expect(delay(101, [['TotalTime', 5]]).row).toBeNull()
+  })
+
+  it('a part of Windows is told in our words, and a driver with the device it kept waiting', () => {
+    expect(delay(107, [['Name', 'MachinePolicy'], ['TotalTime', 5]]).row).toMatchObject({ name: 'Zasady komputera ustawione przez administratora', kind: 'inne' })
+    expect(delay(351, [...about, ['DeviceName', 'USB\\X'], ['DeviceFriendlyName', 'Drukarka X'], ['DeviceTotalTime', 6141]]).row).toMatchObject({ name: 'Zmyślona gra (Drukarka X)', extraMs: 9300 })
+    // Every file of Windows has the product „Windows”: that names nobody.
+    expect(delay(101, [['Name', 'a.exe'], ['FriendlyName', ''], ['ProductName', 'Windows']]).row).toMatchObject({ name: 'a.exe' })
+  })
+})
+
 describe('places of the autostart', () => {
   // The service has its own small table, because the lists of the agent are not built into it.
   it('are the same in the service as in the agent, in the same order', () => {

@@ -84,6 +84,10 @@ namespace RegulatedSpace.SlowCli
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
+                case "delay":
+                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")));
+                    r.Set("row", delay == null ? null : new JObj().Set("at", delay.At).Set("phase", delay.Phase).Set("kind", delay.Kind).Set("name", delay.Name).Set("path", delay.Path).Set("totalMs", delay.TotalMs).Set("extraMs", delay.ExtraMs));
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }

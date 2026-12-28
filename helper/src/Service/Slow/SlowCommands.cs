@@ -32,6 +32,7 @@ namespace RegulatedSpace
             table("change.undo", Undo);
             table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { changes.List(c, r); });
             table("boot.history", delegate(Client c, Dictionary<string, object> a, JObj r) { BootHistory.Fill(r); });
+            table("boot.delays", delegate(Client c, Dictionary<string, object> a, JObj r) { BootDelays.Fill(r); });
             table("startup.impact", StartupImpact.Fill);
             table("disks.health", delegate(Client c, Dictionary<string, object> a, JObj r) { DiskHealth.Fill(r); });
         }

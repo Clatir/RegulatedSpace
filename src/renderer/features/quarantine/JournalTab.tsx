@@ -7,8 +7,8 @@ import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { keepFocus } from '../../lib/focus'
 import { usePagedRows, type PagedRows } from '../../lib/pagedRows'
 import { useToastLift } from '../../lib/useToastLift'
-import { go } from '../../store/nav'
 import { copyPath } from '../scan/store'
+import { openSlow } from '../slow/store'
 import { restore, useBin } from './store'
 import { JOURNAL_WHAT, journalRoom, journalUndo } from './words'
 
@@ -114,8 +114,8 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
                 </button>
               )}
               {undo?.kind === 'zmiana' && (
-                <button type="button" className="btn" onClick={() => go('slow')}>
-                  Przejdź do „Co zamula”
+                <button type="button" className="btn" onClick={() => openSlow({ tab: 'changes' })}>
+                  Przejdź do „Zmian”
                 </button>
               )}
               {row.path !== null && (

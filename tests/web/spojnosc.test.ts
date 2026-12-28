@@ -5,11 +5,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import type { Relocated } from '@shared/files'
-import type { QuarantineItem } from '@shared/quarantine'
+import type { JournalEntry, QuarantineItem } from '@shared/quarantine'
 import { startMove, useMove } from '../../src/renderer/features/move/store'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
+import { JournalTab } from '../../src/renderer/features/quarantine/JournalTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
-import { go } from '../../src/renderer/store/nav'
+import { useSlow } from '../../src/renderer/features/slow/store'
+import { go, useNav } from '../../src/renderer/store/nav'
 import { useToasts } from '../../src/renderer/store/toasts'
 
 const world = globalThis as unknown as Record<string, unknown>
@@ -65,6 +67,17 @@ describe('kwarantanna', () => {
     await act(async () => useBin.setState({ items: [item('q2', 'C:\\b')] }))
     await settle()
     expect(document.activeElement).toBe(at('bin-table'))
+  })
+
+  it('zmianę z dziennika cofa się w „Zmianach”, więc tam prowadzi przycisk', async () => {
+    const entry: JournalEntry = { id: 'j1', at: 1, what: 'zmiana', summary: 'Wyłączono „A” z autostartu.', path: null, files: 0, bytes: 0, ok: true, undo: { kind: 'zmiana', id: 'c1' } }
+    answers({ bin: rest({ journal: async () => ({ ok: true, value: { rows: [entry], total: 1 } }) }) })
+    useSlow.setState({ tab: 'startup' })
+    await show(h(JournalTab))
+    await click(at('journal-table')!.querySelector<HTMLElement>('[data-testid="table-row"]'))
+    await click(Array.from(at('journal-details')!.querySelectorAll('button')).find((b) => b.textContent === 'Przejdź do „Zmian”')!)
+    expect([useNav.getState().page, useSlow.getState().tab]).toEqual(['slow', 'changes'])
+    go('todo')
   })
 })
 

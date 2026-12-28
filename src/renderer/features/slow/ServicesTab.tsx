@@ -2,9 +2,10 @@
 import { useEffect } from 'react'
 import type { ServiceEntry } from '@shared/slow'
 import { Segmented } from '../../components/ui'
-import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
-import { change, load, undoChange, useSlow, type Filters } from './store'
-import { changeableWords, serviceStartWords, unknownWho, whereToEnable } from './words'
+import { serviceOffer } from './offers'
+import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
+import { load, useSlow, type Filters } from './store'
+import { changeableWords, serviceStartWords } from './words'
 
 const FILTERS = [
   { value: 'programs', label: 'Programów' },
@@ -12,53 +13,14 @@ const FILTERS = [
   { value: 'all', label: 'Wszystkie' }
 ] as const
 
-function Actions({ service, unknown }: { service: ServiceEntry; unknown?: string }) {
-  const block = useChangeBlock()
-  const busy = useSlow((s) => s.busy)
-  if (service.changeId)
-    return (
-      <>
-        <button type="button" className="btn btn-accent" disabled={block !== null} onClick={() => void undoChange(service.changeId!)} data-testid="slow-undo">
-          Cofnij
-        </button>
-        {(block && !busy) || service.changeTrouble || service.changeable === 'zgoda' ? <Why>{block && !busy ? block : (service.changeTrouble ?? 'Windows zapyta o zgodę.')}</Why> : null}
-      </>
-    )
-  const still = service.start === 'manual' || service.start === 'disabled'
-  const no = service.changeable === 'nie'
-  const set = (start: 'delayed' | 'manual') => change(service, (ack) => window.rs.slow.setService(service.id, start, false, ack))
-  const why = no
-    ? service.why
-    : service.start === 'disabled'
-      ? unknown
-        ? unknownWho(unknown)
-        : `Ta usługa jest wyłączona poza programem. ${whereToEnable('service')}`
-      : still
-        ? 'Ta usługa nie rusza sama przy starcie, więc nie ma czego zmieniać.'
-        : block && !busy
-          ? block
-          : service.changeable === 'zgoda'
-            ? 'Windows zapyta o zgodę. Zmiana działa od następnego startu.'
-            : 'Zmiana działa od następnego startu Windowsa.'
-  return (
-    <>
-      <button type="button" className="btn btn-accent" disabled={no || still || service.start === 'delayed' || block !== null} onClick={() => set('delayed')} data-testid="service-delayed">
-        Uruchamiaj z opóźnieniem
-      </button>
-      <button type="button" className="btn" disabled={no || still || block !== null} onClick={() => set('manual')} data-testid="service-manual">
-        Tylko na żądanie
-      </button>
-      <Why>{why}</Why>
-    </>
-  )
-}
-
 export function ServicesTab() {
   const read = useSlow((s) => s.read.services)
   const filter = useSlow((s) => s.filters.services)
   const setFilter = (services: Filters['services']) => useSlow.setState((s) => ({ filters: { ...s.filters, services } }))
+  const now = useNow()
   useEffect(() => void load('services'), [])
   if (!read.data) return <Waiting of={read} id="services" />
+  const unknown = read.data.changesUnknown
   return (
     <>
       <EntryList
@@ -80,22 +42,18 @@ export function ServicesTab() {
           { id: 'change', header: 'Zmiana', width: '150px', cell: (s) => <span className={s.changeable === 'nie' ? 'text-muted' : undefined}>{changeableWords(s.changeable)}</span> }
         ]}
         bar={(s) => (
-          <>
-            <div className="min-w-0">
-              <p className="selectable font-medium break-all" data-testid="slow-name">
-                {s.name} <span className="font-normal text-muted">({s.key})</span>
-              </p>
-              <p className="selectable text-[12px] break-all text-muted" data-testid="slow-command">
-                {s.program ?? 'Nie wiadomo, który program to uruchamia.'}
-              </p>
-              <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca nieznany', s.description].filter(Boolean).join(' · ')}</p>
-              {s.protected && s.protected.warning !== s.why && <p className="text-[12px] leading-snug text-warn">{s.protected.warning}</p>}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Actions service={s} unknown={read.data!.changesUnknown} />
-            </div>
-          </>
+          <EntryBar offer={serviceOffer(s, now, unknown)} program={s.program}>
+            <p className="selectable font-medium break-all" data-testid="slow-name">
+              {s.name} <span className="font-normal text-muted">({s.key})</span>
+            </p>
+            <p className="selectable text-[12px] break-all text-muted" data-testid="slow-command">
+              {s.program ?? 'Nie wiadomo, który program to uruchamia.'}
+            </p>
+            <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca nieznany', s.description].filter(Boolean).join(' · ')}</p>
+            {s.protected && s.protected.warning !== (s.changeable === 'nie' ? s.why : null) && <p className="text-[12px] leading-snug text-warn">{s.protected.warning}</p>}
+          </EntryBar>
         )}
+        menu={(s) => rowMenu(serviceOffer(s, now, unknown), s.program)}
       />
     </>
   )

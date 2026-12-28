@@ -266,13 +266,14 @@ export interface SlowApi {
   stopService(id: string, ack: boolean): Promise<Outcome<{ running: boolean; trouble: string | null }>>
   /** Explorer's only. */
   setAddon(id: string): Promise<Outcome<Change>>
-  /** The browser's own page of its add-ons. */
-  openAddons(id: string): Promise<Outcome>
+  /** The browser in the add-on's profile, on its page of add-ons when it takes an address from outside; `page` = false: it does not, so `address` is to be pasted. */
+  openAddons(id: string): Promise<Outcome<{ page: boolean; address: string }>>
   /** Asks its windows to close, as a click on × does. false = it is still there, perhaps with a question of its own. */
   closeProcess(p: ProcessRef, ack: boolean): Promise<Outcome<{ closed: boolean }>>
-  /** At once, without saving anything; asks Windows for consent when the account has no right to it. Never what is protected. */
+  /** At once, without saving anything; asks Windows for consent when the account has no right to it. Never what is protected: that can only be asked to close. */
   killProcess(p: ProcessRef): Promise<Outcome>
-  undo(changeId: string): Promise<Outcome>
+  /** `trouble`: it was taken back, but not all is as before (a service that did not start again). */
+  undo(changeId: string): Promise<Outcome<{ trouble: string | null }>>
   /** Newest first. */
   changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>

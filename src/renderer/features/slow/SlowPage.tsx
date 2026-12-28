@@ -1,12 +1,15 @@
 /** „Co zamula”: what starts with Windows, what runs, how warm it is, what stuttered, and what was changed. */
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { PageFrame, Segmented } from '../../components/ui'
 import { useApp } from '../../store/app'
+import { FinishedDialog, UninstallAsked, Uninstalling } from '../programs/Dialogs'
+import { loadPrograms, usePrograms } from '../programs/store'
 import { HelperBanner } from '../scan/HelperBanner'
 import { AddonsTab } from './AddonsTab'
 import { ChangesTab } from './ChangesTab'
 import { LiveTab } from './LiveTab'
 import { WarnDialog } from './parts'
+import { ForceDialog, StartersDialog } from './ProcessCard'
 import { RecordingTab } from './RecordingTab'
 import { SensorsTab } from './SensorsTab'
 import { ServicesTab } from './ServicesTab'
@@ -60,11 +63,23 @@ export function SlowPage() {
   const helper = useApp((s) => s.helper?.helper?.state)
   // The helper installed or removed changes what can be read.
   useEffect(() => void load('boots', 'facts'), [helper])
+  // Whose each file is, as on „Dysk”: read once, later visits have it from the pages that keep it fresh.
+  useEffect(() => {
+    if (!usePrograms.getState().data) loadPrograms()
+  }, [])
+  const uninstalling = usePrograms((s) => s.uninstalling)
+  const was = useRef(uninstalling)
+  useEffect(() => {
+    // An uninstalled program took its entries along.
+    if (was.current && !uninstalling) void load('startup', 'tasks', 'services', 'addons')
+    was.current = uninstalling
+  }, [uninstalling])
   return (
     <PageFrame title="Co zamula" fill>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <Top />
         <HelperBanner why="Do zmian i do pomiaru startu potrzebny jest pomocnik: mała usługa Windowsa. Windows zapyta raz o zgodę na jej instalację." />
+        <Uninstalling />
         <div className="shrink-0 border-b border-line px-5 py-1.5">
           <Segmented aria-label="Co pokazać" value={tab} options={TABS} onChange={(tab) => useSlow.setState({ tab })} data-testid="slow-tabs" />
         </div>
@@ -73,6 +88,10 @@ export function SlowPage() {
         </div>
       </div>
       <WarnDialog />
+      <ForceDialog />
+      <StartersDialog />
+      <UninstallAsked />
+      <FinishedDialog />
     </PageFrame>
   )
 }

@@ -118,13 +118,13 @@ export async function uninstallAsking(...answers: ('OK' | 'TAK' | 'NIE')[]): Pro
 }
 
 /** A fresh installation of this version, with nothing of earlier tests in the app's data. */
-export async function install(): Promise<string> {
+export async function install(from = FROM, version = CURRENT): Promise<string> {
   await stopAll()
   expect(await uninstall(), 'odinstalowanie poprzedniej kopii').toBe(true)
   rmSync(productionData(), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
-  const r = spawnSync(FROM, ['/S'], { stdio: 'ignore', timeout: 600_000 })
+  const r = spawnSync(from, ['/S'], { stdio: 'ignore', timeout: 600_000 })
   expect(r.status, 'kod instalatora').toBe(0)
-  await expect.poll(() => installed()?.version, { timeout: 120_000 }).toBe(CURRENT)
+  await expect.poll(() => installed()?.version, { timeout: 120_000 }).toBe(version)
   return installed()!.dir
 }
 

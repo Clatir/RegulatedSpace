@@ -7,217 +7,226 @@
 # Test info
 
 - Name: windows\quarantine.spec.ts >> rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze, ze zgodą tylko tę i tylko raz
-- Location: tests\windows\quarantine.spec.ts:1179:1
+- Location: tests\windows\quarantine.spec.ts:1180:1
 
 # Error details
 
 ```
-TypeError: Cannot read properties of undefined (reading 'replace')
+Error: expect(received).toMatchObject(expected)
+
+- Expected  - 2
++ Received  + 1
+
+  Object {
+-   "code": "odmowa",
+-   "ok": false,
++   "ok": true,
+  }
 ```
 
 # Test source
 
 ```ts
-  158 |   mkdirSync('wyniki', { recursive: true })
-  159 |   for (const f of ['service.log', 'admin.log']) if (existsSync(`${TEST.data}\\log\\${f}`)) copyFileSync(`${TEST.data}\\log\\${f}`, `wyniki\\${test.info().workerIndex}-${f}`)
-  160 |   await stopService(TEST)
-  161 |   // A failed test may have left things in the quarantine, and with them the helper would stay. Without its disk they are gone.
-  162 |   detach(DISK)
-  163 |   rmSync(`${PLACE}\\$RegulatedSpace.Quarantine Test`, { recursive: true, force: true })
-  164 |   for (const [build, names] of [['helper-test', TEST], ['helper', REAL]] as const) if (service(names).exists) run(exe(build, 'rs-setup'), ['remove'])
-  165 | })
-  166 | 
-  167 | test.beforeEach(async () => {
-  168 |   await ready()
-  169 | })
-  170 | 
-  171 | // ------------------------------------------------------------------ the commands
-  172 | 
-  173 | interface Measured {
-  174 |   path: string
-  175 |   dir: boolean
-  176 |   record: number
-  177 |   seq: number
-  178 |   bytes: number
-  179 |   files: number
-  180 |   stamp?: string
-  181 |   code?: string
-  182 |   error?: string
-  183 | }
-  184 | 
-  185 | const LONG = 5 * 60_000
-  186 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  187 |   const r = await pipe.ask(cmd, args, LONG)
-  188 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  189 |   return r
-  190 | }
-  191 | const measure = async (...paths: string[]): Promise<Measured[]> => (await good('files.measure', { paths })).items as Measured[]
-  192 | const wish = ({ path, record, seq, bytes, files }: Measured): Record<string, unknown> => ({ path, record, seq, bytes, files })
-  193 | /** And nothing in it may have changed since it was measured. */
-  194 | const exact = (m: Measured): Record<string, unknown> => ({ ...wish(m), stamp: m.stamp })
-  195 | 
-  196 | async function putAs(items: Record<string, unknown>[], keep: string[] = []): Promise<PutResult[]> {
-  197 |   return (await good('q.put', { items, reason: 'Test', keep })).results as PutResult[]
-  198 | }
-  199 | /** Every one has to succeed: a test that removes the old place next would otherwise remove the thing itself. */
-  200 | async function moved(items: Record<string, unknown>[]): Promise<PutResult[]> {
-  201 |   const results = await putAs(items)
-  202 |   expect(results.filter((r) => !r.id)).toEqual([])
-  203 |   return results
-  204 | }
-  205 | /** Measured and moved. */
-  206 | async function put(...paths: string[]): Promise<PutResult[]> {
-  207 |   const items = await measure(...paths)
-  208 |   expect(items.filter((i) => i.code)).toEqual([])
-  209 |   return moved(items.map(exact))
-  210 | }
-  211 | /** The code of the refusal for a path nothing may be done with. */
-  212 | const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
-  213 | /** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
-  214 | const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
-  215 |   const [m] = await measure(path)
-  216 |   const { ino } = lstatSync(path, { bigint: true })
-  217 |   return (await putAs([m!.code ? { path, record: Number(ino & 0xffff_ffff_ffffn), seq: Number(ino >> 48n), bytes: 0, files: 0 } : wish(m!)], keep))[0]!
-  218 | }
-  219 | const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
-  220 | /** Everything has to come back. */
-  221 | async function back(...ids: string[]): Promise<void> {
-  222 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
-  223 | }
-  224 | interface Page {
-  225 |   items: QuarantineItem[]
-  226 |   total: number
-  227 |   version: string
-  228 |   gaps: string[]
-  229 | }
-  230 | const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset })) as unknown as Page
-  231 | const list = async (): Promise<QuarantineItem[]> => (await page()).items
-  232 | const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
-  233 | 
-  234 | interface TicketLine {
-  235 |   ticketId: string
-  236 |   files: number
-  237 |   bytes: number
-  238 |   paths: string[]
-  239 |   summary: string
-  240 | }
-  241 | const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
-  242 | const ADMIN = `${TEST.programs}\\rs-admin.exe`
-  243 | const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
-  244 | const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
-  245 | 
-  246 | /** One command of the service, sent by the agent on the ordinary account the helper works for. */
-  247 | const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
-  248 | 
-  249 | const ownerRestores = (...ids: string[]): RestoreResult[] => asOwner('q.restore', { ids }).results as RestoreResult[]
-  250 | /** Where only an administrator may write, nothing goes without the consent of Windows. */
-  251 | const needsConsent = (id: string): RestoreResult => ({ id, code: 'uprawnienia', error: 'W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.' })
-  252 | /** The consent of Windows itself, as the window has it asked for. */
-  253 | const consent = (t: { ticketId: string; summary: string }): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
-  254 | const consentOf = (t: { ticketId: string }): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
-  255 | /** The same consent as if it had been given 11 minutes ago, signed as rs-admin signs it. */
-  256 | function aged(t: { ticketId: string }): void {
-  257 |   const given = JSON.parse(readFileSync(consentOf(t), 'utf8')) as { ticket: string }
-> 258 |   const body = JSON.stringify({ ticket: given.ticket.replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`) }).slice(0, -1)
-      |                                                      ^ TypeError: Cannot read properties of undefined (reading 'replace')
-  259 |   const key = Buffer.from(ps(`[BitConverter]::ToString((Get-ItemProperty 'HKLM:\\SOFTWARE\\RegulatedSpace Test\\Signature').Key).Replace('-', '')`).trim(), 'hex')
-  260 |   expect(key).toHaveLength(32)
-  261 |   writeFileSync(consentOf(t), `${body},"signature":"${createHmac('sha256', key).update(`zgoda\n${body}`).digest('hex')}"}\n`)
-  262 | }
-  263 | 
-  264 | const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
-  265 | /** Things of an administrator, taken by the ordinary account with as many consents of Windows as it needs. */
-  266 | async function taken(...paths: string[]): Promise<string[]> {
-  267 |   const items = (await measure(...paths)).map(exact)
-  268 |   expect(ownerPuts(items).map((r) => r.code)).toEqual(paths.map(() => 'uprawnienia'))
-  269 |   const ids = new Map<string, string>()
-  270 |   while (ids.size < items.length) {
-  271 |     const before = ids.size
-  272 |     const t = asOwner('q.allow', { items: items.filter((i) => !ids.has(i.path as string)), reason: 'Test', keep: [] }) as Line & TicketLine
-  273 |     expect(t, JSON.stringify(t)).toMatchObject({ ok: true })
-  274 |     expect(consent(t)).toBe(0)
-  275 |     const results = asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[]
-  276 |     expect(results.filter((r) => r.error)).toEqual([])
-  277 |     expect(results.map((r) => r.path)).toEqual(t.paths)
-  278 |     for (const r of results) ids.set(r.path, r.id!)
-  279 |     expect(ids.size).toBeGreaterThan(before)
-  280 |   }
-  281 |   return paths.map((p) => ids.get(p)!)
-  282 | }
-  283 | type Back = Line & { ticketId: string; ids: string[]; summary: string; files: number; bytes: number }
-  284 | /** Asked for by the account and agreed to by Windows. */
-  285 | function returned(id: string): RestoreResult {
-  286 |   const t = asOwner('q.allowBack', { ids: [id] }) as Back
-  287 |   if (!t.ok) return { id, code: t.code, error: t.error }
-  288 |   expect(consent(t)).toBe(0)
-  289 |   return (asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[])[0]!
-  290 | }
-  291 | const TOUCHED = 'Ktoś miał dostęp do tej rzeczy w kwarantannie, więc program nie wstawi jej w miejsce administratora. Możesz ją skopiować jako administrator.'
-  292 | 
-  293 | /** A fresh folder on the test disk. */
-  294 | function fresh(name: string): string {
-  295 |   const path = DRIVE + name
-  296 |   rmSync(raw(path), { recursive: true, force: true })
-  297 |   mkdirSync(path, { recursive: true })
-  298 |   return path
-  299 | }
-  300 | function file(path: string, size: number | string = 5000): string {
-  301 |   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
-  302 |   return path
-  303 | }
-  304 | /** The entries on the disk, also those the list does not show. */
-  305 | const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
-  306 | const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
-  307 | /** The mark of one file as the service makes it, here without the service. */
-  308 | const stampOf = (path: string): string => run(TOOL, ['stamp', path]).out.trim()
-  309 | /** The log of changes Windows keeps of the test disk; what is not ended here ends with the test. */
-  310 | function log(how: 'createjournal' | 'deletejournal'): void {
-  311 |   const r = run('fsutil.exe', ['usn', how, ...(how === 'createjournal' ? ['m=8388608', 'a=1048576'] : ['/n']), 'T:'])
-  312 |   if (r.code !== 0) throw new Error(r.out)
-  313 | }
-  314 | /** Works beside a command another account waits for: `work` (PowerShell of an administrator) as soon as the service stands at `point`. */
-  315 | function meanwhile(point: string, work: string, ms = 8000): () => Promise<void> {
-  316 |   writeFileSync(POINT, JSON.stringify({ pause: point, ms }))
-  317 |   const helper = spawn('powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; for ($i = 0; $i -lt 1200 -and -not (Test-Path -LiteralPath '${POINT}.here'); $i++) { Start-Sleep -Milliseconds 100 }; if ($i -eq 1200) { throw 'usługa nie stanęła' }; $item = @(Get-ChildItem -LiteralPath '${HOLD}' -Force)[0].FullName + '\\item'; ${work}; 'zrobione'`], { stdio: ['ignore', 'pipe', 'inherit'] })
-  318 |   let said = ''
-  319 |   helper.stdout!.on('data', (b) => (said += String(b)))
-  320 |   const ended = new Promise<void>((go) => helper.once('exit', () => go()))
-  321 |   return async () => {
-  322 |     await ended
-  323 |     rmSync(POINT, { force: true })
-  324 |     rmSync(`${POINT}.here`, { force: true })
-  325 |     expect(said).toContain('zrobione')
-  326 |   }
-  327 | }
-  328 | /** Taken with one consent, with whatever happens on the way: the answers of the service. */
-  329 | async function takenAs(paths: string[]): Promise<PutResult[]> {
-  330 |   const t = asOwner('q.allow', { items: (await measure(...paths)).map(exact), reason: 'Test', keep: [] }) as Line & TicketLine
-  331 |   expect(t, JSON.stringify(t)).toMatchObject({ ok: true, paths })
-  332 |   expect(consent(t)).toBe(0)
-  333 |   return asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[]
-  334 | }
-  335 | 
-  336 | // ------------------------------------------------------------------ there and back
-  337 | 
-  338 | test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy', async () => {
-  339 |   const top = `${fresh('Dane')}\\Folder z bardzo długą nazwą`
-  340 |   mkdirSync(top)
-  341 |   file(`${top}\\zwykły plik.txt`)
-  342 |   file(`${top}\\strumień.bin`)
-  343 |   writeFileSync(`${top}\\strumień.bin:drugi`, Buffer.alloc(70_000, 1))
-  344 |   writeFileSync(`${top}:na folderze`, 'x')
-  345 |   file(`${top}\\tylko do odczytu.txt`)
-  346 |   file(`${top}\\ukryty.txt`)
-  347 |   run('attrib.exe', ['+R', `${top}\\tylko do odczytu.txt`])
-  348 |   run('attrib.exe', ['+H', '+S', `${top}\\ukryty.txt`])
-  349 |   file(`${top}\\kropka na końcu.`)
-  350 |   file(`${top}\\spacja na końcu `)
-  351 |   mkdirSync(raw(`${top}\\folder z kropką.`))
-  352 |   file(`${top}\\folder z kropką.\\w środku.txt`)
-  353 |   expect(run(TOOL, ['half', top]).code).toBe(0)
-  354 |   let deep = top
-  355 |   for (let i = 0; i < 12; i++) {
-  356 |     deep += `\\${String(i).padStart(3, '0')} poziom o nazwie, która zajmuje sporo`
-  357 |     mkdirSync(raw(deep))
-  358 |   }
+  1141 | test('dziennik, do którego nie da się pisać (pełny dysk): lista, przywracanie i usuwanie działają, a wpisy dochodzą później', async () => {
+  1142 |   const dir = fresh('Pelny')
+  1143 |   await back((await put(file(`${dir}\\zerowy.txt`, '0')))[0]!.id!)
+  1144 |   const book = `${TEST.data}\\journal\\operations.jsonl`
+  1145 |   const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${book}', 'Open', 'ReadWrite', 'None'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  1146 |   await new Promise((go) => hold.stdout!.once('data', go))
+  1147 |   let ids: string[] = []
+  1148 |   try {
+  1149 |     const results = await put(file(`${dir}\\a.txt`, 'a'), file(`${dir}\\b.txt`, 'b'), file(`${dir}\\c.txt`, 'c'))
+  1150 |     ids = results.map((r) => r.id!)
+  1151 |     expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  1152 |     await back(ids[0]!)
+  1153 |     expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+  1154 |     expect(purge(await ticket(ids[1]!))).toBe(0)
+  1155 |     expect((await list()).map((i) => i.id)).toEqual([ids[2]])
+  1156 |     await stopService(TEST)
+  1157 |     await ready()
+  1158 |     expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  1159 |   } finally {
+  1160 |     hold.kill()
+  1161 |     await new Promise((go) => hold.once('exit', go))
+  1162 |   }
+  1163 |   await list()
+  1164 |   const said = (await journal()).filter((e) => e.path?.startsWith(dir)).map((e) => `${e.what} ${e.path!.slice(dir.length + 1)}`)
+  1165 |   for (const line of ['przywrocenie a.txt', 'usuniecie b.txt', 'przeniesienie c.txt']) expect(said.filter((s) => s === line), line).toHaveLength(1)
+  1166 |   await back(ids[2]!)
+  1167 |   expect(existsSync(HOLD)).toBe(false)
+  1168 | })
+  1169 | 
+  1170 | // ------------------------------------------------------------------ what the client itself may not move
+  1171 | 
+  1172 | 
+  1173 | /** As ProgramData: everybody makes folders in it and nobody touches those of the others. */
+  1174 | function shared(name: string): string {
+  1175 |   const dir = fresh(name)
+  1176 |   ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-3-0:(OI)(CI)(IO)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-5-32-545:(CI)(WD,AD,WEA,WA)' | Out-Null`)
+  1177 |   return dir
+  1178 | }
+  1179 | 
+  1180 | test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze, ze zgodą tylko tę i tylko raz', async () => {
+  1181 |   const dir = shared('Wspolne')
+  1182 |   const vendor = `${dir}\\Dostawca`
+  1183 |   mkdirSync(vendor)
+  1184 |   file(`${vendor}\\aktualizacja.exe`, 9000)
+  1185 |   file(`${vendor}\\dane.txt`, 'dane')
+  1186 |   expect(psAs(owner, `Rename-Item '${vendor}' 'Zabrany'; Say 'zmieniona'`)).toMatch(/^BŁĄD/)
+  1187 |   const [m] = await measure(vendor)
+  1188 |   const items = [exact(m!)]
+  1189 |   const refusal = { path: vendor, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
+  1190 |   expect(ownerPuts(items)).toEqual([refusal])
+  1191 |   expect(readdirSync(vendor).sort()).toEqual(['aktualizacja.exe', 'dane.txt'])
+  1192 |   expect(existsSync(HOLD)).toBe(false)
+  1193 | 
+  1194 |   // His own needs no consent: made by him in the same folder, or by an administrator in a folder of his.
+  1195 |   expect(psAs(owner, `[IO.Directory]::CreateDirectory('${dir}\\Moj') | Out-Null; [IO.File]::WriteAllText('${dir}\\Moj\\plik.txt', 'mój'); Say 'gotowe'`)).toBe('gotowe')
+  1196 |   ps(`icacls '${dir}\\Moj' /inheritance:r /grant '*${owner.sid}:F' '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null`)
+  1197 |   const theirs = file(`${dir}\\Moj\\administratora.txt`, 'x')
+  1198 |   ps(`icacls '${theirs}' /inheritance:r /grant '*S-1-5-32-544:F' '*${owner.sid}:R' | Out-Null`)
+  1199 |   const own = (await measure(theirs, `${dir}\\Moj`)).map(exact)
+  1200 |   const [first] = ownerPuts(own.slice(0, 1))
+  1201 |   expect(first!.error).toBeUndefined()
+  1202 |   await back(first!.id!)
+  1203 |   const [second] = ownerPuts([exact((await measure(`${dir}\\Moj`))[0]!)])
+  1204 |   expect(second!.error).toBeUndefined()
+  1205 |   await back(second!.id!)
+  1206 | 
+  1207 |   const allow = (what = items): Line & TicketLine => asOwner('q.allow', { items: what, reason: 'Test', keep: [] }) as Line & TicketLine
+  1208 |   const put = (id: string): Line => asOwner('q.put', { ticketId: id })
+  1209 |   const t = allow()
+  1210 |   expect(t).toMatchObject({ ok: true, files: 2, bytes: m!.bytes })
+  1211 |   expect(t.paths).toEqual([vendor])
+  1212 |   expect(t.summary).toBe(`Do kwarantanny: 2\u00a0pliki, ${(m!.bytes / 1024).toFixed(1).replace('.', ',')}\u00a0KB: ${vendor}`)
+  1213 |   // The ticket alone is no consent, and rs-admin moves nothing.
+  1214 |   expect(put(t.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  1215 |   expect(run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', 'inny opis']).code).toBe(32)
+  1216 |   const t2 = allow()
+  1217 |   expect(consent(t2)).toBe(0)
+  1218 |   expect(existsSync(vendor)).toBe(true)
+  1219 |   expect(sddl(consentOf(t2))).toMatch(/^O:BAG:BAD:P(AI)?\(A;;FA;;;SY\)\(A;;FA;;;BA\)$/)
+  1220 |   expect(psAs(owner, `[IO.File]::ReadAllText('${consentOf(t2)}'); Say 'widać'`)).toMatch(/^BŁĄD/)
+  1221 |   // Consented to for one account of Windows, asked for by another one.
+  1222 |   expect(await pipe.ask('q.put', { ticketId: t2.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
+  1223 |   expect(existsSync(consentOf(t2))).toBe(false)
+  1224 | 
+  1225 |   const late = allow()
+  1226 |   expect(consent(late)).toBe(0)
+  1227 |   aged(late)
+  1228 |   expect(put(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
+  1229 | 
+  1230 |   // A forged consent: the text is right, but not who wrote it or who could have changed it.
+  1231 |   for (const forge of [`icacls $f /setowner '*${owner.sid}' | Out-Null`, `icacls $f /grant '*${owner.sid}:M' | Out-Null`]) {
+  1232 |     const f = allow()
+  1233 |     expect(consent(f)).toBe(0)
+  1234 |     ps(`$f = '${consentOf(f)}'; ${forge}`)
+  1235 |     expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
+  1236 |     expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
+  1237 |   }
+  1238 |   // The ticket of the service itself under the name of a consent: its owner and rights are all right, but nobody has agreed.
+  1239 |   const unasked = allow()
+  1240 |   renameSync(`${TEST.data}\\tickets\\${unasked.ticketId}.json`, consentOf(unasked))
+> 1241 |   expect(put(unasked.ticketId)).toMatchObject({ ok: false, code: 'odmowa' })
+       |                                 ^ Error: expect(received).toMatchObject(expected)
+  1242 |   expect(readdirSync(vendor).length).toBeGreaterThan(0)
+  1243 |   const other = allow()
+  1244 |   expect(consent(other)).toBe(0)
+  1245 |   const name = 'e'.repeat(32)
+  1246 |   renameSync(consentOf(other), consentOf({ ...other, ticketId: name }))
+  1247 |   expect(put(name)).toMatchObject({ ok: false, code: 'odmowa' })
+  1248 |   expect(asOwner('q.put', { ticketId: '..\\config' })).toMatchObject({ ok: false, code: 'argument' })
+  1249 |   expect(asOwner('q.put', { ticketId: name, items, reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'argument' })
+  1250 | 
+  1251 |   // Changed after the consent: what was consented to is not there any more.
+  1252 |   const stale = allow()
+  1253 |   expect(consent(stale)).toBe(0)
+  1254 |   file(`${vendor}\\dane.txt`, 'DANE')
+  1255 |   expect(put(stale.ticketId).results).toMatchObject([{ path: vendor, code: 'zmienione' }])
+  1256 |   expect(readdirSync(vendor)).toHaveLength(2)
+  1257 |   // Nor is a consent asked for something that would be refused anyway.
+  1258 |   expect(allow()).toMatchObject({ ok: false, code: 'zmienione' })
+  1259 |   expect(allow([{ ...exact(m!), path: 'C:\\Windows\\Temp' }])).toMatchObject({ ok: false, code: expect.stringMatching(/odmowa/) })
+  1260 |   expect(held()).toEqual([])
+  1261 | 
+  1262 |   const last = allow([exact((await measure(vendor))[0]!)])
+  1263 |   expect(consent(last)).toBe(0)
+  1264 |   const [gone] = put(last.ticketId).results as PutResult[]
+  1265 |   expect(gone!.error).toBeUndefined()
+  1266 |   expect(existsSync(vendor)).toBe(false)
+  1267 |   expect(put(last.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  1268 |   await back(gone!.id!)
+  1269 |   expect(readdirSync(vendor)).toHaveLength(2)
+  1270 |   expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+  1271 | })
+  1272 | 
+  1273 | test('foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a po zmianie praw usługa niczego nie robi', async () => {
+  1274 |   const dir = fresh('Podmiana folderu')
+  1275 |   const [moved] = await put(file(`${dir}\\a.txt`))
+  1276 |   const id = moved!.id!
+  1277 |   for (const f of ['scans', 'tickets', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
+  1278 |     expect(() => renameSync(f, `${f}-obok`), f).toThrow(/EPERM|EBUSY|EACCES/)
+  1279 |     expect(existsSync(f), f).toBe(true)
+  1280 |   }
+  1281 |   const refused = { ok: false, code: 'blad', error: expect.stringContaining('zmienione uprawnienia') as unknown }
+  1282 |   for (const f of ['seals', 'tickets', 'journal'].map((n) => `${TEST.data}\\${n}`)) {
+  1283 |     // „Kontynuuj” in the Explorer while the program is open.
+  1284 |     ps(`icacls '${f}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+  1285 |     try {
+  1286 |       expect(await pipe.ask('q.restore', { ids: [id] }, LONG), f).toMatchObject(refused)
+  1287 |       expect(await pipe.ask('q.list', { offset: 0 }, LONG), f).toMatchObject(refused)
+  1288 |     } finally {
+  1289 |       ps(`icacls '${f}' /remove '*${owner.sid}' /T | Out-Null`)
+  1290 |     }
+  1291 |     expect(existsSync(`${dir}\\a.txt`)).toBe(false)
+  1292 |   }
+  1293 |   await back(id)
+  1294 |   expect(readdirSync(dir)).toEqual(['a.txt'])
+  1295 | })
+  1296 | 
+  1297 | test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz', async () => {
+  1298 |   const dir = programFiles('Programy admina')
+  1299 |   const app = `${dir}\\Stary program`
+  1300 |   mkdirSync(`${app}\\dane\\głębiej`, { recursive: true })
+  1301 |   file(`${app}\\dane\\a.txt`, 'a')
+  1302 |   file(`${app}\\dane\\głębiej\\b.txt`, 'b')
+  1303 |   const loose = file(`${dir}\\luzem.txt`, 'luzem')
+  1304 |   const rights = [app, `${app}\\dane\\a.txt`, loose].map(sddl)
+  1305 |   const ids = await taken(`${app}\\dane`, loose)
+  1306 |   const [data, text] = ids as [string, string]
+  1307 |   const seals = (): string[] => readdirSync(`${TEST.data}\\seals`).filter((n) => ids.includes(n.slice(0, 32)))
+  1308 |   expect(seals().sort()).toEqual(ids.map((id) => `${id}.json`).sort())
+  1309 |   // The folder it lay in is gone as well.
+  1310 |   rmSync(app, { recursive: true })
+  1311 |   const allow = (what = ids): Back => {
+  1312 |     const t = asOwner('q.allowBack', { ids: what }) as Back
+  1313 |     expect(t, JSON.stringify(t)).toMatchObject({ ok: true })
+  1314 |     return t
+  1315 |   }
+  1316 |   const consented = (what = ids): Back => {
+  1317 |     const t = allow(what)
+  1318 |     expect(consent(t)).toBe(0)
+  1319 |     return t
+  1320 |   }
+  1321 |   const answer = (t: Back): Line => asOwner('q.restore', { ticketId: t.ticketId })
+  1322 |   const nothing = (): void => {
+  1323 |     expect(readdirSync(dir)).toEqual([])
+  1324 |     expect(held().sort()).toEqual([...ids].sort())
+  1325 |   }
+  1326 |   expect(ownerRestores(...ids)).toEqual(ids.map(needsConsent))
+  1327 |   nothing()
+  1328 | 
+  1329 |   const first = allow()
+  1330 |   expect(first).toMatchObject({ ids, files: 3 })
+  1331 |   expect(first.summary).toMatch(/^Powrót z kwarantanny: 3\u00a0pliki, \d/)
+  1332 |   expect(first.summary.endsWith(`: ${app}\\dane; ${loose}`), first.summary).toBe(true)
+  1333 |   // The ticket alone is no consent, and rs-admin moves nothing.
+  1334 |   expect(answer(first)).toMatchObject({ ok: false, code: 'brak' })
+  1335 |   const second = consented()
+  1336 |   nothing()
+  1337 |   // For one account of Windows, asked for by another one.
+  1338 |   expect(await pipe.ask('q.restore', { ticketId: second.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
+  1339 |   expect(existsSync(consentOf(second))).toBe(false)
+  1340 |   const late = consented()
+  1341 |   aged(late)
 ```

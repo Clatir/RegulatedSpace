@@ -1,1 +1,13 @@
 # RegulatedSpace
+
+Program na Windows 11, który pokazuje, co zajmuje dysk, co spowalnia komputer, których programów nie używasz i które
+pliki możesz usunąć. Suma zgadza się z tym, co mówi Windows, a brakująca reszta ma nazwę.
+
+- Skan jest zawsze pełny i niczego nie zmienia.
+- Nic nie znika bez kliknięcia. Usunięte pliki trafiają na 14 dni do kwarantanny.
+- Nazwy plików i wyniki zostają na komputerze. Sieć służy tylko do aktualizacji i ma wyłącznik.
+
+Instalator jest w zakładce [Releases](https://github.com/Clatir/RegulatedSpace/releases). Program nie jest podpisany,
+więc Windows SmartScreen może zapytać o zgodę przy pierwszym uruchomieniu.
+
+Dokumenty: [specyfikacja](docs/specyfikacja.md), [decyzje](docs/decyzje.md), [plan](docs/plan.md), [postęp](docs/postep.md).

@@ -1,0 +1,214 @@
+/** `window.rs`: what the window can ask of the main process. Changed by the leading session only (docs/kontrakty.md 4). */
+import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
+import type { HelperInstallStatus, ScanPhase, VolumeInfo } from './protocol'
+
+export type { HelperInstallStatus, VolumeInfo }
+
+/** An action's outcome: `error` is a sentence in Polish that the window can show as it is. */
+export type Outcome<T = undefined> = { ok: true; value: T } | { ok: false; error: string; code?: string }
+
+export interface AppInfo {
+  version: string
+  /** „RegulatedSpace”, „RegulatedSpace Dev”, „RegulatedSpace Test”. */
+  name: string
+  installed: boolean
+  platform: string
+}
+
+/** The agent: the user's own small program beside the window. */
+export type AgentState = 'starting' | 'running' | 'missing' | 'unavailable'
+
+export interface HelperStatus {
+  agent: AgentState
+  helper: HelperInstallStatus | null
+  note: string | null
+}
+
+export interface Settings {
+  updates: { enabled: boolean }
+  /** Full paths of „nie ruszać”, each with everything below it. */
+  keep: string[]
+}
+
+export type UpdateStatus =
+  | { state: 'off' | 'idle' | 'checking' | 'current'; checkedAt: number | null }
+  | { state: 'available' | 'downloading' | 'ready'; version: string; notes: string; percent: number | null }
+  | { state: 'failed'; error: string }
+
+export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'chmura' | 'kosz' | 'inne'
+
+/** One row of a folder, a list or a map. `id` is the node of this scan. */
+export interface NodeRow {
+  id: number
+  name: string
+  path: string
+  dir: boolean
+  /** Size on disk of the whole subtree – the number shown everywhere. */
+  alloc: number
+  /** Length of the files as Windows writes it under „Rozmiar”. */
+  size: number
+  files: number
+  /** ms UTC, 0 = nie wiadomo */
+  mtime: number
+  atime: number
+  flags: number
+  kind: KindId
+  /** How many other names the file has. */
+  otherNames: number
+  /** A plain sentence for a known place (pagefile.sys, WinSxS, System Volume Information …). */
+  note: string | null
+  /** Marked „nie ruszać”, itself or above it. */
+  keep: boolean
+}
+
+export interface Page<T> {
+  rows: T[]
+  total: number
+}
+
+/** A row of the disk that is not a file: an account of the balance or what stays unexplained. */
+export interface SpecialRow {
+  id: AccountId | 'unexplained'
+  name: string
+  note: string
+  bytes: number
+}
+
+export interface ScanBalance {
+  usedByWindows: number
+  files: number
+  accounts: number
+  unexplained: number
+  /** Windows' number after the scan minus before it. */
+  changedDuring: number
+  complete: boolean
+  /** Why the scan is „niepełny”: full sentences. */
+  reasons: string[]
+}
+
+export interface ScanSummary {
+  id: string
+  volume: ScanVolume
+  startedAt: number
+  finishedAt: number
+  files: number
+  folders: number
+  balance: ScanBalance
+}
+
+export interface ScanOverview extends ScanSummary {
+  special: SpecialRow[]
+  skipped: ScanSkip[]
+  lastAccessOn: boolean | null
+}
+
+export interface ScanProgress {
+  volume: string
+  phase: ScanPhase | 'reading'
+  done: number
+  total: number
+}
+
+/** A rectangle of the map, in the pixels asked for; `id` −1 = everything too small to draw. */
+export interface MapTile {
+  id: number
+  name: string
+  path: string
+  dir: boolean
+  kind: KindId
+  alloc: number
+  depth: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface KindRow {
+  kind: KindId
+  name: string
+  alloc: number
+  files: number
+  /** The largest places of this kind. */
+  top: NodeRow[]
+}
+
+export interface CloudPlace {
+  id: number
+  path: string
+  onDisk: number
+  onlyInCloud: number
+  filesOnDisk: number
+  filesInCloud: number
+}
+
+export interface GrowthRow {
+  path: string
+  /** The node in the newer scan, null when it is gone. */
+  id: number | null
+  dir: boolean
+  before: number
+  after: number
+  change: number
+  state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte'
+}
+
+export interface Growth {
+  newer: ScanSummary
+  older: ScanSummary
+  change: number
+  rows: GrowthRow[]
+}
+
+export type SortKey = 'alloc' | 'size' | 'name' | 'files' | 'mtime'
+
+export interface RsApi {
+  app: {
+    info(): Promise<AppInfo>
+    openLogs(): Promise<void>
+  }
+  settings: {
+    get(): Promise<Settings>
+    set(patch: Partial<Settings>): Promise<Settings>
+    onChange(cb: (s: Settings) => void): () => void
+  }
+  helper: {
+    status(): Promise<HelperStatus>
+    install(): Promise<Outcome>
+    remove(): Promise<Outcome>
+    onStatus(cb: (s: HelperStatus) => void): () => void
+  }
+  updates: {
+    status(): Promise<UpdateStatus>
+    check(): Promise<UpdateStatus>
+    download(): Promise<UpdateStatus>
+    /** Closes the program and starts the installer. */
+    install(): Promise<Outcome>
+    onStatus(cb: (s: UpdateStatus) => void): () => void
+  }
+  scan: {
+    volumes(): Promise<Outcome<VolumeInfo[]>>
+    /** Resolves when the scan is over; the summary of the new scan, or why there is none. */
+    start(volumePath: string): Promise<Outcome<ScanSummary>>
+    cancel(): Promise<void>
+    /** The scan under way, null when none. */
+    progress(): Promise<ScanProgress | null>
+    onProgress(cb: (p: ScanProgress | null) => void): () => void
+    /** The history, newest first. */
+    list(): Promise<ScanSummary[]>
+    remove(scanId: string): Promise<void>
+    overview(scanId: string): Promise<ScanOverview>
+    children(scanId: string, node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Promise<Page<NodeRow>>
+    /** The node and every folder above it, the root first. */
+    trail(scanId: string, node: number): Promise<NodeRow[]>
+    map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
+    largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
+    kinds(scanId: string): Promise<KindRow[]>
+    cloud(scanId: string): Promise<CloudPlace[]>
+    /** The other names of a file with more than one name. */
+    names(scanId: string, node: number): Promise<string[]>
+    growth(scanId: string, olderId: string): Promise<Growth>
+    reveal(scanId: string, node: number): Promise<Outcome>
+    keep(scanId: string, node: number, on: boolean): Promise<Outcome>
+  }
+}

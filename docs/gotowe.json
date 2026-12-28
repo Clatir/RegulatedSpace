@@ -1,0 +1,9 @@
+{
+  "etap": "0.1.0 – E0 Fundament",
+  "items": [
+    { "id": "E0.1", "opis": "Program instaluje się i uruchamia na Windowsie w CI", "test": "tests/update/install.spec.ts", "passes": false },
+    { "id": "E0.2", "opis": "Testy na Linuksie i Windowsie są zielone", "test": "bieg CI", "passes": false },
+    { "id": "E0.3", "opis": "Aktualizacja do następnej wersji działa w CI", "test": "tests/update/update.spec.ts", "passes": false },
+    { "id": "E0.4", "opis": "Pomocnik odrzuca nieznane polecenie i ścieżkę spoza zakresu", "test": "tests/windows/helper.spec.ts", "passes": false }
+  ]
+}

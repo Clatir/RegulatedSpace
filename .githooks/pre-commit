@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# adapted from StrategyTester .githooks/pre-commit @ fe140d2
+# The gate before a commit: nothing private goes public, and changed code passes its quick checks.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+node scripts/kontrola-publikacji.mjs --autor
+changed=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -e node_modules ] && grep -qE '\.(ts|tsx|mts)$' <<<"$changed"; then npm run --silent typecheck; fi
+if [ -e node_modules ] && grep -qE '^(src|helper|scripts)/' <<<"$changed"; then node scripts/check-code.mjs --quick; fi
+if grep -qE '^(CLAUDE\.md|docs/|\.claude/)' <<<"$changed"; then node scripts/check-context.mjs >/dev/null || { node scripts/check-context.mjs; exit 1; }; fi

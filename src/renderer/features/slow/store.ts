@@ -12,7 +12,7 @@ import { isOrder, oneOf, remember } from '../../lib/remember'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import { copyPath } from '../scan/store'
-import { CAUSE, isSecurity, spanWords } from './words'
+import { CAUSE, spanWords, untouchable } from './words'
 
 export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'sensors' | 'recording' | 'changes'
 
@@ -290,7 +290,7 @@ const ended = (text: string): void => {
 }
 
 /** Protected programs too can be asked to close, but never the computer's protection. */
-export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && (row.endable !== 'nie' || (row.protected !== null && !isSecurity(row)))
+export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && (row.endable !== 'nie' || (row.protected !== null && !untouchable(row)))
 
 /** Asks the program to close, as a click on its × does. Force is a question of its own, and never comes for a protected one. */
 export function endProcess(row: ProcessRow): void {

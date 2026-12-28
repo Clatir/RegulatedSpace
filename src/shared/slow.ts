@@ -3,7 +3,8 @@ import type { Outcome } from './api'
 import type { BootEffect } from './effect'
 import type { Moment } from './recording'
 
-export type ProtectedId = 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
+/** `nie-wiadomo`: its file could not be read, so it may be security; nothing is offered for it. */
+export type ProtectedId = 'nie-wiadomo' | 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
 
 export interface Protected {
   id: ProtectedId

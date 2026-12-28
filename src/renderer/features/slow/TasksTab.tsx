@@ -5,6 +5,7 @@ import type { TaskEntry } from '@shared/slow'
 import { taskOffer } from './offers'
 import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
 import { load, useSlow, type Filters } from './store'
+import { guardTag } from './words'
 
 const state = (t: TaskEntry): string => (t.changeTrouble ? 'zmienione, wymaga uwagi' : !t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
 const when = (ms: number | null): string => (ms === null ? '–' : formatDateTime(ms))
@@ -43,13 +44,13 @@ export function TasksTab() {
         by={{ name: { by: (t) => t.path }, state: { by: state }, last: { by: (t) => t.lastRun, desc: true }, next: { by: (t) => t.nextRun } }}
         empty="Nie ma takich zadań."
         columns={[
-          { id: 'name', header: 'Zadanie', width: 'minmax(0,1fr)', cell: (t) => <Name name={t.name} below={t.path} tags={[t.protected && 'chronione', t.hidden && 'ukryte']} /> },
+          { id: 'name', header: 'Zadanie', width: 'minmax(0,1fr)', cell: (t) => <Name name={t.name} below={t.path} tags={[guardTag(t, 'chronione'), t.hidden && 'ukryte']} /> },
           { id: 'state', header: 'Stan', width: '130px', cell: (t) => <span className={t.enabled ? 'whitespace-normal' : 'leading-tight whitespace-normal text-muted'}>{state(t)}</span> },
           { id: 'last', header: 'Ostatnio', width: '140px', cell: (t) => <span className="num text-[12px]">{when(t.lastRun)}</span> },
           { id: 'next', header: 'Następnie', width: '140px', cell: (t) => <span className="num text-[12px]">{when(t.nextRun)}</span> }
         ]}
         bar={(t) => (
-          <EntryBar offer={taskOffer(t, now, unknown)} program={t.program}>
+          <EntryBar offer={taskOffer(t, now, unknown)} program={t.program} guarded={t.protected}>
             <p className="selectable font-medium break-all" data-testid="slow-name">
               {t.path}
             </p>
@@ -59,7 +60,6 @@ export function TasksTab() {
             <p className="text-[12px] text-muted">
               {t.publisher ?? 'wydawca nieznany'} · {t.atStart ? 'rusza przy logowaniu lub starcie' : 'rusza o wyznaczonych porach'}
             </p>
-            {t.protected && <p className="text-[12px] leading-snug text-warn">{t.protected.warning}</p>}
           </EntryBar>
         )}
         menu={(t) => rowMenu(taskOffer(t, now, unknown), t.program)}

@@ -7,7 +7,7 @@ import type { Starter } from '@shared/starters'
 import type { MenuEntry } from '../../components/ContextMenu'
 import type { UninstallChoice } from '../programs/owners'
 import { canAsk, change, endProcess, openAddons, openSlow, stopService, undoChange } from './store'
-import { ADDON_PAGE, ADDON_WHEN, isSecurity, NEVER_SECURITY, switchBlock, unknownWho, whereToEnable } from './words'
+import { ADDON_PAGE, ADDON_WHEN, switchBlock, unknownWho, untouchable, whereToEnable } from './words'
 
 export interface Action {
   testId: string
@@ -37,7 +37,8 @@ const undo = (changeId: string, now: Now): Action => ({ testId: 'slow-undo', lab
 export function startupOffer(e: StartupEntry, now: Now, minutes: number, unknown?: string): Offer {
   if (e.changeId) return { actions: [undo(e.changeId, now)], why: now.told ?? e.changeTrouble ?? null }
   if (!e.enabled) return { actions: [], why: unknown ? unknownWho(unknown) : whereToEnable('startup', e.source) }
-  if (isSecurity(e)) return { actions: [], why: NEVER_SECURITY }
+  const never = untouchable(e)
+  if (never) return { actions: [], why: never }
   return {
     actions: [
       { testId: 'startup-off', label: 'Wyłącz', main: !e.protected, off: now.block, run: () => change(e, (ack) => window.rs.slow.setStartup(e.id, { state: 'off' }, ack)) },
@@ -50,7 +51,8 @@ export function startupOffer(e: StartupEntry, now: Now, minutes: number, unknown
 export function taskOffer(t: TaskEntry, now: Now, unknown?: string): Offer {
   if (t.changeId) return { actions: [undo(t.changeId, now)], why: now.told ?? t.changeTrouble ?? null }
   if (!t.enabled) return { actions: [], why: unknown && !t.microsoft ? unknownWho(unknown) : whereToEnable('task') }
-  if (isSecurity(t)) return { actions: [], why: NEVER_SECURITY }
+  const never = untouchable(t)
+  if (never) return { actions: [], why: never }
   const why = switchBlock({ kind: 'task', entry: t })
   return { actions: [{ testId: 'task-off', label: 'Wyłącz', main: !t.protected, off: why ?? now.block, run: () => change(t, (ack) => window.rs.slow.disableTask(t.id, ack)) }], why: why ?? now.told }
 }
@@ -121,7 +123,7 @@ const showService = (service: string | null): Action[] =>
 export function processOffer({ running, service }: { running: ProcessRow | null; service: string | null }, closing: ProcessRow | null, gone = GONE): Offer {
   if (!running) return { actions: [{ testId: 'process-end', label: 'Zakończ', off: gone, run: () => undefined }, ...showService(service)], why: gone }
   const waits = closing ? (closing.pid === running.pid && closing.born === running.born ? 'Czekam, aż program się zamknie.' : `Czekam, aż zamknie się „${closing.name}”.`) : null
-  const no = canAsk(running) || (running.endable !== 'nie' && !running.protected) ? null : isSecurity(running) ? (running.why ?? NEVER_SECURITY) : running.protected ? 'Nie ma okna, więc nie da się go poprosić o zamknięcie, a programu chronionego RegulatedSpace nie kończy siłą.' : (running.why ?? 'Tego procesu program nie kończy.')
+  const no = canAsk(running) || (running.endable !== 'nie' && !running.protected) ? null : untouchable(running) ? (running.why ?? untouchable(running)) : running.protected ? 'Nie ma okna, więc nie da się go poprosić o zamknięcie, a programu chronionego RegulatedSpace nie kończy siłą.' : (running.why ?? 'Tego procesu program nie kończy.')
   const how = running.protected ? (running.why ?? 'To program chroniony: można go tylko poprosić o zamknięcie.') : running.endable !== 'zgoda' ? null : running.windows ? 'Jeśli nie zamknie się sam, Windows zapyta o zgodę.' : 'Windows zapyta o zgodę.'
   return {
     actions: [

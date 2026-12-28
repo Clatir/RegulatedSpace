@@ -129,8 +129,8 @@ Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich f
 - `src/scan` (bez Electrona i bez Node poza typami): `openScan(buffer)`, sumy, bilans, strona drzewa, mapa, największe pliki, rodzaje,
   chmura, porównanie dwóch skanów. Każda liczba na ekranie pochodzi stąd (RS-3).
 - `src/main/scan`: wątek (`worker_threads`), w którym leżą wczytane skany, historia na dysku i rozmowa z agentem.
-- Historia: `<dane programu>\scans\<id>.rss.gz` i `<id>.json` (podsumowanie). Zostaje 8 ostatnich skanów każdego dysku, w tym zawsze
-  najnowszy sprzed co najmniej 7 dni.
+- Historia: `<dane programu>\scans\<id>.rss.gz` i `<id>.json` (podsumowanie). Do 8 skanów każdego dysku: 4 ostatnie i starsze, wśród nich
+  zawsze jeden sprzed co najmniej 7 dni (T107).
 - Okno dostaje tylko widoczne wiersze (`limit` ≤ 500).
 - Każda funkcja procesu głównego ma własny moduł `register<Nazwa>(deps)`; `src/main/index.ts` tylko je łączy.
 - „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Takiej pozycji program nigdzie nie

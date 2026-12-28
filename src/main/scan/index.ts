@@ -18,7 +18,7 @@ export interface ScanDeps {
     /** The agent ended: whatever it was doing will not end by itself. */
     onGone(cb: () => void): () => void
   }
-  settings: { get(): Settings; set(patch: Partial<Settings>): Settings | Promise<Settings> }
+  settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   shell: { showItemInFolder(path: string): void; openPath(path: string): Promise<string> }
   progress(p: ScanProgress | null): void
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
@@ -168,9 +168,8 @@ export function registerScan(d: ScanDeps): ScanHandlers {
         const above = list.find((a) => path.toLowerCase().startsWith(a.toLowerCase().replace(/\\?$/, '\\')))
         return above ? fail(`Oznaczony jest folder wyżej: ${above}. Zdejmij oznaczenie z niego.`) : { ok: true, value: undefined }
       }
-      const keep = on ? (list.some(same) ? list : [...list, path]) : list.filter((a) => !same(a))
-      await d.settings.set({ keep })
-      await d.engine.keep(keep)
+      const now = await d.settings.update((s) => ({ keep: on ? (s.keep.some(same) ? s.keep : [...s.keep, path]) : s.keep.filter((a) => !same(a)) }))
+      await d.engine.keep(now.keep)
       return { ok: true, value: undefined }
     }
   }

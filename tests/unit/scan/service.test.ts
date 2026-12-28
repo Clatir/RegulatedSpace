@@ -39,7 +39,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
     dir: join(dir, 'scans'),
     engine,
     helper: { agent: answer, service: answer, onEvent: (cb) => (events.add(cb), () => events.delete(cb)), onGone: (cb) => (gone.add(cb), () => gone.delete(cb)) },
-    settings: { get: () => settings, set: (p) => (settings = { ...settings, ...p }) },
+    settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
     shell: { showItemInFolder: (p) => opened.push(`show ${p}`), openPath: async (p) => (opened.push(`open ${p}`), '') },
     progress: (p) => progress.push(p),
     log: () => undefined,

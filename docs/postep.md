@@ -10,10 +10,12 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Pliki | Zakres T | Stan |
 | --- | --- | --- | --- | --- | --- |
-| W1 Okno, wygląd, ustawienia, atrapa pomocnika | Sonnet high | `claude/w-okno` | `src/main` (bez `update`, `scan`), `src/preload`, `src/renderer`, `tests/e2e`, `tests/web` | T100–T129 | trwa |
+| W1 Okno, wygląd, ustawienia, atrapa pomocnika | Sonnet high | `claude/w-okno` | `src/main` (bez `update`, `scan`), `src/preload`, `src/renderer`, `tests/e2e`, `tests/web` | T100–T129 | scalone |
 | W2 Pomocnik: usługa, agent, instalacja, odmowy | Opus xhigh | `claude/w-pomocnik` | `helper/src` (bez `Ntfs`), `scripts/build-helper.mjs`, `tests/windows`, `src/main/helper` | T130–T179 | trwa |
 | W3 CI, instalator, aktualizacje, wydanie | Opus high | `claude/w-ci` | `.github`, `electron-builder.cjs`, `resources`, `src/main/update`, `tests/update` | T180–T209 | trwa |
 | W4 Parser MFT i zapis wyniku | Opus xhigh | `claude/w-parser` | `helper/src/Ntfs`, `helper/tests`, `tests/ntfs/parser*` | T210–T239 | trwa |
+| W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | `src/renderer/features/{scan,todo}`, `tests/e2e/skan*`, `docs/uklady` | T260–T279 | trwa |
+| Silnik wyniku, historia, przebieg skanu | sesja główna | gałąź paczki | `src/scan`, `src/main/scan` | T107–T109 | gotowe |
 | W5 Generator obrazów NTFS i niezależny skaner (bez wglądu w parser) | Opus xhigh | `claude/w-skaner` | `tests/ntfs/obraz*`, `tests/ntfs/drugi*` | T240–T259 | trwa |
 
 ## Decyzje w trybie samodzielnym

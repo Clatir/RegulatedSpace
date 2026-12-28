@@ -95,7 +95,10 @@ function shortcut(file: string, target: string, args: string): void {
 function makeEntries(): void {
   for (const p of PLACES) {
     if (p.run) set(p.hive, p.run, p.name, text(command('/x "a b"')))
-    else if (!existsSync(p.file!)) shortcut(p.file!, PROGRAM, '/x "zażółć"')
+    else {
+      rmSync(p.file!, { force: true })
+      shortcut(p.file!, PROGRAM, '/x "zażółć"')
+    }
     set(p.hive, p.switches, p.name, '-')
   }
 }
@@ -224,15 +227,19 @@ test('aplikacja ze Sklepu: wyłączona przez swój stan i przywrócona', async (
 
 test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia program, „Cofnij” nie zostawia śladu', async () => {
   const wpis = PLACES[0]!, skrot = PLACES[3]!
-  const file = `${HERE}\\ślad.txt`
+  const file = `${HERE}\\slad.txt`, script = `${HERE}\\skrypt a.bat`
+  writeFileSync(script, `@"${PROGRAM}" touch "${file}" %1 ze-skryptu\r\n`)
   set('HKCU', 'Environment', 'RS_ZMIANY', text(HERE))
+  // What starts, how the task names it, and what the program then had: its words and its folder.
+  const starts: [Place, () => unknown, string, string][] = [
+    [wpis, () => set(wpis.hive, wpis.run!, wpis.name, text(`"${PROGRAM}" touch "${file}" "a & b" <ż>`)), `${PROGRAM} touch "${file}" "a & b" <ż>`, 'a & b|<ż>|C:\\Windows\\system32'],
+    [skrot, () => shortcut(skrot.file!, PROGRAM, `touch "${file}" "ze skrótu"`), `${PROGRAM} touch "${file}" "ze skrótu"`, `ze skrótu|${HERE}`],
+    [skrot, () => shortcut(skrot.file!, script, 'x'), `${script} x`, `x|ze-skryptu|${HERE}`]
+  ]
   try {
-    for (const p of [wpis, skrot]) {
-      if (p.run) set(p.hive, p.run, p.name, text(`"${PROGRAM}" touch "${file}" "a & b" <ż>`))
-      else {
-        rmSync(p.file!)
-        shortcut(p.file!, PROGRAM, `touch "${file}" skrot`)
-      }
+    for (const [p, make, shown, had] of starts) {
+      if (p.file) rmSync(p.file)
+      make()
       rmSync(file, { force: true })
       const before = switchOf(p)
       const c = await done('startup.set', { target: p.id, state: 'delay', minutes: 3 })
@@ -241,7 +248,7 @@ test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia prog
       expect(switchOf(p)).toMatch(/^3:03000000/)
       const made = (await list<TaskEntry>('tasks.list')).filter((t) => t.path.startsWith('\\RegulatedSpace Test\\'))
       expect(made).toHaveLength(1)
-      expect(made[0]).toMatchObject({ enabled: true, atStart: true, command: p.run ? `${PROGRAM} touch "${file}" "a & b" <ż>` : p.file })
+      expect(made[0]).toMatchObject({ enabled: true, atStart: true, command: shown })
       const xml = readFileSync(taskFile(made[0]!.path), 'utf16le')
       expect(xml).toContain('<Delay>PT3M</Delay>')
       expect(xml.match(/<UserId>[^<]*<\/UserId>/g)).toEqual([`<UserId>${me}</UserId>`, `<UserId>${me}</UserId>`])
@@ -250,9 +257,9 @@ test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia prog
       await refused('task.set', { target: made[0]!.id, enabled: false }, 'odmowa', 'na liście autostartu')
 
       raw('task-run', made[0]!.path)
-      for (let i = 0; i < 60 && !existsSync(file); i++) await sleep(500)
-      expect(existsSync(file), `${p.id}: ${raw('task-result', made[0]!.path)} ${existsSync(`${PROGRAM}.txt`) ? readFileSync(`${PROGRAM}.txt`, 'utf8') : ''}`).toBe(true)
-      expect(readFileSync(file, 'utf8')).toMatch(p.run ? /^a & b\|<ż>\|/ : /^skrot\|/)
+      const found = (): string => (existsSync(file) ? readFileSync(file, 'utf8') : '')
+      for (let i = 0; i < 60 && !found(); i++) await sleep(500)
+      expect(found().toLowerCase(), `${p.id}: ${raw('task-result', made[0]!.path)}`).toBe(had.toLowerCase())
 
       expect(await done('change.undo', { changeId: c.id })).toMatchObject({ state: 'undone' })
       expect(switchOf(p)).toBe(before)
@@ -270,6 +277,12 @@ test('opóźniony start: zadanie na koncie użytkownika naprawdę uruchamia prog
   }
   set(wpis.hive, wpis.run!, wpis.name, text(`"${HERE}\\nie ma.exe" /x`))
   await refused('startup.set', { target: wpis.id, state: 'delay', minutes: 3 }, 'odmowa', 'Nie ma pliku')
+  for (const [target, word] of [[`${HERE}\\list.txt`, 'otwiera inny program'], [`${HERE}\\nie ma.exe`, 'nie da się go opóźnić']] as const) {
+    writeFileSync(`${HERE}\\list.txt`, 'x')
+    rmSync(skrot.file!)
+    shortcut(skrot.file!, target, '')
+    await refused('startup.set', { target: skrot.id, state: 'delay', minutes: 3 }, 'odmowa', word)
+  }
   for (const minutes of [0, 11, 2.5, -1, '3', null, undefined]) await refused('startup.set', { target: skrot.id, state: 'delay', minutes }, 'argument')
   makeEntries()
 })
@@ -309,10 +322,10 @@ test('zadanie: wyłączone i przywrócone z tą samą definicją i prawami', asy
         continue
       }
       // Windows switches a task by writing its definition anew: the account as a number, what was left out by its name.
-      const left = ['Settings/DisallowStartIfOnBatteries=true', 'Settings/StopIfGoingOnBatteries=true', 'Settings/MultipleInstancesPolicy=IgnoreNew', 'Settings/IdleSettings/StopOnIdleEnd=true', 'Settings/IdleSettings/RestartOnIdle=false', 'Settings/Enabled=true', 'Principals/Principal/RunLevel=LeastPrivilege']
+      const left = ['Settings/DisallowStartIfOnBatteries=true', 'Settings/StopIfGoingOnBatteries=true', 'Settings/MultipleInstancesPolicy=IgnoreNew', 'Settings/IdleSettings/StopOnIdleEnd=true', 'Settings/IdleSettings/RestartOnIdle=false', 'Settings/Enabled=true', 'Settings/Hidden=false', 'Principals/Principal/RunLevel=LeastPrivilege']
       const said = (xml: string): string[] => leaves(xml).filter((l) => !left.includes(l) && !l.startsWith('Principals/Principal/UserId='))
       expect(said(after)).toEqual(said(before))
-      expect(said(after).length).toBeGreaterThan(4)
+      expect(said(after).length).toBeGreaterThan(3)
       expect(after).toContain(`<UserId>${me}</UserId>`)
       // The very words Windows' own „Wyłącz” and „Włącz” leave.
       expect(after).toBe(readFileSync(taskFile(settled(makeTask(`zadanie ${i}`, PROGRAM, s))), 'utf16le'))
@@ -738,7 +751,6 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   expect(rows.some((r) => Math.abs(r.at - last) < 2000 && r.kind !== null)).toBe(true)
   // No time without a measurement, and then a sentence.
   expect(rows.every((r) => r.ms === null || r.ms > 0)).toBe(true)
-  console.log(run('wevtutil.exe', ['gl', 'Microsoft-Windows-Diagnostics-Performance/Operational']).out.slice(0, 200))
   if (rows.every((r) => r.ms === null)) expect(gaps.join(' ')).toMatch(/pomiar|ile trwał/)
 
   const folder = 'C:\\Windows\\System32\\wdi\\LogFiles\\StartupInfo'
@@ -819,21 +831,4 @@ test('podstawiony potok nie dostaje ani bajtu i nie może się podszyć pod agen
     fake.kill()
     await stopService(TEST)
   }
-})
-
-test('rozpoznanie', async () => {
-  const file = `${HERE}\\co.txt`
-  const lnk = `${HERE}\\ż skrót.lnk`, plain = `${HERE}\\plain.lnk`, bat = `${HERE}\\b a.bat`
-  raw('shortcut', lnk, PROGRAM, `touch "${file}" z-lnk`, HERE)
-  raw('shortcut', plain, 'C:\\Windows\\System32\\cmd.exe', `/c echo z-lnk-cmd> "${file}"`, HERE)
-  writeFileSync(bat, `@echo z-bat> "${file}"\r\n`)
-  for (const c of [PROGRAM, lnk, plain, bat]) {
-    rmSync(file, { force: true })
-    const path = makeTask('co', c)
-    raw('task-run', path)
-    for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(500)
-    console.log(`${c}: ${existsSync(file) ? readFileSync(file, 'utf8') : 'nic'} wynik ${raw('task-result', path)}`)
-  }
-  console.log(existsSync(`${PROGRAM}.txt`) ? readFileSync(`${PROGRAM}.txt`, 'utf8') : 'bez błędów programu')
-  dropTasks(TASKS)
 })

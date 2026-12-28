@@ -48,10 +48,10 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// On the account of `sid`, without elevation, in its own session, at the priority of an ordinary program. `program`
-        /// may be a document or a shortcut: the scheduler opens it the way Windows does.
+        /// On the account of `sid`, without elevation, in its own session, at the priority of an ordinary program. Never a
+        /// shortcut as `program`: the scheduler would start its target without the shortcut's arguments. `folder`: null = none.
         /// </summary>
-        public static string Xml(string sid, string description, string program, string arguments, int minutes)
+        public static string Xml(string sid, string description, string program, string arguments, string folder, int minutes)
         {
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
                 + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
@@ -60,7 +60,8 @@ namespace RegulatedSpace
                 + "  <Principals>\r\n    <Principal id=\"Author\">\r\n      <UserId>" + Escape(sid) + "</UserId>\r\n      <LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>LeastPrivilege</RunLevel>\r\n    </Principal>\r\n  </Principals>\r\n"
                 + "  <Settings>\r\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n"
                 + "    <AllowHardTerminate>false</AllowHardTerminate>\r\n    <StartWhenAvailable>false</StartWhenAvailable>\r\n    <Enabled>true</Enabled>\r\n    <Hidden>false</Hidden>\r\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n    <Priority>5</Priority>\r\n  </Settings>\r\n"
-                + "  <Actions Context=\"Author\">\r\n    <Exec>\r\n      <Command>" + Escape(program) + "</Command>\r\n" + (arguments.Length == 0 ? "" : "      <Arguments>" + Escape(arguments) + "</Arguments>\r\n") + "    </Exec>\r\n  </Actions>\r\n</Task>";
+                + "  <Actions Context=\"Author\">\r\n    <Exec>\r\n      <Command>" + Escape(program) + "</Command>\r\n" + (arguments.Length == 0 ? "" : "      <Arguments>" + Escape(arguments) + "</Arguments>\r\n")
+                + (folder == null ? "" : "      <WorkingDirectory>" + Escape(folder) + "</WorkingDirectory>\r\n") + "    </Exec>\r\n  </Actions>\r\n</Task>";
         }
 
         /// <summary>The definition of a task as it will be when switched off: for the journal, before Windows writes its own.</summary>

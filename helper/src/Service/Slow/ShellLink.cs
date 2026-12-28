@@ -10,8 +10,12 @@ namespace RegulatedSpace
         /// <summary>null = the shortcut does not lead to a file (an app of the Store, a folder of the shell).</summary>
         public string Target;
         public string Arguments = "";
+        /// <summary>null = none.</summary>
+        public string Folder;
+        /// <summary>„Run as administrator”.</summary>
+        public bool Elevated;
 
-        const int HasIdList = 1, HasLinkInfo = 2, HasName = 4, HasRelativePath = 8, HasWorkingDir = 0x10, HasArguments = 0x20, HasIcon = 0x40, IsUnicode = 0x80, HasExpString = 0x200;
+        const int HasIdList = 1, HasLinkInfo = 2, HasName = 4, HasRelativePath = 8, HasWorkingDir = 0x10, HasArguments = 0x20, HasIcon = 0x40, IsUnicode = 0x80, HasExpString = 0x200, RunAsUser = 0x2000;
         const uint EnvironmentBlock = 0xA0000001;
 
         static readonly byte[] Head = { 0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0, 0, 0, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46 };
@@ -30,6 +34,7 @@ namespace RegulatedSpace
             for (int i = 0; i < Head.Length; i++) if (b[i] != Head[i]) return null;
             int flags = BitConverter.ToInt32(b, 20), at = 76;
             ShellLink link = new ShellLink();
+            link.Elevated = (flags & RunAsUser) != 0;
             if ((flags & HasIdList) != 0) at += 2 + BitConverter.ToUInt16(b, at);
             if ((flags & HasLinkInfo) != 0)
             {
@@ -42,6 +47,7 @@ namespace RegulatedSpace
                 int count = BitConverter.ToUInt16(b, at), size = (flags & IsUnicode) != 0 ? 2 * count : count;
                 string s = ((flags & IsUnicode) != 0 ? Encoding.Unicode : Encoding.Default).GetString(b, at + 2, size);
                 if (text == HasArguments) link.Arguments = s.Trim();
+                if (text == HasWorkingDir && s.Trim().Length > 0) link.Folder = s.Trim();
                 at += 2 + size;
             }
             // The path with variables (%ProgramFiles%) is the one the shell follows first.

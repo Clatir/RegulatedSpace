@@ -50,12 +50,12 @@ describe.skipIf(!able)('command line of a startup entry', () => {
 
 const utf16 = (s: string): Buffer => Buffer.from(s, 'utf16le')
 /** A shortcut as [MS-SHLLINK] describes it. */
-function shortcut(o: { path?: string; wide?: string; variables?: string; args?: string; idList?: number; network?: boolean }): Buffer {
+function shortcut(o: { path?: string; wide?: string; variables?: string; args?: string; folder?: string; elevated?: boolean; idList?: number; network?: boolean }): Buffer {
   const head = Buffer.alloc(76)
   head.writeUInt32LE(76, 0)
   Buffer.from('0114020000000000c000000000000046', 'hex').copy(head, 4)
   const parts: Buffer[] = [head]
-  let flags = 0x80
+  let flags = o.elevated ? 0x2080 : 0x80
   if (o.idList) {
     flags |= 1
     const list = Buffer.alloc(2 + o.idList, 7)
@@ -79,11 +79,12 @@ function shortcut(o: { path?: string; wide?: string; variables?: string; args?: 
     }
     parts.push(info, narrow, Buffer.alloc(1), wide, Buffer.alloc(wide.length ? 2 : 0))
   }
-  if (o.args !== undefined) {
-    flags |= 0x20
+  for (const [flag, value] of [[0x10, o.folder], [0x20, o.args]] as const) {
+    if (value === undefined) continue
+    flags |= flag
     const count = Buffer.alloc(2)
-    count.writeUInt16LE(o.args.length, 0)
-    parts.push(count, utf16(o.args))
+    count.writeUInt16LE(value.length, 0)
+    parts.push(count, utf16(value))
   }
   if (o.variables !== undefined) {
     flags |= 0x200
@@ -99,21 +100,22 @@ function shortcut(o: { path?: string; wide?: string; variables?: string; args?: 
 
 describe.skipIf(!able)('shortcut read without the shell', () => {
   const link = (b: Buffer): unknown => one({ of: 'link', hex: b.toString('hex') }).link
+  const plain = { arguments: '', folder: null, elevated: false }
 
-  it('gives the target and the arguments', () => {
-    expect(link(shortcut({ path: 'C:\\App\\a.exe', args: ' -a "b c" ', idList: 30 }))).toEqual({ target: 'C:\\App\\a.exe', arguments: '-a "b c"' })
-    expect(link(shortcut({ path: 'C:\\?.exe', wide: 'C:\\Żółw\\ż.exe' }))).toEqual({ target: 'C:\\Żółw\\ż.exe', arguments: '' })
-    expect(link(shortcut({ path: 'C:\\App\\a.exe', variables: '%ProgramFiles%\\a.exe' }))).toEqual({ target: '%ProgramFiles%\\a.exe', arguments: '' })
+  it('gives the target, the arguments and the folder', () => {
+    expect(link(shortcut({ path: 'C:\\App\\a.exe', args: ' -a "b c" ', folder: '%A%\\ż', idList: 30 }))).toEqual({ target: 'C:\\App\\a.exe', arguments: '-a "b c"', folder: '%A%\\ż', elevated: false })
+    expect(link(shortcut({ path: 'C:\\?.exe', wide: 'C:\\Żółw\\ż.exe' }))).toEqual({ ...plain, target: 'C:\\Żółw\\ż.exe' })
+    expect(link(shortcut({ path: 'C:\\App\\a.exe', variables: '%ProgramFiles%\\a.exe', elevated: true }))).toEqual({ ...plain, target: '%ProgramFiles%\\a.exe', elevated: true })
   })
 
   it('has no target when it leads to a network or to no file', () => {
     expect(link(shortcut({ path: 'x', network: true }))).toMatchObject({ target: null })
-    expect(link(shortcut({ idList: 40, args: 'x' }))).toEqual({ target: null, arguments: 'x' })
+    expect(link(shortcut({ idList: 40, args: 'x' }))).toEqual({ ...plain, target: null, arguments: 'x' })
   })
 
   it('refuses what is not a shortcut, and one cut anywhere never breaks it', () => {
     expect(link(Buffer.alloc(200))).toBeNull()
-    const whole = shortcut({ path: 'C:\\App\\a.exe', wide: 'C:\\App\\a.exe', args: '-x', variables: '%A%\\a.exe', idList: 9 })
+    const whole = shortcut({ path: 'C:\\App\\a.exe', wide: 'C:\\App\\a.exe', args: '-x', folder: 'C:\\App', variables: '%A%\\a.exe', idList: 9 })
     const answers = ask(...Array.from({ length: whole.length }, (_, i) => ({ of: 'link', hex: whole.subarray(0, i).toString('hex') })))
     for (const a of answers) expect(a).not.toHaveProperty('error')
     // Every length and offset made huge.
@@ -133,6 +135,8 @@ describe.skipIf(!able)('task of a delayed start', () => {
     expect(xml).toContain('<LogonType>InteractiveToken</LogonType>\r\n      <RunLevel>LeastPrivilege</RunLevel>')
     expect(xml).toContain('<Command>C:\\A &amp; B\\a.exe</Command>\r\n      <Arguments>-x &quot;1 &lt; 2&quot;</Arguments>')
     expect(xml).not.toContain('Highest')
+    expect(xml).not.toContain('WorkingDirectory')
+    expect(one({ of: 'task', name: 'a', program: 'a', arguments: '', folder: 'C:\\A & B' }).xml).toContain('<Command>a</Command>\r\n      <WorkingDirectory>C:\\A &amp; B</WorkingDirectory>\r\n    </Exec>')
   })
 
   it('has a name the scheduler takes', () => {

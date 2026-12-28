@@ -16,7 +16,7 @@ namespace RegulatedSpace
         public string Command, Publisher;
         /// <summary>What the delayed start opens; null = it cannot be delayed, `NoDelay` says why.</summary>
         public string Start, NoDelay;
-        public string Arguments = "";
+        public string Arguments = "", Folder;
         public bool Machine;
         /// <summary>The app of the Store; null = an ordinary program.</summary>
         public string Family;
@@ -55,6 +55,7 @@ namespace RegulatedSpace
     {
         const string Model = "Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\";
         const int MaxShortcut = 256 * 1024;
+        const string NoFile = "Nie ma pliku, który ten wpis uruchamia, więc nie da się go opóźnić.";
 
         static Refusal None() { return new Refusal(Codes.Missing, "Nie ma już takiego wpisu w autostarcie."); }
         static Refusal Bad() { return new Refusal(Codes.Argument, "Nieprawidłowy identyfikator wpisu autostartu."); }
@@ -140,7 +141,15 @@ namespace RegulatedSpace
             if (e.Machine) find(e.Command);
             e.Program = program ?? CommandLine.Named(e.Command);
             e.Start = program;
-            if (program == null) e.NoDelay = "Nie ma pliku, który ten wpis uruchamia, więc nie da się go opóźnić.";
+            if (program == null) e.NoDelay = NoFile;
+        }
+
+        static bool OnDisk(string path) { return path.Length > 2 && path[1] == ':' && path[2] == '\\'; }
+
+        static bool Starts(string file)
+        {
+            foreach (string end in new[] { ".exe", ".com", ".bat", ".cmd" }) if (file.EndsWith(end, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         static bool PlainName(string name)
@@ -152,10 +161,10 @@ namespace RegulatedSpace
         static void Shortcut(StartupEntry e, StartupPlaceOf place, string name, Action<Action<ClientAccount>> asClient)
         {
             if (!PlainName(name) || string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase)) throw Bad();
-            string program = null, target = null, folder = null;
+            string program = null, target = null, folder = null, why = null;
             Action find = delegate()
             {
-                program = File.Exists(target) ? target : null;
+                program = There(target);
                 e.Command = e.Arguments.Length == 0 ? target : target + " " + e.Arguments;
                 Describe(e, program, Path.GetFileNameWithoutExtension(name));
             };
@@ -169,14 +178,22 @@ namespace RegulatedSpace
             {
                 bool expand;
                 if (!e.Machine) folder = who.Expand(RawKey.AsText(RawKey.Get(RawKey.User, who.Sid, StartupPlaceOf.Folders, "Startup"), out expand) ?? "%USERPROFILE%\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup");
-                e.Start = folder.TrimEnd('\\') + "\\" + name;
-                byte[] content = Content(e.Start);
-                target = e.Start;
+                string file = folder.TrimEnd('\\') + "\\" + name;
+                byte[] content = Content(file);
+                target = file;
                 if (name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
                 {
                     ShellLink link = ShellLink.Read(content);
                     if (link != null && link.Target != null) target = who.Expand(link.Target);
-                    if (link != null) e.Arguments = link.Arguments;
+                    else why = "Ten skrót nie prowadzi do pliku programu, więc nie da się go opóźnić. Możesz go wyłączyć.";
+                    if (link != null)
+                    {
+                        e.Arguments = link.Arguments;
+                        string start = who.Expand(link.Folder);
+                        // A task with a folder that is not there does not start at all; a network is not asked.
+                        if (start != null && OnDisk(start) && Directory.Exists(start)) e.Folder = start;
+                        if (link.Elevated) why = "Ten skrót uruchamia program jako administrator, a opóźniony start tego nie potrafi. Możesz go wyłączyć.";
+                    }
                 }
                 if (e.Machine) return;
                 SwitchOf(e, place, name, who.Sid);
@@ -184,14 +201,17 @@ namespace RegulatedSpace
             });
             if (e.Machine) find();
             e.Program = program ?? target;
-            // The delayed start opens the file in the folder itself, which has the arguments inside.
-            e.Arguments = "";
+            if (why == null && program == null) why = NoFile;
+            // Other files Windows opens with the program chosen for them; how the scheduler does it is not known.
+            if (why == null && !Starts(program)) why = "Ten plik otwiera inny program, więc nie da się go opóźnić. Możesz go wyłączyć.";
+            e.Start = why == null ? program : null;
+            e.NoDelay = why;
         }
 
         /// <summary>The beginning of a file in the Startup folder, opened without following any link on the way to it.</summary>
         static byte[] Content(string path)
         {
-            if (path.Length < 4 || path[1] != ':' || path[2] != '\\') throw new Refusal(Codes.Refused, "Folder Autostart leży poza dyskami tego komputera („" + path + "”). Program go nie rusza.");
+            if (path.Length < 4 || !OnDisk(path)) throw new Refusal(Codes.Refused, "Folder Autostart leży poza dyskami tego komputera („" + path + "”). Program go nie rusza.");
             string device = Volumes.Device(path.Substring(0, 1).ToUpperInvariant());
             if (!Volumes.RealDisk(device)) throw new Refusal(Codes.Refused, "Folder Autostart leży poza dyskami tego komputera („" + path + "”). Program go nie rusza.");
             SafeFileHandle root, h;

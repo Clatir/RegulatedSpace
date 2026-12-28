@@ -103,7 +103,7 @@ namespace RegulatedSpace
                     ChangePart task = new ChangePart();
                     task.Kind = ChangePart.Task;
                     task.Key = Scheduler.Own + "\\" + DelayTask.NameFor(e.Name, change.Id);
-                    try { task.After = DelayTask.Xml(sid, change.Summary + " Usuwa to „Cofnij” w programie RegulatedSpace.", e.Start, e.Arguments, minutes); }
+                    try { task.After = DelayTask.Xml(sid, change.Summary + " Usuwa to „Cofnij” w programie RegulatedSpace.", e.Start, e.Arguments, e.Folder, minutes); }
                     catch (FormatException) { throw new Refusal(Codes.Refused, "Polecenie tego wpisu ma znaki, których harmonogram Windowsa nie przyjmie. Możesz go tylko wyłączyć."); }
                     change.Parts.Add(task);
                 }

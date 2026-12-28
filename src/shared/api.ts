@@ -204,7 +204,8 @@ export interface RsApi {
   helper: {
     status(): Promise<HelperStatus>
     install(): Promise<Outcome>
-    remove(): Promise<Outcome>
+    /** `activeChanges`: what the program changed in Windows and what stays changed; the way back waits for the next helper. */
+    remove(): Promise<Outcome<{ activeChanges: number }>>
     onStatus(cb: (s: HelperStatus) => void): () => void
   }
   updates: {

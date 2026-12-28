@@ -5,10 +5,10 @@
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { formatExactBytes, formatSize } from '../../src/shared/format'
 import { otherVolumes, sampleScan, type SampleOptions } from '../helpers/sampleScan'
-import { closeWindow, launch } from './app'
+import { closeWindow, launch, test } from './app'
 
 /** The stand-in agent gives back whatever lies in `file` when a scan ends. */
 function disk(options: Omit<SampleOptions, 'now'> = {}) {

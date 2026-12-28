@@ -129,10 +129,10 @@ function service(id, call) {
   }
 }
 
-function consent(id, then) {
+function consent(id, then, more) {
   if (env.RS_FAKE_CONSENT === 'deny') return no(id, 'zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic się nie zmieniło.')
   then()
-  ok(id)
+  ok(id, more?.())
 }
 
 const input = createInterface({ input: process.stdin })
@@ -161,7 +161,7 @@ input.on('line', (line) => {
     case 'helper.install':
       return consent(id, () => (helper = 'ready'))
     case 'helper.remove':
-      return consent(id, () => (helper = 'missing'))
+      return consent(id, () => (helper = 'missing'), () => ({ activeChanges: slow.active() }))
     case 'svc':
       // The agent numbers the call itself: an argument called `id` never reaches the service.
       return service(id, { ...m.call, id })

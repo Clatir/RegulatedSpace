@@ -5,9 +5,9 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { browserAddonsEnv } from '../helpers/browserAddons'
-import { launch, type Launched } from './app'
+import { launch, test, type Launched } from './app'
 
 async function slow(env: Record<string, string> = {}): Promise<Launched> {
   const run = await launch({ env })

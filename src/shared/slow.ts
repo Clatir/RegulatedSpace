@@ -233,7 +233,7 @@ export interface SlowApi {
   setService(id: string, start: 'delayed' | 'manual', ack: boolean): Promise<Outcome<Change>>
   undo(changeId: string): Promise<Outcome>
   /** Newest first. */
-  changes(): Promise<Outcome<Change[]>>
+  changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>
   recorder(): Promise<RecorderState>
   record(on: boolean): Promise<Outcome>

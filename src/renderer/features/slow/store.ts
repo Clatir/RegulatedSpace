@@ -30,7 +30,7 @@ interface Readings {
   impact: StartupImpactRow[]
   facts: SystemFacts
   sensors: SensorRow[]
-  changes: Change[]
+  changes: Listed<Change>
 }
 export type ReadingId = keyof Readings
 

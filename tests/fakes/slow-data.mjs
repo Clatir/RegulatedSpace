@@ -215,7 +215,7 @@ export function createSlowData(env = process.env) {
   }
 
   const commands = {
-    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c })) }),
+    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c })), gaps: env.RS_FAKE_JOURNAL ? [env.RS_FAKE_JOURNAL] : [] }),
     'boot.history': () => ({ ok: true, rows: boots }),
     'startup.impact': () => ({ ok: true, rows: impact }),
     'disks.health': () => ({ ok: true, rows: health }),
@@ -362,6 +362,7 @@ export function createSlowData(env = process.env) {
       t.apply()
       return { ok: true }
     },
+    active: () => changes.filter((c) => c.state === 'active').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
       return commands[call?.cmd]?.(call) ?? null

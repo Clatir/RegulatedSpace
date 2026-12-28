@@ -49,12 +49,12 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
     return now()
   }
 
-  const change = async (cmd: 'helper.install' | 'helper.remove'): Promise<Outcome> => {
+  const change = async <T>(cmd: 'helper.install' | 'helper.remove', value: (r: HelperReply) => T): Promise<Outcome<T>> => {
     const hwnd = window()
     const r = await client.request(cmd, hwnd ? { hwnd } : {}, CONSENT_MS)
     await read()
     tell()
-    return r.ok ? { ok: true, value: undefined } : { ok: false, error: r.error ?? 'Nie udało się zmienić pomocnika.', ...(r.code && { code: r.code }) }
+    return r.ok ? { ok: true, value: value(r) } : { ok: false, error: r.error ?? 'Nie udało się zmienić pomocnika.', ...(r.code && { code: r.code }) }
   }
 
   client.onStatus((s) => {
@@ -65,8 +65,8 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
 
   return {
     status: read,
-    install: () => change('helper.install'),
-    remove: () => change('helper.remove'),
+    install: () => change('helper.install', () => undefined),
+    remove: () => change('helper.remove', (r) => ({ activeChanges: Number(r.activeChanges ?? 0) })),
     onStatus: (cb) => {
       listeners.add(cb)
       return () => void listeners.delete(cb)

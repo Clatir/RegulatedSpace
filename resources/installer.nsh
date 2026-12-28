@@ -14,6 +14,8 @@ Var rsPs
 Var rsModules
 
 !define RS_SERVICE_KEY "SYSTEM\CurrentControlSet\Services\RegulatedSpaceHelper"
+; Under ProgramData, as Names.Folder of the helper.
+!define RS_HELPER_FOLDER "RegulatedSpace"
 ; The app's own copy, as the app itself uses it: the helper's folder in Program Files has none, and a program could not
 ; remove the folder it runs from.
 !define RS_HELPER_SETUP "$INSTDIR\resources\helper\rs-setup.exe"
@@ -283,6 +285,19 @@ Var rsModules
           MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
         ${endIf}
         ClearErrors
+      ${else}
+        ; The folder stays only with the journal of changes that are still in force (rs-setup, „remove”).
+        SetShellVarContext all
+        ${if} ${FileExists} "$APPDATA\${RS_HELPER_FOLDER}"
+          DetailPrint "Zmiany wprowadzone w „Co zamula” zostają w mocy."
+          ${GetParameters} $R1
+          ${GetOptions} $R1 "/S" $R2
+          ${if} ${Errors}
+            MessageBox MB_OK|MB_ICONINFORMATION "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy. Ich poprzednie ustawienia są w folderze:$\r$\n$APPDATA\${RS_HELPER_FOLDER}$\r$\n$\r$\nŻeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”."
+          ${endIf}
+          ClearErrors
+        ${endIf}
+        SetShellVarContext current
       ${endIf}
     ${endIf}
     Pop $R2

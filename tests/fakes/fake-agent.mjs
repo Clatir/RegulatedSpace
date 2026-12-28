@@ -10,11 +10,13 @@
 //   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
 //   RS_FAKE_CRASH_MS      the agent dies after this long
 //   RS_FAKE_DIR           where the "service" keeps its result files (default: a new temporary folder)
+// What „Co zamula” reads and changes is made up in slow-data.mjs, with switches of its own.
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { createSlowData } from './slow-data.mjs'
 
 const env = process.env
 const BUNDLED = '2'
@@ -42,6 +44,12 @@ const disk = (letter, label, total, free, system) => ({
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
+const slow = createSlowData(env)
+/** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
+function answer(id, result) {
+  if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
+  out({ re: id, ...result })
+}
 const results = env.RS_FAKE_DIR ?? mkdtempSync(join(tmpdir(), 'rs-fake-agent-'))
 /** The scan under way, one at a time. */
 let scan = null
@@ -112,8 +120,10 @@ function service(id, call) {
       made.delete(call.scanId)
       return ok(id)
     }
-    default:
-      return no(id, 'nieznane', 'Nieznane polecenie.')
+    default: {
+      const result = slow.service(call)
+      return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
+    }
   }
 }
 
@@ -156,8 +166,10 @@ input.on('line', (line) => {
       return startScan(id, m.out)
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
-    default:
-      return no(id, 'nieznane', 'Nieznane polecenie.')
+    default: {
+      const result = slow.agent(m)
+      return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
+    }
   }
 })
 

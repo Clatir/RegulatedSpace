@@ -35,6 +35,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T118 | „Przed” mierzy się tuż po kliknięciu, bo zmiana działa od następnego startu; „po” najwcześniej 10 minut po starcie Windowsa, w spokojnej chwili. |
 | T119 | Skrót nagrywania nie może mieć samego Ctrl+Alt z literą (to AltGr) ani jednego klawisza; potwierdza go dźwięk, bo nic nie rysujemy nad grą. |
 | T120 | Przeniesienie do kwarantanny sprawdza numer i sekwencję rekordu ze skanu, nie samą ścieżkę. |
+| T121 | Ślady używania programów: Prefetch, BAM, UserAssist i launchery gier. SRUM pominięty: baza ESE wymaga dużego parsera, a dodaje mało. |
+| T122 | Deinstalator uruchamia agent z wpisu, który sam odczytał, na zwykłym koncie. Kod uruchamiania programów jest tylko w agencie. |
+| T123 | Pozostałości po programie wskazuje tylko pełna zgodność nazwy folderu; nazwa wspólna dla wielu programów nie wystarcza. |
 | T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
 | T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
 | T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |

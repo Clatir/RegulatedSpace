@@ -140,6 +140,26 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   lista jest nieznana, więc niczego nie wolno usuwać ani przenosić. Takiej pozycji program nigdzie nie
   proponuje do usunięcia ani przeniesienia.
 
+**Szukanie i zestawienia (0.6.0)**, wszystko z wyniku skanu, bez czytania dysku:
+- `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, bytes, files}`. Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
+  dokładna fraza; `*` i `?` dotyczą całej nazwy; `\` w słowie szuka w ścieżce. Suma liczy folder i to, co w nim, raz, a plik z wieloma nazwami raz.
+- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej.
+- `scan.across(ids)` → `AcrossDisks`: rodzaje na każdym dysku i 200 największych plików ze wszystkich. Udziałów w sumie dysków nie podajemy.
+- `ScanOverview.held` („Trzyma Windows”): hibernacja, pamięć zapasowa, punkty przywracania, aktualizacje i miejsce zarezerwowane, z liczbą taką jak
+  w „Folderach” i zdaniem, gdzie to zmienić. Tylko do obejrzenia.
+- `scan.usage(diskKey)` → `UsagePoint[]`: jedna liczba na dzień, zapisana, gdy program czyta listę dysków (`zajetosc.json`, do 800 dni).
+
+**Duplikaty (0.6.0)**, typy w `src/shared/doubles.ts`:
+- Agent: `files.digest {runId, paths, whole}` (≤ 200) → `items: {path, digest, bytes, code?, error?}[]`: SHA-256 końców pliku albo całego. Tylko odczyt, bez
+  pobierania z chmury, bez dowiązań i bez zmiany daty otwarcia; zdarzenie `digest.progress {runId, bytes}`, przerwanie `files.digest.stop {runId}`.
+- Kolejno: ta sama długość w skanie → pomiar (`files.measure`) → skrót końców → skrót całości. Grupa to pliki o tej samej treści i różnych
+  numerach; dwie nazwy jednego pliku nie są duplikatem.
+- Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza jeszcze raz ten, który zostaje, i odmawia, gdy w grupie nie
+  zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
+
+**Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
+w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
+
 ## 5. Co zamula
 
 Typy: `src/shared/slow.ts`. Odczyt niczego nie zmienia. Każde „nie da się odczytać” to `null` albo wpis w `gaps` (zdanie po polsku),

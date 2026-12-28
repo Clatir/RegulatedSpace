@@ -112,3 +112,15 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.
 - **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
 - **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.
+
+### O31 Duplikaty na prawdziwym dysku (0.6.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → „Duplikaty” na dysku ze zdjęciami i folderem OneDrive. Otwórz trzy pary z listy i porównaj je.
+- **Oczekiwany efekt:** W każdej parze jest to samo. Pliki „tylko w chmurze” nie są na liście i nie zaczynają się pobierać.
+- **Co oznacza błąd:** Dwa różne pliki w jednej grupie: niczego nie przenoś i zgłoś, to błąd blokujący.
+
+### O32 „Trzyma Windows” (0.6.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → C: → „Trzyma Windows”. Porównaj hibernację i pamięć zapasową z Eksploratorem (widok ukrytych plików systemowych).
+- **Oczekiwany efekt:** Te same rozmiary, a opisane miejsca w Ustawieniach istnieją pod tymi nazwami.
+- **Co oznacza błąd:** Inna nazwa w Ustawieniach: podaj, jak brzmi u Ciebie.

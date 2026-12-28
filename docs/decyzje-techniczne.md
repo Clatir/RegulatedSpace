@@ -163,3 +163,14 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
+| T420 | Szukanie idzie po wczytanym wyniku skanu, bez indeksu na dysku: 2 mln plików w ok. 1 s, a wynik zgadza się z liczbami skanu. |
+| T421 | Zapytanie szukania nie jest pamiętane po zamknięciu programu. |
+| T422 | Duplikat to ta sama treść (SHA-256 całego pliku), nigdy sama nazwa i rozmiar. Wstępny skrót końców tylko skraca czytanie. |
+| T423 | Pliki programów, systemu, z chmury i mniejsze niż próg nie są porównywane; ile ich było, mówi ekran. |
+| T424 | Kopia na innym dysku nigdy nie zaznacza się sama: to może być kopia zapasowa. |
+| T425 | Czytanie do skrótu nie zmienia daty otwarcia pliku, bo na niej opierają się inne widoki. |
+| T426 | Duplikatów nie zamieniamy na dowiązania: zmiana jednej kopii zmieniałaby drugą. |
+| T427 | „Wszystkie dyski” zestawia najnowszy skan każdego dysku i podaje jego datę; skany mogą być z różnych dni. |
+| T428 | Zajętość w czasie zapisuje się tylko przy otwartym programie (D4) i bez przewidywania, kiedy dysk się zapełni. |
+| T429 | „Gry” to pozycje z bibliotek gier. Gra zainstalowana osobno jest na liście jak zwykły program, bo Windows nie mówi, że to gra. |
+| T430 | Lista CSV idzie tylko tam, gdzie wskaże ją użytkownik, a program przypomina, że są w niej nazwy i ścieżki. |

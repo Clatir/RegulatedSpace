@@ -31,6 +31,11 @@ export interface Settings {
   keep: string[]
   /** The recording's shortcut, as Electron writes it; works only while recording. */
   recording: { shortcut: string }
+  /**
+   * What is wrong with the file, never written to it: `unreadable` = it cannot be read now, so what it holds is unknown;
+   * `damaged` = parts of it were lost at this start.
+   */
+  problem?: 'unreadable' | 'damaged'
 }
 
 export type UpdateStatus =
@@ -97,6 +102,8 @@ export interface ScanSummary {
   files: number
   folders: number
   balance: ScanBalance
+  /** Why it could not be written to the disk: it is then gone when the program ends. */
+  unsaved?: string
 }
 
 export interface ScanOverview extends ScanSummary {
@@ -152,10 +159,12 @@ export interface GrowthRow {
   /** The node in the newer scan, null when it is gone. */
   id: number | null
   dir: boolean
-  before: number
-  after: number
+  /** Null in a scan that could not read this folder. */
+  before: number | null
+  after: number | null
+  /** Of what the two scans saw; with `nie wiadomo` it is no answer about the disk, only a part of the sum. */
   change: number
-  state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte'
+  state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte' | 'nie wiadomo'
   /** The small changes of this folder that have no row of their own; the rows of a comparison add up to its `files`. */
   rest: boolean
 }
@@ -180,7 +189,9 @@ export interface RsApi {
   }
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: Partial<Omit<Settings, 'problem'>>): Promise<Settings>
+    /** One path put on „nie ruszać” (at its former place, null = at the end) or taken off it. */
+    keep(path: string, on: boolean, at: number | null): Promise<Settings>
     onChange(cb: (s: Settings) => void): () => void
   }
   helper: {

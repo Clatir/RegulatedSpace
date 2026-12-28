@@ -108,7 +108,7 @@ export function KindsView({ overview, kinds }: { overview: ScanOverview; kinds: 
         }}
         onMenu={(i, point) => {
           const line = lines[i]
-          if (line?.kind === 'place') useDisk.setState({ menu: { at: point, row: line.place, path: line.place.path } })
+          if (line?.kind === 'place') useDisk.setState({ menu: { at: point, row: line.place, path: line.place.path, scanId } })
         }}
       />
       <div className="num flex shrink-0 justify-between border-t border-line px-5 py-1.5 text-[12px] text-muted">

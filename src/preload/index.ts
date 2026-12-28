@@ -25,6 +25,7 @@ const api: RsApi = {
   settings: {
     get: call(CH.settingsGet),
     set: call(CH.settingsSet),
+    keep: call(CH.settingsKeep),
     onChange: listen(CH.settingsChanged)
   },
   helper: {

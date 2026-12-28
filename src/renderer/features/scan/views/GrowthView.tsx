@@ -4,11 +4,14 @@ import type { Growth, GrowthRow, ScanOverview, ScanSummary, SpecialRow } from '@
 import { formatDateTime, formatSize, formatSizeChange } from '@shared/format'
 import { cx, EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
+import { LoadError } from '../LoadError'
 import { folderOf, KindOfRow } from '../parts'
 import { openMenu, select, showInFolders, useDisk } from '../store'
 import { useAsked } from '../useAsked'
 
 type Line = { kind: 'place'; row: GrowthRow } | { kind: 'special'; special: SpecialRow }
+
+const unknown = (line: Line): boolean => line.kind === 'place' && line.row.state === 'nie wiadomo'
 
 const lastPart = (path: string): string => path.replace(/\\$/, '').split('\\').at(-1) ?? path
 
@@ -54,7 +57,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
                 {row.rest ? `Drobne zmiany w folderze ${name}` : name}
               </span>
             </span>
-            <span className="truncate text-[12px] text-muted">{row.rest ? row.path : folderOf(row.path, name)}</span>
+            <span className="truncate text-[12px] text-muted">{unknown(line) ? 'Jeden z tych skanów nie odczytał tego folderu.' : row.rest ? row.path : folderOf(row.path, name)}</span>
           </span>
         )
       }
@@ -68,9 +71,9 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
       width: '104px',
       align: 'right',
       cell: (line) => {
-        const change = line.kind === 'place' ? line.row.change : line.special.bytes
+        const change = unknown(line) ? null : line.kind === 'place' ? line.row.change : line.special.bytes
         return (
-          <span className={cx('font-medium', tone(change))} data-testid="row-change">
+          <span className={cx('font-medium', tone(change ?? 0))} data-testid="row-change">
             {formatSizeChange(change)}
           </span>
         )
@@ -100,9 +103,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         )}
       </div>
       {asked.error ? (
-        <p className="px-5 py-3 text-danger" role="alert">
-          {asked.error}
-        </p>
+        <LoadError>{asked.error}</LoadError>
       ) : !growth ? (
         <p className="px-5 py-3 text-muted">Porównuję skany…</p>
       ) : lines.length === 0 ? (
@@ -131,7 +132,7 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
             const line = lines[i]
             if (line?.kind !== 'place') return
             if (line.row.id !== null) void openMenu(overview.id, line.row.id, point)
-            else useDisk.setState({ menu: { at: point, row: null, path: line.row.path } })
+            else useDisk.setState({ menu: { at: point, row: null, path: line.row.path, scanId: overview.id } })
           }}
         />
       )}

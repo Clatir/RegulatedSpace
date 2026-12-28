@@ -83,7 +83,11 @@ namespace RegulatedSpace
             {
                 // STORAGE_DEVICE_DESCRIPTOR.BusType and STORAGE_ADAPTER_DESCRIPTOR.BusType: USB disks with the UAS driver say SCSI in one of them.
                 foreach (int bus in new[] { Bus(d, 0, 28, true), Bus(d, 1, 24, false) })
-                    if (bus == Bus1394 || bus == BusUsb || bus == BusSd || bus == BusMmc) return true;
+                {
+                    if (bus == Bus1394 || bus == BusUsb) return true;
+                    // The same buses carry a memory card and the soldered eMMC disk of a cheap laptop (RemovableMedia tells them apart).
+                    if ((bus == BusSd || bus == BusMmc) && Bus(d, 0, 10, false) > 0) return true;
+                }
             }
             return false;
         }
@@ -111,14 +115,18 @@ namespace RegulatedSpace
         }
 
         /// <summary>What NTFS holds back for Windows: counted as used, though no file has it. Opened for reading, because a
-        /// volume opened only for its attributes is answered by the disk, not by NTFS.</summary>
+        /// volume opened only for its attributes is answered by the disk, not by NTFS. −1 = Windows did not say.</summary>
         public static long Reserved(string letter)
         {
             using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", Native.GENERIC_READ, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
             {
                 byte[] b = new byte[128];
                 int got;
-                if (h.IsInvalid || !Native.DeviceIoControl(h, FSCTL_GET_NTFS_VOLUME_DATA, null, 0, b, b.Length, out got, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception();
+                if (h.IsInvalid || !Native.DeviceIoControl(h, FSCTL_GET_NTFS_VOLUME_DATA, null, 0, b, b.Length, out got, IntPtr.Zero))
+                {
+                    Log.Warn("zarezerwowane miejsce dysku " + letter + ": " + new System.ComponentModel.Win32Exception().Message);
+                    return -1;
+                }
                 // NTFS_VOLUME_DATA_BUFFER: TotalReserved, BytesPerCluster.
                 return BitConverter.ToInt64(b, 32) * BitConverter.ToUInt32(b, 44);
             }

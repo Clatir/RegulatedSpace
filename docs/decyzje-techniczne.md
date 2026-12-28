@@ -38,6 +38,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T121 | Ślady używania programów: Prefetch, BAM, UserAssist i launchery gier. SRUM pominięty: baza ESE wymaga dużego parsera, a dodaje mało. |
 | T122 | Deinstalator uruchamia agent z wpisu, który sam odczytał, na zwykłym koncie. Kod uruchamiania programów jest tylko w agencie. |
 | T123 | Pozostałości po programie wskazuje tylko pełna zgodność nazwy folderu; nazwa wspólna dla wielu programów nie wystarcza. |
+| T124 | Nieczytelne ustawienia wyłączają sieć do kliknięcia, a lista „nie ruszać” jest wtedy nieznana albo niepełna i program to mówi. |
+| T125 | Pobrana wersja, której nie ma już na stronie wydań, znika z komputera i nie da się jej zainstalować. |
+| T126 | Odpowiedź silnika o miejscu z innego skanu niż pokazywany jest odrzucana; po błędzie odczytu zostaje to, co było wiadomo. |
+| T127 | Na czas podmiany plików i usuwania start usługi jest wyłączony: program, który ją w kółko uruchamia, nie zablokuje aktualizacji. |
+| T128 | Nieudana instalacja pomocnika przywraca pliki, właściciela i prawa. Gdy się nie da, pomocnika nie ma wcale (kod 23), zamiast zepsutego. |
+| T129 | Dyski wewnętrzne są pytane równolegle z limitem 20 s; milczący trafia na listę „nie odpowiada” i nie ukrywa pozostałych. |
 | T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
 | T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
 | T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |
@@ -51,6 +57,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. |
 | T141 | Pomocnik należy do konta z sesji Windowsa; instalacja z innego konta go przejmuje. |
 | T142 | Usługa trzyma najwyżej 4 wyniki skanów i czyści je przy starcie i końcu. |
+| T143 | Dysk to numer seryjny i ścieżka. Sklonowany dysk ma ten sam numer, a nie może mieć cudzych wyników. Po zmianie litery historia zaczyna się od nowa. |
+| T144 | Wynik, którego nie da się zapisać (pełny dysk), jest pokazany z pamięci z powodem; po oddaniu pliku pomocnika program próbuje zapisać go jeszcze raz. |
+| T145 | Folder nieodczytany w jednym z porównywanych skanów ma stan „nie wiadomo”, a nie „usunięte” albo „nowe”. |
+| T146 | Magistrala SD albo MMC oznacza dysk zewnętrzny tylko przy wyjmowanym nośniku: wlutowana pamięć eMMC jest dyskiem komputera. |
 | T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
 | T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
 | T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |

@@ -2,7 +2,7 @@
  * The disk page and „Do zrobienia” against the stand-in agent: a scan from the click to its result and everything that
  * can go wrong on the way. The scanned disk is the made-up one of tests/helpers/sampleScan.ts.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -196,7 +196,7 @@ test('skan niepełny mówi dlaczego i pokazuje pominięte miejsca', async () => 
   // A folder that could not be read takes „nie wiadomo”, not 0 B.
   const folders = page.getByTestId('folders-table')
   await open(folders, 'Program Files')
-  await expect(row(folders, 'WindowsApps')).toContainText('brak dostępu')
+  await expect(row(folders, 'WindowsApps')).toContainText('nieodczytany')
   expect(await sizeIn(folders, 'WindowsApps')).toBe('nie wiadomo')
   // This computer writes openings down: the list of files has their column.
   await view(page, 'Największe pliki')
@@ -268,6 +268,44 @@ test('nieudany skan zostaje powiedziany i można go powtórzyć', async () => {
   await expect(failed).toHaveCount(0)
   await expect(page.getByTestId('disk-C')).toContainText('Jeszcze nie skanowany')
   expect(errors).toEqual([])
+  await app.close()
+})
+
+test('wynik, którego nie da się otworzyć: ponowienie, pytanie przed usunięciem i pozycja w „Do zrobienia”', async () => {
+  const d = disk()
+  const first = await launch({ env: d.env })
+  await scan(first.page)
+  await first.app.close()
+  const dir = join(first.userData, 'scans')
+  const file = join(dir, readdirSync(dir).find((f) => f.endsWith('.rss.gz'))!)
+  const good = readFileSync(file)
+  writeFileSync(file, good.subarray(0, 100))
+
+  const { app, page } = await launch({ userData: first.userData, env: d.env })
+  await expect(page.getByTestId('todo-item').filter({ hasText: 'Nie udało się otworzyć skanu dysku C:' })).toBeVisible()
+  await page.getByTestId('nav-disk').click()
+  const lost = page.getByTestId('load-error')
+  await expect(lost).toContainText('Nie udało się otworzyć wyniku skanu.')
+  await lost.getByTestId('scan-remove').click()
+  await page.getByTestId('scan-remove-dialog').getByRole('button', { name: 'Anuluj' }).click()
+  expect(readdirSync(dir).filter((f) => f.endsWith('.rss.gz'))).toHaveLength(1)
+  writeFileSync(file, good)
+  await lost.getByTestId('load-again').click()
+  await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny')
+  await expect(page.getByTestId('folders-table').getByTestId('table-row').first()).toContainText('Users')
+  await app.close()
+})
+
+test('bez programu pomocniczego dysk z historii nie jest „niepodłączony”, tylko nie wiadomo', async () => {
+  const d = disk()
+  const first = await launch({ env: d.env })
+  await scan(first.page)
+  await first.app.close()
+  const { app, page } = await launch({ userData: first.userData, env: { ...d.env, RS_AGENT_PATH: join(first.userData, 'brak.mjs') } })
+  await page.getByTestId('nav-disk').click()
+  await expect(page.getByTestId('volumes-error')).toBeVisible()
+  await expect(page.getByTestId('disk-C')).toContainText('Nie wiadomo, czy jest podłączony')
+  await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny')
   await app.close()
 })
 

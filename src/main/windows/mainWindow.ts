@@ -20,6 +20,9 @@ export interface MainWindowDeps {
   log: (message: string, detail?: unknown) => void
 }
 
+/** How long a loaded page may wait for its first painting before the window is shown anyway. */
+const SHOW_LIMIT_MS = 3000
+
 export function createMainWindow(d: MainWindowDeps): BrowserWindow {
   const primary = screen.getPrimaryDisplay().workArea
   const bounds = windowBounds(
@@ -54,10 +57,16 @@ export function createMainWindow(d: MainWindowDeps): BrowserWindow {
   win.webContents.on('preload-error', (_e, path, error) => d.log(`nie udało się wczytać ${path}`, error))
   // The window keeps its own title (the identity's name), not the page's.
   win.on('page-title-updated', (e) => e.preventDefault())
-  win.once('ready-to-show', () => {
+  let shown = false
+  const show = (): void => {
+    if (shown || win.isDestroyed()) return
+    shown = true
     if (d.saved?.maximized) win.maximize()
     win.show()
-  })
+  }
+  win.once('ready-to-show', show)
+  // Under a heavy load the first painting has been seen not to be reported at all; a window nobody sees is the worst start.
+  win.webContents.once('did-finish-load', () => void setTimeout(show, SHOW_LIMIT_MS))
   win.on('close', () => {
     try {
       d.savePlace({ ...win.getNormalBounds(), maximized: win.isMaximized() })

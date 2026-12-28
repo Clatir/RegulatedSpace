@@ -16,6 +16,7 @@ const addon = (o: Partial<AddonEntry> = {}): AddonEntry => ({ id: 'd', where: 'e
 const process = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '1', name: 'gra.exe', program: null, publisher: null, protected: null, windows: 1, endable: 'tak', why: null, service: null, services: [], cpuPercent: 0, memoryBytes: 0, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
 const can = (o: Offer): string[] => o.actions.filter((a) => !a.off).map((a) => a.label)
 const security = { id: 'zabezpieczenia', warning: 'Bez niej wirusy…' } as const
+const unread = { id: 'nie-wiadomo', warning: 'Nie udało się odczytać pliku tego programu.' } as const
 const argus = { id: 'argus', warning: 'Wentylatory.' } as const
 
 /** A process that runs. */
@@ -30,6 +31,9 @@ describe('every thing has an action or a reason', () => {
     ['autostart zabezpieczeń', startupOffer(startup({ protected: security }), free, 3)],
     ['wpis jednorazowy', startupOffer(startup({ source: 'once-user' }), free, 3)],
     ['wpis administratora', startupOffer(startup({ source: 'policy-machine' }), free, 3)],
+    ['autostart, którego pliku nie dało się odczytać', startupOffer(startup({ protected: unread }), free, 3)],
+    ['zadanie, którego pliku nie dało się odczytać', taskOffer(task({ protected: unread }), free)],
+    ['proces z oknem, którego pliku nie dało się odczytać', live({ endable: 'nie', protected: unread })],
     ['zadanie Windowsa', taskOffer(task({ microsoft: true }), free)],
     ['zadanie wyłączone gdzie indziej', taskOffer(task({ enabled: false }), free)],
     ['usługa Windowsa', serviceOffer(service({ changeable: 'nie', why: 'To usługa Windowsa.' }), free)],

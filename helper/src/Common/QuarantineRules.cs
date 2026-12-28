@@ -199,7 +199,7 @@ namespace RegulatedSpace
             string why = SystemReason(path, f);
             if (why != null) return why;
             string[] parts = path.Substring(3).Split('\\');
-            Guarded guarded = Guarded.Find(null, path + "\\", null, null);
+            Guarded guarded = Guarded.Find(null, path + "\\", null, Maker.Nobody);
             if (guarded != null) return "To folder programu z listy chronionej. " + guarded.Warning;
             foreach (string s in f.Synced) if (Touches(path, s)) return SyncedWhy;
             foreach (string p in parts) if (Listed(p, GoogleNames)) return SyncedWhy;

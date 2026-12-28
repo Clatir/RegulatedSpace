@@ -21,7 +21,7 @@ export const PROGRAMS = [
   { name: 'rs-service', title: 'RegulatedSpace – usługa pomocnika', dirs: ['Common', 'Ntfs', 'Service'], manifest: 'user' },
   { name: 'rs-admin', title: 'RegulatedSpace – operacja za Twoją zgodą', dirs: ['Common', 'Admin'], manifest: 'admin' },
   { name: 'rs-setup', title: 'RegulatedSpace – instalacja pomocnika', dirs: ['Common', 'Setup'], manifest: 'admin', carries: ['rs-service', 'rs-admin'] },
-  { name: 'rs-agent', title: 'RegulatedSpace – program pomocniczy okna', dirs: ['Common', 'Walk', 'Agent'], manifest: 'user' }
+  { name: 'rs-agent', title: 'RegulatedSpace – program pomocniczy okna', dirs: ['Common', 'Walk', 'Inventory', 'Agent'], manifest: 'user' }
 ]
 
 function fail(message) {

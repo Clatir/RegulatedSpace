@@ -96,6 +96,36 @@ namespace RegulatedSpace
                 case "admin.run":
                     Later(id, delegate(JObj r) { Finish(r, Programs.Ticket(Json.Str(m, "ticketId"), Json.Str(m, "summary"), Window(m))); });
                     break;
+                case "startup.list":
+                    Later(id, StartupList.Fill);
+                    break;
+                case "tasks.list":
+                    Later(id, TaskList.Fill);
+                    break;
+                case "services.list":
+                    Later(id, ServiceList.Fill);
+                    break;
+                case "addons.list":
+                    Later(id, ExplorerAddons.Fill);
+                    break;
+                case "processes.sample":
+                    Later(id, delegate(JObj r) { ProcessTable.Sample(r, (int)Json.Long(m, "ms", 1000)); });
+                    break;
+                case "sensors.read":
+                    Later(id, Sensors.Fill);
+                    break;
+                case "system.facts":
+                    Later(id, SystemFacts.Fill);
+                    break;
+                case "rec.start":
+                    Later(id, Recorder.Start);
+                    break;
+                case "rec.mark":
+                    Later(id, delegate(JObj r) { Recorder.Mark(r, Json.Str(m, "out")); });
+                    break;
+                case "rec.stop":
+                    Later(id, delegate(JObj r) { Recorder.Stop(); });
+                    break;
                 case "walk.start":
                     Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out")); });
                     break;

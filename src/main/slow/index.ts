@@ -1,0 +1,42 @@
+/** `window.rs.slow`: what the agent and the service read, the changes, their measurement and the recording. */
+import { globalShortcut, shell } from 'electron'
+import { uptime } from 'node:os'
+import { join } from 'node:path'
+import type { FeatureDeps, SlowFeature } from '../features'
+import type { HelperLink } from '../helper'
+import { browserAddons } from './addons'
+import { createMeasure } from './measure'
+import { createRecorder } from './recorder'
+import { createSlowApi } from './service'
+
+export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
+  const recorder = createRecorder({
+    dir: join(d.userData, 'recordings'),
+    agent: link.agent,
+    onGone: link.onGone,
+    settings: d.settings,
+    shortcuts: globalShortcut,
+    beep: () => shell.beep(),
+    log: d.log,
+    now: Date.now
+  })
+  const api = createSlowApi({
+    link,
+    browsers: () => browserAddons({ local: process.env.LOCALAPPDATA ?? '', roaming: process.env.APPDATA ?? '' }),
+    measure: (sample) => createMeasure({ file: join(d.userData, 'measurements.json'), sample, bootedAt: () => Date.now() - uptime() * 1000, now: Date.now, log: d.log })
+  })
+  // Not in the way of the window that is just opening.
+  const first = setTimeout(() => void api.catchUp(), 60_000)
+  first.unref()
+  const { catchUp: _catchUp, dispose, ...calls } = api
+  const { dispose: stop, ...recording } = recorder
+  return {
+    ...calls,
+    ...recording,
+    dispose: async () => {
+      clearTimeout(first)
+      dispose()
+      await stop()
+    }
+  }
+}

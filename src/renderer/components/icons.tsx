@@ -30,3 +30,15 @@ export const SettingsIcon = () => (
     <circle cx="7" cy="11.5" r="2" />
   </Icon>
 )
+
+export const FolderIcon = () => (
+  <Icon>
+    <path d="M1.5 4.5v8h13V6H8L6.5 4.5z" />
+  </Icon>
+)
+
+export const FileIcon = () => (
+  <Icon>
+    <path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3" />
+  </Icon>
+)

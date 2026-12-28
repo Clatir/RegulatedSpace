@@ -17,6 +17,7 @@ The numbers mean what docs/kontrakty.md, chapter 1, says. The exit code is 0 als
 difference is in the result ("mapa"), and it is the reader who decides.
 """
 import argparse
+import functools
 import json
 import struct
 import sys
@@ -30,6 +31,7 @@ DOS_ONLY = 2  # the namespace of a bare 8.3 name
 I30 = '$I30'
 ORPHANS = '(bez folderu)'
 LISTED = 50  # how many ranges of clusters the result names
+CHUNK = 1 << 16
 
 ACCOUNTS = ['mft', 'logfile', 'bitmap', 'badclusters', 'indexes', 'usn', 'txf', 'deleted', 'metadata']
 ACCOUNT_OF_RECORD = {MFT: 'mft', MFTMIRR: 'mft', LOGFILE: 'logfile', BITMAP: 'bitmap', BADCLUS: 'badclusters'}
@@ -171,7 +173,8 @@ class Volume:
         if lock:
             lock_volume(self.file)
         self.sector = 4096  # until the boot sector says otherwise; a volume can be read only in whole sectors
-        boot = self.read(0, 512)
+        self.chunk = functools.lru_cache(maxsize=512)(self.read_chunk)
+        boot = self.read_disk(0, 512)
         if boot[3:11] != b'NTFS    ':
             raise Damaged('to nie jest wolumin NTFS')
         self.sector = u16(boot, 11)
@@ -190,6 +193,20 @@ class Volume:
         self.records = self.table.size // self.record_size
 
     def read(self, at, length):
+        """Records of one folder lie close together, so a small read brings its neighbours along: on a real disk with a million
+        files that is minutes instead of an hour."""
+        number, start = divmod(at, CHUNK)
+        if start + length > CHUNK:
+            return self.read_disk(at, length)
+        got = self.chunk(number)[start:start + length]
+        if len(got) != length:
+            raise Damaged('nie da się odczytać %d bajtów od %d' % (length, at))
+        return got
+
+    def read_chunk(self, number):
+        return self.read_disk(number * CHUNK, max(0, min(CHUNK, self.clusters * self.cluster - number * CHUNK)))
+
+    def read_disk(self, at, length):
         start = at // self.sector * self.sector
         end = -(-(at + length) // self.sector) * self.sector
         self.file.seek(start)

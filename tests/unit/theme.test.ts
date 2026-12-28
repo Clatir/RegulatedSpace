@@ -38,6 +38,16 @@ describe('wygląd 6a, tylko ciemny', () => {
     expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('każdy kolor rodzaju przyjmuje ciemny napis i odcina się od tła', () => {
+    const kinds = (Object.keys(t) as (keyof ThemeTokens)[]).filter((k) => k.startsWith('kind'))
+    expect(kinds.length).toBe(11)
+    expect(new Set(kinds.map((k) => t[k])).size).toBe(kinds.length)
+    for (const k of kinds) {
+      expect(contrast(t.onAccent, t[k]), k).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(t[k], t.bg), k).toBeGreaterThanOrEqual(3)
+    }
+  })
+
   it('kontrast liczony jak w WCAG: czerń i biel to 21 : 1', () => {
     expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5)
     expect(contrast('#FFFFFF', '#FFFFFF')).toBe(1)

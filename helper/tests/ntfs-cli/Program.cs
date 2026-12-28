@@ -9,9 +9,9 @@ namespace RegulatedSpace.NtfsCli
     internal static class Program
     {
         private const string Usage =
-            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N] [--sector N] [--fail OD-DO] [--first GDZIE:BAJTY,...] [--cancel N]\n" +
-            "ntfs-cli bench [<obraz>] [--records N]\n" +
-            "ntfs-cli fuzz <obraz> [--seed N] [--rounds N]";
+            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N]] [--sector N] [--fail OD-DO] [--first GDZIE:BAJTY,...] [--cancel N]\n" +
+            "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
+            "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
 
         private static int Main(string[] args)
         {
@@ -70,6 +70,7 @@ namespace RegulatedSpace.NtfsCli
         {
             long used = Number(options, "--used", -1);
             long free = Number(options, "--free", -1);
+            long reserved = Number(options, "--reserved", -1);
             using (FileSource source = new FileSource(image, (int)Number(options, "--sector", 512)))
             {
                 string fail;
@@ -94,6 +95,7 @@ namespace RegulatedSpace.NtfsCli
                         WindowsAfter after = new WindowsAfter();
                         after.UsedAfter = used;
                         after.FreeAfter = free;
+                        after.Reserved = reserved;
                         return after;
                     }, output, watch);
                     watch.Finish();

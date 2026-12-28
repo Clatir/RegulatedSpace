@@ -1,0 +1,45 @@
+import { z } from 'zod'
+import { CH, type Channel } from '@shared/channels'
+import type { SlowFeature } from '../features'
+import type { Handle } from './handle'
+
+export interface SlowDeps {
+  handle: Handle
+  send: (channel: Channel, payload: unknown) => void
+  slow: SlowFeature
+}
+
+/** An entry's id comes from the list; the service looks it up there again, so here only its size matters. */
+const EntryId = z.string().min(1).max(2048)
+const ChangeId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/)
+/** The time of a recording: it names a file. */
+const RecordingId = z.string().regex(/^\d{1,16}$/)
+const Wish = z.discriminatedUnion('state', [z.strictObject({ state: z.literal('off') }), z.strictObject({ state: z.literal('delay'), minutes: z.number().int().min(1).max(10) })])
+
+export function registerSlow(d: SlowDeps): void {
+  const s = d.slow
+  const none = z.tuple([])
+  d.handle(CH.slowStartup, none, () => s.startup())
+  d.handle(CH.slowTasks, none, () => s.tasks())
+  d.handle(CH.slowServices, none, () => s.services())
+  d.handle(CH.slowAddons, none, () => s.addons())
+  d.handle(CH.slowProcesses, z.tuple([z.number().int().min(500).max(5000)]), (ms) => s.processes(ms))
+  d.handle(CH.slowSensors, none, () => s.sensors())
+  d.handle(CH.slowFacts, none, () => s.facts())
+  d.handle(CH.slowBoots, none, () => s.boots())
+  d.handle(CH.slowImpact, none, () => s.impact())
+  d.handle(CH.slowSetStartup, z.tuple([EntryId, Wish, z.boolean()]), (id, wish, ack) => s.setStartup(id, wish, ack))
+  d.handle(CH.slowDisableTask, z.tuple([EntryId, z.boolean()]), (id, ack) => s.disableTask(id, ack))
+  d.handle(CH.slowSetService, z.tuple([EntryId, z.enum(['delayed', 'manual']), z.boolean()]), (id, start, ack) => s.setService(id, start, ack))
+  d.handle(CH.slowUndo, z.tuple([ChangeId]), (id) => s.undo(id))
+  d.handle(CH.slowChanges, none, () => s.changes())
+  d.handle(CH.slowEffect, z.tuple([ChangeId]), (id) => s.effect(id))
+  d.handle(CH.slowRecorder, none, () => s.recorder())
+  d.handle(CH.slowRecord, z.tuple([z.boolean()]), (on) => s.record(on))
+  d.handle(CH.slowMark, none, () => s.mark())
+  d.handle(CH.slowRecordings, none, () => s.recordings())
+  d.handle(CH.slowRecording, z.tuple([RecordingId]), (id) => s.recording(id))
+  d.handle(CH.slowRemoveRecording, z.tuple([RecordingId]), (id) => s.removeRecording(id))
+  s.onRecorder((v) => d.send(CH.slowRecorderChanged, v))
+  s.onRecording((v) => d.send(CH.slowRecordingKept, v))
+}

@@ -7,6 +7,7 @@ A test disk made by the real Windows: a VHDX with NTFS, filled with everything t
                    -Klaster 512 needs a file .vhd: the disk in a .vhdx has physical sectors of 4 KB
   dysk-testowy.ps1 -Sprawdz   the second scanner against $Bitmap and against what Windows says is used
                    -Zablokuj  closes the held files first and locks the volume for the time of the scan
+                   -Wynik     where the JSON of the second scanner goes, for tests/ntfs/drugi/porownaj.py
   dysk-testowy.ps1 -Sprzatnij closes the held files, deletes the shadow copies, detaches and deletes the disk
 
 -Zbuduj writes <Plik>.json: the letter, the cases that worked and those the machine refused, and the process that holds the
@@ -165,13 +166,15 @@ function Zbuduj {
     $f = Folder "$d\Zakazany"
     Plik "$f\tajny.bin" 777000
     [void](Folder "$f\glebiej"); Plik "$f\glebiej\drugi.bin" 123000
-    # The owner goes last: after that even an administrator has nothing to say here.
     Uruchom icacls @($f, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F')
     Uruchom icacls @($f, '/setowner', '*S-1-5-18')
-    # A file, not the folder: the CI machine runs with the backup privilege on, and that opens every folder.
-    $dostep = $true
-    try { [IO.File]::OpenRead("$f\tajny.bin").Close() } catch { $dostep = $false }
-    if ($dostep) { throw 'administrator nadal może czytać' }
+    # Last, because it takes away the right to do any of this: the administrators' own entry.
+    Uruchom icacls @($f, '/remove:g', '*S-1-5-32-544')
+    foreach ($proba in { [IO.Directory]::GetFiles($f) }, { [IO.File]::OpenRead("$f\tajny.bin").Close() }) {
+      $dostep = $true
+      try { & $proba | Out-Null } catch { $dostep = $false }
+      if ($dostep) { throw "administrator nadal ma dostęp: $proba" }
+    }
   }
   Przypadek 'kopia w tle' {
     $w = Uruchom vssadmin @('create', 'shadow', "/for=$d")
@@ -181,7 +184,8 @@ function Zbuduj {
   }
   $trzyma = $null
   Przypadek 'usunięte, ale otwarte' {
-    $f = Folder "$d\Otwarte"
+    # A path longer than the one Windows gives a deleted file in \$Extend\$Deleted.
+    $f = Folder "$d\Otwarte\folder z nazwa dluzsza niz sciezka usunietego pliku"
     Plik "$f\usuniety.bin" 640000; Plik "$f\zostaje.bin" 320000
     Nazwa "$f\druga nazwa.bin" "$f\zostaje.bin"
     [void](Folder "$f\folder"); Plik "$f\folder\w srodku.bin" 160000

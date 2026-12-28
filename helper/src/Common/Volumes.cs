@@ -110,10 +110,11 @@ namespace RegulatedSpace
             return v;
         }
 
-        /// <summary>What NTFS holds back for Windows: counted as used, though no file has it.</summary>
+        /// <summary>What NTFS holds back for Windows: counted as used, though no file has it. Opened for reading, because a
+        /// volume opened only for its attributes is answered by the disk, not by NTFS.</summary>
         public static long Reserved(string letter)
         {
-            using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", Native.FILE_READ_ATTRIBUTES, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
+            using (SafeFileHandle h = Native.CreateFile("\\\\.\\" + letter + ":", Native.GENERIC_READ, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero))
             {
                 byte[] b = new byte[128];
                 int got;

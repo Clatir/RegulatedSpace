@@ -1,11 +1,12 @@
 /**
- * The three parts of the main process that are built beside the window: the privileged helper (src/main/helper), the
- * updates (src/main/update) and the scans (src/main/scan). This is the only place that names them.
+ * The parts of the main process that are built beside the window: the privileged helper (src/main/helper), the updates
+ * (src/main/update), the scans (src/main/scan) and „Co zamula” (src/main/slow). This is the only place that names them.
  */
 import type { RsApi } from '@shared/api'
 import type { Identity } from '@shared/identity'
 import { createHelper } from './helper'
 import { createScan } from './scan/feature'
+import { createSlow } from './slow'
 import { registerUpdates } from './update'
 import type { LogLevel } from './log'
 import type { SettingsStore } from './settings'
@@ -36,14 +37,16 @@ interface Feature {
 export type HelperFeature = RsApi['helper'] & Feature
 export type UpdatesFeature = RsApi['updates'] & Feature
 export type ScanFeature = RsApi['scan'] & Feature
+export type SlowFeature = RsApi['slow'] & Feature
 
 export interface Features {
   helper: HelperFeature
   updates: UpdatesFeature
   scan: ScanFeature
+  slow: SlowFeature
 }
 
 export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
-  return { helper, updates: registerUpdates(deps), scan: createScan(deps, helper.link) }
+  return { helper, updates: registerUpdates(deps), scan: createScan(deps, helper.link), slow: createSlow(deps, helper.link) }
 }

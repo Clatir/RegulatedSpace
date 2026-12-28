@@ -521,14 +521,16 @@ def extend_folder(image):
 
 @obraz('usuniete-z-druga-nazwa', 'Plik usunięty, ale otwarty, który ma jeszcze drugą nazwę w zwykłym folderze.', open_question=True)
 def deleted_with_another_name(image):
+    # Longer than the path in $Deleted: the shortest name of all would be the wrong one.
+    where = '/Zwykłe/folder z nazwą dłuższą niż ścieżka usuniętego'
     with image.mounted() as m:
-        image.file(folder(m, 'Zwykłe'), 'zostaje.bin', 100000)
-        image.file(folder(m, 'Zwykłe'), 'dwie nazwy.bin', 70000)
-        os.link(m + '/Zwykłe/dwie nazwy.bin'.encode(), m + '/Zwykłe/druga nazwa.bin'.encode())
+        f = folder(m, where[1:])
+        image.file(f, 'zostaje.bin', 100000)
+        os.link(image.file(f, 'dwie nazwy.bin', 70000), f + b'/druga nazwa.bin')
     with Library(image.path) as lib:
         deleted = extend(lib, image)
-        lib.link('/Zwykłe/zostaje.bin', deleted, '000100000000004100000001')
-        lib.link('/Zwykłe/dwie nazwy.bin', deleted, '000100000000004200000002')
+        lib.link(where + '/zostaje.bin', deleted, '000100000000004100000001')
+        lib.link(where + '/dwie nazwy.bin', deleted, '000100000000004200000002')
 
 
 @obraz('uszkodzone-klastry', 'Klastry oznaczone jako uszkodzone w $BadClus.')
@@ -552,6 +554,7 @@ def record_of(path):
 
 @obraz('sieroty', 'Pliki i foldery bez rodzica: rodzic nie istnieje albo jego rekord ma już kogoś innego (inna sekwencja).')
 def orphans(image):
+    second_name = 'druga, zagubiona nazwa tego samego pliku.bin'
     with image.mounted() as m:
         f = folder(m, 'Znika')
         lost = [image.file(f, 'sierota %d.bin' % i, 30000 + i) for i in range(5)]
@@ -562,14 +565,11 @@ def orphans(image):
         h = folder(m, 'Zostaje')
         wrong = image.file(h, 'inna sekwencja.bin', 55000)
         two = image.file(h, 'jedna z dwoch nazw.bin', 66000)
-        os.link(two, h + b'/druga, zagubiona nazwa tego samego pliku.bin')
+        os.link(two, h + b'/' + second_name.encode())
         numbers = {p: record_of(p) for p in lost + [f, g, h, wrong, two]}
     with Raw(image.path) as raw:
-        def key(number, which=0):
-            b, at = raw.names(number)
-            return bytes(b[at[which]:at[which] + 66 + 2 * b[at[which] + 64]])
-        keys = {p: key(numbers[p]) for p in lost + [f, g, wrong]}
-        second = key(numbers[two], 1)
+        keys = {p: raw.name(numbers[p])[1] for p in lost + [f, g, wrong]}
+        second = raw.name(numbers[two], second_name)[1]
     with Library(image.path) as lib:
         for i, p in enumerate(lost):
             lib.forget('/Znika', '/Znika/sierota %d.bin' % i, keys[p])
@@ -587,9 +587,9 @@ def orphans(image):
         struct.pack_into('<H', b, 22, 0)
         raw.write(numbers[f], b)
         raw.set_bit(0, 0xB0, numbers[f], 0)
-        for number, which in [(numbers[wrong], 0), (numbers[two], 1)]:
-            b, at = raw.names(number)
-            struct.pack_into('<H', b, at[which] + 6, struct.unpack_from('<H', b, at[which] + 6)[0] + 5)
+        for number, name in [(numbers[wrong], None), (numbers[two], second_name)]:
+            b, at = raw.read(number), raw.name(number, name)[0]
+            struct.pack_into('<H', b, at + 6, struct.unpack_from('<H', b, at + 6)[0] + 5)
             raw.write(number, b)
 
 

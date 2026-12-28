@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { nodeOf, view } from './czytnik'
+import { nodeOf, view, type Scan } from './czytnik'
 import { ATTR, buildCli, compare, Disk, Image, linkData, makeHoles, makeWof, MIB, reparseData, setCompressed, setXattr, TAG, type ImageOptions } from './parser-obrazy'
 
 const images: Image[] = []
@@ -77,7 +77,7 @@ it('pusty dysk to sam korzeń i konta', () => {
   expect(scan.account('reserved')).toBe(0)
 })
 
-it('nagłówek: liczby Windowsa i miejsce zarezerwowane', () => {
+it('nagłówek: liczby Windowsa, a miejsce zarezerwowane z różnicy, gdy Windows go nie podaje', () => {
   const disk = image()
   const plain = disk.scan()
   const free = plain.header.volume.totalBytes - plain.header.bitmapUsed!
@@ -90,6 +90,23 @@ it('nagłówek: liczby Windowsa i miejsce zarezerwowane', () => {
   expect(scan.header).toMatchObject({ format: 1, source: 'mft', lastAccessOn: null, volume: { letter: 'T', path: 'T:\\', label: 'Test', fs: 'NTFS', kind: 'internal', system: false } })
   // More free space in Windows than in the map: files went away in between, and nothing is reserved.
   expect(disk.scan('--used', '1', '--free', String(free + held)).account('reserved')).toBe(0)
+})
+
+it('miejsce zarezerwowane podane przez Windows: zmiany w trakcie skanu zostają niewyjaśnione', () => {
+  const disk = image()
+  disk.mounted(fill)
+  const plain = disk.scan().header
+  const cluster = plain.volume.clusterBytes
+  const says = (reserved: number, drift: number): Scan => {
+    const used = plain.bitmapUsed! + reserved + drift
+    return disk.scan('--used', String(used), '--free', String(plain.volume.totalBytes - used), '--reserved', String(reserved))
+  }
+  // Files that came (or went) between the map and Windows' answer must not hide in the reservation.
+  for (const [reserved, drift] of [[50 * cluster, 7 * cluster], [50 * cluster, -7 * cluster], [0, 9 * cluster], [50 * cluster, 0]] as const) {
+    const scan = says(reserved, drift)
+    expect(scan.account('reserved')).toBe(reserved)
+    expect(scan.header.windows.usedAfter - scan.total).toBe(drift)
+  }
 })
 
 describe('pliki z wieloma nazwami', () => {

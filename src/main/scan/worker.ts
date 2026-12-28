@@ -2,7 +2,8 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { ScanEngine, type EngineCall, type EngineReply } from './engine'
 
-const engine = new ScanEngine((workerData as { dir: string }).dir)
+const { dir, clean } = workerData as { dir: string; clean: boolean }
+const engine = new ScanEngine(dir, clean)
 
 parentPort!.on('message', (m: EngineCall) => {
   let reply: EngineReply

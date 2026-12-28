@@ -1,10 +1,26 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ScanEngine } from '../../../src/main/scan/engine'
-import { KEEP_NEWEST, KEEP_SCANS, ScanHistory, toRemove, WEEK_MS } from '../../../src/main/scan/history'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildScan, type TestScan } from '../../helpers/rsscan'
+
+/** What the disk refuses in a test: every write of a new file, some renames, or the removal of files with this ending. */
+const broken = vi.hoisted(() => ({ write: '', renames: 0, held: '' }))
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>()
+  const no = (code: string): never => {
+    throw Object.assign(new Error(`${code}: no`), { code })
+  }
+  return {
+    ...fs,
+    writeFileSync: (p: string, data: string) => (broken.write && p.endsWith('.tmp') ? no(broken.write) : fs.writeFileSync(p, data)),
+    renameSync: (a: string, b: string) => (broken.renames-- > 0 ? no('EPERM') : fs.renameSync(a, b)),
+    rmSync: (p: string, o: object) => (broken.held && p.endsWith(broken.held) ? no('EBUSY') : fs.rmSync(p, o))
+  }
+})
+
+const { ScanEngine } = await import('../../../src/main/scan/engine')
+const { KEEP_NEWEST, KEEP_SCANS, ScanHistory, toRemove, WEEK_MS } = await import('../../../src/main/scan/history')
 
 const MB = 1024 * 1024
 const DAY = 24 * 60 * 60_000
@@ -13,7 +29,7 @@ beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'rs-historia-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const put = (engine: ScanEngine, n: number, o: TestScan): void => {
+const put = (engine: InstanceType<typeof ScanEngine>, n: number, o: TestScan): void => {
   const file = join(dir, 'z pomocnika.bin')
   writeFileSync(file, buildScan(o))
   engine.take(id(n), file)
@@ -90,5 +106,73 @@ describe('history on the disk', () => {
     const e = new ScanEngine(dir)
     put(e, 1, { tree: { a: MB } })
     for (const bad of [-1, 99, 1.5, Number.NaN]) expect(() => e.trail(id(1), bad)).toThrow()
+  })
+
+  it('a disk copied onto a new one, with the same serial number, has its own history', () => {
+    const e = new ScanEngine(dir)
+    put(e, 1, { tree: { a: MB }, header: { finishedAt: 1 } })
+    for (let i = 2; i < 14; i++) put(e, i, { tree: { b: MB }, header: { finishedAt: i * DAY, volume: { letter: 'D', path: 'D:\\' } } })
+    expect(e.list().filter((s) => s.volume.path === 'C:\\')).toHaveLength(1)
+  })
+
+  it('a thread that starts again leaves the file a scan is being written to', () => {
+    const out = join(dir, `${id(1)}.rss`)
+    writeFileSync(out, buildScan({ tree: { a: MB } }))
+    expect(new ScanEngine(dir, false).take(id(1), out).files).toBe(1)
+    writeFileSync(out, 'x')
+    writeFileSync(join(dir, `${id(7)}.rss.gz`), 'bez podsumowania')
+    new ScanEngine(dir)
+    expect(readdirSync(dir).filter((f) => f.endsWith('.rss') || f.startsWith(id(7)))).toEqual([])
+  })
+})
+
+describe('a disk that does not take the result', () => {
+  it('shows it from memory with the reason, and saves it once it can', () => {
+    const e = new ScanEngine(dir)
+    put(e, 1, { tree: { a: 2 * MB }, header: { finishedAt: 1 } })
+    broken.write = 'ENOSPC'
+    put(e, 2, { tree: { a: 5 * MB }, header: { finishedAt: 2 } })
+    expect(e.list().map((s) => [s.id, s.unsaved])).toEqual([
+      [id(2), 'Na dysku zabrakło na niego miejsca.'],
+      [id(1), undefined]
+    ])
+    expect(e.overview(id(2))).toMatchObject({ unsaved: 'Na dysku zabrakło na niego miejsca.', balance: { files: 5 * MB } })
+    expect(e.growth(id(2), id(1)).files).toBe(3 * MB)
+    // Nothing half-written stays, and looking at other scans does not lose this one.
+    expect(readdirSync(dir).filter((f) => f.startsWith(id(2)) || f.endsWith('.tmp'))).toEqual([])
+    e.overview(id(1))
+    broken.write = ''
+    expect(e.save().unsaved).toBeUndefined()
+    expect(new ScanEngine(dir).list().map((s) => s.id)).toEqual([id(2), id(1)])
+  })
+
+  it('a removed unsaved scan is gone', () => {
+    const e = new ScanEngine(dir)
+    broken.write = 'ENOSPC'
+    put(e, 2, { tree: { a: MB } })
+    broken.write = ''
+    e.remove(id(2))
+    expect(e.list()).toEqual([])
+    expect(() => e.overview(id(2))).toThrow()
+  })
+
+  it('waits for an antivirus that holds the new file for a moment', () => {
+    const e = new ScanEngine(dir)
+    broken.renames = 2
+    put(e, 1, { tree: { a: MB } })
+    expect(e.list().map((s) => s.unsaved)).toEqual([undefined])
+  })
+
+  it('an old scan that cannot be removed stays whole, and the new one is saved all the same', () => {
+    const e = new ScanEngine(dir)
+    for (let i = 1; i <= KEEP_SCANS; i++) put(e, i, { tree: { a: MB }, header: { finishedAt: i * DAY } })
+    broken.held = '.rss.gz'
+    put(e, 20, { tree: { a: MB }, header: { finishedAt: 20 * DAY } })
+    broken.held = ''
+    expect(e.list()).toHaveLength(KEEP_SCANS + 1)
+    expect(e.list()[0]).toMatchObject({ id: id(20) })
+    expect(e.list()[0]!.unsaved).toBeUndefined()
+    put(e, 21, { tree: { a: MB }, header: { finishedAt: 21 * DAY } })
+    expect(e.list()).toHaveLength(KEEP_SCANS)
   })
 })

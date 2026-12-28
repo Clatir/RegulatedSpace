@@ -50,6 +50,17 @@ describe('zamykanie działającego programu', () => {
   })
 })
 
+describe('znacznik instalacji', () => {
+  it('nieudany zapis jest ponawiany, a potem przerywa instalację z komunikatem i kodem błędu', () => {
+    const body = macro('customInstall')
+    const end = body.slice(body.indexOf('>= 20'), body.indexOf('${loop}'))
+    // Reading the error flag clears it: the success may only be decided inside the check of the open.
+    expect(body).toMatch(/FileOpen[^\n]*\n\s*\$\{ifNot\} \$\{Errors\}\n\s*FileWrite[^\n]*\n\s*FileClose[^\n]*\n\s*\$\{ifNot\} \$\{Errors\}\n\s*\$\{exitDo\}\n\s*\$\{endIf\}\n\s*\$\{endIf\}/)
+    expect(body.indexOf('ClearErrors')).toBeLessThan(body.indexOf('FileOpen'))
+    expect(end).toMatch(/Delete "\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"[\s\S]*MessageBox [^\n]*rs-installed[^\n]* \/SD IDOK\s+SetErrorLevel 2\s+Quit/)
+  })
+})
+
 describe('odinstalowanie a pomocnik', () => {
   const body = macro('customUnInstall')
 

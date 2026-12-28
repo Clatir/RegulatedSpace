@@ -102,6 +102,8 @@ export interface ScanSummary {
   files: number
   folders: number
   balance: ScanBalance
+  /** Why it could not be written to the disk: it is then gone when the program ends. */
+  unsaved?: string
 }
 
 export interface ScanOverview extends ScanSummary {
@@ -157,10 +159,12 @@ export interface GrowthRow {
   /** The node in the newer scan, null when it is gone. */
   id: number | null
   dir: boolean
-  before: number
-  after: number
+  /** Null in a scan that could not read this folder. */
+  before: number | null
+  after: number | null
+  /** Of what the two scans saw; with `nie wiadomo` it is no answer about the disk, only a part of the sum. */
   change: number
-  state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte'
+  state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte' | 'nie wiadomo'
   /** The small changes of this folder that have no row of their own; the rows of a comparison add up to its `files`. */
   rest: boolean
 }

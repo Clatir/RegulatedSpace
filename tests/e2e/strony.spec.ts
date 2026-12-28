@@ -115,7 +115,7 @@ test('po aktualizacji program raz mówi, co nowego', async () => {
 })
 
 test('usunięcie pomocnika najpierw mówi, ile zmian zostanie w mocy', async () => {
-  const { app, page } = await launch({ env: { RS_FAKE_JOURNAL: 'Nie da się odczytać 1 wpisu dziennika zmian.' } })
+  const { app, page } = await launch({ env: { RS_FAKE_CHANGES_GAP: 'Nie da się odczytać 1 wpisu dziennika zmian.' } })
   await page.getByTestId('nav-slow').click()
   await page.getByTestId('list-search').fill('Czytnik kanałów')
   await page.getByTestId('startup-table').getByTestId('table-row').first().click()

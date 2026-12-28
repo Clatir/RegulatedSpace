@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -116,12 +117,11 @@ namespace RegulatedSpace
         /// </summary>
         public static bool Visible(string file)
         {
-            try
-            {
-                using (new FileStream(Places.System32 + file.Substring(file.IndexOf("\\Tasks\\")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) return true;
-            }
-            catch (UnauthorizedAccessException) { return false; }
-            catch (IOException) { return false; }
+            SafeFileHandle h;
+            int status = NtFile.Open(null, file, Native.FILE_READ_DATA, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, null, out h);
+            if (status >= 0) h.Dispose();
+            // Rights are looked at before anybody else's hold on the file.
+            return status >= 0 || status == NtFile.STATUS_SHARING_VIOLATION;
         }
 
         public static void Switch(string path, bool on)

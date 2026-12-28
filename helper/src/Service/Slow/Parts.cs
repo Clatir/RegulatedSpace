@@ -28,10 +28,10 @@ namespace RegulatedSpace
             try { now = Now(p, account); }
             // One broken task or one closed key must not hide the other changes. Not to the log from here: this may run as the
             // client, who cannot write there.
-            catch (Refusal e)
+            catch (Exception e)
             {
-                GC.KeepAlive(e);
-                return Holds.Other;
+                trouble = e;
+                return Holds.Unknown;
             }
             return now == p.After ? Holds.After : now == p.Before ? Holds.Before : Holds.Other;
         }

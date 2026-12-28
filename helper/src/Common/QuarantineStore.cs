@@ -20,6 +20,8 @@ namespace RegulatedSpace
         public QuarantineState State;
         /// <summary>The number of „item” in the file table; 0 = there is none.</summary>
         public long Item;
+        /// <summary>The last change of the folder of the entry (DiskLog) from before its rights were checked: another one later, and somebody may have been let in.</summary>
+        public long Last;
 
         /// <summary>It can be put back or removed.</summary>
         public bool Kept { get { return State == QuarantineState.Held || State == QuarantineState.PartlyPurged; } }
@@ -79,6 +81,9 @@ namespace RegulatedSpace
         public readonly VolumeFacts Volume;
         readonly string testRoot;
         readonly SafeFileHandle folder;
+        /// <summary>QuarantineMeta.Path of the entries `Origin` was asked about.</summary>
+        readonly Dictionary<string, string> origins = new Dictionary<string, string>();
+        string home;
 
         QuarantineStore(VolumeFacts volume, string testRoot, SafeFileHandle folder)
         {
@@ -531,6 +536,7 @@ namespace RegulatedSpace
             bool passed = false;
             try
             {
+                e.Last = DiskLog.Last(e.Folder);
                 why = Folders.Distrust(e.Folder);
                 if (why != null)
                 {
@@ -632,11 +638,56 @@ namespace RegulatedSpace
         /// <summary>Counted under the name the thing had before, so that its files with more names count as they did there.</summary>
         public static QuarantineContent Count(QuarantineEntry e, QuarantineVolume volume)
         {
+            return Count(e.Folder, QuarantineMeta.Item, e.Meta, volume, 0);
+        }
+
+        /// <summary>The same for wherever the thing lies now: `name` in `folder`. `except`: as for QuarantineContent.Count.</summary>
+        public static QuarantineContent Count(SafeFileHandle folder, string name, QuarantineMeta m, QuarantineVolume volume, long except)
+        {
             SafeFileHandle h;
-            uint access = e.Meta.Directory ? QuarantineContent.FolderAccess : Native.FILE_READ_ATTRIBUTES;
-            int status = NtFile.OpenExact(e.Folder, QuarantineMeta.Item, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, Native.SHARE_ALL, out h);
-            if (status < 0) throw new Refusal(Codes.Failed, "Rzecz w kwarantannie nie dała się otworzyć (" + NtFile.Error(status, "otwarcie").Message + ").");
-            using (h) return QuarantineContent.Count(h, QuarantineContent.ReferenceOf(h), e.Meta.Path, QuarantineContent.ReferenceOf(e.Folder) & 0xFFFFFFFFFFFFL, volume, null);
+            uint access = m.Directory ? QuarantineContent.FolderAccess : Native.FILE_READ_ATTRIBUTES;
+            int status = NtFile.OpenExact(folder, name, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, Native.SHARE_ALL, out h);
+            if (status < 0) throw new Refusal(Codes.Failed, "Rzecz z kwarantanny nie dała się otworzyć (" + NtFile.Error(status, "otwarcie").Message + ").");
+            using (h) return QuarantineContent.Count(h, QuarantineContent.ReferenceOf(h), m.Path, QuarantineContent.ReferenceOf(folder) & 0xFFFFFFFFFFFFL, volume, null, except);
+        }
+
+        /// <summary>The folder as NTFS writes it, without the letter and with a backslash at its end.</summary>
+        string Home
+        {
+            get { return home = home ?? PathGuard.PathOnVolume(folder, Volume) + "\\"; }
+        }
+
+        /// <summary>The number of the entry this path (without the letter) lies in; null = in none.</summary>
+        string EntryOf(string path)
+        {
+            if (!path.StartsWith(Home, StringComparison.OrdinalIgnoreCase)) return null;
+            string id = path.Substring(Home.Length).Split('\\')[0];
+            return Tickets.ValidId(id) ? id : null;
+        }
+
+        /// <summary>Where a path that lies in the quarantine was before; any other one as it is.</summary>
+        public string Origin(string path)
+        {
+            const string item = "\\" + QuarantineMeta.Item;
+            string id = EntryOf(path), was;
+            if (id == null) return path;
+            if (!origins.TryGetValue(id, out was)) using (QuarantineEntry e = Open(id)) origins[id] = was = e == null || e.Meta == null ? null : e.Meta.Path;
+            string below = path.Substring(Home.Length + id.Length);
+            return was == null || !below.StartsWith(item, StringComparison.Ordinal) ? path : was + below.Substring(item.Length);
+        }
+
+        /// <summary>The entries that hold a name of this open file, apart from `id`.</summary>
+        public List<string> WithNamesOf(SafeFileHandle file, string id)
+        {
+            List<string> all = new List<string>();
+            using (SafeFileHandle root = PathGuard.OpenRoot(Volume))
+                foreach (NtFile.Link link in NtFile.Links(file))
+                    using (SafeFileHandle parent = PathGuard.OpenById(root, link.Parent))
+                    {
+                        string other = parent == null ? null : EntryOf(PathGuard.PathOnVolume(parent, Volume) + "\\");
+                        if (other != null && other != id && !all.Contains(other)) all.Add(other);
+                    }
+            return all;
         }
     }
 

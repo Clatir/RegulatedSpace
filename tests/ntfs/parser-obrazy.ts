@@ -53,8 +53,8 @@ export class Image {
     this.mountOptions = ['streams_interface=windows', options.mount].filter(Boolean).join(',')
   }
 
-  mounted<T>(work: (root: string) => T, options = this.mountOptions): T {
-    execFileSync('ntfs-3g', ['-o', options, this.file, this.root], { stdio: 'pipe' })
+  mounted<T>(work: (root: string) => T, options = this.mountOptions, file = this.file): T {
+    execFileSync('ntfs-3g', ['-o', options, file, this.root], { stdio: 'pipe' })
     openMounts.add(this.root)
     try {
       return work(this.root)
@@ -65,8 +65,12 @@ export class Image {
   }
 
   scan(...args: string[]): Scan {
+    return this.scanFile(this.file, ...args)
+  }
+
+  scanFile(file: string, ...args: string[]): Scan {
     const result = join(this.folder, 'wynik.rss')
-    const run = cli('scan', this.file, result, ...args)
+    const run = cli('scan', file, result, ...args)
     if (run.status !== 0) throw new Error(`ntfs-cli scan: ${run.status}\n${run.err}`)
     return readScan(result)
   }

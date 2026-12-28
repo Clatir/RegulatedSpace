@@ -1,6 +1,7 @@
-// What a thing of an administrator was like when it came to the quarantine: the mark of its description and of the thing
-// itself, one small file each in ProgramData, where no account may write. The entry beside the thing proves nothing: the
-// Explorer lets an account into it with one click, and a consent of Windows shows where a thing goes, not what it is now.
+// What a thing was like when it came to the quarantine: the mark of its description, the mark of the thing itself and the log
+// of the disk both can be checked by. One small signed file each in ProgramData. The entry beside the thing proves nothing: the
+// Explorer lets an account into it with one click, and a consent of Windows shows where a thing goes, not what it is now. The
+// folder of the seals alone does not prove it either, hence the signature.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,43 +11,80 @@ namespace RegulatedSpace
 {
     public static class QuarantineSeal
     {
-        const string End = " więc program nie wstawi jej w miejsce administratora. Możesz ją skopiować jako administrator.";
+        const string Kind = "pieczęć", End = " więc program nie wstawi jej w miejsce administratora. Możesz ją skopiować jako administrator.";
+        public const string Touched = "Ktoś miał dostęp do tej rzeczy w kwarantannie," + End;
 
         static string FileOf(string id) { return Places.Seals + "\\" + id + ".json"; }
 
-        /// <summary>`meta` = QuarantineMeta.HashOf its description, `stamp` = that of the thing under its new name (QuarantineContent).</summary>
-        public static void Write(string id, string meta, string stamp)
+        /// <summary>
+        /// Before the thing comes, so that a seal that cannot be written stops it while it is still in its place. Should the
+        /// program end before `Write`, this one says that nobody has looked at the thing since.
+        /// </summary>
+        public static void Begin(string id, string meta)
         {
-            byte[] b = Lines.Bytes(Json.Write(new JObj().Set("meta", meta).Set("stamp", stamp)));
-            try
-            {
-                using (FileStream f = new FileStream(FileOf(id), FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    f.Write(b, 0, b.Length);
-                    f.Flush(true);
-                }
-            }
-            // It lies in the quarantine all the same, and without the seal it only never goes back by itself.
-            catch (IOException e) { Log.Error("pieczęć " + id + ": " + e.Message); }
-            catch (UnauthorizedAccessException e) { Log.Error("pieczęć " + id + ": " + e.Message); }
+            QuarantinePoints.At("seal.begin");
+            Save(new JObj().Set("id", id).Set("meta", meta), id, false);
         }
 
-        /// <summary>null = nobody has touched the thing or its description since; otherwise why it does not go back. `stamp` = as it is now.</summary>
-        public static string Broken(QuarantineEntry e, string stamp)
+        /// <summary>`meta` = QuarantineMeta.HashOf its description, `stamp` = that of the thing as it lies there (QuarantineContent), `log` = DiskLog.Of its disk.</summary>
+        public static void Write(string id, string meta, string stamp, string log)
         {
-            string meta = null, then = null;
+            QuarantinePoints.At("seal.write");
+            Save(new JObj().Set("id", id).Set("meta", meta).Set("log", log).Set("stamp", stamp), id, true);
+        }
+
+        static void Save(JObj content, string id, bool lasting)
+        {
+            byte[] b = Lines.Bytes(Signature.Seal(Kind, content));
+            using (FileStream f = new FileStream(FileOf(id), FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                f.Write(b, 0, b.Length);
+                f.Flush(lasting);
+            }
+        }
+
+        /// <summary>null = there is none; FormatException = nobody knows who wrote it.</summary>
+        static Dictionary<string, object> Read(string id)
+        {
             try
             {
-                Dictionary<string, object> o = Json.ParseObject(File.ReadAllText(FileOf(e.Id), new UTF8Encoding(false)).TrimEnd('\n'));
-                meta = Json.Str(o, "meta");
-                then = Json.Str(o, "stamp");
+                Dictionary<string, object> o = Signature.Open(Kind, File.ReadAllText(FileOf(id), new UTF8Encoding(false)));
+                if (Json.Str(o, "id") != id) throw new FormatException("numer innej rzeczy");
+                return o;
             }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
-            catch (FormatException x) { Log.Warn("pieczęć " + e.Id + ": " + x.Message); }
-            if (meta == null || then == null) return "Nie ma zapisu, jaka ta rzecz trafiła do kwarantanny," + End;
-            if (meta == e.MetaHash && then == stamp) return null;
-            return (e.State == QuarantineState.PartlyPurged ? "Część tej rzeczy jest już trwale usunięta," : "Ktoś miał dostęp do tej rzeczy w kwarantannie,") + End;
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
+        }
+
+        /// <summary>null = nobody has touched the thing or its description since; otherwise why it does not go back. `now` = as it is, `log` = that of its disk now.</summary>
+        public static string Broken(QuarantineEntry e, QuarantineContent now, string log)
+        {
+            Dictionary<string, object> o;
+            try { o = Read(e.Id); }
+            catch (FormatException x)
+            {
+                Log.Warn("pieczęć " + e.Id + ": " + x.Message);
+                return "Zapis o tym, jaka ta rzecz trafiła do kwarantanny, jest uszkodzony albo nie zrobił go ten program," + End;
+            }
+            if (o == null) return (e.Meta.NoLog ? "Gdy ta rzecz trafiła do kwarantanny, Windows nie zapisywał zmian w plikach na tym dysku," : "Nie ma zapisu, jaka ta rzecz trafiła do kwarantanny,") + End;
+            string stamp = Json.Str(o, "stamp");
+            if (stamp == null) return "Przy przenoszeniu tej rzeczy program nie zdążył potwierdzić, że nikt jej nie ruszył," + End;
+            if (log == null || log != Json.Str(o, "log")) return "Windows na jakiś czas przestał zapisywać zmiany w plikach na tym dysku i nie wiadomo, czy ktoś nie ruszył tej rzeczy," + End;
+            bool described = Json.Str(o, "meta") == e.MetaHash;
+            if (described && stamp == now.Stamp) return null;
+            if (e.State == QuarantineState.PartlyPurged) return "Część tej rzeczy jest już trwale usunięta," + End;
+            return described && (e.Meta.Shared || now.Shared) ? "Pliki tej rzeczy mają albo miały też inne nazwy. Od przeniesienia coś się zmieniło i nie wiadomo, czy tutaj, czy pod tamtą nazwą," + End : Touched;
+        }
+
+        /// <summary>The program ended between the coming of the thing and its seal.</summary>
+        public static bool Unfinished(string id)
+        {
+            try
+            {
+                Dictionary<string, object> o = Read(id);
+                return o != null && Json.Str(o, "stamp") == null;
+            }
+            catch (FormatException) { return true; }
         }
 
         /// <summary>With its entry.</summary>

@@ -237,6 +237,30 @@ namespace RegulatedSpace.Files
             return false;
         }
 
+        /// <summary>Takes nothing over from the folder it lies in, so a copy will not either.</summary>
+        public static bool OnlyOwnRights(SafeFileHandle h) { return Alone(Folders.SecurityOf(h, Dacl)); }
+
+        /// <summary>Who may read this, or (`made`) what will be made in this folder; null = the list has entries of kinds this does not weigh.</summary>
+        public static List<string> Readers(SafeFileHandle h, bool made)
+        {
+            const uint reading = Native.FILE_READ_DATA | 0x90000000;
+            List<string> who = new List<string>();
+            RawSecurityDescriptor sd = Folders.SecurityOf(h, Dacl);
+            if (sd.DiscretionaryAcl == null)
+            {
+                who.Add("S-1-1-0");
+                return who;
+            }
+            foreach (GenericAce ace in sd.DiscretionaryAcl)
+            {
+                if (made ? (ace.AceFlags & (AceFlags.ContainerInherit | AceFlags.ObjectInherit)) == 0 : (ace.AceFlags & AceFlags.InheritOnly) != 0) continue;
+                CommonAce a = ace as CommonAce;
+                if (a == null || a.IsCallback || a.AceQualifier != AceQualifier.AccessAllowed) return null;
+                if (((uint)a.AccessMask & reading) != 0) who.Add(a.SecurityIdentifier.Value);
+            }
+            return who;
+        }
+
         const uint Dacl = 4;
 
         static bool Alone(RawSecurityDescriptor sd) { return sd != null && (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0; }

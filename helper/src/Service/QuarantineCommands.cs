@@ -186,12 +186,13 @@ namespace RegulatedSpace
                 paths.Add((string)o);
             }
             Fits(paths);
+            bool leaving = Json.Bool(args, "leaving", false);
             List<object> items = new List<object>();
             using (QuarantineMover mover = new QuarantineMover(config))
                 foreach (string p in paths)
                 {
                     JObj measured = null;
-                    JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p); });
+                    JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p, leaving); });
                     items.Add(measured ?? failed);
                 }
             r.Set("items", items);

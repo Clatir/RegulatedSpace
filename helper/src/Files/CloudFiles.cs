@@ -171,7 +171,7 @@ namespace RegulatedSpace.Files
             uint tag;
             uint attributes = Folders.Attributes(h, out tag), state = CfGetPlaceholderStateFromAttributeTag(attributes, tag);
             if (state == INVALID || (state & PLACEHOLDER) == 0)
-                return InSyncRoot(top) ? "Chmura nie ma jeszcze tego pliku. Poczekaj, aż się zsynchronizuje." : "To nie jest plik z chmury: jego jedyna kopia jest na tym dysku.";
+                return InSyncRoot(top) ? "Chmura nie ma jeszcze tego pliku. Poczekaj, aż się zsynchronizuje." : "To nie jest plik z chmury. Windows nie wie nic o jego kopii w chmurze.";
             c.Any = true;
             if ((state & IN_SYNC) == 0) return "Chmura nie ma jeszcze ostatnich zmian tego pliku. Poczekaj, aż się zsynchronizuje.";
             byte[] standard = new byte[24];

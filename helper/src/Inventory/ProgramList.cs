@@ -7,6 +7,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml;
 using Microsoft.Win32;
+using RegulatedSpace.Files;
 
 namespace RegulatedSpace
 {
@@ -188,7 +189,10 @@ namespace RegulatedSpace
 
         static string Parent(string file) { return file == null ? null : Path.GetDirectoryName(file); }
 
-        /// <summary>A folder of one program: never a root, Windows or a folder in which programs of many makers lie.</summary>
+        /// <summary>
+        /// A folder of one program: never a root, Windows, a folder in which programs of many makers lie, or one of the user's own
+        /// folders, where a downloaded installer or its icon may be.
+        /// </summary>
         public static string FolderOf(string raw)
         {
             if (raw == null) return null;
@@ -196,13 +200,11 @@ namespace RegulatedSpace
             {
                 string f = Path.GetFullPath(Environment.ExpandEnvironmentVariables(raw.Trim().Trim('"'))).TrimEnd('\\');
                 if (f.Length < 4 || f[1] != ':' || ServiceList.InWindows(f + "\\") || !Directory.Exists(f)) return null;
+                List<string> many = HomePlaces.Known();
                 foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
-                    Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory })
-                {
-                    string shared = Environment.GetFolderPath(s).TrimEnd('\\');
-                    // The folder itself or one above it.
-                    if (shared.Length > 0 && (shared + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)) return null;
-                }
+                    Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile }) many.Add(Environment.GetFolderPath(s).TrimEnd('\\'));
+                // The folder itself or one above it.
+                foreach (string s in many) if (s.Length > 0 && (s + "\\").StartsWith(f + "\\", StringComparison.OrdinalIgnoreCase)) return null;
                 return string.Equals(Path.GetFileName(f), "Programs", StringComparison.OrdinalIgnoreCase) ? null : f;
             }
             catch (ArgumentException) { return null; }

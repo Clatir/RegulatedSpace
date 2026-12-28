@@ -120,11 +120,17 @@ namespace RegulatedSpace.Files
             return Listed(mark, Repository) ? "To leży w repozytorium kodu. Program nigdy go nie rusza." : SyncedWhy;
         }
 
-        public static IEnumerable<string> MarksAbove()
+        public static IEnumerable<string> MarksAbove
         {
-            foreach (string s in Repository) yield return s;
-            foreach (string s in SyncMarks) yield return s;
+            get
+            {
+                foreach (string s in Repository) yield return s;
+                foreach (string s in SyncMarks) yield return s;
+            }
         }
+
+        /// <summary>Working folders Google Drive leaves in what it keeps in step. Its makers do not describe them, so they are only a hint.</summary>
+        public static readonly string[] DriveMarks = { ".tmp.driveupload", ".tmp.drivedownload" };
 
         /// <summary>Whether a name inside the folder keeps all of it where it is.</summary>
         public static string InsideReason(string name)
@@ -168,12 +174,15 @@ namespace RegulatedSpace.Files
 
         // ------------------------------------------------------------ what to know before it starts
 
-        /// <summary>No proof that it is one, so no refusal. `marked` = the working folders of Google Drive lie beside or above it.</summary>
-        public static string CloudNote(string path, bool marked)
+        /// <summary>A guess from the names, so no refusal. `marked` = one of DriveMarks lies beside or above it.</summary>
+        public static string CloudNote(string path, bool marked, bool target)
         {
             bool looks = marked;
             foreach (string s in path.Split('\\')) looks |= Listed(s, CloudNames) || s.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase);
-            return looks ? "To miejsce wygląda na synchronizowane z chmurą. Jeśli tak jest, przeniesione pliki znikną też z chmury i z innych urządzeń." : null;
+            if (!looks) return null;
+            return target
+                ? "Nowe miejsce wygląda na synchronizowane z chmurą. Jeśli tak jest, pliki zostaną tam wysłane."
+                : "To miejsce wygląda na synchronizowane z chmurą. Jeśli tak jest, przeniesione pliki znikną też z chmury i z innych urządzeń.";
         }
 
         static bool Everybody(string account) { return account == "S-1-1-0" || account == "S-1-5-11" || account == "S-1-5-32-545" || account == "S-1-5-4"; }

@@ -78,7 +78,6 @@ namespace RegulatedSpace
             {
                 case "init":
                     Send(Lines.Ok(id).Set("version", Build.Version).Set("pid", (long)Native.GetCurrentProcessId()));
-                    MoveCommand.Sweep();
                     break;
                 case "quit":
                     return false;
@@ -170,6 +169,12 @@ namespace RegulatedSpace
                     break;
                 case "walk.cancel":
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });
+                    break;
+                case "move.check":
+                    Later(id, delegate(JObj r) { MoveCommand.Check(r, m); });
+                    break;
+                case "move.left":
+                    Later(id, MoveCommand.Unfinished);
                     break;
                 case "move.start":
                     MoveCommand.Start(id, m);

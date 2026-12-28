@@ -45,7 +45,7 @@ namespace RegulatedSpace.MoveCli
                     case 'I': why = MoveRules.InsideReason(text == "POŁOWA" ? "a\ud83d" : text); break;
                     case 'N': why = MoveRules.NameReason(text); break;
                     case 'F': why = MoveRules.FileReason(text); break;
-                    case 'C': why = MoveRules.CloudNote(text, false); break;
+                    case 'C': why = MoveRules.CloudNote(text, false, false); break;
                     // „who may read the original|who may read what lands there”, „?” = not known.
                     case 'R': why = MoveRules.ReadersNote(Accounts(text.Split('|')[0]), Accounts(text.Split('|')[1]), "S-1-5-21-1-2-3-1001"); break;
                     case 'K': why = MoveRules.KindReason(Convert.ToUInt32(text.Split(' ')[0], 16), Convert.ToUInt32(text.Split(' ')[1], 16)); break;

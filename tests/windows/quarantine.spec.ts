@@ -660,7 +660,7 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
   const target = `${place}\\Cel`
   rmSync(place, { recursive: true, force: true })
   mkdirSync(target, { recursive: true })
-  const agent = Agent.open('helper-test')
+  let agent = Agent.open('helper-test')
   try {
     expect(await agent.ask('init')).toMatchObject({ ok: true })
     const move = async (path: string, to: string): Promise<Line> => {
@@ -695,10 +695,43 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
       }
       expect(existsSync(`${target}\\${name}`)).toBe(true)
     }
+
+    // A copy that a sudden end left behind goes away the same way, and is then forgotten.
+    const started = await agent.ask('move.start', { path: `${target}\\Album`, to: `${dir}\\Kopia`, test: { from: place, to: DRIVE, pause: 'copied' } })
+    expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+    await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 60_000)
+    agent.child.kill('SIGKILL')
+    await agent.gone()
+    agent = Agent.open('helper-test')
+    const left = async (): Promise<string[]> => ((await agent.ask('move.left')).items as { path: string }[]).map((i) => i.path)
+    const [copy, ...more] = await left()
+    expect(more).toEqual([])
+    expect(copy!.startsWith(`${dir}\\~RegulatedSpace `), copy).toBe(true)
+    const [m] = await measure(copy!)
+    await moved([exact(m!)])
+    expect(existsSync(copy!)).toBe(false)
+    expect(await left()).toEqual([])
   } finally {
     await agent.close()
     rmSync(place, { recursive: true, force: true })
   }
+})
+
+test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa', async () => {
+  const dir = fresh('Program z ikoną')
+  file(`${dir}\\Edytor\\edytor.exe`, 'MZ')
+  const key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsIkonaKwarantanna'
+  ps(`New-Item '${key}' -Force | Out-Null; Set-ItemProperty '${key}' DisplayName 'Edytor z ikoną'; Set-ItemProperty '${key}' DisplayIcon '"${dir}\\Edytor\\edytor.exe",0'`)
+  try {
+    const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
+    expect(await leaving(`${dir}\\Edytor`)).toMatchObject({ code: 'odmowa', error: expect.stringContaining('„Edytor z ikoną”') })
+    expect(await leaving(dir)).toMatchObject({ code: 'odmowa' })
+    const [plain] = await measure(`${dir}\\Edytor`)
+    expect(plain!.stamp).toMatch(/^[0-9a-f]{48}$/)
+  } finally {
+    ps(`Remove-Item '${key}' -Recurse -Force`)
+  }
+  expect((await measure(`${dir}\\Edytor`))[0]!.error).toBeUndefined()
 })
 
 test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią', async () => {

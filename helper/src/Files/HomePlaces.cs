@@ -26,6 +26,14 @@ namespace RegulatedSpace.Files
         [DllImport("shell32.dll")]
         static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out IntPtr path);
 
+        /// <summary>The user's own folders and the public ones, wherever they are.</summary>
+        public static List<string> Known()
+        {
+            List<string> all = new List<string>();
+            foreach (string id in KnownFolders) Add(all, Full(Known(id)));
+            return all;
+        }
+
         static string Known(string id)
         {
             // KF_FLAG_DONT_VERIFY: only the answer, nothing is created.
@@ -112,7 +120,7 @@ namespace RegulatedSpace.Files
                 });
             }
             Each(Registry.CurrentUser, "Software\\Microsoft\\OneDrive\\Accounts", delegate(string name, RegistryKey k) { Add(p.Synced, Full(k.GetValue("UserFolder"))); });
-            foreach (string id in KnownFolders) Add(p.Known, Full(Known(id)));
+            p.Known.AddRange(Known());
             foreach (long pid in ProcessTable.Read().Keys)
             {
                 string path = pid <= 4 ? null : ProcessTable.PathOf(pid);
@@ -121,13 +129,13 @@ namespace RegulatedSpace.Files
             return p;
         }
 
-        /// <summary>The mark of a repository or of a synchronized folder beside or above this path; null = there is none.</summary>
-        public static string MarkAbove(string path)
+        /// <summary>The first of these marks beside or above this path; null = there is none.</summary>
+        public static string MarkAbove(string path, IEnumerable<string> marks)
         {
             for (int cut = path.LastIndexOf('\\'); cut > 0; cut = path.LastIndexOf('\\', cut - 1))
             {
                 string folder = "\\\\?\\" + path.Substring(0, cut) + "\\";
-                foreach (string mark in MoveRules.MarksAbove()) if (File.Exists(folder + mark) || Directory.Exists(folder + mark)) return mark;
+                foreach (string mark in marks) if (File.Exists(folder + mark) || Directory.Exists(folder + mark)) return mark;
             }
             return null;
         }

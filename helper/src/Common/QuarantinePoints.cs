@@ -15,25 +15,26 @@ namespace RegulatedSpace
         [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
 
         static int left;
-        static string pauseAt, failAt;
+        static string pauseAt, failAt, endAt;
         static int pauseMs, passes;
 
         static string File_ { get { return Places.Data + "\\test-point.json"; } }
 #endif
 
         /// <summary>
-        /// An operation begins: reads what the test wants of it. {"crash": 5} = end at the fifth point, {"pause": "put.checked", "ms": 2000},
-        /// {"fail": "back.check", "passes": 1} = as if the disk could not be read there, the second time.
+        /// An operation begins: reads what the test wants of it. {"crash": 5} = end at the fifth point, {"crash": "put.moved"} = at that one,
+        /// {"pause": "put.checked", "ms": 2000}, {"fail": "back.check", "passes": 1} = as if the disk could not be read there, the second time.
         /// </summary>
         [Conditional("RS_TEST")]
         public static void Begin()
         {
 #if RS_TEST
             left = 0;
-            pauseAt = failAt = null;
+            pauseAt = failAt = endAt = null;
             if (!File.Exists(File_)) return;
             Dictionary<string, object> o = Json.ParseObject(File.ReadAllText(File_));
             left = (int)Json.Long(o, "crash", 0);
+            endAt = Json.Str(o, "crash");
             pauseAt = Json.Str(o, "pause");
             pauseMs = (int)Json.Long(o, "ms", 0);
             failAt = Json.Str(o, "fail");
@@ -45,7 +46,7 @@ namespace RegulatedSpace
         public static void At(string point)
         {
 #if RS_TEST
-            if (left > 0 && --left == 0) TerminateProcess(Native.GetCurrentProcess(), 99);
+            if (endAt == point || (left > 0 && --left == 0)) TerminateProcess(Native.GetCurrentProcess(), 99);
             if (failAt == point && passes-- == 0) throw new IOException("odczyt przerwany przez test");
             if (pauseAt != point) return;
             pauseAt = null;

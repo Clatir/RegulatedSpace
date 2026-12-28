@@ -97,7 +97,7 @@ export function createProgramsData(env) {
 
   const has = (path, what) => !!what && path.toLowerCase().includes(what.toLowerCase())
   const note = (what, summary, o = {}) => journal.unshift({ id: `j${++number}`, at: Date.now(), what, summary, path: null, files: 0, bytes: 0, ok: true, undo: null, ...o })
-  const keepIn = (id, item) => bin.set(id, { id, expired: Date.now() - item.movedAt >= QUARANTINE_DAYS * DAY, ...item })
+  const keepIn = (id, item) => bin.set(id, { id, expired: Date.now() - item.movedAt >= QUARANTINE_DAYS * DAY, ...item, ...(has(item.path, env.RS_FAKE_SHARED) && { shared: true }) })
 
   if (env.RS_FAKE_QUARANTINE === '1') {
     const seed = [

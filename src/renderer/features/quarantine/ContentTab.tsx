@@ -10,7 +10,7 @@ import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
 import { PurgeDialog } from './PurgeDialog'
 import { reloadBin, restore, useBin } from './store'
-import { leftWords, sortQuarantine, totalsOf } from './words'
+import { leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
 
 type Purge = { items: QuarantineItem[]; title: string }
 
@@ -41,6 +41,7 @@ function List({ items }: { items: QuarantineItem[] }) {
   const chosen = rows.filter((r) => ticked.has(r.id))
   const ready = rows.filter((r) => r.expired)
   const sum = totalsOf(rows)
+  const returns = returnWords(rows)
 
   const tick = (id: string) =>
     setTicked((was) => {
@@ -116,6 +117,11 @@ function List({ items }: { items: QuarantineItem[] }) {
             W kwarantannie: {positions(rows.length)}, {files(sum.files)}, {formatSize(sum.bytes)}.
           </p>
           <p className="text-[12px] leading-snug text-muted">Miejsce wróci dopiero po usunięciu stąd. Nic nie znika samo, także po {QUARANTINE_DAYS} dniach.</p>
+          {returns && (
+            <p className="num text-[12px] leading-snug text-muted" data-testid="bin-returns">
+              {returns}
+            </p>
+          )}
         </div>
         {ready.length > 0 && (
           <button
@@ -183,6 +189,11 @@ function List({ items }: { items: QuarantineItem[] }) {
               <div className="num text-[12px] leading-snug text-muted">
                 {[`przeniesiono ${formatDateTime(row.movedAt)}`, row.reason, row.dir ? files(row.files) : null, formatSize(row.bytes), row.partial ? 'to, co zostało po przerwanym usuwaniu' : null, leftWords(row, now)].filter(Boolean).join(' · ')}
               </div>
+              {row.shared && (
+                <div className="text-[12px] leading-snug text-muted" data-testid="bin-shared">
+                  {sharedNote(row)}
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn" onClick={() => void restore([row.id])} disabled={busy} data-testid="row-restore">

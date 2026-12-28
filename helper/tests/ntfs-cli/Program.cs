@@ -9,7 +9,7 @@ namespace RegulatedSpace.NtfsCli
     internal static class Program
     {
         private const string Usage =
-            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@|CZASms@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--room BAJTY]\n" +
+            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N] [--before N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@|CZASms@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--room BAJTY]\n" +
             "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
             "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
 
@@ -92,7 +92,7 @@ namespace RegulatedSpace.NtfsCli
                     Watch watch = new Watch();
                     watch.QuestionsLeft = Number(options, "--cancel", long.MaxValue);
                     watch.Room = Number(options, "--room", long.MaxValue);
-                    ScanFacts facts = Facts(used);
+                    ScanFacts facts = Facts(Number(options, "--before", used));
                     facts.SettleMs = (int)Number(options, "--settle", 0);
                     NtfsScan.Run(source, facts, delegate
                     {

@@ -1,6 +1,14 @@
 /** Quarantine, tickets and the journal (docs/kontrakty.md 6). */
 export const QUARANTINE_DAYS = 14
 
+const FOLDER = '$regulatedspace.quarantine'
+/** What a folder in the root of a disk is, by its name (helper/src/Common/QuarantineStore.cs); `obcy` = somebody else's, set aside. */
+export function quarantineFolder(name: string): 'własny' | 'obcy' | null {
+  const low = name.toLowerCase()
+  if (!low.startsWith(FOLDER)) return null
+  return low.includes('.obcy-') ? 'obcy' : 'własny'
+}
+
 export interface QuarantineItem {
   id: string
   /** Where it came from and where it goes back to. */
@@ -14,6 +22,8 @@ export interface QuarantineItem {
   reason: string
   /** A removal for good was broken off in the middle: a part is already gone, and the numbers are what is left. */
   partial?: boolean
+  /** Some of its files have another name elsewhere: nobody knows how much of `bytes` comes back. */
+  shared?: boolean
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */

@@ -2,6 +2,7 @@
  * Folders crowded with small files: caches, thumbnails, queues, whose thousands of files nobody can look through one by one.
  * Each is one place, never inside another, so their sums can be added up.
  */
+import { quarantineFolder } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
 import { fold } from './tree'
 import { isDir, nameOf, type Scan } from './scan'
@@ -47,7 +48,8 @@ export function findCrowds(s: Scan, t: Tree): Crowd[] {
   const here = filesHere(s, t)
   const small = (i: number): boolean => t.alloc[i]! < here[i]! * CROWD_AVERAGE
   const visit = (i: number, path: string | null): void => {
-    const kids = Array.from(childrenOf(t, i)).filter((c) => isDir(s, c) && here[c]! >= CROWD_FILES)
+    // The quarantine has a page of its own, and nothing in it can be removed from here.
+    const kids = Array.from(childrenOf(t, i)).filter((c) => isDir(s, c) && here[c]! >= CROWD_FILES && !(i === 0 && quarantineFolder(nameOf(s, c))))
     const shelf = path !== null && SHELF.some((r) => r.test(path))
     const held = kids.reduce((sum, c) => sum + here[c]!, 0)
     if (!shelf && small(i) && (kids.length > APART || held < MOST * here[i]!)) return void found.push(i)

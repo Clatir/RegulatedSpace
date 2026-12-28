@@ -1,5 +1,6 @@
 /** Plain sentences for places the user will meet in every scan and cannot be expected to know. */
 import type { HeldPlace } from '@shared/api'
+import { quarantineFolder } from '@shared/quarantine'
 import type { AccountId } from '@shared/scanFormat'
 import { childrenOf, findPath, type Tree } from './tree'
 import { nameOf, type Scan } from './scan'
@@ -55,6 +56,14 @@ export const worthPlaces = (s: Scan, t: Tree): number[] =>
     .sort((a, b) => t.alloc[b]! - t.alloc[a]!)
 
 const ORPHANS = 'Pliki, których folder już nie istnieje. Zwykle pozostałość po błędzie dysku.'
+
+/** Under the names the service gives, nobody would know their own film: `item`, `meta.json`. */
+export function quarantineNote(s: Scan, i: number): string {
+  let top = i
+  while (s.parent[top]! > 0) top = s.parent[top]!
+  if (quarantineFolder(nameOf(s, top)) === 'obcy') return 'Folder o nazwie kwarantanny, którego nie założył ten program. Program go nie używa.'
+  return top === i ? 'Kwarantanna tego programu: usunięte rzeczy, które czekają na Twoją decyzję. Zobaczysz je na ekranie „Kwarantanna”.' : 'Część kwarantanny. Co to jest i skąd, zobaczysz na ekranie „Kwarantanna”.'
+}
 
 export function buildNotes(s: Scan, t: Tree): Map<number, string> {
   const out = new Map<number, string>()

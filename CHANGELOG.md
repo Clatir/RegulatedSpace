@@ -1,5 +1,29 @@
 # Zmiany
 
+## 0.4.0
+
+Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
+
+- „Czyszczenie”: pliki tymczasowe, pamięć podręczna przeglądarek i programów, resztki aktualizacji, poprzedni Windows, Kosz, zrzuty
+  pamięci i stare pliki z Pobranych. Każda kategoria mówi, co się po niej zmieni i jak te pliki wracają.
+- „Bezpieczne” to tylko to, o czym pisze producent. Reszta jest „do przejrzenia” i nic nie jest zaznaczone samo.
+- Ciasteczka, historia i zalogowane konta stoją osobno.
+- Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
+- Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
+- Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
+- Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.
+
+## 0.3.0
+
+Druga połowa pytania: czego nie używam i co mogę usunąć.
+
+- „Programy”: kiedy ostatnio używałeś programu i skąd to wiadomo. Bez śladów jest „nie wiadomo”, nie „nieużywany”.
+- „Odinstaluj” uruchamia deinstalator programu, a foldery, które po nim zostały, oddajesz do kwarantanny jednym kliknięciem.
+- „Usuń” z każdego widoku skanu. Pliki idą do kwarantanny i wracają z tymi samymi datami i uprawnieniami.
+- „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
+- Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
+- Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+
 ## 0.2.0
 
 „Co zamula”: co rusza z Windowsem, co działa teraz i co przycina grę. Każdą zmianę da się cofnąć.

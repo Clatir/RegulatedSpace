@@ -98,7 +98,7 @@ namespace RegulatedSpace
                 case ServiceCreate: return "Windows nie pozwolił utworzyć usługi pomocnika.";
                 case Trial: return "Nowy pomocnik nie uruchomił się, więc wszystko jest jak przed instalacją. Sprawdź, czy nie zablokował go antywirus.";
                 case Undo: return "Nowy pomocnik nie uruchomił się, a poprzedniego nie udało się przywrócić. Pomocnika teraz nie ma, zainstaluj go jeszcze raz.";
-                case Quarantine: return "Kwarantanna nie jest pusta. Najpierw przywróć albo usuń trwale to, co w niej leży.";
+                case Quarantine: return "W kwarantannie coś leży albo nie da się tego sprawdzić na którymś dysku. Pomocnik zostaje: najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
                 case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";

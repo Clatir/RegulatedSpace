@@ -48,6 +48,9 @@ namespace RegulatedSpace.QuarantineCli
             }
         }
 
+        /// <summary>FILETIME in seconds since 1970, as the scan keeps it.</summary>
+        static long Seconds(long time) { return (time - 116444736000000000L) / 10000000; }
+
         static List<string> Texts(Dictionary<string, object> q, string key)
         {
             List<string> all = new List<string>();
@@ -93,7 +96,7 @@ namespace RegulatedSpace.QuarantineCli
                     if (f == null) { all.Add(null); continue; }
                     List<object> names = new List<object>();
                     foreach (RecordName name in f.Names) names.Add(name.Parent + "|" + name.Name);
-                    all.Add(new JObj().Set("record", f.Number).Set("seq", f.Sequence).Set("dir", f.Directory).Set("attributes", f.Attributes).Set("tag", f.Tag).Set("bytes", f.Bytes).Set("names", names));
+                    all.Add(new JObj().Set("record", f.Number).Set("seq", f.Sequence).Set("dir", f.Directory).Set("attributes", f.Attributes).Set("tag", f.Tag).Set("bytes", f.Bytes).Set("written", Seconds(f.Written)).Set("created", Seconds(f.Created)).Set("names", names));
                 }
             }
             a.Set("records", all);

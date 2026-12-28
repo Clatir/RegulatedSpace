@@ -329,8 +329,9 @@ namespace RegulatedSpace
 
         static int Remove()
         {
-            // The place of the check „the quarantine is not empty” (ExitCode.Quarantine): files the user can still restore would
-            // lose the list of where they belong. There is no quarantine before 0.3.0.
+            // Without the helper nobody could put these files back, and only their own folders would say where they belong.
+            string kept = InQuarantine();
+            if (kept != null) throw new Stop(ExitCode.Quarantine, kept);
             bool clean, keep = false;
             int changes = 0;
             using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
@@ -342,6 +343,7 @@ namespace RegulatedSpace
                 finally { if (!ended) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                 ServiceSetup.Remove();
+                clean = QuarantineJournal.Forget();
                 // Only what the service itself would believe; the next installation takes the folder over by the same rule.
                 if (Folders.DistrustAt(Places.Data) == null && Folders.DistrustAt(Places.Journal) == null)
                 {
@@ -352,11 +354,22 @@ namespace RegulatedSpace
                         keep = true;
                     }
                 }
-                clean = Drop(Places.Data, keep ? Places.Journal : null);
+                clean = Drop(Places.Data, keep ? Places.Journal : null) && clean;
             }
             clean = Drop(Places.Programs, null) && clean;
             if (keep) return clean ? ExitCode.WithKept(changes) : ExitCode.LeftoversKept;
             return clean ? ExitCode.Ok : ExitCode.Leftovers;
+        }
+
+        /// <summary>null = nothing lies in the quarantine; a test build asks only about the place of the test.</summary>
+        static string InQuarantine()
+        {
+            string place = null;
+#if RS_TEST
+            try { place = Config.Load().TestRoot; }
+            catch (Exception e) { Log.Warn("miejsce testu nieznane: " + e.Message); return null; }
+#endif
+            return QuarantineStore.Kept(place);
         }
 
         static void DropFile(string path)

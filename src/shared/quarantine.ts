@@ -49,7 +49,9 @@ export interface PurgeTicket {
   ticketId: string
   files: number
   bytes: number
+  /** What the message had room for; `morePaths` = how many are left out. */
   paths: string[]
+  morePaths?: number
   /** What Windows' consent will say; the ticket is valid only with exactly this. */
   summary: string
 }

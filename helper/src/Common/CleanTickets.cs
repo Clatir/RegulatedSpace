@@ -51,9 +51,20 @@ namespace RegulatedSpace
                 if (code != ExitCode.Ok) throw new Refusal(ExitCode.ProtocolCode(code), ExitCode.Text(code));
                 body.Set("letter", letter).Set("seenAt", seenAt);
             }
+            if (what != Bin)
+            {
+                long wait = Json.Long(args, "waitSeconds", 0);
+                if (wait < LeastWait || wait > MostWait) throw new Refusal(Codes.Argument, "Nieprawidłowy czas czekania na narzędzie Windowsa.");
+                body.Set("waitSeconds", wait);
+            }
             string summary = Summary(what, letter, bins);
             r.Set("ticketId", Tickets.Create(what, summary, body).Id).Set("summary", summary);
         }
+
+        // How long the window waits for a tool of Windows. After it the tool works on and the window says so.
+        const int LeastWait = 5, MostWait = 60 * 60;
+
+        public static int WaitSeconds(Dictionary<string, object> body) { return (int)Math.Max(LeastWait, Math.Min(MostWait, Json.Long(body, "waitSeconds", LeastWait))); }
 
         static string OldWindowsOf(string letter) { return letter + ":\\Windows.old"; }
 

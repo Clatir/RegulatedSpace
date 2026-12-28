@@ -356,7 +356,7 @@ describe('the tools of Windows', () => {
     const t = setup({ disks })
     expect(await t.row('windows-old')).toMatchObject({ bytes: 20 * MB, disks: ['C:'], partial: null })
     expect(await t.go('windows-old')).toMatchObject([{ skipped: null, freed: 9 * MB }])
-    expect(t.calls[0]).toBe(`clean.ticket {"what":"windows-old","letter":"C","seenAt":${NOW - 60_000}}`)
+    expect(t.calls[0]).toBe(`clean.ticket {"what":"windows-old","waitSeconds":1800,"letter":"C","seenAt":${NOW - 60_000}}`)
     expect(await setup({ disks: [disks[1]!], volumes: [{ letter: 'C' }, { letter: 'D' }] }).measure('windows-old')).toMatchObject([{ bytes: 0, skipped: expect.stringContaining('nic tu nie było') }])
   })
 
@@ -370,7 +370,7 @@ describe('the tools of Windows', () => {
   it('gives the store of components to Windows, last, after its consent', async () => {
     const t = setup()
     expect(await t.go('component-store', 'temp')).toMatchObject([{ id: 'temp' }, { id: 'component-store', freed: 9 * MB, skipped: null }])
-    expect(t.calls.slice(-3)).toEqual(['clean.ticket {"what":"component-cleanup"}', 'ZGODA', 'clean.result {"ticketId":"t"}'])
+    expect(t.calls.slice(-3)).toEqual(['clean.ticket {"what":"component-cleanup","waitSeconds":1800}', 'ZGODA', 'clean.result {"ticketId":"t"}'])
     expect(await setup({ freed: no('blad', 'Usługa nie działa.') }).go('component-store')).toMatchObject([{ freed: null, skipped: null }])
   })
 

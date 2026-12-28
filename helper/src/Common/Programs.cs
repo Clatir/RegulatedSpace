@@ -47,18 +47,61 @@ namespace RegulatedSpace
             return Elevated(Places.AdminExe, "run --ticket " + id + " --summary \"" + summary + "\"", window);
         }
 
-        public static int CleanComponents() { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet", null); }
+        /// <summary>What the two below give back when the tool is still at work after `most` seconds; it is left to finish.</summary>
+        public const int StillWorking = -1;
 
-        /// <summary>Disk Cleanup with a selection saved under this number. `done` says that its work is over: it may stay open after it.</summary>
-        public static int DiskCleanup(int selection, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), done); }
+        public static int CleanComponents(int most) { return Tool("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup /NoRestart /Quiet", most, null); }
 
-        const int ToolStopped = -1, SecondsAfterWork = 30, MostSeconds = 60 * 60;
+        /// <summary>Disk Cleanup with a selection saved under this number; `done` says that what it was started for is gone.</summary>
+        public static int DiskCleanup(int selection, int most, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done); }
+
+        const int QuietSeconds = 30;
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct IO_COUNTERS
+        {
+            public ulong Reads, Writes, Others, ReadBytes, WriteBytes, OtherBytes;
+        }
+
+        delegate bool WindowVisitor(IntPtr window, IntPtr data);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetProcessIoCounters(IntPtr process, out IO_COUNTERS counters);
+        [DllImport("user32.dll")]
+        static extern bool EnumWindows(WindowVisitor visit, IntPtr data);
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("user32.dll", SetLastError = true)]
+        static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+
+        /// <summary>
+        /// Disk Cleanup deletes in seconds and then stays open for as long as no message comes to its window („until the mouse
+        /// moves”, on a computer nobody sits at for ever). WM_NULL asks for nothing and wakes it.
+        /// </summary>
+        static void Wake(int process)
+        {
+            EnumWindows(delegate(IntPtr w, IntPtr data)
+            {
+                uint owner;
+                GetWindowThreadProcessId(w, out owner);
+                if (owner == (uint)process) PostMessage(w, 0, IntPtr.Zero, IntPtr.Zero);
+                return true;
+            }, IntPtr.Zero);
+        }
+
+        /// <summary>Grows with every file read, written or deleted.</summary>
+        static ulong Steps(System.Diagnostics.Process p)
+        {
+            IO_COUNTERS c;
+            return GetProcessIoCounters(p.Handle, out c) ? c.Reads + c.Writes + c.Others : 0;
+        }
 
         /// <summary>
         /// A tool of Windows from its own folder, waited for. It gets an environment of its own: the one inherited here has the
         /// variables of the user's account, and DISM would unpack a program of its own into that account's TEMP and run it.
+        /// Never ended in the middle of its work: only when the work is over and it does nothing any more.
         /// </summary>
-        static int Tool(string name, string arguments, Func<bool> done)
+        static int Tool(string name, string arguments, int most, Func<bool> done)
         {
             System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(Places.System32 + "\\" + name, arguments);
             info.UseShellExecute = false;
@@ -78,19 +121,30 @@ namespace RegulatedSpace
             env["ComSpec"] = Places.System32 + "\\cmd.exe";
             using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(info))
             {
-                if (done == null) p.WaitForExit();
-                else
-                    for (int all = 0, after = 0; !p.WaitForExit(1000); all++)
+                System.Diagnostics.Stopwatch time = System.Diagnostics.Stopwatch.StartNew();
+                ulong steps = 0;
+                int quiet = 0;
+                while (!p.WaitForExit(1000))
+                {
+                    if (done != null)
                     {
-                        if (done()) after++;
-                        if (after < SecondsAfterWork && all < MostSeconds) continue;
-                        Log.Warn(name + ": zatrzymany po " + all + " s, " + (after > 0 ? "praca skończona" : "praca niedokończona"));
-                        // Only what was started here.
-                        try { p.Kill(); }
-                        catch (InvalidOperationException) { }
-                        p.WaitForExit();
-                        return after > 0 ? 0 : ToolStopped;
+                        Wake(p.Id);
+                        ulong now = Steps(p);
+                        quiet = now == steps && done() ? quiet + 1 : 0;
+                        steps = now;
+                        if (quiet >= QuietSeconds)
+                        {
+                            Log.Warn(name + ": praca skończona, ale program się nie zamknął, zakończony po " + time.ElapsedMilliseconds / 1000 + " s");
+                            try { p.Kill(); }
+                            catch (InvalidOperationException) { }
+                            return 0;
+                        }
                     }
+                    if (time.ElapsedMilliseconds < most * 1000L) continue;
+                    Log.Warn(name + ": nadal pracuje po " + most + " s, czekanie skończone");
+                    return StillWorking;
+                }
+                Log.Info(name + ": kod " + p.ExitCode + " po " + time.ElapsedMilliseconds / 1000 + " s");
                 return p.ExitCode;
             }
         }

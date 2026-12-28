@@ -15,8 +15,9 @@ import type { CleanDisk, RemoteEngine } from '../scan/engine'
 import { disksNow, type DisksNow, disksOf, needScan, withoutScan } from './disks'
 
 const DAY = 24 * 60 * 60_000
-/** The tool of Windows works on the store of components for many minutes. */
-const TOOL_MS = 2 * 60 * 60_000
+/** How long a tool of Windows is waited for; then it works on by itself. The rest of the time is for the consent. */
+const TOOL_SECONDS = 30 * 60
+const TOOL_MS = (TOOL_SECONDS + 30 * 60) * 1000
 /** `files.measure` takes 200 paths; fewer at once keep one answer short. */
 const MEASURED = 100
 const MEASURE_MS = 120_000
@@ -279,7 +280,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const changed = c.how === 'recycle-bin' ? await checkBin(at) : null
     if (changed) return { ...done, skipped: changed }
     if (stopped) return { ...done, skipped: STOP }
-    const t = await d.link.service('clean.ticket', { what: c.how, ...(c.how === 'recycle-bin' && { bins: at }), ...(c.how === 'windows-old' && at[0]) })
+    const t = await d.link.service('clean.ticket', { what: c.how, ...(c.how === 'recycle-bin' ? { bins: at } : { waitSeconds: TOOL_SECONDS }), ...(c.how === 'windows-old' && at[0]) })
     if (!t.ok || typeof t.ticketId !== 'string' || typeof t.summary !== 'string') return { ...done, skipped: t.error ?? 'Nie udało się przygotować sprzątania.' }
     if (stopped) return { ...done, skipped: STOP }
     const r = await d.link.consent(t.ticketId, t.summary, TOOL_MS)

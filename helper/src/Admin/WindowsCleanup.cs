@@ -42,13 +42,14 @@ namespace RegulatedSpace
             }
             else letters.Add(Places.SystemDrive.Substring(0, 1));
             long before = Free(letters);
-            int code;
+            int code, most = CleanTickets.WaitSeconds(t.Body);
             if (t.Kind == CleanTickets.Bin) code = EmptyBins(bins, sid);
-            else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0]);
-            else code = CleanComponents();
+            else if (t.Kind == CleanTickets.OldWindows) code = RemoveOldWindows(letters[0], most);
+            else code = CleanComponents(most);
             long after = Free(letters);
             // Something else may have been writing meanwhile: less space than before says nothing about the cleaning.
-            if (before >= 0 && after >= before) CleanTickets.SaveFreed(t.Id, after - before);
+            // And while Windows is still at it, the number is not yet the one that was won.
+            if (code != ExitCode.StillWorking && before >= 0 && after >= before) CleanTickets.SaveFreed(t.Id, after - before);
             Log.Info(t.Kind + ": kod " + code + ", wolne przed " + before + ", po " + after);
             return code;
 #endif
@@ -67,9 +68,10 @@ namespace RegulatedSpace
             return sum;
         }
 
-        static int CleanComponents()
+        static int CleanComponents(int most)
         {
-            int code = Programs.CleanComponents();
+            int code = Programs.CleanComponents(most);
+            if (code == Programs.StillWorking) return ExitCode.StillWorking;
             if (code == 0 || code == RestartNeeded) return ExitCode.Ok;
             Log.Error("dism: " + code);
             return ExitCode.ToolFailed;
@@ -109,7 +111,7 @@ namespace RegulatedSpace
             return true;
         }
 
-        static int RemoveOldWindows(string letter)
+        static int RemoveOldWindows(string letter, int most)
         {
             using (RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
             using (RegistryKey k = root.OpenSubKey(Handler, true))
@@ -118,8 +120,9 @@ namespace RegulatedSpace
                 if (!DropSelection(root)) return ExitCode.SelectionLeft;
                 k.SetValue(Value, 2, RegistryValueKind.DWord);
                 int code;
-                try { code = Programs.DiskCleanup(Selection, delegate() { return !CleanTickets.HasOldWindows(letter); }); }
+                try { code = Programs.DiskCleanup(Selection, most, delegate() { return !CleanTickets.HasOldWindows(letter); }); }
                 finally { k.DeleteValue(Value, false); }
+                if (code == Programs.StillWorking) return ExitCode.StillWorking;
                 if (code != 0) Log.Warn("cleanmgr: " + code);
             }
             return CleanTickets.HasOldWindows(letter) ? ExitCode.NotAll : ExitCode.Ok;

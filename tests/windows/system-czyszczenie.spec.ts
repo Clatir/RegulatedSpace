@@ -3,10 +3,11 @@
  * helper. Windows CI only: they work on the whole machine.
  */
 import { expect, test } from '@playwright/test'
+import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { RunningApp } from '../../src/shared/clean'
-import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService, type Line } from './tools'
+import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, sleep, stopService, type Line } from './tools'
 
 const HOME = `${ROOT}\\aplikacje`
 let agent: Agent
@@ -122,16 +123,21 @@ test('the bin is emptied only when nothing was thrown away after the scan', asyn
 const OLD = 'C:\\Windows.old'
 const CACHES = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VolumeCaches'
 const selected = (): string => ps(`@(Get-ChildItem '${CACHES}' | Where-Object { $_.GetValue('StateFlags7413') -ne $null }).Count`)
-const ticketFor = (seenAt: unknown, letter: unknown = 'C'): Promise<Line> => agent.service('clean.ticket', { what: 'windows-old', letter, seenAt })
+const ticketFor = (seenAt: unknown, letter: unknown = 'C', waitSeconds: unknown = 60): Promise<Line> => agent.service('clean.ticket', { what: 'windows-old', letter, seenAt, waitSeconds })
+const oldWindows = (): void => {
+  mkdirSync(`${OLD}\\Windows\\System32`, { recursive: true })
+  writeFileSync(`${OLD}\\Windows\\System32\\stary.dll`, Buffer.alloc(3 * 1024 * 1024, 1))
+}
+const cleaners = (): string => ps(`@(Get-Process cleanmgr -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ' '`)
 
 test('the previous Windows is refused when it is not the one from the screen', async () => {
   const later = Date.now() + 60_000
-  for (const [seenAt, letter] of [[later, undefined], [later, 'c'], [later, 'C:'], [undefined, 'C'], [0, 'C']]) expect(await ticketFor(seenAt, letter)).toMatchObject({ ok: false, code: 'argument' })
+  for (const [seenAt, letter] of [[later, null], [later, 'c'], [later, 'C:'], [undefined, 'C'], [0, 'C']]) expect(await ticketFor(seenAt, letter)).toMatchObject({ ok: false, code: 'argument' })
+  for (const wait of [null, 0, 4, 3601, '60']) expect(await ticketFor(later, 'C', wait)).toMatchObject({ ok: false, code: 'argument' })
   expect(await ticketFor(later, 'D')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('tylko z dysku z Windowsem') })
   expect(await ticketFor(later)).toMatchObject({ ok: false, code: 'brak', error: expect.stringContaining('nie ma już') })
   const before = Date.now() - 1000
-  mkdirSync(`${OLD}\\Windows\\System32`, { recursive: true })
-  writeFileSync(`${OLD}\\Windows\\System32\\stary.dll`, Buffer.alloc(3 * 1024 * 1024, 1))
+  oldWindows()
   expect(await ticketFor(before)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('po skanie') })
 
   // Disk Cleanup would take both, and the screen showed one.
@@ -149,21 +155,70 @@ test('the previous Windows is refused when it is not the one from the screen', a
   expect(existsSync(`${OLD}\\Windows\\System32\\stary.dll`)).toBe(true)
 })
 
-test('the previous Windows goes through the tool of Windows, or it is said that it stayed', async () => {
-  test.setTimeout(12 * 60_000)
+/** Freezes the next Disk Cleanup in its first moments: a Windows that needs very long. Gives back its number and a way to let it go. */
+function freezeNext(): Promise<{ pid: number; go: () => void }> {
+  const type = `Add-Type -Namespace N -Name P -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr p); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr p);'`
+  return new Promise((done, failed) => {
+    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `${type}; 'gotowe'; for ($i = 0; $i -lt 3000; $i++) { $c = Get-Process cleanmgr -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { [void][N.P]::NtSuspendProcess($c.Handle); "pid $($c.Id)"; break }; Start-Sleep -Milliseconds 20 }`], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PSModulePath: undefined } })
+    let text = ''
+    p.stdout.on('data', (d: Buffer) => {
+      text += d.toString()
+      if (/gotowe/.test(text)) ready()
+      const pid = Number(/pid (\d+)/.exec(text)?.[1])
+      if (pid) done({ pid, go: () => void ps(`${type}; [N.P]::NtResumeProcess((Get-Process -Id ${pid}).Handle)`) })
+    })
+    p.on('exit', () => failed(new Error(`Disk Cleanup did not start: ${text}`)))
+  })
+}
+let ready = (): void => undefined
+
+test('a Disk Cleanup that needs too long is left to work, and it is said so; the next try is not blocked', async () => {
+  test.setTimeout(6 * 60_000)
+  expect(cleaners()).toBe('')
+  oldWindows()
+  const listening = new Promise<void>((r) => (ready = r))
+  const frozen = freezeNext()
+  await listening
+  const { done, freed } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 10 })
+  const { pid, go } = await frozen
+  try {
+    expect(done).toMatchObject({ ok: false, code: 'trwa', error: expect.stringContaining('nadal sprząta w tle') })
+    // It is not known yet how much was won, nobody ended the tool, and the selection is gone from the registry all the same.
+    expect(freed).toBeUndefined()
+    expect(existsSync(OLD)).toBe(true)
+    expect(cleaners()).toBe(String(pid))
+    expect(selected()).toBe('0')
+    const again = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 120 })
+    expect(again.done).toMatchObject({ ok: true })
+    expect(existsSync(OLD)).toBe(false)
+  } finally {
+    go()
+    await sleep(3000)
+    console.log(`po wznowieniu: cleanmgr ${cleaners()}, Windows.old ${existsSync(OLD)}`)
+    ps(`Stop-Process -Id ${pid} -Force -ErrorAction SilentlyContinue`)
+    console.log(adminLog())
+    rmSync(OLD, { recursive: true, force: true })
+  }
+})
+const adminLog = (): string => readFileSync(`${REAL.data}\\log\\admin.log`, 'utf8').split('\n').slice(-12).join('\n')
+
+test('the previous Windows goes through the tool of Windows, which closes by itself', async () => {
+  test.setTimeout(4 * 60_000)
+  oldWindows()
   // As a run that was cut off by a power failure leaves it: it must neither block the next one nor add to it.
   ps(`foreach ($n in 'Previous Installations', 'Temporary Files') { Set-ItemProperty -LiteralPath "${CACHES}\\$n" -Name StateFlags7413 -Value 2 -Type DWord }`)
   expect(selected()).toBe('2')
-  const look = setInterval(() => console.log(`cleanmgr: ${ps(`Get-Process cleanmgr, dismhost, rs-admin -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id) $([Math]::Round($_.CPU, 1)) s „$($_.MainWindowTitle)”" }; Test-Path '${OLD}'`).replace(/\s*\n\s*/g, ' | ')}`), 20_000)
   try {
-    const { done } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000 })
-    expect(existsSync(OLD), JSON.stringify(done)).toBe(done.ok !== true)
-    if (!done.ok) expect(done).toMatchObject({ error: expect.stringContaining('nie usunął wszystkiego') })
+    const { done } = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 120 })
+    expect(done).toMatchObject({ ok: true })
+    expect(existsSync(OLD)).toBe(false)
     // The selection made for this one run is gone from the registry, and so is the old one.
     expect(selected()).toBe('0')
+    expect(cleaners()).toBe('')
+    // Not ended by rs-admin: the tool said itself that it was done.
+    expect(adminLog()).toMatch(/cleanmgr\.exe: kod 0 po \d+ s/)
   } finally {
-    clearInterval(look)
-    console.log(readFileSync(`${REAL.data}\\log\\admin.log`, 'utf8').split('\n').slice(-12).join('\n'))
+    console.log(adminLog())
     rmSync(OLD, { recursive: true, force: true })
   }
 })
@@ -194,7 +249,7 @@ test('things from the places of the catalog in the Windows folder go to the quar
 })
 
 test('the store of components is cleaned by DISM', async () => {
-  const { done, freed } = await clean('component-cleanup')
+  const { done, freed } = await clean('component-cleanup', { waitSeconds: 540 })
   expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
   if (freed !== undefined) expect(freed).toBeGreaterThanOrEqual(0)
 })
@@ -204,9 +259,9 @@ test('a result nobody asked about does not stay', async () => {
   expect(freed()).toEqual([])
   const file = `${REAL.data}\\tickets\\${'0'.repeat(32)}.freed`
   writeFileSync(file, '1')
-  expect(await agent.service('clean.ticket', { what: 'component-cleanup' })).toMatchObject({ ok: true })
+  expect(await agent.service('clean.ticket', { what: 'component-cleanup', waitSeconds: 60 })).toMatchObject({ ok: true })
   expect(freed()).toHaveLength(1)
   ps(`(Get-Item -LiteralPath '${file}').CreationTime = (Get-Date).AddMinutes(-11)`)
-  expect(await agent.service('clean.ticket', { what: 'component-cleanup' })).toMatchObject({ ok: true })
+  expect(await agent.service('clean.ticket', { what: 'component-cleanup', waitSeconds: 60 })).toMatchObject({ ok: true })
   expect(freed()).toEqual([])
 })

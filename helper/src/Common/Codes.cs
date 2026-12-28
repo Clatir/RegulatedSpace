@@ -78,6 +78,7 @@ namespace RegulatedSpace
         public const int OldWindowsNew = 66;
         public const int SelectionLeft = 67;
         public const int StillWorking = 68;
+        public const int ToolBusy = 69;
         /// <summary>„Windows.old” lies also on another disk: this + the number of its letter, because the window has to name it.</summary>
         const int OldWindowsAlso = 100;
         /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
@@ -129,6 +130,7 @@ namespace RegulatedSpace
                 case OtherAccount: return "Zgody udzieliło inne konto Windowsa, więc opróżniłby się jego Kosz. Nic nie zostało usunięte. Opróżnij Kosz na pulpicie.";
                 case BinChanged: return "Od skanu do Kosza trafiły nowe rzeczy, których nie ma na liście. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz.";
                 case StillWorking: return "Windows nadal sprząta w tle. Ile zostało, zobaczysz po następnym skanie.";
+                case ToolBusy: return "Oczyszczanie dysku już działa, a Windows nie uruchomi drugiego. Poczekaj, aż skończy, albo zamknij jego okno i spróbuj jeszcze raz.";
                 case NoTool: return "Ten Windows nie ma narzędzia „Oczyszczanie dysku”. Usuń poprzedniego Windowsa w Ustawieniach: System → Pamięć → Pliki tymczasowe.";
                 case ToolFailed: return "Narzędzie Windowsa zgłosiło błąd i mogło nie dokończyć sprzątania. Uruchom komputer ponownie i spróbuj jeszcze raz.";
                 case NotAll: return "Windows nie usunął wszystkiego. Reszta została na swoim miejscu, a nowy skan pokaże, ile jej jest.";
@@ -159,6 +161,7 @@ namespace RegulatedSpace
                 case NotElevated:
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
+                case ToolBusy:
                 case AlreadyRunning: return Codes.Busy;
                 case StillWorking: return Codes.Working;
                 default: return Codes.Failed;

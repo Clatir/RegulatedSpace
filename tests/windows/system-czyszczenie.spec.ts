@@ -172,7 +172,7 @@ function freezeNext(): Promise<{ pid: number; go: () => void }> {
 }
 let ready = (): void => undefined
 
-test('a Disk Cleanup that needs too long is left to work, and it is said so; the next try is not blocked', async () => {
+test('a Disk Cleanup that needs too long is left to work, and it is said so; the next try waits for it and is not blocked', async () => {
   test.setTimeout(6 * 60_000)
   expect(cleaners()).toBe('')
   oldWindows()
@@ -188,13 +188,19 @@ test('a Disk Cleanup that needs too long is left to work, and it is said so; the
     expect(existsSync(OLD)).toBe(true)
     expect(cleaners()).toBe(String(pid))
     expect(selected()).toBe('0')
-    const again = await clean('windows-old', { letter: 'C', seenAt: Date.now() + 60_000, waitSeconds: 120 })
-    expect(again.done).toMatchObject({ ok: true })
-    expect(existsSync(OLD)).toBe(false)
-  } finally {
+    // Windows runs one at a time: a second would end at once with 0 and the folder would stay.
+    const again = { letter: 'C', seenAt: Date.now() + 10 * 60_000, waitSeconds: 120 }
+    expect((await clean('windows-old', again)).done).toMatchObject({ ok: false, code: 'zajete', error: expect.stringContaining('już działa') })
+    expect(existsSync(OLD)).toBe(true)
     go()
-    await sleep(3000)
+    await sleep(8000)
+    // Its selection was gone before it looked for one, and now it waits for a message to close.
     console.log(`po wznowieniu: cleanmgr ${cleaners()}, Windows.old ${existsSync(OLD)}`)
+    if (!existsSync(OLD)) oldWindows()
+    expect((await clean('windows-old', again)).done).toMatchObject({ ok: true })
+    expect(existsSync(OLD)).toBe(false)
+    expect(cleaners()).toBe('')
+  } finally {
     ps(`Stop-Process -Id ${pid} -Force -ErrorAction SilentlyContinue`)
     console.log(adminLog())
     rmSync(OLD, { recursive: true, force: true })

@@ -55,7 +55,28 @@ namespace RegulatedSpace
         /// <summary>Disk Cleanup with a selection saved under this number; `done` says that what it was started for is gone.</summary>
         public static int DiskCleanup(int selection, int most, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done); }
 
-        const int QuietSeconds = 30;
+        const int QuietSeconds = 30, SecondsToClose = 10;
+
+        /// <summary>Windows runs one Disk Cleanup at a time: another one ends at once with 0 and does nothing.</summary>
+        public static bool DiskCleanupOpen()
+        {
+            int session;
+            using (System.Diagnostics.Process me = System.Diagnostics.Process.GetCurrentProcess()) session = me.SessionId;
+            for (int i = 0; ; i++)
+            {
+                bool any = false;
+                foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcessesByName("cleanmgr"))
+                    using (p)
+                    {
+                        if (p.SessionId != session) continue;
+                        any = true;
+                        // One that has done its work and only waits for a message closes now.
+                        Wake(p.Id);
+                    }
+                if (!any || i == SecondsToClose) return any;
+                Thread.Sleep(1000);
+            }
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         struct IO_COUNTERS
@@ -75,8 +96,8 @@ namespace RegulatedSpace
         static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 
         /// <summary>
-        /// Disk Cleanup deletes in seconds and then stays open for as long as no message comes to its window („until the mouse
-        /// moves”, on a computer nobody sits at for ever). WM_NULL asks for nothing and wakes it.
+        /// Disk Cleanup deletes in seconds and then stays open for as long as no message comes to its window: until the mouse
+        /// moves over it, or for ever. WM_NULL asks for nothing and wakes it.
         /// </summary>
         static void Wake(int process)
         {
@@ -99,7 +120,7 @@ namespace RegulatedSpace
         /// <summary>
         /// A tool of Windows from its own folder, waited for. It gets an environment of its own: the one inherited here has the
         /// variables of the user's account, and DISM would unpack a program of its own into that account's TEMP and run it.
-        /// Never ended in the middle of its work: only when the work is over and it does nothing any more.
+        /// Never ended from here: it may be in the middle of deleting.
         /// </summary>
         static int Tool(string name, string arguments, int most, Func<bool> done)
         {
@@ -134,9 +155,7 @@ namespace RegulatedSpace
                         steps = now;
                         if (quiet >= QuietSeconds)
                         {
-                            Log.Warn(name + ": praca skończona, ale program się nie zamknął, zakończony po " + time.ElapsedMilliseconds / 1000 + " s");
-                            try { p.Kill(); }
-                            catch (InvalidOperationException) { }
+                            Log.Warn(name + ": praca skończona po " + time.ElapsedMilliseconds / 1000 + " s, okno zostało otwarte");
                             return 0;
                         }
                     }

@@ -41,6 +41,12 @@ namespace RegulatedSpace
                 }
                 body.Set("bins", list);
             }
+            else
+            {
+                long wait = Json.Long(args, "waitSeconds", 0);
+                if (wait < LeastWait || wait > MostWait) throw new Refusal(Codes.Argument, "Nieprawidłowy czas czekania na narzędzie Windowsa.");
+                body.Set("waitSeconds", wait);
+            }
             string letter = null;
             if (what == OldWindows)
             {
@@ -50,12 +56,6 @@ namespace RegulatedSpace
                 int code = CheckOldWindows(letter, seenAt);
                 if (code != ExitCode.Ok) throw new Refusal(ExitCode.ProtocolCode(code), ExitCode.Text(code));
                 body.Set("letter", letter).Set("seenAt", seenAt);
-            }
-            if (what != Bin)
-            {
-                long wait = Json.Long(args, "waitSeconds", 0);
-                if (wait < LeastWait || wait > MostWait) throw new Refusal(Codes.Argument, "Nieprawidłowy czas czekania na narzędzie Windowsa.");
-                body.Set("waitSeconds", wait);
             }
             string summary = Summary(what, letter, bins);
             r.Set("ticketId", Tickets.Create(what, summary, body).Id).Set("summary", summary);

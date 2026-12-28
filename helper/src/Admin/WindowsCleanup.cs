@@ -117,6 +117,7 @@ namespace RegulatedSpace
             using (RegistryKey k = root.OpenSubKey(Handler, true))
             {
                 if (k == null || !File.Exists(Places.System32 + "\\cleanmgr.exe")) return ExitCode.NoTool;
+                if (Programs.DiskCleanupOpen()) return ExitCode.ToolBusy;
                 if (!DropSelection(root)) return ExitCode.SelectionLeft;
                 k.SetValue(Value, 2, RegistryValueKind.DWord);
                 int code;

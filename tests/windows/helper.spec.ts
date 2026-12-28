@@ -581,6 +581,29 @@ test('folder danych podmieniony na dowiązanie: usługa nie rusza, a instalacja 
   ps(`cmd /c rmdir '${old[0]}'`)
 })
 
+test('folder pieczęci, do którego pisze zwykłe konto: usługa nie rusza, a instalacja zakłada go od nowa', async () => {
+  await ready('helper-test-next')
+  await stopService(TEST)
+  const seals = `${TEST.data}\\seals`
+  const right = sddl(seals)
+  ps(`icacls '${seals}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; [IO.File]::WriteAllText('${seals}\\podrobiona.json', '{}')`)
+  const agent = Agent.open('helper-test-next')
+  try {
+    const r = await agent.service('hello')
+    expect(r).toMatchObject({ ok: false, code: 'blad' })
+    expect(r.error).toContain('zmienione uprawnienia')
+    expect(service(TEST)).toMatchObject({ win32: 1066, specific: 40 })
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    expect(sddl(seals)).toBe(right)
+    expect(readdirSync(seals)).toEqual([])
+  } finally {
+    await agent.close()
+    ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
+  }
+})
+
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {
   await ready('helper-test-next')
   ps(`Set-ItemProperty 'HKCU:\\Environment' COR_PROFILER '{00000000-0000-0000-0000-000000000000}'`)

@@ -1,3 +1,129 @@
-2026-12-28T18:52:21.954Z INFO start 0.1.0, proces 6412
-2026-12-28T18:52:22.029Z INFO zatrzymanie na polecenie Windowsa
-2026-12-28T18:52:22.142Z INFO start 0.1.0, proces 3600
+2026-12-28T19:05:25.697Z INFO start 0.1.0, proces 5280
+2026-12-28T19:05:25.784Z INFO zatrzymanie na polecenie Windowsa
+2026-12-28T19:05:25.935Z INFO start 0.1.0, proces 5488
+2026-12-28T19:05:27.695Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.696Z INFO slad folder : zapis 5492 zmiana 5492
+2026-12-28T19:05:27.696Z INFO slad folder \w: zapis 5492 zmiana 5492 atrybuty -268435456
+2026-12-28T19:05:27.698Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.698Z INFO slad folder : zapis 14781 zmiana 14781
+2026-12-28T19:05:27.698Z INFO slad folder \w: zapis 14781 zmiana 14781 atrybuty -268435456
+2026-12-28T19:05:27.698Z INFO slad folder \w: zapis 5469 zmiana 5469 atrybuty -268435456
+2026-12-28T19:05:27.700Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.703Z INFO slad folder \w: zapis 14832 zmiana 14832 atrybuty -268435456
+2026-12-28T19:05:27.705Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.705Z INFO slad folder : zapis 14774 zmiana 14774
+2026-12-28T19:05:27.705Z INFO slad folder \w: zapis 14774 zmiana 14774 atrybuty -268435456
+2026-12-28T19:05:27.707Z INFO slad folder \w: zapis 5499 zmiana 5499 atrybuty -268435456
+2026-12-28T19:05:27.707Z INFO slad folder : zapis 9603 zmiana 9603
+2026-12-28T19:05:27.707Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.709Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.710Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.710Z INFO slad folder : zapis 20111 zmiana 20111
+2026-12-28T19:05:27.710Z INFO slad folder \w: zapis 20111 zmiana 20111 atrybuty -268435456
+2026-12-28T19:05:27.711Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.712Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.713Z INFO slad folder : zapis 20096 zmiana 20096
+2026-12-28T19:05:27.713Z INFO slad folder \w: zapis 20096 zmiana 20096 atrybuty -268435456
+2026-12-28T19:05:27.714Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.715Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.716Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.717Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.718Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.718Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.719Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.720Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.722Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.723Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.723Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.723Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.725Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.725Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.727Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.727Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.729Z INFO slad folder : zapis 17551 zmiana 17551
+2026-12-28T19:05:27.729Z INFO slad folder \w: zapis 17551 zmiana 17551 atrybuty -268435456
+2026-12-28T19:05:27.729Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.731Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.731Z INFO slad folder \w: zapis 20113 zmiana 20113 atrybuty -268435456
+2026-12-28T19:05:27.731Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.733Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.733Z INFO slad folder \w: zapis 20106 zmiana 20106 atrybuty -268435456
+2026-12-28T19:05:27.735Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.735Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.737Z INFO slad folder \w: zapis 20100 zmiana 20100 atrybuty -268435456
+2026-12-28T19:05:27.737Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.738Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.738Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.738Z INFO slad folder : zapis 20143 zmiana 20143
+2026-12-28T19:05:27.738Z INFO slad folder \w: zapis 20143 zmiana 20143 atrybuty -268435456
+2026-12-28T19:05:27.740Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.740Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.742Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.742Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.744Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.744Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.744Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.746Z INFO slad folder : zapis 9715 zmiana 9715
+2026-12-28T19:05:27.746Z INFO slad folder \w: zapis 9715 zmiana 9715 atrybuty -268435456
+2026-12-28T19:05:27.748Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.748Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.751Z INFO slad folder : zapis 20139 zmiana 20139
+2026-12-28T19:05:27.751Z INFO slad folder \w: zapis 20139 zmiana 20139 atrybuty -268435456
+2026-12-28T19:05:27.751Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.753Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.753Z INFO slad folder : zapis 20152 zmiana 20152
+2026-12-28T19:05:27.753Z INFO slad folder \w: zapis 20152 zmiana 20152 atrybuty -268435456
+2026-12-28T19:05:27.754Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.754Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.756Z INFO slad folder \w: zapis 20108 zmiana 20108 atrybuty -268435456
+2026-12-28T19:05:27.756Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.756Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.758Z INFO slad folder \w: zapis 20102 zmiana 20102 atrybuty -268435456
+2026-12-28T19:05:27.758Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.760Z INFO slad folder : zapis 20112 zmiana 20112
+2026-12-28T19:05:27.760Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.760Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.762Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.762Z INFO slad folder : zapis 20112 zmiana 20112
+2026-12-28T19:05:27.762Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.764Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.765Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.765Z INFO slad folder : zapis 20117 zmiana 20117
+2026-12-28T19:05:27.766Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.767Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.767Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.768Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.769Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.770Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.770Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.772Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.772Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.774Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.774Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.776Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.776Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.776Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.778Z INFO slad folder : zapis 20082 zmiana 20082
+2026-12-28T19:05:27.778Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.778Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.780Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.780Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.782Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.782Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.782Z INFO slad folder : zapis 20118 zmiana 20118
+2026-12-28T19:05:27.784Z INFO slad folder \w: zapis 20118 zmiana 20118 atrybuty -268435456
+2026-12-28T19:05:27.784Z INFO slad folder \w: zapis 7835 zmiana 7835 atrybuty -268435456
+2026-12-28T19:05:27.784Z INFO slad folder : zapis 9842 zmiana 9842
+2026-12-28T19:05:27.786Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.786Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.788Z INFO slad folder \w: atrybuty -268435456
+2026-12-28T19:05:27.788Z INFO slad folder : zapis 20211 zmiana 20211
+2026-12-28T19:05:27.788Z INFO slad folder \w: zapis 20211 zmiana 20211 atrybuty -268435456
+2026-12-28T19:05:58.337Z INFO slad folder : atrybuty -268435456
+2026-12-28T19:06:17.345Z INFO slad folder : atrybuty -268435456
+2026-12-28T19:06:17.707Z INFO slad folder : atrybuty -268435456
+2026-12-28T19:06:18.032Z INFO slad folder : atrybuty -268435456
+2026-12-28T19:06:25.071Z INFO slad folder : atrybuty -268435456
+2026-12-28T19:06:25.178Z INFO slad folder : zapis 2510027 zmiana 2510027
+2026-12-28T19:06:55.254Z INFO slad folder : zapis 7726 zmiana 7726
+2026-12-28T19:06:55.254Z INFO slad folder \Głębiej: atrybuty -268435456

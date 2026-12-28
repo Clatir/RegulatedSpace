@@ -7,7 +7,7 @@
 # Test info
 
 - Name: windows\quarantine.spec.ts >> rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, reszta wraca cała
-- Location: tests\windows\quarantine.spec.ts:1177:1
+- Location: tests\windows\quarantine.spec.ts:1195:1
 
 # Error details
 
@@ -15,19 +15,34 @@
 Error: expect(received).toEqual(expected) // deep equality
 
 - Expected  -  1
-+ Received  + 22
++ Received  + 37
 
 - Array []
 + Array [
 +   Object {
 +     "code": "zmienione",
 +     "error": "Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.",
-+     "path": "T:\\Losowe\\f6",
++     "path": "T:\\Losowe\\f15",
++   },
++   Object {
++     "code": "zmienione",
++     "error": "Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.",
++     "path": "T:\\Losowe\\f16",
 +   },
 +   Object {
 +     "code": "zmienione",
 +     "error": "Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.",
 +     "path": "T:\\Losowe\\f18",
++   },
++   Object {
++     "code": "zmienione",
++     "error": "Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.",
++     "path": "T:\\Losowe\\f21",
++   },
++   Object {
++     "code": "zmienione",
++     "error": "Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.",
++     "path": "T:\\Losowe\\f22",
 +   },
 +   Object {
 +     "code": "zmienione",
@@ -149,102 +164,102 @@ Error: expect(received).toEqual(expected) // deep equality
       |                                        ^ Error: expect(received).toEqual(expected) // deep equality
   186 |   return results
   187 | }
-  188 | /** The code of the refusal for a path nothing may be done with. */
-  189 | const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
-  190 | /** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
-  191 | const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
-  192 |   const [m] = await measure(path)
-  193 |   const { ino } = lstatSync(path, { bigint: true })
-  194 |   return (await putAs([m!.code ? { path, record: Number(ino & 0xffff_ffff_ffffn), seq: Number(ino >> 48n), bytes: 0, files: 0 } : wish(m!)], keep))[0]!
-  195 | }
-  196 | const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
-  197 | /** Everything has to come back. */
-  198 | async function back(...ids: string[]): Promise<void> {
-  199 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
-  200 | }
-  201 | interface Page {
-  202 |   items: QuarantineItem[]
-  203 |   total: number
-  204 |   version: string
-  205 |   gaps: string[]
-  206 | }
-  207 | const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset })) as unknown as Page
-  208 | const list = async (): Promise<QuarantineItem[]> => (await page()).items
-  209 | const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
-  210 | 
-  211 | interface TicketLine {
-  212 |   ticketId: string
-  213 |   files: number
-  214 |   bytes: number
-  215 |   paths: string[]
-  216 |   summary: string
-  217 | }
-  218 | const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
-  219 | const ADMIN = `${TEST.programs}\\rs-admin.exe`
-  220 | const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
-  221 | const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
-  222 | 
-  223 | /** A fresh folder on the test disk. */
-  224 | function fresh(name: string): string {
-  225 |   const path = DRIVE + name
-  226 |   rmSync(raw(path), { recursive: true, force: true })
-  227 |   mkdirSync(path, { recursive: true })
-  228 |   return path
-  229 | }
-  230 | function file(path: string, size: number | string = 5000): string {
-  231 |   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
-  232 |   return path
-  233 | }
-  234 | /** The entries on the disk, also those the list does not show. */
-  235 | const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
-  236 | const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
-  237 | 
-  238 | // ------------------------------------------------------------------ there and back
-  239 | 
-  240 | test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy', async () => {
-  241 |   const top = `${fresh('Dane')}\\Folder z bardzo długą nazwą`
-  242 |   mkdirSync(top)
-  243 |   file(`${top}\\zwykły plik.txt`)
-  244 |   file(`${top}\\strumień.bin`)
-  245 |   writeFileSync(`${top}\\strumień.bin:drugi`, Buffer.alloc(70_000, 1))
-  246 |   writeFileSync(`${top}:na folderze`, 'x')
-  247 |   file(`${top}\\tylko do odczytu.txt`)
-  248 |   file(`${top}\\ukryty.txt`)
-  249 |   run('attrib.exe', ['+R', `${top}\\tylko do odczytu.txt`])
-  250 |   run('attrib.exe', ['+H', '+S', `${top}\\ukryty.txt`])
-  251 |   file(`${top}\\kropka na końcu.`)
-  252 |   file(`${top}\\spacja na końcu `)
-  253 |   mkdirSync(raw(`${top}\\folder z kropką.`))
-  254 |   file(`${top}\\folder z kropką.\\w środku.txt`)
-  255 |   expect(run(TOOL, ['half', top]).code).toBe(0)
-  256 |   let deep = top
-  257 |   for (let i = 0; i < 12; i++) {
-  258 |     deep += `\\${String(i).padStart(3, '0')} poziom o nazwie, która zajmuje sporo`
-  259 |     mkdirSync(raw(deep))
-  260 |   }
-  261 |   expect(deep.length).toBeGreaterThan(400)
-  262 |   file(`${deep}\\na dnie.txt`)
-  263 |   linkSync(file(`${top}\\jeden.bin`, 20_000), `${top}\\dwa.bin`)
-  264 |   ps(`
-  265 |     icacls '${top}\\zwykły plik.txt' /inheritance:r /grant '*${owner.sid}:R' '*S-1-5-18:F' | Out-Null
-  266 |     icacls '${top}\\ukryty.txt' /setowner '*${owner.sid}' | Out-Null
-  267 |     icacls '${top}' /deny '*S-1-5-32-546:(OI)(CI)W' | Out-Null
-  268 |     $i = Get-Item -LiteralPath '${top}'; $i.CreationTime = '2011-02-03 04:05:06'; $i.LastWriteTime = '2012-03-04 05:06:07'`)
-  269 |   const before = snap(top)
-  270 |   expect(before.length).toBeGreaterThan(22)
-  271 |   expect(before[0]).toMatch(/~1/)
-  272 | 
-  273 |   const [moved] = await put(top)
-  274 |   expect(existsSync(top)).toBe(false)
-  275 |   // The same things, down to their numbers in the file table: moved, not copied.
-  276 |   expect(snap(itemOf(moved!.id!)).slice(1)).toEqual(before.slice(1))
-  277 |   expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 10 }])
-  278 |   expect((await restore(moved!.id!))[0]).toEqual({ id: moved!.id, path: top })
-  279 |   expect(snap(top)).toEqual(before)
-  280 |   expect(await list()).toEqual([])
-  281 |   expect(existsSync(`${HOLD}\\${moved!.id}`)).toBe(false)
-  282 | })
-  283 | 
-  284 | test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z drugą nazwą gdzie indziej', async () => {
-  285 |   const dir = fresh('Pliki')
+  188 | test('tymczasowy: co samo się zmienia w tablicy plików', async () => {
+  189 |   const dir = fresh('Slady')
+  190 |   const paths = Array.from({ length: 100 }, (_, i) => `${dir}\\f${i}`)
+  191 |   for (const p of paths) {
+  192 |     mkdirSync(`${p}\\w`, { recursive: true })
+  193 |     for (const n of ['p0', 'w\\p1', 'p2']) writeFileSync(`${p}\\${n}`, n)
+  194 |   }
+  195 |   let last = (await measure(...paths)).map((m) => m.stamp)
+  196 |   for (const ms of [0, 200, 1000, 5000, 12000]) {
+  197 |     await sleep(ms)
+  198 |     const now = (await measure(...paths)).map((m) => m.stamp)
+  199 |     say(`po ${ms} ms: inne ${now.filter((s, i) => s !== last[i]).length}`)
+  200 |     last = now
+  201 |   }
+  202 |   const lines = readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').filter((l) => l.includes('slad '))
+  203 |   say(`${lines.length} zmian\n${lines.slice(0, 25).join('\n')}\n...\n${lines.slice(-15).join('\n')}`)
+  204 | })
+  205 | 
+  206 | /** The code of the refusal for a path nothing may be done with. */
+  207 | const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
+  208 | /** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
+  209 | const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
+  210 |   const [m] = await measure(path)
+  211 |   const { ino } = lstatSync(path, { bigint: true })
+  212 |   return (await putAs([m!.code ? { path, record: Number(ino & 0xffff_ffff_ffffn), seq: Number(ino >> 48n), bytes: 0, files: 0 } : wish(m!)], keep))[0]!
+  213 | }
+  214 | const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
+  215 | /** Everything has to come back. */
+  216 | async function back(...ids: string[]): Promise<void> {
+  217 |   expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+  218 | }
+  219 | interface Page {
+  220 |   items: QuarantineItem[]
+  221 |   total: number
+  222 |   version: string
+  223 |   gaps: string[]
+  224 | }
+  225 | const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset })) as unknown as Page
+  226 | const list = async (): Promise<QuarantineItem[]> => (await page()).items
+  227 | const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
+  228 | 
+  229 | interface TicketLine {
+  230 |   ticketId: string
+  231 |   files: number
+  232 |   bytes: number
+  233 |   paths: string[]
+  234 |   summary: string
+  235 | }
+  236 | const ticket = async (...ids: string[]): Promise<TicketLine> => (await good('q.ticket', { ids })) as unknown as TicketLine
+  237 | const ADMIN = `${TEST.programs}\\rs-admin.exe`
+  238 | const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
+  239 | const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
+  240 | 
+  241 | /** A fresh folder on the test disk. */
+  242 | function fresh(name: string): string {
+  243 |   const path = DRIVE + name
+  244 |   rmSync(raw(path), { recursive: true, force: true })
+  245 |   mkdirSync(path, { recursive: true })
+  246 |   return path
+  247 | }
+  248 | function file(path: string, size: number | string = 5000): string {
+  249 |   writeFileSync(raw(path), typeof size === 'string' ? size : Buffer.alloc(size, 7))
+  250 |   return path
+  251 | }
+  252 | /** The entries on the disk, also those the list does not show. */
+  253 | const held = (): string[] => (existsSync(HOLD) ? readdirSync(HOLD) : [])
+  254 | const itemOf = (id: string): string => `${HOLD}\\${id}\\item`
+  255 | 
+  256 | // ------------------------------------------------------------------ there and back
+  257 | 
+  258 | test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty, strumienie, atrybuty, nazwy', async () => {
+  259 |   const top = `${fresh('Dane')}\\Folder z bardzo długą nazwą`
+  260 |   mkdirSync(top)
+  261 |   file(`${top}\\zwykły plik.txt`)
+  262 |   file(`${top}\\strumień.bin`)
+  263 |   writeFileSync(`${top}\\strumień.bin:drugi`, Buffer.alloc(70_000, 1))
+  264 |   writeFileSync(`${top}:na folderze`, 'x')
+  265 |   file(`${top}\\tylko do odczytu.txt`)
+  266 |   file(`${top}\\ukryty.txt`)
+  267 |   run('attrib.exe', ['+R', `${top}\\tylko do odczytu.txt`])
+  268 |   run('attrib.exe', ['+H', '+S', `${top}\\ukryty.txt`])
+  269 |   file(`${top}\\kropka na końcu.`)
+  270 |   file(`${top}\\spacja na końcu `)
+  271 |   mkdirSync(raw(`${top}\\folder z kropką.`))
+  272 |   file(`${top}\\folder z kropką.\\w środku.txt`)
+  273 |   expect(run(TOOL, ['half', top]).code).toBe(0)
+  274 |   let deep = top
+  275 |   for (let i = 0; i < 12; i++) {
+  276 |     deep += `\\${String(i).padStart(3, '0')} poziom o nazwie, która zajmuje sporo`
+  277 |     mkdirSync(raw(deep))
+  278 |   }
+  279 |   expect(deep.length).toBeGreaterThan(400)
+  280 |   file(`${deep}\\na dnie.txt`)
+  281 |   linkSync(file(`${top}\\jeden.bin`, 20_000), `${top}\\dwa.bin`)
+  282 |   ps(`
+  283 |     icacls '${top}\\zwykły plik.txt' /inheritance:r /grant '*${owner.sid}:R' '*S-1-5-18:F' | Out-Null
+  284 |     icacls '${top}\\ukryty.txt' /setowner '*${owner.sid}' | Out-Null
+  285 |     icacls '${top}' /deny '*S-1-5-32-546:(OI)(CI)W' | Out-Null
 ```

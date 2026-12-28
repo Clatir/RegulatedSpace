@@ -198,7 +198,7 @@ function ChosenBar({ rows, onGo }: { rows: readonly CleanRow[]; onGo: (asks: Cle
 
 export function CleanPage() {
   useEffect(loadClean, [])
-  const { data, error, loading, showEmpty, running, open } = useClean()
+  const { data, error, loading, showEmpty, running, led } = useClean()
   const [asking, setAsking] = useState<CleanAsk[] | null>(null)
   const rows = data?.rows ?? []
   const empty = rows.filter(isEmpty).length
@@ -241,7 +241,7 @@ export function CleanPage() {
                 ))}
               </p>
               {SHELVES.map((s) => {
-                const mine = rows.filter((r) => shelfOf(r) === s.id && (showEmpty || !isEmpty(r) || open.has(r.category.id)))
+                const mine = rows.filter((r) => shelfOf(r) === s.id && (showEmpty || !isEmpty(r) || led === r.category.id))
                 if (!mine.length) return null
                 return (
                   <section key={s.id} className="rounded-lg border border-line bg-panel" data-testid={`shelf-${s.id}`}>

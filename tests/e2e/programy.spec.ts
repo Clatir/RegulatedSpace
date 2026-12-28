@@ -251,7 +251,8 @@ test('z widoku dysku: „Odinstaluj” od razu uruchamia deinstalator, a folder 
 })
 
 test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięcie całego folderu', async () => {
-  const { app, page, errors } = await openPrograms(computer())
+  // The data folder of the made-up disk, not of this machine: that is where the cleaning looks.
+  const { app, page, errors } = await openPrograms(computer({ LOCALAPPDATA: 'C:\\Users\\Test\\AppData\\Local' }))
   await scanFirst(page)
   await page.getByTestId('nav-disk').click()
   await page.getByTestId('views').getByText('Małe pliki', { exact: true }).click()
@@ -262,7 +263,8 @@ test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięci
   await expect(crowd('3f9ac1').getByTestId('row-owner')).toHaveText('nie wiadomo')
   await expect(crowd('node_modules').getByTestId('row-owner')).toHaveText('kod i projekty')
   // What the cleaning empties anyway says so, and leads there with the details open.
-  await expect(crowd('Cache_Data').getByTestId('row-category')).toContainText('Czyszczenie: ')
+  await expect(crowd('Cache_Data').getByTestId('row-owner')).toHaveText('Pamięć podręczna Edge')
+  await expect(crowd('Cache_Data').getByTestId('row-category')).toHaveText('opróżni „Czyszczenie”')
   await expect(crowd('3f9ac1').getByTestId('row-category')).toHaveCount(0)
   await crowd('3f9ac1').click()
   await expect(page.getByTestId('detail-clean')).toHaveCount(0)

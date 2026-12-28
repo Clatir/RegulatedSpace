@@ -36,6 +36,9 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
     if (row.kind === 'system') return { text: 'Windows' }
     if (row.kind === 'kod') return { text: 'kod i projekty' }
     if (OWN.test(row.path)) return { text: 'Twoje pliki' }
+    // The catalog knows many a store of a program that is not in the list of Windows, such as Edge.
+    const known = categories.get(row.id)
+    if (known) return { text: known.name, why: 'Tak nazywa ten folder katalog czyszczenia.' }
     return { text: !programs && reading ? 'sprawdzam…' : UNKNOWN }
   }
 
@@ -77,8 +80,8 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
               {text}
             </span>
             {category && (
-              <span className="truncate text-[12px] text-muted" title={`Do wyczyszczenia na stronie „Czyszczenie”: ${category.name}`} data-testid="row-category">
-                Czyszczenie: {category.name}
+              <span className="truncate text-[12px] text-muted" title={`Kategoria „${category.name}” na stronie „Czyszczenie”`} data-testid="row-category">
+                opróżni „Czyszczenie”
               </span>
             )}
           </span>

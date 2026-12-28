@@ -30,9 +30,11 @@ export interface CleanState {
   force: RunningApp | null
   /** Asked for from another page: its row is brought into view once. */
   shown: string | null
+  /** The one a click elsewhere led to stays in the list also with nothing in it, until the next cleaning. */
+  led: string | null
 }
 
-export const useClean = create<CleanState>(() => ({ data: null, error: null, loading: false, ticked: new Set(), picked: new Map(), days: PICK_DAYS.first, open: new Set(), showEmpty: false, running: false, step: null, finished: null, force: null, shown: null }))
+export const useClean = create<CleanState>(() => ({ data: null, error: null, loading: false, ticked: new Set(), picked: new Map(), days: PICK_DAYS.first, open: new Set(), showEmpty: false, running: false, step: null, finished: null, force: null, shown: null, led: null }))
 const set = useClean.setState
 remember(useClean, 'clean', { days: (v) => Number.isInteger(v) && (v as number) >= PICK_DAYS.least && (v as number) <= PICK_DAYS.most })
 
@@ -90,7 +92,7 @@ export const keepPicked = (rows: readonly CleanPlace[]): void =>
   set((s) => (s.picked.size ? { picked: new Map(rows.filter((r) => s.picked.has(r.path)).map((r) => [r.path, r])) } : {}))
 /** From another page: the category with its details open. */
 export function showCategory(id: string): void {
-  set((s) => ({ open: new Set([...s.open, id]), shown: id }))
+  set((s) => ({ open: new Set([...s.open, id]), shown: id, led: id }))
   go('clean')
 }
 export const toggleOpen = (id: string): void => set((s) => ({ open: flip(s.open, id) }))
@@ -112,7 +114,7 @@ export async function runClean(seen: CleanSeen[]): Promise<string | null> {
   try {
     const r = await window.rs.clean.run(seen)
     if (!r.ok) return r.error
-    set({ finished: r.value, ticked: new Set(), picked: new Map() })
+    set({ finished: r.value, ticked: new Set(), picked: new Map(), led: null })
     // What Windows removed for good is marked in the rows of the disk page too.
     askAgain()
     return null

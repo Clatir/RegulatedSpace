@@ -108,6 +108,24 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Po starcie każdy plik jest w folderze albo na liście kwarantanny. Program mówi, co zostało przerwane.
 - **Co oznacza błąd:** Pliku nie ma w żadnym z dwóch miejsc: niczego nie usuwaj i zgłoś, to błąd blokujący.
 
+### O34 Poprzedni Windows (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Gdy na C: jest folder `Windows.old`, zeskanuj dysk i wyczyść „Poprzedni Windows”. Nie zamykaj programu i patrz na okno.
+- **Oczekiwany efekt:** Jedno okno zgody Windowsa, potem widać, że sprzątanie trwa i jak długo. Na końcu jest zmierzone wolne miejsce, a w skanie „usunięte”.
+- **Co oznacza błąd:** Po 30 minutach zdanie „Windows nadal sprząta w tle”: zajrzyj na dysk za godzinę. Folder nadal pełny: Windows go nie oddał, program sam go nie ruszy.
+
+### O35 Zamknięcie przeglądarki i ciasteczka (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Przy otwartym Chrome albo Edge kliknij „Zamknij” przy jego kategorii. Potem wyczyść ciasteczka i od razu „Cofnij”.
+- **Oczekiwany efekt:** Przeglądarka zamyka się jak po kliknięciu „×”. Po czyszczeniu strony wylogowują, a po „Cofnij” konta znów są zalogowane.
+- **Co oznacza błąd:** Po „Cofnij” nadal wylogowane: napisz, która przeglądarka. Kwarantanna nadal ma te pliki.
+
+### O36 Otwarty Steam i programy Adobe (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Otwórz Steam i program Adobe, wejdź w „Czyszczenie” i sprawdź ich kategorie.
+- **Oczekiwany efekt:** Przy obu jest napisane, że program jest otwarty, i kategoria jest pomijana.
+- **Co oznacza błąd:** Kategorię da się zaznaczyć mimo otwartego programu: nie czyść jej i napisz, jak nazywa się proces w Menedżerze zadań.
+
 ### O33 Opóźniony wpis wspólny na dwóch kontach (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Na komputerze z dwoma kontami opóźnij o 2 min program, który startuje dla wszystkich, i zaloguj się kolejno na oba konta.

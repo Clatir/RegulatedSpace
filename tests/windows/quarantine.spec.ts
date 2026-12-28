@@ -765,7 +765,10 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
       expect(readFileSync(`${itemOf(r!.id)}\\plik.txt`, 'utf8')).toBe('mój')
       expect((await restore(r!.id)).map((x) => x.error)).toEqual([undefined])
       // Back under the name „a”, or beside the link that took it: the worker goes on with „real”.
-      for (const n of readdirSync(dir)) if (n.startsWith('a') && existsSync(`${dir}\\${n}\\plik.txt`) && readFileSync(`${dir}\\${n}\\plik.txt`, 'utf8') === 'mój') try { renameSync(`${dir}\\${n}`, `${dir}\\real`) } catch { /* the worker was faster */ }
+      // The worker moves the names all the time, so each of these steps may find nothing.
+      for (const n of readdirSync(dir)) if (n.startsWith('a')) try {
+        if (readFileSync(`${dir}\\${n}\\plik.txt`, 'utf8') === 'mój') renameSync(`${dir}\\${n}`, `${dir}\\real`)
+      } catch { /* the worker was faster */ }
     }
   } finally {
     file(`${dir}\\stop`)

@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.3.0
+
+Druga połowa pytania: czego nie używam i co mogę usunąć.
+
+- „Programy”: kiedy ostatnio używałeś programu i skąd to wiadomo. Bez śladów jest „nie wiadomo”, nie „nieużywany”.
+- „Odinstaluj” uruchamia deinstalator programu, a foldery, które po nim zostały, oddajesz do kwarantanny jednym kliknięciem.
+- „Usuń” z każdego widoku skanu. Pliki idą do kwarantanny i wracają z tymi samymi datami i uprawnieniami.
+- „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
+- Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
+- Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+
 ## 0.2.0
 
 „Co zamula”: co rusza z Windowsem, co działa teraz i co przycina grę. Każdą zmianę da się cofnąć.

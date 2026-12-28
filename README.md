@@ -5,7 +5,7 @@ pliki możesz usunąć. Suma zgadza się z tym, co mówi Windows, a brakująca r
 
 - Skan jest zawsze pełny i niczego nie zmienia.
 - Każdą zmianę w autostarcie, zadaniach i usługach da się cofnąć.
-- Nic nie znika bez kliknięcia. Usuwanie, z kwarantanną na 14 dni, dojdzie w 0.3.0.
+- Nic nie znika bez kliknięcia. Usunięte pliki czekają w kwarantannie, a trwałe usunięcie potwierdzasz w oknie Windowsa.
 - Nazwy plików i wyniki zostają na komputerze. Sieć służy tylko do aktualizacji i ma wyłącznik.
 
 Instalator jest w zakładce [Releases](https://github.com/Clatir/RegulatedSpace/releases). Program nie jest podpisany,
@@ -17,6 +17,8 @@ więc Windows SmartScreen może zapytać o zgodę przy pierwszym uruchomieniu.
 2. Kliknij „Skanuj”. Wynik zostaje w historii, więc następnym razem widać też, co przybyło.
 3. Zacznij od „Do zrobienia” albo przejrzyj foldery, mapę, największe pliki i rodzaje.
 4. „Co zamula” pokazuje, co rusza z Windowsem i co działa teraz. Przed grą włącz nagrywanie, a przy przycięciu naciśnij skrót.
+5. „Programy” mówią, czego dawno nie używasz. „Odinstaluj” uruchamia deinstalator, a potem pokazuje, co po nim zostało.
+6. „Kwarantanna” trzyma usunięte pliki na tym samym dysku. Miejsce wraca dopiero, gdy ją opróżnisz.
 
 **Pomocnik** to usługa Windowsa RegulatedSpaceHelper. Czyta tablicę plików dysku, do której zwykły program nie ma dostępu.
 Windows pyta o zgodę przy jej instalacji. Usługa działa tylko wtedy, gdy program jej potrzebuje.
@@ -25,13 +27,15 @@ Po jej usunięciu zmiany z „Co zamula” zostają w mocy, a cofnąć je można
 **Dane programu** (ustawienia, historia skanów, logi) leżą w `%APPDATA%\RegulatedSpace`. Folder z logami otwiera przycisk
 w Ustawieniach.
 
-**Odinstalowanie:** Ustawienia Windowsa → Aplikacje → RegulatedSpace. Windows zapyta o zgodę na usunięcie pomocnika. Ustawienia
+**Odinstalowanie:** Ustawienia Windowsa → Aplikacje → RegulatedSpace. Windows zapyta o zgodę na usunięcie pomocnika. Najpierw opróżnij kwarantannę
+albo przywróć z niej pliki: bez programu nie da się tego zrobić. Ustawienia
 i historia zostają; żeby je usunąć, skasuj folder z danymi.
 
 ## Znane ograniczenia
 
 - Dyski sieciowe i dyski bez NTFS są skanowane przez foldery: widać tylko to, do czego Twoje konto ma dostęp.
 - Skan dysku z ponad 20 milionami plików może się nie otworzyć.
+- Kwarantanna działa na dyskach wewnętrznych z NTFS. Z dysków sieciowych i USB program niczego nie usuwa.
 - Najstarszy obsługiwany system to Windows 11 x64.
 
 Dokumenty: [specyfikacja](docs/specyfikacja.md), [decyzje](docs/decyzje.md), [plan](docs/plan.md), [postęp](docs/postep.md).

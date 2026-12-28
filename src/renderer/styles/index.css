@@ -5,6 +5,9 @@
  */
 @import 'tailwindcss';
 
+/* A window too low for the summary and a list at full spacing; lib/useShort.ts asks the same. */
+@custom-variant short (@media (max-height: 760px));
+
 @theme static {
   --color-bg: #121614;
   --color-panel: #1a1f1c;

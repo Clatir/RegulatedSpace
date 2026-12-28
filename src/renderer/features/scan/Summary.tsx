@@ -69,7 +69,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
   const { balance, volume, skipped } = overview
   const network = volume.kind === 'network'
   return (
-    <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5" aria-label="Podsumowanie skanu" data-testid="summary">
+    <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5 short:gap-0.5 short:pt-1.5" aria-label="Podsumowanie skanu" data-testid="summary">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Term label="Zajęte według Windowsa" bytes={balance.usedByWindows} testId="sum-windows" />
         {network ? (

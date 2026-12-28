@@ -7,165 +7,166 @@
 # Test info
 
 - Name: windows\system-przenoszenie.spec.ts >> an ordinary account moves its own files
-- Location: tests\windows\system-przenoszenie.spec.ts:210:1
+- Location: tests\windows\system-przenoszenie.spec.ts:215:1
 
 # Error details
 
 ```
-Error: PowerShell (null): 
-    $c = New-Object PSCredential('rsprzenosi', (ConvertTo-SecureString '***' -AsPlainText -Force))
-    $p = Start-Process 'C:\rs-test\programy\node.exe' -ArgumentList 'C:\rs-test\programy\agent-steps.mjs C:\rs-test\programy\helper-test\rs-agent.exe C:\rs-test\konta\48f5afac
-
-
+Error: oryginał:
+jest: . | atr 30 | utw 130955616062872817 | zm 131474016037109959 | otw 134429552066132650 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 1407374884960134 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615830016 | strumień :na wierzchu 3000 2033428ef0ca0e49e9a7a2a1
+jest: \Długa | atr 10 | utw 130955616031611336 | zm 131474016066897000 | otw 134429552066152860 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117833 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615829704
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616069657211 | zm 131474016094273842 | otw 134429552066152860 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117834 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615829168
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616094237962 | zm 131474016000646941 | otw 134429552066152860 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117836 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615828240
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616040910487 | zm 131474016075106588 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117838 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615827312
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616088834416 | zm 131474016053826154 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117840 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615826384
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616034250110 | zm 131474016016466071 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117842 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615825152
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\5dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616013819728 | zm 131474016008076027 | otw 134429552066164697 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff01
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\5dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\6dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd | atr 10 | utw 130955616014263418 | zm 131474016056423566 | otw 134429552
+jest: \Długa\0dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\1dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\2dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\3dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\4dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\5dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\6dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\7dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+jest: \Pusty | atr 10 | utw 130955616055818024 | zm 131474016000756688 | otw 134429552066184771 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117822 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615820488
+jest: \Pusty\W środku | atr 10 | utw 130955616059379684 | zm 131474016015556455 | otw 134429552066184771 | prawa 00131800bf01130001020000000000052000000021020000,00101400bf01130001010000000000050b000000,001b1400000001e001010000000000050b000000,00131400ff011f00010100000000000512000000,00131800ff011f0001020000000000052000000020020000, | rekord 281474978117823 | nazw 1 | zm.rekordu 134429551749089640 | usn 3615820336
 ```
 
 # Test source
 
 ```ts
-  1   | /** Hands and eyes of the Windows tests: PowerShell, other accounts, the service, its pipe. Windows CI only. */
-  2   | import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-  3   | import { randomBytes } from 'node:crypto'
-  4   | import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-  5   | import { connect, type Socket } from 'node:net'
-  6   | import { join, resolve } from 'node:path'
-  7   | import { createInterface } from 'node:readline'
-  8   | 
-  9   | export const ROOT = 'C:\\rs-test'
-  10  | export const PLACE = `${ROOT}\\miejsce`
-  11  | export const SHARED = `${ROOT}\\konta`
-  12  | export const PROGRAMS = `${ROOT}\\programy`
-  13  | 
-  14  | export interface Names {
-  15  |   service: string
-  16  |   pipe: string
-  17  |   programs: string
-  18  |   data: string
-  19  |   /** The folder of the build. */
-  20  |   build: string
-  21  | }
-  22  | export const TEST: Names = { service: 'RegulatedSpaceHelperTest', pipe: 'RegulatedSpace.Helper.Test', programs: 'C:\\Program Files\\RegulatedSpace Test', data: 'C:\\ProgramData\\RegulatedSpace Test', build: 'helper-test' }
-  23  | export const REAL: Names = { service: 'RegulatedSpaceHelper', pipe: 'RegulatedSpace.Helper', programs: 'C:\\Program Files\\RegulatedSpace', data: 'C:\\ProgramData\\RegulatedSpace', build: 'helper' }
-  24  | 
-  25  | export const exe = (build: string, name: string): string => join(PROGRAMS, build, `${name}.exe`)
-  26  | export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
-  27  | 
-  28  | export interface Ran {
-  29  |   code: number | null
-  30  |   out: string
-  31  | }
-  32  | 
-  33  | /** PowerShell 7, which starts the steps of CI, hands down its own modules; Windows PowerShell cannot load them. */
-  34  | const PLAIN = { ...process.env, PSModulePath: undefined }
-  35  | 
-  36  | const encoded = (script: string): string[] => [
-  37  |   '-NoProfile', '-OutputFormat', 'Text', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
-  38  |   Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false\n${script}\nexit 0`, 'utf16le').toString('base64')
-  39  | ]
-  40  | 
-  41  | /** Windows PowerShell 5.1 as this account (an elevated administrator in CI); throws when the script fails. */
-  42  | export function ps(script: string): string {
-  43  |   const r = spawnSync('powershell.exe', encoded(script), { encoding: 'utf8', timeout: 180_000, env: PLAIN })
-  44  |   // The log of CI is public: not even a password that dies with the machine belongs there.
-> 45  |   if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`.replace(/Rs1!\w+/g, '***'))
-      |                             ^ Error: PowerShell (null): 
-  46  |   return r.stdout.trim()
-  47  | }
-  48  | 
-  49  | export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {
-  50  |   const r = spawnSync(file, args, { encoding: 'utf8', timeout: ms, env: { ...process.env, ...env }, windowsHide: true })
-  51  |   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}` }
-  52  | }
+  1   | /**
+  2   |  * move.start and cloud.free on a real Windows: what the copy keeps, and that the original is whole whatever happens. The
+  3   |  * trees are made and described by a program of the test (helper/tests/move-windows), not by the code under test. The new
+  4   |  * disk is a virtual one. Windows CI only.
+  5   |  */
+  6   | import { expect, test } from '@playwright/test'
+  7   | import { closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
+  8   | import { join, resolve } from 'node:path'
+  9   | import type { CloudFreed, MoveDone } from '../../src/shared/files'
+  10  | import { Agent, agentAs, makeAccount, prepare, ps, PROGRAMS, ROOT, run, SHARED, sleep, type Line } from './tools'
+  11  | 
+  12  | const FROM = `${ROOT}\\przenoszenie`
+  13  | const VHD = `${ROOT}\\dysk-docelowy.vhdx`
+  14  | const LETTER = 'V'
+  15  | const DISK = `${LETTER}:\\`
+  16  | const PROBA = join(PROGRAMS, 'proba.exe')
+  17  | const LIMITS = { from: FROM, to: DISK }
+  18  | const TEMPORARY = /^~RegulatedSpace [0-9a-f]{32}\.tmp$/
+  19  | 
+  20  | const proba = (...args: string[]): string => {
+  21  |   const r = run(PROBA, args, {}, 300_000)
+  22  |   if (r.code !== 0) throw new Error(`proba ${args.join(' ')}: ${r.out}`)
+  23  |   return r.out
+  24  | }
+  25  | /** Everything about the original, also what a copy cannot have. */
+  26  | const exact = (path: string): string => proba('picture', path, 'exact')
+  27  | /** Nobody may keep the date of the last opening of a file that may only be read. */
+  28  | const picture = (path: string): string =>
+  29  |   proba('picture', path)
+  30  |     .split('\n')
+  31  |     .map((l) => (l.startsWith('\\Tylko odczyt') ? l.replace(/ \| otw \d+/, '') : l))
+  32  |     .join('\n')
+  33  | const same = (is: string, was: string, what: string): void => {
+  34  |   if (is === was) return
+  35  |   const a = is.split('\n')
+  36  |   const b = was.split('\n')
+  37  |   const lines = [...a.filter((l) => !b.includes(l)).map((l) => `jest: ${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `było: ${l}`)].slice(0, 12)
+> 38  |   throw new Error(`${what}:\n${lines.map((l) => l.slice(0, 1500)).join('\n')}`)
+      |         ^ Error: oryginał:
+  39  | }
+  40  | const diskpart = (...lines: string[]): void => {
+  41  |   const file = `${ROOT}\\diskpart.txt`
+  42  |   writeFileSync(file, lines.join('\r\n'))
+  43  |   const r = run('diskpart.exe', ['/s', file])
+  44  |   if (r.code !== 0) throw new Error(`diskpart: ${r.out}`)
+  45  | }
+  46  | const attach = (): void => {
+  47  |   diskpart(`select vdisk file=${VHD}`, 'attach vdisk')
+  48  |   for (let i = 0; i < 100 && !existsSync(DISK); i++) ps('Start-Sleep -Milliseconds 100')
+  49  | }
+  50  | const detach = (): void => diskpart(`select vdisk file=${VHD}`, 'detach vdisk')
+  51  | const leftovers = (): string[] => readdirSync(DISK).filter((n) => n.startsWith('~RegulatedSpace'))
+  52  | const ended = (l: Line): boolean => ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type))
   53  | 
-  54  | // ------------------------------------------------------------------ accounts
-  55  | 
-  56  | export interface Account {
-  57  |   name: string
-  58  |   word: string
-  59  |   sid: string
-  60  | }
-  61  | 
-  62  | export function makeAccount(name: string): Account {
-  63  |   const word = `Rs1!${randomBytes(12).toString('hex')}`
-  64  |   const sid = ps(`
-  65  |     $p = ConvertTo-SecureString '${word}' -AsPlainText -Force
-  66  |     if (Get-LocalUser '${name}' -ErrorAction SilentlyContinue) { Set-LocalUser '${name}' -Password $p } else { New-LocalUser '${name}' -Password $p | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member '${name}' }
-  67  |     (Get-LocalUser '${name}').SID.Value`)
-  68  |   return { name, word, sid }
-  69  | }
-  70  | 
-  71  | /** A name of its own per run: a new worker of Playwright would count from one again. */
-  72  | const place = (): string => `${SHARED}\\${randomBytes(6).toString('hex')}`
-  73  | 
-  74  | function start(a: Account, file: string, args: string, wait: boolean): void {
-  75  |   const script = `
-  76  |     $c = New-Object PSCredential('${a.name}', (ConvertTo-SecureString '${a.word}' -AsPlainText -Force))
-  77  |     $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''}`
-  78  |   if (wait) ps(script)
-  79  |   // Its output would stay open as long as the program it started runs.
-  80  |   else if (spawnSync('powershell.exe', encoded(script), { stdio: 'ignore', timeout: 60_000, env: PLAIN }).status !== 0) throw new Error(`${file} nie ruszył na koncie ${a.name}`)
-  81  | }
-  82  | 
-  83  | /** A PowerShell script on an ordinary account: what it wrote with `Say`, errors as „BŁĄD …”. */
-  84  | export function psAs(a: Account, script: string, wait = true): string {
-  85  |   const base = place()
-  86  |   writeFileSync(`${base}.ps1`, `\ufeff$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'\nfunction Say($t) { [IO.File]::AppendAllText('${base}.txt', "$t\`n") }\ntry {\n${script}\n} catch { Say "BŁĄD $($_.Exception.GetBaseException().GetType().Name): $($_.Exception.GetBaseException().Message)" }\n`)
-  87  |   start(a, 'powershell.exe', `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${base}.ps1`, wait)
-  88  |   return wait ? (existsSync(`${base}.txt`) ? readFileSync(`${base}.txt`, 'utf8').trim() : '') : `${base}.txt`
-  89  | }
-  90  | 
-  91  | export interface Line {
-  92  |   re?: number
-  93  |   ok?: boolean
-  94  |   code?: string
-  95  |   error?: string
-  96  |   type?: string
-  97  |   scanId?: string
-  98  |   [key: string]: unknown
-  99  | }
-  100 | export interface Step {
-  101 |   send: Record<string, unknown>
-  102 |   wait?: string
-  103 | }
-  104 | 
-  105 | /** rs-agent.exe on an ordinary account, step by step; the answers in order and all lines. */
-  106 | export function agentAs(a: Account, build: string, steps: Step[]): { answers: Line[]; lines: Line[] } {
-  107 |   const base = place()
-  108 |   writeFileSync(`${base}.json`, JSON.stringify(steps))
-  109 |   start(a, `${PROGRAMS}\\node.exe`, `${PROGRAMS}\\agent-steps.mjs ${exe(build, 'rs-agent')} ${base}.json ${base}.out`, true)
-  110 |   if (!existsSync(`${base}.out`)) throw new Error(`rs-agent na koncie ${a.name} nic nie zapisał`)
-  111 |   const r = JSON.parse(readFileSync(`${base}.out`, 'utf8')) as { lines: Line[]; error: string | null }
-  112 |   if (r.error) throw new Error(`${r.error}: ${JSON.stringify(r.lines)}`)
-  113 |   return { answers: r.lines.filter((l) => l.re !== undefined), lines: r.lines }
-  114 | }
-  115 | 
-  116 | // ------------------------------------------------------------------ the agent and the pipe, as this account
-  117 | 
-  118 | class Talk {
-  119 |   readonly lines: Line[] = []
-  120 |   closed = false
-  121 |   private next = 1
-  122 |   private wake: (() => void)[] = []
-  123 | 
-  124 |   constructor(private readonly write: (text: string | Buffer) => void) {}
-  125 | 
-  126 |   take(line: string): void {
-  127 |     this.lines.push(JSON.parse(line) as Line)
-  128 |     this.stir()
-  129 |   }
-  130 |   end(): void {
-  131 |     this.closed = true
-  132 |     this.stir()
-  133 |   }
-  134 |   private stir(): void {
-  135 |     for (const w of this.wake.splice(0)) w()
-  136 |   }
-  137 |   raw(text: string | Buffer): void {
-  138 |     this.write(text)
-  139 |   }
-  140 |   async until(what: (l: Line) => boolean, ms = 60_000): Promise<Line> {
-  141 |     const end = Date.now() + ms
-  142 |     for (;;) {
-  143 |       const found = this.lines.find(what)
-  144 |       if (found) return found
-  145 |       if (this.closed || Date.now() > end) throw new Error(`${this.closed ? 'połączenie zamknięte' : 'brak odpowiedzi'}: ${JSON.stringify(this.lines.slice(-5))}`)
+  54  | test.beforeAll(() => {
+  55  |   prepare()
+  56  |   const csc = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', `/out:${PROBA}`, resolve('helper/tests/move-windows/Proba.cs')])
+  57  |   if (csc.code !== 0) throw new Error(csc.out)
+  58  |   // The disk should note every opening of a file, so that one left behind by reading would be seen.
+  59  |   console.log(run('fsutil.exe', ['behavior', 'set', 'disablelastaccess', '0']).out, run('fsutil.exe', ['behavior', 'query', 'disablelastaccess']).out)
+  60  |   run('reg.exe', ['add', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem', '/v', 'NtfsEnableDirCaseSensitivity', '/t', 'REG_DWORD', '/d', '1', '/f'])
+  61  |   // A failed test starts this file anew.
+  62  |   if (existsSync(VHD)) {
+  63  |     if (!existsSync(DISK)) attach()
+  64  |     return
+  65  |   }
+  66  |   mkdirSync(FROM, { recursive: true })
+  67  |   diskpart(`create vdisk file=${VHD} maximum=1200 type=expandable`, `select vdisk file=${VHD}`, 'attach vdisk', 'create partition primary', 'format fs=ntfs quick label=RSCEL', `assign letter=${LETTER}`)
+  68  | })
+  69  | test.afterAll(() => {
+  70  |   if (existsSync(DISK)) detach()
+  71  | })
+  72  | 
+  73  | test('PRÓBA: prawa i drugie nazwy', () => {
+  74  |   console.log(run(PROBA, ['experiment', `${DISK}próba`], {}, 60_000).out)
+  75  |   console.log(ps(`(Get-Acl 'V:\\').Sddl; icacls 'V:\\próba' /T`))
+  76  | })
+  77  | 
+  78  | let agent: Agent
+  79  | /** The build with the limits of a test, after it has cleaned up. */
+  80  | async function fresh(): Promise<Agent> {
+  81  |   agent = Agent.open('helper-test')
+  82  |   expect(await agent.ask('init')).toMatchObject({ ok: true })
+  83  |   return agent
+  84  | }
+  85  | test.afterEach(async () => agent?.close())
+  86  | 
+  87  | interface Pause {
+  88  |   at: 'checked' | 'copied' | 'compared' | 'ready' | 'named'
+  89  |   then: () => void | Promise<void>
+  90  | }
+  91  | /** One move to its end, with something done in a pause. */
+  92  | async function move(path: string, to: string, pause?: Pause): Promise<Line> {
+  93  |   const before = agent.lines.length
+  94  |   const started = await agent.ask('move.start', { path, to, test: { ...LIMITS, pause: pause?.at } })
+  95  |   if (!started.ok) return started
+  96  |   if (pause) {
+  97  |     await agent.until((l) => agent.lines.indexOf(l) >= before && l.type === 'move.test' && l.moveId === started.moveId, 120_000)
+  98  |     await pause.then()
+  99  |     await agent.ask('move.test.go')
+  100 |   }
+  101 |   return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
+  102 | }
+  103 | const tree = (name: string, megabytes: number): string => {
+  104 |   const path = `${FROM}\\${name}`
+  105 |   if (!existsSync(path)) {
+  106 |     const made = proba('tree', path, String(megabytes))
+  107 |     console.log(made)
+  108 |     expect(made, 'maszyna odmówiła zbyt wielu przypadków').not.toMatch(/(BRAK[^]*){3}/)
+  109 |   }
+  110 |   return path
+  111 | }
+  112 | 
+  113 | test('a copy has everything the original has, and the original is as it was', async () => {
+  114 |   const path = tree('Wszystko', 64)
+  115 |   const before = exact(path)
+  116 |   const was = picture(path)
+  117 |   await fresh()
+  118 |   const from = Date.now()
+  119 |   const end = await move(path, `${DISK}Wszystko`)
+  120 |   console.log(`przeniesienie: ${Date.now() - from} ms`, JSON.stringify(end))
+  121 |   expect(end).toMatchObject({ type: 'move.done', path, to: `${DISK}Wszystko`, shared: false })
+  122 |   same(picture(`${DISK}Wszystko`), was, 'kopia różni się od oryginału')
+  123 |   same(exact(path), before, 'oryginał się zmienił')
+  124 |   expect(leftovers()).toEqual([])
+  125 |   const record = BigInt(ps(`(fsutil file queryFileID '${path}') -replace '.*0x','0x' -replace '\\s',''`).trim())
+  126 |   const done = end as unknown as MoveDone
+  127 |   expect(BigInt(done.record) | (BigInt(done.seq) << 48n)).toBe(record & 0xffffffffffffffffn)
+  128 |   const progress = agent.lines.filter((l) => l.type === 'move.progress')
+  129 |   expect(new Set(progress.map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
+  130 |   for (let i = 1; i < progress.length; i++) expect(Number(progress[i]!.done)).toBeGreaterThanOrEqual(Number(progress[i - 1]!.done))
+  131 |   // move.json holds nothing once everything has ended.
+  132 |   expect(statSync(`${process.env.LOCALAPPDATA}\\RegulatedSpace Test\\move.json`).size).toBe(0)
+  133 | })
+  134 | 
+  135 | test('a single file moves too, to a folder and under a new name', async () => {
+  136 |   const path = `${FROM}\\jeden plik.bin`
+  137 |   proba('tree', `${FROM}\\Do pliku`, '8')
+  138 |   renameSync(`${FROM}\\Do pliku\\ze strumieniem.txt`, path)
 ```

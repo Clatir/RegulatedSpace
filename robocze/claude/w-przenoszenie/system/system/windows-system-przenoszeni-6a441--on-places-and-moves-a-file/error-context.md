@@ -7,28 +7,14 @@
 # Test info
 
 - Name: windows\system-przenoszenie.spec.ts >> the ordinary build follows its rules on places and moves a file
-- Location: tests\windows\system-przenoszenie.spec.ts:181:1
+- Location: tests\windows\system-przenoszenie.spec.ts:186:1
 
 # Error details
 
 ```
-Error: C:\Users\runneradmin → V:\x
-
-expect(received).toContain(expected) // indexOf
-
-Expected substring: "cały folder konta"
-Received string:    "W tym folderze leżą pliki programu RegulatedSpace albo Windowsa."
-```
-
-```
-Error: proba picture V:\zwykła wersja.txt: System.ComponentModel.Win32Exception (0x80004005): \\?\V:\zwykła wersja.txt
-   at Proba.Open(String path, UInt32 access, UInt32 share)
-   at Proba.Quiet(String path, UInt32 access)
-   at Proba.<>c__DisplayClass13.<Picture>b__12(String path)
-   at Proba.Walk(String path, Action`1 visit)
-   at Proba.Picture(String top, Boolean exact)
-   at Proba.Main(String[] args)
-
+Error: kopia:
+jest: . | atr 20 | utw 134429551456290004 | zm 134429551456306703 | otw 134429551456306703 | plik nr 0 | prawa 00001800ff011f0001020000000000052000000020020000,00001400ff011f00010100000000000512000000,00001800a900120001020000000000052000000021020000, | strumień : 7 f4169d9b79f185c1957f7aee
+było: . | atr 20 | utw 134429551456290004 | zm 134429551456306703 | otw 134429551456306703 | plik nr 0 | prawa  | strumień : 7 f4169d9b79f185c1957f7aee
 ```
 
 # Test source
@@ -55,8 +41,7 @@ Error: proba picture V:\zwykła wersja.txt: System.ComponentModel.Win32Exception
   19  | 
   20  | const proba = (...args: string[]): string => {
   21  |   const r = run(PROBA, args, {}, 300_000)
-> 22  |   if (r.code !== 0) throw new Error(`proba ${args.join(' ')}: ${r.out}`)
-      |                           ^ Error: proba picture V:\zwykła wersja.txt: System.ComponentModel.Win32Exception (0x80004005): \\?\V:\zwykła wersja.txt
+  22  |   if (r.code !== 0) throw new Error(`proba ${args.join(' ')}: ${r.out}`)
   23  |   return r.out
   24  | }
   25  | /** Everything about the original, also what a copy cannot have. */
@@ -72,7 +57,8 @@ Error: proba picture V:\zwykła wersja.txt: System.ComponentModel.Win32Exception
   35  |   const a = is.split('\n')
   36  |   const b = was.split('\n')
   37  |   const lines = [...a.filter((l) => !b.includes(l)).map((l) => `jest: ${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `było: ${l}`)].slice(0, 12)
-  38  |   throw new Error(`${what}:\n${lines.map((l) => l.slice(0, 1500)).join('\n')}`)
+> 38  |   throw new Error(`${what}:\n${lines.map((l) => l.slice(0, 1500)).join('\n')}`)
+      |         ^ Error: kopia:
   39  | }
   40  | const diskpart = (...lines: string[]): void => {
   41  |   const file = `${ROOT}\\diskpart.txt`
@@ -107,54 +93,70 @@ Error: proba picture V:\zwykła wersja.txt: System.ComponentModel.Win32Exception
   70  |   if (existsSync(DISK)) detach()
   71  | })
   72  | 
-  73  | let agent: Agent
-  74  | /** The build with the limits of a test, after it has cleaned up. */
-  75  | async function fresh(): Promise<Agent> {
-  76  |   agent = Agent.open('helper-test')
-  77  |   expect(await agent.ask('init')).toMatchObject({ ok: true })
-  78  |   return agent
-  79  | }
-  80  | test.afterEach(async () => agent?.close())
-  81  | 
-  82  | interface Pause {
-  83  |   at: 'checked' | 'copied' | 'compared' | 'ready' | 'named'
-  84  |   then: () => void | Promise<void>
-  85  | }
-  86  | /** One move to its end, with something done in a pause. */
-  87  | async function move(path: string, to: string, pause?: Pause): Promise<Line> {
-  88  |   const before = agent.lines.length
-  89  |   const started = await agent.ask('move.start', { path, to, test: { ...LIMITS, pause: pause?.at } })
-  90  |   if (!started.ok) return started
-  91  |   if (pause) {
-  92  |     await agent.until((l) => agent.lines.indexOf(l) >= before && l.type === 'move.test' && l.moveId === started.moveId, 120_000)
-  93  |     await pause.then()
-  94  |     await agent.ask('move.test.go')
-  95  |   }
-  96  |   return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
-  97  | }
-  98  | const tree = (name: string, megabytes: number): string => {
-  99  |   const path = `${FROM}\\${name}`
-  100 |   if (!existsSync(path)) {
-  101 |     const made = proba('tree', path, String(megabytes))
-  102 |     console.log(made)
-  103 |     expect(made, 'maszyna odmówiła zbyt wielu przypadków').not.toMatch(/(BRAK[^]*){3}/)
-  104 |   }
-  105 |   return path
-  106 | }
-  107 | 
-  108 | test('a copy has everything the original has, and the original is as it was', async () => {
-  109 |   const path = tree('Wszystko', 64)
-  110 |   const before = exact(path)
-  111 |   const was = picture(path)
-  112 |   await fresh()
-  113 |   const from = Date.now()
-  114 |   const end = await move(path, `${DISK}Wszystko`)
-  115 |   console.log(`przeniesienie: ${Date.now() - from} ms`, JSON.stringify(end))
-  116 |   expect(end).toMatchObject({ type: 'move.done', path, to: `${DISK}Wszystko`, shared: false })
-  117 |   same(picture(`${DISK}Wszystko`), was, 'kopia różni się od oryginału')
-  118 |   same(exact(path), before, 'oryginał się zmienił')
-  119 |   expect(leftovers()).toEqual([])
-  120 |   const record = BigInt(ps(`(fsutil file queryFileID '${path}') -replace '.*0x','0x' -replace '\\s',''`).trim())
-  121 |   const done = end as unknown as MoveDone
-  122 |   expect(BigInt(done.record) | (BigInt(done.seq) << 48n)).toBe(record & 0xffffffffffffffffn)
+  73  | test('PRÓBA: prawa i drugie nazwy', () => {
+  74  |   console.log(run(PROBA, ['experiment', `${DISK}próba`], {}, 60_000).out)
+  75  |   console.log(ps(`(Get-Acl 'V:\\').Sddl; icacls 'V:\\próba' /T`))
+  76  | })
+  77  | 
+  78  | let agent: Agent
+  79  | /** The build with the limits of a test, after it has cleaned up. */
+  80  | async function fresh(): Promise<Agent> {
+  81  |   agent = Agent.open('helper-test')
+  82  |   expect(await agent.ask('init')).toMatchObject({ ok: true })
+  83  |   return agent
+  84  | }
+  85  | test.afterEach(async () => agent?.close())
+  86  | 
+  87  | interface Pause {
+  88  |   at: 'checked' | 'copied' | 'compared' | 'ready' | 'named'
+  89  |   then: () => void | Promise<void>
+  90  | }
+  91  | /** One move to its end, with something done in a pause. */
+  92  | async function move(path: string, to: string, pause?: Pause): Promise<Line> {
+  93  |   const before = agent.lines.length
+  94  |   const started = await agent.ask('move.start', { path, to, test: { ...LIMITS, pause: pause?.at } })
+  95  |   if (!started.ok) return started
+  96  |   if (pause) {
+  97  |     await agent.until((l) => agent.lines.indexOf(l) >= before && l.type === 'move.test' && l.moveId === started.moveId, 120_000)
+  98  |     await pause.then()
+  99  |     await agent.ask('move.test.go')
+  100 |   }
+  101 |   return agent.until((l) => l.moveId === started.moveId && ended(l), 300_000)
+  102 | }
+  103 | const tree = (name: string, megabytes: number): string => {
+  104 |   const path = `${FROM}\\${name}`
+  105 |   if (!existsSync(path)) {
+  106 |     const made = proba('tree', path, String(megabytes))
+  107 |     console.log(made)
+  108 |     expect(made, 'maszyna odmówiła zbyt wielu przypadków').not.toMatch(/(BRAK[^]*){3}/)
+  109 |   }
+  110 |   return path
+  111 | }
+  112 | 
+  113 | test('a copy has everything the original has, and the original is as it was', async () => {
+  114 |   const path = tree('Wszystko', 64)
+  115 |   const before = exact(path)
+  116 |   const was = picture(path)
+  117 |   await fresh()
+  118 |   const from = Date.now()
+  119 |   const end = await move(path, `${DISK}Wszystko`)
+  120 |   console.log(`przeniesienie: ${Date.now() - from} ms`, JSON.stringify(end))
+  121 |   expect(end).toMatchObject({ type: 'move.done', path, to: `${DISK}Wszystko`, shared: false })
+  122 |   same(picture(`${DISK}Wszystko`), was, 'kopia różni się od oryginału')
+  123 |   same(exact(path), before, 'oryginał się zmienił')
+  124 |   expect(leftovers()).toEqual([])
+  125 |   const record = BigInt(ps(`(fsutil file queryFileID '${path}') -replace '.*0x','0x' -replace '\\s',''`).trim())
+  126 |   const done = end as unknown as MoveDone
+  127 |   expect(BigInt(done.record) | (BigInt(done.seq) << 48n)).toBe(record & 0xffffffffffffffffn)
+  128 |   const progress = agent.lines.filter((l) => l.type === 'move.progress')
+  129 |   expect(new Set(progress.map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
+  130 |   for (let i = 1; i < progress.length; i++) expect(Number(progress[i]!.done)).toBeGreaterThanOrEqual(Number(progress[i - 1]!.done))
+  131 |   // move.json holds nothing once everything has ended.
+  132 |   expect(statSync(`${process.env.LOCALAPPDATA}\\RegulatedSpace Test\\move.json`).size).toBe(0)
+  133 | })
+  134 | 
+  135 | test('a single file moves too, to a folder and under a new name', async () => {
+  136 |   const path = `${FROM}\\jeden plik.bin`
+  137 |   proba('tree', `${FROM}\\Do pliku`, '8')
+  138 |   renameSync(`${FROM}\\Do pliku\\ze strumieniem.txt`, path)
 ```

@@ -31,6 +31,7 @@ export const CH = {
   scanMap: 'rs:scan.map',
   scanLargest: 'rs:scan.largest',
   scanCrowds: 'rs:scan.crowds',
+  scanSearch: 'rs:scan.search',
   scanKinds: 'rs:scan.kinds',
   scanCloud: 'rs:scan.cloud',
   scanNames: 'rs:scan.names',

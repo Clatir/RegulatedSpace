@@ -1,5 +1,5 @@
 /** One opened scan and everything the window asks about it. Every number on the screen comes from here (RS-3). */
-import type { CloudPlace, CrowdPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { CloudPlace, CrowdPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import { F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
@@ -8,6 +8,7 @@ import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
 import { buildNotes, worthPlaces } from './places'
 import { isDir, nameOf, openScan, pathOf, type Scan } from './scan'
+import { findIn, type Found } from './search'
 import { largestOf } from './top'
 import { buildTree, childrenOf, findPath, type Tree } from './tree'
 
@@ -190,6 +191,17 @@ export class ScanView {
       this.largestIds.set(key, ids)
     }
     return { rows: ids.slice(o.offset, o.offset + o.limit).map((i) => this.row(i)), total: ids.length }
+  }
+
+  private lastSearch: { key: string; found: Found; ids: number[] } | null = null
+  search({ offset, limit, ...q }: SearchQuery): SearchPage {
+    const key = JSON.stringify([q.text.trim(), q.what, q.kind, q.minBytes, q.before, q.after])
+    if (this.lastSearch?.key !== key) {
+      const found = findIn(this.s, this.t, this.kinds, q)
+      this.lastSearch = { key, found, ids: largestOf(this.t.alloc, (i) => found.hit[i] === 1, LARGEST_LIMIT) }
+    }
+    const { found, ids } = this.lastSearch
+    return { rows: ids.slice(offset, offset + limit).map((i) => this.row(i)), total: ids.length, found: found.count, bytes: found.bytes }
   }
 
   private crowdsFound: Crowd[] | null = null

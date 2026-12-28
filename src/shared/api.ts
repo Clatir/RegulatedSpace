@@ -162,6 +162,26 @@ export interface KindRow {
   top: NodeRow[]
 }
 
+/** What to look for in a scan; everything given has to be true. Dates in ms UTC. */
+export interface SearchQuery {
+  /** Words of the name; „*” and „?” stand for the whole name, a word with „\\” is looked for in the path. */
+  text: string
+  what?: 'files' | 'folders'
+  kind?: KindId
+  minBytes?: number
+  before?: number
+  after?: number
+  offset: number
+  limit: number
+}
+
+/** The largest of what was found; `total` rows can be shown, `found` is all there is. */
+export interface SearchPage extends Page<NodeRow> {
+  found: number
+  /** On the disk, each thing once. */
+  bytes: number
+}
+
 /** A folder crowded with small files: one place with the numbers of its row. */
 export interface CrowdPlace {
   row: NodeRow
@@ -261,6 +281,7 @@ export interface RsApi {
     map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
     largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
     crowds(scanId: string): Promise<CrowdPlace[]>
+    search(scanId: string, q: SearchQuery): Promise<SearchPage>
     kinds(scanId: string): Promise<KindRow[]>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */

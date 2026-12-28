@@ -16,6 +16,7 @@ import { GrowthView } from './views/GrowthView'
 import { KindsView } from './views/KindsView'
 import { LargestView } from './views/LargestView'
 import { MapView } from './views/MapView'
+import { SearchView } from './views/SearchView'
 
 export function ScanResult({ scan }: { scan: ScanSummary }) {
   const id = scan.id
@@ -53,7 +54,8 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
     { value: 'crowds', label: 'Małe pliki' },
     { value: 'kinds', label: 'Rodzaje' },
     ...(cloud.data?.length ? [{ value: 'cloud' as const, label: 'Chmura' }] : []),
-    ...(older.length ? [{ value: 'growth' as const, label: 'Co przybyło' }] : [])
+    ...(older.length ? [{ value: 'growth' as const, label: 'Co przybyło' }] : []),
+    { value: 'search', label: 'Szukaj' }
   ]
   const view = views.some((v) => v.value === chosen) ? chosen : 'folders'
 
@@ -67,6 +69,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'folders' && <FoldersView key={id} overview={overview.data} />}
         {view === 'map' && kinds.data && <MapView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'largest' && kinds.data && <LargestView key={id} overview={overview.data} kinds={kinds.data} />}
+        {view === 'search' && kinds.data && <SearchView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'crowds' && <CrowdsView key={id} overview={overview.data} />}
         {view === 'kinds' && kinds.data && <KindsView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'cloud' && cloud.data && <CloudView key={id} overview={overview.data} places={cloud.data} />}

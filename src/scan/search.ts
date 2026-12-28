@@ -1,0 +1,151 @@
+/** Looking for files and folders of a scan by name, kind, size and date. Works on the letters of the result itself, so millions of names take a moment. */
+import type { SearchQuery } from '@shared/api'
+import { F } from '@shared/scanFormat'
+import { KINDS, type Kinds } from './kinds'
+import { isDir, pathOf, type Scan } from './scan'
+import type { Tree } from './tree'
+
+const BACKSLASH = 92
+const STAR = 42
+const ANY = 63
+
+/** Each letter as it is compared: small and without its accent, so that „zolw” finds „Żółw”. */
+let plain: Uint16Array | null = null
+function plainLetters(): Uint16Array {
+  if (plain) return plain
+  plain = new Uint16Array(65536)
+  for (let c = 0; c < 65536; c++) {
+    plain[c] = c
+    // Halves of a pair are no letters by themselves.
+    if (c >= 0xd800 && c < 0xe000) continue
+    const bare = String.fromCharCode(c).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    if (bare.length === 1) plain[c] = bare.charCodeAt(0)
+  }
+  for (const l of 'łŁ') plain[l.charCodeAt(0)] = 108
+  return plain
+}
+
+interface Word {
+  units: Uint16Array
+  /** With * or ?: it has to be the whole name, or the end of the path from a folder on. */
+  whole: boolean
+  path: boolean
+}
+
+function wordsOf(text: string): Word[] {
+  const p = plainLetters()
+  return Array.from(text.matchAll(/"([^"]*)"?|(\S+)/g), (m) => m[1] ?? m[2] ?? '')
+    .filter(Boolean)
+    .map((w) => {
+      const units = Uint16Array.from(w.normalize('NFC'), (c) => p[c.charCodeAt(0)]!)
+      return { units, whole: units.includes(STAR) || units.includes(ANY), path: units.includes(BACKSLASH) }
+    })
+}
+
+/** `at` … `end` of `text` against a pattern with * and ?. */
+function fits(text: Uint16Array, at: number, end: number, word: Uint16Array, p: Uint16Array): boolean {
+  let k = 0
+  let star = -1
+  let back = 0
+  while (at < end) {
+    const w = word[k]
+    if (k < word.length && w === STAR) {
+      star = k++
+      back = at
+    } else if (k < word.length && (w === ANY || w === p[text[at]!])) {
+      k++
+      at++
+    } else if (star >= 0) {
+      k = star + 1
+      at = ++back
+    } else return false
+  }
+  while (word[k] === STAR) k++
+  return k === word.length
+}
+
+function holds(text: Uint16Array, at: number, end: number, word: Uint16Array, p: Uint16Array): boolean {
+  const first = word[0]!
+  for (const last = end - word.length; at <= last; at++) {
+    if (p[text[at]!] !== first) continue
+    let k = 1
+    while (k < word.length && p[text[at + k]!] === word[k]) k++
+    if (k === word.length) return true
+  }
+  return false
+}
+
+export interface Found {
+  /** 1 = found. */
+  hit: Uint8Array
+  count: number
+  /** On the disk: what lies in a found folder counts with it, a file with more names once. */
+  bytes: number
+}
+
+export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'offset' | 'limit'>): Found {
+  const words = wordsOf(q.text)
+  const hit = new Uint8Array(s.n)
+  const asked = words.length > 0 || q.kind !== undefined || q.minBytes !== undefined || q.before !== undefined || q.after !== undefined
+  if (!asked) return { hit, count: 0, bytes: 0 }
+  const p = plainLetters()
+  const inName = words.filter((w) => !w.path)
+  const inPath = words.filter((w) => w.path).map((w) => ({ ...w, units: w.whole ? Uint16Array.from([STAR, ...w.units]) : w.units }))
+  const kind = q.kind === undefined ? -1 : KINDS.indexOf(q.kind)
+  const before = q.before === undefined ? Infinity : q.before / 1000
+  const after = q.after === undefined ? -Infinity : q.after / 1000
+  const dated = q.before !== undefined || q.after !== undefined
+
+  // Things of one folder follow each other, so its path is put together once for all of them.
+  let path = new Uint16Array(1024)
+  let folder = -1
+  let folderLength = 0
+  const wholePath = (i: number, at: number, end: number): number => {
+    if (s.parent[i] !== folder) {
+      folder = s.parent[i]!
+      const text = folder > 0 ? `${pathOf(s, folder)}\\` : pathOf(s, 0)
+      if (text.length > path.length) path = new Uint16Array(text.length * 2)
+      for (let k = 0; k < text.length; k++) path[k] = text.charCodeAt(k)
+      folderLength = text.length
+    }
+    const length = folderLength + end - at
+    if (length > path.length) {
+      const longer = new Uint16Array(length * 2)
+      longer.set(path)
+      path = longer
+    }
+    path.set(s.names.subarray(at, end), folderLength)
+    return length
+  }
+
+  const matches = (i: number): boolean => {
+    const dir = isDir(s, i)
+    if ((q.what === 'files' && dir) || (q.what === 'folders' && !dir)) return false
+    if (kind >= 0 && kinds.kind[i] !== kind) return false
+    if (q.minBytes !== undefined && t.alloc[i]! < q.minBytes) return false
+    // Without a date nothing is known about its age.
+    if (dated && (s.mtime[i]! <= 0 || s.mtime[i]! >= before || s.mtime[i]! <= after)) return false
+    const at = s.nameAt[i]!
+    const end = at + s.nameLen[i]!
+    for (const w of inName) if (!(w.whole ? fits(s.names, at, end, w.units, p) : holds(s.names, at, end, w.units, p))) return false
+    if (inPath.length) {
+      const length = wholePath(i, at, end)
+      for (const w of inPath) if (!(w.whole ? fits(path, 0, length, w.units, p) : holds(path, 0, length, w.units, p))) return false
+    }
+    return true
+  }
+
+  const covered = new Uint8Array(s.n)
+  let count = 0
+  let bytes = 0
+  for (let k = 1; k < s.n; k++) {
+    const i = t.order[k]!
+    const up = s.parent[i]!
+    covered[i] = covered[up]! | hit[up]!
+    if (!matches(i)) continue
+    hit[i] = 1
+    count++
+    if (!covered[i] && !(s.flags[i]! & F.LINK)) bytes += t.alloc[i]!
+  }
+  return { hit, count, bytes }
+}

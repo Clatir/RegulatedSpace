@@ -16,7 +16,7 @@ import { loadBin, useBin } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
 import { blockReason } from './removal'
 
-export type ViewId = 'folders' | 'map' | 'largest' | 'crowds' | 'kinds' | 'cloud' | 'growth'
+export type ViewId = 'folders' | 'map' | 'largest' | 'crowds' | 'search' | 'kinds' | 'cloud' | 'growth'
 
 /** What is chosen in the views: a node of the scan, a row that is not a file, or a place with nothing behind it. */
 export type Selection =
@@ -29,6 +29,18 @@ export type Selection =
   /** A place of the older scan that is gone. */
   | { gone: string }
   | null
+
+/** The choices of „Szukaj” as the window has them; '' = any. */
+export interface Search {
+  text: string
+  what: '' | 'files' | 'folders'
+  kind: KindId | ''
+  minBytes: number
+  /** Days since the last change: at least so many when positive, at most when negative, 0 = any. */
+  days: number
+}
+
+export const NO_SEARCH: Search = { text: '', what: '', kind: '', minBytes: 0, days: 0 }
 
 export interface DiskState {
   volumes: VolumeInfo[] | null
@@ -52,6 +64,8 @@ export interface DiskState {
   largestKind: KindId | ''
   kindsOpen: KindId[]
   growthOlder: string | null
+  /** What „Szukaj” looks for; never kept for the next start. */
+  search: Search
   sort: { key: SortKey; desc: boolean }
   /** Grows when the rows of a scan may have changed: a mark „nie ruszać” set or removed. */
   rev: number
@@ -83,6 +97,7 @@ export const useDisk = create<DiskState>(() => ({
   chosen: {},
   view: 'folders',
   largestKind: '',
+  search: NO_SEARCH,
   kindsOpen: [],
   sort: { key: 'alloc', desc: true },
   rev: 0,
@@ -94,7 +109,7 @@ export const useDisk = create<DiskState>(() => ({
 remember(useDisk, 'disk', {
   // A network folder is known by its path, and no path is kept here.
   disk: (v) => v === null || (typeof v === 'string' && /^(\S+ )?[a-z]:\\$/.test(v)),
-  view: oneOf('folders', 'map', 'largest', 'crowds', 'kinds', 'cloud', 'growth'),
+  view: oneOf('folders', 'map', 'largest', 'crowds', 'search', 'kinds', 'cloud', 'growth'),
   sort: isOrder('alloc', 'size', 'name', 'files', 'mtime')
 })
 

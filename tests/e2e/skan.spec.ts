@@ -116,6 +116,7 @@ test('skan od kliknięcia do wyniku, a ta sama rzecz ma tę samą liczbę w czte
   await expect(page.getByTestId('map-trail').getByRole('button', { name: 'Test', exact: true })).toHaveAttribute('aria-current', 'location')
   await expect(page.getByTestId('detail-path')).toHaveText('C:\\Users\\Test\\Videos')
   await expect(page.getByTestId('detail-facts')).toContainText(`na dysku ${videos}`)
+  await expect(page.getByTestId('detail-facts')).not.toContainText('rozmiar')
   await expect(page.getByTestId('map-legend')).toContainText('Filmy, nagrania, muzyka')
   await page.getByTestId('map').focus()
   await page.keyboard.press('Enter')
@@ -527,6 +528,8 @@ test('„Do zrobienia” prowadzi do właściwego dysku i miejsca', async () => 
   await expect(page.getByTestId('todo-szybkosc')).toBeVisible()
   const bin = items.filter({ hasText: 'Kosz na dysku C:' })
   await expect(bin).toContainText('C:\\$Recycle.Bin')
+  await expect(bin).toContainText('według skanu')
+  await expect(bin).not.toContainText('teraz')
   const amount = await bin.getByTestId('todo-amount').innerText()
   // Another disk is on view: the item brings its own back.
   await page.getByTestId('nav-disk').click()

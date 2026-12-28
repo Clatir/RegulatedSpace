@@ -6,6 +6,7 @@ import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
 import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
+import { diskKey } from '@shared/scanFormat'
 import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
 
@@ -38,8 +39,8 @@ export class ScanEngine {
   private views: ScanView[] = []
   private keepPaths: string[] = []
   private binned: AwayPlace[] = []
-  /** The last scan that could not be written to the disk: shown until the program ends. */
-  private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array } | null = null
+  /** The last scan of each disk that could not be written down: shown until the program ends. */
+  private unsaved: { view: ScanView; summary: ScanSummary; bytes: Uint8Array }[] = []
 
   constructor(dir: string, clean = true) {
     this.history = new ScanHistory(dir, clean)
@@ -56,7 +57,8 @@ export class ScanEngine {
     const at = this.views.findIndex((v) => v.id === id)
     if (at === 0) return this.views[0]!
     if (at > 0) return this.open(this.views[at]!)
-    if (this.unsaved?.summary.id === id) return this.open(this.unsaved.view)
+    const kept = this.unsaved.find((u) => u.summary.id === id)
+    if (kept) return this.open(kept.view)
     return this.open(new ScanView(id, this.history.read(id)))
   }
 
@@ -69,22 +71,23 @@ export class ScanEngine {
   take(id: string, file: string): ScanSummary {
     const bytes = readFileSync(file)
     const v = new ScanView(id, bytes)
-    this.unsaved = { view: v, summary: v.summary(), bytes }
+    const summary = v.summary()
+    this.unsaved = [{ view: v, summary, bytes }, ...this.unsaved.filter((u) => diskKey(u.summary.volume) !== diskKey(summary.volume))]
     this.open(v)
-    return this.save()
+    return this.save(id)
   }
 
   /**
-   * Writes the last scan down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
+   * Writes a scan just taken down. On a full disk it cannot, and that disk is the one whose owner needs the answer most: the scan
    * is then shown from memory and says so.
    */
-  save(): ScanSummary {
-    const last = this.unsaved
+  save(id: string): ScanSummary {
+    const last = this.unsaved.find((u) => u.summary.id === id)
     if (!last) throw new Error('Nie ma czego zapisać.')
     const { unsaved: _, ...summary } = last.summary
     try {
       this.history.save(summary, last.bytes)
-      this.unsaved = null
+      this.unsaved = this.unsaved.filter((u) => u !== last)
       return summary
     } catch (e) {
       last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : errorSentence(e) }
@@ -94,7 +97,7 @@ export class ScanEngine {
 
   list(): ScanSummary[] {
     const kept = this.history.list()
-    return this.unsaved ? [this.unsaved.summary, ...kept].sort((a, b) => b.finishedAt - a.finishedAt) : kept
+    return [...this.unsaved.map((u) => u.summary), ...kept].sort((a, b) => b.finishedAt - a.finishedAt)
   }
 
   damaged(): DamagedScan[] {
@@ -106,7 +109,7 @@ export class ScanEngine {
   }
 
   remove(id: string): void {
-    if (this.unsaved?.summary.id === id) this.unsaved = null
+    if (this.unsaved.some((u) => u.summary.id === id)) this.unsaved = this.unsaved.filter((u) => u.summary.id !== id)
     else this.history.remove(id)
     this.views = this.views.filter((v) => v.id !== id)
   }
@@ -114,18 +117,18 @@ export class ScanEngine {
   keep(paths: string[]): void {
     this.keepPaths = paths
     for (const v of this.views) v.setKeep(paths)
-    this.unsaved?.view.setKeep(paths)
+    for (const u of this.unsaved) u.view.setKeep(paths)
   }
 
   /** What lies in the quarantine or was removed from it: the same places in a scan from before the move are marked. */
   bin(moved: AwayPlace[]): void {
     this.binned = moved
     for (const v of this.views) v.setBin(moved)
-    this.unsaved?.view.setBin(moved)
+    for (const u of this.unsaved) u.view.setBin(moved)
   }
 
   overview(id: string): ScanOverview {
-    const unsaved = this.unsaved?.summary.id === id ? this.unsaved.summary.unsaved : undefined
+    const unsaved = this.unsaved.find((u) => u.summary.id === id)?.summary.unsaved
     return { ...this.view(id).overview(), ...(unsaved && { unsaved }) }
   }
 

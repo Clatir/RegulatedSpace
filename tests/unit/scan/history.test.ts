@@ -164,7 +164,7 @@ describe('a disk that does not take the result', () => {
     expect(readdirSync(dir).filter((f) => f.startsWith(id(2)) || f.endsWith('.tmp'))).toEqual([])
     e.overview(id(1))
     broken.write = ''
-    expect(e.save().unsaved).toBeUndefined()
+    expect(e.save(id(2)).unsaved).toBeUndefined()
     expect(new ScanEngine(dir).list().map((s) => s.id)).toEqual([id(2), id(1)])
   })
 

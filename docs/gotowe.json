@@ -10,6 +10,7 @@
     { "id": "E4.4", "opis": "Nagranie sztucznego przycięcia wskazuje właściwy proces", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/recording.test.ts", "passes": false },
     { "id": "E4.5", "opis": "Nagrywanie bierze najwyżej 2% procesora", "test": "tests/windows/system-odczyt.spec.ts", "passes": false },
     { "id": "E4.6", "opis": "Aktualizacja z 0.1.0 zachowuje ustawienia i historię, a pomocnik proponuje aktualizację", "test": "tests/update/update.spec.ts, tests/windows/helper.spec.ts", "passes": false },
+    { "id": "E4.8", "opis": "Kilka dysków skanuje się naraz, każdy ma swój postęp i „Przerwij”, a wyniki nie psują sumy dysku z Windowsem", "test": "tests/windows/scan.spec.ts, tests/unit/scan/service.test.ts, tests/e2e/skan.spec.ts", "passes": false },
     { "id": "E4.7", "opis": "Ekrany „Co zamula” obejrzane na zrzutach", "test": "docs/zrzuty/zamula-*.png", "passes": false }
   ]
 }

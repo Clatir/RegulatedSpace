@@ -1,4 +1,5 @@
 /** The catalog as data: what must be true of every category, whoever adds the next one (D32–D37, spec 3 and 9). */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CATALOG } from '@shared/catalog'
 import { TOKENS } from '@shared/catalog/types'
@@ -19,6 +20,12 @@ describe('cleaning catalog', () => {
       for (const text of [c.effect, c.back]) expect(text, c.id).toMatch(/\.$/)
       for (const o of c.owner) expect(o, c.id).not.toMatch(/\.exe$/i)
     }
+  })
+
+  it('asks only about owners the helper knows', () => {
+    const helper = readFileSync('helper/src/Inventory/OpenPrograms.cs', 'utf8')
+    const list = (name: string): string[] => [...new RegExp(`string\\[\\] ${name} =\\s*\\{([^}]*)\\}`).exec(helper)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!)
+    expect([...list('Owners'), ...list('OfWindows')].sort()).toEqual([...new Set(CATALOG.flatMap((c) => c.owner))].sort())
   })
 
   it('calls nothing safe without a source of the maker', () => {

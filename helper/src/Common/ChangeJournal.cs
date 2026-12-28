@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -46,6 +47,8 @@ namespace RegulatedSpace
         public string Id, Account, What, Target, Name, Summary, State;
         /// <summary>What the system showed the last time somebody asked about a change in force, when it was something else; null = still in force.</summary>
         public string Seen;
+        /// <summary>Of a delayed start: the command of the entry as it was written, and the file its task opens.</summary>
+        public string Written, Program;
         /// <summary>The sentence for when only the first part got through: a program delayed without its task is switched off.</summary>
         public string FirstPartSummary;
         public long At, TouchedAt;
@@ -97,7 +100,7 @@ namespace RegulatedSpace
                 parts.Add(new JObj().Set("kind", p.Kind).Set("place", p.Place).Set("key", p.Key).Set("name", p.Name).Set("before", p.Before).Set("after", p.After));
             JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
                 .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
-                .Set("consent", r.Consent).Set("ticket", r.Ticket).Set("parts", parts);
+                .Set("written", r.Written).Set("program", r.Program).Set("consent", r.Consent).Set("ticket", r.Ticket).Set("parts", parts);
             Write(r.Id, Signature.Seal(Paper, o));
         }
 
@@ -106,12 +109,40 @@ namespace RegulatedSpace
             byte[] b = Lines.Bytes(text);
             Directory.CreateDirectory(Folder);
             string tmp = Folder + "\\" + id + ".new";
-            using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            Patiently(delegate()
             {
-                f.Write(b, 0, b.Length);
-                f.Flush(true);
+                using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+                {
+                    f.Write(b, 0, b.Length);
+                    f.Flush(true);
+                }
+                if (!Native.MoveFileEx(tmp, PathOf(id), Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new Win32Exception();
+            });
+        }
+
+        /// <summary>An antivirus looks at a new file for a moment, and the service and rs-admin read what the other one writes.</summary>
+        static void Patiently(Action work)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { work(); return; }
+                catch (Exception e)
+                {
+                    if (i == 20 || !(e is IOException || e is UnauthorizedAccessException || e is Win32Exception)) throw;
+                }
+                Thread.Sleep(100);
             }
-            if (!Native.MoveFileEx(tmp, PathOf(id), Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new Win32Exception();
+        }
+
+        static string Text(string path)
+        {
+            string text = null;
+            Patiently(delegate()
+            {
+                using (FileStream f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (StreamReader r = new StreamReader(f, new UTF8Encoding(false, true))) text = r.ReadToEnd();
+            });
+            return text;
         }
 
         static ChangeRecord Parse(string text)
@@ -130,6 +161,8 @@ namespace RegulatedSpace
             r.Delay = (int)Json.Long(o, "delay", 0);
             r.State = Json.Str(o, "state");
             r.Seen = Json.Str(o, "seen");
+            r.Written = Json.Str(o, "written");
+            r.Program = Json.Str(o, "program");
             r.Consent = Json.Bool(o, "consent", false);
             r.Ticket = Json.Str(o, "ticket");
             object parts;
@@ -156,7 +189,7 @@ namespace RegulatedSpace
         public static ChangeRecord Load(string id)
         {
             if (!Tickets.ValidId(id) || !File.Exists(PathOf(id))) return null;
-            ChangeRecord r = Parse(File.ReadAllText(PathOf(id), new UTF8Encoding(false, true)));
+            ChangeRecord r = Parse(Text(PathOf(id)));
             if (r.Id != id) throw new FormatException("wpis innej zmiany");
             return r;
         }
@@ -199,8 +232,9 @@ namespace RegulatedSpace
 
         public static void Drop(string id)
         {
-            try { File.Delete(PathOf(id)); }
+            try { Patiently(delegate() { File.Delete(PathOf(id)); }); }
             catch (IOException e) { Log.Warn("dziennik zmian: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn("dziennik zmian: " + e.Message); }
         }
 
         /// <summary>

@@ -2,6 +2,7 @@
 // system, and back again exactly as it was. What a change of the user's own registry needs is done as the user.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 
 namespace RegulatedSpace
@@ -172,11 +173,42 @@ namespace RegulatedSpace
         public void List(Client c, JObj r)
         {
             List<object> entries = new List<object>(), gaps = new List<object>();
+            List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
-            using (Alone())
-                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, SidOf(c), out unreadable)) entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
+            using (Alone()) seen = Seen(c, SidOf(c), out unreadable);
+            // The rest reads files other programs may hold, so nobody waits for it.
+            foreach (KeyValuePair<ChangeRecord, string> x in seen)
+            {
+                if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
+                entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
+            }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
             r.Set("entries", entries).Set("gaps", gaps);
+        }
+
+        /// <summary>
+        /// The delayed start opens what the entry opened on the day of the change. An update of the program may have moved its file
+        /// or changed the entry since: then it is said, and „Cofnij” still works. null = all is as it was.
+        /// </summary>
+        static string Outdated(Client c, ChangeRecord r)
+        {
+            try
+            {
+                bool there = false;
+                Action look = delegate() { there = File.Exists(r.Program); };
+                if (r.OfUser) c.As(delegate(ClientAccount who) { look(); });
+                else look();
+                if (!there) return "Nie ma już pliku „" + r.Program + "”, który otwiera opóźniony start, więc ten program nie uruchamia się wcale. Cofnij zmianę i opóźnij go jeszcze raz, jeśli nadal jest na liście autostartu.";
+                if (StartupEntries.Find(r.Target, c.As).Written == r.Written) return null;
+                return "Wpis tego programu w autostarcie ma teraz inne polecenie, a opóźniony start uruchamia poprzednie. Cofnij zmianę i opóźnij go jeszcze raz.";
+            }
+            catch (Exception e)
+            {
+                Refusal no = e as Refusal;
+                if (no != null && no.Code == Codes.Missing) return "Nie ma już tego programu w autostarcie, ale opóźniony start nadal go uruchamia. „Cofnij” usuwa opóźniony start.";
+                Log.Warn("zmiana " + r.Id + ", wpis: " + e.Message);
+                return "Nie udało się sprawdzić, czy opóźniony start uruchamia nadal to samo, co wpis w autostarcie.";
+            }
         }
 
         public List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid)

@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -119,6 +120,7 @@ namespace RegulatedSpace
                     throw;
                 }
                 foreach (string f in Files) DropFile(Places.Programs + "\\" + f + ".old");
+                Tell(0);
                 Log.Info("gotowe");
             }
             DropFile(LockFile);
@@ -373,11 +375,24 @@ namespace RegulatedSpace
                     catch (Exception) { keep = true; }
                 }
                 clean = Drop(Places.Data, keep ? Places.Journal : null);
-                if (!keep) Signature.Forget();
+                if (keep) Tell(changes);
+                else Signature.Forget();
             }
             clean = Drop(Places.Programs, null) && clean;
             if (keep) return clean ? ExitCode.WithKept(changes) : ExitCode.LeftoversKept;
             return clean && !aside ? ExitCode.Ok : ExitCode.Leftovers;
+        }
+
+        /// <summary>How many changes stay in force: for the uninstaller of the app, which has no right to look into the journal.</summary>
+        static void Tell(int changes)
+        {
+            const string name = "ActiveChanges";
+            using (RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey k = root.CreateSubKey(Signature.Home))
+            {
+                if (changes > 0) k.SetValue(name, changes, RegistryValueKind.DWord);
+                else k.DeleteValue(name, false);
+            }
         }
 
         static void DropFile(string path)

@@ -87,12 +87,17 @@ describe('odinstalowanie a pomocnik', () => {
     expect(body).toContain('zostaje na komputerze')
   })
 
-  it('zmiany, które zostają w mocy po usunięciu pomocnika, są powiedziane, a folder zmiennych wraca do konta', () => {
+  it('zmiany, które zostają w mocy po usunięciu pomocnika, są powiedziane bez pokazywania folderu pomocnika', () => {
     const names = readFileSync('helper/src/Common/Names.cs', 'utf8')
     expect(names).toContain(`Folder = "${/!define RS_HELPER_FOLDER "([^"]+)"/.exec(nsh)![1]}"`)
-    const told = body.slice(body.indexOf('SetShellVarContext all'), body.indexOf('SetShellVarContext current'))
-    expect(told).toContain('zostają w mocy')
-    expect(told).toContain('$APPDATA\\${RS_HELPER_FOLDER}')
+    // The folder may stay with nothing but a log, and this program cannot look into it: rs-setup leaves the number.
+    expect(readFileSync('helper/src/Setup/SetupMain.cs', 'utf8')).toContain('"ActiveChanges"')
+    const at = body.indexOf('ReadRegDWORD $R1 HKLM "SOFTWARE\\${RS_HELPER_FOLDER}" "ActiveChanges"')
+    expect(at).toBeGreaterThan(-1)
+    expect(body.slice(at)).toMatch(/^[^\n]*\n\s*\$\{if\} \$R1 > 0\n[\s\S]*zostają w mocy/)
+    expect(body).not.toMatch(/FileExists\} "\$APPDATA/)
+    // „Kontynuuj” in the Explorer opened from there would break the rights of the folder: it is not named.
+    expect(body).not.toContain('$APPDATA\\${RS_HELPER_FOLDER}')
   })
 })
 

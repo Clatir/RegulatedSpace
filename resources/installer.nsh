@@ -286,18 +286,18 @@ Var rsModules
         ${endIf}
         ClearErrors
       ${else}
-        ; The folder stays only with the journal of changes that are still in force (rs-setup, „remove”).
-        SetShellVarContext all
-        ${if} ${FileExists} "$APPDATA\${RS_HELPER_FOLDER}"
+        ; rs-setup („remove”) leaves here the number of changes still in force: this program has no right to look into their
+        ; journal. The registry is the 64-bit one since un.onInit (electron-builder).
+        ReadRegDWORD $R1 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "ActiveChanges"
+        ${if} $R1 > 0
           DetailPrint "Zmiany wprowadzone w „Co zamula” zostają w mocy."
           ${GetParameters} $R1
           ${GetOptions} $R1 "/S" $R2
           ${if} ${Errors}
-            MessageBox MB_OK|MB_ICONINFORMATION "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy. Ich poprzednie ustawienia są w folderze:$\r$\n$APPDATA\${RS_HELPER_FOLDER}$\r$\n$\r$\nŻeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”."
+            MessageBox MB_OK|MB_ICONINFORMATION "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy, a ich poprzednie ustawienia są zapisane na tym komputerze.$\r$\n$\r$\nŻeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”."
           ${endIf}
-          ClearErrors
         ${endIf}
-        SetShellVarContext current
+        ClearErrors
       ${endIf}
     ${endIf}
     Pop $R2

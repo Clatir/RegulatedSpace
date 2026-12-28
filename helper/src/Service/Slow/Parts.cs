@@ -28,7 +28,7 @@ namespace RegulatedSpace
             try { now = Now(p, account); }
             // One broken task or one closed key must not hide the other changes. Not to the log from here: this may run as the
             // client, who cannot write there.
-            catch (Refusal e)
+            catch (Exception e)
             {
                 trouble = e;
                 return Holds.Unknown;
@@ -80,7 +80,7 @@ namespace RegulatedSpace
         {
             if (p.Kind == ChangePart.Value) { Value(p, account, p.Before, p.After); return; }
             if (Now(p, account) != p.Before) throw Moved();
-            if (p.Kind == ChangePart.Task) Scheduler.Make(p.Key, p.After, account);
+            if (p.Kind == ChangePart.Task) Scheduler.Make(p.Key, p.After, p.Place == RawKey.Machine ? null : account);
             else if (p.Kind == ChangePart.Switch) Scheduler.Switch(p.Key, false);
             else ServiceSettings.Put(p.Key, p.After);
             p.After = Now(p, account);

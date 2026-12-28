@@ -18,6 +18,8 @@ namespace RegulatedSpace
         /// <summary>What the delayed start opens; null = it cannot be delayed, `NoDelay` says why.</summary>
         public string Start, NoDelay;
         public string Arguments = "", Folder;
+        /// <summary>The command as it is written there, to know later whether it is still the same.</summary>
+        public string Written;
         public bool Machine;
         /// <summary>The app of the Store; null = an ordinary program.</summary>
         public string Family;
@@ -161,6 +163,7 @@ namespace RegulatedSpace
                     e.NoDelay = OfAccount;
                 }
             });
+            e.Written = raw;
         }
 
         static bool OnDisk(string path) { return path.Length > 2 && path[1] == ':' && path[2] == '\\'; }
@@ -224,6 +227,8 @@ namespace RegulatedSpace
                     string start = expand(link.Folder);
                     // A task with a folder that is not there does not start at all; a network is not asked.
                     if (start != null && OnDisk(start) && Directory.Exists(start)) e.Folder = start;
+                    e.Written = link.Target + "\n" + link.Arguments + "\n" + link.Folder;
+                    if (link.Installer) why = "Ten skrót otwiera program przez Instalatora Windows, więc nie da się go opóźnić. Możesz go wyłączyć.";
                     if (link.Elevated) why = "Ten skrót uruchamia program jako administrator, a opóźniony start tego nie potrafi. Możesz go wyłączyć.";
                 }
             }
@@ -250,9 +255,10 @@ namespace RegulatedSpace
             if (status < 0) throw NtFile.Error(status, path);
             using (root)
             {
-                status = NtFile.Open(root, path.Substring(3), Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_OPEN_NO_RECALL, Native.SHARE_ALL, null, out h);
+                status = NtFile.Open(root, path.Substring(3), Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_OPEN_NO_RECALL | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, null, out h);
                 if (status == NtFile.STATUS_REPARSE_POINT_ENCOUNTERED) throw new Refusal(Codes.Refused, "„" + path + "” prowadzi przez dowiązanie do innego miejsca, więc program go nie rusza.");
                 if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND) throw None();
+                if (status == NtFile.STATUS_SHARING_VIOLATION) throw new Refusal(Codes.Busy, "Plik „" + path + "” jest teraz zajęty przez inny program. Spróbuj za chwilę.");
                 if (status < 0) throw new Refusal(Codes.Failed, NtFile.Error(status, path).Message);
                 using (h)
                 using (FileStream f = new FileStream(h, FileAccess.Read, 4096, false))

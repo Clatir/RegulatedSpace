@@ -68,9 +68,11 @@ describe('zamykanie i braki', () => {
     expect(ageWords('zmiana')).toMatch(/Nie wiadomo, kiedy te pliki były otwierane/)
   })
   it('to, co Windows usuwa na stałe, ma dysk, a Kosz także to, co gdzie indziej by zostało', () => {
-    expect(goneWords({ name: 'Poprzedni Windows', disks: ['C:'] })).toBe('Poprzedni Windows (dysk C:)')
+    expect(goneWords({ name: 'Poprzednia wersja Windowsa', disks: ['C:'] })).toBe('Poprzednia wersja Windowsa (dysk C:)')
     expect(goneWords({ name: 'Twój Kosz', disks: ['C:', 'D:'] })).toBe('Twój Kosz (dyski C:, D:)')
-    expect(plain(specialWords(2))).toBe('W Koszu są też 2 rzeczy z kodem albo z plikami z chmury. Znikną razem z resztą.')
+    expect(plain(specialWords(2))).toBe('W Koszu są też 2 pozycje z kodem albo z plikami z chmury. Znikną razem z resztą.')
+    expect(plain(specialWords(1))).toBe('W Koszu jest też 1 pozycja z kodem albo z plikami z chmury. Zniknie razem z resztą.')
+    expect(plain(specialWords(5))).toBe('W Koszu jest też 5 pozycji z kodem albo z plikami z chmury. Zniknie razem z resztą.')
     expect(specialWords(0)).toBeNull()
   })
   it('pytanie mówi, dlaczego coś idzie tylko w części', () => {

@@ -296,3 +296,53 @@ describe('granica błędu strony', () => {
     quiet.mockRestore()
   })
 })
+
+describe('fokus po oknie, którego przycisk zniknął', () => {
+  let drop: (what: 'button' | 'table') => void
+  let ask: () => void
+  let answer: () => void
+  function Page() {
+    const [gone, setGone] = useState<string[]>([])
+    const [open, setOpen] = useState(false)
+    drop = (what) => setGone((g) => [...g, what])
+    ask = () => setOpen(true)
+    answer = () => setOpen(false)
+    return h(
+      'main',
+      { tabIndex: -1 },
+      !gone.includes('table') && h('div', { role: 'grid', tabIndex: 0 }, 'tabela'),
+      !gone.includes('button') && h('button', { id: 'opener' }, 'Usuń…'),
+      open && h(Dialog, { title: 'Pytanie', onClose: () => setOpen(false), actions: h('button', { 'data-autofocus': '' }, 'Anuluj'), children: h('p', null, 'Treść') })
+    )
+  }
+  const openFrom = () => {
+    render(h(Page))
+    act(() => document.getElementById('opener')!.focus())
+    act(() => ask())
+  }
+  const grid = () => document.querySelector('[role="grid"]')
+
+  it('zniknął, zanim okno się zamknęło: fokus idzie na tabelę strony, a bez niej na stronę', () => {
+    openFrom()
+    act(() => drop('button'))
+    act(() => answer())
+    expect(document.activeElement).toBe(grid())
+    act(() => root.unmount())
+    root = createRoot(host)
+    openFrom()
+    act(() => {
+      drop('button')
+      drop('table')
+    })
+    act(() => answer())
+    expect(document.activeElement).toBe(document.querySelector('main'))
+  })
+
+  it('zniknął dopiero po zamknięciu, gdy lista przyszła na nowo', async () => {
+    openFrom()
+    act(() => answer())
+    expect(focused()).toBe('Usuń…')
+    await act(async () => drop('button'))
+    expect(document.activeElement).toBe(grid())
+  })
+})

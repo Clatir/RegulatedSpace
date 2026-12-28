@@ -114,7 +114,7 @@ export function StartupTab() {
         }}
         empty="Z Windowsem nie rusza żaden program."
         columns={[
-          { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca nieznany'} tags={[e.isNew ? 'nowy' : null, e.protected && 'chroniony', e.gone ? 'pliku już nie ma' : !e.program && 'bez pliku']} /> },
+          { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca: nie wiadomo'} tags={[e.isNew ? 'nowy' : null, e.protected && 'chroniony', e.gone ? 'pliku już nie ma' : !e.program && 'bez pliku']} /> },
           { id: 'state', header: 'Stan', width: '210px', cell: (e) => <span className={e.enabled ? undefined : 'leading-tight whitespace-normal text-muted'}>{state(e)}</span> },
           { id: 'impact', header: 'Przy ostatnim starcie', width: '210px', cell: (e) => <span className={used(e) ? 'num' : 'text-muted'}>{impact.data ? impactWords(used(e)) : 'nie wiadomo'}</span> }
         ]}

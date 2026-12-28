@@ -203,7 +203,7 @@ function Nothing({ data }: { data: ProgramsList }) {
       <div className="shrink-0 border-b border-line px-5 py-1">
         <About data={data} />
       </div>
-      <EmptyState why="Na liście Windowsa nie ma żadnych programów." action={{ label: 'Odczytaj ponownie', run: () => void reloadPrograms() }} data-testid="programs-empty" />
+      <EmptyState why="Na liście Windowsa nie ma żadnych programów." action={{ label: 'Odśwież', run: () => void reloadPrograms() }} data-testid="programs-empty" />
     </>
   )
 }

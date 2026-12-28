@@ -11,6 +11,7 @@ import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
 import { toastMoved, apartFromStopped } from '../quarantine/store'
+import { refusal } from '../quarantine/words'
 import { keepProgram, uninstall, usePrograms } from './store'
 import { ESSENTIAL_WORDS, SOURCE_LABEL } from './words'
 
@@ -221,7 +222,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
           </ul>
         </>
       )}
-      {refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: r.error ?? 'Nie udało się przenieść.', bad: true }))} />}
+      {refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
       {result.gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
           {result.gaps.map((g) => (

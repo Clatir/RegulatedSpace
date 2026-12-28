@@ -284,6 +284,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
 | T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |
 | T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |
+| T514 | Gdy po oknie albo po „Przywróć” nie ma już przycisku, od którego się zaczęło, fokus przechodzi na tabelę strony, a bez niej na jej treść. |
+| T515 | Koniec przenoszenia poza „Dyskiem” i „Starymi plikami”: zwykły dymek tylko, gdy oryginał leży w kwarantannie; inaczej czerwony, z tytułem wyniku i odesłaniem na „Dysk”. |
+| T516 | „Kwarantanna” bez pomocnika pokazuje pasek pomocnika i „Nie wiadomo, …” zamiast błędu odczytu; po instalacji czyta się sama. |
 | T517 | Kroki CI napisane przez innych są wskazane pełnym SHA (z logu GitHuba), bo wersję z nazwą można podmienić, a te kroki budują i publikują instalator. Pilnuje `tests/unit/windows-tests.test.ts`. |
 | T518 | Instalator uruchomiony ręcznie pyta, zanim zakończy program, który został otwarty mimo prośby. „Nie” jest domyślne i niczego nie zmienia. Aktualizacja z programu i tryb cichy nie pytają. |
 | T519 | Zaplanowane zadanie chroni swój program, skrypt i folder startowy tylko wtedy, gdy jest włączone. |

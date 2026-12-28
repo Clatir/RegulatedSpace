@@ -10,7 +10,7 @@ import { errorText } from '../../lib/errors'
 import type { Starter } from '@shared/starters'
 import type { Order } from '../../lib/lists'
 import { isOrder, oneOf, remember } from '../../lib/remember'
-import { go } from '../../store/nav'
+import { go, useNav } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import { copyPath } from '../scan/store'
 import { CAUSE, isSecurity, spanWords } from './words'
@@ -441,6 +441,8 @@ export function watchRecorder(): void {
   window.rs.slow.onRecording((saved) => {
     void loadRecordings()
     set({ recording: saved.id })
+    // On its own tab the recording is already on view, and the message would cover its buttons.
+    if (useNav.getState().page === 'slow' && useSlow.getState().tab === 'recording') return
     const first = saved.moments[0]
     const found = first ? `U granicy: ${CAUSE[first.cause]}${first.culprits[0] ? `, najwięcej brał ${first.culprits[0].name}` : ''}` : 'Nic nie było u granicy'
     toast(`Zachowano ${spanWords(saved.seconds)}. ${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })

@@ -72,7 +72,7 @@ function Table({ row, places }: { row: CleanRow; places: CleanPlace[] }) {
           }}
         />
       </div>
-      {picked.size >= MOST_PICKED && <p className="text-warn">Naraz da się zaznaczyć najwyżej {MOST_PICKED} rzeczy.</p>}
+      {picked.size >= MOST_PICKED && <p className="text-warn">Naraz da się zaznaczyć najwyżej {MOST_PICKED} pozycji.</p>}
     </>
   )
 }

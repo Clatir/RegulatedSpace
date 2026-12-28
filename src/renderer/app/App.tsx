@@ -44,7 +44,7 @@ export function App() {
   return (
     <div className="flex h-full min-h-0">
       <SideMenu page={page.id} />
-      <main className="min-w-0 flex-1" data-testid={`page-${page.id}`}>
+      <main tabIndex={-1} className="min-w-0 flex-1 outline-none" data-testid={`page-${page.id}`}>
         <ErrorBoundary
           key={page.id}
           onHome={page.id === START_PAGE ? undefined : () => go(START_PAGE)}

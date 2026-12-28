@@ -54,6 +54,9 @@ describe('zamykanie programu', () => {
     expect(close.mock.calls.map(([, force]) => force)).toEqual([false])
     await render(h(ForceDialog))
     expect(text('clean-force')).toContain('nie zamknął się po prośbie')
+    // The same question as on „Co zamula”, by the same words.
+    expect(document.querySelector('[data-testid="clean-force"] h2')!.textContent).toBe('Zakończyć siłą „Chrome”?')
+    expect(Array.from(document.querySelectorAll('[data-testid="clean-force"] button'), (b) => b.textContent)).toEqual(['Zostaw go', 'Zakończ siłą'])
   })
   it('bez okna nie ma kogo prosić', async () => {
     await act(async () => closeApp(app({ windows: 0 }), false))

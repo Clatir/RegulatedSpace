@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { KindRow, MapTile, ScanOverview } from '@shared/api'
 import { formatSize } from '@shared/format'
+import { Size } from '../../../components/Size'
 import { ContextMenu, isMenuKey, menuPoint, type Point } from '../../../components/ContextMenu'
 import { cx } from '../../../components/ui'
 import { errorText } from '../../../lib/errors'
@@ -197,7 +198,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
             )}
           </span>
         ))}
-        {trail.length > 0 && <span className="num ml-2 text-[12px] text-muted">{formatSize(trail.at(-1)!.alloc)}</span>}
+        {trail.length > 0 && <Size bytes={trail.at(-1)!.alloc} className="num ml-2 text-[12px] text-muted" />}
         <button type="button" className="btn ml-auto" disabled={folder === 0} onClick={up} data-testid="map-up">
           W górę
         </button>

@@ -277,6 +277,30 @@ export class Disk {
     return found
   }
 
+  /** Changes the entries of a file's list of attributes one by one, wherever the list lies. */
+  changeList(record: number, work: (entry: Buffer) => void): void {
+    const each = (value: Buffer): void => { for (let at = 0; at < value.length; at += value.readUInt16LE(at + 4)) work(value.subarray(at, at + value.readUInt16LE(at + 4))) }
+    this.change(record, (b) => {
+      const a = this.find(b, ATTR.list)!
+      if (a.resident) return each(b.subarray(this.value(b, a), this.value(b, a) + b.readUInt32LE(a.at + 0x10)))
+      const run = this.runs(b, a)[0]!
+      const value = this.read(run.lcn * this.clusterBytes, Number(b.readBigUInt64LE(a.at + 0x30)))
+      each(value)
+      this.write(run.lcn * this.clusterBytes, value)
+    })
+  }
+
+  /** A record as it lies on the disk, with fresh marks at the ends of its sectors. */
+  packed(b: Buffer): Buffer {
+    const copy = Buffer.from(b)
+    const from = copy.readUInt16LE(4)
+    for (let i = 1; i < copy.readUInt16LE(6); i++) {
+      copy.copyWithin(from + i * 2, i * 512 - 2, i * 512)
+      copy.copyWithin(i * 512 - 2, from, from + 2)
+    }
+    return copy
+  }
+
   close(): void {
     closeSync(this.fd)
   }
@@ -310,15 +334,8 @@ export class Disk {
     return this.unfix(this.read(this.place(number), this.recordBytes))
   }
 
-  /** Writes a record with fresh marks at the ends of its sectors. */
   saveRecord(number: number, b: Buffer): void {
-    const copy = Buffer.from(b)
-    const from = copy.readUInt16LE(4)
-    for (let i = 1; i < copy.readUInt16LE(6); i++) {
-      copy.copyWithin(from + i * 2, i * 512 - 2, i * 512)
-      copy.copyWithin(i * 512 - 2, from, from + 2)
-    }
-    this.write(this.place(number), copy)
+    this.write(this.place(number), this.packed(b))
   }
 
   change(number: number, work: (b: Buffer) => void): void {

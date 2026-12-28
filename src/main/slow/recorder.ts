@@ -5,6 +5,7 @@ import type { Outcome, Settings } from '@shared/api'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { findMoments } from '@shared/recording'
 import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
+import type { Busy } from '../features'
 
 export interface RecorderDeps {
   dir: string
@@ -116,6 +117,7 @@ export function createRecorder(d: RecorderDeps) {
   })
 
   return {
+    busy: (): Busy | null => (on ? { what: 'Trwa nagrywanie zacięć.', loss: 'Nagrywanie się wyłączy. Zapisane nagrania zostaną.' } : null),
     recorder: async () => state(),
     record,
     mark,

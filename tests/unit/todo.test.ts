@@ -46,5 +46,9 @@ describe('scanTodos', () => {
       ['Nie udało się otworzyć skanu dysku C:', 'Plik jest zajęty.']
     ])
   })
+  it('sends to the settings when „nie ruszać” may be incomplete', () => {
+    const rows = scanTodos({ volumes: [volume()], scans: [scan()], overviews: [], settings: 'damaged', now: 100 * DAY })
+    expect(rows).toMatchObject([{ title: 'Sprawdź listę „nie ruszać”', page: 'settings', bytes: null }])
+  })
   it('asks again after two weeks', () => expect(todo([volume()], [scan()], 121 * DAY)[0]).toMatchObject({ title: 'Zeskanuj dysk C: ponownie', detail: 'Ostatni skan ma 21 dni.' }))
 })

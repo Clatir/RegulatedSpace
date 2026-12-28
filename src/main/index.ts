@@ -4,9 +4,9 @@
  * nothing left running after the window is closed. It only joins the modules together.
  */
 import { join } from 'node:path'
-import { BrowserWindow, Menu, app, ipcMain, session, shell } from 'electron'
+import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell } from 'electron'
 import type { Channel } from '@shared/channels'
-import { createFeatures, type Features } from './features'
+import { busyNow, createFeatures, type Features } from './features'
 import { identity } from './identity'
 import { registerApp } from './ipc/app'
 import { createHandle } from './ipc/handle'
@@ -37,6 +37,36 @@ function showWindow(): void {
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
+}
+
+/** The user has agreed to break off what is going on, or Windows itself is closing. */
+let leaving = false
+let asking = false
+
+function mayClose(): boolean {
+  const going = features && !leaving ? busyNow(features) : []
+  if (!going.length || !win) return true
+  if (asking) return false
+  asking = true
+  void dialog
+    .showMessageBox(win, {
+      type: 'question',
+      title: identity.name,
+      message: going.map((b) => b.what).join(' '),
+      detail: going.map((b) => b.loss).join(' '),
+      buttons: ['Zostań', 'Zamknij i przerwij'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    })
+    .then(({ response }) => {
+      if (response !== 1) return
+      leaving = true
+      win?.close()
+    })
+    .catch((e: unknown) => log('error', 'pytanie przed zamknięciem nie udało się', e))
+    .finally(() => (asking = false))
+  return false
 }
 
 function send(channel: Channel, payload: unknown): void {
@@ -78,7 +108,11 @@ async function main(): Promise<void> {
     agentPath: (!identity.installed && process.env.RS_AGENT_PATH) || join(helperDir, 'rs-agent.exe'),
     settings,
     log,
-    quit: () => app.quit(),
+    // The installer is already waiting: a question now would only end with it killing the program.
+    quit: () => {
+      leaving = true
+      app.quit()
+    },
     windowHandle: () => (process.platform === 'win32' && win && !win.isDestroyed() ? win.getNativeWindowHandle().readBigUInt64LE().toString() : null)
   })
 
@@ -108,8 +142,10 @@ async function main(): Promise<void> {
     devUrl: (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null,
     page: join(__dirname, '../renderer/index.html'),
     savePlace: (place) => writePlace(placeFile, place),
+    mayClose,
     log: (message, detail) => log('warn', message, detail)
   })
+  win.on('session-end', () => void (leaving = true))
   win.on('closed', () => void (win = null))
 }
 
@@ -128,7 +164,8 @@ app.on('will-quit', (e) => {
   const limit = new Promise<void>((done) => setTimeout(done, DISPOSE_LIMIT_MS))
   void Promise.race([Promise.allSettled(closing.map((close) => close())), limit]).then(() => {
     end()
-    app.quit()
+    // Asked for within the same turn as the prevented end, a second end is lost and the program stays without a window.
+    setImmediate(() => app.quit())
   })
 })
 

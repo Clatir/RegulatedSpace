@@ -2,12 +2,15 @@
  * The disks of the computer and of the history, each with how full it is, its last scan and „Skanuj”. In a low window a
  * disk whose result is on view shrinks the cards to one line, so that the result's list keeps its rows.
  */
-import { formatDateTime, formatSize } from '@shared/format'
+import { useState } from 'react'
+import { counted, formatDateTime, formatSize } from '@shared/format'
+import { Dialog } from '../../components/Dialog'
+import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { useShort } from '../../lib/useShort'
 import { diskList, diskName, type DiskEntry } from './disks'
-import { chooseDisk, currentDisk, currentScan, startScan, useDisk } from './store'
+import { chooseDisk, currentDisk, currentScan, reloadScans, removeDamaged, startScan, useDisk } from './store'
 
 /** Why „Skanuj” cannot be pressed, null = it can. */
 export function useScanBlock(): (entry: DiskEntry) => string | null {
@@ -93,7 +96,7 @@ function Card({ entry, chosen, block, known }: CardProps) {
             <div className="h-full bg-accent" style={{ width: `${volume.totalBytes > 0 ? (volume.usedBytes / volume.totalBytes) * 100 : 0}%` }} />
           </div>
           <div className="num text-[12px]">
-            Wolne {formatSize(volume.freeBytes)} z {formatSize(volume.totalBytes)}
+            Wolne <Size bytes={volume.freeBytes} /> z <Size bytes={volume.totalBytes} />
           </div>
         </>
       ) : (
@@ -111,6 +114,9 @@ export function DiskStrip() {
   const chosen = useDisk(currentDisk)
   const error = useDisk((s) => s.volumesError)
   const silent = useDisk((s) => s.silent)
+  const damaged = useDisk((s) => s.damaged)
+  const broken = damaged.filter((d) => !d.held)
+  const [asking, setAsking] = useState(false)
   const blocked = useScanBlock()
   const short = useShort()
   const result = useDisk((s) => currentScan(s) !== null)
@@ -129,6 +135,50 @@ export function DiskStrip() {
           <One key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} known={error === null} />
         ))}
       </div>
+      {broken.length > 0 && (
+        <p className="mt-1.5 text-[12px] text-warn" data-testid="scans-damaged">
+          Nie da się odczytać {counted(broken.length, 'zapisanego skanu', 'zapisanych skanów', 'zapisanych skanów')}, bo {broken.length === 1 ? 'jego plik jest uszkodzony' : 'ich pliki są uszkodzone'}. Razem{' '}
+          <Size bytes={broken.reduce((sum, x) => sum + x.bytes, 0)} />.{' '}
+          <button type="button" className="underline hover:text-fg" onClick={() => setAsking(true)} data-testid="scans-damaged-remove">
+            Usuń z historii
+          </button>
+        </p>
+      )}
+      {broken.length < damaged.length && (
+        <p className="mt-1.5 text-[12px] text-warn" data-testid="scans-held">
+          Inny program trzyma teraz {counted(damaged.length - broken.length, 'plik historii skanów', 'pliki historii skanów', 'plików historii skanów')}, więc lista jest niepełna.{' '}
+          <button type="button" className="underline hover:text-fg" onClick={() => void reloadScans()}>
+            Spróbuj ponownie
+          </button>
+        </p>
+      )}
+      {asking && (
+        <Dialog
+          title="Usunąć uszkodzone skany z historii?"
+          onClose={() => setAsking(false)}
+          data-testid="scans-damaged-dialog"
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setAsking(false)} data-autofocus="">
+                Anuluj
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={() => {
+                  setAsking(false)
+                  void removeDamaged()
+                }}
+                data-testid="scans-damaged-confirm"
+              >
+                Usuń z historii
+              </button>
+            </>
+          }
+        >
+          <p className="leading-snug">Znikną tylko zapisane wyniki, których program nie potrafi już otworzyć. Pliki na dyskach zostają bez zmian.</p>
+        </Dialog>
+      )}
       {silent.map((v) => (
         <p key={v.path} className="mt-1.5 text-[12px] text-warn" data-testid="disk-silent">
           {v.path} – nie da się teraz zeskanować. {v.detail}

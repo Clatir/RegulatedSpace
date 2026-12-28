@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildScan, type TestScan } from '../../helpers/rsscan'
 
 /** What the disk refuses in a test: every write of a new file, some renames, or the removal of files with this ending. */
-const broken = vi.hoisted(() => ({ write: '', renames: 0, held: '' }))
+const broken = vi.hoisted(() => ({ write: '', renames: 0, reads: 0, held: '' }))
 vi.mock('node:fs', async (original) => {
   const fs = await original<typeof import('node:fs')>()
   const no = (code: string): never => {
@@ -14,6 +14,7 @@ vi.mock('node:fs', async (original) => {
   return {
     ...fs,
     writeFileSync: (p: string, data: string) => (broken.write && p.endsWith('.tmp') ? no(broken.write) : fs.writeFileSync(p, data)),
+    readFileSync: ((p: string, o: never) => (broken.reads-- > 0 ? no('EBUSY') : fs.readFileSync(p, o))) as typeof fs.readFileSync,
     renameSync: (a: string, b: string) => (broken.renames-- > 0 ? no('EPERM') : fs.renameSync(a, b)),
     rmSync: (p: string, o: object) => (broken.held && p.endsWith(broken.held) ? no('EBUSY') : fs.rmSync(p, o))
   }
@@ -81,11 +82,32 @@ describe('history on the disk', () => {
   it('leaves out what is unreadable or half-written, and removes the leftovers of a write', () => {
     put(new ScanEngine(dir), 1, { tree: { a: MB } })
     writeFileSync(join(dir, `${id(2)}.json`), '{"id":')
+    writeFileSync(join(dir, `${id(2)}.rss.gz`), 'dane')
+    writeFileSync(join(dir, `${id(5)}.json`), '{}')
     writeFileSync(join(dir, `${id(3)}.rss.gz.tmp`), 'x')
     writeFileSync(join(dir, `${id(4)}.rss`), 'x')
     const h = new ScanHistory(dir)
     expect(h.list().map((s) => s.id)).toEqual([id(1)])
+    // Not passed over in silence: it takes space and can be removed.
+    expect(h.damaged()).toEqual([{ id: id(2), bytes: 4, held: false }])
+    h.removeDamaged()
+    expect(h.damaged()).toEqual([])
+    expect(readdirSync(dir).filter((f) => f.startsWith('0')).sort()).toEqual([`${id(1)}.json`, `${id(1)}.rss.gz`])
     expect(readdirSync(dir).filter((f) => f.endsWith('.tmp') || f.endsWith('.rss'))).toEqual([])
+  })
+
+  it('waits for a summary another program holds for a moment', () => {
+    put(new ScanEngine(dir), 1, { tree: { a: MB } })
+    const h = new ScanHistory(dir)
+    broken.reads = 2
+    expect([h.list().length, h.damaged().length]).toEqual([1, 0])
+    // Held for longer: not on the list, but nobody calls it damaged and nothing removes it.
+    broken.reads = 8
+    expect(h.list()).toEqual([])
+    expect(h.damaged()).toMatchObject([{ id: id(1), held: true }])
+    broken.reads = 0
+    h.removeDamaged()
+    expect(h.list()).toHaveLength(1)
   })
 
   it('takes only an id for an id', () => {

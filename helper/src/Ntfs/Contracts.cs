@@ -15,6 +15,8 @@ namespace RegulatedSpace.Ntfs
     public interface IScanProgress
     {
         void Report(string phase, long done, long total);
+        /// <summary>Told the exact length of the result before anything is written; throws when there is no room for it.</summary>
+        void Writing(long bytes);
         bool Cancelled { get; }
     }
 
@@ -32,6 +34,8 @@ namespace RegulatedSpace.Ntfs
         public long StartedAtMs;
         /// <summary>1 on, 0 off, -1 not known.</summary>
         public int LastAccess;
+        /// <summary>How long Windows may keep a change of the file table in memory before it is on the disk. 0: nothing changes.</summary>
+        public int SettleMs = 5000;
     }
 
     /// <summary>Used and free bytes as Windows counts them, right after the allocation map was read.</summary>
@@ -39,8 +43,8 @@ namespace RegulatedSpace.Ntfs
     {
         public long UsedAfter;
         public long FreeAfter;
-        /// <summary>What Windows holds back although no file has it. Negative: Windows does not say (an image of a disk); the
-        /// difference between the free space in the map and FreeAfter is taken instead.</summary>
+        /// <summary>What Windows holds back although no file has it. Negative: Windows did not say; then nothing is counted, and the
+        /// result says why.</summary>
         public long Reserved = -1;
     }
 

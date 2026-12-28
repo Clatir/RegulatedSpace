@@ -88,3 +88,30 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T267 | Wykres nagrania ma osobną skalę dla każdej miary i widok liczb co sekundę. |
 | T268 | W oknie do 760 px wysokości karty dysków zwijają się do jednego wiersza, gdy widać wynik skanu. |
 | T269 | Klawisze stron podpinają się przed pierwszym rysowaniem okna. |
+| T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
+| T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
+| T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
+| T150 | Odmowa `ok:false` trafia do logu z kodem, a ścieżki są w nim zastąpione słowem [ścieżka]. |
+| T151 | Komunikat z błędem albo z „Cofnij” nie jest wypychany przez inne; ten sam tekst nie powtarza się. |
+| T152 | Sumy, porównanie skanów, przerzedzanie historii i zapis rozmiarów mają testy własności (`tests/unit/wlasnosci`). W fast-check 5 `fc.assert` wymaga `await`. |
+| T180 | Instalator jest dla jednego użytkownika, po polsku, bez uprawnień administratora. |
+| T181 | Budowanie na Windowsie przerywa się, gdy brakuje `rs-agent.exe` albo `rs-setup.exe`. |
+| T182 | Program sprawdza listę wydań najwyżej raz na 12 h, a pobiera i instaluje dopiero po kliknięciu. |
+| T183 | `SHA256SUMS.txt` jest obowiązkowy, a suma jest sprawdzana drugi raz tuż przed instalacją. |
+| T184 | Zastępczy serwer wydań działa tylko w teście albo w CI i tylko pod `127.0.0.1`. |
+| T185 | Postęp aktualizacji pokazuje okno samego instalatora. |
+| T186 | Po nieudanej instalacji następny start mówi o tym raz (`attempt.json`). |
+| T187 | Instalator usuwa swoją zapasową kopię (ok. 100 MB), której program nie używa. |
+| T188 | Odinstalowanie uruchamia `rs-setup.exe remove` z folderu programu za zgodą Windowsa, a odmowa tylko informuje. |
+| T189 | Po odinstalowaniu ustawienia i historia w `%APPDATA%\RegulatedSpace` zostają, a pobrane aktualizacje znikają. |
+| T190 | Instalator prosi program o zamknięcie i czeka 15 s, dopiero potem go kończy, także gdy w programie wybrano „Zostań”. Aktualizacja z programu nie zaczyna się, gdy coś trwa. |
+| T191 | Kroki PowerShella w instalatorze używają tylko modułów Windowsa. |
+| T192 | Bez zapisanego znacznika instalacja kończy się błędem i nie zostawia programu do uruchomienia. |
+| T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
+| T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
+| T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
+| T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
+| T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
+| T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
+| T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
+| T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |

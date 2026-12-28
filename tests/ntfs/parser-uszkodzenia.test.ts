@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { nodeOf, view, type Scan } from './czytnik'
-import { ATTR, buildCli, cli, Disk, Image, linkData, makeHoles, makeWof, MIB, setCompressed, setXattr, TAG, type ImageOptions } from './parser-obrazy'
+import { ATTR, buildCli, cli, Disk, Image, linkData, makeHoles, makeWof, MIB, reparseData, setCompressed, setXattr, TAG, type ImageOptions } from './parser-obrazy'
 
 const images: Image[] = []
 const image = (options?: ImageOptions): Image => {
@@ -150,6 +150,100 @@ describe('uszkodzone rekordy', () => {
     expect(scan.header.bitmapUsed).toBe(whole.total)
     expect(whole.total - scan.total).toBe(5 * 8192)
     expect(scan.paths.filter((p) => p.startsWith('\\folder\\')).sort()).toEqual(['\\folder\\atrybut', '\\folder\\dobry', '\\folder\\fragmenty'])
+  })
+
+  describe('plik w wielu rekordach', () => {
+    /** A file in so many pieces that its list of fragments is divided between records. ntfs-3g keeps the list of the parts outside the
+     * record; Windows only when it is long, so here it can be put inside, in the place of the file's rights. */
+    function split(inside: boolean): { disk: Image; whole: Scan; raw: Disk; main: number; part: number } {
+      const disk = image({ cluster: 1024, bytes: 24 * MIB })
+      disk.mounted((root) => {
+        makeHoles(root, 1024)
+        mkdirSync(join(root, 'folder'))
+        writeFileSync(join(root, 'folder', 'baza.db'), randomBytes(inside ? 1_200_000 : 2_500_000))
+      })
+      const raw = new Disk(disk.file)
+      const main = view(disk.scan(), '\\folder\\baza.db').record
+      if (inside) {
+        const b = raw.record(main)
+        const entries: Buffer[] = []
+        raw.changeList(main, (e) => { if (e.readUIntLE(16, 6) !== main) entries.push(Buffer.from(e)) })
+        const list = Buffer.concat([Buffer.alloc(24), ...entries])
+        list.writeUInt32LE(ATTR.list, 0)
+        list.writeUInt32LE(list.length, 4)
+        list.writeUInt32LE(list.length - 24, 0x10)
+        list.writeUInt16LE(24, 0x14)
+        const piece = (type: number): Buffer => { const a = raw.find(b, type)!; return Buffer.from(b.subarray(a.at, a.at + a.length)) }
+        const attributes = Buffer.concat([piece(ATTR.info), list, piece(ATTR.data), Buffer.from('ffffffff00000000', 'hex')])
+        const from = b.readUInt16LE(0x14)
+        expect(from + attributes.length).toBeLessThanOrEqual(raw.recordBytes)
+        attributes.copy(b, from)
+        b.writeUInt32LE(from + attributes.length, 0x18)
+        raw.saveRecord(main, b)
+      }
+      expect(raw.find(raw.record(main), ATTR.list)!.resident).toBe(inside)
+      const whole = disk.scan()
+      expect(whole.header.skipped).toEqual([])
+      const part = raw.list(raw.record(main)).filter((e) => e.type === ATTR.data && e.record !== main).at(-1)!.record
+      return { disk, whole, raw, main, part }
+    }
+    const place = (main: number): [string, string] => ['T:\\folder\\baza.db', `Wpis nr ${main} w tablicy plików: części tego pliku nie zgadzają się z ich spisem, rozmiar może być błędny.`]
+
+    it.each([['w rekordzie', true], ['poza rekordem', false]])('zgubiona część, spis %s', (_, inside) => {
+      const { disk, whole, raw, main, part } = split(inside)
+      raw.change(part, (b) => b.writeUInt16LE(b.readUInt16LE(0x16) & ~1, 0x16))
+      raw.close()
+      const scan = disk.scan()
+      expect(view(scan, '\\folder\\baza.db').alloc).toBeLessThan(view(whole, '\\folder\\baza.db').alloc)
+      expect(lost(scan)).toEqual([place(main)])
+    })
+
+    it.each([true, false])('część, o której spis pliku nie mówi, i numer użyty drugi raz (spis w rekordzie: %s)', (inside) => {
+      const { disk, whole, raw, main, part } = split(inside)
+      const b = raw.record(part)
+      const number = b.readUInt16LE(0x10)
+      const lowest = b.readUIntLE(raw.find(b, ATTR.data)!.at + 0x10, 6)
+      raw.changeList(main, (e) => { if (e.readUIntLE(16, 6) === part) e.writeUIntLE(main, 16, 6) })
+      const scan = disk.scan()
+      expect(lost(scan)).toEqual([place(main)])
+      expect(scan.total).toBe(whole.total)
+      raw.changeList(main, (e) => { if (e.readUInt32LE(0) === ATTR.data && e.readUIntLE(8, 6) === lowest) { e.writeUIntLE(part, 16, 6); e.writeUInt16LE(number + 1, 22) } })
+      raw.close()
+      expect(lost(disk.scan())).toEqual([place(main)])
+    })
+
+    it('nieczytelna część: jeden wpis, ze ścieżką pliku', () => {
+      const { disk, raw, part } = split(true)
+      raw.write(raw.place(part) + 1022, Buffer.from([0xff, 0xff]))
+      raw.close()
+      expect(lost(disk.scan())).toEqual([['T:\\folder\\baza.db', `Wpis nr ${part} w tablicy plików jest uszkodzony: zapis nie został dokończony.`]])
+    })
+
+    it('nieczytelny spis części', () => {
+      const { disk, whole, raw, main } = split(false)
+      const b = raw.record(main)
+      const at = raw.runs(b, raw.find(b, ATTR.list)!)[0]!.lcn * raw.clusterBytes
+      raw.close()
+      const scan = disk.scan('--fail', `${at}-${at + 512}`)
+      expect(lost(scan)).toEqual([['T:\\folder\\baza.db', `Wpis nr ${main} w tablicy plików: nie udało się odczytać spisu części tego pliku, rozmiar może być błędny.`]])
+      expect(scan.total).toBe(whole.total)
+    })
+  })
+
+  it('znacznik poza rekordem, którego nie da się odczytać', () => {
+    const disk = image()
+    disk.mounted((root) => {
+      writeFileSync(join(root, 'w chmurze'), '')
+      setXattr(join(root, 'w chmurze'), 'system.ntfs_reparse_data', reparseData(TAG.cloud, randomBytes(15_000)))
+    })
+    const { record } = view(disk.scan(), '\\w chmurze')
+    const raw = new Disk(disk.file)
+    const b = raw.record(record)
+    const at = raw.runs(b, raw.find(b, ATTR.reparse)!)[0]!.lcn * raw.clusterBytes
+    raw.close()
+    const scan = disk.scan('--fail', `${at}-${at + 512}`)
+    expect(lost(scan)).toEqual([['T:\\w chmurze', `Wpis nr ${record} w tablicy plików: nie udało się odczytać znacznika dowiązania albo pliku z chmury.`]])
+    expect(view(scan, '\\w chmurze').flags).toEqual(['REPARSE', 'RESIDENT'])
   })
 
   it('nieczytelny korzeń i $Extend nie gubią drzewa', () => {

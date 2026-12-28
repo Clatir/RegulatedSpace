@@ -69,8 +69,8 @@ nazwy u16[nameUnits]
 PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, junction, punkt montowania) · 524288 READONLY.
 
 **Pominięte** (`skipped`): `reason` = `denied` (brak dostępu) · `damaged` (rekord nieczytelny: sygnatura inna niż `FILE` przy zajętym
-rekordzie albo zły fixup) · `busy` · `changed` (zniknął w trakcie) · `offline` (dysk sieciowy przestał odpowiadać) · `too-many`
-(lista ucięta po 5000, `detail` = ile dalej).
+rekordzie, zły fixup albo części pliku niezgodne z jego spisem; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
+`offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej).
 
 ## 3. Programy pomocnika (T1–T5)
 

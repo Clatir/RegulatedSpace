@@ -164,7 +164,9 @@ describe('recording', () => {
   it('holds the shortcut only while recording, and follows its change', async () => {
     const { r, shortcuts, set } = recorder()
     expect([...shortcuts.keys()]).toEqual([])
+    expect(r.busy()).toBeNull()
     await r.record(true)
+    expect(r.busy()).toMatchObject({ what: 'Trwa nagrywanie zacięć.' })
     expect([...shortcuts.keys()]).toEqual(['Ctrl+Shift+F9'])
     set('Alt+Shift+R')
     expect([...shortcuts.keys()]).toEqual(['Alt+Shift+R'])

@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path'
 import { z } from 'zod'
 import type { Settings } from '@shared/api'
 import { shortcutAllowed } from '@shared/shortcut'
-import { writeFileAtomic } from './atomic'
+import { retriedSync, writeFileAtomic } from './atomic'
 import type { LogLevel } from './log'
 
 /** Free in Windows, in the games checked and on a Polish keyboard: AltGr is Ctrl+Alt, so no shortcut may have both. */
@@ -72,7 +72,8 @@ const OFFLINE: Settings = { ...DEFAULT_SETTINGS, updates: { enabled: false } }
 function read(file: string, log: Log): Read {
   let text: string
   try {
-    text = readFileSync(file, 'utf8')
+    // Editors of text put a mark in front of the file; it is not a damage.
+    text = retriedSync(() => readFileSync(file, 'utf8')).replace(/^\uFEFF/, '')
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { value: DEFAULT_SETTINGS }
     log('warn', 'nie można odczytać ustawień', e)

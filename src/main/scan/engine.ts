@@ -1,9 +1,10 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { CloudPlace, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { CloudPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
 import { ScanView } from '@scan/view'
+import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
 
 /** Two opened scans are enough for a comparison; one of 2 million files takes about 250 MB. */
@@ -62,7 +63,7 @@ export class ScanEngine {
       this.unsaved = null
       return summary
     } catch (e) {
-      last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : `Powód: ${e instanceof Error ? e.message : String(e)}` }
+      last.summary = { ...summary, unsaved: (e as NodeJS.ErrnoException).code === 'ENOSPC' ? 'Na dysku zabrakło na niego miejsca.' : errorSentence(e) }
       return last.summary
     }
   }
@@ -70,6 +71,14 @@ export class ScanEngine {
   list(): ScanSummary[] {
     const kept = this.history.list()
     return this.unsaved ? [this.unsaved.summary, ...kept].sort((a, b) => b.finishedAt - a.finishedAt) : kept
+  }
+
+  damaged(): DamagedScan[] {
+    return this.history.damaged()
+  }
+
+  removeDamaged(): void {
+    this.history.removeDamaged()
   }
 
   remove(id: string): void {

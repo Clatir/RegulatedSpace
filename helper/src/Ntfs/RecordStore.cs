@@ -51,7 +51,11 @@ namespace RegulatedSpace.Ntfs
         /// <summary>A list of fragments that cannot be true.</summary>
         Runs,
         /// <summary>The mark of a link or a cloud file could not be read.</summary>
-        Mark
+        Mark,
+        /// <summary>The list of a file's parts could not be read.</summary>
+        List,
+        /// <summary>The list of a file's parts and the records themselves do not agree.</summary>
+        Parts
     }
 
     /// <summary>A record that carries on another one.</summary>
@@ -61,11 +65,30 @@ namespace RegulatedSpace.Ntfs
         internal uint Base;
         internal ushort BaseSequence;
         internal bool Dead;
+        /// <summary>The file's own list of attributes names this record.</summary>
+        internal bool Listed;
         internal uint Flags;
         internal long Alloc;
         internal long Index;
         internal long Size;
         internal int FirstName;
+    }
+
+    /// <summary>What the list of attributes of a file says: a part of it lies in this record.</summary>
+    internal struct ListedPart
+    {
+        internal uint Base;
+        internal uint Record;
+        internal ushort Sequence;
+    }
+
+    /// <summary>A list of attributes that lies outside the record.</summary>
+    internal struct FarList
+    {
+        internal uint Record;
+        internal long Cluster;
+        internal long Length;
+        internal byte[] Runs;
     }
 
     /// <summary>A mark (reparse tag) that lies outside the record.</summary>
@@ -116,6 +139,8 @@ namespace RegulatedSpace.Ntfs
         internal readonly Column<ExtensionPart> Extensions = new Column<ExtensionPart>();
         internal int ExtensionCount;
         internal readonly List<FarMark> FarMarks = new List<FarMark>();
+        internal readonly List<ListedPart> ListedParts = new List<ListedPart>();
+        internal readonly List<FarList> FarLists = new List<FarList>();
 
         private readonly int recordBytes;
         private readonly int sectorBytes;
@@ -250,6 +275,8 @@ namespace RegulatedSpace.Ntfs
             long alloc = 0, index = 0, size = 0;
             int names = 0;
             int dosName = -1;
+            ulong owner = RecordHeader.Base(b, at);
+            FarList list = new FarList();
             AttributeReader a = new AttributeReader(b, at);
             while (a.Next())
             {
@@ -262,6 +289,16 @@ namespace RegulatedSpace.Ntfs
                         modified = Seconds(Bytes.I64(b, a.ValueAt + 8));
                         accessed = Seconds(Bytes.I64(b, a.ValueAt + 24));
                         flags |= FromAttributes(Bytes.U32(b, a.ValueAt + 0x20));
+                        break;
+                    case AttributeType.AttributeList:
+                        if (owner != 0) break;
+                        if (!a.NonResident) { AddListed((uint)record, b, a.ValueAt, a.ValueAt + a.ValueLength); break; }
+                        list.Runs = new byte[a.End - a.RunsAt];
+                        Buffer.BlockCopy(b, a.RunsAt, list.Runs, 0, list.Runs.Length);
+                        list.Record = (uint)record;
+                        list.Length = Math.Min(a.DataSize, a.InitializedSize);
+                        RunReader start = new RunReader(b, a.RunsAt, a.End, clusters);
+                        if (start.Next()) list.Cluster = start.Lcn;
                         break;
                     case AttributeType.FileName:
                         if (a.NonResident || a.ValueLength < 0x44 || a.ValueLength < 0x42 + b[a.ValueAt + 0x40] * 2 || b[a.ValueAt + 0x40] == 0) { problem = Problem.Attribute; break; }
@@ -316,9 +353,10 @@ namespace RegulatedSpace.Ntfs
 
             Touch(record);
             Sequence[record] = RecordHeader.Sequence(b, at);
-            ulong owner = RecordHeader.Base(b, at);
             if (owner == 0)
             {
+                // A record with a problem of its own is reported anyway.
+                if (list.Runs != null && problem == Problem.None) FarLists.Add(list);
                 State[record] = (byte)RecordState.Base;
                 Flags[record] = flags;
                 Alloc[record] = directory ? alloc : Bytes.Add(alloc, index);
@@ -334,6 +372,7 @@ namespace RegulatedSpace.Ntfs
             part.Base = RecordNumber(owner);
             part.BaseSequence = (ushort)(owner >> 48);
             part.Dead = false;
+            part.Listed = false;
             part.Flags = flags;
             part.Alloc = alloc;
             part.Index = index;
@@ -345,6 +384,40 @@ namespace RegulatedSpace.Ntfs
             State[record] = (byte)RecordState.Extension;
             First[record] = ExtensionCount;
             return problem;
+        }
+
+        /// <summary>Remembers which other records the list of a file names. Its entries go by type, so one record often comes several
+        /// times in a row.</summary>
+        internal void AddListed(uint owner, byte[] b, int at, int end)
+        {
+            uint last = owner;
+            while (at + 26 <= end)
+            {
+                int length = Bytes.U16(b, at + 4);
+                if (length < 26 || at + length > end) return;
+                ulong target = Bytes.U64(b, at + 16);
+                ListedPart part;
+                part.Base = owner;
+                part.Record = RecordNumber(target);
+                part.Sequence = (ushort)(target >> 48);
+                if (part.Record != owner && part.Record != last) ListedParts.Add(part);
+                last = part.Record;
+                at += length;
+            }
+        }
+
+        /// <summary>Finds the record a list names and marks it; false when it is not there or belongs to something else.</summary>
+        internal bool Claim(ListedPart listed)
+        {
+            if (listed.Record >= Records || StateOf((int)listed.Record) != RecordState.Extension) return false;
+            int at = First[(int)listed.Record] - 1;
+            ExtensionPart part = Extensions[at];
+            // NTFS takes 0 as „any sequence”.
+            if (listed.Sequence != 0 && listed.Sequence != Sequence[(int)listed.Record]) return false;
+            if (part.Base != listed.Base || part.BaseSequence != Sequence[(int)listed.Base]) return false;
+            part.Listed = true;
+            Extensions[at] = part;
+            return true;
         }
 
         private static uint RecordNumber(ulong reference)

@@ -252,7 +252,8 @@ export function sampleScan(o: SampleOptions): Sample {
     system: true,
     usedBytes: used,
     freeBytes: total - used,
-    method: 'mft'
+    method: 'mft',
+    drives: [0]
   }
   const bytes = buildScan({
     tree,
@@ -303,7 +304,8 @@ export function otherVolumes(): VolumeInfo[] {
     usedBytes: used,
     freeBytes: total - used,
     method: 'mft',
+    drives: [1],
     ...extra
   })
-  return [disk('D', 'Dane', 931.5 * GB, 604 * GB), disk('N', 'Archiwum domowe', 3725 * GB, 2210 * GB, { kind: 'network', method: 'walk', serial: '' })]
+  return [disk('D', 'Dane', 931.5 * GB, 604 * GB), disk('N', 'Archiwum domowe', 3725 * GB, 2210 * GB, { kind: 'network', method: 'walk', serial: '', drives: [] })]
 }

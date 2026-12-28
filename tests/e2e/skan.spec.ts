@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { formatExactBytes, formatSize } from '../../src/shared/format'
+import { buildScan } from '../helpers/rsscan'
 import { otherVolumes, sampleScan, type SampleOptions } from '../helpers/sampleScan'
 import { closeWindow, launch, test } from './app'
 
@@ -235,6 +236,42 @@ test('postęp przeżywa zmianę strony i ponowne wczytanie okna; „Przerwij” 
   await expect(page.getByTestId('disk-C')).toContainText('Jeszcze nie skanowany')
   await expect(page.getByTestId('summary')).toHaveCount(0)
   await expect(page.getByTestId('disk-C').getByTestId('scan-start')).toBeEnabled()
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('kilka dysków naraz: wybór, postęp i „Przerwij” każdego z osobna, a każdy ma swój wynik', async () => {
+  const d = disk()
+  const [data] = otherVolumes()
+  const second = join(mkdtempSync(join(tmpdir(), 'rs-e2e-scan-')), 'dane.rss')
+  writeFileSync(second, buildScan({ tree: { Filmy: { 'film.mkv': 604 * 1024 ** 3 } }, header: { volume: { letter: 'D', path: 'D:\\', label: 'Dane', serial: 'TEST-D', system: false, totalBytes: data!.totalBytes }, windows: { usedBefore: 604 * 1024 ** 3, usedAfter: 604 * 1024 ** 3, freeAfter: 327 * 1024 ** 3 } } }))
+  const { app, page, errors } = await launch({ env: { ...d.env, RS_FAKE_SCAN_D: second, RS_FAKE_SCAN_MS: '4000' } })
+  await page.getByTestId('nav-disk').click()
+  await page.getByTestId('scan-several').click()
+  const dialog = page.getByTestId('scan-several-dialog')
+  // The internal ones are ticked; a network disk takes long and waits for a tick of its own.
+  await expect(dialog.getByTestId('scan-several-C')).toBeChecked()
+  await expect(dialog.getByTestId('scan-several-D')).toBeChecked()
+  await expect(dialog.getByTestId('scan-several-N')).not.toBeChecked()
+  await dialog.getByTestId('scan-several-N').check()
+  await page.getByTestId('scan-several-start').click()
+  const of = (letter: string) => page.getByTestId(`scan-progress-${letter}:\\`)
+  await expect(of('C').getByTestId('scan-phase')).toHaveText('Czytam spis plików')
+  await expect(of('D').getByTestId('scan-phase')).toHaveText('Czytam spis plików')
+  await expect(of('N').getByTestId('scan-phase')).toHaveText('Czeka na inny dysk')
+  await expect(page.getByTestId('disk-D').getByTestId('scan-start')).toBeDisabled()
+  if (process.env.RS_SHOTS) await page.screenshot({ path: join(process.env.RS_SHOTS, 'dysk-kilka.png') })
+  await of('N').getByTestId('scan-cancel').click()
+  await expect(of('N')).toHaveCount(0)
+  await expect(of('C')).toBeVisible()
+  await expect(page.getByTestId('scan-progress')).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.getByTestId('disk-C')).toContainText('Ostatni skan:')
+  await expect(page.getByTestId('disk-D')).toContainText('Ostatni skan:')
+  await expect(page.getByTestId('disk-N')).toContainText('Jeszcze nie skanowany')
+  await page.getByTestId('disk-D').click()
+  await expect(page.getByTestId('sum-windows')).toHaveText(formatSize(604 * 1024 ** 3))
+  await page.getByTestId('disk-C').click()
+  await expect(page.getByTestId('sum-windows')).toHaveText(formatSize(d.volume.usedBytes))
   expect(errors).toEqual([])
   await app.close()
 })

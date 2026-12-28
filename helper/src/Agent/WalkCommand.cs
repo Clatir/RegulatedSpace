@@ -1,4 +1,4 @@
-// walk.start and walk.cancel: the scan of a disk that has no file table the service could read – a network letter of this
+// walk.start, walk.write and walk.cancel: the scan of a disk that has no file table the service could read – a network letter of this
 // account, or an internal disk that is not NTFS. It runs here, because a process with raised rights sees no network letters.
 using System;
 using System.IO;
@@ -11,13 +11,21 @@ namespace RegulatedSpace
     {
         /// <summary>A server answers slowly but many at once; a disk of this computer the other way round.</summary>
         const int NetworkThreads = 8, DiskThreads = 4;
+        const int AtOnce = 3;
         const int RetryMs = 2000;
         const long EveryMs = 200;
 
         static readonly object Gate = new object();
-        static string running;
+        sealed class Walk
+        {
+            public string Letter;
+            public volatile bool Cancelled;
+            /// <summary>The result goes to the disk of Windows, whose own scan may be counting its files: the window says when.</summary>
+            public readonly ManualResetEvent Write = new ManualResetEvent(false);
+        }
+        /// <summary>By the number of the scan.</summary>
+        static readonly System.Collections.Generic.Dictionary<string, Walk> Running = new System.Collections.Generic.Dictionary<string, Walk>();
         static readonly System.Collections.Generic.List<string> CalledOff = new System.Collections.Generic.List<string>();
-        static volatile bool cancelled;
 
         public static void Start(long id, string path, string output, string scanId)
         {
@@ -44,15 +52,18 @@ namespace RegulatedSpace
             f.System = string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase);
             // Another computer decides about its own dates.
             f.LastAccess = network ? -1 : Volumes.LastAccess();
+            Walk walk = new Walk();
             lock (Gate)
             {
                 if (CalledOff.Remove(scanId)) throw new Refusal(Codes.Missing, "Skan został odwołany, zanim ruszył.");
-                if (running != null) throw new Refusal(Codes.Busy, "Skan już trwa.");
-                running = scanId;
-                cancelled = false;
+                if (Running.ContainsKey(scanId)) throw new Refusal(Codes.Argument, "Ten numer skanu jest już zajęty.");
+                foreach (Walk w in Running.Values) if (w.Letter == letter) throw new Refusal(Codes.Busy, "Skan tego dysku już trwa.");
+                if (Running.Count >= AtOnce) throw new Refusal(Codes.Busy, "Trwa już kilka skanów. Poczekaj, aż któryś się skończy.");
+                walk.Letter = letter;
+                Running[scanId] = walk;
             }
             AgentProgram.Send(Lines.Ok(id).Set("scanId", scanId));
-            Thread t = new Thread(delegate() { Run(scanId, f, network, output); });
+            Thread t = new Thread(delegate() { Run(scanId, walk, f, network, output); });
             t.IsBackground = true;
             t.Start();
         }
@@ -61,13 +72,21 @@ namespace RegulatedSpace
         {
             lock (Gate)
             {
-                if (running == scanId) cancelled = true;
+                Walk walk;
+                if (scanId != null && Running.TryGetValue(scanId, out walk)) walk.Cancelled = true;
                 // Its disk may still be waking up.
                 else if (CalledOff.Count < 1000) CalledOff.Add(scanId ?? "");
             }
         }
 
-        static void Run(string scanId, WalkFacts f, bool network, string output)
+        public static void Write(string scanId)
+        {
+            Walk walk;
+            lock (Gate) if (scanId == null || !Running.TryGetValue(scanId, out walk)) throw new Refusal(Codes.Missing, "Ten skan już się nie toczy.");
+            walk.Write.Set();
+        }
+
+        static void Run(string scanId, Walk walk, WalkFacts f, bool network, string output)
         {
             JObj end = new JObj();
             bool done = false;
@@ -92,8 +111,14 @@ namespace RegulatedSpace
                     a.FreeAfter = v == null ? f.TotalBytes - f.UsedBefore : v.FreeBytes;
                     return a;
                 };
+                Action listed = delegate()
+                {
+                    report("waiting", 0, 0);
+                    while (!walk.Write.WaitOne(200)) if (walk.Cancelled) throw new WalkCancelled();
+                    report("write", 0, 0);
+                };
                 using (FileStream s = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20))
-                    WalkScan.Run(new FolderReader(), f, after, s, report, delegate() { return cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs);
+                    WalkScan.Run(new FolderReader(), f, after, s, report, delegate() { return walk.Cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs, listed);
                 end.Set("type", "scan.done").Set("scanId", scanId).Set("file", output);
                 done = true;
             }
@@ -105,7 +130,7 @@ namespace RegulatedSpace
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
-            lock (Gate) running = null;
+            lock (Gate) Running.Remove(scanId);
             AgentProgram.Send(end);
         }
     }

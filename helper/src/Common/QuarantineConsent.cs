@@ -3,7 +3,6 @@
 // names. rs-admin itself moves nothing: one program with one set of rules does that.
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -15,10 +14,10 @@ namespace RegulatedSpace
         public const string Client = "client";
         const string Rights = "O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)";
 
-        /// <summary>rs-admin's side: the ticket is genuine and used up by now, so its text goes on under another name.</summary>
+        /// <summary>rs-admin's side: the ticket is genuine and used up by now, so its text goes on, signed, under another name.</summary>
         public static int Give(Ticket t)
         {
-            byte[] b = new UTF8Encoding(false).GetBytes(t.Text);
+            byte[] b = Lines.Bytes(Signature.Seal(Tickets.Consent, new JObj().Set("ticket", t.Text)));
             using (SafeFileHandle folder = Folders.Look(Places.Tickets))
             {
                 SafeFileHandle h;

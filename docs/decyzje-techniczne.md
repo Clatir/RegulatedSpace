@@ -200,3 +200,5 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T520 | O tym, czy zastany folder kwarantanny jest nasz, rozstrzyga dziennik operacji, a nie sama nazwa folderu. |
 | T521 | Prawdziwe miejsce za dowiązaniem ustalamy krok po kroku, bez pytania dysku sieciowego. |
 | T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |
+| T523 | Zgodę Windowsa na przeniesienie podpisuje `rs-admin.exe` osobnym rodzajem podpisu („zgoda”), a nie dowodzi jej sama nazwa pliku i właściciel: bilet usługi ma te same prawa i tego samego rodzaju właściciela. |
+| T524 | Usługa i `rs-admin.exe` trzymają w każdym swoim folderze w ProgramData otwarty plik `uzywany-<proces>`. Folderu z otwartym plikiem Windows nie przemianuje, nie usunie ani nie zamieni w dowiązanie, więc sprawdzona ścieżka zostaje tą, do której się pisze. Prawa folderów sprawdza przed każdym poleceniem, nie tylko przy starcie. |

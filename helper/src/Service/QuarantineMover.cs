@@ -16,6 +16,8 @@ namespace RegulatedSpace
     {
         public string Path;
         public long Reference, Bytes, Files;
+        /// <summary>From `files.measure`: the thing must not have changed since; null = the numbers are enough.</summary>
+        public string Stamp;
     }
 
     public sealed class QuarantineMover : IDisposable
@@ -76,7 +78,7 @@ namespace RegulatedSpace
                 string why = QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
                 QuarantineContent c = Count(g, false);
-                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files);
+                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp);
             }
         }
 
@@ -176,6 +178,7 @@ namespace RegulatedSpace
         /// <summary>Returns the entry's number; `shared` = its space will not all come back.</summary>
         public string Put(QuarantineWish wish, string reason, IList<string> keep, out bool shared)
         {
+            string letter, id;
             // Without a claim on it first: what may not be moved must not even be held for a moment.
             using (GuardedPath seen = Find(wish.Path, Attributes, Native.SHARE_ALL))
             {
@@ -192,11 +195,51 @@ namespace RegulatedSpace
                     m.Parents.AddRange(Parents(g));
                     QuarantineContent content = Count(g, true);
                     if (content.Files != wish.Files || content.Bytes != wish.Bytes) throw Changed("Zawartość jest inna niż podczas skanu. Zeskanuj dysk jeszcze raz.");
+                    if (wish.Stamp != null && content.Stamp != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
                     shared = content.Shared;
                     m.Reason = reason;
-                    return Move(g, m, content);
+                    id = Move(g, m, content);
+                    if (wish.Stamp == null || !g.Directory || SameInside(stores[g.Volume.Letter], id, content)) return id;
+                    letter = g.Volume.Letter;
                 }
             }
+            throw Withdrawn(stores[letter], id);
+        }
+
+        /// <summary>
+        /// A file is held from the check to the rename, but in a folder a program can still open a file, write and close it in
+        /// that moment. After the rename nobody finds them under the old name any more, so what is the same now stays so.
+        /// </summary>
+        bool SameInside(QuarantineStore store, string id, QuarantineContent before)
+        {
+            QuarantinePoints.At("put.compare");
+            string why;
+            try
+            {
+                using (QuarantineEntry e = store.Open(id))
+                {
+                    if (e == null || !e.Kept) return false;
+                    QuarantineContent now = QuarantineStore.Count(e, VolumeOf(store.Volume));
+                    return now.Below == before.Below && now.Written == before.Written;
+                }
+            }
+            catch (Refusal e) { why = e.Message; }
+            catch (Win32Exception e) { why = e.Message; }
+            catch (BadRecord e) { why = e.Message; }
+            // What cannot be compared did not stay the same: the answer must not say that it did.
+            Log.Warn("porównanie po przeniesieniu " + id + ": " + why);
+            return false;
+        }
+
+        Refusal Withdrawn(QuarantineStore store, string id)
+        {
+            const string changed = "W ostatniej chwili coś się tu zmieniło";
+            string why;
+            try { return Changed(changed + ", więc wszystko wróciło na miejsce: " + Restore(store, id)); }
+            catch (Refusal e) { why = e.Message; }
+            catch (Win32Exception e) { why = e.Message; }
+            catch (IOException e) { why = e.Message; }
+            return new QuarantineStranded(id, changed + ". Rzecz leży w kwarantannie i można ją stamtąd przywrócić. Nie wróciła sama: " + why);
         }
 
         /// <summary>
@@ -433,6 +476,17 @@ namespace RegulatedSpace
             }
             try { QuarantineFile.SetBasic(item, m.Times, m.Attributes); }
             catch (Win32Exception e) { Log.Warn("daty po przywróceniu: " + e.Message); }
+        }
+    }
+
+    /// <summary>It changed at the last moment and did not go back either: the answer has the number of its entry.</summary>
+    public sealed class QuarantineStranded : Refusal
+    {
+        public readonly string Id;
+
+        public QuarantineStranded(string id, string message) : base(QuarantineExit.Changed, message)
+        {
+            Id = id;
         }
     }
 

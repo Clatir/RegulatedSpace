@@ -4,14 +4,14 @@
  * Windows CI only.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { PLACE, PROGRAMS, Pipe, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -59,6 +59,7 @@ static class Tool {
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr FindFirstFileW(string path, byte[] data);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool FindNextFileW(IntPtr h, byte[] data);
   [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
+  [DllImport("ntdll.dll")] static extern int RtlAdjustPrivilege(int privilege, bool enable, bool thread, out bool before);
   static string Text(byte[] b, int at, int most) { StringBuilder s = new StringBuilder(); for (int i = 0; i < most; i++) { char c = (char)BitConverter.ToUInt16(b, at + i * 2); if (c == 0) break; s.Append(c); } return s.ToString(); }
   static string Plain(string t) { StringBuilder s = new StringBuilder(); foreach (char c in t) if (c < 127) s.Append(c); else s.Append("\\u" + ((int)c).ToString("x4")); return s.ToString(); }
   static void One(string full, string shown, string shortName) {
@@ -80,6 +81,8 @@ static class Tool {
     foreach (string[] b in below) { One(folder + "\\" + b[0], shown + "\\" + b[0], b[1]); if (b[2] == "d") Walk(folder + "\\" + b[0], shown + "\\" + b[0]); }
   }
   static int Main(string[] a) {
+    // Backup: also what an administrator has no right to look at.
+    bool before; RtlAdjustPrivilege(17, true, false, out before);
     if (a[0] == "half") { using (SafeFileHandle h = CreateFileW("\\\\?\\" + a[1] + "\\pol\ud800znaku.txt", 0x40000000, 0, IntPtr.Zero, 1, 0x80, IntPtr.Zero)) return h.IsInvalid ? Marshal.GetLastWin32Error() : 0; }
     string path = "\\\\?\\" + a[1]; byte[] d = new byte[592]; IntPtr f = FindFirstFileW(path, d); if (f == new IntPtr(-1)) { Console.WriteLine("nie ma"); return 0; } FindClose(f);
     One(path, ".", Text(d, 564, 14)); if ((BitConverter.ToUInt32(d, 0) & 0x410) == 0x10) Walk(path, "."); return 0;
@@ -92,15 +95,22 @@ function buildTool(): void {
   const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/nowarn:0649,0169', `/out:${TOOL}`, `${ROOT}\\migawka.cs`])
   if (r.code !== 0) throw new Error(r.out)
 }
-const snap = (path: string): string[] => run(TOOL, ['snap', path]).out.trim().split(/\r?\n/)
+function snap(path: string): string[] {
+  const { out } = run(TOOL, ['snap', path])
+  // Two equal errors would look like two equal files.
+  if (/\| B.{1,2}D \d+/.test(out)) throw new Error(out)
+  return out.trim().split(/\r?\n/)
+}
 
 /** The test helper with this place of the test, running, and an open pipe to it. */
 async function ready(place = DRIVE): Promise<void> {
   rmSync(POINT, { force: true })
   rmSync(`${POINT}.here`, { force: true })
   const config = `${TEST.data}\\config.json`
+  let changed = !pipe
   if (!service(TEST).exists || !existsSync(config) || (JSON.parse(readFileSync(config, 'utf8')) as { testRoot: string }).testRoot !== place) {
     pipe?.close()
+    changed = true
     await stopService(TEST)
     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
@@ -110,7 +120,7 @@ async function ready(place = DRIVE): Promise<void> {
     if (p.code !== 0) throw new Error(p.out)
   }
   await startService(TEST)
-  if (!pipe || pipe.closed) pipe = await Pipe.open(TEST)
+  if (changed || pipe.closed) pipe = await Pipe.open(TEST)
 }
 
 test.beforeAll(async () => {
@@ -129,8 +139,10 @@ test.afterAll(async () => {
   mkdirSync('wyniki', { recursive: true })
   for (const f of ['service.log', 'admin.log']) if (existsSync(`${TEST.data}\\log\\${f}`)) copyFileSync(`${TEST.data}\\log\\${f}`, `wyniki\\${test.info().workerIndex}-${f}`)
   await stopService(TEST)
-  run(exe('helper-test', 'rs-setup'), ['remove'])
+  // A failed test may have left things in the quarantine, and with them the helper would stay. Without its disk they are gone.
   detach(DISK)
+  rmSync(`${PLACE}\\$RegulatedSpace.Quarantine Test`, { recursive: true, force: true })
+  for (const [build, names] of [['helper-test', TEST], ['helper', REAL]] as const) if (service(names).exists) run(exe(build, 'rs-setup'), ['remove'])
 })
 
 test.beforeEach(async () => {
@@ -146,6 +158,7 @@ interface Measured {
   seq: number
   bytes: number
   files: number
+  stamp?: string
   code?: string
   error?: string
 }
@@ -158,27 +171,45 @@ async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Li
 }
 const measure = async (...paths: string[]): Promise<Measured[]> => (await good('files.measure', { paths })).items as Measured[]
 const wish = ({ path, record, seq, bytes, files }: Measured): Record<string, unknown> => ({ path, record, seq, bytes, files })
+/** And nothing in it may have changed since it was measured. */
+const exact = (m: Measured): Record<string, unknown> => ({ ...wish(m), stamp: m.stamp })
 
 async function putAs(items: Record<string, unknown>[], keep: string[] = []): Promise<PutResult[]> {
   return (await good('q.put', { items, reason: 'Test', keep })).results as PutResult[]
 }
-/** Measured and moved; every one has to succeed. */
-async function put(...paths: string[]): Promise<PutResult[]> {
-  const items = await measure(...paths)
-  expect(items.filter((i) => i.code)).toEqual([])
-  const results = await putAs(items.map(wish))
+/** Every one has to succeed: a test that removes the old place next would otherwise remove the thing itself. */
+async function moved(items: Record<string, unknown>[]): Promise<PutResult[]> {
+  const results = await putAs(items)
   expect(results.filter((r) => !r.id)).toEqual([])
   return results
 }
+/** Measured and moved. */
+async function put(...paths: string[]): Promise<PutResult[]> {
+  const items = await measure(...paths)
+  expect(items.filter((i) => i.code)).toEqual([])
+  return moved(items.map(exact))
+}
 /** The code of the refusal for a path nothing may be done with. */
 const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
-/** For a thing that is there and would be moved, if not for the rules. */
+/** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
 const attempt = async (path: string, keep: string[] = []): Promise<PutResult> => {
   const [m] = await measure(path)
-  return (await putAs([m!.code ? { path, record: 5, seq: 5, bytes: 0, files: 0 } : wish(m!)], keep))[0]!
+  const { ino } = lstatSync(path, { bigint: true })
+  return (await putAs([m!.code ? { path, record: Number(ino & 0xffff_ffff_ffffn), seq: Number(ino >> 48n), bytes: 0, files: 0 } : wish(m!)], keep))[0]!
 }
 const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
-const list = async (): Promise<QuarantineItem[]> => (await good('q.list')).items as QuarantineItem[]
+/** Everything has to come back. */
+async function back(...ids: string[]): Promise<void> {
+  expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+}
+interface Page {
+  items: QuarantineItem[]
+  total: number
+  version: string
+  gaps: string[]
+}
+const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset })) as unknown as Page
+const list = async (): Promise<QuarantineItem[]> => (await page()).items
 const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
 
 interface TicketLine {
@@ -247,7 +278,7 @@ test('folder z tym, co najtrudniejsze, wraca z kwarantanny taki sam: prawa, daty
   expect(existsSync(top)).toBe(false)
   // The same things, down to their numbers in the file table: moved, not copied.
   expect(snap(itemOf(moved!.id!)).slice(1)).toEqual(before.slice(1))
-  expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 9 }])
+  expect(await list()).toMatchObject([{ id: moved!.id, path: top, dir: true, expired: false, reason: 'Test', files: 10 }])
   expect((await restore(moved!.id!))[0]).toEqual({ id: moved!.id, path: top })
   expect(snap(top)).toEqual(before)
   expect(await list()).toEqual([])
@@ -273,7 +304,7 @@ test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z d
   const [half] = await put(other)
   expect(half!.shared).toBe(true)
   expect(statSync(`${dir}\\dłuższa nazwa`).size).toBe(30_000)
-  await restore(half!.id!)
+  await back(half!.id!)
   expect(statSync(other).nlink).toBe(2)
 })
 
@@ -318,7 +349,7 @@ test('plik otwarty w programie zostaje, a wynik mówi, w którym', async () => {
   expect(existsSync(inside) && existsSync(alone)).toBe(true)
   expect(await list()).toEqual([])
   expect((await putAs(wishes.slice(1))).map((r) => r.code)).toEqual([undefined, undefined])
-  await restore(...(await list()).map((i) => i.id))
+  await back(...(await list()).map((i) => i.id))
 })
 
 // ------------------------------------------------------------------ the same numbers as the scan
@@ -361,7 +392,7 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
     const r = view.row(i)
     return { path, dir: r.dir, record: view.s.record[i], seq: view.s.seq[i], bytes: r.alloc, files: r.files }
   })
-  expect(measured).toEqual(scanned)
+  expect(measured.map(({ stamp: _, ...m }) => m)).toEqual(scanned)
   say(`files.measure = skan: ${measured.map((m) => `${m.path.slice(dir.length) || '\\'} ${m.files}/${m.bytes}`).join(', ')}`)
 
   // Through the agent, as the window asks; what cannot be counted says why.
@@ -372,7 +403,7 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
   // And what the scan says is enough to move the thing: no measuring in between.
   const [whole] = await putAs([wish(scanned[0] as Measured)])
   expect(whole!.error).toBeUndefined()
-  await restore(whole!.id!)
+  await back(whole!.id!)
 })
 
 // ------------------------------------------------------------------ the guard
@@ -386,13 +417,13 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   symlinkSync(target, `${dir}\\dowiązanie`, 'junction')
   symlinkSync(`${target}\\cenne.txt`, `${dir}\\symlink.txt`, 'file')
   const guid = ps(`(Get-Volume -DriveLetter T).UniqueId`)
-  // So that there is a folder of the quarantine to ask for.
-  await restore((await put(path))[0]!.id!)
+  // So that there is something in the quarantine to ask for.
+  const [kept] = await put(file(`${dir}\\w kwarantannie.txt`))
   const before = snap(DRIVE.slice(0, 2) + '\\Straz').concat(snap(target))
   for (const p of [
     `${dir}\\..\\Straz\\Folder o długiej nazwie\\Plik.txt`, `${dir}\\.\\Folder o długiej nazwie`, `\\\\?\\${path}`, `\\\\.\\${path}`, `${guid}Straz\\Folder o długiej nazwie`, `\\??\\${path}`, `\\\\localhost\\T$\\Straz\\Folder o długiej nazwie`,
     `${path}:strumień`, `${path}::$DATA`, path.replaceAll('\\', '/'), 'T:Straz\\x', 'T:', 'T:\\', `${dir}\\FOLDER~1`, `${dir}\\FOLDER~1\\Plik.txt`, `${dir}\\`, `${dir}\\\\Folder o długiej nazwie`, `${dir}\\Plik*.txt`,
-    `${dir}\\dowiązanie`, `${dir}\\dowiązanie\\cenne.txt`, `${dir}\\symlink.txt`, HOLD, `${HOLD}\\x`
+    `${dir}\\dowiązanie`, `${dir}\\dowiązanie\\cenne.txt`, `${dir}\\symlink.txt`, HOLD, `${HOLD}\\${kept!.id}`, itemOf(kept!.id!), `${HOLD}\\${kept!.id}\\meta.json`
   ]) expect(await refuse(p), p).toMatchObject({ code: 'odmowa', error: expect.any(String) })
   // Names that are only not there.
   for (const p of [`${dir}\\Folder o długiej nazwie.`, `${path} `, `${dir}\\brak`]) expect(await refuse(p), p).toMatchObject({ code: 'brak' })
@@ -402,7 +433,7 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   const [r] = await putAs([wish(m!)])
   expect(r!.error).toBeUndefined()
   expect((await list())[0]!.path).toBe(path)
-  await restore(r!.id!)
+  await back(r!.id!, kept!.id!)
 })
 
 test('straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury', async () => {
@@ -433,7 +464,7 @@ test('straż miejsc: system, programy, usługi, działające, repozytoria, „ni
     for (const keep of [undefined, null, 'x', [1], ['x']]) expect(await pipe.ask('q.put', { items: [wish((await measure('T:\\Praca'))[0]!)], reason: 'x', keep }), String(keep)).toMatchObject({ ok: false, code: 'argument' })
     expect(await list()).toEqual([])
     const [cache] = await put('T:\\Programy\\Edytor\\cache\\1')
-    await restore(cache!.id!)
+    await back(cache!.id!)
   } finally {
     program.kill()
     run('sc.exe', ['delete', 'rs-test-usluga'])
@@ -552,6 +583,161 @@ test('między ostatnim sprawdzeniem a zmianą nazwy nikt nie podmieni ani pliku,
   }
 })
 
+test('ze znacznikiem przenosi tylko to, czego nikt nie zmienił od sprawdzenia, choćby rozmiar i liczba plików były te same', async () => {
+  const dir = fresh('Znacznik')
+  const folder = `${dir}\\Folder`
+  mkdirSync(`${folder}\\Głębiej`, { recursive: true })
+  const inside = `${folder}\\Głębiej\\plik.txt`
+  const alone = `${dir}\\sam.txt`
+  const both = (text: string): void => {
+    for (const p of [inside, alone]) writeFileSync(p, text)
+  }
+  both('treść 0')
+  file(`${folder}\\inny.txt`, 'inny')
+  const stamps = async (): Promise<unknown[]> => (await measure(alone, folder)).map((m) => m.stamp)
+  const before = await stamps()
+  // To read and to copy is not to change.
+  copyFileSync(alone, `${dir}\\kopia.txt`)
+  cpSync(folder, `${dir}\\Kopia`, { recursive: true })
+  expect(await stamps()).toEqual(before)
+  const steps: [string, () => void][] = [
+    ['treść tej samej długości', () => both('treść 1')],
+    ['treść i dawna data zmiany', () => {
+      const times = [inside, alone].map((p) => statSync(p))
+      both('treść 2')
+      for (const [i, p] of [inside, alone].entries()) utimesSync(p, times[i]!.atime, times[i]!.mtime)
+    }],
+    ['strumień', () => { for (const p of [inside, alone]) writeFileSync(`${p}:s`, 'x') }],
+    ['atrybut', () => { for (const p of [inside, alone]) run('attrib.exe', ['+H', p]) }],
+    ['uprawnienia', () => { for (const p of [inside, alone]) run('icacls.exe', [p, '/grant', `*${owner.sid}:R`]) }]
+  ]
+  for (const [what, change] of steps) {
+    const items = await measure(alone, folder)
+    change()
+    expect((await putAs(items.map(exact))).map((r) => [r.code, r.id]), what).toEqual([['zmienione', undefined], ['zmienione', undefined]])
+    expect(existsSync(alone) && existsSync(inside), what).toBe(true)
+  }
+  // Two files of one folder change names with each other: the same files, the same size.
+  const [m] = await measure(folder)
+  renameSync(`${folder}\\inny.txt`, `${folder}\\x`)
+  renameSync(inside, `${folder}\\inny.txt`)
+  renameSync(`${folder}\\x`, inside)
+  expect((await putAs([exact(m!)]))[0]).toMatchObject({ code: 'zmienione' })
+  expect(await list()).toEqual([])
+
+  // Without the mark such a write goes unnoticed: this is what it is for.
+  run('attrib.exe', ['-H', alone])
+  const [old] = await measure(alone)
+  writeFileSync(alone, 'treść 9')
+  const [r] = await putAs([wish(old!)])
+  expect(r!.error).toBeUndefined()
+  await back(r!.id!)
+  for (const stamp of ['', 'x', 'A'.repeat(48), 5, {}]) expect(await pipe.ask('q.put', { items: [{ ...wish(old!), stamp }], reason: 'x', keep: [] }), String(stamp)).toMatchObject({ ok: false, code: 'argument' })
+})
+
+test('znacznik nie zmienia się sam: Windows zapisuje daty folderów w tablicy plików dopiero po chwili', async () => {
+  const dir = fresh('Znacznik sam')
+  const paths = Array.from({ length: 100 }, (_, i) => `${dir}\\f${i}`)
+  for (const p of paths) {
+    mkdirSync(`${p}\\w`, { recursive: true })
+    for (const n of ['p0', 'w\\p1', 'p2']) writeFileSync(`${p}\\${n}`, n)
+  }
+  const first = (await measure(...paths)).map((m) => m.stamp)
+  for (const ms of [0, 500, 6000]) {
+    await sleep(ms)
+    expect((await measure(...paths)).filter((m, i) => m.stamp !== first[i]).map((m) => m.path), `po ${ms} ms`).toEqual([])
+  }
+  // Something was there and is gone: the folder itself says so.
+  writeFileSync(`${paths[0]}\\w\\nowy`, 'x')
+  rmSync(`${paths[0]}\\w\\nowy`)
+  expect((await measure(paths[0]!))[0]!.stamp).not.toBe(first[0])
+})
+
+test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc oryginał idzie do kwarantanny, a zmieniony w trakcie zostaje', async () => {
+  const dir = fresh('Na inny dysk')
+  const target = `${ROOT}\\na-inny-dysk`
+  rmSync(target, { recursive: true, force: true })
+  mkdirSync(target)
+  const agent = Agent.open('helper-test')
+  try {
+    expect(await agent.ask('init')).toMatchObject({ ok: true })
+    const move = async (path: string, to: string): Promise<Line> => {
+      const from = agent.lines.length
+      expect(await agent.ask('move.start', { path, to, test: { from: DRIVE, to: target } })).toMatchObject({ ok: true })
+      return agent.until((l) => agent.lines.indexOf(l) >= from && ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type)), 120_000)
+    }
+    for (const name of ['Album', 'sam.bin', 'Zmieniony']) {
+      const path = `${dir}\\${name}`
+      if (name === 'sam.bin') writeFileSync(path, Buffer.alloc(3_000_000, 7))
+      else {
+        mkdirSync(`${path}\\Głębiej`, { recursive: true })
+        for (const n of ['a.txt', 'Głębiej\\b.txt']) writeFileSync(`${path}\\${n}`, n)
+        writeFileSync(`${path}\\a.txt:strumień`, 'x')
+      }
+      // The order of the window: counted, copied, given to the quarantine with the mark of the count.
+      const [before] = await measure(path)
+      expect(before!.stamp).toMatch(/^[0-9a-f]{48}$/)
+      const done = await move(path, `${target}\\${name}`)
+      expect(done).toMatchObject({ type: 'move.done', record: before!.record, seq: before!.seq })
+      expect((await measure(path))[0]!.stamp, name).toBe(before!.stamp)
+      if (name === 'Zmieniony') {
+        writeFileSync(`${path}\\Głębiej\\b.txt`, 'nowa treść')
+        expect((await putAs([exact(before!)]))[0]).toMatchObject({ code: 'zmienione' })
+        expect(readFileSync(`${path}\\Głębiej\\b.txt`, 'utf8')).toBe('nowa treść')
+      } else {
+        const [r] = await moved([exact(before!)])
+        expect(existsSync(path)).toBe(false)
+        await back(r!.id!)
+        expect(existsSync(path)).toBe(true)
+      }
+      expect(existsSync(`${target}\\${name}`)).toBe(true)
+    }
+  } finally {
+    await agent.close()
+    rmSync(target, { recursive: true, force: true })
+  }
+})
+
+test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią', async () => {
+  const dir = fresh('Ostatnia chwila')
+  const folder = `${dir}\\Folder`
+  mkdirSync(folder)
+  const inside = file(`${folder}\\plik.txt`, 'treść 0')
+  const paused = async (point: string, work: () => void): Promise<PutResult> => {
+    const [m] = await measure(folder)
+    writeFileSync(POINT, JSON.stringify({ pause: point, ms: 3000 }))
+    const answer = putAs([exact(m!)])
+    answer.catch(() => null)
+    await waitFor(`${POINT}.here`)
+    work()
+    const [r] = await answer
+    await ready()
+    return r!
+  }
+  const r = await paused('put.checked', () => writeFileSync(inside, 'treść 1'))
+  expect(r).toMatchObject({ code: 'zmienione', error: expect.stringContaining(folder) })
+  expect(r.id).toBeUndefined()
+  expect(readFileSync(inside, 'utf8')).toBe('treść 1')
+  expect(await list()).toEqual([])
+  expect(held()).toEqual([])
+  expect((await journal(2)).map((e) => e.what)).toEqual(['przywrocenie', 'przeniesienie'])
+
+  // It cannot go back, because its place is a link now: the answer says where it is.
+  const target = fresh('Cel')
+  const stays = await paused('put.compare', () => {
+    writeFileSync(`${itemOf(held()[0]!)}\\plik.txt`, 'treść 2')
+    renameSync(dir, `${dir} inna`)
+    symlinkSync(target, dir, 'junction')
+  })
+  expect(stays).toMatchObject({ code: 'zmienione', error: expect.stringContaining('leży w kwarantannie') })
+  expect(await list()).toMatchObject([{ id: stays.id, path: folder }])
+  expect(readdirSync(target)).toEqual([])
+  rmSync(dir)
+  renameSync(`${dir} inna`, dir)
+  await back(stays.id!)
+  expect(readFileSync(inside, 'utf8')).toBe('treść 2')
+})
+
 // ------------------------------------------------------------------ chance: one seed for every random number
 
 const SEED = Number(process.env.RS_SEED ?? Date.now() % 1_000_000_000)
@@ -576,7 +762,8 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
   const swap = `
     const fs = require('fs'), d = ${JSON.stringify(dir)}; let n = 0
     const move = (a, b) => { for (;;) try { fs.renameSync(d + '\\\\' + a, d + '\\\\' + b); return } catch (e) { if (fs.existsSync(d + '\\\\stop')) process.exit(0); if (e.code === 'ENOENT') return } }
-    while (!fs.existsSync(d + '\\\\stop')) { move('real', 'a'); move('a', 'real'); move('link', 'a'); move('a', 'link'); n++ }
+    const wait = () => { for (const end = Date.now() + Math.random() * 30; Date.now() < end; ); }
+    while (!fs.existsSync(d + '\\\\stop')) { move('real', 'a'); wait(); move('a', 'real'); move('link', 'a'); wait(); move('a', 'link'); n++ }
     fs.writeFileSync(d + '\\\\ile', String(n))`
   const [real] = await measure(`${dir}\\real`)
   const [cenny] = await measure(target)
@@ -600,6 +787,9 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
     await new Promise((r) => worker.on('exit', r))
   }
   say(`podmiany w kółko: 150 prób, wyniki ${JSON.stringify(codes)}`)
+  // Both sides of the race were seen.
+  expect(codes.ok).toBeGreaterThan(0)
+  expect(codes.odmowa).toBeGreaterThan(0)
   expect(readFileSync(`${target}\\plik.txt`, 'utf8')).toBe('cenny')
   expect(await list()).toEqual([])
 })
@@ -627,7 +817,7 @@ test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async (
     if (what === 'plik') expect(readFileSync(DRIVE + old[0]!, 'utf8')).toBe('plik')
     if (what === 'folder zwykłego konta') expect(readFileSync(`${DRIVE}${old[0]}\\moje.txt`, 'utf8')).toBe('moje')
     rmSync(DRIVE + old[0]!, { recursive: true, force: true })
-    await restore(r!.id!)
+    await back(r!.id!)
   }
   expect(psAs(owner, `[IO.File]::WriteAllText('${HOLD}\\x', 'x'); Say 'zapisane'`)).toMatch(/BŁĄD UnauthorizedAccess/)
   expect(psAs(owner, `Rename-Item '${HOLD}' 'inna'; Say 'zmieniona'`)).toMatch(/BŁĄD/)
@@ -774,7 +964,7 @@ test('bilet: podmieniony, użyty dwa razy, przeterminowany, obcy albo z innymi l
   // „mine” is still good: nothing of the above was it.
   expect(purge(mine)).toBe(0)
   expect(existsSync(itemOf(b!.id!))).toBe(true)
-  await restore(b!.id!)
+  await back(b!.id!)
 })
 
 test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go przywrócić albo dokończyć', async () => {
@@ -794,6 +984,110 @@ test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go pr
   expect((await journal(1))[0]).toMatchObject({ what: 'usuniecie', ok: false })
   expect(purge(await ticket(r!.id!))).toBe(0)
   expect(await list()).toEqual([])
+})
+
+// ------------------------------------------------------------------ the whole list, and what is missing from it
+
+test('lista dłuższa niż strona: stała kolejność, a zmiana między stronami zmienia znacznik listy', async () => {
+  const dir = fresh('Strony')
+  const paths = Array.from({ length: 450 }, (_, i) => file(`${dir}\\plik ${i}`, `${i}`))
+  const measured: Measured[] = []
+  for (let i = 0; i < paths.length; i += 200) measured.push(...(await measure(...paths.slice(i, i + 200))))
+  const from = Date.now()
+  // A long reason, so that a page is short.
+  const moved = (await good('q.put', { items: measured.map(wish), reason: 'x'.repeat(1000), keep: [] })).results as PutResult[]
+  expect(moved.filter((r) => !r.id)).toEqual([])
+  const between = Date.now()
+  const pages: Page[] = []
+  for (let got = 0; got < paths.length; got += pages.at(-1)!.items.length) {
+    pages.push(await page(got))
+    expect(pages.at(-1)!.items.length).toBeGreaterThan(0)
+  }
+  expect(pages.length).toBeGreaterThan(1)
+  say(`${paths.length} plików: przeniesienie ${between - from} ms, lista na ${pages.length} stronach ${Date.now() - between} ms`)
+  for (const p of pages) expect(p).toMatchObject({ total: paths.length, version: pages[0]!.version, gaps: [] })
+  const all = pages.flatMap((p) => p.items)
+  expect(all.map((i) => i.path).sort()).toEqual([...paths].sort())
+  expect(all).toEqual([...all].sort((a, b) => b.movedAt - a.movedAt || (a.id < b.id ? -1 : 1)))
+  expect(await page(paths.length)).toMatchObject({ items: [], total: paths.length, version: pages[0]!.version })
+
+  // One went and one came: the same number of things, and the second page would leave one out.
+  await back(all[0]!.id)
+  await put(file(`${dir}\\nowy`, 'nowy'))
+  const after = await page(pages[0]!.items.length)
+  expect(after.total).toBe(paths.length)
+  expect(after.version).not.toBe(pages[0]!.version)
+  expect(await pipe.ask('q.list', { offset: -1 })).toMatchObject({ ok: false, code: 'argument' })
+  for (let i = 0; i < 10; i++) {
+    const { items } = await page()
+    if (!items.length) break
+    expect((await restore(...items.map((x) => x.id))).filter((x) => x.error)).toEqual([])
+  }
+  expect((await page()).total).toBe(0)
+})
+
+test('czego nie da się odczytać, o tym lista mówi, a zmienione uprawnienia folderu kwarantanny wracają', async () => {
+  const dir = fresh('Braki')
+  const [whole, noText, opened] = await put(file(`${dir}\\cały`, 'cały'), file(`${dir}\\bez opisu`, 'bez opisu'), file(`${dir}\\otwarty`, 'otwarty'))
+  expect((await page()).gaps).toEqual([])
+  // As Explorer does it for somebody who wants to look into the folder.
+  const change = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; icacls '${path}' /setowner '*${owner.sid}' | Out-Null`)
+  const rights = sddl(HOLD)
+  change(HOLD)
+  expect(sddl(HOLD)).not.toBe(rights)
+  expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  expect(sddl(HOLD)).toBe(rights)
+
+  const meta = `${HOLD}\\${noText!.id}\\meta.json`
+  const text = readFileSync(meta, 'utf8')
+  writeFileSync(meta, '{')
+  change(`${HOLD}\\${opened!.id}`)
+  const p = await page()
+  expect(p.items.map((i) => i.id)).toEqual([whole!.id])
+  expect(p.total).toBe(1)
+  expect(p.gaps).toHaveLength(2)
+  for (const id of [noText!.id!, opened!.id!]) expect(p.gaps.find((g) => g.includes(id)), id).toMatch(/^Dysk T: .*Nadal leży w kwarantannie/)
+  for (const r of [noText!, opened!]) expect(readFileSync(itemOf(r.id!), 'utf8')).toBe(r.path.slice(dir.length + 1))
+  // Put right by hand: over the old text, so that Windows is still its owner.
+  writeFileSync(meta, text)
+  ps(`icacls '${HOLD}\\${opened!.id}' /setowner '*S-1-5-32-544' | Out-Null; icacls '${HOLD}\\${opened!.id}' /remove '*${owner.sid}' | Out-Null`)
+  expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  expect((await restore(whole!.id!, noText!.id!, opened!.id!)).filter((r) => r.error)).toEqual([])
+})
+
+test('pomocnika nie da się odinstalować, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić', async () => {
+  const dir = fresh('Odinstalowanie')
+  const remove = (): number | null => run(exe('helper-test', 'rs-setup'), ['remove']).code
+  const [r] = await put(file(`${dir}\\plik`, 'mój'))
+  expect(remove()).toBe(19)
+  const meta = `${HOLD}\\${r!.id}\\meta.json`
+  const text = readFileSync(meta, 'utf8')
+  writeFileSync(meta, '{')
+  expect(remove()).toBe(19)
+  writeFileSync(meta, text)
+  ps(`icacls '${HOLD}\\${r!.id}' /grant '*${owner.sid}:F' | Out-Null`)
+  expect(remove()).toBe(19)
+  ps(`icacls '${HOLD}\\${r!.id}' /remove '*${owner.sid}' | Out-Null`)
+  // Nothing was touched: the service is there and gives the file back.
+  expect(service(TEST).exists).toBe(true)
+  expect(await list()).toMatchObject([{ id: r!.id }])
+  expect((await restore(r!.id!))[0]!.path).toBe(`${dir}\\plik`)
+  expect(readFileSync(`${dir}\\plik`, 'utf8')).toBe('mój')
+  // What stays of the helper must not have the names of files in it. A file somebody has open makes its folder stay.
+  const busy = openSync(`${TEST.data}\\journal\\a.txt`, 'w')
+  const lines = `${TEST.data}\\journal\\operations.jsonl`
+  expect(readFileSync(lines, 'utf8')).toContain('Odinstalowanie')
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$s = [IO.File]::Open('${TEST.data}\\journal\\a.txt', 'Open', 'Read', 'ReadWrite'); 'trzymam'; Start-Sleep 120`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go) => hold.stdout!.once('data', go))
+  closeSync(busy)
+  expect(remove()).toBe(20)
+  expect(existsSync(`${TEST.data}\\journal\\a.txt`)).toBe(true)
+  expect(existsSync(lines)).toBe(false)
+  hold.kill()
+  await new Promise((go) => hold.once('exit', go))
+  expect(remove()).toBe(0)
+  expect(service(TEST).exists).toBe(false)
+  expect(existsSync(TEST.data)).toBe(false)
 })
 
 // ------------------------------------------------------------------ cut off
@@ -835,11 +1129,13 @@ function once(v: Victims, why: string): void {
   expect([...textsBelow(v.dir), ...textsKept()].sort(), why).toEqual([...v.texts].sort())
 }
 
-async function killService(): Promise<void> {
-  const { pid } = service(TEST)
-  run('taskkill.exe', ['/F', '/PID', String(pid)])
-  await pipe.gone()
-}
+/** So long before the end the order to kill has to go out: taskkill needs a moment itself. */
+const KILL_MS = 80
+/** A random moment of something that takes so long. */
+const moment = (random: () => number, took: number): number => Math.max(0, Math.floor(random() * took) - KILL_MS)
+/** So many times it has to be cut off before its end, and so many tries are enough for that. */
+const CUTS = 50
+const MOST = 120
 
 test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz', async () => {
   test.setTimeout(20 * 60_000)
@@ -847,8 +1143,8 @@ test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest
   for (const what of ['q.put', 'q.restore'] as const) {
     for (let n = 1; ; n++) {
       const v = victims('Punkty', 1, 3, `${what}${n}`)
-      const items = (await measure(...v.paths)).map(wish)
-      const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
+      const items = (await measure(...v.paths)).map(exact)
+      const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
       if (what === 'q.restore') rmSync(v.dir, { recursive: true })
       writeFileSync(POINT, JSON.stringify({ crash: n }))
       const r = await pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).catch(() => null)
@@ -897,7 +1193,7 @@ test('rs-admin przerwany w każdym punkcie usuwania: reszta jest cała, a usuwan
     if (left.length) expect(purge(await ticket(...left)), `punkt ${n}: dokończenie`).toBe(0)
     const rest = await list()
     expect(rest.map((i) => i.path).sort()).toEqual([...beside.paths].sort())
-    await restore(...rest.map((i) => i.id))
+    await back(...rest.map((i) => i.id))
     expect(textsBelow(beside.dir).sort()).toEqual([...beside.texts].sort())
     if (code === 0) break
     points++
@@ -911,22 +1207,26 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
   const random = chance(SEED)
   let cut = 0
   let half = 0
-  let took = { 'q.put': 1500, 'q.restore': 1500 }
-  for (let n = 0; n < 60; n++) {
+  let tries = 0
+  const took = { 'q.put': 0, 'q.restore': 0 }
+  for (let n = 0; cut < CUTS && n < MOST; n++) {
     const what = n % 2 ? 'q.restore' : 'q.put'
-    const v = victims('Losowe', 24, 3, `los${n}`)
-    const items = (await measure(...v.paths)).map(wish)
-    const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
+    const v = victims('Losowe', 40, 3, `los${n}`)
+    const items = (await measure(...v.paths)).map(exact)
+    const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
+    const { pid } = await good('hello')
     const from = Date.now()
     const answer = pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).then(() => Date.now() - from, () => 0)
     // The first two only measure the time.
-    const delay = n < 2 ? -1 : Math.floor(random() * took[what] * 1.05)
+    const delay = n < 2 ? -1 : moment(random, took[what])
     if (delay >= 0) {
+      tries++
       await sleep(delay)
-      await killService()
+      run('taskkill.exe', ['/F', '/PID', String(pid)])
+      await pipe.gone()
     }
     const ms = await answer
-    if (delay < 0) took = { ...took, [what]: ms }
+    if (delay < 0) took[what] = ms
     else if (!ms) cut++
     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms`)
     await ready()
@@ -937,8 +1237,8 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
     if (kept.length) expect((await restore(...kept.map((i) => i.id))).filter((r) => r.error)).toEqual([])
     expect(textsBelow(v.dir).sort()).toEqual([...v.texts].sort())
   }
-  say(`usługa zabita ${cut} razy w trakcie (ziarno ${SEED}), w tym ${half} razy między rzeczami; całość trwa ${took['q.put']} i ${took['q.restore']} ms`)
-  expect(cut).toBeGreaterThanOrEqual(50)
+  say(`usługa zabita ${tries} razy, z tego ${cut} w trakcie (ziarno ${SEED}), w tym ${half} razy między rzeczami; całość trwa ${took['q.put']} i ${took['q.restore']} ms`)
+  expect(cut).toBe(CUTS)
 })
 
 test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, reszta wraca cała', async () => {
@@ -946,9 +1246,10 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
   const random = chance(SEED + 1)
   let cut = 0
   let half = 0
-  let took = 1500
-  for (let n = 0; n < 56; n++) {
-    const v = victims('Losowe', 15, 6, `adm${n}`)
+  let tries = 0
+  let took = 0
+  for (let n = 0; cut < CUTS && n < MOST; n++) {
+    const v = victims('Losowe', 24, 12, `adm${n}`)
     const beside = victims('Obok', 2, 2, `ob${n}`)
     const moved = await put(...v.paths, ...beside.paths)
     const ids = moved.slice(0, v.paths.length).map((r) => r.id!)
@@ -956,8 +1257,10 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
     const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
-    const delay = n < 1 ? -1 : Math.floor(random() * took * 1.05)
+    // The first start of the program is slow, the second one is measured.
+    const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
+      tries++
       await sleep(delay)
       child.kill()
     }
@@ -980,8 +1283,8 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     expect(textsBelow(v.dir).sort(), why).toEqual(n % 2 ? [] : texts.filter((x) => v.texts.includes(x)).sort())
     expect(held(), why).toEqual([])
   }
-  say(`rs-admin zabity ${cut} razy (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
-  expect(cut).toBeGreaterThanOrEqual(45)
+  say(`rs-admin zabity ${tries} razy, z tego ${cut} w trakcie (ziarno ${SEED}), w tym ${half} razy w połowie; całość trwa ${took} ms`)
+  expect(cut).toBe(CUTS)
 })
 
 // ------------------------------------------------------------------ the journal, the system disk
@@ -993,13 +1296,13 @@ test('dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co je
   const book = `${TEST.data}\\journal\\operations.jsonl`
   appendFileSync(book, '{"id":"urwane","at":1,"what":"przen')
   const [b] = await put(file(`${dir}\\b`))
-  await restore(a!.id!)
+  await back(a!.id!)
   const page = await good('journal.list', { offset: 0, limit: 2 })
   expect(page.total).toBe(Number(total) + 3)
   expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id } }])
   expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null }])
   for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 501 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
-  await restore(b!.id!)
+  await back(b!.id!)
 })
 
 test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {
@@ -1031,6 +1334,45 @@ test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {
   for (const p of outside.filter((p) => !p.startsWith(PROGRAMS))) rmSync(p)
   await ready()
   expect((await restore(far!.id!))[0]!.path).toBe('T:\\Daleko\\plik.txt')
+})
+
+test('zwykła wersja robi to samo na całym dysku T:, a jej odinstalowania pilnuje jej własna kwarantanna', async () => {
+  const dir = fresh('Zwykla')
+  const plain = `${DRIVE}$RegulatedSpace.Quarantine`
+  const setup = (what: string): number | null => run(exe('helper', 'rs-setup'), [what]).code
+  expect(setup('install')).toBe(0)
+  const agent = Agent.open('helper')
+  try {
+    mkdirSync(`${dir}\\Folder`)
+    file(`${dir}\\Folder\\w środku`, 'w środku')
+    const paths = [`${dir}\\Folder`, file(`${dir}\\plik.txt`, 'plik')]
+    const before = snap(dir)
+    const { items } = (await agent.ask('files.measure', { paths })) as unknown as { items: Measured[] }
+    const { results } = (await agent.service('q.put', { items: items.map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
+    expect(results.map((r) => r.error)).toEqual([undefined, undefined])
+    const [folder, alone] = results.map((r) => r.id!)
+    expect(readdirSync(plain).sort()).toEqual([folder, alone].sort())
+    expect(sddl(plain)).toMatch(/^O:SYG:SYD:P(AI)?\(A;OICI;FA;;;SY\)\(A;OICI;FA;;;BA\)$/)
+    // The two versions do not see each other's things.
+    expect(await list()).toEqual([])
+    expect(await agent.service('q.list')).toMatchObject({ ok: true, total: 2, gaps: [] })
+    // With a number no file has: were the rules not there, this would still not move anything.
+    const system = ['C:\\Windows', 'C:\\Windows\\notepad.exe', 'C:\\Program Files', 'C:\\Users', 'C:\\ProgramData\\Microsoft', `${REAL.programs}\\rs-service.exe`]
+    const no = (await agent.service('q.put', { items: system.map((path) => ({ path, record: 5, seq: 9999, bytes: 0, files: 0 })), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
+    expect(no.results.map((r) => r.code)).toEqual(system.map(() => 'odmowa'))
+    expect(setup('remove')).toBe(19)
+    expect((await agent.service('q.restore', { ids: [folder, alone] })).results).toEqual([{ id: folder, path: paths[0] }, { id: alone, path: paths[1] }])
+    expect(snap(dir).slice(1)).toEqual(before.slice(1))
+    const again = (await agent.service('q.put', { items: items.slice(0, 1).map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
+    const t = await agent.service('q.ticket', { ids: [again.results[0]!.id] })
+    expect(await agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, LONG)).toMatchObject({ ok: true, exitCode: 0 })
+    expect(readdirSync(plain)).toEqual([])
+    expect(readdirSync(dir)).toEqual(['plik.txt'])
+  } finally {
+    await agent.close()
+  }
+  expect(setup('remove')).toBe(0)
+  expect(service(REAL).exists).toBe(false)
 })
 
 test('plik, który jest tylko w chmurze, i jego folder zostają na miejscu i nikt go nie pobiera', async () => {

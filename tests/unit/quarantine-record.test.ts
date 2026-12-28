@@ -18,6 +18,8 @@ interface Facts {
   dir: boolean
   tag: number
   bytes: number
+  written: number
+  created: number
   names: string[]
 }
 
@@ -46,7 +48,7 @@ function same(image: Image): number {
   nodes.forEach((i, k) => {
     const f = facts[k]
     const names = scan.record.map((r, j) => (r === scan.record[i] ? `${scan.record[scan.parent[j]!]}|${scan.names[j]}` : '')).filter(Boolean).sort()
-    if (!f || f.seq !== scan.seq[i] || f.bytes !== scan.alloc[i] || f.dir !== !!(scan.flags[i]! & F.DIR) || JSON.stringify([...f.names].sort()) !== JSON.stringify(names))
+    if (!f || f.seq !== scan.seq[i] || f.bytes !== scan.alloc[i] || f.dir !== !!(scan.flags[i]! & F.DIR) || f.written !== scan.mtime[i] || f.created !== scan.ctime[i] || JSON.stringify([...f.names].sort()) !== JSON.stringify(names))
       wrong.push(`${scan.paths[i]}: skan ${scan.alloc[i]} ${scan.seq[i]} ${names.join(' ')}, rekord ${JSON.stringify(f)}`)
   })
   expect(wrong).toEqual([])

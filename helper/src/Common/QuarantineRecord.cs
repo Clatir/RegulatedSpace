@@ -31,6 +31,10 @@ namespace RegulatedSpace
         public int Sequence;
         public bool Directory;
         public uint Attributes;
+        /// <summary>FILETIME; `Changed` moves with every change of content, rights, names and attributes.</summary>
+        public long Created, Written, Changed;
+        /// <summary>The place of the last change in the journal of the disk, which a program cannot set back; 0 = the disk keeps none.</summary>
+        public long Usn;
         /// <summary>The kind of the reparse point; 0 = there is none.</summary>
         public uint Tag;
         /// <summary>Size on disk; the index of a folder does not count to it.</summary>
@@ -162,7 +166,12 @@ namespace RegulatedSpace
             {
                 case StandardInformation:
                     if (valueLength < 0x24) throw new BadRecord("atrybuty pliku");
-                    facts.Attributes = U32(b, valueAt + 0x20);
+                    facts.Created = I64(b, valueAt);
+                    facts.Written = I64(b, valueAt + 8);
+                    facts.Changed = I64(b, valueAt + 16);
+                    // The highest bits are a note of NTFS about its index, gone with the next write of this record.
+                    facts.Attributes = U32(b, valueAt + 0x20) & 0x0FFFFFFF;
+                    if (valueLength >= 0x48) facts.Usn = I64(b, valueAt + 0x40);
                     break;
                 case FileName:
                     if (valueLength < 0x42 || valueLength < 0x42 + b[valueAt + 0x40] * 2) throw new BadRecord("nazwa pliku");

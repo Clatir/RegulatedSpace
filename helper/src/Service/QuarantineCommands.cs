@@ -40,6 +40,9 @@ namespace RegulatedSpace
 
         delegate void Work(List<QuarantineStore> stores);
 
+        /// <summary>Longer than this it would push the things themselves out of the answer.</summary>
+        const int MostGaps = 50;
+
         /// <summary>Under the lock, with everything a cut-off left behind put in order first.</summary>
         void Alone(Work work)
         {
@@ -48,7 +51,7 @@ namespace RegulatedSpace
             {
                 if (held == null) throw new Refusal(Codes.Busy, "Trwa inna operacja na kwarantannie. Poczekaj, aż się skończy.");
                 QuarantinePoints.Begin();
-                Stores(delegate(List<QuarantineStore> stores)
+                Stores(new List<string>(), delegate(List<QuarantineStore> stores)
                 {
                     QuarantineReconcile.Run(stores);
                     work(stores);
@@ -56,9 +59,9 @@ namespace RegulatedSpace
             }
         }
 
-        void Stores(Work work)
+        void Stores(List<string> gaps, Work work)
         {
-            List<QuarantineStore> stores = QuarantineStore.All(config.TestRoot);
+            List<QuarantineStore> stores = QuarantineStore.All(config.TestRoot, gaps);
             try { work(stores); }
             finally { foreach (QuarantineStore s in stores) s.Dispose(); }
         }
@@ -100,6 +103,8 @@ namespace RegulatedSpace
                 result.Set("code", e.Code).Set("error", e.Message);
                 QuarantineBusy busy = e as QuarantineBusy;
                 if (busy != null && busy.Program != null) result.Set("detail", busy.Program);
+                QuarantineStranded stranded = e as QuarantineStranded;
+                if (stranded != null) result.Set("id", stranded.Id);
             }
             catch (Win32Exception e) { Failed(result, e); }
             catch (IOException e) { Failed(result, e); }
@@ -126,6 +131,8 @@ namespace RegulatedSpace
                 long record = Json.Long(i, "record", -1), seq = Json.Long(i, "seq", -1);
                 w.Bytes = Json.Long(i, "bytes", -1);
                 w.Files = Json.Long(i, "files", -1);
+                object stamp;
+                if (i != null && i.TryGetValue("stamp", out stamp) && stamp != null && !QuarantineContent.ValidStamp(w.Stamp = stamp as string)) throw new Refusal(Codes.Argument, "Nieprawidłowy znacznik na liście „items”.");
                 if (w.Path == null || record < 0 || record > NumberMask || seq < 0 || seq > 0xFFFF || w.Bytes < 0 || w.Files < 0) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja na liście „items”.");
                 w.Reference = seq << 48 | record;
                 wishes.Add(w);
@@ -195,9 +202,12 @@ namespace RegulatedSpace
 
         public Action List(Client c, Dictionary<string, object> args, JObj r)
         {
+            long offset = Json.Long(args, "offset", 0);
+            if (offset < 0) throw new Refusal(Codes.Argument, "Nieprawidłowe miejsce na liście.");
             Ready();
             List<JObj> all = new List<JObj>();
-            Stores(delegate(List<QuarantineStore> stores)
+            List<string> gaps = new List<string>();
+            Stores(gaps, delegate(List<QuarantineStore> stores)
             {
                 // Somebody at work now puts things in order himself.
                 using (QuarantineLock held = QuarantineLock.Take(0)) if (held != null) QuarantineReconcile.Run(stores);
@@ -207,15 +217,19 @@ namespace RegulatedSpace
                     QuarantineVolume volume = null;
                     try
                     {
-                        foreach (string id in s.Ids())
-                            using (QuarantineEntry e = Opened(s, id))
+                        foreach (string id in s.Ids(gaps))
+                            using (QuarantineEntry e = s.OpenOrTell(id, gaps))
                                 if (e != null && e.Kept) all.Add(Shown(s, e, now, ref volume));
                     }
                     finally { if (volume != null) volume.Dispose(); }
                 }
             });
-            all.Sort(delegate(JObj a, JObj b) { return ((long)b["movedAt"]).CompareTo((long)a["movedAt"]); });
-            long offset = Math.Max(0, Json.Long(args, "offset", 0));
+            // The number as well: things moved in the same moment must not change places between two pages.
+            all.Sort(delegate(JObj a, JObj b)
+            {
+                int newer = ((long)b["movedAt"]).CompareTo((long)a["movedAt"]);
+                return newer != 0 ? newer : string.CompareOrdinal((string)a["id"], (string)b["id"]);
+            });
             List<object> page = new List<object>();
             int text = 0;
             for (long i = offset; i < all.Count; i++)
@@ -224,14 +238,23 @@ namespace RegulatedSpace
                 if (text > MostText) break;
                 page.Add(all[(int)i]);
             }
-            r.Set("items", page).Set("total", all.Count);
+            List<object> told = new List<object>();
+            for (int i = 0; i < gaps.Count && i < MostGaps; i++) told.Add(gaps[i]);
+            if (gaps.Count > MostGaps) told.Add("I jeszcze " + (gaps.Count - MostGaps) + " innych rzeczy, których nie da się odczytać. Nadal leżą w kwarantannie.");
+            r.Set("items", page).Set("total", all.Count).Set("version", VersionOf(all)).Set("gaps", told);
             return null;
         }
 
-        static QuarantineEntry Opened(QuarantineStore s, string id)
+        /// <summary>
+        /// The same for every page of one list, and another as soon as anything came, went or lost a part: then the pages do not
+        /// fit together and the window starts anew. The number of things alone would not tell one that came from one that went.
+        /// </summary>
+        static string VersionOf(List<JObj> all)
         {
-            try { return s.Open(id); }
-            catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); return null; }
+            System.Text.StringBuilder s = new System.Text.StringBuilder();
+            foreach (JObj o in all) s.Append((string)o["id"]).Append(' ').Append((long)o["files"]).Append(' ').Append((long)o["bytes"]).Append('\n');
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.ASCII.GetBytes(s.ToString())), 0, 16).Replace("-", "").ToLowerInvariant();
         }
 
         static JObj Shown(QuarantineStore s, QuarantineEntry e, long now, ref QuarantineVolume volume)
@@ -340,11 +363,11 @@ namespace RegulatedSpace
             Ready();
             HashSet<string> kept = new HashSet<string>();
             List<string> lines = null;
-            Stores(delegate(List<QuarantineStore> stores)
+            Stores(new List<string>(), delegate(List<QuarantineStore> stores)
             {
                 using (QuarantineLock held = QuarantineLock.Take(0)) if (held != null) QuarantineReconcile.Run(stores);
                 lines = QuarantineJournal.Read();
-                foreach (QuarantineStore s in stores) foreach (string id in s.Ids()) kept.Add(id);
+                foreach (QuarantineStore s in stores) foreach (string id in s.Ids(null)) kept.Add(id);
             });
             List<object> entries = new List<object>();
             int text = 0;

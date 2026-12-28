@@ -22,7 +22,7 @@ namespace RegulatedSpace
         {
             return new JObj().Set("id", Id).Set("name", Name).Set("publisher", Publisher).Set("version", Version).Set("source", Source)
                 .Set("installedAt", InstalledAt < 0 ? null : (object)InstalledAt).Set("folder", Folder).Set("executables", Executables)
-                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("builtIn", false).Set("essential", Essential);
+                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("essential", Essential);
         }
     }
 

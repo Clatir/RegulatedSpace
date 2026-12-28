@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { builtInNote } from '@shared/builtin'
+import { type FolderAt, leftoversOf, simple } from '@shared/leftovers'
+import type { ProgramEntry } from '@shared/programs'
+
+const program = (o: Partial<ProgramEntry>): ProgramEntry => ({ id: 'p', name: 'Edytor Pro 3.1 (x64)', publisher: 'Zielona Firma Sp. z o.o.', version: '3.1', source: 'windows', installedAt: null, folder: 'C:\\Program Files\\EdytorPro', executables: [], claimedBytes: null, canUninstall: true, builtIn: false, essential: null, ...o })
+const at = (path: string, inside: string[] = []): FolderAt => ({ path, inside })
+const LOCAL = 'C:\\Users\\Test\\AppData\\Local'
+const ROAMING = 'C:\\Users\\Test\\AppData\\Roaming'
+const paths = (gone: ProgramEntry, left: ProgramEntry[], folders: FolderAt[]): string[] => leftoversOf(gone, left, folders).map((l) => l.path)
+
+describe('simple', () => {
+  it.each([
+    ['Edytor Pro 3.1 (x64)', 'edytorpro'],
+    ['Edytor-Pro', 'edytorpro'],
+    ['Gra™ 2: Powrót', 'gra2powrót'],
+    ['Gra 3', 'gra3'],
+    ['7-Zip 24.09 (x64)', '7zip'],
+    ['Notatnik v2', 'notatnik']
+  ])('%s → %s', (a, b) => expect(simple(a)).toBe(b))
+})
+
+describe('leftoversOf', () => {
+  it('finds the folder of the installation and the folders with the program’s own name', () => {
+    expect(paths(program({}), [], [at('C:\\Program Files\\EdytorPro'), at(`${LOCAL}\\Edytor Pro`), at(`${ROAMING}\\edytorpro`), at(`${ROAMING}\\Edytor`), at(`${LOCAL}\\Inny`)])).toEqual(['C:\\Program Files\\EdytorPro', `${LOCAL}\\Edytor Pro`, `${ROAMING}\\edytorpro`])
+  })
+  it('looks into the folder of the maker, but never takes the maker’s folder itself', () => {
+    expect(paths(program({}), [], [at(`${ROAMING}\\Zielona Firma`, ['EdytorPro', 'Wspólne'])])).toEqual([`${ROAMING}\\Zielona Firma\\EdytorPro`])
+    const same = program({ name: 'Zielona Firma', folder: null })
+    expect(paths(same, [program({ id: 'q', name: 'Kalkulator', folder: null })], [at(`${ROAMING}\\Zielona Firma`, ['Kalkulator'])])).toEqual([])
+  })
+  it('leaves what another installed program could be using', () => {
+    const f = [at('C:\\Program Files\\EdytorPro'), at(`${LOCAL}\\Edytor Pro`)]
+    // The same name: another edition of it is still installed.
+    expect(paths(program({}), [program({ id: 'q', name: 'Edytor Pro 4', folder: 'D:\\EdytorPro' })], f)).toEqual(['C:\\Program Files\\EdytorPro'])
+    expect(paths(program({}), [program({ id: 'q', name: 'Wtyczka', publisher: null, folder: 'C:\\Program Files\\EdytorPro\\Wtyczka' })], f)).toEqual([`${LOCAL}\\Edytor Pro`])
+    expect(paths(program({}), [program({ id: 'q', name: 'Pakiet', publisher: null, folder: 'C:\\Program Files' })], f)).toEqual([`${LOCAL}\\Edytor Pro`])
+    expect(paths(program({}), [program({ id: 'q', name: 'Pakiet', publisher: null, folder: null, executables: [`${LOCAL}\\Edytor Pro\\x.exe`] })], f)).toEqual(['C:\\Program Files\\EdytorPro'])
+  })
+  it('does not take one part of a series for another', () => {
+    expect(paths(program({ name: 'Wyprawa 4', folder: null }), [], [at(`${LOCAL}\\Wyprawa 3`), at(`${LOCAL}\\Wyprawa`), at(`${LOCAL}\\Wyprawa4`)])).toEqual([`${LOCAL}\\Wyprawa4`])
+  })
+  it('says nothing about names many programs share or too short to mean one', () => {
+    for (const name of ['Google', 'Steam', 'Go', 'Update', 'Java 8']) expect(paths(program({ name, folder: null, publisher: null }), [], [at(`${LOCAL}\\${name}`), at(`${LOCAL}\\Java`)]), name).toEqual([])
+  })
+})
+
+describe('builtInNote', () => {
+  it('knows only Microsoft’s own packages from the list', () => {
+    expect(builtInNote('store:Microsoft.BingNews_8wekyb3d8bbwe')).toBe('Wiadomości.')
+    expect(builtInNote('store:Microsoft.BingNews_abcdefghijklm')).toBeNull()
+    expect(builtInNote('store:Microsoft.WindowsStore_8wekyb3d8bbwe')).toBeNull()
+    expect(builtInNote('hklm64:Microsoft.BingNews')).toBeNull()
+  })
+})

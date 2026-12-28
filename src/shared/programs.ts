@@ -1,4 +1,6 @@
 /** Installed programs, traces of their use and what they leave behind (docs/kontrakty.md 7). null = nie wiadomo. */
+import type { Outcome } from './api'
+
 export interface ProgramEntry {
   id: string
   name: string
@@ -33,4 +35,58 @@ export interface UsageCoverage {
   source: UsageSource
   /** From when on every start would have left a trace here; null = the source could not be read. */
   since: number | null
+}
+
+/** The user's own „Zostaw” (D31), kept in the settings by the program's id. */
+export const KEEP_REASONS = ['raz w roku', 'na studia', 'inny powód'] as const
+export type KeepReason = (typeof KEEP_REASONS)[number]
+
+/** A program with what the page „Programy” says about it. */
+export interface ProgramRow extends ProgramEntry {
+  lastUsed: { at: number; source: UsageSource } | null
+  state: 'uzywany' | 'nieuzywany' | 'nie-wiadomo' | 'zostaw'
+  /** Why there is no answer or why it is never called unused: a full sentence. */
+  why: string | null
+  /** The size of its folder in the newest scan of that disk; null = the folder or the scan is missing. */
+  bytes: number | null
+  scan: { id: string; node: number; at: number } | null
+  keepReason: KeepReason | null
+}
+
+export interface ProgramsList {
+  rows: ProgramRow[]
+  /** What could not be read: full sentences. */
+  gaps: string[]
+  months: number
+  /** From when on RegulatedSpace has its own history of starts. */
+  historySince: number | null
+}
+
+/** A folder a program left behind: a proposal to look at, never taken by itself. */
+export interface Leftover {
+  path: string
+  /** Why the program thinks so. */
+  why: string
+  bytes: number
+  files: number
+  record: number
+  seq: number
+}
+
+export interface UninstallResult {
+  /** The program is no longer on Windows' list. */
+  gone: boolean
+  /** The rest happens in the window of a library of games. */
+  launcher: boolean
+  leftovers: Leftover[]
+  /** Folders that could not be measured. */
+  gaps: string[]
+}
+
+export interface ProgramsApi {
+  list(): Promise<Outcome<ProgramsList>>
+  /** null takes the mark off. */
+  keep(id: string, reason: KeepReason | null): Promise<Outcome>
+  /** Resolves when the uninstaller and everything it opened have ended. */
+  uninstall(id: string): Promise<Outcome<UninstallResult>>
 }

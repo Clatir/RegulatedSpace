@@ -120,6 +120,9 @@ namespace RegulatedSpace
                 case "programs.list":
                     Later(id, ProgramList.Fill);
                     break;
+                case "programs.uninstall":
+                    Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "id")); });
+                    break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);
                     break;

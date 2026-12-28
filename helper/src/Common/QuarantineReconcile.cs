@@ -13,7 +13,7 @@ namespace RegulatedSpace
         {
             List<string> journal = null;
             foreach (QuarantineStore s in stores)
-                foreach (string id in s.Ids())
+                foreach (string id in s.Ids(null))
                     try { One(s, id, ref journal); }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
         }

@@ -218,10 +218,19 @@ Typy: `src/shared/quarantine.ts`.
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `q.put` | `items: {path, record, seq, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
-| `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
+| `q.list` | `offset` (domyślnie 0) | strona listy ze wszystkich dysków: `items: QuarantineItem[]` od pozycji `offset`, `total`, `version`, `gaps: string[]` |
 | `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
 | `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
+
+**Strony `q.list`**: odpowiedź ma tyle pozycji, ile mieści się w jednej linii protokołu; `total` = ile jest ich razem. Kolejność jest stała: od
+ostatnio przeniesionej, przy tej samej chwili po `id`. Okno pyta dalej z `offset` = liczba już odebranych, aż ma `total`. `version` to skrót
+całej listy, ten sam na każdej stronie: inny niż na pierwszej znaczy, że coś w międzyczasie przybyło, ubyło albo zmniejszyło się, więc
+okno zaczyna od zera. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
+dysk): na którym dysku i że rzecz nadal tam leży. Takiej pozycji nie ma w `items` ani w `total`.
+
+**Odinstalowanie pomocnika** (`rs-setup.exe remove`) kończy się kodem 19 i niczego nie zmienia, gdy na którymkolwiek dysku coś leży w
+kwarantannie albo nie da się tego sprawdzić.
 
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.

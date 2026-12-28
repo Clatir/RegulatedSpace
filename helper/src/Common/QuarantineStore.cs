@@ -61,8 +61,11 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>Every disk that has a quarantine now. The caller disposes them.</summary>
-        public static List<QuarantineStore> All(string testRoot)
+        /// <summary>
+        /// Every disk that has a quarantine now; the caller disposes them. A disk that could not be looked at gets a sentence in
+        /// `gaps`: what lies there must not seem to be gone.
+        /// </summary>
+        public static List<QuarantineStore> All(string testRoot, List<string> gaps)
         {
             List<QuarantineStore> all = new List<QuarantineStore>();
             uint letters = Native.GetLogicalDrives();
@@ -72,16 +75,53 @@ namespace RegulatedSpace
                 if ((letters & (1u << i)) == 0 || (testRoot != null && !testRoot.StartsWith(letter, StringComparison.OrdinalIgnoreCase))) continue;
                 VolumeFacts v;
                 try { v = Volumes.NeedInternalNtfs(letter); }
-                catch (Refusal) { continue; }
+                catch (Refusal e)
+                {
+                    // The other codes mean a disk that cannot have a quarantine at all.
+                    if (e.Code == Codes.Failed && !Unformatted(letter)) gaps.Add(e.Message + " Nie wiadomo, co leży na nim w kwarantannie.");
+                    continue;
+                }
                 try
                 {
-                    QuarantineStore s = Open(v, testRoot, false);
+                    string foreign;
+                    QuarantineStore s = Open(v, testRoot, false, out foreign);
                     if (s != null) all.Add(s);
+                    if (foreign != null) gaps.Add("Dysk " + letter + ": folder kwarantanny ma zmienione uprawnienia (" + foreign + "), więc program go nie używa. To, co w nim jest, nadal tam leży.");
                 }
-                catch (Win32Exception e) { Log.Warn("kwarantanna na " + letter + ": " + e.Message); }
-                catch (Refusal e) { Log.Warn("kwarantanna na " + letter + ": " + e.Message); }
+                catch (Win32Exception e) { gaps.Add(Unread(letter, e)); }
+                catch (Refusal e) { gaps.Add(Unread(letter, e)); }
             }
             return all;
+        }
+
+        static string Unread(string letter, Exception e)
+        {
+            Log.Warn("kwarantanna na " + letter + ": " + e.Message);
+            return "Dysk " + letter + ": folderu kwarantanny nie udało się odczytać (" + e.Message + "). To, co w nim jest, nadal tam leży.";
+        }
+
+        /// <summary>A partition with a letter and nothing on it that Windows knows, so no quarantine either.</summary>
+        static bool Unformatted(string letter)
+        {
+            const int unrecognizedVolume = 1005;
+            StringBuilder label = new StringBuilder(261), fs = new StringBuilder(261);
+            uint serial, max, flags;
+            return !Native.GetVolumeInformation(letter + ":\\", label, 261, out serial, out max, out flags, fs, 261) && System.Runtime.InteropServices.Marshal.GetLastWin32Error() == unrecognizedVolume;
+        }
+
+        /// <summary>For rs-setup: null = nothing lies in the quarantine of any disk, otherwise what does or what could not be checked.</summary>
+        public static string Kept(string testRoot)
+        {
+            List<string> gaps = new List<string>();
+            List<QuarantineStore> stores = All(testRoot, gaps);
+            try
+            {
+                foreach (QuarantineStore s in stores)
+                    foreach (string id in s.Ids(gaps))
+                        using (QuarantineEntry e = s.OpenOrTell(id, gaps)) if (e != null && e.Item != 0) return "na dysku " + s.Volume.Letter + ": leży " + id;
+            }
+            finally { foreach (QuarantineStore s in stores) s.Dispose(); }
+            return gaps.Count > 0 ? gaps[0] : null;
         }
 
         // ------------------------------------------------------------ the folder
@@ -105,6 +145,14 @@ namespace RegulatedSpace
         /// </summary>
         public static QuarantineStore Open(VolumeFacts v, string testRoot, bool create)
         {
+            string foreign;
+            return Open(v, testRoot, create, out foreign);
+        }
+
+        /// <summary>`foreign` = why the folder is not used although something in it looks like an entry.</summary>
+        static QuarantineStore Open(VolumeFacts v, string testRoot, bool create, out string foreign)
+        {
+            foreign = null;
             using (SafeFileHandle top = Top(v, testRoot))
             {
                 for (int attempt = 0; attempt < 5; attempt++)
@@ -117,8 +165,16 @@ namespace RegulatedSpace
                         try { why = Folders.Distrust(h); }
                         catch (Win32Exception e) { why = e.Message; }
                         if (why == null) return new QuarantineStore(v, h);
-                        h.Dispose();
-                        if (!create) { Log.Warn("folder kwarantanny na " + v.Letter + " nie jest nasz: " + why); return null; }
+                        bool ours = false, entries = false;
+                        try { ours = Mended(top, new QuarantineStore(v, h), why, out entries); }
+                        finally { if (!ours) h.Dispose(); }
+                        if (ours) return new QuarantineStore(v, h);
+                        if (!create)
+                        {
+                            Log.Warn("folder kwarantanny na " + v.Letter + " nie jest nasz: " + why);
+                            if (entries) foreign = why;
+                            return null;
+                        }
                         SetAside(top, v, why);
                         continue;
                     }
@@ -132,6 +188,38 @@ namespace RegulatedSpace
                 }
                 throw new Refusal(Codes.Failed, "Inny program ciągle zajmuje folder kwarantanny na dysku " + v.Letter + ":.");
             }
+        }
+
+        /// <summary>
+        /// Explorer gives an account that wants to look into the folder the right to change it. With a thing of ours inside it is
+        /// still our folder, so it gets its rights back; every entry has rights of its own and is checked on its own. false = it
+        /// is not ours; `entries` = something in it looks like an entry.
+        /// </summary>
+        static bool Mended(SafeFileHandle top, QuarantineStore s, string why, out bool entries)
+        {
+            entries = false;
+            uint tag;
+            uint attributes = Folders.Attributes(s.folder, out tag);
+            if ((attributes & Native.ATTR_REPARSE) != 0 || (attributes & Native.ATTR_DIRECTORY) == 0) return false;
+            bool ours = false;
+            foreach (string id in s.Ids(null))
+            {
+                entries = true;
+                using (QuarantineEntry e = s.OpenOrTell(id, null)) if (e != null && e.Meta != null) { ours = true; break; }
+            }
+            if (!ours) return false;
+            SafeFileHandle own;
+            int status = NtFile.Open(top, FolderName, Native.WRITE_DAC | Native.WRITE_OWNER | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out own);
+            if (status < 0) throw NtFile.Error(status, "uprawnienia folderu");
+            using (own)
+            {
+                if (QuarantineContent.ReferenceOf(own) != QuarantineContent.ReferenceOf(s.folder)) throw new Refusal(Codes.Failed, "inny program podmienia folder");
+                Folders.SetSecurity(own, Rights);
+            }
+            string still = Folders.Distrust(s.folder);
+            if (still != null) throw new Refusal(Codes.Failed, "uprawnień folderu nie udało się przywrócić: " + still);
+            Log.Warn("folder kwarantanny na " + s.Volume.Letter + " dostał z powrotem swoje uprawnienia, było: " + why);
+            return true;
         }
 
         static void SetAside(SafeFileHandle top, VolumeFacts v, string why)
@@ -153,10 +241,17 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ the entries
 
-        public List<string> Ids()
+        public List<string> Ids(List<string> gaps)
         {
             List<string> ids = new List<string>();
-            foreach (FolderItem i in QuarantineContent.List(folder)) if ((i.Attributes & Native.ATTR_DIRECTORY) != 0 && Tickets.ValidId(i.Name)) ids.Add(i.Name);
+            List<FolderItem> items = new List<FolderItem>();
+            try { items = QuarantineContent.List(folder); }
+            catch (Win32Exception e)
+            {
+                string gap = Unread(Volume.Letter, e);
+                if (gaps != null) gaps.Add(gap);
+            }
+            foreach (FolderItem i in items) if ((i.Attributes & Native.ATTR_DIRECTORY) != 0 && Tickets.ValidId(i.Name)) ids.Add(i.Name);
             return ids;
         }
 
@@ -169,9 +264,43 @@ namespace RegulatedSpace
             return e;
         }
 
+        /// <summary>As `Open`, but what cannot be read becomes a sentence for the person: the thing is still there.</summary>
+        public QuarantineEntry OpenOrTell(string id, List<string> gaps)
+        {
+            const int attempts = 3, waitMs = 50;
+            for (int i = 1; ; i++)
+            {
+                string why = null;
+                QuarantineEntry e = null;
+                try { e = Open(id, out why); }
+                catch (Win32Exception x) { why = x.Message; }
+                if (e != null && e.State == QuarantineState.Unknown) why = "opis jest nieczytelny albo go brakuje";
+                if (why == null) return e;
+                if (i < attempts)
+                {
+                    // An operation that goes on beside this takes entries away one file after another.
+                    if (e != null) e.Dispose();
+                    System.Threading.Thread.Sleep(waitMs);
+                    continue;
+                }
+                Log.Warn("wpis kwarantanny " + id + ": " + why);
+                if (gaps != null) gaps.Add("Dysk " + Volume.Letter + ": jednej rzeczy z kwarantanny nie da się odczytać (" + why + "). Nadal leży w kwarantannie, w folderze " + id + ".");
+                return e;
+            }
+        }
+
         /// <summary>null = there is no such entry, or it is not a folder only Windows and administrators can change.</summary>
         public QuarantineEntry Open(string id)
         {
+            string why;
+            QuarantineEntry e = Open(id, out why);
+            if (why != null) Log.Warn("wpis kwarantanny " + id + ": " + why);
+            return e;
+        }
+
+        QuarantineEntry Open(string id, out string why)
+        {
+            why = null;
             QuarantineEntry e = new QuarantineEntry();
             e.Id = id;
             int status = NtFile.Open(folder, id, Look, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, null, out e.Folder);
@@ -180,10 +309,10 @@ namespace RegulatedSpace
             bool passed = false;
             try
             {
-                string why = Folders.Distrust(e.Folder);
+                why = Folders.Distrust(e.Folder);
                 if (why != null)
                 {
-                    Log.Warn("wpis kwarantanny " + id + ": " + why);
+                    why = "jej folder ma zmienione uprawnienia: " + why;
                     return null;
                 }
                 e.Item = ItemOf(e.Folder);
@@ -265,7 +394,10 @@ namespace RegulatedSpace
         public static FileStream Create(SafeFileHandle folder, string name, byte[] content)
         {
             SafeFileHandle h;
-            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, Options, 1, null, out h);
+            // Named, because Windows makes Administrators the owner of what its own account creates, and `Read` tells the two apart.
+            // The rights come from the folder.
+            byte[] owner = Folders.Descriptor(System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem ? "O:SYG:SY" : "O:BAG:BA");
+            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, Options, 1, owner, out h);
             if (status < 0) throw NtFile.Error(status, name);
             FileStream f = new FileStream(h, FileAccess.Write, 1, false);
             try
@@ -290,7 +422,7 @@ namespace RegulatedSpace
         public static byte[] Read(SafeFileHandle folder, string name, long most)
         {
             SafeFileHandle h;
-            int status = NtFile.OpenExact(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL, NtFile.FILE_OPEN, Options, 1, out h);
+            int status = NtFile.OpenExact(folder, name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, out h);
             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) return null;
             if (status < 0) throw NtFile.Error(status, name);
             using (h)

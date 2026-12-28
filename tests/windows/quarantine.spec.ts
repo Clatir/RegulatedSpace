@@ -59,6 +59,7 @@ static class Tool {
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr FindFirstFileW(string path, byte[] data);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool FindNextFileW(IntPtr h, byte[] data);
   [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
+  [DllImport("ntdll.dll")] static extern int RtlAdjustPrivilege(int privilege, bool enable, bool thread, out bool before);
   static string Text(byte[] b, int at, int most) { StringBuilder s = new StringBuilder(); for (int i = 0; i < most; i++) { char c = (char)BitConverter.ToUInt16(b, at + i * 2); if (c == 0) break; s.Append(c); } return s.ToString(); }
   static string Plain(string t) { StringBuilder s = new StringBuilder(); foreach (char c in t) if (c < 127) s.Append(c); else s.Append("\\u" + ((int)c).ToString("x4")); return s.ToString(); }
   static void One(string full, string shown, string shortName) {
@@ -80,6 +81,8 @@ static class Tool {
     foreach (string[] b in below) { One(folder + "\\" + b[0], shown + "\\" + b[0], b[1]); if (b[2] == "d") Walk(folder + "\\" + b[0], shown + "\\" + b[0]); }
   }
   static int Main(string[] a) {
+    // Backup: also what an administrator has no right to look at.
+    bool before; RtlAdjustPrivilege(17, true, false, out before);
     if (a[0] == "half") { using (SafeFileHandle h = CreateFileW("\\\\?\\" + a[1] + "\\pol\ud800znaku.txt", 0x40000000, 0, IntPtr.Zero, 1, 0x80, IntPtr.Zero)) return h.IsInvalid ? Marshal.GetLastWin32Error() : 0; }
     string path = "\\\\?\\" + a[1]; byte[] d = new byte[592]; IntPtr f = FindFirstFileW(path, d); if (f == new IntPtr(-1)) { Console.WriteLine("nie ma"); return 0; } FindClose(f);
     One(path, ".", Text(d, 564, 14)); if ((BitConverter.ToUInt32(d, 0) & 0x410) == 0x10) Walk(path, "."); return 0;
@@ -92,15 +95,22 @@ function buildTool(): void {
   const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/nowarn:0649,0169', `/out:${TOOL}`, `${ROOT}\\migawka.cs`])
   if (r.code !== 0) throw new Error(r.out)
 }
-const snap = (path: string): string[] => run(TOOL, ['snap', path]).out.trim().split(/\r?\n/)
+function snap(path: string): string[] {
+  const { out } = run(TOOL, ['snap', path])
+  // Two equal errors would look like two equal files.
+  if (/\| B.{1,2}D \d+/.test(out)) throw new Error(out)
+  return out.trim().split(/\r?\n/)
+}
 
 /** The test helper with this place of the test, running, and an open pipe to it. */
 async function ready(place = DRIVE): Promise<void> {
   rmSync(POINT, { force: true })
   rmSync(`${POINT}.here`, { force: true })
   const config = `${TEST.data}\\config.json`
+  let changed = !pipe
   if (!service(TEST).exists || !existsSync(config) || (JSON.parse(readFileSync(config, 'utf8')) as { testRoot: string }).testRoot !== place) {
     pipe?.close()
+    changed = true
     await stopService(TEST)
     const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', place, '--test-owner', owner.sid])
     if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
@@ -110,7 +120,7 @@ async function ready(place = DRIVE): Promise<void> {
     if (p.code !== 0) throw new Error(p.out)
   }
   await startService(TEST)
-  if (!pipe || pipe.closed) pipe = await Pipe.open(TEST)
+  if (changed || pipe.closed) pipe = await Pipe.open(TEST)
 }
 
 test.beforeAll(async () => {
@@ -129,8 +139,10 @@ test.afterAll(async () => {
   mkdirSync('wyniki', { recursive: true })
   for (const f of ['service.log', 'admin.log']) if (existsSync(`${TEST.data}\\log\\${f}`)) copyFileSync(`${TEST.data}\\log\\${f}`, `wyniki\\${test.info().workerIndex}-${f}`)
   await stopService(TEST)
-  run(exe('helper-test', 'rs-setup'), ['remove'])
+  // A failed test may have left things in the quarantine, and with them the helper would stay. Without its disk they are gone.
   detach(DISK)
+  rmSync(`${PLACE}\\$RegulatedSpace.Quarantine Test`, { recursive: true, force: true })
+  run(exe('helper-test', 'rs-setup'), ['remove'])
 })
 
 test.beforeEach(async () => {
@@ -178,7 +190,18 @@ const attempt = async (path: string, keep: string[] = []): Promise<PutResult> =>
   return (await putAs([m!.code ? { path, record: 5, seq: 5, bytes: 0, files: 0 } : wish(m!)], keep))[0]!
 }
 const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('q.restore', { ids })).results as RestoreResult[]
-const list = async (): Promise<QuarantineItem[]> => (await good('q.list')).items as QuarantineItem[]
+/** Everything has to come back. */
+async function back(...ids: string[]): Promise<void> {
+  expect((await restore(...ids)).filter((r) => r.error)).toEqual([])
+}
+interface Page {
+  items: QuarantineItem[]
+  total: number
+  version: string
+  gaps: string[]
+}
+const page = async (offset = 0): Promise<Page> => (await good('q.list', { offset })) as unknown as Page
+const list = async (): Promise<QuarantineItem[]> => (await page()).items
 const journal = async (limit = 500): Promise<JournalEntry[]> => (await good('journal.list', { offset: 0, limit })).entries as JournalEntry[]
 
 interface TicketLine {
@@ -273,7 +296,7 @@ test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z d
   const [half] = await put(other)
   expect(half!.shared).toBe(true)
   expect(statSync(`${dir}\\dłuższa nazwa`).size).toBe(30_000)
-  await restore(half!.id!)
+  await back(half!.id!)
   expect(statSync(other).nlink).toBe(2)
 })
 
@@ -318,7 +341,7 @@ test('plik otwarty w programie zostaje, a wynik mówi, w którym', async () => {
   expect(existsSync(inside) && existsSync(alone)).toBe(true)
   expect(await list()).toEqual([])
   expect((await putAs(wishes.slice(1))).map((r) => r.code)).toEqual([undefined, undefined])
-  await restore(...(await list()).map((i) => i.id))
+  await back(...(await list()).map((i) => i.id))
 })
 
 // ------------------------------------------------------------------ the same numbers as the scan
@@ -372,7 +395,7 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
   // And what the scan says is enough to move the thing: no measuring in between.
   const [whole] = await putAs([wish(scanned[0] as Measured)])
   expect(whole!.error).toBeUndefined()
-  await restore(whole!.id!)
+  await back(whole!.id!)
 })
 
 // ------------------------------------------------------------------ the guard
@@ -387,7 +410,7 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   symlinkSync(`${target}\\cenne.txt`, `${dir}\\symlink.txt`, 'file')
   const guid = ps(`(Get-Volume -DriveLetter T).UniqueId`)
   // So that there is a folder of the quarantine to ask for.
-  await restore((await put(path))[0]!.id!)
+  await back((await put(path))[0]!.id!)
   const before = snap(DRIVE.slice(0, 2) + '\\Straz').concat(snap(target))
   for (const p of [
     `${dir}\\..\\Straz\\Folder o długiej nazwie\\Plik.txt`, `${dir}\\.\\Folder o długiej nazwie`, `\\\\?\\${path}`, `\\\\.\\${path}`, `${guid}Straz\\Folder o długiej nazwie`, `\\??\\${path}`, `\\\\localhost\\T$\\Straz\\Folder o długiej nazwie`,
@@ -402,7 +425,7 @@ test('straż ścieżek odmawia tekstom, które mówią co innego, niż otwieraj�
   const [r] = await putAs([wish(m!)])
   expect(r!.error).toBeUndefined()
   expect((await list())[0]!.path).toBe(path)
-  await restore(r!.id!)
+  await back(r!.id!)
 })
 
 test('straż miejsc: system, programy, usługi, działające, repozytoria, „nie ruszać”, chmury', async () => {
@@ -433,7 +456,7 @@ test('straż miejsc: system, programy, usługi, działające, repozytoria, „ni
     for (const keep of [undefined, null, 'x', [1], ['x']]) expect(await pipe.ask('q.put', { items: [wish((await measure('T:\\Praca'))[0]!)], reason: 'x', keep }), String(keep)).toMatchObject({ ok: false, code: 'argument' })
     expect(await list()).toEqual([])
     const [cache] = await put('T:\\Programy\\Edytor\\cache\\1')
-    await restore(cache!.id!)
+    await back(cache!.id!)
   } finally {
     program.kill()
     run('sc.exe', ['delete', 'rs-test-usluga'])
@@ -576,7 +599,8 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
   const swap = `
     const fs = require('fs'), d = ${JSON.stringify(dir)}; let n = 0
     const move = (a, b) => { for (;;) try { fs.renameSync(d + '\\\\' + a, d + '\\\\' + b); return } catch (e) { if (fs.existsSync(d + '\\\\stop')) process.exit(0); if (e.code === 'ENOENT') return } }
-    while (!fs.existsSync(d + '\\\\stop')) { move('real', 'a'); move('a', 'real'); move('link', 'a'); move('a', 'link'); n++ }
+    const wait = () => { for (const end = Date.now() + Math.random() * 30; Date.now() < end; ); }
+    while (!fs.existsSync(d + '\\\\stop')) { move('real', 'a'); wait(); move('a', 'real'); move('link', 'a'); wait(); move('a', 'link'); n++ }
     fs.writeFileSync(d + '\\\\ile', String(n))`
   const [real] = await measure(`${dir}\\real`)
   const [cenny] = await measure(target)
@@ -600,6 +624,9 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
     await new Promise((r) => worker.on('exit', r))
   }
   say(`podmiany w kółko: 150 prób, wyniki ${JSON.stringify(codes)}`)
+  // Both sides of the race were seen.
+  expect(codes.ok).toBeGreaterThan(0)
+  expect(codes.odmowa).toBeGreaterThan(0)
   expect(readFileSync(`${target}\\plik.txt`, 'utf8')).toBe('cenny')
   expect(await list()).toEqual([])
 })
@@ -627,7 +654,7 @@ test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async (
     if (what === 'plik') expect(readFileSync(DRIVE + old[0]!, 'utf8')).toBe('plik')
     if (what === 'folder zwykłego konta') expect(readFileSync(`${DRIVE}${old[0]}\\moje.txt`, 'utf8')).toBe('moje')
     rmSync(DRIVE + old[0]!, { recursive: true, force: true })
-    await restore(r!.id!)
+    await back(r!.id!)
   }
   expect(psAs(owner, `[IO.File]::WriteAllText('${HOLD}\\x', 'x'); Say 'zapisane'`)).toMatch(/BŁĄD UnauthorizedAccess/)
   expect(psAs(owner, `Rename-Item '${HOLD}' 'inna'; Say 'zmieniona'`)).toMatch(/BŁĄD/)
@@ -774,7 +801,7 @@ test('bilet: podmieniony, użyty dwa razy, przeterminowany, obcy albo z innymi l
   // „mine” is still good: nothing of the above was it.
   expect(purge(mine)).toBe(0)
   expect(existsSync(itemOf(b!.id!))).toBe(true)
-  await restore(b!.id!)
+  await back(b!.id!)
 })
 
 test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go przywrócić albo dokończyć', async () => {
@@ -794,6 +821,94 @@ test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go pr
   expect((await journal(1))[0]).toMatchObject({ what: 'usuniecie', ok: false })
   expect(purge(await ticket(r!.id!))).toBe(0)
   expect(await list()).toEqual([])
+})
+
+// ------------------------------------------------------------------ the whole list, and what is missing from it
+
+test('lista dłuższa niż strona: stała kolejność, a zmiana między stronami zmienia znacznik listy', async () => {
+  const dir = fresh('Strony')
+  const paths = Array.from({ length: 450 }, (_, i) => file(`${dir}\\plik ${i}`, `${i}`))
+  const measured: Measured[] = []
+  for (let i = 0; i < paths.length; i += 200) measured.push(...(await measure(...paths.slice(i, i + 200))))
+  // A long reason, so that a page is short.
+  const moved = (await good('q.put', { items: measured.map(wish), reason: 'x'.repeat(1000), keep: [] })).results as PutResult[]
+  expect(moved.filter((r) => !r.id)).toEqual([])
+  const pages: Page[] = []
+  for (let got = 0; got < paths.length; got += pages.at(-1)!.items.length) {
+    pages.push(await page(got))
+    expect(pages.at(-1)!.items.length).toBeGreaterThan(0)
+  }
+  expect(pages.length).toBeGreaterThan(1)
+  for (const p of pages) expect(p).toMatchObject({ total: paths.length, version: pages[0]!.version, gaps: [] })
+  const all = pages.flatMap((p) => p.items)
+  expect(all.map((i) => i.path).sort()).toEqual([...paths].sort())
+  expect(all).toEqual([...all].sort((a, b) => b.movedAt - a.movedAt || (a.id < b.id ? -1 : 1)))
+  expect(await page(paths.length)).toMatchObject({ items: [], total: paths.length, version: pages[0]!.version })
+
+  // One went and one came: the same number of things, and the second page would leave one out.
+  await back(all[0]!.id)
+  await put(file(`${dir}\\nowy`, 'nowy'))
+  const after = await page(pages[0]!.items.length)
+  expect(after.total).toBe(paths.length)
+  expect(after.version).not.toBe(pages[0]!.version)
+  expect(await pipe.ask('q.list', { offset: -1 })).toMatchObject({ ok: false, code: 'argument' })
+  for (let i = 0; i < 10; i++) {
+    const { items } = await page()
+    if (!items.length) break
+    expect((await restore(...items.map((x) => x.id))).filter((x) => x.error)).toEqual([])
+  }
+  expect((await page()).total).toBe(0)
+})
+
+test('czego nie da się odczytać, o tym lista mówi, a zmienione uprawnienia folderu kwarantanny wracają', async () => {
+  const dir = fresh('Braki')
+  const [whole, noText, opened] = await put(file(`${dir}\\cały`, 'cały'), file(`${dir}\\bez opisu`, 'bez opisu'), file(`${dir}\\otwarty`, 'otwarty'))
+  expect((await page()).gaps).toEqual([])
+  // As Explorer does it for somebody who wants to look into the folder.
+  const change = (path: string): void => void ps(`icacls '${path}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; icacls '${path}' /setowner '*${owner.sid}' | Out-Null`)
+  const rights = sddl(HOLD)
+  change(HOLD)
+  expect(sddl(HOLD)).not.toBe(rights)
+  expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  expect(sddl(HOLD)).toBe(rights)
+
+  const meta = `${HOLD}\\${noText!.id}\\meta.json`
+  const text = readFileSync(meta, 'utf8')
+  writeFileSync(meta, '{')
+  change(`${HOLD}\\${opened!.id}`)
+  const p = await page()
+  expect(p.items.map((i) => i.id)).toEqual([whole!.id])
+  expect(p.total).toBe(1)
+  expect(p.gaps).toHaveLength(2)
+  for (const id of [noText!.id!, opened!.id!]) expect(p.gaps.find((g) => g.includes(id)), id).toMatch(/^Dysk T: .*Nadal leży w kwarantannie/)
+  for (const r of [noText!, opened!]) expect(readFileSync(itemOf(r.id!), 'utf8')).toBe(r.path.slice(dir.length + 1))
+  // Put right by hand: over the old text, so that Windows is still its owner.
+  writeFileSync(meta, text)
+  ps(`icacls '${HOLD}\\${opened!.id}' /setowner '*S-1-5-32-544' | Out-Null; icacls '${HOLD}\\${opened!.id}' /remove '*${owner.sid}' | Out-Null`)
+  expect(await page()).toMatchObject({ total: 3, gaps: [] })
+  expect((await restore(whole!.id!, noText!.id!, opened!.id!)).filter((r) => r.error)).toEqual([])
+})
+
+test('pomocnika nie da się odinstalować, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić', async () => {
+  const dir = fresh('Odinstalowanie')
+  const remove = (): number | null => run(exe('helper-test', 'rs-setup'), ['remove']).code
+  const [r] = await put(file(`${dir}\\plik`, 'mój'))
+  expect(remove()).toBe(19)
+  const meta = `${HOLD}\\${r!.id}\\meta.json`
+  const text = readFileSync(meta, 'utf8')
+  writeFileSync(meta, '{')
+  expect(remove()).toBe(19)
+  writeFileSync(meta, text)
+  ps(`icacls '${HOLD}\\${r!.id}' /grant '*${owner.sid}:F' | Out-Null`)
+  expect(remove()).toBe(19)
+  ps(`icacls '${HOLD}\\${r!.id}' /remove '*${owner.sid}' | Out-Null`)
+  // Nothing was touched: the service is there and gives the file back.
+  expect(service(TEST).exists).toBe(true)
+  expect(await list()).toMatchObject([{ id: r!.id }])
+  expect((await restore(r!.id!))[0]!.path).toBe(`${dir}\\plik`)
+  expect(readFileSync(`${dir}\\plik`, 'utf8')).toBe('mój')
+  expect(remove()).toBe(0)
+  expect(service(TEST).exists).toBe(false)
 })
 
 // ------------------------------------------------------------------ cut off
@@ -897,7 +1012,7 @@ test('rs-admin przerwany w każdym punkcie usuwania: reszta jest cała, a usuwan
     if (left.length) expect(purge(await ticket(...left)), `punkt ${n}: dokończenie`).toBe(0)
     const rest = await list()
     expect(rest.map((i) => i.path).sort()).toEqual([...beside.paths].sort())
-    await restore(...rest.map((i) => i.id))
+    await back(...rest.map((i) => i.id))
     expect(textsBelow(beside.dir).sort()).toEqual([...beside.texts].sort())
     if (code === 0) break
     points++
@@ -993,13 +1108,13 @@ test('dziennik: strony, uszkodzona ostatnia linia i cofnięcie tylko tego, co je
   const book = `${TEST.data}\\journal\\operations.jsonl`
   appendFileSync(book, '{"id":"urwane","at":1,"what":"przen')
   const [b] = await put(file(`${dir}\\b`))
-  await restore(a!.id!)
+  await back(a!.id!)
   const page = await good('journal.list', { offset: 0, limit: 2 })
   expect(page.total).toBe(Number(total) + 3)
   expect(page.entries).toMatchObject([{ what: 'przywrocenie', path: `${dir}\\a`, undo: null, ok: true }, { what: 'przeniesienie', path: `${dir}\\b`, summary: 'Przeniesiono do kwarantanny: b', undo: { kind: 'kwarantanna', id: b!.id } }])
   expect((await good('journal.list', { offset: 2, limit: 1 })).entries).toMatchObject([{ what: 'przeniesienie', path: `${dir}\\a`, undo: null }])
   for (const args of [{ offset: -1, limit: 1 }, { offset: 0, limit: 0 }, { offset: 0, limit: 501 }]) expect(await pipe.ask('journal.list', args)).toMatchObject({ ok: false, code: 'argument' })
-  await restore(b!.id!)
+  await back(b!.id!)
 })
 
 test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {

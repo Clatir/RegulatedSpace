@@ -1,0 +1,7 @@
+2026-12-28T17:50:10.084Z INFO start 0.1.0, proces 5408
+2026-12-28T17:50:10.168Z INFO zatrzymanie na polecenie Windowsa
+2026-12-28T17:50:10.320Z INFO start 0.1.0, proces 3132
+2026-12-28T17:50:13.340Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-28T17:50:13.444Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-28T17:50:13.490Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-0dd3f0c3
+2026-12-28T17:50:13.500Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000000D  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass9.<>c__DisplayClassf.<Put>b__7()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)

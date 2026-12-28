@@ -1,0 +1,4 @@
+2026-12-28T17:51:28.942Z INFO start 0.1.0, proces 3264
+2026-12-28T17:51:29.030Z INFO zatrzymanie na polecenie Windowsa
+2026-12-28T17:51:29.181Z INFO start 0.1.0, proces 7204
+2026-12-28T17:51:30.829Z ERROR kwarantanna: System.ComponentModel.Win32Exception (0x80004005): folder kwarantanny: 0xC000000D  |    at RegulatedSpace.QuarantineStore.Open(VolumeFacts v, String testRoot, Boolean create)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass9.<>c__DisplayClassf.<Put>b__7()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)

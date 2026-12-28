@@ -41,6 +41,9 @@ namespace RegulatedSpace
 
         public LineReader Reader() { return new LineReader(pipe); }
 
+        /// <summary>Runs `work` with the rights of this client, on the thread that has read its line.</summary>
+        public void As(Action<ClientAccount> work) { AsClient.Run(pipe.SafePipeHandle, work); }
+
         public void Send(JObj message)
         {
             byte[] b = Lines.Bytes(Json.Write(message));

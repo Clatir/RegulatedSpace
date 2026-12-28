@@ -154,7 +154,13 @@ describe('atrapa agenta', () => {
     await a.svc('change.undo', { changeId: (done.change as Message).id })
     expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'auto', running: true })
     expect(((await a.svc('service.set', { target: 'service:DrukarkaStatus', start: 'disabled', stopNow: true, ack: false })).change as Message).trouble).toContain('Zależy od niej')
-    expect(await a.svc('service.stop', { target: 'service:DrukarkaStatus', ack: false })).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('30 s') })
+    expect(await a.svc('service.stop', { target: 'service:DrukarkaStatus', ack: false })).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('30 s'), change: null })
+
+    const stopped = await a.svc('service.stop', { target: 'service:GwiazdaUpdater', ack: false })
+    expect(stopped).toMatchObject({ ok: true, running: false, trouble: null, change: { what: 'stop', target: 'service:GwiazdaUpdater', state: 'active' } })
+    expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'auto', running: false })
+    expect(await a.svc('change.undo', { changeId: (stopped.change as Message).id })).toMatchObject({ ok: true })
+    expect(await one('service:GwiazdaUpdater')).toMatchObject({ start: 'auto', running: true })
   })
 
   it('proces: prośba, siła i zgoda, zawsze dla tego jednego', async () => {

@@ -55,6 +55,18 @@ describe('lists', () => {
     expect(r.ok && r.value.entries.map((e) => e.changeTrouble)).toEqual(['Nie ma już pliku.', undefined])
   })
 
+  it('a service that was only stopped has nothing to undo at its row, and is not measured with the starts of Windows', async () => {
+    const boot = (at: number, ms: number) => ({ at, ms, mainMs: null, kind: 'pelny' })
+    const { s } = api({
+      'services.list': reply({ entries: [{ id: 'service:Test', changeId: null }], gaps: [] }),
+      'changes.list': reply({ entries: [change('c2', 'service:Test', { what: 'stop', at: 1500 }), change('c1', 'run-user:A')], gaps: [] }),
+      'boot.history': reply({ rows: [boot(800, 60_000), boot(900, 60_000), boot(1600, 40_000), boot(1700, 40_000)] })
+    })
+    const r = await s.services()
+    expect(r.ok && r.value.entries).toEqual([{ id: 'service:Test', changeId: null }])
+    expect(await s.effect('c1')).toMatchObject({ ok: true, value: { boot: { verdict: 'lepiej', together: [] } } })
+  })
+
   it('without the helper the list stays; when the helper fails, the list says what is not known', async () => {
     const missing = api({ 'startup.list': reply({ entries, gaps: [] }), 'changes.list': no('brak', 'Nie ma pomocnika.') })
     // The changes made before the helper was removed are still in force: nobody knows whose an entry is.
@@ -125,19 +137,21 @@ describe('changes', () => {
   })
 
   it('a protected service is stopped only after Windows’ consent, and the list then says whether it stopped', async () => {
-    const ticket = reply({ ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.' })
+    const ticket = reply({ ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.', changeId: 'c9' })
     const service = (running: boolean) => reply({ entries: [{ id: 'service:Test', running }], gaps: [] })
     const stopped = api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': service(false) })
-    expect(await stopped.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: null } })
+    expect(await stopped.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: null, changeId: 'c9' } })
     expect(stopped.asked.slice(0, 2)).toEqual([['service.stop', { target: 'service:Test', ack: true }], ['zgoda', { ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.' }]])
     const still = api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': service(true) })
-    expect(await still.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: true, trouble: 'Windows nie zatrzymał tej usługi.' } })
+    expect(await still.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: true, trouble: 'Windows nie zatrzymał tej usługi.', changeId: null } })
     const refused = api({ 'service.stop': ticket, zgoda: no('zgoda', 'Nie wyrażono zgody.') })
     expect(await refused.s.stopService('service:Test', true)).toEqual({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' })
     expect(await api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': no('blad', 'Nie odpowiada.') }).s.stopService('service:Test', true)).toMatchObject({ ok: false, error: 'Nie odpowiada.' })
     // Without a ticket the answer itself is the result, and nobody is asked.
-    const plain = api({ 'service.stop': reply({ running: true, trouble: 'Zależy od niej: Skaner.' }) })
-    expect(await plain.s.stopService('service:Test', false)).toEqual({ ok: true, value: { running: true, trouble: 'Zależy od niej: Skaner.' } })
+    const plain = api({ 'service.stop': reply({ running: true, trouble: 'Zależy od niej: Skaner.', change: null }) })
+    expect(await plain.s.stopService('service:Test', false)).toEqual({ ok: true, value: { running: true, trouble: 'Zależy od niej: Skaner.', changeId: null } })
+    const down = api({ 'service.stop': reply({ running: false, trouble: null, change: change('c8', 'service:Test', { what: 'stop' }) }) })
+    expect(await down.s.stopService('service:Test', false)).toEqual({ ok: true, value: { running: false, trouble: null, changeId: 'c8' } })
     expect(plain.asked).toEqual([['service.stop', { target: 'service:Test', ack: false }]])
   })
 

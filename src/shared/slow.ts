@@ -153,7 +153,8 @@ export interface StartupImpactRow {
 export interface Change {
   id: string
   at: number
-  what: 'startup' | 'task' | 'service' | 'addon'
+  /** `stop`: a service stopped now, with its start as it was. */
+  what: 'startup' | 'task' | 'service' | 'stop' | 'addon'
   /** The entry's id and name when it was changed. */
   target: string
   name: string
@@ -267,8 +268,8 @@ export interface SlowApi {
   disableTask(id: string, ack: boolean): Promise<Outcome<Change>>
   /** `stopNow`: also stops it at once; `Change.trouble` says when that did not work. */
   setService(id: string, start: 'delayed' | 'manual' | 'disabled', stopNow: boolean, ack: boolean): Promise<Outcome<Change>>
-  /** Only now: it starts again as before. */
-  stopService(id: string, ack: boolean): Promise<Outcome<{ running: boolean; trouble: string | null }>>
+  /** Only now: it starts again as before. `changeId`: what „Cofnij” starts it again by, null when there is nothing to undo. */
+  stopService(id: string, ack: boolean): Promise<Outcome<{ running: boolean; trouble: string | null; changeId: string | null }>>
   /** Explorer's only. */
   setAddon(id: string): Promise<Outcome<Change>>
   /** The browser in the add-on's profile, on its page of add-ons when it takes an address from outside; `page` = false: it does not, so `address` is to be pasted. */

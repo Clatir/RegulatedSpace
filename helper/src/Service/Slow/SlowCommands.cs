@@ -43,9 +43,10 @@ namespace RegulatedSpace
 #endif
         }
 
+        /// <summary>The entry's id is called `target`: `id` is the number of the question itself.</summary>
         static string Id(Dictionary<string, object> args, string kind)
         {
-            string id = Json.Str(args, "id");
+            string id = Json.Str(args, "target");
             if (id == null || !id.StartsWith(kind, StringComparison.Ordinal) || id.Length == kind.Length) throw new Refusal(Codes.Argument, "Nieprawidłowy identyfikator wpisu.");
             return id;
         }
@@ -131,7 +132,7 @@ namespace RegulatedSpace
                         if (p.Kind == ChangePart.Task && string.Equals(p.Key, t.Path, StringComparison.OrdinalIgnoreCase))
                             throw new Refusal(Codes.Refused, "To zadanie uruchamia program „" + x.Key.Name + "” z opóźnieniem. Zmienisz to na liście autostartu.");
                 if (!t.Enabled) throw new Refusal(Codes.Refused, "To zadanie jest już wyłączone. Włączysz je w Harmonogramie zadań Windowsa.");
-                Guarded guard = Guarded.Find(null, null, t.Path, null);
+                Guarded guard = null, byPath = Guarded.Find(null, null, t.Path, null);
                 string program = null;
                 foreach (string[] a in t.Actions)
                 {
@@ -139,7 +140,7 @@ namespace RegulatedSpace
                     if (g != null && (guard == null || g.Id == Guarded.Security)) guard = g;
                     program = program ?? a[2];
                 }
-                NeedWord(guard, args);
+                NeedWord(guard == null || (byPath != null && byPath.Id == Guarded.Security) ? byPath : guard, args);
                 NeedTestPlace(program);
                 ChangeRecord change = Changes.New(sid, "task", "task:" + t.Path, t.Name);
                 change.Summary = "Zadanie „" + t.Path + "” jest wyłączone.";

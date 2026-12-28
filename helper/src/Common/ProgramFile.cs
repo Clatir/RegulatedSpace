@@ -54,10 +54,13 @@ namespace RegulatedSpace
                             if (File.Exists(dir + "\\" + path + ext)) return dir + "\\" + path + ext;
                     return null;
                 }
-                if (!Path.IsPathRooted(path) || path.StartsWith("\\\\", StringComparison.Ordinal)) return null;
-                if (places != null && path.Length > 3 && path[1] == ':' && places.Of(Path.GetFullPath(path)) == null) return null;
-                if (File.Exists(path)) return Path.GetFullPath(path);
-                return File.Exists(path + ".exe") ? Path.GetFullPath(path + ".exe") : null;
+                if (!Path.IsPathRooted(path)) return null;
+                // Made plain first: Windows reads `//server/share` as an address of a network too. The service works as Windows
+                // itself, so only looking whether such a file is there would greet that server with the account of the computer.
+                string full = Path.GetFullPath(path);
+                if (full.Length < 4 || full[1] != ':' || (places != null && places.Of(full) == null)) return null;
+                if (File.Exists(full)) return full;
+                return File.Exists(full + ".exe") ? full + ".exe" : null;
             }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
@@ -82,6 +85,12 @@ namespace RegulatedSpace
                 if (why != FileNotFound && why != PathNotFound && !(why == 123 && path == c)) return false;
             }
             return true;
+        }
+
+        /// <summary>On a disk of this computer: the only files the service may open, for the same reason.</summary>
+        public static bool OnDisk(string path)
+        {
+            return path != null && path.Length > 3 && path[1] == ':' && Native.GetDriveType(path.Substring(0, 2) + "\\") != Native.DRIVE_REMOTE;
         }
 
         static FileVersionInfo Info(string file)

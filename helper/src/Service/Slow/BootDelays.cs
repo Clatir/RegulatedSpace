@@ -15,11 +15,11 @@ namespace RegulatedSpace
                 DelayEvent d = DelayEvent.From(e, accounts);
                 if (d != null) rows.Add(new JObj().Set("at", d.At).Set("phase", d.Phase).Set("kind", d.Kind).Set("name", d.Name).Set("path", d.Path).Set("totalMs", d.TotalMs).Set("extraMs", d.ExtraMs));
             });
-            if (got.Failed || !got.All && got.Oldest == null) gaps.Add("Dziennik wydajności Windowsa jest wyłączony albo nieczytelny, więc nie wiadomo, co opóźniało start.");
+            if (got.Failed || !got.All && rows.Count == 0) gaps.Add("Dziennik wydajności Windowsa jest wyłączony albo nieczytelny, więc nie wiadomo, co opóźniało start.");
             else
             {
                 if (EventLogs.Enabled(BootHistory.Performance) == false) gaps.Add("Dziennik wydajności Windowsa jest wyłączony, więc nie wiadomo, co ostatnio opóźniało start.");
-                if (!got.All) gaps.Add("Zapisów o opóźnieniach jest więcej. Pokazane są najnowsze.");
+                if (!got.All) gaps.Add("Pokazane są najnowsze zapisy o opóźnieniach. Wcześniejsze mogły zostać pominięte.");
             }
             if (got.Broken > 0) gaps.Add("Części zapisów o opóźnieniach nie da się odczytać: " + got.Broken + ".");
             r.Set("rows", rows).Set("gaps", gaps);

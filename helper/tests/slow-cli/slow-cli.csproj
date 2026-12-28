@@ -14,8 +14,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
+    <Compile Include="../../src/Service/Slow/BootDelays.cs" />
     <Compile Include="../../src/Service/Slow/BootStarts.cs" />
     <Compile Include="../../src/Common/CommandLine.cs" />
+    <Compile Include="../../src/Common/EventLogs.cs" />
     <Compile Include="../../src/Common/LogEvent.cs" />
     <Compile Include="../../src/Common/LogRead.cs" />
     <Compile Include="../../src/Common/OtherAccounts.cs" />

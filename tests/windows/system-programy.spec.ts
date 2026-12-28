@@ -60,6 +60,7 @@ test('the list has the programs of Windows’ own list, and only those', async (
     Add RsWPobranych @{ DisplayName = 'Instalator w pobranych'; InstallLocation = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; UninstallString = 'x' }
     Add RsUkryty @{ DisplayName = 'Ukryty'; Publisher = 'Wydawca'; SystemComponent = 1; InstallLocation = '${APPS}\\Edytor' }
     Add RsCzesc @{ DisplayName = 'Poprawka'; ParentKeyName = 'RsEdytor' }
+    Add RsArgus @{ DisplayName = 'Wentylatory'; Publisher = 'Argotronic UG'; UninstallString = 'x' }
     Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
     Add RsPusty @{ Publisher = 'bez nazwy' }
     # A program run straight from the downloads: its icon says where the file is, not that the whole folder is its own.
@@ -85,6 +86,9 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect(one('RsWPobranych')).toMatchObject({ folder: null })
   expect(one('RsPobrane')).toMatchObject({ folder: null })
   expect(one('RsPobrane')!.executables).toHaveLength(1)
+  // Its warning (D22) comes along, so that it is said before the uninstaller starts.
+  expect(one('RsArgus')).toMatchObject({ essential: 'w-tle', protected: { id: 'argus', warning: expect.stringContaining('wentylatorami') } })
+  expect(one('RsEdytor')).toMatchObject({ protected: null })
   expect(one('RsSterownik')).toMatchObject({ essential: 'sterownik', canUninstall: false })
   for (const id of ['RsUkryty', 'RsCzesc', 'RsPusty']) expect(one(id), id).toBeUndefined()
 

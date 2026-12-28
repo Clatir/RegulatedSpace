@@ -91,7 +91,7 @@ export interface Troubles {
   rows: TroubleRow[]
   /** The logs reach at least this far back, ms UTC. */
   since: number
-  /** The sources with more events than were read, and since when theirs were. */
+  /** The sources cut by the number of events or by the time, so there may be more of them, and since when theirs were read. */
   partial: { id: TroubleSource; since: number }[]
   gaps: string[]
 }
@@ -117,7 +117,7 @@ export interface DiskTrend {
   health: 'dobry' | 'uwaga' | 'zly' | null
   detail: string
   now: DiskNumbers
-  /** From earlier openings of the program, the oldest first; null = none can be told, and `noHistory` says why. */
+  /** From earlier openings of the program, in their order; null = none can be told, and `noHistory` says why. */
   before: DiskSample[] | null
   noHistory: NoHistory | null
 }
@@ -254,8 +254,10 @@ function powerFinding(f: Pick<DiagnosisFacts, 'powerMode' | 'savingPlan' | 'onBa
   // On the battery it does what it is there for.
   if (f.onBattery) return { id, state: 'fakt', title, meaning: 'Komputer działa z baterii i celowo zwalnia, żeby starczyła na dłużej.', change: null, ...settings }
   if (f.onBattery === null) return { id, state: 'fakt', title, meaning: 'Windows ogranicza szybkość, żeby oszczędzać prąd. Nie wiadomo, czy komputer działa teraz z baterii.', change: null, ...settings }
-  const change = !mode ? 'Wybierz plan „Zrównoważony” w Panelu sterowania, w Opcjach zasilania.' : f.powerMode === 'oszczedny' ? 'Wybierz inny tryb zasilania w Ustawieniach.' : 'Wyłącz je w Ustawieniach.'
-  return { id, state: 'uwaga', title, meaning: 'Windows ogranicza szybkość, choć komputer jest podłączony do prądu.', change, ...settings }
+  const setting = !mode ? [] : [f.powerMode === 'oszczedny' ? 'Wybierz inny tryb zasilania w Ustawieniach.' : 'Wyłącz je w Ustawieniach.']
+  // A brake of its own: it stays on whatever is chosen in Settings.
+  const plan = f.savingPlan ? [`Wybierz ${mode ? 'też ' : ''}plan „Zrównoważony” w Panelu sterowania, w Opcjach zasilania.`] : []
+  return { id, state: 'uwaga', title, meaning: 'Windows ogranicza szybkość, choć komputer jest podłączony do prądu.', change: [...setting, ...plan].join(' '), ...settings }
 }
 
 function restartFinding(boots: { rows: readonly BootRow[] | null; error: string | null }, now: number): Finding {
@@ -266,8 +268,8 @@ function restartFinding(boots: { rows: readonly BootRow[] | null; error: string 
   const full = told.filter((b) => b.kind === 'pelny').reduce<number | null>((a, b) => (a === null || b.at > a ? b.at : a), null)
   // Every start the log still has was a quick one: then the last full one is older than all of them.
   const at = full ?? told.reduce<number | null>((a, b) => (a === null || b.at < a ? b.at : a), null)
-  if (at === null) return unknown(id, `${heading}: nie wiadomo`, 'Dziennik Windowsa nie ma zapisanego żadnego startu.')
-  const unsure = boots.rows.filter((b) => b.kind === null && b.at > (full ?? 0)).reduce<number | null>((a, b) => (a === null || b.at > a ? b.at : a), null)
+  if (at === null) return unknown(id, `${heading}: nie wiadomo`, 'W dzienniku Windowsa nie ma startu, o którym wiadomo, jakiego był rodzaju.')
+  const unsure = boots.rows.filter((b) => b.kind === null && b.at > at).reduce<number | null>((a, b) => (a === null || b.at > a ? b.at : a), null)
   const days = Math.floor((now - at) / DAY)
   // It may have been the full one itself.
   if (unsure !== null && (full === null || days >= LONG_WITHOUT_RESTART_DAYS))
@@ -275,7 +277,7 @@ function restartFinding(boots: { rows: readonly BootRow[] | null; error: string 
   const ago = days < 1 ? 'dziś albo wczoraj' : `${counted(days, 'dzień', 'dni', 'dni')} temu`
   const title = full === null ? `${heading}: dawniej niż ${days < 1 ? formatDate(at) : ago}` : `${heading}: ${ago} (${formatDate(at)})`
   if (days < LONG_WITHOUT_RESTART_DAYS && full !== null) return { id, state: 'norma', title, meaning: 'Windows ruszał niedawno od zera.', change: null }
-  if (days < LONG_WITHOUT_RESTART_DAYS) return { id, state: 'fakt', title, meaning: 'Starszych startów nie ma już w dzienniku.', change: null }
+  if (days < LONG_WITHOUT_RESTART_DAYS) return { id, state: 'fakt', title, meaning: 'Kiedy dokładnie, dziennik Windowsa nie mówi.', change: null }
   return {
     id,
     state: 'uwaga',
@@ -453,10 +455,11 @@ export interface TroubleLine {
 const last = (rows: readonly { at: number }[]): string => formatDateTime(rows.reduce((a, r) => Math.max(a, r.at), 0))
 const of = <K extends TroubleRow['kind']>(rows: readonly TroubleRow[], kind: K): Extract<TroubleRow, { kind: K }>[] => rows.filter((r): r is Extract<TroubleRow, { kind: K }> => r.kind === kind)
 
-/** „ Policzone od …”: of a source with more events than were read. */
+/** Of a source that was cut: whether it has more events is known only after the limit of their number, not of the time. */
+const cutWords = (since: number): string => `od ${formatDateTime(since)}; wcześniejsze zapisy mogły zostać pominięte.`
 const countedFrom = (partial: Troubles['partial'], id: TroubleSource): string => {
   const p = partial.find((x) => x.id === id)
-  return p ? ` Policzone od ${formatDateTime(p.since)}, wcześniejszych zapisów jest więcej.` : ''
+  return p ? ` Policzone ${cutWords(p.since)}` : ''
 }
 
 /** Everything but programs and disks: sudden ends, the card's driver, the hardware and the memory. */
@@ -501,7 +504,7 @@ export function troubleLines(rows: readonly TroubleRow[], partial: Troubles['par
 
 /** What the programs' own rows do not say: the other sources tell it in their lines. */
 export const partialWords = (partial: Troubles['partial']): string[] =>
-  partial.flatMap((p) => (p.id === 'awaria' || p.id === 'zawieszenie' ? [`Zapisów o ${p.id === 'awaria' ? 'awariach' : 'zawieszeniach'} programów jest więcej, niż program czyta. Policzone są od ${formatDateTime(p.since)}.`] : []))
+  partial.flatMap((p) => (p.id === 'awaria' || p.id === 'zawieszenie' ? [`${p.id === 'awaria' ? 'Awarie' : 'Zawieszenia'} programów są policzone ${cutWords(p.since)}`] : []))
 
 /** Said in place of an empty „Awarie”; null = it is not empty, or it could not be read. */
 export function quietWords(t: Troubles): string | null {
@@ -534,35 +537,34 @@ export interface DiskLine {
   worse: boolean
 }
 
-/** Growth is judged over the last month only: what stood still for a year is not getting worse today. */
+/** Growth is judged over about a month: what stood still for a year is not getting worse today. */
 const TREND_MS = 30 * DAY
 
+type Worse = (now: number, then: number) => boolean
+
 /**
- * With what a counter is compared, and whether that is a verdict: the oldest reading of the last month, or the one since
- * which it has not got better (a disk may mend an unreadable place, and another one after that is a new fault). Without a
- * reading of the last month the newest older one is only told.
+ * With what a counter is compared: the last reading older than a month, or the oldest one when there is none, so nothing that
+ * came while the program was not opened is lost. A counter that got better begins anew: a disk may mend an unreadable place,
+ * and another one after that is a new fault.
  */
-function baseOf(id: keyof DiskNumbers, d: DiskTrend, now: number, worse: (now: number, then: number) => boolean): { sample: DiskSample; judged: boolean } | null {
+function baseOf(id: keyof DiskNumbers, d: DiskTrend, now: number, worse: Worse): DiskSample | undefined {
   const all = (d.before ?? []).filter((s) => s[id] !== null)
-  const recent = all.filter((s) => now - s.at <= TREND_MS)
-  const newest = all.at(-1)
-  if (!newest) return null
-  if (!recent.length || worse(newest[id]!, d.now[id]!)) return { sample: newest, judged: false }
-  return { sample: recent.reduce((base, s, i) => (i > 0 && worse(recent[i - 1]![id]!, s[id]!) ? s : base)), judged: true }
+  const month = all.findIndex((s) => now - s.at <= TREND_MS)
+  const from = all.slice(month < 0 ? -1 : Math.max(month - 1, 0))
+  const last = from.at(-1)
+  if (last && worse(last[id]!, d.now[id]!)) return last
+  return from.findLast((s, i) => i === 0 || worse(from[i - 1]![id]!, s[id]!))
 }
 
 export function diskLines(d: DiskTrend, now: number): DiskLine[] {
-  const line = (id: keyof DiskNumbers, name: string, write: (n: number) => string, base: { sample: DiskSample; judged: boolean } | null, worse: (now: number, then: number) => boolean): DiskLine[] => {
+  const line = (id: keyof DiskNumbers, name: string, write: (n: number) => string, base: DiskSample | undefined, worse: Worse): DiskLine[] => {
     const today = d.now[id]
     if (today === null) return []
-    return [{ id, name, now: write(today), earlier: base ? { at: base.sample.at, value: write(base.sample[id]!) } : null, worse: !!base?.judged && worse(today, base.sample[id]!) }]
+    return [{ id, name, now: write(today), earlier: base ? { at: base.at, value: write(base[id]!) } : null, worse: !!base && worse(today, base[id]!) }]
   }
-  const judged = (id: keyof DiskNumbers, name: string, write: (n: number) => string, worse: (now: number, then: number) => boolean): DiskLine[] => line(id, name, write, baseOf(id, d, now, worse), worse)
+  const judged = (id: keyof DiskNumbers, name: string, write: (n: number) => string, worse: Worse): DiskLine[] => line(id, name, write, baseOf(id, d, now, worse), worse)
   // Wear and written data only ever grow; that they did is no news, so they are told over the whole history.
-  const told = (id: keyof DiskNumbers, name: string, write: (n: number) => string): DiskLine[] => {
-    const oldest = d.before?.find((s) => s[id] !== null)
-    return line(id, name, write, oldest ? { sample: oldest, judged: false } : null, () => false)
-  }
+  const told = (id: keyof DiskNumbers, name: string, write: (n: number) => string): DiskLine[] => line(id, name, write, d.before?.find((s) => s[id] !== null), () => false)
   return [
     ...COUNTERS.flatMap((c) => judged(c.id, c.name, formatNumber, (today, then) => today > then)),
     ...told('used', 'Zużycie według producenta', percent),

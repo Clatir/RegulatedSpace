@@ -66,7 +66,8 @@ test('autostart has the entries and the switches of Task Manager', async () => {
 test('tasks are the ones the scheduler shows, hidden ones too', async () => {
   ps(`$a = New-ScheduledTaskAction -Execute 'C:\\Windows\\System32\\cmd.exe' -Argument '/c exit'; $t = New-ScheduledTaskTrigger -AtLogOn
     Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName ukryte -Action $a -Trigger $t -Settings (New-ScheduledTaskSettingsSet -Hidden) -Force | Out-Null
-    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' -Action $a -Force | Out-Null; Disable-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' | Out-Null`)
+    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' -Action $a -Force | Out-Null; Disable-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'wyłączone' | Out-Null
+    Register-ScheduledTask -TaskPath '\\RS test\\' -TaskName 'z sieci' -Action (New-ScheduledTaskAction -Execute '//localhost/C$\\Windows\\System32\\notepad.exe') -Force | Out-Null`)
   const { entries } = await list<TaskEntry>('tasks.list')
   const theirs = json<{ p: string; on: boolean; hidden: boolean }>("Get-ScheduledTask | ForEach-Object { @{ p = $_.TaskPath + $_.TaskName; on = $_.State -ne 'Disabled'; hidden = $_.Settings.Hidden } }")
   expect(theirs.length).toBeGreaterThan(50)
@@ -77,6 +78,8 @@ test('tasks are the ones the scheduler shows, hidden ones too', async () => {
   expect(theirs.filter((t) => ours.get(t.p)!.enabled !== t.on || ours.get(t.p)!.hidden !== t.hidden).map((t) => t.p)).toEqual([])
   expect(ours.get('\\RS test\\ukryte')).toMatchObject({ hidden: true, enabled: true, atStart: true, microsoft: false, command: 'C:\\Windows\\System32\\cmd.exe /c exit', lastRun: null })
   expect(ours.get('\\RS test\\wyłączone')).toMatchObject({ enabled: false, atStart: false, nextRun: null })
+  // The file is there and could be opened, but nobody looks for it: the service would do that as Windows itself.
+  expect(ours.get('\\RS test\\z sieci')).toMatchObject({ program: null, publisher: null })
 })
 
 test('services have the names, the start and the state Windows gives them', async () => {
@@ -104,7 +107,7 @@ test('services have the names, the start and the state Windows gives them', asyn
   expect(ours.get('windefend')).toMatchObject({ changeable: 'nie', protected: { id: 'zabezpieczenia' } })
   expect(ours.get('wuauserv')).toMatchObject({ windows: true, changeable: 'nie' })
   // Waiting for the owner's word (D20): every one of the short list is still refused.
-  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', why: expect.stringContaining('czeka na zatwierdzenie') })
+  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', only: null, why: expect.stringContaining('czeka na zatwierdzenie') })
 })
 
 test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {
@@ -276,4 +279,10 @@ test('the recording finds the program that slowed the computer down', async () =
   const cpu = found.find((m) => m.cause === 'procesor' || m.also.includes('procesor'))
   expect(cpu, JSON.stringify(rec.samples.map((s) => s.cpu))).toBeTruthy()
   expect(found.flatMap((m) => m.culprits.map((c) => c.pid))).toContain(load.pid)
+  // The recording says which process each number was, also of one that ended before it was saved.
+  expect(rec.origins![load.pid!]).toMatchObject({ born: expect.stringMatching(/^\d+$/) as unknown })
+  const now = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+  const same = now.filter((r) => rec.origins![r.pid]?.born === r.born && rec.origins![r.pid]!.program)
+  expect(same.length).toBeGreaterThan(0)
+  for (const r of same) expect(rec.origins![r.pid]!.program, r.name).toBe(r.program)
 })

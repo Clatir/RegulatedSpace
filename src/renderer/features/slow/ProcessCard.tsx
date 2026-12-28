@@ -9,8 +9,8 @@ import { ownerIn } from '../programs/owners'
 import { usePrograms } from '../programs/store'
 import { processOffer, startersAction, type Offer } from './offers'
 import { EntryBar, rowMenu, useNow } from './parts'
-import { forceProcess, load, switchOffAll, undoChange, useSlow, type Switched } from './store'
-import { starterKind, startersWords, switchBlock } from './words'
+import { forceProcess, load, switchOffAll, undoChange, useSlow, type Forced, type StartersAsked, type Switched } from './store'
+import { starterKind, startersWords, switchBlock, unreadWords } from './words'
 
 /** Reads the lists of what starts by itself, unless they were just read by their own tabs. */
 export function useStarterLists(): void {
@@ -19,7 +19,7 @@ export function useStarterLists(): void {
   }, [])
 }
 
-function useStarters(program: string | null, service: string | null): { starters: Starter[]; words: string } {
+function useStarters(program: string | null, service: string | null): { starters: Starter[]; words: string; whole: boolean } {
   const { startup, tasks, services } = useSlow((s) => s.read)
   const programs = usePrograms((s) => s.data)
   const starters = useMemo(() => {
@@ -30,9 +30,9 @@ function useStarters(program: string | null, service: string | null): { starters
     return startersOf({ program, service }, { startup: startup.data?.entries ?? [], tasks: tasks.data?.entries ?? [], services: services.data?.entries ?? [] }, owner)
   }, [program, service, startup.data, tasks.data, services.data, programs])
   const lists = [startup, tasks, services]
-  if (lists.some((l) => !l.data && !l.error)) return { starters: [], words: 'Sprawdzam, co go uruchamia…' }
-  const errors = [...new Set(lists.flatMap((l) => (l.error ? [l.error] : [])))]
-  return { starters, words: startersWords(program, starters, errors.join(' ') || null) }
+  if (lists.some((l) => !l.data && !l.error)) return { starters: [], words: 'Sprawdzam, co go uruchamia…', whole: false }
+  const unread = unreadWords(lists)
+  return { starters, words: startersWords(program, starters, unread), whole: unread === null }
 }
 
 export interface Subject {
@@ -41,8 +41,12 @@ export interface Subject {
   program: string | null
   publisher: string | null
   service: string | null
-  /** Null = it is no longer there. */
+  /** Null = it is not there, or nobody knows whether it is. */
   running: ProcessRow | null
+  /** Why `running` is null, when that is not simply because it ended. */
+  gone?: string
+  /** Only the name fits: it can be asked to close, but its program is neither uninstalled nor kept from starting. */
+  guess?: boolean
 }
 
 export const subjectOf = (row: ProcessRow, running: boolean): Subject => ({ name: row.name, program: row.program, publisher: row.publisher, service: row.service, running: running ? row : null })
@@ -51,10 +55,10 @@ export const subjectOf = (row: ProcessRow, running: boolean): Subject => ({ name
 export function useProcessOffer(of: Subject): { offer: Offer; words: string } {
   const now = useNow()
   const closing = useSlow((s) => s.closing)
-  const { starters, words } = useStarters(of.program, of.service)
-  const offer = processOffer(of.running, closing)
+  const { starters, words, whole } = useStarters(of.program, of.service)
+  const offer = processOffer(of, closing, of.gone)
   // The process of a service is switched off as that service, on its own tab.
-  const start = of.running?.service ? null : startersAction(starters, now, () => useSlow.setState({ starters: { name: of.name, starters } }))
+  const start = of.service || of.guess ? null : startersAction(starters, now, () => useSlow.setState({ starters: { name: of.name, starters, whole } }))
   return { offer: { ...offer, actions: [...offer.actions, ...(start ? [start] : [])] }, words }
 }
 
@@ -62,13 +66,13 @@ export function useProcessMenu(of: Subject): MenuEntry[] {
   return rowMenu(useProcessOffer(of).offer, of.program)
 }
 
-export function ProcessCard({ of, missing }: { of: Subject; /** In place of „it is no longer there”. */ missing?: string }) {
+export function ProcessCard({ of }: { of: Subject }) {
   const { offer, words } = useProcessOffer(of)
   const services = useSlow((s) => s.read.services.data)
   const service = services?.entries.find((s) => s.id === of.service)
   const facts = [of.publisher ?? 'wydawca nieznany', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
   return (
-    <EntryBar offer={of.running || !missing ? offer : { ...offer, why: missing }} program={of.program}>
+    <EntryBar offer={offer} program={of.guess ? null : of.program}>
       <p className="selectable font-medium break-all" data-testid="slow-name">
         {of.name}
       </p>
@@ -76,12 +80,20 @@ export function ProcessCard({ of, missing }: { of: Subject; /** In place of „i
         {of.program ?? 'Nie wiadomo, z którego pliku działa.'}
       </p>
       <p className="text-[12px] text-muted">{facts.filter(Boolean).join(' · ')}</p>
-      <p className="text-[12px] leading-snug text-muted" data-testid="starters">
-        {words}
-      </p>
+      {!of.guess && (
+        <p className="text-[12px] leading-snug text-muted" data-testid="starters">
+          {words}
+        </p>
+      )}
       {of.running?.protected && <p className="text-[12px] leading-snug text-warn">{of.running.protected.warning}</p>}
     </EntryBar>
   )
+}
+
+const FORCE_WHY: Record<Forced['why'], string> = {
+  dziala: 'Program nie zamknął się po zwykłej prośbie. Może czeka z pytaniem w swoim oknie, na przykład o zapisanie pracy: wtedy lepiej odpowiedzieć tam.',
+  'bez-okien': 'Ten proces nie ma okna, więc nie da się go zwyczajnie zamknąć.',
+  prawa: 'Najpierw zamknij jego okno samodzielnie. Program działa z prawami administratora, więc Windows nie przekazał mu prośby o zamknięcie.'
 }
 
 /** The question before force: it comes only after a plain request, or where there is no window to ask. */
@@ -109,7 +121,7 @@ export function ForceDialog() {
       }
     >
       <p className="leading-snug">
-        {why === 'dziala' ? 'Program nie zamknął się po zwykłej prośbie. Może czeka z pytaniem w swoim oknie, na przykład o zapisanie pracy: wtedy lepiej odpowiedzieć tam.' : 'Ten proces nie ma okna, więc nie da się go zwyczajnie zamknąć.'}
+        {FORCE_WHY[why]}
       </p>
       <p className="leading-snug font-medium text-warn">Zakończenie siłą niczego nie zapisuje. To, czego program nie zapisał, przepadnie.</p>
       <p className="leading-snug text-muted">
@@ -126,15 +138,15 @@ const HOW: Record<Starter['how'], string | null> = {
   program: 'Inny plik tego samego programu.'
 }
 
-/** The list of what starts a program: the same file is ticked, another file of the same program only shown. */
+/** The list of what starts a program: the same file is ticked; another file of the same program and a protected one (D22) only shown. */
 export function StartersDialog() {
   const asked = useSlow((s) => s.starters)
   return asked ? <Starters {...asked} /> : null
 }
 
-function Starters({ name, starters }: { name: string; starters: readonly Starter[] }) {
+function Starters({ name, starters, whole }: StartersAsked) {
   const { block } = useNow()
-  const [ticked, setTicked] = useState(() => starters.filter((s) => s.how === 'plik' && !switchBlock(s)).map((s) => s.entry.id))
+  const [ticked, setTicked] = useState(() => starters.filter((s) => s.how === 'plik' && !s.entry.protected && !switchBlock(s)).map((s) => s.entry.id))
   const [stage, setStage] = useState<'wybor' | 'trwa' | 'koniec'>('wybor')
   const [results, setResults] = useState<Record<string, Switched & { undone?: boolean }>>({})
   const chosen = starters.filter((s) => ticked.includes(s.entry.id))
@@ -148,7 +160,8 @@ function Starters({ name, starters }: { name: string; starters: readonly Starter
     setStage('koniec')
   }
   const undo = async (id: string, changeId: string) => {
-    if (await undoChange(changeId)) setResults((all) => ({ ...all, [id]: { ...all[id]!, changeId: null, text: 'Cofnięto. Działa jak przedtem.', undone: true } }))
+    const r = await undoChange(changeId)
+    if (r) setResults((all) => ({ ...all, [id]: { changeId: null, text: `Cofnięto. ${r.trouble ?? 'Działa jak przedtem.'}`, undone: true } }))
   }
   const count = Object.values(results)
   const done = count.filter((r) => r.changeId || r.undone).length
@@ -174,7 +187,7 @@ function Starters({ name, starters }: { name: string; starters: readonly Starter
       <p className="leading-snug text-muted">
         {stage === 'koniec'
           ? 'Każdą zmianę cofniesz tutaj albo potem w zakładce „Zmiany”.'
-          : `Program nie będzie przez to ruszał sam. To, co działa teraz, działa dalej${starters.some((s) => s.kind === 'service') ? ', tylko usługi zatrzymają się od razu' : ''}. Każdą zmianę da się cofnąć.`}
+          : `${whole && chosen.length === starters.length ? 'Program nie będzie przez to ruszał sam.' : 'Zaznaczone nie będą go już uruchamiać.'} To, co działa teraz, działa dalej${starters.some((s) => s.kind === 'service') ? ', tylko usługi zatrzymają się od razu' : ''}. Każdą zmianę da się cofnąć.`}
       </p>
       <ul className="shrink-0 rounded-lg border border-line" aria-label="Co go uruchamia">
         {shown.map((s) => {
@@ -202,7 +215,7 @@ function Starters({ name, starters }: { name: string; starters: readonly Starter
                   {stage === 'wybor' && [HOW[s.how], why, consent && 'Windows zapyta o zgodę.'].filter(Boolean).map((t) => <span key={String(t)} className="block text-[12px] leading-snug text-muted">{t}</span>)}
                   {stage === 'wybor' && entry.protected && !why && <span className="block text-[12px] leading-snug text-warn">{entry.protected.warning}</span>}
                   {stage !== 'wybor' && (
-                    <span className={r && !r.changeId && !r.undone ? 'block text-[12px] leading-snug text-danger' : 'block text-[12px] leading-snug'} role="status" data-testid="starter-result">
+                    <span className={r && !r.changeId && !r.undone && !r.declined ? 'block text-[12px] leading-snug text-danger' : 'block text-[12px] leading-snug'} role="status" data-testid="starter-result">
                       {r ? r.text : 'Czeka na swoją kolej…'}
                     </span>
                   )}

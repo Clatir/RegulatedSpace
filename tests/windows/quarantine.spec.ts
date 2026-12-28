@@ -708,9 +708,11 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
     expect(more).toEqual([])
     expect(copy!.startsWith(`${dir}\\~RegulatedSpace `), copy).toBe(true)
     const [m] = await measure(copy!)
-    await moved([exact(m!)])
+    const [r] = await moved([exact(m!)])
     expect(existsSync(copy!)).toBe(false)
     expect(await left()).toEqual([])
+    // The next tests count on an empty quarantine.
+    await back(r!.id!)
   } finally {
     await agent.close()
     rmSync(place, { recursive: true, force: true })

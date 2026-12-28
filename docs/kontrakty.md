@@ -176,12 +176,12 @@ nigdy zgadnięta wartość.
 | --- | --- |
 | `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
 | `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
-| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
+| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników. `only: 'delayed' \| 'manual' \| null` = usługa Windowsa z zatwierdzonej listy i jedyna zmiana, którą wolno jej zrobić |
 | `addons.list` | `entries: AddonEntry[]`: dodatki Eksploratora (menu, kolumny, podglądy spoza Windowsa). Dodatki przeglądarek czyta okno z plików profili: `src/main/slow/addons.ts` |
 | `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
 | `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
 | `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
-| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
+| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`; `origins?: {[pid]: {born, program?}}` mówi, który to był proces, starsze nagrania go nie mają) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
 
 **Odczyt przez usługę**: `boot.history` (dziennik `Diagnostics-Performance`, zdarzenie 100, z rodzajem startu ze zdarzenia 27
 `Kernel-Boot`), `startup.impact` (pliki `wdi\LogFiles\StartupInfo` konta użytkownika), `disks.health` (SMART i NVMe).
@@ -221,13 +221,17 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 Tylko odczyt: żadne z tych poleceń niczego nie zmienia (T400–T419).
 
 **Agent**
-- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`)
+- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`).
+  `savingPlan: boolean | null` = starszy plan „Oszczędzanie energii”, osobny od `powerMode`; `cards[].slowed` = karta zwolniła co najmniej o połowę bez
+  powodu, to informacja, nie usterka
 - `troubles.list` → `rows: TroubleRow[]`, `since` (ms UTC), `gaps`, `partial: {id, since}[]`: źródła, w których zadziałał limit (`wylaczenie`, `sprzet`,
-  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`)
+  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`). Limit to 500 wpisów i 3 s na pytanie, 20 s razem; `since` to
+  najstarszy przeczytany wpis, a przy dwóch pytaniach o jednym `id` późniejsza data. Źródło ucięte bez żadnego wiersza jest w `gaps`, nie w `partial`
 - `startup.other` → `entries` (`id`, `source`, `name`, `command`, `program`, `publisher`, `gone`), `gaps`
 
 **Usługa** (bez argumentów)
-- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony dziennik); program innego konta ma nazwę „Program innego konta Windowsa” i `path: null`
+- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony albo ucięty dziennik); do 300 wpisów i 3 s. Program innego konta ma nazwę „Program innego
+  konta Windowsa”, a gdy nie wiadomo czyjego: „Program z folderu konta, którego nie da się ustalić”; w obu `path: null`
 
 **Nowe pola**
 - `startup.list`: `gone`
@@ -381,7 +385,7 @@ Typy: `src/shared/programs.ts`.
 
 | Polecenie | Kto | Odpowiedź |
 | --- | --- | --- |
-| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno; `protected` = ostrzeżenie D22 przed deinstalatorem, `null` = zwykły program |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
 | `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |

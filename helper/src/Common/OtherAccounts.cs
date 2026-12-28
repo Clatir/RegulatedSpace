@@ -5,12 +5,22 @@ using System.Collections.Generic;
 
 namespace RegulatedSpace
 {
+    public enum Whose
+    {
+        /// <summary>Of this account or of nobody in particular: it may be shown.</summary>
+        Open,
+        /// <summary>From the folder of another account Windows knows.</summary>
+        Another,
+        /// <summary>From a folder of accounts, but nobody knows whose: a short name, a path that breaks off, an account that is gone.</summary>
+        Unknown
+    }
+
     public sealed class OtherAccounts
     {
         readonly string own, profiles;
         readonly List<string> others;
 
-        /// <summary>`own`: null = not known, then every folder of an account is another one's. `others`: folders that may lie elsewhere.</summary>
+        /// <summary>`own`: null = not known. `others`: the folders of the other accounts, wherever they lie.</summary>
         public OtherAccounts(string own, string profiles, List<string> others)
         {
             this.own = own;
@@ -18,53 +28,39 @@ namespace RegulatedSpace
             this.others = others;
         }
 
-        public bool Has(string path)
+        public Whose Of(string path)
         {
-            if (path == null) return false;
-            string p = Plain(path);
-            if (own != null && Within(p, own)) return false;
-            if (Within(p, profiles) && !Within(p, profiles + "\\Public")) return true;
-            foreach (string o in others) if (Within(p, o)) return true;
-            return false;
-        }
-
-        /// <summary>A path that breaks off here may lead into the own folder.</summary>
-        public bool MayBeOwn(string cut)
-        {
-            string rest;
-            return own != null && Rest(Plain(cut), own, out rest) && WithoutDrive(own).StartsWith(rest, StringComparison.OrdinalIgnoreCase);
-        }
-
-        static string Plain(string path)
-        {
+            if (path == null) return Whose.Open;
             string p = path.Replace('/', '\\');
-            return p.StartsWith("\\\\?\\", StringComparison.Ordinal) || p.StartsWith("\\??\\", StringComparison.Ordinal) ? p.Substring(4) : p;
+            // The folder that comes first is whose it is: a name inside it may repeat any other.
+            int mine = own == null ? -1 : At(p, own);
+            if (mine < 0) mine = int.MaxValue;
+            foreach (string o in others)
+            {
+                int at = At(p, o);
+                // A path that ends here may have been the beginning of another folder's name.
+                if (at >= 0 && at < mine) return p.Length > at + WithoutDrive(o).Length ? Whose.Another : Whose.Unknown;
+            }
+            int account = At(p, profiles);
+            return account >= 0 && account < mine && At(p, profiles + "\\Public") != account ? Whose.Unknown : Whose.Open;
         }
 
         static string WithoutDrive(string path) { return path.Substring(2); }
 
-        static bool Within(string path, string folder)
+        /// <summary>
+        /// Where in the path the folder begins (without its drive), -1 = nowhere. Only `X:\` says which drive it is and that the
+        /// folder may stand nowhere but right behind it; a device, a share and the rest may have anything in front of it.
+        /// </summary>
+        static int At(string path, string folder)
         {
-            string rest;
-            if (!Rest(path, folder, out rest)) return false;
             string f = WithoutDrive(folder);
-            return rest.StartsWith(f, StringComparison.OrdinalIgnoreCase) && (rest.Length == f.Length || rest[f.Length] == '\\');
+            if (path.Length > 2 && path[1] == ':' && path[2] == '\\')
+                return char.ToUpperInvariant(path[0]) == char.ToUpperInvariant(folder[0]) && string.Compare(path, 2, f, 0, f.Length, StringComparison.OrdinalIgnoreCase) == 0 && Ends(path, 2 + f.Length) ? 2 : -1;
+            for (int at = path.IndexOf(f, StringComparison.OrdinalIgnoreCase); at >= 0; at = path.IndexOf(f, at + 1, StringComparison.OrdinalIgnoreCase))
+                if (Ends(path, at + f.Length)) return at;
+            return -1;
         }
 
-        /// <summary>The path behind its drive; false = it lies on another drive. A device does not say which letter it has.</summary>
-        static bool Rest(string path, string folder, out string rest)
-        {
-            const string device = "\\Device\\";
-            rest = null;
-            if (path.StartsWith(device, StringComparison.OrdinalIgnoreCase))
-            {
-                int end = path.IndexOf('\\', device.Length);
-                rest = end < 0 ? "" : path.Substring(end);
-                return true;
-            }
-            if (path.Length < 2 || path[1] != ':' || char.ToUpperInvariant(path[0]) != char.ToUpperInvariant(folder[0])) return false;
-            rest = path.Substring(2);
-            return true;
-        }
+        static bool Ends(string path, int at) { return at == path.Length || at < path.Length && path[at] == '\\'; }
     }
 }

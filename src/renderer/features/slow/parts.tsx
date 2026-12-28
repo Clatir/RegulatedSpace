@@ -139,7 +139,7 @@ interface EntryListProps<R> {
  * A list whose chosen row has its details and buttons below it. At first the top row is chosen, and that choice stays with
  * it: whatever moves on the list later, the buttons never come to stand for another entry by themselves.
  */
-export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
+export function EntryList<R extends { id: string; name: string }>(p: EntryListProps<R>) {
   const { tab } = p
   const chosen = useSlow((s) => s.selected[tab])
   const jump = useSlow((s) => s.jump)
@@ -194,7 +194,7 @@ export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
         </div>
       )}
       {rows.length > 0 && <Bar>{row ? p.bar(row) : <p className="text-muted">Zaznacz pozycję, żeby zobaczyć szczegóły.</p>}</Bar>}
-      {menu && inMenu && <ContextMenu label="Działania" at={menu.at} items={p.menu(inMenu)} onClose={() => setMenu(null)} />}
+      {menu && inMenu && <ContextMenu label={inMenu.name} heading at={menu.at} items={p.menu(inMenu)} onClose={() => setMenu(null)} />}
     </>
   )
 }

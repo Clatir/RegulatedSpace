@@ -107,38 +107,51 @@ function Report({ saved, recording }: { saved: SavedRecording; recording: Record
 
 function Detail({ saved }: { saved: SavedRecording }) {
   const asked = useAsked(`recording ${saved.id}`, 0, () => window.rs.slow.recording(saved.id))
-  const [asking, setAsking] = useState(false)
   const r = asked.data
   const recording = r?.ok ? r.value : null
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="num text-[14px] font-medium">Nagranie z {formatDateTime(saved.at)}</h2>
-        <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => setAsking(true)} data-testid="recording-remove">
+        <button type="button" className="ml-auto text-[12px] text-muted underline hover:text-fg" onClick={() => useSlow.setState({ removing: saved })} data-testid="recording-remove">
           Usuń nagranie
         </button>
       </div>
       {recording ? <Report saved={saved} recording={recording} /> : !r ? <p className="text-muted">{asked.error ?? 'Czytam nagranie…'}</p> : <p className="text-danger">{r.ok ? '' : r.error}</p>}
-      {asking && (
-        <Dialog
-          title="Usunąć to nagranie?"
-          onClose={() => setAsking(false)}
-          data-testid="recording-remove-dialog"
-          actions={
-            <>
-              <button type="button" className="btn" onClick={() => setAsking(false)} data-autofocus="">
-                Anuluj
-              </button>
-              <button type="button" className="btn btn-accent" onClick={() => void removeRecording(saved.id)} data-testid="recording-remove-confirm">
-                Usuń nagranie
-              </button>
-            </>
-          }
-        >
-          <p className="leading-snug">Nagranie z {formatDateTime(saved.at)} zniknie z dysku i nie da się go przywrócić.</p>
-        </Dialog>
-      )}
     </>
+  )
+}
+
+export function RemoveDialog() {
+  const saved = useSlow((s) => s.removing)
+  if (!saved) return null
+  const close = () => useSlow.setState({ removing: null })
+  return (
+    <Dialog
+      title="Usunąć to nagranie?"
+      onClose={close}
+      data-testid="recording-remove-dialog"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={close} data-autofocus="">
+            Anuluj
+          </button>
+          <button
+            type="button"
+            className="btn btn-accent"
+            onClick={() => {
+              close()
+              void removeRecording(saved.id)
+            }}
+            data-testid="recording-remove-confirm"
+          >
+            Usuń nagranie
+          </button>
+        </>
+      }
+    >
+      <p className="leading-snug">Nagranie z {formatDateTime(saved.at)} zniknie z dysku i nie da się go przywrócić.</p>
+    </Dialog>
   )
 }
 

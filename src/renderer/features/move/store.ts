@@ -3,8 +3,11 @@ import { create } from 'zustand'
 import type { NodeRow } from '@shared/api'
 import { STOPPED } from '@shared/bin'
 import type { CloudFreed, LeftCopy, Relocated, Relocation } from '@shared/files'
+import { shownName } from '@shared/format'
 import { errorText } from '../../lib/errors'
-import { toast } from '../../store/toasts'
+import { useNav } from '../../store/nav'
+import { toast, toastError } from '../../store/toasts'
+import { movedTitle } from './words'
 
 export interface MoveState {
   /** The place asked about. */
@@ -90,7 +93,23 @@ export async function startMove(): Promise<void> {
   }
   // The answer is worth a window also when the work went on without one.
   set({ going: null, progress: null, stopping: false, hidden: false })
+  tellElsewhere(asked.row)
   void loadLeft()
+}
+
+/** The pages of a scan show the window of a finished move; on any other a message has to say it. */
+function tellElsewhere(row: NodeRow): void {
+  if (['disk', 'old'].includes(useNav.getState().page)) return
+  const { done, error, asked } = get()
+  const name = `„${shownName(row.name)}”`
+  if (done?.row !== row) {
+    if (asked && error) toastError(`Nie udało się przenieść ${name}. Szczegóły są na ekranie „Dysk”.`)
+    return
+  }
+  if (done.result.original === 'bin') return void toast(`Przeniesiono ${name} na inny dysk. Oryginał leży w kwarantannie.`)
+  // The copy is made, but the original is not simply in the quarantine: the message waits to be closed.
+  const title = movedTitle(done.result, shownName(row.name))
+  toastError(`${name}: ${title.charAt(0).toLowerCase()}${title.slice(1)}. Szczegóły są na ekranie „Dysk”.`)
 }
 
 export async function loadLeft(): Promise<void> {

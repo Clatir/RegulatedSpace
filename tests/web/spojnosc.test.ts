@@ -3,9 +3,13 @@
 import { act, createElement as h, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { NodeRow } from '@shared/api'
+import type { Relocated } from '@shared/files'
 import type { QuarantineItem } from '@shared/quarantine'
+import { startMove, useMove } from '../../src/renderer/features/move/store'
 import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
 import { useBin } from '../../src/renderer/features/quarantine/store'
+import { go } from '../../src/renderer/store/nav'
 import { useToasts } from '../../src/renderer/store/toasts'
 
 const world = globalThis as unknown as Record<string, unknown>
@@ -61,5 +65,32 @@ describe('kwarantanna', () => {
     await act(async () => useBin.setState({ items: [item('q2', 'C:\\b')] }))
     await settle()
     expect(document.activeElement).toBe(at('bin-table'))
+  })
+})
+
+describe('koniec przenoszenia na inny dysk', () => {
+  const row = { id: 3, name: 'Filmy', path: 'C:\\Users\\Test\\Filmy', alloc: 4096 } as NodeRow
+  const result = (original: Relocated['original']): Relocated => ({ path: row.path, to: 'D:\\Filmy', bytes: 4096, files: 1, shared: false, original, why: null })
+  const move = async (page: string, reply: object): Promise<string[]> => {
+    answers({ files: rest({ move: async () => reply, left: async () => ({ ok: true, value: [] }) }) })
+    useToasts.setState({ toasts: [] })
+    useMove.setState({ asked: { scanId: 'C', row }, folder: 'D:\\', going: null, done: null, error: null })
+    go(page)
+    await act(async () => startMove())
+    return useToasts.getState().toasts.map((t) => t.text)
+  }
+  afterEach(() => {
+    useMove.setState({ asked: null, folder: null, done: null, error: null })
+    go('todo')
+  })
+
+  it('poza „Dyskiem” i „Starymi plikami” mówi dymek, na nich mówi okno', async () => {
+    expect(await move('todo', { ok: true, value: result('bin') })).toEqual(['Przeniesiono „Filmy” na inny dysk. Oryginał leży w kwarantannie.'])
+    expect(await move('slow', { ok: false, error: 'Brak miejsca.' })).toEqual(['Nie udało się przenieść „Filmy”. Szczegóły są na ekranie „Dysk”.'])
+    for (const page of ['disk', 'old']) expect(await move(page, { ok: true, value: result('bin') })).toEqual([])
+  })
+
+  it('nie mówi, że oryginał leży w kwarantannie, gdy tam nie leży', async () => {
+    expect(await move('todo', { ok: true, value: result('place') })).toEqual(['„Filmy”: kopia gotowa, oryginał został. Szczegóły są na ekranie „Dysk”.'])
   })
 })

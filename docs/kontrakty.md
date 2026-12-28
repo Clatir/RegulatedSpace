@@ -195,17 +195,19 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 Tylko odczyt: żadne z tych poleceń niczego nie zmienia (T400–T419).
 
 **Agent**
-- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`)
-- `troubles.list` → `rows: TroubleRow[]`, `since` (ms UTC), `gaps`
+- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`)
+- `troubles.list` → `rows: TroubleRow[]`, `since` (ms UTC), `gaps`, `partial: {id, since}[]`: źródła, w których zadziałał limit (`wylaczenie`, `sprzet`,
+  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`)
 - `startup.other` → `entries` (`id`, `source`, `name`, `command`, `program`, `publisher`, `gone`), `gaps`
 
 **Usługa** (bez argumentów)
-- `boot.delays` → `rows: DelayRow[]`, `gaps`
+- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony dziennik); program innego konta ma nazwę „Program innego konta Windowsa” i `path: null`
 
 **Nowe pola**
 - `startup.list`: `gone`
 - `processes.sample`: `services: string[] | null`
-- `disks.health`: `key: string | null`, `numbers: {used, spare, errors, written, moved, waiting, lost}`
+- `disks.health`: `key: string | null`, `numbers: {used, spare, errors, written, moved, waiting, lost}`, `serial: true | false | null` (`false` = dysk nie ma
+  numeru, `null` = nie odpowiedział). Okno: `DiskTrend.noHistory: 'pomocnik' | 'bez-numeru' | 'cisza' | 'wspolny-numer' | 'plik' | null`
 
 **Okno** (`window.rs.slow`, typy w `src/shared/diagnosis.ts`)
 - `delays`, `diagnosis`, `troubles`, `disks`, `openSettings('ekran' | 'zasilanie' | 'autostart')`
@@ -227,9 +229,12 @@ Typy: `src/shared/quarantine.ts`.
   `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
 - **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
   otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
-  folderu; brakujący folder o innym właścicielu wymaga praw administratora). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
+  folderu; brakujący folder powstaje jako folder tego konta, z prawami dziedziczonymi). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
   `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
   którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Pieczęć**: rzecz zabrana za zgodą dostaje w ProgramData, gdzie konto nie pisze, zapis skrótu `meta.json` i znacznika rzeczy. Powrót za
+  zgodą wymaga zgodności z tym zapisem, bo okno zgody pokazuje ścieżkę, a nie prawa ani resztę opisu. Brak albo niezgodność (np. po
+  „Kontynuuj” w Eksploratorze) = odmowa; rzecz zostaje w kwarantannie i da się ją trwale usunąć albo skopiować jako administrator.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
 - **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
@@ -266,7 +271,7 @@ Typy: `src/shared/quarantine.ts`.
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
-| `q.allow` | jak `q.put` | `ticketId`, `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
+| `q.allow` | jak `q.put` | `ticketId`, `paths` (których dotyczy zgoda: tyle, ile nazw mieści się w jej treści), `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
 | `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
@@ -345,18 +350,29 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - Liczą się tylko najnowsze skany dysków, które są teraz na liście `volumes` z tym samym numerem seryjnym; o pozostałych mówi `gaps`. Brak
   skanu albo nieodczytany folder to `bytes: null` i `why`; gdy brakuje części dysków, wymienia je `partial`. Rozmiar to suma `alloc` ze
   skanu, więc zgadza się z ekranem Dysk. Kategorie, które sprząta Windows, zostają przy liczbach ze skanu.
-- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem (jedna funkcja `codeMark` dla Rodzajów i czyszczenia), dowiązania. Plik bez
-  daty nie jest stary. Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
+- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem (jedna funkcja `codeMark` dla Rodzajów i czyszczenia), dowiązania. W Pobranych
+  (`pick`) kod to także plik projektu bez repozytorium: `package.json`, `pyproject.toml`, `Cargo.toml`, `*.sln`, `*.csproj` (`PROJECT_FILE`).
+- **Wiek** rzeczy to najnowsza data zmiany albo utworzenia jej samej i wszystkiego w środku, także folderów; tak samo w skanie i w `newest` z
+  `files.measure`. Data folderu nadrzędnego z `*` się nie liczy. Data otwarcia (`pick`) tylko z plików. Plik bez daty nie jest stary.
+- Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
 - Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
   (narzędzie Windowsa), `recycle-bin`.
 - **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen)`, `close(app, force)`,
-  `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`: `newest` = najnowsza
-  data zmiany albo utworzenia w środku), a `run` przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez
-  `bin.putMeasured` ze znacznikiem `stamp`. `onStep`: `{id, what: 'przeniesienie' | 'windows', since}`. Po „Przerwij” dalsze kategorie są
-  pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
+  `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
+  przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'windows', since}`. Po „Przerwij”
+  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
   `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
-- `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii (bez tych z `pick`).
-- Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json`, więc wcześniejszy skan pokazuje to jako „usunięte”.
+- **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
+  znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
+  reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku
+  (kod `zestaw`). W `items` część spoza zaznaczenia ma `along`: nazwę zaznaczonego pliku, z którym idzie.
+- **Zgoda na przeniesienie**: `bin.putMeasured(items, reason, false)` zostawia rzeczy administratora z kodem `uprawnienia`, a po ostatniej
+  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz na 500 rzeczy (krok `pozwolenie`). Odmowa dotyczy wszystkich.
+- `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii. Bez `pick`, bez `component-cleanup`
+  i bez usuwanych w całości, gdy coś je wstrzymuje. Skan dysku, którego Czyszczenie teraz nie liczy, daje pustą listę.
+- Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json` z numerem dysku (`diskKey`), więc wcześniejszy skan tego
+  dysku pokazuje to jako „usunięte”. Wpis bez numeru działa po samej ścieżce.
 - **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?, letter?, seenAt?, waitSeconds?}` →
   `ticketId`, `summary`; `windows-old` wymaga `letter` i `seenAt`, obie prace Windowsa `waitSeconds` (5–3600). Potem `admin.run` jak w rozdz. 6 i
   `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca) albo nic, czyli „nie wiadomo”; czyta się raz. Kod `trwa`: narzędzie Windowsa
@@ -364,7 +380,8 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - **Kosz**: `bins: {letter, seenAt}[]`, `seenAt` = początek skanu, z którego są liczby. Rzecz wyrzucona później = odmowa i nic nie znika
   (`bin.check {bins}` agenta przed zgodą, `rs-admin` po niej). Zgoda innego konta = odmowa, bo opróżniłby się jego Kosz. Kod i pliki z chmury
   w Koszu go nie wstrzymują, bo są już wyrzucone; `special` mówi, ile ich jest.
-- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać” albo nieodczytana wstrzymuje całość.
+- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać” albo nieodczytana wstrzymuje całość. Uszkodzone albo
+  nieczytelne ustawienia (`problem`) też, w `measure` i jeszcze raz tuż przed biletem.
 - **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, born, name, title, windows, guarded}[]`, `account` (SID), tylko z
   sesji użytkownika i tylko nazwy z zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid, born}` wysyła
   zwykłą prośbę (`WM_CLOSE`) do okien programu, `app.kill {pid, born}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych.

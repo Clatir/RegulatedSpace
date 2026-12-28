@@ -37,6 +37,9 @@ const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals
 
 export interface Bin extends BinApi {
   moved(): AwayPlace[]
+  /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
+  putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
+  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
   /** „Przerwij” also for whoever moves things in several goes, one after another. */
   onStop(cb: () => void): void
   busy(): Busy | null
@@ -170,10 +173,10 @@ export function createBin(d: BinDeps): Bin {
 
   /**
    * What only an administrator may do: Windows asks once for all of it, and without the consent everything stays. `path`: how
-   * the service names the thing in its refusal; `covers`: the consent may be about fewer than were asked for, so that it can
+   * the service names the thing in its refusal; `named`: the consent may be about fewer than were asked for, so that it can
    * name every place; `result`: the answer about a thing that did not move.
    */
-  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; covers?(part: T[], reply: HelperReply): T[]; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
+  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; named(item: T, reply: HelperReply): boolean; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
     const results: R[] = []
     const stay = (part: T[], code: string, error: string): void => void results.push(...part.map((i) => o.result(i, code, error)))
     const left = [...all]
@@ -191,13 +194,20 @@ export function createBin(d: BinDeps): Bin {
         if (bad) left.unshift(...part.filter((i) => i !== bad))
         continue
       }
-      const covered = o.covers?.(part, t) ?? part
-      left.unshift(...part.slice(covered.length))
+      const covered = part.filter((i) => o.named(i, t))
+      if (!covered.length) {
+        stay(part, 'blad', 'Nie udało się przygotować pytania o zgodę.')
+        continue
+      }
+      left.unshift(...part.filter((i) => !covered.includes(i)))
       part = covered
       tell({ what: 'pozwolenie', done: 0, total: part.length })
       const yes = await d.link.consent(t.ticketId, String(t.summary))
       if (!yes.ok) {
-        stay(part, yes.code ?? 'blad', yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.'))
+        const error = yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.')
+        stay(part, yes.code ?? 'blad', error)
+        // „Nie” is about all of it: a window for every next part would only wear the person down to a „Tak”.
+        if (yes.code === 'zgoda') stay(left.splice(0), 'zgoda', error)
         continue
       }
       tell({ what: o.what, done: 0, total: part.length })
@@ -208,7 +218,7 @@ export function createBin(d: BinDeps): Bin {
     return results
   }
 
-  const move = async (items: PutItem[], reason: string): Promise<Outcome<PutResult[]>> => {
+  const move = async (items: PutItem[], reason: string, ask = true): Promise<Outcome<PutResult[]>> => {
     // What the user forbade is unknown, so nothing may be taken.
     if (d.settings().problem === 'unreadable') return { ok: false, code: 'odmowa', error: 'Nie udało się odczytać listy „nie ruszać”, więc nic nie zostało przeniesione. Uruchom program ponownie.' }
     const results: PutResult[] = []
@@ -231,13 +241,14 @@ export function createBin(d: BinDeps): Bin {
         results.push(...(r.results as PutResult[]))
       }
       const asks = new Set(results.filter((r) => r.code === 'uprawnienia').map((r) => r.path))
-      if (!asks.size) return { ok: true, value: results }
+      if (!asks.size || !ask) return { ok: true, value: results }
       const given = await withConsent<PutItem, PutResult>(
         items.filter((i) => asks.has(i.path)),
         {
           ask: (part) => d.link.service('q.allow', { items: part, reason, keep: d.settings().keep }),
           act: (ticketId) => d.link.service('q.put', { ticketId }),
           path: (i) => i.path,
+          named: (i, r) => !Array.isArray(r.paths) || r.paths.includes(i.path),
           result: (i, code, error) => ({ path: i.path, code, error }),
           what: 'przeniesienie',
           refused: 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.'
@@ -295,7 +306,7 @@ export function createBin(d: BinDeps): Bin {
         ask: (part) => d.link.service('q.allowBack', { ids: part }),
         act: (ticketId) => d.link.service('q.restore', { ticketId }),
         path: (id) => from.get(id) ?? id,
-        covers: (part, r) => part.slice(0, Math.max(1, Array.isArray(r.ids) ? r.ids.length : part.length)),
+        named: (id, r) => !Array.isArray(r.ids) || r.ids.includes(id),
         result: (id, code, error) => ({ id, code, error }),
         what: 'przywrocenie',
         refused: 'Do tego miejsca może pisać tylko administrator komputera, a zgody Windowsa nie było. Zostaje w kwarantannie.'
@@ -380,8 +391,8 @@ export function createBin(d: BinDeps): Bin {
       return () => void listeners.delete(cb)
     },
     put: (scanId, nodes) => alone(() => put(scanId, nodes)),
-    putMeasured: (items, reason) => alone(() => move(items, reason)),
-    restore: (ids) => alone(() => restore(ids)),
+    putMeasured: (items, reason, ask) => alone(() => move(items, reason, ask)),
+    restore: (ids, ask) => alone(() => restore(ids, ask)),
     purge: (ids, seen) => alone(() => purge(ids, seen)),
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     journal: async (o) => {

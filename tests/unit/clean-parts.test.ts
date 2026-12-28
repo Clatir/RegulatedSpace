@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CATALOG } from '@shared/catalog'
 import type { CleanAsk, CleanDone, CleanReady, CleanRow, CleanStep, RunningApp } from '@shared/clean'
 import type { HelperReply } from '@shared/protocol'
-import type { PutItem, PutResult, QuarantineItem } from '@shared/quarantine'
+import type { PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
 import { createClean } from '../../src/main/clean'
 import { createBin } from '../../src/main/quarantine'
@@ -41,16 +41,20 @@ const usual: Disk = {
   }
 }
 
-interface Now { bytes?: number; files?: number; newest?: number; error?: string }
+interface Now { dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
 interface Options {
   disks?: Disk[]
   /** What is in the computer now; by default the scanned disks. */
   volumes?: { letter: string; serial?: string; fs?: string; kind?: string }[] | null
   silent?: { path: string; detail: string }[]
   apps?: () => RunningApp[] | null
-  /** What the disk says of a path now; by default what the scan did. */
+  /** What the disk says of a path now; by default what the scan did, and one the scan did not see is there when it has a size. */
   disk?: (path: string) => Now | undefined
-  put?: (path: string) => Partial<PutResult> | undefined
+  put?: (path: string, allowed: boolean) => Partial<PutResult> | undefined
+  /** What the quarantine says when a thing is to come back; by default it comes. */
+  back?: (path: string) => Partial<RestoreResult> | undefined
+  settings?: () => { keep: string[]; problem?: 'damaged' | 'unreadable' }
+  removedFails?: boolean
   onPut?: (n: number, stop: () => void) => void
   consent?: () => HelperReply
   freed?: HelperReply
@@ -69,22 +73,40 @@ function setup(o: Options = {}) {
   })
   const calls: string[] = []
   const puts: PutItem[][] = []
+  /** What the consent window is about. */
+  let asked: Record<string, unknown> = {}
   const lying: QuarantineItem[] = []
+  let moves = 0
   const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
     if (cmd === 'journal.list') return ok({ entries: [], total: 0 })
     if (cmd === 'q.list') return ok({ items: lying, total: lying.length, version: 1, gaps: [] })
+    if (cmd === 'q.allow') {
+      asked = args
+      calls.push(`q.allow ${(args.items as PutItem[]).length} ${args.reason as string}`)
+      return ok({ ticketId: 'a', summary: 'Przeniesienie' })
+    }
+    if (cmd === 'q.restore') {
+      const results = (args.ids as string[]).map((id): RestoreResult => {
+        const at = lying.findIndex((q) => q.id === id)
+        const r = { id, path: lying[at]!.path, ...o.back?.(lying[at]!.path) }
+        if (!r.error) lying.splice(at, 1)
+        return r.error ? { id, code: r.code, error: r.error } : r
+      })
+      calls.push(`q.restore ${results.length}`)
+      return ok({ results })
+    }
     if (cmd !== 'q.put') {
       calls.push(`${cmd} ${JSON.stringify(args)}`)
       return cmd === 'clean.result' ? (o.freed ?? ok({ freed: 9 * MB })) : ok({ ticketId: 't', summary: 'Sprzątanie' })
     }
-    const items = args.items as PutItem[]
+    const allowed = args.ticketId === 'a'
+    const items = (allowed ? asked.items : args.items) as PutItem[]
     puts.push(items)
-    calls.push(String(args.reason))
+    calls.push(allowed ? 'q.put za zgodą' : String(args.reason))
     o.onPut?.(puts.length, () => void bin.stop())
     const results = items.map((i): PutResult => {
-      const r = { path: i.path, id: `q${lying.length}`, ...o.put?.(i.path) }
-      if (r.code && !r.id) return r
-      if (r.code === 'uzywane') return { path: r.path, code: r.code, error: r.error }
+      const r = { path: i.path, id: `q${++moves}`, ...o.put?.(i.path, allowed) }
+      if (r.code && r.code !== 'zmienione') return { path: r.path, code: r.code, error: r.error }
       lying.push({ id: r.id, path: i.path, dir: false, bytes: i.bytes, files: i.files, movedAt: NOW, expired: false, reason: '' })
       return r
     })
@@ -104,14 +126,16 @@ function setup(o: Options = {}) {
     return ok({
       items: engine.places(paths).map((p, i) => {
         const now = o.disk?.(paths[i]!)
-        if (now?.error || !p) return { path: paths[i], code: 'brak', error: now?.error ?? 'Nie ma takiego miejsca.' }
-        return { path: paths[i], dir: false, record: p.node, seq: 1, bytes: p.bytes, files: p.files, stamp: `z${i}`, newest: OLD * 1000, ...now }
+        if (now?.error) return { path: paths[i], code: 'blad', error: now.error }
+        if (!p && now?.bytes === undefined) return { path: paths[i], code: 'brak', error: 'Nie ma takiego pliku ani folderu.' }
+        return { path: paths[i], dir: false, record: p?.node ?? 900 + i, seq: 1, bytes: p?.bytes ?? 0, files: p?.files ?? 1, stamp: `z${i}`, newest: OLD * 1000, ...now }
       })
     })
   }
-  const bin = createBin({ link: { service, consent }, engine: later(engine), settings: () => ({ keep: [] }), awake: (w) => w(), log: () => undefined })
+  const settings = o.settings ?? (() => ({ keep: [] }))
+  const bin = createBin({ link: { service, consent }, engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), put: bin.putMeasured, onStop: bin.onStop, removed: async (paths) => void removed.push(...paths), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), put: bin.putMeasured, restore: bin.restore, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -132,7 +156,7 @@ function setup(o: Options = {}) {
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
-  return { clean, bin, calls, removed, puts, list, row, measure, seenOf, go }
+  return { engine, clean, bin, calls, removed, puts, lying, list, row, measure, seenOf, go }
 }
 const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 const names = (items: PutItem[]): string[] => items.map((i) => i.path.split('\\').at(-1)!).sort()
@@ -220,6 +244,12 @@ describe('before the question', () => {
   it('says what could not be measured, and nothing goes when the helper is silent', async () => {
     const t = setup({ disk: (path) => (path.endsWith('\\a') ? { error: 'Odmowa dostępu.' } : undefined) })
     expect(await t.measure('temp')).toMatchObject([{ places: 1, dropped: [{ why: 'Odmowa dostępu.' }] }])
+  })
+
+  it('what is no longer there is not told as something that stays', async () => {
+    const t = setup()
+    t.engine.places = ((was) => (paths: string[]) => was.call(t.engine, paths).map((p, i) => (paths[i]!.endsWith('\\a') ? null : p)))(t.engine.places)
+    expect(await t.measure('temp')).toMatchObject([{ places: 1, dropped: [], droppedCount: 0 }])
   })
 
   it('takes of Pobrane only what was ticked, never the whole', async () => {
@@ -325,14 +355,181 @@ describe('the cleaning', () => {
     expect(await t.go('temp')).toMatchObject([{ moved: { files: 1, bytes: 2 * MB }, refused: [{ code: 'uzywane' }], shared: true }])
   })
 
-  it('a database of a browser goes whole or stays whole', async () => {
-    const t = setup({ put: (path) => (/Chrome.*History$/.test(path) ? { code: 'uzywane', error: 'Otwarty w innym programie.' } : undefined) })
-    const [done] = await t.go('browser-history')
-    expect(t.puts.map((p) => p.map((i) => i.path.replace(`${LOCAL}\\`, '').replace('\\User Data\\Default', '')))).toEqual([['Google\\Chrome\\History', 'Microsoft\\Edge\\History'], ['Microsoft\\Edge\\History-journal']])
-    expect(done).toMatchObject({ moved: { files: 2, bytes: 3 * MB }, refused: [{ code: 'uzywane' }, { path: expect.stringMatching(/Chrome.*History-journal$/), error: 'Zostaje razem z plikiem, do którego należy.' }] })
-    // „Przerwij” between the two parts does not tear it apart either.
-    const stopped = setup({ onPut: (n, stop) => void (n === 1 && stop()) })
-    expect(await stopped.go('browser-history')).toMatchObject([{ moved: { files: 4 }, refused: [] }])
+  it('a folder with something of „nie ruszać” inside stays, also when it was marked after the scan', async () => {
+    let keep: string[] = []
+    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: { gra: { zapis: file(1) }, inny: file(2) } }) }], settings: () => ({ keep }) })
+    keep = [`${LOCAL}\\Temp\\gra\\zapis`]
+    expect(await t.measure('temp')).toMatchObject([{ places: 1, dropped: [{ path: `${LOCAL}\\Temp\\gra`, why: 'Oznaczone „nie ruszać”.' }] }])
+  })
+
+  it('asks again only when there is more than one question holds', async () => {
+    const many = Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [`f${i}`, file(1)]))
+    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: many }) }], put: (_, allowed) => (allowed ? undefined : { code: 'uprawnienia', error: 'Wymaga zgody.' }) })
+    expect(await t.go('temp')).toMatchObject([{ moved: { files: 1200 }, refused: [] }])
+    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(3)
+  })
+
+  it('asks Windows once for all the categories, and after „Nie” about none of the rest', async () => {
+    const own = ['temp', 'shaders-windows', 'memory-dumps', 'windows-logs', 'windows-update', 'error-reports']
+    const disks: Disk[] = [{ letter: 'C', tree: { ...local({ Temp: { 'stary.tmp': file(1), admin: file(1) }, D3DSCache: { admin: file(1) } }), Windows: { Minidump: { admin: file(1) }, Logs: { CBS: { admin: file(1) } }, SoftwareDistribution: { Download: { admin: file(1) } } }, ProgramData: { Microsoft: { Windows: { WER: { ReportArchive: { admin: file(1) } } } } } } }]
+    const theirs = { put: (path: string, allowed: boolean) => (path.endsWith('admin') && !allowed ? { code: 'uprawnienia', error: 'Przeniesienie wymaga zgody Windowsa.' } : undefined) }
+    const t = setup({ disks, ...theirs })
+    const steps: string[] = []
+    t.clean.onStep((s) => s && steps.push(s.what))
+    const done = await t.go(...own)
+    expect(done.map((d) => [d.id, d.moved.files, d.refused.length]).sort()).toEqual(own.map((id) => [id, id === 'temp' ? 2 : 1, 0]).sort())
+    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
+    expect(t.calls.filter((c) => c.startsWith('q.allow'))).toEqual([expect.stringMatching(/^q\.allow 6 Czyszczenie: .*Pliki tymczasowe/)])
+    expect(steps).toEqual([...own.map(() => 'przeniesienie'), 'pozwolenie'])
+
+    const refused = setup({ disks, ...theirs, consent: () => no('zgoda', 'Nie.') })
+    const left = await refused.go(...own)
+    expect(refused.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
+    expect(left.flatMap((d) => d.refused)).toHaveLength(6)
+    expect(left.flatMap((d) => d.refused).every((r) => r.code === 'zgoda' && r.error!.includes('zgody Windowsa nie było'))).toBe(true)
+    expect(left.find((d) => d.id === 'temp')).toMatchObject({ moved: { files: 1 } })
+  })
+
+  it('does not ask about the files of a program that was opened meanwhile, nor after „Przerwij”', async () => {
+    let apps: RunningApp[] = []
+    const theirs = { put: (_: string, allowed: boolean) => (allowed ? undefined : { code: 'uprawnienia', error: 'Przeniesienie wymaga zgody Windowsa.' }) }
+    const t = setup({ ...theirs, apps: () => apps, onPut: (n) => void (n === 1 && (apps = [app()])) })
+    expect(await t.go('chrome-cache')).toMatchObject([{ moved: { files: 0 }, refused: [{ error: 'Pominięte, bo otwarty jest program: Chrome.' }] }])
+    expect(t.calls).not.toContain('ZGODA')
+    const stopped = setup({ ...theirs, onPut: (n, stop) => void (n === 1 && stop()) })
+    expect(await stopped.go('chrome-cache')).toMatchObject([{ moved: { files: 0 }, refused: [{ error: 'Przerwano, zanim przyszła na to kolej.' }] }])
+    expect(stopped.calls).not.toContain('ZGODA')
+  })
+
+  it('says to whoever closes the program what Windows is at', async () => {
+    let said = ''
+    const t = setup({ consent: () => ((said = t.clean.busy()!.loss), ok()) })
+    await t.go('windows-old', 'recycle-bin')
+    expect(said).toContain('Windows sprząta do końca sam')
+    expect(said).not.toContain('na swoim miejscu')
+  })
+})
+
+describe('a database goes with all its files or not at all', () => {
+  const FOX = `${HOME}\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default`
+  const profile = (o: TestDir): Disk[] => [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': o } } } } } } } } }]
+  const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 'cookies.sqlite-shm': file(1) })
+  const ends = (end: string, now: Now) => ({ disk: (path: string) => (path.endsWith(end) ? now : undefined) })
+
+  it('also with a part that was born after the scan', async () => {
+    const t = setup({ disks: profile({ 'cookies.sqlite': file(3) }), ...ends('-wal', { bytes: 2 * MB, files: 1 }) })
+    expect(await t.measure('firefox-cookies')).toMatchObject([{ files: 2, bytes: 5 * MB, droppedCount: 0 }])
+    expect(await t.go('firefox-cookies')).toMatchObject([{ moved: { files: 2, bytes: 5 * MB }, refused: [] }])
+    expect(names(t.puts.flat())).toEqual(['cookies.sqlite', 'cookies.sqlite-wal'])
+  })
+
+  it('stays when one part could not be measured', async () => {
+    const t = setup({ disks: fox, ...ends('-wal', { error: 'Plik jest otwarty.' }) })
+    expect(await t.measure('firefox-cookies')).toMatchObject([{ places: 0, droppedCount: 3, dropped: expect.arrayContaining([{ path: `${FOX}\\cookies.sqlite-wal`, why: 'Plik jest otwarty.' }, { path: `${FOX}\\cookies.sqlite`, why: 'Zostaje razem z plikiem „cookies.sqlite-wal”, bo to jedna baza danych.' }]), skipped: 'Nie ma tu już nic do wyczyszczenia.' }])
+  })
+
+  it('comes back when the service refuses a part, and says so', async () => {
+    const wal = { put: (path: string) => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty w innym programie.' } : undefined) }
+    const t = setup({ disks: fox, ...wal })
+    const [done] = await t.go('firefox-cookies')
+    expect(done).toMatchObject({ moved: { files: 0, bytes: 0 }, ids: [] })
+    expect(done!.refused.map((r) => [r.path.replace(`${FOX}\\`, ''), r.error])).toEqual([
+      ['cookies.sqlite', 'Wróciło na swoje miejsce, bo plik „cookies.sqlite-wal” z tej samej bazy danych zostaje.'],
+      ['cookies.sqlite-wal', 'Otwarty w innym programie.'],
+      ['cookies.sqlite-shm', 'Wróciło na swoje miejsce, bo plik „cookies.sqlite-wal” z tej samej bazy danych zostaje.']
+    ])
+    expect(t.lying).toEqual([])
+    // What cannot come back lies in the quarantine, and the result says where it is.
+    const stuck = setup({ disks: fox, ...wal, back: (path) => (path.endsWith('.sqlite') ? { code: 'blad', error: 'Dysk jest pełny.' } : undefined) })
+    expect(await stuck.go('firefox-cookies')).toMatchObject([{ ids: [stuck.lying[0]!.id], refused: [{ error: expect.stringContaining('Leży w kwarantannie, choć plik „cookies.sqlite-wal”') }, {}, {}] }])
+    expect(stuck.lying).toHaveLength(1)
+  })
+
+  it('stays when only a part of it changed lately', async () => {
+    const temp: Disk[] = [{ letter: 'C', tree: local({ Temp: { 'dane.db': file(3), 'dane.db-wal': file(1, { mtime: Math.floor(NOW / 1000) }), inny: file(2) } }) }]
+    const t = setup({ disks: temp, ...ends('-wal', { newest: NOW - 1000 }) })
+    expect(await t.measure('temp')).toMatchObject([{ places: 1, bytes: 2 * MB, droppedCount: 2 }])
+    await t.go('temp')
+    expect(names(t.puts.flat())).toEqual(['inny'])
+  })
+
+  it('stays when the database itself has to: its journal does not go alone', async () => {
+    const chrome = `${LOCAL}\\Google\\Chrome\\User Data\\Default\\History`
+    const unread = setup({ ...ends('Chrome\\User Data\\Default\\History', { error: 'Odmowa dostępu.' }) })
+    expect(await unread.measure('browser-history')).toMatchObject([{ files: 2, droppedCount: 2 }])
+    const t = setup({ settings: () => ({ keep: [chrome.toUpperCase()] }) })
+    expect(await t.measure('browser-history')).toMatchObject([{ files: 2, droppedCount: 2, dropped: [{ path: chrome, why: 'Oznaczone „nie ruszać”.' }, { path: `${chrome}-journal` }] }])
+    await t.go('browser-history')
+    expect(t.puts.flat().every((i) => i.path.includes('Edge'))).toBe(true)
+  })
+
+  it('is not torn by „Przerwij” either', async () => {
+    const many = Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`f${i}`, file(1)]))
+    const disks: Disk[] = [{ letter: 'C', tree: local({ Temp: { ...many, 'dane.db': file(1), 'dane.db-wal': file(1) } }) }]
+    const t = setup({ disks, onPut: (n, stop) => void (n === 1 && stop()) })
+    const [done] = await t.go('temp')
+    const files = new Set(t.lying.map((q) => q.path.split('\\').at(-1)!))
+    expect(files.has('dane.db')).toBe(files.has('dane.db-wal'))
+    expect(done!.moved.files).toBe(files.size)
+  })
+
+  it('a consent is not asked for what could not go whole anyway', async () => {
+    const t = setup({ disks: fox, put: (path, allowed) => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty.' } : allowed ? undefined : { code: 'uprawnienia', error: 'Wymaga zgody.' }) })
+    expect(await t.go('firefox-cookies')).toMatchObject([{ moved: { files: 0 }, refused: [{ code: 'zestaw', error: 'Zostaje razem z plikiem „cookies.sqlite-wal”, bo to jedna baza danych.' }, { error: 'Otwarty.' }, {}] }])
+    expect(t.calls).not.toContain('ZGODA')
+  })
+
+  it('never waits in halves for the consent of Windows', async () => {
+    const wal = (path: string, allowed: boolean): Partial<PutResult> | undefined => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty.' } : path.includes('MEMORY') && !allowed ? { code: 'uprawnienia', error: 'Wymaga zgody.' } : undefined)
+    const disks: Disk[] = [{ letter: 'C', tree: { ...fox[0]!.tree, Windows: { 'MEMORY.DMP': file(4) } } }]
+    let lying: string[] = ['?']
+    const t = setup({ disks, put: wal, consent: () => ((lying = t.lying.map((q) => q.path)), ok()) })
+    await t.go('firefox-cookies', 'memory-dumps')
+    expect(lying).toEqual([])
+    expect(t.lying.map((q) => q.path)).toEqual(['C:\\Windows\\MEMORY.DMP'])
+  })
+
+  it('goes on when a part of it is gone since the question', async () => {
+    const t = setup({ disks: fox, put: (path) => (path.endsWith('-wal') ? { code: 'brak', error: 'Nie ma takiego pliku.' } : undefined) })
+    expect(await t.go('firefox-cookies')).toMatchObject([{ moved: { files: 2 }, refused: [{ code: 'brak' }] }])
+    expect(t.calls.some((c) => c.startsWith('q.restore'))).toBe(false)
+  })
+
+  it('that comes back under another name says so', async () => {
+    const t = setup({ disks: fox, put: (path) => (path.endsWith('-wal') ? { code: 'uzywane', error: 'Otwarty.' } : undefined), back: (path) => (path.endsWith('.sqlite') ? { path: `${FOX}\\cookies (przywrócone).sqlite` } : undefined) })
+    expect(await t.go('firefox-cookies')).toMatchObject([{ refused: [{ error: expect.stringContaining('Wróciło jako „cookies (przywrócone).sqlite”') }, {}, {}] }])
+  })
+
+  it('takes with one ticked file the rest of its database, and says which goes with which', async () => {
+    const downloads = `${HOME}\\Downloads`
+    const disks: Disk[] = [{ letter: 'C', tree: local({}, { Downloads: { 'dane.db': file(50), 'dane.db-wal': file(1), 'film.mkv': file(9) } }) }]
+    const t = setup({ disks })
+    const r = await t.clean.measure([{ id: 'downloads', only: [`${downloads}\\dane.db-wal`] }], 0)
+    const items = r.ok ? r.value[0]!.items : []
+    expect(items.map((i) => [i.path.replace(`${downloads}\\`, ''), i.along]).sort()).toEqual([['dane.db', 'dane.db-wal'], ['dane.db-wal', undefined]])
+  })
+
+  it('a ticked file that is a folder now is named among what stays, and takes nothing with it', async () => {
+    const downloads = `${HOME}\\Downloads`
+    const disks: Disk[] = [{ letter: 'C', tree: local({}, { Downloads: { 'dane.db': file(50), 'dane.db-wal': file(1) } }) }]
+    const t = setup({ disks, disk: (path) => (path.endsWith('.db') ? { dir: true } : undefined) })
+    expect(await t.clean.measure([{ id: 'downloads', only: [`${downloads}\\dane.db`] }], 0)).toMatchObject({ value: [{ places: 0, droppedCount: 1, dropped: [{ path: `${downloads}\\dane.db`, why: 'Teraz jest tu folder, a skan widział plik.' }] }] })
+  })
+
+  it('is not asked for under a name longer than Windows allows', async () => {
+    const long = `${'x'.repeat(251)}.db`
+    const seen: string[] = []
+    const t = setup({ disks: [{ letter: 'C', tree: local({ Temp: { [long]: file(1) } }) }], disk: (path) => void seen.push(path.split('\\').at(-1)!) })
+    expect(await t.measure('temp')).toMatchObject([{ places: 1 }])
+    expect(seen.every((n) => n.length <= 255)).toBe(true)
+  })
+
+  it('a folder is no part of one, and beside a file of Windows itself nothing is looked for', async () => {
+    const disks: Disk[] = [{ letter: 'C', tree: { ...local({ Temp: { baza: { x: file(1) }, 'baza-wal': file(1) } }), Windows: { 'MEMORY.DMP': file(4) } } }]
+    const seen: string[] = []
+    const t = setup({ disks, disk: (path) => (seen.push(path), path.endsWith('\\baza') ? { dir: true } : undefined) })
+    expect(await t.measure('temp', 'memory-dumps')).toMatchObject([{ places: 2, droppedCount: 0 }, { places: 1, droppedCount: 0 }])
+    expect(seen.filter((p) => p.includes('MEMORY'))).toEqual(['C:\\Windows\\MEMORY.DMP'])
   })
 })
 
@@ -375,6 +572,27 @@ describe('the tools of Windows', () => {
     expect(t.calls).toEqual([])
   })
 
+  it('removes nothing for good while the list „nie ruszać” may lack an entry, also when that came out after the question', async () => {
+    const disks: Disk[] = [{ letter: 'C', tree: { ...usual.tree, 'Windows.old': { Windows: { x: file(20) } } } }]
+    const words = { damaged: /lista „nie ruszać” może być niepełna/, unreadable: /Nie udało się odczytać listy „nie ruszać”/ }
+    for (const problem of ['damaged', 'unreadable'] as const) {
+      let now: { keep: string[]; problem?: typeof problem } = { keep: [], problem }
+      const t = setup({ disks, settings: () => now })
+      const bad = { skipped: expect.stringMatching(words[problem]) }
+      expect(await t.measure('windows-old', 'recycle-bin', 'component-store')).toMatchObject([bad, bad, { skipped: null }])
+      now = { keep: [] }
+      const seen = t.seenOf(await t.measure('windows-old', 'recycle-bin'))
+      now = { keep: [], problem }
+      expect(await t.clean.run(seen)).toMatchObject({ ok: true, value: [bad, bad] })
+      expect(t.calls.filter((c) => c.startsWith('clean.ticket') || c === 'ZGODA')).toEqual([])
+    }
+  })
+
+  it('keeps the result, also of what went before, when the scans cannot be told', async () => {
+    const t = setup({ disks: [{ letter: 'C', tree: { ...usual.tree, 'Windows.old': { Windows: { x: file(20) } } } }], removedFails: true })
+    expect(await t.go('temp', 'windows-old')).toMatchObject([{ id: 'temp', ids: [expect.any(String), expect.any(String)] }, { id: 'windows-old', skipped: null, freed: 9 * MB }])
+  })
+
   it('gives the store of components to Windows, last, after its consent', async () => {
     const t = setup()
     expect(await t.go('component-store', 'temp')).toMatchObject([{ id: 'temp' }, { id: 'component-store', freed: 9 * MB, skipped: null }])
@@ -391,6 +609,17 @@ describe('the tools of Windows', () => {
     expect(refused.calls.at(-1)).toBe('ZGODA')
     const going = setup({ consent: () => no('trwa', 'Windows nadal sprząta w tle.'), freed: ok() })
     expect(await going.go('component-store')).toMatchObject([{ freed: null, skipped: null, going: 'Windows nadal sprząta w tle.' }])
+  })
+})
+
+describe('„Małe pliki”', () => {
+  it('points to a category only on a disk the cleaning counts, also from an older scan of it', async () => {
+    const many = Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [`f${i}`, { alloc: 4096, mtime: OLD }]))
+    const disks: Disk[] = [{ letter: 'C', tree: local({ Temp: { paczka: many } }) }, { letter: 'C', tree: local({}), at: NOW - 1000 }]
+    const first = '11111110-2222-3333-4444-555555555555'
+    const crowds = (volumes?: Options['volumes']) => setup({ disks, volumes }).clean.crowds(first)
+    expect(await crowds([{ letter: 'C' }])).toMatchObject([{ category: 'temp' }])
+    for (const volumes of [[{ letter: 'C', fs: 'exFAT' }], [{ letter: 'C', kind: 'network' }], [{ letter: 'C', serial: 'inny' }], [], null]) expect(await crowds(volumes), JSON.stringify(volumes)).toEqual([])
   })
 })
 

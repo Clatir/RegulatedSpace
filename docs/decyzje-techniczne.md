@@ -117,12 +117,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
 | T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
 | T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
-| T166 | Przed pytaniem pomiar na dysku, wiek liczony z najnowszej daty w środku. |
+| T166 | Przed pytaniem pomiar na dysku. Wiek to najnowsza data rzeczy i wszystkiego w środku, także folderów, tak samo w skanie i w usłudze. |
 | T167 | Plik bez daty nie jest stary. |
 | T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
 | T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
 | T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
-| T171 | Baza przeglądarki idzie jako zestaw, plik główny pierwszy. |
+| T171 | Baza przeglądarki idzie jako zestaw. Kolejność i wyjątki zastąpiła T440. |
 | T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
 | T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
 | T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
@@ -197,7 +197,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
-| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka 5 s i czyta go drugi, ostatni raz. Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka i czyta go drugi, ostatni raz. Czeka po 5 s, najwyżej 30 s, aż mapa zajętości na dysku zgodzi się z liczbą Windowsa: Windows zapisuje zmiany z opóźnieniem (bieg 52396833955: 5 s nie wystarczyło). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
 | T400 | **Dzienniki Windowsa**: jeden czytnik (`EventLogs`, `LogEvent`), od najnowszych, najwyżej 8 s na dziennik i określona liczba wpisów. Tekst zdarzenia to dane: do 1024 znaków, bez DTD, nieczytelny wpis nie zasłania innych. |
 | T401 | Diagnostics-Performance czyta tylko usługa (`boot.delays`, do 300 wpisów). System i Application czyta agent (`troubles.list`, 30 dni, do 1000 z każdego), bo może je czytać każde konto. |
 | T402 | Opóźnienie łączy się ze startem po `StartTime` (do 3 minut różnicy). Część Windowsa ma nazwę po polsku, sterownik podaje też urządzenie, na które czekał. |
@@ -218,3 +218,17 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T417 | Ustawienia Windowsa otwierają się tylko z zamkniętej listy: `display-advanced`, `powersleep`, `startupapps`. Okno podaje nazwę strony, nie adres. |
 | T418 | Do „Do zrobienia” idą: pogarszający się dysk, zdarzenia dysku, niebieski ekran, poważny błąd sprzętu, brak pamięci, za niska częstotliwość monitora i oszczędzanie energii na prądzie. |
 | T419 | svchost.exe pokazuje nazwy działających w nim usług. `services: null` = nie wiadomo, pusta lista = to nie svchost. |
+| T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
+| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (500 rzeczy). |
+| T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
+| T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |
+| T450 | Każde z 10 źródeł „Awarii” ma własne zapytanie, limit 500 wpisów i 3 s, razem 20 s. Zastępuje wspólny limit z T400 i T401: zalew drobnych błędów nie ukryje niebieskiego ekranu. Gdy limit zadziałał, okno mówi „co najmniej”. |
+| T451 | „Przybywa błędów” liczy się z 30 dni, a po spadku licznika od nowa. Zużycie i zapisane TB pokazuje cała historia, bez oceny. |
+| T452 | Programy z profili innych kont wychodzą z usługi bez nazwy i ścieżki. Gdy profil pytającego jest nieznany, każdy profil jest cudzy. |
+| T453 | Nazwa ucięta przez Windowsa jest opisana jako ucięta i nie ma ścieżki. |
+| T454 | Zdarzenie 129 liczy się tylko od `RaidPort`, `ScsiPort`, `Scsi`, `Ide` i `Harddisk`. |
+| T455 | Temperatura jest „w normie” tylko wtedy, gdy sterownik pracującej karty mówi, że nic jej nie ogranicza. |
+| T456 | Plan „Oszczędzanie energii” liczy się jak tryb oszczędny, niezależnie od trybu z Ustawień. |
+| T457 | Pole, którego starsza usługa nie zna, to „nie wiadomo” ze zdaniem o nowszym pomocniku. Jeden nieudany odczyt nie zabiera innych. |
+| T458 | Powtórzony numer seryjny wyłącza historię tych dysków. Zapisy z przyszłości zostają w pliku, ale nie są porównywane. |
+| T459 | Program w „Awariach” poznaje się po ścieżce bez numeru wersji w folderze. Wpis bez ścieżki dołącza tylko, gdy znana jest dokładnie jedna. |

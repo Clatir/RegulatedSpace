@@ -254,6 +254,24 @@ test('things from the places of the catalog in the Windows folder go to the quar
   rmSync(beside)
 })
 
+test('a database is measured with the files beside it, and what is not there is missing, not refused', async () => {
+  const db = 'C:\\Windows\\Temp\\rs-próba.db'
+  const set = ['', '-wal', '-shm', '-journal'].map((end) => db + end)
+  for (const f of set.slice(0, 2)) writeFileSync(f, 'x')
+  try {
+    expect((await agent.ask('files.measure', { paths: set })).items).toMatchObject([{ path: set[0], files: 1 }, { path: set[1], files: 1 }, { path: set[2], code: 'brak' }, { path: set[3], code: 'brak' }])
+    // The window asks neither for names like these beside a file of Windows itself nor for names longer than a disk can have.
+    expect((await agent.ask('files.measure', { paths: ['C:\\Windows\\MEMORY.DMP-wal', `C:\\Windows\\Temp\\${'x'.repeat(250)}-journal`] })).items).toMatchObject([{ code: 'odmowa' }, { code: 'odmowa' }])
+    const many = Array.from({ length: 200 }, (_, i) => `C:\\Windows\\Temp\\rs-nie-ma-${i}.db-wal`)
+    const from = Date.now()
+    const { items } = (await agent.ask('files.measure', { paths: many })) as unknown as { items: { code?: string }[] }
+    console.log(`200 plików, których nie ma: ${Date.now() - from} ms`)
+    expect(items.every((i) => i.code === 'brak')).toBe(true)
+  } finally {
+    for (const f of set) rmSync(f, { force: true })
+  }
+})
+
 test('the store of components is cleaned by DISM', async () => {
   const { done, freed } = await clean('component-cleanup', { waitSeconds: 540 })
   expect(done, JSON.stringify(done)).toMatchObject({ ok: true })

@@ -11,7 +11,7 @@ import { AgentClient } from './client'
 const SERVICE_MS = 130_000
 /** These count and move whole folders: given up on too early, the window would say „failed” about work that goes on. */
 const LONG_MS = 20 * 60_000
-const LONG = new Set(['q.put', 'q.allow', 'q.restore', 'q.ticket', 'files.measure'])
+const LONG = new Set(['q.put', 'q.allow', 'q.restore', 'q.allowBack', 'q.ticket', 'files.measure'])
 /** Windows' consent window waits for a person. */
 const CONSENT_MS = 30 * 60_000
 

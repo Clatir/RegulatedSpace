@@ -161,14 +161,15 @@ export function createBin(d: BinDeps): Bin {
 
   /**
    * What only an administrator may do: Windows asks once for all of it, and without the consent everything stays. `path`: how
-   * the service names the thing in its refusal; `result`: the answer about a thing that did not move.
+   * the service names the thing in its refusal; `covers`: the consent may be about fewer than were asked for, so that it can
+   * name every place; `result`: the answer about a thing that did not move.
    */
-  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
+  const withConsent = async <T, R>(all: readonly T[], o: { ask(part: T[]): Promise<HelperReply>; act(ticketId: string): Promise<HelperReply>; path(item: T): string; covers?(part: T[], reply: HelperReply): T[]; result(item: T, code: string, error: string): R; what: 'przeniesienie' | 'przywrocenie'; refused: string }): Promise<R[]> => {
     const results: R[] = []
     const stay = (part: T[], code: string, error: string): void => void results.push(...part.map((i) => o.result(i, code, error)))
     const left = [...all]
     while (left.length) {
-      const part = left.splice(0, ALLOWED)
+      let part = left.splice(0, ALLOWED)
       if (stopping) {
         stay(part, STOPPED, 'Przerwano, zanim przyszła na to kolej.')
         continue
@@ -181,6 +182,9 @@ export function createBin(d: BinDeps): Bin {
         if (bad) left.unshift(...part.filter((i) => i !== bad))
         continue
       }
+      const covered = o.covers?.(part, t) ?? part
+      left.unshift(...part.slice(covered.length))
+      part = covered
       tell({ what: 'pozwolenie', done: 0, total: part.length })
       const yes = await d.link.consent(t.ticketId, String(t.summary))
       if (!yes.ok) {
@@ -275,6 +279,7 @@ export function createBin(d: BinDeps): Bin {
         ask: (part) => d.link.service('q.allowBack', { ids: part }),
         act: (ticketId) => d.link.service('q.restore', { ticketId }),
         path: (id) => from.get(id) ?? id,
+        covers: (part, r) => part.slice(0, Math.max(1, Array.isArray(r.ids) ? r.ids.length : part.length)),
         result: (id, code, error) => ({ id, code, error }),
         what: 'przywrocenie',
         refused: 'Do tego miejsca może pisać tylko administrator komputera, a zgody Windowsa nie było. Zostaje w kwarantannie.'

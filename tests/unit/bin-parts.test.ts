@@ -23,7 +23,7 @@ const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true,
 const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function bin(o: { cannot?: string; closed?: string[]; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
+function bin(o: { cannot?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -69,7 +69,9 @@ function bin(o: { cannot?: string; closed?: string[]; allowBack?: () => HelperRe
       asked = lying.filter((q) => (args.ids as string[]).includes(q.id))
       const bad = asked.find((i) => i.path === o.cannot)
       if (bad) return no('zmienione', `${bad.path}: Ktoś zmienił tę rzecz w kwarantannie.`)
-      return ok({ ticketId: 'powrót', summary: 'Przywróć', files: 1, bytes: 1 })
+      // The real consent names every folder, so it may take fewer than were asked for.
+      asked = asked.slice(0, o.covers ?? asked.length)
+      return ok({ ticketId: 'powrót', ids: (asked as unknown as QuarantineItem[]).map((q) => q.id), summary: 'Przywróć', files: 1, bytes: 1 })
     }
     if (cmd === 'q.restore') {
       const all = args.ticketId ? asked.map((a) => lying.find((q) => q.path === a.path)!.id) : (args.ids as string[])
@@ -204,6 +206,10 @@ describe('the quarantine', () => {
     expect(await t.b.restore(['q1', 'q2', 'q3'])).toMatchObject({ ok: true, value: [{ id: 'q2', path: 'C:\\a\\c' }, { id: 'q1', path: 'C:\\a\\b' }, { id: 'q3', path: 'C:\\d' }] })
     expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
     expect(t.lying()).toEqual([])
+    const two = bin({ closed, covers: 1 })
+    await two.b.put(S, [two.node('C:\\a\\b'), two.node('C:\\d')])
+    expect(await two.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\a\\b' }, { id: 'q2', path: 'C:\\d' }] })
+    expect(two.names().filter((c) => c === 'consent')).toHaveLength(2)
     const one = bin({ closed, cannot: 'C:\\d' })
     await one.b.put(S, [one.node('C:\\a\\b'), one.node('C:\\d')])
     expect(await one.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\a\\b' }, { id: 'q2', code: 'zmienione', error: 'Ktoś zmienił tę rzecz w kwarantannie.' }] })

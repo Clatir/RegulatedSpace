@@ -11,7 +11,7 @@ import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { PLACE, PROGRAMS, Pipe, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -142,7 +142,7 @@ test.afterAll(async () => {
   // A failed test may have left things in the quarantine, and with them the helper would stay. Without its disk they are gone.
   detach(DISK)
   rmSync(`${PLACE}\\$RegulatedSpace.Quarantine Test`, { recursive: true, force: true })
-  run(exe('helper-test', 'rs-setup'), ['remove'])
+  for (const [build, names] of [['helper-test', TEST], ['helper', REAL]] as const) if (service(names).exists) run(exe(build, 'rs-setup'), ['remove'])
 })
 
 test.beforeEach(async () => {
@@ -1156,6 +1156,45 @@ test('wersja testowa odmawia wszystkiego poza miejscem testu', async () => {
   for (const p of outside.filter((p) => !p.startsWith(PROGRAMS))) rmSync(p)
   await ready()
   expect((await restore(far!.id!))[0]!.path).toBe('T:\\Daleko\\plik.txt')
+})
+
+test('zwykła wersja robi to samo na całym dysku T:, a jej odinstalowania pilnuje jej własna kwarantanna', async () => {
+  const dir = fresh('Zwykla')
+  const plain = `${DRIVE}$RegulatedSpace.Quarantine`
+  const setup = (what: string): number | null => run(exe('helper', 'rs-setup'), [what]).code
+  expect(setup('install')).toBe(0)
+  const agent = Agent.open('helper')
+  try {
+    mkdirSync(`${dir}\\Folder`)
+    file(`${dir}\\Folder\\w środku`, 'w środku')
+    const paths = [`${dir}\\Folder`, file(`${dir}\\plik.txt`, 'plik')]
+    const before = snap(dir)
+    const { items } = (await agent.ask('files.measure', { paths })) as unknown as { items: Measured[] }
+    const { results } = (await agent.service('q.put', { items: items.map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
+    expect(results.map((r) => r.error)).toEqual([undefined, undefined])
+    const [folder, alone] = results.map((r) => r.id!)
+    expect(readdirSync(plain).sort()).toEqual([folder, alone].sort())
+    expect(sddl(plain)).toMatch(/^O:SYG:SYD:P(AI)?\(A;OICI;FA;;;SY\)\(A;OICI;FA;;;BA\)$/)
+    // The two versions do not see each other's things.
+    expect(await list()).toEqual([])
+    expect(await agent.service('q.list')).toMatchObject({ ok: true, total: 2, gaps: [] })
+    // With a number no file has: were the rules not there, this would still not move anything.
+    const system = ['C:\\Windows', 'C:\\Windows\\notepad.exe', 'C:\\Program Files', 'C:\\Users', 'C:\\ProgramData\\Microsoft', `${REAL.programs}\\rs-service.exe`]
+    const no = (await agent.service('q.put', { items: system.map((path) => ({ path, record: 5, seq: 9999, bytes: 0, files: 0 })), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
+    expect(no.results.map((r) => r.code)).toEqual(system.map(() => 'odmowa'))
+    expect(setup('remove')).toBe(19)
+    expect((await agent.service('q.restore', { ids: [folder, alone] })).results).toEqual([{ id: folder, path: paths[0] }, { id: alone, path: paths[1] }])
+    expect(snap(dir).slice(1)).toEqual(before.slice(1))
+    const again = (await agent.service('q.put', { items: items.slice(0, 1).map(wish), reason: 'Test', keep: [] })) as unknown as { results: PutResult[] }
+    const t = await agent.service('q.ticket', { ids: [again.results[0]!.id] })
+    expect(await agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, LONG)).toMatchObject({ ok: true, exitCode: 0 })
+    expect(readdirSync(plain)).toEqual([])
+    expect(readdirSync(dir)).toEqual(['plik.txt'])
+  } finally {
+    await agent.close()
+  }
+  expect(setup('remove')).toBe(0)
+  expect(service(REAL).exists).toBe(false)
 })
 
 test('plik, który jest tylko w chmurze, i jego folder zostają na miejscu i nikt go nie pobiera', async () => {

@@ -51,6 +51,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 12. Instalator i pomocnik nie mają podpisu (jest płatny). Windows może ostrzec przy pierwszej instalacji, a obcy program na Twoim koncie mógłby
     podmienić pliki przed oknem zgody.
 13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
+14. To, co leży w kwarantannie, zachowuje swoje uprawnienia, więc inne konto tego komputera, które mogło czytać plik, nadal może.
+    Zmiana uprawnień na czas pobytu utrudniłaby wierne przywrócenie.
 
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).

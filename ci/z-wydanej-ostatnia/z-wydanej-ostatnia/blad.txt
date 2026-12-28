@@ -1,14 +1,14 @@
 ===== 0.2.0 → ta wersja: ustawienia, skany i zmiany zostają, a pomocnik dostaje nową wersję
 instalacja: {"version":"0.2.0","dir":"C:\\Users\\runneradmin\\AppData\\Local\\Programs\\regulated-space"}
 usługa: Running
-procesy: RegulatedSpace|7616|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; RegulatedSpace|8668|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; RegulatedSpace|9132|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; RegulatedSpace|9168|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; rs-agent|660|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
+procesy: RegulatedSpace|988|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; RegulatedSpace|1260|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; RegulatedSpace|4048|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; RegulatedSpace|7772|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\RegulatedSpace.exe; rs-agent|2112|C:\Users\runneradmin\AppData\Local\Programs\regulated-space\resources\helper\rs-agent.exe
 --- logs/main.log
-2026-12-28T23:05:12.063Z INFO start v0.2.0 (production) Electron 45.8.2
-2026-12-28T23:05:12.377Z INFO rs-agent działa (wersja 0.2.0, proces 660)
-2026-12-28T23:05:12.838Z INFO jest nowa wersja 0.3.0
-2026-12-28T23:05:13.176Z WARN odmowa rs:slow.boots (brak): Pomocnik nie jest zainstalowany.
-2026-12-28T23:05:13.177Z WARN odmowa rs:slow.impact (brak): Pomocnik nie jest zainstalowany.
-2026-12-28T23:05:28.455Z INFO skan C: 1173247 plików, 13 s, pełny
+2026-12-28T23:19:51.694Z INFO start v0.2.0 (production) Electron 45.8.2
+2026-12-28T23:19:51.958Z INFO rs-agent działa (wersja 0.2.0, proces 2112)
+2026-12-28T23:19:52.148Z INFO jest nowa wersja 0.3.0
+2026-12-28T23:19:52.439Z WARN odmowa rs:slow.boots (brak): Pomocnik nie jest zainstalowany.
+2026-12-28T23:19:52.440Z WARN odmowa rs:slow.impact (brak): Pomocnik nie jest zainstalowany.
+2026-12-28T23:20:05.891Z INFO skan C: 1173245 plików, 11 s, pełny
 
 --- dane programu
 C:\Users\runneradmin\AppData\Roaming\RegulatedSpace\updates\state.json 444

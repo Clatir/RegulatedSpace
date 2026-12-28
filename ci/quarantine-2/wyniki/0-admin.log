@@ -1,23 +1,23 @@
-2026-12-28T23:06:44.532Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
-2026-12-28T23:06:58.054Z ERROR 32: opis z wiersza poleceń
-2026-12-28T23:06:59.561Z INFO bilet e176cd8a7fc4428fb6abe5d254e57557, rodzaj take
-2026-12-28T23:07:02.905Z INFO bilet 3ae3cf51b4c24a2da3a87617d52d50b3, rodzaj take
-2026-12-28T23:07:05.922Z INFO bilet 3912821c85164c87afbe48ebb9350180, rodzaj take
-2026-12-28T23:07:11.042Z INFO bilet b3a56e7cda3c4201b77def712a4c39dd, rodzaj take
-2026-12-28T23:07:15.940Z INFO bilet 07cb57f494b44002880be65db6164501, rodzaj take
-2026-12-28T23:07:22.160Z INFO bilet feea2b1f448f4db3889e0c9691094385, rodzaj take
-2026-12-28T23:07:28.548Z INFO bilet 1c9e08de4eff431c8223e76431867c4f, rodzaj take
-2026-12-28T23:07:37.099Z INFO bilet a049d975958c4db6a534d07eb935ea58, rodzaj take
-2026-12-28T23:07:44.653Z INFO bilet f5ddf4fa93ff4f7fa06f6df3c35eff74, rodzaj back
-2026-12-28T23:07:46.334Z INFO bilet 263a1d85b69943748866a92d9c9429c1, rodzaj back
-2026-12-28T23:07:49.309Z INFO bilet cfc42c1fd59c4c0383c370b5a485ed0f, rodzaj back
-2026-12-28T23:07:56.968Z INFO bilet 8605c72deb534e53afd9a94efcf90762, rodzaj back
-2026-12-28T23:08:02.475Z INFO bilet 623a587f63cb42a9830448bd87659cb2, rodzaj back
-2026-12-28T23:08:06.472Z INFO bilet e07bbc7f84bc4dec9d52492c2b4d3a36, rodzaj back
-2026-12-28T23:08:16.663Z INFO bilet 7517ff5fefb54135a2670081c752e980, rodzaj take
-2026-12-28T23:08:20.890Z INFO bilet 3bcdb778c1514e4791551e7cf4f9ce2a, rodzaj back
-2026-12-28T23:08:27.643Z INFO bilet ec6e4e6306bb4a41ad3a9fbf7f4d5e7f, rodzaj take
-2026-12-28T23:08:30.686Z INFO bilet 2f814970604b4e81bbeb8109bbd64c26, rodzaj take
-2026-12-28T23:08:33.662Z INFO bilet 823f79a2106548fe84c255f521ca4794, rodzaj back
-2026-12-28T23:08:55.608Z INFO bilet 193679ef6f5e4f3fa26e20fb1aaa9091, rodzaj take
-2026-12-28T23:09:32.789Z INFO bilet 2e61ad55569c4fc2a22e78c789f42806, rodzaj back
+2026-12-28T23:19:36.857Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-28T23:19:50.130Z ERROR 32: opis z wiersza poleceń
+2026-12-28T23:19:51.620Z INFO bilet c5f509f0d40c4246b48c6cf46bfe5bde, rodzaj take
+2026-12-28T23:19:54.911Z INFO bilet d92c8f3dcd94452897c6506a314b7475, rodzaj take
+2026-12-28T23:19:57.861Z INFO bilet 2d40b4e7023049898b66cbbe5d8fbbbc, rodzaj take
+2026-12-28T23:20:02.566Z INFO bilet 33e4a8d2c2684e668a41e34e8a24f7a5, rodzaj take
+2026-12-28T23:20:07.254Z INFO bilet 8006aa2a54d448b985dd0a0af8e0476e, rodzaj take
+2026-12-28T23:20:13.062Z INFO bilet 44fefed247264db98c3a14694392817d, rodzaj take
+2026-12-28T23:20:18.985Z INFO bilet 2ca24d10c56e4ccf900b0be36af4e6a3, rodzaj take
+2026-12-28T23:20:27.532Z INFO bilet 2152317e6f6d45f79f2456d6a73b4e08, rodzaj take
+2026-12-28T23:20:34.848Z INFO bilet 3461f213f58f4650a2966f95630b1e27, rodzaj back
+2026-12-28T23:20:36.358Z INFO bilet 48e0c555df2d4db7b8c6c5ffc1746f59, rodzaj back
+2026-12-28T23:20:39.413Z INFO bilet e2642b84a4e148568fa5af8299c7b6b7, rodzaj back
+2026-12-28T23:20:46.763Z INFO bilet fe956bbb3ecf4542a86c95ef5192357e, rodzaj back
+2026-12-28T23:20:51.963Z INFO bilet 501f93652cb24762954bc496106277e2, rodzaj back
+2026-12-28T23:20:56.477Z INFO bilet 2c9b96dec8d94312b5e505680bf9f1ef, rodzaj back
+2026-12-28T23:21:05.096Z INFO bilet d89941414aa248d2b5cb4aec497b7a89, rodzaj take
+2026-12-28T23:21:08.080Z INFO bilet bfdadfac67ac4382835f6bd1712573f5, rodzaj back
+2026-12-28T23:21:14.553Z INFO bilet 5c6168975a3747b29c5f4ecb10198eda, rodzaj take
+2026-12-28T23:21:17.524Z INFO bilet e31676b006e04d97947526bbcfa11d87, rodzaj take
+2026-12-28T23:21:20.532Z INFO bilet a90a0e2942664157adf7125bfa1447cd, rodzaj back
+2026-12-28T23:21:42.338Z INFO bilet 67b786a7d77a4b78a75a511c6dbe234e, rodzaj take
+2026-12-28T23:22:19.477Z INFO bilet b47bd358cd674caea1205d46ea3da076, rodzaj back

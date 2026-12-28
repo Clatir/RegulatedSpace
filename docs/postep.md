@@ -4,12 +4,13 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
-- **0.1.0 Skan** scalone 28.12.2026, 19:47: [PR #1](https://github.com/Clatir/RegulatedSpace/pull/1), dowody w `docs/archiwum/gotowe-0.1.0.json`.
-- **0.2.0** na `claude/hopeful-bardeen-1arrvc`: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2), przeglądy zamknięte, Windows zielony (bieg 52386373522). Następny krok: zielone CI, scalenie, wydanie.
-- **0.3.0** na `claude/w-programy`: kod i przegląd okna zamknięte. Czeka na wynik szukania sposobu, żeby program usunął coś, czego nie powinien.
-- Kod 0.3.0–1.0.0 czeka na gałęziach: `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
+- **0.1.0 Skan** wydane 28.12.2026, 19:51. **0.2.0 Co zamula** wydane 28.12.2026, 22:27: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2).
+  Dowody: `docs/archiwum/gotowe-<wersja>.json`.
+- **0.3.0** na `claude/w-programy`: kod i dwie rundy przeglądu okna zamknięte. Wrogi przegląd usuwania (1 blokująca, 2 poważne, 6 drobnych):
+  część okna poprawiona, część usługi robi W8 na `claude/w-kwarantanna` (T336–T339). Potem pełny bieg na Windowsie, PR, wydanie.
+- Kolejność gałęzi: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0) → `claude/w-stare` (1.0.0); każda zawiera poprzednią. Z `w-czyszczenie`
+  wychodzi `claude/w-diagnoza` (0.5.0), z `w-programy` wychodzi `claude/w-szukanie` (0.6.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
-
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
 ## Zadania
@@ -22,17 +23,17 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W5 Generator obrazów NTFS i niezależny skaner | Opus xhigh | `claude/w-skaner` | T240–T259 | scalone |
 | W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | T260–T279 | scalone |
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
-| W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | w paczce 0.2.0 |
+| W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | wydane |
 | W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | zamknięte |
-| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | w paczce 0.3.0 |
+| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | poprawki po wrogim przeglądzie |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
-| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | trwa |
+| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | zamknięte, w paczce 0.4.0 |
 | W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
 | W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | trwa |
-| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | napisane, przed przeglądem |
-| Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | w paczce 0.2.0 |
+| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | napisane, przegląd trwa |
+| Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | wydane |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
 | Porównanie z pomysłami z RegulatedDay, FinancialIntel i Trading Journal | świeże subagenty | tylko odczyt | T147–T152 | zamknięte; braki niżej |
@@ -63,15 +64,16 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
 14. To, co leży w kwarantannie, zachowuje swoje uprawnienia, więc inne konto tego komputera, które mogło czytać plik, nadal może.
     Zmiana uprawnień na czas pobytu utrudniłaby wierne przywrócenie.
+15. Folder z kodem bez repozytorium: przy usuwaniu jest ostrzeżenie, nie odmowa. Odmowa zatrzymałaby też samo `node_modules`.
 
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
-- **0.2.0:** zrobione. Nieczytelny wpis dziennika widać na listach; następnej zmiany nie wstrzymuje, bo rzecz już wyłączona i tak nie ma przycisku.
 - **0.3.0:** zrobione. Po wydaniu: rzeczy z kwarantanny na odłączonym dysku program mógłby pamiętać z ostatniego odczytu (dziś ich nie widać, dopóki
   dysk nie wróci); foldery gier z Ubisoftu, EA, GOG Galaxy i Xboxa chroni tylko ich wpis na liście programów Windowsa.
 - **0.4.0:** komputer nie zasypia w trakcie czyszczenia i przenoszenia; jedno repozytorium w Koszu nie zeruje całego Kosza.
 - **1.0.0:** niezależna wyrocznia dla rodzajów, „Co przybyło”, kategorii i programów; porównanie przeniesionego kodu z nowszym źródłem (tylko błędy).
-- **Bez terminu:** wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości; akcje CI wskazane przez pełny SHA (stąd nie widać ich
+- **Bez terminu:** jednorazowe zerwanie połączenia z usługą zaraz po jej starcie (bieg 52378777010, nie wróciło w czterech następnych; testy
+  wypisują teraz dzienniki usługi); wersja pliku programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości; akcje CI wskazane przez pełny SHA (stąd nie widać ich
   repozytoriów); instalator uruchomiony ręcznie kończy program po 15 s mimo „Zostań”.
 
 ## Pytania do właściciela
@@ -87,4 +89,5 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 | --- | --- | --- | --- |
 | 1 | 28.12, 17:25 | 18:20 | Bieg na Windowsie 5–10 min; wypchnięcie w trakcie anulowało trzy biegi |
 | 2 | 28.12, 17:40 | 19:40 | Przegląd silnika i poprawki (68 min) wstrzymały 0.1.0; pełne CI ok. 45 min; E2E mylił się na Linuksie przez dziedziczone połączenie |
-| 3 | 28.12, 19:40 | – | Bieg na Windowsie 13–20 min przy kilku gałęziach naraz; od 22:05 długie obszary podzielone (pełny bieg ok. 8 min), a po poprawce biegnie sam wskazany test (ok. 4 min) |
+| 3 | 28.12, 19:40 | 22:27 | Bieg na Windowsie 13–20 min przy kilku gałęziach naraz; od 22:05 długie obszary podzielone (pełny bieg ok. 8 min), a po poprawce biegnie sam wskazany test (ok. 4 min) |
+| 4 | 28.12, 21:20 | – | Wrogi przegląd 0.3.0 znalazł uwagę blokującą; 0.4.0–1.0.0 idą równolegle na swoich gałęziach |

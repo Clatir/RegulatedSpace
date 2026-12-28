@@ -96,6 +96,12 @@ const api: RsApi = {
     erase: call(CH.binErase),
     journal: call(CH.binJournal)
   },
+  clean: {
+    list: call(CH.cleanList),
+    places: call(CH.cleanPlaces),
+    run: call(CH.cleanRun),
+    close: call(CH.cleanClose)
+  },
   programs: {
     list: call(CH.programsList),
     keep: call(CH.programsKeep),

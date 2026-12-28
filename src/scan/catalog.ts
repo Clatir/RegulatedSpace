@@ -21,6 +21,8 @@ export interface CleanFound {
   alloc: number
   files: number
   items: CleanItem[]
+  /** How many items there are, also when the list itself is not sent. */
+  count: number
   /** Left out because something in them changed within `minAgeDays`. */
   tooNew: number
 }
@@ -57,7 +59,7 @@ const CODE = new Set(['.git', '.hg', '.svn'])
 export function findCategory(v: ScanView, c: CleanCategory, places: Places, now: number): CleanFound {
   const { s, t } = v
   const root = s.header.volume.path
-  const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], tooNew: 0 }
+  const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], count: 0, tooNew: 0 }
   /** Everything the patterns name; what lies inside another of them is counted with it. */
   const named = new Set<number>()
   const oldest = c.minAgeDays > 0 ? Math.floor(now / 1000) - c.minAgeDays * DAY : Infinity
@@ -95,6 +97,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
     out.items.push({ node: i, path: pathOf(s, i), dir: (s.flags[i]! & F.DIR) !== 0, alloc: t.alloc[i]!, files: t.files[i]! })
     out.alloc += t.alloc[i]!
     out.files += t.files[i]!
+    out.count++
   }
 
   for (const pattern of c.places) {

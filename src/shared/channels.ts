@@ -64,6 +64,10 @@ export const CH = {
   binPurge: 'rs:bin.purge',
   binErase: 'rs:bin.erase',
   binJournal: 'rs:bin.journal',
+  cleanList: 'rs:clean.list',
+  cleanPlaces: 'rs:clean.places',
+  cleanRun: 'rs:clean.run',
+  cleanClose: 'rs:clean.close',
   programsList: 'rs:programs.list',
   programsKeep: 'rs:programs.keep',
   programsUninstall: 'rs:programs.uninstall'

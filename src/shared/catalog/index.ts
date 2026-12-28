@@ -126,13 +126,13 @@ export const CATALOG: readonly CleanCategory[] = [
   safe('edge-cache', 'Przeglądarki', 'Pamięć podręczna Edge', { places: [`${EDGE}\\*\\Cache\\*`], owner: ['msedge'], effect: PAGES, back: PAGES_BACK, source: SOURCES.edge }),
   safe('firefox-cache', 'Przeglądarki', 'Pamięć podręczna Firefoksa', { places: ['%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2\\*'], owner: ['firefox'], effect: PAGES, back: PAGES_BACK, source: SOURCES.firefox }),
   look('browser-other-cache', 'Przeglądarki', 'Pamięć podręczna Opery i Brave', {
-    places: [`${OPERA}\\*\\Cache\\*`, `${OPERA}\\*\\*\\Cache\\*`, `${BRAVE}\\*\\Cache\\*`],
+    places: [`${OPERA}\\*\\Cache\\*`, `${OPERA}\\*\\Default\\Cache\\*`, `${BRAVE}\\*\\Cache\\*`],
     owner: ['opera', 'brave'],
     effect: PAGES,
     back: PAGES_BACK
   }),
   look('browser-code-cache', 'Przeglądarki', 'Przygotowane skrypty stron', {
-    places: [`${CHROME}\\*\\Code Cache\\*`, `${EDGE}\\*\\Code Cache\\*`, `${BRAVE}\\*\\Code Cache\\*`, `${OPERA}\\*\\Code Cache\\*`, `${OPERA}\\*\\*\\Code Cache\\*`],
+    places: [`${CHROME}\\*\\Code Cache\\*`, `${EDGE}\\*\\Code Cache\\*`, `${BRAVE}\\*\\Code Cache\\*`, `${OPERA}\\*\\Code Cache\\*`, `${OPERA}\\*\\Default\\Code Cache\\*`],
     owner: ['chrome', 'msedge', 'brave', 'opera'],
     effect: 'Strony z dużą liczbą skryptów otworzą się za pierwszym razem wolniej.',
     back: 'Przeglądarka przygotowuje je od nowa.'

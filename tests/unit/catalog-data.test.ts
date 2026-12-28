@@ -58,6 +58,21 @@ describe('cleaning catalog', () => {
     expect(all.filter((x) => x.c.how !== 'kwarantanna').map((x) => x.path)).toEqual(['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin'])
   })
 
+  it('gives every place to one category only, so that no file is counted twice', () => {
+    const one = (a: string, b: string): boolean => {
+      if (a === '*' || b === '*') return true
+      const re = (x: string): RegExp => new RegExp(`^${x.split('*').map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i')
+      return re(a).test(b) || re(b).test(a)
+    }
+    const clash = all.flatMap((x, i) => all.slice(i + 1).filter((y) => {
+      if (x.c.id === y.c.id) return false
+      const a = x.path.split('\\')
+      const b = y.path.split('\\')
+      return a.slice(0, Math.min(a.length, b.length)).every((s, k) => one(s, b[k]!))
+    }).map((y) => `${x.p} (${x.c.id}) = ${y.p} (${y.c.id})`))
+    expect(clash).toEqual([])
+  })
+
   it('uses a drive token or a known folder at the start of every pattern', () => {
     for (const { p } of all) expect(TOKENS).toContain(/^%([A-Z]+)%\\/.exec(p)?.[1])
   })

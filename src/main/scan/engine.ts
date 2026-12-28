@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs'
 import type { CloudPlace, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
+import { CATALOG } from '@shared/catalog'
+import type { Places } from '@shared/catalog/types'
+import { type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
 import { ScanHistory } from './history'
@@ -148,6 +151,17 @@ export class ScanEngine {
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
       return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin }
+    })
+  }
+
+  /** What each category of the catalog finds in the newest scan of every disk whose files can go to the quarantine. */
+  clean(places: Places, now: number, only?: string): { at: number; scanId: string; found: CleanFound[] }[] {
+    const scans = this.history.list().filter((s) => s.volume.fs === 'NTFS' && s.volume.kind !== 'network')
+    const newest = scans.filter((s, i) => scans.findIndex((x) => x.volume.path === s.volume.path) === i)
+    return newest.map((s) => {
+      const v = this.view(s.id)
+      const found = CATALOG.filter((c) => !only || c.id === only).map((c) => findCategory(v, c, places, now))
+      return { at: s.finishedAt, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
     })
   }
 

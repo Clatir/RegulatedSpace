@@ -83,7 +83,7 @@ async function main(): Promise<void> {
   registerUpdates({ handle, send, updates: features.updates })
   registerScan({ handle, send, scan: features.scan })
   registerSlow({ handle, send, slow: features.slow })
-  registerBin({ handle, send, bin: features.bin, programs: features.programs })
+  registerBin({ handle, send, bin: features.bin, programs: features.programs, clean: features.clean })
 
   const placeFile = join(userData, 'window.json')
   win = createMainWindow({

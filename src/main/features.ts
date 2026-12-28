@@ -6,6 +6,7 @@ import type { RsApi } from '@shared/api'
 import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
 import { createBin } from './quarantine'
+import { createClean } from './clean'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
 import { createHistory } from './programs/history'
@@ -44,6 +45,7 @@ export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
 export type BinFeature = RsApi['bin'] & Feature
+export type CleanFeature = RsApi['clean'] & Feature
 export type ProgramsFeature = RsApi['programs'] & Feature
 
 export interface Features {
@@ -53,6 +55,7 @@ export interface Features {
   slow: SlowFeature
   bin: BinFeature
   programs: ProgramsFeature
+  clean: CleanFeature
 }
 
 const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
@@ -62,7 +65,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => { path: string; movedAt: number }[] = () => []
   const { engine, ...scan } = createScan(deps, helper.link, () => moved())
-  const { moved: content, refresh: _refresh, ...bin } = createBin({ link: helper.link, engine, keep: () => deps.settings.get().keep, log: deps.log })
+  const { moved: content, refresh: _refresh, putFor, ...bin } = createBin({ link: helper.link, engine, keep: () => deps.settings.get().keep, log: deps.log })
   moved = content
   const programs = createPrograms({
     link: helper.link,
@@ -73,5 +76,15 @@ export function createFeatures(deps: FeatureDeps): Features {
     now: Date.now,
     log: deps.log
   })
-  return { helper, updates: registerUpdates(deps), scan, slow: createSlow(deps, helper.link), bin, programs }
+  const env = (name: string, or: string): string => process.env[name] || or
+  const home = env('USERPROFILE', 'C:\\Users\\Test')
+  const clean = createClean({
+    link: helper.link,
+    engine,
+    put: putFor,
+    places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
+    now: Date.now,
+    log: deps.log
+  })
+  return { helper, updates: registerUpdates(deps), scan, slow: createSlow(deps, helper.link), bin, programs, clean }
 }

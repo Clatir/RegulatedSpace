@@ -21,7 +21,7 @@ export interface BinDeps {
 
 type Fail = { ok: false; error: string; code?: string }
 
-export function createBin(d: BinDeps): BinApi & { moved(): { path: string; movedAt: number }[]; refresh(): Promise<void> } {
+export function createBin(d: BinDeps): BinApi & { moved(): { path: string; movedAt: number }[]; refresh(): Promise<void>; putFor(reason: string, scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>> } {
   const listeners = new Set<() => void>()
   let content: { path: string; movedAt: number }[] = []
   const said = (r: HelperReply, or: string): Fail => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
@@ -72,6 +72,13 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
     return { items, refused }
   }
 
+  const putFor = async (reason: string, scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>> => {
+    const { items, refused } = await pick(scanId, nodes)
+    if (!items.length) return { ok: true, value: refused }
+    const r = await move(items, reason)
+    return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
+  }
+
   const restore = async (ids: string[]): Promise<Outcome<RestoreResult[]>> => {
     const r = await d.link.service('q.restore', { ids })
     await changed()
@@ -98,12 +105,8 @@ export function createBin(d: BinDeps): BinApi & { moved(): { path: string; moved
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    put: async (scanId, nodes) => {
-      const { items, refused } = await pick(scanId, nodes)
-      if (!items.length) return { ok: true, value: refused }
-      const r = await move(items, REASON)
-      return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
-    },
+    put: (scanId, nodes) => putFor(REASON, scanId, nodes),
+    putFor,
     putMeasured: (items, reason) => move(items, reason),
     restore,
     purge,

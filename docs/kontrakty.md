@@ -264,10 +264,16 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
 - Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
 - Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
-- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
-  Windowsa), `recycle-bin`.
-- Zamykanie programu: `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`), `app.kill {pid}` kończy; agent sam sprawdza, że proces należy do
-  właściciela kategorii i nie jest z listy chronionej.
+- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
+  (narzędzie Windowsa), `recycle-bin`.
+- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list`, `places(id)`, `run(seen)`, `close(pid, force)`. `run` dostaje liczby z przycisku;
+  jedna niezgodna = nic się nie rusza. Kategoria z otwartym właścicielem jest pomijana, a „nie wiadomo, czy otwarty” też znaczy pominięcie.
+- **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin'}` → `ticketId`, `summary`; potem `admin.run` jak w
+  rozdz. 6. Odpowiedź ma `freed` (przyrost wolnego miejsca zmierzony przed i po) albo nie ma go wcale. Nic poza tymi trzema nazwami.
+- **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, name, title, guarded}[]`, tylko z sesji użytkownika i tylko nazwy z
+  zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`) do okien
+  programu, `app.kill {pid}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych, a numer procesu porównuje z czasem startu.
+- Skan `WinSxS` nie mówi, ile się zwolni (te same pliki mają nazwy w `System32`), więc rozmiar tej kategorii to „nie wiadomo”.
 
 ## 9. Stare pliki, przenoszenie i chmura (1.0.0)
 

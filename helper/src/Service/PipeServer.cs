@@ -55,6 +55,8 @@ namespace RegulatedSpace
                 }
                 catch (IOException) { }
                 catch (InvalidOperationException) { }
+                // The other end went away in the middle of the write.
+                catch (OperationCanceledException) { }
             }
             Close();
         }

@@ -1,0 +1,140 @@
+// rs-agent.exe: the window's own small program, on the user's ordinary account. It reads commands as JSON lines, lists the
+// disks, asks for Windows' consent, and passes commands on to the service (docs/kontrakty.md 3).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+
+namespace RegulatedSpace
+{
+    public static class AgentProgram
+    {
+        const int AliveMs = 2000;
+        static readonly object Gate = new object();
+        static Stream stdout;
+        static ServiceLink link;
+
+        /// <summary>A line of the service goes to the window exactly as it came.</summary>
+        public static void SendRaw(string line)
+        {
+            byte[] b = Lines.Bytes(line);
+            lock (Gate)
+            {
+                try
+                {
+                    stdout.Write(b, 0, b.Length);
+                    stdout.Flush();
+                }
+                catch (IOException)
+                {
+                    // The window is gone: nobody to work for.
+                    Environment.Exit(0);
+                }
+            }
+        }
+
+        public static void Send(JObj o) { SendRaw(Json.Write(o)); }
+
+        public static int Main(string[] args)
+        {
+            Hardening.Culture();
+            stdout = Console.OpenStandardOutput();
+            LineReader input = new LineReader(Console.OpenStandardInput());
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                Send(new JObj().Set("type", "log").Set("level", "error").Set("message", "nieobsłużony wyjątek: " + e.ExceptionObject));
+                Environment.Exit(3);
+            };
+            link = new ServiceLink();
+            using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
+            {
+                while (true)
+                {
+                    string line;
+                    try { line = input.Read(); }
+                    catch (DecoderFallbackException) { continue; }
+                    catch (IOException) { return 2; }
+                    if (line == null) return 0;
+                    if (!OnLine(line)) return 0;
+                }
+            }
+        }
+
+        static bool OnLine(string line)
+        {
+            Dictionary<string, object> m;
+            try { m = Json.ParseObject(line); }
+            catch (FormatException)
+            {
+                Send(Lines.No(0, Codes.Argument, "Nieczytelne polecenie."));
+                return true;
+            }
+            long id = Json.Long(m, "id", 0);
+            string cmd = Json.Str(m, "cmd");
+            switch (cmd)
+            {
+                case "init":
+                    Send(Lines.Ok(id).Set("version", Build.Version).Set("pid", (long)Native.GetCurrentProcessId()));
+                    break;
+                case "quit":
+                    return false;
+                case "svc":
+                    // One queue, because a cancel must not overtake the start it belongs to.
+                    link.Post(id, Json.Obj(m, "call"));
+                    break;
+                case "volumes":
+                    Later(id, delegate(JObj r) { DiskList.Fill(r); });
+                    break;
+                case "helper.status":
+                    Later(id, delegate(JObj r) { HelperState.Fill(r); });
+                    break;
+                case "helper.install":
+                case "helper.remove":
+                    Later(id, delegate(JObj r) { Finish(r, Programs.Setup(cmd == "helper.install", Window(m))); });
+                    break;
+                case "admin.run":
+                    Later(id, delegate(JObj r) { Finish(r, Programs.Ticket(Json.Str(m, "ticketId"), Json.Str(m, "summary"), Window(m))); });
+                    break;
+                case "walk.start":
+                    Send(Lines.No(id, Codes.Failed, "Skan przez foldery jest jeszcze niedostępny."));
+                    break;
+                case "walk.cancel":
+                    Send(Lines.No(id, Codes.Missing, "Ten skan już się nie toczy."));
+                    break;
+                default:
+                    Send(Lines.No(id, Codes.Unknown, "Nieznane polecenie."));
+                    break;
+            }
+            return true;
+        }
+
+        /// <summary>A consent waits for a person and a network disk for its server: the other commands go on meanwhile.</summary>
+        static void Later(long id, Action<JObj> work)
+        {
+            Thread t = new Thread(delegate()
+            {
+                JObj r = Lines.Ok(id);
+                try { work(r); }
+                catch (Refusal e) { r = Lines.No(id, e.Code, e.Message); }
+                catch (Exception e) { r = Lines.No(id, Codes.Failed, "Program pomocniczy nie wykonał polecenia: " + e.Message); }
+                Send(r);
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        static void Finish(JObj r, int code)
+        {
+            if (code != ExitCode.Ok) throw new Refusal(ExitCode.ProtocolCode(code), ExitCode.Text(code));
+            r.Set("exitCode", code);
+        }
+
+        /// <summary>The window Windows puts its consent in front of; without it the consent may only blink on the taskbar.</summary>
+        static IntPtr Window(Dictionary<string, object> m)
+        {
+            long h;
+            return long.TryParse(Json.Str(m, "hwnd"), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out h) ? new IntPtr(h) : IntPtr.Zero;
+        }
+    }
+}

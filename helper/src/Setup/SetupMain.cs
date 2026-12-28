@@ -1,0 +1,296 @@
+// rs-setup.exe: installs, updates and removes the helper, after Windows' consent. It carries rs-service.exe and
+// rs-admin.exe inside, so what gets installed is what the consent was given for. Its answer is the exit code (ExitCode).
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.IO.Pipes;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+namespace RegulatedSpace
+{
+    public static class SetupProgram
+    {
+        // The service last: the version of the helper is the version of its file, so an update cut off in between is seen as not done.
+        static readonly string[] Files = { Names.AdminExe, Names.ServiceExe };
+
+        public static int Main(string[] args)
+        {
+            int code;
+            try
+            {
+                Hardening.Apply();
+                code = Run(args);
+            }
+            catch (Stop e)
+            {
+                Log.Error(e.Code + ": " + e.Message);
+                code = e.Code;
+            }
+            catch (Exception e)
+            {
+                Log.Error(e.ToString());
+                code = ExitCode.Unexpected;
+            }
+            Say(code);
+            return code;
+        }
+
+        /// <summary>For a person or a test that starts it from an elevated console; the agent sees the exit code alone.</summary>
+        static void Say(int code)
+        {
+            try
+            {
+                byte[] b = Lines.Bytes(Json.Write(new JObj().Set("code", code).Set("text", ExitCode.Text(code)).Set("version", Build.Version)));
+                using (Stream o = Console.OpenStandardOutput()) o.Write(b, 0, b.Length);
+            }
+            catch (IOException) { }
+        }
+
+        static int Run(string[] args)
+        {
+            if (!Hardening.Elevated()) return ExitCode.NotElevated;
+            string testRoot = null, owner = null;
+            string what = args.Length > 0 ? args[0] : "";
+            if (what != "install" && what != "remove") return ExitCode.Arguments;
+#if RS_TEST
+            for (int i = 1; i < args.Length; i += 2)
+            {
+                if (what != "install" || i + 1 >= args.Length) return ExitCode.Arguments;
+                if (args[i] == "--test-root") testRoot = args[i + 1];
+                else if (args[i] == "--test-owner") owner = Folders.PersonSid(args[i + 1]);
+                else return ExitCode.Arguments;
+            }
+            if (what == "install")
+            {
+                try { testRoot = PathGuard.ValidTestRoot(testRoot, null); }
+                catch (Refusal e) { throw new Stop(ExitCode.TestRoot, e.Message); }
+            }
+#else
+            if (args.Length != 1) return ExitCode.Arguments;
+#endif
+            foreach (string p in new[] { "SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege" }) Hardening.Privilege(p);
+            if (what == "remove") return Remove();
+            owner = owner ?? SessionOwner.Sid();
+            if (owner == null) return ExitCode.NoOwner;
+            return Install(owner, testRoot);
+        }
+
+        // ------------------------------------------------------------ install
+
+        static int Install(string owner, string testRoot)
+        {
+            Folder(Places.ProgramFiles, Names.Folder, Folders.ProgramRights, ExitCode.ProgramFolder);
+            using (FileStream alone = Alone())
+            {
+                Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder);
+                foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner)) Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder);
+                Log.Init(Places.LogFolder + "\\setup.log");
+                Log.Info("instalacja " + Build.Version + " dla " + owner);
+
+                bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
+                Unpack();
+                if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
+                Swap(update);
+                try
+                {
+                    Config c = new Config();
+                    c.Owner = owner;
+                    c.TestRoot = testRoot;
+                    c.Save();
+                    try { ServiceSetup.Install(owner); }
+                    catch (Win32Exception e) { throw new Stop(ExitCode.ServiceCreate, e.Message); }
+                    Trial();
+                }
+                catch (Exception e)
+                {
+                    Log.Error("cofnięcie: " + e.Message);
+                    ServiceSetup.Stop();
+                    if (update) Restore();
+                    else
+                    {
+                        ServiceSetup.Remove();
+                        foreach (string f in Files) DropFile(Places.Programs + "\\" + f);
+                    }
+                    if (e is Stop) throw new Stop(((Stop)e).Code, e.Message);
+                    throw;
+                }
+                foreach (string f in Files) DropFile(Places.Programs + "\\" + f + ".old");
+                Log.Info("gotowe");
+            }
+            DropFile(LockFile);
+            return ExitCode.Ok;
+        }
+
+        static string LockFile { get { return Places.Programs + "\\setup.lock"; } }
+
+        /// <summary>Two installations at once would swap files under each other; the lock lies where only administrators can write.</summary>
+        static FileStream Alone()
+        {
+            try { return new FileStream(LockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException e) { throw new Stop(ExitCode.AlreadyRunning, e.Message); }
+        }
+
+        /// <summary>
+        /// Makes `name` in `parent` with exactly these rights, or takes over the one that is there when it is ours. Anything
+        /// else (a folder of another owner, a link, a file) is renamed and left alone: what is in it is not ours to delete.
+        /// </summary>
+        static void Folder(string parent, string name, string rights, int code)
+        {
+            const uint access = Native.READ_CONTROL | Native.WRITE_DAC | Native.WRITE_OWNER | Native.FILE_READ_ATTRIBUTES;
+            const uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT;
+            using (SafeFileHandle above = Native.CreateFile(parent, Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
+            {
+                if (above.IsInvalid) throw new Stop(code, parent + ": " + new Win32Exception().Message);
+                string last = null;
+                for (int i = 0; i < 20; i++)
+                {
+                    SafeFileHandle h;
+                    int status = NtFile.Open(above, name, access, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, Folders.Descriptor(rights), out h);
+                    if (status >= 0) { h.Dispose(); return; }
+                    if (status != NtFile.STATUS_OBJECT_NAME_COLLISION) throw new Stop(code, NtFile.Error(status, name).Message);
+
+                    status = NtFile.Open(above, name, access, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h);
+                    if (status >= 0)
+                    {
+                        using (h)
+                        {
+                            string why = Folders.Distrust(h);
+                            if (why == null) { Folders.SetSecurity(h, rights); return; }
+                            last = why;
+                        }
+                        status = NtFile.Open(above, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h);
+                        if (status >= 0)
+                            using (h) status = NtFile.Rename(h, name + ".obcy-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                        if (status >= 0) continue;
+                    }
+                    last += " " + NtFile.Error(status, name).Message;
+                    // Somebody holds it open; let them finish.
+                    Thread.Sleep(250);
+                }
+                throw new Stop(code, parent + "\\" + name + ": " + last);
+            }
+        }
+
+        /// <summary>The programs from the inside of this one, beside the old ones, flushed to the disk before anything is touched.</summary>
+        static void Unpack()
+        {
+            foreach (string f in Files)
+            {
+                string to = Places.Programs + "\\" + f + ".new";
+                using (Stream from = Assembly.GetExecutingAssembly().GetManifestResourceStream(f))
+                using (FileStream file = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None, 65536, FileOptions.WriteThrough))
+                {
+                    if (from == null) throw new Stop(ExitCode.Replace, "brak " + f + " w instalatorze");
+                    from.CopyTo(file);
+                    file.Flush(true);
+                }
+            }
+        }
+
+        static bool Move(string from, string to)
+        {
+            for (int i = 0; ; i++)
+            {
+                if (Native.MoveFileEx(from, to, Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) return true;
+                // An antivirus looks at a new file for a moment; rs-admin may still be working.
+                if (i >= 40) { Log.Error(to + ": " + new Win32Exception(Marshal.GetLastWin32Error()).Message); return false; }
+                Thread.Sleep(250);
+            }
+        }
+
+        /// <summary>Each file changes in one step, never missing in between; a failure puts the previous ones back.</summary>
+        static void Swap(bool update)
+        {
+            if (update) foreach (string f in Files) File.Copy(Places.Programs + "\\" + f, Places.Programs + "\\" + f + ".old", true);
+            foreach (string f in Files)
+            {
+                if (Move(Places.Programs + "\\" + f + ".new", Places.Programs + "\\" + f)) continue;
+                if (update) Restore();
+                throw new Stop(ExitCode.Replace, f);
+            }
+        }
+
+        static void Restore()
+        {
+            foreach (string f in Files)
+            {
+                string old = Places.Programs + "\\" + f + ".old";
+                if (File.Exists(old)) Move(old, Places.Programs + "\\" + f);
+            }
+        }
+
+        /// <summary>The new service has to start and say its version, before the previous one is given up.</summary>
+        static void Trial()
+        {
+            try
+            {
+                using (NamedPipeClientStream s = PipeLink.Connect(30000))
+                {
+                    byte[] hello = Lines.Bytes("{\"id\":1,\"cmd\":\"hello\"}");
+                    s.Write(hello, 0, hello.Length);
+                    string line = null;
+                    Thread t = new Thread(delegate() { try { line = new LineReader(s).Read(); } catch (Exception) { } });
+                    t.IsBackground = true;
+                    t.Start();
+                    if (!t.Join(15000) || line == null) throw new Stop(ExitCode.Trial, "usługa nie odpowiedziała");
+                    if (Json.Str(Json.ParseObject(line), "version") != Build.Version) throw new Stop(ExitCode.Trial, "inna wersja: " + line);
+                }
+            }
+            catch (Refusal e) { throw new Stop(ExitCode.Trial, e.Message); }
+        }
+
+        // ------------------------------------------------------------ remove
+
+        static int Remove()
+        {
+            // The place of the check „the quarantine is not empty” (ExitCode.Quarantine): files the user can still restore would
+            // lose the list of where they belong. There is no quarantine before 0.3.0.
+            if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
+            ServiceSetup.Remove();
+            bool clean = Drop(Places.Data);
+            return Drop(Places.Programs) && clean ? ExitCode.Ok : ExitCode.Leftovers;
+        }
+
+        static void DropFile(string path)
+        {
+            try { File.Delete(path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        /// <summary>Removes a folder of ours with everything in it; a link inside is removed itself, not what it leads to.</summary>
+        static bool Drop(string top)
+        {
+            string why = Folders.DistrustAt(top);
+            if (why == "nie istnieje") return true;
+            if (why != null) return false;
+            for (int i = 0; i < 40; i++)
+            {
+                try { Empty(new DirectoryInfo(top)); return true; }
+                catch (IOException) { Thread.Sleep(250); }
+                catch (UnauthorizedAccessException) { Thread.Sleep(250); }
+            }
+            return false;
+        }
+
+        static void Empty(DirectoryInfo d)
+        {
+            foreach (FileSystemInfo x in d.GetFileSystemInfos())
+            {
+                DirectoryInfo sub = x as DirectoryInfo;
+                if (sub != null && (sub.Attributes & FileAttributes.ReparsePoint) == 0) Empty(sub);
+                else
+                {
+                    if (sub == null && (x.Attributes & FileAttributes.ReadOnly) != 0) x.Attributes = FileAttributes.Normal;
+                    x.Delete();
+                }
+            }
+            d.Delete();
+        }
+    }
+}

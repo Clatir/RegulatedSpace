@@ -205,9 +205,12 @@ Typy: `src/shared/quarantine.ts`.
   `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
 - **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
   otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
-  folderu; brakujący folder o innym właścicielu wymaga praw administratora). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
+  folderu; brakujący folder powstaje jako folder tego konta, z prawami dziedziczonymi). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
   `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
   którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Pieczęć**: rzecz zabrana za zgodą dostaje w ProgramData, gdzie konto nie pisze, zapis skrótu `meta.json` i znacznika rzeczy. Powrót za
+  zgodą wymaga zgodności z tym zapisem, bo okno zgody pokazuje ścieżkę, a nie prawa ani resztę opisu. Brak albo niezgodność (np. po
+  „Kontynuuj” w Eksploratorze) = odmowa; rzecz zostaje w kwarantannie i da się ją trwale usunąć albo skopiować jako administrator.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
 - **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
@@ -244,7 +247,7 @@ Typy: `src/shared/quarantine.ts`.
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
-| `q.allow` | jak `q.put` | `ticketId`, `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
+| `q.allow` | jak `q.put` | `ticketId`, `paths` (których dotyczy zgoda: tyle, ile nazw mieści się w jej treści), `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
 | `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |

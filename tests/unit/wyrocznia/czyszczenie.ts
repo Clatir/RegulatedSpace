@@ -73,11 +73,11 @@ export function reasonsOf(t: Thing, keep: readonly string[], thrown = false): Le
 
 export function tooNew(t: Thing, days: number, now: number): boolean {
   if (days === 0) return false
-  const files = within(t).filter((x) => !x.dir)
-  return (files.length ? files : [t]).some((x) => {
-    const last = Math.max(x.mtime, x.ctime)
-    return last === 0 || last * 1000 > now - days * DAY_S * 1000
-  })
+  // Contract §8 „Wiek” and T167: the latest date of all of it, folders too; a file without a date is not old.
+  const last = (x: Thing): number => Math.max(x.mtime, x.ctime)
+  const all = within(t)
+  const newest = Math.max(...all.map(last))
+  return all.some((x) => !x.dir && last(x) === 0) || newest === 0 || newest * 1000 > now - days * DAY_S * 1000
 }
 
 /** What the patterns name; of two things one in the other only the outer one. */

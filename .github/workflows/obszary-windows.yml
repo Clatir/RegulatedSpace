@@ -29,6 +29,8 @@ jobs:
           - { obszar: system-odczyt, nazwa: Odczyt systemu }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
+          - { obszar: system-czyszczenie, nazwa: Czyszczenie }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie }
           - { obszar: quarantine, nazwa: Kwarantanna 1/2, czesc: 1/2, wynik: quarantine-1 }
           - { obszar: quarantine, nazwa: Kwarantanna 2/2, czesc: 2/2, wynik: quarantine-2 }
     steps:

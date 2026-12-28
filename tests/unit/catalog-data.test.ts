@@ -1,0 +1,64 @@
+/** The catalog as data: what must be true of every category, whoever adds the next one (D32–D37, spec 3 and 9). */
+import { describe, expect, it } from 'vitest'
+import { CATALOG } from '@shared/catalog'
+import { TOKENS } from '@shared/catalog/types'
+import { segmentsOf } from '@scan/catalog'
+
+const HOME = 'C:\\Users\\Test'
+const places = { LOCALAPPDATA: `${HOME}\\AppData\\Local`, APPDATA: `${HOME}\\AppData\\Roaming`, USERPROFILE: HOME, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows' }
+const all = CATALOG.flatMap((c) => c.places.map((p) => ({ c, p, path: `C:\\${segmentsOf(p, places, 'C:\\')!.join('\\')}` })))
+
+describe('cleaning catalog', () => {
+  it('has unique ids and says everything the screen shows', () => {
+    expect(new Set(CATALOG.map((c) => c.id)).size).toBe(CATALOG.length)
+    expect(new Set(CATALOG.map((c) => c.name)).size).toBe(CATALOG.length)
+    for (const c of CATALOG) {
+      expect(c.id).toMatch(/^[a-z0-9-]+$/)
+      expect(c.places.length, c.id).toBeGreaterThan(0)
+      for (const text of [c.name, c.family, c.effect, c.back]) expect(text.trim().length, c.id).toBeGreaterThanOrEqual(3)
+      for (const text of [c.effect, c.back]) expect(text, c.id).toMatch(/\.$/)
+      for (const o of c.owner) expect(o, c.id).not.toMatch(/\.exe$/i)
+    }
+  })
+
+  it('calls nothing safe without a source of the maker', () => {
+    const makers = /^https:\/\/([a-z0-9-]+\.)*(microsoft\.com|google\.com|mozilla\.org|epicgames\.com|adobe\.com|spotify\.com)\//
+    for (const c of CATALOG) {
+      if (c.group === 'bezpieczne') expect(c.source, c.id).not.toBeNull()
+      if (c.source) expect(c.source.url, c.id).toMatch(makers)
+      // A forum of the maker is not the maker.
+      if (c.source) expect(c.source.url, c.id).not.toMatch(/answers|\/thread\/|\/questions\/|community/)
+    }
+  })
+
+  it('keeps shaders, downloads and what signs the user out away from the safe group', () => {
+    for (const { c, p } of all) {
+      if (/shader|D3DSCache|DXCache|GLCache|Downloads/i.test(p)) expect(c.group, p).toBe('do-przejrzenia')
+      if (/cookies|History|Visited Links|Login|Web Data|places\.sqlite/i.test(p)) expect(c, p).toMatchObject({ group: 'do-przejrzenia', sensitive: true })
+    }
+    for (const c of CATALOG.filter((x) => x.sensitive)) expect(c.group).toBe('do-przejrzenia')
+  })
+
+  it('never names a place that must stay', () => {
+    const never = [
+      /\\Windows\\(Installer|Prefetch|System32|SysWOW64|servicing|Fonts|assembly|Boot)(\\|$)/i,
+      /\\WinSxS\\/i,
+      /\\Package Cache(\\|$)/i,
+      /Login Data|logins\.json|key4\.db|places\.sqlite|Bookmarks/i,
+      /OneDrive/i,
+      /\\(npm-cache|\.nuget|\.gradle|\.cargo|pip|node_modules)(\\|$)/i,
+      /\\(Documents|Pictures|Videos|Desktop|Saved Games)(\\|$)/i,
+      /\\(Program Files( \(x86\))?|ProgramData|AppData\\(Local|Roaming|LocalLow)|Users)(\\\*)?$/i
+    ]
+    for (const { path } of all) for (const r of never) expect(path).not.toMatch(r)
+  })
+
+  it('leaves WinSxS, the previous Windows and the bin to Windows, and says that they do not come back', () => {
+    for (const c of CATALOG) expect(c.undo, c.id).toBe(c.how === 'kwarantanna')
+    expect(all.filter((x) => x.c.how !== 'kwarantanna').map((x) => x.path)).toEqual(['C:\\Windows\\WinSxS', 'C:\\Windows.old', 'C:\\$Recycle.Bin'])
+  })
+
+  it('uses a drive token or a known folder at the start of every pattern', () => {
+    for (const { p } of all) expect(TOKENS).toContain(/^%([A-Z]+)%\\/.exec(p)?.[1])
+  })
+})

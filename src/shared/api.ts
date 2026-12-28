@@ -1,6 +1,7 @@
 /** `window.rs`: what the window can ask of the main process. Changed by the leading session only (docs/kontrakty.md 4). */
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
 import type { HelperInstallStatus, ScanPhase, VolumeInfo } from './protocol'
+import type { SlowApi } from './slow'
 
 export type { HelperInstallStatus, VolumeInfo }
 
@@ -28,6 +29,8 @@ export interface Settings {
   updates: { enabled: boolean }
   /** Full paths of „nie ruszać”, each with everything below it. */
   keep: string[]
+  /** The recording's shortcut, as Electron writes it; works only while recording. */
+  recording: { shortcut: string }
 }
 
 export type UpdateStatus =
@@ -219,4 +222,5 @@ export interface RsApi {
     reveal(scanId: string, node: number): Promise<Outcome>
     keep(scanId: string, node: number, on: boolean): Promise<Outcome>
   }
+  slow: SlowApi
 }

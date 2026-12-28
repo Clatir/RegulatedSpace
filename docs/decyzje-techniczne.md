@@ -24,3 +24,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T107 | Historia skanów: 4 ostatnie zostają zawsze, starsze (do 8) są rozrzedzane tam, gdzie leżą najgęściej, więc „co urosło w tym tygodniu” zawsze znajdzie skan sprzed około tygodnia. |
 | T108 | Porównanie skanów idzie po ścieżkach. Wiersze zmian sumują się do zmiany plików, a z kontami do zmiany liczby Windowsa; drobne zmiany folderu mają wspólny wiersz „reszta”. |
 | T109 | Rodzaj pliku: najpierw miejsce (Windows, gry, programy, kod), potem rozszerzenie. Każdy bajt należy do dokładnie jednego rodzaju. |
+| T110 | **Skan przez foldery** (dyski sieciowe i wewnętrzne inne niż NTFS) działa w agencie, bo proces z podniesionymi prawami nie widzi liter sieciowych. Pyta tylko o listy folderów, więc nie otwiera plików. Numerowi pliku wierzy tylko na NTFS i tylko przy zgodnym rozmiarze. Trzy odpowiedzi „dysk zniknął” z rzędu kończą skan jednym wpisem o pominiętych folderach. |
+| T111 | **Źródło kategorii „bezpieczne”** to strona producenta programu albo Microsoftu. Wpis na forum, także forum producenta, nie wystarcza: raporty o błędach, zrzuty pamięci, dzienniki CBS, Discord, Steam, Opera i Brave są „do przejrzenia”. |
+| T112 | Kategorie ciasteczek i historii nie obejmują zapisanych haseł ani historii Firefoksa (leży w jednym pliku z zakładkami). |
+| T113 | Pobrane pliki aktualizacji Windowsa są „do przejrzenia”, choć Microsoft opisuje ich usuwanie, bo opis dotyczy naprawy przy zatrzymanej usłudze. |
+| T114 | Dodatki przeglądarek czyta proces główny okna, nie agent: to zwykłe pliki JSON na koncie użytkownika, a test działa na każdym systemie. |

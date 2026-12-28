@@ -35,7 +35,7 @@ zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśni
 | `txf` | Transakcje NTFS | reszta poddrzewa `$Extend\$RmMetadata` |
 | `deleted` | Usunięte, ale nadal otwarte | poddrzewo `$Extend\$Deleted` |
 | `metadata` | Pozostałe metadane | rekordy 3, 4, 7, 9, 10 i 11–23, reszta `$Extend`, `$DATA` i inne atrybuty korzenia |
-| `reserved` | Zarezerwowane przez Windows | wolne według mapy zajętości − wolne według Windowsa |
+| `reserved` | Zarezerwowane przez Windows | liczba od Windowsa (`FSCTL_GET_NTFS_VOLUME_DATA`), nie różnica: zmiany w trakcie skanu zostają w „niewyjaśnione” |
 
 Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie są węzłami drzewa.
 
@@ -147,7 +147,7 @@ nigdy zgadnięta wartość.
 | `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
 | `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
 | `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
-| `addons.list` | `entries: AddonEntry[]`: Chrome, Edge, Firefox (pliki profili) i dodatki Eksploratora |
+| `addons.list` | `entries: AddonEntry[]`: dodatki Eksploratora (menu, kolumny, podglądy spoza Windowsa). Dodatki przeglądarek czyta okno z plików profili: `src/main/slow/addons.ts` |
 | `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
 | `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
 | `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
@@ -165,12 +165,15 @@ nigdy zgadnięta wartość.
 | `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
 | `changes.list` | – | `entries: Change[]` |
 
+Odpowiedź każdej zmiany ma `change: Change`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
+`{id: 'dysk:<numer>', celsius, health, detail}[]`). Okno łączy listy agenta ze zmianami usługi po `target` = `id` wpisu.
+
 - Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości), potem na system. Przerwana w połowie: przy starcie
   usługi wpis bez potwierdzenia porównuje się z systemem i dostaje prawdziwy stan.
 - Klucze i foldery użytkownika usługa zmienia **podszywając się pod klienta potoku** (`ImpersonateNamedPipeClient`), więc dowiązanie w jego
   rejestrze nie da mu praw systemu.
 - Usługa włącza tylko to, co sama wyłączyła. Wpis wyłączony gdzie indziej ma napis, gdzie go włączyć.
-- **Lista chroniona** (`helper/src/Common/Protected.cs`, dane): `vanguard`, `zabezpieczenia`, `onedrive`, `tailscale`, `ssh`, `argus`,
+- **Lista chroniona** (`helper/src/Common/Guarded.cs`, dane): `vanguard`, `zabezpieczenia`, `onedrive`, `tailscale`, `ssh`, `argus`,
   `regulatedday`, każda pozycja z rozpoznaniem (nazwa usługi, wydawca, ścieżka) i zdaniem, co przestanie działać. Autostart i zadanie z tej
   listy wymaga `ack: true` (bez niego odpowiedź `ostrzezenie` z tym zdaniem); usługa z tej listy tylko przez bilet i okno zgody;
   `zabezpieczenia` nigdy.
@@ -242,14 +245,14 @@ Typy: `src/shared/programs.ts`.
 Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty).
 
 - **Kategoria** (`CleanCategory`): `id`, `name`, `group` (`bezpieczne` · `do-przejrzenia`), `places` (wzorce), `owner` (nazwy procesów,
-  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` · `windows`),
-  `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
+  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` ·
+  `component-cleanup` · `windows-old` · `recycle-bin`), `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
 - **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
   (każdy przeskanowany dysk); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
 - Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
 - Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
 - Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
-- `how: 'windows'` to bilet z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
+- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
   Windowsa), `recycle-bin`.
 - Zamykanie programu: `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`), `app.kill {pid}` kończy; agent sam sprawdza, że proces należy do
   właściciela kategorii i nie jest z listy chronionej.

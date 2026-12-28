@@ -32,7 +32,16 @@ export interface VirtualTableProps<R> {
   onSelect: (index: number) => void
   onActivate?: (index: number) => void
   onMenu?: (index: number, at: Point) => void
-  onKey?: (e: KeyboardEvent, index: number) => void
+  /** `choose` moves the chosen row and scrolls to it. */
+  onKey?: (e: KeyboardEvent, index: number, choose: (to: number) => void) => void
+  /** Rows of a tree: their level (from 1) and, for a folder, whether it is open. */
+  rowAria?: (index: number) => { level: number; expanded?: boolean }
+  /** A new value brings the chosen row into view and moves the focus to the table (a jump from another view). */
+  showKey?: number
+  onShown?: () => void
+  /** Where the list was scrolled when it was last on view. */
+  initialScroll?: number
+  onScrollTop?: (top: number) => void
   sort?: { key: string; desc: boolean }
   onSort?: (key: string) => void
   'data-testid'?: string
@@ -61,6 +70,30 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     if (rows.last > rows.first) p.onRange?.(rows.first, rows.last)
   }, [rows.first, rows.last, p.onRange])
 
+  const restored = useRef(false)
+  useLayoutEffect(() => {
+    const el = box.current!
+    if (restored.current || !p.total) return
+    restored.current = true
+    if (!p.initialScroll) return
+    el.scrollTop = p.initialScroll
+    setScrollTop(el.scrollTop)
+  }, [p.total])
+
+  const shown = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (p.showKey === undefined || p.showKey === shown.current || p.selected < 0 || p.selected >= p.total) return
+    shown.current = p.showKey
+    const el = box.current!
+    // In the middle of the view, so that the folders around it are seen too.
+    const middle = Math.max(0, p.selected - Math.floor(viewport / rowHeight / 2))
+    el.scrollTop = scrollToShow(middle, el.scrollTop, rowHeight, rowHeight, p.total)
+    setScrollTop(el.scrollTop)
+    show(p.selected)
+    el.focus({ preventScroll: true })
+    p.onShown?.()
+  }, [p.showKey, p.selected, p.total])
+
   /** True when the list had to scroll for it. */
   const show = (index: number): boolean => {
     const el = box.current!
@@ -71,6 +104,16 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     setScrollTop(el.scrollTop)
     return true
   }
+  const lastViewport = useRef(viewport)
+  useLayoutEffect(() => {
+    const before = lastViewport.current
+    lastViewport.current = viewport
+    // A bar that grows under the list (the details of the chosen row) must not cover the row it describes.
+    if (viewport >= before || p.selected < 0) return
+    const top = box.current!.scrollTop
+    if (scrollToShow(p.selected, top, before, rowHeight, p.total) === top) show(p.selected)
+  }, [viewport])
+
   const choose = (index: number) => {
     if (!p.total) return
     const i = Math.max(0, Math.min(p.total - 1, index))
@@ -102,7 +145,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
       e.preventDefault()
       return p.onActivate(p.selected)
     }
-    p.onKey?.(e, p.selected)
+    p.onKey?.(e, p.selected, choose)
   }
 
   const template = p.columns.map((c) => c.width).join(' ')
@@ -112,14 +155,17 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
   return (
     <div
       ref={box}
-      role="grid"
+      role={p.rowAria ? 'treegrid' : 'grid'}
       tabIndex={0}
       aria-label={p.label}
       aria-rowcount={p.total + 1}
       aria-activedescendant={p.selected >= rows.first && p.selected < rows.last ? `${id}-${p.selected}` : undefined}
       data-testid={p['data-testid']}
       className="min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      onScroll={(e) => {
+        setScrollTop(e.currentTarget.scrollTop)
+        p.onScrollTop?.(e.currentTarget.scrollTop)
+      }}
       onKeyDown={onKeyDown}
     >
       <div role="row" aria-rowindex={1} className="sticky top-0 z-10 grid items-center border-b border-line bg-bg text-[12px] text-muted" style={{ gridTemplateColumns: template, height: HEADER_PX }}>
@@ -150,6 +196,8 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
               role="row"
               aria-rowindex={i + 2}
               aria-selected={chosen}
+              aria-level={p.rowAria?.(i).level}
+              aria-expanded={p.rowAria?.(i).expanded}
               data-testid="table-row"
               className={cx('absolute right-0 left-0 grid items-center border-b border-line', chosen ? 'bg-selected shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-hover')}
               style={{ gridTemplateColumns: template, height: rowHeight, top: rows.top + (i - rows.first) * rowHeight }}

@@ -31,7 +31,30 @@ export const CH = {
   scanNames: 'rs:scan.names',
   scanGrowth: 'rs:scan.growth',
   scanReveal: 'rs:scan.reveal',
-  scanKeep: 'rs:scan.keep'
+  scanKeep: 'rs:scan.keep',
+  slowStartup: 'rs:slow.startup',
+  slowTasks: 'rs:slow.tasks',
+  slowServices: 'rs:slow.services',
+  slowAddons: 'rs:slow.addons',
+  slowProcesses: 'rs:slow.processes',
+  slowSensors: 'rs:slow.sensors',
+  slowFacts: 'rs:slow.facts',
+  slowBoots: 'rs:slow.boots',
+  slowImpact: 'rs:slow.impact',
+  slowSetStartup: 'rs:slow.setStartup',
+  slowDisableTask: 'rs:slow.disableTask',
+  slowSetService: 'rs:slow.setService',
+  slowUndo: 'rs:slow.undo',
+  slowChanges: 'rs:slow.changes',
+  slowEffect: 'rs:slow.effect',
+  slowRecorder: 'rs:slow.recorder',
+  slowRecord: 'rs:slow.record',
+  slowMark: 'rs:slow.mark',
+  slowRecordings: 'rs:slow.recordings',
+  slowRecording: 'rs:slow.recording',
+  slowRemoveRecording: 'rs:slow.removeRecording',
+  slowRecorderChanged: 'rs:slow.recorder.changed',
+  slowRecordingKept: 'rs:slow.recording.kept'
 } as const
 
 export type Channel = (typeof CH)[keyof typeof CH]

@@ -13,6 +13,7 @@ import { createHandle } from './ipc/handle'
 import { registerHelper } from './ipc/helper'
 import { registerScan } from './ipc/scan'
 import { registerSettings } from './ipc/settings'
+import { registerSlow } from './ipc/slow'
 import { registerUpdates } from './ipc/updates'
 import { flushLog, initLog, log } from './log'
 import { SettingsStore } from './settings'
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
   registerHelper({ handle, send, helper: features.helper })
   registerUpdates({ handle, send, updates: features.updates })
   registerScan({ handle, send, scan: features.scan })
+  registerSlow({ handle, send, slow: features.slow })
 
   const placeFile = join(userData, 'window.json')
   win = createMainWindow({
@@ -103,7 +105,7 @@ app.on('will-quit', (e) => {
     log('info', 'koniec pracy')
     flushLog()
   }
-  const parts = features ? [features.helper, features.updates, features.scan] : []
+  const parts = features ? [features.slow, features.helper, features.updates, features.scan] : []
   const closing = parts.flatMap((part) => (part.dispose ? [async () => part.dispose?.()] : []))
   if (!closing.length) return end()
   e.preventDefault()

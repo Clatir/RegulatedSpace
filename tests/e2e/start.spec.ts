@@ -8,7 +8,8 @@ test('okno się otwiera, menu prowadzi po stronach, w konsoli nie ma błędów',
   await expect(page.getByTestId('nav-todo')).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Do zrobienia')
 
-  await page.getByRole('button', { name: 'Przejdź do Dysku' }).click()
+  // The start page leads to the disk: without a scan its first item asks for one.
+  await page.getByTestId('todo-item').first().click()
   await expect(page.getByTestId('page-disk')).toBeVisible()
   await page.getByTestId('nav-settings').click()
   await expect(page.getByTestId('settings-about')).toBeVisible()
@@ -85,7 +86,7 @@ test('ustawienia i lista „nie ruszać” zostają po ponownym starcie; usunię
   await second.page.keyboard.press('Control+Comma')
   await expect(second.page.getByTestId('updates-enabled')).toHaveAttribute('aria-checked', 'false')
   await expect(second.page.getByTestId('keep-row')).toHaveCount(2)
-  expect(JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))).toEqual({ updates: { enabled: false }, keep: keep.slice(0, 2) })
+  expect(JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8'))).toMatchObject({ updates: { enabled: false }, keep: keep.slice(0, 2) })
   expect(second.errors).toEqual([])
   await second.app.close()
 })

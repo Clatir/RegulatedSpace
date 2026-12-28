@@ -7,6 +7,7 @@ export interface TestFile {
   flags?: number
   mtime?: number
   atime?: number
+  ctime?: number
   /** Files with the same `link` are one file; the first in the tree order given here is its main name. */
   link?: string
 }
@@ -15,19 +16,21 @@ export interface TestDir {
 }
 
 const isFile = (v: TestDir | TestFile | number): v is TestFile | number =>
-  typeof v === 'number' || Object.keys(v).some((k) => ['alloc', 'size', 'flags', 'link', 'mtime', 'atime'].includes(k) && typeof (v as Record<string, unknown>)[k] !== 'object')
+  typeof v === 'number' || Object.keys(v).some((k) => ['alloc', 'size', 'flags', 'link', 'mtime', 'atime', 'ctime'].includes(k) && typeof (v as Record<string, unknown>)[k] !== 'object')
 
 export interface TestScan {
   tree: TestDir
   header?: Partial<Omit<ScanHeader, 'volume' | 'windows'>> & { volume?: Partial<ScanHeader['volume']>; windows?: Partial<ScanHeader['windows']> }
   /** Flags of folders, by path without the disk (`Users\\ja\\OneDrive`). */
   dirFlags?: Record<string, number>
+  /** A folder gets the date of the newest thing in it, as a real disk would have one; otherwise it has none. */
+  dirTimes?: boolean
 }
 
 export function buildScan(o: TestScan): Uint8Array {
-  const rows: { name: string; parent: number; primary: number; alloc: number; size: number; flags: number; mtime: number; atime: number }[] = []
+  const rows: { name: string; parent: number; primary: number; alloc: number; size: number; flags: number; mtime: number; atime: number; ctime: number }[] = []
   const links = new Map<string, number>()
-  rows.push({ name: '', parent: -1, primary: -1, alloc: 0, size: 0, flags: F.DIR, mtime: 0, atime: 0 })
+  rows.push({ name: '', parent: -1, primary: -1, alloc: 0, size: 0, flags: F.DIR, mtime: 0, atime: 0, ctime: 0 })
   const walk = (dir: TestDir, parent: number, path: string): void => {
     for (const [name, v] of Object.entries(dir)) {
       const id = rows.length
@@ -35,7 +38,7 @@ export function buildScan(o: TestScan): Uint8Array {
       if (isFile(v)) {
         const f = typeof v === 'number' ? { alloc: v } : v
         const alloc = f.alloc ?? 0
-        const row = { name, parent, primary: -1, alloc, size: f.size ?? alloc, flags: f.flags ?? 0, mtime: f.mtime ?? 0, atime: f.atime ?? 0 }
+        const row = { name, parent, primary: -1, alloc, size: f.size ?? alloc, flags: f.flags ?? 0, mtime: f.mtime ?? 0, atime: f.atime ?? 0, ctime: f.ctime ?? 0 }
         if (f.link !== undefined) {
           const main = links.get(f.link)
           if (main === undefined) {
@@ -50,12 +53,13 @@ export function buildScan(o: TestScan): Uint8Array {
         }
         rows.push(row)
       } else {
-        rows.push({ name, parent, primary: -1, alloc: 0, size: 0, flags: F.DIR | (o.dirFlags?.[p] ?? 0), mtime: 0, atime: 0 })
+        rows.push({ name, parent, primary: -1, alloc: 0, size: 0, flags: F.DIR | (o.dirFlags?.[p] ?? 0), mtime: 0, atime: 0, ctime: 0 })
         walk(v, id, p)
       }
     }
   }
   walk(o.tree, 0, '')
+  if (o.dirTimes) for (let i = rows.length - 1; i > 0; i--) rows[rows[i]!.parent]!.mtime = Math.max(rows[rows[i]!.parent]!.mtime, rows[i]!.mtime)
   const files = rows.reduce((sum, r) => sum + r.alloc, 0)
   const accounts = o.header?.accounts ?? []
   const used = files + accounts.reduce((sum, a) => sum + a.bytes, 0)
@@ -94,7 +98,7 @@ export function buildScan(o: TestScan): Uint8Array {
       else if (col === 'parent' || col === 'primary') dv.setInt32(p, r[col], true)
       else if (col === 'nameLen') dv.setUint8(p, r.name.length)
       else if (col === 'seq') dv.setUint16(p, 1, true)
-      else dv.setUint32(p, col === 'nameAt' ? starts[i]! : col === 'record' ? i : col === 'ctime' ? 0 : r[col], true)
+      else dv.setUint32(p, col === 'nameAt' ? starts[i]! : col === 'record' ? i : r[col], true)
     })
     at += pad(n * width)
   }

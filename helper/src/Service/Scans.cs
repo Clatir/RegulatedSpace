@@ -113,7 +113,7 @@ namespace RegulatedSpace
                 facts.UsedBefore = scan.Volume.UsedBytes;
                 using (VolumeSource source = new VolumeSource(scan.Volume))
                 using (FileStream output = new FileStream(scan.File, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1024 * 1024))
-                    NtfsScan.Run(source, facts, delegate() { return After(scan.Volume.Root); }, output, scan);
+                    NtfsScan.Run(source, facts, delegate() { return After(scan.Volume); }, output, scan);
                 keep = !scan.Cancelled;
                 end = keep ? new JObj().Set("type", "scan.done").Set("scanId", scan.Id).Set("file", scan.File) : Cancelled(scan);
             }
@@ -138,13 +138,14 @@ namespace RegulatedSpace
 
         static JObj Cancelled(Scan scan) { return new JObj().Set("type", "scan.cancelled").Set("scanId", scan.Id); }
 
-        static WindowsAfter After(string root)
+        static WindowsAfter After(VolumeFacts volume)
         {
             ulong available, total, free;
-            if (!Native.GetDiskFreeSpaceEx(root, out available, out total, out free)) throw new System.ComponentModel.Win32Exception();
+            if (!Native.GetDiskFreeSpaceEx(volume.Root, out available, out total, out free)) throw new System.ComponentModel.Win32Exception();
             WindowsAfter a = new WindowsAfter();
             a.FreeAfter = (long)free;
             a.UsedAfter = (long)(total - free);
+            a.Reserved = Volumes.Reserved(volume.Letter);
             return a;
         }
 

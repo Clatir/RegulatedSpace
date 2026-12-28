@@ -1,14 +1,15 @@
 /** Files with the same content: found by reading them, chosen by hand, moved to the quarantine. */
 import { useEffect, useState } from 'react'
 import type { ScanOverview, ScanSummary } from '@shared/api'
-import type { DoubleFile, DoubleGroup, DoublesProgress } from '@shared/doubles'
+import { freedBy, gainOf, present, type DoubleFile, type DoubleGroup, type DoublesFound, type DoublesProgress } from '@shared/doubles'
 import { counted, formatDate, formatExactBytes, formatNumber, formatPercent, formatSize, shortPath, shownName } from '@shared/format'
 import { EmptyState, ProgressBar } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { diskKey, diskName } from '../scan/disks'
 import { folderOf } from '../scan/parts'
 import { DoublesDialog } from './DoublesDialog'
-import { chooseCopies, chosenSum, gainOf, locked, open, present, STAY_NAME, type Stay } from './model'
+import { LeftDialog } from './LeftDialog'
+import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
 import { choose, findDoubles, listenToDoubles, MB, useDoubles } from './store'
 
 type Line = { group: DoubleGroup; file?: DoubleFile }
@@ -24,6 +25,16 @@ const WORDS: Record<DoublesProgress['phase'], string> = {
   poczatek: 'Porównuję początki i końce plików',
   tresc: 'Porównuję całą treść'
 }
+/** The quarantine works on the disks of this computer that keep files the way Windows does. */
+const can = (v: ScanSummary['volume']): boolean => v.kind !== 'network' && v.fs === 'NTFS'
+const emptyWords = (f: DoublesFound): string =>
+  f.unreadTotal === 0
+    ? f.compared === 0
+      ? 'Nie ma duplikatów: żadne dwa pliki nie mają tej samej długości.'
+      : `Nie ma duplikatów. Porównane pliki: ${formatNumber(f.compared)}.`
+    : f.compared === 0
+      ? 'Nie wiadomo, czy są duplikaty: żadnego pliku nie udało się porównać.'
+      : `Wśród porównanych plików (${formatNumber(f.compared)}) nie ma duplikatów. O reszcie nie wiadomo.`
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
 
 function Progress({ progress }: { progress: DoublesProgress | null }) {
@@ -56,14 +67,14 @@ function Progress({ progress }: { progress: DoublesProgress | null }) {
 }
 
 export function DoublesView({ overview, scans }: { overview: ScanOverview; scans: ScanSummary[] }) {
-  const { found, progress, searching, error, chosen, minBytes, others, asking } = useDoubles()
+  const { found, progress, searching, error, chosen, minBytes, others, asking, leftOpen } = useDoubles()
   const [cursor, setCursor] = useState(-1)
   const [stay, setStay] = useState<Stay>('starszy')
   useEffect(listenToDoubles, [])
 
   const mine = diskKey(overview.volume)
   const newest = new Map<string, ScanSummary>()
-  for (const s of [...scans].sort((a, b) => a.finishedAt - b.finishedAt)) if (diskKey(s.volume) !== mine) newest.set(diskKey(s.volume), s)
+  for (const s of [...scans].sort((a, b) => a.finishedAt - b.finishedAt)) if (diskKey(s.volume) !== mine && can(s.volume)) newest.set(diskKey(s.volume), s)
   const elsewhere = [...newest.values()]
   // An answer about other disks only says nothing about this one.
   const shown = found?.scans.some((s) => s.id === overview.id) ? found : null
@@ -92,14 +103,15 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
         const why = locked(group, file, chosen)
         return (
           <span className="flex min-w-0 items-center gap-2.5 pl-3" title={shortPath(file.path)}>
-            <input type="checkbox" className="accent-accent" tabIndex={-1} checked={chosen.has(file.id)} disabled={why !== null} title={why ?? undefined} aria-label={`Zaznacz ${shownName(nameOf(file.path))}`} onChange={() => toggle({ group, file })} onClick={(e) => e.stopPropagation()} />
+            <input type="checkbox" className="accent-accent" tabIndex={-1} checked={chosen.has(file.id)} disabled={why !== null || searching} title={why ?? undefined} aria-label={`Zaznacz ${shownName(nameOf(file.path))}`} onChange={() => toggle({ group, file })} onClick={(e) => e.stopPropagation()} />
             <span className="flex min-w-0 flex-col leading-tight">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="min-w-0 truncate" data-testid="row-name">
                   {shownName(nameOf(file.path))}
                 </span>
                 {file.keep && <Tag>nie ruszać</Tag>}
-                {file.cloud && <Tag>folder chmury</Tag>}
+                {file.byHand && <Tag>{file.byHand === 'wlasne' ? 'zaznacz sam' : 'obok programu'}</Tag>}
+                {file.shared && <Tag>ma inną nazwę</Tag>}
                 {!file.path.startsWith(disk) && <Tag>inny dysk</Tag>}
               </span>
               <span className="truncate text-[12px] text-muted">{folderOf(file.path, nameOf(file.path))}</span>
@@ -123,6 +135,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
     }
   ]
 
+  if (!can(overview.volume)) return <EmptyState why="Duplikatów szukam tylko na dyskach NTFS w tym komputerze, bo tylko z nich można oddać plik do kwarantanny." />
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-5 py-1.5">
@@ -157,7 +170,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
+            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz sam." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
               Zaznacz resztę
             </button>
           </span>
@@ -172,18 +185,17 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
       {shown && !searching && (
         <div className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] text-muted" data-testid="doubles-sum">
           {groups.length > 0 && `${counted(groups.length, 'grupa', 'grupy', 'grup')}, do odzyskania ${formatSize(gain)}. `}
-          {shown.unreadTotal > 0 && (
-            <span title={shown.unread.map((u) => `${u.path}: ${u.error}`).slice(0, 20).join('\n')}>
-              Nie udało się porównać: {counted(shown.unreadTotal, 'plik', 'pliki', 'plików')}.{' '}
-            </span>
-          )}
+          {shown.unreadTotal > 0 && `Nie udało się porównać: ${counted(shown.unreadTotal, 'plik', 'pliki', 'plików')}. `}
+          <button type="button" className="text-accent underline" onClick={() => useDoubles.setState({ leftOpen: true })} data-testid="doubles-left">
+            Czego nie porównano
+          </button>{' '}
           {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów.'}
         </div>
       )}
       {!shown ? (
         !searching && <EmptyState why="Program przeczyta pliki o tej samej długości i pokaże te, które mają identyczną treść. Pomija Windowsa, programy, gry i kod. Niczego nie zaznacza ani nie usuwa sam." />
       ) : groups.length === 0 ? (
-        !searching && <EmptyState why={`Nie ma duplikatów. Porównane pliki: ${formatNumber(shown.compared)}.`} />
+        !searching && <EmptyState why={emptyWords(shown)} />
       ) : (
         <VirtualTable
           label="Duplikaty"
@@ -214,12 +226,13 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           <button type="button" className="btn" onClick={() => useDoubles.setState({ chosen: new Set() })}>
             Odznacz
           </button>
-          <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: true })} data-testid="doubles-take">
+          <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: { run: shown!.run, files: sum.files, bytes: sum.bytes, disk } })} data-testid="doubles-take">
             Do kwarantanny…
           </button>
         </div>
       )}
-      {asking && shown && <DoublesDialog run={shown.run} files={sum.files} bytes={sum.bytes} disk={disk} />}
+      {asking && <DoublesDialog key={asking.run} asked={asking} />}
+      {leftOpen && shown && <LeftDialog found={shown} />}
     </>
   )
 }

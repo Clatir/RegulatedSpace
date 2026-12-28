@@ -141,7 +141,7 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   proponuje do usunięcia ani przeniesienia.
 
 **Szukanie i zestawienia (0.6.0)**, wszystko z wyniku skanu, bez czytania dysku:
-- `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, bytes, files}`. Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
+- `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, found, links, bytes}` (`links`: dalsze nazwy plików policzonych już raz). Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
   dokładna fraza; `*` i `?` dotyczą całej nazwy; `\` w słowie szuka w ścieżce. Suma liczy folder i to, co w nim, raz, a plik z wieloma nazwami raz.
 - `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej.
 - `scan.across(ids)` → `AcrossDisks`: rodzaje na każdym dysku i 200 największych plików ze wszystkich. Udziałów w sumie dysków nie podajemy.
@@ -150,12 +150,12 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
 - `scan.usage(diskKey)` → `UsagePoint[]`: jedna liczba na dzień, zapisana, gdy program czyta listę dysków (`zajetosc.json`, do 800 dni).
 
 **Duplikaty (0.6.0)**, typy w `src/shared/doubles.ts`:
-- Agent: `files.digest {runId, paths, whole}` (≤ 200) → `items: {path, digest, bytes, code?, error?}[]`: SHA-256 końców pliku albo całego. Tylko odczyt, bez
+- Agent: `files.digest {runId, paths, whole}` (≤ 200) → `items: {path, digest, size, code?, error?}[]`: SHA-256 końców pliku albo całego. Tylko odczyt, bez
   pobierania z chmury, bez dowiązań i bez zmiany daty otwarcia; zdarzenie `digest.progress {runId, bytes}`, przerwanie `files.digest.stop {runId}`.
-- Kolejno: ta sama długość w skanie → pomiar (`files.measure`) → skrót końców → skrót całości. Grupa to pliki o tej samej treści i różnych
+- Kolejno: ta sama długość w skanie → skrót końców → pomiar (`files.measure`, znacznik) → skrót całości. Grupa to pliki o tej samej treści i różnych
   numerach; dwie nazwy jednego pliku nie są duplikatem.
-- Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza jeszcze raz ten, który zostaje, i odmawia, gdy w grupie nie
-  zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
+- Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
+  oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
 
 **Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
 w bajtach; tekst zaczynający się jak formuła dostaje apostrof.

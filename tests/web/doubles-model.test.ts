@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { DoubleFile, DoubleGroup } from '@shared/doubles'
-import { chooseCopies, chosenSum, gainOf, locked, open } from '@renderer/features/doubles/model'
+import { gainOf, type DoubleFile, type DoubleGroup } from '@shared/doubles'
+import { chooseCopies, chosenSum, locked, open } from '@renderer/features/doubles/model'
 
 let id = 0
-const file = (path: string, o: Partial<DoubleFile> = {}): DoubleFile => ({ id: ++id, scanId: 's', node: id, path, alloc: 10, mtime: 5, ctime: 5, kind: 'inne', keep: false, cloud: false, away: false, ...o })
+const file = (path: string, o: Partial<DoubleFile> = {}): DoubleFile => ({ id: ++id, scanId: 's', node: id, path, alloc: 10, mtime: 5, ctime: 5, kind: 'inne', keep: false, byHand: null, shared: false, away: false, ...o })
 const group = (...files: DoubleFile[]): DoubleGroup => ({ id: files[0]!.id, size: 10, files })
 
 describe('choosing among duplicates', () => {
@@ -27,6 +27,17 @@ describe('choosing among duplicates', () => {
   it('a copy on another disk may be a backup: neither it nor the only one here is chosen by itself', () => {
     const g = group(file('C:\\a'), file('D:\\kopia\\a'))
     expect(chooseCopies([g], 'starszy', 'C:\\')).toEqual([])
+  })
+
+  it('documents, pictures and files next to a program are never chosen in bulk, only by hand', () => {
+    const g = group(file('C:\\a.jpg', { byHand: 'wlasne' }), file('C:\\b.jpg', { byHand: 'wlasne' }))
+    expect(chooseCopies([g], 'starszy', 'C:\\')).toEqual([])
+    expect(locked(g, g.files[1]!, new Set())).toBeNull()
+  })
+
+  it('what has another name elsewhere is chosen without a promise of space', () => {
+    const g = group(file('C:\\a', { shared: true }), file('C:\\b'))
+    expect(chosenSum([g], new Set(g.files.map((f) => f.id))).bytes).toBe(10)
   })
 
   it('what is gone counts neither as a file nor as a gain', () => {

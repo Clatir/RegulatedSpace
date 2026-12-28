@@ -217,6 +217,8 @@ export interface SearchQuery {
 /** The largest of what was found; `total` rows can be shown, `found` is all there is. */
 export interface SearchPage extends Page<NodeRow> {
   found: number
+  /** Of these, further names of files that have more than one: the same file again. */
+  links: number
   /** On the disk, each thing once. */
   bytes: number
 }

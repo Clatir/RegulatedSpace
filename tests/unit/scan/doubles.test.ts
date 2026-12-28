@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { F } from '@shared/scanFormat'
-import { candidate, comparable, sameLength } from '@scan/doubles'
+import { candidates, comparable, sameLength } from '@scan/doubles'
 import { nameOf } from '@scan/scan'
 import { ScanView } from '@scan/view'
 import { buildScan, type TestDir } from '../../helpers/rsscan'
@@ -43,12 +43,16 @@ describe('files that may have a double', () => {
     expect(two!.map((i) => nameOf(b.s, i))).toEqual(['z'])
   })
 
-  it('says that a file lies in the cloud folder', () => {
-    const v = new ScanView('s', buildScan({ tree: { OneDrive: { 'zdjecie.jpg': 2 * MB }, 'zdjecie.jpg': 2 * MB }, dirFlags: { OneDrive: F.CLOUD } }))
-    const found = Array.from(comparable(v, MB, none).nodes, (i) => candidate(v, i))
-    expect(found.map((c) => [c.row.path, c.cloud]).sort()).toEqual([
-      ['C:\\OneDrive\\zdjecie.jpg', true],
-      ['C:\\zdjecie.jpg', false]
-    ])
+  it('leaves out what lies in a folder of a cloud drive, parts of programs, and says how many of each', () => {
+    const v = new ScanView('s', buildScan({ tree: { OneDrive: { Praca: { 'zdjecie.jpg': 2 * MB } }, Narzedzia: { 'Qt6Core.dll': 2 * MB }, 'zdjecie.jpg': 2 * MB, 'maly.txt': 5000, Windows: { 'a.iso': 2 * MB } }, dirFlags: { OneDrive: F.CLOUD } }))
+    const found = comparable(v, MB, none)
+    expect(Array.from(found.nodes, (i) => v.row(i).path)).toEqual(['C:\\zdjecie.jpg'])
+    expect(found.left).toEqual({ owned: 2, cloud: 1, small: 1 })
+  })
+
+  it('names files that only the user may choose: documents, pictures and what lies with a program without an installer', () => {
+    const v = open({ Gra: { 'gra.exe': 9 * MB, 'silnik.dll': MB, dane: { 'poziom.pak': 5 * MB } }, Album: { 'a.jpg': 5 * MB }, Teczka: { 'umowa.pdf': 3 * MB }, Filmy: { 'film.mp4': 5 * MB } })
+    const nodes = Array.from(comparable(v, MB, none).nodes)
+    expect(Object.fromEntries(candidates(v, nodes).map((c) => [c.row.name, c.byHand]))).toEqual({ 'gra.exe': 'obok-programu', 'poziom.pak': 'obok-programu', 'a.jpg': 'wlasne', 'umowa.pdf': 'wlasne', 'film.mp4': null })
   })
 })

@@ -202,7 +202,7 @@ export class ScanView {
       this.lastSearch = { key, found, ids: largestOf(this.t.alloc, (i) => found.hit[i] === 1, LARGEST_LIMIT) }
     }
     const { found, ids } = this.lastSearch
-    return { rows: ids.slice(offset, offset + limit).map((i) => this.row(i)), total: ids.length, found: found.count, bytes: found.bytes }
+    return { rows: ids.slice(offset, offset + limit).map((i) => this.row(i)), total: ids.length, found: found.count, links: found.links, bytes: found.bytes }
   }
 
   private crowdsFound: Crowd[] | null = null

@@ -56,7 +56,7 @@ describe('looking for things in a scan', () => {
 
   it('the sum counts each thing once: what lies in a found folder, and a file with two names', () => {
     expect(search('lodz')).toMatchObject({ found: 3, total: 3, bytes: 11 * MB })
-    expect(search('*.pak')).toMatchObject({ found: 3, bytes: 8000 * MB })
+    expect(search('*.pak')).toMatchObject({ found: 3, links: 1, bytes: 8000 * MB })
     expect(search('inna')).toMatchObject({ found: 1, bytes: 0 })
   })
 
@@ -70,5 +70,18 @@ describe('looking for things in a scan', () => {
     const all = names('', { what: 'files', minBytes: 1 })
     const paged = [0, 3, 6, 9].flatMap((offset) => view.search({ text: '', what: 'files', minBytes: 1, offset, limit: 3 }).rows.map((r) => r.name))
     expect(paged).toEqual(all)
+  })
+
+  it('a kind has the same sum here as in „Rodzaje”: a folder of many kinds does not bring what is not asked for', () => {
+    const v = new ScanView('s', buildScan({
+      tree: {
+        'Program Files': { Edytor: { 'edytor.exe': f(3) }, Steam: { steamapps: { common: { Gra: { 'dane.pak': f(140) } } } } },
+        Users: { Test: { AppData: { Local: { Docker: { 'dysk.vhdx': f(90) } } }, Rozne: { 'a.jpg': f(4), 'plik.xyz': f(1), 'Kopia nr 1. styczen': f(2) } } }
+      }
+    }))
+    for (const r of v.kindRows()) {
+      expect([r.kind, v.search({ text: '', kind: r.kind, offset: 0, limit: 9 }).bytes]).toEqual([r.kind, r.alloc])
+      for (const e of r.exts) if (e.ext) expect([e.ext, v.search({ text: `"*.${e.ext}"`, kind: r.kind, what: 'files', offset: 0, limit: 9 }).found]).toEqual([e.ext, e.files])
+    }
   })
 })

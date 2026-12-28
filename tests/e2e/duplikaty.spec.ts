@@ -64,6 +64,10 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await expect(page.getByTestId('doubles-sum')).toContainText('2 grupy, do odzyskania 11,0 GB', { timeout: 15_000 })
   await expect(page.getByTestId('doubles-sum')).toContainText('Nie udało się porównać: 1 plik.')
   await expect(table.getByTestId('row-name')).toHaveCount(5)
+  await page.getByTestId('doubles-left').click()
+  await expect(page.getByTestId('doubles-unread')).toContainText('zajety.mp4')
+  await shot(page, 'duplikaty-nieporownane')
+  await page.keyboard.press('Escape')
   const row = (name: string, folder: string): Locator => table.getByTestId('table-row').filter({ hasText: name }).filter({ hasText: folder })
 
   // One click marks the copies here; the only one on this disk and the one on the other disk stay unmarked.

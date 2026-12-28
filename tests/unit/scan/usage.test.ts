@@ -48,4 +48,20 @@ describe('how full the disk was', () => {
     await log.note([disk(10)])
     expect(log.of(diskKey(disk(0)))).toHaveLength(1)
   })
+
+  it('a clock set back takes no earlier point away, and years back it says nothing at all', async () => {
+    const log = open()
+    for (let k = 0; k < 5; k++) {
+      await log.note([disk(10 + k)])
+      now += DAY
+    }
+    now = noon + 1.5 * DAY
+    await log.note([disk(50)])
+    now = Date.UTC(2015, 0, 1)
+    await log.note([disk(60)])
+    expect(log.of(diskKey(disk(0))).map((p) => p.used)).toEqual(expect.arrayContaining([10, 50, 13, 14]))
+    const at = log.of(diskKey(disk(0))).map((p) => p.at)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect(Math.min(...at)).toBe(noon)
+  })
 })

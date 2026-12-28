@@ -61,7 +61,11 @@ function Choice<T extends string | number>({ label, value, options, onChange, te
   )
 }
 
-const NOTHING: SearchPage = { rows: [], total: 0, found: 0, bytes: 0 }
+/** A file with more names is one file: the further names are said apart, so that the count is the one of „Rodzaje”. */
+const foundWords = ({ found, links }: { found: number; links: number }): string =>
+  `${counted(found - links, 'pozycja', 'pozycje', 'pozycji')}${links ? ` i ${counted(links, 'dalsza nazwa', 'dalsze nazwy', 'dalszych nazw')} tych samych plików` : ''}`
+
+const NOTHING: SearchPage = { rows: [], total: 0, found: 0, links: 0, bytes: 0 }
 
 export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds: KindRow[] }) {
   const scanId = overview.id
@@ -70,7 +74,7 @@ export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds:
   const selected = useDisk((s) => s.selected)
   const marked = useDisk((s) => s.marked)
   const [asked, setAsked] = useState(wanted)
-  const [sum, setSum] = useState<{ key: string; found: number; bytes: number } | null>(null)
+  const [sum, setSum] = useState<{ key: string; found: number; links: number; bytes: number } | null>(null)
   const [cursor, setCursor] = useState(-1)
   useEffect(() => {
     if (asked === wanted) return
@@ -87,7 +91,7 @@ export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds:
     async (offset: number, limit: number): Promise<SearchPage> => {
       const q = JSON.parse(key) as Omit<SearchQuery, 'offset' | 'limit'> | null
       const page = q ? await window.rs.scan.search(scanId, { ...q, offset, limit }) : NOTHING
-      setSum({ key, found: page.found, bytes: page.bytes })
+      setSum({ key, found: page.found, links: page.links, bytes: page.bytes })
       return page
     },
     [scanId, key]
@@ -168,7 +172,7 @@ export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds:
       </div>
       {query && shown && shown.found > 0 && (
         <p className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] text-muted" role="status" data-testid="search-sum">
-          {counted(shown.found, 'pozycja', 'pozycje', 'pozycji')}, razem na dysku {formatSize(shown.bytes)}.{rows.total !== null && rows.total < shown.found && ` Lista pokazuje ${formatNumber(rows.total)} największych.`}
+          {foundWords(shown)}, razem na dysku {formatSize(shown.bytes)}.{rows.total !== null && rows.total < shown.found && ` Lista pokazuje ${formatNumber(rows.total)} największych.`}
         </p>
       )}
       {rows.error ? (

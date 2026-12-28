@@ -3,9 +3,10 @@
  * game or code goes with its owner (D37), so it is left out by its place; an installer in the downloads is a file of the user.
  */
 import type { KindId, NodeRow } from '@shared/api'
+import type { ByHand, LeftOut } from '@shared/doubles'
 import { F } from '@shared/scanFormat'
-import { KINDS } from './kinds'
-import { findPath } from './tree'
+import { extOf, KINDS } from './kinds'
+import { childrenOf, findPath } from './tree'
 import type { ScanView } from './view'
 
 /** Where the installed programs and games are, also outside the places every Windows has. */
@@ -19,9 +20,13 @@ const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz'])
 /** Not on the disk, not a file of its own, or not to be read by another program. */
 const NOT_THESE = F.DIR | F.LINK | F.SYSTEM | F.RECALL | F.SURROGATE | F.ORPHAN | F.ENCRYPTED
 
+/** Parts of programs, wherever they lie: one missing stops its program. */
+const PARTS = new Set(['dll', 'sys', 'ocx'])
+
 export interface SameLength {
   sizes: Float64Array
   nodes: Uint32Array
+  left: LeftOut
 }
 
 /** Every file of the scan that could have a double, with its length. */
@@ -32,14 +37,26 @@ export function comparable(v: ScanView, minBytes: number, programs: ProgramFolde
   const folders = new Set(programs.folders.map((p) => findPath(s, v.t, p)).filter((i) => i > 0))
   const sizes: number[] = []
   const nodes: number[] = []
-  for (let i = 1; i < s.n; i++) {
-    // A file without a place on the disk frees nothing.
-    if (s.flags[i]! & NOT_THESE || s.size[i]! < Math.max(1, minBytes) || s.alloc[i]! <= 0) continue
-    if (v.kinds.kind[i] === machine || owned[v.kinds.place[i]!] === true || v.under(folders, i) || v.isAway(i)) continue
-    sizes.push(s.size[i]!)
-    nodes.push(i)
+  const left: LeftOut = { owned: 0, cloud: 0, small: 0 }
+  // The quarantine refuses what lies in a folder of a cloud drive: gone there, it is gone on every computer.
+  const cloud = new Uint8Array(s.n)
+  for (let k = 0; k < s.n; k++) {
+    const i = v.t.order[k]!
+    cloud[i] = s.flags[i]! & F.CLOUD || (i > 0 && cloud[s.parent[i]!]) ? 1 : 0
   }
-  return { sizes: Float64Array.from(sizes), nodes: Uint32Array.from(nodes) }
+  for (let i = 1; i < s.n; i++) {
+    const flags = s.flags[i]!
+    if (flags & (F.DIR | F.LINK | F.ORPHAN) || v.isAway(i)) continue
+    if (cloud[i] || flags & F.RECALL) left.cloud++
+    else if (flags & NOT_THESE || owned[v.kinds.place[i]!] === true || v.kinds.kind[i] === machine || v.under(folders, i) || PARTS.has(extOf(s, i))) left.owned++
+    // A file without a place on the disk frees nothing.
+    else if (s.size[i]! < Math.max(1, minBytes) || s.alloc[i]! <= 0) left.small++
+    else {
+      sizes.push(s.size[i]!)
+      nodes.push(i)
+    }
+  }
+  return { sizes: Float64Array.from(sizes), nodes: Uint32Array.from(nodes), left }
 }
 
 /** For each scan, the files whose length appears more than once in all of them together. */
@@ -53,14 +70,31 @@ export interface DoubleCandidate {
   scanId: string
   row: NodeRow
   ctime: number
-  cloud: boolean
+  byHand: ByHand | null
   record: number
   seq: number
 }
 
-export function candidate(v: ScanView, i: number): DoubleCandidate {
-  const { s } = v
-  let cloud = false
-  for (let k = i; k > 0 && !cloud; k = s.parent[k]!) cloud = (s.flags[k]! & F.CLOUD) !== 0
-  return { scanId: v.id, row: v.row(i), ctime: s.ctime[i]! * 1000, cloud, record: s.record[i]!, seq: s.seq[i]! }
+const OWN = new Set<KindId>(['dokumenty', 'zdjecia'])
+
+/** The files of these nodes with what the choice needs to know about each. */
+export function candidates(v: ScanView, nodes: readonly number[]): DoubleCandidate[] {
+  const { s, t } = v
+  const programs = new Map<number, boolean>()
+  /** A program without an installer: its own files next to it, and folders with more of them below. */
+  const nextToProgram = (dir: number): boolean => {
+    if (dir <= 0) return false
+    let known = programs.get(dir)
+    if (known === undefined) {
+      const inside = new Set(Array.from(childrenOf(t, dir), (c) => (s.flags[c]! & F.DIR ? '' : extOf(s, c))))
+      known = (inside.has('exe') && inside.has('dll')) || nextToProgram(s.parent[dir]!)
+      programs.set(dir, known)
+    }
+    return known
+  }
+  return nodes.map((i) => {
+    const row = v.row(i)
+    const byHand = nextToProgram(s.parent[i]!) ? 'obok-programu' : OWN.has(row.kind) ? 'wlasne' : null
+    return { scanId: v.id, row, ctime: s.ctime[i]! * 1000, byHand, record: s.record[i]!, seq: s.seq[i]! }
+  })
 }

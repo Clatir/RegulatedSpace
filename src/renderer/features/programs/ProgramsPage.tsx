@@ -281,7 +281,7 @@ function List({ data }: { data: ProgramsList }) {
       <div className="flex min-h-[180px] flex-1 flex-col">
         {rows.length === 0 ? (
           <EmptyState
-            why={query.trim() ? `Nic nie pasuje do „${query.trim()}”.` : filter === 'nieuzywane' ? `Żaden program nie wygląda na nieużywany przez ${monthsWords(data.months)}.` : 'O każdym programie coś wiadomo.'}
+            why={query.trim() ? `Nic nie pasuje do „${query.trim()}”.` : filter === 'nieuzywane' ? `Żaden program nie wygląda na nieużywany przez ${monthsWords(data.months)}.` : filter === 'gry' ? 'Nie ma gier z bibliotek Steam, Epic i podobnych.' : 'O każdym programie coś wiadomo.'}
             action={{ label: 'Pokaż wszystkie', run: () => usePrograms.setState({ filter: 'wszystkie', query: '' }) }}
             data-testid="programs-empty"
           />

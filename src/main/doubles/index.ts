@@ -5,7 +5,7 @@
  */
 import type { Outcome, ScanSummary } from '@shared/api'
 import { STOPPED, type AwayPlace } from '@shared/bin'
-import type { DoubleFile, DoubleGroup, DoublesApi, DoublesFound, DoublesProgress } from '@shared/doubles'
+import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import type { DoubleCandidate, ProgramFolders } from '@scan/doubles'
 import type { Busy } from '../features'
@@ -14,7 +14,7 @@ import type { HelperLink } from '../helper'
 export interface DoublesDeps {
   link: Pick<HelperLink, 'agent' | 'onEvent'>
   engine: {
-    doubles(ids: string[], minBytes: number, programs: ProgramFolders): Promise<DoubleCandidate[]>
+    doubles(ids: string[], minBytes: number, programs: ProgramFolders): Promise<{ files: DoubleCandidate[]; left: LeftOut }>
     list(): Promise<ScanSummary[]>
   }
   programs(): Promise<ProgramFolders>
@@ -67,7 +67,16 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     for (const cb of [...watchers]) cb(p)
   }
 
-  const isAway = (path: string, since: number): boolean => d.away().some((a) => a.movedAt >= since && a.path.toLowerCase() === path.toLowerCase())
+  /** Whether a file is gone since then, itself or with a folder above it. The list is read once for all the files asked about. */
+  const awaySince = (since: number): ((path: string) => boolean) => {
+    const gone = new Set(d.away().filter((a) => a.movedAt >= since).map((a) => a.path.toLowerCase()))
+    return (path) => {
+      if (!gone.size) return false
+      const low = path.toLowerCase()
+      for (let end = low.length; end > 2; end = low.lastIndexOf('\\', end - 1)) if (gone.has(low.slice(0, end))) return true
+      return false
+    }
+  }
 
   const parts = (list: DoubleCandidate[], bytesOf: (c: DoubleCandidate) => number): DoubleCandidate[][] => {
     const out: DoubleCandidate[][] = []
@@ -86,14 +95,14 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     return out
   }
 
-  const search = async (runId: string, scanIds: string[], minBytes: number): Promise<{ groups: { size: number; files: Sealed[] }[]; compared: number; unread: { path: string; error: string }[]; whole: boolean }> => {
+  const search = async (runId: string, scanIds: string[], minBytes: number): Promise<{ groups: { size: number; files: Sealed[] }[]; compared: number; left: LeftOut; unread: { path: string; error: string }[]; whole: boolean }> => {
     const goOn = (): void => {
       if (stopping) throw new Stopped()
     }
     tell({ phase: 'lista', done: 0, total: 0 })
     const programs = await d.programs()
     goOn()
-    const all = await d.engine.doubles(scanIds, minBytes, programs)
+    const { files: all, left } = await d.engine.doubles(scanIds, minBytes, programs)
     goOn()
     const unread: { path: string; error: string }[] = []
 
@@ -159,10 +168,8 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       const one = new Map(g.map((c): [string, Sealed] => [`${c.row.path.slice(0, 2).toLowerCase()} ${seals.get(c)!.record} ${seals.get(c)!.seq}`, { c, item: seals.get(c)! }]))
       return { size: g[0]!.row.size, files: [...one.values()] }
     })
-    return { groups: groups.filter((g) => g.files.length > 1), compared: all.length, unread, whole: programs.whole }
+    return { groups: groups.filter((g) => g.files.length > 1), compared: all.length - unread.length, left, unread, whole: programs.whole }
   }
-
-  const gain = (g: { files: DoubleFile[] }): number => g.files.reduce((s, f) => s + f.alloc, 0) - Math.max(...g.files.map((f) => f.alloc))
 
   const find = async ({ scanIds, minBytes }: { scanIds: string[]; minBytes: number }): Promise<Outcome<DoublesFound>> => {
     if (searching || taking) return { ok: false, code: 'zajete', error: 'Szukanie duplikatów już trwa.' }
@@ -181,14 +188,14 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
           size: g.size,
           files: g.files.map(({ c, item }): DoubleFile => {
             seals.set(++id, item)
-            return { id, scanId: c.scanId, node: c.row.id, path: c.row.path, alloc: c.row.alloc, mtime: c.row.mtime, ctime: c.ctime, kind: c.row.kind, keep: c.row.keep, cloud: c.cloud, away: false }
+            return { id, scanId: c.scanId, node: c.row.id, path: c.row.path, alloc: c.row.alloc, mtime: c.row.mtime, ctime: c.ctime, kind: c.row.kind, keep: c.row.keep, byHand: c.byHand, shared: c.row.otherNames > 0, away: false }
           })
         }))
-        .sort((a, b) => gain(b) - gain(a))
+        .sort((a, b) => gainOf(b) - gainOf(a))
         .map((g, k) => ({ ...g, id: k + 1 }))
       sealed = seals
       foundAt = since
-      found = { run, groups, compared: r.compared, unread: r.unread.slice(0, UNREAD_SHOWN), unreadTotal: r.unread.length, programsKnown: r.whole, scans: scans.map((s) => ({ id: s.id, path: s.volume.path, finishedAt: s.finishedAt })) }
+      found = { run, groups, compared: r.compared, left: r.left, unread: r.unread.slice(0, UNREAD_SHOWN), unreadTotal: r.unread.length, programsKnown: r.whole, scans: scans.map((s) => ({ id: s.id, path: s.volume.path, finishedAt: s.finishedAt })) }
       return { ok: true, value: found }
     } catch (e) {
       if (e instanceof Stopped) return { ok: false, code: STOPPED, error: 'Szukanie przerwane.' }
@@ -199,9 +206,26 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       tell(null)
     }
   }
-  const current = (): DoublesFound | null => (found ? { ...found, groups: found.groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, away: isAway(f.path, foundAt) })) })) } : null)
+  const current = (): DoublesFound | null => {
+    if (!found) return null
+    const gone = awaySince(foundAt)
+    return { ...found, groups: found.groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, away: gone(f.path) })) })) }
+  }
 
-  const take = async (run: number, ids: number[]): Promise<Outcome<PutResult[]>> => {
+  /** Those of the files that are there now exactly as they were when they were read. */
+  const unchanged = async (files: DoubleFile[]): Promise<Outcome<Set<number>>> => {
+    const same = new Set<number>()
+    for (let at = 0; at < files.length; at += PART) {
+      const part = files.slice(at, at + PART)
+      const r = await d.link.agent('files.measure', { paths: part.map((f) => f.path) }, 20 * 60_000)
+      if (!r.ok || !Array.isArray(r.items)) return { ok: false, ...(r.code && { code: r.code }), error: r.error ?? 'Nie udało się sprawdzić plików, które zostają.' }
+      const items = new Map((r.items as Measured[]).map((i) => [i.path, i]))
+      for (const f of part) if (items.get(f.path)?.stamp === sealed.get(f.id)!.stamp) same.add(f.id)
+    }
+    return { ok: true, value: same }
+  }
+
+  const take = async (run: number, ids: number[]): Promise<Outcome<DoublesTaken>> => {
     const now = current()
     if (!now || now.run !== run || searching) return { ok: false, code: 'zmienione', error: 'To wynik starszego szukania. Poszukaj jeszcze raz.' }
     const want = new Set(ids)
@@ -211,18 +235,28 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const forbidden = groups.flatMap((g) => g.go).find((f) => f.keep)
     if (forbidden) return { ok: false, code: 'odmowa', error: `${forbidden.path} jest oznaczony „nie ruszać”. Nic nie zostało przeniesione.` }
     // The one that stays has to be there now, exactly as it was when it was read.
-    const same = new Set<number>()
-    const staying = groups.flatMap((g) => g.stay)
-    for (let at = 0; at < staying.length; at += PART) {
-      const part = staying.slice(at, at + PART)
-      const r = await d.link.agent('files.measure', { paths: part.map((f) => f.path) }, 20 * 60_000)
-      if (!r.ok || !Array.isArray(r.items)) return { ok: false, ...(r.code && { code: r.code }), error: r.error ?? 'Nie udało się sprawdzić plików, które zostają.' }
-      const items = new Map((r.items as Measured[]).map((i) => [i.path, i]))
-      for (const f of part) if (items.get(f.path)?.stamp === sealed.get(f.id)!.stamp) same.add(f.id)
-    }
-    const lost = groups.find((g) => !g.stay.some((f) => same.has(f.id)))
+    const before = await unchanged(groups.flatMap((g) => g.stay))
+    if (!before.ok) return before
+    const lost = groups.find((g) => !g.stay.some((f) => before.value.has(f.id)))
     if (lost) return { ok: false, code: 'zmienione', error: `${lost.stay[0]!.path}: plik, który miał zostać, zmienił się albo zniknął. Nic nie zostało przeniesione. Poszukaj jeszcze raz.` }
-    return d.put(groups.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
+    const put = await d.put(groups.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
+    if (!put.ok) return put
+    // Moving many files takes minutes, and nothing holds the one that stays.
+    const moved = new Set(put.value.filter((r) => r.id && !r.error).map((r) => r.path))
+    const touched = groups.map((g) => ({ stay: g.stay.filter((f) => before.value.has(f.id)), gone: g.go.filter((f) => moved.has(f.path)) })).filter((g) => g.gone.length)
+    const after = await unchanged(touched.flatMap((g) => g.stay)).catch((e: unknown): Outcome<Set<number>> => {
+      d.log('error', 'pliki, które zostają, nie zostały sprawdzone po przeniesieniu', e)
+      return { ok: false, error: String(e) }
+    })
+    return {
+      ok: true,
+      value: {
+        results: put.value,
+        lost: touched
+          .filter((g) => !after.ok || !g.stay.some((f) => after.value.has(f.id)))
+          .flatMap((g) => g.gone.map((f) => ({ path: f.path, why: after.ok ? `Plik, który miał zostać, zmienił się albo zniknął: ${g.stay[0]!.path}` : `Nie udało się sprawdzić, czy został: ${g.stay[0]!.path}` })))
+      }
+    }
   }
 
   const stop = async (): Promise<void> => {

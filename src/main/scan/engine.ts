@@ -5,7 +5,8 @@ import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
 import { findPath, fold } from '@scan/tree'
-import { candidate, comparable, sameLength, type DoubleCandidate, type ProgramFolders } from '@scan/doubles'
+import { candidates, comparable, sameLength, type DoubleCandidate, type ProgramFolders } from '@scan/doubles'
+import type { LeftOut } from '@shared/doubles'
 import { ScanView } from '@scan/view'
 import { diskKey } from '@shared/scanFormat'
 import { errorSentence } from '@shared/systemErrors'
@@ -155,12 +156,12 @@ export class ScanEngine {
   }
 
   /** Files that may have the same content, over several scans; each is opened in turn, so many disks need no more memory. */
-  doubles(ids: string[], minBytes: number, programs: ProgramFolders): DoubleCandidate[] {
-    const nodes = sameLength(ids.map((id) => comparable(this.view(id), minBytes, programs)))
-    return ids.flatMap((id, k) => {
-      const v = this.view(id)
-      return nodes[k]!.map((i) => candidate(v, i))
-    })
+  doubles(ids: string[], minBytes: number, programs: ProgramFolders): { files: DoubleCandidate[]; left: LeftOut } {
+    const all = ids.map((id) => comparable(this.view(id), minBytes, programs))
+    const nodes = sameLength(all)
+    const left: LeftOut = { owned: 0, cloud: 0, small: 0 }
+    for (const a of all) for (const k of ['owned', 'cloud', 'small'] as const) left[k] += a.left[k]
+    return { files: ids.flatMap((id, k) => candidates(this.view(id), nodes[k]!)), left }
   }
 
   crowds(id: string): CrowdPlace[] {

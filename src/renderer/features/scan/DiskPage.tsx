@@ -59,7 +59,9 @@ export function DiskPage() {
         onKeyDown={(e) => {
           // Delete acts on the result only, never from a field or from the disks above it.
           const inResult = e.target instanceof HTMLElement && e.target.closest('[data-testid^="view-"], [data-testid="details"]')
-          if (e.key !== 'Delete' || !inResult || modalOpen() || isEditable(e.target)) return
+          // Two views have a cursor of their own and no word about what was selected elsewhere.
+          const own = all || view === 'doubles'
+          if (e.key !== 'Delete' || own || !inResult || modalOpen() || isEditable(e.target)) return
           e.preventDefault()
           void askRemoval()
         }}

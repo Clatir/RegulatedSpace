@@ -79,6 +79,8 @@ export interface Found {
   /** 1 = found. */
   hit: Uint8Array
   count: number
+  /** Of these, further names of files that have more than one. */
+  links: number
   /** On the disk: what lies in a found folder counts with it, a file with more names once. */
   bytes: number
 }
@@ -87,7 +89,7 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
   const words = wordsOf(q.text)
   const hit = new Uint8Array(s.n)
   const asked = words.length > 0 || q.kind !== undefined || q.minBytes !== undefined || q.before !== undefined || q.after !== undefined
-  if (!asked) return { hit, count: 0, bytes: 0 }
+  if (!asked) return { hit, count: 0, links: 0, bytes: 0 }
   const p = plainLetters()
   const inName = words.filter((w) => !w.path)
   const inPath = words.filter((w) => w.path).map((w) => ({ ...w, units: w.whole ? Uint16Array.from([STAR, ...w.units]) : w.units }))
@@ -121,7 +123,8 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
   const matches = (i: number): boolean => {
     const dir = isDir(s, i)
     if ((q.what === 'files' && dir) || (q.what === 'folders' && !dir)) return false
-    if (kind >= 0 && kinds.kind[i] !== kind) return false
+    // A folder counts with all it holds, so all of it has to be of the kind: the sum is then the one of „Rodzaje”.
+    if (kind >= 0 && (dir ? kinds.pure[i] : kinds.kind[i]) !== kind) return false
     if (q.minBytes !== undefined && t.alloc[i]! < q.minBytes) return false
     // Without a date nothing is known about its age.
     if (dated && (s.mtime[i]! <= 0 || s.mtime[i]! >= before || s.mtime[i]! <= after)) return false
@@ -137,6 +140,7 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
 
   const covered = new Uint8Array(s.n)
   let count = 0
+  let links = 0
   let bytes = 0
   for (let k = 1; k < s.n; k++) {
     const i = t.order[k]!
@@ -145,7 +149,8 @@ export function findIn(s: Scan, t: Tree, kinds: Kinds, q: Omit<SearchQuery, 'off
     if (!matches(i)) continue
     hit[i] = 1
     count++
-    if (!covered[i] && !(s.flags[i]! & F.LINK)) bytes += t.alloc[i]!
+    if (s.flags[i]! & F.LINK) links++
+    else if (!covered[i]) bytes += t.alloc[i]!
   }
-  return { hit, count, bytes }
+  return { hit, count, links, bytes }
 }

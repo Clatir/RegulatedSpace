@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
+import { gainOf } from '@shared/doubles'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import type { DoubleCandidate } from '@scan/doubles'
 import { createDoubles } from '../../src/main/doubles'
@@ -7,7 +8,7 @@ import { createDoubles } from '../../src/main/doubles'
 const MB = 1024 * 1024
 
 interface Disk {
-  [path: string]: { text: string; size?: number; stamp?: string; record?: number; error?: string }
+  [path: string]: { text: string; size?: number; stamp?: string; record?: number; error?: string; otherNames?: number }
 }
 
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
@@ -15,6 +16,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
   let away: { path: string; movedAt: number; gone: boolean }[] = []
+  let asked = 0
   const events = new Set<(e: HelperEvent) => void>()
   const agent = async (cmd: string, args: Record<string, unknown> = {}): Promise<Omit<HelperReply, 're'>> => {
     calls.push({ cmd, args })
@@ -34,20 +36,21 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
       return { ok: true, items: paths.map((path) => (disk[path] ? { path, dir: false, record: disk[path]!.record ?? Object.keys(disk).indexOf(path) + 50, seq: 1, bytes: 5 * MB, files: 1, stamp: disk[path]!.stamp ?? 'pieczec' } : { path, code: 'brak', error: 'Tego już nie ma.' })) }
     return { ok: true }
   }
-  const candidates = Object.keys(disk).map((path, node) => ({ scanId: 's', row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: path.includes('swiete') }, ctime: 1, cloud: false }) as unknown as DoubleCandidate)
+  const candidates = Object.keys(disk).map((path, node) => ({ scanId: 's', row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: path.includes('swiete'), otherNames: disk[path]!.otherNames ?? 0 }, ctime: 1, byHand: null }) as unknown as DoubleCandidate)
   const doubles = createDoubles({
     link: { agent: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
-    engine: { doubles: async () => candidates, list: async () => [{ id: 's', volume: { path: 'C:\\' }, finishedAt: 5 }] as never },
+    engine: { doubles: async () => ({ files: candidates, left: { owned: 1, cloud: 2, small: 3 } }), list: async () => [{ id: 's', volume: { path: 'C:\\' }, finishedAt: 5 }] as never },
     programs: async () => ({ folders: [], whole: true }),
     put: async (items) => {
       put.push(items)
+      o.during?.('put', {})
       away = [...away, ...items.map((i) => ({ path: i.path, movedAt: Date.now() + 1000, gone: false }))]
       return { ok: true, value: items.map((i): PutResult => ({ path: i.path, id: `q-${i.path}` })) }
     },
-    away: () => away,
+    away: () => (asked++, away),
     log: () => undefined
   })
-  return { doubles, calls, put, disk, emit: (e: HelperEvent) => events.forEach((cb) => cb(e)) }
+  return { doubles, calls, put, disk, gone: (path: string) => void (away = [...away, { path, movedAt: Date.now() + 1000, gone: false }]), asked: () => asked, emit: (e: HelperEvent) => events.forEach((cb) => cb(e)) }
 }
 
 const find = async (w: ReturnType<typeof world>) => {
@@ -88,6 +91,28 @@ describe('duplicates by content', () => {
     expect(r.unread).toEqual([{ path: 'C:\\c', error: 'Brak dostępu.' }])
   })
 
+  it('counts as compared only what was read: nothing read is not „no duplicates”', async () => {
+    const r = await find(world({ 'C:\\a': { text: 'xyz', error: 'Brak dostępu.' }, 'C:\\b': { text: 'xyz', error: 'Brak dostępu.' } }))
+    expect(r).toMatchObject({ compared: 0, unreadTotal: 2, left: { owned: 1, cloud: 2, small: 3 } })
+  })
+
+  it('a file with another name elsewhere promises no space', async () => {
+    const r = await find(world({ 'C:\\a': { text: 'xyz', otherNames: 1 }, 'C:\\b': { text: 'xyz', otherNames: 1 } }))
+    expect(gainOf(r.groups[0]!)).toBe(0)
+    const one = await find(world({ 'C:\\a': { text: 'xyz', otherNames: 1 }, 'C:\\b': { text: 'xyz' } }))
+    expect(gainOf(one.groups[0]!)).toBe(5 * MB)
+  })
+
+  it('a copy in a folder that went to the quarantine is gone, and the list of what is gone is read once', async () => {
+    const w = world({ 'C:\\Stare\\x': { text: 'xyz' }, 'C:\\Stare dwa\\x': { text: 'xyz' }, 'C:\\b\\y': { text: 'xyz' } })
+    await find(w)
+    w.gone('c:\\stare')
+    const before = w.asked()
+    const r = (await w.doubles.last())!
+    expect(r.groups[0]!.files.filter((f) => f.away).map((f) => f.path)).toEqual(['C:\\Stare\\x'])
+    expect(w.asked() - before).toBe(1)
+  })
+
   it('„Przerwij” ends the search without an answer', async () => {
     const w: ReturnType<typeof world> = world({ 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' } }, { during: (cmd) => void (cmd === 'files.measure' && w.doubles.stop()) })
     expect(await w.doubles.find({ scanIds: ['s'], minBytes: MB })).toMatchObject({ ok: false, code: 'przerwane' })
@@ -112,6 +137,15 @@ describe('taking duplicates', () => {
     expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'))).toMatchObject({ ok: true })
     expect(w.put[0]!.map((i) => [i.path, i.stamp])).toEqual([['C:\\b', 'pieczec'], ['C:\\c', 'pieczec']])
     expect((await w.doubles.last())!.groups[0]!.files.map((f) => f.away)).toEqual([false, true, true])
+  })
+
+  it('names the copies whose original went away while they were moved', async () => {
+    const w: ReturnType<typeof world> = world(three(), { during: (cmd) => void (cmd === 'put' && delete w.disk['C:\\a']) })
+    const r = await find(w)
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'))).toMatchObject({ ok: true, value: { lost: [{ path: 'C:\\b', why: expect.stringContaining('C:\\a') }, { path: 'C:\\c' }] } })
+    const calm = world(three())
+    const again = await find(calm)
+    expect(await calm.doubles.take(again.run, ids(again, 'C:\\b'))).toMatchObject({ ok: true, value: { lost: [] } })
   })
 
   it('one always stays: also over two clicks', async () => {

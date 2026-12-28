@@ -7,6 +7,8 @@ import { jsonFile } from '../jsonFile'
 
 /** Over two years of days. */
 const KEEP = 800
+/** Before the program was made. */
+const BORN = Date.UTC(2026, 0, 1)
 const Point = z.object({ at: z.number(), used: z.number(), total: z.number() })
 const File = z.record(z.string(), z.array(Point))
 
@@ -24,6 +26,8 @@ export function createUsageLog(o: { file: string; log: (level: 'warn', msg: stri
     of: (key) => file.get()[key] ?? [],
     note: async (volumes) => {
       const at = now()
+      // A computer whose clock lost its battery wakes up years back: a point from there would spoil the whole line.
+      if (at < BORN) return
       const news = volumes.filter((v) => {
         if (v.kind === 'network' || !(v.totalBytes > 0)) return false
         const last = file.get()[diskKey(v)]?.at(-1)
@@ -35,8 +39,8 @@ export function createUsageLog(o: { file: string; log: (level: 'warn', msg: stri
         for (const v of news) {
           const points = next[diskKey(v)] ?? []
           // The day keeps its last number. A clock set back must not leave points out of order.
-          const before = points.filter((p) => p.at < at && day(p.at) !== day(at))
-          next[diskKey(v)] = [...before, { at, used: v.usedBytes, total: v.totalBytes }].slice(-KEEP)
+          const others = points.filter((p) => day(p.at) !== day(at))
+          next[diskKey(v)] = [...others, { at, used: v.usedBytes, total: v.totalBytes }].sort((a, b) => a.at - b.at).slice(-KEEP)
         }
         return next
       })

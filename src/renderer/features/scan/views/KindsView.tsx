@@ -101,7 +101,7 @@ export function KindsView({ overview, kinds }: { overview: ScanOverview; kinds: 
           const line = lines[i]
           if (line?.kind === 'kind') toggle(line.row)
           else if (line?.kind === 'ext' && line.ext.ext) {
-            useDisk.setState({ search: { ...NO_SEARCH, text: `*.${line.ext.ext}`, kind: line.of.kind, what: 'files' } })
+            useDisk.setState({ search: { ...NO_SEARCH, text: /\s/.test(line.ext.ext) ? `"*.${line.ext.ext}"` : `*.${line.ext.ext}`, kind: line.of.kind, what: 'files' } })
             setView('search')
           }
           else if (line?.kind === 'place') {

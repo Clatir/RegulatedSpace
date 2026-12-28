@@ -80,7 +80,7 @@ namespace RegulatedSpace
         static void Say(JObj item, int error, string message)
         {
             if (error == ErrorFileNotFound || error == ErrorPathNotFound) item.Set("code", Codes.Missing).Set("error", "Tego pliku już nie ma.");
-            else if (error == ErrorAccessDenied) item.Set("code", Codes.Refused).Set("error", "Twoje konto nie ma dostępu do tego pliku.");
+            else if (error == ErrorAccessDenied) item.Set("code", Codes.Refused).Set("error", "Twoje konto nie może czytać albo zmieniać tego pliku.");
             else if (error == ErrorSharing || error == ErrorLock) item.Set("code", Codes.Busy).Set("error", "Plik jest używany przez inny program.");
             else item.Set("code", Codes.Failed).Set("error", message);
         }

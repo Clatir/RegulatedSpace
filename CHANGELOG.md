@@ -6,8 +6,9 @@ Znajdź i porównaj: szukanie, duplikaty i wszystkie dyski razem.
 
 - „Szukaj” w wyniku skanu: po nazwie, ścieżce, rodzaju, rozmiarze i dacie, z sumą tego, co pasuje.
 - „Duplikaty”: pliki o tej samej treści. W każdej grupie jeden zawsze zostaje, a reszta idzie do kwarantanny.
+  Dokumenty, zdjęcia i pliki obok programów zaznaczasz sam, nigdy hurtem.
 - „Wszystkie dyski”: rodzaje na każdym dysku obok siebie i największe pliki ze wszystkich.
-- „Rodzaje” pokazują, które rozszerzenia zajmują najwięcej. Kliknięcie prowadzi do listy tych plików.
+- „Rodzaje” pokazują, które rozszerzenia zajmują najwięcej. Dwuklik na rozszerzeniu prowadzi do listy tych plików.
 - „Trzyma Windows”: ile zajmują hibernacja, punkty przywracania, aktualizacje i pamięć zapasowa oraz gdzie to zmienić.
 - „Co przybyło” ma wykres zajętości dysku w czasie.
 - „Gry” na liście programów: co na którym dysku i kiedy ostatnio grałeś.

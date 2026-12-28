@@ -42,6 +42,9 @@ namespace RegulatedSpace.Files
         /// <summary>Names clouds give to their folder; Google Drive leaves no mark that its makers describe, only these.</summary>
         static readonly string[] CloudNames = { "Google Drive", "Dysk Google", "My Drive", "Mój dysk", "OneDrive", "Dropbox", "iCloudDrive", "iCloud Drive", "Nextcloud", "ownCloud", "MEGA", "Proton Drive", "pCloud Drive", "SynologyDrive" };
 
+        /// <summary>The folder Google Drive makes. The quarantine takes nothing from it, so the original would not leave.</summary>
+        static readonly string[] GoogleNames = { "My Drive", "Mój dysk" };
+
         const string SyncedWhy = "To folder synchronizowany z chmurą albo innym komputerem. Zabranie stąd plików usunęłoby je także tam.";
 
         static bool Listed(string name, string[] list)
@@ -80,6 +83,7 @@ namespace RegulatedSpace.Files
             if (string.Equals(Parent(path), p.Profile, StringComparison.OrdinalIgnoreCase) && path.Substring(p.Profile.Length + 1).StartsWith("ntuser.", StringComparison.OrdinalIgnoreCase))
                 return "To ustawienia Twojego konta Windowsa. Bez nich się nie zalogujesz.";
             foreach (string s in p.Synced) if (Within(path, s) || Within(s, path)) return SyncedWhy;
+            foreach (string s in path.Split('\\')) if (Listed(s, GoogleNames)) return SyncedWhy;
             foreach (MovePlace m in p.Programs)
                 if (Within(m.Path, path) || (Within(path, m.Path) && !Wide(m.Path, p))) return "Tu jest zainstalowany program „" + m.Name + "”. Po przeniesieniu przestałby działać.";
             foreach (MovePlace m in p.Services)
@@ -129,8 +133,11 @@ namespace RegulatedSpace.Files
             }
         }
 
-        /// <summary>Working folders Google Drive leaves in what it keeps in step. Its makers do not describe them, so they are only a hint.</summary>
-        public static readonly string[] DriveMarks = { ".tmp.driveupload", ".tmp.drivedownload" };
+        /// <summary>
+        /// Working folders of Google Drive, which its makers do not describe, and of Resilio Sync. The quarantine takes nothing from
+        /// a folder with one of them, so nothing there is copied either; at the new place they are only a hint.
+        /// </summary>
+        public static readonly string[] HintMarks = { ".tmp.driveupload", ".tmp.drivedownload", ".sync" };
 
         /// <summary>Whether a name inside the folder keeps all of it where it is.</summary>
         public static string InsideReason(string name)
@@ -174,7 +181,7 @@ namespace RegulatedSpace.Files
 
         // ------------------------------------------------------------ what to know before it starts
 
-        /// <summary>A guess from the names, so no refusal. `marked` = one of DriveMarks lies beside or above it.</summary>
+        /// <summary>A guess from the names, so no refusal. `marked` = one of HintMarks lies beside or above it.</summary>
         public static string CloudNote(string path, bool marked, bool target)
         {
             bool looks = marked;

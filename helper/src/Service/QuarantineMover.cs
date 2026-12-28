@@ -80,7 +80,7 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Numbers of the thing as `Put` compares them. `leaving` = it is about to go there, so whatever `Put` would refuse for
-        /// its place or for who uses it is refused now; otherwise only the rules of the place count.
+        /// its place, for what is in it or for who uses it is refused now; otherwise only the rules of the place count.
         /// </summary>
         public JObj Measure(string path, bool leaving)
         {
@@ -88,7 +88,8 @@ namespace RegulatedSpace
             {
                 string why = leaving ? QuarantineRules.Reason(g.Path, g.Directory, facts, new string[0]) : QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
-                QuarantineContent c = Count(g, false);
+                if (leaving) Parents(g);
+                QuarantineContent c = Count(g, leaving);
                 return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.Newest - UnixEpoch) / 10000);
             }
         }

@@ -222,8 +222,8 @@ namespace RegulatedSpace.Files
                 List<object> notes = new List<object>();
                 foreach (string note in new[]
                 {
-                    MoveRules.CloudNote(v.From.Path, HomePlaces.MarkAbove(v.From.Path + "\\", MoveRules.DriveMarks) != null, false),
-                    MoveRules.CloudNote(v.To, HomePlaces.MarkAbove(v.To, MoveRules.DriveMarks) != null, true),
+                    MoveRules.CloudNote(v.From.Path, false, false),
+                    MoveRules.CloudNote(v.To, HomePlaces.MarkAbove(v.To, MoveRules.HintMarks) != null, true),
                     own ? null : MoveRules.ReadersNote(FileApi.Readers(v.From.Handle, false), FileApi.Readers(v.Folder.Handle, true), account)
                 }) if (note != null) notes.Add(note);
                 r.Set("notes", notes);
@@ -253,7 +253,9 @@ namespace RegulatedSpace.Files
                 why = MoveRules.KindReason(attributes, tag);
                 if (why != null) throw No(why);
                 if (CloudFiles.InSyncRoot(v.From.Handle)) throw No(MoveRules.AboveReason(""));
-                string mark = HomePlaces.MarkAbove(v.From.Path, MoveRules.MarksAbove);
+                // The quarantine will not take the original from there; better to hear it now than after an hour of copying.
+                string mark = HomePlaces.MarkAbove(v.From.Path, MoveRules.MarksAbove) ?? HomePlaces.MarkAbove(v.From.Path + "\\", MoveRules.HintMarks);
+                if (mark == null && HomePlaces.InBareRepository(v.From.Path)) mark = QuarantineRules.Repository[0];
                 if (mark != null) throw No(MoveRules.AboveReason(mark));
                 v.Top.Name = v.From.Path.Substring(v.From.Path.LastIndexOf('\\') + 1);
                 v.Top.Folder = v.From.Directory;

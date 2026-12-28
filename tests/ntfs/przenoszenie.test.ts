@@ -39,7 +39,8 @@ describe('moving to another disk', () => {
       ['C:\\ProgramData\\Cos', 'wspólne dla całego komputera'], ['C:\\Users', 'cały folder konta'], ['C:\\Users\\Test', 'cały folder konta'], ['C:\\Users\\Obcy\\a.txt', 'innego konta'],
       ['C:\\Users\\Test\\AppData\\Local\\Gra\\zapis', 'dane programów'], ['C:\\Users\\Test\\AppData', 'dane programów'], ['C:\\Users\\Test\\NTUSER.DAT', 'nie zalogujesz'], ['C:\\Users\\Test\\Desktop', 'Windows i programy oczekują'],
       ['E:\\Moje', 'Windows i programy oczekują'], ['C:\\Users\\Test\\OneDrive\\plik', 'synchronizowany'], ['C:\\Users\\Test\\OneDrive', 'synchronizowany'], ['E:\\Gry\\Tetris\\dane', '„Tetris”'],
-      ['E:\\Serwer\\bin', '„Serwer”'], ['E:\\Serwer', '„Serwer”'], ['E:\\Narzedzia', 'edytor.exe'], ['E:\\$RECYCLE.BIN\\x', 'systemowy']
+      ['E:\\Serwer\\bin', '„Serwer”'], ['E:\\Serwer', '„Serwer”'], ['E:\\Narzedzia', 'edytor.exe'], ['E:\\$RECYCLE.BIN\\x', 'systemowy'],
+      ['E:\\Mój dysk\\film.mkv', 'synchronizowany'], ['C:\\Users\\Test\\my drive', 'synchronizowany']
     ]
     const said = rules('S', others.map(([p]) => p))
     others.forEach(([p, why], i) => expect(said[i], p).toContain(why))

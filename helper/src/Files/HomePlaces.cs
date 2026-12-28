@@ -139,5 +139,16 @@ namespace RegulatedSpace.Files
             }
             return null;
         }
+
+        /// <summary>A folder above this path is a repository without a working folder, which has no mark but all of these.</summary>
+        public static bool InBareRepository(string path)
+        {
+            for (int cut = path.LastIndexOf('\\'); cut > 0; cut = path.LastIndexOf('\\', cut - 1))
+            {
+                string folder = "\\\\?\\" + path.Substring(0, cut) + "\\";
+                if (Array.TrueForAll(QuarantineRules.BareMarks, delegate(string mark) { return File.Exists(folder + mark) || Directory.Exists(folder + mark); })) return true;
+            }
+            return false;
+        }
     }
 }

@@ -18,7 +18,7 @@ Error: expect(received).toEqual(expected) // deep equality
 + Received  + 0
 
 @@ -4,8 +4,7 @@
-    "id": "556253538ab14e749b7554e31086a30b",
+    "id": "ab74b2e212994340baf76b60d90c7a83",
     "name": "RS program testowy",
     "state": "active",
     "summary": "Program „RS program testowy” uruchamia się 2 min po zalogowaniu zamiast od razu.",

@@ -12,22 +12,21 @@
 # Error details
 
 ```
-Error: undefined
+Error: Wersja testowa zmienia tylko programy w miejscu testu.
 
 expect(received).toEqual(expected) // deep equality
 
-- Expected  - 2
-+ Received  + 2
+- Expected  - 1
++ Received  + 1
 
   Object {
     "args": Object {
       "state": "off",
-      "target": "run-machine:RS wpis",
+      "target": "folder-common:RS skrót.lnk",
     },
 -   "code": "ostrzezenie",
--   "ok": false,
-+   "code": undefined,
-+   "ok": true,
++   "code": "odmowa-test",
+    "ok": false,
   }
 ```
 
@@ -89,7 +88,7 @@ expect(received).toEqual(expected) // deep equality
   53  | async function refused(cmd: string, args: Record<string, unknown>, code: string, word = ''): Promise<void> {
   54  |   const r = await ask(cmd, args)
 > 55  |   expect({ args, ok: r.ok, code: r.code }, String(r.error)).toEqual({ args, ok: false, code })
-      |                                                             ^ Error: undefined
+      |                                                             ^ Error: Wersja testowa zmienia tylko programy w miejscu testu.
   56  |   expect(r.error).toContain(word)
   57  |   // What the window shows is a whole sentence.
   58  |   expect(r.error).toMatch(/^[A-ZĄĆĘŁŃÓŚŹŻ„][\s\S]*[.!]$/)

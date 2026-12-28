@@ -214,7 +214,8 @@ test('an internal disk with exFAT is scanned through its folders', async () => {
 
 test('a disk with ReFS: two names of one file count once, and copies may share their place', async () => {
   await onDisk('refs', 10_000, async () => {
-    const size = 64 * 1024 * 1024
+    // More than ReFS keeps for itself, so that place shared by the copies shows in the balance.
+    const size = 700 * 1024 * 1024
     mkdirSync('Y:\\biblioteka')
     writeFileSync('Y:\\film.bin', Buffer.alloc(size, 7))
     linkSync('Y:\\film.bin', 'Y:\\biblioteka\\film.bin')
@@ -226,7 +227,9 @@ test('a disk with ReFS: two names of one file count once, and copies may share t
     }
     const { view, ms } = await walk('Y:\\', 'refs')
     report('Y: ReFS', view, ms)
-    expect(view.s.header).toMatchObject({ source: 'walk', volume: { fs: 'ReFS', kind: 'internal' }, skipped: [] })
+    expect(view.s.header).toMatchObject({ source: 'walk', volume: { fs: 'ReFS', kind: 'internal' } })
+    // An account without raised rights is not let in there; nothing else may be missing.
+    expect(view.s.header.skipped.filter((s) => s.path !== 'Y:\\System Volume Information\\')).toEqual([])
     expect(view.row(at(view, 'Y:\\film.bin'))).toMatchObject({ alloc: size, otherNames: 1 })
     expect(view.row(at(view, 'Y:\\biblioteka'))).toMatchObject({ alloc: 0, files: 0 })
     for (const k of [1, 2, 3]) expect(view.row(at(view, `Y:\\f${k}`))).toMatchObject({ alloc: size + 1024 * 1024, files: 2 })

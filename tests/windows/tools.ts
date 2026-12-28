@@ -74,7 +74,9 @@ const place = (): string => `${SHARED}\\${randomBytes(6).toString('hex')}`
 function start(a: Account, file: string, args: string, wait: boolean): void {
   const script = `
     $c = New-Object PSCredential('${a.name}', (ConvertTo-SecureString '${a.word}' -AsPlainText -Force))
-    $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''}`
+    try { $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''} }
+    # A program quicker than Start-Process, which then complains that there is nothing left to wait for.
+    catch { if ("$_" -notmatch 'has exited') { throw } }`
   if (wait) ps(script)
   // Its output would stay open as long as the program it started runs.
   else if (spawnSync('powershell.exe', encoded(script), { stdio: 'ignore', timeout: 60_000, env: PLAIN }).status !== 0) throw new Error(`${file} nie ruszył na koncie ${a.name}`)

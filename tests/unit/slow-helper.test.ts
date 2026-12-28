@@ -363,11 +363,15 @@ describe.skipIf(!able)('what went wrong', () => {
     expect(trouble('Display', 4101, [[null, 'nvlddmkm'], [null, '']])).toEqual({ at: AT, kind: 'karta', driver: 'nvlddmkm' })
     expect([1, 2, 3, 4].map((level) => trouble('Microsoft-Windows-WHEA-Logger', 18, [], level))).toEqual([{ at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: true }, null])
     expect(trouble('Microsoft-Windows-WHEA-Logger', 29, [])).toMatchObject({ fixed: false })
-    const hungry = [{ name: 'a.exe', bytes: 9000 }, { name: 'b.exe', bytes: 8000 }, { name: 'c.exe', bytes: 7000 }]
-    const flat = ['a.exe', 'b.exe', 'c.exe', 'd.exe', ''].flatMap((n, i): [string, string | number][] => [[`Process_${i + 1}_Name`, n], [`Process_${i + 1}_ID`, 5], [`Process_${i + 1}_CommitCharge`, n ? (9 - i) * 1000 : 0], [`Process_${i + 1}_HandleCount`, 7]])
-    expect(trouble('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, [['SystemCommitCharge', 1], ['ProcessCommitCharge', 2], ...flat])).toEqual({ at: AT, kind: 'pamiec', programs: hungry })
-    const xml = event('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, []).replace(/<EventData>.*<\/EventData>/, `<UserData><MemoryExhaustionInfo xmlns='x'><SystemInfo><SystemCommitLimit>9</SystemCommitLimit></SystemInfo><ProcessInfo>${['a.exe', 'b.exe', 'c.exe', 'd.exe'].map((n, i) => `<Process_${i + 1}><Name>${n}</Name><ID>5</ID><CommitCharge>${(9 - i) * 1000}</CommitCharge></Process_${i + 1}>`).join('')}</ProcessInfo></MemoryExhaustionInfo></UserData>`)
-    expect(one({ of: 'trouble', xml }).row).toEqual({ at: AT, kind: 'pamiec', programs: hungry })
+    // As Windows Server 2025 writes it: the tags of the pool come first and have names too, and the places nobody took are empty.
+    const process = (n: number, name: string, charge: number): string => `<Process_${n}><Name>${name}</Name><ID>5</ID><CommitCharge>${charge}</CommitCharge><HandleCount>7</HandleCount></Process_${n}>`
+    const memory = (...all: [string, number][]): unknown => {
+      const xml = event('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, []).replace('<EventData></EventData>', `<UserData><MemoryExhaustionInfo><SystemInfo><SystemCommitCharge>1</SystemCommitCharge></SystemInfo><PagedPoolInfo><Tag_1><Name>CM31</Name><PoolUsed>4096</PoolUsed></Tag_1></PagedPoolInfo><ProcessInfo>${all.map(([n, c], i) => process(i + 1, n, c)).join('')}</ProcessInfo></MemoryExhaustionInfo></UserData>`)
+      expect(xml).toContain('<UserData>')
+      return one({ of: 'trouble', xml }).row
+    }
+    expect(memory(['a.exe', 9000], ['b.exe', 8000], ['c.exe', 7000], ['d.exe', 6000])).toEqual({ at: AT, kind: 'pamiec', programs: [{ name: 'a.exe', bytes: 9000 }, { name: 'b.exe', bytes: 8000 }, { name: 'c.exe', bytes: 7000 }] })
+    expect(memory(['a.exe', 9000], ['', 0])).toMatchObject({ programs: [{ name: 'a.exe', bytes: 9000 }] })
   })
 
   it('a disk only when a disk wrote it: the clock and the card use the same numbers', () => {

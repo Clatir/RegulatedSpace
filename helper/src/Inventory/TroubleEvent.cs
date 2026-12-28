@@ -58,16 +58,17 @@ namespace RegulatedSpace
                 .Set("sleeping", asleep == null ? null : (object)asleep.Value);
         }
 
-        /// <summary>`Process_1_Name` and `Process_1_CommitCharge`; in older versions `Name` and `CommitCharge` inside `Process_1`.</summary>
+        /// <summary>
+        /// Up to six of `<Process_1>` with a `Name` and then a `CommitCharge`. The tags of the pool have a `Name` too, but no charge.
+        /// </summary>
         static List<object> Hungry(LogEvent e)
         {
             List<object> programs = new List<object>();
             string name = null;
             foreach (KeyValuePair<string, string> d in e.Data)
             {
-                string key = d.Key == null ? "" : d.Key.StartsWith("Process_", StringComparison.Ordinal) ? d.Key.Substring(d.Key.LastIndexOf('_') + 1) : d.Key;
-                if (key == "Name") name = string.IsNullOrWhiteSpace(d.Value) ? null : d.Value.Trim();
-                else if (key == "CommitCharge" && name != null)
+                if (d.Key == "Name") name = string.IsNullOrWhiteSpace(d.Value) ? null : d.Value.Trim();
+                else if (d.Key == "CommitCharge" && name != null)
                 {
                     long bytes;
                     programs.Add(new JObj().Set("name", name).Set("bytes", long.TryParse(d.Value, out bytes) && bytes > 0 ? (object)bytes : null));

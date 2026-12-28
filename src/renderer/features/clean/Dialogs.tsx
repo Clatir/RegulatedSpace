@@ -25,12 +25,14 @@ function CleanProgress() {
     return () => clearInterval(timer)
   }, [])
   const name = step && categoryOf(step.id)!.name
-  const counts = step?.what === 'przeniesienie' && moving?.what === 'przeniesienie' && moving.total > 1 ? moving : null
+  const counts = step && step.what !== 'windows' && moving?.what === 'przeniesienie' && moving.total > 1 ? moving : null
   const text = !step
     ? 'Zaczynam…'
     : step.what === 'windows'
       ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
-      : `${name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
+      : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
+        ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera. Pyta raz, o wszystkie kategorie.'
+        : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
   return (
     <div role="status" data-testid="clean-progress">
       <ProgressBar value={counts ? (100 * counts.done) / counts.total : null} label="Czyszczenie" />
@@ -92,7 +94,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
           <>
             {running ? (
               // Once Windows has been asked, only its own window can say no.
-              <button type="button" className="btn" onClick={stop} disabled={stopping || step?.what === 'windows'} data-testid="clean-stop">
+              <button type="button" className="btn" onClick={stop} disabled={stopping || (step !== null && step.what !== 'przeniesienie')} data-testid="clean-stop">
                 {stopping ? 'Kończę bieżącą część…' : 'Przerwij'}
               </button>
             ) : (
@@ -134,7 +136,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       )}
       {sum.back.files > 0 && (
         <p className="leading-snug" data-testid="clean-confirm-back">
-          Do kwarantanny trafi {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu.
+          Do kwarantanny trafi {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę: raz, o wszystko naraz.
         </p>
       )}
       {byWindows.length > 0 && (
@@ -208,7 +210,7 @@ export function DoneDialog() {
       {refused.length > 0 && (
         <>
           <p className="leading-snug">Zostało na swoim miejscu:</p>
-          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: r.error, bad: true }))} />
+          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: r.error, bad: r.code !== 'zgoda' }))} />
         </>
       )}
     </Dialog>
@@ -246,7 +248,7 @@ export function ForceDialog() {
       }
     >
       <p className="leading-snug">
-        {app.title ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
+        {app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
       </p>
       <p className="leading-snug text-warn">Wymuszone zamknięcie traci wszystko, co nie jest w nim zapisane. Tego nie da się cofnąć.</p>
     </Dialog>

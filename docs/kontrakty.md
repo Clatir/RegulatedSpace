@@ -315,18 +315,28 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - Liczą się tylko najnowsze skany dysków, które są teraz na liście `volumes` z tym samym numerem seryjnym; o pozostałych mówi `gaps`. Brak
   skanu albo nieodczytany folder to `bytes: null` i `why`; gdy brakuje części dysków, wymienia je `partial`. Rozmiar to suma `alloc` ze
   skanu, więc zgadza się z ekranem Dysk. Kategorie, które sprząta Windows, zostają przy liczbach ze skanu.
-- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem (jedna funkcja `codeMark` dla Rodzajów i czyszczenia), dowiązania. Plik bez
-  daty nie jest stary. Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
+- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem (jedna funkcja `codeMark` dla Rodzajów i czyszczenia), dowiązania. W Pobranych
+  (`pick`) kod to także plik projektu bez repozytorium: `package.json`, `pyproject.toml`, `Cargo.toml`, `*.sln`, `*.csproj` (`PROJECT_FILE`).
+- **Wiek** rzeczy to najnowsza data zmiany albo utworzenia jej samej i wszystkiego w środku, także folderów; tak samo w skanie i w `newest` z
+  `files.measure`. Data folderu nadrzędnego z `*` się nie liczy. Data otwarcia (`pick`) tylko z plików. Plik bez daty nie jest stary.
+- Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
 - Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
   (narzędzie Windowsa), `recycle-bin`.
 - **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen)`, `close(app, force)`,
-  `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`: `newest` = najnowsza
-  data zmiany albo utworzenia w środku), a `run` przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez
-  `bin.putMeasured` ze znacznikiem `stamp`. `onStep`: `{id, what: 'przeniesienie' | 'windows', since}`. Po „Przerwij” dalsze kategorie są
-  pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
+  `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
+  przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'windows', since}`. Po „Przerwij”
+  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
   `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
-- `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii (bez tych z `pick`).
-- Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json`, więc wcześniejszy skan pokazuje to jako „usunięte”.
+- **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
+  znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
+  reszty = reszta wraca (`bin.restore`), a wynik mówi to przy każdym pliku (kod `zestaw`).
+- **Zgoda na przeniesienie**: `bin.putMeasured(items, reason, false)` zostawia rzeczy administratora z kodem `uprawnienia`, a po ostatniej
+  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz (krok `pozwolenie`). Odmowa dotyczy wszystkich.
+- `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii. Bez `pick`, bez `component-cleanup`
+  i bez usuwanych w całości, gdy coś je wstrzymuje. Skan dysku, którego Czyszczenie teraz nie liczy, daje pustą listę.
+- Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json` z numerem dysku (`diskKey`), więc wcześniejszy skan tego
+  dysku pokazuje to jako „usunięte”. Wpis bez numeru działa po samej ścieżce.
 - **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?, letter?, seenAt?, waitSeconds?}` →
   `ticketId`, `summary`; `windows-old` wymaga `letter` i `seenAt`, obie prace Windowsa `waitSeconds` (5–3600). Potem `admin.run` jak w rozdz. 6 i
   `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca) albo nic, czyli „nie wiadomo”; czyta się raz. Kod `trwa`: narzędzie Windowsa
@@ -334,7 +344,8 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - **Kosz**: `bins: {letter, seenAt}[]`, `seenAt` = początek skanu, z którego są liczby. Rzecz wyrzucona później = odmowa i nic nie znika
   (`bin.check {bins}` agenta przed zgodą, `rs-admin` po niej). Zgoda innego konta = odmowa, bo opróżniłby się jego Kosz. Kod i pliki z chmury
   w Koszu go nie wstrzymują, bo są już wyrzucone; `special` mówi, ile ich jest.
-- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać” albo nieodczytana wstrzymuje całość.
+- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać” albo nieodczytana wstrzymuje całość. Uszkodzone albo
+  nieczytelne ustawienia (`problem`) też, w `measure` i jeszcze raz tuż przed biletem.
 - **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, born, name, title, windows, guarded}[]`, `account` (SID), tylko z
   sesji użytkownika i tylko nazwy z zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid, born}` wysyła
   zwykłą prośbę (`WM_CLOSE`) do okien programu, `app.kill {pid, born}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych.

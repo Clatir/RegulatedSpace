@@ -11,6 +11,7 @@ import { MONTH_MS } from '@shared/usage'
 import { createBin } from '../../src/main/quarantine'
 import { createPrograms, foldersOf } from '../../src/main/programs'
 import { createHistory, createRemoved } from '../../src/main/programs/history'
+import { diskAt } from '../../src/main/clean/disks'
 import { ScanEngine } from '../../src/main/scan/engine'
 import { buildScan } from '../helpers/rsscan'
 
@@ -218,6 +219,17 @@ describe('the quarantine', () => {
     const r = await refused.b.restore(['q1'])
     expect(r.ok && r.value[0]).toMatchObject({ code: 'zgoda', error: expect.stringContaining('Zostaje w kwarantannie.') })
     expect(refused.lying()).toHaveLength(1)
+    // „Nie” is said about all of it, also about what the window had no room to name.
+    const none = bin({ closed, covers: 1, allowBack: () => no('zgoda', 'Nie.') })
+    await none.b.put(S, [none.node('C:\\a\\b'), none.node('C:\\d')])
+    expect(await none.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ code: 'zgoda' }, { code: 'zgoda' }] })
+    expect(none.names().filter((c) => c === 'consent')).toHaveLength(1)
+  })
+  it('leaves the question to whoever asks once for several moves', async () => {
+    const t = bin({ put: (p) => (p === 'C:\\d' ? { code: 'uprawnienia', error: 'To należy do administratora komputera.' } : null) })
+    const items = [t.node('C:\\a\\b'), t.node('C:\\d')].map((n) => t.engine.items(S, [n])[0]!).map(({ path, record, seq, bytes, files }) => ({ path, record, seq, bytes, files }))
+    expect(await t.b.putMeasured(items, 'próba', false)).toMatchObject({ ok: true, value: [{ id: 'q1' }, { path: 'C:\\d', code: 'uprawnienia' }] })
+    expect(t.names()).not.toContain('q.allow')
   })
   it('after a refused removal asks no second time: what lay in a place of the administrator waits in the quarantine', async () => {
     const t = bin({ closed: ['C:\\a\\b'], consent: () => no('zgoda', 'Nie było zgody.') })
@@ -399,6 +411,26 @@ describe('programs', () => {
     const again = createRemoved({ file, log: () => undefined })
     await again.add('D:\\Edytor', 9)
     expect(again.list()).toEqual([{ path: 'D:\\Edytor', movedAt: 9, gone: true }, { path: 'C:\\Gra', movedAt: 5, gone: true }])
+  })
+  it('marks what went only on its own disk, not on another one that had the letter before', async () => {
+    const engine = new ScanEngine(join(dir, 'dwa'))
+    const ids = ['STARY', 'NOWY'].map((serial, k) => {
+      const id = `2222222${k}-2222-3333-4444-555555555555`
+      writeFileSync(join(dir, 'd.rss'), buildScan({ tree: { Kosz: { a: MB } }, header: { startedAt: 1000 + k, finishedAt: 2000 + k, volume: { letter: 'D', path: 'D:\\', serial } } }))
+      engine.take(id, join(dir, 'd.rss'))
+      return id
+    })
+    const gone = () => ids.map((id) => engine.children(id, 0, { sort: 'name', desc: false, offset: 0, limit: 10 }).rows[0]!.gone)
+    const now = { re: 1, ok: true, volumes: [{ letter: null, path: 'D:\\Zamontowany\\', serial: 'INNY', kind: 'internal', fs: 'NTFS' }, { letter: 'D', path: 'D:\\', serial: 'NOWY', kind: 'internal', fs: 'NTFS' }] }
+    const file = join(dir, 'removed.json')
+    const removed = createRemoved({ file, log: () => undefined })
+    await removed.add('D:\\Kosz', 5000, diskAt('d:\\Kosz', now))
+    engine.bin(createRemoved({ file, log: () => undefined }).list())
+    expect(gone()).toEqual([false, true])
+    // An entry of an older version, or one written when the helper was silent, works by its path alone.
+    await removed.add('D:\\Kosz', 6000, diskAt('D:\\Kosz', { re: 1, ok: false }))
+    engine.bin(removed.list())
+    expect(gone()).toEqual([true, true])
   })
   it('looks for what was left only after the program is really gone', async () => {
     const stays = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: true }) : null) })

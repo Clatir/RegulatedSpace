@@ -78,7 +78,7 @@ const matcher = (segment: string): ((name: string) => boolean) => {
 }
 
 interface Inside {
-  /** The latest date of anything in it; 0 = nie wiadomo. */
+  /** The latest date of anything in it, itself included; 0 = nie wiadomo. */
   newest: number
   why: LeftWhy | null
   /** Something of the cloud or of code, where that does not hold it back. */
@@ -147,13 +147,13 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
       const code = mark === 'repozytorium' || (mark !== null && !program) || (c.pick && !(f & F.DIR) && PROJECT_FILE.test(nameOf(s, i)))
       if (code && !thrown) return { ...at, why: 'kod' }
       if (cloud || code) at.special = true
-      // The date of a folder changes when anything in it comes or goes, so the files decide; an empty folder has only its own.
-      if (!(f & F.DIR) || (i === top && t.files[i] === 0)) {
-        const date = Math.max(s.mtime[i]!, s.ctime[i]!, opened ? s.atime[i]! : 0)
-        if (date) at.newest = Math.max(at.newest, date)
-        else undated = true
-      }
-      if (f & F.DIR) {
+      // The same dates the helper takes before the question (`newest`): of a folder too, for something came into it or left it.
+      // When a folder was opened says nothing, for listing it is enough.
+      const folder = (f & F.DIR) !== 0
+      const date = Math.max(s.mtime[i]!, s.ctime[i]!, opened && !folder ? s.atime[i]! : 0)
+      at.newest = Math.max(at.newest, date)
+      undated ||= !folder && !date
+      if (folder) {
         for (const k of childrenOf(t, i)) {
           stack.push(k)
           shipped.push(program || (c.how === 'windows-old' && ofPrograms(s, k)))
@@ -219,14 +219,16 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
 
 /**
  * Which category empties the most of each of these folders; null = none that would take at least half of it. What is taken
- * one by one by hand (`pick`) says nothing about a folder.
+ * one by one by hand (`pick`) says nothing about a folder, and neither does Windows' own store, of which nobody knows how much
+ * will go. What Windows removes whole does not go at all when one thing in it has to stay.
  */
 export function categoriesOf(v: ScanView, folders: readonly number[], categories: readonly CleanCategory[], places: Places, now: number): (string | null)[] {
   const { s, t } = v
   const best = new Map(folders.map((f) => [f, { id: null as string | null, bytes: 0 }]))
   for (const c of categories) {
-    if (c.pick) continue
-    const items = findCategory(v, c, places, now).items
+    if (c.pick || c.how === 'component-cleanup') continue
+    const { items, leftCount } = findCategory(v, c, places, now)
+    if (c.how !== 'kwarantanna' && leftCount) continue
     const whole = new Set(items.map((i) => i.node))
     const inside = new Map<number, number>()
     for (const i of items) for (let up = i.node; up >= 0; up = s.parent[up]!) if (best.has(up)) inside.set(up, (inside.get(up) ?? 0) + i.alloc)

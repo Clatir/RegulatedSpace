@@ -1,5 +1,5 @@
 /** What the machines with Windows run (scripts/windows-tests.mjs): everything, unless a working branch asks for a few tests. */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const { needed, options, wanted } = (await import(new URL('../../scripts/windows-tests.mjs', import.meta.url).href)) as {
@@ -40,4 +40,11 @@ it('only the light run may be short: a pull request and main never', () => {
   expect(file('obszary-windows.yml')).not.toMatch(/shell: bash\n\s+run: node scripts\/windows-tests/)
   const parts = [...file('obszary-windows.yml').matchAll(/obszar: quarantine, .*czesc: (\d)\/(\d)/g)].map((m) => `${m[1]}/${m[2]}`)
   expect(parts).toEqual(['1/2', '2/2'])
+})
+
+it('no file of tests is left without a machine', () => {
+  const root = new URL('../../', import.meta.url)
+  const areas = new Set([...readFileSync(new URL('.github/workflows/obszary-windows.yml', root), 'utf8').matchAll(/\{ obszar: ([\w-]+),/g)].map((m) => m[1]!))
+  const files = readdirSync(new URL('tests/windows/', root)).filter((f) => f.endsWith('.spec.ts'))
+  expect(files.map((f) => [f, [...areas].filter((a) => f.startsWith(a)).length])).toEqual(files.map((f) => [f, 1]))
 })

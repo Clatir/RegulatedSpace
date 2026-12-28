@@ -2,17 +2,18 @@
  * `window.rs.clean` (D32–D37): the catalog over the newest scans, the owners open right now, the same places measured on
  * the disk before the question, and the cleaning held to exactly those numbers.
  */
-import type { Outcome } from '@shared/api'
+import type { Outcome, Settings } from '@shared/api'
 import { STOPPED } from '@shared/bin'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { CleanApi, CleanDone, CleanReady, CleanRow, CleanStep, Closed, LeftWhy, RunningApp } from '@shared/clean'
 import { counted } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
-import type { PutItem, PutResult } from '@shared/quarantine'
+import type { PutItem, PutResult, RestoreResult } from '@shared/quarantine'
 import type { Busy } from '../features'
+import type { CleanItem } from '../../scan/catalog'
 import type { CleanDisk, RemoteEngine } from '../scan/engine'
-import { disksNow, type DisksNow, disksOf, needScan, withoutScan } from './disks'
+import { disksNow, type DisksNow, disksOf, isCounted, needScan, withoutScan } from './disks'
 
 const DAY = 24 * 60 * 60_000
 /** How long a tool of Windows is waited for; then it works on by itself. The rest of the time is for the consent. */
@@ -22,6 +23,10 @@ const TOOL_MS = (TOOL_SECONDS + 30 * 60) * 1000
 const MEASURED = 100
 const MEASURE_MS = 120_000
 const DROPPED = 50
+/** The longest reason of a move the service takes. */
+const REASON = 1000
+/** The code of what only an administrator may move. */
+const ADMIN = 'uprawnienia'
 /** A window that asks about an unsaved file keeps its program open for a while. */
 const CLOSING = { times: 8, every: 500 }
 
@@ -29,6 +34,11 @@ const BY_WINDOWS = 'Ile się zwolni, wiadomo dopiero po sprzątaniu: część ty
 const NO_ACCOUNT = 'Nie udało się ustalić, który Kosz należy do Twojego konta.'
 const NO_DISKS = 'Nie udało się sprawdzić, które dyski są teraz w komputerze.'
 const STOP = 'Przerwano, zanim przyszła na to kolej.'
+/** What Windows removes does not come back, so the list „nie ruszać” has to be whole; the quarantine says the same. */
+const UNSURE: Record<NonNullable<Settings['problem']>, string> = {
+  damaged: 'Plik ustawień był uszkodzony i lista „nie ruszać” może być niepełna. Sprawdź ją w ustawieniach i uruchom program ponownie. Do tego czasu działa tylko kwarantanna.',
+  unreadable: 'Nie udało się odczytać listy „nie ruszać”, więc nic nie zostało usunięte. Uruchom program ponownie.'
+}
 /** Windows removes these whole, so one thing to be left alone in them stops the rest. */
 const HELD: Record<LeftWhy, string> = {
   'nie ruszać': 'jest tam coś oznaczonego „nie ruszać”',
@@ -36,6 +46,13 @@ const HELD: Record<LeftWhy, string> = {
   kod: 'jest tam folder z kodem',
   nieodczytane: 'części nie udało się odczytać, więc nie wiadomo, co by zniknęło',
   dowiązanie: 'to dowiązanie do innego miejsca'
+}
+
+/** What closing the program in the middle of it means. */
+const LOSS: Record<CleanStep['what'], string> = {
+  przeniesienie: 'To, co już zostało sprzątnięte, zostanie sprzątnięte. Reszta zostanie na swoim miejscu.',
+  pozwolenie: 'Okno zgody Windowsa zostanie otwarte. To, co już trafiło do kwarantanny, zostanie w niej, a reszta się nie ruszy.',
+  windows: 'Po Twojej zgodzie Windows sprząta do końca sam, także bez tego programu, ale wyniku już nie zobaczysz. Okno zgody, jeśli jest otwarte, zostanie.'
 }
 
 export interface CleanDeps {
@@ -46,7 +63,9 @@ export interface CleanDeps {
   }
   engine: Pick<RemoteEngine, 'clean' | 'list' | 'crowdCategories'>
   /** The one way into the quarantine, with its questions for a consent and its „nie ruszać”. */
-  put(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
+  put(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
+  restore(ids: string[]): Promise<Outcome<RestoreResult[]>>
+  settings(): Pick<Settings, 'keep' | 'problem'>
   onStop(cb: () => void): void
   /** Windows has removed these for good: a scan from before still has them, and its rows say so. */
   removed(paths: string[]): Promise<void>
@@ -58,19 +77,42 @@ export interface CleanDeps {
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
 
+/** `set`: the files that go together or not at all. */
+interface Item extends PutItem {
+  pattern: number
+  set: string
+}
+
 /** What was measured for the question; the cleaning takes this and nothing else. */
 interface Prepared {
   category: CleanCategory
   ready: CleanReady
-  items: (PutItem & { pattern: number })[]
+  items: Item[]
   /** Where a tool of Windows is to work, and when those disks were scanned. */
   at: { letter: string; seenAt: number }[]
 }
 
+/** What became of each thing that was to go, by its path. */
+interface Moving {
+  category: CleanCategory
+  items: Item[]
+  went: Map<string, PutResult>
+  skipped: string | null
+}
+
+type Measured = PutItem & { dir?: boolean; newest?: number; code?: string; error?: string }
+
+const low = (s: string): string => s.toLowerCase()
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 const names = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) => programName(a.name)))].join(', ')
-/** A database of a browser is one thing in several files. */
-const mainFile = (path: string): string | null => /^(.+)-(wal|shm|journal)$/i.exec(path)?.[1] ?? null
+/** SQLite keeps a database in one file and what it has not written into it yet in these beside it. */
+const SIDES = ['', '-wal', '-shm', '-journal']
+/** NTFS has no longer names, so there is no such file and the helper would refuse to look for it. */
+const LONGEST = 255
+const mainFile = (path: string): string => path.replace(/(?<=[^\\])(-(wal|shm|journal))+$/i, '')
+const nameOf = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
+const within = (path: string, top: string): boolean => `${low(path)}\\`.startsWith(`${low(top).replace(/\\$/, '')}\\`)
+const together = (name: string): string => `Zostaje razem z plikiem „${name}”, bo to jedna baza danych.`
 
 export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   const wait = d.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
@@ -82,8 +124,10 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   let sid: string | null = null
   let prepared: Prepared[] | null = null
   let round = 0
+  let step: CleanStep | null = null
   const listeners = new Set<(s: CleanStep | null) => void>()
   const tell = (s: CleanStep | null): void => {
+    step = s
     for (const cb of [...listeners]) cb(s)
   }
 
@@ -153,10 +197,27 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
 
   const nothingOf = (id: string): CleanReady => ({ id, bytes: 0, files: 0, places: 0, disks: [], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null })
 
+  /**
+   * The paths to measure, those of one database together: also of a part the scan did not see, for it may have been born since.
+   * A folder is a thing of its own, and beside a file in the folder of Windows itself the helper looks at nothing else.
+   */
+  const setsOf = (named: readonly CleanItem[]): { id: string; pattern: number; paths: string[] }[] => {
+    const sets = new Map<string, { pattern: number; paths: Map<string, string> }>()
+    for (const i of named) {
+      const alone = i.dir || sameName(i.path.slice(0, i.path.lastIndexOf('\\')), d.places.WINDIR)
+      const main = alone ? i.path : mainFile(i.path)
+      const id = i.dir ? `${low(main)}\\` : low(main)
+      const set = sets.get(id) ?? { pattern: i.pattern, paths: new Map(alone ? [] : SIDES.filter((s) => nameOf(main + s).length <= LONGEST).map((s) => [low(main + s), main + s])) }
+      set.paths.set(low(i.path), i.path)
+      sets.set(id, set)
+    }
+    return [...sets].map(([id, s]) => ({ id, pattern: s.pattern, paths: [...s.paths.values()] }))
+  }
+
   /** The places as they are on the disk at this moment: a scan may be a hundred days old. */
   const onDisk = async (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, days: number, only: string[] | undefined, going: () => boolean): Promise<Prepared> => {
     const ready = nothingOf(c.id)
-    const items: Prepared['items'] = []
+    const items: Item[] = []
     const drop = (path: string, why: string): void => {
       ready.droppedCount++
       if (ready.dropped.length < DROPPED) ready.dropped.push({ path, why })
@@ -173,18 +234,30 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       named = named.filter((i) => !isHeld(c, i.pattern, apps))
     }
     const age = c.pick ? days : c.minAgeDays
-    for (let at = 0; at < named.length && going(); at += MEASURED) {
-      const part = named.slice(at, at + MEASURED)
-      const r = await d.link.agent('files.measure', { paths: part.map((i) => i.path) }, MEASURE_MS)
+    const keep = d.settings().keep
+    const whyStays = (path: string, m: Measured | undefined): string | null => {
+      if (keep.some((k) => within(path, k) || within(k, path))) return 'Oznaczone „nie ruszać”.'
+      if (!m || m.error) return m?.error ?? 'Nie udało się zmierzyć.'
+      if (age > 0 && !(typeof m.newest === 'number' && m.newest > 0)) return 'Nie wiadomo, kiedy coś się tam ostatnio zmieniło.'
+      return age > 0 && m.newest! > d.now() - age * DAY ? `Zmienione w ostatnich ${counted(age, 'dniu', 'dniach', 'dniach')}.` : null
+    }
+    const sets = setsOf(named)
+    const paths = sets.flatMap((s) => s.paths)
+    const measured = new Map<string, Measured>()
+    for (let at = 0; at < paths.length && going(); at += MEASURED) {
+      const r = await d.link.agent('files.measure', { paths: paths.slice(at, at + MEASURED) }, MEASURE_MS)
       if (!r.ok || !Array.isArray(r.items)) return { category: c, items: [], at: [], ready: { ...nothingOf(c.id), skipped: `Nie udało się zmierzyć tych miejsc na dysku. ${r.error ?? ''}`.trim() } }
-      const measured = new Map((r.items as (PutItem & { newest?: number; error?: string })[]).map((m) => [m.path, m]))
-      for (const i of part) {
-        const m = measured.get(i.path)
-        if (!m || m.error) drop(i.path, m?.error ?? 'Nie udało się zmierzyć.')
-        else if (age > 0 && !(typeof m.newest === 'number' && m.newest > 0)) drop(i.path, 'Nie wiadomo, kiedy coś się tam ostatnio zmieniło.')
-        else if (age > 0 && m.newest! > d.now() - age * DAY) drop(i.path, `Zmienione w ostatnich ${counted(age, 'dniu', 'dniach', 'dniach')}.`)
-        else items.push({ path: m.path, record: m.record, seq: m.seq, bytes: m.bytes, files: m.files, ...(m.stamp && { stamp: m.stamp }), pattern: i.pattern })
-      }
+      for (const m of r.items as Measured[]) measured.set(m.path, m)
+    }
+    for (const { id, pattern, paths: parts } of sets) {
+      // What is no longer there does not stay either. A folder with the name of a database is not one.
+      const there = parts.map((path) => ({ path, m: measured.get(path) })).filter(({ m }) => m?.code !== 'brak' && !(m?.dir && parts.length > 1))
+      const why = there.map(({ path, m }) => whyStays(path, m))
+      const bad = why.findIndex((w) => w !== null)
+      there.forEach(({ path, m }, k) => {
+        if (bad >= 0) drop(path, why[k] ?? together(nameOf(there[bad]!.path)))
+        else items.push({ path, record: m!.record, seq: m!.seq, bytes: m!.bytes, files: m!.files, ...(m!.stamp && { stamp: m!.stamp }), pattern, set: id })
+      })
     }
     ready.places = items.length
     ready.files = items.reduce((a, i) => a + i.files, 0)
@@ -207,6 +280,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const mine = ofCategory(c, apps)
     if (mine === null || mine.length) return no(`Pominięte teraz: ${heldWords(mine)}`)
     if (c.how === 'component-cleanup') return { category: c, ready: { ...ready, bytes: null, disks: [d.places.WINDIR.slice(0, 2)] }, items: [], at: [] }
+    const problem = d.settings().problem
+    if (problem) return no(UNSURE[problem])
     const all = found.map((x) => ({ x, f: x.found.find((f) => f.id === c.id)! }))
     const held = all.flatMap(({ f }) => f.left)[0]
     if (held) return no(`Pominięte, bo ${HELD[held.why]}: ${held.path}`)
@@ -241,38 +316,82 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
 
   // ------------------------------------------------------------ the cleaning
 
-  const move = async ({ category: c, items: all }: Prepared, apps: RunningApp[] | null): Promise<CleanDone> => {
-    const done = doneOf(c.id)
+  const wishes = (items: readonly Item[]): PutItem[] => items.map(({ pattern: _, set: _set, ...i }) => i)
+
+  /** What goes without a consent; the rest waits for one question about all the categories. */
+  const move = async ({ category: c, items: all }: Prepared, apps: RunningApp[] | null): Promise<Moving> => {
     const items = all.filter((i) => !isHeld(c, i.pattern, apps))
-    if (items.length < all.length) done.skipped = `Pominięte, bo ${heldWords(ofCategory(c, apps))}`
-    if (!items.length) return done
-    const put = async (part: Prepared['items']): Promise<Set<string> | string> => {
-      const went = new Set<string>()
-      const r = await d.put(part.map(({ pattern: _, ...i }) => i), `Czyszczenie: ${c.name}`)
-      if (!r.ok) return r.error
-      for (const p of r.value) {
-        const item = p.id ? part.find((i) => i.path === p.path) : undefined
-        if (p.id) {
-          done.ids.push(p.id)
-          went.add(p.path)
-        }
-        if (p.shared) done.shared = true
-        // One that changed on its way lies there too, but its numbers are no longer these.
-        if (!item || p.error) done.refused.push(p)
-        else done.moved = { files: done.moved.files + item.files, bytes: done.moved.bytes + item.bytes }
-      }
-      return went
+    const m: Moving = { category: c, items, went: new Map(), skipped: items.length < all.length ? `Pominięte, bo ${heldWords(ofCategory(c, apps))}` : null }
+    if (!items.length) return m
+    const r = await d.put(wishes(items), `Czyszczenie: ${c.name}`, false)
+    if (!r.ok) return { ...m, items: [], skipped: r.error }
+    for (const p of r.value) m.went.set(p.path, p)
+    return m
+  }
+
+  /** The sets of which a part stays, each with the first such part. What only waits for a consent has not stayed yet. */
+  const broken = (m: Moving, waiting: boolean): Map<string, string> => {
+    const out = new Map<string, string>()
+    for (const i of m.items) {
+      const p = m.went.get(i.path)
+      if (!p?.id && !(waiting && p?.code === ADMIN) && !out.has(i.set)) out.set(i.set, i.path)
     }
-    const paths = new Set(items.map((i) => i.path))
-    const side = (i: PutItem): boolean => paths.has(mainFile(i.path) ?? '')
-    const went = await put(items.filter((i) => !side(i)))
-    if (typeof went === 'string') return { ...done, skipped: went }
-    // A database without its journal, or a journal without its database, is a damaged one: they go together or not at all,
-    // also after „Przerwij”.
-    for (const i of items) if (side(i) && !went.has(mainFile(i.path)!)) done.refused.push({ path: i.path, code: 'zestaw', error: 'Zostaje razem z plikiem, do którego należy.' })
-    const rest = items.filter((i) => side(i) && went.has(mainFile(i.path)!))
-    const more = rest.length ? await put(rest) : null
-    if (typeof more === 'string') done.refused.push(...rest.map((i) => ({ path: i.path, code: 'blad', error: more })))
+    return out
+  }
+
+  /** What belongs to the administrator, of all the categories together: Windows asks once. */
+  const askOnce = async (all: readonly Moving[]): Promise<void> => {
+    let asked = all.flatMap((m) => {
+      const lost = broken(m, true)
+      return m.items.flatMap((i) => (m.went.get(i.path)?.code === ADMIN && !lost.has(i.set) ? [{ m, i }] : []))
+    })
+    if (!asked.length) return
+    const stay = (some: typeof asked, code: string, error: string): void => some.forEach(({ m, i }) => m.went.set(i.path, { path: i.path, code, error }))
+    // The categories before took their time, and a program can have been opened meanwhile.
+    const apps = await open([...new Set(asked.map(({ m }) => m.category))])
+    const held = asked.filter(({ m, i }) => isHeld(m.category, i.pattern, apps))
+    for (const x of held) stay([x], 'otwarty', `Pominięte, bo ${heldWords(ofCategory(x.m.category, apps))}`)
+    asked = asked.filter((x) => !held.includes(x))
+    if (stopped) return stay(asked, STOPPED, STOP)
+    if (!asked.length) return
+    tell({ id: asked[0]!.m.category.id, what: 'pozwolenie', since: d.now() })
+    const about = [...new Set(asked.map(({ m }) => m.category.name))].join(', ')
+    const r = await d.put(wishes(asked.map(({ i }) => i)), `Czyszczenie: ${about}`.slice(0, REASON))
+    if (!r.ok) return stay(asked, r.code ?? 'blad', r.error)
+    const after = new Map(r.value.map((p) => [p.path, p]))
+    for (const { m, i } of asked) m.went.set(i.path, after.get(i.path) ?? m.went.get(i.path)!)
+  }
+
+  /** A database without its journal, or a journal without its database, is a damaged one: when a part stays, the rest comes back. */
+  const mend = async (all: readonly Moving[]): Promise<void> => {
+    const torn = all.flatMap((m) => {
+      // One that stayed for a reason of its own names the set, not one that only was not asked about.
+      const lost = new Map([...broken(m, false), ...broken(m, true)])
+      return m.items.flatMap((i) => (lost.has(i.set) ? [{ m, i, p: m.went.get(i.path), why: nameOf(lost.get(i.set)!) }] : []))
+    })
+    // Not asked about, because another part of it had stayed already.
+    for (const { m, i, p, why } of torn) if (p?.code === ADMIN) m.went.set(i.path, { path: i.path, code: 'zestaw', error: together(why) })
+    const away = torn.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
+    if (!away.length) return
+    const r = await d.restore(away.map((x) => x.id))
+    const back = new Map(r.ok ? r.value.map((b) => [b.id, b]) : [])
+    for (const { m, i, p, id, why } of away) {
+      const b = back.get(id)
+      if (!b || b.error) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, choć plik „${why}” z tej samej bazy danych został na miejscu. Przywróć go stamtąd, zanim otworzysz program.` })
+      else m.went.set(i.path, { path: i.path, code: 'zestaw', error: `Wróciło ${b.path && b.path !== i.path ? `jako „${nameOf(b.path)}”` : 'na swoje miejsce'}, bo plik „${why}” z tej samej bazy danych zostaje.` })
+    }
+  }
+
+  const doneFrom = ({ category, items, went, skipped }: Moving): CleanDone => {
+    const done: CleanDone = { ...doneOf(category.id), skipped }
+    for (const i of items) {
+      const p = went.get(i.path) ?? { path: i.path, code: 'blad', error: 'Kwarantanna nie powiedziała, co się z tym stało.' }
+      if (p.id) done.ids.push(p.id)
+      if (p.id && p.shared) done.shared = true
+      // One that changed on its way lies there too, but its numbers are no longer these.
+      if (!p.id || p.error) done.refused.push(p)
+      else done.moved = { files: done.moved.files + i.files, bytes: done.moved.bytes + i.bytes }
+    }
     return done
   }
 
@@ -282,6 +401,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const changed = c.how === 'recycle-bin' ? await checkBin(at) : null
     if (changed) return { ...done, skipped: changed }
     if (stopped) return { ...done, skipped: STOP }
+    const problem = d.settings().problem
+    if (problem && c.how !== 'component-cleanup') return { ...done, skipped: UNSURE[problem] }
     const t = await d.link.service('clean.ticket', { what: c.how, ...(c.how === 'recycle-bin' ? { bins: at } : { waitSeconds: TOOL_SECONDS }), ...(c.how === 'windows-old' && at[0]) })
     if (!t.ok || typeof t.ticketId !== 'string' || typeof t.summary !== 'string') return { ...done, skipped: t.error ?? 'Nie udało się przygotować sprzątania.' }
     if (stopped) return { ...done, skipped: STOP }
@@ -292,8 +413,9 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const won = await d.link.service('clean.result', { ticketId: t.ticketId })
     if (won.ok && typeof won.freed === 'number' && won.freed >= 0) done.freed = won.freed
     if (r.ok) {
-      if (c.how === 'windows-old') await d.removed(at.map((x) => `${x.letter}:\\Windows.old`))
-      if (c.how === 'recycle-bin' && sid) await d.removed(at.map((x) => `${x.letter}:\\$Recycle.Bin\\${sid}`))
+      const gone = c.how === 'windows-old' ? 'Windows.old' : c.how === 'recycle-bin' && sid ? `$Recycle.Bin\\${sid}` : null
+      // It is gone whether the scans can say so or not, and the result of the other categories must not be lost with it.
+      if (gone) await d.removed(at.map((x) => `${x.letter}:\\${gone}`)).catch((e: unknown) => d.log('warn', 'nie udało się oznaczyć usuniętych miejsc w skanach', e))
       return done
     }
     if (r.code === 'trwa') return { ...done, going: r.error ?? 'Windows nadal sprząta w tle.' }
@@ -322,7 +444,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       return { ok: true, value: found.flatMap((x) => x.found.flatMap((f) => f.items.map((i) => ({ scanId: x.scanId, node: i.node, path: i.path, dir: i.dir, bytes: i.alloc, files: i.files, used: i.used ? i.used * 1000 : null })))) }
     },
     measure,
-    busy: () => (working ? { what: 'Trwa czyszczenie.', loss: 'To, co już zostało sprzątnięte, zostanie sprzątnięte. Reszta zostanie na swoim miejscu.' } : null),
+    busy: () => (working ? { what: 'Trwa czyszczenie.', loss: LOSS[step?.what ?? 'przeniesienie'] } : null),
     onStep: (cb) => {
       listeners.add(cb)
       return () => void listeners.delete(cb)
@@ -332,24 +454,29 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       prepared = null
       const chosen = seen.flatMap((s) => mine?.filter(({ ready: r }) => r.id === s.id && !r.skipped && r.files === s.files && (r.bytes ?? 0) === s.bytes) ?? [])
       if (!seen.length || chosen.length !== seen.length || new Set(chosen).size !== seen.length) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź ją jeszcze raz.' }
-      const out: CleanDone[] = []
+      // Asked again for each: a browser can be opened while the ones before are being moved.
+      const appsFor = async (c: CleanCategory): Promise<RunningApp[] | null> => (stopped ? [] : ofCategory(c, await open([c])))
+      const moving: Moving[] = []
+      for (const p of chosen.filter((x) => x.category.how === 'kwarantanna')) {
+        const apps = await appsFor(p.category)
+        if (!stopped) tell({ id: p.category.id, what: 'przeniesienie', since: d.now() })
+        moving.push(stopped ? { category: p.category, items: [], went: new Map(), skipped: STOP } : await move(p, apps))
+      }
       // What asks for Windows' consent comes last, so its window does not hold the rest up.
-      for (const p of [...chosen.filter((x) => x.category.how === 'kwarantanna'), ...chosen.filter((x) => x.category.how !== 'kwarantanna')]) {
-        const c = p.category
-        // Asked again for each: a browser can be opened while the ones before are being moved.
-        const apps = stopped ? [] : ofCategory(c, await open([c]))
-        if (stopped) {
-          out.push({ ...doneOf(c.id), skipped: STOP })
-          continue
-        }
-        const moving = c.how === 'kwarantanna'
-        tell({ id: c.id, what: moving ? 'przeniesienie' : 'windows', since: d.now() })
-        out.push(moving ? await move(p, apps) : apps === null || apps.length ? { ...doneOf(c.id), skipped: `Pominięte, bo ${heldWords(apps)}` } : await byWindows(p))
+      await askOnce(moving)
+      await mend(moving)
+      const out = moving.map(doneFrom)
+      for (const p of chosen.filter((x) => x.category.how !== 'kwarantanna')) {
+        const { id } = p.category
+        const apps = await appsFor(p.category)
+        if (!stopped) tell({ id, what: 'windows', since: d.now() })
+        out.push(stopped ? { ...doneOf(id), skipped: STOP } : apps === null || apps.length ? { ...doneOf(id), skipped: `Pominięte, bo ${heldWords(apps)}` } : await byWindows(p))
       }
       d.log('info', `czyszczenie: ${out.map((o) => `${o.id} ${o.skipped ? 'pominięte' : 'zrobione'}`).join(', ')}`)
       return { ok: true, value: out }
     }),
-    crowds: (scanId) => d.engine.crowdCategories(scanId, { ...d.places, sid }, d.now()),
+    // A disk the cleaning does not count has categories with nothing in them.
+    crowds: async (scanId) => (isCounted(await d.engine.list(), scanId, await d.link.agent('volumes')) ? d.engine.crowdCategories(scanId, { ...d.places, sid }, d.now()) : []),
     close: async ({ pid, born, name }, force) => {
       if (!CATALOG.some((c) => c.owner.some((o) => sameName(o, name)))) return { ok: false, code: 'argument', error: 'Tego programu nie da się stąd zamknąć.' }
       const r = await d.link.agent(force ? 'app.kill' : 'app.close', { pid, born })

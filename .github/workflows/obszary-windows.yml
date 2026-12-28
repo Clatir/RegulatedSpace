@@ -27,6 +27,7 @@ jobs:
           - { obszar: scan, nazwa: Skan }
           - { obszar: helper, nazwa: Pomocnik }
           - { obszar: system-odczyt, nazwa: Odczyt systemu }
+          - { obszar: system-czyszczenie, nazwa: Czyszczenie }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
           - { obszar: quarantine, nazwa: Kwarantanna 1/2, czesc: 1/2, wynik: quarantine-1 }

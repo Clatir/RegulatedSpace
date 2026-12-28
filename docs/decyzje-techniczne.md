@@ -117,12 +117,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
 | T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
 | T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
-| T166 | Przed pytaniem pomiar na dysku, wiek liczony z najnowszej daty w środku. |
+| T166 | Przed pytaniem pomiar na dysku. Wiek to najnowsza data rzeczy i wszystkiego w środku, także folderów, tak samo w skanie i w usłudze. |
 | T167 | Plik bez daty nie jest stary. |
 | T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
 | T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
 | T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
-| T171 | Baza przeglądarki idzie jako zestaw, plik główny pierwszy. |
+| T171 | Baza przeglądarki idzie jako zestaw. Kolejność i wyjątki zastąpiła T440. |
 | T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
 | T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
 | T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
@@ -197,3 +197,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
+| T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
+| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (500 rzeczy). |
+| T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
+| T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |

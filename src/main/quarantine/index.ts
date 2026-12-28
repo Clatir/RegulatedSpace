@@ -37,6 +37,8 @@ const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals
 
 export interface Bin extends BinApi {
   moved(): AwayPlace[]
+  /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
+  putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
   /** „Przerwij” also for whoever moves things in several goes, one after another. */
   onStop(cb: () => void): void
   busy(): Busy | null
@@ -197,6 +199,8 @@ export function createBin(d: BinDeps): Bin {
       tell({ what: 'pozwolenie', done: 0, total: part.length })
       const yes = await d.link.consent(t.ticketId, String(t.summary))
       if (!yes.ok) {
+        // „Nie” is the answer about all of it, also about what one message could not hold: nobody is asked twice.
+        if (yes.code === 'zgoda') part = [...part, ...left.splice(0)]
         stay(part, yes.code ?? 'blad', yes.code === 'zgoda' ? o.refused : (yes.error ?? 'Nie udało się zapytać o zgodę.'))
         continue
       }
@@ -208,7 +212,7 @@ export function createBin(d: BinDeps): Bin {
     return results
   }
 
-  const move = async (items: PutItem[], reason: string): Promise<Outcome<PutResult[]>> => {
+  const move = async (items: PutItem[], reason: string, ask = true): Promise<Outcome<PutResult[]>> => {
     // What the user forbade is unknown, so nothing may be taken.
     if (d.settings().problem === 'unreadable') return { ok: false, code: 'odmowa', error: 'Nie udało się odczytać listy „nie ruszać”, więc nic nie zostało przeniesione. Uruchom program ponownie.' }
     const results: PutResult[] = []
@@ -231,7 +235,7 @@ export function createBin(d: BinDeps): Bin {
         results.push(...(r.results as PutResult[]))
       }
       const asks = new Set(results.filter((r) => r.code === 'uprawnienia').map((r) => r.path))
-      if (!asks.size) return { ok: true, value: results }
+      if (!asks.size || !ask) return { ok: true, value: results }
       const given = await withConsent<PutItem, PutResult>(
         items.filter((i) => asks.has(i.path)),
         {
@@ -380,7 +384,7 @@ export function createBin(d: BinDeps): Bin {
       return () => void listeners.delete(cb)
     },
     put: (scanId, nodes) => alone(() => put(scanId, nodes)),
-    putMeasured: (items, reason) => alone(() => move(items, reason)),
+    putMeasured: (items, reason, ask) => alone(() => move(items, reason, ask)),
     restore: (ids) => alone(() => restore(ids)),
     purge: (ids, seen) => alone(() => purge(ids, seen)),
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),

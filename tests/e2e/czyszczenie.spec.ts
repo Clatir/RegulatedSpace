@@ -29,7 +29,7 @@ function diskNow(scan: Uint8Array, since: OnDisk): OnDisk {
   const newest = new Float64Array(v.s.n)
   for (let k = v.s.n - 1; k > 0; k--) {
     const i = v.t.order[k]!
-    newest[i] = Math.max(newest[i]!, v.s.flags[i]! & F.DIR ? 0 : Math.max(v.s.mtime[i]!, v.s.ctime[i]!))
+    newest[i] = Math.max(newest[i]!, v.s.mtime[i]!, v.s.ctime[i]!)
     const up = v.s.parent[i]!
     newest[up] = Math.max(newest[up]!, newest[i]!)
     const path = pathOf(v.s, i)
@@ -221,6 +221,7 @@ test('program chroniony nie ma przycisku zamknięcia, a „nie wiadomo, czy otwa
 test('Kosz i składniki Windowsa: bez cofnięcia, za zgodą, a wolne miejsce tylko zmierzone', async () => {
   const { app, page, errors } = await cleaning({ RS_FAKE_FREED: String(2 * GB) })
   await expect(page.getByTestId('clean-component-store-size')).toHaveText('nie wiadomo')
+  await expect(page.getByTestId('clean-component-store')).toContainText('Ile się zwolni, wiadomo dopiero po sprzątaniu')
   // D: is in the computer and has no scan: the number is not of every bin.
   await expect(page.getByTestId('clean-recycle-bin-partial')).toHaveText('Bez dysku D:, bo nie ma jego skanu.')
   await page.getByTestId('clean-component-store-box').check()
@@ -250,6 +251,31 @@ test('poprzedni Windows: widać dysk, że to trwa i jak długo, a praca Windowsa
   await shot(page, 'czyszczenie-w-tle')
   expect(errors).toEqual([])
   await app.close()
+})
+
+test('miejsca administratora w kilku kategoriach: jedno pytanie Windowsa, zapowiedziane, a bez zgody wszystko zostaje', async () => {
+  for (const deny of [false, true]) {
+    const { app, page, errors } = await cleaning({ RS_FAKE_ADMIN: 'C:\\Windows', RS_FAKE_BIN_MS: '1200', ...(deny && { RS_FAKE_CONSENT: 'deny' }) })
+    for (const id of ['windows-update', 'memory-dumps', 'chrome-cache']) await page.getByTestId(`clean-${id}-box`).check()
+    await page.getByTestId('clean-go').click()
+    await expect(page.getByTestId('clean-confirm-back')).toContainText('Windows zapyta o zgodę: raz, o wszystko naraz.')
+    if (!deny) await shot(page, 'czyszczenie-zgoda-pytanie')
+    await page.getByTestId('clean-confirm-go').click()
+    if (!deny) {
+      await expect(page.getByTestId('clean-progress')).toContainText('Miejsca administratora: przenoszę do kwarantanny', { timeout: 15_000 })
+      await expect(page.getByTestId('clean-stop')).toBeDisabled()
+      await shot(page, 'czyszczenie-zgoda-trwa')
+    }
+    const rows = page.getByTestId('clean-done-rows').getByTestId('path-row')
+    await expect(rows).toHaveCount(3, { timeout: 20_000 })
+    await expect(rows.filter({ hasText: /Do kwarantanny: \d+\s/ })).toHaveCount(deny ? 1 : 3)
+    if (deny) {
+      await expect(page.getByTestId('clean-done-refused')).toContainText('a zgody Windowsa nie było. Zostaje na swoim miejscu.')
+      await shot(page, 'czyszczenie-zgoda-odmowa')
+    } else await expect(page.getByTestId('clean-done-refused')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await app.close()
+  }
 })
 
 test('bez zgody Windowsa Kosz zostaje', async () => {

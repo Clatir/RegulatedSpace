@@ -1,7 +1,7 @@
 /** Hands and eyes of the Windows tests: PowerShell, other accounts, the service, its pipe. Windows CI only. */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -30,15 +30,19 @@ export interface Ran {
   out: string
 }
 
+/** PowerShell 7, which starts the steps of CI, hands down its own modules; Windows PowerShell cannot load them. */
+const PLAIN = { ...process.env, PSModulePath: undefined }
+
 const encoded = (script: string): string[] => [
-  '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
-  Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false\n${script}`, 'utf16le').toString('base64')
+  '-NoProfile', '-OutputFormat', 'Text', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
+  Buffer.from(`$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false\n${script}\nexit 0`, 'utf16le').toString('base64')
 ]
 
 /** Windows PowerShell 5.1 as this account (an elevated administrator in CI); throws when the script fails. */
 export function ps(script: string): string {
-  const r = spawnSync('powershell.exe', encoded(script), { encoding: 'utf8', timeout: 180_000 })
-  if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`)
+  const r = spawnSync('powershell.exe', encoded(script), { encoding: 'utf8', timeout: 180_000, env: PLAIN })
+  // The log of CI is public: not even a password that dies with the machine belongs there.
+  if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`.replace(/Rs1!\w+/g, '***'))
   return r.stdout.trim()
 }
 
@@ -232,12 +236,13 @@ const BUILDS: [string, string[]][] = [
 
 /** Programs in a folder every account can read, and a folder every account can write to. Builds what CI has not built. */
 export function prepare(): void {
+  // A failed test starts the file anew (a new worker): the machine is ready then.
+  if (existsSync(join(PROGRAMS, 'node.exe'))) return
   for (const [name, args] of BUILDS) {
     if (existsSync(resolve('build', name, 'rs-agent.exe'))) continue
     const r = run(process.execPath, ['scripts/build-helper.mjs', ...args])
     if (r.code !== 0) throw new Error(`${name}: ${r.out}`)
   }
-  rmSync(ROOT, { recursive: true, force: true })
   for (const d of [ROOT, PLACE, SHARED, PROGRAMS]) mkdirSync(d, { recursive: true })
   ps(`icacls '${SHARED}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null; icacls '${PLACE}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null`)
   for (const [b] of BUILDS) cpSync(resolve('build', b), join(PROGRAMS, b), { recursive: true })

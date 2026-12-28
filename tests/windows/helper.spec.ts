@@ -1,6 +1,7 @@
 /**
  * The helper on real Windows (docs/kontrakty.md 3): installed, attacked and removed. Every line it gets here could come from
- * a foreign program on the user's account. The tests follow one another on one installation, so they run in this order.
+ * a foreign program on the user's account. The tests follow one another on one installation and run in this order; after a
+ * failure the rest goes on with a new one (`ready`).
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
@@ -9,7 +10,6 @@ import {
   type Account, type Line, type Ran
 } from './tools'
 
-test.describe.configure({ mode: 'serial' })
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
 let owner: Account
@@ -20,6 +20,15 @@ const NEXT = '9.9.9'
 
 const setup = (build: string, ...args: string[]): Ran => run(exe(build, 'rs-setup'), args)
 const install = (build = 'helper-test'): Ran => setup(build, 'install', '--test-root', PLACE, '--test-owner', owner.sid)
+/** The installed helper of this version, running. */
+async function ready(build = 'helper-test'): Promise<void> {
+  const file = `${TEST.programs}\\rs-service.exe`
+  if (!service(TEST).exists || !existsSync(file) || versionOf(file) !== versionOf(exe(build, 'rs-service'))) {
+    const r = install(build)
+    if (r.code !== 0) throw new Error(`instalacja ${build}: ${r.code} ${r.out}`)
+  }
+  await startService(TEST)
+}
 const wide = (path: string): string => psAs(owner, `[IO.File]::WriteAllText('${path}', 'x'); Say 'zapisane'`)
 
 test.beforeAll(() => {
@@ -73,9 +82,9 @@ test('instalacja nie używa folderu, który ktoś założył w ProgramData wcze�
   ps(`Remove-Item -Recurse -Force '${old[0]}'`)
 })
 
-test('foldery pomocnika: właściciel, prawa i brak zapisu ze zwykłego konta', () => {
+test('foldery pomocnika: właściciel, prawa i brak zapisu ze zwykłego konta', async () => {
+  await ready()
   const full = '(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
-  expect.soft(sddl(TEST.data)).toMatch(/^O:BA/)
   for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
     const s = sddl(d)
     expect(s.slice(0, 4), d).toBe('O:BA')
@@ -90,7 +99,8 @@ test('foldery pomocnika: właściciel, prawa i brak zapisu ze zwykłego konta', 
   expect(psAs(stranger, `Get-ChildItem '${TEST.data}\\scans' | Out-Null; Say 'widać'`)).toMatch(/BŁĄD/)
 })
 
-test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla właściciela', () => {
+test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla właściciela', async () => {
+  await ready()
   const c = run('sc.exe', ['qc', TEST.service]).out
   expect(c).toContain(`"${TEST.programs}\\rs-service.exe"`)
   expect(c).toMatch(/START_TYPE\s*: 3/)
@@ -106,6 +116,7 @@ test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla wł
 })
 
 test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i oddaje wynik', async () => {
+  await ready()
   await stopService(TEST)
   const { answers, lines } = agentAs(owner, 'helper-test', [
     { send: { cmd: 'init' } },
@@ -140,7 +151,7 @@ test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i odda
 })
 
 test('usługa kończy się sama, gdy nikt nie jest połączony', async () => {
-  expect((await startService(TEST)).state).toBe(4)
+  await ready()
   const pipe = await Pipe.open(TEST)
   await sleep(9000)
   expect(service(TEST).state).toBe(4)
@@ -149,6 +160,7 @@ test('usługa kończy się sama, gdy nikt nie jest połączony', async () => {
 })
 
 test('inne konto nie uruchomi usługi ani się z nią nie połączy', async () => {
+  await ready()
   await stopService(TEST)
   const steps = [{ send: { cmd: 'helper.status' } }, { send: { cmd: 'svc', call: { cmd: 'hello' } } }]
   const stopped = agentAs(stranger, 'helper-test', steps).answers
@@ -157,7 +169,7 @@ test('inne konto nie uruchomi usługi ani się z nią nie połączy', async () =
   expect(stopped[1]).toMatchObject({ ok: false, code: 'odmowa' })
   expect(service(TEST).state).toBe(1)
   // Somebody holds it, so that it does not end by itself before the accounts have tried.
-  await startService(TEST)
+  await ready()
   const holder = await Pipe.open(TEST)
   const open = `$p = New-Object IO.Pipes.NamedPipeClientStream('.', '${TEST.pipe}', [IO.Pipes.PipeAccessRights]'ReadData, WriteData, ReadAttributes, WriteAttributes, ReadPermissions, Synchronize', 'Asynchronous', 'None', 'None'); $p.Connect(3000); Say 'połączone'`
   expect(psAs(stranger, open)).toMatch(/BŁĄD UnauthorizedAccess/)
@@ -166,7 +178,7 @@ test('inne konto nie uruchomi usługi ani się z nią nie połączy', async () =
 })
 
 test('nikt nie dołoży drugiej instancji potoku', async () => {
-  await startService(TEST)
+  await ready()
   const pipe = await Pipe.open(TEST)
   const second = `$s = New-Object IO.Pipes.NamedPipeServerStream('${TEST.pipe}', 'InOut', 254); Say 'utworzony'`
   expect(psAs(owner, second)).toMatch(/BŁĄD/)
@@ -176,7 +188,7 @@ test('nikt nie dołoży drugiej instancji potoku', async () => {
 })
 
 test('śmieci w potoku: odmowa, a usługa działa dalej', async () => {
-  await startService(TEST)
+  await ready()
   const before = service(TEST).pid
   const pipe = await Pipe.open(TEST)
   const bad = async (raw: string | Buffer): Promise<Line> => {
@@ -198,7 +210,7 @@ test('śmieci w potoku: odmowa, a usługa działa dalej', async () => {
 })
 
 test('linia dłuższa niż 1 MB zamyka tylko to połączenie', async () => {
-  await startService(TEST)
+  await ready()
   const good = await Pipe.open(TEST)
   const long = await Pipe.open(TEST)
   long.raw(`{"id":1,"cmd":"hello","x":"${'a'.repeat(1024 * 1024)}"}\n`)
@@ -211,7 +223,7 @@ test('linia dłuższa niż 1 MB zamyka tylko to połączenie', async () => {
 })
 
 test('milczący, urwany i nieczytający klient nie wstrzymuje innych', async () => {
-  await startService(TEST)
+  await ready()
   const silent = await Pipe.open(TEST)
   const half = await Pipe.open(TEST)
   half.raw('{"id":1,"cmd":"he')
@@ -231,7 +243,7 @@ test('milczący, urwany i nieczytający klient nie wstrzymuje innych', async () 
 })
 
 test('scan.start przyjmuje tylko literę wewnętrznego dysku NTFS', async () => {
-  await startService(TEST)
+  await ready()
   const pipe = await Pipe.open(TEST)
   for (const letter of ['c', 'C:', 'C:\\', '', '..', '\\\\.\\PhysicalDrive0', 'CD', 7, null]) expect(await pipe.ask('scan.start', { letter }), String(letter)).toMatchObject({ ok: false, code: 'argument' })
   expect(await pipe.ask('scan.start', { letter: 'Q' })).toMatchObject({ ok: false, code: 'brak' })
@@ -253,7 +265,7 @@ test('scan.start przyjmuje tylko literę wewnętrznego dysku NTFS', async () => 
 
 test('skan: jeden naraz, przerwanie, rozłączenie klienta i cudze numery', async () => {
   const files = (): string[] => readdirSync(`${TEST.data}\\scans`)
-  await startService(TEST)
+  await ready()
   const pipe = await Pipe.open(TEST)
   const first = await pipe.ask('scan.start', { letter: 'C' })
   expect(first).toMatchObject({ ok: true })
@@ -283,6 +295,7 @@ test('skan: jeden naraz, przerwanie, rozłączenie klienta i cudze numery', asyn
 })
 
 test('usługa zabita w trakcie skanu: agent sam kończy skan, a następne polecenie uruchamia ją od nowa', async () => {
+  await ready()
   const agent = Agent.open('helper-test')
   const started = await agent.service('scan.start', { letter: 'C' })
   await agent.until((l) => l.type === 'scan.progress')
@@ -298,6 +311,7 @@ test('usługa zabita w trakcie skanu: agent sam kończy skan, a następne polece
 })
 
 test('podstawiony potok: agent nic do niego nie mówi, a usługa nie rusza', async () => {
+  await ready()
   await stopService(TEST)
   const done = `${SHARED}\\koniec`
   const heard = psAs(owner, `
@@ -341,7 +355,7 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
     [IO.File]::WriteAllText("$m\\folder\\strumien.txt", 'd'); Set-Content "$m\\folder\\strumien.txt" -Stream tajny -Value 'e'
     [IO.File]::WriteAllText('C:\\Windows\\Temp\\rs-test-wspolny.txt', 'f')
     New-Item -ItemType HardLink "$m\\folder\\systemowy.txt" -Value 'C:\\Windows\\Temp\\rs-test-wspolny.txt' | Out-Null`)
-  await startService(TEST)
+  await ready()
   const pipe = await Pipe.open(TEST)
   const check = (path: unknown): Promise<Line> => pipe.ask('guard.check', { path })
   const F = `${PLACE}\\folder`
@@ -426,7 +440,7 @@ test('straż ścieżek: folder podmieniany w trakcie sprawdzania', () => {
 })
 
 test('bilet: raz, na czas, z tym samym opisem i tylko od usługi', async () => {
-  await startService(TEST)
+  await ready()
   const pipe = await Pipe.open(TEST)
   const make = async (summary = 'Usuń trwale: 3 pliki, 4,2 GB'): Promise<string> => String((await pipe.ask('ticket.test', { summary })).ticketId)
   const admin = (id: string, summary = 'Usuń trwale: 3 pliki, 4,2 GB'): number | null => run(`${TEST.programs}\\rs-admin.exe`, ['run', '--ticket', id, '--summary', summary]).code
@@ -466,6 +480,7 @@ test('bilet: raz, na czas, z tym samym opisem i tylko od usługi', async () => {
 })
 
 test('aktualizacja przy działającej usłudze: nowa wersja, bez resztek', async () => {
+  await ready()
   const agent = Agent.open('helper-test')
   await agent.service('hello')
   const next = Agent.open('helper-test-next')
@@ -483,6 +498,7 @@ test('aktualizacja przy działającej usłudze: nowa wersja, bez resztek', async
 })
 
 test('przerwana aktualizacja (dwie różne wersje plików) wymaga dokończenia', async () => {
+  await ready('helper-test-next')
   await stopService(TEST)
   ps(`Copy-Item '${exe('helper-test', 'rs-admin')}' '${TEST.programs}\\rs-admin.exe' -Force`)
   const agent = Agent.open('helper-test-next')
@@ -493,6 +509,7 @@ test('przerwana aktualizacja (dwie różne wersje plików) wymaga dokończenia',
 })
 
 test('folder danych podmieniony na dowiązanie: usługa nie rusza, a instalacja odkłada je na bok', async () => {
+  await ready('helper-test-next')
   await stopService(TEST)
   ps(`New-Item -ItemType Directory '${ROOT}\\cel' | Out-Null; [IO.File]::WriteAllText('${ROOT}\\cel\\wazny.txt', 'a'); Remove-Item -Recurse -Force '${TEST.data}'`)
   expect(psAs(owner, `New-Item -ItemType Junction '${TEST.data}' -Value '${ROOT}\\cel' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
@@ -512,6 +529,7 @@ test('folder danych podmieniony na dowiązanie: usługa nie rusza, a instalacja 
 })
 
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {
+  await ready('helper-test-next')
   ps(`Set-ItemProperty 'HKCU:\\Environment' COR_PROFILER '{00000000-0000-0000-0000-000000000000}'`)
   const agent = Agent.open('helper-test-next')
   try {
@@ -526,6 +544,7 @@ test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', a
 })
 
 test('zwykła wersja obok testowej: konto z sesji Windowsa i bez poleceń testowych', async () => {
+  await ready('helper-test-next')
   const agent = Agent.open('helper')
   expect(await agent.ask('helper.status')).toMatchObject({ state: 'missing', installed: null })
   expect(await agent.service('hello')).toMatchObject({ ok: false, code: 'brak' })

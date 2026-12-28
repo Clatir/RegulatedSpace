@@ -254,6 +254,7 @@ const consent = (t: { ticketId: string; summary: string }): number | null => run
 const consentOf = (t: { ticketId: string }): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
 /** The same consent as if it had been given 11 minutes ago, signed as rs-admin signs it. */
 function aged(t: { ticketId: string }): void {
+  if (!readFileSync(consentOf(t), 'utf8').includes('"ticket":')) return writeFileSync(consentOf(t), readFileSync(consentOf(t), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
   const given = JSON.parse(readFileSync(consentOf(t), 'utf8')) as { ticket: string }
   const body = JSON.stringify({ ticket: given.ticket.replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`) }).slice(0, -1)
   const key = Buffer.from(ps(`[BitConverter]::ToString((Get-ItemProperty 'HKLM:\\SOFTWARE\\RegulatedSpace Test\\Signature').Key).Replace('-', '')`).trim(), 'hex')

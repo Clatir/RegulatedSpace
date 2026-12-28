@@ -4,6 +4,7 @@
 A test disk made by the real Windows: a VHDX with NTFS, filled with everything that is hard to count. For CI machines only.
 
   dysk-testowy.ps1 -Zbuduj    [-Litera X] [-Plik D:\rs-test.vhdx] [-RozmiarMB 1500] [-Klaster 4096]
+                   -Klaster 512 needs a file .vhd: the disk in a .vhdx has physical sectors of 4 KB
   dysk-testowy.ps1 -Sprawdz   the second scanner against $Bitmap and against what Windows says is used
                    -Zablokuj  closes the held files first and locks the volume for the time of the scan
   dysk-testowy.ps1 -Sprzatnij closes the held files, deletes the shadow copies, detaches and deletes the disk

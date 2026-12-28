@@ -28,7 +28,7 @@ def text(name):
     return name.decode('utf-8', 'surrogatepass')
 
 
-def look(folder, files):
+def look(folder, files, cluster):
     """Compares everything below a mounted folder with {path: file of the JSON}."""
     compared, skipped, different, seen, closed = Counter(), Counter(), [], set(), []
     waiting = [('', os.open(folder, os.O_RDONLY))]
@@ -37,8 +37,16 @@ def look(folder, files):
         for name in os.listdir(at):
             name = os.fsencode(name)
             full = path + '\\' + text(name)
-            file, status = files.get(full), os.lstat(name, dir_fd=at)
+            file = files.get(full)
             seen.add(full)
+            try:
+                status = os.lstat(name, dir_fd=at)
+            except OSError:
+                # The scanner must not have it either: a damaged record.
+                skipped['rekord nieczytelny także dla sterownika'] += 1
+                if file is not None:
+                    different.append([full, 'odczyt', 'jest', 'nieczytelny'])
+                continue
             if file is None:
                 different.append([full, 'nazwa', 'nie ma', 'jest'])
                 continue
@@ -66,7 +74,10 @@ def look(folder, files):
             for (kind, stream), size in clusters.items():
                 if kind == DATA and stream:
                     status = os.stat(name + b':' + stream.encode('utf-8', 'surrogatepass'), dir_fd=at)
-                    check(full + ':' + stream, 'klastry strumienia', size, status.st_blocks * 512, compared, different)
+                    if size < status.st_blocks * 512 == -(-status.st_size // cluster) * cluster:
+                        skipped['rzadki strumień: sterownik podaje jego długość zamiast klastrów'] += 1
+                    else:
+                        check(full + ':' + stream, 'klastry strumienia', size, status.st_blocks * 512, compared, different)
         os.close(at)
     for path in files.keys() - seen:
         if path.startswith('\\(bez folderu)\\'):
@@ -87,15 +98,19 @@ def check(path, what, ours, theirs, compared, different):
 def main(argv):
     image, result = argv
     with open(result, encoding='ascii') as f:
-        files = {f['sciezka']: f for f in json.load(f)['pliki']}
+        result = json.load(f)
+    files = {f['sciezka']: f for f in result['pliki']}
     # One open folder for each level that still waits: some images are very deep.
     resource.setrlimit(resource.RLIMIT_NOFILE, (resource.getrlimit(resource.RLIMIT_NOFILE)[1],) * 2)
     folder = tempfile.mkdtemp(prefix='rs-ntfs-')
     subprocess.run(['ntfs-3g', '-o', 'ro,streams_interface=windows', image, folder], check=True)
     try:
-        compared, skipped, different = look(folder, files)
+        compared, skipped, different = look(folder, files, result['wolumin']['klaster'])
     finally:
-        while subprocess.run(['umount', folder], stderr=subprocess.DEVNULL).returncode:
+        for attempt in range(50):
+            # After a failure folders are still open; -l lets the driver end together with this process.
+            if subprocess.run(['umount', *(['-l'] if attempt == 49 else []), folder], stderr=subprocess.DEVNULL).returncode == 0:
+                break
             time.sleep(0.1)
         os.rmdir(folder)
     print(json.dumps({'porownane': compared, 'nieporownywalne': skipped, 'rozne': different[:50], 'roznic': len(different)}, indent=1))

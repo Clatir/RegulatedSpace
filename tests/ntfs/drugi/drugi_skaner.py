@@ -335,6 +335,8 @@ class Scan:
             return None
         file, attributes = loaded
         self.files[number] = file
+        if not self.is_taken(number):
+            self.error('rekord %d jest zajęty, choć mapa tablicy plików mówi, że wolny' % number)
         for a in attributes:
             for _, lcn, length in a.runs:
                 if lcn is not None:
@@ -398,8 +400,10 @@ class Scan:
     # The walk
 
     def run(self):
+        self.table_map = self.whole(MFT, BITMAP_ATTR)
         for number in range(FIRST_ORDINARY):
-            file = None if number in self.volume.extensions else self.open(number)
+            # Windows leaves records 16-23 unwritten, without even a signature; the bitmap says that they are free.
+            file = self.open(number) if self.is_taken(number) and number not in self.volume.extensions else None
             if file:
                 self.charge(file, ACCOUNT_OF_RECORD.get(number, 'metadata'))
         if EXTEND in self.files:
@@ -443,13 +447,12 @@ class Scan:
 
     def leftovers(self):
         """Records in use that no index leads to."""
-        table = self.files.get(MFT)
-        if table is None:
-            return
-        bitmap = self.whole(MFT, BITMAP_ATTR)
-        for number in range(FIRST_ORDINARY, min(self.volume.records, 8 * len(bitmap))):
-            if bitmap[number >> 3] >> (number & 7) & 1 and number not in self.files and number not in self.volume.extensions:
+        for number in range(FIRST_ORDINARY, self.volume.records):
+            if self.is_taken(number) and number not in self.files and number not in self.volume.extensions:
                 self.place(number)
+
+    def is_taken(self, number):
+        return number >> 3 < len(self.table_map) and bool(self.table_map[number >> 3] >> (number & 7) & 1)
 
     def place(self, number):
         """Walks down from the highest lost folder above a lost record, until the record itself has been visited."""
@@ -589,7 +592,8 @@ class Scan:
         out = {
             'format': 'drugi-skaner 1',
             'zrodlo': image,
-            'wolumin': {'klaster': volume.cluster, 'klastry': volume.clusters, 'sektor': volume.sector, 'rekord': volume.record_size, 'rekordy': volume.records},
+            'wolumin': {'klaster': volume.cluster, 'klastry': volume.clusters, 'sektor': volume.sector, 'rekord': volume.record_size, 'rekordy': volume.records,
+                        'fragmenty_tablicy': len(volume.table.runs), 'rekordy_rozszerzajace': len(volume.extensions)},
             'suma': total,
             'mapa': {
                 'klastry': self.used,

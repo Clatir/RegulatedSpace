@@ -189,6 +189,31 @@ class Raw:
             raise ValueError('rekord jest za mały')
         return out + bytes(self.size - len(out))
 
+    def list_into_record(self, number):
+        """Moves the attribute list of a file from its clusters into the record, where Windows keeps a short one and ntfs-3g
+        never does. False: the file has no list, or the record has no room for it."""
+        b = self.read(number)
+        found = [(at, length) for kind, _, at, length in self.attributes(b) if kind == 0x20 and b[at + 8]]
+        if not found:
+            return False
+        at, length = found[0]
+        size = struct.unpack_from('<Q', b, at + 48)[0]
+        runs = self.runs_of(b, 0x20, '')
+        value = b''.join(self.at(lcn * self.cluster, count * self.cluster) for _, lcn, count in runs)[:size]
+        attribute = bytes(b[at:at + 8]) + struct.pack('<BBHHHIHH', 0, 0, 24, 0, struct.unpack_from('<H', b, at + 14)[0], size, 24, 0) + value
+        attribute += bytes(-len(attribute) % 8)
+        used = struct.unpack_from('<I', b, 24)[0]
+        out = b[:at] + bytearray(attribute) + b[at + length:used]
+        if len(out) > self.size:
+            return False
+        struct.pack_into('<I', out, at + 4, len(attribute))
+        struct.pack_into('<I', out, 24, len(out))
+        self.write(number, out + bytes(self.size - len(out)))
+        for _, lcn, count in runs:
+            for bit in range(lcn, lcn + count):
+                self.set_bit(6, 0x80, bit, 0)
+        return True
+
     def names(self, number):
         """Offsets of the values of the $FILE_NAME attributes in a record."""
         b = self.read(number)

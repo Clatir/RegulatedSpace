@@ -195,17 +195,17 @@ def compression(image):
         image.file(folder(m, 'Zwykle'), 'obok.bin', 300000)
 
 
-def crumble(image, m, keep_every, free=40):
-    """Fills the disk with files of one cluster and frees some of them: only scattered clusters are left."""
+def crumble(image, m, every):
+    """Fills the disk with tiny files and deletes one in `every`: only scattered clusters are left."""
     f, names = folder(m, 'Okruchy'), []
-    size = os.statvfs(m).f_bsize
+    size = max(1024, os.statvfs(m).f_bsize)  # anything shorter would sit in the record and take no cluster
     try:
         while True:
             names.append(image.file(f, 'o%05d' % len(names), size))
     except OSError:
         names.append(f + b'/o%05d' % len(names))
     for i, name in enumerate(names):
-        if i % keep_every == 0:
+        if i % every == 0:
             os.path.exists(name) and os.unlink(name)
     return f
 
@@ -242,6 +242,33 @@ def fragments_of_the_table(image):
         with contextlib.suppress(OSError):
             for i in range(9000):
                 image.file(f, 'd%05d' % i, 500)
+
+
+@obraz('lista-w-rekordzie', 'Krótkie listy atrybutów trzymane w samym rekordzie, tak jak robi to Windows: nazwy, strumienie, fragmenty.')
+def short_lists(image):
+    with image.mounted() as m:
+        f, files = folder(m, 'Listy'), []
+        for i in range(8):
+            path = image.file(f, 'plik %d.bin' % i, 20000)
+            links = [f + b'/' + b'kolejna dluga nazwa tego samego pliku, zeby rekord byl za maly %d-%d.bin' % (i, k) for k in range(8 + i % 4)]
+            for name in links:
+                os.link(path, name)
+            # Every second name goes away again: that is the room the list will need.
+            for name in links[::2]:
+                os.unlink(name)
+            files.append(path)
+        for i in range(4):
+            path = image.file(f, 'strumienie %d.bin' % i, 9000)
+            for k in range(8 + i):
+                write_at(path + b':strumien %d' % k, [(0, image.bytes(200))])
+            for k in range(0, 8 + i, 2):
+                os.unlink(path + b':strumien %d' % k)
+            files.append(path)
+        numbers = [record_of(p) for p in files]
+    with Raw(image.path) as raw:
+        moved = sum(raw.list_into_record(n) for n in numbers)
+    if moved < 8:
+        raise RuntimeError('tylko %d list trafiło do rekordów' % moved)
 
 
 @obraz('wielki-folder', 'Folder z 30 000 wpisów i drugi, z którego większość usunięto: drzewo indeksu z pustymi blokami.')
@@ -351,7 +378,7 @@ def full(image):
     fill_up(image, 300)
 
 
-def mixed(image, compress=False):
+def mixed(image, compress=False, entries=2500):
     """A bit of everything, for the images that differ in the size of a cluster or a sector."""
     with image.mounted() as m:
         cluster = os.statvfs(m).f_bsize
@@ -363,7 +390,7 @@ def mixed(image, compress=False):
         for i in range(25):
             os.link(f + b'/plik 200000.bin', folder(m, 'Windows/WinSxS') + b'/nazwa %d.bin' % i)
         g = folder(m, 'Wpisy')
-        for i in range(2500):
+        for i in range(entries):
             image.file(g, 'wpis o dlugiej nazwie %d.txt' % i, i % 900)
         write_at(folder(f, 'folder') + b':strumien', [(0, image.bytes(cluster + 5))])
         if compress:
@@ -388,9 +415,9 @@ def clusters_64k(image):
     mixed(image)
 
 
-@obraz('klastry-2m', 'Klastry po 2 MB: rozmiar w sektorze rozruchowym zapisany jako potęga dwójki.', size=2048 * MB, cluster=2 * MB)
+@obraz('klastry-2m', 'Klastry po 2 MB: rozmiar w sektorze rozruchowym zapisany jako potęga dwójki.', size=768 * MB, cluster=2 * MB)
 def clusters_2m(image):
-    mixed(image)
+    mixed(image, entries=400)
 
 
 @obraz('sektory-4k', 'Dysk z sektorami 4 KB: rekord tablicy plików ma 4 KB zamiast 1 KB.', size=128 * MB, sector=4096)

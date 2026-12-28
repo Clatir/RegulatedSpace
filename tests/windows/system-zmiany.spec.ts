@@ -533,19 +533,20 @@ test('opóźniony program włączony gdzie indziej: własne zadanie znika przy �
   makeEntries()
 })
 
-test('czego nie da się odczytać: inne zmiany działają, a stan tej nie jest zapisywany', async () => {
+/** Another change can be made, listed and undone. */
+async function othersWork(): Promise<void> {
+  const c = await done('startup.set', { target: PLACES[1]!.id, state: 'off' })
+  expect(await told(c.id)).toEqual(c)
+  expect(await done('change.undo', { changeId: c.id })).toEqual({ ...c, state: 'undone' })
+}
+
+test('zadanie, którego Windows nie umie odczytać: inne zmiany działają, a stan tej nie jest zapisywany', async () => {
   makeEntries()
   const p = PLACES[0]!, other = PLACES[1]!
-  const works = async (): Promise<void> => {
-    const c = await done('startup.set', { target: other.id, state: 'off' })
-    expect(await told(c.id)).toEqual(c)
-    expect(await done('change.undo', { changeId: c.id })).toEqual({ ...c, state: 'undone' })
-  }
   const before = await done('startup.set', { target: other.id, state: 'off' })
   const late = await done('startup.set', { target: p.id, state: 'delay', minutes: 2 })
-  const path = (await ownTasks())[0]!.path, rights = raw('task-rights', path), left = switchOf(p)
-  // Not even Windows itself may read this task.
-  raw('task-secure', path, 'D:P(D;;FA;;;SY)(A;;FA;;;BA)')
+  const left = switchOf(p), spoiled = `${TEST.data}\\zadania-nieczytelne`
+  writeFileSync(spoiled, '')
   try {
     expect(await told(late.id)).toEqual({ ...late, trouble: expect.stringMatching(/zadania „[^”]*” [\s\S]*\.$/) as unknown })
     expect(await told(before.id)).toEqual(before)
@@ -553,21 +554,24 @@ test('czego nie da się odczytać: inne zmiany działają, a stan tej nie jest z
     await refused('startup.set', { target: p.id, state: 'off' }, 'odmowa', 'zadania „')
     expect(switchOf(p)).toBe(left)
     await done('change.undo', { changeId: before.id })
-    await works()
+    await othersWork()
   } finally {
-    raw('task-secure', path, rights.slice(rights.indexOf('D:')))
+    rmSync(spoiled)
   }
   expect(await told(late.id)).toEqual(late)
   await done('change.undo', { changeId: late.id })
+})
 
-  // The key of the switches closed to this account.
+test('klucz przełączników zamknięty przed kontem: zmiana zostaje w mocy z powodem, inne działają', async () => {
+  makeEntries()
+  const p = PLACES[0]!
   const off = await done('startup.set', { target: p.id, state: 'off' })
   raw('key-deny', 'HKCU', p.switches, 'on')
   try {
     expect(await told(off.id)).toEqual({ ...off, trouble: expect.stringContaining('nie pozwala otworzyć') as unknown })
     await refused('change.undo', { changeId: off.id }, 'zmienione', 'nie pozwala otworzyć')
     await refused('startup.set', { target: p.id, state: 'off' }, 'odmowa', 'nie pozwala otworzyć')
-    await works()
+    await othersWork()
   } finally {
     raw('key-deny', 'HKCU', p.switches, 'off')
   }

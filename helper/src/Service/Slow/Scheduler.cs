@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using Microsoft.Win32.SafeHandles;
+using System.Runtime.InteropServices;
 
 namespace RegulatedSpace
 {
@@ -64,6 +64,10 @@ namespace RegulatedSpace
         /// <summary>null = there is no such task.</summary>
         public static string Xml(string path)
         {
+#if RS_TEST
+            // The scheduler keeps a good copy in its memory, so a test cannot spoil a task for real.
+            if (File.Exists(Places.Data + "\\zadania-nieczytelne")) throw new COMException("The task image is corrupt or has been tampered with.", unchecked((int)0x80041321));
+#endif
             object task = Find(path);
             return task == null ? null : (string)Get(task, "Xml");
         }
@@ -112,11 +116,12 @@ namespace RegulatedSpace
         /// </summary>
         public static bool Visible(string file)
         {
-            SafeFileHandle h;
-            int status = NtFile.Open(null, file, Native.FILE_READ_DATA, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, null, out h);
-            if (status >= 0) h.Dispose();
-            // Rights are looked at before anybody else's hold on the file.
-            return status >= 0 || status == NtFile.STATUS_SHARING_VIOLATION;
+            try
+            {
+                using (new FileStream(Places.System32 + file.Substring(file.IndexOf("\\Tasks\\")), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) return true;
+            }
+            catch (UnauthorizedAccessException) { return false; }
+            catch (IOException) { return false; }
         }
 
         public static void Switch(string path, bool on)

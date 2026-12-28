@@ -39,7 +39,10 @@ static class Raw
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool ImpersonateNamedPipeClient(SafePipeHandle pipe);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool RevertToSelf();
 
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool DefineDosDevice(int flags, string name, string target);
+    [StructLayout(LayoutKind.Sequential)] struct Counted { public ushort Length, Max; public IntPtr Text; }
+    [StructLayout(LayoutKind.Sequential)] struct Named { public int Length; public IntPtr Root, Name; public int Attributes; public IntPtr Security, Quality; }
+    [DllImport("ntdll.dll")] static extern int NtCreateSymbolicLinkObject(out IntPtr link, int access, ref Named name, ref Counted target);
+    [DllImport("ntdll.dll")] static extern int NtClose(IntPtr h);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern int QueryDosDevice(string name, StringBuilder target, int size);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(SafeFileHandle h, uint code, IntPtr i, int isize, IntPtr o, int osize, IntPtr got, IntPtr overlapped);
 
@@ -124,7 +127,6 @@ static class Raw
     /// <summary>A line sent to the service while the letter C: of this sign-in leads to another folder. `there`: a file only that folder has.</summary>
     static void Remap(string pipe, string folder, string line, string there)
     {
-        const int Raw_ = 1, Remove = 2, Exact = 4, Quietly = 8;
         StringBuilder device = new StringBuilder(1024);
         if (QueryDosDevice(folder.Substring(0, 2), device, device.Capacity) == 0) throw new Exception("litera " + Marshal.GetLastWin32Error());
         string target = device + folder.Substring(2).TrimEnd('\\');
@@ -134,13 +136,21 @@ static class Raw
             // Once without it: everything this program needs from the real C: is loaded then.
             Say(s, "{\"id\":1,\"cmd\":\"hello\"}");
             Line(s);
-            if (!DefineDosDevice(Raw_ | Quietly, "C:", target)) throw new Exception("C: " + Marshal.GetLastWin32Error());
+            // Among the letters of this sign-in, which come before those of the computer. (DefineDosDevice refuses the disk of Windows.)
+            Counted letter = Of("\\??\\C:"), to = Of(target);
+            Named n = new Named { Length = Marshal.SizeOf(typeof(Named)), Attributes = 0x40, Name = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(Counted))) };
+            Marshal.StructureToPtr(letter, n.Name, false);
+            IntPtr link;
             string answer;
+            int status = NtCreateSymbolicLinkObject(out link, 0xF0001, ref n, ref to);
+            if (status != 0) throw new Exception("C: 0x" + status.ToString("x"));
             try { Say(s, line); answer = File.Exists(there) + "\n" + Line(s); }
-            finally { DefineDosDevice(Raw_ | Remove | Exact | Quietly, "C:", target); }
+            finally { NtClose(link); }
             Console.WriteLine(answer);
         }
     }
+
+    static Counted Of(string s) { return new Counted { Length = (ushort)(2 * s.Length), Max = (ushort)(2 * s.Length + 2), Text = Marshal.StringToHGlobalUni(s) }; }
 
     // The scheduler and the shell by name, as any script would use them.
     static object Com(object o, string name, BindingFlags how, params object[] args)
@@ -239,9 +249,6 @@ static class Raw
                 return 0;
             case "task-rights":
                 Console.WriteLine(Call(Call(Tasks(), "GetTask", a[1]), "GetSecurityDescriptor", 7));
-                return 0;
-            case "task-secure":
-                Call(Call(Tasks(), "GetTask", a[1]), "SetSecurityDescriptor", a[2], 0);
                 return 0;
             case "task-switch":
                 Put(Call(Tasks(), "GetTask", a[1]), "Enabled", a[2] == "on");

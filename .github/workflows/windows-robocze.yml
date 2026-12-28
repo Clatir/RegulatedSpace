@@ -1,6 +1,9 @@
 # The light run on a working branch: only what cannot be tried without Windows, so that its mistakes show before the pull
 # request. Everything else is tested there (ci.yml).
 name: Windows (gałąź robocza)
+# A line „Testy-Windows: <words of the tests' names>” at the end of the commit's message runs only those (T11): the quick
+# answer to a fix. Such a run says so in its name and proves nothing about the rest.
+run-name: "${{ contains(github.event.head_commit.message, 'Testy-Windows:') && 'BIEG SKRÓCONY: ' || '' }}${{ github.ref_name }}"
 
 on:
   push:
@@ -24,6 +27,8 @@ jobs:
   obszary:
     name: Windows
     uses: ./.github/workflows/obszary-windows.yml
+    with:
+      krotki: true
   wyniki:
     name: Wyniki
     needs: obszary

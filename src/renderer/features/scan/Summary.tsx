@@ -1,8 +1,9 @@
 /** The scan in one look: what Windows says is used and what it is made of, whether it is whole, when it was made. */
 import { useState, type ReactNode } from 'react'
 import type { ScanOverview, ScanSummary } from '@shared/api'
-import { counted, formatDateTime, formatDuration, formatNumber, formatSize, formatSizeChange } from '@shared/format'
+import { counted, formatDateTime, formatDuration, formatNumber, formatSizeChange } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
+import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
 import { VirtualTable } from '../../components/VirtualTable'
 import { diskKey, diskName } from './disks'
@@ -10,12 +11,43 @@ import { RemoveScanDialog } from './RemoveScanDialog'
 import { chooseScan } from './store'
 import { skipWords } from './words'
 
+const TERMS = {
+  windows: ['Zajęte według Windowsa', 'Tyle zajętego miejsca podaje Windows dla tego dysku. Reszta programu musi dać tę samą sumę.'],
+  files: ['Pliki', 'Miejsce, które pliki naprawdę zajmują na dysku. Plik z kilkoma nazwami liczy się raz, a plik tylko w chmurze nie zajmuje nic.'],
+  accounts: ['Dane systemu plików', 'To, czego dysk i Windows używają same dla siebie: spis plików, dzienniki zmian, miejsce zarezerwowane na aktualizacje. Każda część ma swój wiersz w widoku „Foldery”.'],
+  unexplained: ['Niewyjaśnione', 'Tego nie udało się przypisać do żadnego pliku ani do danych systemu plików. Do 0,1% zajętego miejsca skan jest pełny; przy większej reszcie program mówi, że skan jest niepełny.']
+} as const
+
+function TermsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog
+      title="Skąd te liczby"
+      onClose={onClose}
+      data-testid="terms-dialog"
+      actions={
+        <button type="button" className="btn" onClick={onClose} data-autofocus="">
+          Zamknij
+        </button>
+      }
+    >
+      <dl className="flex flex-col gap-3">
+        {Object.values(TERMS).map(([name, what]) => (
+          <div key={name}>
+            <dt className="font-medium">{name}</dt>
+            <dd className="leading-snug text-muted">{what}</dd>
+          </div>
+        ))}
+      </dl>
+    </Dialog>
+  )
+}
+
 function Term({ label, bytes, testId }: { label: string; bytes: number; testId: string }) {
   return (
     <div>
       <div className="text-[11px] text-muted">{label}</div>
-      <div className="num text-[17px] leading-tight font-semibold" data-testid={testId}>
-        {formatSize(bytes)}
+      <div className="num text-[17px] leading-tight font-semibold">
+        <Size bytes={bytes} data-testid={testId} />
       </div>
     </div>
   )
@@ -66,13 +98,13 @@ function SkippedDialog({ overview, onClose }: { overview: ScanOverview; onClose:
 }
 
 export function Summary({ overview, history }: { overview: ScanOverview; history: ScanSummary[] }) {
-  const [dialog, setDialog] = useState<'skipped' | 'remove' | null>(null)
+  const [dialog, setDialog] = useState<'skipped' | 'remove' | 'terms' | null>(null)
   const { balance, volume, skipped } = overview
   const network = volume.kind === 'network'
   return (
     <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5" aria-label="Podsumowanie skanu" data-testid="summary">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-        <Term label="Zajęte według Windowsa" bytes={balance.usedByWindows} testId="sum-windows" />
+        <Term label={TERMS.windows[0]} bytes={balance.usedByWindows} testId="sum-windows" />
         {network ? (
           <>
             <span className="w-4" />
@@ -81,11 +113,11 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
         ) : (
           <>
             <Sign>=</Sign>
-            <Term label="Pliki" bytes={balance.files} testId="sum-files" />
+            <Term label={TERMS.files[0]} bytes={balance.files} testId="sum-files" />
             <Sign>+</Sign>
-            <Term label="Dane systemu plików" bytes={balance.accounts} testId="sum-accounts" />
+            <Term label={TERMS.accounts[0]} bytes={balance.accounts} testId="sum-accounts" />
             <Sign>+</Sign>
-            <Term label="Niewyjaśnione" bytes={balance.unexplained} testId="sum-unexplained" />
+            <Term label={TERMS.unexplained[0]} bytes={balance.unexplained} testId="sum-unexplained" />
           </>
         )}
         <span
@@ -138,10 +170,16 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
         ) : (
           <span>nic nie pominięto</span>
         )}
-        <button type="button" className="ml-auto underline hover:text-fg" onClick={() => setDialog('remove')} data-testid="scan-remove">
+        {!network && (
+          <button type="button" className="ml-auto underline hover:text-fg" onClick={() => setDialog('terms')} data-testid="terms-open">
+            Skąd te liczby
+          </button>
+        )}
+        <button type="button" className={cx('underline hover:text-fg', network && 'ml-auto')} onClick={() => setDialog('remove')} data-testid="scan-remove">
           Usuń z historii
         </button>
       </div>
+      {dialog === 'terms' && <TermsDialog onClose={() => setDialog(null)} />}
       {dialog === 'skipped' && <SkippedDialog overview={overview} onClose={() => setDialog(null)} />}
       {dialog === 'remove' && <RemoveScanDialog scan={overview} onClose={() => setDialog(null)} />}
     </section>

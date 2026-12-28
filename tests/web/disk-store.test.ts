@@ -1,6 +1,6 @@
 /** The state of the disk page against late and failed answers of the engine. */
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { NodeRow, Outcome, ScanSummary, VolumeInfo } from '@shared/api'
+import type { DamagedScan, NodeRow, Outcome, ScanSummary, VolumeInfo } from '@shared/api'
 import { diskKey } from '@shared/scanFormat'
 import { currentScan, openMenu, reloadScans, reloadVolumes, showOnMap, startScan, useDisk } from '../../src/renderer/features/scan/store'
 
@@ -29,6 +29,7 @@ const engine = {
   volumes: async (): Promise<Outcome<VolumeInfo[]>> => ({ ok: true, value: [volume('C'), volume('D')] }),
   silent: async () => [],
   list: async () => scans,
+  damaged: async (): Promise<DamagedScan[]> => [],
   progress: async () => null,
   start: (_path: string): Promise<Outcome<ScanSummary>> => Promise.reject(new Error('nie w tym teście')),
   trail: (_scan: string, node: number): Promise<NodeRow[]> => Promise.resolve([row(0), row(node)])

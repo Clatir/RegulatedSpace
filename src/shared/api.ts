@@ -94,6 +94,11 @@ export interface ScanBalance {
   reasons: string[]
 }
 
+export interface DamagedScan {
+  id: string
+  bytes: number
+}
+
 export interface ScanSummary {
   id: string
   volume: ScanVolume
@@ -220,6 +225,8 @@ export interface RsApi {
     onProgress(cb: (p: ScanProgress | null) => void): () => void
     /** The history, newest first. */
     list(): Promise<ScanSummary[]>
+    /** Saved scans that cannot be read any more; `remove` takes them off the disk. */
+    damaged(): Promise<DamagedScan[]>
     remove(scanId: string): Promise<void>
     overview(scanId: string): Promise<ScanOverview>
     children(scanId: string, node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Promise<Page<NodeRow>>

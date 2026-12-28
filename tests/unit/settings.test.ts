@@ -54,6 +54,12 @@ describe('ustawienia', () => {
     expect(seen).toEqual([false])
   })
 
+  it('znacznik BOM z notatnika to nie uszkodzenie', () => {
+    writeFileSync(join(dir, 'settings.json'), '\uFEFF{"keep":["D:\\\\Zdjęcia"]}')
+    expect(store().get()).toEqual({ ...DEFAULT_SETTINGS, keep: ['D:\\Zdjęcia'] })
+    expect(readdirSync(dir)).toEqual(['settings.json'])
+  })
+
   it('uszkodzony plik nie zatrzymuje startu: wartości domyślne, a stary plik zostaje obok', () => {
     writeFileSync(join(dir, 'settings.json'), '{"keep": [')
     expect(store().get()).toEqual({ ...DEFAULT_SETTINGS, updates: { enabled: false }, problem: 'damaged' })

@@ -49,6 +49,7 @@ const api: RsApi = {
     progress: call(CH.scanProgress),
     onProgress: listen(CH.scanProgressChanged),
     list: call(CH.scanList),
+    damaged: call(CH.scanDamaged),
     remove: call(CH.scanRemove),
     overview: call(CH.scanOverview),
     children: call(CH.scanChildren),

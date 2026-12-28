@@ -29,6 +29,7 @@ export function registerScan(d: ScanDeps): void {
   d.handle(CH.scanCancel, z.tuple([]), () => s.cancel())
   d.handle(CH.scanProgress, z.tuple([]), () => s.progress())
   d.handle(CH.scanList, z.tuple([]), () => s.list())
+  d.handle(CH.scanDamaged, z.tuple([]), () => s.damaged())
   d.handle(CH.scanRemove, Scan, (id) => s.remove(id))
   d.handle(CH.scanOverview, Scan, (id) => s.overview(id))
   d.handle(CH.scanChildren, z.tuple([ScanId, Node, z.strictObject({ sort: Sort, desc: z.boolean(), offset: Offset, limit: Limit })]), (id, node, o) => s.children(id, node, o))

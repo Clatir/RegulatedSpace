@@ -22,6 +22,7 @@ export const CH = {
   scanProgress: 'rs:scan.progress',
   scanProgressChanged: 'rs:scan.progress.changed',
   scanList: 'rs:scan.list',
+  scanDamaged: 'rs:scan.damaged',
   scanRemove: 'rs:scan.remove',
   scanOverview: 'rs:scan.overview',
   scanChildren: 'rs:scan.children',

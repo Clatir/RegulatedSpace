@@ -254,6 +254,16 @@ describe('instalacja', () => {
     expect(await u.install()).toMatchObject({ ok: false })
   })
 
+  it('nie przerywa tego, co trwa: mówi, na co czeka, a potem instaluje', async () => {
+    let going = [{ what: 'Trwa skan dysku C:.' }]
+    const u = await start({ busy: () => going })
+    await u.download()
+    expect(await u.install()).toEqual({ ok: false, error: 'Trwa skan dysku C:. Poczekaj, aż się skończy, albo to przerwij, i zainstaluj aktualizację.' })
+    expect([started, quits]).toEqual([[], 0])
+    going = []
+    expect((await u.install()).ok).toBe(true)
+  })
+
   it('bez pobranej wersji i w kopii spoza instalatora: odmowa z powodem', async () => {
     const u = await start()
     expect(await u.install()).toEqual({ ok: false, error: 'Aktualizacja nie jest jeszcze pobrana.' })

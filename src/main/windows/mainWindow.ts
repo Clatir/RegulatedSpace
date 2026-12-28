@@ -17,6 +17,8 @@ export interface MainWindowDeps {
   /** The built page. */
   page: string
   savePlace: (place: WindowPlace) => void
+  /** false = the window stays: something is going on and the user is being asked. */
+  mayClose: () => boolean
   log: (message: string, detail?: unknown) => void
 }
 
@@ -67,7 +69,8 @@ export function createMainWindow(d: MainWindowDeps): BrowserWindow {
   win.once('ready-to-show', show)
   // Under a heavy load the first painting has been seen not to be reported at all; a window nobody sees is the worst start.
   win.webContents.once('did-finish-load', () => void setTimeout(show, SHOW_LIMIT_MS))
-  win.on('close', () => {
+  win.on('close', (e) => {
+    if (!d.mayClose()) return e.preventDefault()
     try {
       d.savePlace({ ...win.getNormalBounds(), maximized: win.isMaximized() })
     } catch (e) {

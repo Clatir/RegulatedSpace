@@ -1,9 +1,10 @@
 /** The disks of the computer and of the history, each with how full it is, its last scan and „Skanuj”. */
-import { formatDateTime, formatSize } from '@shared/format'
+import { counted, formatDateTime } from '@shared/format'
+import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { diskList, diskName, type DiskEntry } from './disks'
-import { chooseDisk, currentDisk, startScan, useDisk } from './store'
+import { chooseDisk, currentDisk, removeDamaged, startScan, useDisk } from './store'
 
 /** Why „Skanuj” cannot be pressed, null = it can. */
 export function useScanBlock(): (entry: DiskEntry) => string | null {
@@ -57,7 +58,7 @@ function Card({ entry, chosen, block, known }: { entry: DiskEntry; chosen: boole
             <div className="h-full bg-accent" style={{ width: `${volume.totalBytes > 0 ? (volume.usedBytes / volume.totalBytes) * 100 : 0}%` }} />
           </div>
           <div className="num text-[12px]">
-            Wolne {formatSize(volume.freeBytes)} z {formatSize(volume.totalBytes)}
+            Wolne <Size bytes={volume.freeBytes} /> z <Size bytes={volume.totalBytes} />
           </div>
         </>
       ) : (
@@ -75,6 +76,7 @@ export function DiskStrip() {
   const chosen = useDisk(currentDisk)
   const error = useDisk((s) => s.volumesError)
   const silent = useDisk((s) => s.silent)
+  const damaged = useDisk((s) => s.damaged)
   const blocked = useScanBlock()
   if (!volumes || !scans) return <p className="px-5 pt-3 text-muted">Wczytuję listę dysków…</p>
   return (
@@ -89,6 +91,14 @@ export function DiskStrip() {
           <Card key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} known={error === null} />
         ))}
       </div>
+      {damaged.length > 0 && (
+        <p className="mt-1.5 text-[12px] text-warn" data-testid="scans-damaged">
+          Nie da się odczytać {counted(damaged.length, 'zapisanego skanu', 'zapisanych skanów', 'zapisanych skanów')}, razem <Size bytes={damaged.reduce((sum, x) => sum + x.bytes, 0)} />.{' '}
+          <button type="button" className="underline hover:text-fg" onClick={() => void removeDamaged()} data-testid="scans-damaged-remove">
+            Usuń z historii
+          </button>
+        </p>
+      )}
       {silent.map((v) => (
         <p key={v.path} className="mt-1.5 text-[12px] text-warn" data-testid="disk-silent">
           {v.path} – nie da się teraz zeskanować. {v.detail}

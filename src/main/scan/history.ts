@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
-import type { ScanSummary } from '@shared/api'
+import type { DamagedScan, ScanSummary } from '@shared/api'
 import { diskKey } from '@shared/scanFormat'
+import { retriedSync } from '../atomic'
 
 export const KEEP_SCANS = 8
 /** The last ones stay whatever their age: they are what the user has just looked at. */
@@ -50,20 +51,6 @@ const summarySchema = z.object({
 
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
-const HELD = new Set(['EPERM', 'EBUSY', 'EACCES'])
-
-/** On Windows an antivirus or the indexer holds a new file for a moment. Waiting stops only the scan thread. */
-function retried<T>(op: () => T): T {
-  for (let delay = 15, i = 0; ; i++, delay = Math.min(delay * 2, 500)) {
-    try {
-      return op()
-    } catch (e) {
-      if (i >= 7 || !HELD.has((e as NodeJS.ErrnoException).code ?? '')) throw e
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
-    }
-  }
-}
-
 /** Removes when it can; what stays is removed the next time. */
 function drop(file: string): void {
   try {
@@ -92,18 +79,33 @@ export class ScanHistory {
   }
 
   list(): ScanSummary[] {
-    const out: ScanSummary[] = []
+    return this.saved().whole
+  }
+
+  /** Scans whose summary cannot be read: not shown with made-up numbers, but not passed over in silence either. */
+  damaged(): DamagedScan[] {
+    return this.saved().damaged
+  }
+
+  private saved(): { whole: ScanSummary[]; damaged: DamagedScan[] } {
+    const whole: ScanSummary[] = []
+    const damaged: DamagedScan[] = []
     for (const f of readdirSync(this.dir)) {
-      if (!f.endsWith('.json')) continue
       const id = f.slice(0, -5)
+      if (!f.endsWith('.json') || !ID.test(id)) continue
+      const data = this.file(id, '.rss.gz')
       try {
-        const parsed = summarySchema.parse(JSON.parse(readFileSync(join(this.dir, f), 'utf8'))) as unknown as ScanSummary
-        if (parsed.id === id && ID.test(id) && existsSync(this.file(id, '.rss.gz'))) out.push(parsed)
+        const parsed = summarySchema.parse(JSON.parse(retriedSync(() => readFileSync(join(this.dir, f), 'utf8')))) as unknown as ScanSummary
+        if (parsed.id === id && existsSync(data)) {
+          whole.push(parsed)
+          continue
+        }
       } catch {
-        // An unreadable summary: the scan is not shown rather than shown with made-up numbers.
+        // Told in `damaged`.
       }
+      damaged.push({ id, bytes: statSync(data, { throwIfNoEntry: false })?.size ?? 0 })
     }
-    return out.sort((a, b) => b.finishedAt - a.finishedAt)
+    return { whole: whole.sort((a, b) => b.finishedAt - a.finishedAt), damaged }
   }
 
   read(id: string): Uint8Array {
@@ -116,7 +118,7 @@ export class ScanHistory {
       const to = this.file(summary.id, ext)
       try {
         writeFileSync(to + '.tmp', data)
-        retried(() => renameSync(to + '.tmp', to))
+        retriedSync(() => renameSync(to + '.tmp', to))
       } catch (e) {
         drop(to + '.tmp')
         throw e
@@ -141,7 +143,7 @@ export class ScanHistory {
 
   /** The bytes first: when they cannot go, the scan stays on the list whole. */
   remove(id: string): void {
-    retried(() => rmSync(this.file(id, '.rss.gz'), { force: true }))
+    retriedSync(() => rmSync(this.file(id, '.rss.gz'), { force: true }))
     drop(this.file(id, '.json'))
   }
 

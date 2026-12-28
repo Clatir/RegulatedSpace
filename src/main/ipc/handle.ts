@@ -5,6 +5,7 @@
 import type { IpcMain, IpcMainInvokeEvent } from 'electron'
 import type { z } from 'zod'
 import type { Channel } from '@shared/channels'
+import { systemError } from '@shared/systemErrors'
 
 export type Handle = <S extends z.ZodType<unknown[]>>(channel: Channel, args: S, run: (...args: z.output<S>) => unknown) => void
 
@@ -14,6 +15,9 @@ export interface HandleDeps {
   isOurs: (e: IpcMainInvokeEvent) => boolean
   log: (message: string, detail?: unknown) => void
 }
+
+/** The log is sent on by hand when something is wrong: it says what failed, not whose file it was. */
+const withoutPaths = (text: string): string => text.replace(/(?:[A-Za-z]:|\\)\\[^\n"”]*/g, '[ścieżka]')
 
 export function createHandle(d: HandleDeps): Handle {
   return (channel, args, run) => {
@@ -28,10 +32,14 @@ export function createHandle(d: HandleDeps): Handle {
         throw new Error('Nieprawidłowe polecenie.')
       }
       try {
-        return await run(...(parsed.data as Parameters<typeof run>))
+        const answer = await run(...(parsed.data as Parameters<typeof run>))
+        const no = answer as { ok?: unknown; error?: unknown; code?: unknown } | null | undefined
+        if (typeof no === 'object' && no?.ok === false) d.log(`odmowa ${channel}${typeof no.code === 'string' ? ` (${no.code})` : ''}: ${withoutPaths(String(no.error))}`)
+        return answer
       } catch (error) {
         d.log(`błąd wywołania ${channel}`, error)
-        throw error
+        const said = systemError(error)
+        throw said ? new Error(said) : error
       }
     })
   }

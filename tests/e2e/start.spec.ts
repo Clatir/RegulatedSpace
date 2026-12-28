@@ -130,7 +130,17 @@ test('strona, która padła, wczytuje się ponownie', async () => {
   const { app, page } = await launch()
   await page.getByTestId('nav-settings').click()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.forcefullyCrashRenderer())
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.executeJavaScript(`document.querySelector('[data-testid="side-menu"]') !== null`).catch(() => false)), { timeout: 30_000 }).toBe(true)
+  // A question put to the page while it is dying is never answered, so each has its own limit.
+  const back = () =>
+    app.evaluate(({ BrowserWindow }) =>
+      Promise.race([
+        BrowserWindow.getAllWindows()[0]!
+          .webContents.executeJavaScript(`document.querySelector('[data-testid="side-menu"]') !== null`)
+          .catch(() => false),
+        new Promise((done) => setTimeout(() => done(false), 1000))
+      ])
+    )
+  await expect.poll(back, { timeout: 30_000 }).toBe(true)
   await app.close()
 })
 

@@ -20,6 +20,18 @@ async function withRetry<T>(op: () => Promise<T>, attempts = 8): Promise<T> {
   }
 }
 
+/** The same for the scan thread and for the start of the program, which have nothing else to do meanwhile: about 2 s at most. */
+export function retriedSync<T>(op: () => T, attempts = 8): T {
+  for (let delay = 15, i = 0; ; i++, delay = Math.min(delay * 2, 500)) {
+    try {
+      return op()
+    } catch (e) {
+      if (i >= attempts - 1 || !RETRYABLE.has((e as NodeJS.ErrnoException).code ?? '')) throw e
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
+    }
+  }
+}
+
 /**
  * Write to a temp file in the same folder, fsync, then rename over the target: a crash leaves the old file or the new one,
  * never a cut one.

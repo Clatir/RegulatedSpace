@@ -100,6 +100,8 @@ export interface ScanOverview extends ScanSummary {
   special: SpecialRow[]
   skipped: ScanSkip[]
   lastAccessOn: boolean | null
+  /** Known places that hold much and that the user can do something about (Kosz, Windows.old …), largest first. */
+  places: NodeRow[]
 }
 
 export interface ScanProgress {

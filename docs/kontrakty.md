@@ -136,6 +136,85 @@ Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich f
 - „Nie ruszać” (`keep`) zapisuje się po pełnej ścieżce w ustawieniach i obejmuje całe poddrzewo. Takiej pozycji program nigdzie nie
   proponuje do usunięcia ani przeniesienia.
 
-## 5. Co zamula (dopisane przed falą 3)
+## 5. Co zamula
 
-## 6. Kwarantanna i trwałe usuwanie (dopisane przed falą 3)
+Typy: `src/shared/slow.ts`. Odczyt niczego nie zmienia. Każde „nie da się odczytać” to `null` albo wpis w `gaps` (zdanie po polsku),
+nigdy zgadnięta wartość.
+
+**Odczyt przez agenta** (zwykłe konto; `helper/src/Inventory`):
+| Polecenie | Odpowiedź |
+| --- | --- |
+| `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
+| `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
+| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
+| `addons.list` | `entries: AddonEntry[]`: Chrome, Edge, Firefox (pliki profili) i dodatki Eksploratora |
+| `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
+| `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
+| `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
+| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej |
+
+**Odczyt przez usługę**: `boot.history` (dziennik `Diagnostics-Performance`, zdarzenie 100, z rodzajem startu ze zdarzenia 27
+`Kernel-Boot`), `startup.impact` (pliki `wdi\LogFiles\StartupInfo` konta użytkownika), `disks.health` (SMART i NVMe).
+
+**Zmiany przez usługę.** Klient podaje tylko identyfikator wpisu z listy i stan; ścieżkę, polecenie i poprzednią wartość usługa czyta sama:
+| Polecenie | Argumenty | Uwagi |
+| --- | --- | --- |
+| `startup.set` | `id`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
+| `task.set` | `id`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
+| `service.set` | `id`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
+| `changes.list` | – | `entries: Change[]` |
+
+- Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości), potem na system. Przerwana w połowie: przy starcie
+  usługi wpis bez potwierdzenia porównuje się z systemem i dostaje prawdziwy stan.
+- Klucze i foldery użytkownika usługa zmienia **podszywając się pod klienta potoku** (`ImpersonateNamedPipeClient`), więc dowiązanie w jego
+  rejestrze nie da mu praw systemu.
+- Usługa włącza tylko to, co sama wyłączyła. Wpis wyłączony gdzie indziej ma napis, gdzie go włączyć.
+- **Lista chroniona** (`helper/src/Common/Protected.cs`, dane): `vanguard`, `zabezpieczenia`, `onedrive`, `tailscale`, `ssh`, `argus`,
+  `regulatedday`, każda pozycja z rozpoznaniem (nazwa usługi, wydawca, ścieżka) i zdaniem, co przestanie działać. Autostart i zadanie z tej
+  listy wymaga `ack: true` (bez niego odpowiedź `ostrzezenie` z tym zdaniem); usługa z tej listy tylko przez bilet i okno zgody;
+  `zabezpieczenia` nigdy.
+- **Usługa Windowsa** = plik albo `ServiceDll` w folderze Windowsa. Zmiana tylko z listy najwyżej 10 pozycji (`WindowsServices.cs`, pole
+  `approved`), przez bilet i okno zgody. Dopóki `approved` jest fałszem, odpowiedź to `odmowa`, a przycisk jest wyłączony.
+- **Pomiar** (D17) robi okno: `processes.sample` w spoczynku i `boot.history`. „Przed” zapisuje się w chwili zmiany, „po” przy następnym
+  otwarciu po ponownym starcie. Bez obu nie ma zdania o poprawie.
+- **Rozbiór nagrania** to czysta funkcja `src/shared/recording.ts`: z próbek wskazuje chwilę, przyczynę (procesor, pamięć, dysk, karta,
+  przerwania sterowników) i proces. Skrót działa tylko w trakcie nagrywania, na start `Ctrl+Shift+F9`, zmieniany w ustawieniach.
+
+## 6. Kwarantanna i trwałe usuwanie
+
+Typy: `src/shared/quarantine.ts`.
+
+- **Miejsce**: `X:\$RegulatedSpace.Quarantine\<guid>\` na dysku pliku: `item` (przeniesiony plik albo folder) i `meta.json`. Folder jest
+  ukryty, właściciel i dostęp: SYSTEM i Administratorzy, DACL chroniony. Zastany cudzy folder albo dowiązanie dostaje inną nazwę, nie jest używany.
+- **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
+  względem uchwytu folderu docelowego. Tylko w obrębie dysku, bez kopiowania. Stan wynika z tego, co jest na dysku: `item` istnieje =
+  w kwarantannie; `meta.json` bez `item` = przeniesienie nie doszło do skutku i sam wpis jest sprzątany.
+- **Przywrócenie**: ten sam folder nadrzędny otwarty bez podążania za dowiązaniami; brakujące foldery powstają na nowo; zajęta nazwa →
+  `nazwa (przywrócone).ext`, nigdy nadpisanie. Potem znika `<guid>`.
+- **Trwałe usunięcie** dotyczy **wyłącznie** zawartości folderów kwarantanny. „Usuń trwale” z pominięciem kwarantanny to: przeniesienie
+  do niej, bilet, zgoda, usunięcie; odrzucona zgoda przywraca pliki. Usuwanie idzie po uchwytach, dowiązanie usuwa jako dowiązanie.
+- Termin 14 dni zmienia tylko opis (`expired`). Nic nie usuwa samo.
+
+**Straż ścieżek** (ponad odmowy z T2 i rozdz. 3): odmowa `odmowa` ze zdaniem dla:
+1. korzenia dysku, `Windows` (poza kategoriami z rozdz. 7), plików i folderów rozruchowych, `System Volume Information`, `$Recycle.Bin`,
+   `Program Files`, `Program Files (x86)`, `ProgramData`, `Users` i profilu użytkownika **jako całości**, a także każdego folderu nad nimi,
+2. plików RegulatedSpace i kwarantanny, folderów programów z listy chronionej, `WindowsApps`, `ProgramData\Microsoft`,
+3. profilu innego użytkownika,
+4. pliku z chmury i folderu synchronizowanego (przeniesienie skasowałoby go w chmurze albo pobrało),
+5. folderu zainstalowanego programu, folderu z plikiem usługi albo sterownika i folderu z działającym programem,
+6. repozytorium i folderu z kodem oraz folderów „nie ruszać” (te podaje okno, więc sprawdza je okno i usługa: `keep` w poleceniu).
+
+**Polecenia usługi** (0.3.0; naraz trwa jedna operacja zmieniająca, druga dostaje `zajete`):
+| Polecenie | Argumenty | Odpowiedź |
+| --- | --- | --- |
+| `q.put` | `items: {path, bytes, files}[]` (≤ 1000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty |
+| `q.list` | – | `items: QuarantineItem[]` ze wszystkich dysków |
+| `q.restore` | `ids` | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.ticket` | `ids` | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) |
+| `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
+
+`rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
+z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
+
+Kody dodatkowe: `ostrzezenie` · `zmienione` · `uzywane` (otwarty w programie; `detail` = który, gdy wiadomo).

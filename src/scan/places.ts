@@ -13,9 +13,21 @@ const NOTES: Record<string, string> = {
   'Windows\\Installer': 'Pliki potrzebne do naprawy i usuwania programów. Nie usuwaj ich ręcznie.',
   'Windows\\SoftwareDistribution': 'Pobrane aktualizacje Windowsa.',
   'Windows\\Temp': 'Pliki tymczasowe systemu.',
+  'Windows\\MEMORY.DMP': 'Zrzut pamięci z ostatniej awarii Windowsa.',
+  'Windows\\LiveKernelReports': 'Zrzuty pamięci po błędach sterowników.',
   'ProgramData\\Package Cache': 'Instalatory zachowane do naprawy i usuwania programów.',
   Recovery: 'Narzędzia naprawy Windowsa.'
 }
+
+/** Places the user can do something about, whatever else the program can do. The order does not matter. */
+const WORTH = ['$Recycle.Bin', 'Windows.old', 'Windows\\MEMORY.DMP', 'Windows\\LiveKernelReports', 'Windows\\Temp']
+/** Below this a place is not worth a line on the list. */
+export const WORTH_FROM = 500 * 1024 * 1024
+
+export const worthPlaces = (s: Scan, t: Tree): number[] =>
+  WORTH.map((path) => findPath(s, t, s.header.volume.path + path))
+    .filter((i) => i > 0 && t.alloc[i]! >= WORTH_FROM)
+    .sort((a, b) => t.alloc[b]! - t.alloc[a]!)
 
 const ORPHANS = 'Pliki, których folder już nie istnieje. Zwykle pozostałość po błędzie dysku.'
 

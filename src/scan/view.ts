@@ -4,7 +4,7 @@ import { F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
 import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
-import { buildNotes } from './places'
+import { buildNotes, worthPlaces } from './places'
 import { isDir, nameOf, openScan, pathOf, type Scan } from './scan'
 import { largestOf } from './top'
 import { buildTree, childrenOf, findPath, type Tree } from './tree'
@@ -105,7 +105,7 @@ export class ScanView {
   }
 
   overview(): ScanOverview {
-    return { ...this.summary(), special: specialRows(this.s, this.t), skipped: this.s.header.skipped, lastAccessOn: this.s.header.lastAccessOn }
+    return { ...this.summary(), special: specialRows(this.s, this.t), skipped: this.s.header.skipped, lastAccessOn: this.s.header.lastAccessOn, places: worthPlaces(this.s, this.t).map((i) => this.row(i)) }
   }
 
   children(node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Page<NodeRow> {

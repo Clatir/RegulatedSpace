@@ -2,7 +2,7 @@
 import { formatDateTime, formatDuration, formatNumber, formatSize, counted, plural } from '@shared/format'
 import type { Moment, Cause, Culprit } from '@shared/recording'
 import { shortcutAllowed } from '@shared/shortcut'
-import type { BootRow, ChangeEffect, ProcessRow, RestSample, ServiceEntry, StartupEntry, SystemFacts } from '@shared/slow'
+import type { BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts } from '@shared/slow'
 
 const KIND = { pelny: 'pełny start', szybki: 'szybkie uruchamianie', hibernacja: 'wybudzenie z hibernacji' } as const
 
@@ -26,12 +26,16 @@ export function factWords(f: SystemFacts): string[] {
   if (vb && vb.running > 0)
     out.push(`${plural(vb.running, 'Działa', 'Działają', 'Działa')} ${counted(vb.running, 'maszyna', 'maszyny', 'maszyn')} VirtualBoxa i ${plural(vb.running, 'trzyma', 'trzymają', 'trzyma')} ${formatSize(vb.memoryBytes)} pamięci.`)
   if (f.memoryTotal > 0 && f.memoryUsed / f.memoryTotal >= FULL_MEMORY) out.push(`Zajęte jest ${formatSize(f.memoryUsed)} z ${formatSize(f.memoryTotal)} pamięci.`)
-  if (f.hypervisor) out.push('Włączony jest hipernadzorca Windowsa, więc maszyny VirtualBoxa działają przez niego, zwykle wolniej.')
+  if (f.hypervisor) out.push('Włączony jest hipernadzorca Windowsa. Maszyny wirtualne innych programów, na przykład VirtualBoxa, działają wtedy przez niego, zwykle wolniej.')
   if (f.coreIsolation) out.push('Izolacja rdzenia jest włączona. To zabezpieczenie, które może spowalniać gry i maszyny wirtualne.')
   if (f.powerPlan && /oszczędz|power saver/i.test(f.powerPlan)) out.push(`Plan zasilania „${f.powerPlan}” ogranicza szybkość procesora.`)
   if (f.fastStartup) out.push('Włączone jest szybkie uruchamianie, więc po „Zamknij” Windows nie startuje od zera.')
   return out
 }
+
+/** The computer's protection is not even offered: the helper refuses it whatever the answer to a warning. */
+export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.'
+export const isSecurity = (e: { protected: Protected | null }): boolean => e.protected?.id === 'zabezpieczenia'
 
 export function startupState(e: StartupEntry): string {
   if (e.delayMinutes !== null && e.changeId) return `opóźniony o ${e.delayMinutes}\u00a0min`

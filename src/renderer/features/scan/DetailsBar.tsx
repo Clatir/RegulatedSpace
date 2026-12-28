@@ -25,7 +25,7 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
   ].filter(Boolean)
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <div className="min-w-[320px] flex-1">
+      <div className="min-w-[272px] flex-1">
         <div className="selectable font-medium break-all" data-testid="detail-path">
           {row.path}
         </div>
@@ -37,36 +37,39 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
             {text}
           </div>
         ))}
+      </div>
+      {/* The reason stands under the buttons, not under the facts: the bar keeps its height and the table its rows. */}
+      <div className="flex max-w-[480px] flex-col items-end gap-0.5">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
+            {revealLabel(row)}
+          </button>
+          <button type="button" className="btn" onClick={() => copyPath(row.path)}>
+            Kopiuj ścieżkę
+          </button>
+          {row.id !== 0 && (
+            <button type="button" className="btn" onClick={() => void setKeep(scanId, row, !row.keep)} data-testid="detail-keep">
+              {keepLabel(row)}
+            </button>
+          )}
+          <button type="button" className="btn" disabled={blocked !== null} aria-describedby={blocked ? 'detail-block' : undefined} onClick={() => askRemovalOf([row])} data-testid="detail-remove">
+            Usuń…
+          </button>
+          <button
+            type="button"
+            className="btn"
+            aria-haspopup="menu"
+            onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path, scanId } })}
+            data-testid="detail-more"
+          >
+            Więcej
+          </button>
+        </div>
         {blocked && (
-          <div id="detail-block" className="text-[12px] text-muted" data-testid="detail-block">
+          <div id="detail-block" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-block">
             Nie można usunąć. {blocked}
           </div>
         )}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
-          {revealLabel(row)}
-        </button>
-        <button type="button" className="btn" onClick={() => copyPath(row.path)}>
-          Kopiuj ścieżkę
-        </button>
-        {row.id !== 0 && (
-          <button type="button" className="btn" onClick={() => void setKeep(scanId, row, !row.keep)} data-testid="detail-keep">
-            {keepLabel(row)}
-          </button>
-        )}
-        <button type="button" className="btn" disabled={blocked !== null} aria-describedby={blocked ? 'detail-block' : undefined} onClick={() => askRemovalOf([row])} data-testid="detail-remove">
-          Usuń…
-        </button>
-        <button
-          type="button"
-          className="btn"
-          aria-haspopup="menu"
-          onClick={(e) => useDisk.setState({ menu: { at: menuPoint(null, e.currentTarget), row, path: row.path } })}
-          data-testid="detail-more"
-        >
-          Więcej
-        </button>
       </div>
     </div>
   )
@@ -108,11 +111,8 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
 
   const bar = useToastLift<HTMLElement>()
 
-  let body = (
-    <p className="text-muted">
-      Zaznacz pozycję, żeby zobaczyć jej pełną ścieżkę i to, co można z nią zrobić. Delete usuwa, a Ctrl i Shift zaznaczają kilka w folderach i na liście największych plików.
-    </p>
-  )
+  // One line at the smallest window: a taller bar takes a row from the table.
+  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć ścieżkę i działania. Kilka naraz: Ctrl albo Shift w folderach.</p>
   if (marked.length > 0) {
     body = <Marked rows={marked} volume={overview.volume} />
   } else if (node !== null) {

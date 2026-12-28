@@ -4,7 +4,8 @@ import { formatDateTime } from '@shared/format'
 import type { TaskEntry } from '@shared/slow'
 import { EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
 import { change, load, undoChange, useSlow } from './store'
-import { whereToEnable } from './words'
+import { cx } from '../../components/ui'
+import { isSecurity, NEVER_SECURITY, whereToEnable } from './words'
 
 const state = (t: TaskEntry): string => (!t.enabled ? (t.changeId ? 'wyłączone przez RegulatedSpace' : 'wyłączone') : t.running ? 'działa teraz' : 'włączone')
 const when = (ms: number | null): string => (ms === null ? '–' : formatDateTime(ms))
@@ -22,10 +23,11 @@ function Actions({ task }: { task: TaskEntry }) {
       </>
     )
   if (!task.enabled) return <Why>{whereToEnable('task')}</Why>
+  if (isSecurity(task)) return <Why>{NEVER_SECURITY}</Why>
   const why = task.microsoft ? 'To zadanie Windowsa. Program go nie zmienia.' : busy ? null : block
   return (
     <>
-      <button type="button" className="btn btn-accent" disabled={task.microsoft || block !== null} onClick={() => change(task, (ack) => window.rs.slow.disableTask(task.id, ack))} data-testid="task-off">
+      <button type="button" className={cx('btn', !task.protected && 'btn-accent')} disabled={task.microsoft || block !== null} onClick={() => change(task, (ack) => window.rs.slow.disableTask(task.id, ack))} data-testid="task-off">
         Wyłącz
       </button>
       {why && <Why>{why}</Why>}

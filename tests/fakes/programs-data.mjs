@@ -134,9 +134,11 @@ export function createProgramsData(env) {
     return ok({ ticketId, files, bytes, paths: items.map((i) => i.path), summary })
   }
 
+  /** Null for a ticket that is not of the quarantine: „Co zamula” has tickets of its own. */
   function admin(m) {
     const t = tickets.get(m.ticketId)
-    if (!t || t.summary !== m.summary) return no('argument', 'Nie ma takiego biletu.')
+    if (!t) return null
+    if (t.summary !== m.summary) return no('bilet', 'Bilet jest nieważny.')
     tickets.delete(m.ticketId)
     if (env.RS_FAKE_CONSENT === 'deny') return no('zgoda', 'Nie wyrażono zgody w oknie Windowsa, więc nic nie zostało usunięte.')
     for (const id of t.ids) {

@@ -9,6 +9,7 @@ import { F } from '@shared/scanFormat'
 import { cx } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { toastError } from '../../../store/toasts'
+import { LoadError } from '../LoadError'
 import { KindOfRow, Marks, Share, sizeOf } from '../parts'
 import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 import { TreeModel, type TreeRow } from '../treeModel'
@@ -189,12 +190,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
     { id: 'mtime', header: 'Zmieniony', width: '112px', align: 'right', sortKey: 'mtime', cell: (line) => (line.kind === 'node' && line.row ? formatDate(line.row.mtime) : '') }
   ]
 
-  if (model.error)
-    return (
-      <p className="px-5 py-3 text-danger" role="alert">
-        {model.error}
-      </p>
-    )
+  if (model.error) return <LoadError>{model.error}</LoadError>
   return (
     <VirtualTable
       label="Foldery od największych"
@@ -248,7 +244,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
       }}
       onMenu={(i, point) => {
         const line = lineAt(i)
-        if (line?.kind === 'node' && line.row) useDisk.setState({ menu: { at: point, row: line.row, path: line.row.path } })
+        if (line?.kind === 'node' && line.row) useDisk.setState({ menu: { at: point, row: line.row, path: line.row.path, scanId } })
       }}
     />
   )

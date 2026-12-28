@@ -4,7 +4,8 @@ import { impactOf, impactWords } from '@shared/slowTodo'
 import type { StartupEntry } from '@shared/slow'
 import { Bar, EntryList, Gaps, Name, Waiting, Why, useChangeBlock } from './parts'
 import { change, load, undoChange, useSlow } from './store'
-import { sourceWords, startupState, whereToEnable } from './words'
+import { cx } from '../../components/ui'
+import { isSecurity, NEVER_SECURITY, sourceWords, startupState, whereToEnable } from './words'
 
 function Actions({ entry }: { entry: StartupEntry }) {
   const block = useChangeBlock()
@@ -21,9 +22,10 @@ function Actions({ entry }: { entry: StartupEntry }) {
       </>
     )
   if (!entry.enabled) return <Why>{whereToEnable('startup', entry.source)}</Why>
+  if (isSecurity(entry)) return <Why>{NEVER_SECURITY}</Why>
   return (
     <>
-      <button type="button" className="btn btn-accent" disabled={off} onClick={() => change(entry, (ack) => window.rs.slow.setStartup(entry.id, { state: 'off' }, ack))} data-testid="startup-off">
+      <button type="button" className={cx('btn', !entry.protected && 'btn-accent')} disabled={off} onClick={() => change(entry, (ack) => window.rs.slow.setStartup(entry.id, { state: 'off' }, ack))} data-testid="startup-off">
         Wyłącz
       </button>
       <span className="flex items-center gap-1.5">

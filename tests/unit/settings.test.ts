@@ -2,6 +2,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { CH } from '@shared/channels'
+import { registerSettings } from '../../src/main/ipc/settings'
 import { DEFAULT_SETTINGS, SettingsStore } from '../../src/main/settings'
 
 let dir = ''
@@ -54,7 +56,7 @@ describe('ustawienia', () => {
 
   it('uszkodzony plik nie zatrzymuje startu: wartości domyślne, a stary plik zostaje obok', () => {
     writeFileSync(join(dir, 'settings.json'), '{"keep": [')
-    expect(store().get()).toEqual(DEFAULT_SETTINGS)
+    expect(store().get()).toEqual({ ...DEFAULT_SETTINGS, updates: { enabled: false }, problem: 'damaged' })
     expect(readFileSync(join(dir, 'settings.uszkodzone.json'), 'utf8')).toBe('{"keep": [')
     expect(logged.join('\n')).toContain('warn')
   })
@@ -65,7 +67,7 @@ describe('ustawienia', () => {
   })
   it('zła jedna część nie kasuje drugiej: lista „nie ruszać” zostaje', () => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: { enabled: 'tak' }, keep: ['D:\\Ważne', 7, ''] }))
-    expect(store().get()).toEqual({ updates: { enabled: true }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
+    expect(store().get()).toEqual({ updates: { enabled: false }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs, problem: 'damaged' })
     expect(readdirSync(dir)).toContain('settings.uszkodzone.json')
   })
 
@@ -73,9 +75,41 @@ describe('ustawienia', () => {
     // A folder in the file's place: reading fails with something else than „no such file”.
     mkdirSync(join(dir, 'settings.json'))
     const s = store()
-    expect(s.get()).toEqual(DEFAULT_SETTINGS)
-    await expect(s.set({ updates: { enabled: false } })).rejects.toThrow('Nie można odczytać pliku ustawień')
-    expect(s.get()).toEqual(DEFAULT_SETTINGS)
+    const unknown = { ...DEFAULT_SETTINGS, updates: { enabled: false }, problem: 'unreadable' }
+    expect(s.get()).toEqual(unknown)
+    await expect(s.set({ updates: { enabled: true } })).rejects.toThrow('Nie można odczytać pliku ustawień')
+    expect(s.get()).toEqual(unknown)
+    // Once it reads, what it holds is back and the change joins it.
+    rmSync(join(dir, 'settings.json'), { recursive: true })
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: { enabled: false }, keep: ['D:\\Ważne'] }))
+    expect(await s.set({ updates: { enabled: true } })).toEqual({ updates: { enabled: true }, keep: ['D:\\Ważne'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
+  })
+
+  it('utracona odpowiedź o sieci to brak sieci, a brak części w pliku to wartość domyślna', async () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ keep: [7] }))
+    expect(store().get()).toMatchObject({ updates: { enabled: true }, problem: 'damaged' })
+    // A part from a newer version of the program is not damage.
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: { enabled: true }, keep: [], nowe: 1 }))
+    expect(store().get().problem).toBeUndefined()
+    // The list stays marked as incomplete after a later change, but the mark never gets into the file.
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ updates: 1, keep: ['D:\\A'] }))
+    const s = store()
+    expect(await s.set({ updates: { enabled: true } })).toMatchObject({ updates: { enabled: true }, problem: 'damaged' })
+    expect(onDisk()).toEqual({ updates: { enabled: true }, keep: ['D:\\A'], recording: DEFAULT_SETTINGS.recording, programs: DEFAULT_SETTINGS.programs })
+    expect(store().get().problem).toBeUndefined()
+  })
+
+  it('dwa usunięcia z „nie ruszać” naraz nie przywracają się nawzajem, a cofnięcie wraca na swoje miejsce', async () => {
+    const s = store()
+    await s.set({ keep: ['D:\\A', 'D:\\B', 'D:\\C'] })
+    const calls = new Map<string, (...args: never[]) => unknown>()
+    registerSettings({ handle: ((name: string, _schema: unknown, run: (...args: never[]) => unknown) => void calls.set(name, run)) as never, send: () => undefined, settings: s })
+    const keep = calls.get(CH.settingsKeep) as unknown as (path: string, on: boolean, at: number | null) => Promise<unknown>
+    await Promise.all([keep('D:\\A', false, null), keep('D:\\B', false, null)])
+    expect(s.get().keep).toEqual(['D:\\C'])
+    await keep('D:\\A', true, 0)
+    await keep('D:\\A', true, 0)
+    expect(s.get().keep).toEqual(['D:\\A', 'D:\\C'])
   })
 
   it('odrzuca zmianę o złym kształcie', async () => {

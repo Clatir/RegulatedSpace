@@ -38,6 +38,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T121 | Ślady używania programów: Prefetch, BAM, UserAssist i launchery gier. SRUM pominięty: baza ESE wymaga dużego parsera, a dodaje mało. |
 | T122 | Deinstalator uruchamia agent z wpisu, który sam odczytał, na zwykłym koncie. Kod uruchamiania programów jest tylko w agencie. |
 | T123 | Pozostałości po programie wskazuje tylko pełna zgodność nazwy folderu; nazwa wspólna dla wielu programów nie wystarcza. |
+| T124 | Nieczytelne ustawienia wyłączają sieć do kliknięcia, a lista „nie ruszać” jest wtedy nieznana albo niepełna i program to mówi. |
+| T125 | Pobrana wersja, której nie ma już na stronie wydań, znika z komputera i nie da się jej zainstalować. |
+| T126 | Odpowiedź silnika o miejscu z innego skanu niż pokazywany jest odrzucana; po błędzie odczytu zostaje to, co było wiadomo. |
+| T127 | Na czas podmiany plików i usuwania start usługi jest wyłączony: program, który ją w kółko uruchamia, nie zablokuje aktualizacji. |
+| T128 | Nieudana instalacja pomocnika przywraca pliki, właściciela i prawa. Gdy się nie da, pomocnika nie ma wcale (kod 23), zamiast zepsutego. |
+| T129 | Dyski wewnętrzne są pytane równolegle z limitem 20 s; milczący trafia na listę „nie odpowiada” i nie ukrywa pozostałych. |
 | T130 | Agent rozmawia z potokiem dopiero, gdy PID serwera jest procesem usługi, a właścicielem potoku jest SYSTEM. |
 | T131 | Klient nie ma prawa tworzyć instancji potoku; dostęp mają SYSTEM, administratorzy i konto właściciela, bez sieci. |
 | T132 | Najwyżej 8 połączeń; nowe wypiera najdłużej milczące, ale nie to, które czeka na skan. |
@@ -72,3 +78,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T261 | Rodzaje mają 8 sprawdzonych kolorów i 3 szarości, a muzyka dzieli kolor z filmami. |
 | T262 | Ścieżkę kopiuje zdarzenie `copy`, bo okno nie dostaje żadnych uprawnień. |
 | T263 | Strona z paskiem przycisków na dole podnosi dymki przez `--toast-lift`. |
+| T264 | „Szybkość” w „Do zrobienia”: chory dysk, ostatni start od 60 s i do 3 programów z autostartu (od 1 s procesora albo 100 MB dysku). |
+| T265 | Program chroniony dostaje ostrzeżenie przed zmianą; odpowiedź `ostrzezenie` z pomocnika otwiera to samo okno. Zabezpieczenia nie mają przycisku. |
+| T266 | „Na żywo” mierzy po 2 s i tylko przy widocznej zakładce i oknie. |
+| T267 | Wykres nagrania ma osobną skalę dla każdej miary i widok liczb co sekundę. |
+| T268 | W oknie do 760 px wysokości karty dysków zwijają się do jednego wiersza, gdy widać wynik skanu. |
+| T269 | Klawisze stron podpinają się przed pierwszym rysowaniem okna. |

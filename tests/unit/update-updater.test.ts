@@ -121,6 +121,21 @@ describe('pobieranie', () => {
     expect(rel.hits.filter((h) => h.url.endsWith('.exe'))).toHaveLength(1)
   })
 
+  it('wydanie wycofane ze strony po pobraniu nie jest już do zainstalowania', async () => {
+    const u = await start()
+    await u.download()
+    // A check that failed says nothing about the release.
+    rel.fault = { status: 500 }
+    expect((await u.check()).state).toBe('ready')
+    rel.fault = {}
+    rel.releases = []
+    expect((await u.check()).state).toBe('current')
+    expect(existsSync(setup())).toBe(false)
+    expect(await u.install()).toMatchObject({ ok: false })
+    expect(started).toEqual([])
+    expect((await start()).status().state).toBe('current')
+  })
+
   it('zła suma: nic nie zostaje na dysku i nie ma czego zainstalować', async () => {
     rel.fault = { wrongSum: true }
     const u = await start()

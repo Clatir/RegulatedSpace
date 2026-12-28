@@ -34,6 +34,8 @@ export interface DiskState {
   volumesError: string | null
   silent: SilentVolume[]
   scans: ScanSummary[] | null
+  /** Why the history could not be read; `scans` then holds what was known before. */
+  scansError: string | null
   progress: ScanProgress | null
   /** The scan under way has reported a phase of work (see words.phaseWords). */
   worked: boolean
@@ -52,7 +54,8 @@ export interface DiskState {
   rev: number
   /** A wish to bring the chosen row into view; a new number each time. */
   show: number
-  menu: { at: Point; row: NodeRow | null; path: string } | null
+  /** `row` belongs to the scan `scanId`; the menu of another scan is never shown. */
+  menu: { at: Point; row: NodeRow | null; path: string; scanId: string } | null
   namesOf: NodeRow | null
   scroll: Partial<Record<ViewId, number>>
   /** Rows chosen together, to be removed at once; empty = only the selected place counts. */
@@ -68,6 +71,7 @@ export const useDisk = create<DiskState>(() => ({
   volumesError: null,
   silent: [],
   scans: null,
+  scansError: null,
   progress: null,
   worked: false,
   failed: null,
@@ -105,18 +109,19 @@ export function currentScan(s: DiskState): ScanSummary | null {
 export async function reloadVolumes(): Promise<void> {
   try {
     const r = await window.rs.scan.volumes()
-    set(r.ok ? { volumes: r.value, volumesError: null, silent: await window.rs.scan.silent() } : { volumes: [], volumesError: r.error })
+    // A list that did not come says nothing about the disks: what was known stays.
+    if (!r.ok) return set((s) => ({ volumes: s.volumes ?? [], volumesError: r.error }))
+    set({ volumes: r.value, volumesError: null, silent: await window.rs.scan.silent() })
   } catch (e) {
-    set({ volumes: [], volumesError: errorText(e) })
+    set((s) => ({ volumes: s.volumes ?? [], volumesError: errorText(e) }))
   }
 }
 
 export async function reloadScans(): Promise<void> {
   try {
-    set({ scans: await window.rs.scan.list() })
+    set({ scans: await window.rs.scan.list(), scansError: null })
   } catch (e) {
-    toastError(e)
-    set({ scans: [] })
+    set((s) => ({ scans: s.scans ?? [], scansError: errorText(e) }))
   }
 }
 
@@ -130,11 +135,14 @@ let started = false
 export function loadDisk(): void {
   // What has gone to the quarantine is marked in the rows of a scan from before.
   loadBin()
-  if (started) return void reloadVolumes()
+  if (started) {
+    if (get().scansError) void reloadScans()
+    return void reloadVolumes()
+  }
   started = true
   useBin.subscribe((now, was) => {
     const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')
-    if (places(now.items) !== places(was.items)) set((s) => ({ rev: s.rev + 1 }))
+    if (places(now.items) !== places(was.items)) askAgain()
   })
   let told = false
   window.rs.scan.onProgress((p) => {
@@ -154,7 +162,7 @@ export function loadDisk(): void {
   useApp.subscribe((now, was) => {
     if (now.helper?.agent === 'running' && was.helper?.agent !== 'running') void reloadVolumes()
     const keep = now.settings?.keep.join('\n')
-    if (was.settings && keep !== was.settings.keep.join('\n')) set((s) => ({ rev: s.rev + 1 }))
+    if (was.settings && keep !== was.settings.keep.join('\n')) askAgain()
   })
 }
 
@@ -167,14 +175,17 @@ export function chooseScan(key: string, id: string): void {
 }
 
 export async function startScan(volume: VolumeInfo): Promise<void> {
-  set({ disk: diskKey(volume), failed: null, worked: false })
+  chooseDisk(diskKey(volume))
+  set({ failed: null, worked: false })
   takeProgress({ volume: volume.path, phase: 'reading', done: 0, total: 0 })
   try {
     const r = await window.rs.scan.start(volume.path)
     if (r.ok) {
-      await reloadScans()
       const key = diskKey(r.value.volume)
-      set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: r.value.id }, ...fresh }))
+      const here = currentDisk(get()) === key
+      await reloadScans()
+      // Another disk looked at meanwhile stays on view with what is chosen on it.
+      set((s) => ({ chosen: { ...s.chosen, [key]: r.value.id }, ...(here ? { disk: key, ...fresh } : {}) }))
       toast(`Skan dysku ${diskName(volume)} jest gotowy.`)
     } else if (r.code === 'przerwane') toast('Skan przerwany. Niczego nie zapisano.')
     else if (r.code === 'zajete') toast(r.error)
@@ -201,6 +212,12 @@ export async function removeScan(id: string): Promise<void> {
   }
   await reloadScans()
 }
+
+/** Asks again for everything on view: after an error, and after a change of what the rows say. */
+export const askAgain = (): void => set((s) => ({ rev: s.rev + 1 }))
+
+/** An answer may come after another scan was chosen; its numbers mean other places there. */
+const onView = (scanId: string): boolean => currentScan(get())?.id === scanId
 
 export const select = (selected: Selection): void => set({ selected })
 export const setView = (view: ViewId): void => set({ view, menu: null, marked: [] })
@@ -251,7 +268,7 @@ export async function askRemoval(): Promise<void> {
   if (!scan || !nodes.length) return
   try {
     const rows = await Promise.all(nodes.map(async (node) => (await window.rs.scan.trail(scan.id, node)).at(-1)!))
-    askRemovalOf(rows)
+    if (onView(scan.id)) askRemovalOf(rows)
   } catch (e) {
     toastError(e)
   }
@@ -265,6 +282,7 @@ export function showInFolders(node: number): void {
 export async function showOnMap(scanId: string, node: number): Promise<void> {
   try {
     const trail = await window.rs.scan.trail(scanId, node)
+    if (!onView(scanId)) return
     set((s) => ({ view: 'map', mapNode: trail.at(-2)?.id ?? 0, selected: node === 0 ? null : { node }, show: s.show + 1, marked: [] }))
   } catch (e) {
     toastError(e)
@@ -310,7 +328,7 @@ export async function setKeep(scanId: string, row: NodeRow, on: boolean): Promis
 export async function openMenu(scanId: string, node: number, at: Point): Promise<void> {
   try {
     const row = (await window.rs.scan.trail(scanId, node)).at(-1)
-    if (row) set({ menu: { at, row, path: row.path } })
+    if (row && onView(scanId)) set({ menu: { at, row, path: row.path, scanId } })
   } catch (e) {
     toastError(e)
   }

@@ -7,11 +7,12 @@ import { diskList, diskName } from './disks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { HelperBanner } from './HelperBanner'
 import { itemMenu } from './itemMenu'
+import { LoadError } from './LoadError'
 import { NamesDialog } from './NamesDialog'
 import { RemoveDialog } from './RemoveDialog'
 import { ScanResult } from './ScanResult'
 import { ScanStatus } from './ScanStatus'
-import { askRemoval, copyPath, currentDisk, currentScan, loadDisk, startScan, useDisk } from './store'
+import { askRemoval, copyPath, currentDisk, currentScan, loadDisk, reloadScans, startScan, useDisk } from './store'
 
 function NoScan() {
   const volumes = useDisk((s) => s.volumes)
@@ -19,10 +20,12 @@ function NoScan() {
   const chosen = useDisk(currentDisk)
   const scanning = useDisk((s) => s.progress !== null)
   const block = useScanBlock()
+  const lost = useDisk((s) => s.scansError)
   if (!volumes || !scans) return null
   const entry = diskList(volumes, scans).find((d) => d.key === chosen)
   if (scanning) return <EmptyState why="Wynik pojawi się, gdy skan się skończy. W tym czasie można przejść na inną stronę." />
   if (!entry) return <EmptyState why="Nie ma jeszcze żadnego dysku do pokazania." />
+  if (lost) return <LoadError retry={() => void reloadScans()}>Nie udało się odczytać historii skanów, więc nie wiadomo, czy dysk {diskName(entry.info)} był skanowany. {lost}</LoadError>
   const volume = entry.volume
   return (
     <EmptyState
@@ -56,12 +59,12 @@ export function DiskPage() {
         <ScanStatus />
         {scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
-      {menu && (
+      {menu && menu.scanId === scan?.id && (
         <ContextMenu
           label={menu.path}
           at={menu.at}
           onClose={() => useDisk.setState({ menu: null })}
-          items={menu.row && scan ? itemMenu(scan.id, menu.row, view, scan.volume) : [{ label: 'Kopiuj ścieżkę', onPick: () => copyPath(menu.path), testId: 'menu-copy' }]}
+          items={menu.row ? itemMenu(scan.id, menu.row, view, scan.volume) : [{ label: 'Kopiuj ścieżkę', onPick: () => copyPath(menu.path), testId: 'menu-copy' }]}
         />
       )}
       {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}

@@ -41,6 +41,13 @@ describe('scanTodos', () => {
     const bad = scan({ balance: { ...scan().balance, complete: false, reasons: ['Powód.'] }, places: [place('Windows.old', 9 * GB)] })
     expect(todo([volume({ freeBytes: 8 * GB })], [bad]).map((r) => r.id)).toEqual(['malo-c', 'niepelny-c', 'miejsce-C:\\Windows.old'])
   })
+  it('says what could not be looked at: a silent disk, a result that does not open', () => {
+    const rows = scanTodos({ volumes: [volume()], scans: [scan()], overviews: [], silent: [{ path: 'E:\\', detail: 'Dysk jest zablokowany.' }], unopened: [{ id: 's1', error: 'Plik jest zajęty.' }], now: 100 * DAY })
+    expect(rows.map((r) => [r.title, r.detail])).toEqual([
+      ['Nie da się teraz zeskanować E:\\', 'Dysk jest zablokowany.'],
+      ['Nie udało się otworzyć skanu dysku C:', 'Plik jest zajęty.']
+    ])
+  })
   it('asks again after two weeks', () => expect(todo([volume()], [scan()], 121 * DAY)[0]).toMatchObject({ title: 'Zeskanuj dysk C: ponownie', detail: 'Ostatni skan ma 21 dni.' }))
 })
 
@@ -95,6 +102,10 @@ describe('programTodos', () => {
     const rows = [program('A', { bytes: null }), program('B', { bytes: null, folder: null })]
     expect(unusedTotal(rows)).toEqual({ count: 2, bytes: null, unknown: 2 })
     expect(programTodos(list([program('A'), program('B', { bytes: null })]))[0]!.detail).toContain('Rozmiaru 1 z nich nie wiadomo.')
+  })
+  it('with no size known does not stand above the places that have one', () => {
+    const items = sortTodos([...programTodos(list([program('A', { bytes: null })])), ...todo([volume()], [scan({ places: [place('Windows.old', 9 * GB)] })])])
+    expect(items.map((t) => t.id)).toEqual(['miejsce-C:\\Windows.old', 'programy'])
   })
   it('counts a folder once, also when one program lies inside another or two share it', () => {
     const rows = [

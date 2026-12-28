@@ -1,54 +1,183 @@
-/** What the logs and the hardware of a real Windows look like, for „Diagnoza”. Windows CI only. */
-import { test } from '@playwright/test'
-import { ps } from './tools'
+/** „Diagnoza” against a real Windows: its logs, the hardware and the rarer places of autostart. Windows CI only. */
+import { expect, test } from '@playwright/test'
+import { rmSync } from 'node:fs'
+import type { DiagnosisFacts, TroubleRow, Troubles } from '../../src/shared/diagnosis'
+import type { ProcessSample, StartupEntry } from '../../src/shared/slow'
+import { Agent, agentAs, makeAccount, prepare, PROGRAMS, ps, ROOT, sleep, type Account } from './tools'
 
-const show = (name: string, script: string): void =>
-  test(name, () => {
-    const from = Date.now()
-    try {
-      console.log(`${name}: ${ps(script)}`)
-    } catch (e) {
-      console.log(`${name}: BŁĄD ${String(e).slice(0, 1500)}`)
+type OtherEntry = Pick<StartupEntry, 'id' | 'source' | 'command' | 'program' | 'publisher' | 'gone'>
+let agent: Agent, owner: Account
+test.beforeAll(() => {
+  rmSync(ROOT, { recursive: true, force: true })
+  prepare()
+  owner = makeAccount('rs-wlasciciel')
+  agent = Agent.open('helper')
+})
+test.afterAll(() => agent?.close())
+
+async function read<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  const from = Date.now()
+  const r = await agent.ask(cmd, args)
+  console.log(`${cmd}: ${Date.now() - from} ms ${JSON.stringify(r).slice(0, 4000)}`)
+  expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true })
+  // What the owner waits for in front of the screen.
+  expect(Date.now() - from).toBeLessThan(10_000)
+  return r as unknown as T
+}
+/** What the same command says to an ordinary account. */
+const asOwner = <T,>(cmd: string): T => {
+  const r = agentAs(owner, 'helper', [{ send: { cmd } }]).answers[0]!
+  expect(r, JSON.stringify(r).slice(0, 500)).toMatchObject({ ok: true })
+  return r as unknown as T
+}
+const json = <T,>(script: string): T => JSON.parse(ps(`${script} | ConvertTo-Json -Compress -Depth 4`)) as T
+
+test('diagnosis.read: memory, BIOS and the disk of Windows as its own tools give them', async () => {
+  const f = await read<DiagnosisFacts>('diagnosis.read')
+  const theirs = json<{ M: { C: number; S: number | null; R: number | null }[]; Slots: number; Bios: string; Version: string; Disk: number; Kind: string; Batteries: number; Width: number | null; Height: number | null }>(`
+    $d = (Get-Partition -DriveLetter C).DiskNumber; $v = Get-CimInstance Win32_VideoController | Where-Object CurrentHorizontalResolution | Select-Object -First 1
+    [pscustomobject]@{
+      M = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object { @{ C = $_.Capacity; S = $_.Speed; R = $_.ConfiguredClockSpeed } })
+      Slots = (Get-CimInstance Win32_PhysicalMemoryArray | Where-Object Use -eq 3 | Measure-Object MemoryDevices -Sum).Sum
+      Bios = (Get-CimInstance Win32_BIOS).ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd'); Version = (Get-CimInstance Win32_BIOS).SMBIOSBIOSVersion
+      Disk = $d; Kind = "$((Get-PhysicalDisk | Where-Object DeviceId -eq $d).MediaType)"; Batteries = @(Get-CimInstance Win32_Battery).Count
+      Width = $v.CurrentHorizontalResolution; Height = $v.CurrentVerticalResolution }`)
+  console.log(JSON.stringify(theirs))
+  expect(f.gaps).toEqual([])
+  const known = (n: number | null): number | null => n || null
+  const sorted = (m: { b: number; d: number | null; r: number | null }[]): unknown[] => m.sort((a, b) => a.b - b.b)
+  expect(sorted(f.memory!.modules.map((m) => ({ b: m.bytes, d: m.declared, r: m.running })))).toEqual(sorted(theirs.M.map((m) => ({ b: m.C, d: known(m.S), r: known(m.R) }))))
+  expect(f.memory!.slots).toBe(theirs.Slots)
+  expect(f.bios).toEqual({ date: theirs.Bios, version: theirs.Version })
+  expect(f.systemDisk).toMatchObject({ id: `dysk:${theirs.Disk}` })
+  if (theirs.Kind === 'SSD' || theirs.Kind === 'HDD') expect([theirs.Kind === 'HDD', null]).toContain(f.systemDisk!.spins)
+  expect(f.batteries!.length).toBe(theirs.Batteries)
+  for (const d of f.displays!) {
+    expect(d.width).toBeGreaterThan(0)
+    if (d.hz !== null && d.bestHz !== null) expect(d.bestHz).toBeGreaterThanOrEqual(d.hz)
+  }
+  if (theirs.Width !== null && f.displays!.length) expect(f.displays!.map((d) => [d.width, d.height])).toContainEqual([theirs.Width, theirs.Height])
+  expect(['oszczedzanie-baterii', 'oszczedny', 'zrownowazony', 'wydajny', 'gra', null]).toContain(f.powerMode)
+  for (const z of f.zones ?? []) expect(z.percent).toBeGreaterThanOrEqual(0)
+
+  const theirsToo = asOwner<DiagnosisFacts>('diagnosis.read')
+  console.log(`zwykłe konto: ${JSON.stringify(theirsToo)}`)
+  for (const part of ['memory', 'bios', 'systemDisk', 'batteries', 'zones', 'gaps'] as const) expect(theirsToo[part], part).toEqual(f[part])
+})
+
+test('troubles.list: a real crash and what the drivers and Windows write', async () => {
+  // Sources of drivers write without a template; the kernel and the memory guard have one, filled in here by its types.
+  const wrote = ps(`
+    $e = New-Object Diagnostics.EventLog 'System'
+    function Wpis($source, $id, $what) { $e.Source = $source; $e.WriteEvent((New-Object Diagnostics.EventInstance $id, 0, 'Warning'), $null, $what) }
+    Wpis 'disk' 153 @('\\Device\\Harddisk7\\DR7', '0x1234', '0', '\\Device\\00000038')
+    Wpis 'stornvme' 129 @('\\Device\\RaidPort1')
+    Wpis 'Display' 4101 @('rsproba', '')
+    function Prawdziwy($provider, $id, $say) {
+      try {
+        $v = (Get-WinEvent -ListProvider $provider).Events | Where-Object Id -eq $id | Sort-Object Version | Select-Object -Last 1
+        $values = ([xml]$v.Template).template.data | ForEach-Object {
+          $own = $say[$_.name]
+          switch ($_.inType) {
+            'win:UnicodeString' { "$own" }
+            'win:FILETIME' { [DateTime]::UtcNow }
+            'win:Boolean' { [bool]$own }
+            'win:UInt8' { [byte]$own }
+            'win:UInt32' { [uint32]$own }
+            'win:Pointer' { [IntPtr][int]$own }
+            default { [uint64]$own }
+          } }
+        New-WinEvent -ProviderName $provider -Id $id -Version $v.Version -Payload @($values)
+        "$provider $id v$($v.Version): zapisane"
+      } catch { "$provider $id : $_" }
     }
-    console.log(`${name}: ${Date.now() - from} ms`)
-  })
+    Prawdziwy 'Microsoft-Windows-Kernel-Power' 41 @{ BugcheckCode = 159; PowerButtonTimestamp = 0 }
+    Prawdziwy 'Microsoft-Windows-Resource-Exhaustion-Detector' 2004 @{ Process_1_Name = 'rs-a.exe'; Process_1_CommitCharge = 9000; Process_2_Name = 'rs-b.exe'; Process_2_CommitCharge = 8000 }
+    Add-Type -TypeDefinition 'public static class P { public static void Main() { System.Runtime.InteropServices.Marshal.WriteInt32(System.IntPtr.Zero, 1); } }' -OutputAssembly '${PROGRAMS}\\rs-awaria.exe' -OutputType ConsoleApplication
+    $p = Start-Process '${PROGRAMS}\\rs-awaria.exe' -PassThru -WindowStyle Hidden; "koniec programu: $($p.WaitForExit(60000))"`)
+  console.log(wrote)
+  let t = await read<Troubles>('troubles.list')
+  const crash = (): TroubleRow | undefined => t.rows.find((r) => r.kind === 'awaria' && r.program === 'rs-awaria.exe')
+  for (let i = 0; i < 20 && !crash(); i++) {
+    await sleep(3000)
+    t = (await agent.ask('troubles.list')) as unknown as Troubles
+  }
+  expect(t.gaps).toEqual([])
+  expect(crash()).toMatchObject({ path: expect.stringMatching(/rs-awaria\.exe$/i), module: expect.stringMatching(/\.dll$/i) })
+  expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'dysk', what: 'powtorka', disk: 7, driver: 'disk' }))
+  expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' }))
+  expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'karta', driver: 'rsproba' }))
+  if (wrote.includes('Kernel-Power 41 v9: zapisane')) expect(t.rows).toContainEqual(expect.objectContaining({ kind: 'wylaczenie', stopCode: 159, button: false, sleeping: false }))
 
-const FIELDS = `function Pola($t) { if (-not $t) { return '-' }; $x = [xml]$t; ($x.GetElementsByTagName('*') | ForEach-Object { if ($_.name) { $_.LocalName[0] + ':' + $_.name + '=' + ($_.inType -replace 'win:','') } }) -join ' ' }`
-const provider = (p: string, ids = ''): string => `${FIELDS}
-  (Get-WinEvent -ListProvider '${p}').Events ${ids && `| Where-Object { $_.Id -in ${ids} }`} | ForEach-Object { '#{0} v{1} poziom {2} dziennik {3} | {4} | {5}' -f $_.Id, $_.Version, $_.Level.Value, $_.LogLink.LogName, (Pola $_.Template), (($_.Description -replace '\\s+', ' ') + '').Substring(0, [Math]::Min(160, (($_.Description -replace '\\s+', ' ') + '').Length)) }`
+  const counts = json<Record<string, number>>(`
+    function Ile($log, $provider, $id) { @(Get-WinEvent -FilterHashtable @{ LogName = $log; ProviderName = $provider; Id = $id; StartTime = (Get-Date).AddDays(-30) } -ErrorAction SilentlyContinue).Count }
+    [pscustomobject]@{ awaria = Ile 'Application' 'Application Error' 1000; zawieszenie = Ile 'Application' 'Application Hang' 1002
+      wylaczenie = Ile 'System' 'Microsoft-Windows-Kernel-Power' 41; karta = Ile 'System' 'Display' 4101; pamiec = Ile 'System' 'Microsoft-Windows-Resource-Exhaustion-Detector' 2004; powtorka = Ile 'System' 'disk' 153
+      najstarsze = [long]((Get-WinEvent -LogName System -Oldest -MaxEvents 1).TimeCreated.ToUniversalTime() - [DateTime]'1970-01-01').TotalMilliseconds }`)
+  console.log(JSON.stringify(counts))
+  t = await read<Troubles>('troubles.list')
+  for (const kind of ['awaria', 'zawieszenie', 'wylaczenie', 'karta', 'pamiec'] as const) expect(t.rows.filter((r) => r.kind === kind).length, kind).toBe(counts[kind])
+  expect(t.rows.filter((r) => r.kind === 'dysk' && r.what === 'powtorka').length).toBe(counts.powtorka)
+  const memory = t.rows.find((r) => r.kind === 'pamiec')
+  if (memory) expect(memory).toMatchObject({ programs: [{ name: 'rs-a.exe', bytes: 9000 }, { name: 'rs-b.exe', bytes: 8000 }] })
+  expect(t.since).toBeGreaterThanOrEqual(counts.najstarsze! - 1000)
+  expect(t.since).toBeGreaterThanOrEqual(Date.now() - 31 * 24 * 60 * 60 * 1000)
 
-show('system', `(Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List | Out-String).Trim()`)
-show('wydajność', provider('Microsoft-Windows-Diagnostics-Performance'))
-show('zasilanie', provider('Microsoft-Windows-Kernel-Power', '41, 105, 109, 172, 566'))
-show('sprzęt', provider('Microsoft-Windows-WHEA-Logger'))
-show('pamięć', provider('Microsoft-Windows-Resource-Exhaustion-Detector'))
-show('szablon 2004', `(Get-WinEvent -ListProvider 'Microsoft-Windows-Resource-Exhaustion-Detector').Events | Where-Object Id -eq 2004 | ForEach-Object Template`)
-show('procesor', provider('Microsoft-Windows-Kernel-Processor-Power', '37, 55'))
-for (const p of ['Application Error', 'Application Hang', 'Display', 'disk', 'storahci', 'stornvme', 'storport', 'nvlddmkm']) show(p, provider(p, '1000, 1002, 4101, 129, 153, 7, 11, 51'))
-show('dzienniki', `foreach ($l in 'System', 'Application', 'Microsoft-Windows-Diagnostics-Performance/Operational') { wevtutil gl $l | Out-String }`)
-show('ostatnie 1000 i 1002', `Get-WinEvent -FilterXPath "*[System[(EventID=1000 or EventID=1002) and Provider[@Name='Application Error' or @Name='Application Hang']]]" -LogName Application -MaxEvents 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.ToXml() }`)
-show('prawdziwe zdarzenia', `Get-WinEvent -LogName System -FilterXPath "*[System[EventID=41 or EventID=4101 or EventID=129 or EventID=153 or EventID=2004 or EventID=37]]" -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { $_.ToXml() }`)
-show('wpis 101', `
-  $v = (Get-WinEvent -ListProvider 'Microsoft-Windows-Diagnostics-Performance').Events | Where-Object Id -eq 101 | Select-Object -Last 1
-  $names = ([xml]$v.Template).template.data
-  $values = $names | ForEach-Object { switch -Wildcard ($_.inType) { '*FILETIME' { [DateTime]::UtcNow } '*UnicodeString' { 'proba.exe' } '*UInt32' { [uint32]1234 } '*UInt64' { [uint64]1234 } default { 1 } } }
-  New-WinEvent -ProviderName 'Microsoft-Windows-Diagnostics-Performance' -Id 101 -Version $v.Version -Payload @($values)
-  Start-Sleep 2
-  Get-WinEvent -LogName 'Microsoft-Windows-Diagnostics-Performance/Operational' -MaxEvents 1 | ForEach-Object { $_.ToXml() }`)
-show('wpis dysku', `
-  foreach ($s in 'disk', 'storahci', 'stornvme', 'Display') { "$s : $([Diagnostics.EventLog]::SourceExists($s))"; if ([Diagnostics.EventLog]::SourceExists($s)) { [Diagnostics.EventLog]::LogNameFromSourceName($s, '.') } }
-  $e = New-Object Diagnostics.EventLog 'System'
-  $e.Source = 'disk'
-  $e.WriteEvent((New-Object Diagnostics.EventInstance 153, 0, 'Warning'), $null, @('\\Device\\Harddisk0\\DR0', '0x1234', '0', '\\Device\\00000038'))
-  Get-WinEvent -LogName System -MaxEvents 1 | ForEach-Object { $_.ToXml(); $_.Properties.Count; ($_.Properties | ForEach-Object Value) -join '|' }`)
-show('awaria', `
-  Add-Type -TypeDefinition 'public static class P { public static void Main() { System.Runtime.InteropServices.Marshal.WriteInt32(System.IntPtr.Zero, 1); } }' -OutputAssembly C:\\Windows\\Temp\\rs-awaria.exe -OutputType ConsoleApplication
-  $p = Start-Process C:\\Windows\\Temp\\rs-awaria.exe -PassThru -WindowStyle Hidden; $p.WaitForExit(60000) | Out-Null
-  Start-Sleep 5
-  Get-WinEvent -LogName Application -FilterXPath "*[System[EventID=1000]]" -MaxEvents 1 | ForEach-Object { $_.ToXml(); ($_.Properties | ForEach-Object Value) -join '|' }`)
-show('pamięć i BIOS', `Get-CimInstance Win32_PhysicalMemory | Select-Object BankLabel, DeviceLocator, Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType, FormFactor | Format-List | Out-String; Get-CimInstance Win32_BIOS | Select-Object ReleaseDate, SMBIOSBIOSVersion | Format-List | Out-String; Get-CimInstance Win32_PhysicalMemoryArray | Select-Object MemoryDevices, Use | Format-List | Out-String`)
-show('ekrany', `Get-CimInstance Win32_VideoController | Select-Object Name, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate, MaxRefreshRate, DriverDate | Format-List | Out-String`)
-show('dyski', `Get-PhysicalDisk | Select-Object DeviceId, FriendlyName, MediaType, BusType, SpindleSpeed | Format-Table | Out-String; Get-Partition -DriveLetter C | Select-Object DiskNumber | Out-String`)
-show('strefy cieplne', `try { (Get-Counter '\\Thermal Zone Information(*)\\*').CounterSamples | Format-Table Path, CookedValue -AutoSize | Out-String -Width 200 } catch { "brak: $_" }; (Get-Counter -ListSet 'Thermal Zone Information' -ErrorAction SilentlyContinue).Counter`)
-show('bateria', `Get-CimInstance Win32_Battery | Out-String; powercfg /getactivescheme; Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\User\\PowerSchemes' | Out-String`)
-show('autostart', `Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' | Select-Object Shell, Userinit | Format-List | Out-String; foreach ($k in 'HKCU:', 'HKLM:') { foreach ($p in 'RunOnce', 'Policies\\Explorer\\Run') { "$k $p"; Get-ItemProperty "$k\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\$p" -ErrorAction SilentlyContinue | Out-String } }`)
+  const theirs = asOwner<Troubles>('troubles.list')
+  expect(theirs.gaps).toEqual([])
+  expect(theirs.rows).toEqual(t.rows)
+})
+
+test('startup.other: RunOnce, the policies and Winlogon, only what does not belong to Windows', async () => {
+  const before = await read<{ entries: OtherEntry[]; gaps: string[] }>('startup.other')
+  expect(before.gaps).toEqual([])
+  const notepad = 'C:\\Windows\\System32\\notepad.exe'
+  const CURRENT = 'Microsoft\\Windows\\CurrentVersion', LOGON = 'SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon'
+  const values: [string, string, string][] = [
+    [`HKCU:\\Software\\${CURRENT}\\RunOnce`, 'RsRaz', `"${notepad}" /p`],
+    [`HKLM:\\SOFTWARE\\${CURRENT}\\RunOnce`, '!RsRazBrak', 'C:\\nie ma\\start.exe -x'],
+    [`HKLM:\\SOFTWARE\\WOW6432Node\\${CURRENT}\\RunOnce`, 'RsRaz32', 'Q:\\nieobecny\\start.exe'],
+    [`HKCU:\\Software\\${CURRENT}\\Policies\\Explorer\\Run`, 'RsZasada', notepad],
+    [`HKLM:\\SOFTWARE\\${CURRENT}\\Policies\\Explorer\\Run`, 'RsZasadaKomputera', notepad]
+  ]
+  const usual = json<{ S: string; U: string }>(`Get-ItemProperty 'HKLM:\\${LOGON}' | Select-Object @{n='S';e={$_.Shell}}, @{n='U';e={$_.Userinit}}`)
+  console.log(JSON.stringify(usual))
+  try {
+    ps(`${values.map(([k, n, v]) => `if (-not (Test-Path '${k}')) { New-Item '${k}' -Force | Out-Null }; Set-ItemProperty '${k}' '${n}' '${v}'`).join('\n')}
+      Set-ItemProperty 'HKLM:\\${LOGON}' Shell 'explorer.exe,${notepad} /a'
+      Set-ItemProperty 'HKLM:\\${LOGON}' Userinit '${usual.U}C:\\nie ma\\init.exe,'
+      Set-ItemProperty 'HKCU:\\${LOGON}' Shell 'C:\\Windows\\explorer.exe'`)
+    const { entries, gaps } = await read<{ entries: OtherEntry[]; gaps: string[] }>('startup.other')
+    expect(gaps).toEqual([])
+    const fresh = entries.filter((e) => !before.entries.some((b) => b.id === e.id))
+    expect(fresh.map((e) => [e.id, e.gone, e.program !== null])).toEqual([
+      ['once-user:RsRaz', false, true],
+      ['once-machine:!RsRazBrak', true, false],
+      // A disk that is not here now: nobody knows whether the file is.
+      ['once-machine-32:RsRaz32', false, false],
+      ['policy-user:RsZasada', false, true],
+      ['policy-machine:RsZasadaKomputera', false, true],
+      [`logon-shell:${notepad} /a`, false, true],
+      ['logon-init:C:\\nie ma\\init.exe', true, false]
+    ])
+    expect(fresh[0]).toMatchObject({ source: 'once-user', command: `"${notepad}" /p`, publisher: 'Microsoft Corporation' })
+  } finally {
+    ps(`${values.map(([k, n]) => `Remove-ItemProperty '${k}' '${n}' -ErrorAction SilentlyContinue`).join('\n')}
+      Set-ItemProperty 'HKLM:\\${LOGON}' Shell '${usual.S}'; Set-ItemProperty 'HKLM:\\${LOGON}' Userinit '${usual.U}'
+      Remove-ItemProperty 'HKCU:\\${LOGON}' Shell -ErrorAction SilentlyContinue`)
+  }
+  expect((await read<{ entries: OtherEntry[] }>('startup.other')).entries).toEqual(before.entries)
+})
+
+test('processes.sample: every svchost.exe with the services that run in it', async () => {
+  const s = await read<ProcessSample>('processes.sample', { ms: 500 })
+  const theirs = json<{ N: string; P: number }[]>(`Get-CimInstance Win32_Service | Where-Object { $_.ProcessId -gt 0 -and $_.PathName -like '*svchost.exe*' } | ForEach-Object { [pscustomobject]@{ N = $_.DisplayName; P = $_.ProcessId } }`)
+  const hosts = s.rows.filter((r) => /^svchost$/i.test(r.name) || r.program?.toLowerCase().endsWith('\\svchost.exe'))
+  console.log(hosts.map((h) => `${h.pid}: ${h.services?.join(', ') ?? 'nie wiadomo'}`).join(' | '))
+  expect(hosts.length).toBeGreaterThan(10)
+  // A service may start or stop between the two lists.
+  const wrong = theirs.filter((t) => !hosts.find((h) => h.pid === t.P)?.services?.includes(t.N))
+  expect(wrong.length, JSON.stringify(wrong)).toBeLessThan(5)
+  expect(hosts.filter((h) => !h.services?.length).length).toBeLessThan(5)
+  expect(s.rows.filter((r) => !hosts.includes(r)).every((r) => r.services?.length === 0)).toBe(true)
+})

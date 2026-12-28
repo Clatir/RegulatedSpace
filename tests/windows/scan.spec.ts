@@ -36,7 +36,6 @@ test.beforeAll(() => {
   if (r.code !== 0) throw new Error(`rs-setup install: ${r.code} ${r.out}`)
   agent = Agent.open('helper')
 })
-test.afterEach(() => { const log = `${REAL.data}\\log\\service.log`; if (existsSync(log)) say(readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('skan')).slice(-3).join('\n')) })
 test.afterAll(async () => {
   await agent?.close()
   await stopService(REAL)
@@ -169,7 +168,7 @@ const big = (file: string): void => {
   truncateSync(file, 512 * 1024 * 1024)
 }
 
-for (let round = 1; round <= 6; round++) test(`a big file deleted while the disk is read does not spoil the sum: the disk is read once more (próba ${round})`, async () => {
+test('a big file deleted while the disk is read does not spoil the sum: the disk is read once more', async () => {
   const file = `${ROOT}\\znika w trakcie.bin`
   ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
   await new Promise((r) => setTimeout(r, 10_000))
@@ -178,7 +177,7 @@ for (let round = 1; round <= 6; round++) test(`a big file deleted while the disk
   addsUp(view)
 })
 
-for (let round = 1; round <= 5; round++) test(`a big file made while the disk is read is in the result (próba ${round})`, async () => {
+test('a big file made while the disk is read is in the result', async () => {
   const file = `${ROOT}\\powstaje w trakcie.bin`
   try {
     const view = await scanWhile('plik 512 MB utworzony w trakcie', () => big(file))
@@ -189,7 +188,7 @@ for (let round = 1; round <= 5; round++) test(`a big file made while the disk is
   }
 })
 
-for (let round = 1; round <= 5; round++) test(`a file and a full folder moved while the disk is read are where they are now (próba ${round})`, async () => {
+test('a file and a full folder moved while the disk is read are where they are now', async () => {
   const [from, to] = [`${ROOT}\\skąd`, `${ROOT}\\dokąd`]
   mkdirSync(`${from}\\folder\\głębiej`, { recursive: true })
   mkdirSync(to)

@@ -362,8 +362,10 @@ namespace RegulatedSpace.Ntfs
             for (int i = 0; i < records.Length; i++)
             {
                 if ((i & 0xFF) == 0) Step("mft", i, records.Length);
-                // Another number: this record is not in use.
-                if (live.ReadRecord(records[i], answer) != records[i]) continue;
+                long given = live.ReadRecord(records[i], answer);
+                if (given > records[i]) throw new IOException("Windows podał wpis nr " + given.ToString(CultureInfo.InvariantCulture) + " na pytanie o " + Number(records[i]) + ".");
+                // A lower number: this record is not in use.
+                if (given != records[i]) continue;
                 Problem problem = store.TakeLive(records[i], answer);
                 if (problem != Problem.None) found.Add(Troubled(records[i], problem));
             }

@@ -64,6 +64,7 @@ namespace RegulatedSpace
                 {
                     if (!QuarantineJournal.TryAdd(what, id, s.Volume.Letter + ":" + (e.State == QuarantineState.Restored ? WentTo(e) : e.Meta.Path), e.Meta.Files, e.Meta.Bytes, true, what == QuarantineJournal.Moved ? e.Meta.MovedAtMs : Tickets.NowMs())) return;
                     Log.Info("dziennik uzupełniony po przerwaniu: " + what + " " + id);
+                    if (e.Kept && QuarantineSeal.Unfinished(id)) Log.Warn("wpis kwarantanny " + id + ": przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora");
                 }
                 if (!e.Kept) s.Clear(e);
             }

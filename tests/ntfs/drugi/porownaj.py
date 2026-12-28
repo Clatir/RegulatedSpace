@@ -124,7 +124,7 @@ def compare(scan, second):
     for name, size in theirs.items():
         # Without Windows nobody knows what it keeps in reserve.
         if name == 'reserved' and size is None:
-            size = 0 if ours.get(name) == 0 else ours.get(name)
+            size = ours.get(name)
         if name not in ours or ours[name] != size:
             yield 'konto „%s”' % name, bytes_text(ours.get(name)), bytes_text(size)
     for name in ours.keys() - theirs.keys():

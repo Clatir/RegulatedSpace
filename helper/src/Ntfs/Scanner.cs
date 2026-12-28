@@ -13,6 +13,7 @@ namespace RegulatedSpace.Ntfs
         private const int RetryRecords = 64;
         private const int MaxFailedReads = 10000;
         private const int MaxRounds = 3;
+        private const int MaxWaits = 6;
         private const int MaxSkipped = 5000;
         private const int MaxSkippedPath = 4096;
 
@@ -65,7 +66,7 @@ namespace RegulatedSpace.Ntfs
                 // the last one: what does not agree after it is shown as it is.
                 tree = null;
                 Forget();
-                Settle();
+                AwaitWindows();
                 facts.UsedBefore = readAfter().UsedAfter;
                 table = new MasterFileTable(volume, boot);
                 store = new RecordStore(boot);
@@ -109,8 +110,32 @@ namespace RegulatedSpace.Ntfs
         private bool Apart(Tree tree, WindowsAfter after)
         {
             if (facts.SettleMs == 0 || after == null || after.Reserved < 0 || failedReads > 0 || gaps.Count > 0) return false;
-            long apart = after.UsedAfter - after.Reserved - tree.Total();
-            return Math.Abs(apart) > after.UsedAfter / 2000;
+            return Far(after, tree.Total());
+        }
+
+        private static bool Far(WindowsAfter windows, long counted)
+        {
+            return Math.Abs(windows.UsedAfter - windows.Reserved - counted) > windows.UsedAfter / 2000;
+        }
+
+        /// <summary>Windows tells its own number at once and writes the change down later, on a busy disk after more than one
+        /// pause. The map of the disk is small and says when that has happened; the table may come a moment after it, so a map
+        /// that was late is followed by one more pause.</summary>
+        private void AwaitWindows()
+        {
+            Settle();
+            for (int round = 1; round < MaxWaits; round++)
+            {
+                WindowsAfter windows = readAfter();
+                table = new MasterFileTable(volume, boot);
+                bitmapUsed = -1;
+                CountBitmap();
+                bool there = bitmapUsed < 0 || windows.Reserved < 0 || !Far(windows, bitmapUsed);
+                if (there && round == 1) break;
+                Settle();
+                if (there) break;
+            }
+            bitmapUsed = -1;
         }
 
         private void Forget()

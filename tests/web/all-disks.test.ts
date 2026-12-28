@@ -90,6 +90,7 @@ describe('the sum over all disks', () => {
     expect(totals()).toEqual(['10,0 GB', '10,0 GB'])
     expect(at('all-files-D')).toBeNull()
     expect(plain(at('all-largest')).match(/film\.mkv/g)).toHaveLength(1)
+    expect(plain(at('view-all'))).toContain('Dwuklik albo Enter pokazuje plik w widoku „Foldery” jego dysku.')
     expect(plain(at('all-away'))).toMatch(/^Poza sumą i listą plików, teraz niepodłączone: D:, skan z .*1970, pliki 10,0 GB/)
     // Its own result is one click away.
     await press(at('all-away')!.querySelector('button'))

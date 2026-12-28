@@ -152,6 +152,7 @@ export function AllDisks({ here, away }: NewestScans) {
         {away.length > 0 && <AwayDisks scans={away} />}
       </div>
       <div className="flex min-h-[200px] flex-1 flex-col border-t border-line">
+        <p className="shrink-0 px-5 py-1 text-[12px] text-muted">Dwuklik albo Enter pokazuje plik w widoku „Foldery” jego dysku.</p>
         <VirtualTable label="Największe pliki na wszystkich dyskach" data-testid="all-largest" columns={columns} total={data.largest.length} rowAt={(i) => data.largest[i]} rowHeight={44} selected={cursor} onSelect={setCursor} onActivate={(i) => data.largest[i] && open(data.largest[i])} />
       </div>
     </div>

@@ -7,6 +7,7 @@ import { EmptyState, ProgressBar } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { diskKey, diskName } from '../scan/disks'
 import { folderOf } from '../scan/parts'
+import { revealInExplorer } from '../scan/store'
 import { DoublesDialog } from './DoublesDialog'
 import { LeftDialog } from './LeftDialog'
 import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
@@ -189,7 +190,8 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           <button type="button" className="text-accent underline" onClick={() => useDoubles.setState({ leftOpen: true })} data-testid="doubles-left">
             Czego nie porównano
           </button>{' '}
-          {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów.'}
+          {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów. '}
+          {groups.length > 0 && 'Dwuklik albo Enter pokazuje plik w Eksploratorze.'}
         </div>
       )}
       {!shown ? (
@@ -214,7 +216,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           }}
           onActivate={(i) => {
             const file = lines[i]?.file
-            if (file) void window.rs.scan.reveal(file.scanId, file.node)
+            if (file) void revealInExplorer(file.scanId, file.node)
           }}
         />
       )}

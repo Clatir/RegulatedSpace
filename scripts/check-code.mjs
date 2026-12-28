@@ -93,10 +93,13 @@ export function checkHelperNetwork(sources) {
   return cs(sources, HELPER_NETWORK).map((path) => `${path}: połączenie sieciowe w pomocniku – sieci używają tylko aktualizacje w programie`)
 }
 
+/** The folders of the programs that are installed with the consent of Windows; the agent comes with the window. */
+const INSTALLED = new Set(PROGRAMS.filter((p) => p.name !== 'rs-agent').flatMap((p) => p.dirs))
+
 /** Everything that ends in the privileged programs, in a fixed order; line ends do not count. */
 export function helperSum() {
   const h = createHash('sha256')
-  for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => !p.startsWith('helper/src/Agent/')).sort()) {
+  for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => INSTALLED.has(p.split('/')[2])).sort()) {
     h.update(`${f}\n`).update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n'))
   }
   return h.digest('hex')

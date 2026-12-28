@@ -1,5 +1,8 @@
 // adapted from RD src/renderer/components/Toasts.tsx @ 36452d6
-/** The messages in the bottom right corner. An error stays until closed; the others go by themselves, not while pointed at. */
+/**
+ * The messages in the bottom right corner. An error stays until closed; the others go by themselves, not while pointed at.
+ * A page with a bar of buttons at the bottom sets `--toast-lift` so that the messages do not cover it.
+ */
 import { useEffect, useState } from 'react'
 import { closeToast, pressToast, useToasts, type Toast } from '../store/toasts'
 import { cx } from './ui'
@@ -43,7 +46,7 @@ function ToastRow({ t }: { t: Toast }) {
 export function Toasts() {
   const toasts = useToasts((s) => s.toasts)
   return (
-    <div className="pointer-events-none fixed right-3 bottom-3 z-[60] flex flex-col items-end gap-1.5">
+    <div className="pointer-events-none fixed right-3 bottom-[calc(0.75rem+var(--toast-lift,0px))] z-[60] flex flex-col items-end gap-1.5">
       {toasts.map((t) => (
         <ToastRow key={t.id} t={t} />
       ))}

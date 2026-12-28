@@ -24,6 +24,17 @@
   --color-tint: #1e3428;
   --color-side: #161b18;
   --color-selected: #232a25;
+  --color-kind-programy: #338ced;
+  --color-kind-gry: #9887ef;
+  --color-kind-filmy: #e76624;
+  --color-kind-zdjecia: #00a888;
+  --color-kind-dokumenty: #d28e05;
+  --color-kind-maszyny: #e24d8b;
+  --color-kind-kod: #0aac23;
+  --color-kind-archiwa: #eb6263;
+  --color-kind-system: #8b9bb4;
+  --color-kind-kosz: #b7a99a;
+  --color-kind-inne: #7f8a83;
 }
 
 @theme {

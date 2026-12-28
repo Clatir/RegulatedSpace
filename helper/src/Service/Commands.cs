@@ -31,6 +31,7 @@ namespace RegulatedSpace
             });
             QuarantineCommands q = new QuarantineCommands(config);
             table["q.put"] = q.Put;
+            table["q.allow"] = q.Allow;
             table["q.list"] = q.List;
             table["q.restore"] = q.Restore;
             table["q.ticket"] = q.Ticket;

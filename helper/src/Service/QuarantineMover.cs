@@ -175,27 +175,86 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ there
 
-        /// <summary>Returns the entry's number; `shared` = its space will not all come back.</summary>
-        public string Put(QuarantineWish wish, string reason, IList<string> keep, out bool shared)
+        /// <summary>
+        /// Everything `Put` would refuse for, without touching the thing: nobody is asked for a consent to something that would not
+        /// happen anyway.
+        /// </summary>
+        public void Check(QuarantineWish wish, IList<string> keep)
         {
-            string letter, id;
-            // Without a claim on it first: what may not be moved must not even be held for a moment.
-            using (GuardedPath seen = Find(wish.Path, Attributes, Native.SHARE_ALL))
+            using (GuardedPath seen = Seen(wish, keep))
+            {
+                Parents(seen);
+                Agree(Count(seen, true), wish);
+            }
+        }
+
+        GuardedPath Seen(QuarantineWish wish, IList<string> keep)
+        {
+            GuardedPath seen = Find(wish.Path, Attributes | ReadOwnerAndRights, Native.SHARE_ALL);
+            bool passed = false;
+            try
             {
                 string why = QuarantineRules.Reason(seen.Path, facts, keep);
                 if (why != null) throw No(why);
                 if (seen.Reference != wish.Reference) throw Changed("Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.");
+                passed = true;
+                return seen;
+            }
+            finally { if (!passed) seen.Dispose(); }
+        }
+
+        static void Agree(QuarantineContent content, QuarantineWish wish)
+        {
+            if (content.Files != wish.Files || content.Bytes != wish.Bytes) throw Changed("Zawartość jest inna niż podczas skanu. Zeskanuj dysk jeszcze raz.");
+            if (wish.Stamp != null && content.Stamp != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
+        }
+
+        /// <summary>null = Windows has consented to this one.</summary>
+        static void NeedRight(GuardedPath g, Func<SafeFileHandle, SafeFileHandle, bool> mayTake)
+        {
+            if (mayTake == null) return;
+            using (SafeFileHandle above = Above(g))
+                if (!mayTake(g.Handle, above)) throw new Refusal(QuarantineExit.Rights, "To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.");
+        }
+
+        /// <summary>The folder the thing lies in; once the thing is claimed, nobody can change it for another one.</summary>
+        static SafeFileHandle Above(GuardedPath g)
+        {
+            string[] names = g.Path.Substring(3).Split('\\');
+            SafeFileHandle at = PathGuard.OpenRoot(g.Volume);
+            for (int i = 0; i < names.Length - 1; i++)
+            {
+                SafeFileHandle next;
+                try { next = Step(at, names[i]); }
+                finally { at.Dispose(); }
+                if (next == null) throw Changed("Folder nad tą rzeczą zmienił się w trakcie sprawdzania.");
+                at = next;
+            }
+            return at;
+        }
+
+        /// <summary>
+        /// Returns the entry's number; `shared` = its space will not all come back. `mayTake` is asked about the open thing and its
+        /// folder: whether the client could take it away itself.
+        /// </summary>
+        public string Put(QuarantineWish wish, string reason, IList<string> keep, Func<SafeFileHandle, SafeFileHandle, bool> mayTake, out bool shared)
+        {
+            string letter, id;
+            // Without a claim on it first: what may not be moved must not even be held for a moment.
+            using (GuardedPath seen = Seen(wish, keep))
+            {
+                NeedRight(seen, mayTake);
                 QuarantinePoints.At("put.seen");
                 using (GuardedPath g = Claim(seen))
                 {
+                    NeedRight(g, mayTake);
                     QuarantineMeta m = new QuarantineMeta();
                     // Before the count: to list a folder is to read it, and Windows may note the time of that.
                     QuarantineFile.Basic(g.Handle, m.Times, out m.Attributes);
                     m.ShortName = NtFile.ShortName(g.Handle);
                     m.Parents.AddRange(Parents(g));
                     QuarantineContent content = Count(g, true);
-                    if (content.Files != wish.Files || content.Bytes != wish.Bytes) throw Changed("Zawartość jest inna niż podczas skanu. Zeskanuj dysk jeszcze raz.");
-                    if (wish.Stamp != null && content.Stamp != wish.Stamp) throw Changed("Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.");
+                    Agree(content, wish);
                     shared = content.Shared;
                     m.Reason = reason;
                     id = Move(g, m, content);

@@ -50,6 +50,7 @@ namespace RegulatedSpace
                 case "service.set": return ServiceChange.Set(ticket);
                 case "service.undo": return ServiceChange.Undo(ticket);
                 case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
+                case QuarantineConsent.Kind: return QuarantineConsent.Give(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

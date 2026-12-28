@@ -1,5 +1,6 @@
 // The description of a removal, for the consent window of Windows and the ticket: written as the window writes numbers and
 // sizes (src/shared/format.ts), so that both say the same. Compared in tests/unit/quarantine-rules.test.ts.
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -8,6 +9,7 @@ namespace RegulatedSpace
     public static class QuarantineWords
     {
         const char NoBreak = '\u00a0';
+        const int MostText = 200;
         static readonly string[] Units = { "B", "KB", "MB", "GB", "TB" };
 
         static string Grouped(long n)
@@ -47,6 +49,36 @@ namespace RegulatedSpace
             long tens = n % 100;
             string word = n == 1 ? "plik" : n % 10 >= 2 && n % 10 <= 4 && !(tens >= 12 && tens <= 14) ? "pliki" : "plików";
             return Grouped(n) + NoBreak + word;
+        }
+
+        /// <summary>A character that says in a window no more than it is: nothing that hides, turns the text around or ends a line.</summary>
+        static bool Plain(char c)
+        {
+            if (c == '"' || char.IsControl(c) || char.IsSurrogate(c)) return false;
+            UnicodeCategory kind = char.GetUnicodeCategory(c);
+            return kind != UnicodeCategory.Format && kind != UnicodeCategory.LineSeparator && kind != UnicodeCategory.ParagraphSeparator && kind != UnicodeCategory.PrivateUse;
+        }
+
+        /// <summary>A text that goes into a command line between quotes unchanged, and into a window without hiding anything.</summary>
+        public static bool Valid(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length > MostText || text[text.Length - 1] == '\\') return false;
+            foreach (char c in text) if (!Plain(c)) return false;
+            return true;
+        }
+
+        /// <summary>For the consent to take what the account could not move itself; `paths` are what the ticket names.</summary>
+        public static string Allow(long files, long bytes, IList<string> paths)
+        {
+            string start = "Przeniesienie do kwarantanny rzeczy należących do administratora: " + Files(files) + ", " + Size(bytes) + ": ";
+            string end = paths.Count > 1 ? " i jeszcze " + Grouped(paths.Count - 1) : "";
+            char[] shown = paths[0].ToCharArray();
+            for (int i = 0; i < shown.Length; i++) if (!Plain(shown[i])) shown[i] = '?';
+            string path = new string(shown);
+            int room = MostText - start.Length - end.Length;
+            // Where it lies and what it is called say the most, so the middle goes.
+            if (path.Length > room) path = path.Substring(0, room / 2) + "…" + path.Substring(path.Length - (room - room / 2 - 1));
+            return start + path + end;
         }
 
         public static string Summary(long files, long bytes)

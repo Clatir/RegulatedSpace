@@ -11,7 +11,7 @@ import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -747,6 +747,108 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
 
 // ------------------------------------------------------------------ foreign things in the quarantine
 
+// ------------------------------------------------------------------ what the client itself may not move
+
+/** One command of the service, sent by the agent on the ordinary account the helper works for. */
+const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
+const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
+
+/** As ProgramData: everybody makes folders in it and nobody touches those of the others. */
+function shared(name: string): string {
+  const dir = fresh(name)
+  ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-3-0:(OI)(CI)(IO)F' '*S-1-5-32-545:(OI)(CI)RX' '*S-1-5-32-545:(CI)(WD,AD,WEA,WA)' | Out-Null`)
+  return dir
+}
+
+test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze, ze zgodą tylko tę i tylko raz', async () => {
+  const dir = shared('Wspolne')
+  const vendor = `${dir}\\Dostawca`
+  mkdirSync(vendor)
+  file(`${vendor}\\aktualizacja.exe`, 9000)
+  file(`${vendor}\\dane.txt`, 'dane')
+  expect(psAs(owner, `Rename-Item '${vendor}' 'Zabrany'; Say 'zmieniona'`)).toMatch(/^BŁĄD/)
+  const [m] = await measure(vendor)
+  const items = [exact(m!)]
+  const refusal = { path: vendor, code: 'uprawnienia', error: 'To należy do administratora komputera. Przeniesienie wymaga zgody Windowsa.' }
+  expect(ownerPuts(items)).toEqual([refusal])
+  expect(readdirSync(vendor).sort()).toEqual(['aktualizacja.exe', 'dane.txt'])
+  expect(existsSync(HOLD)).toBe(false)
+
+  // His own needs no consent: made by him in the same folder, or by an administrator in a folder of his.
+  expect(psAs(owner, `[IO.Directory]::CreateDirectory('${dir}\\Moj') | Out-Null; [IO.File]::WriteAllText('${dir}\\Moj\\plik.txt', 'mój'); Say 'gotowe'`)).toBe('gotowe')
+  ps(`icacls '${dir}\\Moj' /inheritance:r /grant '*${owner.sid}:F' '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null`)
+  const theirs = file(`${dir}\\Moj\\administratora.txt`, 'x')
+  ps(`icacls '${theirs}' /inheritance:r /grant '*S-1-5-32-544:F' '*${owner.sid}:R' | Out-Null`)
+  const own = (await measure(theirs, `${dir}\\Moj`)).map(exact)
+  const [first] = ownerPuts(own.slice(0, 1))
+  expect(first!.error).toBeUndefined()
+  await back(first!.id!)
+  const [second] = ownerPuts([exact((await measure(`${dir}\\Moj`))[0]!)])
+  expect(second!.error).toBeUndefined()
+  await back(second!.id!)
+
+  const allow = (what = items): Line & TicketLine => asOwner('q.allow', { items: what, reason: 'Test', keep: [] }) as Line & TicketLine
+  const consent = (t: TicketLine): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
+  const taken = (id: string): Line => asOwner('q.put', { ticketId: id })
+  const consentOf = (t: TicketLine): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
+  const t = allow()
+  expect(t).toMatchObject({ ok: true, files: 2, bytes: m!.bytes })
+  expect(t.summary).toBe(`Przeniesienie do kwarantanny rzeczy należących do administratora: 2\u00a0pliki, ${(m!.bytes / 1024).toFixed(1).replace('.', ',')}\u00a0KB: ${vendor}`)
+  // The ticket alone is no consent, and rs-admin moves nothing.
+  expect(taken(t.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  expect(run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', 'inny opis']).code).toBe(32)
+  const t2 = allow()
+  expect(consent(t2)).toBe(0)
+  expect(existsSync(vendor)).toBe(true)
+  expect(sddl(consentOf(t2))).toMatch(/^O:BAG:BAD:P(AI)?\(A;;FA;;;SY\)\(A;;FA;;;BA\)$/)
+  expect(psAs(owner, `[IO.File]::ReadAllText('${consentOf(t2)}'); Say 'widać'`)).toMatch(/^BŁĄD/)
+  // Consented to for one account of Windows, asked for by another one.
+  expect(await pipe.ask('q.put', { ticketId: t2.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
+  expect(existsSync(consentOf(t2))).toBe(false)
+
+  const late = allow()
+  expect(consent(late)).toBe(0)
+  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  expect(taken(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
+
+  // A forged consent: the text is right, but not who wrote it or who could have changed it.
+  for (const forge of [`icacls $f /setowner '*${owner.sid}' | Out-Null`, `icacls $f /grant '*${owner.sid}:M' | Out-Null`]) {
+    const f = allow()
+    expect(consent(f)).toBe(0)
+    ps(`$f = '${consentOf(f)}'; ${forge}`)
+    expect(taken(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(taken(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
+  }
+  const other = allow()
+  expect(consent(other)).toBe(0)
+  const name = 'e'.repeat(32)
+  renameSync(consentOf(other), consentOf({ ...other, ticketId: name }))
+  expect(taken(name)).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(asOwner('q.put', { ticketId: '..\\config' })).toMatchObject({ ok: false, code: 'argument' })
+  expect(asOwner('q.put', { ticketId: name, items, reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'argument' })
+
+  // Changed after the consent: what was consented to is not there any more.
+  const stale = allow()
+  expect(consent(stale)).toBe(0)
+  file(`${vendor}\\dane.txt`, 'DANE')
+  expect(taken(stale.ticketId).results).toMatchObject([{ path: vendor, code: 'zmienione' }])
+  expect(readdirSync(vendor)).toHaveLength(2)
+  // Nor is a consent asked for something that would be refused anyway.
+  expect(allow()).toMatchObject({ ok: false, code: 'zmienione' })
+  expect(allow([{ ...exact(m!), path: 'C:\\Windows\\Temp' }])).toMatchObject({ ok: false, code: expect.stringMatching(/odmowa/) })
+  expect(held()).toEqual([])
+
+  const last = allow([exact((await measure(vendor))[0]!)])
+  expect(consent(last)).toBe(0)
+  const [gone] = taken(last.ticketId).results as PutResult[]
+  expect(gone!.error).toBeUndefined()
+  expect(existsSync(vendor)).toBe(false)
+  expect(taken(last.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  await back(gone!.id!)
+  expect(readdirSync(vendor)).toHaveLength(2)
+  expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+})
+
 test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async () => {
   const dir = fresh('Obce')
   const target = fresh('Cel')
@@ -971,7 +1073,7 @@ test('agent mówi zdaniem i kodem, dlaczego kwarantanna albo pomocnik zostały',
     await ready()
     const last = await ticket(r!.id!)
     await holding(`${itemOf(r!.id!)}\\b`, async () => {
-      expect(await consent(last)).toMatchObject({ ok: false, code: 'blad', error: expect.stringMatching(/Części rzeczy nie udało się usunąć/) })
+      expect(await consent(last)).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringMatching(/Części rzeczy nie udało się usunąć/) })
     })
     await back(r!.id!)
     expect(readdirSync(`${dir}\\Folder`)).toEqual(['b'])

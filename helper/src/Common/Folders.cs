@@ -75,6 +75,12 @@ namespace RegulatedSpace
             uint attributes = Attributes(handle, out tag);
             if ((attributes & Native.ATTR_REPARSE) != 0) return "dowiązanie";
             if ((attributes & Native.ATTR_DIRECTORY) == 0) return "plik zamiast folderu";
+            return DistrustRights(handle);
+        }
+
+        /// <summary>The same for the rights alone, also those of a file.</summary>
+        public static string DistrustRights(SafeFileHandle handle)
+        {
             RawSecurityDescriptor sd = SecurityOf(handle, OwnerAndDacl);
             if (sd.Owner == null || (sd.Owner.Value != System_ && sd.Owner.Value != Administrators)) return "obcy właściciel";
             if (sd.DiscretionaryAcl == null) return "brak listy uprawnień";

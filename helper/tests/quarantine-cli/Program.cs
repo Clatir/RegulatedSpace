@@ -44,6 +44,10 @@ namespace RegulatedSpace.QuarantineCli
                     a.Set("count", QuarantineMeta.ReadContent(b).Count).Set("same", QuarantineMeta.ReadContent(b).SetEquals(numbers));
                     break;
                 case "exit": Exit(a); break;
+                case "allow":
+                    string allow = QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"));
+                    a.Set("text", allow).Set("valid", QuarantineWords.Valid(allow));
+                    break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }

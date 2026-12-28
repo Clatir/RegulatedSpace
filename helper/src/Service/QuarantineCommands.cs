@@ -150,11 +150,20 @@ namespace RegulatedSpace
             result.Set("code", Codes.Failed).Set("error", "Nie udało się: " + e.Message);
         }
 
-        // ------------------------------------------------------------ q.put, files.measure
+        // ------------------------------------------------------------ q.put, q.allow, files.measure
 
-        public Action Put(Client c, Dictionary<string, object> args, JObj r)
+        /// <summary>What is to be moved: from the client's line, or from the ticket Windows has consented to.</summary>
+        sealed class Order
         {
-            List<QuarantineWish> wishes = new List<QuarantineWish>();
+            public readonly List<QuarantineWish> Wishes = new List<QuarantineWish>();
+            public string Reason;
+            public List<string> Keep;
+        }
+
+        static Order OrderOf(Dictionary<string, object> args)
+        {
+            Order order = new Order();
+            List<QuarantineWish> wishes = order.Wishes;
             foreach (object o in ListOf(args, "items", MostItems))
             {
                 Dictionary<string, object> i = o as Dictionary<string, object>;
@@ -169,21 +178,72 @@ namespace RegulatedSpace
                 w.Reference = seq << 48 | record;
                 wishes.Add(w);
             }
-            string reason = Json.Str(args, "reason");
-            if (reason == null || reason.Length > 1000) throw new Refusal(Codes.Argument, "Brak powodu przeniesienia.");
-            List<string> keep = Keep(args);
+            order.Reason = Json.Str(args, "reason");
+            if (order.Reason == null || order.Reason.Length > 1000) throw new Refusal(Codes.Argument, "Brak powodu przeniesienia.");
+            order.Keep = Keep(args);
             Fits(wishes.ConvertAll<string>(delegate(QuarantineWish w) { return w.Path; }));
+            return order;
+        }
+
+        static string SidOf(Client c)
+        {
+            string sid = null;
+            c.As(delegate(ClientAccount who) { sid = who.Sid; });
+            return sid;
+        }
+
+        /// <summary>
+        /// Prepares the consent for things the client could not move itself. The ticket keeps the very wishes, so what the consent
+        /// window says is what `q.put` with its number moves, or nothing.
+        /// </summary>
+        public Action Allow(Client c, Dictionary<string, object> args, JObj r)
+        {
+            Order order = OrderOf(args);
+            Ready();
+            long files = 0, bytes = 0;
+            List<object> items = new List<object>();
+            using (QuarantineMover mover = new QuarantineMover(config))
+                foreach (QuarantineWish w in order.Wishes)
+                {
+                    try { mover.Check(w, order.Keep); }
+                    catch (Refusal e) { throw new Refusal(e.Code, w.Path + ": " + e.Message); }
+                    files += w.Files;
+                    bytes += w.Bytes;
+                    JObj item = new JObj().Set("path", w.Path).Set("record", w.Reference & NumberMask).Set("seq", w.Reference >> 48 & 0xFFFF).Set("bytes", w.Bytes).Set("files", w.Files);
+                    items.Add(w.Stamp == null ? item : item.Set("stamp", w.Stamp));
+                }
+            string summary = QuarantineWords.Allow(files, bytes, order.Wishes.ConvertAll<string>(delegate(QuarantineWish w) { return w.Path; }));
+            Ticket t = Tickets.Create(QuarantineConsent.Kind, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items)
+                .Set("reason", order.Reason).Set("keep", order.Keep.ConvertAll<object>(delegate(string k) { return k; })));
+            r.Set("ticketId", t.Id).Set("summary", summary).Set("files", files).Set("bytes", bytes);
+            return null;
+        }
+
+        public Action Put(Client c, Dictionary<string, object> args, JObj r)
+        {
+            Func<Microsoft.Win32.SafeHandles.SafeFileHandle, Microsoft.Win32.SafeHandles.SafeFileHandle, bool> mayTake = null;
+            Order order;
+            if (args.ContainsKey("ticketId"))
+            {
+                if (args.ContainsKey("items") || args.ContainsKey("reason") || args.ContainsKey("keep")) throw new Refusal(Codes.Argument, "Podaj albo listę rzeczy, albo numer operacji ze zgodą.");
+                order = OrderOf(QuarantineConsent.Take(Json.Str(args, "ticketId"), SidOf(c)).Body);
+            }
+            else
+            {
+                order = OrderOf(args);
+                mayTake = delegate(Microsoft.Win32.SafeHandles.SafeFileHandle thing, Microsoft.Win32.SafeHandles.SafeFileHandle folder) { return QuarantineAccess.MayTake(c, thing, folder); };
+            }
             List<object> results = new List<object>();
             Alone(delegate(List<QuarantineStore> stores)
             {
                 using (QuarantineMover mover = new QuarantineMover(config))
-                    foreach (QuarantineWish w in wishes)
+                    foreach (QuarantineWish w in order.Wishes)
                     {
                         JObj one = new JObj().Set("path", w.Path);
                         results.Add(Each(one, delegate()
                         {
                             bool shared;
-                            string id = mover.Put(w, reason, keep, out shared);
+                            string id = mover.Put(w, order.Reason, order.Keep, mayTake, out shared);
                             one.Set("id", id);
                             if (shared) one.Set("shared", true);
                         }));

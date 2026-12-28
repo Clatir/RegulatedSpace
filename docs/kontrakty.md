@@ -105,7 +105,7 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 **Agent** (pierwsza linia: `{"cmd":"init", …}`; `{"type":"alive"}` co 2 s; `quit`):
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
-| `volumes` | – | `volumes: VolumeInfo[]` (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
+| `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
 | `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
 | `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy; wtedy zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
@@ -117,12 +117,14 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź i zdarzenia | Od |
 | --- | --- | --- | --- |
 | `hello` | – | `version`, `pid`, `test` | 0.1.0 |
-| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
+| `scan.start` | `letter` (`"C"`) | `scanId`; `scan.progress {scanId, phase: 'waiting' \| 'mft' \| 'names' \| 'write', done, total}`, `scan.done {scanId, file}`, `scan.failed {scanId, code, error}`, `scan.cancelled {scanId}` | 0.1.0 |
 | `scan.cancel`, `scan.release` | `scanId` | `release` usuwa plik wyniku z `scans` (tylko plik o nazwie nadanej przez usługę) | 0.1.0 |
 
 Polecenia 0.2.0 i 0.3.0 dopisuje sesja główna w rozdziałach 5 i 6 przed ich falą.
 
-`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwa jeden skan. Usługa czyta wolumin tylko do odczytu.
+`scan.start` przyjmuje tylko literę stałego, wewnętrznego dysku NTFS. Naraz trwają najwyżej 3 skany, każdy innego
+dysku; ponad to `zajete`. Skan dysku z Windowsem i zapis wyniku innego dysku nigdy się nie nakładają (`phase: 'waiting'`), bo wyniki leżą
+na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa czyta wolumin tylko do odczytu.
 
 ## 4. Silnik wyniku i okno
 

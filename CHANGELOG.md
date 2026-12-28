@@ -13,6 +13,7 @@
 - Nagrywanie zacięć: włącz przed grą, a skrót zachowa ostatnie 2 minuty i powie, co było u granicy i który program najwięcej brał.
 - Dodatki Chrome, Edge, Firefoksa i Eksploratora, tylko do obejrzenia.
 - Listy można przeszukać i sortować, a program pamięta ich ustawienie i ostatni widok dysku.
+- Skan kilku dysków naraz: „Skanuj kilka dysków…” albo „Skanuj” na kolejnych kartach. Każdy ma swój postęp i swoje „Przerwij”.
 - „Co nowego” po każdej aktualizacji i w ustawieniach.
 
 ## 0.1.0

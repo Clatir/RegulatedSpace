@@ -7,6 +7,7 @@ import type { HelperEvent, HelperReply, ScanEvent } from '@shared/protocol'
 import { errorSentence as text } from '@shared/systemErrors'
 import type { Busy } from '../features'
 import type { RemoteEngine } from './engine'
+import { AT_ONCE, together } from './turns'
 
 export interface ScanDeps {
   dir: string
@@ -22,7 +23,7 @@ export interface ScanDeps {
   }
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   shell: { showItemInFolder(path: string): void; openPath(path: string): Promise<string> }
-  progress(p: ScanProgress | null): void
+  progress(p: ScanProgress[]): void
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
   /** Without any sign of life for so long the service is asked whether it still works. */
   silentMs?: number
@@ -33,13 +34,47 @@ export type ScanHandlers = Omit<RsApi['scan'], 'onProgress'> & { busy(): Busy | 
 const fail = (error: string, code?: string): { ok: false; error: string; code?: string } => (code ? { ok: false, error, code } : { ok: false, error })
 const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => fail(r.error ?? or, r.code)
 
-export function registerScan(d: ScanDeps): ScanHandlers {
-  let current: { progress: ScanProgress; cancelled: boolean; cancel: () => void } | null = null
-  let silent: SilentVolume[] = []
+interface Going {
+  progress: ScanProgress
+  cancelled: boolean
+  cancel: () => void
+  /** Set while the disk is being read and its result saved. */
+  volume: VolumeInfo | null
+  saving: boolean
+}
 
-  const show = (p: ScanProgress | null): void => {
-    if (current && p) current.progress = p
-    d.progress(p)
+export function registerScan(d: ScanDeps): ScanHandlers {
+  /** By the path of the disk, in the order they were asked for. */
+  const all = new Map<string, Going>()
+  let silent: SilentVolume[] = []
+  /** Those who wait until something about the others changes. */
+  let waiting: (() => void)[] = []
+
+  const now = (): ScanProgress[] => [...all.values()].map((g) => g.progress)
+  const show = (g: Going, phase: ScanProgress['phase'], done = 0, total = 0): void => {
+    g.progress = { volume: g.progress.volume, phase, done, total }
+    d.progress(now())
+  }
+  const change = (): Promise<void> => new Promise((r) => waiting.push(r))
+  const changed = (): void => {
+    const those = waiting
+    waiting = []
+    for (const go of those) go()
+  }
+  const others = (g: Going): Going[] => [...all.values()].filter((o) => o !== g)
+
+  /** Its place among the others; false = called off meanwhile. */
+  const turn = async (g: Going, v: VolumeInfo): Promise<boolean> => {
+    for (;;) {
+      if (g.cancelled) return false
+      const working = others(g).filter((o) => o.volume)
+      // What is being saved goes to the disk of Windows, whose own scan needs it at rest.
+      if (working.length < AT_ONCE && working.every((o) => together(o.volume!, v) && !(v.system && o.saving))) break
+      if (g.progress.phase !== 'waiting') show(g, 'waiting')
+      await change()
+    }
+    g.volume = v
+    return true
   }
 
   const volumes = async (): Promise<Outcome<VolumeInfo[]>> => {
@@ -49,7 +84,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
   }
 
   /** Runs one scan of the helper to its end: the file it wrote, or why there is none. */
-  const run = async (v: VolumeInfo, out: string): Promise<Outcome<{ file: string; scanId: string }>> => {
+  const run = async (g: Going, v: VolumeInfo, out: string): Promise<Outcome<{ file: string; scanId: string }>> => {
     const mft = v.method === 'mft'
     const send = (cmd: string, args: Record<string, unknown>): Promise<HelperReply> => (mft ? d.helper.service(cmd, args) : d.helper.agent(cmd, args))
     const early: ScanEvent[] = []
@@ -63,7 +98,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     const take = (e: ScanEvent): void => {
       if (e.scanId !== scanId) return
       lastSign = Date.now()
-      if (e.type === 'scan.progress') show({ volume: v.path, phase: e.phase, done: e.done, total: e.total })
+      if (e.type === 'scan.progress') show(g, e.phase, e.done, e.total)
       else if (e.type === 'scan.done') finish({ ok: true, value: { file: e.file, scanId: e.scanId } })
       else if (e.type === 'scan.cancelled') finish(fail('Skan przerwany.', 'przerwane'))
       else finish(fail(e.error, e.code))
@@ -88,7 +123,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
       const id = scanId ?? (mft ? null : own)
       if (id) void send(mft ? 'scan.cancel' : 'walk.cancel', { scanId: id }).catch(() => undefined)
     }
-    current!.cancel = cancel
+    g.cancel = cancel
     try {
       const r = await send(mft ? 'scan.start' : 'walk.start', mft ? { letter: v.letter } : { path: v.path, out, scanId: own })
       if (!r.ok || typeof r.scanId !== 'string') {
@@ -97,7 +132,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
       }
       scanId = r.scanId
       lastSign = Date.now()
-      if (current!.cancelled) cancel()
+      if (g.cancelled) cancel()
       for (const e of early) take(e)
       return await over
     } finally {
@@ -108,32 +143,50 @@ export function registerScan(d: ScanDeps): ScanHandlers {
   }
 
   const start = async (volumePath: string): Promise<Outcome<ScanSummary>> => {
-    if (current) return fail('Trwa już inny skan.', 'zajete')
-    current = { progress: { volume: volumePath, phase: 'reading', done: 0, total: 0 }, cancelled: false, cancel: () => undefined }
-    const stopped = (): boolean => current!.cancelled
-    show(current.progress)
+    const key = volumePath.toLowerCase()
+    if (all.has(key)) return fail('Skan tego dysku już trwa.', 'zajete')
+    const g: Going = { progress: { volume: volumePath, phase: 'starting', done: 0, total: 0 }, cancelled: false, cancel: () => undefined, volume: null, saving: false }
+    all.set(key, g)
+    d.progress(now())
+    const stopped = fail('Skan przerwany.', 'przerwane')
     const id = randomUUID()
     const out = join(d.dir, `${id}.rss`)
     try {
       const list = await volumes()
-      if (stopped()) return fail('Skan przerwany.', 'przerwane')
+      if (g.cancelled) return stopped
       if (!list.ok) return list
-      const v = list.value.find((x) => x.path.toLowerCase() === volumePath.toLowerCase())
+      const v = list.value.find((x) => x.path.toLowerCase() === key)
       if (!v) return fail('Nie ma już takiego dysku.', 'brak')
-      const r = await run(v, out)
+      let r: Awaited<ReturnType<typeof run>>
+      for (;;) {
+        if (!(await turn(g, v))) return stopped
+        show(g, 'starting')
+        r = await run(g, v, out)
+        // The helper may take fewer at once than this program would: one of ours that ends makes room.
+        if (r.ok || r.code !== 'zajete' || g.cancelled || !others(g).some((o) => o.volume)) break
+        g.volume = null
+        g.cancel = () => undefined
+        show(g, 'waiting')
+        await change()
+      }
       if (!r.ok) return r
+      const result = r.value
       const release = async (): Promise<void> => {
-        if (v.method === 'mft') await d.helper.service('scan.release', { scanId: r.value.scanId }).catch(() => undefined)
+        if (v.method === 'mft') await d.helper.service('scan.release', { scanId: result.scanId }).catch(() => undefined)
         else await rm(out, { force: true }).catch(() => undefined)
       }
-      if (stopped()) {
+      // Taking it over writes to the disk of Windows, and that one may still be being read.
+      show(g, 'saving')
+      while (!g.cancelled && others(g).some((o) => o.volume?.system && !o.saving)) await change()
+      if (g.cancelled) {
         await release()
-        return fail('Skan przerwany.', 'przerwane')
+        return stopped
       }
-      show({ volume: v.path, phase: 'reading', done: 0, total: 0 })
-      let summary = await d.engine.take(id, r.value.file).finally(release)
+      g.saving = true
+      changed()
+      let summary = await d.engine.take(id, result.file).finally(release)
       // The helper's file has just given back more than the kept one needs.
-      if (summary.unsaved) summary = await d.engine.save()
+      if (summary.unsaved) summary = await d.engine.save(id)
       d.log('info', `skan ${v.letter ?? 'sieć'}: ${summary.files} plików, ${Math.round((summary.finishedAt - summary.startedAt) / 1000)} s, ${summary.balance.complete ? 'pełny' : 'niepełny'}`)
       if (summary.unsaved) d.log('warn', `wynik skanu nie został zapisany. ${summary.unsaved}`)
       return { ok: true, value: summary }
@@ -142,22 +195,34 @@ export function registerScan(d: ScanDeps): ScanHandlers {
       return fail(text(e))
     } finally {
       await rm(out, { force: true }).catch(() => undefined)
-      current = null
-      show(null)
+      all.delete(key)
+      changed()
+      d.progress(now())
     }
   }
+
+  const named = (path: string): string => path.replace(/^([A-Za-z]:)\\?$/, '$1')
 
   return {
     volumes,
     silent: async () => silent,
     start,
-    cancel: async () => {
-      if (!current) return
-      current.cancelled = true
-      current.cancel()
+    cancel: async (path) => {
+      for (const [key, g] of all) {
+        if (path !== undefined && key !== path.toLowerCase()) continue
+        g.cancelled = true
+        g.cancel()
+      }
+      changed()
     },
-    progress: async () => current?.progress ?? null,
-    busy: () => current && { what: `Trwa skan ${current.progress.volume.replace(/^([A-Za-z]:)\\?$/, 'dysku $1')}.`, loss: 'Skan zostanie przerwany, a jego wynik nie powstanie.' },
+    progress: async () => now(),
+    busy: () => {
+      const disks = [...all.values()].map((g) => named(g.progress.volume))
+      if (!disks.length) return null
+      return disks.length === 1
+        ? { what: `Trwa skan dysku ${disks[0]}.`, loss: 'Skan zostanie przerwany, a jego wynik nie powstanie.' }
+        : { what: `Trwa skan dysków ${disks.slice(0, -1).join(', ')} i ${disks.at(-1)}.`, loss: 'Skany zostaną przerwane, a ich wyniki nie powstaną.' }
+    },
     list: () => d.engine.list(),
     damaged: () => d.engine.damaged(),
     removeDamaged: () => d.engine.removeDamaged(),

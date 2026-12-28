@@ -77,8 +77,8 @@ describe('atrapa agenta', () => {
     expect(await a.until((m) => m.type === 'scan.done')).toMatchObject({ file: join(dir, 'moje.rss') })
   })
 
-  it('drugi skan naraz jest odrzucony, przerwany zgłasza się jako przerwany', async () => {
-    const a = agent({ RS_FAKE_SCAN_MS: '5000' })
+  it('ponad miarę skan jest odrzucony, przerwany zgłasza się jako przerwany', async () => {
+    const a = agent({ RS_FAKE_SCAN_MS: '5000', RS_FAKE_SCANS: '1' })
     const first = await a.svc('scan.start', { letter: 'C' })
     expect(await a.svc('scan.start', { letter: 'D' })).toMatchObject({ ok: false, code: 'zajete' })
     await a.svc('scan.cancel', { scanId: first.scanId })

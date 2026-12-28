@@ -177,6 +177,24 @@ test('a network disk is scanned with the rights of the account', async () => {
   }
 })
 
+test('two disks are scanned side by side, and the disk of Windows still adds up', async () => {
+  const from = Date.now()
+  const first = await agent.service('scan.start', { letter: 'C' })
+  const second = await agent.service('scan.start', { letter: 'D' })
+  expect([first, second], JSON.stringify([first, second])).toMatchObject([{ ok: true }, { ok: true }])
+  expect(await agent.service('scan.start', { letter: 'D' })).toMatchObject({ ok: false, code: 'zajete' })
+  for (const [letter, started] of [['C', first], ['D', second]] as const) {
+    const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), 9 * 60_000)
+    expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
+    const v = new ScanView(String(started.scanId), readFileSync(String(end.file)))
+    report(`${letter}: obok drugiego`, v, Date.now() - from)
+    const b = v.summary().balance
+    expect(v.s.header.volume.letter).toBe(letter)
+    expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+    expect(await agent.service('scan.release', { scanId: started.scanId })).toMatchObject({ ok: true })
+  }
+})
+
 test('a cancelled scan says so and leaves the way free for the next one', async () => {
   const started = await agent.service('scan.start', { letter: 'C' })
   expect(started.ok).toBe(true)

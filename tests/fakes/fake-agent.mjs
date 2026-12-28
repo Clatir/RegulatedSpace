@@ -3,7 +3,9 @@
 // docs/kontrakty.md 3, no Windows. It reads no disk: a scan "finds" the file named by RS_FAKE_SCAN.
 //
 //   RS_FAKE_SCAN          the result file (RSSCAN01) a scan gives back; none = the scan fails
+//   RS_FAKE_SCAN_D        the same for the disk D: alone (any letter)
 //   RS_FAKE_SCAN_MS       how long a scan takes (default 100)
+//   RS_FAKE_SCANS         how many scans at once (default 3; 1 = the helper of 0.1.0)
 //   RS_FAKE_SCAN_FAIL     a code (`blad`, `brak` …): the scan ends with scan.failed
 //   RS_FAKE_HELPER        missing | outdated | ready (default) | error
 //   RS_FAKE_CONSENT=deny  the consent window is refused
@@ -41,7 +43,8 @@ const disk = (letter, label, total, free, system) => ({
   system,
   usedBytes: total - free,
   freeBytes: free,
-  method: 'mft'
+  method: 'mft',
+  drives: [system ? 0 : 1]
 })
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
@@ -54,7 +57,9 @@ function answer(id, result) {
 }
 const results = env.RS_FAKE_DIR ?? mkdtempSync(join(tmpdir(), 'rs-fake-agent-'))
 /** The scan under way, one at a time. */
-let scan = null
+/** The timers of the scans under way. */
+const scans = new Map()
+const atOnce = Number(env.RS_FAKE_SCANS ?? 3)
 /** Result files the "service" named: the only ones `scan.release` removes. */
 const made = new Map()
 
@@ -65,8 +70,9 @@ const helperStatus = () => ({
   detail: helper === 'error' ? 'Usługa nie odpowiada.' : null
 })
 
-function startScan(id, target, given) {
-  if (scan) return no(id, 'zajete', 'Trwa już inny skan.')
+function startScan(id, letter, target, given) {
+  const result = env[`RS_FAKE_SCAN_${letter}`] ?? env.RS_FAKE_SCAN
+  if (scans.size >= atOnce) return no(id, 'zajete', 'Trwa już inny skan.')
   const scanId = given ?? randomBytes(8).toString('hex')
   const file = target ?? join(results, `${scanId}.rss`)
   const total = 1000
@@ -78,27 +84,27 @@ function startScan(id, target, given) {
       const phase = target ? 'walk' : PHASES[step]
       out({ type: 'scan.progress', scanId, phase, done: Math.round((total * (step + 1)) / PHASES.length), total })
       step++
-      scan.timer = setTimeout(next, tick)
+      scans.set(scanId, setTimeout(next, tick))
       return
     }
-    scan = null
+    scans.delete(scanId)
     const fail = env.RS_FAKE_SCAN_FAIL
-    if (fail || !env.RS_FAKE_SCAN || !existsSync(env.RS_FAKE_SCAN)) {
+    if (fail || !result || !existsSync(result)) {
       out({ type: 'scan.failed', scanId, code: fail ?? 'blad', error: 'Nie udało się przeskanować dysku.' })
       return
     }
     mkdirSync(dirname(file), { recursive: true })
-    copyFileSync(env.RS_FAKE_SCAN, file)
+    copyFileSync(result, file)
     made.set(scanId, file)
     out({ type: 'scan.done', scanId, file })
   }
-  scan = { scanId, timer: setTimeout(next, tick) }
+  scans.set(scanId, setTimeout(next, tick))
 }
 
 function cancelScan(id, scanId) {
-  if (!scan || scan.scanId !== scanId) return no(id, 'brak', 'Nie ma takiego skanu.')
-  clearTimeout(scan.timer)
-  scan = null
+  if (!scans.has(scanId)) return no(id, 'brak', 'Nie ma takiego skanu.')
+  clearTimeout(scans.get(scanId))
+  scans.delete(scanId)
   ok(id)
   out({ type: 'scan.cancelled', scanId })
 }
@@ -112,7 +118,7 @@ function service(id, call) {
     case 'scan.start':
       if (!/^[A-Z]$/.test(call.letter ?? '')) return no(id, 'argument', 'Zła litera dysku.')
       if (!volumes.some((v) => v.letter === call.letter && v.method === 'mft')) return no(id, 'odmowa', 'Tego dysku nie można tak skanować.')
-      return startScan(id, null)
+      return startScan(id, call.letter, null)
     case 'scan.cancel':
       return cancelScan(id, call.scanId)
     case 'scan.release': {
@@ -169,7 +175,7 @@ input.on('line', (line) => {
       return answer(id, slow.consent(m))
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
-      return startScan(id, m.out, m.scanId)
+      return startScan(id, m.path[0], m.out, m.scanId)
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {

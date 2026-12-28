@@ -49,3 +49,6 @@ techniczne (T) są w `docs/decyzje-techniczne.md`. Szukaj po numerze.
 | D42 | Electron i mały pomocnik w C#, jak w RD: ten sam stos i przypięte wersje, bez natywnych modułów Node, C# 5 kompilowany przez `csc.exe` na Windowsie i Roslyn na Linuksie. Z RD przenieś instalator, aktualizacje, komunikację z pomocnikiem, menu boczne, okna, „Cofnij” i granice błędów. |
 | D43 | Pierwsze wydanie to sam skan, drugie „Co zamula”. Reszta w kolejnych paczkach. |
 | D44 | Pierwsze usuwanie na prawdziwym komputerze robię ja, na PC, po przejściu testów automatycznych. Wydania możesz publikować wcześniej. |
+| D45 | (28.12) Skan kilku dysków naraz: wybór dysków, osobny postęp i „Przerwij” każdego. |
+| D46 | (28.12) Program widoczny w strukturze dysku można od razu odinstalować: przycisk uruchamia jego deinstalator. |
+| D47 | (28.12) Po przeglądzie konkurencji dochodzą funkcje spoza zlecenia, w granicach zasad z rozdziału 3. Nic z gotowych rzeczy nie znika, chyba że zastępuje je coś lepszego. |

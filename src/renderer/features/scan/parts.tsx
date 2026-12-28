@@ -6,10 +6,10 @@ import type { ThemeTokens } from '@shared/theme'
 import { FileIcon, FolderIcon } from '../../components/icons'
 import { flagWords } from './words'
 
-/** Music shares the films' colour: eight hues stay apart, three greys are for what is not the user's own. */
-export type KindGroup = Exclude<KindId, 'muzyka'>
+/** Music shares the films' colour, the quarantine that of the bin: eight hues stay apart, three greys are for what is not the user's own. */
+export type KindGroup = Exclude<KindId, 'muzyka' | 'kwarantanna'>
 
-export const kindGroup = (kind: KindId): KindGroup => (kind === 'muzyka' ? 'filmy' : kind)
+export const kindGroup = (kind: KindId): KindGroup => (kind === 'muzyka' ? 'filmy' : kind === 'kwarantanna' ? 'kosz' : kind)
 
 export const kindToken = (kind: KindId): keyof ThemeTokens => {
   const g = kindGroup(kind)
@@ -48,6 +48,9 @@ export function Marks({ row }: { row: NodeRow }) {
 }
 
 export const KindOfRow = ({ dir }: { dir: boolean }) => <span className="shrink-0 text-muted">{dir ? <FolderIcon /> : <FileIcon />}</span>
+
+/** The second line of a found thing: where it lies, and in the quarantine what it is, because its name there says nothing. */
+export const placeOf = (row: NodeRow): string => (row.kind === 'kwarantanna' && row.note ? row.note : folderOf(row.path, row.name))
 
 /** Where a place lies: its full path without its own name. */
 export function folderOf(path: string, name: string): string {

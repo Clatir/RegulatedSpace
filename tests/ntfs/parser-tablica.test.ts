@@ -222,6 +222,9 @@ describe('dysk zmienia się w trakcie skanu', () => {
     const again = disk.scan('--first', seen, ...windows, '--settle', '50')
     expect(again.byPath.has('\\skasowany w trakcie')).toBe(false)
     same(again, whole)
+    // The change is told from the start of the scan, not from the start of the second reading.
+    const counted = disk.scan('--first', seen, ...windows, '--settle', '50', '--before', String(whole.total + 5 * MIB))
+    expect(counted.header.windows.usedBefore).toBe(whole.total + 5 * MIB)
     // Once more and no further: a difference that stays has to be seen.
     expect(disk.scan(...windows.with(1, String(whole.total + 64 * MIB)), '--settle', '50').total).toBe(whole.total)
     raw.close()

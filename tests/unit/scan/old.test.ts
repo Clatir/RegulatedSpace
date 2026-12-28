@@ -74,4 +74,9 @@ describe('large files not opened for long', () => {
     expect(r).toMatchObject({ total: 6000, alloc: 12_000 * MB })
     expect(names(r)).toHaveLength(1)
   })
+
+  it('leaves out what already lies in the quarantine: it waits there for its own answer', () => {
+    const v = open({ '$RegulatedSpace.Quarantine': { '{1}': { item: { alloc: 5000 * MB, mtime: old } } }, ...home({ 'a.mkv': { alloc: 1000 * MB, mtime: old } }) })
+    expect(ask(v)).toMatchObject({ total: 1, alloc: 1000 * MB })
+  })
 })

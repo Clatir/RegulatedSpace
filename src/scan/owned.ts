@@ -14,7 +14,7 @@ export interface ProgramFolders {
   whole: boolean
 }
 
-const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz'])
+const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz', 'kwarantanna'])
 
 /** Asked of a file by its number in the scan. */
 export function ownedPlaces(v: ScanView, programs: ProgramFolders): (i: number) => boolean {

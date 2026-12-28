@@ -2,6 +2,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { diskKey } from '@shared/scanFormat'
 import { buildScan, type TestScan } from '../../helpers/rsscan'
 
 /** What the disk refuses in a test: every write of a new file, some renames, or the removal of files with this ending. */
@@ -198,6 +199,19 @@ describe('a disk that does not take the result', () => {
     put(e, 2, { tree: { Gry: { Gra: { a: 30 * MB } } }, header: { finishedAt: 2 } })
     broken.write = ''
     expect(e.places(['C:\\Gry\\Gra'])).toMatchObject([{ scanId: id(2), bytes: 30 * MB }])
+  })
+
+  it('a program on a disk now under the letter of another has no size: that scan is about the other disk', () => {
+    const e = new ScanEngine(dir)
+    const disk = (serial: string) => ({ letter: 'D', path: 'D:\\', serial })
+    put(e, 1, { tree: { Gry: { Szlak: 80 * MB } }, header: { finishedAt: 1, volume: disk('stary') } })
+    const now = [diskKey({ ...disk('nowy'), kind: 'internal' })]
+    expect(e.places(['D:\\Gry\\Szlak'], now)).toEqual([null])
+    expect(e.places(['D:\\Gry\\Szlak'], [])).toEqual([null])
+    put(e, 2, { tree: { Gry: { Szlak: 3 * MB } }, header: { finishedAt: 2, volume: disk('nowy') } })
+    // The old disk is put back: its own scan counts again, although the other one is newer.
+    expect(e.places(['D:\\Gry\\Szlak'], now)).toMatchObject([{ scanId: id(2), bytes: 3 * MB }])
+    expect(e.places(['D:\\Gry\\Szlak'], [diskKey({ ...disk('stary'), kind: 'internal' })])).toMatchObject([{ scanId: id(1), bytes: 80 * MB }])
   })
 
   it('a removed unsaved scan is gone', () => {

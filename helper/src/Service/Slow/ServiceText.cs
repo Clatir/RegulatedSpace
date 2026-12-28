@@ -1,4 +1,4 @@
-// The sentence Windows' consent window shows about a change of a service, and the one about a damaged journal.
+// The sentences Windows' consent window shows about a service and a process, and the one about a damaged journal.
 using System.Globalization;
 using System.Text;
 
@@ -10,6 +10,14 @@ namespace RegulatedSpace
         public static string Ticket(string what, string name, string key, string change)
         {
             return what + " " + Plain(name, 70) + " (" + Plain(key, 60) + ")" + (change == null ? "" : ": " + change);
+        }
+
+        /// <summary>The file says what will really end; what the program calls itself could be anything.</summary>
+        public static string EndProcess(string program, long pid)
+        {
+            const string start = "Zakończ program bez zapisywania jego pracy: ";
+            string end = " (proces " + pid.ToString(CultureInfo.InvariantCulture) + ")";
+            return start + QuarantineWords.Shown(program, 190 - start.Length - end.Length) + end;
         }
 
         public static string Unreadable(int entries)

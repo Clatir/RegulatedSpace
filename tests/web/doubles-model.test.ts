@@ -40,6 +40,21 @@ describe('choosing among duplicates', () => {
     expect(chosenSum([g], new Set(g.files.map((f) => f.id))).bytes).toBe(10)
   })
 
+  it('the promise is what can really be chosen: with „nie ruszać” all the others, without it all but one', () => {
+    const most = (g: DoubleGroup): number => {
+      const chosen = new Set<number>()
+      for (const f of g.files) if (!locked(g, f, chosen)) chosen.add(f.id)
+      return chosenSum([g], chosen).bytes
+    }
+    for (const g of [
+      group(file('C:\\a', { keep: true }), file('C:\\b', { keep: true })),
+      group(file('C:\\a', { keep: true }), file('C:\\b', { keep: true }), file('C:\\c')),
+      group(file('C:\\a', { keep: true }), file('C:\\b'), file('C:\\c', { shared: true })),
+      group(file('C:\\a'), file('C:\\b'), file('C:\\c'))
+    ])
+      expect(gainOf(g)).toBe(most(g))
+  })
+
   it('what is gone counts neither as a file nor as a gain', () => {
     const [a, b, c] = [file('C:\\a'), file('C:\\b', { away: true }), file('C:\\c')]
     const g = group(a, b, c)

@@ -175,8 +175,8 @@ export class ScanEngine {
   doubles(ids: string[], minBytes: number, programs: ProgramFolders): { files: DoubleCandidate[]; left: LeftOut } {
     const all = ids.map((id) => comparable(this.view(id), minBytes, programs))
     const nodes = sameLength(all)
-    const left: LeftOut = { owned: 0, cloud: 0, small: 0 }
-    for (const a of all) for (const k of ['owned', 'cloud', 'small'] as const) left[k] += a.left[k]
+    const left: LeftOut = { away: 0, owned: 0, cloud: 0, small: 0 }
+    for (const a of all) for (const k of ['away', 'owned', 'cloud', 'small'] as const) left[k] += a.left[k]
     return { files: ids.flatMap((id, k) => candidates(this.view(id), nodes[k]!)), left }
   }
 
@@ -269,9 +269,12 @@ export class ScanEngine {
     return categoriesOf(v, nodes, CATALOG, places, now).flatMap((category, i) => (category ? [{ node: nodes[i]!, category }] : []))
   }
 
-  /** Each path in the newest scan of its disk; null = no scan, or not in it. */
-  places(paths: string[]): (ScanPlace | null)[] {
-    const scans = this.list()
+  /**
+   * Each path in the newest scan of its disk; null = no scan, or not in it. `present` = the disks in the computer now
+   * (`diskKey`): a letter passes from one disk to another, and a scan of the one before says nothing about this one.
+   */
+  places(paths: string[], present?: readonly string[]): (ScanPlace | null)[] {
+    const scans = this.list().filter((s) => !present || present.includes(diskKey(s.volume)))
     const out: (ScanPlace | null)[] = paths.map(() => null)
     const roots = [...new Set(scans.map((s) => s.volume.path))]
     for (const root of roots) {

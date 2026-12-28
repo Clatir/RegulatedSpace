@@ -41,7 +41,7 @@ namespace RegulatedSpace
                 using (QuarantineLock held = journal ? QuarantineLock.Take(waitMs) : null)
                 {
                     if (journal && held == null) { Log.Warn("kwarantanna zajęta, więc jej pusty folder mógł zostać"); return; }
-                    List<QuarantineStore> stores = QuarantineStore.All(testRoot, null, null);
+                    List<QuarantineStore> stores = QuarantineStore.All(testRoot, null);
                     try
                     {
                         if (journal) Run(stores);

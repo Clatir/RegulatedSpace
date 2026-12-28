@@ -1,6 +1,14 @@
 /** Quarantine, tickets and the journal (docs/kontrakty.md 6). */
 export const QUARANTINE_DAYS = 14
 
+const FOLDER = '$regulatedspace.quarantine'
+/** What a folder in the root of a disk is, by its name (helper/src/Common/QuarantineStore.cs); `obcy` = set aside, because nobody knows who made it. */
+export function quarantineFolder(name: string): 'własny' | 'obcy' | null {
+  const low = name.toLowerCase()
+  if (!low.startsWith(FOLDER)) return null
+  return low.includes('.obcy-') ? 'obcy' : 'własny'
+}
+
 export interface QuarantineItem {
   id: string
   /** Where it came from and where it goes back to. */
@@ -14,6 +22,8 @@ export interface QuarantineItem {
   reason: string
   /** A removal for good was broken off in the middle: a part is already gone, and the numbers are what is left. */
   partial?: boolean
+  /** Some of its files had another name elsewhere when it came: removing it will not give all of `bytes` back. */
+  shared?: boolean
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -47,10 +57,10 @@ export interface RestoreResult {
   error?: string
 }
 
-/** The reply to `q.allowBack {ids}`; after the consent `q.restore {ticketId}` answers for `ids`, in this order. */
+/** The reply to `q.allowBack {ids}`; after the consent `q.restore {ticketId}` answers for `ids`, in this order. `q.allow` says `paths` in place of `ids`. */
 export interface BackTicket {
   ticketId: string
-  /** The first of those asked for, at least one: the consent names every folder it puts something into. The rest needs another. */
+  /** Some of those asked for, at least one, always with all that goes to the same folder: the consent names every folder. The rest needs another. */
   ids: string[]
   files: number
   bytes: number

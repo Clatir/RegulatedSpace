@@ -22,6 +22,8 @@ export interface DoublesDeps {
   put(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
   /** What the quarantine holds and what was removed for good. */
   away(): readonly AwayPlace[]
+  /** The paths marked „nie ruszać”, as they are now. */
+  keep(): readonly string[]
   log: (level: 'info' | 'warn' | 'error', msg: string, e?: unknown) => void
 }
 
@@ -68,13 +70,13 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     for (const cb of [...watchers]) cb(p)
   }
 
-  /** Whether a file is gone since then, itself or with a folder above it. The list is read once for all the files asked about. */
-  const awaySince = (since: number): ((path: string) => boolean) => {
-    const gone = new Set(d.away().filter((a) => a.movedAt >= since).map((a) => a.path.toLowerCase()))
+  /** Whether a file is one of these places or lies in one. The list is read once for all the files asked about. */
+  const inside = (places: readonly string[]): ((path: string) => boolean) => {
+    const known = new Set(places.map((p) => p.toLowerCase().replace(/\\$/, '')))
     return (path) => {
-      if (!gone.size) return false
+      if (!known.size) return false
       const low = path.toLowerCase()
-      for (let end = low.length; end > 2; end = low.lastIndexOf('\\', end - 1)) if (gone.has(low.slice(0, end))) return true
+      for (let end = low.length; end > 1; end = low.lastIndexOf('\\', end - 1)) if (known.has(low.slice(0, end))) return true
       return false
     }
   }
@@ -209,8 +211,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   }
   const current = (): DoublesFound | null => {
     if (!found) return null
-    const gone = awaySince(foundAt)
-    return { ...found, groups: found.groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, away: gone(f.path) })) })) }
+    const gone = inside(d.away().filter((a) => a.movedAt >= foundAt).map((a) => a.path))
+    const kept = inside(d.keep())
+    return { ...found, groups: found.groups.map((g) => ({ ...g, files: g.files.map((f) => ({ ...f, away: gone(f.path), keep: kept(f.path) })) })) }
   }
 
   /** Those of the files that are there now exactly as they were when they were read. */

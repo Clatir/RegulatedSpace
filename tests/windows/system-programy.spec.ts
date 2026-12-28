@@ -1,6 +1,6 @@
 /** Installed programs and the traces of their use against what Windows' own tools say (docs/kontrakty.md 7). Windows CI only. */
 import { expect, test } from '@playwright/test'
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { InstalledPart, ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
 import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService } from './tools'
@@ -96,6 +96,35 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect([...ours].sort()).toEqual([...new Set(theirs)].sort())
   for (const e of entries) expect(e.folder ?? 'x', e.name).not.toMatch(/^C:\\(Windows|Program Files( \(x86\))?|ProgramData)?$/i)
   console.log(entries.filter((e) => e.essential).map((e) => `${e.essential}: ${e.name}`).join('\n'))
+})
+
+test('a program installed through a link is where the link leads, and its files have both names', async () => {
+  const real = `${APPS}\\Na innym dysku\\Program`
+  const link = `${APPS}\\Dowiązany`
+  mkdirSync(`${real}\\bin`, { recursive: true })
+  for (const f of ['program.exe', 'bin\\pomoc.exe']) copyFileSync('C:\\Windows\\System32\\where.exe', `${real}\\${f}`)
+  symlinkSync(real, link, 'junction')
+  // An address nobody answers at: whoever goes there waits for more than 20 seconds.
+  symlinkSync('\\\\192.0.2.1\\programy\\x', `${APPS}\\Sieciowy`, 'dir')
+  ps(`
+    function Add($key, $values) { New-Item "${UNINSTALL}\\$key" -Force | Out-Null; foreach ($n in $values.Keys) { Set-ItemProperty "${UNINSTALL}\\$key" $n $values[$n] } }
+    Add RsLink @{ DisplayName = 'Przez dowiązanie'; InstallLocation = '${link}\\'; UninstallString = 'x' }
+    Add RsLinkIkona @{ DisplayName = 'Ikona przez dowiązanie'; DisplayIcon = '${link}\\program.exe,0'; UninstallString = 'x' }
+    Add RsLinkUkryty @{ DisplayName = 'Ukryty przez dowiązanie'; SystemComponent = 1; InstallLocation = '${link}\\bin' }
+    Add RsLinkSiec @{ DisplayName = 'W sieci'; InstallLocation = '${APPS}\\Sieciowy'; DisplayIcon = '${APPS}\\Sieciowy\\program.exe'; UninstallString = '${APPS}\\Sieciowy\\usun.exe /x' }`)
+  // The first list of all reads the Store for the first time, and that takes longer than any of these links.
+  await agent.ask('programs.list')
+  const from = Date.now()
+  const { entries, hidden } = await programs()
+  expect(Date.now() - from).toBeLessThan(5_000)
+  const one = (id: string): ProgramEntry => entries.find((e) => e.id === `hkcu:${id}`)!
+  const both = [link, real].flatMap((d) => [`${d}\\bin\\pomoc.exe`, `${d}\\program.exe`]).sort()
+  for (const id of ['RsLink', 'RsLinkIkona']) {
+    expect(one(id).folder, id).toBe(real)
+    expect([...one(id).executables].sort(), id).toEqual(both)
+  }
+  expect(hidden).toContainEqual({ name: 'Ukryty przez dowiązanie', publisher: null, folder: `${real}\\bin` })
+  expect(one('RsLinkSiec')).toMatchObject({ folder: null, executables: [] })
 })
 
 test('apps of the Store are the packages of the account that have something to open', async () => {

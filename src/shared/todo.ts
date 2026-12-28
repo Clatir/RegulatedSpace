@@ -4,6 +4,7 @@ import type { ScanOverview, ScanSummary, Settings, SilentVolume, VolumeInfo } fr
 import { counted, formatSize, plural } from './format'
 import type { ProgramRow, ProgramsList } from './programs'
 import { QUARANTINE_DAYS, type QuarantineItem } from './quarantine'
+import { diskKey } from './scanFormat'
 
 export interface TodoItem {
   id: string
@@ -55,20 +56,22 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
     })
   for (const v of o.volumes) {
     if (v.kind !== 'internal') continue
-    const last = o.scans.filter((s) => s.volume.serial === v.serial).sort((a, b) => b.finishedAt - a.finishedAt)[0]
+    // A copy of a disk has the same serial number, and it is another disk.
+    const key = diskKey(v)
+    const last = o.scans.filter((s) => diskKey(s.volume) === key).sort((a, b) => b.finishedAt - a.finishedAt)[0]
     const low = v.totalBytes > 0 && v.freeBytes < v.totalBytes * LOW_FREE_SHARE
     const free = low ? ` Zostało na nim ${formatSize(v.freeBytes)} wolnego miejsca.` : ''
     const base = { group: 'miejsce' as const, seconds: null, page: 'disk' }
     if (!last) {
-      out.push({ ...base, id: `skan-${v.serial}`, title: `Zeskanuj ${diskName(v)}`, detail: `Zajęte jest ${formatSize(v.usedBytes)}. Skan pokaże, co to jest.${free}`, bytes: v.usedBytes, open: { volume: v.path } })
+      out.push({ ...base, id: `skan-${key}`, title: `Zeskanuj ${diskName(v)}`, detail: `Zajęte jest ${formatSize(v.usedBytes)}. Skan pokaże, co to jest.${free}`, bytes: v.usedBytes, open: { volume: v.path } })
       continue
     }
     const days = Math.floor((o.now - last.finishedAt) / DAY)
-    if (days >= OLD_SCAN_DAYS) out.push({ ...base, id: `stary-${v.serial}`, title: `Zeskanuj ${diskName(v)} ponownie`, detail: `Ostatni skan ma ${days} ${plural(days, 'dzień', 'dni', 'dni')}.${free}`, bytes: null, open: { volume: v.path } })
-    else if (low) out.push({ ...base, id: `malo-${v.serial}`, title: `Mało miejsca na ${diskOf(v)}`, detail: `Zostało ${formatSize(v.freeBytes)} z ${formatSize(v.totalBytes)}. Sprawdź, co zajmuje najwięcej.`, bytes: null, open: { scanId: last.id } })
+    if (days >= OLD_SCAN_DAYS) out.push({ ...base, id: `stary-${key}`, title: `Zeskanuj ${diskName(v)} ponownie`, detail: `Ostatni skan ma ${days} ${plural(days, 'dzień', 'dni', 'dni')}.${free}`, bytes: null, open: { volume: v.path } })
+    else if (low) out.push({ ...base, id: `malo-${key}`, title: `Mało miejsca na ${diskOf(v)}`, detail: `Zostało ${formatSize(v.freeBytes)} z ${formatSize(v.totalBytes)}. Sprawdź, co zajmuje najwięcej.`, bytes: null, open: { scanId: last.id } })
     const lost = o.unopened?.find((x) => x.id === last.id)
-    if (lost) out.push({ ...base, id: `nieotwarty-${v.serial}`, title: `Nie udało się otworzyć skanu ${diskOf(v)}`, detail: lost.error, bytes: null, open: { scanId: last.id } })
-    if (!last.balance.complete) out.push({ ...base, id: `niepelny-${v.serial}`, title: `Skan ${diskOf(v)} jest niepełny`, detail: last.balance.reasons.join(' '), bytes: null, open: { scanId: last.id } })
+    if (lost) out.push({ ...base, id: `nieotwarty-${key}`, title: `Nie udało się otworzyć skanu ${diskOf(v)}`, detail: lost.error, bytes: null, open: { scanId: last.id } })
+    if (!last.balance.complete) out.push({ ...base, id: `niepelny-${key}`, title: `Skan ${diskOf(v)} jest niepełny`, detail: last.balance.reasons.join(' '), bytes: null, open: { scanId: last.id } })
     for (const p of o.overviews.find((x) => x.id === last.id)?.places ?? []) {
       if (p.keep || p.inBin || p.gone) continue
       out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail: p.note ?? p.path, bytes: p.alloc, open: { scanId: last.id, node: p.id } })
@@ -81,10 +84,15 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
 export function binTodos(items: readonly QuarantineItem[]): TodoItem[] {
   const ready = items.filter((i) => i.expired)
   if (!ready.length) return []
-  const bytes = ready.reduce((a, i) => a + i.bytes, 0)
-  const files = ready.reduce((a, i) => a + i.files, 0)
-  const detail = `${counted(ready.length, 'pozycja', 'pozycje', 'pozycji')}, ${counted(files, 'plik', 'pliki', 'plików')}. Leżą w kwarantannie ponad ${QUARANTINE_DAYS} dni i czekają na Twoją decyzję.`
-  return [{ id: 'kwarantanna', group: 'miejsce', title: `Kwarantanna: gotowe do usunięcia ${formatSize(bytes)}`, detail, bytes, seconds: null, page: 'quarantine', top: true }]
+  const sum = (items: readonly QuarantineItem[], key: 'bytes' | 'files'): number => items.reduce((a, i) => a + i[key], 0)
+  const positions = (items: readonly QuarantineItem[]): string => counted(items.length, 'pozycja', 'pozycje', 'pozycji')
+  // Only what surely comes back is a gain; a file with a name elsewhere may give nothing back.
+  const sure = ready.filter((i) => !i.shared)
+  const unsure = ready.filter((i) => i.shared)
+  const bytes = sure.length ? sum(sure, 'bytes') : null
+  const rest = unsure.length ? ` ${sure.length ? `Poza tą sumą: ${positions(unsure)}, ` : 'Rozmiar: '}${formatSize(sum(unsure, 'bytes'))}. ${sure.length ? 'Tam są' : 'Są tu'} pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.` : ''
+  const detail = `${positions(ready)}, ${counted(sum(ready, 'files'), 'plik', 'pliki', 'plików')}. Leżą w kwarantannie ponad ${QUARANTINE_DAYS} dni i czekają na Twoją decyzję.${rest}`
+  return [{ id: 'kwarantanna', group: 'miejsce', title: `Kwarantanna: gotowe do usunięcia${bytes === null ? '' : ` ${formatSize(bytes)}`}`, detail, bytes, seconds: null, page: 'quarantine', top: true }]
 }
 
 /** Below this the list would only grow longer. */

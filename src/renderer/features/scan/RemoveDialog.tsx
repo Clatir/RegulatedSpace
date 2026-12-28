@@ -16,7 +16,7 @@ import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { sizeOf } from './parts'
-import { blockReason, outermost, removalNote, removalTotals } from './removal'
+import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
 
 type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean } | { at: 'refused'; refused: PutResult[] }
@@ -63,7 +63,10 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     try {
       const r = await window.rs.bin.erase(scanId, nodes, sum)
       if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
-      if (r.value.removed.files || r.value.removed.bytes) toast(removedWords(r.value.removed))
+      if (r.value.removed.files || r.value.removed.bytes) {
+        const stayed = new Set(r.value.refused.map((x) => x.path))
+        toast(removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))))
+      }
       finish(r.value.refused)
     } catch (e) {
       setStep({ at: 'failed', error: errorText(e) })

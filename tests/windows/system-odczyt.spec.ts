@@ -4,8 +4,8 @@ import { spawn } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { findMoments } from '../../src/shared/recording'
-import type { AddonEntry, ProcessSample, Recording, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
-import { Agent, PROGRAMS, ps, ROOT } from './tools'
+import type { AddonEntry, ProcessRow, ProcessSample, Recording, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
+import { Agent, PROGRAMS, ps, ROOT, type Line } from './tools'
 
 let agent: Agent
 test.beforeAll(() => {
@@ -148,6 +148,56 @@ test('processes: what is busy shows as busy, and the sum is the memory and the p
   }
 })
 
+test('processes: what may be done with each is read once, so a sample every few seconds costs next to nothing', async () => {
+  const cpu = (): number => Number(ps(`[Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture; (Get-Process -Id ${agent.child.pid}).TotalProcessorTime.TotalMilliseconds`))
+  let rows: ProcessRow[] = []
+  const cost = async (n: number): Promise<number> => {
+    const before = cpu()
+    for (let i = 0; i < n; i++) rows = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+    return (cpu() - before) / n
+  }
+  const [first, later] = [await cost(1), await cost(30)]
+  console.log(`koszt próbki: pierwsza ${first} ms, następne ${later} ms procesora, procesów ${rows.length}`)
+  // Of one processor, when the window asks every 3 s: less than 2%.
+  expect(later).toBeLessThan(60)
+
+  for (const r of rows) {
+    expect(r, r.name).toMatchObject({ born: expect.stringMatching(/^\d+$/), windows: expect.any(Number), endable: expect.stringMatching(/^(tak|zgoda|nie)$/) })
+    if (r.endable === 'tak') expect(r.why).toBeNull()
+    else expect(r.why).toMatch(/^[A-ZŻ].*\.$/)
+  }
+  const makers = new Map(json<{ Id: number; C: string | null }>('Get-Process | Where-Object Path | Select-Object Id, @{n="C";e={$_.MainModule.FileVersionInfo.CompanyName}}').map((p) => [p.Id, p.C?.trim() || null]))
+  const same = rows.filter((r) => makers.has(r.pid))
+  expect(same.length).toBeGreaterThan(20)
+  for (const r of same) expect([r.pid, r.program, r.publisher]).toEqual([r.pid, r.program, makers.get(r.pid)])
+  // The services with a program of their own lead to the list of services.
+  const services = new Map((await list<ServiceEntry>('services.list')).entries.filter((s) => s.pid !== null).map((s) => [s.id, s.pid]))
+  const led = rows.filter((r) => r.service !== null && services.has(r.service))
+  expect(led.length).toBeGreaterThan(0)
+  for (const r of led) expect([r.name, r.endable, services.get(r.service!)]).toEqual([r.name, 'nie', r.pid])
+})
+
+test('the page of add-ons: only a browser of the list and a profile that is there', async () => {
+  const open = (where: unknown, profile: unknown): Promise<Line> => agent.ask('addon.open', { where, profile })
+  for (const [where, profile] of [['opera', 'Default'], ['', 'Default'], [null, 'Default'], ['C:\\Windows\\notepad.exe', 'Default'], ['chrome', ''], ['chrome', '..'], ['chrome', '..\\User Data'], ['chrome', 'Default" --no-sandbox "'], ['firefox', null], ['firefox', 5]]) expect(await open(where, profile), `${String(where)} ${String(profile)}`).toMatchObject({ ok: false, code: 'argument' })
+  for (const where of ['chrome', 'edge', 'firefox']) expect(await open(where, 'rs nie ma takiego')).toMatchObject({ ok: false, code: 'brak' })
+
+  const profile = `${process.env.APPDATA}\\Mozilla\\Firefox\\Profiles\\rs.proba`
+  mkdirSync(profile, { recursive: true })
+  mkdirSync(`${process.env.LOCALAPPDATA}\\Google\\Chrome\\User Data\\rs proba`, { recursive: true })
+  const commands = (name: string): string[] => ps(`Get-CimInstance Win32_Process -Filter "Name='${name}'" | % CommandLine`).split(/\r?\n/)
+  try {
+    expect(await open('firefox', 'rs.proba')).toMatchObject({ ok: true, page: true, address: 'about:addons' })
+    await expect(() => expect(ps(`Get-Process firefox -ErrorAction SilentlyContinue | % MainWindowTitle; exit 0`)).toMatch(/Add-ons Manager|dodat/i)).toPass({ timeout: 90_000 })
+    expect(commands('firefox.exe').some((c) => c.endsWith(`-profile "${profile}" about:addons`))).toBe(true)
+    // Chrome opens the right profile, but no page of its own from outside: the window says so.
+    expect(await open('chrome', 'rs proba')).toMatchObject({ ok: true, page: false, address: 'chrome://extensions' })
+    await expect(() => expect(commands('chrome.exe').some((c) => c.endsWith('--profile-directory="rs proba" chrome://extensions'))).toBe(true)).toPass({ timeout: 60_000 })
+  } finally {
+    ps(`Get-Process chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`)
+  }
+})
+
 test('sensors: a row for the card, every disk and the processor, with the reason where there is no number', async () => {
   const from = Date.now()
   const r = (await agent.ask('sensors.read')) as unknown as { ok: boolean; rows: SensorRow[] }
@@ -185,6 +235,7 @@ test('Explorer add-ons: only what does not come with Windows, each once', async 
   for (const e of entries) expect(e.program!.toLowerCase().startsWith('c:\\windows\\') || /WinBuild/.test(e.version ?? ''), e.program!).toBe(false)
   expect(entries.filter((e) => e.name.startsWith('7-Zip')).length).toBeLessThan(2)
   expect(new Set(entries.map((e) => e.program!.toLowerCase())).size).toBe(entries.length)
+  for (const e of entries) expect(e, e.name).toMatchObject({ changeable: expect.stringMatching(/^(tak|nie)$/), changeId: null, why: e.changeable === 'tak' ? null : expect.stringMatching(/\.$/) })
   // The machine of the CI has at least one: 7-Zip or Git.
   console.log(entries.map((e) => `${e.name} ${e.version ?? ''}`).join(' | '))
   expect(entries.length).toBeGreaterThan(0)

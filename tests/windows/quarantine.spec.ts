@@ -5,13 +5,13 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
 import type { JournalEntry, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
-import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
+import { PLACE, PROGRAMS, Pipe, agentAs, REAL, ROOT, SHARED, TEST, Agent, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, type Account, type Line } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -46,6 +46,10 @@ function detach(file: string): void {
 function attach(file: string, letter: string, fs: string): void {
   detach(file)
   diskpart([`create vdisk file=${file} maximum=900 type=expandable`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick label=RSTEST`, `assign letter=${letter}`])
+  // As on the disk with Windows: without it nobody could tell a change from dates that were put back.
+  if (fs !== 'ntfs') return
+  const r = run('fsutil.exe', ['usn', 'createjournal', 'm=8388608', 'a=1048576', `${letter}:`])
+  if (r.code !== 0) throw new Error(r.out)
 }
 
 /** Everything Windows knows about each thing of a folder except the time of the last look, one line per thing. */
@@ -221,6 +225,45 @@ const ADMIN = `${TEST.programs}\\rs-admin.exe`
 const purgeArgs = (t: { ticketId: string; files: number; bytes: number }): string[] => ['purge', '--ticket', t.ticketId, '--files', String(t.files), '--bytes', String(t.bytes)]
 const purge = (t: { ticketId: string; files: number; bytes: number }): number | null => run(ADMIN, purgeArgs(t)).code
 
+/** One command of the service, sent by the agent on the ordinary account the helper works for. */
+const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
+
+const ownerRestores = (...ids: string[]): RestoreResult[] => asOwner('q.restore', { ids }).results as RestoreResult[]
+/** Where only an administrator may write, nothing goes without the consent of Windows. */
+const needsConsent = (id: string): RestoreResult => ({ id, code: 'uprawnienia', error: 'W tym miejscu może pisać tylko administrator komputera. Przywrócenie wymaga zgody Windowsa.' })
+/** The consent of Windows itself, as the window has it asked for. */
+const consent = (t: { ticketId: string; summary: string }): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
+const consentOf = (t: { ticketId: string }): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
+
+const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
+/** Things of an administrator, taken by the ordinary account with as many consents of Windows as it needs. */
+async function taken(...paths: string[]): Promise<string[]> {
+  const items = (await measure(...paths)).map(exact)
+  expect(ownerPuts(items).map((r) => r.code)).toEqual(paths.map(() => 'uprawnienia'))
+  const ids = new Map<string, string>()
+  while (ids.size < items.length) {
+    const before = ids.size
+    const t = asOwner('q.allow', { items: items.filter((i) => !ids.has(i.path as string)), reason: 'Test', keep: [] }) as Line & TicketLine
+    expect(t, JSON.stringify(t)).toMatchObject({ ok: true })
+    expect(consent(t)).toBe(0)
+    const results = asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[]
+    expect(results.filter((r) => r.error)).toEqual([])
+    expect(results.map((r) => r.path)).toEqual(t.paths)
+    for (const r of results) ids.set(r.path, r.id!)
+    expect(ids.size).toBeGreaterThan(before)
+  }
+  return paths.map((p) => ids.get(p)!)
+}
+type Back = Line & { ticketId: string; ids: string[]; summary: string; files: number; bytes: number }
+/** Asked for by the account and agreed to by Windows. */
+function returned(id: string): RestoreResult {
+  const t = asOwner('q.allowBack', { ids: [id] }) as Back
+  if (!t.ok) return { id, code: t.code, error: t.error }
+  expect(consent(t)).toBe(0)
+  return (asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[])[0]!
+}
+const TOUCHED = 'Ktoś miał dostęp do tej rzeczy w kwarantannie, więc program nie wstawi jej w miejsce administratora. Możesz ją skopiować jako administrator.'
+
 /** A fresh folder on the test disk. */
 function fresh(name: string): string {
   const path = DRIVE + name
@@ -303,6 +346,22 @@ test('pojedynczy plik: tylko do odczytu, ze strumieniem, z krótką nazwą i z d
   expect(statSync(`${dir}\\dłuższa nazwa`).size).toBe(30_000)
   await back(half!.id!)
   expect(statSync(other).nlink).toBe(2)
+})
+
+test('lista mówi, że miejsce nie wróci w całości, gdy plik ma drugą nazwę poza folderem', async () => {
+  const dir = fresh('Dwie nazwy')
+  for (const d of ['Na zewnątrz', 'W środku']) mkdirSync(`${dir}\\${d}`)
+  linkSync(file(`${dir}\\Na zewnątrz\\a.bin`, 30_000), `${dir}\\druga nazwa poza folderem.bin`)
+  linkSync(file(`${dir}\\W środku\\a.bin`, 30_000), `${dir}\\W środku\\b.bin`)
+  const [out, inside] = await put(`${dir}\\Na zewnątrz`, `${dir}\\W środku`)
+  expect([out!.shared, inside!.shared]).toEqual([true, undefined])
+  const shown = async (): Promise<Record<string, boolean | undefined>> => Object.fromEntries((await list()).map((i) => [i.id, i.shared]))
+  expect(await shown()).toEqual({ [out!.id!]: true, [inside!.id!]: undefined })
+  // A description written before this was noted is as good as any other.
+  const meta = `${HOLD}\\${out!.id}\\meta.json`
+  writeFileSync(meta, readFileSync(meta, 'utf8').replace(',"shared":true', ''))
+  expect(await shown()).toEqual({ [out!.id!]: undefined, [inside!.id!]: undefined })
+  await back(out!.id!, inside!.id!)
 })
 
 test('przywrócenie niczego nie nadpisuje i odtwarza brakujące foldery z ich prawami', async () => {
@@ -504,6 +563,44 @@ test('straż miejsc: system, programy, usługi, działające, repozytoria, „ni
   }
 })
 
+test('program zainstalowany przez dowiązanie: jego prawdziwy folder zostaje, a dowiązanie do sieci nikogo nie zatrzymuje', async () => {
+  const dir = fresh('Dowiazane')
+  for (const d of ['Program', 'Serwer\\bin', 'Trzeci\\w środku', 'Skróty']) mkdirSync(`${dir}\\${d}`, { recursive: true })
+  file(`${dir}\\Serwer\\bin\\serwer.exe`)
+  file(`${dir}\\Program\\p.dll`)
+  symlinkSync(`${dir}\\Program`, `${dir}\\Skróty\\Program`, 'junction')
+  symlinkSync(`${dir}\\Serwer`, `${dir}\\Skróty\\Serwer`, 'junction')
+  // A link to a link, and one written from where it lies.
+  symlinkSync('..\\Trzeci', `${dir}\\Skróty\\Trzeci`, 'dir')
+  symlinkSync(`${dir}\\Skróty\\Trzeci`, `${dir}\\Skróty\\Czwarty`, 'junction')
+  // An address nobody answers at: whoever goes there waits for more than 20 seconds.
+  symlinkSync('\\\\192.0.2.1\\programy\\x', `${dir}\\Skróty\\Siec`, 'dir')
+  symlinkSync(`${dir}\\Skróty\\Kolo`, `${dir}\\Skróty\\Kolo`, 'junction')
+  const list = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+  const entries: [string, string][] = [['Program', 'Program przez dowiązanie'], ['Czwarty\\w środku', 'Trzeci przez dwa'], ['Siec', 'Sieciowy'], ['Kolo', 'W kółko']]
+  ps(entries.map(([place, name], i) => `New-Item '${list}\\rs-test-l${i}' -Force | New-ItemProperty -Name DisplayName -Value '${name}' | Out-Null; Set-ItemProperty '${list}\\rs-test-l${i}' InstallLocation '${dir}\\Skróty\\${place}'`).join('\n'))
+  expect(run('sc.exe', ['create', 'rs-test-link', 'binPath=', `${dir}\\Skróty\\Serwer\\bin\\serwer.exe`, 'start=', 'demand']).code).toBe(0)
+  try {
+    const from = Date.now()
+    for (const [path, why] of [['Program', /Program przez dowiązanie/], ['Program\\p.dll', /Program przez dowiązanie/], ['Trzeci', /Trzeci przez dwa/], ['Trzeci\\w środku', /Trzeci przez dwa/], ['Serwer', /rs-test-link/], ['Serwer\\bin\\serwer.exe', /rs-test-link/]] as const) {
+      const r = await attempt(`${dir}\\${path}`)
+      expect(r, path).toMatchObject({ code: 'odmowa' })
+      expect(r.error, path).toMatch(why)
+      expect(existsSync(`${dir}\\${path}`), path).toBe(true)
+    }
+    say(`dowiązania: 6 odmów w ${Date.now() - from} ms`)
+    expect(Date.now() - from).toBeLessThan(15_000)
+    // The agent works out the same without any right of an administrator.
+    expect(psAs(owner, `New-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsMoj' -Force | New-ItemProperty -Name DisplayName -Value 'Mój przez dowiązanie' | Out-Null; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsMoj' InstallLocation '${dir}\\Skróty\\Program'; Say 'gotowe'`)).toBe('gotowe')
+    const programs = agentAs(owner, 'helper-test', [{ send: { cmd: 'programs.list' } }]).answers[0]!.entries as { name: string; folder: string | null }[]
+    expect(programs.find((p) => p.name === 'Mój przez dowiązanie')).toMatchObject({ folder: `${dir}\\Program` })
+    expect(programs.find((p) => p.name === 'Sieciowy')).toMatchObject({ folder: null })
+  } finally {
+    run('sc.exe', ['delete', 'rs-test-link'])
+    ps(`Remove-Item '${list}\\rs-test-l*' -Recurse`)
+  }
+})
+
 test('dysk z exFAT dostaje odmowę ze zdaniem, że kwarantanna tam nie działa', async () => {
   const image = 'D:\\rs-kwarantanna-exfat.vhdx'
   attach(image, 'U', 'exfat')
@@ -544,7 +641,7 @@ test('inny plik pod tą samą nazwą i inna zawartość folderu: „zmienione”
   expect(readdirSync(dir).sort()).toEqual(['Folder', 'Tamten', 'plik', 'stary'])
   expect(await list()).toEqual([])
   expect(held()).toEqual([])
-  for (const items of [[], null, [{ path: `${dir}\\plik` }], [{ ...wish(one!), record: -1 }], [{ ...wish(one!), bytes: 1.5e300 }], [null], Array.from({ length: 1001 }, () => wish(one!))]) expect(await pipe.ask('q.put', { items, reason: 'x', keep: [] }), JSON.stringify(items)?.slice(0, 80)).toMatchObject({ ok: false, code: 'argument' })
+  for (const items of [[], null, [{ path: `${dir}\\plik` }], [{ ...wish(one!), record: -1 }], [{ ...wish(one!), bytes: 1.5e300 }], [null], Array.from({ length: 2001 }, () => wish(one!))]) expect(await pipe.ask('q.put', { items, reason: 'x', keep: [] }), JSON.stringify(items)?.slice(0, 80)).toMatchObject({ ok: false, code: 'argument' })
 })
 
 const waitFor = async (path: string): Promise<void> => {
@@ -874,7 +971,7 @@ test('program, który bez przerwy podmienia folder na dowiązanie, nie przenosi 
 const uninstall = (): number | null => run(exe('helper-test', 'rs-setup'), ['remove']).code
 const strange = (): string[] => readdirSync(DRIVE).filter((n) => n.startsWith('$RegulatedSpace.Quarantine Test.obcy-'))
 
-test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, nie wstawia pliku tam, gdzie właściciel nie może', async () => {
+test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, który ktoś mógł poprawić, wstawia plik tylko tam, gdzie właściciel sam może pisać', async () => {
   const dir = fresh('Kontynuuj')
   // A folder of the account, as Documents.
   ps(`icacls '${dir}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
@@ -910,28 +1007,103 @@ test('zmienione prawa do kwarantanny wracają i nic nie znika z listy, a opis, k
   writeFileSync(`${dir}\\podmiana.json`, JSON.stringify(forged))
   expect(psAs(owner, `[IO.File]::WriteAllBytes('${meta}', [IO.File]::ReadAllBytes('${dir}\\podmiana.json')); Say 'zapisane'`)).toBe('zapisane')
   expect((await page()).total).toBe(2)
-  const [no] = await restore(b!)
-  expect(no).toMatchObject({ code: 'odmowa' })
-  expect(no!.error).toContain(itemOf(b!))
-  expect(readdirSync(target)).toEqual(['wzor.txt'])
-  // The rights are whole again and the description is still not believed.
+  // The rights are whole again, and that says nothing of the description.
   expect(sddl(`${HOLD}\\${b}`)).toBe(entry)
-  expect((await restore(b!))[0]).toMatchObject({ code: 'odmowa' })
-  // Where the account itself may write, it comes back; a folder that is gone gets the rights of the one above.
+  expect(ownerRestores(b!)).toEqual([needsConsent(b!)])
+  expect(readdirSync(target)).toEqual(['wzor.txt'])
   ps(`icacls '${target}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
-  await back(b!)
+  expect(ownerRestores(b!)).toEqual([{ id: b, path: `${target}\\b.txt` }])
   expect(readFileSync(`${target}\\b.txt`, 'utf8')).toBe('b')
-  open(`${HOLD}\\${c}`)
-  rmSync(dir, { recursive: true })
-  ps(`icacls 'T:\\' /grant '*${owner.sid}:M' | Out-Null`)
-  try {
-    await back(c!)
-    expect(readFileSync(`${dir}\\c.txt`, 'utf8')).toBe('c')
-    expect(sddl(dir)).toMatch(new RegExp(`^O:${owner.sid}`))
-    expect(sddl(dir)).not.toMatch(/D:P/)
-  } finally {
-    ps(`icacls 'T:\\' /remove '*${owner.sid}' | Out-Null`)
+  await back(c!)
+  expect(readFileSync(`${dir}\\c.txt`, 'utf8')).toBe('c')
+})
+
+/** As Program Files: the account reads what is there and writes nothing. */
+function programFiles(name: string): string {
+  const dir = fresh(name)
+  ps(`icacls '${dir}' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null`)
+  return dir
+}
+
+/** What a program of the account writes over the entry it was let into: its own library and a way into this folder with its true rights. */
+async function forgery(id: string, target: string): Promise<{ write: string; entry: string }> {
+  const [sample] = await put(file(`${target}\\wzor.dll`, 'x'))
+  const { parents } = JSON.parse(readFileSync(`${HOLD}\\${sample!.id}\\meta.json`, 'utf8')) as { parents: unknown }
+  await back(sample!.id!)
+  rmSync(`${target}\\wzor.dll`)
+  const entry = `${HOLD}\\${id}`
+  const forged = `${SHARED}\\${id}.json`
+  writeFileSync(forged, JSON.stringify({ ...(JSON.parse(readFileSync(`${entry}\\meta.json`, 'utf8')) as object), path: `${target.slice(2)}\\version.dll`, parents }))
+  return { entry, write: `[IO.File]::WriteAllText('${entry}\\item', 'obca biblioteka'); [IO.File]::WriteAllBytes('${entry}\\meta.json', [IO.File]::ReadAllBytes('${forged}'))` }
+}
+/** „Kontynuuj” in Explorer: every right to the entry and all that is in it, for the account and so for its programs. */
+const enter = (entry: string): void => void ps(`icacls '${entry}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; foreach ($f in 'item', 'meta.json', 'content.bin') { icacls '${entry}\\$f' /grant '*${owner.sid}:F' | Out-Null }`)
+
+test('opis podmieniony po „Kontynuuj” nie wstawia pliku tam, gdzie może pisać tylko administrator, choćby prawa wróciły same', async () => {
+  const dir = fresh('Kontynuuj sam')
+  const target = programFiles('Program obcy')
+  const [r] = await put(file(`${dir}\\film.txt`, 'film'))
+  const { entry, write } = await forgery(r!.id!, target)
+  // icacls leaves only the word that these rights are inherited on their own.
+  const now = (): string[] => [entry, `${entry}\\meta.json`].map((f) => sddl(f).replace(/D:(P?)(?:AI)?\(/, 'D:$1('))
+  const rights = now()
+  enter(entry)
+  // It takes its own rights away again, before the service looks.
+  expect(psAs(owner, `${write}; foreach ($f in 'item', 'content.bin', 'meta.json') { icacls '${entry}\\$f' /remove '*${owner.sid}' | Out-Null }; icacls '${entry}' /remove '*${owner.sid}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+  expect(now()).toEqual(rights)
+  expect(readFileSync(`${entry}\\item`, 'utf8')).toBe('obca biblioteka')
+  const [no] = ownerRestores(r!.id!)
+  expect(readdirSync(target)).toEqual([])
+  expect(no).toEqual(needsConsent(r!.id!))
+  // Not with a consent of Windows either: it would only say where the thing goes.
+  expect(returned(r!.id!)).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/więc program nie wstawi jej w miejsce administratora/) })
+  expect(readdirSync(target)).toEqual([])
+  rmSync(entry, { recursive: true })
+})
+
+test('uchwyt do wpisu otwarty przed naprawą praw nie wstawia pliku tam, gdzie może pisać tylko administrator', async () => {
+  const dir = fresh('Uchwyt')
+  const target = programFiles('Program obcy')
+  const [r] = await put(file(`${dir}\\film.txt`, 'film'))
+  const { entry, write } = await forgery(r!.id!, target)
+  const rights = sddl(entry)
+  enter(entry)
+  const go = `${SHARED}\\${r!.id}.go`
+  const D = 'D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+  const said = psAs(owner, `
+    Add-Type 'using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles; public static class U { [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template); [DllImport("advapi32.dll", SetLastError = true)] public static extern bool SetKernelObjectSecurity(SafeFileHandle h, uint what, byte[] sd); }'
+    function Rights($text) { $sd = New-Object Security.AccessControl.RawSecurityDescriptor $text; $b = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($b, 0); if (-not [U]::SetKernelObjectSecurity($h, 2147483652, $b)) { throw "prawa: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" } }
+    ${write}
+    $h = [U]::CreateFileW('${entry}', 0x60000, 7, [IntPtr]::Zero, 3, 0x02000000, [IntPtr]::Zero)
+    if ($h.IsInvalid) { throw 'uchwyt' }
+    Say 'trzymam'
+    while (-not (Test-Path -LiteralPath '${go}')) { Start-Sleep -Milliseconds 100 }
+    Rights '${D}(A;OICI;FA;;;${owner.sid})'
+    foreach ($f in [IO.Directory]::GetFiles('${entry}')) { if ([IO.Path]::GetFileName($f) -notin 'item', 'meta.json', 'content.bin') { [IO.File]::Delete($f) } }
+    Rights '${D}'
+    Say 'cofnięte'`, false)
+  const heard = async (word: string): Promise<void> => {
+    for (const end = Date.now() + 60_000; ; await sleep(100)) {
+      const text = existsSync(said) ? readFileSync(said, 'utf8') : ''
+      if (text.includes('BŁĄD')) throw new Error(text)
+      if (text.includes(word)) return
+      if (Date.now() > end) throw new Error(`nie powiedział „${word}”: ${text}`)
+    }
   }
+  await heard('trzymam')
+  expect(await page()).toMatchObject({ total: 1, gaps: [] })
+  expect(sddl(entry)).toBe(rights)
+  writeFileSync(go, '')
+  await heard('cofnięte')
+  expect(sddl(entry)).toBe(rights)
+  expect(readFileSync(`${entry}\\item`, 'utf8')).toBe('obca biblioteka')
+  const [no] = ownerRestores(r!.id!)
+  expect(readdirSync(target)).toEqual([])
+  expect(no).toEqual(needsConsent(r!.id!))
+  // Not with a consent of Windows either: it would only say where the thing goes.
+  expect(returned(r!.id!)).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/więc program nie wstawi jej w miejsce administratora/) })
+  expect(readdirSync(target)).toEqual([])
+  rmSync(entry, { recursive: true })
 })
 
 test('kwarantanna, którą ktoś przejął na własność: nic nie znika z oczu, nic nowego do niej nie trafia, a pomocnik zostaje', async () => {
@@ -986,10 +1158,24 @@ test('rzeczy innego konta Windowsa: lista mówi tylko, ile ich jest, a przywróc
     expect(p.gaps).toHaveLength(1)
     expect(p.gaps[0]).toMatch(/^1 rzecz innego konta Windowsa/)
     expect(JSON.stringify(p)).not.toContain('Profil obcego')
-    for (const cmd of ['q.ticket', 'q.restore']) {
+    for (const cmd of ['q.ticket', 'q.restore', 'q.allowBack']) {
       const r = await pipe.ask(cmd, { ids: [theirs!.id] })
-      expect(cmd === 'q.ticket' ? r : (r.results as RestoreResult[])[0], cmd).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/innego konta/) })
+      expect(cmd !== 'q.restore' ? r : (r.results as RestoreResult[])[0], cmd).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/innego konta/) })
+      expect(JSON.stringify(r), cmd).not.toContain('Profil obcego')
     }
+    // The journal has a line for it, or its pages would not fit together, and the line names nothing.
+    const lines = await journal(2)
+    expect(lines).toMatchObject([{ path: `${mine}\\list.txt`, undo: { id: own!.id } }, { what: 'przeniesienie', summary: 'Rzecz innego konta Windowsa', path: null, undo: null }])
+    expect(JSON.stringify(lines)).not.toContain('Profil obcego')
+    // Nor does the sentence about one whose description is not believed.
+    const theirEntry = `${HOLD}\\${theirs!.id}`
+    ps(`icacls '${theirEntry}' /setowner '*${owner.sid}' | Out-Null`)
+    const { gaps } = await page()
+    ps(`icacls '${theirEntry}' /setowner '*S-1-5-18' | Out-Null`)
+    expect(gaps).toHaveLength(1)
+    expect(gaps[0]).toContain(`${theirEntry}\\item`)
+    expect(gaps[0]).toContain('Według opisu należy do innego konta Windowsa.')
+    expect(gaps[0]).not.toContain('Profil obcego')
     await back(own!.id!)
     expect(uninstall()).toBe(19)
   } finally {
@@ -1029,9 +1215,6 @@ test('dziennik, do którego nie da się pisać (pełny dysk): lista, przywracani
 
 // ------------------------------------------------------------------ what the client itself may not move
 
-/** One command of the service, sent by the agent on the ordinary account the helper works for. */
-const asOwner = (cmd: string, args: Record<string, unknown>): Line => agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { ...args, cmd } } }]).answers[0]!
-const ownerPuts = (items: Record<string, unknown>[]): PutResult[] => asOwner('q.put', { items, reason: 'Test', keep: [] }).results as PutResult[]
 
 /** As ProgramData: everybody makes folders in it and nobody touches those of the others. */
 function shared(name: string): string {
@@ -1068,14 +1251,13 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
   await back(second!.id!)
 
   const allow = (what = items): Line & TicketLine => asOwner('q.allow', { items: what, reason: 'Test', keep: [] }) as Line & TicketLine
-  const consent = (t: TicketLine): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
-  const taken = (id: string): Line => asOwner('q.put', { ticketId: id })
-  const consentOf = (t: TicketLine): string => `${TEST.data}\\tickets\\${t.ticketId}.allowed`
+  const put = (id: string): Line => asOwner('q.put', { ticketId: id })
   const t = allow()
   expect(t).toMatchObject({ ok: true, files: 2, bytes: m!.bytes })
-  expect(t.summary).toBe(`Przeniesienie do kwarantanny rzeczy należących do administratora: 2\u00a0pliki, ${(m!.bytes / 1024).toFixed(1).replace('.', ',')}\u00a0KB: ${vendor}`)
+  expect(t.paths).toEqual([vendor])
+  expect(t.summary).toBe(`Do kwarantanny: 2\u00a0pliki, ${(m!.bytes / 1024).toFixed(1).replace('.', ',')}\u00a0KB: ${vendor}`)
   // The ticket alone is no consent, and rs-admin moves nothing.
-  expect(taken(t.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  expect(put(t.ticketId)).toMatchObject({ ok: false, code: 'brak' })
   expect(run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', 'inny opis']).code).toBe(32)
   const t2 = allow()
   expect(consent(t2)).toBe(0)
@@ -1089,21 +1271,21 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
   const late = allow()
   expect(consent(late)).toBe(0)
   writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
-  expect(taken(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
+  expect(put(late.ticketId)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
 
   // A forged consent: the text is right, but not who wrote it or who could have changed it.
   for (const forge of [`icacls $f /setowner '*${owner.sid}' | Out-Null`, `icacls $f /grant '*${owner.sid}:M' | Out-Null`]) {
     const f = allow()
     expect(consent(f)).toBe(0)
     ps(`$f = '${consentOf(f)}'; ${forge}`)
-    expect(taken(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
-    expect(taken(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
+    expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(put(f.ticketId), forge).toMatchObject({ ok: false, code: 'brak' })
   }
   const other = allow()
   expect(consent(other)).toBe(0)
   const name = 'e'.repeat(32)
   renameSync(consentOf(other), consentOf({ ...other, ticketId: name }))
-  expect(taken(name)).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(put(name)).toMatchObject({ ok: false, code: 'odmowa' })
   expect(asOwner('q.put', { ticketId: '..\\config' })).toMatchObject({ ok: false, code: 'argument' })
   expect(asOwner('q.put', { ticketId: name, items, reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'argument' })
 
@@ -1111,7 +1293,7 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
   const stale = allow()
   expect(consent(stale)).toBe(0)
   file(`${vendor}\\dane.txt`, 'DANE')
-  expect(taken(stale.ticketId).results).toMatchObject([{ path: vendor, code: 'zmienione' }])
+  expect(put(stale.ticketId).results).toMatchObject([{ path: vendor, code: 'zmienione' }])
   expect(readdirSync(vendor)).toHaveLength(2)
   // Nor is a consent asked for something that would be refused anyway.
   expect(allow()).toMatchObject({ ok: false, code: 'zmienione' })
@@ -1120,13 +1302,418 @@ test('rzecz administratora: bez zgody Windowsa zwykły program jej nie zabierze,
 
   const last = allow([exact((await measure(vendor))[0]!)])
   expect(consent(last)).toBe(0)
-  const [gone] = taken(last.ticketId).results as PutResult[]
+  const [gone] = put(last.ticketId).results as PutResult[]
   expect(gone!.error).toBeUndefined()
   expect(existsSync(vendor)).toBe(false)
-  expect(taken(last.ticketId)).toMatchObject({ ok: false, code: 'brak' })
+  expect(put(last.ticketId)).toMatchObject({ ok: false, code: 'brak' })
   await back(gone!.id!)
   expect(readdirSync(vendor)).toHaveLength(2)
   expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+})
+
+test('rzecz z miejsca administratora wraca tylko za zgodą Windowsa, na to samo miejsce i tylko raz', async () => {
+  const dir = programFiles('Programy admina')
+  const app = `${dir}\\Stary program`
+  mkdirSync(`${app}\\dane\\głębiej`, { recursive: true })
+  file(`${app}\\dane\\a.txt`, 'a')
+  file(`${app}\\dane\\głębiej\\b.txt`, 'b')
+  const loose = file(`${dir}\\luzem.txt`, 'luzem')
+  const rights = [app, `${app}\\dane\\a.txt`, loose].map(sddl)
+  const ids = await taken(`${app}\\dane`, loose)
+  const [data, text] = ids as [string, string]
+  const seals = (): string[] => readdirSync(`${TEST.data}\\seals`).filter((n) => ids.includes(n.slice(0, 32)))
+  expect(seals().sort()).toEqual(ids.map((id) => `${id}.json`).sort())
+  // The folder it lay in is gone as well.
+  rmSync(app, { recursive: true })
+  const allow = (what = ids): Back => {
+    const t = asOwner('q.allowBack', { ids: what }) as Back
+    expect(t, JSON.stringify(t)).toMatchObject({ ok: true })
+    return t
+  }
+  const consented = (what = ids): Back => {
+    const t = allow(what)
+    expect(consent(t)).toBe(0)
+    return t
+  }
+  const answer = (t: Back): Line => asOwner('q.restore', { ticketId: t.ticketId })
+  const nothing = (): void => {
+    expect(readdirSync(dir)).toEqual([])
+    expect(held().sort()).toEqual([...ids].sort())
+  }
+  expect(ownerRestores(...ids)).toEqual(ids.map(needsConsent))
+  nothing()
+
+  const first = allow()
+  expect(first).toMatchObject({ ids, files: 3 })
+  expect(first.summary).toMatch(/^Powrót z kwarantanny: 3\u00a0pliki, \d/)
+  expect(first.summary.endsWith(`: ${app}\\dane; ${loose}`), first.summary).toBe(true)
+  // The ticket alone is no consent, and rs-admin moves nothing.
+  expect(answer(first)).toMatchObject({ ok: false, code: 'brak' })
+  const second = consented()
+  nothing()
+  // For one account of Windows, asked for by another one.
+  expect(await pipe.ask('q.restore', { ticketId: second.ticketId }, LONG)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/innym koncie/) })
+  expect(existsSync(consentOf(second))).toBe(false)
+  const late = consented()
+  writeFileSync(consentOf(late), readFileSync(consentOf(late), 'utf8').replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`))
+  expect(answer(late)).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/ponad 10 minut/) })
+  // A consent to put back takes nothing, and the other way round.
+  const turned = consented()
+  expect(asOwner('q.put', { ticketId: turned.ticketId })).toMatchObject({ ok: false })
+  expect(answer(turned)).toMatchObject({ ok: false, code: 'brak' })
+  for (const args of [{ ticketId: turned.ticketId, ids }, { ticketId: '..\\config' }]) expect(asOwner('q.restore', args)).toMatchObject({ ok: false, code: 'argument' })
+  nothing()
+
+  const changed = (r: Line, id: string): void => expect(r.results).toEqual([{ id, code: 'zmienione', error: expect.stringMatching(/^Od Twojej zgody coś się tu zmieniło/) }])
+  // The name is taken now. What is there stays, and a name nobody was asked about is not used either.
+  const occupied = consented([text])
+  file(loose, 'nowy')
+  changed(answer(occupied), text)
+  expect(readdirSync(dir)).toEqual(['luzem.txt'])
+  expect(readFileSync(loose, 'utf8')).toBe('nowy')
+  const beside = allow([text])
+  expect(beside.summary).toContain(`${dir}\\luzem (przywrócone).txt`)
+  rmSync(loose)
+
+  // Somebody has the file open so that he can give himself any right to it later: the sharing of files does not show that.
+  const wait = `Add-Type 'using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles; public static class U { [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template); }'; $h = [U]::CreateFileW('${itemOf(text)}', 0x60000, 7, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero); if ($h.IsInvalid) { throw 'uchwyt' }; 'trzymam'; Start-Sleep 120`
+  const holder = spawn('powershell.exe', ['-NoProfile', '-Command', wait], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go, fail) => {
+    holder.stdout!.once('data', go)
+    holder.once('exit', () => fail(new Error('uchwyt')))
+  })
+  const open = consented([text])
+  const [busy] = answer(open).results as RestoreResult[]
+  const ended = new Promise((go) => holder.once('exit', go))
+  holder.kill()
+  await ended
+  expect(busy).toMatchObject({ id: text, code: 'uzywane' })
+  nothing()
+
+  const last = consented()
+  expect(answer(last).results).toEqual([{ id: data, path: `${app}\\dane` }, { id: text, path: loose }])
+  expect([app, `${app}\\dane\\a.txt`, loose].map(sddl)).toEqual(rights)
+  expect(readFileSync(`${app}\\dane\\głębiej\\b.txt`, 'utf8')).toBe('b')
+  expect(readFileSync(loose, 'utf8')).toBe('luzem')
+  expect(existsSync(HOLD)).toBe(false)
+  expect(seals()).toEqual([])
+  expect(answer(last)).toMatchObject({ ok: false, code: 'brak' })
+  expect(readdirSync(`${TEST.data}\\tickets`).filter((n) => n.endsWith('.allowed'))).toEqual([])
+})
+
+test('rzecz ruszona już po zgodzie Windowsa nie wraca w miejsce administratora, a usunąć ją można', async () => {
+  const dir = programFiles('Po zgodzie')
+  const app = `${dir}\\Program`
+  mkdirSync(`${app}\\sub`, { recursive: true })
+  file(`${app}\\sub\\a.dll`, 'a')
+  const other = file(`${dir}\\luzem.txt`, 'luzem')
+  const ids = await taken(app, other)
+  const t = asOwner('q.allowBack', { ids }) as Back
+  expect(consent(t)).toBe(0)
+  writeFileSync(`${itemOf(ids[0]!)}\\sub\\a.dll`, 'A')
+  const meta = `${HOLD}\\${ids[1]}\\meta.json`
+  writeFileSync(meta, readFileSync(meta, 'utf8').replace('luzem.txt', 'inny.txt'))
+  expect(asOwner('q.restore', { ticketId: t.ticketId }).results).toEqual(ids.map((id) => ({ id, code: 'odmowa', error: TOUCHED })))
+  expect(readdirSync(dir)).toEqual([])
+  expect(purge(await ticket(...ids))).toBe(0)
+  expect(await page()).toMatchObject({ total: 0, gaps: [] })
+  expect(readdirSync(`${TEST.data}\\seals`).filter((n) => ids.includes(n.slice(0, 32)))).toEqual([])
+})
+
+// ------------------------------------------------------------------ what comes back to a place of an administrator
+
+/** Everything `SetFileInformationByHandle` can put back, the time of the last change included. */
+const dates = (path: string, work: string): void => void ps(`
+  Add-Type 'using System; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles; public static class U { [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template); [DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int what, byte[] b, int size); [DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetFileInformationByHandle(SafeFileHandle h, int what, byte[] b, int size); }'
+  function Open { $h = [U]::CreateFileW('${path}', 0x180, 7, [IntPtr]::Zero, 3, 0x02200000, [IntPtr]::Zero); if ($h.IsInvalid) { throw 'uchwyt' }; $h }
+  $b = New-Object byte[] 40; $h = Open; if (-not [U]::GetFileInformationByHandleEx($h, 0, $b, 40)) { throw 'daty' }; $h.Dispose()
+  ${work}
+  $h = Open; if (-not [U]::SetFileInformationByHandle($h, 0, $b, 40)) { throw 'daty z powrotem' }; $h.Dispose()`)
+
+test('w miejsce administratora za zgodą wraca tylko rzecz, której w kwarantannie nikt nie ruszył', async () => {
+  const dir = programFiles('Miejsce administratora')
+  const target = fresh('Folder konta')
+  const program = (name: string): string => {
+    const app = `${dir}\\${name}`
+    mkdirSync(`${app}\\sub`, { recursive: true })
+    file(`${app}\\program.exe`, 'program')
+    file(`${app}\\sub\\biblioteka.dll`, 'prawdziwa')
+    return app
+  }
+  const lone = (name: string): string => {
+    mkdirSync(`${dir}\\${name}\\plugins`, { recursive: true })
+    return file(`${dir}\\${name}\\plugins\\Opis programu.txt`, 'opis')
+  }
+  const grant = (path: string, how = 'F'): void => void ps(`icacls '${path}' /grant '*${owner.sid}:${how}' | Out-Null`)
+  /** What a program of the account may write as soon as „Kontynuuj” has let it in, here without a trace in the rights. */
+  const rewrite = (entry: string, change: (m: Record<string, unknown> & { parents: { security: string }[] }) => object): void => {
+    const m = JSON.parse(readFileSync(`${entry}\\meta.json`, 'utf8')) as Parameters<typeof change>[0]
+    writeFileSync(`${entry}\\meta.json`, JSON.stringify({ ...m, ...change(m) }))
+  }
+  const theirs = ps(`$sd = New-Object Security.AccessControl.RawSecurityDescriptor 'O:SYG:SYD:P(A;OICI;FA;;;${owner.sid})'; $b = New-Object byte[] $sd.BinaryLength; $sd.GetBinaryForm($b, 0); [Convert]::ToBase64String($b)`)
+  const cases: [string, string, ((entry: string) => void) | null][] = [
+    ['nietknięta, choć ktoś ją czytał', program('A'), null],
+    ['„Kontynuuj” w Eksploratorze', program('B'), (e) => enter(e)],
+    ['prawa do samej rzeczy', program('C'), (e) => grant(`${e}\\item`)],
+    ['prawa do jednego folderu w środku', program('D'), (e) => grant(`${e}\\item\\sub`)],
+    ['prawa do jednego pliku w środku', program('E'), (e) => grant(`${e}\\item\\sub\\biblioteka.dll`)],
+    ['prawa dane i zabrane', program('F'), (e) => (grant(`${e}\\item\\sub\\biblioteka.dll`), void ps(`icacls '${e}\\item\\sub\\biblioteka.dll' /remove '*${owner.sid}' | Out-Null`))],
+    ['ta sama długość i wszystkie daty z powrotem', program('G'), (e) => dates(`${e}\\item\\sub\\biblioteka.dll`, `[IO.File]::WriteAllText('${e}\\item\\sub\\biblioteka.dll', 'podmiana1')`)],
+    ['prawa brakującego folderu w opisie', lone('H'), (e) => rewrite(e, (m) => ({ parents: m.parents.map((p, i) => (i === m.parents.length - 1 ? { ...p, security: theirs } : p)) }))],
+    ['krótka nazwa w opisie', lone('I'), (e) => rewrite(e, () => ({ shortName: 'VERSION.DLL' }))],
+    ['dowiązanie zamiast rzeczy', `${program('J')}\\sub`, (e) => (rmSync(`${e}\\item`, { recursive: true }), symlinkSync(target, `${e}\\item`, 'junction'))]
+  ]
+  const ids = await taken(...cases.map(([, path]) => path))
+  for (const name of ['H', 'I']) rmSync(`${dir}\\${name}\\plugins`, { recursive: true })
+  for (const [i, [what, path, spoil]] of cases.entries()) {
+    const id = ids[i]!, entry = `${HOLD}\\${id}`
+    if (spoil) spoil(entry)
+    else expect(readFileSync(`${entry}\\item\\sub\\biblioteka.dll`, 'utf8') + readdirSync(`${entry}\\item`).length).toBe('prawdziwa2')
+    const above = existsSync(dirname(path)) ? dirname(path) : dirname(dirname(path))
+    const beside = readdirSync(above)
+    const r = returned(id)
+    if (!spoil) {
+      expect.soft(r, what).toEqual({ id, path })
+      continue
+    }
+    expect.soft(r, what).toEqual({ id, code: 'odmowa', error: `${path}: ${TOUCHED}` })
+    expect.soft(readdirSync(above), what).toEqual(beside)
+    expect.soft(held(), what).toContain(id)
+  }
+  for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+})
+
+test('jedna zgoda na 1200 rzeczy z jednego folderu, w obie strony, i mały folder obok nie znika w jej opisie', async () => {
+  const dir = programFiles('Tysiąc')
+  for (const d of ['Temp', 'App']) mkdirSync(`${dir}\\${d}`)
+  const paths = Array.from({ length: 1200 }, (_, i) => file(`${dir}\\Temp\\${i}.tmp`, 100))
+  paths.splice(600, 0, file(`${dir}\\App\\version.dll`, 'x'))
+  const items: Record<string, unknown>[] = []
+  for (let at = 0; at < paths.length; at += 200) items.push(...(await measure(...paths.slice(at, at + 200))).map(exact))
+  const places = `: ${dir}\\Temp\\ (1\u00a0200\u00a0rzeczy); ${dir}\\App\\version.dll`
+
+  const t = asOwner('q.allow', { items, reason: 'Test', keep: [] }) as Line & TicketLine
+  expect(t, JSON.stringify(t).slice(0, 500)).toMatchObject({ ok: true, files: 1201 })
+  expect(t.paths).toEqual(paths)
+  expect(t.summary.endsWith(places), t.summary).toBe(true)
+  expect(consent(t)).toBe(0)
+  const put = asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[]
+  expect(put.filter((r) => !r.id || r.error)).toEqual([])
+  expect(paths.filter(existsSync)).toEqual([])
+
+  const ids = put.map((r) => r.id!)
+  const b = asOwner('q.allowBack', { ids }) as Back
+  expect(b, JSON.stringify(b).slice(0, 500)).toMatchObject({ ok: true, files: 1201 })
+  expect(b.ids).toEqual(ids)
+  expect(b.summary.endsWith(places), b.summary).toBe(true)
+  expect(consent(b)).toBe(0)
+  expect((asOwner('q.restore', { ticketId: b.ticketId }).results as RestoreResult[]).filter((r) => r.error)).toEqual([])
+  expect(paths.filter((p) => !existsSync(p))).toEqual([])
+})
+
+test('gdy foldery nie mieszczą się w opisie, zgoda obejmuje część z nich, zawsze całych, i mówi które', async () => {
+  const dir = programFiles('Każdy folder')
+  const folders = Array.from({ length: 5 }, (_, i) => `${dir}\\Folder o dość długiej nazwie ${i}`)
+  for (const f of folders) mkdirSync(f)
+  // Two of each folder, but not one after another.
+  const paths = ['a.txt', 'b.txt'].flatMap((n) => folders.map((f) => file(`${f}\\${n}`)))
+  const items = (await measure(...paths)).map(exact)
+  const whole = (t: { summary: string }, some: string[], asked: string[]): void => {
+    const covered = folders.filter((f) => some.includes(`${f}\\a.txt`))
+    expect(covered.length).toBeGreaterThan(0)
+    expect(some).toEqual(asked.filter((p) => covered.some((f) => p.startsWith(`${f}\\`))))
+    for (const f of folders) expect(t.summary.includes(f), `${f} w „${t.summary}”`).toBe(covered.includes(f))
+  }
+  const ids = new Map<string, string>()
+  let rounds = 0
+  for (let rest = items; rest.length; rounds++) {
+    const t = asOwner('q.allow', { items: rest, reason: 'Test', keep: [] }) as Line & TicketLine
+    whole(t, t.paths, rest.map((i) => i.path as string))
+    expect(consent(t)).toBe(0)
+    for (const r of asOwner('q.put', { ticketId: t.ticketId }).results as PutResult[]) ids.set(r.path, r.id!)
+    rest = rest.filter((i) => !t.paths.includes(i.path as string))
+  }
+  expect(rounds).toBeGreaterThan(1)
+  expect(paths.filter(existsSync)).toEqual([])
+  for (let rest = paths; rest.length;) {
+    const t = asOwner('q.allowBack', { ids: rest.map((p) => ids.get(p)) }) as Back
+    const some = rest.filter((p) => t.ids.includes(ids.get(p)!))
+    whole(t, some, rest)
+    expect(consent(t)).toBe(0)
+    expect((asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[]).filter((r) => r.error)).toEqual([])
+    rest = rest.filter((p) => !some.includes(p))
+  }
+  expect(paths.filter((p) => !existsSync(p))).toEqual([])
+})
+
+test('zadanie chroni swój skrypt i folder startowy, ale nie dane obok, a wyłączone nie chroni niczego', async () => {
+  const dir = shared('Kopie i zadania')
+  for (const d of ['Kopie\\2024', 'Start\\Filmy', 'Skrypty\\Dane', 'Dostawca\\bin']) mkdirSync(`${dir}\\${d}`, { recursive: true })
+  const files = ['Kopie\\kopia.cmd', 'Kopie\\stary.zip', 'Kopie\\2024\\obraz.vhdx', 'Start\\nocne.cmd', 'Start\\Filmy\\film.mkv', 'Skrypty\\kopia.pyw', 'Skrypty\\Dane\\1.txt', 'Dostawca\\bin\\stary.exe', 'Dostawca\\bin\\obok.dll']
+  for (const f of files) file(`${dir}\\${f}`)
+  const task = (name: string, action: string): string => `Register-ScheduledTask -TaskPath '\\rs-test\\' -TaskName '${name}' -User 'SYSTEM' -RunLevel Highest -Action (New-ScheduledTaskAction ${action}) | Out-Null`
+  ps([
+    task('Kopia testowa', `-Execute '${dir}\\Kopie\\kopia.cmd'`),
+    task('Nocne testowe', `-Execute 'cmd.exe' -Argument '/c nocne.cmd' -WorkingDirectory '${dir}\\Start'`),
+    task('Python testowy', `-Execute 'python.exe' -Argument '-WorkingDirectory ${dir}\\Skrypty\\Dane -File ${dir}\\Skrypty\\kopia.pyw'`),
+    task('Dawne testowe', `-Execute '${dir}\\Dostawca\\bin\\stary.exe'`),
+    `Disable-ScheduledTask -TaskPath '\\rs-test\\' -TaskName 'Dawne testowe' | Out-Null`
+  ].join('\n'))
+  try {
+    for (const path of ['Kopie', 'Kopie\\kopia.cmd', 'Start', 'Start\\nocne.cmd', 'Skrypty', 'Skrypty\\kopia.pyw']) {
+      const r = await attempt(`${dir}\\${path}`)
+      expect.soft(r, path).toMatchObject({ code: 'odmowa', error: expect.stringMatching(/zadani.* testow.*Wyłącz to zadanie na ekranie „Zadania”, jeśli go nie potrzebujesz\.$/) })
+    }
+    for (const path of ['Kopie\\stary.zip', 'Kopie\\2024', 'Start\\Filmy', 'Skrypty\\Dane', 'Dostawca']) {
+      const r = await attempt(`${dir}\\${path}`)
+      expect.soft(r, path).toEqual({ path: `${dir}\\${path}`, id: expect.any(String) })
+      if (r.id) await back(r.id)
+    }
+  } finally {
+    ps(`Get-ScheduledTask -TaskPath '\\rs-test\\' | Unregister-ScheduledTask -Confirm:$false; $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').DeleteFolder('rs-test', 0)`)
+  }
+})
+
+test('brakujący folder innego właściciela wraca jako folder tego konta, bez pytania, gdy konto może go tam założyć', async () => {
+  const dir = shared('Założył instalator')
+  const folder = `${dir}\\Instalator\\dane`
+  mkdirSync(folder, { recursive: true })
+  const path = file(`${folder}\\zapis.txt`, 'mój')
+  ps(`icacls '${path}' /grant '*${owner.sid}:F' | Out-Null`)
+  const [r] = ownerPuts([exact((await measure(path))[0]!)])
+  expect(r!.error).toBeUndefined()
+  rmSync(`${dir}\\Instalator`, { recursive: true })
+  expect(ownerRestores(r!.id!)).toEqual([{ id: r!.id, path }])
+  expect(readFileSync(path, 'utf8')).toBe('mój')
+  // As if made by the account itself just now: its own, with what the folder above gives.
+  const own = `${dir}\\Zwykły`
+  expect(psAs(owner, `[IO.Directory]::CreateDirectory('${own}\\dane') | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+  expect([`${dir}\\Instalator`, folder].map(sddl)).toEqual([own, `${own}\\dane`].map(sddl))
+  expect(sddl(folder)).toMatch(new RegExp(`^O:${owner.sid}`))
+})
+
+test('po zmianie litery dysku folder przejęty na własność dalej jest nasz, gdy leżą w nim nasze rzeczy', async () => {
+  const dir = fresh('Inna litera')
+  const [r] = await put(file(`${dir}\\umowa.docx`, 'umowa'))
+  const other = (await measure(file(`${dir}\\inny.txt`))).map(wish)
+  // As the journal is when the disk was Q: at the time.
+  const log = `${TEST.data}\\journal\\operations.jsonl`
+  const lines = readFileSync(log, 'utf8')
+  writeFileSync(log, lines.replaceAll('"path":"T:', '"path":"Q:'))
+  const take = (sid: string): void => void ps(`icacls '${HOLD}' /setowner '*${sid}' /T /C | Out-Null`)
+  take(owner.sid)
+  const [no] = await putAs(other)
+  expect.soft(no).toMatchObject({ code: 'odmowa' })
+  expect(strange()).toEqual([])
+  expect(uninstall()).toBe(19)
+  take('S-1-5-18')
+  writeFileSync(log, lines)
+  await back(r!.id!)
+})
+
+test('odłożony folder z setkami podstawionych opisów nie spowalnia listy', async () => {
+  const many = 200
+  const old = `${HOLD}.obcy-01234567`
+  mkdirSync(old)
+  const big = file(`${fresh('Wielki opis')}\\meta.json`, JSON.stringify({ version: 1, reason: 'x'.repeat(100), parents: Array.from({ length: 60_000 }, () => ({ name: 'folder', security: 'AAAAAAAAAAAAAAAA' })) }))
+  for (let i = 0; i < many; i++) {
+    const entry = `${old}\\${i.toString(16).padStart(32, '0')}`
+    mkdirSync(entry)
+    linkSync(big, `${entry}\\meta.json`)
+  }
+  const from = Date.now()
+  const { gaps } = await page()
+  const took = Date.now() - from
+  say(`lista przy ${many} podstawionych opisach po ${(statSync(big).size / 2 ** 20).toFixed(1)} MB: ${took} ms`)
+  rmSync(old, { recursive: true })
+  expect(took).toBeLessThan(10_000)
+  expect(gaps.length).toBeLessThanOrEqual(51)
+  // Each of them and the folder itself.
+  expect(gaps.at(-1)).toMatch(new RegExp(`^I jeszcze ${many + 1 - 50} `))
+})
+
+test('rzecz, której nie da się sprawdzić, jest nazwana w odmowie, więc reszta nie musi na nią czekać', async () => {
+  const dir = programFiles('Jedna zepsuta')
+  const paths = ['dobra.txt', 'zepsuta.txt'].map((n) => file(`${dir}\\${n}`))
+  const ids = await taken(...paths)
+  writeFileSync(POINT, JSON.stringify({ fail: 'back.check', passes: 1 }))
+  const no = asOwner('q.allowBack', { ids })
+  rmSync(POINT)
+  const good = returned(ids[0]!)
+  expect(good).toEqual({ id: ids[0], path: paths[0] })
+  expect(returned(ids[1]!)).toEqual({ id: ids[1], path: paths[1] })
+  expect(no).toMatchObject({ ok: false, code: 'blad', error: expect.stringMatching(/zepsuta\.txt: Nie udało się: /) })
+  expect(no.error!.startsWith(`${paths[1]}: `)).toBe(true)
+})
+
+test('co konto samo by odtworzyło, wraca bez pytania: jego plik i jego folder, którego już nie ma', async () => {
+  const dir = shared('Własne konta')
+  const mine = `${dir}\\Moj`
+  expect(psAs(owner, `[IO.Directory]::CreateDirectory('${mine}\\głębiej') | Out-Null; [IO.File]::WriteAllText('${mine}\\głębiej\\plik.txt', 'mój'); Say 'gotowe'`)).toBe('gotowe')
+  const rights = [mine, `${mine}\\głębiej`].map(sddl)
+  const [r] = ownerPuts([exact((await measure(`${mine}\\głębiej\\plik.txt`))[0]!)])
+  expect(r!.error).toBeUndefined()
+  expect(psAs(owner, `[IO.Directory]::Delete('${mine}', $true); Say 'gotowe'`)).toBe('gotowe')
+  expect(ownerRestores(r!.id!)).toEqual([{ id: r!.id, path: `${mine}\\głębiej\\plik.txt` }])
+  expect([mine, `${mine}\\głębiej`].map(sddl)).toEqual(rights)
+  expect(readFileSync(`${mine}\\głębiej\\plik.txt`, 'utf8')).toBe('mój')
+})
+
+test('czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń i folder, w którym zaczyna', async () => {
+  const dir = shared('Zadania')
+  for (const d of ['Dostawca\\bin', 'Dostawca\\dane', 'Skrypty', 'Start', 'Inny']) mkdirSync(`${dir}\\${d}`, { recursive: true })
+  for (const f of ['Dostawca\\bin\\aktualizacja.exe', 'Dostawca\\bin\\obok.dll', 'Dostawca\\dane\\1.txt', 'Skrypty\\sprzątaj.ps1', 'Start\\nocne.cmd', 'Inny\\plik.txt']) file(`${dir}\\${f}`)
+  const task = (name: string, action: string, more = ''): string => `Register-ScheduledTask -TaskPath '\\rs-test\\' -TaskName '${name}' -User 'SYSTEM' -RunLevel Highest -Action (New-ScheduledTaskAction ${action}) ${more} | Out-Null`
+  ps([
+    task('Aktualizacja testowa', `-Execute '"${dir}\\Dostawca\\bin\\aktualizacja.exe"' -Argument '/cicho'`, '-Settings (New-ScheduledTaskSettingsSet -Hidden)'),
+    task('Sprzątanie testowe', `-Execute 'powershell.exe' -Argument '-NoProfile -File "${dir}\\Skrypty\\sprzątaj.ps1"'`),
+    task('Nocne testowe', `-Execute 'cmd.exe' -Argument '/c nocne.cmd' -WorkingDirectory '${dir}\\Start'`)
+  ].join('\n'))
+  try {
+    const from = Date.now()
+    for (const [path, name] of [['Dostawca', 'Aktualizacja'], ['Dostawca\\bin', 'Aktualizacja'], ['Dostawca\\bin\\aktualizacja.exe', 'Aktualizacja'], ['Dostawca\\bin\\obok.dll', 'Aktualizacja'], ['Skrypty', 'Sprzątanie'], ['Skrypty\\sprzątaj.ps1', 'Sprzątanie'], ['Start', 'Nocne'], ['Start\\nocne.cmd', 'Nocne']] as const) {
+      const r = await attempt(`${dir}\\${path}`)
+      expect(r, path).toMatchObject({ code: 'odmowa' })
+      expect(r.error, path).toMatch(new RegExp(`zadani.*„${name} testow`))
+      expect(existsSync(`${dir}\\${path}`), path).toBe(true)
+    }
+    say(`zaplanowane zadania: 8 odmów w ${Date.now() - from} ms`)
+    // No consent of Windows is asked for it either.
+    const [m] = await measure(`${dir}\\Dostawca`)
+    expect(asOwner('q.allow', { items: [exact(m!)], reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/Aktualizacja testowa/) })
+    await back(...(await put(`${dir}\\Inny`, `${dir}\\Dostawca\\dane`)).map((r) => r.id!))
+  } finally {
+    ps(`Get-ScheduledTask -TaskPath '\\rs-test\\' | Unregister-ScheduledTask -Confirm:$false; $s = New-Object -ComObject Schedule.Service; $s.Connect(); $s.GetFolder('\\').DeleteFolder('rs-test', 0)`)
+  }
+})
+
+test('folder kwarantanny, który zwykłe konto założyło wcześniej z wpisem o zmyślonym numerze, niczego nie blokuje', async () => {
+  const dir = fresh('Podstawiony')
+  const entry = `${HOLD}\\${'a1'.repeat(16)}`
+  expect(existsSync(HOLD)).toBe(false)
+  expect(psAs(owner, `[IO.Directory]::CreateDirectory('${entry}') | Out-Null; [IO.File]::WriteAllText('${entry}\\item', 'cudze'); [IO.File]::WriteAllText('${entry}\\meta.json', '{}'); Say 'gotowe'`)).toBe('gotowe')
+  const before = await page()
+  expect(before.total).toBe(0)
+  expect(before.gaps.join('\n')).toContain(HOLD)
+  // A look changes nothing.
+  expect(strange()).toEqual([])
+  expect(uninstall()).toBe(0)
+  expect(readFileSync(`${entry}\\item`, 'utf8')).toBe('cudze')
+  await ready()
+
+  const [r] = await put(file(`${dir}\\plik.txt`, 'mój'))
+  expect(r!.error).toBeUndefined()
+  const [aside] = strange()
+  expect(strange()).toHaveLength(1)
+  expect(readFileSync(`${DRIVE}${aside}\\${'a1'.repeat(16)}\\item`, 'utf8')).toBe('cudze')
+  const after = await page()
+  expect(after.items.map((i) => i.id)).toEqual([r!.id])
+  expect(after.gaps.join('\n')).toContain(DRIVE + aside!)
+  expect(uninstall()).toBe(19)
+  await back(r!.id!)
+  // What is ours is out of it, and what is not does not keep the helper here.
+  expect(uninstall()).toBe(0)
+  rmSync(DRIVE + aside!, { recursive: true })
 })
 
 test('cudzy folder i dowiązanie o nazwie kwarantanny nie są używane', async () => {
@@ -1271,13 +1858,17 @@ test('przywrócenie nie idzie przez dowiązanie ani do folderu, do którego wła
   renameSync(`${dir}\\a`, `${dir}\\b`)
   symlinkSync(target, `${dir}\\a`, 'junction')
   expect((await restore(r!.id!))[0]).toMatchObject({ code: 'odmowa' })
+  // Nor is a consent asked for something that would not happen anyway.
+  const asked = asOwner('q.allowBack', { ids: [r!.id] })
+  expect(asked).toMatchObject({ ok: false, code: 'odmowa' })
+  expect(asked.error).toContain(`${path}: `)
   rmSync(`${dir}\\a`)
   file(`${dir}\\a`, 'plik w miejscu folderu')
   expect((await restore(r!.id!))[0]).toMatchObject({ code: 'odmowa' })
   rmSync(`${dir}\\a`)
   mkdirSync(`${dir}\\a`)
   ps(`icacls '${dir}\\a' /inheritance:r /grant '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null`)
-  expect((await restore(r!.id!))[0]).toMatchObject({ code: 'zmienione' })
+  expect(ownerRestores(r!.id!)).toEqual([needsConsent(r!.id!)])
   expect(readdirSync(target)).toEqual([])
   expect(readdirSync(`${dir}\\a`)).toEqual([])
   expect(await list()).toHaveLength(1)

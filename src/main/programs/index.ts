@@ -1,11 +1,12 @@
 /** `window.rs.programs`: installed programs, when they were last used, their own uninstallers and what these leave (D26–D31). */
 import { lstat, readdir } from 'node:fs/promises'
-import type { Outcome, Settings } from '@shared/api'
+import type { Outcome, Settings, VolumeInfo } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
 import { fold, type FolderAt, leftoversOf } from '@shared/leftovers'
 import { tooWide } from '@shared/owner'
 import type { InstalledPart, Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
+import { diskKey } from '@shared/scanFormat'
 import { ambiguousNames, usageOf } from '@shared/usage'
 import type { Busy } from '../features'
 import type { ProgramFolders } from '@scan/owned'
@@ -65,7 +66,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
   }
 
   const list = async (): Promise<Outcome<ProgramsList>> => {
-    const [programs, user, system] = await Promise.all([installed(), d.link.agent('usage.user', {}, 120_000), d.link.service('usage.system')])
+    const [programs, user, system, disks] = await Promise.all([installed(), d.link.agent('usage.user', {}, 120_000), d.link.service('usage.system'), d.link.agent('volumes')])
     if (!programs.ok) return programs
     const { entries, gaps } = programs.value
     const traces: UsageTrace[] = []
@@ -84,7 +85,9 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     // Windows' own traces first: with the same date the source named on the page is theirs.
     const o = { traces: [...traces, ...own.traces], coverage: [...coverage, own.coverage], ambiguous: ambiguousNames(entries), now, months: d.settings.get().programs.months }
     const keep = d.settings.get().programs.keep
-    const places = await d.engine.places(entries.map((e) => e.folder ?? '')).catch((e: unknown) => {
+    // Without the list of disks nobody knows whose scan it is that lies under this letter.
+    const present = disks.ok && Array.isArray(disks.volumes) ? (disks.volumes as VolumeInfo[]).map(diskKey) : []
+    const places = await d.engine.places(entries.map((e) => e.folder ?? ''), present).catch((e: unknown) => {
       d.log('warn', 'rozmiary programów ze skanu są niedostępne', e)
       return entries.map(() => null)
     })

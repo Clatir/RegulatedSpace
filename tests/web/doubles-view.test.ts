@@ -23,7 +23,7 @@ world.matchMedia = () => ({ matches: false, addEventListener: () => undefined, r
 const scanOf = (letter: string, tree: TestDir, kind: 'internal' | 'network' = 'internal'): ScanView =>
   new ScanView(letter, buildScan({ tree, header: { volume: { letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 500 * GB, kind, system: false }, startedAt: 1, finishedAt: 2 } }))
 const file = (id: number, path: string, o: Partial<DoubleFile> = {}): DoubleFile => ({ id, scanId: 'C', node: id, path, alloc: 4 * GB, mtime: 1000, ctime: 1000, kind: 'filmy', keep: false, byHand: null, shared: false, away: false, ...o })
-const answer = (run: number, scan: string, files: DoubleFile[], o: Partial<DoublesFound> = {}): DoublesFound => ({ run, groups: files.length ? [{ id: 1, size: 4 * GB, files }] : [], compared: files.length, left: { owned: 0, cloud: 0, small: 0 }, unread: [], unreadTotal: 0, programsKnown: true, scans: [{ id: scan, path: `${scan}:\\`, finishedAt: 2 }], ...o })
+const answer = (run: number, scan: string, files: DoubleFile[], o: Partial<DoublesFound> = {}): DoublesFound => ({ run, groups: files.length ? [{ id: 1, size: 4 * GB, files }] : [], compared: files.length, left: { away: 0, owned: 0, cloud: 0, small: 0 }, unread: [], unreadTotal: 0, programsKnown: true, scans: [{ id: scan, path: `${scan}:\\`, finishedAt: 2 }], ...o })
 
 const C = scanOf('C', { Zdjecia: { 'oryginal.mp4': 4 * GB }, Pobrane: { 'kopia.mp4': 4 * GB } })
 const D = scanOf('D', { Inne: { 'zupelnie inny.iso': 9 * GB } })
@@ -110,6 +110,23 @@ describe('what is chosen among duplicates', () => {
     expect(at('doubles-dialog')!.textContent).toContain('C:\\a')
     await click(Array.from(at('doubles-dialog')!.querySelectorAll('button')).find((b) => b.textContent === 'Anuluj')!)
     expect(at('doubles-dialog')).toBeNull()
+  })
+
+  it('two copies marked „nie ruszać” promise nothing; a mark made on another page comes with the page and drops the choice', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b'), file(3, 'C:\\c')])
+    useDoubles.setState({ found: last, chosen: new Set([1, 3]) })
+    await show(C)
+    expect(at('doubles-sum')!.textContent).toMatch(/do odzyskania 8,0\sGB/)
+    await act(async () => root.render(null))
+    last = answer(1, 'C', [file(1, 'C:\\a', { keep: true }), file(2, 'C:\\b', { keep: true }), file(3, 'C:\\c')])
+    await show(C)
+    expect(at('doubles-sum')!.textContent).toMatch(/do odzyskania 4,0\sGB/)
+    expect(at('doubles-chosen')!.textContent).toMatch(/1\splik, 4,0\sGB/)
+    await act(async () => root.render(null))
+    last = answer(1, 'C', [file(1, 'C:\\a', { keep: true }), file(2, 'C:\\b', { keep: true })])
+    await show(C)
+    expect(at('doubles-sum')!.textContent).toMatch(/do odzyskania 0\sB/)
+    expect(at('doubles-chosen')).toBeNull()
   })
 
   it('„nie ma duplikatów” is said only when the files were compared', async () => {

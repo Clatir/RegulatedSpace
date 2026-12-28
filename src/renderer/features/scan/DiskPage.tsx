@@ -46,7 +46,7 @@ export function DiskPage() {
   const scan = useDisk(currentScan)
   const view = useDisk((s) => s.view)
   const newest = useNewest()
-  const all = useDisk((s) => s.all) && newest.length > 1
+  const all = useDisk((s) => s.all) && newest !== null
   return (
     <PageFrame title="Dysk" fill actions={<><AllDisksButton /><ScanSeveral /></>}>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
@@ -60,7 +60,7 @@ export function DiskPage() {
         <MoveStrip />
         <Uninstalling />
         <LeftCopies className="mx-5 mt-2" />
-        {all ? <AllDisks scans={newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
+        {all ? <AllDisks {...newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       <PlaceWindows scan={scan} view={view} />
     </PageFrame>

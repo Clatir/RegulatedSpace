@@ -48,6 +48,8 @@ export interface DoublesFound {
 }
 
 export interface LeftOut {
+  /** In the bin or in the quarantine: put away already. */
+  away: number
   /** Of Windows, of programs, games and code. */
   owned: number
   /** In a folder of a cloud drive. */
@@ -68,11 +70,12 @@ export const present = (g: DoubleGroup): DoubleFile[] => g.files.filter((f) => !
 /** What removing one file gives back. */
 export const freedBy = (f: DoubleFile): number => (f.shared ? 0 : f.alloc)
 
-/** What the group gives back when one file stays: one that would give nothing, or else the largest. */
+/** What the group gives back at most. Those marked „nie ruszać” stay; without them one stays: one that would give nothing, or else the largest. */
 export function gainOf(g: DoubleGroup): number {
   const here = present(g)
-  const all = here.reduce((s, f) => s + freedBy(f), 0)
-  return here.length === 0 || here.some((f) => f.shared) ? all : all - Math.max(...here.map(freedBy))
+  const free = here.filter((f) => !f.keep)
+  const all = free.reduce((s, f) => s + freedBy(f), 0)
+  return free.length < here.length || here.length === 0 || here.some((f) => f.shared) ? all : all - Math.max(...here.map(freedBy))
 }
 
 /** `poczatek`: the beginnings and ends of files; `tresc`: whole files. Both in bytes. */

@@ -16,64 +16,6 @@ jobs:
       next: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-      - name: Okno z gałęzi claude/w-okno i zastępczy pomocnik
-        shell: bash
-        run: |
-          git fetch -q --depth 1 origin claude/w-okno
-          git checkout -q FETCH_HEAD -- src resources/icon.ico resources/icon.png electron.vite.config.mts
-          git checkout -q HEAD -- src/main/update
-          cat > "$RUNNER_TEMP/polacz.mjs" <<'KONIEC'
-          // The wiring of the leading session, for a trial only: updates and a helper whose install starts rs-setup.exe.
-          import { readFileSync, writeFileSync } from 'node:fs'
-          const f = 'src/main/features.ts'
-          let s = readFileSync(f, 'utf8')
-          const swap = (a, b) => { if (!s.includes(a)) throw new Error('features.ts: brak ' + a); s = s.replace(a, b) }
-          swap('updates: unavailableUpdates(deps.settings)', 'updates: registerUpdates(deps)')
-          swap('helper: unavailableHelper()', `helper: { ...unavailableHelper(), install: () => new Promise((done) => execFile(join(deps.helperDir, 'rs-setup.exe'), ['install'], (e) => done(e ? { ok: false, error: String(e) } : { ok: true, value: undefined }))) }`)
-          s = s.replace(/^import /m, "import { execFile } from 'node:child_process'\nimport { join } from 'node:path'\nimport { registerUpdates } from './update'\nimport ")
-          writeFileSync(f, s)
-          // Electron drops an app.quit() called while will-quit is still being delivered: the parts end in microtasks, so the next
-          // turn of the loop is needed.
-          const g = 'src/main/index.ts'
-          let t = readFileSync(g, 'utf8')
-          if (!t.includes('setImmediate(() => app.quit())')) {
-            const a = `    end()\n    app.quit()\n`
-            if (!t.includes(a)) throw new Error('index.ts: inny koniec')
-            t = t.replace(a, `    end()\n    setImmediate(() => app.quit())\n`)
-            writeFileSync(g, t)
-          }
-          KONIEC
-          node "$RUNNER_TEMP/polacz.mjs"
-          cat > scripts/build-helper.mjs <<'KONIEC'
-          // A stand-in for the helper until its branch is joined: an agent that reads until the end of its input, and a setup that
-          // puts a service in Program Files and takes it away.
-          import { mkdirSync, writeFileSync } from 'node:fs'
-          import { join } from 'node:path'
-          import { execFileSync } from 'node:child_process'
-          const csc = join(process.env.SystemRoot, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
-          mkdirSync('build/helper', { recursive: true })
-          writeFileSync('build/agent.cs', `class A { static void Main() { while (System.Console.In.ReadLine() != null) { } } }`)
-          writeFileSync('build/setup.cs', `
-          using System; using System.Diagnostics; using System.IO;
-          class S {
-            static int Run(string exe, string args) { var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true }); p.WaitForExit(); return p.ExitCode; }
-            static int Main(string[] a) {
-              string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RegulatedSpace");
-              string me = System.Reflection.Assembly.GetExecutingAssembly().Location;
-              if (a[0] == "install") {
-                Directory.CreateDirectory(dir);
-                File.Copy(me, Path.Combine(dir, "rs-setup.exe"), true);
-                return Run("sc.exe", "create RegulatedSpaceHelper start= demand binPath= \\"" + Path.Combine(dir, "rs-service.exe") + "\\"");
-              }
-              int code = Run("sc.exe", "delete RegulatedSpaceHelper");
-              Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \\"" + dir + "\\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() });
-              return code;
-            }
-          }`)
-          execFileSync(csc, ['/nologo', '/target:winexe', '/out:build\\helper\\rs-agent.exe', 'build\\agent.cs'], { stdio: 'inherit' })
-          execFileSync(csc, ['/nologo', '/target:winexe', '/platform:x64', '/out:build\\helper\\rs-setup.exe', 'build\\setup.cs'], { stdio: 'inherit' })
-          KONIEC
-
       - uses: actions/setup-node@v5
         with:
           node-version: '20.12.0'
@@ -179,3 +121,43 @@ jobs:
         with:
           nazwa: robocze/w3/instalacja
           blad: ${{ steps.instalacja.outcome == 'failure' || steps.aktualizacja.outcome == 'failure' }}
+
+  czasy:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-instalator
+          path: release
+      - name: Instalator sekunda po sekundzie
+        shell: pwsh
+        run: |
+          function Bieg($nazwa) {
+            Write-Host "=== $nazwa"
+            $w = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process release\RegulatedSpace-Setup.exe '/S' -PassThru
+            $byly = @{}
+            while (-not $p.HasExited -and $w.Elapsed.TotalSeconds -lt 420) {
+              $sa = @{}
+              foreach ($x in Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'powershell|cmd|tasklist|taskkill|Regulated|rs-agent|Uninstall|un_|Un_|old-uninst' }) {
+                $sa[$x.ProcessId] = 1
+                if (-not $byly[$x.ProcessId]) { $c = "$($x.CommandLine)"; Write-Host ("{0,6:n1} + {1} {2} {3}" -f $w.Elapsed.TotalSeconds, $x.ProcessId, $x.Name, $c.Substring([Math]::Max(0, $c.Length - 130))) }
+              }
+              foreach ($k in @($byly.Keys)) { if (-not $sa[$k]) { Write-Host ("{0,6:n1} - {1}" -f $w.Elapsed.TotalSeconds, $k) } }
+              $byly = $sa
+              Start-Sleep -Milliseconds 400
+            }
+            Write-Host ("koniec: {0:n1} s, kod {1}" -f $w.Elapsed.TotalSeconds, $p.ExitCode)
+          }
+          $exe = "$env:LOCALAPPDATA\Programs\regulated-space\RegulatedSpace.exe"
+          Bieg 'pierwsza instalacja'
+          Bieg 'na zainstalowany'
+          Start-Process $exe
+          Start-Sleep 40
+          Get-Content "$env:APPDATA\RegulatedSpace\logs\main.log"
+          Bieg 'przy działającym programie'
+          Get-Content "$env:APPDATA\RegulatedSpace\logs\main.log"
+          Get-Process RegulatedSpace, rs-agent -ErrorAction SilentlyContinue | Out-String | Write-Host
+          exit 0

@@ -121,7 +121,7 @@ namespace RegulatedSpace.Files
         /// <summary>A mark beside or above the thing: it lies in a repository of code, or in a folder another program keeps in step.</summary>
         public static string AboveReason(string mark)
         {
-            return Listed(mark, Repository) ? "To leży w repozytorium kodu. Program nigdy go nie rusza." : SyncedWhy;
+            return Listed(mark, Repository) ? "To leży w repozytorium kodu. Program nigdy go nie rusza." : Listed(mark, Code) ? "To leży w folderze z kodem. Program nigdy go nie rusza." : SyncedWhy;
         }
 
         public static IEnumerable<string> MarksAbove
@@ -138,6 +138,29 @@ namespace RegulatedSpace.Files
         /// a folder with one of them, so nothing there is copied either; at the new place they are only a hint.
         /// </summary>
         public static readonly string[] HintMarks = { ".tmp.driveupload", ".tmp.drivedownload", ".sync" };
+
+        public static IEnumerable<string> CodeMarks
+        {
+            get
+            {
+                foreach (string s in Repository) yield return s;
+                foreach (string s in Code) yield return s;
+            }
+        }
+
+        /// <summary>null = what lies right in the folder does not make it one of code, as codeMark in src/scan/kinds.ts tells it.</summary>
+        public static string CodeReason(IEnumerable<Listed> inIt)
+        {
+            const string repository = "To repozytorium kodu. Program nigdy go nie rusza.";
+            List<string> names = new List<string>();
+            foreach (Listed n in inIt)
+            {
+                if (Listed(n.Name, Repository)) return repository;
+                if (n.Folder && Listed(n.Name, Code)) return "To folder z kodem. Program nigdy go nie rusza.";
+                names.Add(n.Name);
+            }
+            return QuarantineRules.Bare(names) ? repository : null;
+        }
 
         /// <summary>Whether a name inside the folder keeps all of it where it is.</summary>
         public static string InsideReason(string name)

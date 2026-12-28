@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { NodeRow } from '@shared/api'
 import { F, type ScanVolume } from '@shared/scanFormat'
 import { cloudReason, isCloud, moveReason } from '../../src/renderer/features/move/rules'
-import { freedWords, movedTitle, movedWords, percentOf, phaseWords } from '../../src/renderer/features/move/words'
+import { freedWords, movedTitle, movedWords, percentOf, phaseWords, pinWords } from '../../src/renderer/features/move/words'
 
 const GB = 1024 ** 3
 const disk = (o: Partial<ScanVolume> = {}): ScanVolume => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 'c', clusterBytes: 4096, totalBytes: 1, usedBytes: 1, freeBytes: 0, kind: 'internal', ...o }) as ScanVolume
@@ -69,11 +69,28 @@ describe('the words about it', () => {
     expect(words).not.toContain('na swoim miejscu')
   })
   it('without an answer it does not say where the original is', () => {
-    expect(movedWords({ ...moved, original: 'unknown', why: 'Usługa nie odpowiada.' })).toBe('Kopia jest gotowa, ale nie wiadomo, czy oryginał leży w kwarantannie, czy na swoim miejscu. Sprawdź oba miejsca, zanim coś usuniesz. Usługa nie odpowiada.')
+    expect(movedWords({ ...moved, original: 'unknown', why: 'Usługa nie odpowiada.' })).toBe('Kopia jest gotowa, ale nie wiadomo, gdzie jest oryginał. Zanim coś usuniesz, zajrzyj na jego miejsce i do kwarantanny: ta kopia może być jedyna. Usługa nie odpowiada.')
   })
   it('the cloud: what was asked for, what already was so and what could not be', () => {
     expect(freedWords({ freed: 1, already: 0, skipped: 0, bytes: GB, reasons: [] } as never)).toContain('Tylko w chmurze zostanie: 1\u00a0plik, teraz 1,0\u00a0GB na dysku.')
+    // When the space comes back is up to the cloud, and nobody here knows it.
+    expect(freedWords({ freed: 1, already: 0, skipped: 0, bytes: GB, reasons: [] } as never)).not.toMatch(/minut|zwykle|zaraz|wkrótce/)
     expect(freedWords({ freed: 0, already: 4, skipped: 0, bytes: 0, reasons: [] } as never)).toBe('Wszystko było już tylko w chmurze.')
     expect(freedWords({ freed: 0, already: 4, skipped: 1, bytes: 0, reasons: [] } as never)).toBe('Nic się nie zmieniło.')
+  })
+  it('the cloud: „zawsze zachowuj” goes away, and that is said before and after', () => {
+    const KEPT = '„Zawsze zachowuj na tym urządzeniu”'
+    expect(pinWords(row({ flags: F.CLOUD }))).toBeNull()
+    expect(pinWords(row({ flags: F.CLOUD | F.PINNED }))).toBe(`Ten plik jest oznaczony ${KEPT}. Program zdejmie to oznaczenie, bo inaczej chmura nie zwolni miejsca.`)
+    // What lies in a folder is not known here, so the sentence does not say that something is.
+    expect(pinWords(row({ dir: true, flags: F.CLOUD }))).toBe(`Jeśli coś w tym folderze jest oznaczone ${KEPT}, program zdejmie to oznaczenie, bo inaczej chmura nie zwolni miejsca.`)
+    expect(pinWords(row({ dir: true, flags: F.CLOUD | F.PINNED }))).toBe(`Ten folder jest oznaczony ${KEPT}. Program zdejmie to oznaczenie z niego i z tego, co jest w środku, bo inaczej chmura nie zwolni miejsca.`)
+    const freed = { freed: 2, already: 0, skipped: 0, unpinned: 1, bytes: GB, reasons: [] }
+    expect(freedWords(freed)).toContain(`Oznaczenie ${KEPT} zdjęte z: 1\u00a0miejsca.`)
+    expect(freedWords({ ...freed, unpinned: 5 })).toContain('zdjęte z: 5\u00a0miejsc.')
+    expect(freedWords({ ...freed, unpinned: 0 })).not.toContain('Zawsze')
+    // Only the folder had it: not „nothing has changed”.
+    expect(freedWords({ ...freed, freed: 0, skipped: 3, bytes: 0 })).toBe(`Żaden plik nie zwolni miejsca. Oznaczenie ${KEPT} zdjęte z: 1\u00a0miejsca.`)
+    expect(freedWords({ ...freed, freed: 0, already: 3, bytes: 0 })).toBe(`Wszystko było już tylko w chmurze. Oznaczenie ${KEPT} zdjęte z: 1\u00a0miejsca.`)
   })
 })

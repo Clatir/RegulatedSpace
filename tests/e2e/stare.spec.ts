@@ -54,6 +54,8 @@ test('lista, jej suma i filtry, które pamiętają się po powrocie', async () =
   await expect(page.getByTestId('detail-path')).toContainText('C:\\')
   await shot(page, 'stare-wybrany')
   await page.getByTestId('old-size').selectOption({ label: 'ponad 5 GB' })
+  // What was chosen may not be on this list, so nothing is.
+  await expect(page.getByTestId('detail-path')).toHaveCount(0)
   await page.getByTestId('old-days').selectOption({ label: '3 lata' })
   await expect(page.getByTestId('old-empty')).toBeVisible()
   await page.getByTestId('nav-disk').click()
@@ -178,15 +180,17 @@ test('plik maszyny wirtualnej jest na liście, a przy przycisku stoi, czemu nie 
 })
 
 test('plik z chmury zostaje w niej, a program Windowsa nie daje się przenieść', async () => {
-  const { app, page, errors } = await scanned({ RS_FAKE_CLOUD: '2' })
+  const { app, page, errors } = await scanned({ RS_FAKE_CLOUD: '2', RS_FAKE_PINNED: '3' })
   const folders = page.getByTestId('folders-table')
   for (const name of ['Users', 'Test']) await row(folders, name).getByTestId('tree-toggle').click()
   await row(folders, 'OneDrive').click({ button: 'right' })
   await expect(page.getByTestId('menu-move')).toHaveCount(0)
   await page.getByTestId('menu-cloud').click()
+  await expect(page.getByTestId('free-pins')).toContainText('Jeśli coś w tym folderze jest oznaczone „Zawsze zachowuj na tym urządzeniu”, program zdejmie to oznaczenie')
   await shot(page, 'chmura-pytanie')
   await page.getByTestId('free-go').click()
   await expect(page.getByTestId('free-result')).toContainText('Tylko w chmurze zostanie: 12')
+  await expect(page.getByTestId('free-result')).toContainText(/zdjęte z: 3\smiejsc\./)
   await expect(page.getByTestId('free-skipped')).toContainText('nie ma jeszcze ostatnich zmian')
   await shot(page, 'chmura-wynik')
   await page.getByTestId('free-dialog').getByRole('button', { name: 'Zamknij' }).click()

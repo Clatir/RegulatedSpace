@@ -42,7 +42,7 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
         if (cmd === 'files.measure') return o.measured ?? { re: 1, ok: true, items: (args.paths as string[]).map((path) => ({ ...seenBy(path), dir: true, stamp: 's1' })) }
         if (cmd === 'move.check') return o.start ?? { re: 1, ok: true, notes: ['Na nowym miejscu te pliki będą mogły otworzyć także inne konta tego komputera.'] }
         if (cmd === 'move.left') return o.left ?? { re: 1, ok: true, items: [] }
-        if (cmd === 'cloud.free') return o.free ?? { re: 1, ok: true, freed: 3, already: 1, skipped: 0, bytes: MB, reasons: [] }
+        if (cmd === 'cloud.free') return o.free ?? { re: 1, ok: true, freed: 3, already: 1, skipped: 0, unpinned: 2, bytes: MB, reasons: [] }
         if (cmd === 'move.cancel') {
           event(o.end?.(args.moveId as string) ?? { type: 'move.cancelled', moveId: args.moveId as string })
           return { re: 1, ok: true }
@@ -317,7 +317,7 @@ describe('kopia po przerwanym przenoszeniu', () => {
 describe('tylko w chmurze', () => {
   it('pyta agenta o ścieżkę ze skanu i oddaje jego liczby', async () => {
     const t = setup()
-    expect(await t.relocate.free(S, t.node(FILMY))).toEqual({ ok: true, value: { freed: 3, already: 1, skipped: 0, bytes: MB, reasons: [] } })
+    expect(await t.relocate.free(S, t.node(FILMY))).toEqual({ ok: true, value: { freed: 3, already: 1, skipped: 0, unpinned: 2, bytes: MB, reasons: [] } })
     expect(t.calls.map((c) => c.slice(0, 2))).toEqual([['cloud.free', { path: FILMY }]])
   })
   it('„nie ruszać” zatrzymuje także to', async () => {

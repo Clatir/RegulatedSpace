@@ -47,6 +47,8 @@ namespace RegulatedSpace.Files
         sealed class Count
         {
             public long Freed, Skipped, Already, Bytes;
+            /// <summary>Files and folders that were to be kept on this device always, and are not any more.</summary>
+            public long Unpinned;
             /// <summary>Something of a cloud was there.</summary>
             public bool Any;
             readonly Dictionary<string, long> reasons = new Dictionary<string, long>();
@@ -64,7 +66,7 @@ namespace RegulatedSpace.Files
             {
                 List<object> list = new List<object>();
                 foreach (KeyValuePair<string, long> w in reasons) list.Add(new JObj().Set("reason", w.Key).Set("count", w.Value).Set("example", examples[w.Key]));
-                r.Set("freed", Freed).Set("skipped", Skipped).Set("already", Already).Set("bytes", Bytes).Set("reasons", list);
+                r.Set("freed", Freed).Set("skipped", Skipped).Set("already", Already).Set("unpinned", Unpinned).Set("bytes", Bytes).Set("reasons", list);
             }
         }
 
@@ -74,6 +76,10 @@ namespace RegulatedSpace.Files
             using (GuardedPath g = guard.Open(path, Native.FILE_WRITE_ATTRIBUTES))
             {
                 Count c = new Count();
+                // Programs that build and compare code read all of it, and D37 keeps the hands off it.
+                string mark = HomePlaces.MarkAbove(g.Path, MoveRules.CodeMarks);
+                if (mark == null && HomePlaces.InBareRepository(g.Path)) mark = QuarantineRules.Repository[0];
+                if (mark != null) throw new Refusal(Codes.Refused, MoveRules.AboveReason(mark));
                 if (!g.Directory)
                 {
                     string why = One(g.Handle, g.Handle, c);
@@ -146,8 +152,6 @@ namespace RegulatedSpace.Files
             if (cloud) c.Any = true;
             // The names in it are not on this disk yet, and asking for them would fetch them.
             if (cloud && (attributes & ItemFacts.RecallOnOpen) != 0) return;
-            // „Always keep on this device” of a folder is taken over by every new file in it.
-            if (cloud && (attributes & ItemFacts.Pinned) != 0) Unpin(folder, attributes);
             SafeFileHandle list;
             int status = NtFile.Open(folder, "", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES, NtFile.FILE_OPEN,
                 NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, Native.SHARE_ALL, null, out list);
@@ -156,13 +160,30 @@ namespace RegulatedSpace.Files
                 c.Skip("Windows nie pozwolił odczytać listy plików w folderze.", path);
                 return;
             }
+            bool top = way.Count == 0;
             Level l = new Level();
             l.Handle = list;
             l.Path = path;
             way.Push(l);
             l.Names = new Queue<Listed>();
             try { l.Names = new Queue<Listed>(FileApi.List(list)); }
-            catch (Win32Exception) { c.Skip("Windows nie pozwolił odczytać listy plików w folderze.", path); }
+            catch (Win32Exception)
+            {
+                c.Skip("Windows nie pozwolił odczytać listy plików w folderze.", path);
+                return;
+            }
+            string code = MoveRules.CodeReason(l.Names);
+            if (code != null)
+            {
+                if (top) throw new Refusal(Codes.Refused, code);
+                l.Names.Clear();
+                c.Skip(code, path);
+                return;
+            }
+            // „Always keep on this device” of a folder is taken over by every new file in it.
+            if (!cloud || (attributes & ItemFacts.Pinned) == 0) return;
+            if (Unpin(folder, attributes)) c.Unpinned++;
+            else c.Skip("Windows nie zdjął z folderu oznaczenia „Zawsze zachowuj na tym urządzeniu”. Nowe pliki w nim będą dalej pobierane.", path);
         }
 
         /// <summary>null = the cloud was asked, or there is nothing to free; otherwise why not.</summary>
@@ -183,6 +204,7 @@ namespace RegulatedSpace.Files
                 return null;
             }
             if (!Unpin(h, attributes)) return "Windows nie przyjął zmiany na „tylko w chmurze”.";
+            if ((attributes & ItemFacts.Pinned) != 0) c.Unpinned++;
             c.Freed++;
             c.Bytes += here;
             return null;

@@ -76,6 +76,8 @@ export interface CloudFreed {
   /** Were only in the cloud before. */
   already: number
   skipped: number
+  /** Files and folders that lost „Zawsze zachowuj na tym urządzeniu”. */
+  unpinned: number
   /** What the freed ones take on this disk now. */
   bytes: number
   reasons: { reason: string; count: number; example: string }[]

@@ -256,7 +256,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       const r = await d.link.agent('cloud.free', { path: item.path }, LONG_MS)
       if (!r.ok) return said(r, 'Nie udało się zostawić tego tylko w chmurze.')
       const n = (v: unknown): number => (typeof v === 'number' ? v : 0)
-      return { ok: true, value: { freed: n(r.freed), already: n(r.already), skipped: n(r.skipped), bytes: n(r.bytes), reasons: Array.isArray(r.reasons) ? (r.reasons as CloudFreed['reasons']) : [] } }
+      return { ok: true, value: { freed: n(r.freed), already: n(r.already), skipped: n(r.skipped), unpinned: n(r.unpinned), bytes: n(r.bytes), reasons: Array.isArray(r.reasons) ? (r.reasons as CloudFreed['reasons']) : [] } }
     },
     busy: () => (name === null ? null : { what: `Trwa przenoszenie „${name}” na inny dysk.`, loss: copied ? 'Kopia jest już gotowa i zostanie. Oryginał może jeszcze zostać na swoim miejscu.' : 'Oryginał zostanie na swoim miejscu. Niedokończona kopia zniknie albo program pokaże ją następnym razem.' }),
     dispose: () => void (name !== null && void stop())

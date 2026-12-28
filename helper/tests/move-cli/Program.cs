@@ -43,6 +43,7 @@ namespace RegulatedSpace.MoveCli
                     case 'S': why = MoveRules.SourceReason(text, p); break;
                     case 'T': why = MoveRules.TargetReason(text, p); break;
                     case 'I': why = MoveRules.InsideReason(text == "POŁOWA" ? "a\ud83d" : text); break;
+                    case 'P': why = MoveRules.CodeReason(text.Split('|').Select(n => new Listed { Name = n.TrimEnd('\\'), Folder = n.EndsWith("\\") })); break;
                     case 'N': why = MoveRules.NameReason(text); break;
                     case 'F': why = MoveRules.FileReason(text); break;
                     case 'C': why = MoveRules.CloudNote(text, false, false); break;

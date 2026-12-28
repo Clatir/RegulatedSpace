@@ -5,6 +5,7 @@
 //   RS_FAKE_MOVE_NOTE=<text>   what `move.check` says about the new place
 //   RS_FAKE_LEFT=<path>        a copy left by a broken off move; gone once the quarantine has it
 //   RS_FAKE_CLOUD=<n>          so many files of the place are not in the cloud yet
+//   RS_FAKE_PINNED=<n>         so many files and folders were to be kept on this device always
 
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -87,7 +88,7 @@ export function createMoveData(env, out, away) {
         return { ok: true }
       case 'cloud.free': {
         const waits = Number(env.RS_FAKE_CLOUD ?? 0)
-        return { ok: true, freed: 12, already: 3, skipped: waits, bytes: 3 * 1024 ** 3, reasons: waits ? [{ reason: 'Chmura nie ma jeszcze ostatnich zmian tego pliku. Poczekaj, aż się zsynchronizuje.', count: waits, example: `${m.path}\\nowy.docx` }] : [] }
+        return { ok: true, freed: 12, already: 3, skipped: waits, unpinned: Number(env.RS_FAKE_PINNED ?? 0), bytes: 3 * 1024 ** 3, reasons: waits ? [{ reason: 'Chmura nie ma jeszcze ostatnich zmian tego pliku. Poczekaj, aż się zsynchronizuje.', count: waits, example: `${m.path}\\nowy.docx` }] : [] }
       }
       default:
         return null

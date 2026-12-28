@@ -61,6 +61,12 @@ describe('moving to another disk', () => {
     for (const n of ['nul.txt', 'COM1', 'a:b', 'kropka.', 'spacja ', 'x'.repeat(256)]) expect(rules('N', [n])[0], n).not.toBe('ok')
   })
 
+  it('tells a folder of code by what lies in it; a name of a folder ends with „\\”', () => {
+    expect(rules('P', ['kod.js|zdjęcia\\', 'node_modules|x', 'HEAD|objects\\', ''])).toEqual(['ok', 'ok', 'ok', 'ok'])
+    for (const n of ['.git\\|x', 'a|.git', '.HG\\', 'HEAD|refs\\|objects\\|config']) expect(rules('P', [n])[0], n).toContain('repozytorium kodu')
+    for (const n of ['node_modules\\|package.json', '.venv\\', 'a.py|__pycache__\\']) expect(rules('P', [n])[0], n).toContain('z kodem')
+  })
+
   it('leaves the files of a virtual machine to the program that runs it', () => {
     for (const n of ['ext4.vhdx', 'Dysk.VHD', 'stan.avhdx', 'pamiec.vmem', 'stan.vmrs', 'dysk.vdi', 'dysk.vmdk', 'dysk.qcow2']) expect(rules('F', [n])[0], n).toContain('maszyny wirtualnej')
     expect(rules('F', ['film.mkv', 'vhdx', 'vhdx.txt', 'obraz.iso'])).toEqual(['ok', 'ok', 'ok', 'ok'])

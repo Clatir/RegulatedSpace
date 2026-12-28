@@ -4,11 +4,15 @@ import type { Outcome } from './api'
 
 /** Codes the agent adds to those of every command (src/shared/protocol.ts). */
 export const MOVE_CODES = {
-  /** The original changed during the copying; the copy is gone. */
+  /** The original changed: since the scan, or during the copying. */
   changed: 'zmienione',
   /** Another program has the file open. */
   inUse: 'uzywane'
 } as const
+
+/** Why programs, games and virtual machines do not move: their own program knows them by the old path. */
+export const PROGRAM_WHY = 'To część programu albo gry. Po przeniesieniu przestałyby działać.'
+export const MACHINE_WHY = 'To plik maszyny wirtualnej. Przenieś ją w programie, w którym działa: po zwykłym przeniesieniu pliku się nie uruchomi.'
 
 /** `to` is the whole new path with the name; its folder has to exist, the name has to be free. */
 export interface MoveStart {
@@ -52,6 +56,8 @@ export interface MoveFailed {
 export interface MoveCancelled {
   type: 'move.cancelled'
   moveId: string
+  /** For the window, when a part of the copy stayed: where. */
+  error?: string
 }
 export type MoveEvent = MoveProgress | MoveDone | MoveFailed | MoveCancelled
 
@@ -77,7 +83,7 @@ export interface Relocation {
   total: number
 }
 
-/** The copy is ready and compared. The original lies in the quarantine, or stayed where it was and `stayed` says why. */
+/** The copy is ready and compared. */
 export interface Relocated {
   path: string
   to: string
@@ -85,15 +91,32 @@ export interface Relocated {
   files: number
   /** The space does not come back even after the quarantine is emptied: a file has another name elsewhere. */
   shared: boolean
-  stayed: string | null
+  /** Where the original is: in the quarantine, at its place, in the quarantine with a change the copy does not have, or nobody knows. */
+  original: 'bin' | 'place' | 'changed' | 'unknown'
+  /** Why it is not simply in the quarantine. */
+  why: string | null
+}
+
+/** A copy without its name, left by a sudden end or because it could not be removed. Only a click sends it away. */
+export interface LeftCopy {
+  id: string
+  path: string
+  /** null = not known. */
+  bytes: number | null
+  files: number | null
 }
 
 export interface FilesApi {
   /** Windows' own window for choosing a folder; null = closed without a choice. */
   pickFolder(): Promise<string | null>
+  /** What to know before moving there, in sentences for the window; or why it cannot be moved there. */
+  check(scanId: string, node: number, folder: string): Promise<Outcome<string[]>>
   /** A place of a scan to a folder that was picked before, under its own name. Nothing is ever overwritten. */
   move(scanId: string, node: number, folder: string): Promise<Outcome<Relocated>>
   stop(): Promise<void>
+  left(): Promise<Outcome<LeftCopy[]>>
+  /** To the quarantine. */
+  putLeft(id: string): Promise<Outcome<void>>
   /** The move under way; null = none. */
   onProgress(cb: (p: Relocation | null) => void): () => void
   /** Leaves the content of a place only in the cloud. */

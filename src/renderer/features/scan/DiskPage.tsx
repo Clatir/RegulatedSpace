@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { EmptyState, PageFrame } from '../../components/ui'
 import { diskList, diskName } from './disks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
+import { LeftCopies } from '../move/LeftCopies'
 import { MoveStrip } from '../move/MoveStrip'
 import { HelperBanner } from './HelperBanner'
 import { LoadError } from './LoadError'
@@ -44,6 +45,7 @@ export function DiskPage() {
         <HelperBanner />
         <ScanStatus />
         <MoveStrip />
+        <LeftCopies className="mx-5 mt-2" />
         {scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       <PlaceWindows scan={scan} view={view} />

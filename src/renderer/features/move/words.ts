@@ -13,8 +13,20 @@ export const percentOf = (p: Relocation | null): number | null => (p && p.total 
 
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
 
+const TITLE: Record<Exclude<Relocated['original'], 'bin'>, string> = {
+  place: 'Kopia gotowa, oryginał został',
+  changed: 'Kopia gotowa, ale oryginał się zmienił',
+  unknown: 'Kopia gotowa, nie wiadomo, gdzie jest oryginał'
+}
+const NOT_AWAY: Record<Exclude<Relocated['original'], 'bin'>, string> = {
+  place: 'Kopia jest gotowa, ale oryginał został na swoim miejscu, więc są teraz dwie.',
+  changed: 'Kopia jest gotowa, ale nie ma ostatniej zmiany: oryginał z tą zmianą leży w kwarantannie. Przywróć go, zanim ją opróżnisz.',
+  unknown: 'Kopia jest gotowa, ale nie wiadomo, czy oryginał leży w kwarantannie, czy na swoim miejscu. Sprawdź oba miejsca, zanim coś usuniesz.'
+}
+export const movedTitle = (r: Relocated, name: string): string => (r.original === 'bin' ? `Przeniesiono „${name}”` : TITLE[r.original])
+
 export function movedWords(r: Relocated): string {
-  if (r.stayed) return `Kopia jest gotowa, ale oryginał został na swoim miejscu, więc są teraz dwie. ${r.stayed}`
+  if (r.original !== 'bin') return `${NOT_AWAY[r.original]} ${r.why ?? ''}`.trimEnd()
   const back = r.shared ? 'Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.' : 'Miejsce na starym dysku wróci dopiero po opróżnieniu kwarantanny.'
   return `Kopia jest zgodna z oryginałem: ${files(r.files)}, ${formatSize(r.bytes)}. Oryginał leży w kwarantannie. ${back}`
 }

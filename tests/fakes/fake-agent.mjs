@@ -53,7 +53,7 @@ let helper = env.RS_FAKE_HELPER ?? 'ready'
 const slow = createSlowData(env)
 const programs = createProgramsData(env)
 const clean = createCleanData(env)
-const files = createMoveData(env, (o) => out(o))
+const files = createMoveData(env, (o) => out(o), programs.holds)
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
 function answer(id, result) {
   if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
@@ -181,7 +181,7 @@ input.on('line', (line) => {
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {
-      const result = slow.agent(m) ?? programs.agent(m) ?? clean.agent(m) ?? files(m)
+      const result = files(m) ?? slow.agent(m) ?? programs.agent(m) ?? clean.agent(m)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

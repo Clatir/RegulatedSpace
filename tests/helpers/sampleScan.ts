@@ -178,7 +178,7 @@ export function sampleScan(o: SampleOptions): Sample {
         Pictures: pictures,
         Projekty: { sklep: project },
         Videos: videos,
-        'Maszyny wirtualne': { 'Linux testowy': { 'dysk.vhdx': file(o.newer ? 46 * GB : 41.5 * GB, 1, { flags: F.SPARSE }), 'pamiec.vmem': file(4 * GB, 1), 'ustawienia.vmcx': file(60 * KB, 1) } }
+        'Maszyny wirtualne': { 'Linux testowy': { 'dysk.vhdx': file(o.newer ? 46 * GB : 41.5 * GB, 1, { flags: F.SPARSE }), 'pamiec.vmem': file(4 * GB, 400), 'ustawienia.vmcx': file(60 * KB, 1) } }
       }
     },
     Windows: windows,

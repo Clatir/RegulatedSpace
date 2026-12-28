@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Settings } from '@shared/api'
 import type { Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
-import type { PutItem } from '@shared/quarantine'
+import type { PutItem, PutResult, QuarantineItem } from '@shared/quarantine'
 import { createRelocate } from '../../src/main/relocate'
 import { ScanEngine } from '../../src/main/scan/engine'
 import { buildScan } from '../helpers/rsscan'
@@ -18,25 +18,33 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-move-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | { stayed: string } | null; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean } = {}) {
+function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
   engine.keep(o.keep ?? [])
   engine.take(S, file)
-  const calls: [string, Record<string, unknown>][] = []
+  const calls: [string, Record<string, unknown>, number?][] = []
+  /** What the scan knows of a path; the service says the same as long as nobody touched it. */
+  const seenBy = (path: string) => {
+    const at = engine.places([path])[0]
+    const i = at ? engine.items(S, [at.node])[0]! : { record: 900, seq: 1, bytes: MB, files: 2 }
+    return { path, record: i.record, seq: i.seq, bytes: i.bytes, files: i.files }
+  }
   const put: { items: PutItem[]; reason: string }[] = []
   let event: (e: HelperEvent) => void = () => undefined
   let gone: () => void = () => undefined
-  const done = (id: string): HelperEvent => ({ type: 'move.done', moveId: id, path: 'C:\\filmy', to: 'D:\\Archiwum\\filmy', record: 77, seq: 3, bytes: 5 * MB, files: 1, shared: false })
+  const done = (id: string): HelperEvent => ({ type: 'move.done', moveId: id, path: 'C:\\filmy', to: 'D:\\Archiwum\\filmy', record: 77, seq: 3, bytes: 4 * MB, files: 1, shared: false })
   const relocate = createRelocate({
     link: {
-      agent: async (cmd, args = {}) => {
-        calls.push([cmd, args])
-        if (cmd === 'files.measure') return o.measured ?? { re: 1, ok: true, items: [{ path: 'C:\\filmy', dir: true, record: 77, seq: 3, bytes: 5 * MB, files: 1, stamp: 's1' }] }
+      agent: async (cmd, args = {}, ms) => {
+        calls.push([cmd, args, ms])
+        if (cmd === 'files.measure') return o.measured ?? { re: 1, ok: true, items: (args.paths as string[]).map((path) => ({ ...seenBy(path), dir: true, stamp: 's1' })) }
+        if (cmd === 'move.check') return o.start ?? { re: 1, ok: true, notes: ['Na nowym miejscu te pliki będą mogły otworzyć także inne konta tego komputera.'] }
+        if (cmd === 'move.left') return o.left ?? { re: 1, ok: true, items: [] }
         if (cmd === 'cloud.free') return o.free ?? { re: 1, ok: true, freed: 3, already: 1, skipped: 0, bytes: MB, reasons: [] }
         if (cmd === 'move.cancel') {
-          event({ type: 'move.cancelled', moveId: args.moveId as string })
+          event(o.end?.(args.moveId as string) ?? { type: 'move.cancelled', moveId: args.moveId as string })
           return { re: 1, ok: true }
         }
         if (o.start) return o.start
@@ -60,8 +68,10 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
       put.push({ items, reason })
       const r = o.put?.()
       if (r && 'ok' in r) return r
-      return { ok: true, value: items.map((i) => (r ? { path: i.path, code: 'odmowa', error: r.stayed } : { path: i.path, id: 'q1' })) }
+      return { ok: true, value: items.map((i) => ({ path: i.path, ...(r ?? { id: 'q1' }) })) }
     },
+    bin: async () => (o.bin === null ? { ok: false, error: 'Usługa nie odpowiada.' } : { ok: true, value: { items: (o.bin ?? []) as QuarantineItem[], gaps: o.gaps ?? [] } }),
+    programs: async () => ({ folders: o.programs ?? [], whole: !o.blind }),
     pick: async () => 'D:\\Archiwum',
     awake: (work) => work(),
     pause: async () => undefined,
@@ -69,7 +79,7 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
   })
   const seen: (Relocation | null)[] = []
   relocate.onProgress((p) => seen.push(p))
-  return { relocate, engine, calls, put, seen, gone: () => gone(), node: (path: string) => engine.places([path])[0]!.node }
+  return { relocate, engine, calls, put, seen, seenBy, gone: () => gone(), node: (path: string) => engine.places([path])[0]!.node }
 }
 const FILMY = 'C:\\filmy'
 
@@ -78,10 +88,17 @@ describe('przenoszenie na inny dysk', () => {
     const t = setup()
     await t.relocate.pickFolder()
     const r = await t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum')
-    expect(r).toEqual({ ok: true, value: { path: FILMY, to: 'D:\\Archiwum\\filmy', bytes: 5 * MB, files: 1, shared: false, stayed: null } })
+    // The numbers of the service, as on the button and in the quarantine; the copying counts only the data of the files.
+    const { record, seq, bytes, files } = t.seenBy(FILMY)
+    expect(r).toEqual({ ok: true, value: { path: FILMY, to: 'D:\\Archiwum\\filmy', bytes, files, shared: false, original: 'bin', why: null } })
+    expect(bytes).not.toBe(4 * MB)
     expect(t.calls.map((c) => c[0])).toEqual(['files.measure', 'move.start'])
-    expect(t.calls[1]).toEqual(['move.start', { path: FILMY, to: 'D:\\Archiwum\\filmy' }])
-    expect(t.put).toEqual([{ items: [{ path: FILMY, record: 77, seq: 3, bytes: 5 * MB, files: 1, stamp: 's1' }], reason: 'Przeniesione na inny dysk: D:\\Archiwum\\filmy' }])
+    // Whatever the quarantine would refuse, it refuses before the copying.
+    expect(t.calls[0]![1]).toEqual({ paths: [FILMY], leaving: true })
+    expect(t.calls[1]!.slice(0, 2)).toEqual(['move.start', { path: FILMY, to: 'D:\\Archiwum\\filmy' }])
+    // A disk that has to wake up answers after more than the usual half a minute, and the copying goes on without the window.
+    expect(t.calls[1]![2]).toBeGreaterThanOrEqual(10 * 60_000)
+    expect(t.put).toEqual([{ items: [{ path: FILMY, record, seq, bytes, files, stamp: 's1' }], reason: 'Przeniesione na inny dysk: D:\\Archiwum\\filmy' }])
     expect(t.seen).toContainEqual({ name: 'filmy', phase: 'copy', done: MB, total: 10 * MB })
     expect(t.seen.at(-1)).toBeNull()
     expect(t.relocate.busy()).toBeNull()
@@ -106,16 +123,69 @@ describe('przenoszenie na inny dysk', () => {
     expect(await lost.relocate.move(S, lost.node(FILMY), 'D:\\')).toMatchObject({ ok: false, code: 'odmowa' })
     expect([...t.calls, ...lost.calls]).toEqual([])
   })
-  it('gdy kwarantanna odmawia, mówi, że są teraz dwie kopie', async () => {
-    const t = setup({ put: () => ({ stayed: 'Plik jest otwarty w innym programie.' }) })
+  const moved = async (o: Parameters<typeof setup>[0]): Promise<unknown> => {
+    const t = setup(o)
     t.relocate.trust('D:\\')
-    expect(await t.relocate.move(S, t.node(FILMY), 'D:\\')).toMatchObject({ ok: true, value: { stayed: 'Plik jest otwarty w innym programie.' } })
+    return t.relocate.move(S, t.node(FILMY), 'D:\\')
+  }
+  it('gdy kwarantanna odmawia, oryginał jest na swoim miejscu', async () => {
+    expect(await moved({ put: () => ({ code: 'odmowa', error: 'Plik jest otwarty w innym programie.' }) })).toMatchObject({ ok: true, value: { original: 'place', why: 'Plik jest otwarty w innym programie.' } })
+  })
+  it('oryginał zmieniony w ostatniej chwili leży w kwarantannie, a nie na swoim miejscu', async () => {
+    expect(await moved({ put: () => ({ id: 'q1', code: 'zmienione', error: 'Rzecz leży w kwarantannie.' }) })).toMatchObject({ ok: true, value: { original: 'changed', why: 'Rzecz leży w kwarantannie.' } })
+  })
+  it('bez odpowiedzi kwarantanny pyta ją, co w niej leży, a gdy i tego nie wie, mówi „nie wiadomo”', async () => {
+    const lost = { ok: false as const, code: 'blad', error: 'Pomocnik programu przestał działać.' }
+    const there = { path: 'c:\\FILMY', movedAt: Date.now() + 1000 }
+    expect(await moved({ put: () => lost, bin: [there] })).toMatchObject({ value: { original: 'bin', why: null } })
+    expect(await moved({ put: () => lost, bin: [{ path: 'C:\\inne', movedAt: there.movedAt }] })).toMatchObject({ value: { original: 'place', why: lost.error } })
+    // The same name went there long ago; that one is not this one.
+    expect(await moved({ put: () => lost, bin: [{ ...there, movedAt: 1 }] })).toMatchObject({ value: { original: 'place' } })
+    expect(await moved({ put: () => lost, bin: null })).toMatchObject({ value: { original: 'unknown', why: lost.error } })
+    expect(await moved({ put: () => lost, gaps: ['Dysk C: nie dał się odczytać.'] })).toMatchObject({ value: { original: 'unknown' } })
+  })
+  it('inna rzecz pod tą samą nazwą niż w skanie zostaje: użytkownik jej nie widział', async () => {
+    for (const other of [{ record: 4242 }, { seq: 9 }]) {
+      const t = setup()
+      const measured = { re: 1, ok: true, items: [{ ...t.seenBy(FILMY), stamp: 's1', ...other }] }
+      const u = setup({ measured })
+      u.relocate.trust('D:\\')
+      expect(await u.relocate.move(S, u.node(FILMY), 'D:\\')).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringContaining('Zeskanuj dysk jeszcze raz') })
+      expect(u.calls.map((c) => c[0])).toEqual(['files.measure'])
+      expect(u.put).toEqual([])
+    }
+  })
+  it('folder programu albo gry z listy „Programy”, jego środek i folder nad nim zostają', async () => {
+    for (const folder of ['C:\\filmy', 'c:\\Filmy\\film.mp4', 'C:\\filmy\\Gra\\bin']) {
+      const t = setup({ programs: ['D:\\Gry\\Zamek', folder] })
+      t.relocate.trust('D:\\')
+      for (const answer of [await t.relocate.move(S, t.node(FILMY), 'D:\\'), await t.relocate.check(S, t.node(FILMY), 'D:\\')]) expect(answer, folder).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('programu albo gry') })
+      expect(t.calls).toEqual([])
+    }
+    const inside = setup({ programs: ['C:\\filmy'] })
+    inside.relocate.trust('D:\\')
+    expect(await inside.relocate.move(S, inside.node('C:\\filmy\\film.mp4'), 'D:\\')).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await inside.relocate.move(S, inside.node('C:\\inny.iso'), 'D:\\')).toMatchObject({ ok: true })
+  })
+  it('przed startem oddaje to, co trzeba wiedzieć o nowym miejscu, i niczego nie zaczyna', async () => {
+    const t = setup()
+    expect(await t.relocate.check(S, t.node(FILMY), 'D:\\Archiwum')).toMatchObject({ ok: false, code: 'argument' })
+    t.relocate.trust('D:\\Archiwum')
+    expect(await t.relocate.check(S, t.node(FILMY), 'D:\\Archiwum')).toEqual({ ok: true, value: [expect.stringContaining('inne konta')] })
+    expect(t.calls.map((c) => c.slice(0, 2))).toEqual([['move.check', { path: FILMY, to: 'D:\\Archiwum\\filmy' }]])
+    // A list with a hole in it: whether this is a game, nobody knows.
+    const blind = setup({ blind: true })
+    blind.relocate.trust('D:\\')
+    expect(await blind.relocate.check(S, blind.node(FILMY), 'D:\\')).toMatchObject({ ok: true, value: [expect.stringContaining('nie wiadomo, czy to nie część'), expect.stringContaining('inne konta')] })
+    const no = setup({ start: { re: 1, ok: false, code: 'odmowa', error: 'To ten sam dysk.' } })
+    no.relocate.trust('D:\\')
+    expect(await no.relocate.check(S, no.node(FILMY), 'D:\\')).toEqual({ ok: false, code: 'odmowa', error: 'To ten sam dysk.' })
   })
   it('bez znacznika sprzed kopiowania nie zaczyna: zmiana w trakcie przeszłaby niezauważona', async () => {
     for (const measured of [
       { re: 1, ok: false, code: 'blad', error: 'Usługa nie odpowiada.' },
       { re: 1, ok: true, items: [{ path: FILMY, code: 'odmowa', error: 'To folder programu.' }] },
-      { re: 1, ok: true, items: [{ path: FILMY, record: 77, seq: 3, bytes: 1, files: 1 }] }
+      { re: 1, ok: true, items: [{ ...setup().seenBy(FILMY) }] }
     ] as HelperReply[]) {
       const t = setup({ measured })
       t.relocate.trust('D:\\')
@@ -127,7 +197,7 @@ describe('przenoszenie na inny dysk', () => {
     let tries = 0
     const t = setup({ put: () => (++tries < 3 ? { ok: false, code: 'zajete', error: 'Trwa już inna operacja.' } : null) })
     t.relocate.trust('D:\\')
-    expect(await t.relocate.move(S, t.node(FILMY), 'D:\\')).toMatchObject({ ok: true, value: { stayed: null } })
+    expect(await t.relocate.move(S, t.node(FILMY), 'D:\\')).toMatchObject({ ok: true, value: { original: 'bin', why: null } })
     expect(tries).toBe(3)
   })
   it('odmowa i nieudane kopiowanie nie dotykają oryginału', async () => {
@@ -151,8 +221,56 @@ describe('przenoszenie na inny dysk', () => {
     const second = t.relocate.move(S, t.node(FILMY), 'D:\\')
     await new Promise((r) => setTimeout(r, 5))
     t.gone()
-    expect(await second).toMatchObject({ ok: false, error: expect.stringContaining('Oryginał jest na swoim miejscu') })
+    const lost = await second
+    expect(lost).toMatchObject({ ok: false, error: expect.stringContaining('Oryginał jest na swoim miejscu') })
+    // Nothing removes a copy without a click.
+    expect(JSON.stringify(lost)).not.toMatch(/usunie|zniknie/)
     expect(t.put).toEqual([])
+  })
+  it('po „Przerwij” mówi, że kopia została, gdy nie dała się usunąć', async () => {
+    const left = 'Przerwano. Oryginał leży tam, gdzie leżał. Nie cała kopia dała się usunąć, została: „D:\\~RegulatedSpace x.tmp”.'
+    const t = setup({ silent: true, end: (moveId) => ({ type: 'move.cancelled', moveId, error: left }) })
+    t.relocate.trust('D:\\')
+    const first = t.relocate.move(S, t.node(FILMY), 'D:\\')
+    await new Promise((r) => setTimeout(r, 5))
+    await t.relocate.stop()
+    expect(await first).toEqual({ ok: false, code: 'przerwane', error: left })
+  })
+  it('zamykanie w trakcie oddawania do kwarantanny mówi, że gotowa kopia zostaje', async () => {
+    let release = (): void => undefined
+    const t = setup({ put: () => (release(), { ok: false, code: 'zajete', error: 'Trwa już inna operacja.' }) })
+    t.relocate.trust('D:\\')
+    const putting = new Promise<void>((r) => (release = r))
+    const move = t.relocate.move(S, t.node(FILMY), 'D:\\')
+    expect(t.relocate.busy()?.loss).not.toContain('gotowa')
+    await putting
+    expect(t.relocate.busy()?.loss).toContain('Kopia jest już gotowa i zostanie')
+    await t.relocate.stop()
+    expect(await move).toMatchObject({ ok: true, value: { original: 'place' } })
+  })
+})
+
+describe('kopia po przerwanym przenoszeniu', () => {
+  const copy = 'D:\\~RegulatedSpace 0123.tmp'
+  const left = { re: 1, ok: true, items: [{ id: '0123', path: copy }] }
+  it('jest pokazana z rozmiarem i niczego nie usuwa', async () => {
+    const t = setup({ left })
+    expect(await t.relocate.left()).toEqual({ ok: true, value: [{ id: '0123', path: copy, bytes: MB, files: 2 }] })
+    expect(t.put).toEqual([])
+    // Without the service its size is unknown, and it is still there.
+    const alone = setup({ left, measured: { re: 1, ok: false, code: 'blad', error: 'Usługa nie odpowiada.' } })
+    expect(await alone.relocate.left()).toEqual({ ok: true, value: [{ id: '0123', path: copy, bytes: null, files: null }] })
+    const none = setup()
+    expect(await none.relocate.left()).toEqual({ ok: true, value: [] })
+    expect(none.calls.map((c) => c[0])).toEqual(['move.left'])
+  })
+  it('po kliknięciu idzie do kwarantanny, z numerami z tej chwili', async () => {
+    const t = setup({ left })
+    expect(await t.relocate.putLeft('0123')).toEqual({ ok: true, value: undefined })
+    expect(t.put).toEqual([{ items: [{ path: copy, record: 900, seq: 1, bytes: MB, files: 2, stamp: 's1' }], reason: 'Kopia po przerwanym przenoszeniu' }])
+    expect(await t.relocate.putLeft('inna')).toMatchObject({ ok: false, code: 'brak' })
+    const no = setup({ left, put: () => ({ code: 'uzywane', error: 'Plik jest otwarty w innym programie.' }) })
+    expect(await no.relocate.putLeft('0123')).toEqual({ ok: false, code: 'uzywane', error: 'Plik jest otwarty w innym programie.' })
   })
 })
 
@@ -160,7 +278,7 @@ describe('tylko w chmurze', () => {
   it('pyta agenta o ścieżkę ze skanu i oddaje jego liczby', async () => {
     const t = setup()
     expect(await t.relocate.free(S, t.node(FILMY))).toEqual({ ok: true, value: { freed: 3, already: 1, skipped: 0, bytes: MB, reasons: [] } })
-    expect(t.calls).toEqual([['cloud.free', { path: FILMY }]])
+    expect(t.calls.map((c) => c.slice(0, 2))).toEqual([['cloud.free', { path: FILMY }]])
   })
   it('„nie ruszać” zatrzymuje także to', async () => {
     const t = setup({ keep: [FILMY] })

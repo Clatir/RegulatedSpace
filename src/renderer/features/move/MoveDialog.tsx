@@ -4,7 +4,7 @@ import { Dialog } from '../../components/Dialog'
 import { cx, ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { pickFolder, startMove, stopMove, useMove } from './store'
-import { movedWords, percentOf, phaseWords } from './words'
+import { movedTitle, movedWords, percentOf, phaseWords } from './words'
 
 const close = (): void => useMove.setState({ asked: null, done: null, error: null })
 
@@ -12,7 +12,7 @@ function Done() {
   const done = useMove((s) => s.done)!
   return (
     <Dialog
-      title={done.result.stayed ? 'Kopia gotowa, oryginał został' : `Przeniesiono „${shownName(done.row.name)}”`}
+      title={movedTitle(done.result, shownName(done.row.name))}
       onClose={close}
       data-testid="move-done"
       actions={
@@ -20,7 +20,7 @@ function Done() {
           <button type="button" className="btn" onClick={close} data-autofocus="">
             Zamknij
           </button>
-          {!done.result.stayed && (
+          {done.result.original !== 'place' && (
             <button
               type="button"
               className="btn btn-accent"
@@ -46,7 +46,7 @@ function Done() {
 }
 
 export function MoveDialog() {
-  const { asked, folder, error, going, progress, stopping, hidden, done } = useMove()
+  const { asked, folder, notes, error, going, progress, stopping, hidden, done } = useMove()
   if (done) return <Done />
   if (!asked || (going && hidden)) return null
   const { row } = asked
@@ -73,7 +73,7 @@ export function MoveDialog() {
             <button type="button" className="btn" onClick={close} data-autofocus="">
               Anuluj
             </button>
-            <button type="button" className="btn btn-accent" disabled={!folder} onClick={() => void startMove()} data-testid="move-go">
+            <button type="button" className="btn btn-accent" disabled={!folder || notes === null} onClick={() => void startMove()} data-testid="move-go">
               Przenieś: {amount}
             </button>
           </>
@@ -107,6 +107,16 @@ export function MoveDialog() {
         <>
           <p className="leading-snug">Program skopiuje pliki, porówna kopię z oryginałem i dopiero wtedy odda oryginał do kwarantanny. Miejsce wróci po jej opróżnieniu.</p>
           <p className="leading-snug text-muted">Programy, które otwierają te pliki ze starego miejsca, trzeba będzie wskazać na nowo. Niczego nie nadpisuje.</p>
+          {folder && notes === null && (
+            <p className="leading-snug text-muted" role="status">
+              Sprawdzam nowe miejsce…
+            </p>
+          )}
+          {notes?.map((note) => (
+            <p key={note} className="leading-snug text-warn" data-testid="move-note">
+              {note}
+            </p>
+          ))}
           {row.otherNames > 0 && <p className="leading-snug text-warn">Ten plik ma jeszcze inne nazwy, więc miejsce nie wróci, dopóki one zostają.</p>}
         </>
       )}

@@ -16,6 +16,7 @@ import { useAsked } from '../scan/useAsked'
 import { openSlow } from '../slow/store'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { loadClean, useClean } from '../clean/store'
+import { LeftCopies } from '../move/LeftCopies'
 import { USUAL } from '../old/store'
 import { loadBin, useBin } from '../quarantine/store'
 
@@ -131,6 +132,7 @@ export function TodoPage() {
 
   return (
     <PageFrame title="Do zrobienia">
+      <LeftCopies />
       {items === null ? (
         <p className="text-muted">Czytam listę dysków i ostatnie skany…</p>
       ) : error || (agent && agent !== 'running' && agent !== 'starting') ? (

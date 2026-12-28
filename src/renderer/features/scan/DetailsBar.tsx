@@ -18,6 +18,7 @@ const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t b
 function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume']; move?: boolean }) {
   const warning = warningFor(row)
   const blocked = blockReason(row, volume)
+  const stays = move && !isCloud(row) ? moveReason(row, volume) : null
   const facts = [
     `na dysku ${sizeOf(row)}`,
     `rozmiar ${sizeOf({ ...row, alloc: row.size })}`,
@@ -48,7 +49,7 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
             {revealLabel(row)}
           </button>
           {move && !isCloud(row) ? (
-            <button type="button" className="btn" disabled={moveReason(row, volume) !== null} onClick={() => askMove(scanId, row)} data-testid="detail-move">
+            <button type="button" className="btn" disabled={stays !== null} aria-describedby={stays ? 'detail-stays' : undefined} onClick={() => askMove(scanId, row)} data-testid="detail-move">
               Przenieś…
             </button>
           ) : (
@@ -74,6 +75,11 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
             Więcej
           </button>
         </div>
+        {stays && (
+          <div id="detail-stays" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-stays">
+            Nie można przenieść. {stays}
+          </div>
+        )}
         {blocked && (
           <div id="detail-block" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-block">
             Nie można usunąć. {blocked}

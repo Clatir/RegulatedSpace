@@ -6,6 +6,7 @@ import { isEditable, modalOpen } from '../../lib/escape'
 import { diskList, diskName } from './disks'
 import { FinishedDialog, UninstallAsked, Uninstalling } from '../programs/Dialogs'
 import { loadPrograms, usePrograms } from '../programs/store'
+import { AllDisks, AllDisksButton, useNewest } from './AllDisks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { ScanSeveral } from './ScanSeveral'
 import { HelperBanner } from './HelperBanner'
@@ -48,8 +49,10 @@ export function DiskPage() {
   const menu = useDisk((s) => s.menu)
   const view = useDisk((s) => s.view)
   const namesOf = useDisk((s) => s.namesOf)
+  const newest = useNewest()
+  const all = useDisk((s) => s.all) && newest.length > 1
   return (
-    <PageFrame title="Dysk" fill actions={<ScanSeveral />}>
+    <PageFrame title="Dysk" fill actions={<><AllDisksButton /><ScanSeveral /></>}>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
       <div
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"
@@ -65,7 +68,7 @@ export function DiskPage() {
         <HelperBanner />
         <ScanStatus />
         <Uninstalling />
-        {scan ? <ScanResult scan={scan} /> : <NoScan />}
+        {all ? <AllDisks scans={newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       {menu && menu.scanId === scan?.id && (
         <ContextMenu

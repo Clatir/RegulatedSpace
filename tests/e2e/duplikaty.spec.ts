@@ -84,6 +84,16 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await expect(page.getByTestId('doubles-sum')).toContainText('1 grupa, do odzyskania 3,0 GB')
   await page.getByTestId('nav-quarantine').click()
   await expect(page.getByTestId('bin-table')).toContainText('Wakacje (1).mp4')
+
+  // „Wszystkie dyski”: the same sums as on each disk, and a file leads to its own disk.
+  await page.getByTestId('nav-disk').click()
+  const onC = await page.getByTestId('sum-files').innerText()
+  await page.getByTestId('all-disks').click()
+  await expect(page.getByTestId('all-files-C')).toHaveText(onC)
+  await expect(page.getByTestId('all-files-D')).toHaveText('3,0 GB')
+  await shot(page, 'wszystkie-dyski')
+  await page.getByTestId('all-largest').getByTestId('table-row').filter({ hasText: 'Kopia zapasowa' }).dblclick()
+  await expect(page.getByTestId('detail-path')).toHaveText('D:\\Kopia zapasowa\\Koncert.mp4')
   expect(errors).toEqual([])
   await app.close()
 })

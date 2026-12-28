@@ -1,0 +1,123 @@
+/** „Wszystkie dyski”: the newest scan of each disk side by side. A share is always of one disk, never of their sum. */
+import { useMemo, useState } from 'react'
+import type { AcrossDisks, ScanSummary } from '@shared/api'
+import { formatDate, formatDateTime, formatExactBytes, shortPath, shownName } from '@shared/format'
+import { Size } from '../../components/Size'
+import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { diskKey, diskList, diskName } from './disks'
+import { LoadError } from './LoadError'
+import { folderOf, Marks, sizeOf, Swatch } from './parts'
+import { chooseScan, showInFolders, useDisk } from './store'
+import { useAsked } from './useAsked'
+
+/** The newest scan of every disk that has one, in the order of the cards. */
+export function useNewest(): ScanSummary[] {
+  const volumes = useDisk((s) => s.volumes)
+  const scans = useDisk((s) => s.scans)
+  return useMemo(() => diskList(volumes ?? [], scans ?? []).flatMap((d) => (d.last ? [d.last] : [])), [volumes, scans])
+}
+
+export function AllDisksButton() {
+  const all = useDisk((s) => s.all)
+  if (useNewest().length < 2) return null
+  return (
+    <button type="button" className={all ? 'btn btn-accent' : 'btn'} aria-pressed={all} onClick={() => useDisk.setState({ all: !all, menu: null })} data-testid="all-disks">
+      Wszystkie dyski
+    </button>
+  )
+}
+
+export function AllDisks({ scans }: { scans: ScanSummary[] }) {
+  const rev = useDisk((s) => s.rev)
+  const ids = scans.map((s) => s.id)
+  const asked = useAsked(`across ${ids.join(' ')}`, rev, () => window.rs.scan.across(ids))
+  const [cursor, setCursor] = useState(-1)
+  if (asked.error) return <LoadError>{asked.error}</LoadError>
+  if (!asked.data) return <p className="px-5 py-4 text-muted">Wczytuję wyniki wszystkich dysków…</p>
+  const { data } = asked
+  const total = (a: number[]): number => a.reduce((s, x) => s + x, 0)
+  const name = (id: string): string => diskName(data.scans.find((s) => s.id === id)!.volume)
+
+  const open = ({ scanId, row }: AcrossDisks['largest'][number]): void => {
+    const scan = data.scans.find((s) => s.id === scanId)!
+    chooseScan(diskKey(scan.volume), scanId)
+    showInFolders(row.id)
+  }
+  const columns: Column<AcrossDisks['largest'][number]>[] = [
+    { id: 'disk', header: 'Dysk', width: '56px', cell: ({ scanId }) => <span className="font-medium">{name(scanId)}</span> },
+    {
+      id: 'name',
+      header: 'Największe pliki na wszystkich dyskach',
+      width: 'minmax(0,1fr)',
+      cell: ({ row }) => (
+        <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Swatch kind={row.kind} />
+            <span className="min-w-0 truncate" data-testid="row-name">
+              {shownName(row.name)}
+            </span>
+            <Marks row={row} />
+          </span>
+          <span className="truncate text-[12px] text-muted">{folderOf(row.path, row.name)}</span>
+        </span>
+      )
+    },
+    { id: 'alloc', header: 'Rozmiar', width: '96px', align: 'right', cell: ({ row }) => <span title={formatExactBytes(row.alloc)} data-testid="row-size">{sizeOf(row)}</span> },
+    { id: 'mtime', header: 'Zmieniony', width: '112px', align: 'right', cell: ({ row }) => formatDate(row.mtime) }
+  ]
+  return (
+    <div className="mt-3 flex min-h-0 flex-1 flex-col border-t border-line" data-testid="view-all">
+      <div className="shrink-0 overflow-x-auto px-5 py-2.5">
+        <table className="num w-full text-[13px]" data-testid="all-kinds">
+          <thead>
+            <tr className="text-left text-[12px] text-muted">
+              <th className="py-1 font-normal">Rodzaj</th>
+              {data.scans.map((s) => (
+                <th key={s.id} className="px-2 py-1 text-right font-normal" title={`Skan z ${formatDateTime(s.finishedAt)}`}>
+                  {diskName(s.volume)} <span className="text-dim">{formatDate(s.finishedAt)}</span>
+                </th>
+              ))}
+              <th className="py-1 pl-2 text-right font-normal">Razem</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.kinds.map((k) => (
+              <tr key={k.kind} className="border-t border-line">
+                <td className="py-1">
+                  <span className="flex items-center gap-2">
+                    <Swatch kind={k.kind} />
+                    {k.name}
+                  </span>
+                </td>
+                {k.alloc.map((bytes, i) => (
+                  <td key={data.scans[i]!.id} className="px-2 py-1 text-right">
+                    {bytes ? <Size bytes={bytes} /> : <span className="text-dim">–</span>}
+                  </td>
+                ))}
+                <td className="py-1 pl-2 text-right font-medium">
+                  <Size bytes={total(k.alloc)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-line-strong font-medium">
+              <td className="py-1">Pliki razem</td>
+              {data.scans.map((s) => (
+                <td key={s.id} className="px-2 py-1 text-right" data-testid={`all-files-${s.volume.letter ?? 'net'}`}>
+                  <Size bytes={s.balance.files} />
+                </td>
+              ))}
+              <td className="py-1 pl-2 text-right">
+                <Size bytes={total(data.scans.map((s) => s.balance.files))} />
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div className="flex min-h-[200px] flex-1 flex-col border-t border-line">
+        <VirtualTable label="Największe pliki na wszystkich dyskach" data-testid="all-largest" columns={columns} total={data.largest.length} rowAt={(i) => data.largest[i]} rowHeight={44} selected={cursor} onSelect={setCursor} onActivate={(i) => data.largest[i] && open(data.largest[i])} />
+      </div>
+    </div>
+  )
+}

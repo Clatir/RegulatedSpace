@@ -166,6 +166,14 @@ export interface KindRow {
   exts: { ext: string; alloc: number; files: number }[]
 }
 
+/** Several disks at once: how much of each kind lies on each, and the largest files of them all. */
+export interface AcrossDisks {
+  /** In the order asked for. `alloc` of a kind goes by the same order, 0 = none there. */
+  scans: ScanSummary[]
+  kinds: { kind: KindId; name: string; alloc: number[] }[]
+  largest: { scanId: string; row: NodeRow }[]
+}
+
 /** What to look for in a scan; everything given has to be true. Dates in ms UTC. */
 export interface SearchQuery {
   /** Words of the name; „*” and „?” stand for the whole name, a word with „\\” is looked for in the path. */
@@ -288,6 +296,7 @@ export interface RsApi {
     crowds(scanId: string): Promise<CrowdPlace[]>
     search(scanId: string, q: SearchQuery): Promise<SearchPage>
     kinds(scanId: string): Promise<KindRow[]>
+    across(scanIds: string[]): Promise<AcrossDisks>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */
     names(scanId: string, node: number): Promise<string[]>

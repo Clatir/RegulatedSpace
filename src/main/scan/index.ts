@@ -258,6 +258,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     crowds: (id) => d.engine.crowds(id),
     search: (id, q) => d.engine.search(id, q),
     kinds: (id) => d.engine.kinds(id),
+    across: (ids) => d.engine.across(ids),
     cloud: (id) => d.engine.cloud(id),
     names: (id, node) => d.engine.names(id, node),
     growth: (id, older) => d.engine.growth(id, older),

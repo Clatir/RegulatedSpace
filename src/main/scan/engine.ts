@@ -1,6 +1,6 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
+import type { AcrossDisks, CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
@@ -34,6 +34,7 @@ export interface ScanPlace {
 /** Two opened scans are enough for a comparison; one of 2 million files takes about 250 MB. */
 const OPEN_VIEWS = 2
 const PAGE = 500
+const LARGEST_ACROSS = 200
 
 export class ScanEngine {
   private readonly history: ScanHistory
@@ -168,6 +169,29 @@ export class ScanEngine {
 
   largest(id: string, o: { kind?: KindId; offset: number; limit: number }): Page<NodeRow> {
     return this.view(id).largest({ ...o, ...page(o) })
+  }
+
+  /** One disk after another, so that many of them need no more memory than two. */
+  across(ids: string[]): AcrossDisks {
+    const kinds = new Map<KindId, AcrossDisks['kinds'][number]>()
+    const scans: ScanSummary[] = []
+    const largest: AcrossDisks['largest'] = []
+    ids.forEach((id, k) => {
+      const v = this.view(id)
+      scans.push(v.summary())
+      for (const r of v.kindRows()) {
+        const row = kinds.get(r.kind) ?? { kind: r.kind, name: r.name, alloc: ids.map(() => 0) }
+        row.alloc[k] = r.alloc
+        kinds.set(r.kind, row)
+      }
+      largest.push(...v.largest({ offset: 0, limit: LARGEST_ACROSS }).rows.map((row) => ({ scanId: id, row })))
+    })
+    const sum = (a: number[]): number => a.reduce((s, x) => s + x, 0)
+    return {
+      scans,
+      kinds: [...kinds.values()].sort((a, b) => sum(b.alloc) - sum(a.alloc)),
+      largest: largest.sort((a, b) => b.row.alloc - a.row.alloc).slice(0, LARGEST_ACROSS)
+    }
   }
 
   kinds(id: string): KindRow[] {

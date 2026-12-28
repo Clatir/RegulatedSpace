@@ -59,6 +59,8 @@ export interface DiskState {
   /** The chosen scan of each disk; absent = the newest. */
   chosen: Record<string, string>
   view: ViewId
+  /** „Wszystkie dyski” is on view in place of one disk. */
+  all: boolean
   selected: Selection
   mapNode: number
   largestKind: KindId | ''
@@ -95,6 +97,7 @@ export const useDisk = create<DiskState>(() => ({
   disk: null,
   chosen: {},
   view: 'folders',
+  all: false,
   largestKind: '',
   search: NO_SEARCH,
   kindsOpen: [],
@@ -201,10 +204,12 @@ export function loadDisk(): void {
 }
 
 export function chooseDisk(key: string): void {
+  set({ all: false })
   if (key !== currentDisk(get())) set({ disk: key, ...fresh })
 }
 
 export function chooseScan(key: string, id: string): void {
+  set({ all: false })
   if (id !== currentScan(get())?.id) set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: id }, ...fresh }))
 }
 

@@ -35,6 +35,8 @@ namespace RegulatedSpace
         public long Created, Written, Changed;
         /// <summary>The place of the last change in the journal of the disk, which a program cannot set back; 0 = the disk keeps none.</summary>
         public long Usn;
+        /// <summary>The number of its owner and rights in the table of the disk: two files with the same ones have the same number.</summary>
+        public long Security;
         /// <summary>The kind of the reparse point; 0 = there is none.</summary>
         public uint Tag;
         /// <summary>Size on disk; the index of a folder does not count to it.</summary>
@@ -171,7 +173,9 @@ namespace RegulatedSpace
                     facts.Changed = I64(b, valueAt + 16);
                     // The highest bits are a note of NTFS about its index, gone with the next write of this record.
                     facts.Attributes = U32(b, valueAt + 0x20) & 0x0FFFFFFF;
-                    if (valueLength >= 0x48) facts.Usn = I64(b, valueAt + 0x40);
+                    if (valueLength < 0x48) break;
+                    facts.Security = U32(b, valueAt + 0x34);
+                    facts.Usn = I64(b, valueAt + 0x40);
                     break;
                 case FileName:
                     if (valueLength < 0x42 || valueLength < 0x42 + b[valueAt + 0x40] * 2) throw new BadRecord("nazwa pliku");

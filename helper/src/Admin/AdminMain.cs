@@ -27,7 +27,7 @@ namespace RegulatedSpace
             }
             try
             {
-                byte[] b = Lines.Bytes(Json.Write(new JObj().Set("code", code).Set("text", QuarantineExit.Text(code) ?? ExitCode.Text(code))));
+                byte[] b = Lines.Bytes(Json.Write(new JObj().Set("code", code).Set("text", ExitCode.Text(code))));
                 using (Stream o = Console.OpenStandardOutput()) o.Write(b, 0, b.Length);
             }
             catch (IOException) { }
@@ -50,6 +50,7 @@ namespace RegulatedSpace
                 case "service.set": return ServiceChange.Set(ticket);
                 case "service.undo": return ServiceChange.Undo(ticket);
                 case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
+                case QuarantineConsent.Kind: return QuarantineConsent.Give(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

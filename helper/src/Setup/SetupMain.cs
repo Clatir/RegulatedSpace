@@ -332,17 +332,27 @@ namespace RegulatedSpace
             // Without the helper nobody could put these files back, and only their own folders would say where they belong.
             string kept = InQuarantine();
             if (kept != null) throw new Stop(ExitCode.Quarantine, kept);
+            QuarantinePoints.Begin();
+            QuarantinePoints.At("kept.none");
             bool clean, keep = false;
             int changes = 0;
             using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
             {
                 // Started again between its end and its removal, the service would go on running with nobody to stop it.
                 ServiceSetup.Block();
-                bool ended = false;
-                try { ended = ServiceSetup.Stop(); }
-                finally { if (!ended) ServiceSetup.Allow(); }
+                bool ended = false, empty = false;
+                try
+                {
+                    ended = ServiceSetup.Stop();
+                    // The service may have taken something in since the first look; from now on nobody can.
+                    if (ended) empty = (kept = InQuarantine()) == null;
+                }
+                finally { if (!empty) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
+                if (!empty) throw new Stop(ExitCode.Quarantine, kept);
                 ServiceSetup.Remove();
+                string place;
+                if (QuarantinePlace(out place)) QuarantineReconcile.Leave(place);
                 clean = QuarantineJournal.Forget();
                 // Only what the service itself would believe; the next installation takes the folder over by the same rule.
                 if (Folders.DistrustAt(Places.Data) == null && Folders.DistrustAt(Places.Journal) == null)
@@ -364,12 +374,19 @@ namespace RegulatedSpace
         /// <summary>null = nothing lies in the quarantine; a test build asks only about the place of the test.</summary>
         static string InQuarantine()
         {
-            string place = null;
+            string place;
+            return QuarantinePlace(out place) ? QuarantineStore.Kept(place) : null;
+        }
+
+        /// <summary>null = whole disks; false = a test build that does not know the place of its test.</summary>
+        static bool QuarantinePlace(out string place)
+        {
+            place = null;
 #if RS_TEST
             try { place = Config.Load().TestRoot; }
-            catch (Exception e) { Log.Warn("miejsce testu nieznane: " + e.Message); return null; }
+            catch (Exception e) { Log.Warn("miejsce testu nieznane: " + e.Message); return false; }
 #endif
-            return QuarantineStore.Kept(place);
+            return true;
         }
 
         static void DropFile(string path)

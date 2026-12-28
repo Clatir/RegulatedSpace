@@ -16,7 +16,7 @@ namespace RegulatedSpace
         public const string Failed = "blad";
         /// <summary>A protected program: the sentence says what stops working, and the command waits for `ack`.</summary>
         public const string Warning = "ostrzezenie";
-        /// <summary>The thing is no longer as this program left it, so nothing was touched.</summary>
+        /// <summary>The thing is no longer as this program left it, or as the scan or the ticket says, so nothing was touched.</summary>
         public const string Changed = "zmienione";
     }
 
@@ -109,7 +109,7 @@ namespace RegulatedSpace
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
                 case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
-                default: return "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
+                default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }
 
@@ -128,7 +128,7 @@ namespace RegulatedSpace
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
                 case AlreadyRunning: return Codes.Busy;
-                default: return Codes.Failed;
+                default: return QuarantineExit.ProtocolCode(code) ?? Codes.Failed;
             }
         }
     }

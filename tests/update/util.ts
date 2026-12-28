@@ -1,5 +1,5 @@
 // adapted from RD tests/update/util.ts @ 36452d6
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, promises as fs, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { _electron as electron, expect, type ElectronApplication, type Page } from '@playwright/test'
@@ -60,9 +60,9 @@ export function processes(): string[] {
   return out ? out.split(/\r?\n/) : []
 }
 
-/** Ends the app, its agent and an installer left by a failed test (force), never throws. */
+/** Ends the app, its agent and an installer or uninstaller left by a failed test (force), never throws. */
 export async function stopAll(): Promise<void> {
-  for (const name of [APP_EXE, 'rs-agent.exe', SETUP]) spawnSync('taskkill', ['/F', '/T', '/IM', name], { stdio: 'ignore' })
+  for (const name of [APP_EXE, 'rs-agent.exe', SETUP, `Uninstall ${PRODUCT}.exe`, 'Au_.exe', 'Un_A.exe']) spawnSync('taskkill', ['/F', '/T', '/IM', name], { stdio: 'ignore' })
   for (let i = 0; i < 40 && processes().length; i++) await sleep(250)
 }
 
@@ -85,6 +85,36 @@ export async function uninstall(ms = 180_000): Promise<boolean> {
     await sleep(500)
   }
   return false
+}
+
+/** What a message box said and which of its buttons Enter would have pressed. */
+export interface Box {
+  text: string
+  enter: string
+}
+
+/**
+ * Uninstalls as a person does from the settings of Windows: with the message boxes, answered here one after another. Comes
+ * back with what they said once the uninstaller has ended, which it does not while a box still waits.
+ */
+export async function uninstallAsking(...answers: ('OK' | 'TAK' | 'NIE')[]): Promise<Box[]> {
+  const out = powershell(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${GUID}').UninstallString`)
+  const m = /^"([^"]+)"\s*(.*)$/.exec(out)
+  if (!m) throw new Error(`nieczytelny wpis odinstalowania: ${out}`)
+  const hand = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join('tests', 'update', 'okna.ps1'), '-Odpowiedzi', answers.join(',')], { stdio: ['ignore', 'pipe', 'inherit'], env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath')) })
+  let said = ''
+  hand.stdout.setEncoding('utf8').on('data', (t: string) => (said += t))
+  const ended = new Promise<number | null>((done) => hand.once('close', done))
+  spawn(m[1]!, m[2]!.split(/\s+/).filter(Boolean), { stdio: 'ignore' })
+  const code = await ended
+  if (code !== 0) throw new Error(`okna odinstalowania: ${said}`)
+  // The uninstaller works from its copy in %TEMP%, so its own process says nothing about the end.
+  const working = (): string => powershell(`(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*\\~nsu*' -or $_.Name -like 'Uninstall ${PRODUCT}*' } | ForEach-Object { $_.Name }) -join ' '`)
+  for (let i = 0; i < 60; i++) {
+    if (!working()) return said.trim().split(/\r?\n/).map((l) => JSON.parse(l) as Box)
+    await sleep(1000)
+  }
+  throw new Error(`odinstalowanie nadal trwa: ${working()}; okna: ${said}`)
 }
 
 /** A fresh installation of this version, with nothing of earlier tests in the app's data. */

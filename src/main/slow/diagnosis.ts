@@ -104,7 +104,8 @@ export function createDiagnosis(d: DiagnosisDeps): Pick<SlowApi, 'startup' | 'de
         .change((all) => {
           const next = { ...all }
           for (const h of fresh) {
-            const [oldest, ...rest] = [...(all[h.key] ?? []), { at: now, ...h.numbers }].sort((a, b) => a.at - b.at)
+            // In the order of the readings, not of their dates: a clock set years back must not make the oldest one.
+            const [oldest, ...rest] = [...(all[h.key] ?? []), { at: now, ...h.numbers }]
             next[h.key] = [oldest!, ...rest.slice(-(MOST_SAMPLES - 1))]
           }
           return next

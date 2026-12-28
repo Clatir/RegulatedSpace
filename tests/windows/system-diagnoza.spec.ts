@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { rmSync } from 'node:fs'
 import type { DiagnosisFacts, TroubleRow, Troubles } from '../../src/shared/diagnosis'
 import type { ProcessSample, StartupEntry } from '../../src/shared/slow'
-import { Agent, agentAs, makeAccount, prepare, PROGRAMS, ps, ROOT, sleep, type Account } from './tools'
+import { Agent, agentAs, exe, makeAccount, prepare, PROGRAMS, ps, ROOT, run, sleep, type Account } from './tools'
 
 type OtherEntry = Pick<StartupEntry, 'id' | 'source' | 'command' | 'program' | 'publisher' | 'gone'>
 let agent: Agent, owner: Account
@@ -142,6 +142,18 @@ test('troubles.list: a real crash and what the drivers and Windows write', async
   expect(t.partial).toEqual([])
   expect(t.since).toBeGreaterThanOrEqual(counts.najstarsze! - 1000)
   expect(t.since).toBeGreaterThanOrEqual(Date.now() - 31 * 24 * 60 * 60 * 1000)
+
+  // How long each question takes, for the log of CI: the helper's own code, asked beside its program.
+  const timer = exe('helper', 'rs-czasy')
+  ps(`Add-Type -IgnoreWarnings -ReferencedAssemblies '${exe('helper', 'rs-agent')}' -OutputAssembly '${timer}' -OutputType ConsoleApplication -TypeDefinition 'using System; using System.Diagnostics; using RegulatedSpace; public static class Czasy { public static void Main() {
+    LogQuestion ask = EventLogs.Questions();
+    TroubleList.Fill(new JObj(), delegate(string log, string query, int most, Action<LogEvent> take) {
+      Stopwatch clock = Stopwatch.StartNew(); LogRead r = ask(log, query, most, take);
+      Console.WriteLine("{0} ms, whole {1}, failed {2}: {3} {4}", clock.ElapsedMilliseconds, r.All, r.Failed, log, query); return r;
+    }, EventLogs.Oldest, (DateTime.UtcNow - new DateTime(1970, 1, 1)).Ticks / 10000); } }'`)
+  const timed = run(timer, [])
+  console.log(timed.out)
+  expect(timed.out.match(/ms, whole True, failed False: /g), timed.out).toHaveLength(10)
 
   const theirs = asOwner<Troubles>('troubles.list')
   expect(theirs.gaps).toEqual([])

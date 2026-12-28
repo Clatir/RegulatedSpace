@@ -47,6 +47,18 @@ describe('„Diagnoza”', () => {
     expect(part('disks')).toContain('Windows musiał ponawiać odczyt')
   })
 
+  it('says which sources were read in part, those of the programs and those of the disks', async () => {
+    await open({ troubles: { ...troubles([{ at: AT, kind: 'awaria', program: 'a.exe', path: null, module: null }, { at: AT, kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' }]), partial: [{ id: 'awaria', since: AT }, { id: 'reset', since: AT }] } })
+    expect(part('crashes')).toMatch(/Awarie programów są policzone od .*; wcześniejsze zapisy mogły zostać pominięte\./)
+    expect(part('disks')).toMatch(/zresetował: co najmniej raz.*Policzone od .*; wcześniejsze zapisy mogły zostać pominięte\./)
+  })
+
+  it('says with which reading a disk is compared', async () => {
+    await open({ disks: [{ id: 'dysk:0', name: 'Dysk X', health: 'dobry', detail: '', now: { ...numbers, moved: 8 }, before: [{ at: AT - 40 * 86_400_000, ...numbers, moved: 0 }], noHistory: null }] })
+    expect(part('disks')).toContain('przybyło uszkodzonych miejsc: było 0, jest 8')
+    expect(part('disks')).toContain('od ostatniego odczytu sprzed ponad 30\u00a0dni, a gdy takiego nie ma, od najstarszego')
+  })
+
   it('a disk that did not answer is not one without a serial number', async () => {
     const disk = { id: 'dysk:0', name: 'Dysk X', health: null, detail: 'Dysk nie odpowiada.', now: numbers, before: null }
     await open({ disks: [{ ...disk, noHistory: 'cisza' }, { ...disk, id: 'dysk:1', noHistory: 'bez-numeru' }] })

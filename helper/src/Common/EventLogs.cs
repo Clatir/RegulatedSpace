@@ -12,6 +12,9 @@ namespace RegulatedSpace
         /// <summary>One question, and all the questions of one command together: the window waits 30 s for its answer.</summary>
         const int LongestMs = 3000, AllMs = 20000;
 
+        /// <summary>Windows may end a wait a moment before this clock says so.</summary>
+        const int NearlyMs = 100;
+
         public static LogQuestion Questions()
         {
             Stopwatch clock = Stopwatch.StartNew();
@@ -25,6 +28,8 @@ namespace RegulatedSpace
             catch (EventLogException e) { Fail(r, log, e); }
             catch (UnauthorizedAccessException e) { Fail(r, log, e); }
             catch (InvalidOperationException e) { Fail(r, log, e); }
+            // What .NET makes of a call that Windows broke off.
+            catch (OperationCanceledException e) { Fail(r, log, e); }
             return r;
         }
 
@@ -47,10 +52,10 @@ namespace RegulatedSpace
                     if (left <= 0) { r.All = false; return; }
                     EventRecord e;
                     try { e = reader.ReadEvent(TimeSpan.FromMilliseconds(left)); }
-                    catch (EventLogException)
+                    catch (Exception x)
                     {
                         // The wait itself ends as an error too.
-                        if (clock.ElapsedMilliseconds < limit) throw;
+                        if (!(x is EventLogException || x is OperationCanceledException) || clock.ElapsedMilliseconds + NearlyMs < limit) throw;
                         r.All = false;
                         return;
                     }
@@ -86,6 +91,7 @@ namespace RegulatedSpace
             }
             catch (EventLogException e) { Log.Warn(log + ": " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn(log + ": " + e.Message); }
+            catch (OperationCanceledException e) { Log.Warn(log + ": " + e.Message); }
             return null;
         }
 
@@ -95,6 +101,7 @@ namespace RegulatedSpace
             try { using (EventLogConfiguration c = new EventLogConfiguration(log)) return c.IsEnabled; }
             catch (EventLogException e) { Log.Warn(log + ": " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn(log + ": " + e.Message); }
+            catch (OperationCanceledException e) { Log.Warn(log + ": " + e.Message); }
             return null;
         }
     }

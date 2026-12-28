@@ -112,6 +112,21 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
 | T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
 | T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T161 | Miejsca katalogu z folderu Windowsa przechodzą obie straże z jednej listy `WindowsPlaces`. |
+| T162 | Poprzedni Windows tylko z dysku systemowego, a drugi `Windows.old` wstrzymuje wszystko, bo `cleanmgr` idzie przez każdy dysk. |
+| T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
+| T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
+| T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
+| T166 | Przed pytaniem pomiar na dysku, wiek liczony z najnowszej daty w środku. |
+| T167 | Plik bez daty nie jest stary. |
+| T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
+| T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
+| T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
+| T171 | Baza przeglądarki idzie jako zestaw, plik główny pierwszy. |
+| T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
+| T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
+| T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
+| T175 | Liczą się tylko skany dysków obecnych teraz, rozpoznanych po numerze seryjnym. |
 | T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
 | T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
 | T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |

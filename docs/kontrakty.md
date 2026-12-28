@@ -306,27 +306,37 @@ Typy: `src/shared/programs.ts`.
 Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty).
 
 - **Kategoria** (`CleanCategory`): `id`, `name`, `group` (`bezpieczne` · `do-przejrzenia`), `places` (wzorce), `owner` (nazwy procesów,
-  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` ·
-  `component-cleanup` · `windows-old` · `recycle-bin`), `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
-- **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
-  (każdy przeskanowany dysk), `%BIN%` (Kosz tego konta na każdym dysku; cudzych Koszy program nie liczy i nie opróżnia); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
-- Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
-- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
-- Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
+  których otwarcie ją blokuje), `ownerOf` (początek wzorca → program: otwarty Edge nie wstrzymuje plików Chrome), `minAgeDays`, `effect`,
+  `back` (jak wraca), `sources[]` (tytuł i adres), `how` (`kwarantanna` · `component-cleanup` · `windows-old` · `recycle-bin`), `undo`
+  (fałsz = napis „bez cofnięcia”), `pick` (tylko pojedynczo, nigdy w całości: Pobrane). `bezpieczne` bez źródła nie przechodzi testu katalogu.
+- **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%SYSTEMDRIVE%`
+  (dysk z Windowsem), `%DRIVE%` (każdy przeskanowany dysk), `%BIN%` (Kosz tego konta na każdym dysku; cudzych Koszy program nie liczy i nie
+  opróżnia); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
+- Liczą się tylko najnowsze skany dysków, które są teraz na liście `volumes` z tym samym numerem seryjnym; o pozostałych mówi `gaps`. Brak
+  skanu albo nieodczytany folder to `bytes: null` i `why`; gdy brakuje części dysków, wymienia je `partial`. Rozmiar to suma `alloc` ze
+  skanu, więc zgadza się z ekranem Dysk. Kategorie, które sprząta Windows, zostają przy liczbach ze skanu.
+- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem (jedna funkcja `codeMark` dla Rodzajów i czyszczenia), dowiązania. Plik bez
+  daty nie jest stary. Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
 - Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
   (narzędzie Windowsa), `recycle-bin`.
-- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list`, `places(id)`, `run(seen)`, `close(pid, force)`. `run` dostaje liczby z przycisku;
-  jedna niezgodna = nic się nie rusza. Wynik kategorii (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`, `skipped`, `freed`; po
-  „Przerwij” dalsze kategorie są pominięte i nie proszą o zgodę. Kategoria z otwartym właścicielem jest pomijana, a „nie wiadomo, czy otwarty” też znaczy pominięcie.
-- **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?}` → `ticketId`, `summary`; potem
-  `admin.run` jak w rozdz. 6 i `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca zmierzony przed i po) albo nic, czyli „nie
-  wiadomo”; czyta się raz. Nic poza tymi trzema nazwami.
+- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen)`, `close(app, force)`,
+  `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`: `newest` = najnowsza
+  data zmiany albo utworzenia w środku), a `run` przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez
+  `bin.putMeasured` ze znacznikiem `stamp`. `onStep`: `{id, what: 'przeniesienie' | 'windows', since}`. Po „Przerwij” dalsze kategorie są
+  pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
+  `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
+- **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?, letter?, seenAt?, waitSeconds?}` →
+  `ticketId`, `summary`; `windows-old` wymaga `letter` i `seenAt`, obie prace Windowsa `waitSeconds` (5–3600). Potem `admin.run` jak w rozdz. 6 i
+  `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca) albo nic, czyli „nie wiadomo”; czyta się raz. Kod `trwa`: narzędzie Windowsa
+  nadal pracuje, wyniku jeszcze nie ma i nikt go nie kończy siłą. Kody wyjścia: 60–69, 100 + numer litery = `Windows.old` także na innym dysku.
 - **Kosz**: `bins: {letter, seenAt}[]`, `seenAt` = początek skanu, z którego są liczby. Rzecz wyrzucona później = odmowa i nic nie znika
-  (`bin.check {bins}` agenta przed zgodą, `rs-admin` po niej). Zgoda innego konta = odmowa, bo opróżniłby się jego Kosz.
-- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać”, z chmury, z kodem albo nieodczytana wstrzymuje całość.
-- **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, name, title, guarded}[]`, `account` (SID), tylko z sesji użytkownika i tylko nazwy z
-  zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`) do okien
-  programu, `app.kill {pid}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych, a numer procesu porównuje z czasem startu.
+  (`bin.check {bins}` agenta przed zgodą, `rs-admin` po niej). Zgoda innego konta = odmowa, bo opróżniłby się jego Kosz. Kod i pliki z chmury
+  w Koszu go nie wstrzymują, bo są już wyrzucone; `special` mówi, ile ich jest.
+- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać” albo nieodczytana wstrzymuje całość.
+- **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, born, name, title, windows, guarded}[]`, `account` (SID), tylko z
+  sesji użytkownika i tylko nazwy z zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid, born}` wysyła
+  zwykłą prośbę (`WM_CLOSE`) do okien programu, `app.kill {pid, born}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych.
+  `clean.close` odpowiada `zamknięty`, `otwarty` albo `nie wiadomo`.
 - Skan `WinSxS` nie mówi, ile się zwolni (te same pliki mają nazwy w `System32`), więc rozmiar tej kategorii to „nie wiadomo”.
 
 ## 9. Stare pliki, przenoszenie i chmura (1.0.0)

@@ -36,7 +36,7 @@ const ORPHANS = 'Pliki, których folder już nie istnieje. Zwykle pozostałość
 export function quarantineNote(s: Scan, i: number): string {
   let top = i
   while (s.parent[top]! > 0) top = s.parent[top]!
-  if (quarantineFolder(nameOf(s, top)) === 'obcy') return 'Folder o nazwie kwarantanny, którego nie założył ten program. Program go nie używa.'
+  if (quarantineFolder(nameOf(s, top)) === 'obcy') return 'Ten folder miał nazwę kwarantanny, ale nie wiadomo, kto go założył. Program go nie używa.'
   return top === i ? 'Kwarantanna tego programu: usunięte rzeczy, które czekają na Twoją decyzję. Zobaczysz je na ekranie „Kwarantanna”.' : 'Część kwarantanny. Co to jest i skąd, zobaczysz na ekranie „Kwarantanna”.'
 }
 

@@ -26,7 +26,7 @@ namespace RegulatedSpace.QuarantineCli
         {
             switch (of)
             {
-                case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
+                case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Json.Bool(q, "dir", false), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
                 case "system": a.Set("why", QuarantineRules.SystemReason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")))); break;
                 case "inside": a.Set("why", QuarantineRules.InsideReason(Json.Str(q, "name"), Json.Bool(q, "dir", false), (uint)Json.Long(q, "attributes", 0), (uint)Json.Long(q, "tag", 0))); break;
                 case "next": a.Set("name", QuarantineRules.NextName(Json.Str(q, "name"), Json.Bool(q, "dir", false), (int)Json.Long(q, "attempt", 0))); break;
@@ -51,14 +51,28 @@ namespace RegulatedSpace.QuarantineCli
                     foreach (string v in QuarantineTexts.Values(Json.Str(q, "text"), Json.Str(q, "key"))) values.Add(v);
                     a.Set("values", values);
                     break;
-                case "allow":
-                    string allow = QuarantineWords.Allow(Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), Texts(q, "paths"));
-                    a.Set("text", allow).Set("valid", QuarantineWords.Valid(allow));
+                case "consent":
+                    string what = Json.Bool(q, "back", false) ? QuarantineWords.Back : QuarantineWords.Out;
+                    List<string> asked = Texts(q, "paths");
+                    List<string> fit = QuarantineWords.Fit(what, asked).ConvertAll<string>(delegate(int i) { return asked[i]; });
+                    Said(a, QuarantineWords.Consent(what, Json.Long(q, "files", 0), Json.Long(q, "bytes", 0), fit));
+                    a.Set("paths", fit.ConvertAll<object>(delegate(string p) { return p; }));
+                    break;
+                case "link":
+                    byte[] link = Convert.FromBase64String(Json.Str(q, "bytes"));
+                    a.Set("target", LinkTarget.Of(link, link.Length, Json.Str(q, "folder")));
+                    break;
+                case "programs":
+                    List<object> programs = new List<object>();
+                    foreach (string p in QuarantineTexts.Programs(Json.Str(q, "text"))) programs.Add(p);
+                    a.Set("programs", programs);
                     break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
         }
+
+        static void Said(JObj a, string text) { a.Set("text", text).Set("valid", QuarantineWords.Valid(text)); }
 
         /// <summary>FILETIME in seconds since 1970, as the scan keeps it.</summary>
         static long Seconds(long time) { return (time - 116444736000000000L) / 10000000; }
@@ -106,6 +120,9 @@ namespace RegulatedSpace.QuarantineCli
             f.Synced.AddRange(Texts(q, "synced"));
             Places(q, "programs", f.Programs);
             Places(q, "services", f.Services);
+            Places(q, "tasks", f.Tasks);
+            Places(q, "scripts", f.Scripts);
+            Places(q, "starts", f.Starts);
             Places(q, "running", f.Running);
             return f;
         }

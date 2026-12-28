@@ -18,7 +18,7 @@ const WHOLE = new Set(['program files', 'program files (x86)', 'programdata', 'u
 function placeReason(segments: string[]): string | null {
   const [first = '', second = ''] = segments
   const quarantine = segments.map(quarantineFolder).find(Boolean)
-  if (quarantine) return quarantine === 'obcy' ? 'To nie kwarantanna tego programu, choć ma jej nazwę: program jej nie rusza.' : 'To kwarantanna programu. Opróżnisz ją na ekranie „Kwarantanna”.'
+  if (quarantine) return quarantine === 'obcy' ? 'Ten folder miał nazwę kwarantanny, ale nie wiadomo, kto go założył, więc program niczego w nim nie rusza. Sprawdź go w Eksploratorze.' : 'To kwarantanna programu. Opróżnisz ją na ekranie „Kwarantanna”.'
   if (first === 'windows') return 'Folder Windowsa jest zablokowany: od niego zależy działanie komputera.'
   if (first === 'system volume information') return 'Tu Windows trzyma punkty przywracania i sam nimi zarządza.'
   if (BOOT.has(first)) return 'To plik rozruchowy albo systemowy: Windows go potrzebuje.'

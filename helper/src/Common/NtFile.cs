@@ -230,6 +230,20 @@ namespace RegulatedSpace
             return ids;
         }
 
+        /// <summary>
+        /// Nobody but this process has it open, in whatever way: one that may change the rights is not seen by the sharing of
+        /// files, and it stays good after the file has moved. Not being told counts as somebody.
+        /// </summary>
+        public static bool Alone(SafeFileHandle file)
+        {
+            byte[] b = new byte[8192];
+            IO_STATUS_BLOCK io;
+            if (NtQueryInformationFile(file, out io, b, b.Length, FileProcessIdsUsingFileInformation) < 0) return false;
+            int me = (int)Native.GetCurrentProcessId();
+            for (int i = BitConverter.ToInt32(b, 0); i > 0; i--) if (BitConverter.ToInt32(b, IntPtr.Size * i) != me) return false;
+            return true;
+        }
+
         /// <summary>The names in a folder, by its handle (opened with FILE_READ_DATA): not of what now stands at its path.</summary>
         public static List<string> Names(SafeFileHandle folder)
         {

@@ -6,11 +6,12 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - **0.1.0 Skan** wydane 28.12.2026, 19:51. **0.2.0 Co zamula** wydane 28.12.2026, 22:27: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2).
   Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.3.0** na `claude/w-programy`: kod i dwie rundy przeglądu okna zamknięte. Wrogi przegląd usuwania (1 blokująca, 2 poważne, 6 drobnych):
-  część okna poprawiona, część usługi robi W8 na `claude/w-kwarantanna` (T336–T339). Potem pełny bieg na Windowsie, PR, wydanie.
-  Skan czyta dysk drugi raz, gdy w trakcie coś z niego zniknęło (T385; bieg 52392408941: 512 MB usunięte w trakcie, niewyjaśnione 0 B).
-- Kolejność gałęzi: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0) → `claude/w-stare` (1.0.0); każda zawiera poprzednią. Z `w-czyszczenie`
-  wychodzi `claude/w-diagnoza` (0.5.0), z `w-programy` wychodzi `claude/w-szukanie` (0.6.0).
+- **0.3.0** na `claude/w-programy`: okno zamknięte. Wrogi przegląd usuwania, runda 2: część usługi (pieczęć w ProgramData, T336–T339) na
+  `claude/w-kwarantanna`, pełny bieg 52399887080. Przegląd liczb znalazł 12 miejsc, które źle używają wyniku skanu (parser jest zgodny z drugim
+  skanerem, 29 z 29 obrazów); te z 0.3.0 poprawia W16 na `claude/w-liczby`. Potem łączenie, pełny bieg, PR, wydanie.
+  Skan czyta dysk drugi raz, gdy w trakcie coś z niego zniknęło, i czeka z tym na zapis Windowsa (T385; bieg 52398866915: „Skan” zielony).
+- Kolejność gałęzi, każda zawiera poprzednią: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0; do niej `claude/w-wylacz`) → `claude/w-diagnoza`
+  (0.5.0) → `claude/w-szukanie` (0.6.0) → `claude/w-stare` (1.0.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 - D48 (28.12, 23:06): w „Co zamula” wszystko da się wyłączyć, zakończyć albo odinstalować. Wchodzi do 0.4.0; kontrakt na `claude/w-wylacz`, robią W14 i W15.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
@@ -31,12 +32,13 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
-| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175, T440–T449 | poprawki po drugiej rundzie (11 uwag) |
-| W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
+| W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175, T440–T449 | połączone; trzecia runda: 1 poważna i 5 drobnych, poprawione |
+| W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | połączone |
 | W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | przegląd: 25 uwag, w tym 1 blokująca; poprawia W13 |
-| W13 Poprawki diagnozy (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T450–T459 | trwa |
+| W13 Poprawki diagnozy (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T450–T459 | połączone; druga runda przeglądu |
 | W14 „Wyłącz” w „Co zamula”: pomocnik (0.4.0, D48) | Opus xhigh | `claude/w-wylacz-pomocnik` | T460–T467 | trwa |
-| W15 „Wyłącz” w „Co zamula”: ekrany (0.4.0, D48) | Opus high | `claude/w-wylacz-okno` | T468–T474 | trwa |
+| W15 „Wyłącz” w „Co zamula”: ekrany (0.4.0, D48) | Opus high | `claude/w-wylacz-okno` | T468–T474 | połączone; przegląd |
+| W16 Poprawki liczb (0.3.0 i 0.6.0) | Opus xhigh | `claude/w-liczby`, `claude/w-liczby-060` | T475–T479 | trwa |
 | Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | przegląd zamknięty (15 uwag), testy na Windowsie |
 | Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | wydane |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |

@@ -1,6 +1,6 @@
-// The consent of Windows to take what the account itself could not move (docs/kontrakty.md 6). The service writes a ticket,
-// rs-admin turns it into this file, and the service moves exactly what it names. rs-admin itself moves nothing: one program
-// with one set of rules does that.
+// The consent of Windows to take what the account itself could not move, or to put a thing back where it could not write
+// (docs/kontrakty.md 6). The service writes a ticket, rs-admin turns it into this file, and the service moves exactly what it
+// names. rs-admin itself moves nothing: one program with one set of rules does that.
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -10,7 +10,7 @@ namespace RegulatedSpace
 {
     public static class QuarantineConsent
     {
-        public const string Kind = "take";
+        public const string Out = "take", Back = "back";
         /// <summary>The key of the ticket with the account that asked.</summary>
         public const string Client = "client";
         const string Rights = "O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)";
@@ -33,14 +33,14 @@ namespace RegulatedSpace
             return ExitCode.Ok;
         }
 
-        /// <summary>The service's side: used up before anything moves. `client` = the account that asks now.</summary>
-        public static Ticket Take(string id, string client)
+        /// <summary>The service's side: used up before anything moves. `kind` = Out or Back, `client` = the account that asks now.</summary>
+        public static Ticket Take(string id, string kind, string client)
         {
             try
             {
                 Ticket t = Tickets.TakeAllowed(id);
-                if (t.Kind != Kind) throw new Stop(ExitCode.UnknownKind, t.Kind);
-                if (client == null || Json.Str(t.Body, Client) != client) throw new Refusal(Codes.Refused, "Tę operację przygotowano na innym koncie Windowsa. Nic nie zostało przeniesione.");
+                if (t.Kind != kind) throw new Stop(ExitCode.UnknownKind, t.Kind);
+                if (client == null || Json.Str(t.Body, Client) != client) throw new Refusal(Codes.Refused, "Tę operację przygotowano na innym koncie Windowsa. Nic nie zostało zmienione.");
                 return t;
             }
             catch (Stop e)

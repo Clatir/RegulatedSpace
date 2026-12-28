@@ -85,14 +85,14 @@ test('instalacja nie używa folderu, który ktoś założył w ProgramData wcze�
 test('foldery pomocnika: właściciel, prawa i brak zapisu ze zwykłego konta', async () => {
   await ready()
   const full = '(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
-  for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
+  for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'seals', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
     const s = sddl(d)
     expect(s.slice(0, 4), d).toBe('O:BA')
     // Protected: nothing comes from the folder above.
     expect(s.slice(s.indexOf('D:')), d).toMatch(/^D:P(AI)?\(/)
     expect(s.slice(s.indexOf('(')), d).toBe(full + rest)
   }
-  for (const d of [TEST.programs, TEST.data, ...['scans', 'tickets', 'journal', 'log'].map((s) => `${TEST.data}\\${s}`)]) expect(wide(`${d}\\x.dll`), d).toMatch(/BŁĄD UnauthorizedAccess/)
+  for (const d of [TEST.programs, TEST.data, ...['scans', 'tickets', 'journal', 'seals', 'log'].map((s) => `${TEST.data}\\${s}`)]) expect(wide(`${d}\\x.dll`), d).toMatch(/BŁĄD UnauthorizedAccess/)
   expect(wide(`${TEST.programs}\\rs-service.exe`)).toMatch(/BŁĄD/)
   expect(psAs(owner, `Get-ChildItem '${TEST.data}\\tickets' | Out-Null; Say 'widać'`)).toMatch(/BŁĄD/)
   expect(psAs(owner, `Rename-Item '${TEST.data}' 'inny'; Say 'zmienione'`)).toMatch(/BŁĄD/)

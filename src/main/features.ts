@@ -79,7 +79,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
   const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
   const awake = createAwake(powerSaveBlocker)
-  const { moved: content, putFor, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
+  const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const programs = createPrograms({
     link: helper.link,
@@ -100,7 +100,8 @@ export function createFeatures(deps: FeatureDeps): Features {
   const clean = createClean({
     link: helper.link,
     engine,
-    put: putFor,
+    put: bin.putMeasured,
+    onStop,
     places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
     now: Date.now,
     awake,

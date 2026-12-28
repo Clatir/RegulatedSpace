@@ -167,6 +167,12 @@ namespace RegulatedSpace
             return names.Place(c);
         }
 
+        /// <summary>Below the Windows folder only what is cleaned can be asked about, for example a driver a tool left in Temp.</summary>
+        static bool MayGo(string file, QuarantineFacts f)
+        {
+            return !Protected.Within(file, f.Windows) || WindowsPlaces.Allowed(file, f.Windows, f.ProgramData);
+        }
+
         static void Services(RegistryKey machine, QuarantineFacts f, QuarantineNames names)
         {
             Each(machine, "SYSTEM\\CurrentControlSet\\Services", delegate(string key, RegistryKey k)
@@ -179,10 +185,10 @@ namespace RegulatedSpace
                 {
                     if (raw == null) continue;
                     string c = raw.Trim();
-                    // Relative to Windows, and below its folder nothing is ever touched.
-                    if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase) || c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase)) c = f.Windows + c.Substring("\\SystemRoot".Length);
                     string file = Exe(c, names);
-                    if (file != null && !Protected.Within(file, f.Windows)) f.Services.Add(new QuarantinePlace(file, shown));
+                    if (file != null && MayGo(file, f)) f.Services.Add(new QuarantinePlace(file, shown));
                 }
             });
         }
@@ -193,7 +199,7 @@ namespace RegulatedSpace
                 using (p)
                 {
                     string file = FileOf(p.Id);
-                    if (file != null && !Protected.Within(file, f.Windows)) f.Running.Add(new QuarantinePlace(file, file.Substring(file.LastIndexOf('\\') + 1)));
+                    if (file != null && MayGo(file, f)) f.Running.Add(new QuarantinePlace(file, file.Substring(file.LastIndexOf('\\') + 1)));
                 }
         }
 

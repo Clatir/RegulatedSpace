@@ -37,8 +37,8 @@ const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals
 
 export interface Bin extends BinApi {
   moved(): AwayPlace[]
-  /** As `put`, with a reason of its own; the cleaning names the category. */
-  putFor(reason: string, scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>>
+  /** „Przerwij” also for whoever moves things in several goes, one after another. */
+  onStop(cb: () => void): void
   busy(): Busy | null
   dispose(): void
 }
@@ -63,6 +63,11 @@ function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, stri
 export function createBin(d: BinDeps): Bin {
   const listeners = new Set<() => void>()
   const watchers = new Set<(p: BinProgress | null) => void>()
+  const stoppers: (() => void)[] = []
+  const halt = (): void => {
+    stopping = true
+    for (const cb of stoppers) cb()
+  }
   let now: BinProgress | null = null
   let working = false
   let stopping = false
@@ -233,10 +238,10 @@ export function createBin(d: BinDeps): Bin {
     return { items, refused }
   }
 
-  const putFor = async (reason: string, scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>> => {
+  const put = async (scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>> => {
     const { items, refused } = await pick(scanId, nodes)
     if (!items.length) return { ok: true, value: refused }
-    const r = await move(items, reason)
+    const r = await move(items, REASON)
     return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
   }
 
@@ -325,8 +330,9 @@ export function createBin(d: BinDeps): Bin {
     list: read,
     moved: () => content,
     busy: () => (working ? { what: WHAT[now?.what ?? 'przeniesienie'], loss: LOSS[now?.what ?? 'przeniesienie'] } : null),
-    dispose: () => void (stopping = true),
-    stop: async () => void (stopping = true),
+    dispose: halt,
+    stop: async () => halt(),
+    onStop: (cb) => void stoppers.push(cb),
     onProgress: (cb) => {
       watchers.add(cb)
       return () => void watchers.delete(cb)
@@ -335,8 +341,7 @@ export function createBin(d: BinDeps): Bin {
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    put: (scanId, nodes) => alone(() => putFor(REASON, scanId, nodes)),
-    putFor: (reason, scanId, nodes) => alone(() => putFor(reason, scanId, nodes)),
+    put: (scanId, nodes) => alone(() => put(scanId, nodes)),
     putMeasured: (items, reason) => alone(() => move(items, reason)),
     restore: (ids) => alone(() => restore(ids)),
     purge: (ids, seen) => alone(() => purge(ids, seen)),

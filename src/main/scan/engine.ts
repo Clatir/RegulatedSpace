@@ -207,14 +207,12 @@ export class ScanEngine {
     })
   }
 
-  /** What each category of the catalog finds in the newest scan of every disk whose files can go to the quarantine. */
-  clean(places: Places, now: number, only?: string): CleanDisk[] {
-    const scans = this.list().filter((s) => s.volume.fs === 'NTFS' && s.volume.kind !== 'network')
-    const newest = scans.filter((s, i) => scans.findIndex((x) => x.volume.path === s.volume.path) === i)
-    return newest.map((s) => {
+  /** What the categories find in these scans; `days` = the age chosen for those picked one by one. All of them come without their items. */
+  clean(scans: string[], places: Places, now: number, days: number, only?: string[]): CleanDisk[] {
+    return this.list().filter((s) => scans.includes(s.id)).map((s) => {
       const v = this.view(s.id)
-      const found = CATALOG.filter((c) => !only || c.id === only).map((c) => findCategory(v, c, places, now))
-      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [], count: f.items.length })) }
+      const found = CATALOG.filter((c) => !only || only.includes(c.id)).map((c) => findCategory(v, c, places, now, c.pick ? days : c.minAgeDays))
+      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [] })) }
     })
   }
 

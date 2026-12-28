@@ -47,6 +47,8 @@ namespace RegulatedSpace
 
         static string Bare(string name) { return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 4) : name; }
 
+        static string Text(long time) { return time.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+
         static uint Session(long pid)
         {
             uint s;
@@ -108,7 +110,8 @@ namespace RegulatedSpace
                     string title = windows.TryGetValue(p.Pid, out own) ? Title(own) : null;
                     bool guarded = ofWindows || Guarded.Find(null, ProcessTable.PathOf(p.Pid) ?? p.Name, null, null) != null;
                     Told[p.Pid] = p.Created;
-                    apps.Add(new JObj().Set("pid", p.Pid).Set("name", name).Set("title", title).Set("guarded", guarded));
+                    // The time of birth as text: a number of this size loses its end in the window.
+                    apps.Add(new JObj().Set("pid", p.Pid).Set("born", Text(p.Created)).Set("name", name).Set("title", title).Set("windows", own == null ? 0 : own.Count).Set("guarded", guarded));
                 }
             }
             r.Set("apps", apps);
@@ -117,29 +120,30 @@ namespace RegulatedSpace
         }
 
         /// <summary>The process the window asks about, still the same one, of this user and allowed to be closed.</summary>
-        static ProcessState Need(long pid)
+        static ProcessState Need(long pid, string born)
         {
-            long born;
-            lock (Gate) if (!Told.TryGetValue(pid, out born)) throw new Refusal(Codes.Missing, "Tego programu nie ma na liście otwartych.");
+            long told;
+            lock (Gate) if (!Told.TryGetValue(pid, out told)) throw new Refusal(Codes.Missing, "Tego programu nie ma na liście otwartych.");
             ProcessState p;
-            if (!ProcessTable.Read().TryGetValue(pid, out p) || p.Created != born) throw new Refusal(Codes.Missing, "Ten program jest już zamknięty.");
+            // Asked by its birth too: another program of the list may have its number by now, and the window meant the first one.
+            if (Text(told) != born || !ProcessTable.Read().TryGetValue(pid, out p) || p.Created != told) throw new Refusal(Codes.Missing, "Ten program jest już zamknięty.");
             if (!Among(Owners, Bare(p.Name)) || Session(pid) != Session(Native.GetCurrentProcessId()) || Guarded.Find(null, ProcessTable.PathOf(pid) ?? p.Name, null, null) != null)
                 throw new Refusal(Codes.Refused, "Tego programu RegulatedSpace nie zamyka.");
             return p;
         }
 
-        /// <summary>The same as the X of its window: the program may ask about unsaved work, or only hide beside the clock.</summary>
-        public static void Close(long pid)
+        /// <summary>The same as the X of every window it has: the program may ask about unsaved work, or only hide beside the clock.</summary>
+        public static void Close(long pid, string born)
         {
-            Need(pid);
+            Need(pid, born);
             List<IntPtr> own;
             if (!Windows().TryGetValue(pid, out own)) throw new Refusal(Codes.Missing, "Ten program nie ma teraz okna, więc nie da się go poprosić o zamknięcie.");
             foreach (IntPtr w in own) if (!PostMessage(w, WM_CLOSE, IntPtr.Zero, IntPtr.Zero)) throw new Refusal(Codes.Failed, "Windows nie przekazał prośby o zamknięcie: " + new Win32Exception().Message);
         }
 
-        public static void Kill(long pid)
+        public static void Kill(long pid, string born)
         {
-            ProcessState root = Need(pid);
+            ProcessState root = Need(pid, born);
             // The ones below would outlive it and go on holding the files.
             List<ProcessState> all = new List<ProcessState>();
             foreach (ProcessState p in ProcessTable.Read().Values)

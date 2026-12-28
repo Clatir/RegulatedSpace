@@ -5,6 +5,7 @@
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { CleanLeft, LeftWhy } from '@shared/clean'
 import { F } from '@shared/scanFormat'
+import { codeMark, ofPrograms } from './kinds'
 import { nameOf, pathOf } from './scan'
 import { childrenOf, fold } from './tree'
 import type { ScanView } from './view'
@@ -15,6 +16,10 @@ export interface CleanItem {
   dir: boolean
   alloc: number
   files: number
+  /** Which of the category's patterns named it. */
+  pattern: number
+  /** The day it was last touched, in seconds; what kind of day that is says `CleanFound.date`. */
+  used: number
 }
 
 export interface CleanFound {
@@ -24,14 +29,24 @@ export interface CleanFound {
   items: CleanItem[]
   /** How many items there are, also when the list itself is not sent. */
   count: number
+  /** The same numbers for each pattern: two programs of one category are not open at once. */
+  by: { alloc: number; files: number; count: number }[]
+  /** What the age was counted from: Windows does not write openings down everywhere. */
+  date: 'otwarcie' | 'zmiana'
   /** Left out because something in them changed within `minAgeDays`. */
   tooNew: number
   /** Left out for another reason: the first ones by path, and how many there are. */
   left: CleanLeft[]
   leftCount: number
+  /** How many of the latter could not be read, so nobody knows what is in them. */
+  unread: number
+  /** Items of the bin with code or files of the cloud in them: thrown away already, so they go, but it is said. */
+  special: number
 }
 
 const LEFT = 50
+/** Files that make what was downloaded somebody's project, also without a repository around it. */
+const PROJECT_FILE = /^(package\.json|pyproject\.toml|cargo\.toml|.+\.(sln|csproj))$/i
 
 const DAY = 24 * 60 * 60
 
@@ -41,7 +56,7 @@ export function segmentsOf(pattern: string, places: Places, root: string): strin
   if (!m) throw new Error(`Zły wzorzec: ${pattern}`)
   if (m[1] === 'BIN' && !places.sid) return null
   const drive = root.replace(/\\$/, '')
-  const base = m[1] === 'DRIVE' ? drive : m[1] === 'BIN' ? `${drive}\\$Recycle.Bin\\${places.sid}` : places[m[1] as Exclude<keyof Places, 'sid'>]
+  const base = m[1] === 'DRIVE' ? drive : m[1] === 'SYSTEMDRIVE' ? places.WINDIR.slice(0, 2) : m[1] === 'BIN' ? `${drive}\\$Recycle.Bin\\${places.sid}` : places[m[1] as Exclude<keyof Places, 'sid'>]
   if (base === undefined) throw new Error(`Nieznany znacznik: ${pattern}`)
   const full = m[2] ? `${base}\\${m[2]}` : base
   if (!fold(`${full}\\`).startsWith(fold(root))) return null
@@ -62,70 +77,127 @@ const matcher = (segment: string): ((name: string) => boolean) => {
   return (name) => re.test(name)
 }
 
-const CODE = new Set(['.git', '.hg', '.svn'])
+interface Inside {
+  /** The latest date of anything in it; 0 = nie wiadomo. */
+  newest: number
+  why: LeftWhy | null
+  /** Something of the cloud or of code, where that does not hold it back. */
+  special: boolean
+}
 
-export function findCategory(v: ScanView, c: CleanCategory, places: Places, now: number): CleanFound {
+export function findCategory(v: ScanView, c: CleanCategory, places: Places, now: number, days = c.minAgeDays): CleanFound {
   const { s, t } = v
   const root = s.header.volume.path
-  const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], count: 0, tooNew: 0, left: [], leftCount: 0 }
-  /** Everything the patterns name; what lies inside another of them is counted with it. */
-  const named = new Set<number>()
-  const oldest = c.minAgeDays > 0 ? Math.floor(now / 1000) - c.minAgeDays * DAY : Infinity
+  const opened = c.pick && s.header.lastAccessOn === true
+  const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], count: 0, by: c.places.map(() => ({ alloc: 0, files: 0, count: 0 })), date: opened ? 'otwarcie' : 'zmiana', tooNew: 0, left: [], leftCount: 0, unread: 0, special: 0 }
+  /** Everything the patterns name, with the first pattern that does; what lies inside another of them is counted with it. */
+  const named = new Map<number, number>()
+  const oldest = days > 0 ? Math.floor(now / 1000) - days * DAY : Infinity
 
-  /** What Windows removes whole and what the user has thrown away already is not kept back by code or the cloud in it. */
+  /** What the user has thrown away already is not kept back by code or the cloud in it. */
   const thrown = c.how === 'recycle-bin'
 
-  /** The newest change in the subtree; a place with something kept, of the cloud or of code in it is not touched at all. */
-  const inspect = (top: number): { newest: number; why: LeftWhy | null } => {
-    let newest = 0
+  const left: CleanLeft[] = []
+  const leave = (i: number, why: LeftWhy): void => {
+    if (why === 'nieodczytane') out.unread++
+    left.push({ path: pathOf(s, i), why })
+  }
+
+  const marks = new Map<number, ReturnType<typeof codeMark>>()
+  const markOf = (dir: number): ReturnType<typeof codeMark> => {
+    let mark = marks.get(dir)
+    if (mark !== undefined) return mark
+    mark = null
+    for (const k of childrenOf(t, dir)) if (mark !== 'repozytorium') mark = codeMark(s, k) ?? mark
+    marks.set(dir, mark)
+    return mark
+  }
+  /**
+   * In code that begins above it, up to the root of the disk. Packages installed by accident in the folder of the user do not
+   * make the data of all programs a project; „Rodzaje” sees it the same way.
+   */
+  const inCode = (i: number): boolean => {
+    let program = false
+    for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) {
+      const mark = markOf(up)
+      if (mark === 'repozytorium' || (mark && !program)) return true
+      program ||= ofPrograms(s, up)
+    }
+    return false
+  }
+
+  /** Something kept, not read, of the cloud or of code anywhere in it leaves the whole place alone. */
+  const inspect = (top: number): Inside => {
+    const at: Inside = { newest: 0, why: null, special: false }
+    /** A file nobody knows the age of: neither is the place's known. */
+    let undated = false
     const stack = [top]
+    /** The same for each of the stack: it lies in the folder of a program that the previous Windows had. */
+    const shipped = [false]
     while (stack.length) {
       const i = stack.pop()!
+      const program = shipped.pop()!
       const f = s.flags[i]!
-      if (v.isKeepRoot(i)) return { newest, why: 'nie ruszać' }
-      if (f & F.DENIED) return { newest, why: 'nieodczytane' }
-      if (!thrown && f & (F.CLOUD | F.RECALL)) return { newest, why: 'chmura' }
-      if (i === top && f & F.SURROGATE) return { newest, why: 'dowiązanie' }
+      if (v.isKeepRoot(i)) return { ...at, why: 'nie ruszać' }
+      if (f & F.DENIED) return { ...at, why: 'nieodczytane' }
+      const cloud = (f & (F.CLOUD | F.RECALL)) !== 0
+      if (cloud && !thrown) return { ...at, why: 'chmura' }
+      if (i === top && f & F.SURROGATE) return { ...at, why: 'dowiązanie' }
+      const mark = codeMark(s, i)
+      const code = mark === 'repozytorium' || (mark !== null && !program) || (c.pick && !(f & F.DIR) && PROJECT_FILE.test(nameOf(s, i)))
+      if (code && !thrown) return { ...at, why: 'kod' }
+      if (cloud || code) at.special = true
       // The date of a folder changes when anything in it comes or goes, so the files decide; an empty folder has only its own.
-      if (!(f & F.DIR) || (i === top && t.files[i] === 0)) newest = Math.max(newest, s.mtime[i]!, s.ctime[i]!)
+      if (!(f & F.DIR) || (i === top && t.files[i] === 0)) {
+        const date = Math.max(s.mtime[i]!, s.ctime[i]!, opened ? s.atime[i]! : 0)
+        if (date) at.newest = Math.max(at.newest, date)
+        else undated = true
+      }
       if (f & F.DIR) {
         for (const k of childrenOf(t, i)) {
-          if (!thrown && s.nameLen[k]! <= 4 && CODE.has(fold(nameOf(s, k)))) return { newest, why: 'kod' }
           stack.push(k)
+          shipped.push(program || (c.how === 'windows-old' && ofPrograms(s, k)))
         }
       }
     }
-    return { newest, why: null }
+    return undated ? { ...at, newest: 0 } : at
   }
 
-  const add = (i: number): void => {
-    if (v.isAway(i)) return
+  /** Windows' own mark of a folder and other files it hides: nobody downloaded them. */
+  const hidden = (i: number): boolean => c.pick && (fold(nameOf(s, i)) === 'desktop.ini' || (s.flags[i]! & (F.HIDDEN | F.SYSTEM)) === (F.HIDDEN | F.SYSTEM))
+
+  const add = (i: number, pattern: number): void => {
+    if (v.isAway(i) || hidden(i)) return
     for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) if (named.has(up)) return
-    const { newest, why } = v.isKept(i) ? { newest: 0, why: 'nie ruszać' as const } : inspect(i)
-    if (why) {
-      out.leftCount++
-      if (out.left.length < LEFT) out.left.push({ path: pathOf(s, i), why })
-      return
-    }
-    if (newest > oldest || (newest === 0 && c.minAgeDays > 0)) {
+    if (v.isKept(i)) return leave(i, 'nie ruszać')
+    const { newest, why, special } = inspect(i)
+    if (why) return leave(i, why)
+    if (!thrown && inCode(i)) return leave(i, 'kod')
+    if (days > 0 && (newest > oldest || newest === 0)) {
       out.tooNew++
       return
     }
-    out.items.push({ node: i, path: pathOf(s, i), dir: (s.flags[i]! & F.DIR) !== 0, alloc: t.alloc[i]!, files: t.files[i]! })
-    out.alloc += t.alloc[i]!
-    out.files += t.files[i]!
-    out.count++
+    if (special) out.special++
+    out.items.push({ node: i, path: pathOf(s, i), dir: (s.flags[i]! & F.DIR) !== 0, alloc: t.alloc[i]!, files: t.files[i]!, pattern, used: newest })
+    for (const sum of [out, out.by[pattern]!]) {
+      sum.alloc += t.alloc[i]!
+      sum.files += t.files[i]!
+      sum.count++
+    }
   }
 
-  for (const pattern of c.places) {
+  /** On the way of a pattern and not read: what would be found behind them is not known. */
+  const closed = new Set<number>()
+  c.places.forEach((pattern, p) => {
     const segments = segmentsOf(pattern, places, root)
-    if (!segments) continue
+    if (!segments) return
     let at = [0]
     segments.forEach((segment, k) => {
       const match = matcher(segment)
       const last = k === segments.length - 1
       const next: number[] = []
       for (const dir of at) {
+        if (s.flags[dir]! & F.DENIED) closed.add(dir)
         for (const i of childrenOf(t, dir)) {
           if (!match(nameOf(s, i))) continue
           // A link leads somewhere else: its target is not what the pattern says.
@@ -135,9 +207,12 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
       }
       at = next
     })
-    for (const i of at) named.add(i)
-  }
-  for (const i of named) add(i)
+    for (const i of at) if (!named.has(i)) named.set(i, p)
+  })
+  for (const i of closed) leave(i, 'nieodczytane')
+  for (const [i, p] of named) add(i, p)
   out.items.sort((a, b) => b.alloc - a.alloc || a.node - b.node)
+  out.leftCount = left.length
+  out.left = left.sort((a, b) => (a.path < b.path ? -1 : 1)).slice(0, LEFT)
   return out
 }

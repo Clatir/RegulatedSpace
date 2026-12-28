@@ -6,7 +6,7 @@ import { balanceOf, specialRows } from './balance'
 import { findCrowds, type Crowd } from './crowds'
 import { buildKinds, extOf, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
-import { buildNotes, worthPlaces } from './places'
+import { buildNotes, heldPlaces, worthPlaces } from './places'
 import { isDir, nameOf, openScan, pathOf, type Scan } from './scan'
 import { findIn, type Found } from './search'
 import { largestOf } from './top'
@@ -143,7 +143,7 @@ export class ScanView {
   }
 
   overview(): ScanOverview {
-    return { ...this.summary(), special: specialRows(this.s, this.t), skipped: this.s.header.skipped, lastAccessOn: this.s.header.lastAccessOn, places: worthPlaces(this.s, this.t).map((i) => this.row(i)) }
+    return { ...this.summary(), special: specialRows(this.s, this.t), skipped: this.s.header.skipped, lastAccessOn: this.s.header.lastAccessOn, held: heldPlaces(this.s, this.t), places: worthPlaces(this.s, this.t).map((i) => this.row(i)) }
   }
 
   children(node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Page<NodeRow> {

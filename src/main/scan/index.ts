@@ -7,6 +7,7 @@ import type { HelperEvent, HelperReply, ScanEvent } from '@shared/protocol'
 import { errorSentence as text } from '@shared/systemErrors'
 import type { Busy } from '../features'
 import type { RemoteEngine } from './engine'
+import type { UsageLog } from './usage'
 import { AT_ONCE, together } from './turns'
 
 export interface ScanDeps {
@@ -24,6 +25,7 @@ export interface ScanDeps {
   settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings> }
   shell: { showItemInFolder(path: string): void; openPath(path: string): Promise<string> }
   progress(p: ScanProgress[]): void
+  usage?: UsageLog
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
   /** Without any sign of life for so long the service is asked whether it still works. */
   silentMs?: number
@@ -82,7 +84,10 @@ export function registerScan(d: ScanDeps): ScanHandlers {
   const volumes = async (): Promise<Outcome<VolumeInfo[]>> => {
     const r = await d.helper.agent('volumes')
     if (r.ok) silent = Array.isArray(r.silent) ? (r.silent as SilentVolume[]) : []
-    return r.ok && Array.isArray(r.volumes) ? { ok: true, value: r.volumes as VolumeInfo[] } : said(r, 'Nie udało się odczytać listy dysków.')
+    if (!r.ok || !Array.isArray(r.volumes)) return said(r, 'Nie udało się odczytać listy dysków.')
+    const list = r.volumes as VolumeInfo[]
+    if (d.usage && calm(null)) void d.usage.note(list).catch((e: unknown) => d.log('warn', 'nie zapisano zajętości dysków', e))
+    return { ok: true, value: list }
   }
 
   /** Runs one scan of the helper to its end: the file it wrote, or why there is none. */
@@ -258,6 +263,7 @@ export function registerScan(d: ScanDeps): ScanHandlers {
     crowds: (id) => d.engine.crowds(id),
     search: (id, q) => d.engine.search(id, q),
     kinds: (id) => d.engine.kinds(id),
+    usage: async (key) => d.usage?.of(key) ?? [],
     across: (ids) => d.engine.across(ids),
     cloud: (id) => d.engine.cloud(id),
     names: (id, node) => d.engine.names(id, node),

@@ -61,6 +61,7 @@ const api: RsApi = {
     crowds: call(CH.scanCrowds),
     search: call(CH.scanSearch),
     kinds: call(CH.scanKinds),
+    usage: call(CH.scanUsage),
     across: call(CH.scanAcross),
     cloud: call(CH.scanCloud),
     names: call(CH.scanNames),

@@ -30,6 +30,18 @@ const disk: TestScan = {
   dirFlags: { 'Users\\Test\\OneDrive': F.CLOUD }
 }
 
+describe('„Trzyma Windows”', () => {
+  it('names what Windows keeps with the numbers of „Foldery” and of the accounts, and nothing that is not there', () => {
+    const v = open({ ...disk, header: { accounts: [{ id: 'reserved', bytes: 7 * MB, count: 1 }, { id: 'mft', bytes: MB, count: 1 }] } })
+    expect(v.overview().held.map((h) => [h.name, h.bytes, h.node])).toEqual([
+      ['Pamięć zapasowa', 64 * MB, at(v, 'pagefile.sys')],
+      ['Składniki Windowsa (WinSxS)', v.row(at(v, 'Windows\\WinSxS')).alloc, at(v, 'Windows\\WinSxS')],
+      ['Zarezerwowane na aktualizacje', 7 * MB, null]
+    ])
+  })
+  it('a disk without Windows keeps nothing', () => expect(open({ tree: { a: MB } }).overview().held).toEqual([]))
+})
+
 describe('sums', () => {
   it('counts a file with two names once, on its main name', () => {
     const v = open(disk)

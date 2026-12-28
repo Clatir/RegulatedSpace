@@ -93,6 +93,23 @@ export interface SpecialRow {
   bytes: number
 }
 
+/** How full a disk was at one moment, as Windows said. */
+export interface UsagePoint {
+  at: number
+  used: number
+  total: number
+}
+
+export interface HeldPlace {
+  /** Its place in the scan; null = not a file (the reserved space). */
+  node: number | null
+  name: string
+  bytes: number
+  what: string
+  /** Who may make it smaller and where, or why to leave it. */
+  how: string
+}
+
 export interface ScanBalance {
   usedByWindows: number
   files: number
@@ -128,6 +145,8 @@ export interface ScanOverview extends ScanSummary {
   special: SpecialRow[]
   skipped: ScanSkip[]
   lastAccessOn: boolean | null
+  /** „Trzyma Windows”: what Windows keeps for itself, largest first. Only shown, never changed. */
+  held: HeldPlace[]
   /** Known places that hold much and that the user can do something about (Kosz, Windows.old …), largest first. */
   places: NodeRow[]
 }
@@ -298,6 +317,8 @@ export interface RsApi {
     crowds(scanId: string): Promise<CrowdPlace[]>
     search(scanId: string, q: SearchQuery): Promise<SearchPage>
     kinds(scanId: string): Promise<KindRow[]>
+    /** One point a day for a disk (`diskKey`), oldest first. */
+    usage(key: string): Promise<UsagePoint[]>
     across(scanIds: string[]): Promise<AcrossDisks>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */

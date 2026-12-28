@@ -1,0 +1,51 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { diskKey } from '@shared/scanFormat'
+import type { VolumeInfo } from '@shared/protocol'
+import { createUsageLog } from '../../../src/main/scan/usage'
+
+const DAY = 24 * 60 * 60_000
+const noon = new Date(2026, 2, 1, 12).getTime()
+const disk = (used: number, o: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: 's1', clusterBytes: 4096, totalBytes: 100, usedBytes: used, freeBytes: 100 - used, kind: 'internal', system: true, method: 'mft', drives: [0], ...o })
+let dir = ''
+let now = noon
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'rs-zajetosc-'))
+  now = noon
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+const open = () => createUsageLog({ file: join(dir, 'zajetosc.json'), log: () => undefined, now: () => now })
+
+describe('how full the disk was', () => {
+  it('keeps one point a day, the last one, after a restart too', async () => {
+    await open().note([disk(10)])
+    now += 60_000
+    await open().note([disk(12)])
+    now += DAY
+    const log = open()
+    await log.note([disk(12), disk(5, { letter: 'D', path: 'D:\\', serial: 's2' })])
+    expect(log.of(diskKey(disk(0))).map((p) => [p.at - noon, p.used])).toEqual([
+      [60_000, 12],
+      [60_000 + DAY, 12]
+    ])
+    expect(log.of(diskKey(disk(0, { path: 'D:\\', serial: 's2' })))).toHaveLength(1)
+  })
+  it('a network disk and one that gives no size have no history; a clock set back leaves the order', async () => {
+    const log = open()
+    await log.note([disk(5, { kind: 'network', path: '\\\\serwer\\x\\' }), disk(0, { totalBytes: 0, serial: 'x' })])
+    expect(log.of('\\\\serwer\\x\\')).toEqual([])
+    await log.note([disk(10)])
+    now -= 3 * DAY
+    await log.note([disk(11)])
+    const at = log.of(diskKey(disk(0))).map((p) => p.at)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+  })
+  it('a damaged file starts anew instead of stopping the list of disks', async () => {
+    writeFileSync(join(dir, 'zajetosc.json'), '{"x":1}')
+    const log = open()
+    await log.note([disk(10)])
+    expect(log.of(diskKey(disk(0)))).toHaveLength(1)
+  })
+})

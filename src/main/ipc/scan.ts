@@ -42,6 +42,7 @@ export function registerScan(d: ScanDeps): void {
   d.handle(CH.scanCrowds, Scan, (id) => s.crowds(id))
   d.handle(CH.scanSearch, z.tuple([ScanId, Search]), (id, q) => s.search(id, q))
   d.handle(CH.scanKinds, Scan, (id) => s.kinds(id))
+  d.handle(CH.scanUsage, z.tuple([z.string().max(600)]), async (key) => s.usage(key))
   d.handle(CH.scanAcross, z.tuple([z.array(ScanId).min(1).max(26)]), (ids) => s.across(ids))
   d.handle(CH.scanCloud, Scan, (id) => s.cloud(id))
   d.handle(CH.scanNames, ScanNode, (id, node) => s.names(id, node))

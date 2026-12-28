@@ -19,6 +19,7 @@ const scan = (o: Partial<ScanOverview> = {}): ScanOverview => ({
   special: [],
   skipped: [],
   lastAccessOn: null,
+  held: [],
   places: [],
   ...o
 })

@@ -195,6 +195,13 @@ static class Raw
             case "service":
                 ServiceBase.Run(new Quiet());
                 return 0;
+            case "stubborn":
+                // Takes no order to stop.
+                ServiceBase.Run(new Quiet { CanStop = false });
+                return 0;
+            case "wait":
+                System.Threading.Thread.Sleep(600000);
+                return 0;
             case "touch":
                 File.WriteAllText(a[1], string.Join("|", a, 2, a.Length - 2) + "|" + Environment.CurrentDirectory);
                 return 0;

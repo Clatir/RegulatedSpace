@@ -85,14 +85,14 @@ test('instalacja nie używa folderu, który ktoś założył w ProgramData wcze�
 test('foldery pomocnika: właściciel, prawa i brak zapisu ze zwykłego konta', async () => {
   await ready()
   const full = '(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
-  for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
+  for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'seals', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
     const s = sddl(d)
     expect(s.slice(0, 4), d).toBe('O:BA')
     // Protected: nothing comes from the folder above.
     expect(s.slice(s.indexOf('D:')), d).toMatch(/^D:P(AI)?\(/)
     expect(s.slice(s.indexOf('(')), d).toBe(full + rest)
   }
-  for (const d of [TEST.programs, TEST.data, ...['scans', 'tickets', 'journal', 'log'].map((s) => `${TEST.data}\\${s}`)]) expect(wide(`${d}\\x.dll`), d).toMatch(/BŁĄD UnauthorizedAccess/)
+  for (const d of [TEST.programs, TEST.data, ...['scans', 'tickets', 'journal', 'seals', 'log'].map((s) => `${TEST.data}\\${s}`)]) expect(wide(`${d}\\x.dll`), d).toMatch(/BŁĄD UnauthorizedAccess/)
   expect(wide(`${TEST.programs}\\rs-service.exe`)).toMatch(/BŁĄD/)
   expect(psAs(owner, `Get-ChildItem '${TEST.data}\\tickets' | Out-Null; Say 'widać'`)).toMatch(/BŁĄD/)
   expect(psAs(owner, `Rename-Item '${TEST.data}' 'inny'; Say 'zmienione'`)).toMatch(/BŁĄD/)
@@ -584,6 +584,29 @@ test('folder danych podmieniony na dowiązanie: usługa nie rusza, a instalacja 
   const old = aside(TEST)
   expect(old).toHaveLength(1)
   ps(`cmd /c rmdir '${old[0]}'`)
+})
+
+test('folder pieczęci, do którego pisze zwykłe konto: usługa nie rusza, a instalacja zakłada go od nowa', async () => {
+  await ready('helper-test-next')
+  await stopService(TEST)
+  const seals = `${TEST.data}\\seals`
+  const right = sddl(seals)
+  ps(`icacls '${seals}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; [IO.File]::WriteAllText('${seals}\\podrobiona.json', '{}')`)
+  const agent = Agent.open('helper-test-next')
+  try {
+    const r = await agent.service('hello')
+    expect(r).toMatchObject({ ok: false, code: 'blad' })
+    expect(r.error).toContain('zmienione uprawnienia')
+    expect(service(TEST)).toMatchObject({ win32: 1066, specific: 40 })
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    expect(sddl(seals)).toBe(right)
+    expect(readdirSync(seals)).toEqual([])
+  } finally {
+    await agent.close()
+    ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
+  }
 })
 
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {

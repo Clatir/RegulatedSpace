@@ -66,7 +66,7 @@ describe('files with names outside the folder', () => {
 })
 
 it('keeps off a quarantine that was set aside: the service refuses it as well', () => {
-  expect(why('C:\\$RegulatedSpace.Quarantine.obcy-1\\film.mkv')).toContain('kwarantanna')
+  expect(why('C:\\$RegulatedSpace.Quarantine.obcy-1\\film.mkv')).toContain('nie wiadomo, kto go założył')
 })
 
 describe('the chosen places', () => {

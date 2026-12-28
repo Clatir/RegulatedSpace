@@ -174,7 +174,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T328 | Prawo do przeniesienia sprawdzamy żetonem klienta i tylko na przenoszonej rzeczy, nie na każdym pliku w środku. |
 | T329 | Zgodę Windowsa zapisuje `rs-admin.exe`, a przenosi zawsze usługa: jeden program i jeden zestaw reguł. |
 | T330 | Zgoda przepada przed pracą, także gdy praca się nie uda. |
-| T331 | Opis wpisu, który przez chwilę był otwarty dla innych, na zawsze przestaje być dowodem (`opened`), więc nikt nie wstawi nim pliku w chronione miejsce. |
+| T331 | Przywrócenie w miejsce, w którym konto samo nie może pisać, zawsze za zgodą Windowsa (`q.allowBack`). Opis wpisu mówi tylko, skąd rzecz pochodzi, i nie daje prawa do tego miejsca. |
 | T332 | Folderu z rzeczami z kwarantanny program nigdy nie przemianowuje. |
 | T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
 | T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
@@ -254,3 +254,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T472 | Winny z nagrania to pid z nazwą, a gdy go nie ma, jedyny proces o tej nazwie. Przy kilku okno prowadzi do „Na żywo”. |
 | T473 | Odinstalowanie z „Co zamula” i z „Dysku” liczy ta sama funkcja (`uninstallsAt`). |
 | T474 | Po „Cofnij” okno czyta z listy zmian, czy wszystko wróciło, i pokazuje kłopot. |
+| T475 | Folder wie, ile jego bajtów należy do plików, które mają nazwę także poza nim (`outside`). Pytania i wyniki obiecują tylko to, co na pewno wróci. |
+| T476 | Własna kwarantanna to osobny rodzaj: nie wchodzi do „Kosza”, filmów, gier, „Małych plików” ani starych plików, więc „Do zrobienia” nie liczy jej drugi raz. |
+| T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
+| T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
+| T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |

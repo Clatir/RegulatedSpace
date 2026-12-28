@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -23,6 +24,20 @@ namespace RegulatedSpace
 
         [DllImport("userenv.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool ExpandEnvironmentStringsForUser(IntPtr token, string source, StringBuilder target, int size);
+
+        [DllImport("advapi32.dll")]
+        static extern int RegOpenUserClassesRoot(IntPtr token, uint options, uint access, out SafeRegistryHandle key);
+
+        /// <summary>HKEY_CLASSES_ROOT as the client sees it: what is registered for the account over what is registered for all.</summary>
+        public RegistryKey Classes(RegistryView view)
+        {
+            const uint KEY_READ = 0x20019;
+            SafeRegistryHandle key;
+            int e = RegOpenUserClassesRoot(token, 0, KEY_READ | (uint)view, out key);
+            if (e == 0) return RegistryKey.FromHandle(key, view);
+            key.Dispose();
+            throw new UnauthorizedAccessException("rejestr klas konta, błąd " + e);
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         struct GENERIC_MAPPING { public uint Read, Write, Execute, All; }

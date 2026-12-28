@@ -702,7 +702,7 @@ test('odmowy: złe argumenty, cudze miejsca, lista chroniona', async () => {
   for (const enabled of [true, 'false', 0, null, undefined]) await refused('task.set', { target: `task:${makeTask('cel', PROGRAM)}`, enabled }, 'argument')
   for (const id of ['', 'service:', 'service:a\\b', 'service:..\\x', 'task:\\x', null]) await refused('service.set', { target: id, start: 'manual' }, 'argument')
   await refused('service.set', { target: 'service:NieMaTakiej', start: 'manual' }, 'brak')
-  for (const s of ['auto', 'disabled', '', null]) await refused('service.set', { target: 'service:Spooler', start: s }, 'argument')
+  for (const s of ['auto', 'off', '', null]) await refused('service.set', { target: 'service:Spooler', start: s }, 'argument')
   for (const changeId of ['', '..\\..\\config', 'f'.repeat(31), null, 5]) await refused('change.undo', { changeId }, 'argument')
   await refused('change.undo', { changeId: 'f'.repeat(32) }, 'brak')
 
@@ -760,7 +760,10 @@ test('niczego z tej maszyny nie da się zmienić, a powody zgadzają się z list
   for (const e of await list<TaskEntry>('tasks.list')) await check('task.set', { target: e.id, enabled: false }, [e.microsoft ? 'odmowa' : outside(e.protected, e.enabled)])
   for (const e of await list<ServiceEntry>('services.list')) {
     const own = e.key === TEST.service
-    for (const start of ['manual', 'delayed']) await check('service.set', { target: e.id, start }, [own || e.changeable === 'nie' || !(e.start === 'auto' || (e.start === 'delayed' && start === 'manual')) ? 'odmowa' : e.changeable === 'zgoda' ? 'ostrzezenie' : 'odmowa-test'])
+    const may = (possible: boolean): string[] => [own || e.changeable === 'nie' || !possible ? 'odmowa' : e.changeable === 'zgoda' ? 'ostrzezenie' : 'odmowa-test']
+    for (const start of ['manual', 'delayed']) await check('service.set', { target: e.id, start }, may(e.start === 'auto' || (e.start === 'delayed' && start === 'manual')))
+    await check('service.set', { target: e.id, start: 'disabled', stopNow: true }, may(e.start !== 'disabled'))
+    await check('service.stop', { target: e.id }, may(true))
   }
   console.log(JSON.stringify(seen))
   expect(await all()).toBe(before)

@@ -116,15 +116,20 @@ describe('atrapa agenta', () => {
     const first = (await a.svc('q.put', { items, ...order })).results as Message[]
     expect(first.map((r) => r.code)).toEqual(['uprawnienia', 'uprawnienia', 'uprawnienia', undefined])
     const there = await a.svc('q.allow', { items: items.slice(0, 3), ...order })
-    expect(there).toMatchObject({ ok: true, files: 3, bytes: 300 })
+    // The folder of the third one is another: it needs a consent of its own.
+    expect(there).toMatchObject({ ok: true, paths: items.slice(0, 2).map((i) => i.path), files: 2, bytes: 200, summary: expect.stringContaining('(2 rzeczy)') as string })
+    const rest = await a.svc('q.allow', { items: items.slice(2, 3), ...order })
+    expect(rest).toMatchObject({ ok: true, paths: [items[2]!.path], files: 1 })
     expect(await a.svc('q.put', { ticketId: there.ticketId })).toMatchObject({ ok: false, code: 'brak' })
-    expect(await consent(there)).toMatchObject({ ok: true })
-    const ids = ((await a.svc('q.put', { ticketId: there.ticketId })).results as Message[]).map((r) => r.id)
+    const ids: unknown[] = []
+    for (const t of [there, rest]) {
+      expect(await consent(t)).toMatchObject({ ok: true })
+      ids.push(...((await a.svc('q.put', { ticketId: t.ticketId })).results as Message[]).map((r) => r.id))
+    }
     expect(await a.svc('q.put', { ticketId: there.ticketId })).toMatchObject({ ok: false, code: 'brak' })
 
     expect((await a.svc('q.restore', { ids: [...ids, first[3]!.id] })).results).toMatchObject([{ code: 'uprawnienia' }, { code: 'uprawnienia' }, { code: 'uprawnienia' }, { path: 'D:\\moje.txt' }])
     const back = await a.svc('q.allowBack', { ids })
-    // The folder of the third one is another: it needs a consent of its own.
     expect(back).toMatchObject({ ok: true, ids: ids.slice(0, 2), files: 2, summary: expect.stringContaining('C:\\Program Files\\Stary') as string })
     await consent(back)
     expect((await a.svc('q.restore', { ticketId: back.ticketId })).results).toMatchObject([{ path: items[0]!.path }, { path: items[1]!.path }])

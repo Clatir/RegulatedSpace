@@ -38,6 +38,8 @@ namespace RegulatedSpace
         public string Key;
         public string Name;
         public string Before, After;
+        /// <summary>Of a service: it was running before the change, so „Cofnij” starts it.</summary>
+        public bool Running;
         /// <summary>Not kept: what Parts.Compare has found there.</summary>
         public string Found;
 
@@ -60,6 +62,14 @@ namespace RegulatedSpace
         public bool Consent;
         /// <summary>The ticket that waits for the consent; null = none.</summary>
         public string Ticket;
+        /// <summary>Of a service: it is also stopped at once.</summary>
+        public bool StopNow;
+        /// <summary>
+        /// What did not work beside the change itself: a service that goes on running, or one „Cofnij” could not start. True as
+        /// long as the service runs in the process NotePid; 0 = as long as it does not run.
+        /// </summary>
+        public string Note;
+        public long NotePid;
         public List<ChangePart> Parts = new List<ChangePart>();
         /// <summary>Not kept: what to know about it before „Cofnij”, a sentence. null = nothing.</summary>
         public string Trouble;
@@ -99,10 +109,11 @@ namespace RegulatedSpace
             r.TouchedAt = Tickets.NowMs();
             List<object> parts = new List<object>();
             foreach (ChangePart p in r.Parts)
-                parts.Add(new JObj().Set("kind", p.Kind).Set("place", p.Place).Set("key", p.Key).Set("name", p.Name).Set("before", p.Before).Set("after", p.After));
+                parts.Add(new JObj().Set("kind", p.Kind).Set("place", p.Place).Set("key", p.Key).Set("name", p.Name).Set("before", p.Before).Set("after", p.After).Set("running", p.Running));
             JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
                 .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
-                .Set("written", r.Written).Set("program", r.Program).Set("consent", r.Consent).Set("ticket", r.Ticket).Set("parts", parts);
+                .Set("written", r.Written).Set("program", r.Program).Set("consent", r.Consent).Set("ticket", r.Ticket)
+                .Set("stopNow", r.StopNow).Set("note", r.Note).Set("notePid", r.NotePid).Set("parts", parts);
             Write(r.Id, Signature.Seal(Paper, o));
         }
 
@@ -167,6 +178,9 @@ namespace RegulatedSpace
             r.Program = Json.Str(o, "program");
             r.Consent = Json.Bool(o, "consent", false);
             r.Ticket = Json.Str(o, "ticket");
+            r.StopNow = Json.Bool(o, "stopNow", false);
+            r.Note = Json.Str(o, "note");
+            r.NotePid = Json.Long(o, "notePid", 0);
             object parts;
             List<object> list = o.TryGetValue("parts", out parts) ? parts as List<object> : null;
             if (r.Id == null || r.Target == null || !ChangeState.Known(r.State) || list == null || list.Count == 0) throw new FormatException("wpis zmiany");
@@ -181,6 +195,7 @@ namespace RegulatedSpace
                 part.Name = Json.Str(p, "name");
                 part.Before = Json.Str(p, "before");
                 part.After = Json.Str(p, "after");
+                part.Running = Json.Bool(p, "running", false);
                 if (part.Kind == null || part.Key == null) throw new FormatException("część zmiany");
                 r.Parts.Add(part);
             }

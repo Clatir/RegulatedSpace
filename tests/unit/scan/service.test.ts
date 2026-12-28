@@ -1,0 +1,155 @@
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { ScanProgress, Settings, VolumeInfo } from '@shared/api'
+import type { HelperEvent, HelperReply } from '@shared/protocol'
+import { registerScan, type ScanDeps } from '../../../src/main/scan'
+import { ScanEngine, type RemoteEngine } from '../../../src/main/scan/engine'
+import { buildScan } from '../../helpers/rsscan'
+
+const MB = 1024 * 1024
+let dir = ''
+beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'rs-skan-'))))
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const disk = (o: Partial<VolumeInfo>): VolumeInfo => ({ letter: 'C', path: 'C:\\', label: '', fs: 'NTFS', serial: '1', clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: true, usedBytes: 50, freeBytes: 50, method: 'mft', ...o })
+
+function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<string, unknown>) => HelperReply; hello?: HelperReply; silentMs?: number } = {}) {
+  const events = new Set<(e: HelperEvent) => void>()
+  const gone = new Set<() => void>()
+  const calls: [string, Record<string, unknown> | undefined][] = []
+  const progress: (ScanProgress | null)[] = []
+  const opened: string[] = []
+  let settings: Settings = { updates: { enabled: true }, keep: [] }
+  const emit = (e: HelperEvent): void => events.forEach((cb) => cb(e))
+  const file = join(dir, 'wynik.bin')
+  writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB } } }))
+  const start = o.onStart ?? ((send) => (queueMicrotask(() => send({ type: 'scan.done', scanId: 's1', file })), { re: 1, ok: true, scanId: 's1' }))
+  const answer = async (cmd: string, args?: Record<string, unknown>): Promise<HelperReply> => {
+    calls.push([cmd, args])
+    if (cmd === 'volumes') return { re: 1, ok: true, volumes: [disk({}), disk({ letter: 'N', path: '\\\\serwer\\dane\\', kind: 'network', method: 'walk' })] }
+    if (cmd === 'scan.start' || cmd === 'walk.start') return start(emit, args!)
+    if (cmd === 'hello') return o.hello ?? { re: 1, ok: true }
+    return { re: 1, ok: true }
+  }
+  const local = new ScanEngine(join(dir, 'scans'))
+  const engine = new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (local[m as 'list'] as (...x: unknown[]) => unknown).apply(local, a) }) as RemoteEngine
+  const deps: ScanDeps = {
+    dir: join(dir, 'scans'),
+    engine,
+    helper: { agent: answer, service: answer, onEvent: (cb) => (events.add(cb), () => events.delete(cb)), onGone: (cb) => (gone.add(cb), () => gone.delete(cb)) },
+    settings: { get: () => settings, set: (p) => (settings = { ...settings, ...p }) },
+    shell: { showItemInFolder: (p) => opened.push(`show ${p}`), openPath: async (p) => (opened.push(`open ${p}`), '') },
+    progress: (p) => progress.push(p),
+    log: () => undefined,
+    ...(o.silentMs ? { silentMs: o.silentMs } : {})
+  }
+  return { scan: registerScan(deps), calls, progress, opened, emit, agentGone: () => gone.forEach((cb) => cb()), file, settings: () => settings, listeners: events, engine: local }
+}
+
+describe('a scan', () => {
+  it('runs in the service, lands in the history and gives the helper its file back', async () => {
+    const t = setup()
+    const r = await t.scan.start('c:\\')
+    expect(r).toMatchObject({ ok: true, value: { files: 1, balance: { files: 5 * MB } } })
+    expect((await t.scan.list()).map((s) => s.id)).toEqual([(r as { value: { id: string } }).value.id])
+    expect(t.calls.map(([c]) => c)).toEqual(['volumes', 'scan.start', 'scan.release'])
+    expect(t.calls[1]![1]).toEqual({ letter: 'C' })
+    expect(t.progress.at(-1)).toBeNull()
+    expect(t.listeners.size).toBe(0)
+  })
+
+  it('takes events that come before the answer', async () => {
+    let file = ''
+    const t = setup({ onStart: (emit) => (emit({ type: 'scan.done', scanId: 's1', file }), { re: 1, ok: true, scanId: 's1' }) })
+    file = t.file
+    expect((await t.scan.start('C:\\')).ok).toBe(true)
+  })
+
+  it('walks a network folder with the user’s own rights and leaves no file behind', async () => {
+    const t = setup({
+      onStart: (emit, args) => {
+        writeFileSync(String(args.out), buildScan({ tree: { x: MB }, header: { volume: { kind: 'network', path: '\\\\serwer\\dane\\' } } }))
+        queueMicrotask(() => emit({ type: 'scan.done', scanId: 'w', file: args.out }))
+        return { re: 1, ok: true, scanId: 'w' }
+      }
+    })
+    expect((await t.scan.start('\\\\serwer\\dane\\')).ok).toBe(true)
+    expect(t.calls.map(([c]) => c)).toEqual(['volumes', 'walk.start'])
+    expect(readdirSync(join(dir, 'scans')).filter((f) => f.endsWith('.rss'))).toEqual([])
+  })
+
+  it('says why there is none', async () => {
+    const failed = setup({ onStart: (emit) => (queueMicrotask(() => emit({ type: 'scan.failed', scanId: 's', code: 'blad', error: 'Dysk nie odpowiada.' })), { re: 1, ok: true, scanId: 's' }) })
+    expect(await failed.scan.start('C:\\')).toEqual({ ok: false, error: 'Dysk nie odpowiada.', code: 'blad' })
+    const refused = setup({ onStart: () => ({ re: 1, ok: false, code: 'zajete', error: 'Trwa skan.' }) })
+    expect(await refused.scan.start('C:\\')).toEqual({ ok: false, error: 'Trwa skan.', code: 'zajete' })
+    expect(await refused.scan.start('X:\\')).toMatchObject({ ok: false, code: 'brak' })
+    expect(await refused.scan.list()).toEqual([])
+  })
+
+  it('ends when the agent or the service disappears', async () => {
+    const started = (): HelperReply => ({ re: 1, ok: true, scanId: 's' })
+    const agent = setup({ onStart: started })
+    const p = agent.scan.start('C:\\')
+    await new Promise((r) => setTimeout(r, 10))
+    agent.agentGone()
+    expect(await p).toMatchObject({ ok: false })
+    const service = setup({ onStart: started, silentMs: 20, hello: { re: 1, ok: false, error: 'Usługa nie działa.' } })
+    expect(await service.scan.start('C:\\')).toMatchObject({ ok: false, error: 'Usługa nie działa.' })
+  })
+
+  it('can be cancelled, and only one runs at a time', async () => {
+    let send: (e: HelperEvent) => void = () => undefined
+    const t = setup({ onStart: (emit) => ((send = emit), { re: 1, ok: true, scanId: 's' }) })
+    const p = t.scan.start('C:\\')
+    await new Promise((r) => setTimeout(r, 10))
+    expect(await t.scan.start('C:\\')).toMatchObject({ ok: false, code: 'zajete' })
+    send({ type: 'scan.progress', scanId: 's', phase: 'mft', done: 1, total: 4 })
+    send({ type: 'scan.progress', scanId: 'cudzy', phase: 'mft', done: 3, total: 4 })
+    expect(await t.scan.progress()).toMatchObject({ done: 1, total: 4 })
+    await t.scan.cancel()
+    expect(t.calls.at(-1)).toEqual(['scan.cancel', { scanId: 's' }])
+    send({ type: 'scan.cancelled', scanId: 's' })
+    expect(await p).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(await t.scan.progress()).toBeNull()
+  })
+})
+
+describe('actions on a row', () => {
+  /** A scan whose disk is the test folder, so that its paths are real. */
+  const real = async () => {
+    mkdirSync(join(dir, 'folder'))
+    writeFileSync(join(dir, 'folder', 'plik.txt'), 'x')
+    const t = setup()
+    const file = join(dir, 'prawdziwy.bin')
+    writeFileSync(file, buildScan({ tree: { folder: { 'plik.txt': 1, zniknal: 1 } }, header: { volume: { path: dir + '/' } } }))
+    const s = t.engine.take('00000000-0000-4000-8000-000000000001', file)
+    return { ...t, id: s.id }
+  }
+  // The scan joins names with `\`; on Linux only the first level is a real path.
+  it('opens a folder that is there and refuses one that is not', async () => {
+    const t = await real()
+    expect((await t.scan.reveal(t.id, 1)).ok).toBe(true)
+    expect(t.opened).toEqual([`open ${dir}/folder`])
+    rmSync(join(dir, 'folder'), { recursive: true })
+    writeFileSync(join(dir, 'folder'), 'teraz to plik')
+    await t.scan.reveal(t.id, 1)
+    expect(t.opened[1]).toBe(`show ${dir}/folder`)
+    rmSync(join(dir, 'folder'))
+    expect(await t.scan.reveal(t.id, 1)).toMatchObject({ ok: false, code: 'brak' })
+  })
+
+  it('marks „nie ruszać” by path and shows it at once', async () => {
+    const t = await real()
+    await t.scan.keep(t.id, 1, true)
+    await t.scan.keep(t.id, 1, true)
+    expect(t.settings().keep).toEqual([`${dir}/folder`])
+    expect((await t.scan.children(t.id, 1, { sort: 'name', desc: false, offset: 0, limit: 9 })).rows.every((r) => r.keep)).toBe(true)
+    expect(await t.scan.keep(t.id, 2, false)).toMatchObject({ ok: false })
+    await t.scan.keep(t.id, 1, false)
+    expect(t.settings().keep).toEqual([])
+    expect((await t.scan.trail(t.id, 1)).at(-1)!.keep).toBe(false)
+  })
+})

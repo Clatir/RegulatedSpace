@@ -169,7 +169,8 @@ namespace RegulatedSpace
                     facts.Created = I64(b, valueAt);
                     facts.Written = I64(b, valueAt + 8);
                     facts.Changed = I64(b, valueAt + 16);
-                    facts.Attributes = U32(b, valueAt + 0x20);
+                    // The highest bits are a note of NTFS about its index, gone with the next write of this record.
+                    facts.Attributes = U32(b, valueAt + 0x20) & 0x0FFFFFFF;
                     if (valueLength >= 0x48) facts.Usn = I64(b, valueAt + 0x40);
                     break;
                 case FileName:

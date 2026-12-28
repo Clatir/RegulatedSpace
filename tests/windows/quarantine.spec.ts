@@ -177,32 +177,18 @@ const exact = (m: Measured): Record<string, unknown> => ({ ...wish(m), stamp: m.
 async function putAs(items: Record<string, unknown>[], keep: string[] = []): Promise<PutResult[]> {
   return (await good('q.put', { items, reason: 'Test', keep })).results as PutResult[]
 }
-/** Measured and moved; every one has to succeed. */
-async function put(...paths: string[]): Promise<PutResult[]> {
-  const items = await measure(...paths)
-  expect(items.filter((i) => i.code)).toEqual([])
-  const results = await putAs(items.map(exact))
+/** Every one has to succeed: a test that removes the old place next would otherwise remove the thing itself. */
+async function moved(items: Record<string, unknown>[]): Promise<PutResult[]> {
+  const results = await putAs(items)
   expect(results.filter((r) => !r.id)).toEqual([])
   return results
 }
-test('tymczasowy: co samo się zmienia w tablicy plików', async () => {
-  const dir = fresh('Slady')
-  const paths = Array.from({ length: 100 }, (_, i) => `${dir}\\f${i}`)
-  for (const p of paths) {
-    mkdirSync(`${p}\\w`, { recursive: true })
-    for (const n of ['p0', 'w\\p1', 'p2']) writeFileSync(`${p}\\${n}`, n)
-  }
-  let last = (await measure(...paths)).map((m) => m.stamp)
-  for (const ms of [0, 200, 1000, 5000, 12000]) {
-    await sleep(ms)
-    const now = (await measure(...paths)).map((m) => m.stamp)
-    say(`po ${ms} ms: inne ${now.filter((s, i) => s !== last[i]).length}`)
-    last = now
-  }
-  const lines = readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split('\n').filter((l) => l.includes('slad '))
-  say(`${lines.length} zmian\n${lines.slice(0, 25).join('\n')}\n...\n${lines.slice(-15).join('\n')}`)
-})
-
+/** Measured and moved. */
+async function put(...paths: string[]): Promise<PutResult[]> {
+  const items = await measure(...paths)
+  expect(items.filter((i) => i.code)).toEqual([])
+  return moved(items.map(exact))
+}
 /** The code of the refusal for a path nothing may be done with. */
 const refuse = async (path: string, keep: string[] = []): Promise<PutResult> => (await putAs([{ path, record: 5, seq: 5, bytes: 0, files: 0 }], keep))[0]!
 /** For a thing that is there and would be moved, if not for the rules: with its true number, also when it was not measured. */
@@ -647,6 +633,24 @@ test('ze znacznikiem przenosi tylko to, czego nikt nie zmienił od sprawdzenia, 
   expect(r!.error).toBeUndefined()
   await back(r!.id!)
   for (const stamp of ['', 'x', 'A'.repeat(48), 5, {}]) expect(await pipe.ask('q.put', { items: [{ ...wish(old!), stamp }], reason: 'x', keep: [] }), String(stamp)).toMatchObject({ ok: false, code: 'argument' })
+})
+
+test('znacznik nie zmienia się sam: Windows zapisuje daty folderów w tablicy plików dopiero po chwili', async () => {
+  const dir = fresh('Znacznik sam')
+  const paths = Array.from({ length: 100 }, (_, i) => `${dir}\\f${i}`)
+  for (const p of paths) {
+    mkdirSync(`${p}\\w`, { recursive: true })
+    for (const n of ['p0', 'w\\p1', 'p2']) writeFileSync(`${p}\\${n}`, n)
+  }
+  const first = (await measure(...paths)).map((m) => m.stamp)
+  for (const ms of [0, 500, 6000]) {
+    await sleep(ms)
+    expect((await measure(...paths)).filter((m, i) => m.stamp !== first[i]).map((m) => m.path), `po ${ms} ms`).toEqual([])
+  }
+  // Something was there and is gone: the folder itself says so.
+  writeFileSync(`${paths[0]}\\w\\nowy`, 'x')
+  rmSync(`${paths[0]}\\w\\nowy`)
+  expect((await measure(paths[0]!))[0]!.stamp).not.toBe(first[0])
 })
 
 test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią', async () => {
@@ -1095,7 +1099,7 @@ test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest
     for (let n = 1; ; n++) {
       const v = victims('Punkty', 1, 3, `${what}${n}`)
       const items = (await measure(...v.paths)).map(exact)
-      const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
+      const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
       if (what === 'q.restore') rmSync(v.dir, { recursive: true })
       writeFileSync(POINT, JSON.stringify({ crash: n }))
       const r = await pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).catch(() => null)
@@ -1164,7 +1168,7 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
     const what = n % 2 ? 'q.restore' : 'q.put'
     const v = victims('Losowe', 40, 3, `los${n}`)
     const items = (await measure(...v.paths)).map(exact)
-    const ids = what === 'q.restore' ? (await putAs(items)).map((r) => r.id!) : []
+    const ids = what === 'q.restore' ? (await moved(items)).map((r) => r.id!) : []
     const { pid } = await good('hello')
     const from = Date.now()
     const answer = pipe.ask(what, what === 'q.put' ? { items, reason: 'x', keep: [] } : { ids }, LONG).then(() => Date.now() - from, () => 0)

@@ -51,33 +51,32 @@ namespace RegulatedSpace
             return true;
         }
 
-#if RS_TEST
-        static readonly Dictionary<string, long[]> Traces = new Dictionary<string, long[]>();
-#endif
-        static byte[] Trace(RecordFacts f, long reference, string path)
+        /// <summary>
+        /// `folder`: opened, when it is a folder that is listed. A new thing in a folder changes its dates at once, but Windows
+        /// writes them to the file table some time later, even after our own first look, so they are taken from Windows itself.
+        /// </summary>
+        static byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle folder)
         {
-            long[] numbers = { reference, f.Created, f.Written, f.Changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length };
-#if RS_TEST
-            string key = reference + path;
-            long[] last;
-            lock (Traces)
-            {
-                if (Traces.TryGetValue(key, out last))
-                {
-                    string changes = "";
-                    string[] what = { "numer", "utworzenie", "zapis", "zmiana", "usn", "atrybuty", "tag", "bajty", "nazwy", "sciezka" };
-                    for (int i = 0; i < numbers.Length; i++) if (last[i] != numbers[i]) changes += " " + what[i] + " " + (numbers[i] - last[i]);
-                    if (changes != "") Log.Info("slad " + (f.Directory ? "folder" : "plik") + " " + path + ":" + changes);
-                }
-                Traces[key] = numbers;
-            }
-#endif
+            long written = f.Written, changed = f.Changed;
+            if (folder != null) Dates(folder, out written, out changed);
+            long[] numbers = { reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length };
             byte[] b = new byte[numbers.Length * 8 + path.Length * 2];
             for (int i = 0; i < numbers.Length; i++) BitConverter.GetBytes(numbers[i]).CopyTo(b, i * 8);
             // Not through Encoding: half of a surrogate pair must stay what it is.
             for (int i = 0; i < path.Length; i++) BitConverter.GetBytes(path[i]).CopyTo(b, numbers.Length * 8 + i * 2);
             return b;
         }
+
+        static void Dates(SafeFileHandle folder, out long written, out long changed)
+        {
+            long[] times = new long[4];
+            uint attributes;
+            QuarantineFile.Basic(folder, times, out attributes);
+            written = times[2];
+            changed = times[3];
+        }
+
+        void Note(byte[] trace) { below.TransformBlock(trace, 0, trace.Length, trace, 0); }
 
         static string Hex(byte[] hash) { return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant(); }
 
@@ -135,6 +134,8 @@ namespace RegulatedSpace
             /// <summary>Below the counted thing: „\Sub\Deeper”.</summary>
             public string Path = "";
             public List<FolderItem> Items = new List<FolderItem>();
+            /// <summary>For counting: what the file table said about each of Items.</summary>
+            public readonly List<RecordFacts> Facts = new List<RecordFacts>();
             public int Next;
         }
 
@@ -172,11 +173,13 @@ namespace RegulatedSpace
             asked.Check = check;
             RecordFacts facts = Facts(asked, reference, "");
             c.Add(asked, facts, reference, "");
-            c.Written = facts.Written;
-            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) c.top = Hex(h.ComputeHash(Trace(facts, reference, "")));
+            bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
+            long changed;
+            if (walk) Dates(top, out c.Written, out changed);
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create()) c.top = Hex(h.ComputeHash(Trace(facts, reference, "", walk ? top : null)));
             using (c.below)
             {
-                if (facts.Directory && !QuarantineRules.Link(facts.Tag)) c.Walk(asked, top, facts);
+                if (walk) c.Walk(asked, top, facts);
                 c.below.TransformFinalBlock(new byte[0], 0, 0);
                 c.Below = Hex(c.below.Hash).Substring(0, StampBelow);
             }
@@ -214,6 +217,7 @@ namespace RegulatedSpace
                         open.RemoveAt(open.Count - 1);
                         continue;
                     }
+                    RecordFacts known = f.Facts[f.Next];
                     FolderItem item = f.Items[f.Next++];
                     Folder below = new Folder();
                     int status = NtFile.OpenExact(f.Handle, item.Name, FolderAccess, NtFile.FILE_OPEN, FolderOptions, Native.SHARE_ALL, out below.Handle);
@@ -223,6 +227,7 @@ namespace RegulatedSpace
                     if (ReferenceOf(below.Handle) != item.Reference) throw Changing();
                     below.Path = f.Path + "\\" + item.Name;
                     asked.Folders.Add(item.Reference & NumberMask);
+                    Note(Trace(known, item.Reference, below.Path, below.Handle));
                     Look(asked, below);
                 }
             }
@@ -239,9 +244,12 @@ namespace RegulatedSpace
                 string why = asked.Check == null ? null : asked.Check(item, facts);
                 if (why != null) throw new Refusal(Codes.Refused, why + " (" + asked.Inside(below) + ")");
                 Add(asked, facts, item.Reference, below);
-                byte[] trace = Trace(facts, item.Reference, below);
-                this.below.TransformBlock(trace, 0, trace.Length, trace, 0);
-                if (facts.Directory && !QuarantineRules.Link(facts.Tag)) f.Items.Add(item);
+                if (facts.Directory && !QuarantineRules.Link(facts.Tag))
+                {
+                    f.Items.Add(item);
+                    f.Facts.Add(facts);
+                }
+                else Note(Trace(facts, item.Reference, below, null));
             }
         }
 

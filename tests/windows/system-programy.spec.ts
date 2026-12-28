@@ -141,16 +141,16 @@ test('an uninstaller is waited for to its end, and only an entry that is gone co
     Set-ItemProperty "${UNINSTALL}\\RsBezPliku" DisplayName 'Bez pliku'
     Set-ItemProperty "${UNINSTALL}\\RsBezPliku" UninstallString '"${dir}\\nie-ma.exe" /x'`)
   const from = Date.now()
-  const both = await Promise.all([agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' }), agent.ask('programs.uninstall', { id: 'hkcu:RsAnuluj' })])
+  const both = await Promise.all([agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' }), agent.ask('programs.uninstall', { program: 'hkcu:RsAnuluj' })])
   expect(both.filter((r) => r.code === 'zajete'), JSON.stringify(both)).toHaveLength(1)
   const first = both.find((r) => r.ok)!
   // Whichever came first; the other one is asked for again.
-  const usun = both[0]!.ok ? first : await agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' })
+  const usun = both[0]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' })
   expect(usun).toMatchObject({ ok: true, gone: true, launcher: false })
   expect(Date.now() - from).toBeGreaterThan(4000)
-  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { id: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false })
-  expect(await agent.ask('programs.uninstall', { id: 'hkcu:RsUsun' })).toMatchObject({ ok: false, code: 'brak' })
-  expect(await agent.ask('programs.uninstall', { id: 'hkcu:RsBezPliku' })).toMatchObject({ ok: false, code: 'brak' })
+  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false })
+  expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' })).toMatchObject({ ok: false, code: 'brak' })
+  expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsBezPliku' })).toMatchObject({ ok: false, code: 'brak' })
   // What the program left stays until it is chosen by hand.
   expect(existsSync(`${dir}\\unins000.exe`)).toBe(true)
 })

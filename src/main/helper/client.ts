@@ -8,7 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import type { AgentState } from '@shared/api'
-import type { HelperEvent, HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperEvent, HelperReply } from '@shared/protocol'
 import type { LogLevel } from '../log'
 
 export const AGENT_ALIVE_MS = 2000
@@ -214,7 +214,7 @@ export class AgentClient {
     this.restartTimer.unref()
   }
 
-  private ask(cmd: string, args: Record<string, unknown>, timeoutMs: number): Promise<HelperReply> {
+  private ask(cmd: string, args: CommandArgs, timeoutMs: number): Promise<HelperReply> {
     const stdin = this.child?.stdin
     if (!stdin || stdin.destroyed) return Promise.resolve(noReply(this.state.note ?? 'Program pomocniczy rs-agent.exe nie działa.'))
     const id = this.nextId++
@@ -244,7 +244,7 @@ export class AgentClient {
   }
 
   /** A command and its answer. Never rejects: no agent, its crash and its silence are answers with `ok: false` too. */
-  async request(cmd: string, args: Record<string, unknown> = {}, timeoutMs = 30_000): Promise<HelperReply> {
+  async request(cmd: string, args: CommandArgs = {}, timeoutMs = 30_000): Promise<HelperReply> {
     await this.ready()
     return this.ask(cmd, args, timeoutMs)
   }

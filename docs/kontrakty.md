@@ -159,13 +159,16 @@ nigdy zgadnięta wartość.
 **Zmiany przez usługę.** Klient podaje tylko identyfikator wpisu z listy i stan; ścieżkę, polecenie i poprzednią wartość usługa czyta sama:
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `startup.set` | `id`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
-| `task.set` | `id`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
-| `service.set` | `id`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
+| `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia |
+| `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
+| `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
 | `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt; gdy obecna różni się od tej, którą zostawił program, odpowiada `zmienione` i niczego nie rusza |
 | `changes.list` | – | `entries: Change[]` |
 
-Odpowiedź każdej zmiany ma `change: Change`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
+`target` = `id` wpisu z listy. Argument nigdy nie nazywa się `id` ani `cmd`: to nazwy protokołu i agent je nadpisuje (typ `CommandArgs`).
+
+Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej cofnięcie) jest tylko przygotowana: odpowiedź ma `ticketId`,
+`summary` i `changeId`, okno woła `admin.run` z tym opisem i dopiero wtedy czyta `changes.list`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
 `{id: 'dysk:<numer>', celsius, health, detail}[]`). Okno łączy listy agenta ze zmianami usługi po `target` = `id` wpisu.
 
 - Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości), potem na system. Przerwana w połowie: przy starcie
@@ -243,7 +246,7 @@ Typy: `src/shared/programs.ts`.
 | `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
-| `programs.uninstall` | agent | `{id}`: uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
+| `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
 
 - **Decyzja „nieużywany”** to czysta funkcja `src/shared/usage.ts`: wymaga daty z co najmniej jednego śladu, instalacji starszej niż próg i
   śladów, które obejmują cały próg. Inaczej „nie wiadomo”, bez propozycji.

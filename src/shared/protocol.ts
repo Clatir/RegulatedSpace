@@ -24,6 +24,9 @@ export interface VolumeInfo extends ScanVolume {
   method: 'mft' | 'walk'
 }
 
+/** What a command takes. `id` and `cmd` are the protocol's own names: an argument called so would be lost on the way. */
+export type CommandArgs = Record<string, unknown> & { id?: never; cmd?: never }
+
 /** A disk Windows names but that does not answer (a locked one, a network one without its server): shown with the reason. */
 export interface SilentVolume {
   path: string

@@ -1,7 +1,7 @@
 /** The quarantine as the window sees it (docs/kontrakty.md 6): the scan says what a thing was, the service moves it only when it still is. */
 import type { Outcome } from '@shared/api'
 import type { BinApi, BinTotals } from '@shared/bin'
-import type { HelperReply } from '@shared/protocol'
+import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import type { RemoteEngine } from '../scan/engine'
 
@@ -11,7 +11,7 @@ const REASON = 'Usunięte z ekranu „Dysk”'
 
 export interface BinDeps {
   link: {
-    service(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
+    service(cmd: string, args?: CommandArgs): Promise<HelperReply>
     consent(ticketId: string, summary: string): Promise<HelperReply>
   }
   engine: Pick<RemoteEngine, 'items' | 'bin'>

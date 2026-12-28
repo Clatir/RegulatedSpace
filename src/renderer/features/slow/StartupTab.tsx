@@ -1,7 +1,7 @@
 /** What starts with Windows: switch off, start a few minutes later, and back (D19). */
 import { useEffect, useState } from 'react'
 import { blamedFor, delayGroups, secondsWords, type DelayRow } from '@shared/diagnosis'
-import { formatDate, formatNumber } from '@shared/format'
+import { formatDate, formatNumber, shownName } from '@shared/format'
 import { impactOf, impactWords, isOther } from '@shared/slowTodo'
 import type { StartupEntry, StartupList } from '@shared/slow'
 import { EntryList, Name, Waiting, Why, useChangeBlock } from './parts'
@@ -62,12 +62,12 @@ function News({ list, delays }: { list: StartupList; delays: readonly DelayRow[]
     <div className="flex shrink-0 flex-col gap-0.5 border-b border-line px-5 py-1.5 text-[12px] leading-snug">
       {fresh.length > 0 && list.newSince !== null && (
         <p data-testid="startup-new">
-          Nowe od {formatDate(list.newSince)}, gdy program był ostatnio otwarty: <b className="font-medium">{named(fresh.map((e) => e.name))}</b>.
+          Nowe od {formatDate(list.newSince)}, gdy program był ostatnio otwarty: <b className="font-medium">{named(fresh.map((e) => shownName(e.name)))}</b>.
         </p>
       )}
       {blamed.length > 0 && (
         <p data-testid="startup-blamed">
-          Windows zapisał, że ostatni start trwał dłużej przez: <b className="num font-medium">{named(blamed.map((b) => (b.extraMs === null ? b.name : `${b.name} (o ${secondsWords(b.extraMs)})`)))}</b>.
+          Windows zapisał, że ostatni start trwał dłużej przez: <b className="num font-medium">{named(blamed.map((b) => (b.extraMs === null ? shownName(b.name) : `${shownName(b.name)} (o ${secondsWords(b.extraMs)})`)))}</b>.
         </p>
       )}
     </div>

@@ -2,7 +2,7 @@
  * „Diagnoza” of „Co zamula”: what may hold the computer back, what delayed its starts, what crashed and how the disks
  * change. Pure: every number comes from a reading, a missing one is „nie wiadomo”, and no gain is ever promised.
  */
-import { counted, formatDate, formatDateTime, formatNumber, formatSize, plural } from './format'
+import { counted, formatDate, formatDateTime, formatNumber, formatSize, plural, shownName } from './format'
 import type { BootRow } from './slow'
 import type { TodoItem } from './todo'
 
@@ -51,13 +51,16 @@ export interface DiagnosisFacts {
   memory: { modules: MemoryModule[]; slots: number | null } | null
   systemDisk: { id: string; name: string; spins: boolean | null } | null
   powerMode: PowerMode | null
+  /** The older power plan „Oszczędzanie energii”, a switch of its own beside the mode. */
+  savingPlan: boolean | null
   onBattery: boolean | null
   /** `date`: „2023-05-14”. */
   bios: { date: string; version: string | null } | null
   batteries: BatteryFacts[] | null
   /** Thermal zones: `percent` 100 = not held back. */
   zones: (Held & { percent: number })[] | null
-  cards: (Held & { idle: boolean })[] | null
+  /** `slowed`: the hardware has cut the clock at least by half and did not say why. */
+  cards: (Held & { slowed: boolean; idle: boolean })[] | null
   gaps: string[]
 }
 
@@ -82,10 +85,14 @@ export type TroubleRow =
   | { at: number; kind: 'pamiec'; programs: { name: string; bytes: number | null }[] }
   | { at: number; kind: 'dysk'; what: 'reset' | 'powtorka'; disk: number | null; driver: string }
 
+export type TroubleSource = 'wylaczenie' | 'sprzet' | 'sprzet-naprawiony' | 'pamiec' | 'karta' | 'awaria' | 'zawieszenie' | 'reset' | 'powtorka'
+
 export interface Troubles {
   rows: TroubleRow[]
   /** The logs reach at least this far back, ms UTC. */
   since: number
+  /** The sources with more events than were read, and since when theirs were. */
+  partial: { id: TroubleSource; since: number }[]
   gaps: string[]
 }
 
@@ -110,9 +117,13 @@ export interface DiskTrend {
   health: 'dobry' | 'uwaga' | 'zly' | null
   detail: string
   now: DiskNumbers
-  /** From earlier openings of the program, the oldest first; null = the disk has no serial number to know it by. */
+  /** From earlier openings of the program, the oldest first; null = none can be told, and `noHistory` says why. */
   before: DiskSample[] | null
+  noHistory: NoHistory | null
 }
+
+/** An older helper; no serial number; no answer; one number on two disks; the file is held by another program. */
+export type NoHistory = 'pomocnik' | 'bez-numeru' | 'cisza' | 'wspolny-numer' | 'plik'
 
 /** The pages of Windows' Settings this program may open: a closed list, no address ever comes from the window. */
 export const SETTINGS_PAGES = { ekran: 'ms-settings:display-advanced', zasilanie: 'ms-settings:powersleep', autostart: 'ms-settings:startupapps' } as const
@@ -139,11 +150,13 @@ const FASTER = 1.1
 /** Without a start from nothing for longer than this, some updates still wait for one. */
 export const LONG_WITHOUT_RESTART_DAYS = 14
 
+const percent = (n: number): string => `${formatNumber(n)}%`
+
 const unknown = (id: string, title: string, meaning: string): Finding => ({ id, state: 'nieznane', title, meaning, change: null })
 
 function displayFinding(d: DisplayFacts, i: number, many: boolean, battery: boolean): Finding {
   const id = `ekran-${d.id}`
-  const name = d.name ?? (many ? `Monitor ${i + 1}` : 'Monitor')
+  const name = (d.name && shownName(d.name)) ?? (many ? `Monitor ${i + 1}` : 'Monitor')
   const size = `${d.width} × ${d.height}`
   if (d.hz === null || d.bestHz === null) return unknown(id, `${name}: częstotliwość nie wiadomo`, 'Windows nie podał, ile razy na sekundę odświeża się obraz.')
   if (d.dynamic) return { id, state: 'norma', title: `${name}: Windows sam dobiera częstotliwość`, meaning: `Włączona jest dynamiczna częstotliwość odświeżania, przy ${size} najwyżej ${d.bestHz}\u00a0Hz.`, change: null }
@@ -159,16 +172,21 @@ function displayFinding(d: DisplayFacts, i: number, many: boolean, battery: bool
 }
 
 /** Some boards write one of the two speeds in transfers and the other in clock ticks, which are half as many. */
-const twoMeasures = (m: { declared: number; running: number }): boolean => Math.abs(m.running * 2 - m.declared) <= m.declared * 0.02
+const twoMeasures = (m: { declared: number; running: number }): boolean => {
+  const [less, more] = [Math.min(m.running, m.declared), Math.max(m.running, m.declared)]
+  return Math.abs(less * 2 - more) <= more * 0.02
+}
 
 function memoryFindings(memory: DiagnosisFacts['memory']): Finding[] {
-  if (!memory) return [unknown('pamiec', 'Pamięć: nie wiadomo', 'Komputer nie podał, jakie ma kości pamięci ani jak szybko działają.')]
+  if (!memory?.modules.length) return [unknown('pamiec', 'Pamięć: nie wiadomo', 'Komputer nie podał, jakie ma kości pamięci ani jak szybko działają.')]
   const { modules, slots } = memory
   const out: Finding[] = []
   const known = modules.flatMap((m) => (m.declared !== null && m.running !== null ? [{ declared: m.declared, running: m.running }] : []))
   const slow = known.filter((m) => m.running < m.declared * 0.98)
+  const fast = known.find((m) => m.running > m.declared * 1.02)
+  const mixed = known.find(twoMeasures)
   if (known.length < modules.length) out.push(unknown('pamiec', 'Szybkość pamięci: nie wiadomo', 'Płyta główna nie podała szybkości wszystkich kości.'))
-  else if (slow.some(twoMeasures)) out.push(unknown('pamiec', 'Szybkość pamięci: nie wiadomo', `Płyta główna podaje dwie liczby w różnych miarach (${slow[0]!.running} i ${slow[0]!.declared}), więc nie da się ich porównać.`))
+  else if (mixed) out.push(unknown('pamiec', 'Szybkość pamięci: nie wiadomo', `Płyta główna podaje dwie liczby w różnych miarach (${mixed.running} i ${mixed.declared}), więc nie da się ich porównać.`))
   else if (slow.length) {
     const worst = slow.reduce((a, b) => (b.running / b.declared < a.running / a.declared ? b : a))
     out.push({
@@ -178,7 +196,15 @@ function memoryFindings(memory: DiagnosisFacts['memory']): Finding[] {
       meaning: 'Pamięć pracuje wolniej, niż podaje jej producent. Czasem to granica procesora albo płyty głównej, a czasem jej ustawienie.',
       change: 'Sprawdź w BIOS-ie, czy jest włączony profil XMP albo EXPO, i w instrukcji płyty, jaką szybkość obsługuje.'
     })
-  } else
+  } else if (fast)
+    out.push({
+      id: 'pamiec',
+      state: 'norma',
+      title: `Pamięć działa na ${fast.running}\u00a0MT/s, szybciej niż podstawowe ${fast.declared}\u00a0MT/s`,
+      meaning: 'W BIOS-ie jest więc włączony profil XMP albo EXPO albo ktoś ustawił szybkość ręcznie.',
+      change: null
+    })
+  else
     out.push({
       id: 'pamiec',
       state: 'norma',
@@ -188,13 +214,14 @@ function memoryFindings(memory: DiagnosisFacts['memory']): Finding[] {
     })
   const total = formatSize(modules.reduce((a, m) => a + m.bytes, 0))
   const places = slots !== null && slots >= modules.length ? `, gniazd jest ${slots}` : ''
-  if (modules.length === 1)
+  if (modules.length === 1 && slots === 1) out.push({ id: 'kosci', state: 'fakt', title: `Jest jedna kość pamięci (${total}) i jedno gniazdo`, meaning: 'Drugiej kości nie ma gdzie włożyć, więc niczego tu nie zmienisz.', change: null })
+  else if (modules.length === 1)
     out.push({
       id: 'kosci',
       state: 'uwaga',
       title: `Jest jedna kość pamięci (${total}${places})`,
       meaning: 'Przy jednej kości procesor zwykle ma wolniejszy dostęp do pamięci niż przy dwóch. Ile to zmienia, zależy od programu: w części gier dużo, w innych prawie nic.',
-      change: slots === 1 ? null : 'Pomaga druga taka sama kość. Instrukcja płyty mówi, w które gniazdo ją włożyć.'
+      change: 'Pomaga druga taka sama kość. Instrukcja płyty mówi, w które gniazdo ją włożyć.'
     })
   else out.push({ id: 'kosci', state: 'norma', title: `Kości pamięci: ${modules.length} (razem ${total}${places})`, meaning: 'Pamięć jest rozłożona na więcej niż jedną kość.', change: null })
   return out
@@ -212,15 +239,23 @@ function diskFinding(disk: DiagnosisFacts['systemDisk']): Finding {
   }
 }
 
-function powerFinding(f: Pick<DiagnosisFacts, 'powerMode' | 'onBattery'>): Finding {
+function powerFinding(f: Pick<DiagnosisFacts, 'powerMode' | 'savingPlan' | 'onBattery'>): Finding {
   const id = 'zasilanie'
-  const saves = f.powerMode === 'oszczedny' || f.powerMode === 'oszczedzanie-baterii'
-  if (f.powerMode === null) return unknown(id, 'Tryb zasilania: nie wiadomo', 'Windows nie podał trybu zasilania z Ustawień.')
-  if (!saves) return { id, state: 'norma', title: `Tryb zasilania: ${f.powerMode === 'zrownowazony' ? 'zrównoważony' : f.powerMode === 'gra' ? 'tryb gry' : 'wydajność'}`, meaning: 'Windows nie ogranicza szybkości, żeby oszczędzać prąd.', change: null }
-  const title = f.powerMode === 'oszczedny' ? 'Tryb zasilania: oszczędzanie energii' : 'Włączone jest oszczędzanie baterii'
+  const mode = f.powerMode === 'oszczedny' || f.powerMode === 'oszczedzanie-baterii'
+  if (!mode && !f.savingPlan) {
+    if (f.powerMode === null) return unknown(id, 'Tryb zasilania: nie wiadomo', 'Windows nie podał trybu zasilania z Ustawień.')
+    const title = `Tryb zasilania: ${f.powerMode === 'zrownowazony' ? 'zrównoważony' : f.powerMode === 'gra' ? 'tryb gry' : 'wydajność'}`
+    if (f.savingPlan === null) return { id, state: 'fakt', title, meaning: 'Tak jest w Ustawieniach. Planu zasilania z Panelu sterowania Windows nie podał.', change: null }
+    return { id, state: 'norma', title, meaning: 'Windows nie ogranicza szybkości, żeby oszczędzać prąd.', change: null }
+  }
+  const title = !mode ? 'Plan zasilania: Oszczędzanie energii' : f.powerMode === 'oszczedny' ? 'Tryb zasilania: oszczędzanie energii' : 'Włączone jest oszczędzanie baterii'
+  // The older plan is not on the page of Settings.
+  const settings = mode ? { settings: 'zasilanie' as const } : {}
   // On the battery it does what it is there for.
-  if (f.onBattery) return { id, state: 'fakt', title, meaning: 'Komputer działa z baterii i celowo zwalnia, żeby starczyła na dłużej.', change: null, settings: 'zasilanie' }
-  return { id, state: 'uwaga', title, meaning: 'Windows ogranicza szybkość procesora, choć komputer jest podłączony do prądu.', change: 'Wybierz inny tryb zasilania w Ustawieniach.', settings: 'zasilanie' }
+  if (f.onBattery) return { id, state: 'fakt', title, meaning: 'Komputer działa z baterii i celowo zwalnia, żeby starczyła na dłużej.', change: null, ...settings }
+  if (f.onBattery === null) return { id, state: 'fakt', title, meaning: 'Windows ogranicza szybkość, żeby oszczędzać prąd. Nie wiadomo, czy komputer działa teraz z baterii.', change: null, ...settings }
+  const change = !mode ? 'Wybierz plan „Zrównoważony” w Panelu sterowania, w Opcjach zasilania.' : f.powerMode === 'oszczedny' ? 'Wybierz inny tryb zasilania w Ustawieniach.' : 'Wyłącz je w Ustawieniach.'
+  return { id, state: 'uwaga', title, meaning: 'Windows ogranicza szybkość, choć komputer jest podłączony do prądu.', change, ...settings }
 }
 
 function restartFinding(boots: { rows: readonly BootRow[] | null; error: string | null }, now: number): Finding {
@@ -232,9 +267,13 @@ function restartFinding(boots: { rows: readonly BootRow[] | null; error: string 
   // Every start the log still has was a quick one: then the last full one is older than all of them.
   const at = full ?? told.reduce<number | null>((a, b) => (a === null || b.at < a ? b.at : a), null)
   if (at === null) return unknown(id, `${heading}: nie wiadomo`, 'Dziennik Windowsa nie ma zapisanego żadnego startu.')
+  const unsure = boots.rows.filter((b) => b.kind === null && b.at > (full ?? 0)).reduce<number | null>((a, b) => (a === null || b.at > a ? b.at : a), null)
   const days = Math.floor((now - at) / DAY)
+  // It may have been the full one itself.
+  if (unsure !== null && (full === null || days >= LONG_WITHOUT_RESTART_DAYS))
+    return unknown(id, `${heading}: nie wiadomo`, `Windows nie zapisał, jaki był start z ${formatDate(unsure)}.${full === null ? '' : ` Ostatni, o którym wiadomo, że był pełny: ${formatDate(full)}.`}`)
   const ago = days < 1 ? 'dziś albo wczoraj' : `${counted(days, 'dzień', 'dni', 'dni')} temu`
-  const title = full === null ? `${heading}: dawniej niż ${ago}` : `${heading}: ${ago} (${formatDate(at)})`
+  const title = full === null ? `${heading}: dawniej niż ${days < 1 ? formatDate(at) : ago}` : `${heading}: ${ago} (${formatDate(at)})`
   if (days < LONG_WITHOUT_RESTART_DAYS && full !== null) return { id, state: 'norma', title, meaning: 'Windows ruszał niedawno od zera.', change: null }
   if (days < LONG_WITHOUT_RESTART_DAYS) return { id, state: 'fakt', title, meaning: 'Starszych startów nie ma już w dzienniku.', change: null }
   return {
@@ -260,11 +299,27 @@ function heatFinding(f: Pick<DiagnosisFacts, 'zones' | 'cards'>): Finding {
       meaning: 'Sprzęt sam zmniejsza szybkość, żeby się nie przegrzać. To stan z chwili odczytu.',
       change: 'Sprawdź, czy wentylatory się kręcą i czy wloty powietrza nie są zakurzone albo zasłonięte.'
     }
+  const slowed = cards.filter((c) => c.slowed)
+  if (slowed.length)
+    return {
+      id,
+      state: 'fakt',
+      title: `Karta mocno teraz zwolniła: ${slowed.map((c) => c.name).join(', ')}`,
+      meaning: 'Sprzęt zmniejszył jej szybkość co najmniej o połowę, a powód: nie wiadomo. Mogła to być temperatura, zasilanie albo zwykła zmiana szybkości. Odczytaj jeszcze raz za chwilę.',
+      change: null
+    }
   const powered = [...cards.filter((c) => c.power).map((c) => c.name), ...(zones.some((z) => z.power) ? ['procesor albo płyta główna'] : [])]
-  if (powered.length) return { id, state: 'fakt', title: `Teraz trzyma się limitu mocy: ${powered.join(', ')}`, meaning: 'Pod pełnym obciążeniem to zwykłe. Temperatura w chwili odczytu niczego nie spowalniała.', change: null }
-  if (zones.some((z) => z.percent < 100)) return { id, state: 'fakt', title: 'Windows trochę ogranicza teraz szybkość', meaning: 'Komputer nie podał powodu. To stan z chwili odczytu.', change: null }
-  const what = cards.length && zones.length ? 'procesora ani karty graficznej' : cards.length ? 'karty graficznej' : 'procesora'
-  return { id, state: 'norma', title: 'Temperatura niczego teraz nie spowalnia', meaning: `W chwili odczytu nic nie ograniczało ${what}. Pod obciążeniem może być inaczej: wtedy odczytaj jeszcze raz.`, change: null }
+  if (powered.length) return { id, state: 'fakt', title: `Teraz trzyma się limitu mocy: ${powered.join(', ')}`, meaning: 'Pod pełnym obciążeniem to zwykłe. To stan z chwili odczytu.', change: null }
+  const limit = Math.min(...zones.map((z) => z.percent))
+  if (limit < 100) return { id, state: 'fakt', title: 'Windows ogranicza teraz szybkość', meaning: `Pozwala na ${percent(limit)} pełnej szybkości i nie podał powodu. To stan z chwili odczytu.`, change: null }
+  const again = 'Pod obciążeniem może być inaczej: wtedy odczytaj jeszcze raz.'
+  // The processor has a brake of its own, which the zones of Windows do not show.
+  const processor = 'Czy procesor zwalnia sam, Windows nie podaje.'
+  // Only the driver of a card that works says that nothing holds it back.
+  const working = cards.filter((c) => !c.idle)
+  if (working.length) return { id, state: 'norma', title: `Temperatura nie spowalnia teraz karty graficznej: ${working.map((c) => c.name).join(', ')}`, meaning: `Tak podaje jej sterownik. ${processor} ${again}`, change: null }
+  if (zones.length) return { id, state: 'fakt', title: 'Windows nie ogranicza teraz szybkości z powodu temperatury', meaning: `${processor} ${again}`, change: null }
+  return { id, state: 'fakt', title: 'Karta graficzna prawie nic teraz nie robi', meaning: `Nie widać więc, czy zwalnia przez temperaturę. ${processor} Odczytaj jeszcze raz w trakcie gry.`, change: null }
 }
 
 function displayFindings(f: Pick<DiagnosisFacts, 'displays' | 'batteries'>): Finding[] {
@@ -296,12 +351,15 @@ export interface DelayGroup {
 
 export const PHASES = ['start', 'zamykanie', 'wybudzanie', 'usypianie'] as const
 
-/** What delayed one phase, the most time first. The same file is one culprit whatever its name in the log. */
+/**
+ * What delayed one phase, the most time first. The same file is one culprit whatever its name in the log; only a driver may
+ * serve several devices, and its name says which of them was slow.
+ */
 export function delayGroups(rows: readonly DelayRow[], phase: DelayRow['phase']): DelayGroup[] {
   const all = new Map<string, DelayGroup>()
   for (const r of rows) {
     if (r.phase !== phase) continue
-    const key = `${r.kind} ${(r.path ?? r.name).toLowerCase()}`
+    const key = `${r.kind} ${(r.path ?? r.name).toLowerCase()}${r.kind === 'sterownik' ? ` ${r.name.toLowerCase()}` : ''}`
     const g = all.get(key)
     if (!g) all.set(key, { key, name: r.name, kind: r.kind, path: r.path, count: 1, mostMs: r.extraMs, last: r.at })
     else {
@@ -334,11 +392,23 @@ export interface CrashGroup {
   last: number
 }
 
+/** A program that updates itself has a new folder for every version. */
+const placeOf = (path: string): string => path.toLowerCase().replace(/\d+(?:\.\d+)+/g, '#')
+
 export function crashGroups(rows: readonly TroubleRow[]): CrashGroup[] {
   const all = new Map<string, CrashGroup>()
+  const places = new Map<string, Set<string>>()
+  for (const r of rows) {
+    if ((r.kind !== 'awaria' && r.kind !== 'zawieszenie') || !r.path) continue
+    const name = r.program.toLowerCase()
+    places.set(name, (places.get(name) ?? new Set()).add(placeOf(r.path)))
+  }
   for (const r of rows) {
     if (r.kind !== 'awaria' && r.kind !== 'zawieszenie') continue
-    const key = r.program.toLowerCase()
+    const name = r.program.toLowerCase()
+    const known = places.get(name)
+    // An event without a path belongs to the only program of this name; with two of them nobody knows to which.
+    const key = r.path ? placeOf(r.path) : known?.size === 1 ? [...known][0]! : name
     const g = all.get(key) ?? { key, program: r.program, path: r.path, crashes: 0, hangs: 0, modules: [], last: 0 }
     all.set(key, g)
     g.last = Math.max(g.last, r.at)
@@ -358,14 +428,14 @@ export function crashGroups(rows: readonly TroubleRow[]): CrashGroup[] {
   return [...all.values()].sort((a, b) => b.crashes + b.hangs - (a.crashes + a.hangs) || b.last - a.last)
 }
 
-const times = (n: number): string => (n === 1 ? 'raz' : `${formatNumber(n)}\u00a0razy`)
+const times = (n: number, atLeast = false): string => `${atLeast ? 'co najmniej ' : ''}${n === 1 ? 'raz' : `${formatNumber(n)}\u00a0razy`}`
 
 export function crashWords(g: CrashGroup): string {
   const out: string[] = []
   if (g.crashes) {
     const m = g.modules[0]
     // One crash or all of them in one place need no share.
-    const where = !m ? '' : m.count === g.crashes ? `, błąd był w pliku „${m.name}”` : `, w tym ${times(m.count)} błąd był w pliku „${m.name}”`
+    const where = !m ? '' : m.count === g.crashes ? `, błąd był w pliku „${shownName(m.name)}”` : `, w tym ${times(m.count)} błąd był w pliku „${shownName(m.name)}”`
     out.push(`Zamknął się nagle ${times(g.crashes)}${where}.`)
   }
   if (g.hangs) out.push(`Przestał odpowiadać ${times(g.hangs)}.`)
@@ -383,14 +453,22 @@ export interface TroubleLine {
 const last = (rows: readonly { at: number }[]): string => formatDateTime(rows.reduce((a, r) => Math.max(a, r.at), 0))
 const of = <K extends TroubleRow['kind']>(rows: readonly TroubleRow[], kind: K): Extract<TroubleRow, { kind: K }>[] => rows.filter((r): r is Extract<TroubleRow, { kind: K }> => r.kind === kind)
 
+/** „ Policzone od …”: of a source with more events than were read. */
+const countedFrom = (partial: Troubles['partial'], id: TroubleSource): string => {
+  const p = partial.find((x) => x.id === id)
+  return p ? ` Policzone od ${formatDateTime(p.since)}, wcześniejszych zapisów jest więcej.` : ''
+}
+
 /** Everything but programs and disks: sudden ends, the card's driver, the hardware and the memory. */
-export function troubleLines(rows: readonly TroubleRow[]): TroubleLine[] {
+export function troubleLines(rows: readonly TroubleRow[], partial: Troubles['partial'] = []): TroubleLine[] {
   const out: TroubleLine[] = []
+  const many = (id: TroubleSource): boolean => partial.some((p) => p.id === id)
+  const since = (id: TroubleSource): string => countedFrom(partial, id)
   const ends = of(rows, 'wylaczenie')
   const blue = ends.filter((r) => r.stopCode)
   if (blue.length) {
     const codes = [...new Set(blue.map((r) => `0x${r.stopCode!.toString(16).toUpperCase()}`))]
-    out.push({ id: 'niebieski', title: `Niebieski ekran: ${times(blue.length)}`, detail: `${plural(codes.length, 'Kod błędu', 'Kody błędów', 'Kody błędów')} Windowsa: ${codes.join(', ')}. Ostatnio przed startem ${last(blue)}.`, serious: true })
+    out.push({ id: 'niebieski', title: `Niebieski ekran: ${times(blue.length, many('wylaczenie'))}`, detail: `${plural(codes.length, 'Kod błędu', 'Kody błędów', 'Kody błędów')} Windowsa: ${codes.join(', ')}. Ostatnio przed startem ${last(blue)}.${since('wylaczenie')}`, serious: true })
   }
   const sudden = ends.filter((r) => !r.stopCode)
   if (sudden.length) {
@@ -398,27 +476,38 @@ export function troubleLines(rows: readonly TroubleRow[]): TroubleLine[] {
     const button = pressed ? ` ${pressed === sudden.length ? 'Przytrzymano' : `W tym ${times(pressed)} przytrzymano`} wtedy przycisk zasilania.` : ''
     out.push({
       id: 'wylaczenia',
-      title: `Komputer wyłączył się nagle: ${times(sudden.length)}`,
-      detail: `Windows nie wie dlaczego: mogło zabraknąć prądu, komputer mógł się zawiesić albo ktoś go wyłączył.${button} Ostatnio przed startem ${last(sudden)}.`,
+      title: `Komputer wyłączył się nagle: ${times(sudden.length, many('wylaczenie'))}`,
+      detail: `Windows nie wie dlaczego: mogło zabraknąć prądu, komputer mógł się zawiesić albo ktoś go wyłączył.${button} Ostatnio przed startem ${last(sudden)}.${since('wylaczenie')}`,
       serious: false
     })
   }
   const card = of(rows, 'karta')
   if (card.length) {
     const driver = card.find((r) => r.driver)?.driver
-    out.push({ id: 'karta', title: `Sterownik karty graficznej przestał odpowiadać: ${times(card.length)}`, detail: `Windows uruchomił go ponownie${driver ? ` (${driver})` : ''}. Obraz mógł wtedy zniknąć na chwilę, a gra się zamknąć. Ostatnio ${last(card)}.`, serious: false })
+    out.push({ id: 'karta', title: `Sterownik karty graficznej przestał odpowiadać: ${times(card.length, many('karta'))}`, detail: `Windows uruchomił go ponownie${driver ? ` (${shownName(driver)})` : ''}. Obraz mógł wtedy zniknąć na chwilę, a gra się zamknąć. Ostatnio ${last(card)}.${since('karta')}`, serious: false })
   }
   const broken = of(rows, 'sprzet').filter((r) => !r.fixed)
-  if (broken.length) out.push({ id: 'sprzet', title: `Sprzęt zgłosił poważny błąd: ${times(broken.length)}`, detail: `Zgłosił go procesor, pamięć albo płyta główna, a Windows nie potrafi powiedzieć prościej, co to było. Ostatnio ${last(broken)}.`, serious: true })
+  if (broken.length) out.push({ id: 'sprzet', title: `Sprzęt zgłosił poważny błąd: ${times(broken.length, many('sprzet'))}`, detail: `Zgłosił go procesor, pamięć albo płyta główna, a Windows nie potrafi powiedzieć prościej, co to było. Ostatnio ${last(broken)}.${since('sprzet')}`, serious: true })
   const fixed = of(rows, 'sprzet').filter((r) => r.fixed)
-  if (fixed.length) out.push({ id: 'sprzet-naprawiony', title: `Sprzęt sam naprawił błąd: ${times(fixed.length)}`, detail: `Pojedyncze takie wpisy są niegroźne. Gdy przybywa ich z tygodnia na tydzień, warto to sprawdzić. Ostatnio ${last(fixed)}.`, serious: false })
+  if (fixed.length) out.push({ id: 'sprzet-naprawiony', title: `Sprzęt sam naprawił błąd: ${times(fixed.length, many('sprzet-naprawiony'))}`, detail: `Pojedyncze takie wpisy są niegroźne. Gdy przybywa ich z tygodnia na tydzień, warto to sprawdzić. Ostatnio ${last(fixed)}.${since('sprzet-naprawiony')}`, serious: false })
   const memory = of(rows, 'pamiec')
   if (memory.length) {
     const newest = memory.reduce((a, b) => (b.at > a.at ? b : a))
-    const most = newest.programs.map((p) => (p.bytes === null ? p.name : `${p.name} (${formatSize(p.bytes)})`)).join(', ')
-    out.push({ id: 'pamiec', title: `Zabrakło pamięci: ${times(memory.length)}`, detail: `Ostatnio ${last(memory)}.${most ? ` Najwięcej zajmowały wtedy: ${most}. Największy program nie musi być powodem.` : ''}`, serious: true })
+    const most = newest.programs.map((p) => (p.bytes === null ? shownName(p.name) : `${shownName(p.name)} (${formatSize(p.bytes)})`)).join(', ')
+    out.push({ id: 'pamiec', title: `Kończyła się pamięć: ${times(memory.length, many('pamiec'))}`, detail: `Windows zapisał, że zostało mało pamięci razem z plikiem wymiany. Ostatnio ${last(memory)}.${since('pamiec')}${most ? ` Najwięcej zajmowały wtedy: ${most}. Największy program nie musi być powodem.` : ''}`, serious: true })
   }
   return out
+}
+
+/** What the programs' own rows do not say: the other sources tell it in their lines. */
+export const partialWords = (partial: Troubles['partial']): string[] =>
+  partial.flatMap((p) => (p.id === 'awaria' || p.id === 'zawieszenie' ? [`Zapisów o ${p.id === 'awaria' ? 'awariach' : 'zawieszeniach'} programów jest więcej, niż program czyta. Policzone są od ${formatDateTime(p.since)}.`] : []))
+
+/** Said in place of an empty „Awarie”; null = it is not empty, or it could not be read. */
+export function quietWords(t: Troubles): string | null {
+  if (t.gaps.length || t.rows.some((r) => r.kind !== 'dysk')) return null
+  const programs = 'Żaden program się nie zawiesił ani nie zamknął nagle'
+  return t.rows.length ? `${programs}. Zapisy o kłopotach dysków są niżej, w części „Dyski w czasie”.` : `${programs}, a sprzęt nie zgłosił błędów.`
 }
 
 /** „z ostatnich 30 dni”, or since when the logs reach when that is less. */
@@ -445,51 +534,78 @@ export interface DiskLine {
   worse: boolean
 }
 
-const percent = (n: number): string => `${formatNumber(n)}%`
+/** Growth is judged over the last month only: what stood still for a year is not getting worse today. */
+const TREND_MS = 30 * DAY
 
-/** Today against the oldest saved opening: a slow growth shows only over the whole time. */
-export function diskLines(d: DiskTrend): DiskLine[] {
-  const line = (id: keyof DiskNumbers, name: string, write: (n: number) => string, worse: (now: number, then: number) => boolean): DiskLine[] => {
-    const now = d.now[id]
-    if (now === null) return []
-    const then = d.before?.find((s) => s[id] !== null)
-    return [{ id, name, now: write(now), earlier: then ? { at: then.at, value: write(then[id]!) } : null, worse: !!then && worse(now, then[id]!) }]
+/**
+ * With what a counter is compared, and whether that is a verdict: the oldest reading of the last month, or the one since
+ * which it has not got better (a disk may mend an unreadable place, and another one after that is a new fault). Without a
+ * reading of the last month the newest older one is only told.
+ */
+function baseOf(id: keyof DiskNumbers, d: DiskTrend, now: number, worse: (now: number, then: number) => boolean): { sample: DiskSample; judged: boolean } | null {
+  const all = (d.before ?? []).filter((s) => s[id] !== null)
+  const recent = all.filter((s) => now - s.at <= TREND_MS)
+  const newest = all.at(-1)
+  if (!newest) return null
+  if (!recent.length || worse(newest[id]!, d.now[id]!)) return { sample: newest, judged: false }
+  return { sample: recent.reduce((base, s, i) => (i > 0 && worse(recent[i - 1]![id]!, s[id]!) ? s : base)), judged: true }
+}
+
+export function diskLines(d: DiskTrend, now: number): DiskLine[] {
+  const line = (id: keyof DiskNumbers, name: string, write: (n: number) => string, base: { sample: DiskSample; judged: boolean } | null, worse: (now: number, then: number) => boolean): DiskLine[] => {
+    const today = d.now[id]
+    if (today === null) return []
+    return [{ id, name, now: write(today), earlier: base ? { at: base.sample.at, value: write(base.sample[id]!) } : null, worse: !!base?.judged && worse(today, base.sample[id]!) }]
   }
-  const more = (now: number, then: number): boolean => now > then
-  const never = (): boolean => false
+  const judged = (id: keyof DiskNumbers, name: string, write: (n: number) => string, worse: (now: number, then: number) => boolean): DiskLine[] => line(id, name, write, baseOf(id, d, now, worse), worse)
+  // Wear and written data only ever grow; that they did is no news, so they are told over the whole history.
+  const told = (id: keyof DiskNumbers, name: string, write: (n: number) => string): DiskLine[] => {
+    const oldest = d.before?.find((s) => s[id] !== null)
+    return line(id, name, write, oldest ? { sample: oldest, judged: false } : null, () => false)
+  }
   return [
-    ...COUNTERS.flatMap((c) => line(c.id, c.name, formatNumber, more)),
-    // Wear and written data only ever grow; that they did is no news.
-    ...line('used', 'Zużycie według producenta', percent, never),
-    ...line('spare', 'Zapas na zużyte komórki', percent, (now, then) => now < then),
-    ...line('written', 'Zapisano od nowości', formatSize, never)
+    ...COUNTERS.flatMap((c) => judged(c.id, c.name, formatNumber, (today, then) => today > then)),
+    ...told('used', 'Zużycie według producenta', percent),
+    ...judged('spare', 'Zapas na zużyte komórki', percent, (today, then) => today < then),
+    ...told('written', 'Zapisano od nowości', formatSize)
   ]
 }
 
 /** „przybyło uszkodzonych miejsc: było 0, jest 8 (od 12.11.2026)”; null = nothing grew. */
-export function diskGrowth(d: DiskTrend): string | null {
+export function diskGrowth(d: DiskTrend, now: number): string | null {
+  const lines = diskLines(d, now)
   const grown = COUNTERS.flatMap((c) => {
-    const line = diskLines(d).find((l) => l.id === c.id)
+    const line = lines.find((l) => l.id === c.id)
     return line?.worse && line.earlier ? [`${c.grew}: było ${line.earlier.value}, jest ${line.now} (od ${formatDate(line.earlier.at)})`] : []
   })
   return grown.length ? grown.join('; ') : null
 }
 
+const NO_HISTORY: Record<NoHistory, string> = {
+  pomocnik: 'Liczniki dysku i ich historię odczyta dopiero nowszy pomocnik. Zaktualizujesz go w Ustawieniach.',
+  'bez-numeru': 'Dysk nie ma numeru seryjnego, więc nie da się go poznać następnym razem i porównać.',
+  cisza: 'Dysk nie odpowiedział na pytanie o numer seryjny, więc nie da się go teraz porównać z wcześniejszymi odczytami.',
+  'wspolny-numer': 'Inny dysk podaje ten sam numer seryjny, więc nie da się ich odróżnić i porównać.',
+  plik: 'Zapisu z poprzednich odczytów nie da się teraz otworzyć, więc nie ma z czym porównać. Odczytaj ponownie za chwilę.'
+}
+export const noHistoryWords = (why: NoHistory): string => NO_HISTORY[why]
+
 /** The delays of the disks themselves. The number of a disk belongs to the day of the event; it is told with today's name. */
-export function diskEvents(rows: readonly TroubleRow[], names: ReadonlyMap<string, string>): TroubleLine[] {
+export function diskEvents(rows: readonly TroubleRow[], names: ReadonlyMap<string, string>, partial: Troubles['partial'] = []): TroubleLine[] {
   const out: TroubleLine[] = []
+  const many = (id: TroubleSource): boolean => partial.some((p) => p.id === id)
   const all = of(rows, 'dysk')
   const resets = all.filter((r) => r.what === 'reset')
   if (resets.length) {
-    const drivers = [...new Set(resets.map((r) => r.driver))]
-    out.push({ id: 'reset', title: `Dysk przestał odpowiadać i Windows go zresetował: ${times(resets.length)}`, detail: `Komputer mógł wtedy stanąć na kilka sekund. Dziennik nie mówi, który to dysk, tylko sterownik: ${drivers.join(', ')}. Ostatnio ${last(resets)}.`, serious: true })
+    const drivers = [...new Set(resets.map((r) => shownName(r.driver)))]
+    out.push({ id: 'reset', title: `Dysk przestał odpowiadać i Windows go zresetował: ${times(resets.length, many('reset'))}`, detail: `Komputer mógł wtedy stanąć na kilka sekund. Dziennik nie mówi, który to dysk, tylko sterownik: ${drivers.join(', ')}. Ostatnio ${last(resets)}.${countedFrom(partial, 'reset')}`, serious: true })
   }
   const byDisk = new Map<number | null, typeof all>()
   for (const r of all) if (r.what === 'powtorka') byDisk.set(r.disk, [...(byDisk.get(r.disk) ?? []), r])
   for (const [disk, mine] of byDisk) {
     const name = disk === null ? undefined : names.get(`dysk:${disk}`)
-    const which = disk === null ? 'Dziennik nie mówi, który to dysk.' : `To dysk numer ${disk}${name ? `, dziś „${name}”` : ''}.`
-    out.push({ id: `powtorka-${disk}`, title: `Windows musiał ponawiać odczyt albo zapis: ${times(mine.length)}`, detail: `${which} Ostatnio ${last(mine)}.`, serious: true })
+    const which = disk === null ? 'Dziennik nie mówi, który to dysk.' : `To dysk numer ${disk}${name ? `, dziś „${shownName(name)}”` : ''}.`
+    out.push({ id: `powtorka-${disk}`, title: `Windows musiał ponawiać odczyt albo zapis: ${times(mine.length, many('powtorka'))}`, detail: `${which} Ostatnio ${last(mine)}.${countedFrom(partial, 'powtorka')}`, serious: true })
   }
   return out
 }
@@ -497,7 +613,7 @@ export function diskEvents(rows: readonly TroubleRow[], names: ReadonlyMap<strin
 // ------------------------------------------------------------------ the battery
 
 export function batteryWords(b: BatteryFacts): { title: string; lines: string[] } {
-  const title = [b.maker, b.name].filter(Boolean).join(' ') || 'Bateria'
+  const title = shownName([b.maker, b.name].filter(Boolean).join(' ')) || 'Bateria'
   const amount = (n: number): string => `${(n / 1000).toFixed(1).replace('.', ',')}\u00a0Wh`
   const share = b.full !== null && b.designed !== null ? Math.round((b.full / b.designed) * 100) : null
   const lines: string[] = []
@@ -510,17 +626,19 @@ export function batteryWords(b: BatteryFacts): { title: string; lines: string[] 
 
 // ------------------------------------------------------------------ „Do zrobienia”
 
+export const BACKUP = 'Zrób kopię ważnych plików.'
+
 /** Only what is serious or takes one click: the rest stays on its page, or the list would never get shorter. */
-export function diagnosisTodos(o: { facts: DiagnosisFacts | null; troubles: Troubles | null; disks: DiskTrend[] | null }): TodoItem[] {
+export function diagnosisTodos(o: { facts: DiagnosisFacts | null; troubles: Troubles | null; disks: DiskTrend[] | null; now: number }): TodoItem[] {
   const base = { group: 'szybkosc' as const, bytes: null, seconds: null, page: 'slow', open: { tab: 'diagnosis' } }
   const out: TodoItem[] = []
   for (const d of o.disks ?? []) {
-    const grew = diskGrowth(d)
-    if (grew) out.push({ ...base, id: `dysk-rosnie-${d.id}`, title: `${d.name}: stan się pogarsza`, detail: `Od poprzednich odczytów ${grew}. Zrób kopię ważnych plików.` })
+    const grew = diskGrowth(d, o.now)
+    if (grew) out.push({ ...base, id: `dysk-rosnie-${d.id}`, title: `${shownName(d.name)}: stan się pogarsza`, detail: `Od poprzednich odczytów ${grew}. ${BACKUP}` })
   }
   const names = new Map((o.disks ?? []).map((d) => [d.id, d.name]))
-  const rows = o.troubles?.rows ?? []
-  for (const line of [...diskEvents(rows, names), ...troubleLines(rows)]) if (line.serious) out.push({ ...base, id: `klopot-${line.id}`, title: line.title, detail: line.detail })
+  const { rows, partial } = o.troubles ?? { rows: [], partial: [] }
+  for (const line of [...diskEvents(rows, names, partial), ...troubleLines(rows, partial)]) if (line.serious) out.push({ ...base, id: `klopot-${line.id}`, title: line.title, detail: line.detail })
   for (const f of o.facts ? [...displayFindings(o.facts), powerFinding(o.facts)] : []) if (f.state === 'uwaga') out.push({ ...base, id: `hamulec-${f.id}`, title: f.title, detail: `${f.meaning} ${f.change ?? ''}`.trim() })
   return out
 }

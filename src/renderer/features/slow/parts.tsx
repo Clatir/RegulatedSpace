@@ -1,7 +1,8 @@
 /** What the tabs of „Co zamula” share: what could not be read, a list with the chosen row's bar, the warning dialog. */
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { formatNumber, plural, shortPath } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
+import { cx } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { matches, nextOrder, ordered, type By, type Order } from '../../lib/lists'
@@ -46,6 +47,20 @@ export function Waiting({ of, id }: { of: Loaded<unknown>; id: ReadingId }) {
         Spróbuj ponownie
       </button>
     </div>
+  )
+}
+
+/** Reads again and says that it does: some readings take ten seconds, and what is on view stays as it was. */
+export function Again({ ids, className, ...rest }: { ids: readonly ReadingId[]; className?: string; 'data-testid': string }) {
+  const [reading, setReading] = useState(false)
+  const read = (): void => {
+    setReading(true)
+    void load(...ids).finally(() => setReading(false))
+  }
+  return (
+    <button type="button" className={cx('btn', className)} disabled={reading} aria-busy={reading} onClick={read} data-testid={rest['data-testid']}>
+      {reading ? 'Czytam…' : 'Odczytaj ponownie'}
+    </button>
   )
 }
 

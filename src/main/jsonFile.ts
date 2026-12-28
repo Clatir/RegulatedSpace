@@ -9,6 +9,8 @@ import { retriedSync, writeFileAtomic } from './atomic'
 
 export interface JsonFile<T> {
   get(): T
+  /** false = another program holds the file, so `get` gives nothing that was in it. */
+  ready(): boolean
   /** Throws, changing nothing, while another program holds the file. */
   change(next: (now: T) => T): Promise<void>
 }
@@ -43,6 +45,10 @@ export function jsonFile<T>(o: { file: string; schema: z.ZodType<T>; empty: T; l
     get: () => {
       if (held) load(1)
       return value
+    },
+    ready: () => {
+      if (held) load(1)
+      return !held
     },
     change: async (next) => {
       if (held) load()

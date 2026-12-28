@@ -12,6 +12,7 @@ import { identity } from './identity'
 import { registerApp } from './ipc/app'
 import { createHandle } from './ipc/handle'
 import { registerBin } from './ipc/bin'
+import { registerDoubles } from './ipc/doubles'
 import { registerHelper } from './ipc/helper'
 import { registerScan } from './ipc/scan'
 import { registerSettings } from './ipc/settings'
@@ -134,7 +135,12 @@ async function main(): Promise<void> {
     handle,
     info: { version: app.getVersion(), name: identity.name, installed: identity.installed, platform: process.platform, usedBefore: existsSync(placeFile) },
     logsDir,
-    openPath: (path) => shell.openPath(path)
+    openPath: (path) => shell.openPath(path),
+    pickSave: async (name) => {
+      const o = { title: 'Zapisz listę', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Lista CSV', extensions: ['csv'] }] }
+      const r = win && !win.isDestroyed() ? await dialog.showSaveDialog(win, o) : await dialog.showSaveDialog(o)
+      return r.canceled || !r.filePath ? null : r.filePath
+    }
   })
   registerSettings({ handle, send, settings })
   registerHelper({ handle, send, helper: features.helper })
@@ -142,6 +148,7 @@ async function main(): Promise<void> {
   registerScan({ handle, send, scan: features.scan })
   registerSlow({ handle, send, slow: features.slow })
   registerBin({ handle, send, bin: features.bin, programs: features.programs, clean: features.clean, files: features.files })
+  registerDoubles({ handle, send, doubles: features.doubles })
 
   win = createMainWindow({
     preload: join(__dirname, '../preload/index.js'),

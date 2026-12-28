@@ -9,6 +9,7 @@ import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
 import { createAwake } from './awake'
 import { createBin } from './quarantine'
+import { createDoubles } from './doubles'
 import { createClean } from './clean'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
@@ -60,6 +61,7 @@ export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
 export type BinFeature = RsApi['bin'] & Feature
+export type DoublesFeature = RsApi['doubles'] & Feature
 export type CleanFeature = RsApi['clean'] & Feature
 export type FilesFeature = RsApi['files'] & Feature
 export type ProgramsFeature = RsApi['programs'] & Feature
@@ -70,6 +72,7 @@ export interface Features {
   scan: ScanFeature
   slow: SlowFeature
   bin: BinFeature
+  doubles: DoublesFeature
   programs: ProgramsFeature
   clean: CleanFeature
   files: FilesFeature
@@ -115,9 +118,10 @@ export function createFeatures(deps: FeatureDeps): Features {
     log: deps.log
   })
   const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
+  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], log: deps.log })
   const slow = createSlow(deps, helper.link)
-  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs, clean, files }) })
-  return { helper, updates, scan, slow, bin, programs, clean, files }
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean, files }) })
+  return { helper, updates, scan, slow, bin, doubles, programs, clean, files }
 }
 
 /** Everything that is going on right now. */

@@ -158,11 +158,11 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
 }
 
 const DOT = 46
-function extKind(s: Scan, i: number): number {
+/** The ending of a file's name in small letters; '' when there is none, or one too long to be a type of file. */
+export function extOf(s: Scan, i: number): string {
   const at = s.nameAt[i]!
   const end = at + s.nameLen[i]!
-  for (let k = end - 1; k > at && k > end - 12; k--) {
-    if (s.names[k] === DOT) return BY_EXT.get(String.fromCharCode(...s.names.subarray(k + 1, end)).toLowerCase()) ?? K.inne
-  }
-  return K.inne
+  for (let k = end - 1; k > at && k > end - 12; k--) if (s.names[k] === DOT) return String.fromCharCode(...s.names.subarray(k + 1, end)).toLowerCase()
+  return ''
 }
+const extKind = (s: Scan, i: number): number => BY_EXT.get(extOf(s, i)) ?? K.inne

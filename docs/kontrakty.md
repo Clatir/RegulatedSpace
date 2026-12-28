@@ -140,6 +140,26 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   lista jest nieznana, więc niczego nie wolno usuwać ani przenosić. Takiej pozycji program nigdzie nie
   proponuje do usunięcia ani przeniesienia.
 
+**Szukanie i zestawienia (0.6.0)**, wszystko z wyniku skanu, bez czytania dysku:
+- `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, found, links, bytes}` (`links`: dalsze nazwy plików policzonych już raz). Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
+  dokładna fraza; `*` i `?` dotyczą całej nazwy; `\` w słowie szuka w ścieżce. Suma liczy folder i to, co w nim, raz, a plik z wieloma nazwami raz.
+- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej.
+- `scan.across(ids)` → `AcrossDisks`: rodzaje na każdym dysku i 200 największych plików ze wszystkich. Udziałów w sumie dysków nie podajemy.
+- `ScanOverview.held` („Trzyma Windows”): hibernacja, pamięć zapasowa, punkty przywracania, aktualizacje i miejsce zarezerwowane, z liczbą taką jak
+  w „Folderach” i zdaniem, gdzie to zmienić. Tylko do obejrzenia.
+- `scan.usage(diskKey)` → `UsagePoint[]`: jedna liczba na dzień, zapisana, gdy program czyta listę dysków (`zajetosc.json`, do 800 dni).
+
+**Duplikaty (0.6.0)**, typy w `src/shared/doubles.ts`:
+- Agent: `files.digest {runId, paths, whole}` (≤ 200) → `items: {path, digest, size, code?, error?}[]`: SHA-256 końców pliku albo całego. Tylko odczyt, bez
+  pobierania z chmury, bez dowiązań i bez zmiany daty otwarcia; zdarzenie `digest.progress {runId, bytes}`, przerwanie `files.digest.stop {runId}`.
+- Kolejno: ta sama długość w skanie → skrót końców → pomiar (`files.measure`, znacznik) → skrót całości. Grupa to pliki o tej samej treści i różnych
+  numerach; dwie nazwy jednego pliku nie są duplikatem.
+- Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
+  oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
+
+**Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
+w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
+
 ## 5. Co zamula
 
 Typy: `src/shared/slow.ts`. Odczyt niczego nie zmienia. Każde „nie da się odczytać” to `null` albo wpis w `gaps` (zdanie po polsku),
@@ -191,6 +211,28 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 - **Rozbiór nagrania** to czysta funkcja `src/shared/recording.ts`: z próbek wskazuje chwilę, przyczynę (procesor, pamięć, dysk, karta,
   przerwania sterowników) i proces. Skrót działa tylko w trakcie nagrywania, na start `Ctrl+Shift+F9`, zmieniany w ustawieniach.
 
+### Diagnoza (0.5.0)
+Tylko odczyt: żadne z tych poleceń niczego nie zmienia (T400–T419).
+
+**Agent**
+- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`)
+- `troubles.list` → `rows: TroubleRow[]`, `since` (ms UTC), `gaps`
+- `startup.other` → `entries` (`id`, `source`, `name`, `command`, `program`, `publisher`, `gone`), `gaps`
+
+**Usługa** (bez argumentów)
+- `boot.delays` → `rows: DelayRow[]`, `gaps`
+
+**Nowe pola**
+- `startup.list`: `gone`
+- `processes.sample`: `services: string[] | null`
+- `disks.health`: `key: string | null`, `numbers: {used, spare, errors, written, moved, waiting, lost}`
+
+**Okno** (`window.rs.slow`, typy w `src/shared/diagnosis.ts`)
+- `delays`, `diagnosis`, `troubles`, `disks`, `openSettings('ekran' | 'zasilanie' | 'autostart')`
+- `startup` oddaje też `newSince`, a wpis może mieć `isNew`
+
+**Pliki w folderze danych:** `startup-seen.json`, `disk-health.json`.
+
 ## 6. Kwarantanna i trwałe usuwanie
 
 Typy: `src/shared/quarantine.ts`.
@@ -203,9 +245,15 @@ Typy: `src/shared/quarantine.ts`.
   folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
 - **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
   `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
-- **Zmienione prawa folderu**: właściciel SYSTEM → program je naprawia i zapisuje to w logu, a wpis dostaje na stałe znacznik `opened`:
-  taka rzecz wraca tylko tam, gdzie jej właściciel sam może pisać. Zmieniony właściciel → folderu z wpisami program nie używa i nie
-  przemianowuje, a `q.put` odmawia.
+- **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
+  otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
+  folderu; brakujący folder o innym właścicielu wymaga praw administratora). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
+  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
+  którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
+  z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
+- **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
+  (dowiązanie na drodze), bez pytania dysku sieciowego.
 - **Kopia dysku i inne konto**: `q.restore` i `q.ticket` odmawiają, `gaps` mówi, że tam leżą (o innym koncie tylko liczbę).
 - **Dziennik bez zapisu** (pełny dysk): lista, przywracanie i usuwanie działają, wpisy dochodzą później.
 - **Przeniesienie**: ścieżka → uchwyt przez `PathGuard` → zgodność z oczekiwanym stanem → `meta.json` na dysku (flush) → zmiana nazwy
@@ -241,7 +289,9 @@ Typy: `src/shared/quarantine.ts`.
 | `q.allow` | jak `q.put` | `ticketId`, `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
-| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży |
+| `q.restore` | `ids` (≤ 1000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
+| `q.allowBack` | `ids` (≤ 1000) | `ticketId`, `ids` (których dotyczy zgoda: tyle pierwszych, ile miejsc mieści się w jej treści), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości |
+| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
 | `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 

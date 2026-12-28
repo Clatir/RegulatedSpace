@@ -1,6 +1,6 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { AcrossDisks, CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { oldFiles } from '@scan/old'
@@ -10,6 +10,9 @@ import type { Places } from '@shared/catalog/types'
 import type { CrowdCategory } from '@shared/clean'
 import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
+import { candidates, comparable, sameLength, type DoubleCandidate } from '@scan/doubles'
+import type { ProgramFolders } from '@scan/owned'
+import type { LeftOut } from '@shared/doubles'
 import { ScanView } from '@scan/view'
 import { diskKey } from '@shared/scanFormat'
 import { errorSentence } from '@shared/systemErrors'
@@ -48,6 +51,7 @@ export interface ScanPlace {
 /** Two opened scans are enough for a comparison; one of 2 million files takes about 250 MB. */
 const OPEN_VIEWS = 2
 const PAGE = 500
+const LARGEST_ACROSS = 200
 
 export class ScanEngine {
   private readonly history: ScanHistory
@@ -163,12 +167,48 @@ export class ScanEngine {
     return v.map(this.node(v, node), side(w), side(h))
   }
 
+  search(id: string, q: SearchQuery): SearchPage {
+    return this.view(id).search(q)
+  }
+
+  /** Files that may have the same content, over several scans; each is opened in turn, so many disks need no more memory. */
+  doubles(ids: string[], minBytes: number, programs: ProgramFolders): { files: DoubleCandidate[]; left: LeftOut } {
+    const all = ids.map((id) => comparable(this.view(id), minBytes, programs))
+    const nodes = sameLength(all)
+    const left: LeftOut = { owned: 0, cloud: 0, small: 0 }
+    for (const a of all) for (const k of ['owned', 'cloud', 'small'] as const) left[k] += a.left[k]
+    return { files: ids.flatMap((id, k) => candidates(this.view(id), nodes[k]!)), left }
+  }
+
   crowds(id: string): CrowdPlace[] {
     return this.view(id).crowds()
   }
 
   largest(id: string, o: { kind?: KindId; offset: number; limit: number }): Page<NodeRow> {
     return this.view(id).largest({ ...o, ...page(o) })
+  }
+
+  /** One disk after another, so that many of them need no more memory than two. */
+  across(ids: string[]): AcrossDisks {
+    const kinds = new Map<KindId, AcrossDisks['kinds'][number]>()
+    const scans: ScanSummary[] = []
+    const largest: AcrossDisks['largest'] = []
+    ids.forEach((id, k) => {
+      const v = this.view(id)
+      scans.push(v.summary())
+      for (const r of v.kindRows()) {
+        const row = kinds.get(r.kind) ?? { kind: r.kind, name: r.name, alloc: ids.map(() => 0) }
+        row.alloc[k] = r.alloc
+        kinds.set(r.kind, row)
+      }
+      largest.push(...v.largest({ offset: 0, limit: LARGEST_ACROSS }).rows.map((row) => ({ scanId: id, row })))
+    })
+    const sum = (a: number[]): number => a.reduce((s, x) => s + x, 0)
+    return {
+      scans,
+      kinds: [...kinds.values()].sort((a, b) => sum(b.alloc) - sum(a.alloc)),
+      largest: largest.sort((a, b) => b.row.alloc - a.row.alloc).slice(0, LARGEST_ACROSS)
+    }
   }
 
   kinds(id: string): KindRow[] {

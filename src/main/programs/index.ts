@@ -8,7 +8,7 @@ import type { InstalledPart, Leftover, ProgramEntry, ProgramRow, ProgramsApi, Pr
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { ambiguousNames, usageOf } from '@shared/usage'
 import type { Busy } from '../features'
-import type { ProgramFolders } from '@scan/old'
+import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
 

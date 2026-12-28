@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+/** „Duplikaty” on the page: what is chosen belongs to one answer, and Delete never takes a thing chosen somewhere else. */
+import { act, createElement as h } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { DoubleFile, DoublesFound } from '@shared/doubles'
+import { DoublesView } from '../../src/renderer/features/doubles/DoublesView'
+import { choose, findDoubles, useDoubles } from '../../src/renderer/features/doubles/store'
+import { DiskPage } from '../../src/renderer/features/scan/DiskPage'
+import { select, setView, useDisk } from '../../src/renderer/features/scan/store'
+import { ScanView } from '@scan/view'
+import { buildScan, type TestDir } from '../helpers/rsscan'
+
+const GB = 1024 ** 3
+const world = globalThis as unknown as Record<string, unknown>
+world.IS_REACT_ACT_ENVIRONMENT = true
+world.ResizeObserver = class {
+  observe(): void {}
+  disconnect(): void {}
+}
+world.matchMedia = () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
+
+const scanOf = (letter: string, tree: TestDir, kind: 'internal' | 'network' = 'internal'): ScanView =>
+  new ScanView(letter, buildScan({ tree, header: { volume: { letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial: letter, clusterBytes: 4096, totalBytes: 500 * GB, kind, system: false }, startedAt: 1, finishedAt: 2 } }))
+const file = (id: number, path: string, o: Partial<DoubleFile> = {}): DoubleFile => ({ id, scanId: 'C', node: id, path, alloc: 4 * GB, mtime: 1000, ctime: 1000, kind: 'filmy', keep: false, byHand: null, shared: false, away: false, ...o })
+const answer = (run: number, scan: string, files: DoubleFile[], o: Partial<DoublesFound> = {}): DoublesFound => ({ run, groups: files.length ? [{ id: 1, size: 4 * GB, files }] : [], compared: files.length, left: { owned: 0, cloud: 0, small: 0 }, unread: [], unreadTotal: 0, programsKnown: true, scans: [{ id: scan, path: `${scan}:\\`, finishedAt: 2 }], ...o })
+
+const C = scanOf('C', { Zdjecia: { 'oryginal.mp4': 4 * GB }, Pobrane: { 'kopia.mp4': 4 * GB } })
+const D = scanOf('D', { Inne: { 'zupelnie inny.iso': 9 * GB } })
+const by = (id: string): ScanView => (id === 'C' ? C : D)
+const nodeOf = (v: ScanView, name: string) => v.search({ text: name, offset: 0, limit: 1 }).rows[0]!
+const off = () => (): void => undefined
+/** Every question that a test does not answer fails, as it does without a helper. */
+const rest = (known: Record<string, unknown> = {}): object => new Proxy(known, { get: (t, k) => t[String(k)] ?? (String(k).startsWith('on') ? off : async () => ({ ok: false, error: 'brak' })) })
+
+let last: DoublesFound | null = null
+let root: Root
+let host: HTMLElement
+const settle = (ms = 30): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, ms))))
+const at = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`)
+const click = (el: HTMLElement | null): Promise<void> => act(async () => el!.click())
+
+beforeEach(() => {
+  last = null
+  const volumes = [C, D].map((v) => ({ ...v.summary().volume, usedBytes: 1, freeBytes: 1, method: 'mft', drives: [0] }))
+  world.rs = rest({
+    doubles: rest({ last: async () => last, progress: async () => null }),
+    bin: rest({ list: async () => ({ ok: true, value: { items: [], gaps: [] } }) }),
+    scan: rest({
+      volumes: async () => ({ ok: true, value: volumes }),
+      silent: async () => [],
+      list: async () => [C.summary(), D.summary()],
+      damaged: async () => [],
+      progress: async () => [],
+      overview: async (id: string) => by(id).overview(),
+      kinds: async (id: string) => by(id).kindRows(),
+      cloud: async () => [],
+      usage: async () => [],
+      trail: async (id: string, n: number) => by(id).trail(n),
+      children: async (id: string, n: number, o: never) => by(id).children(n, o),
+      largest: async (id: string, o: never) => by(id).largest(o),
+      across: async () => ({ scans: [C.summary(), D.summary()], kinds: [], largest: [{ scanId: 'D', row: nodeOf(D, 'zupelnie') }, { scanId: 'C', row: nodeOf(C, 'oryginal') }] })
+    }),
+    programs: rest(),
+    settings: rest(),
+    helper: rest(),
+    app: rest(),
+    slow: rest(),
+    updates: rest()
+  })
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  useDoubles.setState({ found: null, chosen: new Set(), searching: false, asking: null, leftOpen: false })
+  useDisk.setState({ removal: null, all: false })
+})
+
+describe('what is chosen among duplicates', () => {
+  it('nothing chosen in the old list while a new search goes on comes over to the new one', async () => {
+    let finish: () => void = () => undefined
+    ;(window.rs.doubles as { find: unknown }).find = () => new Promise((r) => (finish = () => r({ ok: true, value: (last = answer(2, 'C', [file(1, 'C:\\nowy-WAZNY'), file(2, 'C:\\nowy-B')])) })))
+    useDoubles.setState({ found: (last = answer(1, 'C', [file(1, 'C:\\stary-A'), file(2, 'C:\\stary-B')])), chosen: new Set([1]) })
+    const run = findDoubles(['C'])
+    choose([1], true)
+    expect(useDoubles.getState().chosen.size).toBe(0)
+    // Even what got in by another way is not carried over.
+    useDoubles.setState({ chosen: new Set([1]) })
+    finish()
+    await run
+    expect(useDoubles.getState()).toMatchObject({ found: { run: 2 }, chosen: new Set() })
+  })
+
+  const show = async (v: ScanView): Promise<void> => {
+    await act(async () => root.render(h(DoublesView, { overview: v.overview(), scans: [v.summary()] })))
+    await settle()
+  }
+
+  it('the question stays with what it was asked about when a newer scan comes, and does not open again by itself', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
+    useDoubles.setState({ found: last })
+    await show(C)
+    await act(async () => choose([1], true))
+    await click(at('doubles-take'))
+    expect(at('doubles-dialog')!.textContent).toMatch(/Przenieść 1\sduplikat\?/)
+    const fresh = new ScanView('C2', buildScan({ tree: { a: { x: 5 } }, header: { volume: C.summary().volume } }))
+    await show(fresh)
+    expect(at('doubles-dialog')!.textContent).toContain('C:\\a')
+    await click(Array.from(at('doubles-dialog')!.querySelectorAll('button')).find((b) => b.textContent === 'Anuluj')!)
+    expect(at('doubles-dialog')).toBeNull()
+  })
+
+  it('„nie ma duplikatów” is said only when the files were compared', async () => {
+    last = answer(1, 'C', [], { compared: 0, unread: [{ path: 'C:\\a', error: 'Brak dostępu.' }], unreadTotal: 1234 })
+    useDoubles.setState({ found: last })
+    await show(C)
+    expect(host.textContent).not.toContain('Nie ma duplikatów')
+    expect(host.textContent).toContain('Nie wiadomo, czy są duplikaty')
+    await click(at('doubles-left'))
+    expect(at('doubles-unread')!.textContent).toContain('Brak dostępu.')
+  })
+
+  it('a network disk has no search, because nothing can go from it to the quarantine', async () => {
+    await show(scanOf('Z', { a: { x: 5 } }, 'network'))
+    expect(at('doubles-find')).toBeNull()
+    expect(host.textContent).toContain('tylko na dyskach NTFS')
+  })
+})
+
+describe('Delete in a view with a cursor of its own', () => {
+  const start = async (): Promise<void> => {
+    await act(async () => root.render(h(DiskPage)))
+    await settle(60)
+    await act(async () => select({ node: nodeOf(C, 'oryginal').id }))
+  }
+  const press = async (id: string, row: string): Promise<void> => {
+    await click(Array.from(at(id)!.querySelectorAll<HTMLElement>('[data-testid="table-row"]')).find((r) => r.textContent!.includes(row))!)
+    await act(async () => void at(id)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })))
+    await settle()
+  }
+
+  it('does not ask about a file selected before in another view', async () => {
+    const [a, b] = [nodeOf(C, 'oryginal'), nodeOf(C, 'kopia')]
+    last = answer(1, 'C', [file(1, a.path, { node: a.id }), file(2, b.path, { node: b.id })])
+    useDoubles.setState({ found: last })
+    await start()
+    await act(async () => setView('doubles'))
+    await settle(60)
+    await press('doubles-table', 'kopia.mp4')
+    expect(at('remove-dialog')).toBeNull()
+    await act(async () => useDisk.setState({ all: true }))
+    await settle(60)
+    await press('all-largest', 'zupelnie inny.iso')
+    expect(at('remove-dialog')).toBeNull()
+  })
+})

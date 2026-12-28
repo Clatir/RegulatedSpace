@@ -4,6 +4,7 @@ import { EmptyState, PageFrame } from '../../components/ui'
 import { diskList, diskName } from './disks'
 import { Uninstalling } from '../programs/Dialogs'
 import { loadPrograms, usePrograms } from '../programs/store'
+import { AllDisks, AllDisksButton, useNewest } from './AllDisks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { MoveStrip } from '../move/MoveStrip'
 import { ScanSeveral } from './ScanSeveral'
@@ -43,16 +44,21 @@ export function DiskPage() {
   }, [])
   const scan = useDisk(currentScan)
   const view = useDisk((s) => s.view)
+  const newest = useNewest()
+  const all = useDisk((s) => s.all) && newest.length > 1
   return (
-    <PageFrame title="Dysk" fill actions={<ScanSeveral />}>
+    <PageFrame title="Dysk" fill actions={<><AllDisksButton /><ScanSeveral /></>}>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" onKeyDown={deleteKey}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" onKeyDown={(e) => {
+        // Two views have a cursor of their own and no word about what was selected elsewhere.
+        if (!all && view !== 'doubles') deleteKey(e)
+      }}>
         <DiskStrip />
         <HelperBanner />
         <ScanStatus />
         <MoveStrip />
         <Uninstalling />
-        {scan ? <ScanResult scan={scan} /> : <NoScan />}
+        {all ? <AllDisks scans={newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       <PlaceWindows scan={scan} view={view} />
     </PageFrame>

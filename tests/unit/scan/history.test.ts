@@ -61,6 +61,29 @@ describe('toRemove', () => {
   it('touches nothing up to the limit', () => expect(toRemove([8, 7, 6, 5, 4, 3, 2, 1])).toEqual([]))
 })
 
+describe('several disks at once', () => {
+  it('each kind on each disk adds up to its files, and the largest files come from all of them', () => {
+    const e = new ScanEngine(dir)
+    const on = (letter: string) => ({ volume: { letter, path: `${letter}:\\`, serial: letter } })
+    put(e, 1, { tree: { 'a.mp4': 5 * MB, 'b.zip': 2 * MB }, header: on('C') })
+    put(e, 2, { tree: { 'c.mp4': 9 * MB }, header: on('D') })
+    put(e, 3, { tree: { 'd.pdf': MB }, header: on('E') })
+    const r = e.across([id(1), id(2), id(3)])
+    expect(r.kinds.map((k) => [k.kind, k.alloc])).toEqual([
+      ['filmy', [5 * MB, 9 * MB, 0]],
+      ['archiwa', [2 * MB, 0, 0]],
+      ['dokumenty', [0, 0, MB]]
+    ])
+    r.scans.forEach((s, k) => expect(r.kinds.reduce((sum, x) => sum + x.alloc[k]!, 0)).toBe(s.balance.files))
+    expect(r.largest.map((x) => [x.scanId, x.row.path])).toEqual([
+      [id(2), 'D:\\c.mp4'],
+      [id(1), 'C:\\a.mp4'],
+      [id(1), 'C:\\b.zip'],
+      [id(3), 'E:\\d.pdf']
+    ])
+  })
+})
+
 describe('history on the disk', () => {
   it('survives a restart and reads the same numbers', () => {
     put(new ScanEngine(dir), 1, { tree: { a: { b: 5 * MB } } })

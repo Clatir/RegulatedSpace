@@ -132,6 +132,15 @@ namespace RegulatedSpace
                 case "system.facts":
                     Later(id, SystemFacts.Fill);
                     break;
+                case "diagnosis.read":
+                    Later(id, Diagnosis.Fill);
+                    break;
+                case "troubles.list":
+                    Later(id, Troubles.Fill);
+                    break;
+                case "startup.other":
+                    Later(id, StartupOther.Fill);
+                    break;
                 case "programs.list":
                     Later(id, ProgramList.Fill);
                     break;
@@ -165,6 +174,13 @@ namespace RegulatedSpace
                     break;
                 case "rec.stop":
                     Later(id, delegate(JObj r) { Recorder.Stop(); });
+                    break;
+                case "files.digest":
+                    Later(id, delegate(JObj r) { FileDigest.Fill(r, Json.Str(m, "runId"), Paths(m), Json.Bool(m, "whole", false)); });
+                    break;
+                case "files.digest.stop":
+                    FileDigest.Stop(Json.Str(m, "runId"));
+                    Send(Lines.Ok(id));
                     break;
                 case "walk.start":
                     Try(id, delegate() { WalkCommand.Start(id, Json.Str(m, "path"), Json.Str(m, "out"), Json.Str(m, "scanId")); });
@@ -224,6 +240,12 @@ namespace RegulatedSpace
             });
             t.IsBackground = true;
             t.Start();
+        }
+
+        static IList<object> Paths(Dictionary<string, object> m)
+        {
+            object list;
+            return m.TryGetValue("paths", out list) ? list as IList<object> : null;
         }
 
         static void Finish(JObj r, int code)

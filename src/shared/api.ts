@@ -2,6 +2,7 @@
 import type { AccountId, ScanSkip, ScanVolume } from './scanFormat'
 import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from './protocol'
 import type { BinApi } from './bin'
+import type { DoublesApi } from './doubles'
 import type { CleanApi } from './clean'
 import type { FilesApi } from './files'
 import type { KeepReason, ProgramsApi } from './programs'
@@ -102,6 +103,23 @@ export interface SpecialRow {
   bytes: number
 }
 
+/** How full a disk was at one moment, as Windows said. */
+export interface UsagePoint {
+  at: number
+  used: number
+  total: number
+}
+
+export interface HeldPlace {
+  /** Its place in the scan; null = not a file (the reserved space). */
+  node: number | null
+  name: string
+  bytes: number
+  what: string
+  /** Who may make it smaller and where, or why to leave it. */
+  how: string
+}
+
 export interface ScanBalance {
   usedByWindows: number
   files: number
@@ -137,6 +155,8 @@ export interface ScanOverview extends ScanSummary {
   special: SpecialRow[]
   skipped: ScanSkip[]
   lastAccessOn: boolean | null
+  /** „Trzyma Windows”: what Windows keeps for itself, largest first. Only shown, never changed. */
+  held: HeldPlace[]
   /** Known places that hold much and that the user can do something about (Kosz, Windows.old …), largest first. */
   places: NodeRow[]
 }
@@ -171,6 +191,38 @@ export interface KindRow {
   files: number
   /** The largest places of this kind. */
   top: NodeRow[]
+  /** The endings of names that take the most, without the dot; '' = files without one. */
+  exts: { ext: string; alloc: number; files: number }[]
+}
+
+/** Several disks at once: how much of each kind lies on each, and the largest files of them all. */
+export interface AcrossDisks {
+  /** In the order asked for. `alloc` of a kind goes by the same order, 0 = none there. */
+  scans: ScanSummary[]
+  kinds: { kind: KindId; name: string; alloc: number[] }[]
+  largest: { scanId: string; row: NodeRow }[]
+}
+
+/** What to look for in a scan; everything given has to be true. Dates in ms UTC. */
+export interface SearchQuery {
+  /** Words of the name; „*” and „?” stand for the whole name, a word with „\\” is looked for in the path. */
+  text: string
+  what?: 'files' | 'folders'
+  kind?: KindId
+  minBytes?: number
+  before?: number
+  after?: number
+  offset: number
+  limit: number
+}
+
+/** The largest of what was found; `total` rows can be shown, `found` is all there is. */
+export interface SearchPage extends Page<NodeRow> {
+  found: number
+  /** Of these, further names of files that have more than one: the same file again. */
+  links: number
+  /** On the disk, each thing once. */
+  bytes: number
 }
 
 /** A folder crowded with small files: one place with the numbers of its row. */
@@ -239,6 +291,8 @@ export interface RsApi {
   app: {
     info(): Promise<AppInfo>
     openLogs(): Promise<void>
+    /** Asks where to save the text (Windows' own window) and writes it there; the path, or null when the user gave up. */
+    saveCsv(name: string, text: string): Promise<Outcome<string | null>>
   }
   settings: {
     get(): Promise<Settings>
@@ -286,7 +340,11 @@ export interface RsApi {
     map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
     largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
     crowds(scanId: string): Promise<CrowdPlace[]>
+    search(scanId: string, q: SearchQuery): Promise<SearchPage>
     kinds(scanId: string): Promise<KindRow[]>
+    /** One point a day for a disk (`diskKey`), oldest first. */
+    usage(key: string): Promise<UsagePoint[]>
+    across(scanIds: string[]): Promise<AcrossDisks>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */
     names(scanId: string, node: number): Promise<string[]>
@@ -298,6 +356,7 @@ export interface RsApi {
   }
   slow: SlowApi
   bin: BinApi
+  doubles: DoublesApi
   clean: CleanApi
   files: FilesApi
   programs: ProgramsApi

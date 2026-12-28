@@ -12,6 +12,33 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
 - „Do zrobienia” zbiera wszystko: miejsce, dyski, start Windowsa, nieużywane programy, czyszczenie i stare pliki.
 - Ustawienie zmienione tuż przed zamknięciem programu nie ginie.
 
+## 0.6.0
+
+Znajdź i porównaj: szukanie, duplikaty i wszystkie dyski razem.
+
+- „Szukaj” w wyniku skanu: po nazwie, ścieżce, rodzaju, rozmiarze i dacie, z sumą tego, co pasuje.
+- „Duplikaty”: pliki o tej samej treści. W każdej grupie jeden zawsze zostaje, a reszta idzie do kwarantanny.
+  Dokumenty, zdjęcia i pliki obok programów zaznaczasz sam, nigdy hurtem.
+- „Wszystkie dyski”: rodzaje na każdym dysku obok siebie i największe pliki ze wszystkich.
+- „Rodzaje” pokazują, które rozszerzenia zajmują najwięcej. Dwuklik na rozszerzeniu prowadzi do listy tych plików.
+- „Trzyma Windows”: ile zajmują hibernacja, punkty przywracania, aktualizacje i pamięć zapasowa oraz gdzie to zmienić.
+- „Co przybyło” ma wykres zajętości dysku w czasie.
+- „Gry” na liście programów: co na którym dysku i kiedy ostatnio grałeś.
+- Listę największych plików i programów zapiszesz do pliku CSV.
+
+## 0.5.0
+
+Dlaczego komputer zwalnia: co zmierzono, co to znaczy i gdzie to zmienić.
+
+- „Diagnoza” w „Co zamula”: monitor, pamięć, dysk z Windowsem, tryb zasilania, temperatura, ostatni pełny restart i data BIOS-u. „W normie” też jest wynikiem.
+- Kto opóźnił start, zamykanie i wybudzenie, tak jak zapisał to Windows.
+- Awarie i zawieszenia z 30 dni, nagłe wyłączenia i chwile, gdy zabrakło pamięci.
+- Dyski w czasie: program zapamiętuje liczniki i mówi, gdy przybywa błędów.
+- Autostart pokazuje, co doszło od ostatniego otwarcia, czego pliku już nie ma, oraz rzadsze miejsca, z których Windows coś uruchamia.
+- „Na żywo” mówi, jakie usługi działają w svchost.exe.
+- Na laptopie: ile bateria mieści dziś, a ile mieściła nowa.
+- „Diagnoza” tylko czyta. Niczego w Windowsie nie zmienia.
+
 ## 0.4.0
 
 Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
@@ -38,6 +65,7 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
 - Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+- Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
 
 ## 0.2.0
 

@@ -30,6 +30,18 @@ const disk: TestScan = {
   dirFlags: { 'Users\\Test\\OneDrive': F.CLOUD }
 }
 
+describe('„Trzyma Windows”', () => {
+  it('names what Windows keeps with the numbers of „Foldery” and of the accounts, and nothing that is not there', () => {
+    const v = open({ ...disk, header: { accounts: [{ id: 'reserved', bytes: 7 * MB, count: 1 }, { id: 'mft', bytes: MB, count: 1 }] } })
+    expect(v.overview().held.map((h) => [h.name, h.bytes, h.node])).toEqual([
+      ['Pamięć zapasowa', 64 * MB, at(v, 'pagefile.sys')],
+      ['Składniki Windowsa (WinSxS)', v.row(at(v, 'Windows\\WinSxS')).alloc, at(v, 'Windows\\WinSxS')],
+      ['Zarezerwowane na aktualizacje', 7 * MB, null]
+    ])
+  })
+  it('a disk without Windows keeps nothing', () => expect(open({ tree: { a: MB } }).overview().held).toEqual([]))
+})
+
 describe('sums', () => {
   it('counts a file with two names once, on its main name', () => {
     const v = open(disk)
@@ -132,6 +144,26 @@ describe('kinds', () => {
     const programs = rows.find((r) => r.kind === 'programy')!
     expect(programs.top.map((r) => r.path)).toEqual(['C:\\Program Files\\Edytor', 'C:\\Users\\Test\\AppData\\Local\\App'])
     for (const r of rows) expect(r.top.reduce((s, x) => s + x.alloc, 0)).toBeLessThanOrEqual(r.alloc)
+  })
+})
+
+describe('endings of names within a kind', () => {
+  it('the largest first, any letter case together, files without one apart; a second name of a file does not count twice', () => {
+    const v = open({ tree: { a: { 'x.PSD': 5 * MB, 'y.psd': 2 * MB, 'z.jpg': 3 * MB }, b: { 'k.jpg': { alloc: MB, size: MB, link: 'l' }, 'm.jpg': { alloc: MB, size: MB, link: 'l' } } } })
+    const row = v.kindRows().find((r) => r.kind === 'zdjecia')!
+    expect(row.exts).toEqual([
+      { ext: 'psd', alloc: 7 * MB, files: 2 },
+      { ext: 'jpg', alloc: 4 * MB, files: 2 }
+    ])
+    const other = open({ tree: { README: MB, '.profile': MB, 'dane.': MB, 'a.bardzo-dlugie-zakonczenie': MB, 'plik.qqq': 2 * MB } }).kindRows().find((r) => r.kind === 'inne')!
+    expect(other.exts).toEqual([
+      { ext: '', alloc: 4 * MB, files: 4 },
+      { ext: 'qqq', alloc: 2 * MB, files: 1 }
+    ])
+  })
+  it('what it says is what „Szukaj” finds for it', () => {
+    const v = open(disk)
+    for (const r of v.kindRows()) for (const e of r.exts) if (e.ext) expect(v.search({ text: `*.${e.ext}`, what: 'files', kind: r.kind, offset: 0, limit: 1 }).bytes).toBe(e.alloc)
   })
 })
 

@@ -260,7 +260,7 @@ describe.skipIf(!able)('health of a disk', () => {
   }
 
   it('NVMe: good with its wear and temperature', () => {
-    expect(nvme({})).toEqual({ health: 'dobry', celsius: 40, detail: 'Zużycie według producenta: 3%, zapas: 100%.' })
+    expect(nvme({})).toMatchObject({ health: 'dobry', celsius: 40, detail: 'Zużycie według producenta: 3%, zapas: 100%.' })
   })
 
   it('NVMe: each warning of the disk has its sentence', () => {
@@ -280,6 +280,18 @@ describe.skipIf(!able)('health of a disk', () => {
     expect(one({ of: 'nvme', hex: '00'.repeat(512) })).toMatchObject({ health: null, celsius: null })
     expect(one({ of: 'nvme', hex: '01' })).toMatchObject({ health: null })
     expect(nvme({ celsius: -273 }).celsius).toBeNull()
+  })
+
+  it('the counters are given as they are, and only those the disk has', () => {
+    expect(nvme({ errors: 12n }).numbers).toEqual({ used: 3, spare: 100, errors: 12, written: 0, moved: null, waiting: null, lost: null })
+    expect(smart([[5, [3, 1]], [197, [0]]]).numbers).toEqual({ used: null, spare: null, errors: null, written: null, moved: 259, waiting: 0, lost: null })
+    // One data unit of NVMe is a thousand blocks of 512 bytes.
+    const b = Buffer.alloc(512)
+    b.writeUInt16LE(273 + 40, 1)
+    b[3] = 100
+    b[4] = 10
+    b.writeBigUInt64LE(1_000_000n, 48)
+    expect(one({ of: 'nvme', hex: b.toString('hex') }).numbers).toMatchObject({ written: 512e9 })
   })
 
   const smart = (attributes: [number, number[]][], failing = false, broken = false): Answer => {
@@ -304,6 +316,156 @@ describe.skipIf(!able)('health of a disk', () => {
   it('SMART: a table with a wrong sum is not read', () => {
     expect(smart([[5, [3]], [194, [38]]], false, true)).toMatchObject({ health: 'dobry', celsius: null, detail: expect.stringContaining('Szczegółów nie podał') as unknown })
     expect(one({ of: 'smart', failing: true, hex: null })).toMatchObject({ health: 'zly', celsius: null })
+  })
+})
+
+/** An event as Windows writes it as XML; a value without a name is one of an old source. */
+const event = (provider: string, id: number, data: [string | null, string | number][], level = 3): string =>
+  `<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='${provider}'/><EventID Qualifiers='0'>${id}</EventID><Version>0</Version><Level>${level}</Level><TimeCreated SystemTime='2026-12-20T08:00:00.1234567Z'/><Channel>X</Channel><Security/></System><EventData>${data.map(([n, v]) => `<Data${n === null ? '' : ` Name='${n}'`}>${v}</Data>`).join('')}</EventData></Event>`
+const AT = Date.UTC(2026, 11, 20, 8, 0, 0, 123)
+
+describe.skipIf(!able)('what delayed a start', () => {
+  const delay = (id: number, data: [string | null, string | number][]) => one({ of: 'delay', xml: event('Microsoft-Windows-Diagnostics-Performance', id, data) })
+  const about: [string, string | number][] = [
+    ['StartTime', '2026-12-20T07:55:00.5000000Z'],
+    ['NameLength', 8],
+    ['Name', 'gra.exe'],
+    ['FriendlyName', 'Zmyślona gra'],
+    ['TotalTime', 14200],
+    ['DegradationTime', 9300],
+    ['Path', 'C:\\Gry\\gra.exe'],
+    ['ProductName', 'Gry']
+  ]
+
+  it('names the program, its file and how much longer it took', () => {
+    expect(delay(101, about).row).toEqual({ at: Date.UTC(2026, 11, 20, 7, 55, 0, 500), phase: 'start', kind: 'program', name: 'Zmyślona gra', path: 'C:\\Gry\\gra.exe', totalMs: 14200, extraMs: 9300 })
+  })
+
+  it('the number says when and what', () => {
+    const of = (id: number) => delay(id, about).row as { phase: string; kind: string } | null
+    expect([102, 103, 109, 201, 203, 301, 351].map((id) => [of(id)!.phase, of(id)!.kind])).toEqual([
+      ['start', 'sterownik'],
+      ['start', 'usluga'],
+      ['start', 'urzadzenie'],
+      ['zamykanie', 'program'],
+      ['zamykanie', 'usluga'],
+      ['usypianie', 'program'],
+      ['wybudzanie', 'sterownik']
+    ])
+    // These three are about the whole, not about somebody.
+    expect([100, 200, 300, 400].map(of)).toEqual([null, null, null, null])
+  })
+
+  it('what is missing or impossible is null, and the time of the event stands in', () => {
+    expect(delay(101, [['Name', 'gra.exe'], ['TotalTime', -1], ['DegradationTime', 'dużo']]).row).toEqual({ at: AT, phase: 'start', kind: 'program', name: 'gra.exe', path: null, totalMs: null, extraMs: null })
+    expect(delay(101, [['TotalTime', 5]]).row).toBeNull()
+  })
+
+  it('a part of Windows is told in our words, and a driver with the device it kept waiting', () => {
+    expect(delay(107, [['Name', 'MachinePolicy'], ['TotalTime', 5]]).row).toMatchObject({ name: 'Zasady komputera ustawione przez administratora', kind: 'inne' })
+    expect(delay(351, [...about, ['DeviceName', 'USB\\X'], ['DeviceFriendlyName', 'Drukarka X'], ['DeviceTotalTime', 6141]]).row).toMatchObject({ name: 'Zmyślona gra (Drukarka X)', extraMs: 9300 })
+    // Every file of Windows has the product „Windows”: that names nobody.
+    expect(delay(101, [['Name', 'a.exe'], ['FriendlyName', ''], ['ProductName', 'Windows']]).row).toMatchObject({ name: 'a.exe' })
+  })
+})
+
+describe.skipIf(!able)('what went wrong', () => {
+  const trouble = (provider: string, id: number, data: [string | null, string | number][], level = 3) => one({ of: 'trouble', xml: event(provider, id, data, level) }).row
+
+  it('a crash by names and by places', () => {
+    const names = ['AppName', 'AppVersion', 'AppTimeStamp', 'ModuleName', 'ModuleVersion', 'ModuleTimeStamp', 'ExceptionCode', 'FaultingOffset', 'ProcessId', 'ProcessCreationTime', 'AppPath', 'ModulePath']
+    const values = ['gra.exe', '1.0', '5f', 'karta.dll', '2.0', '5e', 'c0000005', '00001', '0x1f', '0x1', 'C:\\Gry\\gra.exe', 'C:\\Gry\\karta.dll']
+    const row = { at: AT, kind: 'awaria', program: 'gra.exe', path: 'C:\\Gry\\gra.exe', module: 'karta.dll' }
+    expect(trouble('Application Error', 1000, values.map((v, i) => [names[i]!, v]))).toEqual(row)
+    expect(trouble('Application Error', 1000, values.map((v) => [null, v]))).toEqual(row)
+    expect(trouble('Application Error', 1000, [[null, 'gra.exe'], [null, ''], [null, ''], [null, 'unknown']])).toMatchObject({ module: null, path: null })
+  })
+
+  it('a program that stopped answering', () => {
+    expect(trouble('Application Hang', 1002, ['gra.exe', '1.0', '1f', '01d', '4294967295', 'C:\\Gry\\gra.exe'].map((v) => [null, v]))).toEqual({ at: AT, kind: 'zawieszenie', program: 'gra.exe', path: 'C:\\Gry\\gra.exe' })
+  })
+
+  it('a sudden end: the code of a blue screen, the button and sleep', () => {
+    const end = (code: number, pressed: number, extra: [string, string | number][] = []) => trouble('Microsoft-Windows-Kernel-Power', 41, [['BugcheckCode', code], ['SleepInProgress', 0], ['PowerButtonTimestamp', pressed], ...extra], 1)
+    expect(end(159, 0)).toEqual({ at: AT, kind: 'wylaczenie', stopCode: 159, button: false, sleeping: false })
+    expect(end(0, 133_000_000_000)).toMatchObject({ stopCode: 0, button: true })
+    expect(end(0, 0, [['LongPowerButtonPressDetected', 'true']])).toMatchObject({ button: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [['SleepInProgress', 'true']], 1)).toMatchObject({ sleeping: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [['SleepInProgress', 4]], 1)).toMatchObject({ sleeping: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [], 1)).toEqual({ at: AT, kind: 'wylaczenie', stopCode: null, button: null, sleeping: null })
+  })
+
+  it('the card, the hardware and the memory', () => {
+    expect(trouble('Display', 4101, [[null, 'nvlddmkm'], [null, '']])).toEqual({ at: AT, kind: 'karta', driver: 'nvlddmkm' })
+    expect([1, 2, 3, 4].map((level) => trouble('Microsoft-Windows-WHEA-Logger', 18, [], level))).toEqual([{ at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: true }, null])
+    expect(trouble('Microsoft-Windows-WHEA-Logger', 29, [])).toMatchObject({ fixed: false })
+    // As Windows Server 2025 writes it: the tags of the pool come first and have names too, and the places nobody took are empty.
+    const process = (n: number, name: string, charge: number): string => `<Process_${n}><Name>${name}</Name><ID>5</ID><CommitCharge>${charge}</CommitCharge><HandleCount>7</HandleCount></Process_${n}>`
+    const memory = (...all: [string, number][]): unknown => {
+      const xml = event('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, []).replace('<EventData></EventData>', `<UserData><MemoryExhaustionInfo><SystemInfo><SystemCommitCharge>1</SystemCommitCharge></SystemInfo><PagedPoolInfo><Tag_1><Name>CM31</Name><PoolUsed>4096</PoolUsed></Tag_1></PagedPoolInfo><ProcessInfo>${all.map(([n, c], i) => process(i + 1, n, c)).join('')}</ProcessInfo></MemoryExhaustionInfo></UserData>`)
+      expect(xml).toContain('<UserData>')
+      return one({ of: 'trouble', xml }).row
+    }
+    expect(memory(['a.exe', 9000], ['b.exe', 8000], ['c.exe', 7000], ['d.exe', 6000])).toEqual({ at: AT, kind: 'pamiec', programs: [{ name: 'a.exe', bytes: 9000 }, { name: 'b.exe', bytes: 8000 }, { name: 'c.exe', bytes: 7000 }] })
+    expect(memory(['a.exe', 9000], ['', 0])).toMatchObject({ programs: [{ name: 'a.exe', bytes: 9000 }] })
+  })
+
+  it('a disk only when a disk wrote it: the clock and the card use the same numbers', () => {
+    expect(trouble('disk', 153, [[null, '\\Device\\Harddisk2\\DR2'], [null, '0x1']])).toEqual({ at: AT, kind: 'dysk', what: 'powtorka', disk: 2, driver: 'disk' })
+    expect(trouble('stornvme', 129, [[null, '\\Device\\RaidPort0']])).toEqual({ at: AT, kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' })
+    expect(trouble('Microsoft-Windows-Time-Service', 129, [['DomainPeer', 'x']])).toBeNull()
+    expect(trouble('nvlddmkm', 153, [[null, '\\Device\\Video3']])).toBeNull()
+  })
+
+  it('text of a program in its event is only text, and what is not an event is refused', () => {
+    expect(trouble('Application Error', 1000, [[null, '&lt;b&gt;gra&lt;/b&gt;'], [null, '&#x2;']])).toMatchObject({ program: '<b>gra</b>' })
+    expect(one({ of: 'trouble', xml: '<Event/>' }).error).toBeTruthy()
+    expect(one({ of: 'trouble', xml: 'nie xml' }).error).toBeTruthy()
+    expect(one({ of: 'trouble', xml: `<!DOCTYPE x [<!ENTITY a 'b'>]>${event('Display', 4101, [])}` }).error).toBeTruthy()
+  })
+})
+
+describe.skipIf(!able)('the table of the firmware', () => {
+  /** One structure of SMBIOS: type, its length, a handle, the fields, then the texts. */
+  const structure = (type: number, length: number, fill: (b: Buffer) => void, texts: string[] = []): Buffer => {
+    const b = Buffer.alloc(length)
+    b[0] = type
+    b[1] = length
+    fill(b)
+    return Buffer.concat([b, Buffer.from(texts.length ? texts.map((t) => `${t}\0`).join('') : '\0', 'latin1'), Buffer.alloc(1)])
+  }
+  const module = (o: { mb?: number; kind?: number; declared?: number; running?: number; large?: number; length?: number }): Buffer =>
+    structure(17, o.length ?? 92, (b) => {
+      b.writeUInt16LE(o.large ? 0x7fff : (o.mb ?? 8192), 0x0c)
+      if (o.large) b.writeUInt32LE(o.large, 0x1c)
+      b[0x10] = 1
+      b[0x12] = o.kind ?? 0x1a
+      b.writeUInt16LE(Math.min(o.declared ?? 3200, 0xffff), 0x15)
+      if (b.length > 0x22) b.writeUInt16LE(Math.min(o.running ?? 2133, 0xffff), 0x20)
+      if (b.length > 0x5b) {
+        b.writeUInt32LE(o.declared ?? 0, 0x54)
+        b.writeUInt32LE(o.running ?? 0, 0x58)
+      }
+    }, ['DIMM 0', 'BANK 0'])
+  const bios = (date: string): Buffer => structure(0, 24, (b) => b.set([1, 2, 0, 0, 3], 4), ['Producent', '1.40', date])
+  const array = (slots: number, use = 3): Buffer => structure(16, 23, (b) => { b[5] = use; b.writeUInt16LE(slots, 0x0d) })
+  const read = (...parts: Buffer[]) => one({ of: 'firmware', hex: Buffer.concat([...parts, structure(127, 4, () => {})]).toString('hex') })
+
+  it('the modules, the places for them and the date of the BIOS', () => {
+    expect(read(bios('05/14/2023'), array(4), module({}), module({ mb: 0 }), module({}))).toEqual({ modules: [1, 2].map(() => ({ bytes: 8 * 1024 ** 3, declared: 3200, running: 2133, place: 'DIMM 0' })), slots: 4, date: '2023-05-14', version: '1.40' })
+  })
+
+  it('large modules, large speeds and a short old structure', () => {
+    expect(read(module({ large: 65536 })).modules).toMatchObject([{ bytes: 64 * 1024 ** 3 }])
+    expect(read(module({ declared: 70_000, running: 66_000 })).modules).toMatchObject([{ declared: 70_000, running: 66_000 }])
+    expect(read(module({ declared: 0, length: 27 })).modules).toMatchObject([{ declared: null, running: null }])
+  })
+
+  it('the chip of the BIOS and an array of a card are not memory; a broken table ends the reading', () => {
+    expect(read(module({ kind: 0x09 }), array(8, 4))).toMatchObject({ modules: [], slots: null, date: null })
+    expect(read(bios('kiedyś')).date).toBeNull()
+    expect(one({ of: 'firmware', hex: '11ff0000' })).toMatchObject({ modules: [] })
+    expect(one({ of: 'firmware', hex: '' })).toMatchObject({ modules: [] })
   })
 })
 

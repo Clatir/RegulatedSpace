@@ -7,6 +7,7 @@ import type { FeatureDeps, ScanFeature } from '../features'
 import type { RemoteEngine } from './engine'
 import { registerScan, type ScanDeps } from './index'
 import { startEngine } from './thread'
+import { createUsageLog } from './usage'
 
 export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => AwayPlace[], programFolders: ScanDeps['programFolders']): ScanFeature & { engine: RemoteEngine } {
   const dir = join(d.userData, 'scans')
@@ -18,6 +19,7 @@ export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => 
     dir,
     engine: thread.engine,
     helper: link,
+    usage: createUsageLog({ file: join(d.userData, 'zajetosc.json'), log: d.log }),
     settings: d.settings,
     shell,
     progress: (p) => listeners.forEach((cb) => cb(p)),

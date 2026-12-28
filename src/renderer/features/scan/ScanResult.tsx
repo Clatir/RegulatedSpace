@@ -1,13 +1,15 @@
 /** One scan: its summary, the views of the same result and the chosen place. */
 import { useState } from 'react'
 import type { ScanSummary } from '@shared/api'
-import { Segmented } from '../../components/ui'
+import { EmptyState, Segmented } from '../../components/ui'
+import { DoublesView } from '../doubles/DoublesView'
 import { DetailsBar } from './DetailsBar'
 import { scansOf, diskKey } from './disks'
 import { LoadError } from './LoadError'
 import { RemoveScanDialog } from './RemoveScanDialog'
 import { Summary } from './Summary'
 import { setView, useDisk, type ViewId } from './store'
+import { UsageChart, useUsage, worthChart } from './UsageChart'
 import { useAsked } from './useAsked'
 import { CloudView } from './views/CloudView'
 import { CrowdsView } from './views/CrowdsView'
@@ -16,6 +18,7 @@ import { GrowthView } from './views/GrowthView'
 import { KindsView } from './views/KindsView'
 import { LargestView } from './views/LargestView'
 import { MapView } from './views/MapView'
+import { SearchView } from './views/SearchView'
 
 export function ScanResult({ scan }: { scan: ScanSummary }) {
   const id = scan.id
@@ -25,6 +28,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
   const overview = useAsked(`overview ${id}`, rev, () => window.rs.scan.overview(id))
   const kinds = useAsked(`kinds ${id}`, rev, () => window.rs.scan.kinds(id))
   const [removing, setRemoving] = useState(false)
+  const usage = useUsage(scan, scans)
   const cloud = useAsked(`cloud ${id}`, rev, () => window.rs.scan.cloud(id))
 
   if (overview.error)
@@ -45,6 +49,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
   if (!overview.data) return <p className="px-5 py-4 text-muted">Wczytuję wynik skanu…</p>
 
   const history = scansOf(scans ?? [], diskKey(scan.volume))
+  const charted = worthChart(usage)
   const older = history.filter((s) => s.finishedAt < scan.finishedAt)
   const views: { value: ViewId; label: string }[] = [
     { value: 'folders', label: 'Foldery' },
@@ -53,7 +58,9 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
     { value: 'crowds', label: 'Małe pliki' },
     { value: 'kinds', label: 'Rodzaje' },
     ...(cloud.data?.length ? [{ value: 'cloud' as const, label: 'Chmura' }] : []),
-    ...(older.length ? [{ value: 'growth' as const, label: 'Co przybyło' }] : [])
+    ...(older.length || charted ? [{ value: 'growth' as const, label: 'Co przybyło' }] : []),
+    { value: 'doubles', label: 'Duplikaty' },
+    { value: 'search', label: 'Szukaj' }
   ]
   const view = views.some((v) => v.value === chosen) ? chosen : 'folders'
 
@@ -67,13 +74,17 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'folders' && <FoldersView key={id} overview={overview.data} />}
         {view === 'map' && kinds.data && <MapView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'largest' && kinds.data && <LargestView key={id} overview={overview.data} kinds={kinds.data} />}
+        {view === 'doubles' && <DoublesView overview={overview.data} scans={scans ?? []} />}
+        {view === 'search' && kinds.data && <SearchView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'crowds' && <CrowdsView key={id} overview={overview.data} />}
         {view === 'kinds' && kinds.data && <KindsView key={id} overview={overview.data} kinds={kinds.data} />}
         {view === 'cloud' && cloud.data && <CloudView key={id} overview={overview.data} places={cloud.data} />}
-        {view === 'growth' && <GrowthView key={id} overview={overview.data} older={older} />}
+        {view === 'growth' && charted && <UsageChart points={usage} />}
+        {view === 'growth' && older.length > 0 && <GrowthView key={id} overview={overview.data} older={older} />}
+        {view === 'growth' && older.length === 0 && <EmptyState why="Nie ma wcześniejszego skanu tego dysku, z którym można porównać ten." />}
         {kinds.error && view !== 'folders' && <LoadError>{kinds.error}</LoadError>}
       </div>
-      <DetailsBar overview={overview.data} />
+      {view !== 'doubles' && <DetailsBar overview={overview.data} />}
     </>
   )
 }

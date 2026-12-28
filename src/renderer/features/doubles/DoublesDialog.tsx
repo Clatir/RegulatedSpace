@@ -1,0 +1,92 @@
+/** The question before chosen duplicates go to the quarantine, and what stayed. */
+import { useState } from 'react'
+import { freedBy, type DoubleFile, type DoublesTaken } from '@shared/doubles'
+import { counted, formatSize } from '@shared/format'
+import type { PutResult } from '@shared/quarantine'
+import { Dialog } from '../../components/Dialog'
+import { PathList } from '../../components/PathList'
+import { errorText } from '../../lib/errors'
+import { BinProgress } from '../quarantine/BinProgress'
+import { apartFromStopped, toastMoved } from '../quarantine/store'
+import { reloadDoubles, useDoubles, type Asked } from './store'
+
+type Step = { at: 'ask' | 'move' } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost'] }
+
+export function DoublesDialog({ asked }: { asked: Asked }) {
+  const { disk } = asked
+  const [step, setStep] = useState<Step>({ at: 'ask' })
+  const close = (): void => {
+    if (step.at !== 'move') useDoubles.setState({ asking: null })
+  }
+  const move = async (): Promise<void> => {
+    setStep({ at: 'move' })
+    try {
+      const r = await window.rs.doubles.take(asked.run, asked.files.map((f) => f.id))
+      if (!r.ok) return setStep({ at: 'failed', error: r.error })
+      const sizes = new Map(asked.files.map((f) => [f.path, freedBy(f)]))
+      toastMoved(r.value.results, (path) => sizes.get(path) ?? 0)
+      useDoubles.setState({ chosen: new Set() })
+      await reloadDoubles()
+      const refused = apartFromStopped(r.value.results.filter((x) => !x.id || x.error))
+      if (refused.length || r.value.lost.length) setStep({ at: 'left', refused, lost: r.value.lost })
+      else useDoubles.setState({ asking: null })
+    } catch (e) {
+      setStep({ at: 'failed', error: errorText(e) })
+    }
+  }
+  const other = asked.files.some((f) => !f.path.startsWith(disk))
+  const note = (f: DoubleFile): string | undefined => [!f.path.startsWith(disk) && 'Inny dysk: to może być kopia zapasowa.', f.shared && 'Ma jeszcze inną nazwę: miejsce nie wróci, dopóki ona zostaje.', f.byHand === 'obok-programu' && 'Leży obok programu, który może go potrzebować.'].filter(Boolean).join(' ') || undefined
+  const offer = step.at === 'ask' || step.at === 'move'
+
+  return (
+    <Dialog
+      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : 'Nie wszystko udało się przenieść') : `Przenieść ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
+      wide
+      onClose={close}
+      data-testid="doubles-dialog"
+      actions={
+        offer ? (
+          <>
+            <button type="button" className="btn mr-auto" onClick={close} disabled={step.at === 'move'}>
+              Anuluj
+            </button>
+            <button type="button" className="btn btn-accent" onClick={() => void move()} disabled={step.at === 'move'} data-autofocus="" data-testid="doubles-move">
+              Przenieś do kwarantanny: {formatSize(asked.bytes)}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={close} data-autofocus="">
+            Zamknij
+          </button>
+        )
+      }
+    >
+      {step.at === 'left' ? (
+        <>
+          {step.lost.length > 0 && (
+            <>
+              <p className="leading-snug text-danger" role="alert">
+                Te kopie są w kwarantannie, a takiego samego pliku na swoim miejscu może już nie być. Przywróć je, zanim opróżnisz kwarantannę.
+              </p>
+              <PathList label="Kopie do przywrócenia" testId="doubles-lost" rows={step.lost.map((l) => ({ path: l.path, note: l.why, bad: true }))} />
+            </>
+          )}
+          {step.refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="doubles-refused" rows={step.refused.map((r) => ({ path: r.path, note: r.error ?? 'Nie udało się przenieść.', bad: true }))} />}
+        </>
+      ) : (
+        <>
+          <p className="leading-snug">Z każdej grupy zostaje co najmniej jeden taki sam plik. Program sprawdzi go jeszcze raz, zanim cokolwiek przeniesie.</p>
+          <PathList label="Co zniknie" testId="doubles-paths" rows={asked.files.map((f) => ({ path: f.path, amount: formatSize(f.alloc), note: note(f) }))} />
+          {other && <p className="leading-snug text-warn">Część plików leży na innym dysku i może być kopią zapasową.</p>}
+          <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
+          {step.at === 'failed' && (
+            <p className="leading-snug text-danger" role="alert" data-testid="doubles-failed">
+              {step.error}
+            </p>
+          )}
+          {step.at === 'move' && <BinProgress or="przeniesienie" />}
+        </>
+      )}
+    </Dialog>
+  )
+}

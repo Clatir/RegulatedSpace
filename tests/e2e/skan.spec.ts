@@ -54,6 +54,11 @@ test('skan od kliknięcia do wyniku, a ta sama rzecz ma tę samą liczbę w czte
   await expect(page.getByTestId('sum-windows')).toHaveText(formatSize(d.volume.usedBytes))
   await expect(page.getByTestId('scan-counts')).toContainText('plików w')
   await expect(page.getByTestId('sum-windows')).toHaveAttribute('title', formatExactBytes(d.volume.usedBytes))
+  await page.getByTestId('held-open').click()
+  await expect(page.getByTestId('held-dialog')).toContainText('Tu tylko do obejrzenia')
+  if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/trzyma-windows.png` })
+  await page.getByRole('button', { name: 'Pokaż w folderach: Pamięć zapasowa', exact: true }).click()
+  await expect(page.getByTestId('detail-path')).toHaveText('C:\\pagefile.sys')
   await page.getByTestId('terms-open').click()
   await expect(page.getByTestId('terms-dialog')).toContainText('Niewyjaśnione')
   await page.keyboard.press('Escape')
@@ -96,6 +101,13 @@ test('skan od kliknięcia do wyniku, a ta sama rzecz ma tę samą liczbę w czte
   await page.keyboard.press('ArrowRight')
   expect(await sizeIn(kinds, 'C:\\Users\\Test\\Videos')).toBe(videos)
   await expect(page.getByTestId('kinds-total')).toHaveText(`Razem pliki na dysku: ${await page.getByTestId('sum-files').innerText()}`)
+
+  // A type of file inside the kind leads to all its files, with the same number.
+  const movs = await sizeIn(kinds, 'Pliki .mov')
+  await row(kinds, 'Pliki .mov').dblclick()
+  await expect(page.getByTestId('search-text')).toHaveValue('*.mov')
+  await expect(page.getByTestId('search-sum')).toContainText(`razem na dysku ${movs}`)
+  await view(page, 'Rodzaje')
 
   // The map: the chosen place is shown on it, and Enter goes into it.
   await row(kinds, 'C:\\Users\\Test\\Videos').click({ button: 'right' })
@@ -456,7 +468,10 @@ test('historia skanów i „Co przybyło”', async () => {
   const d = disk()
   const { app, page, errors } = await launch({ env: d.env })
   await scan(page)
-  await expect(page.getByRole('radio', { name: 'Co przybyło' })).toHaveCount(0)
+  // Nine days old, and Windows has said today's number since: a line of two points, with nothing to compare yet.
+  await view(page, 'Co przybyło')
+  await expect(page.getByTestId('growth-total')).toHaveCount(0)
+  await expect(page.getByTestId('usage-chart')).toBeVisible()
   const first = await page.getByTestId('sum-windows').innerText()
   d.later()
   await scan(page, 2)
@@ -464,6 +479,13 @@ test('historia skanów i „Co przybyło”', async () => {
 
   await view(page, 'Co przybyło')
   await expect(page.getByTestId('growth-total')).toContainText('zajęte miejsce: +')
+  // The line of the disk's fullness ends with the number of the newest scan or of today.
+  await page.getByTestId('usage-chart').focus()
+  await page.keyboard.press('Home')
+  await expect(page.getByTestId('usage-tip')).toContainText(first)
+  await page.keyboard.press('End')
+  await expect(page.getByTestId('usage-tip')).toContainText('· od')
+  if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/zajetosc.png` })
   const growth = page.getByTestId('growth-table')
   await expect(row(growth, 'Latarnia na krańcu')).toContainText('nowe')
   await expect(row(growth, 'Koncert z balkonu.mp4')).toContainText('usunięte')
@@ -475,10 +497,12 @@ test('historia skanów i „Co przybyło”', async () => {
   await row(growth, 'Latarnia na krańcu').dblclick()
   await expect(row(page.getByTestId('folders-table'), 'Latarnia na krańcu')).toHaveAttribute('aria-selected', 'true')
 
-  // The older scan has nothing to be compared with.
+  // The older scan has nothing to be compared with: only the line of the disk is left.
   await page.getByTestId('scan-history').selectOption({ index: 1 })
   await expect(page.getByTestId('sum-windows')).toHaveText(first)
-  await expect(page.getByRole('radio', { name: 'Co przybyło' })).toHaveCount(0)
+  await view(page, 'Co przybyło')
+  await expect(page.getByTestId('view-growth')).toContainText('Nie ma wcześniejszego skanu tego dysku')
+  await expect(page.getByTestId('usage-chart')).toBeVisible()
 
   await page.getByTestId('scan-remove').click()
   await expect(page.getByTestId('scan-remove-dialog')).toContainText('Pliki na dysku zostają bez zmian.')

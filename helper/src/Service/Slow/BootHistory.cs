@@ -8,7 +8,7 @@ namespace RegulatedSpace
 {
     public static class BootHistory
     {
-        const string Performance = "Microsoft-Windows-Diagnostics-Performance/Operational";
+        public const string Performance = "Microsoft-Windows-Diagnostics-Performance/Operational";
         const int Most = 100;
 
         /// <summary>ms UTC. The log gives a time as a time or as a text, depending on how the event was described.</summary>

@@ -1,34 +1,24 @@
 /**
- * Large files nobody has opened for long (D38). Only files that can go one by one: what lies with Windows, a program or a
- * game goes with its owner. The place says so, never the extension: an old installer in the downloads is a file of the user.
+ * Large files nobody has opened for long (D38). Only files that can go one by one (`owned.ts`).
  * The date is the last opening only when Windows writes it down; otherwise it is the last change
  * and the screen has to call it so.
  */
-import type { KindId, OldFiles } from '@shared/api'
+import type { OldFiles } from '@shared/api'
 import { F } from '@shared/scanFormat'
 import { KINDS } from './kinds'
-import { findPath } from './tree'
+import { ownedPlaces, type ProgramFolders } from './owned'
 import type { ScanView } from './view'
 
-/** Where the installed programs and games are, also outside the places every Windows has. */
-export interface ProgramFolders {
-  folders: readonly string[]
-  /** False = some of them could not be read. */
-  whole: boolean
-}
-
 const DAY = 24 * 60 * 60
-const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz'])
 
 export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offset: number; limit: number; now: number; programs: ProgramFolders }): OldFiles {
   const { s } = v
   const opened = s.header.lastAccessOn === true
   const before = Math.floor(o.now / 1000) - o.days * DAY
-  const owned = KINDS.map((k) => OWNED.has(k))
-  const folders = new Set(o.programs.folders.map((p) => findPath(s, v.t, p)).filter((i) => i > 0))
+  const owned = ownedPlaces(v, o.programs)
   // A virtual machine is the user's wherever its program keeps it: Docker and WSL have theirs in AppData.
   const machine = KINDS.indexOf('maszyny')
-  const ofProgram = (i: number): boolean => v.kinds.kind[i] !== machine && (owned[v.kinds.place[i]!] === true || v.under(folders, i))
+  const ofProgram = (i: number): boolean => v.kinds.kind[i] !== machine && owned(i)
   const ids: number[] = []
   let alloc = 0
   for (let i = 0; i < s.n; i++) {

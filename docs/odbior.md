@@ -137,3 +137,50 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.
 - **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
 - **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.
+
+### O37 Co opóźniało start (0.5.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Podgląd zdarzeń → Diagnostics-Performance → Operational, zdarzenia 101–110, 200–203 i 300–. Porównaj z „Diagnoza” → „Start i zamykanie”.
+- **Oczekiwany efekt:** Te same nazwy i czasy („Degradation Time”). Ostatni start ma w „Autostarcie” tych samych winnych.
+- **Co oznacza błąd:** Pusta lista przy wpisach w dzienniku: prześlij widok XML jednego zdarzenia, bez ścieżek.
+
+### O38 Monitor i zasilanie (0.5.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Ustaw niższą częstotliwość, odczytaj ponownie i kliknij „Otwórz ustawienia Windowsa”. To samo z oszczędnym trybem zasilania.
+- **Oczekiwany efekt:** Obie liczby i nazwa monitora są jak w Ustawieniach, a przycisk otwiera właściwą stronę.
+- **Co oznacza błąd:** Inna liczba niż w Ustawieniach albo zła strona: podaj obie.
+
+### O39 Pamięć (0.5.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Porównaj szybkość i liczbę kości z Menedżerem zadań → Wydajność → Pamięć.
+- **Oczekiwany efekt:** Te same liczby albo „nie wiadomo” z powodem.
+- **Co oznacza błąd:** „Do sprawdzenia” przy poprawnej szybkości: podaj obie liczby.
+
+### O40 Temperatura i karta (0.5.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Odczytaj w spoczynku i w trakcie gry.
+- **Oczekiwany efekt:** Zdanie o cieple tylko wtedy, gdy karta naprawdę zwalnia. „Brak danych” jest dopuszczalne.
+- **Co oznacza błąd:** Zwalnianie przez temperaturę w spoczynku: zgłoś.
+
+### O41 Dyski w czasie (0.5.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Otwórz „Diagnozę” dziś i pojutrze.
+- **Oczekiwany efekt:** Pierwszego dnia „jeszcze nie ma”, potem liczby z datą. Na dysku SSD jest „Windows jest na dysku SSD”.
+- **Co oznacza błąd:** Zły rodzaj dysku albo zamienione dyski: zgłoś.
+
+### O42 Bateria (laptop) (0.5.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Porównaj z `powercfg /batteryreport`.
+- **Oczekiwany efekt:** Ta sama pojemność dziś i fabryczna. Na komputerze stacjonarnym nie ma tej sekcji.
+- **Co oznacza błąd:** Inne liczby: podaj obie.
+### O31 Duplikaty na prawdziwym dysku (0.6.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → „Duplikaty” na dysku ze zdjęciami i folderem OneDrive. Otwórz trzy pary z listy i porównaj je.
+- **Oczekiwany efekt:** W każdej parze jest to samo. Pliki „tylko w chmurze” nie są na liście i nie zaczynają się pobierać.
+- **Co oznacza błąd:** Dwa różne pliki w jednej grupie: niczego nie przenoś i zgłoś, to błąd blokujący.
+
+### O32 „Trzyma Windows” (0.6.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → C: → „Trzyma Windows”. Porównaj hibernację i pamięć zapasową z Eksploratorem (widok ukrytych plików systemowych).
+- **Oczekiwany efekt:** Te same rozmiary, a opisane miejsca w Ustawieniach istnieją pod tymi nazwami.
+- **Co oznacza błąd:** Inna nazwa w Ustawieniach: podaj, jak brzmi u Ciebie.

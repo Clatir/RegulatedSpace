@@ -88,11 +88,24 @@ namespace RegulatedSpace.SlowCli
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
+                case "delay":
+                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")));
+                    r.Set("row", delay == null ? null : new JObj().Set("at", delay.At).Set("phase", delay.Phase).Set("kind", delay.Kind).Set("name", delay.Name).Set("path", delay.Path).Set("totalMs", delay.TotalMs).Set("extraMs", delay.ExtraMs));
+                    break;
+                case "trouble":
+                    r.Set("row", TroubleEvent.From(LogEvent.Read(Json.Str(q, "xml"))));
+                    break;
+                case "firmware":
+                    FirmwareFacts f = FirmwareFacts.Read(Hex(Json.Str(q, "hex")));
+                    List<object> modules = new List<object>();
+                    foreach (MemoryModule m in f.Modules) modules.Add(new JObj().Set("bytes", m.Bytes).Set("declared", m.Declared).Set("running", m.Running).Set("place", m.Place));
+                    r.Set("modules", modules).Set("slots", f.Slots).Set("date", f.BiosDate).Set("version", f.BiosVersion);
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }
         }
 
-        static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail); }
+        static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)); }
     }
 }

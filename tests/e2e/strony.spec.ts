@@ -7,7 +7,7 @@ import { otherVolumes, sampleScan } from '../helpers/sampleScan'
 import { closeWindow, launch, test } from './app'
 
 const MIN = { width: 1000, height: 680 }
-const TABS = ['startup', 'tasks', 'services', 'addons', 'live', 'sensors', 'recording', 'changes']
+const TABS = ['startup', 'tasks', 'services', 'addons', 'live', 'diagnosis', 'sensors', 'recording', 'changes']
 
 /** What sticks out of the window sideways, and buttons the person cannot reach by scrolling. */
 const outside = (page: Page): Promise<string[]> =>

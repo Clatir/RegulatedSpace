@@ -1,14 +1,14 @@
 /** The scan in one look: what Windows says is used and what it is made of, whether it is whole, when it was made. */
 import { useState, type ReactNode } from 'react'
 import type { ScanOverview, ScanSummary } from '@shared/api'
-import { counted, formatDateTime, formatDuration, formatNumber, formatSizeChange, shortPath } from '@shared/format'
+import { counted, formatDateTime, formatDuration, formatNumber, formatSize, formatSizeChange, shortPath } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
 import { VirtualTable } from '../../components/VirtualTable'
 import { diskKey, diskName } from './disks'
 import { RemoveScanDialog } from './RemoveScanDialog'
-import { chooseScan } from './store'
+import { chooseScan, showInFolders } from './store'
 import { skipWords } from './words'
 
 const TERMS = {
@@ -97,9 +97,59 @@ function SkippedDialog({ overview, onClose }: { overview: ScanOverview; onClose:
   )
 }
 
+const sum = (rows: ScanOverview['held']): number => rows.reduce((s, r) => s + r.bytes, 0)
+
+function HeldDialog({ overview, onClose }: { overview: ScanOverview; onClose: () => void }) {
+  return (
+    <Dialog
+      title={`Co Windows trzyma na dysku ${diskName(overview.volume)}`}
+      wide
+      onClose={onClose}
+      data-testid="held-dialog"
+      actions={
+        <button type="button" className="btn" onClick={onClose} data-autofocus="">
+          Zamknij
+        </button>
+      }
+    >
+      <p className="mb-2 leading-snug text-muted">
+        Razem <Size bytes={sum(overview.held)} />. Tu tylko do obejrzenia: co to jest i gdzie się to zmienia.
+      </p>
+      <ul className="flex flex-col">
+        {overview.held.map((h) => (
+          <li key={h.name} className="flex flex-col gap-0.5 border-t border-line py-2" data-testid="held-row">
+            <div className="flex items-baseline gap-3">
+              <span className="min-w-0 flex-1 font-medium">{h.name}</span>
+              {h.node !== null && (
+                <button
+                  type="button"
+                  className="text-[12px] text-accent underline"
+                  aria-label={`Pokaż w folderach: ${h.name}`}
+                  onClick={() => {
+                    onClose()
+                    showInFolders(h.node!)
+                  }}
+                >
+                  Pokaż w folderach
+                </button>
+              )}
+              <span className="num w-[80px] text-right font-medium">
+                <Size bytes={h.bytes} />
+              </span>
+            </div>
+            <span className="text-[12px] leading-snug text-muted">
+              {h.what} {h.how}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Dialog>
+  )
+}
+
 export function Summary({ overview, history }: { overview: ScanOverview; history: ScanSummary[] }) {
-  const [dialog, setDialog] = useState<'skipped' | 'remove' | 'terms' | null>(null)
-  const { balance, volume, skipped } = overview
+  const [dialog, setDialog] = useState<'skipped' | 'remove' | 'terms' | 'held' | null>(null)
+  const { balance, volume, skipped, held } = overview
   const network = volume.kind === 'network'
   return (
     <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5 short:gap-0.5 short:pt-1.5" aria-label="Podsumowanie skanu" data-testid="summary">
@@ -170,6 +220,11 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
         ) : (
           <span>nic nie pominięto</span>
         )}
+        {held.length > 0 && (
+          <button type="button" className="num text-accent underline" onClick={() => setDialog('held')} data-testid="held-open">
+            Trzyma Windows: {formatSize(sum(held))}
+          </button>
+        )}
         {!network && (
           <button type="button" className="ml-auto underline hover:text-fg" onClick={() => setDialog('terms')} data-testid="terms-open">
             Skąd te liczby
@@ -179,6 +234,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
           Usuń z historii
         </button>
       </div>
+      {dialog === 'held' && <HeldDialog overview={overview} onClose={() => setDialog(null)} />}
       {dialog === 'terms' && <TermsDialog onClose={() => setDialog(null)} />}
       {dialog === 'skipped' && <SkippedDialog overview={overview} onClose={() => setDialog(null)} />}
       {dialog === 'remove' && <RemoveScanDialog scan={overview} onClose={() => setDialog(null)} />}

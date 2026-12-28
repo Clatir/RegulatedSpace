@@ -21,6 +21,8 @@ export interface RecorderDeps {
   now(): number
 }
 
+const secondsOf = (r: Recording): number => (r.samples.length ? Math.max(0, Math.round((r.markedAt - r.samples[0]!.t) / 1000)) : 0)
+
 const FILE = /^(\d{1,16})\.json$/
 
 export function createRecorder(d: RecorderDeps) {
@@ -72,14 +74,23 @@ export function createRecorder(d: RecorderDeps) {
 
   const save = async (): Promise<Outcome<SavedRecording>> => {
     if (!on) return { ok: false, error: 'Nagrywanie jest wyłączone.' }
-    await mkdir(d.dir, { recursive: true })
+    try {
+      await mkdir(d.dir, { recursive: true })
+    } catch (e) {
+      d.log('error', 'nie udało się utworzyć folderu nagrań', e)
+      return { ok: false, error: `Nie udało się utworzyć folderu nagrań: ${d.dir}` }
+    }
     const id = String(d.now())
     const out = join(d.dir, `${id}.json`)
     const r = await d.agent('rec.mark', { out })
     if (!r.ok) return { ok: false, error: r.error ?? 'Nie udało się zapisać nagrania.', ...(r.code && { code: r.code }) }
     const read = await recording(id)
     if (!read.ok) return read
-    const saved = { id, at: Number(id), moments: findMoments(read.value) }
+    if (!read.value.samples.length) {
+      await rm(out, { force: true }).catch(() => undefined)
+      return { ok: false, error: 'Nagrywanie dopiero się zaczęło, więc nie ma jeszcze czego zachować. Spróbuj za chwilę.' }
+    }
+    const saved = { id, at: Number(id), moments: findMoments(read.value), seconds: secondsOf(read.value) }
     d.beep()
     kept.forEach((cb) => cb(saved))
     return { ok: true, value: saved }
@@ -97,13 +108,16 @@ export function createRecorder(d: RecorderDeps) {
   }
 
   const recordings = async (): Promise<SavedRecording[]> => {
-    const names = await readdir(d.dir).catch(() => [] as string[])
+    const names = await readdir(d.dir).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return [] as string[]
+      throw e
+    })
     const out: SavedRecording[] = []
     for (const name of names) {
       const id = FILE.exec(name)?.[1]
       if (!id) continue
       const r = await recording(id)
-      out.push({ id, at: Number(id), moments: r.ok ? findMoments(r.value) : [], ...(!r.ok && { unreadable: true }) })
+      out.push({ id, at: Number(id), moments: r.ok ? findMoments(r.value) : [], seconds: r.ok ? secondsOf(r.value) : 0, ...(!r.ok && { unreadable: true }) })
     }
     return out.sort((a, b) => b.at - a.at)
   }

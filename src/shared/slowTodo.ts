@@ -29,6 +29,20 @@ export function impactOf(program: string | null, rows: readonly StartupImpactRow
 
 const KIND = { pelny: 'Pełny start', szybki: 'Start z szybkim uruchamianiem', hibernacja: 'Wybudzenie z hibernacji' } as const
 
+type Asked<T> = { ok: true; value: T } | { ok: false; error: string }
+
+/** Silence would pass for „checked and fine”: what could not be read is named, with the first reason. */
+export function uncheckedWords(o: { boots: Asked<BootRow[]>; impact: Asked<unknown>; startup: Asked<unknown>; sensors: Asked<SensorRow[]> }): string | null {
+  const disks = o.sensors.ok ? o.sensors.value.filter((s) => s.kind === 'dysk') : []
+  const what: string[] = []
+  if (!o.sensors.ok || (disks.length > 0 && disks.every((s) => s.health === null))) what.push('stan dysków')
+  if (!o.boots.ok) what.push('czas startu Windowsa')
+  if (!o.startup.ok || !o.impact.ok) what.push('programy, które ruszają z Windowsem')
+  if (!what.length) return null
+  const why = [o.boots, o.impact, o.startup, o.sensors].find((r) => !r.ok)
+  return `Nie udało się sprawdzić: ${what.join(', ')}.${why && !why.ok ? ` ${why.error}` : ''}`
+}
+
 export function slowTodos(o: { boots: BootRow[]; impact: StartupImpactRow[]; startup: StartupEntry[]; sensors: SensorRow[] }): TodoItem[] {
   const base = { group: 'szybkosc' as const, bytes: null, seconds: null, page: 'slow' }
   const out: TodoItem[] = []

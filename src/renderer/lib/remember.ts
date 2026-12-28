@@ -4,7 +4,7 @@
  */
 import type { StoreApi } from 'zustand'
 
-/** A check of each kept field: what another version left and this one does not know is dropped. */
+/** A check of each kept field, asked both ways: what may not be kept is not written, and what is not known is dropped. */
 type Checks<S> = { [K in keyof S]?: (value: unknown) => boolean }
 
 const storage = (): Storage | null => {
@@ -18,7 +18,7 @@ const storage = (): Storage | null => {
 export function remember<S extends object>(store: Pick<StoreApi<S>, 'getState' | 'setState' | 'subscribe'>, name: string, checks: Checks<S>): void {
   const keys = Object.keys(checks) as (keyof S & string)[]
   const place = `rs.${name}`
-  const pick = (s: S): string => JSON.stringify(Object.fromEntries(keys.map((k) => [k, s[k]])))
+  const pick = (s: S): string => JSON.stringify(Object.fromEntries(keys.filter((k) => checks[k]!(s[k])).map((k) => [k, s[k]])))
   try {
     const kept = JSON.parse(storage()?.getItem(place) ?? '{}') as Record<string, unknown>
     store.setState(Object.fromEntries(keys.filter((k) => k in kept && checks[k]!(kept[k])).map((k) => [k, kept[k]])) as Partial<S>)

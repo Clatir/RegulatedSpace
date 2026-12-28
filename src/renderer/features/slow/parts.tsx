@@ -1,5 +1,5 @@
 /** What the tabs of „Co zamula” share: what could not be read, a list with the chosen row's bar, the warning dialog. */
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { formatNumber, plural, shortPath } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { useApp } from '../../store/app'
@@ -107,7 +107,10 @@ interface EntryListProps<R> {
   empty: string
 }
 
-/** A list whose chosen row has its details and buttons below it. The first row is chosen until another one is. */
+/**
+ * A list whose chosen row has its details and buttons below it. At first the top row is chosen, and that choice stays with
+ * it: whatever moves on the list later, the buttons never come to stand for another entry by themselves.
+ */
 export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
   const { tab } = p
   const chosen = useSlow((s) => s.selected[tab])
@@ -120,7 +123,11 @@ export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
     p.by
   )
   const found = rows.findIndex((r) => r.id === chosen)
-  const at = found < 0 && rows.length ? 0 : found
+  const top = chosen === undefined ? rows[0]?.id : undefined
+  useEffect(() => {
+    if (top !== undefined) useSlow.setState((s) => ({ selected: { [tab]: top, ...s.selected } }))
+  }, [tab, top])
+  const at = top === undefined ? found : 0
   const row = rows[at]
   const select = (i: number) => useSlow.setState((s) => ({ selected: { ...s.selected, [tab]: rows[i]!.id } }))
   return (
@@ -155,7 +162,7 @@ export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
           />
         </div>
       )}
-      {row && <Bar>{p.bar(row)}</Bar>}
+      {rows.length > 0 && <Bar>{row ? p.bar(row) : <p className="text-muted">Zaznacz pozycję, żeby zobaczyć szczegóły.</p>}</Bar>}
     </>
   )
 }

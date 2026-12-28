@@ -38,6 +38,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - [ ] Odebrane
 - **Jak sprawdzić:** Uruchom Windowsa ponownie, po 10 minutach otwórz „Co zamula”. Zajrzyj do „Autostartu” i do „Dysków i temperatur”.
 - **Oczekiwany efekt:** Widać czas ostatniego startu, przy programach czas procesora i MB dysku, a przy dyskach ich stan.
+  Potem coś wyłącz, użyj „Zamknij” i włącz komputer (szybkie uruchamianie): po 10 minutach przy zmianie jest też pomiar „po”.
 - **Co oznacza błąd:** „Nie wiadomo” przy wszystkim: Windows na tym komputerze nie zapisuje pomiaru startu albo zapisuje go w innym kształcie.
   Maszyna testowa nie ma ani prawdziwego pomiaru, ani prawdziwego dysku NVMe.
 

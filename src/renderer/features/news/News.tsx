@@ -12,9 +12,10 @@ const PLACE = 'rs.version'
 export const showNews = (since: string | null = null): void => useNews.setState({ open: true, since })
 
 /** Once per version: the program was updated since it last ran on this account. */
-export function tellAboutUpdate(version: string): void {
+export function tellAboutUpdate(version: string, usedBefore: boolean): void {
   try {
-    const before = localStorage.getItem(PLACE)
+    // The first release did not write its version down.
+    const before = localStorage.getItem(PLACE) ?? (usedBefore ? '0.1.0' : null)
     localStorage.setItem(PLACE, version)
     if (before && newer(version, before)) toast(`Program zaktualizował się do wersji ${version}.`, { action: { label: 'Co nowego', run: () => showNews(before) } })
   } catch {

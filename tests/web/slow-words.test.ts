@@ -56,8 +56,13 @@ describe('startupState', () => {
 describe('effectWords', () => {
   const boot = (o: Partial<BootEffect>): BootEffect => ({ kind: 'pelny', before: { ms: 96_800, count: 3 }, after: { ms: 71_400, count: 2 }, verdict: 'lepiej', together: [], ...o })
   const rest = { at: 1, cpuPercent: 6.4, memoryUsed: 5 * GB, disturbed: null }
-  const effect = (b: Partial<BootEffect>, o: Partial<ChangeEffect> = {}): string => all(effectWords({ boot: boot(b), before: null, after: null, ...o }))
+  const effect = (b: Partial<BootEffect>, o: Partial<ChangeEffect> = {}): string => all(effectWords({ boot: boot(b), bootError: null, before: null, after: null, ...o }))
 
+  it('starts that could not be read are not starts that were not measured', () => {
+    const text = effect({ kind: null, before: null, after: null, verdict: 'za-malo' }, { bootError: 'Dziennik wyłączony.' })
+    expect(text).toContain('Nie wiadomo, czy to pomogło, bo nie udało się odczytać czasu startów. Dziennik wyłączony.')
+    expect(text).not.toContain('nie zmierzył')
+  })
   it('gives before, after and how many starts', () => {
     expect(effect({})).toContain('Start Windowsa (pełny start): przed zmianą 1 min 37 s (liczba startów: 3), po zmianie 1 min 11 s (liczba startów: 2). Po zmianie Windows startuje szybciej.')
     expect(effect({ verdict: 'gorzej' })).toContain('startuje wolniej')

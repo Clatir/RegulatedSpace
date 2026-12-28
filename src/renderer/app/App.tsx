@@ -36,7 +36,8 @@ function useHotkeys(): void {
 export function App() {
   useHotkeys()
   const version = useApp((s) => s.info?.version)
-  useEffect(() => void (version && tellAboutUpdate(version)), [version])
+  const usedBefore = useApp((s) => s.info?.usedBefore ?? false)
+  useEffect(() => void (version && tellAboutUpdate(version, usedBefore)), [version])
   const id = useNav((s) => s.page)
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]!
   return (

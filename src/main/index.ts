@@ -3,6 +3,7 @@
  * The main process, loaded by start.ts once the identity of this run is fixed: one window, one copy of the program, and
  * nothing left running after the window is closed. It only joins the modules together.
  */
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell } from 'electron'
 import type { Channel } from '@shared/channels'
@@ -122,9 +123,10 @@ async function main(): Promise<void> {
     isOurs: (e) => !!win && !win.isDestroyed() && e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame,
     log: (message, detail) => log('warn', message, detail)
   })
+  const placeFile = join(userData, 'window.json')
   registerApp({
     handle,
-    info: { version: app.getVersion(), name: identity.name, installed: identity.installed, platform: process.platform },
+    info: { version: app.getVersion(), name: identity.name, installed: identity.installed, platform: process.platform, usedBefore: existsSync(placeFile) },
     logsDir,
     openPath: (path) => shell.openPath(path)
   })
@@ -135,7 +137,6 @@ async function main(): Promise<void> {
   registerSlow({ handle, send, slow: features.slow })
   registerBin({ handle, send, bin: features.bin, programs: features.programs })
 
-  const placeFile = join(userData, 'window.json')
   win = createMainWindow({
     preload: join(__dirname, '../preload/index.js'),
     title: identity.name,

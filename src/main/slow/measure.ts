@@ -22,7 +22,7 @@ export interface MeasureDeps {
   file: string
   sample(ms: number): Promise<Outcome<ProcessSample>>
   /** ms UTC of the last start of Windows. */
-  bootedAt(): number
+  bootedAt(): Promise<number>
   now(): number
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
@@ -53,8 +53,10 @@ export function createMeasure(d: MeasureDeps) {
 
   /** Measures „after” for the changes that have waited for a start of Windows, and comes back while some still wait. */
   const catchUp = async (): Promise<void> => {
-    const booted = d.bootedAt()
-    const waits = Object.entries(kept.get()).filter(([, m]) => m.at < booted && (!m.after || m.after.disturbed))
+    const open = Object.entries(kept.get()).filter(([, m]) => !m.after || m.after.disturbed)
+    if (open.length === 0) return
+    const booted = await d.bootedAt()
+    const waits = open.filter(([, m]) => m.at < booted)
     if (waits.length === 0) return
     if (d.now() - booted >= SETTLED_MS) for (const [id] of waits) await measure(id, 'after')
     if (timer) clearTimeout(timer)

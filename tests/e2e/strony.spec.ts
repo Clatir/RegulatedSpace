@@ -1,5 +1,9 @@
 /** What holds for every page: it fits the smallest window, keeps how it was set up, and says what changed after an update. */
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
+import { otherVolumes, sampleScan } from '../helpers/sampleScan'
 import { closeWindow, launch, test } from './app'
 
 const MIN = { width: 1000, height: 680 }
@@ -59,7 +63,6 @@ test('lista szuka, sortuje i liczy, a ustawienie strony wraca po ponownym urucho
   await expect(rows.first()).not.toHaveText(top)
   // Another page and back: the same tab, order and place.
   await page.getByTestId('nav-disk').click()
-  await page.getByRole('radio', { name: 'Chmura', exact: true }).click({ timeout: 1000 }).catch(() => undefined)
   await page.getByTestId('nav-slow').click()
   await expect(page.getByTestId('tab-services')).toBeVisible()
   await expect(rows.first()).not.toHaveText(top)
@@ -71,6 +74,22 @@ test('lista szuka, sortuje i liczy, a ustawienie strony wraca po ponownym urucho
   await expect(page.getByTestId('tab-services')).toBeVisible()
   await expect(page.getByRole('radio', { name: 'Wszystkie', exact: true })).toBeChecked()
   await expect(page.getByTestId('services-table').getByTestId('table-row').first()).not.toHaveText(top)
+  await second.app.close()
+})
+
+test('widok „Dysku” wraca po ponownym uruchomieniu', async () => {
+  const sample = sampleScan({ now: Date.now() })
+  const env = { RS_FAKE_SCAN: join(mkdtempSync(join(tmpdir(), 'rs-strony-')), 'c.rss'), RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]) }
+  writeFileSync(env.RS_FAKE_SCAN, sample.bytes)
+  const first = await launch({ env })
+  await first.page.getByTestId('nav-disk').click()
+  await first.page.getByTestId('disk-C').getByTestId('scan-start').click()
+  await first.page.getByRole('radio', { name: 'Rodzaje', exact: true }).click()
+  await expect(first.page.getByRole('radio', { name: 'Rodzaje', exact: true })).toBeChecked()
+  await closeWindow(first.app)
+  const second = await launch({ userData: first.userData, env })
+  await second.page.getByTestId('nav-disk').click()
+  await expect(second.page.getByRole('radio', { name: 'Rodzaje', exact: true })).toBeChecked()
   await second.app.close()
 })
 
@@ -98,13 +117,25 @@ test('po aktualizacji program raz mówi, co nowego', async () => {
 test('usunięcie pomocnika najpierw mówi, ile zmian zostanie w mocy', async () => {
   const { app, page } = await launch({ env: { RS_FAKE_JOURNAL: 'Nie da się odczytać 1 wpisu dziennika zmian.' } })
   await page.getByTestId('nav-slow').click()
+  await page.getByTestId('list-search').fill('Czytnik kanałów')
+  await page.getByTestId('startup-table').getByTestId('table-row').first().click()
+  await page.getByTestId('startup-off').click()
+  await expect(page.getByTestId('toast')).toContainText('Wyłączono „Czytnik kanałów”')
   await page.getByRole('radio', { name: 'Zmiany', exact: true }).click()
   await expect(page.getByTestId('slow-gaps')).toHaveText('Nie da się odczytać 1 wpisu dziennika zmian.')
   await page.getByTestId('nav-settings').click()
   await page.getByTestId('helper-remove').click()
-  await expect(page.getByTestId('helper-remove-changes')).toContainText(/Zostaje w mocy 1\szmiana/)
+  await expect(page.getByTestId('helper-remove-changes')).toContainText(/Zostają w mocy 2\szmiany/)
   await expect(page.getByTestId('helper-remove-changes')).toContainText('Nie wiadomo, czy wszystkie')
   await page.getByTestId('helper-remove-confirm').click()
-  await expect(page.getByTestId('toast')).toContainText(/Pomocnik został usunięty\. Zostaje w mocy 1\szmiana/)
+  await expect(page.getByTestId('toast').last()).toContainText(/Pomocnik został usunięty\. Zostają w mocy 2\szmiany/)
+  // What it switched off is not called somebody else's work now.
+  await page.getByTestId('nav-slow').click()
+  await page.getByRole('radio', { name: 'Autostart', exact: true }).click()
+  await page.getByTestId('list-search').fill('Czytnik kanałów')
+  const reader = page.getByTestId('startup-table').getByTestId('table-row').first()
+  await expect(reader).toContainText('wyłączony, nie wiadomo przez kogo')
+  await reader.click()
+  await expect(page.getByTestId('slow-why')).toContainText('przywróć pomocnika')
   await app.close()
 })

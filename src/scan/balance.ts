@@ -21,6 +21,10 @@ export const ACCOUNTS: Record<AccountId, { name: string; note: string }> = {
   reserved: { name: 'Zarezerwowane przez Windows', note: 'Miejsce, które Windows trzyma wolne na aktualizacje i pliki tymczasowe, ale liczy jako zajęte.' }
 }
 
+/** ReFS lets copies share their clusters, and the lists of folders do not tell which. */
+const SHARED = 'Na dysku ReFS pliki mogą mieć wspólne miejsce, a ten skan liczy je przy każdym z nich.'
+const sharing = (h: ScanHeader): boolean => h.volume.fs.toUpperCase() === 'REFS'
+
 export function balanceOf(h: ScanHeader, filesAlloc: number): ScanBalance {
   const usedByWindows = h.windows.usedAfter
   const accounts = h.accounts.reduce((sum, a) => sum + a.bytes, 0)
@@ -29,7 +33,7 @@ export function balanceOf(h: ScanHeader, filesAlloc: number): ScanBalance {
   const reasons: string[] = []
   // A network folder shows only what this account may see (spec 5): the threshold does not apply to it.
   if (!network && Math.abs(unexplained) > usedByWindows * COMPLETE_SHARE) {
-    reasons.push(unexplained > 0 ? 'Windows podaje więcej zajętego miejsca, niż ma w sumie to, co znalazł skan.' : 'Skan znalazł więcej, niż podaje Windows. Pliki mogły się zmienić w trakcie.')
+    reasons.push(unexplained > 0 ? 'Windows podaje więcej zajętego miejsca, niż ma w sumie to, co znalazł skan.' : `Skan znalazł więcej, niż podaje Windows. ${sharing(h) ? SHARED : 'Pliki mogły się zmienić w trakcie.'}`)
   }
   const by = new Map<string, number>()
   for (const s of h.skipped) by.set(s.reason, (by.get(s.reason) ?? 0) + 1)
@@ -57,7 +61,7 @@ export function specialRows(s: Scan, t: Tree): SpecialRow[] {
     rows.push({
       id: 'unexplained',
       name: 'Niewyjaśnione',
-      note: s.header.source === 'walk' && b.unexplained >= 0 ? 'Ten dysk nie ma systemu plików NTFS, więc skan widzi tylko pliki. Reszta to spisy folderów i dane systemu plików.' : b.unexplained < 0 ? 'Skan znalazł tyle więcej, niż podaje Windows. Pliki zmieniały się w trakcie.' : 'Różnica między liczbą Windowsa a sumą skanu. Zwykle to pliki zmienione w trakcie.',
+      note: s.header.source === 'walk' && b.unexplained >= 0 ? 'Ten dysk nie ma systemu plików NTFS, więc skan widzi tylko pliki. Reszta to spisy folderów i dane systemu plików.' : b.unexplained < 0 ? `Skan znalazł tyle więcej, niż podaje Windows. ${sharing(s.header) ? SHARED : 'Pliki zmieniały się w trakcie.'}` : 'Różnica między liczbą Windowsa a sumą skanu. Zwykle to pliki zmienione w trakcie.',
       bytes: b.unexplained
     })
   }

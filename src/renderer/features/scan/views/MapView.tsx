@@ -24,7 +24,7 @@ const LEGEND: Record<KindGroup, string> = {
   kod: 'Kod i projekty',
   archiwa: 'Archiwa i instalatory',
   maszyny: 'Maszyny wirtualne',
-  kosz: 'Kosz',
+  kosz: 'Kosz i kwarantanna',
   inne: 'Inne i mieszane'
 }
 

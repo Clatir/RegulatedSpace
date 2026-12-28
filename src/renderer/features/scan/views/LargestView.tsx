@@ -52,7 +52,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
             </span>
             <Marks row={row} />
           </span>
-          <span className="truncate text-[12px] text-muted">{folderOf(row.path, row.name)}</span>
+          <span className="truncate text-[12px] text-muted">{row.kind === 'kwarantanna' && row.note ? row.note : folderOf(row.path, row.name)}</span>
         </span>
       )
     },

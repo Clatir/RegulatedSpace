@@ -57,7 +57,7 @@ export type UpdateStatus =
   | { state: 'available' | 'downloading' | 'ready'; version: string; notes: string; percent: number | null }
   | { state: 'failed'; error: string }
 
-export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'kosz' | 'inne'
+export type KindId = 'gry' | 'filmy' | 'zdjecia' | 'muzyka' | 'programy' | 'system' | 'dokumenty' | 'kod' | 'archiwa' | 'maszyny' | 'kosz' | 'kwarantanna' | 'inne'
 
 /** One row of a folder, a list or a map. `id` is the node of this scan. */
 export interface NodeRow {
@@ -77,6 +77,8 @@ export interface NodeRow {
   kind: KindId
   /** How many other names the file has. */
   otherNames: number
+  /** Of a folder's `alloc`: files that have a name outside it too, so removing it does not give this back. Absent = none. */
+  outside?: number
   /** A plain sentence for a known place (pagefile.sys, WinSxS, System Volume Information …). */
   note: string | null
   /** Marked „nie ruszać”, itself or above it. */
@@ -206,6 +208,8 @@ export interface GrowthRow {
   state: 'nowe' | 'większe' | 'mniejsze' | 'usunięte' | 'nie wiadomo'
   /** The small changes of this folder that have no row of their own; the rows of a comparison add up to its `files`. */
   rest: boolean
+  /** The content of a file with several names moved in the count and not on the disk: it counts at this name now (`tutaj`), or at another one. */
+  counted?: 'tutaj' | 'gdzie indziej'
 }
 
 export interface Growth {

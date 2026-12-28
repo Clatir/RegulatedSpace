@@ -6,8 +6,9 @@ import { balanceOf, specialRows } from './balance'
 import { findCrowds, type Crowd } from './crowds'
 import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
-import { buildNotes, worthPlaces } from './places'
-import { isDir, nameOf, openScan, pathOf, type Scan } from './scan'
+import { outsideOf } from './outside'
+import { buildNotes, quarantineNote, worthPlaces } from './places'
+import { isDir, nameOf, namesOf, openScan, pathOf, type Scan } from './scan'
 import { largestOf } from './top'
 import { buildTree, childrenOf, findPath, type Tree } from './tree'
 
@@ -21,6 +22,8 @@ export class ScanView {
   readonly s: Scan
   readonly t: Tree
   readonly kinds: Kinds
+  private readonly namesOf: (i: number) => number[]
+  private outside: Map<number, number> | null = null
   private readonly notes: Map<number, string>
   private keepRoots = new Set<number>()
   private binRoots = new Set<number>()
@@ -36,6 +39,7 @@ export class ScanView {
     this.t = buildTree(this.s)
     this.kinds = buildKinds(this.s, this.t)
     this.notes = buildNotes(this.s, this.t)
+    this.namesOf = namesOf(this.s)
   }
 
   /** „Nie ruszać”: full paths from the settings; those of other disks or gone from this one are left out. */
@@ -80,7 +84,8 @@ export class ScanView {
 
   row(i: number): NodeRow {
     const { s, t } = this
-    const main = s.primary[i]!
+    const outside = isDir(s, i) ? (this.outside ??= outsideOf(s)).get(i) : undefined
+    const kind = KINDS[this.kinds.kind[i]!]!
     return {
       id: i,
       name: i === 0 ? s.header.volume.path : nameOf(s, i),
@@ -92,9 +97,10 @@ export class ScanView {
       mtime: s.mtime[i]! * 1000,
       atime: s.atime[i]! * 1000,
       flags: s.flags[i]!,
-      kind: KINDS[this.kinds.kind[i]!]!,
-      otherNames: main < 0 ? 0 : this.namesOf(main).length - 1,
-      note: this.notes.get(i) ?? null,
+      kind,
+      otherNames: s.primary[i]! < 0 ? 0 : this.namesOf(i).length - 1,
+      ...(outside !== undefined && { outside }),
+      note: this.notes.get(i) ?? (kind === 'kwarantanna' ? quarantineNote(s, i) : null),
       keep: this.isKept(i),
       inBin: this.isInBin(i),
       gone: this.under(this.goneRoots, i)
@@ -106,25 +112,8 @@ export class ScanView {
     return this.s.flags[i]! & F.LINK ? this.s.size[this.s.primary[i]!]! : this.t.size[i]!
   }
 
-  private linked: Map<number, number[]> | null = null
-  private namesOf(main: number): number[] {
-    if (!this.linked) {
-      this.linked = new Map()
-      const { primary, n } = this.s
-      for (let i = 0; i < n; i++) {
-        const m = primary[i]!
-        if (m < 0) continue
-        const list = this.linked.get(m)
-        if (list) list.push(i)
-        else this.linked.set(m, [i])
-      }
-    }
-    return this.linked.get(main) ?? [main]
-  }
-
   otherNames(i: number): string[] {
-    const main = this.s.primary[i]!
-    return main < 0 ? [] : this.namesOf(main).filter((k) => k !== i).map((k) => pathOf(this.s, k))
+    return this.namesOf(i).filter((k) => k !== i).map((k) => pathOf(this.s, k))
   }
 
   summary(): ScanSummary {

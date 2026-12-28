@@ -107,4 +107,32 @@ describe('compareScans', () => {
     expect(r.rows.reduce((sum, x) => sum + x.change, 0)).toBe(r.files)
     expect(r.rows.map((x) => x.state)).toContain('usunięte')
   })
+
+  describe('a file with a further name', () => {
+    const game = { alloc: 4000 * MB, record: 77 }
+    const said = (older: TestDir, newer: TestDir) => compare(older, newer).rows.map((r) => [...short(r), r.counted])
+    const linked = { ...game, link: 'g' }
+
+    it('added at a shorter path is no move of 4 GB', () => {
+      expect(said({ Gry: { 'dane.pak': game } }, { 'd.pak': linked, Gry: { 'dane.pak': linked } })).toEqual([
+        ['C:\\Gry\\dane.pak', 'mniejsze', -4000, 'gdzie indziej'],
+        ['C:\\d.pak', 'nowe', 4000, 'tutaj']
+      ])
+    })
+    it('left alone after its shorter name went', () => {
+      expect(said({ 'd.pak': linked, Gry: { 'dane.pak': linked } }, { Gry: { 'dane.pak': game } })).toEqual([
+        ['C:\\Gry\\dane.pak', 'większe', 4000, 'tutaj'],
+        ['C:\\d.pak', 'usunięte', -4000, 'gdzie indziej']
+      ])
+    })
+    it('is not taken for a file that only came, went or was put in place of another', () => {
+      expect(said({ x: MB }, { x: MB, 'd.pak': linked, Gry: { 'dane.pak': linked } }).map((r) => r[3])).toEqual([undefined])
+      expect(said({ stary: { 'a.pak': 9 * MB } }, { stary: { 'a.pak': { ...linked, alloc: 4000 * MB } }, 'd.pak': 5 * MB }).map((r) => r[3])).toEqual([undefined, undefined])
+      // The name that stayed holds another file now: the new one did not lie here before.
+      expect(said({ Gry: { 'dane.pak': 100 * MB } }, { 'd.pak': linked, Gry: { 'dane.pak': linked } })).toEqual([
+        ['C:\\d.pak', 'nowe', 4000, undefined],
+        ['C:\\Gry\\dane.pak', 'mniejsze', -100, 'gdzie indziej']
+      ])
+    })
+  })
 })

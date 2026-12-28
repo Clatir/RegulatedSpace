@@ -1,6 +1,14 @@
 /** Quarantine, tickets and the journal (docs/kontrakty.md 6). */
 export const QUARANTINE_DAYS = 14
 
+const FOLDER = '$regulatedspace.quarantine'
+/** What a folder in the root of a disk is, by its name (helper/src/Common/QuarantineStore.cs); `obcy` = set aside, because nobody knows who made it. */
+export function quarantineFolder(name: string): 'własny' | 'obcy' | null {
+  const low = name.toLowerCase()
+  if (!low.startsWith(FOLDER)) return null
+  return low.includes('.obcy-') ? 'obcy' : 'własny'
+}
+
 export interface QuarantineItem {
   id: string
   /** Where it came from and where it goes back to. */

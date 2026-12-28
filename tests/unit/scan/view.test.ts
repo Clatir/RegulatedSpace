@@ -66,6 +66,61 @@ describe('sums', () => {
   })
 })
 
+describe('a folder whose files have names outside it too', () => {
+  const film = { alloc: 500 * MB, link: 'film' }
+  const v = open({
+    tree: {
+      F: { Seriale: { 'odcinek.mkv': { ...film }, 'inny.mkv': 10 * MB } },
+      'Biblioteka na filmy': { 'odcinek.mkv': { ...film } },
+      Pakiety: { magazyn: { a: { alloc: 3 * MB, link: 'a' } }, projekt: { a: { alloc: 3 * MB, link: 'a' } } }
+    }
+  })
+  const outside = (path: string): number | undefined => v.row(at(v, path)).outside
+
+  it('says how much of its size would not come back', () => {
+    expect(outside('F\\Seriale')).toBe(500 * MB)
+    expect(outside('F')).toBe(500 * MB)
+    expect(outside('Pakiety\\magazyn')).toBe(3 * MB)
+  })
+  it('is silent when every name lies inside, and where the file is not counted', () => {
+    expect(outside('Pakiety')).toBeUndefined()
+    expect(outside('Biblioteka na filmy')).toBeUndefined()
+    expect(outside('Pakiety\\projekt')).toBeUndefined()
+    expect(v.row(0).outside).toBeUndefined()
+  })
+  it('knows a third name that lies far from the other two', () => {
+    const three = open({ tree: { A: { B: { x: { alloc: MB, link: 'x' }, y: { link: 'x' } } }, C: { D: { z: { link: 'x' } } } } })
+    expect([three.row(at(three, 'A\\B')).outside, three.row(at(three, 'A')).outside, three.row(0).outside]).toEqual([MB, MB, undefined])
+  })
+})
+
+describe('the program’s own quarantine', () => {
+  const v = open({
+    tree: {
+      '$RegulatedSpace.Quarantine': { '{1}': { item: 5000 * MB, 'meta.json': 4096 }, '{2}': { item: { 'film.mkv': 700 * MB, steamapps: { 'gra.pak': 200 * MB }, 'dysk.vhdx': 90 * MB, src: { '.git': { HEAD: 4096 }, 'a.ts': 4096 } } } },
+      '$RegulatedSpace.Quarantine.obcy-1': { 'film.mkv': 3 * MB },
+      '$Recycle.Bin': { 'S-1': { 'stary.mkv': 300 * MB, steamapps: { 'b.pak': MB } } },
+      Users: { Test: { 'film.mkv': 100 * MB } }
+    }
+  })
+  it('is a kind of its own: neither the bin nor the films nor the games hold it', () => {
+    expect(v.kindRows().map((r) => [r.name, Math.round(r.alloc / MB)])).toEqual([
+      ['Kwarantanna', 5993],
+      ['Kosz', 301],
+      ['Filmy i nagrania', 100]
+    ])
+    expect(v.kindRows()[0]!.top.map((r) => r.path)).toEqual(['C:\\$RegulatedSpace.Quarantine', 'C:\\$RegulatedSpace.Quarantine.obcy-1'])
+  })
+  it('says what a thing with a name like „item” is', () => {
+    const [first] = v.largest({ offset: 0, limit: 1 }).rows
+    expect(first).toMatchObject({ name: 'item', kind: 'kwarantanna' })
+    expect(first!.note).toContain('na ekranie „Kwarantanna”')
+    expect(v.row(at(v, '$RegulatedSpace.Quarantine')).note).toContain('Kwarantanna')
+    // Nothing there can be put back from the page, so it does not say so.
+    expect(v.row(at(v, '$RegulatedSpace.Quarantine.obcy-1\\film.mkv')).note).toContain('nie używa')
+  })
+})
+
 describe('balance', () => {
   it('is complete within 0,1 % and says so', () => {
     const v = open({ tree: { a: 1000 * MB }, header: { accounts: [{ id: 'mft', bytes: 100 * MB, count: 1 }], windows: { usedAfter: 1101 * MB, usedBefore: 1100 * MB } } })
@@ -81,6 +136,16 @@ describe('balance', () => {
       const b = open({ tree: { a: 1000 * MB }, header: { windows: { usedAfter } } }).summary().balance
       expect(b.complete).toBe(false)
       expect(b.reasons).toHaveLength(1)
+    }
+  })
+
+  it('on ReFS more than Windows says is no change during the scan: files may share their place', () => {
+    const v = open({ tree: { a: 20_000 * MB }, header: { source: 'walk', volume: { fs: 'ReFS' }, windows: { usedAfter: 10_000 * MB } } })
+    const said = [...v.summary().balance.reasons, v.overview().special.at(-1)!.note]
+    expect(said).toHaveLength(2)
+    for (const s of said) {
+      expect(s).toContain('mogą mieć wspólne miejsce')
+      expect(s).not.toContain('w trakcie')
     }
   })
 

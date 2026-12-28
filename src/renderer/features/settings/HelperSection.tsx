@@ -32,8 +32,8 @@ export function HelperSection() {
   return (
     <Section title="Pomocnik" data-testid="settings-helper">
       <p className="leading-snug text-muted">
-        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku. Bez niego skan nie
-        zobaczy wszystkiego. Windows zapyta o zgodę przy instalacji, a potem już tylko przy usunięciu pomocnika i wtedy, gdy nowa wersja programu zmieni jego samego. Uruchamia się,
+        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku i do zmian w „Co zamula”. Bez niego skan nie
+        zobaczy wszystkiego, a zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się,
         gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.
       </p>
       <StateLine text={view.text} tone={view.tone} data-testid="helper-state" />

@@ -357,7 +357,7 @@ test('„Do zrobienia” prowadzi do właściwego dysku i miejsca', async () => 
 
   await page.getByTestId('nav-todo').click()
   await expect(page.getByTestId('todo-miejsce')).toBeVisible()
-  await expect(page.getByTestId('todo-szybkosc')).toHaveCount(0)
+  await expect(page.getByTestId('todo-szybkosc')).toBeVisible()
   const bin = items.filter({ hasText: 'Kosz na dysku C:' })
   await expect(bin).toContainText('C:\\$Recycle.Bin')
   const amount = await bin.getByTestId('todo-amount').innerText()

@@ -102,14 +102,16 @@ export function createSlowData(env = process.env) {
     startup('run-machine', 'SecurityHealth', 'Ikona zabezpieczeń Windows', PROGRAMS.security, 'Microsoft Windows', { protected: guarded('zabezpieczenia') }),
     startup('run-user', 'Gwiazdozbiór', 'Gwiazdozbiór – klient gier', PROGRAMS.games, 'Zmyślone Gry sp. z o.o.', { command: `"${PROGRAMS.games}" -cicho` }),
     startup('run-machine-32', 'CzytnikKanalow', 'Czytnik kanałów', PROGRAMS.reader, 'Zmyślona Firma'),
-    startup('run-user', 'CzatGlosowy', 'Czat głosowy', PROGRAMS.voice, 'Zmyślony Czat Inc.'),
     startup('folder-user', 'Notatki na pulpicie.lnk', 'Notatki na pulpicie', PROGRAMS.notes, null),
     startup('folder-common', 'Panel drukarki.lnk', 'Panel drukarki', PROGRAMS.printer, 'Drukarka domowa SA'),
     startup('run-user', 'StaryAktualizator', 'StaryAktualizator', null, null, { command: `${PF}\\Stary program\\aktualizator.exe /w-tle` }),
     startup('run-machine', 'ArgusMonitor', 'Argus Monitor', PROGRAMS.argus, 'Argotronic UG', { protected: guarded('argus') }),
     startup('store', 'Zmyslony.Komunikator', 'Komunikator', PROGRAMS.messenger, 'Zmyślony Komunikator', { enabled: false }),
-    startup('run-user', 'StaryCzat', 'Stary czat', PROGRAMS.oldChat, 'Zmyślony Czat Inc.', { enabled: false })
+    startup('run-user', 'StaryCzat', 'Stary czat', PROGRAMS.oldChat, 'Zmyślony Czat Inc.', { enabled: false }),
+    startup('run-user', 'CzatGlosowy', 'Czat głosowy', PROGRAMS.voice, 'Zmyślony Czat Inc.')
   ]
+  // A long list: the last entry then lies far below what the window can show.
+  if (env.RS_FAKE_MANY) startupList.splice(-1, 0, ...Array.from({ length: 30 }, (_, i) => startup('run-user', `Dodatek${i}`, `Zmyślony dodatek ${i + 1}`, `${PF}\\Dodatek ${i + 1}\\dodatek.exe`, null)))
 
   const tasks = [
     task('\\Gwiazdozbiór\\Aktualizacja przy logowaniu', { atStart: true, program: `${PF86}\\Gwiazdozbiór\\aktualizator.exe`, command: `"${PF86}\\Gwiazdozbiór\\aktualizator.exe" /sprawdz`, publisher: 'Zmyślone Gry sp. z o.o.', lastRun: now - 5 * HOUR }),

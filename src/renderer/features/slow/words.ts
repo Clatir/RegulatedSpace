@@ -148,7 +148,7 @@ export function momentWords(m: Moment, markedAt: number): MomentText {
       ? 'Nagranie nie mówi, który to sterownik.'
       : 'Żaden program nie wyróżniał się na tle reszty nagrania.'
   return {
-    cause: CAUSE[m.cause],
+    cause: CAUSE[m.cause].replace(/^./, (c) => c.toUpperCase()),
     when: to === 0 ? `od ${from}\u00a0s przed zachowaniem do samego końca` : `od ${from} do ${to}\u00a0s przed zachowaniem`,
     text: limitWords(m),
     culprit,

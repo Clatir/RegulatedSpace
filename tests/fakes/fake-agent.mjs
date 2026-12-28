@@ -9,10 +9,12 @@
 //   RS_FAKE_CONSENT=deny  the consent window is refused
 //   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
 //   RS_FAKE_CRASH_MS      the agent dies after this long
+//   RS_FAKE_BOOT, RS_FAKE_BUSY, RS_FAKE_MANY   the made-up computer of slow-data.mjs
+//   RS_FAKE_LOG           a file that gets the name of every command, one per line
 //   RS_FAKE_DIR           where the "service" keeps its result files (default: a new temporary folder)
 // What „Co zamula” reads and changes is made up in slow-data.mjs, with switches of its own.
 import { randomBytes } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -144,6 +146,7 @@ input.on('line', (line) => {
     return
   }
   const id = m.id
+  if (env.RS_FAKE_LOG) appendFileSync(env.RS_FAKE_LOG, `${m.cmd === 'svc' ? m.call?.cmd : m.cmd}\n`)
   switch (m.cmd) {
     case 'init':
       if (id != null) ok(id)

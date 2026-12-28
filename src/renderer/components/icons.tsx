@@ -23,6 +23,12 @@ export const DiskIcon = () => (
   </Icon>
 )
 
+export const SlowIcon = () => (
+  <Icon>
+    <path d="M2.5 12a5.5 5.5 0 1 1 11 0M8 12l3-3.5" />
+  </Icon>
+)
+
 export const SettingsIcon = () => (
   <Icon>
     <path d="M2 4.5h5M11 4.5h3M2 11.5h3M9 11.5h5" />

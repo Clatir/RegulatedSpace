@@ -49,7 +49,7 @@ namespace RegulatedSpace
             if (path.Length <= 3) return "To cały dysk. Program nigdy nie rusza korzenia dysku.";
             string first = path.Substring(3).Split('\\')[0];
             foreach (string n in InRoot) if (Same(first, n)) return "To plik systemu albo rozruchu Windowsa („" + n + "”). Program nigdy go nie rusza.";
-            if (Within(path, Places.Windows) && !WindowsPlaces.Allowed(path)) return "To folder Windowsa. Program nigdy go nie rusza.";
+            if (Within(path, Places.Windows) && !WindowsPlaces.Allowed(path, Places.Windows, Places.ProgramData)) return "To folder Windowsa. Program nigdy go nie rusza.";
             foreach (string o in Own(owner))
             {
                 if (Within(path, o)) return "To plik programu RegulatedSpace.";

@@ -25,7 +25,7 @@ namespace RegulatedSpace
         const int WaitMs = 100, Attempts = 10;
         const uint Attributes = Native.FILE_READ_ATTRIBUTES;
         const uint ReadOwnerAndRights = Native.READ_CONTROL;
-        const long NumberMask = 0xFFFFFFFFFFFFL;
+        const long NumberMask = 0xFFFFFFFFFFFFL, UnixEpoch = 116444736000000000L;
 
         readonly Config config;
         readonly PathGuard guard;
@@ -78,7 +78,7 @@ namespace RegulatedSpace
                 string why = QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
                 QuarantineContent c = Count(g, false);
-                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp);
+                return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.Newest - UnixEpoch) / 10000);
             }
         }
 

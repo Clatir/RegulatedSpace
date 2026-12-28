@@ -3,6 +3,7 @@
  * „Dysk” page show the same number. Never finds: „nie ruszać”, the cloud, folders of code, links.
  */
 import type { CleanCategory, Places } from '@shared/catalog/types'
+import type { CleanLeft, LeftWhy } from '@shared/clean'
 import { F } from '@shared/scanFormat'
 import { nameOf, pathOf } from './scan'
 import { childrenOf, fold } from './tree'
@@ -25,7 +26,12 @@ export interface CleanFound {
   count: number
   /** Left out because something in them changed within `minAgeDays`. */
   tooNew: number
+  /** Left out for another reason: the first ones by path, and how many there are. */
+  left: CleanLeft[]
+  leftCount: number
 }
+
+const LEFT = 50
 
 const DAY = 24 * 60 * 60
 
@@ -59,37 +65,46 @@ const CODE = new Set(['.git', '.hg', '.svn'])
 export function findCategory(v: ScanView, c: CleanCategory, places: Places, now: number): CleanFound {
   const { s, t } = v
   const root = s.header.volume.path
-  const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], count: 0, tooNew: 0 }
+  const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], count: 0, tooNew: 0, left: [], leftCount: 0 }
   /** Everything the patterns name; what lies inside another of them is counted with it. */
   const named = new Set<number>()
   const oldest = c.minAgeDays > 0 ? Math.floor(now / 1000) - c.minAgeDays * DAY : Infinity
 
+  /** What Windows removes whole and what the user has thrown away already is not kept back by code or the cloud in it. */
+  const thrown = c.how === 'recycle-bin'
+
   /** The newest change in the subtree; a place with something kept, of the cloud or of code in it is not touched at all. */
-  const inspect = (top: number): { newest: number; allowed: boolean } => {
+  const inspect = (top: number): { newest: number; why: LeftWhy | null } => {
     let newest = 0
     const stack = [top]
     while (stack.length) {
       const i = stack.pop()!
       const f = s.flags[i]!
-      if (f & (F.CLOUD | F.RECALL | F.DENIED) || v.isKeepRoot(i)) return { newest, allowed: false }
-      if (i === top && f & F.SURROGATE) return { newest, allowed: false }
+      if (v.isKeepRoot(i)) return { newest, why: 'nie ruszać' }
+      if (f & F.DENIED) return { newest, why: 'nieodczytane' }
+      if (!thrown && f & (F.CLOUD | F.RECALL)) return { newest, why: 'chmura' }
+      if (i === top && f & F.SURROGATE) return { newest, why: 'dowiązanie' }
       // The date of a folder changes when anything in it comes or goes, so the files decide; an empty folder has only its own.
       if (!(f & F.DIR) || (i === top && t.files[i] === 0)) newest = Math.max(newest, s.mtime[i]!, s.ctime[i]!)
       if (f & F.DIR) {
         for (const k of childrenOf(t, i)) {
-          if (s.nameLen[k]! <= 4 && CODE.has(fold(nameOf(s, k)))) return { newest, allowed: false }
+          if (!thrown && s.nameLen[k]! <= 4 && CODE.has(fold(nameOf(s, k)))) return { newest, why: 'kod' }
           stack.push(k)
         }
       }
     }
-    return { newest, allowed: true }
+    return { newest, why: null }
   }
 
   const add = (i: number): void => {
-    if (v.isKept(i) || v.isInBin(i)) return
+    if (v.isInBin(i)) return
     for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) if (named.has(up)) return
-    const { newest, allowed } = inspect(i)
-    if (!allowed) return
+    const { newest, why } = v.isKept(i) ? { newest: 0, why: 'nie ruszać' as const } : inspect(i)
+    if (why) {
+      out.leftCount++
+      if (out.left.length < LEFT) out.left.push({ path: pathOf(s, i), why })
+      return
+    }
     if (newest > oldest || (newest === 0 && c.minAgeDays > 0)) {
       out.tooNew++
       return

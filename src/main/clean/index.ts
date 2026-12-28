@@ -47,7 +47,7 @@ export function createClean(d: CleanDeps): CleanApi {
       const found = disks.flatMap((x) => x.found.filter((f) => f.id === category.id))
       const sum = (pick: (f: (typeof found)[number]) => number): number => found.reduce((a, f) => a + pick(f), 0)
       const why = !disks.length ? NO_SCAN : category.how === 'component-cleanup' ? BY_WINDOWS : null
-      return { category, bytes: why ? null : sum((f) => f.alloc), files: sum((f) => f.files), places: sum((f) => f.count), tooNew: sum((f) => f.tooNew), why, running: ofCategory(category, apps) }
+      return { category, bytes: why ? null : sum((f) => f.alloc), files: sum((f) => f.files), places: sum((f) => f.count), tooNew: sum((f) => f.tooNew), left: found.flatMap((f) => f.left), leftCount: sum((f) => f.leftCount), why, running: ofCategory(category, apps) }
     })
     return { ok: true, value: { rows, scannedAt: disks.length ? Math.min(...disks.map((x) => x.at)) : null, gaps } }
   }

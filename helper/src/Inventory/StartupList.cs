@@ -163,7 +163,8 @@ namespace RegulatedSpace
                         using (RegistryKey k = packages.OpenSubKey(full))
                         {
                             string shown = k == null ? null : ProgramFile.Text(k.GetValue("DisplayName") as string);
-                            if (shown != null) names[part[0] + "_" + part[4]] = shown;
+                            // Without a name of its own it still starts with Windows: then the name of its package stands for it.
+                            names[part[0] + "_" + part[4]] = shown ?? part[0];
                         }
                     }
                 }

@@ -57,6 +57,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. |
 | T141 | Pomocnik należy do konta z sesji Windowsa; instalacja z innego konta go przejmuje. |
 | T142 | Usługa trzyma najwyżej 4 wyniki skanów i czyści je przy starcie i końcu. |
+| T143 | Dysk to numer seryjny i ścieżka. Sklonowany dysk ma ten sam numer, a nie może mieć cudzych wyników. Po zmianie litery historia zaczyna się od nowa. |
+| T144 | Wynik, którego nie da się zapisać (pełny dysk), jest pokazany z pamięci z powodem; po oddaniu pliku pomocnika program próbuje zapisać go jeszcze raz. |
+| T145 | Folder nieodczytany w jednym z porównywanych skanów ma stan „nie wiadomo”, a nie „usunięte” albo „nowe”. |
+| T146 | Magistrala SD albo MMC oznacza dysk zewnętrzny tylko przy wyjmowanym nośniku: wlutowana pamięć eMMC jest dyskiem komputera. |
 | T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
 | T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
 | T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |

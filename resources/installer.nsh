@@ -204,11 +204,34 @@ Var rsModules
 
 !macro customInstall
   ; The installation's marker: only the installed exe is the production identity.
-  FileOpen $0 "$INSTDIR\resources\rs-installed" w
-  ${if} $0 != ""
-    FileWrite $0 "${VERSION}$\n"
-    FileClose $0
-  ${endIf}
+  ; Without it the app would start as the development one: empty settings, no updates. An antivirus may hold a new folder
+  ; for a moment, hence the tries.
+  Push $0
+  Push $1
+  StrCpy $1 0
+  ${do}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\resources\rs-installed" w
+    ${ifNot} ${Errors}
+      FileWrite $0 "${VERSION}$\n"
+      FileClose $0
+      ; Inside the first check: reading the flag clears it, so a check after it would take a failed open for a success.
+      ${ifNot} ${Errors}
+        ${exitDo}
+      ${endIf}
+    ${endIf}
+    IntOp $1 $1 + 1
+    ${if} $1 >= 20
+      ; The shortcuts are there already: better one that opens nothing than one that opens the app as somebody else.
+      Delete "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      MessageBox MB_OK|MB_ICONSTOP "Instalacja nie została dokończona, bo Windows nie pozwolił zapisać pliku:$\r$\n$INSTDIR\resources\rs-installed$\r$\n$\r$\nSprawdź, czy na dysku jest wolne miejsce i czy pliku nie blokuje program antywirusowy, a potem uruchom instalator jeszcze raz. Twoje ustawienia i wyniki skanów zostają." /SD IDOK
+      SetErrorLevel 2
+      Quit
+    ${endIf}
+    Sleep 250
+  ${loop}
+  Pop $1
+  Pop $0
   ; electron-builder keeps a copy of the whole installer for the differential updates of electron-updater, which this app
   ; does not use: about 100 MB nobody would ever read.
   !ifdef APP_INSTALLER_STORE_FILE

@@ -83,7 +83,11 @@ namespace RegulatedSpace
             {
                 // STORAGE_DEVICE_DESCRIPTOR.BusType and STORAGE_ADAPTER_DESCRIPTOR.BusType: USB disks with the UAS driver say SCSI in one of them.
                 foreach (int bus in new[] { Bus(d, 0, 28, true), Bus(d, 1, 24, false) })
-                    if (bus == Bus1394 || bus == BusUsb || bus == BusSd || bus == BusMmc) return true;
+                {
+                    if (bus == Bus1394 || bus == BusUsb) return true;
+                    // The same buses carry a memory card and the soldered eMMC disk of a cheap laptop (RemovableMedia tells them apart).
+                    if ((bus == BusSd || bus == BusMmc) && Bus(d, 0, 10, false) > 0) return true;
+                }
             }
             return false;
         }

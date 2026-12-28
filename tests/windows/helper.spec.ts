@@ -128,7 +128,7 @@ test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i odda
     { send: { cmd: 'svc', call: { cmd: 'scan.release', scanId: '$scanId' } } },
     { send: { cmd: 'svc', call: { cmd: 'scan.release', scanId: '$scanId' } } },
     { send: { cmd: 'svc', call: { cmd: 'usun', path: 'C:\\Users\\Test' } } },
-    { send: { cmd: 'walk.start', path: 'C:\\', out: 'x' } },
+    { send: { cmd: 'walk.start', path: 'C:\\', out: 'x', scanId: 's' } },
     { send: { cmd: 'format' } }
   ])
   const [init, volumes, status, hello, started, released, again, unknown, walk, strange] = answers

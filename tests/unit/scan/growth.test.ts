@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { GrowthRow } from '@shared/api'
+import { F } from '@shared/scanFormat'
 import { compareScans } from '../../../src/scan/growth'
 import { openScan } from '../../../src/scan/scan'
 import { buildTree } from '../../../src/scan/tree'
 import { buildScan, type TestDir } from '../../helpers/rsscan'
 
 const MB = 1024 * 1024
-const side = (tree: TestDir) => {
-  const s = openScan(buildScan({ tree }))
+const side = (tree: TestDir, dirFlags?: Record<string, number>) => {
+  const s = openScan(buildScan({ tree, ...(dirFlags && { dirFlags }) }))
   return { s, t: buildTree(s) }
 }
 const compare = (older: TestDir, newer: TestDir) => {
@@ -79,5 +80,31 @@ describe('compareScans', () => {
     const wide = (k: number): TestDir => Object.fromEntries(Array.from({ length: 3000 }, (_, i) => [`p${i}`, ((i * k) % 97) * MB]))
     const r = compare(wide(3), wide(5))
     expect(r.rows.length).toBeLessThanOrEqual(1000)
+  })
+
+  it('says „nie wiadomo” about a folder one of the scans could not read, instead of naming its files gone', () => {
+    const seen = side({ archiwum: { a: 500 * MB, b: { c: 300 * MB } }, x: 5 * MB })
+    const not = side({ archiwum: {}, x: 9 * MB }, { archiwum: F.DENIED })
+    const gone = compareScans(seen, not)
+    expect(gone.rows.map((r) => [r.path, r.state, r.before, r.after])).toEqual([
+      ['C:\\archiwum', 'nie wiadomo', 800 * MB, null],
+      ['C:\\x', 'większe', 5 * MB, 9 * MB]
+    ])
+    expect(gone.rows.reduce((sum, r) => sum + r.change, 0)).toBe(gone.files)
+    expect(compareScans(not, seen).rows.map((r) => [r.path, r.state, r.before, r.after])).toEqual([
+      ['C:\\archiwum', 'nie wiadomo', null, 800 * MB],
+      ['C:\\x', 'mniejsze', 9 * MB, 5 * MB]
+    ])
+  })
+
+  it('pairs a name seen twice only once', () => {
+    const older = side({ d: { 'dane.db': 2000 * MB, 'dane.dx': 1980 * MB, x: 10 * MB } })
+    // Both names have one length, so only the text changes.
+    for (let i = 0; i < older.s.n; i++) if (older.s.nameLen[i] === 7) older.s.names[older.s.nameAt[i]! + 6] = 'b'.charCodeAt(0)
+    const newer = side({ d: { 'dane.db': 2000 * MB, x: 30 * MB } })
+    const r = compareScans(older, newer)
+    expect(r.files).toBe(-1960 * MB)
+    expect(r.rows.reduce((sum, x) => sum + x.change, 0)).toBe(r.files)
+    expect(r.rows.map((x) => x.state)).toContain('usunięte')
   })
 })

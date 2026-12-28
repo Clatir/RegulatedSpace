@@ -13,6 +13,14 @@ export interface RunningApp {
   guarded: boolean
 }
 
+/** Why a place of a category is left alone. */
+export type LeftWhy = 'nie ruszać' | 'chmura' | 'kod' | 'nieodczytane' | 'dowiązanie'
+
+export interface CleanLeft {
+  path: string
+  why: LeftWhy
+}
+
 export interface CleanRow {
   category: CleanCategory
   /** What the newest scans found; null = nie wiadomo, and `why` says why. */
@@ -22,6 +30,9 @@ export interface CleanRow {
   places: number
   /** Left out as changed too lately. */
   tooNew: number
+  /** Places left alone for another reason: the first ones, and how many there are. */
+  left: CleanLeft[]
+  leftCount: number
   why: string | null
   /** The owners open right now; null = could not be checked. While any is open the category is skipped. */
   running: RunningApp[] | null

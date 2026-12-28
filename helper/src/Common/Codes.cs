@@ -50,6 +50,7 @@ namespace RegulatedSpace
         public const int AlreadyRunning = 21;
         public const int TestRoot = 22;
         public const int Undo = 23;
+        public const int LeftoversKept = 24;
 
         public const int NoTicket = 30;
         public const int Expired = 31;
@@ -66,8 +67,18 @@ namespace RegulatedSpace
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
 
+        /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
+        public const int Kept = 1000;
+        const int MostKept = 999;
+
+        public static int WithKept(int changes) { return Kept + Math.Min(changes, MostKept); }
+
+        /// <summary>−1 = another code.</summary>
+        public static int KeptChanges(int code) { return code >= Kept && code <= Kept + MostKept ? code - Kept : -1; }
+
         public static string Text(int code)
         {
+            if (KeptChanges(code) >= 0) return "Pomocnik jest odinstalowany. Zmiany w starcie Windowsa, które wprowadził, zostają: cofniesz je po ponownej instalacji pomocnika.";
             switch (code)
             {
                 case Ok: return "Gotowe.";
@@ -83,6 +94,7 @@ namespace RegulatedSpace
                 case Undo: return "Nowy pomocnik nie uruchomił się, a poprzedniego nie udało się przywrócić. Pomocnika teraz nie ma, zainstaluj go jeszcze raz.";
                 case Quarantine: return "Kwarantanna nie jest pusta. Najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
+                case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";
                 case TestRoot: return "Miejsce testu nie jest zwykłym folderem na stałym dysku NTFS.";
                 case NoTicket: return "Nie ma takiej operacji albo została już wykonana.";

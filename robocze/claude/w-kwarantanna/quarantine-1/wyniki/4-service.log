@@ -1,0 +1,6 @@
+2026-12-28T22:27:39.747Z INFO start 0.3.0, proces 8752
+2026-12-28T22:27:43.248Z WARN wpis kwarantanny fe566e540c03420f87ba14567e151ccb: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-28T22:27:43.248Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-28T22:27:43.688Z WARN wpis kwarantanny fe566e540c03420f87ba14567e151ccb: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-28T22:27:43.688Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-28T22:27:43.692Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-0cd0b75a

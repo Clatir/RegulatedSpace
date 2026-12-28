@@ -182,4 +182,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
-| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka 5 s i czyta go drugi, ostatni raz. Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka i czyta go drugi, ostatni raz. Czeka po 5 s, najwyżej 30 s, aż mapa zajętości na dysku zgodzi się z liczbą Windowsa: Windows zapisuje zmiany z opóźnieniem (bieg 52396833955: 5 s nie wystarczyło). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |

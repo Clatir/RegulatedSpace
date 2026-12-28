@@ -227,6 +227,25 @@ describe('dysk zmienia się w trakcie skanu', () => {
     raw.close()
   })
 
+  it('drugi odczyt czeka, aż mapa dysku zgodzi się z Windowsem, a nie tylko pierwsze sekundy', () => {
+    const { disk, raw } = setup()
+    disk.mounted((root) => writeFileSync(join(root, 'skasowany w trakcie'), randomBytes(MIB)))
+    const { record } = view(disk.scan(), '\\skasowany w trakcie')
+    const b = raw.record(record)
+    const run = raw.runs(b, raw.find(b, ATTR.data)!)[0]!
+    const bitmap = raw.record(6)
+    const bits = raw.runs(bitmap, raw.find(bitmap, ATTR.data)!)[0]!.lcn * raw.clusterBytes + (run.lcn >> 3)
+    const late = (place: number, bytes: Buffer): string => `700ms@${place}:${bytes.toString('hex')}`
+    // Windows has already forgotten the file; the table and the map on the disk are written down only later.
+    const seen = [late(raw.place(record), raw.packed(b)), late(bits, raw.read(bits, run.length >> 3))].join(',')
+    disk.mounted((root) => unlinkSync(join(root, 'skasowany w trakcie')))
+    const whole = disk.scan()
+    const again = disk.scan('--first', seen, '--used', String(whole.total), '--free', '0', '--reserved', '0', '--settle', '200')
+    expect(again.byPath.has('\\skasowany w trakcie')).toBe(false)
+    same(again, whole)
+    raw.close()
+  })
+
   describe('plik, którego części zmieniają miejsce', () => {
     const split = (): { disk: Image; whole: Scan; raw: Disk; record: number; parts: number[] } => {
       const disk = image({ cluster: 1024, bytes: 24 * MIB })

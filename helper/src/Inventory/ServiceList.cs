@@ -73,17 +73,17 @@ namespace RegulatedSpace
 
         static JObj Row(string key, RegistryKey k, Dictionary<string, ServiceNow> running)
         {
-            string code = CodeOf(k), publisher = ProgramFile.Publisher(code);
+            string code = CodeOf(k);
+            Maker maker = ProgramFile.MakerOf(code);
             // 0x40: a service of each user's own.
             ServiceNow now = StateOf(key, (Number(k, "Type", 0) & 0x40) != 0, running);
             int start = Number(k, "Start", -1);
-            // Without a file nobody knows whose it is; it is then treated as Windows' own and left alone.
-            bool windows = code == null || InWindows(code), triggered;
+            bool windows = ServiceRules.OfWindows(code, maker), triggered;
             using (RegistryKey t = k.OpenSubKey("TriggerInfo")) triggered = t != null;
-            Guarded guard = Guarded.Find(key, code, null, publisher);
+            Guarded guard = Guarded.Find(key, code, null, maker);
             WindowsService listed = windows ? WindowsService.Find(key) : null;
             string changeable, why = null;
-            if (guard != null && guard.Id == Guarded.Security) { changeable = "nie"; why = "To część zabezpieczeń komputera. Program nigdy ich nie zmienia."; }
+            if (guard != null && guard.Never != null) { changeable = "nie"; why = guard.Never.Message; }
             else if (listed != null)
             {
                 changeable = listed.Approved ? "zgoda" : "nie";
@@ -94,7 +94,7 @@ namespace RegulatedSpace
             else if (guard != null) { changeable = "zgoda"; why = guard.Warning; }
             else changeable = "tak";
             return new JObj().Set("id", "service:" + key).Set("key", key).Set("name", ProgramFile.Text(Value(k, "DisplayName") as string) ?? key)
-                .Set("program", code).Set("publisher", publisher).Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
+                .Set("program", code).Set("publisher", maker.Name).Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
                 .Set("description", ProgramFile.Text(Value(k, "Description") as string))
                 .Set("start", start == 2 ? Number(k, "DelayedAutostart", 0) == 1 ? "delayed" : "auto" : start == 4 ? "disabled" : "manual")
                 .Set("triggered", triggered).Set("running", now != null && now.State != ServiceControl.STOPPED)

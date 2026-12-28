@@ -102,7 +102,7 @@ namespace RegulatedSpace
         static string Kind(Installed p, Dictionary<string, bool> background)
         {
             string any = p.Executables.Count > 0 ? p.Executables[0] : p.Folder == null ? null : p.Folder + "\\";
-            Guarded g = Guarded.Find(null, any, p.Folder == null ? null : p.Folder + "\\", p.Publisher);
+            Guarded g = Guarded.Find(null, any, p.Folder == null ? null : p.Folder + "\\", new Maker(p.Publisher, null));
             if (g != null) return g.Id == Guarded.Security || g.Id == "vanguard" ? "zabezpieczenia" : "w-tle";
             if (Driver.IsMatch(p.Name)) return "sterownik";
             if (Part.IsMatch(p.Name)) return "skladnik";

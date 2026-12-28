@@ -72,7 +72,7 @@ namespace RegulatedSpace
         static void NeedWord(Guarded guard, Dictionary<string, object> args)
         {
             if (guard == null) return;
-            if (guard.Id == Guarded.Security) throw new Refusal(Codes.Refused, "To część zabezpieczeń komputera. Program nigdy ich nie zmienia.");
+            if (guard.Never != null) throw guard.Never;
             if (!Json.Bool(args, "ack", false)) throw new Refusal(Codes.Warning, guard.Warning);
         }
 
@@ -149,10 +149,10 @@ namespace RegulatedSpace
             {
                 string file = Scheduler.FileOf(t.Path);
                 c.As(delegate(ClientAccount who) { seen = Scheduler.Visible(file); });
-                guard = Guarded.Find(null, null, t.Path, null);
+                guard = Guarded.Find(null, null, t.Path, Maker.Nobody);
                 foreach (string[] a in t.Actions)
                 {
-                    guard = Guarded.Stricter(guard, Guarded.Find(null, a[0], a[1], ProgramFile.Publisher(a[2])));
+                    guard = Guarded.Stricter(guard, Guarded.Find(null, a[0], a[1], ProgramFile.MakerOf(a[2])));
                     program = program ?? a[2];
                 }
             }
@@ -212,7 +212,7 @@ namespace RegulatedSpace
             {
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, a.Id);
-                if (a.Never != null) throw new Refusal(Codes.Refused, a.Never);
+                if (a.Never != null) throw a.Never;
                 if (a.Off) throw new Refusal(Codes.Refused, "Ten dodatek jest już wyłączony.");
                 NeedTestPlace(a.Path);
                 ChangeRecord change = Changes.New(sid, "addon", a.Id, a.Name);
@@ -325,7 +325,7 @@ namespace RegulatedSpace
                 if (p == null || p.Born == 0 || HeldProcess.Text(p.Born) != born) throw new Refusal(Codes.Missing, "Ten proces już się zakończył.");
                 ProcessFacts f = ProcessLook.At(p, ServiceTable.All());
                 ProcessAnswer a = ProcessRules.Judge(f);
-                if (a.Endable == ProcessAnswer.Never) throw new Refusal(Codes.Refused, a.Why);
+                if (a.Endable == ProcessAnswer.Never) throw new Refusal(a.Code, a.Why);
                 NeedTestPlace(f.Program);
                 Ticket ticket = Tickets.Create("process.end", ServiceText.EndProcess(f.Program, f.Pid), new JObj().Set("pid", f.Pid).Set("born", born).Set("program", f.Program));
                 r.Set("ticketId", ticket.Id).Set("summary", ticket.Summary);

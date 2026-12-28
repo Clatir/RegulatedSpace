@@ -11,9 +11,13 @@ namespace RegulatedSpace
     public sealed class KnownProcess
     {
         public long Born;
-        /// <summary>Looked at right after its birth: it may yet turn out to be a service, or a part Windows cannot do without.</summary>
+        /// <summary>
+        /// Not the last word: looked at right after its birth, it may yet turn out to be a service or a part Windows cannot do
+        /// without, and a file nobody could read may be free the next time.
+        /// </summary>
         public bool Early;
-        public string Program, Title, Publisher, Service;
+        public string Program, Title, Service;
+        public Maker Maker;
         public Guarded Guard;
         public ProcessAnswer Answer;
     }
@@ -39,7 +43,7 @@ namespace RegulatedSpace
         static readonly object Gate = new object();
         static readonly Dictionary<long, KnownProcess> Known = new Dictionary<long, KnownProcess>();
 
-        /// <summary>What is known of every process of the table; the new ones are looked at, the gone and the too young ones forgotten.</summary>
+        /// <summary>What is known of every process of the table; the new ones are looked at, the gone and the uncertain ones forgotten.</summary>
         public static Dictionary<long, KnownProcess> Of(Dictionary<long, ProcessState> all)
         {
             lock (Gate)
@@ -102,8 +106,9 @@ namespace RegulatedSpace
             if (k.Program == null && p.Pid != 4) k.Program = ImageName(p.Pid);
             if (k.Program != null) files.TryGetValue(k.Program, out same);
             k.Title = same != null ? same.Title : ProgramFile.Title(k.Program);
-            k.Publisher = same != null ? same.Publisher : ProgramFile.Publisher(k.Program);
-            k.Guard = Guarded.Find(null, k.Program ?? p.Name, null, k.Publisher);
+            k.Maker = same != null ? same.Maker : ProgramFile.MakerOf(k.Program);
+            k.Guard = Guarded.Find(null, k.Program ?? p.Name, null, k.Maker);
+            if (k.Maker == Maker.Unread) k.Early = true;
 
             ProcessFacts f = new ProcessFacts();
             f.Pid = p.Pid;

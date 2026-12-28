@@ -11,6 +11,8 @@ Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.
 - Otwarty program jest pomijany. Możesz go zamknąć stąd: najpierw zwykłą prośbą, a wymuszenie to osobne kliknięcie z ostrzeżeniem.
 - „Małe pliki” na ekranie „Dysk” mówią, która kategoria opróżni taki folder, i prowadzą prosto do niej.
 - Pliki idą do kwarantanny. Poprzedniego Windowsa, składniki Windowsa i Kosz usuwa sam Windows, za Twoją zgodą.
+- O rzeczy administratora ze wszystkich kategorii Windows pyta raz, a „Nie” dotyczy ich wszystkich.
+- Baza danych przeglądarki jest przenoszona w całości albo wcale.
 - Repozytoriów, folderów z kodem, plików z chmury i tego, co oznaczysz „nie ruszać”, program nie proponuje nigdy.
 - Komputer nie zasypia, dopóki trwa przenoszenie, przywracanie albo czyszczenie.
 
@@ -26,6 +28,7 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
 - Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+- Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
 
 ## 0.2.0
 

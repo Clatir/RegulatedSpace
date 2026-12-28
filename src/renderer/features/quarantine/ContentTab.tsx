@@ -4,6 +4,7 @@ import { counted, formatDate, formatDateTime, formatSize, shownName } from '@sha
 import { QUARANTINE_DAYS, type QuarantineItem } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { keepFocus } from '../../lib/focus'
 import { useToastLift } from '../../lib/useToastLift'
 import { go } from '../../store/nav'
 import { copyPath } from '../scan/store'
@@ -143,7 +144,10 @@ function List({ items }: { items: QuarantineItem[] }) {
               Zaznaczone: {positions(chosen.length)}, {formatSize(totalsOf(chosen).bytes)}
             </span>
             <span className="ml-auto flex flex-wrap gap-2">
-              <button type="button" className="btn" onClick={() => void restore(chosen.map((r) => r.id))} disabled={busy} data-testid="bin-restore">
+              <button type="button" className="btn" onClick={(e) => {
+                keepFocus(e.currentTarget)
+                void restore(chosen.map((r) => r.id))
+              }} disabled={busy} data-testid="bin-restore">
                 Przywróć zaznaczone
               </button>
               <button type="button" className="btn" onClick={() => askPurge(chosen)} disabled={busy} data-testid="bin-purge">
@@ -196,7 +200,10 @@ function List({ items }: { items: QuarantineItem[] }) {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn" onClick={() => void restore([row.id])} disabled={busy} data-testid="row-restore">
+              <button type="button" className="btn" onClick={(e) => {
+                keepFocus(e.currentTarget)
+                void restore([row.id])
+              }} disabled={busy} data-testid="row-restore">
                 Przywróć
               </button>
               <button type="button" className="btn" onClick={() => askPurge([row])} disabled={busy} data-testid="row-purge">

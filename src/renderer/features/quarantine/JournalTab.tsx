@@ -4,6 +4,7 @@ import { counted, formatDateTime, shownName } from '@shared/format'
 import type { JournalEntry } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { keepFocus } from '../../lib/focus'
 import { usePagedRows, type PagedRows } from '../../lib/pagedRows'
 import { useToastLift } from '../../lib/useToastLift'
 import { go } from '../../store/nav'
@@ -105,7 +106,10 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
             </div>
             <div className="flex flex-wrap gap-2">
               {undo?.kind === 'kwarantanna' && here?.has(undo.id) && (
-                <button type="button" className="btn" onClick={() => void restore([undo.id])} data-testid="journal-restore">
+                <button type="button" className="btn" onClick={(e) => {
+                    keepFocus(e.currentTarget)
+                    void restore([undo.id])
+                  }} data-testid="journal-restore">
                   Przywróć
                 </button>
               )}

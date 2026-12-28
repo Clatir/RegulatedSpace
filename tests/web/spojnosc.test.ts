@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+/** What one screen says or does that another one does differently: the same thing has one word and one behaviour. */
+import { act, createElement as h, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { QuarantineItem } from '@shared/quarantine'
+import { ContentTab } from '../../src/renderer/features/quarantine/ContentTab'
+import { useBin } from '../../src/renderer/features/quarantine/store'
+import { useToasts } from '../../src/renderer/store/toasts'
+
+const world = globalThis as unknown as Record<string, unknown>
+world.IS_REACT_ACT_ENVIRONMENT = true
+world.ResizeObserver = class {
+  observe(): void {}
+  disconnect(): void {}
+}
+
+const off = () => (): void => undefined
+/** Every question that a test does not answer fails, as it does without a helper. */
+const rest = (known: Record<string, unknown> = {}): object => new Proxy(known, { get: (t, k) => t[String(k)] ?? (String(k).startsWith('on') ? off : async () => ({ ok: false, error: 'brak' })) })
+const answers = (known: Record<string, object> = {}): void => {
+  world.rs = new Proxy(known, { get: (t, k) => (t[String(k)] ??= rest()) })
+}
+
+let root: Root
+let host: HTMLElement
+const settle = (ms = 20): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, ms))))
+const at = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`)
+const plain = (el: Element | null | undefined): string => el!.textContent!.replaceAll('\u00a0', ' ')
+const click = (el: HTMLElement | null): Promise<void> => act(async () => el!.click())
+const show = async (node: ReactNode): Promise<void> => {
+  await act(async () => root.render(node))
+  await settle()
+}
+
+beforeEach(() => {
+  answers()
+  host = document.body.appendChild(document.createElement('main'))
+  host.tabIndex = -1
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  document.body.innerHTML = ''
+  useToasts.setState({ toasts: [] })
+})
+
+const item = (id: string, path: string): QuarantineItem => ({ id, path, bytes: 4096, files: 1, dir: false, movedAt: 1, expired: false, reason: 'Usunięte z ekranu „Dysk”' })
+
+describe('kwarantanna', () => {
+  afterEach(() => useBin.setState({ items: null, error: null, gaps: [] }))
+
+  it('po „Przywróć” fokus zostaje w tabeli, choć przycisk zniknął z pozycją', async () => {
+    answers({ bin: rest({ restore: async () => ({ ok: true, value: [{ id: 'q1' }] }) }) })
+    useBin.setState({ items: [item('q1', 'C:\\a'), item('q2', 'C:\\b')] })
+    await show(h(ContentTab))
+    await click(at('bin-table')!.querySelector<HTMLElement>('[data-testid="table-row"]'))
+    const back = at('row-restore')!
+    back.focus()
+    await click(back)
+    await act(async () => useBin.setState({ items: [item('q2', 'C:\\b')] }))
+    await settle()
+    expect(document.activeElement).toBe(at('bin-table'))
+  })
+})

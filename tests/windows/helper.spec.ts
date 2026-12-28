@@ -142,6 +142,8 @@ test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i odda
   expect(started).toMatchObject({ ok: true })
   const done = lines.find((l) => l.type === 'scan.done')!
   expect(done).toMatchObject({ scanId: started!.scanId, file: `${TEST.data}\\scans\\${started!.scanId}.rss` })
+  // The account cannot list the folder above, but it can read its own result.
+  expect(done.bytes).toBeGreaterThan(1000)
   expect(lines.some((l) => l.type === 'scan.progress' && l.scanId === started!.scanId)).toBe(true)
   expect(released).toMatchObject({ ok: true })
   expect(existsSync(String(done.file))).toBe(false)

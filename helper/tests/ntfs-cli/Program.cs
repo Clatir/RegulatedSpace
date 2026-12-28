@@ -9,7 +9,7 @@ namespace RegulatedSpace.NtfsCli
     internal static class Program
     {
         private const string Usage =
-            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N]] [--sector N] [--fail OD-DO] [--first GDZIE:BAJTY,...] [--cancel N]\n" +
+            "ntfs-cli scan <obraz> <wynik.rss> [--used N --free N [--reserved N]] [--sector N] [--fail OD-DO] [--first [ODCZYT-ODCZYT@]GDZIE:BAJTY,...] [--cancel N] [--settle MS] [--room BAJTY]\n" +
             "ntfs-cli bench [<obraz>] [--records N] [--chain 1]\n" +
             "ntfs-cli fuzz <obraz> [--seed N] [--rounds N] [--only RUNDA]";
 
@@ -63,6 +63,8 @@ namespace RegulatedSpace.NtfsCli
             facts.UsedBefore = usedBefore;
             facts.StartedAtMs = (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
             facts.LastAccess = -1;
+            // An image does not change by itself.
+            facts.SettleMs = 0;
             return facts;
         }
 
@@ -83,13 +85,16 @@ namespace RegulatedSpace.NtfsCli
                 string first;
                 if (options.TryGetValue("--first", out first))
                 {
-                    foreach (string change in first.Split(',')) source.ShowFirst(change);
+                    foreach (string change in first.Split(',')) source.Show(change);
                 }
                 using (FileStream output = new FileStream(result, FileMode.Create, FileAccess.Write))
                 {
                     Watch watch = new Watch();
                     watch.QuestionsLeft = Number(options, "--cancel", long.MaxValue);
-                    NtfsScan.Run(source, Facts(used), delegate
+                    watch.Room = Number(options, "--room", long.MaxValue);
+                    ScanFacts facts = Facts(used);
+                    facts.SettleMs = (int)Number(options, "--settle", 0);
+                    NtfsScan.Run(source, facts, delegate
                     {
                         if (used < 0 && free < 0) return null;
                         WindowsAfter after = new WindowsAfter();
@@ -99,6 +104,7 @@ namespace RegulatedSpace.NtfsCli
                         return after;
                     }, output, watch);
                     watch.Finish();
+                    if (watch.Promised != output.Length) throw new InvalidOperationException("Wynik ma " + output.Length + " B, a miał mieć " + watch.Promised);
                     Console.WriteLine(watch.Summary());
                 }
             }

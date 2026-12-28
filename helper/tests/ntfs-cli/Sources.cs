@@ -14,7 +14,16 @@ namespace RegulatedSpace.NtfsCli
         private readonly int sector;
         internal long FailFrom = -1;
         internal long FailTo = -1;
-        private readonly List<KeyValuePair<long, byte[]>> changes = new List<KeyValuePair<long, byte[]>>();
+        private readonly List<Change> changes = new List<Change>();
+
+        private sealed class Change
+        {
+            internal long At;
+            internal byte[] Bytes;
+            internal long From = 1;
+            internal long To = 1;
+            internal long Reads;
+        }
 
         internal FileSource(string path, int sector)
         {
@@ -40,25 +49,34 @@ namespace RegulatedSpace.NtfsCli
             }
         }
 
-        /// <summary>The first read of this place gets these bytes, later ones what the image holds: a disk that changes under
-        /// the scan.</summary>
-        internal void ShowFirst(string change)
+        /// <summary>A disk that changes under the scan: `place:bytes`, the first read of this place gets these bytes, later ones what
+        /// the image holds. `2-3@place:bytes`: the second and the third read.</summary>
+        internal void Show(string text)
         {
-            string[] parts = change.Split(':');
-            byte[] bytes = new byte[parts[1].Length / 2];
-            for (int i = 0; i < bytes.Length; i++) bytes[i] = byte.Parse(parts[1].Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            changes.Add(new KeyValuePair<long, byte[]>(long.Parse(parts[0], CultureInfo.InvariantCulture), bytes));
+            Change change = new Change();
+            string[] parts = text.Split('@');
+            if (parts.Length == 2)
+            {
+                string[] reads = parts[0].Split('-');
+                change.From = long.Parse(reads[0], CultureInfo.InvariantCulture);
+                change.To = long.Parse(reads[1], CultureInfo.InvariantCulture);
+            }
+            parts = parts[parts.Length - 1].Split(':');
+            change.At = long.Parse(parts[0], CultureInfo.InvariantCulture);
+            change.Bytes = new byte[parts[1].Length / 2];
+            for (int i = 0; i < change.Bytes.Length; i++) change.Bytes[i] = byte.Parse(parts[1].Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            changes.Add(change);
         }
 
         public void Read(long offset, byte[] buffer, int index, int count)
         {
             ReadFile(offset, buffer, index, count);
-            for (int i = changes.Count - 1; i >= 0; i--)
+            foreach (Change change in changes)
             {
-                KeyValuePair<long, byte[]> change = changes[i];
-                if (change.Key < offset || change.Key + change.Value.Length > offset + count) continue;
-                Buffer.BlockCopy(change.Value, 0, buffer, index + (int)(change.Key - offset), change.Value.Length);
-                changes.RemoveAt(i);
+                if (change.At < offset || change.At + change.Bytes.Length > offset + count) continue;
+                change.Reads++;
+                if (change.Reads < change.From || change.Reads > change.To) continue;
+                Buffer.BlockCopy(change.Bytes, 0, buffer, index + (int)(change.At - offset), change.Bytes.Length);
             }
         }
 
@@ -91,6 +109,15 @@ namespace RegulatedSpace.NtfsCli
         internal long LimitMs = long.MaxValue;
         /// <summary>The scan is cancelled at this question about it.</summary>
         internal long QuestionsLeft = long.MaxValue;
+        /// <summary>The place for the result.</summary>
+        internal long Room = long.MaxValue;
+        internal long Promised = -1;
+
+        public void Writing(long bytes)
+        {
+            Promised = bytes;
+            if (bytes > Room) throw new IOException("Brakuje miejsca na wynik: " + bytes);
+        }
 
         public void Report(string phase, long done, long total)
         {

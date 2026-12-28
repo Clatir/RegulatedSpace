@@ -89,6 +89,17 @@ describe('balance', () => {
     expect(b).toMatchObject({ complete: false, reasons: ['2\u00a0foldery bez prawa odczytu.'] })
   })
 
+  it.each([
+    ['damaged', '1', '2\u00a0nieczytelne wpisy w tablicy plików.'],
+    ['changed', '1', '2\u00a0elementy zniknęły w trakcie skanu.'],
+    ['busy', '1', '2\u00a0miejsca zajęte przez inny program.'],
+    ['offline', '1', 'Dysk sieciowy przestał odpowiadać.'],
+    ['too-many', '123', 'Pominiętych miejsc jest więcej, niż mieści lista.']
+  ] as const)('no place is left out without a word: %s', (reason, detail, sentence) => {
+    const b = open({ tree: { a: MB }, header: { skipped: [{ path: 'C:\\b', reason, detail }, { path: 'C:\\c', reason, detail }] } }).summary().balance
+    expect(b).toMatchObject({ complete: false, reasons: [sentence] })
+  })
+
   it('does not hold a network folder to the sum of the whole disk', () => {
     const v = open({ tree: { a: MB }, header: { volume: { kind: 'network', letter: 'N', path: 'N:\\' }, windows: { usedAfter: 900 * MB } } })
     expect(v.summary().balance.complete).toBe(true)

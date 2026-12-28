@@ -22,6 +22,8 @@ const SHELF = [/^$/, /^users(\\[^\\]+(\\appdata(\\[^\\]+(\\(packages|programs))?
 
 export interface Crowd {
   id: number
+  /** Files that lie on this disk; the rest of the folder's is only in the cloud. */
+  here: number
   /** What rounding each file up to whole clusters takes. */
   lost: number
   /** Seconds UTC of the newest change inside. */
@@ -42,27 +44,39 @@ export function madeUp(name: string): boolean {
 
 export function findCrowds(s: Scan, t: Tree): Crowd[] {
   const found: number[] = []
-  const small = (i: number): boolean => t.alloc[i]! < t.files[i]! * CROWD_AVERAGE
+  const here = filesHere(s, t)
+  const small = (i: number): boolean => t.alloc[i]! < here[i]! * CROWD_AVERAGE
   const visit = (i: number, path: string | null): void => {
-    const kids = Array.from(childrenOf(t, i)).filter((c) => isDir(s, c) && t.files[c]! >= CROWD_FILES)
+    const kids = Array.from(childrenOf(t, i)).filter((c) => isDir(s, c) && here[c]! >= CROWD_FILES)
     const shelf = path !== null && SHELF.some((r) => r.test(path))
-    const held = kids.reduce((sum, c) => sum + t.files[c]!, 0)
-    if (!shelf && small(i) && (kids.length > APART || held < MOST * t.files[i]!)) return void found.push(i)
+    const held = kids.reduce((sum, c) => sum + here[c]!, 0)
+    if (!shelf && small(i) && (kids.length > APART || held < MOST * here[i]!)) return void found.push(i)
     // The words of a path matter only near the root, where the shelves are.
     for (const c of kids) visit(c, shelf ? `${path ? `${path}\\` : ''}${fold(nameOf(s, c))}` : null)
   }
-  if (t.files[0]! >= CROWD_FILES) visit(0, '')
-  return found.flatMap((id) => measure(s, t, id) ?? []).sort((a, b) => t.alloc[b.id]! - t.alloc[a.id]! || a.id - b.id)
+  if (here[0]! >= CROWD_FILES) visit(0, '')
+  return found.map((id) => measure(s, t, id, here[id]!)).sort((a, b) => t.alloc[b.id]! - t.alloc[a.id]! || a.id - b.id)
 }
 
-/** null = too few of the files lie here: the rest is only in the cloud. */
-function measure(s: Scan, t: Tree, id: number): Crowd | null {
+/** As the count of files of the tree, without those only in the cloud: they take no place and would lower every average. */
+function filesHere(s: Scan, t: Tree): Uint32Array {
+  const here = t.files.slice()
+  const away = new Uint32Array(s.n)
+  for (let k = s.n - 1; k >= 0; k--) {
+    const i = t.order[k]!
+    if (!isDir(s, i)) away[i] = s.flags[i]! & F.RECALL && !(s.flags[i]! & F.LINK) ? 1 : 0
+    here[i]! -= away[i]!
+    if (i !== 0) away[s.parent[i]!]! += away[i]!
+  }
+  return here
+}
+
+function measure(s: Scan, t: Tree, id: number, here: number): Crowd {
   let lost = 0
   let newest = 0
   let seen = 0
   let random = 0
-  let away = 0
-  const step = Math.max(1, Math.floor(t.files[id]! / SAMPLE))
+  const step = Math.max(1, Math.floor(here / SAMPLE))
   const stack = [id]
   while (stack.length) {
     const i = stack.pop()!
@@ -71,15 +85,10 @@ function measure(s: Scan, t: Tree, id: number): Crowd | null {
       continue
     }
     if (s.mtime[i]! > newest) newest = s.mtime[i]!
-    if (s.flags[i]! & F.LINK) continue
-    if (s.flags[i]! & F.RECALL) {
-      away++
-      continue
-    }
+    if (s.flags[i]! & (F.LINK | F.RECALL)) continue
     // Shorter on the disk than its length: compressed, sparse or kept in the file table. Nothing is lost there.
     if (s.alloc[i]! > s.size[i]!) lost += s.alloc[i]! - s.size[i]!
     if (seen++ % step === 0 && madeUp(nameOf(s, i))) random++
   }
-  if (t.files[id]! - away < CROWD_FILES) return null
-  return { id, lost, newest, random: random * 2 > Math.ceil(seen / step) }
+  return { id, here, lost, newest, random: random * 2 > Math.ceil(seen / step) }
 }

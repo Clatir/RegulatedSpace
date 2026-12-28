@@ -82,7 +82,7 @@ namespace RegulatedSpace
 
         static Refusal Changing()
         {
-            return new Refusal(QuarantineExit.Changed, "Zawartość zmienia się w tej chwili, więc nie da się jej policzyć. Zamknij program, który tam pisze, i spróbuj jeszcze raz.");
+            return new Refusal(Codes.Changed, "Zawartość zmienia się w tej chwili, więc nie da się jej policzyć. Zamknij program, który tam pisze, i spróbuj jeszcze raz.");
         }
 
         // ------------------------------------------------------------ the folder's own list
@@ -237,7 +237,10 @@ namespace RegulatedSpace
         /// <summary>Counts everything right in the folder and leaves the folders to enter in its list.</summary>
         void Look(Asked asked, Folder f)
         {
-            foreach (FolderItem item in List(f.Handle))
+            List<FolderItem> items = List(f.Handle);
+            if (asked.Check != null && QuarantineRules.Bare(items.ConvertAll<string>(delegate(FolderItem i) { return i.Name; })))
+                throw new Refusal(Codes.Refused, QuarantineRules.RepositoryWhy + (f.Path == "" ? "" : " (" + asked.Inside(f.Path) + ")"));
+            foreach (FolderItem item in items)
             {
                 string below = f.Path + "\\" + item.Name;
                 RecordFacts facts = Facts(asked, item.Reference, below);

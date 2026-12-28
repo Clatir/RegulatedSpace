@@ -317,6 +317,7 @@ describe('programs', () => {
       history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
       settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
       dataFolders: o.dataFolders ?? [],
+      profile: 'C:\\Users\\Test',
       removed: async (path) => void went.push(path),
       now: () => NOW,
       log: () => undefined

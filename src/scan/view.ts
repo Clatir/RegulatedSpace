@@ -209,7 +209,7 @@ export class ScanView {
   /** Folders crowded with small files, largest first; none lies in another. */
   crowds(): CrowdPlace[] {
     this.crowdsFound ??= findCrowds(this.s, this.t)
-    return this.crowdsFound.map((c) => ({ row: this.row(c.id), lost: c.lost, newest: c.newest * 1000, random: c.random }))
+    return this.crowdsFound.map((c) => ({ row: this.row(c.id), here: c.here, lost: c.lost, newest: c.newest * 1000, random: c.random }))
   }
 
   /** The rows add up to the files of the whole disk: every node counts to exactly one kind. */

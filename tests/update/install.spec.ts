@@ -4,15 +4,20 @@
  * uninstaller leaves – and the service of the helper, which goes with the app but never at an update.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { APP_EXE, CURRENT, FROM, PRODUCT, SERVICE, dump, install, installed, launch, localData, powershell, processes, productionData, result, service, stopAll, uninstall } from './util'
+import type { PutItem } from '../../src/shared/quarantine'
+import { Agent } from '../windows/tools'
+import { APP_EXE, CURRENT, FROM, PRODUCT, SERVICE, dump, install, installed, launch, localData, powershell, processes, productionData, result, service, stopAll, uninstall, uninstallAsking } from './util'
 
 test.skip(process.platform !== 'win32' || !existsSync(FROM), 'tylko Windows w CI: potrzebny release/RegulatedSpace-Setup.exe')
 test.describe.configure({ mode: 'serial' })
 
 const helperFolder = () => join(powershell('[Environment]::GetFolderPath("ProgramFiles")'), PRODUCT)
+
+/** The folder of the quarantine on the disk of `quarantined`, once a test has made it. */
+let quarantine = ''
 
 test.afterEach(async ({}, info) => {
   if (info.status !== info.expectedStatus) await dump(info.title)
@@ -22,6 +27,8 @@ test.afterAll(async () => {
   // The uninstaller takes the service too; one left by a failed test must not reach the next step of the job.
   await uninstall()
   if (service()) for (const what of ['stop', 'delete']) spawnSync('sc.exe', [what, SERVICE], { stdio: 'ignore' })
+  // Only what these tests have put there: the disk of the machine had none before.
+  if (quarantine) rmSync(quarantine, { recursive: true, force: true })
 })
 
 test('instalacja cicha: pliki, jeden skrót w menu Start, bez drugiej kopii instalatora', async () => {
@@ -140,5 +147,78 @@ test('gdy usługi nie da się usunąć, program i tak się odinstalowuje', async
   } finally {
     spawnSync(aside, ['remove'], { stdio: 'ignore', timeout: 120_000 })
   }
+  await expect.poll(() => service(), { timeout: 30_000 }).toBeNull()
+})
+
+/** A file of the user put into the quarantine by the installed app. */
+async function quarantined(dir: string): Promise<{ path: string; id: string; item: string }> {
+  const folder = join(localData(), 'rs-test-kwarantanna')
+  const path = join(folder, 'plik.txt')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(path, 'mój plik')
+  const root = `${path.slice(0, 3)}$RegulatedSpace.Quarantine`
+  expect(existsSync(root), 'na dysku maszyny jest już kwarantanna').toBe(false)
+  const agent = Agent.at(join(dir, 'resources', 'helper', 'rs-agent.exe'))
+  const { items } = (await agent.service('files.measure', { paths: [path] })) as unknown as { items: PutItem[] }
+  await agent.close()
+  const { record, seq, bytes, files, stamp } = items[0]!
+  const { app, page } = await launch(dir)
+  quarantine = root
+  const r = await page.evaluate((i) => window.rs.bin.putMeasured([i], 'Test'), { path, record, seq, bytes, files, stamp } as PutItem)
+  await app.close()
+  expect(r).toMatchObject({ ok: true, value: [{ path, id: expect.any(String) }] })
+  expect(existsSync(path)).toBe(false)
+  const id = (r as { value: { id: string }[] }).value[0]!.id
+  return { path, id, item: join(root, id, 'item') }
+}
+
+test('z plikami w kwarantannie: tryb cichy odinstalowuje program, a pomocnik i pliki zostają', async () => {
+  const dir = await install()
+  await withHelper(dir)
+  const lying = await quarantined(dir)
+  expect(await uninstall()).toBe(true)
+  expect(installed()).toBeNull()
+  expect(service()).not.toBeNull()
+  expect(readFileSync(lying.item, 'utf8')).toBe('mój plik')
+
+  // Installed again, the app gives the file back, and then the uninstaller has nothing to ask about.
+  const again = await launch(await install())
+  const r = await again.page.evaluate((id) => window.rs.bin.restore([id]), lying.id)
+  await again.app.close()
+  expect(r).toMatchObject({ ok: true, value: [{ path: lying.path }] })
+  expect(readFileSync(lying.path, 'utf8')).toBe('mój plik')
+  expect(existsSync(quarantine)).toBe(false)
+  expect(await uninstallAsking('OK')).toHaveLength(1)
+  expect(installed()).toBeNull()
+  await expect.poll(() => service(), { timeout: 30_000 }).toBeNull()
+})
+
+test('z plikami w kwarantannie odinstalowanie pyta; „Nie” niczego nie rusza, „Tak” zostawia pomocnika i pliki', async () => {
+  const dir = await install()
+  await withHelper(dir)
+  const lying = await quarantined(dir)
+  const files = (): string[] => readdirSync(dir, { recursive: true }).map(String).sort()
+  const before = files()
+
+  const no = await uninstallAsking('OK', 'NIE')
+  expect(no[1]).toEqual({ text: 'W kwarantannie leżą pliki. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?', enter: 'NIE' })
+  expect(installed()).toEqual({ dir, version: CURRENT })
+  expect(files()).toEqual(before)
+  expect(service()).not.toBeNull()
+  expect(readFileSync(lying.item, 'utf8')).toBe('mój plik')
+
+  const yes = await uninstallAsking('OK', 'TAK', 'OK')
+  expect(yes[2]!.text).toContain(`w kwarantannie leżą pliki (dysk ${lying.path.slice(0, 2)})`)
+  expect(yes[2]!.text).not.toContain('zgody')
+  expect(installed()).toBeNull()
+  expect(existsSync(join(dir, APP_EXE))).toBe(false)
+  expect(service()).not.toBeNull()
+  expect(readFileSync(lying.item, 'utf8')).toBe('mój plik')
+
+  const again = await launch(await install())
+  expect(await again.page.evaluate((id) => window.rs.bin.restore([id]), lying.id)).toMatchObject({ ok: true, value: [{ path: lying.path }] })
+  await again.app.close()
+  rmSync(join(localData(), 'rs-test-kwarantanna'), { recursive: true })
+  expect(await uninstall()).toBe(true)
   await expect.poll(() => service(), { timeout: 30_000 }).toBeNull()
 })

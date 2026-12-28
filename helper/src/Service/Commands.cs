@@ -31,11 +31,13 @@ namespace RegulatedSpace
             });
             QuarantineCommands q = new QuarantineCommands(config);
             table["q.put"] = q.Put;
+            table["q.allow"] = q.Allow;
             table["q.list"] = q.List;
             table["q.restore"] = q.Restore;
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
+            q.Start();
 #if RS_TEST
             this.config = config;
             guard = new PathGuard(config.Owner, config.TestRoot);

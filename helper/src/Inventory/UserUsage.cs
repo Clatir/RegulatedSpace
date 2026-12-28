@@ -64,11 +64,18 @@ namespace RegulatedSpace
             if (name.Length < 39 || name[0] != '{' || name[37] != '}') return name;
             Guid id;
             if (!Guid.TryParse(name.Substring(0, 38), out id)) return name;
+            string folder = KnownFolder(id);
+            return folder == null ? null : folder + name.Substring(38);
+        }
+
+        /// <summary>Where Windows keeps a folder of this account now, also one the person moved; null = it does not say.</summary>
+        public static string KnownFolder(Guid id)
+        {
             IntPtr p;
-            if (SHGetKnownFolderPath(id, 0x4000, IntPtr.Zero, out p) != 0) { Marshal.FreeCoTaskMem(p); return null; }
-            string folder = Marshal.PtrToStringUni(p);
+            int r = SHGetKnownFolderPath(id, 0x4000, IntPtr.Zero, out p);
+            string folder = r == 0 ? Marshal.PtrToStringUni(p) : null;
             Marshal.FreeCoTaskMem(p);
-            return folder.TrimEnd('\\') + name.Substring(38);
+            return folder == null ? null : folder.TrimEnd('\\');
         }
     }
 }

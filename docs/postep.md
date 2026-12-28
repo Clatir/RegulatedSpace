@@ -23,15 +23,15 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | w paczce 0.2.0 |
 | W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | w paczce 0.2.0 |
-| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | trwa |
+| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | w paczce 0.3.0 |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
 | W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | trwa |
 | W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
 | W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | trwa |
-| W13 Szukanie i duplikaty (0.6.0) | Opus xhigh | `claude/w-szukanie` | T420–T439 | czeka na wolne miejsce |
-| Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | przegląd |
+| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | trwa |
+| Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | w paczce 0.2.0 |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
 | Porównanie z pomysłami z RegulatedDay, FinancialIntel i Trading Journal | świeże subagenty | tylko odczyt | T147–T152 | zamknięte; braki niżej |
@@ -66,7 +66,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
 - **0.2.0:** zrobione. Nieczytelny wpis dziennika widać na listach; następnej zmiany nie wstrzymuje, bo rzecz już wyłączona i tak nie ma przycisku.
-- **0.3.0:** zrobione w oknie; pomocnik nie znika przy pełnej kwarantannie po stronie W8.
+- **0.3.0:** zrobione. Po wydaniu: rzeczy z kwarantanny na odłączonym dysku program mógłby pamiętać z ostatniego odczytu (dziś ich nie widać, dopóki
+  dysk nie wróci); foldery gier z Ubisoftu, EA, GOG Galaxy i Xboxa chroni tylko ich wpis na liście programów Windowsa.
 - **0.4.0:** komputer nie zasypia w trakcie czyszczenia i przenoszenia; jedno repozytorium w Koszu nie zeruje całego Kosza.
 - **1.0.0:** niezależna wyrocznia dla rodzajów, „Co przybyło”, kategorii i programów; porównanie przeniesionego kodu z nowszym źródłem (tylko błędy).
 - **Bez terminu:** wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości; akcje CI wskazane przez pełny SHA (stąd nie widać ich

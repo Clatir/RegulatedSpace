@@ -48,7 +48,13 @@ namespace RegulatedSpace
         };
 
         /// <summary>Folders in the root of any disk that only what is inside may leave.</summary>
-        static readonly string[] WholeInRoot = { "Program Files", "Program Files (x86)", "ProgramData", "Users" };
+        static readonly string[] WholeInRoot = { "Program Files", "Program Files (x86)", "ProgramData", "Users", "inetpub" };
+
+        /// <summary>The same in every folder for programs: shared by many of them or by Windows.</summary>
+        static readonly string[] WholeInPrograms = { "Common Files", "Windows NT", "dotnet" };
+
+        /// <summary>And in the folder all accounts share.</summary>
+        static readonly string[] WholeInPublic = { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Libraries", "AccountPictures" };
 
         /// <summary>The same in the folder of the account: Windows and programs expect them to be there.</summary>
         static readonly string[] WholeInProfile =
@@ -57,16 +63,28 @@ namespace RegulatedSpace
             "AppData\\Roaming\\Microsoft", "AppData\\Roaming\\Microsoft\\Windows", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Favorites", "Contacts", "Links", "Saved Games", "Searches", "3D Objects"
         };
 
+        /// <summary>In the folder of the account: without them Windows and browsers cannot read the passwords they keep.</summary>
+        static readonly string[] Secrets =
+        {
+            "AppData\\Roaming\\Microsoft\\Protect", "AppData\\Roaming\\Microsoft\\Crypto", "AppData\\Roaming\\Microsoft\\Credentials", "AppData\\Roaming\\Microsoft\\Vault",
+            "AppData\\Local\\Microsoft\\Credentials", "AppData\\Local\\Microsoft\\Vault"
+        };
+
         /// <summary>Names clouds give to the folder they keep in step; „OneDrive - Company” by its beginning.</summary>
         static readonly string[] CloudNames = { "OneDrive", "Dropbox", "Google Drive", "iCloudDrive", "iCloud Drive", "Nextcloud", "ownCloud", "MEGA", "MEGAsync", "Proton Drive", "pCloud Drive", "Creative Cloud Files", "SynologyDrive", "Box" };
+
+        /// <summary>The folder Google Drive makes, at a place the user chose. Nobody else uses these names.</summary>
+        static readonly string[] GoogleNames = { "My Drive", "Mój dysk" };
 
         /// <summary>Folders inside an installed program whose content it makes again.</summary>
         static readonly string[] MadeAgain = { "cache", "caches", "shadercache", "logs", "log", "temp", "tmp", "crashdumps" };
 
         /// <summary>A file or folder of this name inside another one makes that one a repository.</summary>
         public static readonly string[] Repository = { ".git", ".hg", ".svn" };
+        /// <summary>All of these together make the folder they lie in one.</summary>
+        public static readonly string[] BareMarks = { "HEAD", "objects", "refs" };
         /// <summary>And these make it a folder some program keeps in step with other computers.</summary>
-        public static readonly string[] SyncMarks = { ".dropbox", ".dropbox.cache", ".stfolder", ".owncloudsync.log", ".nextcloudsync.log" };
+        public static readonly string[] SyncMarks = { ".dropbox", ".dropbox.cache", ".stfolder", ".owncloudsync.log", ".nextcloudsync.log", ".tmp.driveupload", ".tmp.drivedownload", ".sync" };
 
         public const string RepositoryWhy = "To repozytorium albo folder w repozytorium kodu. Program nigdy ich nie rusza.";
         public const string SyncedWhy = "To folder synchronizowany z chmurą albo innym komputerem. Usunięcie stąd usunęłoby pliki także tam.";
@@ -101,10 +119,15 @@ namespace RegulatedSpace
         static IEnumerable<string> Whole(string drive, QuarantineFacts f)
         {
             foreach (string s in WholeInRoot) yield return drive + "\\" + s;
-            foreach (string s in f.ProgramFiles) yield return s;
+            foreach (string s in f.ProgramFiles)
+            {
+                yield return s;
+                foreach (string w in WholeInPrograms) yield return s + "\\" + w;
+            }
             yield return f.ProgramData;
             yield return f.Users;
             yield return f.Users + "\\Public";
+            foreach (string s in WholeInPublic) yield return f.Users + "\\Public\\" + s;
             if (f.Profile == null) yield break;
             yield return f.Profile;
             foreach (string s in WholeInProfile) yield return f.Profile + "\\" + s;
@@ -136,15 +159,22 @@ namespace RegulatedSpace
             foreach (string w in Whole(path.Substring(0, 2), f)) if (Within(w, path)) return "Folder „" + path + "” jest potrzebny Windowsowi i programom w całości. Wybierz coś w środku.";
             if (Within(path, f.ProgramData + "\\Microsoft") || Within(path, f.ProgramData + "\\Package Cache")) return "To dane Windowsa i instalatorów w ProgramData. Program nigdy ich nie rusza.";
             foreach (string p in f.ProgramFiles) if (Within(path, p + "\\WindowsApps") || Within(path, p + "\\ModifiableWindowsApps")) return "To aplikacje ze Sklepu Windows. Odinstaluj je w ustawieniach Windowsa.";
-            foreach (string o in f.OtherProfiles) if (Touches(path, o)) return "To folder innego konta Windowsa.";
-            if (Within(path, f.Users) && (f.Profile == null || !Within(path, f.Profile)) && !Within(path, f.Users + "\\Public")) return "To folder innego konta Windowsa.";
+            if (OtherAccount(path, f)) return "To folder innego konta Windowsa.";
             if (f.Profile != null)
             {
+                foreach (string s in Secrets) if (Touches(path, f.Profile + "\\" + s)) return "To klucze i hasła Twojego konta Windowsa. Bez nich Windows i programy nie odczytają zapisanych haseł.";
                 if (Within(path, f.Profile + "\\AppData\\Local\\Microsoft\\WindowsApps")) return "To aplikacje ze Sklepu Windows. Odinstaluj je w ustawieniach Windowsa.";
                 if (Same(Folder(path), f.Profile + "\\AppData\\Local\\Packages")) return "To dane zainstalowanej aplikacji ze Sklepu. Znikną razem z nią, gdy ją odinstalujesz.";
                 if (Same(Folder(path), f.Profile) && parts[parts.Length - 1].StartsWith("ntuser.", StringComparison.OrdinalIgnoreCase)) return "To ustawienia Twojego konta Windowsa. Bez nich się nie zalogujesz.";
             }
             return null;
+        }
+
+        /// <summary>It is or was in the folder of somebody else, or holds one.</summary>
+        public static bool OtherAccount(string path, QuarantineFacts f)
+        {
+            foreach (string o in f.OtherProfiles) if (Touches(path, o)) return true;
+            return Within(path, f.Users) && !Same(path, f.Users) && (f.Profile == null || !Within(path, f.Profile)) && !Within(path, f.Users + "\\Public");
         }
 
         /// <summary>
@@ -159,8 +189,12 @@ namespace RegulatedSpace
             Guarded guarded = Guarded.Find(null, path + "\\", null, null);
             if (guarded != null) return "To folder programu z listy chronionej. " + guarded.Warning;
             foreach (string s in f.Synced) if (Touches(path, s)) return SyncedWhy;
+            foreach (string p in parts) if (Listed(p, GoogleNames)) return SyncedWhy;
             // Where these programs put their folder when nobody told them otherwise.
-            string home = f.Profile != null && Within(path, f.Profile) ? path.Substring(f.Profile.Length + 1).Split('\\')[0] : parts[0];
+            string home = parts[0];
+            if (f.Profile != null)
+                foreach (string top in new[] { f.Profile, f.Profile + "\\Documents" })
+                    if (Within(path, top) && !Same(path, top)) home = path.Substring(top.Length + 1).Split('\\')[0];
             return Listed(home, CloudNames) || home.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase) ? SyncedWhy : null;
         }
 
@@ -185,12 +219,15 @@ namespace RegulatedSpace
             return null;
         }
 
-        /// <summary>Below the program's folder there is one of the names of things it makes again.</summary>
+        /// <summary>
+        /// Below the program's folder, right there or one level deeper, is one of the names of things it makes again. Further down
+        /// a part of the program may have such a name.
+        /// </summary>
         static bool Remade(string path, string program)
         {
             if (path.Length <= program.Length) return false;
-            foreach (string p in path.Substring(program.Length).Split('\\')) if (Listed(p, MadeAgain)) return true;
-            return false;
+            string[] below = path.Substring(program.Length).TrimStart('\\').Split('\\');
+            return Listed(below[0], MadeAgain) || (below.Length > 1 && Listed(below[1], MadeAgain));
         }
 
         // ------------------------------------------------------------ what lies inside
@@ -204,6 +241,14 @@ namespace RegulatedSpace
             return (tag & 0xFFFF0FFF) == 0x9000001A || (attributes & (offline | recallOnOpen | pinned | unpinned | recallOnRead)) != 0;
         }
 
+        /// <summary>A repository without a working folder has no „.git”: its folder itself is one. `names` = all that lies right in it.</summary>
+        public static bool Bare(IEnumerable<string> names)
+        {
+            int found = 0;
+            foreach (string n in names) if (Listed(n, BareMarks)) found++;
+            return found == BareMarks.Length;
+        }
+
         /// <summary>A link to another place: it moves and goes as itself and is never entered.</summary>
         public static bool Link(uint tag) { return (tag & Surrogate) != 0; }
 
@@ -215,7 +260,7 @@ namespace RegulatedSpace
                     return "W środku jest plik o nazwie, której Windows nie umie otworzyć, więc nie dałoby się go potem usunąć.";
             if (name.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase)) return "To kwarantanna programu RegulatedSpace.";
             if (Listed(name, Repository)) return RepositoryWhy;
-            if (Listed(name, SyncMarks)) return SyncedWhy;
+            if (Listed(name, SyncMarks) || (directory && Listed(name, GoogleNames))) return SyncedWhy;
             if (Cloud(attributes, tag)) return CloudWhy;
             if (tag == 0 || Link(tag)) return null;
             // Compressed by Windows; the start of a Store application; a socket, a pipe and devices of Linux in Windows.

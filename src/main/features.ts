@@ -88,6 +88,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),
+    profile: process.env.USERPROFILE ?? null,
     now: Date.now,
     log: deps.log
   })

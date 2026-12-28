@@ -78,7 +78,7 @@ const program = (name: string, o: Partial<ProgramRow> = {}): ProgramRow => ({
   keepReason: null,
   ...o
 })
-const list = (rows: ProgramRow[]): ProgramsList => ({ rows, gaps: [], months: 6, historySince: null })
+const list = (rows: ProgramRow[]): ProgramsList => ({ rows, gaps: [], months: 6, historySince: null, profile: null })
 
 describe('binTodos', () => {
   it('says nothing about what still waits for its time', () => expect(binTodos([inBin(GB, false)])).toEqual([]))

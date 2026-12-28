@@ -216,6 +216,8 @@ export interface SearchPage extends Page<NodeRow> {
 /** A folder crowded with small files: one place with the numbers of its row. */
 export interface CrowdPlace {
   row: NodeRow
+  /** Files that lie on this disk; the rest of `row.files` is only in the cloud. */
+  here: number
   /** What rounding each file up to whole clusters takes. */
   lost: number
   /** ms UTC of the newest change inside; 0 = nie wiadomo. */

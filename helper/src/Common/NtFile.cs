@@ -12,7 +12,7 @@ namespace RegulatedSpace
     public static class NtFile
     {
         public const uint FILE_OPEN = 1, FILE_CREATE = 2;
-        public const uint FILE_DIRECTORY_FILE = 1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40;
+        public const uint FILE_DIRECTORY_FILE = 1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40, FILE_COMPLETE_IF_OPLOCKED = 0x100;
         public const uint FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x200000, FILE_OPEN_NO_RECALL = 0x400000;
 
         const uint OBJ_CASE_INSENSITIVE = 0x40, OBJ_DONT_REPARSE = 0x1000;
@@ -27,6 +27,9 @@ namespace RegulatedSpace
         public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
         public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
         public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
+        public const int STATUS_DIRECTORY_NOT_EMPTY = unchecked((int)0xC0000101);
+        /// <summary>Opened, but whoever has a claim on the file has not let go of it yet: a read would wait for them.</summary>
+        public const int STATUS_OPLOCK_BREAK_IN_PROGRESS = 0x108;
         const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005);
 
         [StructLayout(LayoutKind.Sequential)]

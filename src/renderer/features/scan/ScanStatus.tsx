@@ -32,13 +32,14 @@ export function ScanStatus() {
                   {/* A disk that waits has no work to show the progress of. */}
                   {p.phase !== 'waiting' && <ProgressBar value={known ? (p.done / p.total) * 100 : null} label={`Dysk ${named(p.volume)}: ${words}`} />}
                 </div>
-                <button type="button" className="btn shrink-0" onClick={() => cancelScan(p.volume)} aria-label={`Przerwij skan dysku ${named(p.volume)}`} data-testid="scan-cancel">
+                {/* The result is being written: there is nothing left to stop. */}
+                {p.phase !== 'saving' && <button type="button" className="btn shrink-0" onClick={() => cancelScan(p.volume)} aria-label={`Przerwij skan dysku ${named(p.volume)}`} data-testid="scan-cancel">
                   Przerwij
-                </button>
+                </button>}
               </div>
             )
           })}
-          {progress.length > 1 && (
+          {progress.filter((p) => p.phase !== 'saving').length > 1 && (
             <div className="flex justify-end border-t border-line py-1.5">
               <button type="button" className="btn" onClick={() => cancelScan()} data-testid="scan-cancel-all">
                 Przerwij wszystkie

@@ -11,7 +11,7 @@ import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { toast, toastError, toastUndo } from '../../store/toasts'
 import type { Point } from '../../components/ContextMenu'
-import { usePrograms } from '../programs/store'
+import { reloadPrograms, usePrograms } from '../programs/store'
 import { loadBin, useBin } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
 import { blockReason } from './removal'
@@ -149,7 +149,11 @@ export async function reloadScans(): Promise<void> {
   try {
     const scans = await window.rs.scan.list()
     const damaged = await window.rs.scan.damaged()
+    const ids = (of: typeof scans | null): string | undefined => of?.map((s) => s.id).join()
+    const other = ids(get().scans) !== ids(scans)
     set({ scans, damaged, scansError: null })
+    // The sizes of the programs are of the newest scan.
+    if (other && usePrograms.getState().data) void reloadPrograms()
   } catch (e) {
     set((s) => ({ scans: s.scans ?? [], scansError: errorText(e) }))
   }
@@ -165,10 +169,6 @@ export const closeFailed = (volume: string): void => set((s) => ({ failed: s.fai
 let started = false
 /** The first use: listen, then ask. The disks are read anew on every later visit, their free space moves. */
 export function loadDisk(): void {
-  // So is the folder of a program that has been uninstalled.
-  usePrograms.subscribe((now, was) => {
-    if (now.finished && now.finished !== was.finished) askAgain()
-  })
   // What has gone to the quarantine is marked in the rows of a scan from before.
   loadBin()
   if (started) {
@@ -176,10 +176,15 @@ export function loadDisk(): void {
     return void reloadVolumes()
   }
   started = true
+  // The folder of a program that has been uninstalled is marked too.
+  usePrograms.subscribe((now, was) => {
+    if (now.finished && now.finished !== was.finished) askAgain()
+  })
   useBin.subscribe((now, was) => {
     const places = (items: typeof now.items): string => (items ?? []).map((i) => `${i.movedAt} ${i.path}`).join('\n')
-    // What was removed for good may never have been seen lying there: the change itself is enough.
-    if (now.changes !== was.changes || places(now.items) !== places(was.items)) askAgain()
+    // What was removed for good may never have been seen lying there: the change itself is enough, and so is the first answer.
+    const first = !was.items && !!now.items
+    if (first || now.changes !== was.changes || places(now.items) !== places(was.items)) askAgain()
   })
   let told = false
   window.rs.scan.onProgress((p) => {
@@ -295,19 +300,21 @@ export function tableMarks(marked: readonly NodeRow[], rowAt: (index: number) =>
     range: (from: number, to: number): void => {
       const mine = ++ranges
       const [first, last] = [Math.min(from, to), Math.max(from, to)]
-      const take = (): boolean => {
+      const take = (): NodeRow[] => {
         const rows: NodeRow[] = []
         for (let i = first; i <= last; i++) {
           const row = rowAt(i)
           if (row) rows.push(row)
         }
         set({ marked: rows })
-        return rows.length === last - first + 1
+        return rows
       }
       // What was jumped over may not be read yet: fewer marks than the person pointed at would remove less, without a word.
-      if (!take() && whole)
+      const now = take()
+      if (now.length <= last - first && whole)
         void whole(first, last + 1).then(() => {
-          if (mine === ranges) take()
+          // Another disk, view or „Odznacz” meanwhile: these rows are of something else.
+          if (mine === ranges && get().marked === now) take()
         })
     },
     clear: (): void => {

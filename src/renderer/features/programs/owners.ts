@@ -8,7 +8,7 @@ let made: { data: ProgramsList; of: (path: string) => Owner<ProgramRow> | null }
 /** null = nobody known, or the list of programs is not read (yet). */
 export function ownerIn(data: ProgramsList | null, path: string): Owner<ProgramRow> | null {
   if (!data) return null
-  if (made?.data !== data) made = { data, of: createOwners(data.rows) }
+  if (made?.data !== data) made = { data, of: createOwners(data.rows, data.profile) }
   return made.of(path)
 }
 

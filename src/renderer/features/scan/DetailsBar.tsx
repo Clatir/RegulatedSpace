@@ -31,7 +31,7 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
     `zmieniony ${formatDate(row.mtime)}`,
     lastAccess && !row.dir ? `otwarty ${formatDate(row.atime)}` : null,
     ...flagWords(row),
-    owner && `${owner.programs.length > 1 ? 'programy' : 'program'}: ${owner.programs.map((p) => shownName(p.name)).join(', ')}`
+    owner && `${owner.how === 'wokol' ? 'w środku ' : ''}${owner.programs.length > 1 ? 'programy' : 'program'}: ${owner.programs.map((p) => shownName(p.name)).join(', ')}`
   ].filter(Boolean)
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

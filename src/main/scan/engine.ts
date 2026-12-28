@@ -234,7 +234,7 @@ export class ScanEngine {
 
   /** Each path in the newest scan of its disk; null = no scan, or not in it. */
   places(paths: string[]): (ScanPlace | null)[] {
-    const scans = this.history.list()
+    const scans = this.list()
     const out: (ScanPlace | null)[] = paths.map(() => null)
     const roots = [...new Set(scans.map((s) => s.volume.path))]
     for (const root of roots) {

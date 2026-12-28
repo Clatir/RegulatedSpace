@@ -37,6 +37,15 @@ describe('strony długiej listy', () => {
     expect(bad.error).toContain('Dysk nie odpowiada.')
   })
 
+  it('długi zakres sprawdza każdy wiersz raz, a nie od początku po każdej stronie', async () => {
+    let here = 0
+    let looked = 0
+    let tell = (): void => undefined
+    const list = { error: null, ensure: () => queueMicrotask(() => ((here += 100), tell())), subscribe: (cb: () => void) => ((tell = cb), () => undefined) }
+    await wholeRange(list, 0, 20_000, (i) => (looked++, i < here))
+    expect(looked).toBeLessThan(21_000)
+  })
+
   it('zakres na granicy stron bierze obie', async () => {
     const s = source(1000)
     const c = new PageCache(s.fetch, 100)

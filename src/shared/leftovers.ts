@@ -15,8 +15,8 @@ export interface LeftoverPath {
   why: string
 }
 
-const fold = (s: string): string => s.toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '')
-const last = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
+export const fold = (s: string): string => s.toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '')
+export const last = (path: string): string => path.slice(path.lastIndexOf('\\') + 1)
 
 /**
  * „Edytor Pro 3.1 (x64)” → „edytorpro”: what differs between the name on the list and the name of a folder. A bare number
@@ -31,17 +31,17 @@ export function simple(name: string): string {
     .replace(/(?:^|\s)(?:v\d+(?:\.\d+)*|\d+(?:\.\d+)+)(?=\s|$)/g, ' ')
     .replace(/[^\p{L}\p{N}]+/gu, '')
 }
-const simpleMaker = (name: string): string => simple(name.replace(/\b(inc|llc|ltd|gmbh|corp|corporation|s\.?a|sp\. z o\.?o|co|limited|software|foundation|technologies)\b\.?/gi, ' ').replace(/,/g, ' '))
+export const makerName = (name: string): string => simple(name.replace(/\b(inc|llc|ltd|gmbh|corp|corporation|s\.?a|sp\. z o\.?o|co|limited|software|foundation|technologies)\b\.?/gi, ' ').replace(/,/g, ' '))
 
 /** Names many programs share: a folder called so says nothing of its owner. */
 const COMMON = new Set(['microsoft', 'windows', 'google', 'apple', 'adobe', 'intel', 'nvidia', 'amd', 'packages', 'programs', 'temp', 'cache', 'common', 'commonfiles', 'data', 'games', 'gry', 'update', 'updater', 'launcher', 'setup', 'installer', 'local', 'roaming', 'default', 'user', 'users', 'public', 'steam', 'epic', 'java', 'python', 'node', 'npm', 'programy', 'aplikacje', 'apps', 'tools', 'narzedzia', 'narzędzia', 'software', 'files', 'userdata', 'mozilla', 'jetbrains', 'autodesk', 'valve', 'electronicarts', 'eagames', 'ubisoft', 'epicgames', 'gog', 'riotgames'])
-const usable = (n: string): boolean => n.length >= 4 && !COMMON.has(n.replace(/\d+$/, ''))
+export const usable = (n: string): boolean => n.length >= 4 && !COMMON.has(n.replace(/\d+$/, ''))
 
-type Named = Pick<ProgramEntry, 'name' | 'publisher' | 'folder'>
+export type Named = Pick<ProgramEntry, 'name' | 'publisher' | 'folder'>
 
-function namesOf(p: Named): Set<string> {
+export function namesOf(p: Named): Set<string> {
   const out = new Set<string>()
-  const maker = p.publisher ? simpleMaker(p.publisher) : ''
+  const maker = p.publisher ? makerName(p.publisher) : ''
   const whole = simple(p.name)
   out.add(whole)
   if (maker && whole.startsWith(maker) && whole.length > maker.length) out.add(whole.slice(maker.length))
@@ -65,10 +65,10 @@ const holdsData = (path: string): boolean => /\\(appdata|programdata)\\/i.test(p
 export function leftoversOf(gone: ProgramEntry, left: readonly ProgramEntry[], folders: readonly FolderAt[], hidden: readonly InstalledPart[] = []): LeftoverPath[] {
   const at = gone.folder && fits(gone.folder, gone) ? gone.folder : null
   const mine = new Set([...namesOf({ ...gone, folder: at })].filter(usable))
-  const maker = gone.publisher ? simpleMaker(gone.publisher) : ''
+  const maker = gone.publisher ? makerName(gone.publisher) : ''
   const others: (Named & { executables?: string[] })[] = [...left, ...hidden]
   const theirs = new Set(others.flatMap((p) => [...namesOf(p)]))
-  const makers = new Set(others.map((p) => (p.publisher ? simpleMaker(p.publisher) : '')).filter(Boolean))
+  const makers = new Set(others.map((p) => (p.publisher ? makerName(p.publisher) : '')).filter(Boolean))
   const used = others.flatMap((p) => [p.folder, ...(p.executables ?? [])]).filter((x): x is string => !!x && x.includes('\\')).map(fold)
   /** Something installed lives in it, or it lies inside something installed. */
   const inUse = (path: string): boolean => {

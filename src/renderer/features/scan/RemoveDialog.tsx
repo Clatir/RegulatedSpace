@@ -14,6 +14,7 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
+import { ownerOf, ownerWarning } from '../programs/owners'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalTotals } from './removal'
 import { useDisk, type DiskState } from './store'
@@ -79,7 +80,10 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
           ? `Usunąć zaznaczone: ${counted(offered.length, 'pozycję', 'pozycje', 'pozycji')}?`
           : 'Tego nie da się usunąć'
   const offer = offered.length > 0 && (step.at === 'ask' || busy)
-  const note = (r: NodeRow): string | undefined => (r.otherNames > 0 ? 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.' : undefined)
+  const note = (r: NodeRow): string | undefined => {
+    const owner = ownerOf(r.path)
+    return [owner && ownerWarning(owner), r.otherNames > 0 && 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'].filter(Boolean).join(' ') || undefined
+  }
 
   return (
     <Dialog

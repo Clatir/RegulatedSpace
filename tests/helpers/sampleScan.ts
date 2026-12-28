@@ -201,6 +201,12 @@ export function sampleScan(o: SampleOptions): Sample {
     ;((tree['$Recycle.Bin'] as TestDir)['S-1-5-21-1001'] as TestDir)['nagranie ekranu.mkv'] = file(3.9 * GB, 3)
   }
 
+  // Stores of small files named by a program, with sizes of their own: the generator above keeps its order.
+  const hashed = (count: number, from: number): TestDir =>
+    Object.fromEntries(Array.from({ length: count }, (_, k) => [((from + k) * 2654435761).toString(16).padStart(16, '0'), { alloc: 2 * CLUSTER, size: 5200 + (k % 7) * 300, mtime: age(3 + (k % 40)) } satisfies TestFile]))
+  appData.Local = { ...(appData.Local as TestDir), 'Edytor Grafiki': { 'Pamięć miniatur': Object.fromEntries(Array.from({ length: 16 }, (_, k) => [k.toString(16), hashed(150, 1 + k * 150)])) } }
+  appData.Roaming = { ...(appData.Roaming as TestDir), '3f9ac1': hashed(1300, 5000) }
+
   const dirFlags: Record<string, number> = {
     'Documents and Settings': F.REPARSE | F.SURROGATE | F.HIDDEN | F.SYSTEM,
     'Users\\Test\\OneDrive': F.CLOUD | F.REPARSE,

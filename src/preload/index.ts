@@ -57,6 +57,7 @@ const api: RsApi = {
     trail: call(CH.scanTrail),
     map: call(CH.scanMap),
     largest: call(CH.scanLargest),
+    crowds: call(CH.scanCrowds),
     kinds: call(CH.scanKinds),
     cloud: call(CH.scanCloud),
     names: call(CH.scanNames),

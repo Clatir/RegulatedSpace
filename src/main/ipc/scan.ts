@@ -37,6 +37,7 @@ export function registerScan(d: ScanDeps): void {
   d.handle(CH.scanTrail, ScanNode, (id, node) => s.trail(id, node))
   d.handle(CH.scanMap, z.tuple([ScanId, Node, Pixels, Pixels]), (id, node, w, h) => s.map(id, node, w, h))
   d.handle(CH.scanLargest, z.tuple([ScanId, z.strictObject({ kind: Kind.optional(), offset: Offset, limit: Limit })]), (id, o) => s.largest(id, o))
+  d.handle(CH.scanCrowds, Scan, (id) => s.crowds(id))
   d.handle(CH.scanKinds, Scan, (id) => s.kinds(id))
   d.handle(CH.scanCloud, Scan, (id) => s.cloud(id))
   d.handle(CH.scanNames, ScanNode, (id, node) => s.names(id, node))

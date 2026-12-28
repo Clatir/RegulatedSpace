@@ -52,6 +52,7 @@ test('the list has the programs of Windows’ own list, and only those', async (
     function Add($key, $values) { New-Item "${UNINSTALL}\\$key" -Force | Out-Null; foreach ($n in $values.Keys) { Set-ItemProperty "${UNINSTALL}\\$key" $n $values[$n] } }
     Add RsEdytor @{ DisplayName = 'Edytor próbny'; Publisher = 'Wydawca'; DisplayVersion = '1.2'; InstallDate = '20250301'; EstimatedSize = 2048; InstallLocation = '"${APPS}\\Edytor\\"'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" /x' }
     Add RsIkona @{ DisplayName = 'Tylko ikona'; DisplayIcon = '"${APPS}\\Edytor\\edytor.exe",0'; UninstallString = 'MsiExec.exe /X{00000000-0000-0000-0000-000000000000}' }
+    Add RsCichy @{ DisplayName = 'Cichy'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" --uninstall -s' }
     Add RsSzeroki @{ DisplayName = 'Szeroki folder'; InstallLocation = 'C:\\Program Files'; UninstallString = 'x' }
     Add RsUkryty @{ DisplayName = 'Ukryty'; Publisher = 'Wydawca'; SystemComponent = 1; InstallLocation = '${APPS}\\Edytor' }
     Add RsCzesc @{ DisplayName = 'Poprawka'; ParentKeyName = 'RsEdytor' }
@@ -65,6 +66,9 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect(one('RsEdytor')).toMatchObject({ name: 'Edytor próbny', publisher: 'Wydawca', version: '1.2', source: 'windows', folder: `${APPS}\\Edytor`, claimedBytes: 2048 * 1024, canUninstall: true, essential: null, installedAt: new Date(2025, 2, 1).getTime() })
   expect(one('RsEdytor')!.executables.map((e) => e.toLowerCase()).sort()).toEqual([`${APPS}\\Edytor\\bin\\pomoc.exe`, `${APPS}\\Edytor\\edytor.exe`].map((e) => e.toLowerCase()))
   expect(one('RsIkona')).toMatchObject({ folder: `${APPS}\\Edytor`, canUninstall: true })
+  expect([one('RsEdytor'), one('RsIkona')].map((e) => e!.quiet)).toEqual([false, false])
+  // Chat programs of this kind go away without a word.
+  expect(one('RsCichy')).toMatchObject({ quiet: true })
   expect(one('RsIkona')!.installedAt).toBeGreaterThan(Date.now() - 3600_000)
   expect(one('RsSzeroki')).toMatchObject({ folder: null, executables: [], installedAt: null })
   expect(one('RsSterownik')).toMatchObject({ essential: 'sterownik', canUninstall: false })

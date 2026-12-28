@@ -16,7 +16,7 @@ import { loadBin, useBin } from '../quarantine/store'
 import { diskKey, diskList, diskName, scansOf } from './disks'
 import { blockReason } from './removal'
 
-export type ViewId = 'folders' | 'map' | 'largest' | 'kinds' | 'cloud' | 'growth'
+export type ViewId = 'folders' | 'map' | 'largest' | 'crowds' | 'kinds' | 'cloud' | 'growth'
 
 /** What is chosen in the views: a node of the scan, a row that is not a file, or a place with nothing behind it. */
 export type Selection =
@@ -94,7 +94,7 @@ export const useDisk = create<DiskState>(() => ({
 remember(useDisk, 'disk', {
   // A network folder is known by its path, and no path is kept here.
   disk: (v) => v === null || (typeof v === 'string' && /^(\S+ )?[a-z]:\\$/.test(v)),
-  view: oneOf('folders', 'map', 'largest', 'kinds', 'cloud', 'growth'),
+  view: oneOf('folders', 'map', 'largest', 'crowds', 'kinds', 'cloud', 'growth'),
   sort: isOrder('alloc', 'size', 'name', 'files', 'mtime')
 })
 
@@ -146,6 +146,10 @@ function takeProgress(progress: ScanProgress | null): void {
 let started = false
 /** The first use: listen, then ask. The disks are read anew on every later visit, their free space moves. */
 export function loadDisk(): void {
+  // So is the folder of a program that has been uninstalled.
+  usePrograms.subscribe((now, was) => {
+    if (now.finished && now.finished !== was.finished) askAgain()
+  })
   // What has gone to the quarantine is marked in the rows of a scan from before.
   loadBin()
   if (started) {

@@ -15,6 +15,8 @@ export interface ProgramEntry {
   /** What the uninstaller's entry says; shown only when the scan does not know the folder. */
   claimedBytes: number | null
   canUninstall: boolean
+  /** Its uninstaller may remove it without a question of its own. */
+  quiet?: boolean
   /** Comes with Windows and can be fetched again from the Store. */
   builtIn: boolean
   /** A driver, a runtime, protection or something that works without a window: never called unused. */

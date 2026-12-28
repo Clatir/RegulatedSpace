@@ -19,13 +19,15 @@ export interface ProgramsState {
   sort: { key: ProgramSortKey; desc: boolean }
   selected: string | null
   uninstalling: ProgramRow | null
+  /** The question before an uninstall, asked away from „Programy”. */
+  asking: ProgramRow | null
   /** The answer of the last uninstall until its window is closed. */
   finished: { program: ProgramRow; result: UninstallResult } | null
   /** Games whose removal the person finishes in the window of their library. */
   waiting: ProgramRow[]
 }
 
-export const usePrograms = create<ProgramsState>(() => ({ data: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, uninstalling: null, finished: null, waiting: [] }))
+export const usePrograms = create<ProgramsState>(() => ({ data: null, error: null, loading: false, filter: 'wszystkie', query: '', sort: { key: 'bytes', desc: true }, selected: null, uninstalling: null, asking: null, finished: null, waiting: [] }))
 
 const set = usePrograms.setState
 
@@ -66,7 +68,7 @@ async function lookForWaited(rows: readonly ProgramRow[]): Promise<void> {
 
 function tellFinished(program: ProgramRow, result: UninstallResult): void {
   set({ finished: { program, result } })
-  if (useNav.getState().page !== 'programs') toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
+  if (!['programs', 'disk'].includes(useNav.getState().page)) toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
 }
 
 let started = false
@@ -110,6 +112,12 @@ export async function keepProgram(row: ProgramRow, reason: KeepReason | null): P
   } catch (e) {
     toastError(e)
   }
+}
+
+/** Pointed at on the disk: its uninstaller starts at once. Our question comes first only where no other would, or where more than the program is at stake. */
+export function uninstallHere(row: ProgramRow): void {
+  if (row.quiet || row.builtIn || row.essential) set({ asking: row })
+  else void uninstall(row)
 }
 
 /** One at a time (D28); resolves when the program's own uninstaller and all it opened have ended. */

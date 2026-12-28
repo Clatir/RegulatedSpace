@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { createBin } from './quarantine'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
-import { createHistory } from './programs/history'
+import { createHistory, createRemoved } from './programs/history'
 import { createScan } from './scan/feature'
 import { createSlow } from './slow'
 import { registerUpdates } from './update'
@@ -71,12 +71,17 @@ export function createFeatures(deps: FeatureDeps): Features {
   const helper = createHelper(deps, deps.windowHandle)
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => AwayPlace[] = () => []
-  const { engine, ...scan } = createScan(deps, helper.link, () => moved())
-  const { moved: content, ...bin } = createBin({ link: helper.link, engine, settings: () => deps.settings.get(), log: deps.log })
+  const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
+  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
+  const { moved: content, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), log: deps.log })
   moved = content
   const programs = createPrograms({
     link: helper.link,
     engine,
+    removed: async (path) => {
+      await removed.add(path, Date.now())
+      await engine.bin([...moved(), ...removed.list()])
+    },
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),

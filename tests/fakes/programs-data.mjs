@@ -44,12 +44,12 @@ function computer(now) {
   const entries = [
     program('win:EdytorGrafiki', 'Edytor Grafiki 4.2', { publisher: 'Studio Przykład', version: '4.2.0', installedAt: ago(800), folder: 'C:\\Program Files\\Edytor Grafiki', executables: ['C:\\Program Files\\Edytor Grafiki\\grafika.exe'] }),
     program('win:PakietBiurowy', 'Pakiet Biurowy', { publisher: 'Biuro Testowe', version: '12.1', installedAt: ago(700), folder: 'C:\\Program Files\\Pakiet Biurowy', executables: ['C:\\Program Files\\Pakiet Biurowy\\edytor.exe'] }),
-    program('win:StaryOdtwarzacz', 'Stary Odtwarzacz', { publisher: 'Dawna Firma', version: '1.3', installedAt: ago(1500), folder: 'C:\\Program Files (x86)\\Stary Odtwarzacz', executables: ['C:\\Program Files (x86)\\Stary Odtwarzacz\\odtwarzacz.exe'] }),
+    program('win:StaryOdtwarzacz', 'Stary Odtwarzacz', { publisher: 'Dawna Firma', version: '1.3', installedAt: ago(1500), folder: 'C:\\Program Files (x86)\\Stary Odtwarzacz', quiet: true, executables: ['C:\\Program Files (x86)\\Stary Odtwarzacz\\odtwarzacz.exe'] }),
     program('steam:100', 'Gwiezdny Szlak', { source: 'steam', installedAt: ago(500), folder: 'C:\\XboxGames\\Gwiezdny Szlak', executables: ['C:\\XboxGames\\Gwiezdny Szlak\\GwiezdnySzlak.exe'] }),
     program('win:Kreslarz', 'Kreślarz – rysunek techniczny dla studentów, wydanie rozszerzone z biblioteką części', { publisher: 'Uczelniane Narzędzia i Spółka', version: '2024.1', installedAt: ago(600), claimedBytes: gb(2.1), executables: ['C:\\Kreslarz\\kreslarz.exe'] }),
     program('win:Sterownik', 'Sterownik drukarki testowej', { publisher: 'Drukarki Testowe', installedAt: ago(900), essential: 'sterownik' }),
     program('win:Nowy', 'Nowy Notatnik', { publisher: 'Studio Przykład', installedAt: ago(20), executables: ['C:\\Notatnik\\notatnik.exe'] }),
-    program('store:Microsoft.BingNews_8wekyb3d8bbwe', 'Wiadomości', { publisher: 'Microsoft', source: 'store', installedAt: ago(400), executables: [] }),
+    program('store:Microsoft.BingNews_8wekyb3d8bbwe', 'Wiadomości', { publisher: 'Microsoft', source: 'store', installedAt: ago(400), executables: [], quiet: true }),
     program('win:BezDeinstalatora', 'Przenośne Narzędzie', { installedAt: null, canUninstall: false })
   ]
   const traces = {

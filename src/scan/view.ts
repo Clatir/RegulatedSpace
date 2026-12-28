@@ -1,8 +1,9 @@
 /** One opened scan and everything the window asks about it. Every number on the screen comes from here (RS-3). */
-import type { CloudPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
+import type { CloudPlace, CrowdPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import { F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
+import { findCrowds, type Crowd } from './crowds'
 import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
 import { buildNotes, worthPlaces } from './places'
@@ -189,6 +190,13 @@ export class ScanView {
       this.largestIds.set(key, ids)
     }
     return { rows: ids.slice(o.offset, o.offset + o.limit).map((i) => this.row(i)), total: ids.length }
+  }
+
+  private crowdsFound: Crowd[] | null = null
+  /** Folders crowded with small files, largest first; none lies in another. */
+  crowds(): CrowdPlace[] {
+    this.crowdsFound ??= findCrowds(this.s, this.t)
+    return this.crowdsFound.map((c) => ({ row: this.row(c.id), lost: c.lost, newest: c.newest * 1000, random: c.random }))
   }
 
   /** The rows add up to the files of the whole disk: every node counts to exactly one kind. */

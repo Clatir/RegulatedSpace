@@ -4,6 +4,8 @@ import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState, PageFrame } from '../../components/ui'
 import { isEditable, modalOpen } from '../../lib/escape'
 import { diskList, diskName } from './disks'
+import { FinishedDialog, UninstallAsked, Uninstalling } from '../programs/Dialogs'
+import { loadPrograms, usePrograms } from '../programs/store'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { HelperBanner } from './HelperBanner'
 import { itemMenu } from './itemMenu'
@@ -37,6 +39,10 @@ function NoScan() {
 
 export function DiskPage() {
   useEffect(loadDisk, [])
+  // Whose the folders are: read once, later visits have it from the pages that keep it fresh.
+  useEffect(() => {
+    if (!usePrograms.getState().data) loadPrograms()
+  }, [])
   const scan = useDisk(currentScan)
   const menu = useDisk((s) => s.menu)
   const view = useDisk((s) => s.view)
@@ -57,6 +63,7 @@ export function DiskPage() {
         <DiskStrip />
         <HelperBanner />
         <ScanStatus />
+        <Uninstalling />
         {scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       {menu && menu.scanId === scan?.id && (
@@ -69,6 +76,8 @@ export function DiskPage() {
       )}
       {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}
       <RemoveDialog />
+      <UninstallAsked />
+      <FinishedDialog />
     </PageFrame>
   )
 }

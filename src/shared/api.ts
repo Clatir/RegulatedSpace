@@ -162,6 +162,17 @@ export interface KindRow {
   top: NodeRow[]
 }
 
+/** A folder crowded with small files: one place with the numbers of its row. */
+export interface CrowdPlace {
+  row: NodeRow
+  /** What rounding each file up to whole clusters takes. */
+  lost: number
+  /** ms UTC of the newest change inside; 0 = nie wiadomo. */
+  newest: number
+  /** Most of the files have names a program made up. */
+  random: boolean
+}
+
 export interface CloudPlace {
   id: number
   path: string
@@ -249,6 +260,7 @@ export interface RsApi {
     trail(scanId: string, node: number): Promise<NodeRow[]>
     map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
     largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
+    crowds(scanId: string): Promise<CrowdPlace[]>
     kinds(scanId: string): Promise<KindRow[]>
     cloud(scanId: string): Promise<CloudPlace[]>
     /** The other names of a file with more than one name. */

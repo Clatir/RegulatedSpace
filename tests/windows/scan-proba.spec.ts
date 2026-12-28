@@ -15,7 +15,7 @@ public static class Probe {
   static long Ask(long n, byte[] o, byte[] i) { int got; BitConverter.GetBytes(n).CopyTo(i, 0); if (!DeviceIoControl(disk, 0x90068, i, 8, o, o.Length, out got, IntPtr.Zero)) throw new System.ComponentModel.Win32Exception(); return BitConverter.ToInt64(o, 0); }
   class Sum { public long used, parts, high, above, free, off, on, neither, other, notFile, questions; }
   static void Part(long from, long to, Sum s) {
-    byte[] o = new byte[12 + size], i = new byte[8];
+    byte[] o = new byte[16 + size], i = new byte[8];
     for (long n = to - 1; n >= from; ) {
       long raw = Ask(n, o, i); s.questions++;
       if (raw >> 48 != 0) s.high++;
@@ -69,7 +69,7 @@ public static class Probe {
     long number; byte[] info = new byte[52];
     using (FileStream f = File.Create(file)) { for (int k = 0; k < 8; k++) f.Write(chunk, 0, chunk.Length); f.Flush(true); GetFileInformationByHandle(f.SafeFileHandle, info); }
     number = (BitConverter.ToUInt32(info, 44) & 0xFFFFL) << 32 | BitConverter.ToUInt32(info, 48);
-    byte[] o = new byte[12 + size], q = new byte[8];
+    byte[] o = new byte[16 + size], q = new byte[8];
     Say("nowy plik nr " + number + ", odpowiedz " + (Ask(number, o, q) & 0xFFFFFFFFFFFF) + ", sekwencja " + BitConverter.ToUInt16(o, 12 + 0x10));
     long with = Map("z plikiem", 1 << 20);
     File.Move(file, moved); Ask(number, o, q);

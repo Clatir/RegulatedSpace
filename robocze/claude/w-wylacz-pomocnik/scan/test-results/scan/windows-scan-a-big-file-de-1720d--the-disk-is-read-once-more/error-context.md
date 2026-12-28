@@ -12,15 +12,16 @@
 # Error details
 
 ```
-Error: expect(received).toBeLessThanOrEqual(expected)
+Error: expect(received).toBe(expected) // Object.is equality
 
-Expected: <= 0.001
-Received:    0.0010699282213142507
+Expected: -1
+Received: 1454581
 ```
 
 # Test source
 
 ```ts
+  53  |   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
   54  |   const file = String(end.file)
   55  |   return { view: new ScanView(id, readFileSync(file)), file, ms: Date.now() - from }
   56  | }
@@ -120,9 +121,9 @@ Received:    0.0010699282213142507
   150 |   const phases = agent.lines.filter((l) => l.scanId === view.id && l.type === 'scan.progress').map((l) => l.phase)
   151 |   say(`  drugi odczyt: ${phases.lastIndexOf('mft') > phases.indexOf('names') ? 'tak' : 'nie'}`)
   152 |   const b = view.summary().balance
-  153 |   expect(at(view, file)).toBe(-1)
-> 154 |   expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
-      |                                                     ^ Error: expect(received).toBeLessThanOrEqual(expected)
+> 153 |   expect(at(view, file)).toBe(-1)
+      |                          ^ Error: expect(received).toBe(expected) // Object.is equality
+  154 |   expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
   155 |   expect(b.complete).toBe(true)
   156 | })
   157 | 
@@ -222,5 +223,4 @@ Received:    0.0010699282213142507
   251 |     expect(view.summary()).toMatchObject({ files: FILES.length, folders: 2, balance: { complete: true }, volume: { kind: 'network' } })
   252 |     expect(view.row(0).size).toBe(bytes)
   253 |     for (const [f, n] of FILES) expect(view.row(at(view, `N:\\${f}`)).size, f).toBe(n)
-  254 |     expect(existsSync(`N:\\${FILES[0]![0]}`)).toBe(true)
 ```

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using RegulatedSpace.Files;
 
 namespace RegulatedSpace
 {
@@ -76,6 +77,7 @@ namespace RegulatedSpace
             {
                 case "init":
                     Send(Lines.Ok(id).Set("version", Build.Version).Set("pid", (long)Native.GetCurrentProcessId()));
+                    MoveCommand.Sweep();
                     break;
                 case "quit":
                     return false;
@@ -132,6 +134,21 @@ namespace RegulatedSpace
                 case "walk.cancel":
                     Try(id, delegate() { WalkCommand.Cancel(Json.Str(m, "scanId")); Send(Lines.Ok(id)); });
                     break;
+                case "move.start":
+                    Try(id, delegate() { MoveCommand.Start(id, m); });
+                    break;
+                case "move.cancel":
+                    Try(id, delegate() { MoveCommand.Cancel(Json.Str(m, "moveId")); Send(Lines.Ok(id)); });
+                    break;
+                case "cloud.free":
+                    Later(id, delegate(JObj r) { MoveCommand.Free(r, m); });
+                    break;
+#if RS_TEST
+                case "move.test.go":
+                    MoveCommand.Continue();
+                    Send(Lines.Ok(id));
+                    break;
+#endif
                 default:
                     Send(Lines.No(id, Codes.Unknown, "Nieznane polecenie."));
                     break;

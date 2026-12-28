@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The mover (helper/src/Files) on made-up disks. The helper itself is built by csc.exe, hence C# 5. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <AssemblyName>move-cli</AssemblyName>
+    <RootNamespace>RegulatedSpace.MoveCli</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../src/Files/Move*.cs" Exclude="../../src/Files/MoveCommand.cs" LinkBase="Files" />
+    <Compile Include="../../src/Common/Codes.cs;../../src/Common/Json.cs;../../src/Common/Protected.cs" LinkBase="Common" />
+  </ItemGroup>
+</Project>

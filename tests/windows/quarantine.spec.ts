@@ -719,6 +719,7 @@ test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc orygin
 
 test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa', async () => {
   const dir = fresh('Program z ikoną')
+  mkdirSync(`${dir}\\Edytor`)
   file(`${dir}\\Edytor\\edytor.exe`, 'MZ')
   const key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsIkonaKwarantanna'
   ps(`New-Item '${key}' -Force | Out-Null; Set-ItemProperty '${key}' DisplayName 'Edytor z ikoną'; Set-ItemProperty '${key}' DisplayIcon '"${dir}\\Edytor\\edytor.exe",0'`)
@@ -1283,7 +1284,7 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
   let cut = 0
   let half = 0
   let tries = 0
-  let took = 0
+  let took = Infinity
   for (let n = 0; cut < CUTS && n < MOST; n++) {
     const v = victims('Losowe', 24, 12, `adm${n}`)
     const beside = victims('Obok', 2, 2, `ob${n}`)
@@ -1292,8 +1293,13 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const t = await ticket(...ids)
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-    const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
-    // The first start of the program is slow, the second one is measured.
+    const end = new Promise<number | null>((r) =>
+      child.once('exit', (code) => {
+        // The shortest whole run counts: one that the machine held up would send most of the kills after the end.
+        if (code === 0) took = Math.min(took, Date.now() - from)
+        r(code)
+      })
+    )
     const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
       tries++
@@ -1301,7 +1307,7 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
       child.kill()
     }
     const code = await end
-    if (delay < 0) took = Date.now() - from
+    if (delay < 0) expect(code, `próba ${n}`).toBe(0)
     else if (code !== 0) cut++
     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
     expect(textsBelow(v.dir), why).toEqual([])

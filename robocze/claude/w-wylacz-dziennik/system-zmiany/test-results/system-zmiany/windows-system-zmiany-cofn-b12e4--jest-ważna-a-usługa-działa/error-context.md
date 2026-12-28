@@ -12,188 +12,221 @@
 # Error details
 
 ```
-Error: {"re":5,"ok":true,"ticketId":"80c5b599ec5543f99c64d51fe847409f","summary":"Cofnij zmianę usługi RS usługa RsCofStraz (RsCofStraz)","changeId":"41e1449a03d04126b2997235b5cde780"}
-
-expect(received).toMatchObject(expected)
+Error: expect(received).toEqual(expected) // deep equality
 
 - Expected  - 1
 + Received  + 1
 
-  Object {
-    "changeId": Any<String>,
-    "ok": true,
--   "summary": "Cofnij zmianę usługi RS usługa RsCofStraz (RsCofStraz): start automatyczny i uruchomienie teraz",
-+   "summary": "Cofnij zmianę usługi RS usługa RsCofStraz (RsCofStraz)",
-    "ticketId": StringMatching /^[0-9a-f]{32}$/,
-  }
+  Array [
+    "DISABLED",
+-   false,
++   true,
+  ]
 ```
 
 # Test source
 
 ```ts
-  1   | /**
-  2   |  * A change of a service and its „Cofnij” when something goes wrong in between, on real Windows (docs/kontrakty.md 5, D48):
-  3   |  * refused, broken off, or both at once. What changes.list says has to be true every time. Only services this file makes.
-  4   |  */
-  5   | import { createHmac } from 'node:crypto'
-  6   | import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-  7   | import { expect, test } from '@playwright/test'
-  8   | import type { Change } from '../../src/shared/slow'
-  9   | import { Agent, exe, makeAccount, PLACE, prepare, PROGRAMS, run, service, sleep, startService, stopService, TEST, untilState, type Line } from './tools'
-  10  | 
-  11  | test.skip(process.platform !== 'win32', 'tylko Windows')
-  12  | 
-  13  | const HERE = `${PLACE}\\cofnij`
-  14  | const PROGRAM = `${HERE}\\rs program.exe`
-  15  | /** On the list of protected programs by its folder, so every change of it needs Windows' consent. */
-  16  | const GUARDED = `${HERE}\\Tailscale\\rs.exe`
-  17  | const RAW = `${PROGRAMS}\\raw.exe`
-  18  | const SERVICES = 'SYSTEM\\CurrentControlSet\\Services'
-  19  | const HELPER_KEY = 'SOFTWARE\\RegulatedSpace Test'
-  20  | const [PLAIN, SLOW, HANGS, GUARD] = ['RsCofZwykla', 'RsCofWolna', 'RsCofWisi', 'RsCofStraz'] as const
-  21  | const NOT_YET = 'jeszcze nie działa', STILL = 'nadal działa', OVER = 'nie ma czego cofać'
-  22  | const OFF = { start: 'disabled', stopNow: true }
-  23  | const WORDS = `RS usługa ${GUARD} (${GUARD})`
-  24  | const CONSENT_OFF = `Zmień usługę ${WORDS}: wyłączenie i zatrzymanie teraz`
-  25  | 
-  26  | let agent: Agent
-  27  | 
-  28  | const raw = (...args: string[]): string => {
-  29  |   const r = run(RAW, args)
-  30  |   if (r.code !== 0) throw new Error(`raw ${args.join(' ')}: ${r.code} ${r.out}`)
-  31  |   return r.out.trim()
-  32  | }
-  33  | type Did = Line & { change?: Change | null }
-  34  | const ask = (cmd: string, args: Record<string, unknown> = {}): Promise<Did> => agent.service(cmd, args) as Promise<Did>
-  35  | async function done(cmd: string, args: Record<string, unknown>): Promise<Change> {
-  36  |   const r = await ask(cmd, args)
-  37  |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { id: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown } })
-  38  |   return r.change!
-  39  | }
-  40  | const sentence = /^[A-ZĄĆĘŁŃÓŚŹŻ„][\s\S]*[.!]$/
-  41  | async function refused(cmd: string, args: Record<string, unknown>, code: string, word: string): Promise<void> {
-  42  |   const r = await ask(cmd, args)
-  43  |   expect({ ok: r.ok, code: r.code }, JSON.stringify(r)).toEqual({ ok: false, code })
-  44  |   expect(r.error).toContain(word)
-  45  |   expect(r.error).toMatch(sentence)
-  46  | }
-  47  | async function changes(): Promise<Change[]> {
-  48  |   const r = await ask('changes.list')
-  49  |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  50  |   return r.entries as Change[]
-  51  | }
-  52  | const told = async (id: string): Promise<Change | undefined> => (await changes()).find((c) => c.id === id)
-  53  | const newest = async (): Promise<Change> => (await changes())[0]!
-  54  | /** `trouble`: a part of the sentence; null = there must be none. */
-  55  | function says(c: Change | null | undefined, state: Change['state'], trouble: string | null): void {
-  56  |   expect(c, JSON.stringify(c)).toMatchObject({ state })
-  57  |   if (trouble === null) return expect(c, JSON.stringify(c)).not.toHaveProperty('trouble')
-  58  |   expect(c!.trouble).toContain(trouble)
-  59  |   expect(c!.trouble).toMatch(sentence)
-  60  | }
-  61  | const consent = (t: Line): Promise<Line> => agent.ask('admin.run', { ticketId: t.ticketId, summary: t.summary }, 120_000)
-  62  | async function ticket(cmd: string, args: Record<string, unknown>, summary: string): Promise<Line & { changeId: string }> {
-  63  |   const r = await ask(cmd, args)
-> 64  |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, ticketId: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown, summary, changeId: expect.any(String) as unknown })
-      |                                ^ Error: {"re":5,"ok":true,"ticketId":"80c5b599ec5543f99c64d51fe847409f","summary":"Cofnij zmianę usługi RS usługa RsCofStraz (RsCofStraz)","changeId":"41e1449a03d04126b2997235b5cde780"}
-  65  |   expect(r).not.toHaveProperty('change')
-  66  |   return r as Line & { changeId: string }
-  67  | }
-  68  | /** The service of the helper ends at this place as if the power went out; the next question starts it again. */
-  69  | async function cut(cmd: string, args: Record<string, unknown>, at: string): Promise<void> {
-  70  |   const r = await ask(cmd, { ...args, break: at })
-  71  |   expect({ at, ok: r.ok }, JSON.stringify(r)).toEqual({ at, ok: false })
-  72  |   expect((await untilState(TEST, 1)).state).toBe(1)
-  73  | }
-  74  | 
-  75  | const named = (name: string): typeof TEST => ({ ...TEST, service: name })
-  76  | async function drop(name: string): Promise<void> {
-  77  |   const s = service(named(name))
-  78  |   if (!s.exists) return
-  79  |   if (s.state !== 1) {
-  80  |     run('sc.exe', ['stop', name])
-  81  |     if ((await untilState(named(name), 1, 3000)).state !== 1) run('taskkill.exe', ['/f', '/pid', String(s.pid)])
-  82  |     await untilState(named(name), 1)
-  83  |   }
-  84  |   run('sc.exe', ['delete', name])
-  85  | }
-  86  | async function make(name: string, mode = 'service'): Promise<string> {
-  87  |   await drop(name)
-  88  |   const r = run('sc.exe', ['create', name, 'binPath=', `"${name === GUARD ? GUARDED : PROGRAM}" ${mode}`, 'start=', 'auto', 'DisplayName=', `RS usługa ${name}`])
-  89  |   if (r.code !== 0) throw new Error(r.out)
-  90  |   return `service:${name}`
-  91  | }
-  92  | const begin = async (name: string): Promise<void> => expect((await startService(named(name))).state, name).toBe(4)
-  93  | const halt = (name: string): Promise<void> => stopService(named(name))
-  94  | /** Its start as Windows has it, and whether it runs. */
-  95  | const now = (name: string): [string, boolean] => [/START_TYPE\s*: \d\s+(.+)/.exec(run('sc.exe', ['qc', name]).out)![1]!.replace(/\s+/g, ' ').trim(), service(named(name)).state === 4]
-  96  | const ON: [string, boolean] = ['AUTO_START', true], STANDS: [string, boolean] = ['AUTO_START', false], GONE: [string, boolean] = ['DISABLED', false]
-  97  | const dump = (name: string): string => raw('dump', 'HKLM', `${SERVICES}\\${name}`)
-  98  | /** Somebody puts the start back to the byte, past the program. */
-  99  | function giveBack(name: string): void {
-  100 |   expect(run('sc.exe', ['config', name, 'start=', 'auto'])).toMatchObject({ code: 0 })
-  101 |   raw('set', 'HKLM', `${SERVICES}\\${name}`, 'DelayedAutostart', '-')
-  102 | }
-  103 | /** One that is just starting: it takes no order to stop yet. The answer is its process. */
-  104 | function starting(name: string): number {
-  105 |   run('sc.exe', ['start', name])
-  106 |   const s = service(named(name))
-  107 |   expect(s).toMatchObject({ state: 2, pid: expect.any(Number) as unknown })
-  108 |   return s.pid
-  109 | }
-  110 | const inForce = async (id: string): Promise<Change> => {
-  111 |   let c: Change | undefined
-  112 |   await expect(async () => expect((c = await newest())).toMatchObject({ target: id, state: 'active' })).toPass({ timeout: 10_000, intervals: [200] })
-  113 |   return c!
-  114 | }
-  115 | 
-  116 | const install = (sid: string): void => expect(run(exe('helper-test', 'rs-setup'), ['install', '--test-root', PLACE, '--test-owner', sid])).toMatchObject({ code: 0 })
-  117 | 
-  118 | test.beforeAll(async () => {
-  119 |   prepare()
-  120 |   mkdirSync(`${HERE}\\Tailscale`, { recursive: true })
-  121 |   if (!existsSync(RAW)) expect(run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', `/out:${RAW}`, 'helper\\tests\\slow-windows\\Raw.cs'])).toMatchObject({ code: 0 })
-  122 |   for (const f of [PROGRAM, GUARDED]) if (!existsSync(f)) copyFileSync(RAW, f)
-  123 |   if (!service(TEST).exists) install(makeAccount('rs-wlasciciel').sid)
-  124 |   await startService(TEST)
-  125 |   agent = Agent.open('helper-test')
-  126 | })
-  127 | 
-  128 | test.afterEach(({}, info) => {
-  129 |   if (info.status === info.expectedStatus) return
-  130 |   for (const log of ['service.log', 'admin.log']) {
-  131 |     const file = `${TEST.data}\\log\\${log}`
-  132 |     console.log(`--- ${log}\n${existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).slice(-40).join('\n') : 'brak'}`)
-  133 |   }
-  134 | })
-  135 | 
-  136 | test.afterAll(async () => {
-  137 |   await agent?.close()
-  138 |   for (const n of [PLAIN, SLOW, HANGS, GUARD]) await drop(n)
-  139 |   run(exe('helper-test', 'rs-setup'), ['remove'])
-  140 | })
-  141 | 
-  142 | /** As programs that guard themselves do it: nobody may change its settings, not even Windows itself. */
-  143 | function lock(name: string): void {
-  144 |   const rights = run('sc.exe', ['sdshow', name]).out.trim()
-  145 |   expect(run('sc.exe', ['sdset', name, rights.replace('D:', 'D:(D;;DC;;;BA)')])).toMatchObject({ code: 0 })
-  146 | }
-  147 | 
-  148 | test('zmiana usługi, której nie ma: ani odmowa Windowsa, ani przerwanie nie zostawia zdania, że usługa nadal działa', async () => {
-  149 |   const id = await make(PLAIN)
-  150 |   await begin(PLAIN)
-  151 |   await cut('service.set', { target: id, ...OFF }, 'journal')
-  152 |   const broken = await newest()
-  153 |   expect(broken.target).toBe(id)
-  154 |   says(broken, 'undone', null)
-  155 |   expect(now(PLAIN)).toEqual(ON)
-  156 | 
-  157 |   // Its start got through, the stopping did not: here the sentence is true, and only as long as it runs.
-  158 |   await cut('service.set', { target: id, ...OFF }, 'part1')
-  159 |   const half = await newest()
-  160 |   says(half, 'active', STILL)
-  161 |   expect(now(PLAIN)).toEqual(['DISABLED', true])
-  162 |   await halt(PLAIN)
-  163 |   says(await told(half.id), 'active', null)
-  164 |   says(await done('change.undo', { changeId: half.id }), 'undone', null)
+  187 |     const c = await done('service.set', { target: id, ...OFF })
+  188 |     expect(now(PLAIN)).toEqual(GONE)
+  189 |     await cut('change.undo', { changeId: c.id }, at)
+  190 |     return c.id
+  191 |   }
+  192 |   // Before anything was put back: it is in force as it was.
+  193 |   const early = await cutBack('undo-journal')
+  194 |   says(await told(early), 'active', null)
+  195 |   says(await done('change.undo', { changeId: early }), 'undone', null)
+  196 |   expect(now(PLAIN)).toEqual(ON)
+  197 | 
+  198 |   const first = await cutBack('undo-part1')
+  199 |   says(await told(first), 'undone', NOT_YET)
+  200 |   expect(now(PLAIN)).toEqual(STANDS)
+  201 |   says(await done('change.undo', { changeId: first }), 'undone', null)
+  202 |   expect(now(PLAIN)).toEqual(ON)
+  203 |   says(await told(first), 'undone', null)
+  204 |   await refused('change.undo', { changeId: first }, 'brak', 'już cofnięta')
+  205 | 
+  206 |   // Started by somebody else: what was left is done, and its next stop is nothing of ours.
+  207 |   const second = await cutBack('undo-part1')
+  208 |   says(await told(second), 'undone', NOT_YET)
+  209 |   await begin(PLAIN)
+  210 |   says(await told(second), 'undone', null)
+  211 |   await halt(PLAIN)
+  212 |   says(await told(second), 'undone', null)
+  213 |   await refused('change.undo', { changeId: second }, 'brak', 'już cofnięta')
+  214 | 
+  215 |   // One that did not run before the change is owed nothing.
+  216 |   const idle = await done('service.set', { target: id, start: 'manual', stopNow: true })
+  217 |   await cut('change.undo', { changeId: idle.id }, 'undo-part1')
+  218 |   says(await told(idle.id), 'undone', null)
+  219 |   expect(now(PLAIN)).toEqual(STANDS)
+  220 | })
+  221 | 
+  222 | test('przerwane „Cofnij” za zgodą Windowsa: to samo zdanie, a reszta znowu za zgodą', async () => {
+  223 |   const id = await make(GUARD)
+  224 |   await begin(GUARD)
+  225 |   const t = await ticket('service.set', { target: id, ...OFF, ack: true }, CONSENT_OFF)
+  226 |   expect(await consent(t)).toMatchObject({ ok: true })
+  227 |   expect(now(GUARD)).toEqual(GONE)
+  228 | 
+  229 |   // rs-admin put the start back and was gone before it started the service.
+  230 |   await stopService(TEST)
+  231 |   const file = `${TEST.data}\\journal\\changes\\${t.changeId}.json`
+  232 |   const { signature, ...entry } = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+  233 |   expect(signature).toBeTruthy()
+  234 |   const body = JSON.stringify({ ...entry, state: 'undoing', startDue: true, touchedAt: Date.now() - 120_000 }).slice(0, -1)
+  235 |   const key = Buffer.from(raw('get', 'HKLM', `${HELPER_KEY}\\Signature`, 'Key').slice(2), 'hex')
+  236 |   writeFileSync(file, `${body},"signature":"${createHmac('sha256', key).update(`changes\n${body}`).digest('hex')}"}\n`)
+  237 |   giveBack(GUARD)
+  238 | 
+  239 |   says(await told(t.changeId), 'undone', NOT_YET)
+  240 |   const rest = await ticket('change.undo', { changeId: t.changeId }, `Cofnij zmianę usługi ${WORDS}: uruchomienie teraz`)
+  241 |   expect(now(GUARD)).toEqual(STANDS)
+  242 |   expect(await consent(rest)).toMatchObject({ ok: true })
+  243 |   says(await told(t.changeId), 'undone', null)
+  244 |   expect(now(GUARD)).toEqual(ON)
+  245 | })
+  246 | 
+  247 | test('„Cofnij” w trakcie zatrzymywania: usługa na końcu działa, a obie odpowiedzi mówią to samo', async () => {
+  248 |   // It takes the order only once it has started: by then nobody wants it stopped any more, and it is the same process.
+  249 |   const slow = await make(SLOW, 'slow 10000'), pid = starting(SLOW)
+  250 |   const set = ask('service.set', { target: slow, ...OFF })
+  251 |   const c = await inForce(slow)
+  252 |   says(await done('change.undo', { changeId: c.id }), 'undone', null)
+  253 |   const answer = await set
+  254 |   expect(answer, JSON.stringify(answer)).toMatchObject({ ok: true, change: { id: c.id } })
+  255 |   says(answer.change, 'undone', null)
+  256 |   await sleep(1000)
+  257 |   expect(service(named(SLOW))).toMatchObject({ state: 4, pid })
+  258 |   says(await told(c.id), 'undone', null)
+  259 | })
+  260 | 
+  261 | test('„Cofnij”, gdy usługa przyjęła już polecenie zatrzymania: staje i rusza znowu', async () => {
+  262 |   const hangs = await make(HANGS, 'hang 6000')
+  263 |   await begin(HANGS)
+  264 |   for (const [cmd, args] of [['service.set', OFF], ['service.stop', {}]] as const) {
+  265 |     const stopping = ask(cmd, { target: hangs, ...args })
+  266 |     expect((await untilState(named(HANGS), 3, 10_000)).state).toBe(3)
+  267 |     const c = await inForce(hangs)
+  268 |     says(await done('change.undo', { changeId: c.id }), 'undone', null)
+  269 |     says((await stopping).change, 'undone', null)
+  270 |     await sleep(1000)
+  271 |     expect(now(HANGS)).toEqual(ON)
+  272 |     says(await told(c.id), 'undone', null)
+  273 |   }
+  274 | })
+  275 | 
+  276 | test('„Cofnij” przygotowane, gdy poprzednia zgoda jeszcze zatrzymuje usługę: zgoda jest ważna, a usługa działa', async () => {
+  277 |   const id = await make(GUARD, 'slow 15000')
+  278 |   for (const wait of [true, false]) {
+  279 |     await halt(GUARD)
+  280 |     const pid = starting(GUARD)
+  281 |     const t = await ticket('service.set', { target: id, ...OFF, ack: true }, CONSENT_OFF)
+  282 |     const stopping = consent(t)
+  283 |     expect((await inForce(id)).id).toBe(t.changeId)
+  284 |     const back = await ticket('change.undo', { changeId: t.changeId }, `Cofnij zmianę usługi ${WORDS}: start automatyczny i uruchomienie teraz`)
+  285 |     if (wait) {
+  286 |       expect(await stopping).toMatchObject({ ok: true })
+> 287 |       expect(now(GUARD)).toEqual(GONE)
+      |                          ^ Error: expect(received).toEqual(expected) // deep equality
+  288 |     }
+  289 |     expect(await consent(back)).toMatchObject({ ok: true })
+  290 |     expect(await stopping).toMatchObject({ ok: true })
+  291 |     await sleep(1000)
+  292 |     expect(now(GUARD)).toEqual(ON)
+  293 |     says(await told(t.changeId), 'undone', null)
+  294 |     if (!wait) expect(service(named(GUARD)).pid).toBe(pid)
+  295 |   }
+  296 | })
+  297 | 
+  298 | test('usługa, która wymaga zgody: bez niej „Cofnij” nie uruchomi jej także wtedy, gdy start przywrócił już ktoś inny', async () => {
+  299 |   const id = await make(GUARD)
+  300 |   await begin(GUARD)
+  301 |   const before = dump(GUARD)
+  302 |   const off = await ticket('service.set', { target: id, ...OFF, ack: true }, CONSENT_OFF)
+  303 |   expect(await consent(off)).toMatchObject({ ok: true })
+  304 |   const all = await ticket('change.undo', { changeId: off.changeId }, `Cofnij zmianę usługi ${WORDS}: start automatyczny i uruchomienie teraz`)
+  305 |   giveBack(GUARD)
+  306 |   expect(dump(GUARD)).toBe(before)
+  307 |   const rest = await ticket('change.undo', { changeId: off.changeId }, `Cofnij zmianę usługi ${WORDS}: uruchomienie teraz`)
+  308 |   expect(now(GUARD)).toEqual(STANDS)
+  309 |   expect(await consent(all)).toMatchObject({ ok: false, code: 'brak' })
+  310 |   expect(now(GUARD)).toEqual(STANDS)
+  311 |   expect(await consent(rest)).toMatchObject({ ok: true })
+  312 |   expect(now(GUARD)).toEqual(ON)
+  313 |   says(await told(off.changeId), 'undone', null)
+  314 | 
+  315 |   // One that did not run: nobody is told of a start, and with its start back there is nothing to consent to.
+  316 |   await halt(GUARD)
+  317 |   const later = await ticket('service.set', { target: id, start: 'manual', ack: true }, `Zmień usługę ${WORDS}: start ręczny`)
+  318 |   expect(await consent(later)).toMatchObject({ ok: true })
+  319 |   await ticket('change.undo', { changeId: later.changeId }, `Cofnij zmianę usługi ${WORDS}: start automatyczny`)
+  320 |   giveBack(GUARD)
+  321 |   says(await done('change.undo', { changeId: later.changeId }), 'undone', null)
+  322 |   expect(now(GUARD)).toEqual(STANDS)
+  323 | })
+  324 | 
+  325 | test('usługa, która przyjmuje polecenie i wisi: po 30 sekundach zdanie, które znika, gdy usługa stanie', async () => {
+  326 |   const id = await make(HANGS, 'hang 45000')
+  327 |   await begin(HANGS)
+  328 |   const from = Date.now()
+  329 |   const c = await done('service.set', { target: id, ...OFF })
+  330 |   expect(Date.now() - from).toBeGreaterThan(29_000)
+  331 |   says(c, 'active', 'po 30 sekundach nadal działa')
+  332 |   expect(service(named(HANGS)).state).toBe(3)
+  333 |   says(await told(c.id), 'active', c.trouble!)
+  334 |   expect((await untilState(named(HANGS), 1)).state).toBe(1)
+  335 |   says(await told(c.id), 'active', null)
+  336 |   says(await done('change.undo', { changeId: c.id }), 'undone', null)
+  337 |   expect(now(HANGS)).toEqual(ON)
+  338 | })
+  339 | 
+  340 | // ------------------------------------------------------------------ stopped only now, with the start as it is
+  341 | 
+  342 | async function stopped(id: string): Promise<Change> {
+  343 |   const r = await ask('service.stop', { target: id })
+  344 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, running: false, trouble: null, change: { what: 'stop', target: id } })
+  345 |   says(r.change, 'active', null)
+  346 |   return r.change!
+  347 | }
+  348 | 
+  349 | test('samo zatrzymanie usługi jest na liście zmian: „Cofnij” uruchamia ją znowu, a gdy nie ma czego cofać, mówi to', async () => {
+  350 |   const id = await make(PLAIN)
+  351 |   await begin(PLAIN)
+  352 |   const before = dump(PLAIN), a = await stopped(id)
+  353 |   expect(a.summary).toContain(`„RS usługa ${PLAIN}”`)
+  354 |   says(await told(a.id), 'active', null)
+  355 |   expect(now(PLAIN)).toEqual(STANDS)
+  356 |   // Not running, so there is nothing to stop and nothing to write down.
+  357 |   const count = (await changes()).length
+  358 |   expect(await ask('service.stop', { target: id })).toMatchObject({ ok: true, running: false, trouble: null, change: null })
+  359 |   expect(await changes()).toHaveLength(count)
+  360 |   says(await done('change.undo', { changeId: a.id }), 'undone', null)
+  361 |   expect(now(PLAIN)).toEqual(ON)
+  362 |   await refused('change.undo', { changeId: a.id }, 'brak', 'już cofnięta')
+  363 | 
+  364 |   // It runs again without „Cofnij”.
+  365 |   const b = await stopped(id)
+  366 |   await begin(PLAIN)
+  367 |   says(await told(b.id), 'changed-elsewhere', OVER)
+  368 |   await refused('change.undo', { changeId: b.id }, 'zmienione', OVER)
+  369 |   await halt(PLAIN)
+  370 |   says(await told(b.id), 'changed-elsewhere', OVER)
+  371 | 
+  372 |   // The computer was started anew: what tells one run of Windows from another is gone.
+  373 |   await begin(PLAIN)
+  374 |   const c = await stopped(id)
+  375 |   raw('remove', 'HKLM', `${HELPER_KEY}\\Session`)
+  376 |   says(await told(c.id), 'changed-elsewhere', 'uruchomiono ponownie')
+  377 |   await refused('change.undo', { changeId: c.id }, 'zmienione', OVER)
+  378 |   expect(now(PLAIN)).toEqual(STANDS)
+  379 | 
+  380 |   // Stopped and then switched off: two changes, each with a way back of its own. While it is off, Windows starts it for nobody.
+  381 |   await begin(PLAIN)
+  382 |   const d = await stopped(id), e = await done('service.set', { target: id, start: 'disabled' })
+  383 |   await refused('change.undo', { changeId: d.id }, 'zmienione', 'jest teraz wyłączona')
+  384 |   says(await done('change.undo', { changeId: e.id }), 'undone', null)
+  385 |   expect(now(PLAIN)).toEqual(STANDS)
+  386 |   says(await told(d.id), 'active', null)
+  387 |   says(await done('change.undo', { changeId: d.id }), 'undone', null)
 ```

@@ -19,6 +19,11 @@ namespace RegulatedSpace
                 : "Nieczytelne wpisy w dzienniku zmian: " + entries.ToString(CultureInfo.InvariantCulture) + ". Nie wiadomo, co wtedy zmieniono, więc nie ma ich na liście i nie da się ich stąd cofnąć.";
         }
 
+        public static string NotTaken(string folder)
+        {
+            return "Wcześniejszych zmian zapisanych w folderze „" + folder + "” nie udało się jeszcze odzyskać, więc może ich brakować na liście. Nie kasuj tego folderu i zainstaluj pomocnika ponownie.";
+        }
+
         static string Plain(string text, int longest)
         {
             StringBuilder sb = new StringBuilder();

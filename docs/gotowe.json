@@ -1,16 +1,16 @@
 {
   "etap": "0.2.0 – E3 Spis i pomiar, E4 Zmiany i nagrywanie",
   "items": [
-    { "id": "E3.1", "opis": "Autostart zgodny z tym, co pokazuje Windows: rejestr, foldery, aplikacje ze Sklepu, stan włączony i wyłączony", "test": "tests/windows/system-odczyt.spec.ts", "passes": false },
-    { "id": "E3.2", "opis": "Zadania, usługi, dodatki i procesy odczytane na Windowsie, a czego nie udało się odczytać, to widać", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/addons.test.ts", "passes": false },
-    { "id": "E3.3", "opis": "Pomiar startu i obciążenia zapisuje „przed”, a „po” dopiero po następnym starcie i w spokojnej chwili", "test": "tests/unit/slow-parts.test.ts, tests/unit/effect.test.ts", "passes": false },
-    { "id": "E4.1", "opis": "Każda zmiana (autostart, zadanie, usługa) ma „Cofnij” do dokładnie poprzedniego stanu", "test": "tests/windows/system-zmiany.spec.ts", "passes": false },
-    { "id": "E4.2", "opis": "Zmiana przerwana w połowie nie zostawia stanu, którego nie da się cofnąć", "test": "tests/windows/system-zmiany.spec.ts", "passes": false },
-    { "id": "E4.3", "opis": "Usługa Windowsa i program chroniony: zgoda Windowsa albo ostrzeżenie; zabezpieczeń nie da się zmienić", "test": "tests/windows/system-zmiany.spec.ts, tests/e2e/zamula.spec.ts", "passes": false },
-    { "id": "E4.4", "opis": "Nagranie sztucznego przycięcia wskazuje właściwy proces", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/recording.test.ts", "passes": false },
-    { "id": "E4.5", "opis": "Nagrywanie bierze najwyżej 2% procesora", "test": "tests/windows/system-odczyt.spec.ts", "passes": false },
-    { "id": "E4.6", "opis": "Aktualizacja z 0.1.0 zachowuje ustawienia i historię, a pomocnik proponuje aktualizację", "test": "tests/update/update.spec.ts, tests/windows/helper.spec.ts", "passes": false },
-    { "id": "E4.8", "opis": "Kilka dysków skanuje się naraz, każdy ma swój postęp i „Przerwij”, a wyniki nie psują sumy dysku z Windowsem", "test": "tests/windows/scan.spec.ts, tests/unit/scan/service.test.ts, tests/e2e/skan.spec.ts", "passes": false },
-    { "id": "E4.7", "opis": "Ekrany „Co zamula” obejrzane na zrzutach", "test": "docs/zrzuty/zamula-*.png", "passes": false }
+    { "id": "E3.1", "opis": "Autostart zgodny z tym, co pokazuje Windows: rejestr, foldery, aplikacje ze Sklepu, stan włączony i wyłączony", "test": "tests/windows/system-odczyt.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Odczyt systemu” 9/9" },
+    { "id": "E3.2", "opis": "Zadania, usługi, dodatki i procesy odczytane na Windowsie, a czego nie udało się odczytać, to widać", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/addons.test.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Odczyt systemu” 9/9; jednostkowe w CI pull requesta" },
+    { "id": "E3.3", "opis": "Pomiar startu i obciążenia zapisuje „przed”, a „po” dopiero po następnym starcie i w spokojnej chwili", "test": "tests/unit/slow-parts.test.ts, tests/unit/effect.test.ts", "passes": true, "dowod": "testy jednostkowe w CI pull requesta: tests/unit/slow-parts.test.ts, effect.test.ts" },
+    { "id": "E4.1", "opis": "Każda zmiana (autostart, zadanie, usługa) ma „Cofnij” do dokładnie poprzedniego stanu", "test": "tests/windows/system-zmiany.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Zmiany w systemie” 27/27" },
+    { "id": "E4.2", "opis": "Zmiana przerwana w połowie nie zostawia stanu, którego nie da się cofnąć", "test": "tests/windows/system-zmiany.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Zmiany w systemie” 27/27" },
+    { "id": "E4.3", "opis": "Usługa Windowsa i program chroniony: zgoda Windowsa albo ostrzeżenie; zabezpieczeń nie da się zmienić", "test": "tests/windows/system-zmiany.spec.ts, tests/e2e/zamula.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Zmiany w systemie” 27/27; okna w E2E" },
+    { "id": "E4.4", "opis": "Nagranie sztucznego przycięcia wskazuje właściwy proces", "test": "tests/windows/system-odczyt.spec.ts, tests/unit/recording.test.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: sztuczne przycięcie, wskazany proces „node” (97,6% procesora wobec zwykłych 3,6%)" },
+    { "id": "E4.5", "opis": "Nagrywanie bierze najwyżej 2% procesora", "test": "tests/windows/system-odczyt.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: 0,08% z sześciu rdzeni" },
+    { "id": "E4.6", "opis": "Aktualizacja z 0.1.0 zachowuje ustawienia i historię, a pomocnik proponuje aktualizację", "test": "tests/update/update.spec.ts, tests/windows/helper.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Pomocnik” 26/26; aktualizacja z 0.1.0 w CI pull requesta („Windows – instalacja i aktualizacja”)" },
+    { "id": "E4.8", "opis": "Kilka dysków skanuje się naraz, każdy ma swój postęp i „Przerwij”, a wyniki nie psują sumy dysku z Windowsem", "test": "tests/windows/scan.spec.ts, tests/unit/scan/service.test.ts, tests/e2e/skan.spec.ts", "passes": true, "dowod": "bieg na Windowsie 52386373522: „Skan” 8/8, C: i D: naraz, niewyjaśnione 0 B" },
+    { "id": "E4.7", "opis": "Ekrany „Co zamula” obejrzane na zrzutach", "test": "docs/zrzuty/zamula-*.png", "passes": true, "dowod": "obejrzane 28.12.2026; docs/zrzuty/zamula-*.png i dysk-kilka.png" }
   ]
 }

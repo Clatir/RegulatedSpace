@@ -107,7 +107,7 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | --- | --- | --- |
 | `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
 | `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
-| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy; wtedy zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
+| `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy (`null` = nie wiadomo, bo zapisu nie da się odczytać), i `left`: odłożone foldery, które zostały na dysku. Przy zmianach zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
 | `walk.write` | `scanId` | po `scan.progress {phase: 'waiting'}`: agent ma całą listę i zapisuje ją dopiero na to polecenie, gdy okno nie skanuje dysku z Windowsem |
 | `walk.cancel` | `scanId` | działa też przed ruszeniem skanu |
@@ -175,7 +175,7 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 `summary` i `changeId`, okno woła `admin.run` z tym opisem i dopiero wtedy czyta `changes.list`. `boot.history`, `startup.impact` i `disks.health` oddają `rows` (`BootRow[]`, `StartupImpactRow[]`,
 `{id: 'dysk:<numer>', celsius, health, detail}[]`). Okno łączy listy agenta ze zmianami usługi po `target` = `id` wpisu.
 
-- Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości), potem na system. Przerwana w połowie: przy starcie
+- Każda zmiana najpierw trafia do `journal\changes` (wartość przed i po, w całości; wpis podpisany, T286), potem na system. Przerwana w połowie: przy starcie
   usługi wpis bez potwierdzenia porównuje się z systemem i dostaje prawdziwy stan.
 - Klucze i foldery użytkownika usługa zmienia **podszywając się pod klienta potoku** (`ImpersonateNamedPipeClient`), więc dowiązanie w jego
   rejestrze nie da mu praw systemu.

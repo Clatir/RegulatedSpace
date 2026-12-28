@@ -5,7 +5,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - **0.1.0 Skan** scalone 28.12.2026, 19:47: [PR #1](https://github.com/Clatir/RegulatedSpace/pull/1), dowody w `docs/archiwum/gotowe-0.1.0.json`.
-- Gałąź paczki 0.2.0: `claude/hopeful-bardeen-1arrvc`. Następny krok: przegląd 0.2.0 (zmiany w systemie xhigh, okno high), zielone CI, scalenie, wydanie.
+- **0.2.0** na `claude/hopeful-bardeen-1arrvc`: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2), przeglądy zamknięte, Windows zielony (bieg 52386373522). Następny krok: zielone CI, scalenie, wydanie.
+- **0.3.0** na `claude/w-programy`: kod i przegląd okna zamknięte. Czeka na wynik szukania sposobu, żeby program usunął coś, czego nie powinien.
 - Kod 0.3.0–1.0.0 czeka na gałęziach: `claude/w-programy` → `claude/w-czyszczenie` → `claude/w-stare`; każda zawiera poprzednią.
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 
@@ -22,7 +23,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W6 Ekrany skanu i „Do zrobienia” | Sonnet high | `claude/w-ekrany` | T260–T279 | scalone |
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | w paczce 0.2.0 |
-| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | w paczce 0.2.0 |
+| W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | zamknięte |
 | W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | w paczce 0.3.0 |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
@@ -30,7 +31,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W10b Poprawki czyszczenia (0.4.0) | Opus xhigh | `claude/w-czyszczenie-poprawki` | T161–T175 | trwa |
 | W11 Poprawki przenoszenia (1.0.0) | Opus xhigh | `claude/w-stare-poprawki` | T375–T379 | trwa |
 | W12 Diagnoza (0.5.0) | Opus high | `claude/w-diagnoza` | T400–T419 | trwa |
-| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | trwa |
+| Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | napisane, przed przeglądem |
 | Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | w paczce 0.2.0 |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
 | Przeglądy 0.1.0 | świeże subagenty | tylko odczyt | T380–T389 (silnik) | zamknięte |
@@ -86,4 +87,4 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 | --- | --- | --- | --- |
 | 1 | 28.12, 17:25 | 18:20 | Bieg na Windowsie 5–10 min; wypchnięcie w trakcie anulowało trzy biegi |
 | 2 | 28.12, 17:40 | 19:40 | Przegląd silnika i poprawki (68 min) wstrzymały 0.1.0; pełne CI ok. 45 min; E2E mylił się na Linuksie przez dziedziczone połączenie |
-| 3 | 28.12, 19:40 | – | – |
+| 3 | 28.12, 19:40 | – | Bieg na Windowsie 13–20 min przy kilku gałęziach naraz; od 22:05 długie obszary podzielone (pełny bieg ok. 8 min), a po poprawce biegnie sam wskazany test (ok. 4 min) |

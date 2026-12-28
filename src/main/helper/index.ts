@@ -69,7 +69,7 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
   return {
     status: read,
     install: () => change('helper.install', () => undefined),
-    remove: () => change('helper.remove', (r) => ({ activeChanges: Number(r.activeChanges ?? 0) })),
+    remove: () => change('helper.remove', (r) => ({ activeChanges: typeof r.activeChanges === 'number' ? r.activeChanges : null, left: Array.isArray(r.left) ? r.left.map(String) : [] })),
     onStatus: (cb) => {
       listeners.add(cb)
       return () => void listeners.delete(cb)

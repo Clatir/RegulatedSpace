@@ -179,7 +179,7 @@ input.on('line', (line) => {
       return consent(id, () => (helper = 'ready'))
     case 'helper.remove':
       if (programs.lying()) return no(id, 'odmowa', 'W kwarantannie coś leży, więc pomocnik zostaje.')
-      return consent(id, () => (helper = 'missing'), () => ({ activeChanges: slow.active() }))
+      return consent(id, () => (helper = 'missing'), () => ({ activeChanges: env.RS_FAKE_KEPT === 'unknown' ? null : slow.active(), left: env.RS_FAKE_LEFT ? [env.RS_FAKE_LEFT] : [] }))
     case 'svc':
       // The agent numbers the call itself: an argument called `id` never reaches the service.
       return service(id, { ...m.call, id })

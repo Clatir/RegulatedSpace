@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -46,16 +47,25 @@ namespace RegulatedSpace
             return r.Consent && Unfinished(r) && age >= 0 && age < AdminMs;
         }
 
-        /// <summary>The state the system itself shows. `settle`: the change was interrupted, so the record learns what is there.</summary>
+        /// <summary>
+        /// The state the system itself shows; null = it cannot be read now, `r.Trouble` says why, and nothing may be saved.
+        /// `settle`: the change was interrupted, so the record learns what is there.
+        /// </summary>
         static string StateOf(Client c, ChangeRecord r, bool settle)
         {
             Holds[] h = new Holds[r.Parts.Count];
+            r.Trouble = null;
+            r.OnlyTask = false;
             for (int i = 0; i < h.Length; i++)
             {
                 int at = i;
-                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account) : Parts.Compare(r.Parts[at], r.Account); });
-                if (r.Parts[at].Trouble != null) Log.Warn("zmiana " + r.Id + ": " + r.Parts[at].Trouble);
+                Exception trouble = null;
+                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account, out trouble) : Parts.Compare(r.Parts[at], r.Account, out trouble); });
+                if (trouble == null) continue;
+                Log.Warn("zmiana " + r.Id + ", " + r.Parts[at].Key + ": " + trouble.Message);
+                r.Trouble = r.Trouble ?? Parts.Sentence(r.Parts[at], trouble);
             }
+            if (r.Trouble != null) return null;
             int after = 0, before = 0;
             foreach (Holds x in h)
             {
@@ -72,13 +82,36 @@ namespace RegulatedSpace
                 r.Delay = 0;
                 return ChangeState.Active;
             }
+            if (h.Length != 2 || r.Parts[1].Kind != ChangePart.Task) return ChangeState.Elsewhere;
+            // Half of a delay is no longer as this program left it, but the other half still is: that much is still to be undone.
+            if (h[1] == Holds.After)
+            {
+                r.OnlyTask = true;
+                r.Trouble = StartupEntries.IsOff(r.Parts[0].Found)
+                    ? "Ten program wyłączono poza RegulatedSpace, ale opóźniony start nadal go uruchamia. „Cofnij” usuwa opóźniony start i program nie będzie się uruchamiał."
+                    : "Ten program włączono z powrotem poza RegulatedSpace, więc uruchamia się razem z Windowsem, a opóźniony start uruchamia go jeszcze raz. „Cofnij” usuwa opóźniony start i nie rusza niczego więcej.";
+                return ChangeState.Active;
+            }
+            if (h[0] == Holds.After && h[1] == Holds.Before)
+            {
+                r.Trouble = "Zadanie opóźnionego startu usunięto poza RegulatedSpace, więc ten program nie uruchamia się wcale. „Cofnij” przywraca autostart.";
+                return ChangeState.Active;
+            }
             return ChangeState.Elsewhere;
+        }
+
+        /// <summary>The last state known of a change that cannot be read now. An interrupted one may have got through.</summary>
+        static string Known(ChangeRecord r)
+        {
+            return Unfinished(r) ? ChangeState.Active : r.Seen ?? r.State;
         }
 
         static void Settle(Client c, ChangeRecord r)
         {
-            string was = r.State;
-            r.State = StateOf(c, r, true);
+            string was = r.State, state = StateOf(c, r, true);
+            // The next question or the next start of the service looks again.
+            if (state == null) return;
+            r.State = state;
             r.Ticket = null;
             ChangeJournal.Save(r);
             Log.Warn("przerwana zmiana " + r.Id + " (" + was + "): " + r.State);
@@ -109,7 +142,7 @@ namespace RegulatedSpace
             return sid;
         }
 
-        /// <summary>The changes this client may know of, each with its true state; the interrupted ones are settled on the way.</summary>
+        /// <summary>The changes this client may know of, each with its true state (null = as StateOf); the interrupted ones are settled on the way.</summary>
         static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid)
         {
             int unreadable;
@@ -124,11 +157,11 @@ namespace RegulatedSpace
                 if (r.State == ChangeState.Waiting || (r.OfUser && r.Account != sid)) continue;
                 string state = r.State;
                 if (WithAdmin(r)) state = StateOf(c, r, false);
-                else if (Unfinished(r)) { Settle(c, r); state = r.State; }
+                else if (Unfinished(r)) { Settle(c, r); state = Unfinished(r) ? null : r.State; }
                 else if (state == ChangeState.Active)
                 {
                     state = StateOf(c, r, false);
-                    Note(r, state);
+                    if (state != null) Note(r, state);
                 }
                 seen.Add(new KeyValuePair<ChangeRecord, string>(r, state));
             }
@@ -139,8 +172,6 @@ namespace RegulatedSpace
         static void Note(ChangeRecord r, string state)
         {
             string seen = state == ChangeState.Active ? null : state;
-            // Not read this time is not known, so the change goes on being in force.
-            foreach (ChangePart p in r.Parts) if (p.Trouble != null) seen = null;
             if (r.Seen == seen) return;
             r.Seen = seen;
             try { ChangeJournal.Save(r); }
@@ -150,11 +181,57 @@ namespace RegulatedSpace
         public void List(Client c, JObj r)
         {
             List<object> entries = new List<object>(), gaps = new List<object>();
+            List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
-            using (Alone())
-                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, SidOf(c), out unreadable)) entries.Add(x.Key.ToJson(x.Value));
+            using (Alone()) seen = Seen(c, SidOf(c), out unreadable);
+            foreach (KeyValuePair<ChangeRecord, string> x in seen)
+            {
+                if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
+                entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
+            }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
+            foreach (string j in SetupNotes.Journals()) gaps.Add(ServiceText.NotTaken(Places.ProgramData + "\\" + j.Split('\\')[0]));
             r.Set("entries", entries).Set("gaps", gaps);
+        }
+
+        /// <summary>
+        /// The delayed start opens what the entry opened on the day of the change. An update of the program may have moved its file
+        /// or changed the entry since: then it is said, and „Cofnij” still works. null = all is as it was, as far as this computer
+        /// can say: a program on a network is not looked for, because the client's other commands would wait for the answer.
+        /// </summary>
+        static string Outdated(Client c, ChangeRecord r)
+        {
+            try
+            {
+                if (Gone(c, r)) return "Nie ma już pliku „" + r.Program + "”, który otwiera opóźniony start, więc ten program nie uruchamia się wcale. Cofnij zmianę i opóźnij go jeszcze raz, jeśli nadal jest na liście autostartu.";
+                if (StartupEntries.Written(r.Target, c.As) == r.Written) return null;
+                return "Wpis tego programu w autostarcie ma teraz inne polecenie, a opóźniony start uruchamia poprzednie. Cofnij zmianę i opóźnij go jeszcze raz.";
+            }
+            catch (Exception e)
+            {
+                Refusal no = e as Refusal;
+                if (no != null && no.Code == Codes.Missing) return "Nie ma już tego programu w autostarcie, ale opóźniony start nadal go uruchamia. „Cofnij” usuwa opóźniony start.";
+                Log.Warn("zmiana " + r.Id + ", wpis: " + e.Message);
+                return "Nie udało się sprawdzić, czy opóźniony start uruchamia nadal to samo, co wpis w autostarcie.";
+            }
+        }
+
+        /// <summary>Only the name is looked up, on a disk of this computer and through no link: nobody can hold that back.</summary>
+        static bool Gone(Client c, ChangeRecord r)
+        {
+            if (r.Program == null || r.Program.Length < 4 || r.Program[1] != ':') return false;
+            string device = Volumes.Device(r.Program.Substring(0, 1));
+            if (!Volumes.RealDisk(device)) return false;
+            int status = 0;
+            Action look = delegate()
+            {
+                SafeFileHandle h;
+                status = NtFile.Open(null, device + r.Program.Substring(2), Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_OPEN_NO_RECALL | NtFile.FILE_COMPLETE_IF_OPLOCKED, Native.SHARE_ALL, null, out h);
+                if (status >= 0) h.Dispose();
+            };
+            if (r.OfUser) c.As(delegate(ClientAccount who) { look(); });
+            else look();
+            return status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND;
         }
 
         public List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid)
@@ -176,10 +253,12 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Before a new change of `target`: one change in force at a time, so that „Cofnij” always leads back to the state from
-        /// before this program. The older ones keep the state they have now for good.
+        /// before this program. The older ones keep the state they have now for good. The answer: a change of which only our own
+        /// task is left, to be given to Make; null = none.
         /// </summary>
-        public static void NeedFree(Client c, string sid, string target)
+        public static ChangeRecord NeedFree(Client c, string sid, string target)
         {
+            ChangeRecord left = null;
             foreach (ChangeRecord r in ChangeJournal.All())
                 if (r.State == ChangeState.Waiting && string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) ChangeJournal.Drop(r.Id);
             foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
@@ -187,17 +266,32 @@ namespace RegulatedSpace
                 ChangeRecord r = x.Key;
                 if (!string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) continue;
                 if (WithAdmin(r)) throw new Refusal(Codes.Busy, "Ta zmiana właśnie trwa.");
+                if (x.Value == null) throw new Refusal(Codes.Refused, r.Trouble);
+                if (r.OnlyTask) { left = r; continue; }
                 if (x.Value == ChangeState.Active) throw new Refusal(Codes.Refused, "RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.");
                 if (r.State != ChangeState.Active) continue;
                 r.State = x.Value;
                 r.Ticket = null;
                 ChangeJournal.Save(r);
             }
+            return left;
         }
 
-        /// <summary>The change itself. A failure on the way takes back what was already done.</summary>
-        public static void Make(Client c, ChangeRecord r)
+        /// <summary>Removes the task that is all that is left of a delay; `end`: what the change is called from now on.</summary>
+        static void DropTask(ChangeRecord r, string end)
         {
+            r.State = ChangeState.Undoing;
+            ChangeJournal.Save(r);
+            Parts.Undo(r.Parts[1], r.Account);
+            r.State = end;
+            ChangeJournal.Save(r);
+            Log.Info("zadanie zmiany " + r.Id + " usunięte: " + r.Target);
+        }
+
+        /// <summary>The change itself, once `left` (NeedFree) is gone. A failure on the way takes back what was already done.</summary>
+        public static void Make(Client c, ChangeRecord r, ChangeRecord left)
+        {
+            if (left != null) DropTask(left, ChangeState.Elsewhere);
             r.State = ChangeState.Pending;
             ChangeJournal.Save(r);
             Breaks.Here("journal");
@@ -229,7 +323,8 @@ namespace RegulatedSpace
                 for (int i = r.Parts.Count - 1; i >= 0; i--)
                 {
                     ChangePart p = r.Parts[i];
-                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account) == Holds.After) Parts.Undo(p, r.Account); });
+                    Exception trouble;
+                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account, out trouble) == Holds.After) Parts.Undo(p, r.Account); });
                 }
                 Settle(c, r);
             }
@@ -254,6 +349,13 @@ namespace RegulatedSpace
                 if (r == null) throw new Refusal(Codes.Missing, "Nie ma takiej zmiany.");
                 if (WithAdmin(r)) throw new Refusal(Codes.Busy, "Ta zmiana właśnie trwa.");
                 if (r.State == ChangeState.Undone) throw new Refusal(Codes.Missing, "Ta zmiana jest już cofnięta.");
+                if (state == null) throw new Refusal(Codes.Changed, r.Trouble);
+                if (r.OnlyTask)
+                {
+                    DropTask(r, ChangeState.Undone);
+                    r.Trouble = null;
+                    return r;
+                }
                 if (state == ChangeState.Undone)
                 {
                     // Somebody has put it back to the byte: nothing is left to do.
@@ -277,7 +379,9 @@ namespace RegulatedSpace
                     for (int i = r.Parts.Count - 1; i >= 0; i--)
                     {
                         ChangePart p = r.Parts[i];
-                        With(c, r, p, delegate() { Parts.Undo(p, r.Account); });
+                        Exception trouble;
+                        // A task somebody has removed is where „Cofnij” would take it.
+                        With(c, r, p, delegate() { if (Parts.Compare(p, r.Account, out trouble) != Holds.Before) Parts.Undo(p, r.Account); });
                         Breaks.Here("undo-part" + (i + 1));
                     }
                 }
@@ -290,6 +394,7 @@ namespace RegulatedSpace
                     throw new Refusal(Codes.Failed, "Windows nie przyjął cofnięcia: " + e.Message);
                 }
                 r.State = ChangeState.Undone;
+                r.Trouble = null;
                 ChangeJournal.Save(r);
                 Log.Info("cofnięcie " + r.Id + ": " + r.Target);
                 return r;
@@ -299,9 +404,9 @@ namespace RegulatedSpace
         static string Elsewhere(ChangeRecord r)
         {
             string s = "To ustawienie zmienił potem ktoś inny (Ty w Windowsie albo sam program), więc RegulatedSpace niczego nie ruszył.";
-            // Its own task would go on starting the program a second time; the list of tasks can switch it off.
+            // Its task was changed as well and may go on starting the program; the list of tasks can switch it off.
             foreach (ChangePart p in r.Parts)
-                if (p.Kind == ChangePart.Task && Parts.Compare(p, r.Account) != Holds.Before) s += " Zadanie „" + p.Key + "” nadal uruchamia ten program z opóźnieniem. Wyłączysz je na liście zadań.";
+                if (p.Kind == ChangePart.Task && Scheduler.Enabled(p.Key)) s += " Zadanie „" + p.Key + "” nadal uruchamia ten program z opóźnieniem. Wyłączysz je na liście zadań.";
             return s;
         }
     }

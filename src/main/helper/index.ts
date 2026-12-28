@@ -11,7 +11,7 @@ import { AgentClient } from './client'
 const SERVICE_MS = 130_000
 /** These count and move whole folders: given up on too early, the window would say „failed” about work that goes on. */
 const LONG_MS = 20 * 60_000
-const LONG = new Set(['q.put', 'q.allow', 'q.restore', 'q.ticket', 'files.measure'])
+const LONG = new Set(['q.put', 'q.allow', 'q.restore', 'q.allowBack', 'q.ticket', 'files.measure'])
 /** Windows' consent window waits for a person. */
 const CONSENT_MS = 30 * 60_000
 
@@ -69,7 +69,7 @@ export function createHelper(deps: Pick<FeatureDeps, 'agentPath' | 'userData' | 
   return {
     status: read,
     install: () => change('helper.install', () => undefined),
-    remove: () => change('helper.remove', (r) => ({ activeChanges: Number(r.activeChanges ?? 0) })),
+    remove: () => change('helper.remove', (r) => ({ activeChanges: typeof r.activeChanges === 'number' ? r.activeChanges : null, left: Array.isArray(r.left) ? r.left.map(String) : [] })),
     onStatus: (cb) => {
       listeners.add(cb)
       return () => void listeners.delete(cb)

@@ -87,12 +87,20 @@ describe('odinstalowanie a pomocnik', () => {
     expect(body).toContain('zostaje na komputerze')
   })
 
-  it('zmiany, które zostają w mocy po usunięciu pomocnika, są powiedziane, a folder zmiennych wraca do konta', () => {
+  it('zmiany, które zostają w mocy po usunięciu pomocnika, są powiedziane, także niepoliczone, a odłożony folder jest nazwany', () => {
     const names = readFileSync('helper/src/Common/Names.cs', 'utf8')
     expect(names).toContain(`Folder = "${/!define RS_HELPER_FOLDER "([^"]+)"/.exec(nsh)![1]}"`)
-    const told = body.slice(body.indexOf('SetShellVarContext all'), body.indexOf('SetShellVarContext current'))
-    expect(told).toContain('zostają w mocy')
-    expect(told).toContain('$APPDATA\\${RS_HELPER_FOLDER}')
+    // The folder may stay with nothing but a log, and this program cannot look into it: rs-setup leaves the number.
+    const notes = readFileSync('helper/src/Common/SetupNotes.cs', 'utf8')
+    for (const [name, register] of [['ActiveChanges', 'R1'], ['UnknownChanges', 'R2']]) {
+      expect(notes).toContain(`"${name}"`)
+      expect(body).toContain(`ReadRegDWORD $${register} HKLM "SOFTWARE\\\${RS_HELPER_FOLDER}" "${name}"`)
+    }
+    expect(body).toMatch(/\$\{if\} \$R2 > 0\n[^\n]*mogła zostać w mocy, ale ich zapisu nie da się odczytać[^\n]*\n\s*\$\{elseIf\} \$R1 > 0\n[^\n]*zostają w mocy/)
+    expect(body).toMatch(/FindFirst \$R1 \$R2 "\$APPDATA\\\$\{RS_HELPER_FOLDER\}\.obcy-\*"\n\s*FindClose \$R1\n\s*\$\{if\} \$R2 != ""\n[^\n]*\$APPDATA\\\$R2"/)
+    expect(body).not.toMatch(/FileExists\} "\$APPDATA/)
+    // „Kontynuuj” in the Explorer opened from there would break the rights of the folder: it is not named.
+    expect(body).not.toMatch(/\$APPDATA\\\$\{RS_HELPER_FOLDER\}(?!\.obcy)/)
   })
 })
 

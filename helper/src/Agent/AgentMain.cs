@@ -47,6 +47,7 @@ namespace RegulatedSpace
                 Environment.Exit(3);
             };
             link = new ServiceLink();
+            Recorder.Failed = delegate(string why) { Send(new JObj().Set("type", "rec.failed").Set("error", why)); };
             using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
             {
                 while (true)

@@ -2,7 +2,7 @@
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Outcome, Settings } from '@shared/api'
-import type { HelperReply } from '@shared/protocol'
+import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { findMoments } from '@shared/recording'
 import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
 
@@ -10,6 +10,7 @@ export interface RecorderDeps {
   dir: string
   agent(cmd: string, args?: Record<string, unknown>): Promise<HelperReply>
   onGone(cb: () => void): () => void
+  onEvent(cb: (e: HelperEvent) => void): () => void
   settings: { get(): Settings; onChange(cb: (s: Settings) => void): () => void }
   shortcuts: { register(accelerator: string, cb: () => void): boolean; unregister(accelerator: string): void }
   /** The game is on the screen: a sound is the only sign that does not cover it. */
@@ -98,14 +99,17 @@ export function createRecorder(d: RecorderDeps) {
     return out.sort((a, b) => b.at - a.at)
   }
 
-  const offGone = d.onGone(() => {
+  /** It ended without being asked to. */
+  const broke = (why: string): void => {
     if (!on) return
     on = false
     startedAt = null
-    note = 'Nagrywanie przerwało się, bo program pomocniczy przestał działać. Włącz je jeszcze raz.'
+    note = why
     letGo()
     tell()
-  })
+  }
+  const offGone = d.onGone(() => broke('Nagrywanie przerwało się, bo program pomocniczy przestał działać. Włącz je jeszcze raz.'))
+  const offEvent = d.onEvent((e) => e.type === 'rec.failed' && broke(`Nagrywanie przerwał błąd. Włącz je jeszcze raz. ${String(e.error ?? '')}`.trim()))
   const offSettings = d.settings.onChange(() => {
     if (on && held !== d.settings.get().recording.shortcut) take()
     tell()
@@ -130,6 +134,7 @@ export function createRecorder(d: RecorderDeps) {
     },
     dispose: async (): Promise<void> => {
       offGone()
+      offEvent()
       offSettings()
       if (on) await record(false)
     }

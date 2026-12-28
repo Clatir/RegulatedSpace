@@ -43,7 +43,7 @@ export interface Relocate extends FilesApi {
 
 const lower = (path: string): string => path.toLowerCase().replace(/\\+$/, '')
 const within = (path: string, folder: string): boolean => lower(path) === lower(folder) || lower(path).startsWith(`${lower(folder)}\\`)
-const GONE = { ok: false, code: 'blad', error: 'Pomocnik programu przestał działać. Oryginał jest na swoim miejscu. Niedokończona kopia mogła zostać: program ją wtedy pokaże.' } as const
+const GONE = { ok: false, code: 'blad', error: 'Pomocnik programu przestał działać. Oryginał jest na swoim miejscu. Kopia mogła zostać niedokończona i program ją wtedy pokaże, albo jest już gotowa w folderze docelowym.' } as const
 
 const UNSURE = 'Nie udało się odczytać całej listy programów, więc nie wiadomo, czy to nie część któregoś z nich. Taka część przestałaby działać.'
 const STOP = { ok: false, code: STOPPED, error: 'Przerwano. Oryginał jest na swoim miejscu, a kopii nie ma.' } as const
@@ -142,11 +142,11 @@ export function createRelocate(d: RelocateDeps): Relocate {
       const r = await d.put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
       if (r.ok) {
         const [one] = r.value
-        if (!one?.error) return { original: 'bin', why: null }
-        return { original: one.id ? 'changed' : 'place', why: one.error }
+        if (one?.error) return { original: one.id ? 'changed' : one.code === 'brak' ? 'unknown' : 'place', why: one.error }
+        if (one?.id) return { original: 'bin', why: null }
       }
       // Something else is on its way there: the copy is ready and can wait.
-      if (r.code === 'zajete') {
+      if (!r.ok && r.code === 'zajete') {
         if (stopping) return { original: 'place', why: r.error }
         await d.pause()
         continue
@@ -154,7 +154,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       // The answer may have been lost after the move: only the quarantine itself knows.
       const bin = await d.bin()
       if (bin.ok && bin.value.items.some((i) => lower(i.path) === lower(m.path) && i.movedAt >= since)) return { original: 'bin', why: null }
-      return { original: bin.ok && !bin.value.gaps.length ? 'place' : 'unknown', why: r.error }
+      return { original: bin.ok && !bin.value.gaps.length ? 'place' : 'unknown', why: r.ok ? 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' : r.error }
     }
   }
 
@@ -241,7 +241,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
       const r = await d.put([m.value], it.from ? reasonOf(`${LEFT}: `, it.from) : `${LEFT}.`)
       if (!r.ok) return r
       const [one] = r.value
-      return one?.error ? { ok: false, error: one.error, ...(one.code && { code: one.code }) } : { ok: true, value: undefined }
+      if (one?.error) return { ok: false, error: one.error, ...(one.code && { code: one.code }) }
+      return one?.id ? { ok: true, value: undefined } : { ok: false, error: 'Nie wiadomo, czy kopia trafiła do kwarantanny. Sprawdź to na ekranie „Kwarantanna”.' }
     },
     onProgress: (cb) => {
       watchers.add(cb)

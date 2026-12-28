@@ -18,7 +18,7 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-move-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean } = {}) {
+function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -66,6 +66,7 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
     settings: () => ({ keep: o.keep ?? [], problem: o.problem ?? null }) as Settings,
     put: async (items, reason) => {
       put.push({ items, reason })
+      if (o.results) return { ok: true, value: o.results }
       const r = o.put?.()
       if (r && 'ok' in r) return r
       return { ok: true, value: items.map((i) => ({ path: i.path, ...(r ?? { id: 'q1' }) })) }
@@ -141,6 +142,17 @@ describe('przenoszenie na inny dysk', () => {
   }
   it('gdy kwarantanna odmawia, oryginał jest na swoim miejscu', async () => {
     expect(await moved({ put: () => ({ code: 'odmowa', error: 'Plik jest otwarty w innym programie.' }) })).toMatchObject({ ok: true, value: { original: 'place', why: 'Plik jest otwarty w innym programie.' } })
+  })
+  it('gdy kwarantanna nie znajduje oryginału, nie wiadomo, gdzie jest: „są teraz dwie” byłoby zmyślone', async () => {
+    expect(await moved({ put: () => ({ code: 'brak', error: 'Nie ma takiego pliku ani folderu.' }) })).toMatchObject({ ok: true, value: { original: 'unknown', why: 'Nie ma takiego pliku ani folderu.' } })
+  })
+  it('odpowiedź bez wyniku to nie „w kwarantannie”: pyta ją, co w niej leży', async () => {
+    const there = { path: FILMY, movedAt: Date.now() + 1000 }
+    for (const results of [[], [{ path: FILMY }]]) {
+      expect(await moved({ results })).toMatchObject({ value: { original: 'place', why: expect.stringContaining('nie odpowiedziała') } })
+      expect(await moved({ results, bin: [there] })).toMatchObject({ value: { original: 'bin', why: null } })
+      expect(await moved({ results, bin: null })).toMatchObject({ value: { original: 'unknown' } })
+    }
   })
   it('oryginał zmieniony w ostatniej chwili leży w kwarantannie, a nie na swoim miejscu', async () => {
     expect(await moved({ put: () => ({ id: 'q1', code: 'zmienione', error: 'Rzecz leży w kwarantannie.' }) })).toMatchObject({ ok: true, value: { original: 'changed', why: 'Rzecz leży w kwarantannie.' } })
@@ -234,6 +246,8 @@ describe('przenoszenie na inny dysk', () => {
     t.gone()
     const lost = await second
     expect(lost).toMatchObject({ ok: false, error: expect.stringContaining('Oryginał jest na swoim miejscu') })
+    // It may have ended just after the copy got its name.
+    expect(lost).toMatchObject({ error: expect.stringContaining('albo jest już gotowa w folderze docelowym') })
     // Nothing removes a copy without a click.
     expect(JSON.stringify(lost)).not.toMatch(/usunie|zniknie/)
     expect(t.put).toEqual([])
@@ -295,6 +309,8 @@ describe('kopia po przerwanym przenoszeniu', () => {
     expect(await t.relocate.putLeft('inna')).toMatchObject({ ok: false, code: 'brak' })
     const no = setup({ left, put: () => ({ code: 'uzywane', error: 'Plik jest otwarty w innym programie.' }) })
     expect(await no.relocate.putLeft('0123')).toEqual({ ok: false, code: 'uzywane', error: 'Plik jest otwarty w innym programie.' })
+    const silent = setup({ left, results: [] })
+    expect(await silent.relocate.putLeft('0123')).toMatchObject({ ok: false, error: expect.stringContaining('Nie wiadomo') })
   })
 })
 

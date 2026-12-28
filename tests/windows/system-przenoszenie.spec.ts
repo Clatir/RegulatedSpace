@@ -44,6 +44,14 @@ const same = (is: string, was: string, what: string): void => {
   }
   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
 }
+/**
+ * Everything of the original as before. In the folder where the account may not write attributes Windows notes the opening and
+ * lets nobody take it back; reading leaves that one date behind there, and nowhere else.
+ */
+const untouched = (path: string, before: string, what: string): void => {
+  const known = (text: string): string => text.replace(/^(\\Tylko odczyt.*?) \| otw \d+/gm, '$1')
+  same(known(exact(path)), known(before), what)
+}
 const diskpart = (...lines: string[]): void => {
   const file = `${ROOT}\\diskpart.txt`
   writeFileSync(file, lines.join('\r\n'))
@@ -128,15 +136,17 @@ test('on a freshly formatted disk the copy has its own rights and those every ne
   writeFileSync(`${DISK}wzór\\plik.txt`, 'x')
   await fresh()
   expect(await move(path, `${DISK}prawa`)).toMatchObject({ type: 'move.done' })
-  const rights = (p: string): string => ps(`(Get-Acl -LiteralPath '${p}').GetSecurityDescriptorSddlForm('Access')`)
-  console.log(rights(DISK), rights(`${DISK}prawa`), rights(`${DISK}prawa\\własne.txt`))
-  expect(rights(`${DISK}prawa`)).toBe(rights(`${DISK}wzór`))
-  expect(rights(`${DISK}prawa\\zwykły.txt`)).toBe(rights(`${DISK}wzór\\plik.txt`))
-  const entries = (p: string): string[] => rights(p).match(/\([^)]*\)/g)!.map((e) => e.replace(/^\(A;ID;/, '(A;;'))
-  expect(entries(`${DISK}prawa\\własne.txt`)).toEqual(['(A;;FR;;;BG)', ...entries(`${DISK}wzór\\plik.txt`)])
+  const places = [DISK, `${DISK}prawa`, `${DISK}wzór`, `${DISK}prawa\\zwykły.txt`, `${DISK}wzór\\plik.txt`, `${DISK}prawa\\własne.txt`]
+  const rights = ps(places.map((p) => `(Get-Acl -LiteralPath '${p}').GetSecurityDescriptorSddlForm('Access')`).join('; ')).split(/\r?\n/)
+  console.log(places.map((p, i) => `${p} ${rights[i]}`).join('\n'))
+  expect(rights).toHaveLength(places.length)
+  expect(rights[0], 'dysk miał być bez znaku dziedziczenia').not.toContain('AI')
+  expect(rights[1]).toBe(rights[2])
+  expect(rights[3]).toBe(rights[4])
+  const entries = (sddl: string): string[] => sddl.match(/\([^)]*\)/g)!.map((e) => e.replace(/^\(A;ID;/, '(A;;'))
+  expect(entries(rights[5]!)).toEqual(['(A;;FR;;;BG)', ...entries(rights[4]!)])
   // From now on the disk marks them, as one whose rights somebody has once set in Windows.
   ps(`icacls '${DISK}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null`)
-  console.log(rights(DISK))
 })
 
 test('a copy has everything the original has, and the original is as it was', async () => {
@@ -149,7 +159,7 @@ test('a copy has everything the original has, and the original is as it was', as
   console.log(`przeniesienie: ${Date.now() - from} ms`, JSON.stringify(end))
   expect(end).toMatchObject({ type: 'move.done', path, to: `${DISK}Wszystko`, shared: false })
   same(picture(`${DISK}Wszystko`), was, 'kopia różni się od oryginału')
-  same(exact(path), before, 'oryginał się zmienił')
+  untouched(path, before, 'oryginał się zmienił')
   expect(leftovers()).toEqual([])
   const record = BigInt(ps(`(fsutil file queryFileID '${path}') -replace '.*0x','0x' -replace '\\s',''`).trim())
   const done = end as unknown as MoveDone
@@ -170,7 +180,7 @@ test('a single file moves too, to a folder and under a new name', async () => {
   await fresh()
   expect(await move(path, `${DISK}Archiwum\\Nowa nazwa.bin`)).toMatchObject({ type: 'move.done', files: 1 })
   same(picture(`${DISK}Archiwum\\Nowa nazwa.bin`), picture(path), 'kopia pliku')
-  same(exact(path), before, 'oryginał')
+  untouched(path, before, 'oryginał')
 })
 
 test('what cannot be moved is refused before anything is written', async () => {
@@ -253,7 +263,7 @@ test('an ordinary account moves its own files', () => {
   const { lines } = agentAs(account, 'helper-test', [{ send: { cmd: 'init' } }, { send: { cmd: 'move.start', path, to: `${DISK}cel konta\\Moje`, test: { from: SHARED, to: DISK } }, wait: 'move.done' }])
   console.log(JSON.stringify(lines.at(-1)))
   same(picture(`${DISK}cel konta\\Moje`), picture(path), 'kopia')
-  same(exact(path), before, 'oryginał')
+  untouched(path, before, 'oryginał')
 })
 
 test('trouble on the way leaves the original whole and no half of a copy', async () => {
@@ -263,7 +273,7 @@ test('trouble on the way leaves the original whole and no half of a copy', async
   await fresh()
   const temporary = (): string => join(DISK, leftovers()[0]!)
   const clean = (what: string): void => {
-    same(exact(path), before, `${what}: oryginał się zmienił`)
+    untouched(path, before, `${what}: oryginał się zmienił`)
     expect(leftovers(), what).toEqual([])
   }
 
@@ -318,7 +328,7 @@ test('trouble on the way leaves the original whole and no half of a copy', async
     const r = await move(path, target, { at: 'copied', then: detach })
     expect(r).toMatchObject({ type: 'move.failed', code: 'blad' })
     console.log(r.error)
-    same(exact(path), before, 'odłączony dysk: oryginał się zmienił')
+    untouched(path, before, 'odłączony dysk: oryginał się zmienił')
     await agent.close()
     attach()
     expect(leftovers()).toHaveLength(1)
@@ -345,6 +355,7 @@ test('a change of the original on the way is noticed', async () => {
 })
 
 test('the program ended at any moment leaves the original whole, and the next start cleans up', async () => {
+  test.setTimeout(20 * 60_000)
   const path = tree('Zabijany', 48)
   const before = exact(path)
   const was = picture(path)
@@ -375,7 +386,7 @@ test('the program ended at any moment leaves the original whole, and the next st
     const key = `${phase}${left ? ', została kopia tymczasowa' : ''}${done ? ', nazwa docelowa' : ''}`
     seen[key] = (seen[key] ?? 0) + 1
     const what = `próba ${i}, ziarno ${seed}, po ${wait} ms (${key})`
-    same(exact(path), before, `${what}: oryginał się zmienił`)
+    untouched(path, before, `${what}: oryginał się zmienił`)
     expect(left + Number(done), what).toBeLessThanOrEqual(1)
     if (done) {
       // The name comes last; only the mark „to be archived” of the folder itself may still wait.

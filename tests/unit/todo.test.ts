@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { NodeRow, ScanOverview, VolumeInfo } from '@shared/api'
-import { scanTodos } from '@shared/todo'
+import type { ProgramRow, ProgramsList } from '@shared/programs'
+import type { QuarantineItem } from '@shared/quarantine'
+import { binTodos, programTodos, scanTodos, sortTodos, unusedTotal } from '@shared/todo'
 
 const GB = 1024 ** 3
 const DAY = 24 * 60 * 60_000
@@ -40,4 +42,73 @@ describe('scanTodos', () => {
     expect(todo([volume({ freeBytes: 8 * GB })], [bad]).map((r) => r.id)).toEqual(['malo-c', 'niepelny-c', 'miejsce-C:\\Windows.old'])
   })
   it('asks again after two weeks', () => expect(todo([volume()], [scan()], 121 * DAY)[0]).toMatchObject({ title: 'Zeskanuj dysk C: ponownie', detail: 'Ostatni skan ma 21 dni.' }))
+})
+
+const inBin = (bytes: number, expired: boolean, files = 1): QuarantineItem => ({ id: `q${bytes}`, path: 'C:\\Users\\Test\\plik', dir: false, bytes, files, movedAt: 0, expired, reason: '' })
+const program = (name: string, o: Partial<ProgramRow> = {}): ProgramRow => ({
+  id: name,
+  name,
+  publisher: null,
+  version: null,
+  source: 'windows',
+  installedAt: 0,
+  folder: `C:\\Program Files\\${name}`,
+  executables: [],
+  claimedBytes: null,
+  canUninstall: true,
+  builtIn: false,
+  essential: null,
+  lastUsed: null,
+  state: 'nieuzywany',
+  why: null,
+  bytes: GB,
+  scan: null,
+  keepReason: null,
+  ...o
+})
+const list = (rows: ProgramRow[]): ProgramsList => ({ rows, gaps: [], months: 6, historySince: null })
+
+describe('binTodos', () => {
+  it('says nothing about what still waits for its time', () => expect(binTodos([inBin(GB, false)])).toEqual([]))
+  it('adds up only what is ready and leads to the quarantine', () => {
+    expect(binTodos([inBin(3 * GB, true, 5), inBin(GB, true), inBin(9 * GB, false)])).toMatchObject([
+      { title: 'Kwarantanna: gotowe do usunięcia 4,0\u00a0GB', bytes: 4 * GB, page: 'quarantine', group: 'miejsce' }
+    ])
+  })
+  it('stands above every other item, also above larger ones and those without a number', () => {
+    const items = sortTodos([...todo([volume()], []), ...todo([volume({ freeBytes: GB })], [scan()]), ...binTodos([inBin(1024, true)])])
+    expect(items[0]!.page).toBe('quarantine')
+  })
+})
+
+describe('programTodos', () => {
+  it('says nothing without a program called unused', () => {
+    expect(programTodos(list([program('A', { state: 'uzywany' }), program('B', { state: 'nie-wiadomo' }), program('C', { state: 'zostaw' })]))).toEqual([])
+  })
+  it('counts the unused ones with the sizes of the page', () => {
+    const rows = [program('A', { bytes: 3 * GB }), program('B'), program('C', { state: 'uzywany', bytes: 50 * GB })]
+    expect(unusedTotal(rows)).toEqual({ count: 2, bytes: 4 * GB, unknown: 0 })
+    expect(programTodos(list(rows))).toMatchObject([{ title: 'Nieużywane programy: 2', bytes: 4 * GB, page: 'programs', group: 'miejsce' }])
+    expect(programTodos(list(rows))[0]!.detail).toContain('od 6\u00a0miesięcy')
+  })
+  it('never writes an unknown size as zero', () => {
+    const rows = [program('A', { bytes: null }), program('B', { bytes: null, folder: null })]
+    expect(unusedTotal(rows)).toEqual({ count: 2, bytes: null, unknown: 2 })
+    expect(programTodos(list([program('A'), program('B', { bytes: null })]))[0]!.detail).toContain('Rozmiaru 1 z nich nie wiadomo.')
+  })
+  it('counts a folder once, also when one program lies inside another or two share it', () => {
+    const rows = [
+      program('Biblioteka', { folder: 'C:\\Gry', bytes: 10 * GB }),
+      program('Gra', { folder: 'c:\\gry\\Gra', bytes: 4 * GB }),
+      program('Dodatek', { folder: 'C:\\Gry\\', bytes: 10 * GB }),
+      program('Obok', { folder: 'C:\\Gry 2', bytes: GB })
+    ]
+    expect(unusedTotal(rows)).toEqual({ count: 4, bytes: 11 * GB, unknown: 0 })
+  })
+})
+
+describe('scanTodos and the quarantine', () => {
+  it('leaves out a place already moved there', () => {
+    expect(todo([volume()], [scan({ places: [{ ...place('Windows.old', 9 * GB), inBin: true }] })])).toEqual([])
+  })
 })

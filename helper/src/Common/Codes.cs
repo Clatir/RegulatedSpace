@@ -1,0 +1,120 @@
+// The codes of the protocol (docs/kontrakty.md 3) and the exit codes of the programs that ask for Windows' consent: the
+// agent cannot read the output of an elevated program, so its exit code is the whole answer, turned into a sentence here.
+using System;
+
+namespace RegulatedSpace
+{
+    public static class Codes
+    {
+        public const string Unknown = "nieznane";
+        public const string Argument = "argument";
+        public const string Refused = "odmowa";
+        public const string RefusedTest = "odmowa-test";
+        public const string Busy = "zajete";
+        public const string Missing = "brak";
+        public const string Consent = "zgoda";
+        public const string Failed = "blad";
+    }
+
+    /// <summary>A refusal with a code and a sentence the window may show.</summary>
+    public class Refusal : Exception
+    {
+        public readonly string Code;
+
+        public Refusal(string code, string message) : base(message)
+        {
+            Code = code;
+        }
+    }
+
+    public static class ExitCode
+    {
+        public const int Ok = 0;
+        public const int Unexpected = 1;
+        public const int NotElevated = 10;
+        public const int Arguments = 11;
+
+        public const int NoOwner = 12;
+        public const int DataFolder = 13;
+        public const int ProgramFolder = 14;
+        public const int ServiceStop = 15;
+        public const int Replace = 16;
+        public const int ServiceCreate = 17;
+        public const int Trial = 18;
+        public const int Quarantine = 19;
+        public const int Leftovers = 20;
+        public const int AlreadyRunning = 21;
+        public const int TestRoot = 22;
+
+        public const int NoTicket = 30;
+        public const int Expired = 31;
+        public const int OtherSummary = 32;
+        public const int UnknownKind = 33;
+        public const int NotFromService = 34;
+        public const int OtherVersion = 35;
+
+        /// <summary>The service's own exit codes (ERROR_SERVICE_SPECIFIC_ERROR).</summary>
+        public const int ServiceFolder = 40;
+        public const int ServiceConfig = 41;
+        public const int ServicePipe = 42;
+
+        public static string Text(int code)
+        {
+            switch (code)
+            {
+                case Ok: return "Gotowe.";
+                case NotElevated: return "Ten program działa tylko za zgodą Windowsa (konto administratora). Nic nie zostało zmienione.";
+                case Arguments: return "Nieznane polecenie. Nic nie zostało zmienione.";
+                case NoOwner: return "Nie udało się ustalić, które konto Windowsa instaluje pomocnika. Nic nie zostało zmienione.";
+                case DataFolder: return "Folder pomocnika w ProgramData jest zajęty przez inny program. Zamknij go albo uruchom komputer ponownie i spróbuj jeszcze raz.";
+                case ProgramFolder: return "Nie udało się przygotować folderu pomocnika w Program Files.";
+                case ServiceStop: return "Poprzednia wersja pomocnika nie dała się zatrzymać. Uruchom komputer ponownie i spróbuj jeszcze raz.";
+                case Replace: return "Nie udało się podmienić plików pomocnika, bo są używane. Poprzednia wersja działa dalej.";
+                case ServiceCreate: return "Windows nie pozwolił utworzyć usługi pomocnika.";
+                case Trial: return "Nowy pomocnik nie uruchomił się, więc wróciła poprzednia wersja. Sprawdź, czy nie zablokował go antywirus.";
+                case Quarantine: return "Kwarantanna nie jest pusta. Najpierw przywróć albo usuń trwale to, co w niej leży.";
+                case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
+                case AlreadyRunning: return "Instalacja pomocnika już trwa.";
+                case TestRoot: return "Miejsce testu nie jest zwykłym folderem na stałym dysku NTFS.";
+                case NoTicket: return "Nie ma takiej operacji albo została już wykonana.";
+                case Expired: return "Od przygotowania operacji minęło ponad 10 minut. Zacznij ją jeszcze raz.";
+                case OtherSummary: return "Opis w oknie zgody nie zgadza się z przygotowaną operacją. Nic nie zostało zmienione.";
+                case UnknownKind: return "Nieznany rodzaj operacji. Nic nie zostało zmienione.";
+                case NotFromService: return "Operacja nie pochodzi od usługi RegulatedSpace. Nic nie zostało zmienione.";
+                case OtherVersion: return "Pomocnik jest w połowie aktualizacji. Zainstaluj go jeszcze raz.";
+                case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
+                case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
+                case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
+                default: return "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
+            }
+        }
+
+        public static string ProtocolCode(int code)
+        {
+            switch (code)
+            {
+                case NoTicket: return Codes.Missing;
+                case Expired:
+                case OtherSummary:
+                case UnknownKind:
+                case NotFromService:
+                case NotElevated:
+                case Quarantine: return Codes.Refused;
+                case Arguments: return Codes.Argument;
+                case AlreadyRunning: return Codes.Busy;
+                default: return Codes.Failed;
+            }
+        }
+    }
+
+    /// <summary>A failure of rs-setup or rs-admin that ends the program with this exit code.</summary>
+    public class Stop : Exception
+    {
+        public readonly int Code;
+
+        public Stop(int code, string detail) : base(detail)
+        {
+            Code = code;
+        }
+    }
+}

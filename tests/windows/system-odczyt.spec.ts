@@ -183,18 +183,20 @@ test('the page of add-ons: only a browser of the list and a profile that is ther
 
   const profile = `${process.env.APPDATA}\\Mozilla\\Firefox\\Profiles\\rs.proba`
   mkdirSync(profile, { recursive: true })
-  mkdirSync(`${process.env.LOCALAPPDATA}\\Google\\Chrome\\User Data\\rs proba`, { recursive: true })
+  for (const d of ['Google\\Chrome', 'Microsoft\\Edge']) mkdirSync(`${process.env.LOCALAPPDATA}\\${d}\\User Data\\rs proba`, { recursive: true })
   // The browser starts itself once more and writes the quotes its own way.
   const commands = (name: string): string[] => ps(`Get-CimInstance Win32_Process -Filter "Name='${name}'" | % CommandLine`).replaceAll('"', '').split(/\r?\n/)
   try {
     expect(await open('firefox', 'rs.proba')).toMatchObject({ ok: true, page: true, address: 'about:addons' })
     await expect(() => expect(ps(`Get-Process firefox -ErrorAction SilentlyContinue | % MainWindowTitle; exit 0`)).toMatch(/Add-ons Manager|dodat/i)).toPass({ timeout: 90_000 })
     expect(commands('firefox.exe').some((c) => c.endsWith(`-profile ${profile} about:addons`)), commands('firefox.exe').join('\n')).toBe(true)
-    // Chrome opens the right profile, but no page of its own from outside: the window says so.
-    expect(await open('chrome', 'rs proba')).toMatchObject({ ok: true, page: false, address: 'chrome://extensions' })
-    await expect(() => expect(commands('chrome.exe').some((c) => c.endsWith('--profile-directory=rs proba chrome://extensions'))).toBe(true)).toPass({ timeout: 60_000 })
+    // These open the right profile, but no page of their own from outside: the window says so.
+    for (const [where, file] of [['chrome', 'chrome.exe'], ['edge', 'msedge.exe']]) {
+      expect(await open(where, 'rs proba')).toMatchObject({ ok: true, page: false, address: `${where}://extensions` })
+      await expect(() => expect(commands(file!).some((c) => c.endsWith(`--profile-directory=rs proba ${where}://extensions`)), commands(file!).join('\n')).toBe(true)).toPass({ timeout: 60_000 })
+    }
   } finally {
-    ps(`Get-Process chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`)
+    ps(`Get-Process chrome, msedge, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`)
   }
 })
 

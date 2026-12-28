@@ -23,7 +23,7 @@ describe('moving to another disk', () => {
     expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^anulowanie/)
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
     // Every way of failing really happened, and a way without trouble ends with a copy.
-    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
+    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
       'anulowanie przy opornym dysku → anulowane', 'kopia otwarta przez chwilę → przeniesione', 'kopia otwarta → uzywane'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(50)
   })
@@ -83,5 +83,7 @@ describe('moving to another disk', () => {
     const did = lines(['journal', file], ['list', 'begin a', 'list', 'created a -123456789012345678', 'begin b', 'list', 'gone a', 'list', 'created b 7', 'tear 4', 'list', 'begin c', 'list', 'write {"move":"zly","folder":"C:\\\\"}', 'list', 'gone b', 'gone c', 'list'])
     expect(did.map((l) => l.split('|')[0])).toEqual(['', 'a:0:13', 'a:-123456789012345678:13 b:0:13', 'b:0:13', 'b:0:13', 'b:0:13 c:0:13', 'b:0:13 c:0:13', ''])
     expect(did.at(-1)).toBe('|0')
+    // Where the original was, so that the window can say where to look for it.
+    expect(lines(['journal', file], ['begin a C:\\Filmy', 'created a 5', 'list'])[0]).toMatch(/^a:5:13:C:\\Filmy\|/)
   })
 })

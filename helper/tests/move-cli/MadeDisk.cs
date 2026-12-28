@@ -63,6 +63,9 @@ namespace RegulatedSpace.MoveCli
     public sealed class MadeItem : IMoveItem
     {
         public readonly Made M;
+        /// <summary>A copy that was opened: its folder and the name in it. A file may have more of both.</summary>
+        public Made Up;
+        public string Name;
         readonly World world;
         readonly bool copy;
 
@@ -195,14 +198,21 @@ namespace RegulatedSpace.MoveCli
     {
         readonly Made top;
         readonly World world;
+        /// <summary>Somebody took the thing itself away: what holds it open still reads it, but its place is empty.</summary>
+        public bool Taken;
+        /// <summary>It does not say what is there.</summary>
+        public bool Silent;
         public MadeSource(Made top, World world) { this.top = top; this.world = world; }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use)
         {
             world.Count(false, false);
+            if (use == Use.Look && Silent) throw new DiskProblem(false, DiskProblem.AccessDenied, "cisza");
+            if (use == Use.Look && folder == null && Taken) throw new DiskProblem(false, DiskProblem.FileNotFound, "nie ma");
             Made m = top;
             if (folder != null && !((MadeItem)folder).M.Inside.TryGetValue(name.Name, out m)) throw new DiskProblem(false, DiskProblem.FileNotFound, "nie ma");
-            if (m.OpenElsewhere) throw new DiskProblem(false, DiskProblem.SharingViolation, "");
+            if (use == Use.Look && m.Folder != name.Folder) throw new DiskProblem(false, DiskProblem.FileNotFound, "nie ma");
+            if (m.OpenElsewhere && use != Use.Look) throw new DiskProblem(false, DiskProblem.SharingViolation, "");
             return new MadeItem(m, world, false);
         }
     }
@@ -214,6 +224,8 @@ namespace RegulatedSpace.MoveCli
         public readonly World World;
         public long FreeBytes = 1L << 40;
         public bool Compresses = true;
+        /// <summary>Called with the path of what is removed, just before it is.</summary>
+        public Action<string> Removing = delegate { };
         /// <summary>So many times something inside is still open when the copy is to get its name.</summary>
         public int Busy;
 
@@ -232,7 +244,7 @@ namespace RegulatedSpace.MoveCli
             World.Count(true, use == Use.Remove);
             Made m;
             if (!Of(folder).Inside.TryGetValue(name.Name, out m) || m.Id != reference) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
-            return new MadeItem(m, World, true);
+            return new MadeItem(m, World, true) { Up = Of(folder), Name = name.Name };
         }
 
         public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights, out long reference)
@@ -281,17 +293,20 @@ namespace RegulatedSpace.MoveCli
             Made m = ((MadeItem)item).M;
             if (m.Inside.Count > 0) throw new DiskProblem(true, 145, "folder nie jest pusty");
             if (m.Stuck) throw new DiskProblem(true, DiskProblem.SharingViolation, "używane");
-            if (!Unlink(Root, m)) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
+            // The copy itself is held from its creation on, whatever its name is now.
+            Made up = ((MadeItem)item).Up ?? Root;
+            string name = ((MadeItem)item).Name ?? Root.Inside.First(c => c.Value == m).Key, path = PathOf(Root, up, "");
+            Made there;
+            if (path == null || !up.Inside.TryGetValue(name, out there) || there != m) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
+            Removing(path + name);
+            up.Inside.Remove(name);
+            m.Links--;
         }
 
-        static bool Unlink(Made folder, Made m)
+        static string PathOf(Made folder, Made wanted, string path)
         {
-            foreach (KeyValuePair<string, Made> c in folder.Inside)
-            {
-                if (c.Value == m) { folder.Inside.Remove(c.Key); m.Links--; return true; }
-                if (c.Value.Folder && Unlink(c.Value, m)) return true;
-            }
-            return false;
+            if (folder == wanted) return path;
+            return folder.Inside.Where(c => c.Value.Folder).Select(c => PathOf(c.Value, wanted, path + c.Key + "\\")).FirstOrDefault(p => p != null);
         }
     }
 

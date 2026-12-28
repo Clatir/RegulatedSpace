@@ -14,6 +14,15 @@ export const MOVE_CODES = {
 export const PROGRAM_WHY = 'To część programu albo gry. Po przeniesieniu przestałyby działać.'
 export const MACHINE_WHY = 'To plik maszyny wirtualnej. Przenieś ją w programie, w którym działa: po zwykłym przeniesieniu pliku się nie uruchomi.'
 
+/**
+ * The name a copy bears until it is compared with its original (`Mover.cs`). As long as it does, it may be the only one that is
+ * left, so nothing offers it, or what lies in it, for removal.
+ */
+export const isMovingCopy = (name: string): boolean => /^~RegulatedSpace [0-9a-f]{32}\.tmp$/i.test(name)
+export const MOVING_LENGTH = 52
+export const inMovingCopy = (path: string): boolean => path.split('\\').some(isMovingCopy)
+export const MOVING_NOTE = 'To kopia z przenoszenia na inny dysk, które się nie skończyło. Zanim ją usuniesz, sprawdź, czy oryginał jest na swoim miejscu: ta kopia może być jedyna.'
+
 /** `to` is the whole new path with the name; its folder has to exist, the name has to be free. */
 export interface MoveStart {
   path: string
@@ -97,10 +106,12 @@ export interface Relocated {
   why: string | null
 }
 
-/** A copy without its name, left by a sudden end or because it could not be removed. Only a click sends it away. */
+/** A copy without its name, left by a sudden end, or because it could not be removed or its original is gone. Only a click sends it away. */
 export interface LeftCopy {
   id: string
   path: string
+  /** Where the original was; null = not known. */
+  from: string | null
   /** null = not known. */
   bytes: number | null
   files: number | null

@@ -152,11 +152,13 @@ test('kopia po przerwanym przenoszeniu czeka na kliknięcie i idzie do kwarantan
   const copy = 'D:\\Archiwum\\~RegulatedSpace 0123456789abcdef.tmp'
   const { app, page, errors } = await scanned({ RS_FAKE_LEFT: copy })
   await expect(page.getByTestId('left-copy')).toContainText(copy)
+  await expect(page.getByTestId('left-copy')).toContainText('Najpierw sprawdź, czy oryginał jest na swoim miejscu: „C:\\Users\\Test\\Videos\\nagranie.mkv”. Jeśli go nie ma, ta kopia może być jedyna.')
   await shot(page, 'kopia-dysk')
   await page.getByTestId('nav-todo').click()
   await expect(page.getByTestId('left-copy')).toContainText('150 MB')
   await shot(page, 'kopia-do-zrobienia')
   await page.getByTestId('left-put').click()
+  await expect(page.getByTestId('toast').last()).toContainText('sprawdź, czy oryginał jest na swoim miejscu')
   await expect(page.getByTestId('left-copies')).toHaveCount(0)
   await page.getByTestId('nav-quarantine').click()
   await expect(page.getByTestId('bin-content')).toContainText(copy)

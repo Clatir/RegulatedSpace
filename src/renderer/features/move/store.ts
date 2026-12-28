@@ -111,7 +111,7 @@ export async function putLeft(id: string): Promise<void> {
   set({ putting: id, leftError: null })
   try {
     const r = await window.rs.files.putLeft(id)
-    if (r.ok) toast('Kopia leży w kwarantannie.')
+    if (r.ok) toast('Kopia leży w kwarantannie. Zanim ją opróżnisz, sprawdź, czy oryginał jest na swoim miejscu.')
     await loadLeft()
     if (!r.ok) set({ leftError: r.error })
   } catch (e) {

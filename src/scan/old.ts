@@ -18,7 +18,7 @@ export function oldFiles(v: ScanView, o: { minBytes: number; days: number; offse
   const owned = ownedPlaces(v, o.programs)
   // A virtual machine is the user's wherever its program keeps it: Docker and WSL have theirs in AppData.
   const machine = KINDS.indexOf('maszyny')
-  const ofProgram = (i: number): boolean => v.kinds.kind[i] !== machine && owned(i)
+  const ofProgram = (i: number): boolean => (v.kinds.kind[i] !== machine || v.isMoving(i)) && owned(i)
   const ids: number[] = []
   let alloc = 0
   for (let i = 0; i < s.n; i++) {

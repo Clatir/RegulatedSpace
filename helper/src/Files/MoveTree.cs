@@ -138,13 +138,18 @@ namespace RegulatedSpace.Files
         /// <summary>A copy, for comparing and finishing.</summary>
         Copy,
         /// <summary>A copy that is being removed.</summary>
-        Remove
+        Remove,
+        /// <summary>Only whether it is there under its name, whoever has it open.</summary>
+        Look
     }
 
     /// <summary>The disk the thing is on. Nothing here can change it.</summary>
     public interface IMoveSource
     {
-        /// <summary>`folder` null = the thing itself. DiskProblem.Gone when it is not there.</summary>
+        /// <summary>
+        /// `folder` null = the thing itself, also when it was moved away since; with Use.Look only at its own place.
+        /// DiskProblem.Gone when it is not there.
+        /// </summary>
         IMoveItem Open(IMoveItem folder, Listed name, Use use);
     }
 

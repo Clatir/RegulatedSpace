@@ -210,6 +210,7 @@ namespace RegulatedSpace.Files
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use)
         {
+            if (use == Use.Look) return There(folder, name);
             // Another window that shows a folder does not change it. A file has to be free: a program may hold more of it in its memory.
             uint share = name.Folder ? Native.SHARE_ALL : use == Use.Alone ? 0u : 1u;
             uint access = Native.FILE_READ_DATA | FileApi.FILE_READ_EA | Native.FILE_READ_ATTRIBUTES | Native.READ_CONTROL;
@@ -228,6 +229,24 @@ namespace RegulatedSpace.Files
             if (status < 0) throw Disk.Problem(false, Disk.Code(status));
             if (dated) Disk.KeepAccessed(h);
             return new DiskItem(h, false, dated, (int)top.Volume.ClusterBytes, null);
+        }
+
+        DiskItem There(IMoveItem folder, Listed name)
+        {
+            const int isDirectory = unchecked((int)0xC00000BA), deletePending = unchecked((int)0xC0000056);
+            uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL | (name.Folder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE);
+            SafeFileHandle root = null, h;
+            try
+            {
+                // By its path: the handle that is open follows a thing that somebody has moved, also into the bin.
+                if (folder == null) root = PathGuard.OpenRoot(top.Volume);
+                int status = NtFile.Open(root ?? ((DiskItem)folder).Handle, folder == null ? top.Path.Substring(3) : name.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h);
+                if (status == NtFile.STATUS_NOT_A_DIRECTORY || status == isDirectory || status == deletePending) throw Disk.Problem(false, DiskProblem.FileNotFound);
+                if (status < 0) throw Disk.Problem(false, Disk.Code(status));
+                return new DiskItem(h, false, false, (int)top.Volume.ClusterBytes, null);
+            }
+            catch (Refusal e) { throw new DiskProblem(false, 0, e.Message); }
+            finally { if (root != null) root.Dispose(); }
         }
 
         static string UsedBy(SafeFileHandle root, string text, uint options)

@@ -1,4 +1,4 @@
-/** A copy that a broken off move left without its name. It is somebody's hour of work or a half of one, so only a click sends it away. */
+/** A copy that a broken off move left without its name. It may be the only one by now, so only a click sends it away. */
 import { useEffect } from 'react'
 import { counted, formatSize } from '@shared/format'
 import { cx } from '../../components/ui'
@@ -24,7 +24,16 @@ export function LeftCopies({ className }: { className?: string }) {
               <span className="num ml-2 font-normal text-muted">{c.bytes === null ? 'rozmiar: nie wiadomo' : `${formatSize(c.bytes)}, ${counted(c.files ?? 0, 'plik', 'pliki', 'plików')}`}</span>
             </p>
             <p className="selectable text-[12px] break-all">{c.path}</p>
-            <p className="text-[12px] text-muted">Może być niepełna. Program jej nie używa: oddaj ją do kwarantanny albo zmień jej nazwę w Eksploratorze, jeśli chcesz ją zatrzymać.</p>
+            <p className="text-[12px]">
+              Najpierw sprawdź, czy oryginał jest na swoim miejscu
+              {c.from && (
+                <>
+                  : <span className="selectable break-all">„{c.from}”</span>
+                </>
+              )}
+              . Jeśli go nie ma, ta kopia może być jedyna.
+            </p>
+            <p className="text-[12px] text-muted">Kopia może być niepełna. Program jej nie używa: oddaj ją do kwarantanny albo zmień jej nazwę w Eksploratorze, jeśli chcesz ją zatrzymać.</p>
           </div>
           <button type="button" className="btn shrink-0" disabled={putting !== null} onClick={() => void putLeft(c.id)} data-testid="left-put">
             {putting === c.id ? 'Oddaję…' : 'Do kwarantanny'}

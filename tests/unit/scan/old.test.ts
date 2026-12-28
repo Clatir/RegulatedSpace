@@ -79,4 +79,11 @@ describe('large files not opened for long', () => {
     const v = open({ '$RegulatedSpace.Quarantine': { '{1}': { item: { alloc: 5000 * MB, mtime: old } } }, ...home({ 'a.mkv': { alloc: 1000 * MB, mtime: old } }) })
     expect(ask(v)).toMatchObject({ total: 1, alloc: 1000 * MB })
   })
+
+  it('leaves out the copy of a move that has no name of its own yet, whatever is in it', () => {
+    const f = { alloc: 500 * MB, mtime: old }
+    const copy = '~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp'
+    const v = open({ Archiwum: { [copy]: { 'film.mkv': f, Maszyna: { 'dysk.vhdx': f } }, 'inny.mkv': f }, Drugi: { [copy]: f } })
+    expect(ask(v)).toMatchObject({ total: 1, alloc: 500 * MB, rows: [{ name: 'inny.mkv' }] })
+  })
 })

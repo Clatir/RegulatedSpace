@@ -4,7 +4,7 @@
  * disk is a virtual one. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { CloudFreed, MoveDone } from '../../src/shared/files'
 import { Agent, agentAs, makeAccount, prepare, ps, PROGRAMS, ROOT, run, SHARED, sleep, type Line } from './tools'
@@ -423,11 +423,80 @@ test('a change of the original on the way is noticed', async () => {
   const secretly = (): void => {
     ps(`$t = [IO.File]::GetLastWriteTimeUtc('${file}'); $s = [IO.File]::OpenWrite('${file}'); $s.Position = 100; $s.WriteByte(7); $s.WriteByte(8); $s.Close(); [IO.File]::SetLastWriteTimeUtc('${file}', $t)`)
   }
-  for (const [at, what] of [['checked', secretly], ['copied', secretly], ['compared', secretly], ['compared', () => writeFileSync(`${path}\\Pusty\\nowy.txt`, 'x')], ['copied', () => rmSync(`${path}\\Pusty\\nowy.txt`)]] as const) {
+  for (const [at, what] of [['checked', secretly], ['copied', secretly], ['compared', secretly], ['compared', () => writeFileSync(`${path}\\Pusty\\nowy.txt`, 'x')]] as const) {
     expect(await move(path, `${DISK}Zmieniany`, { at, then: what }), at).toMatchObject({ type: 'move.failed', code: 'zmienione', error: expect.stringContaining('Oryginał zmienił się') })
     expect(leftovers()).toEqual([])
     expect(existsSync(`${DISK}Zmieniany`)).toBe(false)
   }
+})
+
+test('a copy whose original is gone stays, and the program says where', async () => {
+  const path = tree('Zabierany', 8)
+  const target = `${DISK}Zabierany`
+  await fresh()
+  const only = (): string => {
+    expect(leftovers()).toHaveLength(1)
+    return join(DISK, leftovers()[0]!)
+  }
+  const all = (folder: string): string[] => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => e.name)
+
+  await test.step('jeden plik z folderu', async () => {
+    const file = `${path}\\Pusty\\jedyny.txt`
+    writeFileSync(file, 'jedyna treść')
+    const r = await move(path, target, { at: 'copied', then: () => rmSync(file) })
+    console.log(r.error)
+    const copy = join(only(), 'Pusty', 'jedyny.txt')
+    expect(r).toMatchObject({ type: 'move.failed', code: 'zmienione', error: expect.stringContaining(`Oryginału „${file}” nie ma już na swoim miejscu. Jego kopia została, bo może być jedyna: „${copy}”.`) })
+    // Everything else has its original, so it went.
+    expect(all(only())).toEqual(['jedyny.txt'])
+    expect(readFileSync(copy, 'utf8')).toBe('jedyna treść')
+    expect((await agent.ask('move.left')).items).toEqual([{ id: expect.any(String), path: only(), from: path }])
+    wipe(only())
+  })
+  await test.step('cały folder pod inną nazwą, także po przerwaniu', async () => {
+    const elsewhere = `${path} gdzie indziej`
+    const r = await move(path, target, { at: 'copied', then: () => renameSync(path, elsewhere) })
+    expect(r).toMatchObject({ type: 'move.failed', error: expect.stringContaining(`Oryginału „${path}” nie ma już na swoim miejscu.`) })
+    expect(String(r.error)).not.toContain('Oryginał leży tam')
+    expect(all(only()).sort()).toEqual(all(elsewhere).sort())
+    wipe(only())
+    renameSync(elsewhere, path)
+
+    const stopped = await move(path, target, {
+      at: 'copied',
+      then: async () => {
+        renameSync(path, elsewhere)
+        const { moveId } = agent.lines.filter((l) => l.type === 'move.test').at(-1)!
+        await agent.ask('move.cancel', { moveId })
+      }
+    })
+    expect(stopped).toMatchObject({ type: 'move.cancelled', error: expect.stringContaining(`„${only()}”.`) })
+    expect(stopped.error).toContain('nie ma już na swoim miejscu')
+    wipe(only())
+    renameSync(elsewhere, path)
+  })
+  await test.step('pojedynczy plik usunięty', async () => {
+    const file = `${FROM}\\usuwany.bin`
+    writeFileSync(file, Buffer.alloc(3 * 1024 * 1024, 7))
+    const r = await move(file, `${DISK}usuwany.bin`, { at: 'copied', then: () => rmSync(file) })
+    console.log(r.error)
+    expect(r).toMatchObject({ type: 'move.failed', error: expect.stringContaining(`„${only()}”.`) })
+    expect(r.error).not.toContain('Oryginał leży tam')
+    expect(statSync(only()).size).toBe(3 * 1024 * 1024)
+    wipe(only())
+    // Another file saved under the name is the original too: that is how many programs save.
+    writeFileSync(file, 'x'.repeat(5000))
+    const saved = await move(file, `${DISK}usuwany.bin`, {
+      at: 'copied',
+      then: () => {
+        writeFileSync(`${file}.nowy`, 'y'.repeat(6000))
+        rmSync(file)
+        renameSync(`${file}.nowy`, file)
+      }
+    })
+    expect(saved).toMatchObject({ type: 'move.failed', code: 'zmienione', error: expect.stringContaining('Oryginał leży tam, gdzie leżał.') })
+    expect(leftovers()).toEqual([])
+  })
 })
 
 test('the program ended at any moment leaves the original whole, and the next start says what stayed and removes nothing', async () => {

@@ -70,10 +70,10 @@ namespace RegulatedSpace.MoveCli
                 using (MoveJournal j = new MoveJournal(new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None), delegate { }))
                 {
                     Func<Leftover> it = () => j.Left.Find(l => l.Move == new string(w[1][0], 32));
-                    if (w[0] == "begin") j.Begin(new Leftover { Move = new string(w[1][0], 32), Folder = "D:\\Folder \"x\"", Volume = "abc" });
+                    if (w[0] == "begin") j.Begin(new Leftover { Move = new string(w[1][0], 32), Folder = "D:\\Folder \"x\"", Volume = "abc", From = w.Length > 2 ? w[2] : null });
                     if (w[0] == "created") j.Created(it(), long.Parse(w[2]));
                     if (w[0] == "gone") j.Gone(it());
-                    if (w[0] == "list") Console.WriteLine(string.Join(" ", j.Left.Select(l => l.Move[0] + ":" + l.Reference + ":" + l.Folder.Length)) + "|" + new FileInfo(file).Length);
+                    if (w[0] == "list") Console.WriteLine(string.Join(" ", j.Left.Select(l => l.Move[0] + ":" + l.Reference + ":" + l.Folder.Length + (l.From == null ? "" : ":" + l.From))) + "|" + new FileInfo(file).Length);
                 }
             }
             return 0;
@@ -190,14 +190,15 @@ namespace RegulatedSpace.MoveCli
             Made other = new Made { Id = 9, Links = 1 };
             target.Root.Inside["sąsiad"] = other;
 
-            Mover mover = new Mover(new MadeSource(top, w), target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
+            MadeSource source = new MadeSource(top, w);
+            Mover mover = new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
             // How many operations a whole move of this tree has, from a trial run on another disk.
             World dry = new World { NextId = 5000 };
             new Mover(new MadeSource(top, dry), new MadeTarget(dry), new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name).Run();
             int whole = dry.Operations, moment = random.Next(whole);
 
             string before = Picture(top, true), expected = Picture(top, false);
-            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny" }[random.Next(19)];
+            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny", "zabrany oryginał", "oryginał bez odpowiedzi" }[random.Next(21)];
             string at = "";
             // What of the copy is not this program's to remove, or cannot be removed.
             Made stays = null;
@@ -210,6 +211,9 @@ namespace RegulatedSpace.MoveCli
                 if (fault == "obcy plik w kopii") stays = Intrude(half);
                 if (fault == "zmieniony plik w kopii") stays = Rewrite(w, half);
             };
+            // A copy may go only while its original is there; the change at this very moment is one nobody can see.
+            string only = null;
+            target.Removing = delegate(string path) { if (w.Operations - 1 != w.ActAt && !There(source, top, path)) only = only ?? path; };
             int pauses = 0;
             mover.Pause = delegate { pauses++; };
             string changedAt = null;
@@ -222,6 +226,8 @@ namespace RegulatedSpace.MoveCli
                 case "dysk zniknął": w.FailAt = moment; w.FailRemoving = true; w.FailWith = 433; break;
                 case "brak miejsca": w.FailAt = moment; w.FailWith = 112; break;
                 case "zmiana oryginału": w.ActAt = moment; w.Act = delegate { changedAt = at; Disturb(w, top); }; break;
+                case "zabrany oryginał": w.ActAt = moment; w.Act = delegate { changedAt = at; source.Taken = true; w.Touch(top, false); }; break;
+                case "oryginał bez odpowiedzi": w.ActAt = moment; w.Act = delegate { cancel = true; source.Silent = true; }; break;
                 case "anulowanie": w.ActAt = moment; w.Act = delegate { cancel = true; }; break;
                 case "anulowanie przy opornym dysku": w.ActAt = moment; w.Act = delegate { cancel = true; Made half; if (target.Root.Inside.TryGetValue(temporary, out half)) { List<Made> made = All(half, new List<Made>()); stays = made[random.Next(made.Count)]; stays.Stuck = true; } }; break;
                 case "brak daty": List<Made> dated = All(top, new List<Made>()); Made bare = dated[random.Next(dated.Count)]; if (Chance(2)) bare.Written = 0; else bare.Created = 0; before = Picture(top, true); break;
@@ -248,7 +254,9 @@ namespace RegulatedSpace.MoveCli
             catch (Killed) { code = "zabite"; }
             Saw(fault + " → " + code);
 
-            if (fault != "zmiana oryginału" && Picture(top, true) != before) return fault + ": oryginał się zmienił";
+            if (only != null) return fault + ": skasowana jedyna kopia „" + only + "” (" + code + ")";
+            bool changed = fault == "zmiana oryginału" || fault == "zabrany oryginał";
+            if (!changed && Picture(top, true) != before) return fault + ": oryginał się zmienił";
             Made moved, left;
             target.Root.Inside.TryGetValue(name, out moved);
             target.Root.Inside.TryGetValue(temporary, out left);
@@ -299,10 +307,29 @@ namespace RegulatedSpace.MoveCli
                 if ((left != null || moved != null) != (mover.Left != null)) return "resztka bez wiadomości o niej";
                 return null;
             }
+            else if (changed && left != null)
+            {
+                // Only what has no original any more, and the folders on the way to it.
+                foreach (string path in Ends(left, temporary)) if (There(source, top, path)) return fault + ": została resztka kopii „" + path + "”";
+                return At(target.Root, mover.Left) != null && !There(source, top, mover.Left) && mover.Left == temporary + mover.Missing && !mover.Unsure ? null : fault + ": zła ścieżka „" + mover.Left + "”";
+            }
+            else if (fault == "oryginał bez odpowiedzi" && left != null) return mover.Unsure && mover.Missing == null && mover.Left == temporary ? null : fault + ": zła ścieżka „" + mover.Left + "”";
+            else if (mover.Missing != null || mover.Unsure) return fault + ": oryginał uznany za brakujący";
             else if (moved != null || left != null || mover.Left != null) return fault + ": została resztka kopii (" + code + ")";
             if (target.Root.Inside.ContainsKey(temporary)) return "resztka po sprzątaniu";
             return target.Root.Inside["sąsiad"] == other ? null : "zniknął cudzy plik";
         }
+
+        /// <summary>The original of what is at this path of the chosen folder is at its place.</summary>
+        static bool There(MadeSource source, Made top, string path)
+        {
+            if (source.Taken) return false;
+            int cut = path.IndexOf('\\');
+            Made copy = cut < 0 ? top : At(top, path.Substring(cut + 1));
+            return copy != null;
+        }
+
+        static IEnumerable<string> Ends(Made m, string path) { return m.Inside.Count == 0 ? new[] { path } : m.Inside.SelectMany(c => Ends(c.Value, path + "\\" + c.Key)); }
 
         static bool SameButTop(Made copy, Made original)
         {

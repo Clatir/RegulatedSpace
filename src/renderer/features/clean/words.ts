@@ -35,6 +35,7 @@ export const closeWords = (a: RunningApp): string => `Zamknij ${programName(a.na
 const LEFT: Record<CleanLeft['why'], string> = {
   'nie ruszać': 'oznaczone „nie ruszać”',
   chmura: 'plik z chmury',
+  przenoszenie: 'kopia z niedokończonego przenoszenia na inny dysk',
   kod: 'folder z kodem',
   nieodczytane: 'nie udało się odczytać całości',
   dowiązanie: 'dowiązanie do innego miejsca'

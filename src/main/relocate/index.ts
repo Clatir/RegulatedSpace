@@ -48,6 +48,17 @@ const GONE = { ok: false, code: 'blad', error: 'Pomocnik programu przestał dzia
 const UNSURE = 'Nie udało się odczytać całej listy programów, więc nie wiadomo, czy to nie część któregoś z nich. Taka część przestałaby działać.'
 const STOP = { ok: false, code: STOPPED, error: 'Przerwano. Oryginał jest na swoim miejscu, a kopii nie ma.' } as const
 
+/** The service takes a reason of up to a thousand letters, and a path may have many more: the beginning and the end of it say the most. */
+const REASON = 1000
+const HEAD = 60
+const reasonOf = (text: string, path: string): string => {
+  const room = REASON - text.length
+  if (path.length <= room) return text + path
+  // Half of a letter written as two would come back as something else.
+  return `${text}${path.slice(0, HEAD).replace(/[\uD800-\uDBFF]$/, '')}…${path.slice(HEAD + 1 - room).replace(/^[\uDC00-\uDFFF]/, '')}`
+}
+const LEFT = 'Kopia po przerwanym przenoszeniu. Zanim ją usuniesz, sprawdź, czy oryginał jest na swoim miejscu'
+
 export function createRelocate(d: RelocateDeps): Relocate {
   const watchers = new Set<(p: Relocation | null) => void>()
   const picked = new Set<string>()
@@ -128,7 +139,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
   const putAway = async (m: MoveDone, before: PutItem): Promise<Pick<Relocated, 'original' | 'why'>> => {
     const since = Date.now()
     for (;;) {
-      const r = await d.put([{ ...before, path: m.path }], `Przeniesione na inny dysk: ${m.to}`)
+      const r = await d.put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
       if (r.ok) {
         const [one] = r.value
         if (!one?.error) return { original: 'bin', why: null }
@@ -164,9 +175,9 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return { ok: true, value: { path: r.value.path, to: r.value.to, bytes, files, shared: r.value.shared, original, why } }
   }
 
-  const leftBehind = async (): Promise<Outcome<Pick<LeftCopy, 'id' | 'path'>[]>> => {
+  const leftBehind = async (): Promise<Outcome<Pick<LeftCopy, 'id' | 'path' | 'from'>[]>> => {
     const r = await d.link.agent('move.left', {}, LONG_MS)
-    return r.ok && Array.isArray(r.items) ? { ok: true, value: r.items as Pick<LeftCopy, 'id' | 'path'>[] } : said(r, 'Nie udało się sprawdzić, czy po przenoszeniu została kopia.')
+    return r.ok && Array.isArray(r.items) ? { ok: true, value: (r.items as { id: string; path: string; from?: string | null }[]).map(({ id, path, from }) => ({ id, path, from: from ?? null })) } : said(r, 'Nie udało się sprawdzić, czy po przenoszeniu została kopia.')
   }
 
   const stop = async (): Promise<void> => {
@@ -214,9 +225,9 @@ export function createRelocate(d: RelocateDeps): Relocate {
       const sizes = (Array.isArray(r.items) ? r.items : []) as (LeftCopy & { error?: string })[]
       return {
         ok: true,
-        value: found.value.map(({ id, path }) => {
-          const m = sizes.find((x) => x.path === path && !x.error)
-          return { id, path, bytes: m?.bytes ?? null, files: m?.files ?? null }
+        value: found.value.map((c) => {
+          const m = sizes.find((x) => x.path === c.path && !x.error)
+          return { ...c, bytes: m?.bytes ?? null, files: m?.files ?? null }
         })
       }
     },
@@ -227,7 +238,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       if (!it) return { ok: false, code: 'brak', error: 'Tej kopii już tu nie ma.' }
       const m = await measure(it.path)
       if (!m.ok) return m
-      const r = await d.put([m.value], 'Kopia po przerwanym przenoszeniu')
+      const r = await d.put([m.value], it.from ? reasonOf(`${LEFT}: `, it.from) : `${LEFT}.`)
       if (!r.ok) return r
       const [one] = r.value
       return one?.error ? { ok: false, error: one.error, ...(one.code && { code: one.code }) } : { ok: true, value: undefined }

@@ -1,7 +1,8 @@
 // Moves a file or folder to another disk up to the point where the original may go (docs/kontrakty.md 9): looks at
 // everything, copies under a temporary name, reads both sides again and compares, makes sure that the original is still what
 // it was, and only then gives the copy its name. It never removes the original: that is the quarantine's work. Whatever stops
-// it, the original is whole and there is nothing at the new place that looks finished and is not.
+// it, the original is whole and there is nothing at the new place that looks finished and is not. A copy goes only while its
+// original is there: somebody may have removed it meanwhile.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -305,8 +306,9 @@ namespace RegulatedSpace.Files
                 {
                     if (!finished)
                     {
-                        Left = named ? name : temporary;
-                        if (!Ready) Clean();
+                        Left = under = named ? name : temporary;
+                        if (Ready) { using (Still(null, 0)) { } }
+                        else Clean();
                     }
                     copy.Dispose();
                     copy = null;
@@ -319,6 +321,15 @@ namespace RegulatedSpace.Files
         /// or the whole copy; null = nothing stayed.
         /// </summary>
         public string Left { get; private set; }
+
+        /// <summary>
+        /// The original of what is at `Left` is not at its place, so this may be the only one: the path below the thing itself,
+        /// „” for all of it; null = every copy whose original is gone would be here, and there is none.
+        /// </summary>
+        public string Missing { get; private set; }
+
+        /// <summary>Whether the original of what is at `Left` is at its place, the disk did not say.</summary>
+        public bool Unsure { get; private set; }
 
         /// <summary>The copy is complete and compared; only its name is missing.</summary>
         public bool Ready { get; private set; }
@@ -687,22 +698,24 @@ namespace RegulatedSpace.Files
         // ------------------------------------------------------------ removing a copy
 
         /// <summary>
-        /// Removes what this program made and nobody changed since, each thing by its number. What somebody put into the copy or
-        /// worked on stays, with the folders on the way to it.
+        /// Removes what this program made and nobody changed since, each thing by its number and only while its original is there.
+        /// What somebody put into the copy or worked on stays, with the folders on the way to it.
         /// </summary>
         void Clean()
         {
             Stack<Step> way = new Stack<Step>();
             try
             {
-                way.Push(Both(0, null, copy));
+                IMoveItem there = Still(null, 0);
+                if (there == null) return;
+                way.Push(Both(0, there, copy));
                 for (int i = 1; i < all.Count; i++)
                 {
                     long number = Made(i).Copy;
                     // The copying ended here.
                     if (number == 0) break;
                     while (way.Peek().Index > all[i].Parent) Leave(way);
-                    // The folder it is in did not open.
+                    // The folder it is in did not open, or stays.
                     if (way.Peek().Index < all[i].Parent) continue;
                     IMoveItem item;
                     try { item = target.Open(way.Peek().To, all[i].Name, Use.Remove, number); }
@@ -713,14 +726,44 @@ namespace RegulatedSpace.Files
                         if (!p.Gone) Stays(i, null);
                         continue;
                     }
-                    way.Push(Both(i, null, item));
+                    there = all[i].Facts.Folder ? Still(way.Peek().From, i) : null;
+                    if (there == null && all[i].Facts.Folder)
+                    {
+                        item.Dispose();
+                        continue;
+                    }
+                    way.Push(Both(i, there, item));
                     if (!all[i].Facts.Folder) Leave(way);
                 }
                 while (way.Count > 0) Leave(way);
             }
             // Why the move failed is said by the first problem, not by this one.
             catch (Exception) { }
-            finally { while (way.Count > 0) { Step s = way.Pop(); if (s.To != copy) s.To.Dispose(); } }
+            finally { while (way.Count > 0) Close(way.Pop()); }
+        }
+
+        void Close(Step s)
+        {
+            if (s.From != null) s.From.Dispose();
+            if (s.To != copy) s.To.Dispose();
+        }
+
+        /// <summary>
+        /// The original under its name; what is in it does not matter, for somebody saves his work there. null = it is not there
+        /// or nobody can tell, so its copy stays.
+        /// </summary>
+        IMoveItem Still(IMoveItem folder, int i)
+        {
+            bool missing;
+            try { return source.Open(folder, all[i].Name, Use.Look); }
+            catch (DiskProblem p) { missing = p.Gone; }
+            // One that is gone says more than one nobody can tell about.
+            if (Missing != null || (Unsure && !missing)) return null;
+            if (missing) Missing = Below(all, i);
+            Unsure = !missing;
+            kept = true;
+            Left = under + Below(all, i);
+            return null;
         }
 
         /// <summary>The entry the copy was made for: the first name of the file.</summary>
@@ -737,6 +780,8 @@ namespace RegulatedSpace.Files
                     Stays(s.Index, null);
                     return;
                 }
+                // At the last moment, also of a folder that was there on the way down.
+                using (IMoveItem there = Still(way.Count > 0 ? way.Peek().From : null, s.Index)) if (there == null) return;
                 target.Remove(s.To);
                 if (s.Index == 0) Left = null;
             }
@@ -745,10 +790,12 @@ namespace RegulatedSpace.Files
                 if (p.Lost) throw;
                 Stays(s.Index, e.Facts.Folder ? s.To.List() : null);
             }
-            finally { if (s.To != copy) s.To.Dispose(); }
+            finally { Close(s); }
         }
 
         bool kept;
+        /// <summary>The name the copy has when it is being removed.</summary>
+        string under;
 
         /// <summary>Only the first is remembered: one path is enough to find the rest.</summary>
         void Stays(int i, List<Listed> inside)

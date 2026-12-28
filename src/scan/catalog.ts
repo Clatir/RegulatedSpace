@@ -139,6 +139,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
       const program = shipped.pop()!
       const f = s.flags[i]!
       if (v.isKeepRoot(i)) return { ...at, why: 'nie ruszać' }
+      if (v.moving.has(i) && !thrown) return { ...at, why: 'przenoszenie' }
       if (f & F.DENIED) return { ...at, why: 'nieodczytane' }
       const cloud = (f & (F.CLOUD | F.RECALL)) !== 0
       if (cloud && !thrown) return { ...at, why: 'chmura' }
@@ -170,6 +171,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
     if (v.isAway(i) || hidden(i)) return
     for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) if (named.has(up)) return
     if (v.isKept(i)) return leave(i, 'nie ruszać')
+    if (v.isMoving(i) && !thrown) return leave(i, 'przenoszenie')
     const { newest, why, special } = inspect(i)
     if (why) return leave(i, why)
     if (!thrown && inCode(i)) return leave(i, 'kod')

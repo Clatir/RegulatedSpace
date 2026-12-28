@@ -133,6 +133,16 @@ describe('the program’s own quarantine', () => {
   })
 })
 
+describe('the copy of a move that has no name of its own yet', () => {
+  it('says what it is, with everything in it, wherever it is listed', () => {
+    const copy = '~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp'
+    const v = open({ tree: { Archiwum: { [copy]: { Seriale: { 'film.mkv': 700 * MB } }, 'inny.mkv': MB } } })
+    for (const path of [copy, `${copy}\\Seriale`, `${copy}\\Seriale\\film.mkv`]) expect(v.row(at(v, `Archiwum\\${path}`)).note).toContain('czy oryginał jest na swoim miejscu')
+    expect([v.row(at(v, 'Archiwum')).note, v.row(at(v, 'Archiwum\\inny.mkv')).note]).toEqual([null, null])
+    expect(v.largest({ offset: 0, limit: 1 }).rows[0]!.note).toContain('czy oryginał jest na swoim miejscu')
+  })
+})
+
 describe('balance', () => {
   it('is complete within 0,1 % and says so', () => {
     const v = open({ tree: { a: 1000 * MB }, header: { accounts: [{ id: 'mft', bytes: 100 * MB, count: 1 }], windows: { usedAfter: 1101 * MB, usedBefore: 1100 * MB } } })

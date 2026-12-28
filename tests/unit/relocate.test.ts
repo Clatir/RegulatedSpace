@@ -1,10 +1,10 @@
 /** Moving to another disk and „only in the cloud”, against a stand-in agent and quarantine. */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Settings } from '@shared/api'
-import type { Relocation } from '@shared/files'
+import { isMovingCopy, MOVING_LENGTH, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult, QuarantineItem } from '@shared/quarantine'
 import { createRelocate } from '../../src/main/relocate'
@@ -102,6 +102,17 @@ describe('przenoszenie na inny dysk', () => {
     expect(t.seen).toContainEqual({ name: 'filmy', phase: 'copy', done: MB, total: 10 * MB })
     expect(t.seen.at(-1)).toBeNull()
     expect(t.relocate.busy()).toBeNull()
+  })
+  it('powód mieści się w tysiącu znaków, także przy bardzo długiej ścieżce', async () => {
+    const long = `D:\\${`${'📁'.repeat(50)}\\`.repeat(12)}filmy`
+    const t = setup({ end: (moveId) => ({ type: 'move.done', moveId, path: FILMY, to: long, record: 77, seq: 3, bytes: MB, files: 1, shared: false }) })
+    t.relocate.trust('D:\\')
+    expect(await t.relocate.move(S, t.node(FILMY), 'D:\\')).toMatchObject({ ok: true, value: { to: long, original: 'bin' } })
+    const { reason } = t.put[0]!
+    expect(reason.length).toBeLessThanOrEqual(1000)
+    expect(reason).toMatch(/^Przeniesione na inny dysk: D:\\.*….*\\filmy$/u)
+    // No half of a letter at the cut.
+    expect(() => encodeURIComponent(reason)).not.toThrow()
   })
   it('folder docelowy to tylko taki, który ktoś wybrał w oknie Windowsa', async () => {
     const t = setup()
@@ -252,22 +263,35 @@ describe('przenoszenie na inny dysk', () => {
 
 describe('kopia po przerwanym przenoszeniu', () => {
   const copy = 'D:\\~RegulatedSpace 0123.tmp'
-  const left = { re: 1, ok: true, items: [{ id: '0123', path: copy }] }
+  const left = { re: 1, ok: true, items: [{ id: '0123', path: copy, from: FILMY }] }
   it('jest pokazana z rozmiarem i niczego nie usuwa', async () => {
     const t = setup({ left })
-    expect(await t.relocate.left()).toEqual({ ok: true, value: [{ id: '0123', path: copy, bytes: MB, files: 2 }] })
+    expect(await t.relocate.left()).toEqual({ ok: true, value: [{ id: '0123', path: copy, from: FILMY, bytes: MB, files: 2 }] })
     expect(t.put).toEqual([])
     // Without the service its size is unknown, and it is still there.
     const alone = setup({ left, measured: { re: 1, ok: false, code: 'blad', error: 'Usługa nie odpowiada.' } })
-    expect(await alone.relocate.left()).toEqual({ ok: true, value: [{ id: '0123', path: copy, bytes: null, files: null }] })
+    expect(await alone.relocate.left()).toEqual({ ok: true, value: [{ id: '0123', path: copy, from: FILMY, bytes: null, files: null }] })
+    // Written down by a version that did not keep where the original was.
+    const older = setup({ left: { re: 1, ok: true, items: [{ id: '0123', path: copy, from: null }] } })
+    expect(await older.relocate.left()).toMatchObject({ ok: true, value: [{ from: null }] })
     const none = setup()
     expect(await none.relocate.left()).toEqual({ ok: true, value: [] })
     expect(none.calls.map((c) => c[0])).toEqual(['move.left'])
   })
+  it('skan zna ją po nazwie, którą nadaje jej pomocnik', () => {
+    const code = readFileSync(new URL('../../helper/src/Files/MoveJournal.cs', import.meta.url), 'utf8')
+    const [, start, end] = /const string Start = "([^"]+)", End = "([^"]+)";/.exec(code)!
+    const name = `${start}${'0a'.repeat(16)}${end}`
+    expect([isMovingCopy(name), name.length]).toEqual([true, MOVING_LENGTH])
+    expect([isMovingCopy(`${name}x`), isMovingCopy('~RegulatedSpace notatki.tmp')]).toEqual([false, false])
+  })
   it('po kliknięciu idzie do kwarantanny, z numerami z tej chwili', async () => {
     const t = setup({ left })
     expect(await t.relocate.putLeft('0123')).toEqual({ ok: true, value: undefined })
-    expect(t.put).toEqual([{ items: [{ path: copy, record: 900, seq: 1, bytes: MB, files: 2, stamp: 's1' }], reason: 'Kopia po przerwanym przenoszeniu' }])
+    expect(t.put).toEqual([{ items: [{ path: copy, record: 900, seq: 1, bytes: MB, files: 2, stamp: 's1' }], reason: `Kopia po przerwanym przenoszeniu. Zanim ją usuniesz, sprawdź, czy oryginał jest na swoim miejscu: ${FILMY}` }])
+    const older = setup({ left: { re: 1, ok: true, items: [{ id: '0123', path: copy }] } })
+    await older.relocate.putLeft('0123')
+    expect(older.put[0]!.reason).toBe('Kopia po przerwanym przenoszeniu. Zanim ją usuniesz, sprawdź, czy oryginał jest na swoim miejscu.')
     expect(await t.relocate.putLeft('inna')).toMatchObject({ ok: false, code: 'brak' })
     const no = setup({ left, put: () => ({ code: 'uzywane', error: 'Plik jest otwarty w innym programie.' }) })
     expect(await no.relocate.putLeft('0123')).toEqual({ ok: false, code: 'uzywane', error: 'Plik jest otwarty w innym programie.' })

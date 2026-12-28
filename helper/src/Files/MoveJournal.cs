@@ -12,6 +12,8 @@ namespace RegulatedSpace.Files
     {
         /// <summary>The folder and the disk of the copy; `Volume` = the serial number of the disk, because letters change.</summary>
         public string Move, Folder, Volume;
+        /// <summary>Where the original was; null = written by a version that did not say.</summary>
+        public string From;
         /// <summary>The number of the copy; 0 = the program ended before it knew.</summary>
         public long Reference;
 
@@ -71,6 +73,7 @@ namespace RegulatedSpace.Files
                 l.Move = id;
                 l.Folder = Json.Str(m, "folder");
                 l.Volume = Json.Str(m, "volume");
+                l.From = Json.Str(m, "from");
                 Left.Add(l);
             }
         }
@@ -88,7 +91,7 @@ namespace RegulatedSpace.Files
         public void Begin(Leftover l)
         {
             Left.Add(l);
-            Line(new JObj().Set("move", l.Move).Set("folder", l.Folder).Set("volume", l.Volume));
+            Line(new JObj().Set("move", l.Move).Set("folder", l.Folder).Set("volume", l.Volume).Set("from", l.From));
         }
 
         /// <summary>The number as text: it has 64 bits, more than a number of JSON keeps.</summary>

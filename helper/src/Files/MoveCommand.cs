@@ -297,6 +297,7 @@ namespace RegulatedSpace.Files
                 v.Left.Move = moveId;
                 v.Left.Folder = v.Folder.Path;
                 v.Left.Volume = v.Folder.Serial;
+                v.Left.From = v.From.Path;
                 v.Memory = new DiskMemory();
                 v.Mover = new Mover(new DiskSource(v.From), new DiskTarget(v.Folder.Handle, v.Folder.Volume, account), v.Memory, v.Top, v.Left.Name, v.Name);
                 v.Mover.Cancelled = delegate { return cancelled; };
@@ -342,7 +343,7 @@ namespace RegulatedSpace.Files
             catch (MoveCancelled)
             {
                 end.Set("type", "move.cancelled").Set("moveId", v.Id);
-                if (v.Mover.Left != null) end.Set("error", "Przerwano." + Untouched + Rest(v));
+                if (v.Mover.Left != null) end.Set("error", "Przerwano." + Rest(v));
             }
             catch (Refusal e) { Failed(end, v, e.Code, e.Message); }
             catch (Exception e) { Failed(end, v, Codes.Failed, "Przenoszenie nie udało się: " + e.Message); }
@@ -358,15 +359,18 @@ namespace RegulatedSpace.Files
         static void Failed(JObj end, Move v, string code, string why)
         {
             if (v.Mover.Technical != null) AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "przenoszenie: " + v.Mover.Technical));
-            end.Set("type", "move.failed").Set("moveId", v.Id).Set("code", code).Set("error", why + Untouched + Rest(v));
+            end.Set("type", "move.failed").Set("moveId", v.Id).Set("code", code).Set("error", why + Rest(v));
         }
 
-        /// <summary>What stayed at the new place, for the end of the sentence.</summary>
+        /// <summary>Where the original is and what stayed at the new place, for the end of the sentence.</summary>
         static string Rest(Move v)
         {
-            if (v.Mover.Left == null) return "";
-            string path = "„" + v.Folder.Path.TrimEnd('\\') + "\\" + v.Mover.Left + "”.";
-            return v.Mover.Ready ? " Kopia leży tutaj: " + path : " Nie cała kopia dała się usunąć, została: " + path;
+            Mover m = v.Mover;
+            if (m.Left == null) return Untouched;
+            string path = "„" + v.Folder.Path.TrimEnd('\\') + "\\" + m.Left + "”.";
+            if (m.Missing != null) return " Oryginału „" + v.From.Path + m.Missing + "” nie ma już na swoim miejscu. Jego kopia została, bo może być jedyna: " + path;
+            if (m.Unsure) return " Nie udało się sprawdzić, czy oryginał jest na swoim miejscu, więc kopia została: " + path;
+            return Untouched + (m.Ready ? " Kopia leży tutaj: " + path : " Nie cała kopia dała się usunąć, została: " + path);
         }
 
         // ------------------------------------------------------------ after a sudden end
@@ -420,7 +424,7 @@ namespace RegulatedSpace.Files
                         if (letter == null) continue;
                         string path = PathOf(l, letter);
                         if (path == null) journal.Gone(l);
-                        else items.Add(new JObj().Set("id", l.Move).Set("path", path));
+                        else items.Add(new JObj().Set("id", l.Move).Set("path", path).Set("from", l.From));
                     }
                 }
             }

@@ -76,7 +76,7 @@ export function createMoveData(env, out, away) {
       case 'move.check':
         return refused() ?? { ok: true, notes: env.RS_FAKE_MOVE_NOTE ? [env.RS_FAKE_MOVE_NOTE] : [] }
       case 'move.left':
-        return now ? { ok: false, code: 'zajete', error: 'Trwa przenoszenie.' } : { ok: true, items: env.RS_FAKE_LEFT && !away(env.RS_FAKE_LEFT) ? [{ id: '0123456789abcdef', path: env.RS_FAKE_LEFT }] : [] }
+        return now ? { ok: false, code: 'zajete', error: 'Trwa przenoszenie.' } : { ok: true, items: env.RS_FAKE_LEFT && !away(env.RS_FAKE_LEFT) ? [{ id: '0123456789abcdef', path: env.RS_FAKE_LEFT, from: 'C:\\Users\\Test\\Videos\\nagranie.mkv' }] : [] }
       case 'move.start':
         return start(m)
       case 'move.cancel':

@@ -12,190 +12,226 @@
 # Error details
 
 ```
-Error: {"re":203,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: The task image is corrupt or has been tampered with."}
-
-expect(received).toMatchObject(expected)
+Error: expect(received).toEqual(expected) // deep equality
 
 - Expected  - 1
 + Received  + 1
 
-  Object {
--   "ok": true,
-+   "ok": false,
+@@ -4,8 +4,8 @@
+    "id": "ef1a593bab9d42638f324074d39cfc8a",
+    "name": "RS program testowy",
+    "state": "active",
+    "summary": "Program „RS program testowy” uruchamia się 2 min po zalogowaniu zamiast od razu.",
+    "target": "run-user:RS wpis",
+-   "trouble": StringMatching /zadania „[^”]*” [\s\S]*\.$/,
++   "trouble": "Windows nie odczytał zadania „\\RegulatedSpace Test\\RS program testowy (ef1a593b)”, więc nie wiadomo, czy ta zmiana jest jeszcze w mocy.",
+    "what": "startup",
   }
 ```
 
 # Test source
 
 ```ts
-  1   | /**
-  2   |  * The changes of „Co zamula” on real Windows (docs/kontrakty.md 5): every one of them undone to the byte, met by somebody
-  3   |  * else's change, refused, and broken off between the journal and the system. The machine gets only entries this file makes
-  4   |  * and takes away again. The programs of all of them lie in the place of the test: the test helper touches nothing else.
-  5   |  */
-  6   | import { spawn, type ChildProcess } from 'node:child_process'
-  7   | import { createHash, createHmac } from 'node:crypto'
-  8   | import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
-  9   | import { dirname } from 'node:path'
-  10  | import { createInterface } from 'node:readline'
-  11  | import { expect, test } from '@playwright/test'
-  12  | import type { BootRow, Change, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, TaskEntry } from '../../src/shared/slow'
-  13  | import { Agent, agentAs, aside, PLACE, PROGRAMS, SHARED, TEST, exe, makeAccount, prepare, ps, run, service, sleep, psAs, startService, stopService, untilState, type Account, type Line } from './tools'
-  14  | 
-  15  | test.skip(process.platform !== 'win32', 'tylko Windows')
-  16  | 
-  17  | const HERE = `${PLACE}\\zmiany`
-  18  | const PROGRAM = `${HERE}\\rs program.exe`
-  19  | /** On the list of protected programs by its folder. */
-  20  | const GUARDED = `${HERE}\\Tailscale\\rs.exe`
-  21  | const RAW = `${PROGRAMS}\\raw.exe`
-  22  | const TITLE = 'RS program testowy'
-  23  | const RUN = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run'
-  24  | const SWITCH = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved'
-  25  | const SERVICES = 'SYSTEM\\CurrentControlSet\\Services'
-  26  | const MODEL = 'Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel'
-  27  | const JOURNAL = `${TEST.data}\\journal\\changes`
-  28  | const HELPER_KEY = 'SOFTWARE\\RegulatedSpace Test'
-  29  | const TURNED_ON = '3:020000000000000000000000'
-  30  | 
-  31  | let agent: Agent
-  32  | let me: string
-  33  | let owner: Account
-  34  | 
-  35  | const raw = (...args: string[]): string => {
-  36  |   const r = run(RAW, args)
-  37  |   if (r.code !== 0) throw new Error(`raw ${args.join(' ')}: ${r.code} ${r.out}`)
-  38  |   return r.out.trim()
-  39  | }
-  40  | const get = (hive: string, key: string, name: string): string => raw('get', hive, key, name)
-  41  | const set = (hive: string, key: string, name: string, value: string): string => raw('set', hive, key, name, value)
-  42  | const text = (s: string, type = 1): string => `${type}:${Buffer.from(`${s}\0`, 'utf16le').toString('hex')}`
-  43  | /** raw.exe holding something until it is ended, already at it. */
-  44  | async function holding(...args: string[]): Promise<ChildProcess> {
-  45  |   const child = spawn(RAW, args, { stdio: ['ignore', 'pipe', 'inherit'] })
-  46  |   const line = await new Promise<string>((said) => createInterface({ input: child.stdout }).once('line', said))
-  47  |   expect(line).toBe('trzyma')
-  48  |   return child
-  49  | }
-  50  | const fingerprint = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex')
-  51  | 
-  52  | type Told = Change & { trouble?: string }
-  53  | type Did = Line & { change?: Told }
-  54  | const ask = (cmd: string, args: Record<string, unknown> = {}): Promise<Did> => agent.service(cmd, args) as Promise<Did>
-  55  | async function done(cmd: string, args: Record<string, unknown>): Promise<Told> {
-  56  |   const r = await ask(cmd, args)
-  57  |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { id: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown } })
-  58  |   return r.change!
-  59  | }
-  60  | async function refused(cmd: string, args: Record<string, unknown>, code: string, word = ''): Promise<void> {
-  61  |   const r = await ask(cmd, args)
-  62  |   expect({ args, ok: r.ok, code: r.code }, String(r.error)).toEqual({ args, ok: false, code })
-  63  |   expect(r.error).toContain(word)
-  64  |   // What the window shows is a whole sentence.
-  65  |   expect(r.error).toMatch(/^[A-ZĄĆĘŁŃÓŚŹŻ„][\s\S]*[.!]$/)
-  66  | }
-  67  | async function changes(): Promise<Told[]> {
-  68  |   const r = await ask('changes.list')
-> 69  |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-      |                                ^ Error: {"re":203,"ok":false,"code":"blad","error":"Pomocnik nie wykonał polecenia: The task image is corrupt or has been tampered with."}
-  70  |   return r.entries as Told[]
-  71  | }
-  72  | const told = async (id: string): Promise<Told | undefined> => (await changes()).find((c) => c.id === id)
-  73  | const gaps = async (): Promise<unknown> => (await ask('changes.list')).gaps
-  74  | const stateOf = async (id: string): Promise<string | undefined> => (await told(id))?.state
-  75  | async function list<T>(cmd: string): Promise<T[]> {
-  76  |   const r = await agent.ask(cmd, {}, 180_000)
-  77  |   expect(r, JSON.stringify(r).slice(0, 300)).toMatchObject({ ok: true })
-  78  |   return r.entries as T[]
-  79  | }
-  80  | function install(): void {
-  81  |   const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', PLACE, '--test-owner', owner.sid])
-  82  |   if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
-  83  | }
-  84  | async function ready(): Promise<void> {
-  85  |   if (!service(TEST).exists) install()
-  86  |   await startService(TEST)
-  87  | }
-  88  | /** An entry of the journal signed as the helper signs it, with the key only Windows and administrators can read. */
-  89  | function sealed(entry: Record<string, unknown>): string {
-  90  |   const body = JSON.stringify(entry).slice(0, -1), key = get('HKLM', `${HELPER_KEY}\\Signature`, 'Key')
-  91  |   expect(key).toMatch(/^3:[0-9a-f]{64}$/)
-  92  |   return `${body},"signature":"${createHmac('sha256', Buffer.from(key.slice(2), 'hex')).update(`changes\n${body}`).digest('hex')}"}\n`
-  93  | }
-  94  | 
-  95  | // ------------------------------------------------------------------ what the tests make
-  96  | 
-  97  | interface Place {
-  98  |   id: string
-  99  |   hive: 'HKCU' | 'HKLM'
-  100 |   /** The key of the switches. */
-  101 |   switches: string
-  102 |   name: string
-  103 |   /** The value that starts the program, or the file of the shortcut. */
-  104 |   run?: string
-  105 |   file?: string
-  106 | }
-  107 | let PLACES: Place[] = []
-  108 | const command = (args: string): string => `"${PROGRAM}" ${args}`
-  109 | const switchOf = (p: Place): string => get(p.hive, p.switches, p.name)
-  110 | 
-  111 | function shortcut(file: string, target: string, args: string): void {
-  112 |   raw('shortcut', file, target, args, HERE)
-  113 | }
-  114 | /** A shortcut whose target has variables: the shell would replace them already while it writes one. */
-  115 | function shortcutTo(target: string): Buffer {
-  116 |   const head = Buffer.alloc(76), variables = Buffer.alloc(0x314 + 4)
-  117 |   head.writeUInt32LE(76, 0)
-  118 |   Buffer.from('0114020000000000c000000000000046', 'hex').copy(head, 4)
-  119 |   head.writeUInt32LE(0x280, 20)
-  120 |   variables.writeUInt32LE(0x314, 0)
-  121 |   variables.writeUInt32LE(0xa0000001, 4)
-  122 |   variables.write(target, 8, 'latin1')
-  123 |   variables.write(target, 8 + 260, 'utf16le')
-  124 |   return Buffer.concat([head, variables])
-  125 | }
-  126 | function makeEntries(): void {
-  127 |   for (const p of PLACES) {
-  128 |     if (p.run) set(p.hive, p.run, p.name, text(command('/x "a b"')))
-  129 |     else {
-  130 |       rmSync(p.file!, { force: true })
-  131 |       shortcut(p.file!, PROGRAM, '/x "zażółć"')
-  132 |     }
-  133 |     set(p.hive, p.switches, p.name, '-')
-  134 |   }
-  135 | }
-  136 | const TASKS = '\\RS zmiany'
-  137 | const taskFile = (path: string): string => `C:\\Windows\\System32\\Tasks${path}`
-  138 | const taskXml = (body: string, settings: string): string => `<?xml version="1.0" encoding="UTF-16"?>
-  139 | <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers><LogonTrigger><Enabled>false</Enabled></LogonTrigger></Triggers>${settings}<Actions><Exec><Command>${body}</Command></Exec></Actions></Task>`
-  140 | function makeTask(name: string, program: string, settings = '<Settings><Enabled>true</Enabled></Settings>', rights = '-'): string {
-  141 |   writeFileSync(`${HERE}\\zadanie.xml`, `\ufeff${taskXml(program, settings)}`, 'utf16le')
-  142 |   raw('task-make', `${TASKS}\\${name}`, `${HERE}\\zadanie.xml`, rights)
-  143 |   return `${TASKS}\\${name}`
-  144 | }
-  145 | /** Written once by Windows itself: it puts a definition in its own words when it switches a task. */
-  146 | function settled(path: string): string {
-  147 |   raw('task-switch', path, 'off')
-  148 |   raw('task-switch', path, 'on')
-  149 |   return path
-  150 | }
-  151 | const dropTasks = (folder: string): string => raw('tasks-drop', folder)
-  152 | const ownTasks = async (): Promise<TaskEntry[]> => (await list<TaskEntry>('tasks.list')).filter((t) => t.path.startsWith('\\RegulatedSpace Test\\'))
-  153 | function makeService(name: string, program: string, start: string, delayed = '-'): string {
-  154 |   run('sc.exe', ['delete', name])
-  155 |   const r = run('sc.exe', ['create', name, 'binPath=', `"${program}" service`, 'start=', start, 'DisplayName=', `RS usługa ${name}`])
-  156 |   if (r.code !== 0) throw new Error(r.out)
-  157 |   set('HKLM', `${SERVICES}\\${name}`, 'DelayedAutostart', delayed)
-  158 |   return `service:${name}`
-  159 | }
-  160 | const OURS = ['RsZmianyAuto', 'RsZmianyZero', 'RsZmianyPozno', 'RsZmianyReczna', 'RsZmianyStraz']
-  161 | /** As Windows' service manager has it in its memory. */
-  162 | const startOf = (name: string): string => /START_TYPE\s*: \d\s+(.+)/.exec(run('sc.exe', ['qc', name]).out)![1]!.replace(/\s+/g, ' ').trim()
-  163 | 
-  164 | function clean(): void {
-  165 |   for (const p of PLACES) {
-  166 |     if (p.run) set(p.hive, p.run, p.name, '-')
-  167 |     else rmSync(p.file!, { force: true })
-  168 |     set(p.hive, p.switches, p.name, '-')
-  169 |   }
+  451 |     await done('change.undo', { changeId: c.id })
+  452 |     expect(raw('dump', 'HKLM', `${SERVICES}\\${name}`), name).toBe(before)
+  453 |     expect(startOf(name)).toBe(after)
+  454 |   }
+  455 |   const manual = makeService('RsZmianyReczna', PROGRAM, 'demand')
+  456 |   for (const start of ['manual', 'delayed']) await refused('service.set', { target: manual, start }, 'odmowa', 'nie startuje sama')
+  457 |   await refused('service.set', { target: makeService('RsZmianyPozno', PROGRAM, 'delayed-auto', '4:01000000'), start: 'delayed' }, 'odmowa', 'już startuje')
+  458 | })
+  459 | 
+  460 | // ------------------------------------------------------------------ somebody else was here
+  461 | 
+  462 | test('ktoś zmienił w międzyczasie: „Cofnij” odmawia i niczego nie rusza', async () => {
+  463 |   makeEntries()
+  464 |   const p = PLACES[0]!
+  465 |   const c = await done('startup.set', { target: p.id, state: 'off' })
+  466 |   const left = switchOf(p)
+  467 |   // Switched on in Task Manager; the same switch written a moment later; the value gone.
+  468 |   for (const other of ['3:020000000000000000000000', '3:0300000001020304050607ff', '-']) {
+  469 |     set(p.hive, p.switches, p.name, other)
+  470 |     if (other === '-') continue
+  471 |     expect(await stateOf(c.id)).toBe('changed-elsewhere')
+  472 |     await refused('change.undo', { changeId: c.id }, 'zmienione', 'ktoś inny')
+  473 |     expect(switchOf(p)).toBe(other)
+  474 |   }
+  475 |   // There was no value before the change, so its absence is the undone state.
+  476 |   expect(await stateOf(c.id)).toBe('undone')
+  477 |   set(p.hive, p.switches, p.name, left)
+  478 |   expect(await stateOf(c.id)).toBe('active')
+  479 |   await done('change.undo', { changeId: c.id })
+  480 | 
+  481 |   const path = makeTask('obce', PROGRAM)
+  482 |   const t = await done('task.set', { target: `task:${path}`, enabled: false })
+  483 |   makeTask('obce', GUARDED, '<Settings><Enabled>false</Enabled></Settings>')
+  484 |   const theirs = fingerprint(taskFile(path))
+  485 |   await refused('change.undo', { changeId: t.id }, 'zmienione')
+  486 |   expect(fingerprint(taskFile(path))).toBe(theirs)
+  487 |   run('schtasks.exe', ['/delete', '/tn', path, '/f'])
+  488 |   await refused('change.undo', { changeId: t.id }, 'zmienione')
+  489 |   expect(await stateOf(t.id)).toBe('changed-elsewhere')
+  490 | 
+  491 |   const id = makeService('RsZmianyAuto', PROGRAM, 'auto')
+  492 |   const s = await done('service.set', { target: id, start: 'delayed' })
+  493 |   run('sc.exe', ['config', 'RsZmianyAuto', 'start=', 'disabled'])
+  494 |   const now = raw('dump', 'HKLM', `${SERVICES}\\RsZmianyAuto`)
+  495 |   await refused('change.undo', { changeId: s.id }, 'zmienione')
+  496 |   expect(raw('dump', 'HKLM', `${SERVICES}\\RsZmianyAuto`)).toBe(now)
+  497 | })
+  498 | 
+  499 | test('opóźniony program włączony gdzie indziej: własne zadanie znika przy „Cofnij” i przy następnej zmianie', async () => {
+  500 |   makeEntries()
+  501 |   const p = PLACES[0]!
+  502 |   const c = await done('startup.set', { target: p.id, state: 'delay', minutes: 2 })
+  503 |   const first = (await ownTasks())[0]!
+  504 |   set(p.hive, p.switches, p.name, TURNED_ON)
+  505 |   // The task goes on starting the program a second time, so the change is still in force.
+  506 |   expect(await told(c.id)).toEqual({ ...c, trouble: expect.stringMatching(/^Ten program włączono z powrotem .*jeszcze raz.*\.$/) as unknown })
+  507 |   await refused('task.set', { target: first.id, enabled: false }, 'odmowa', 'na liście autostartu')
+  508 |   // A refusal takes nothing away.
+  509 |   await refused('startup.set', { target: p.id, state: 'delay', minutes: 99 }, 'argument')
+  510 |   expect(await ownTasks()).toHaveLength(1)
+  511 | 
+  512 |   const again = await done('startup.set', { target: p.id, state: 'delay', minutes: 3 })
+  513 |   const [second, ...more] = await ownTasks()
+  514 |   expect(more).toEqual([])
+  515 |   expect(second!.path).not.toBe(first.path)
+  516 |   expect(await stateOf(c.id)).toBe('changed-elsewhere')
+  517 |   set(p.hive, p.switches, p.name, TURNED_ON)
+  518 |   expect(await done('change.undo', { changeId: again.id })).toMatchObject({ state: 'undone' })
+  519 |   // The switch is as the other one left it.
+  520 |   expect(switchOf(p)).toBe(TURNED_ON)
+  521 |   expect(existsSync(taskFile('\\RegulatedSpace Test'))).toBe(false)
+  522 | 
+  523 |   // A task somebody has changed is not ours to remove.
+  524 |   const last = await done('startup.set', { target: p.id, state: 'delay', minutes: 2 })
+  525 |   const theirs = (await ownTasks())[0]!.path
+  526 |   set(p.hive, p.switches, p.name, TURNED_ON)
+  527 |   writeFileSync(`${HERE}\\zadanie.xml`, `\ufeff${taskXml(PROGRAM, '')}`, 'utf16le')
+  528 |   raw('task-make', theirs, `${HERE}\\zadanie.xml`, '-')
+  529 |   expect(await told(last.id)).toEqual({ ...last, state: 'changed-elsewhere' })
+  530 |   await refused('change.undo', { changeId: last.id }, 'zmienione', 'nadal uruchamia')
+  531 |   expect(existsSync(taskFile(theirs))).toBe(true)
+  532 |   dropTasks('\\RegulatedSpace Test')
+  533 |   makeEntries()
+  534 | })
+  535 | 
+  536 | /** Another change can be made, listed and undone. */
+  537 | async function othersWork(): Promise<void> {
+  538 |   const c = await done('startup.set', { target: PLACES[1]!.id, state: 'off' })
+  539 |   expect(await told(c.id)).toEqual(c)
+  540 |   expect(await done('change.undo', { changeId: c.id })).toEqual({ ...c, state: 'undone' })
+  541 | }
+  542 | 
+  543 | test('zadanie, którego Windows nie umie odczytać: inne zmiany działają, a stan tej nie jest zapisywany', async () => {
+  544 |   makeEntries()
+  545 |   const p = PLACES[0]!, other = PLACES[1]!
+  546 |   const before = await done('startup.set', { target: other.id, state: 'off' })
+  547 |   const late = await done('startup.set', { target: p.id, state: 'delay', minutes: 2 })
+  548 |   const left = switchOf(p), spoiled = `${TEST.data}\\zadania-nieczytelne`
+  549 |   writeFileSync(spoiled, '')
+  550 |   try {
+> 551 |     expect(await told(late.id)).toEqual({ ...late, trouble: expect.stringMatching(/zadania „[^”]*” [\s\S]*\.$/) as unknown })
+      |                                 ^ Error: expect(received).toEqual(expected) // deep equality
+  552 |     expect(await told(before.id)).toEqual(before)
+  553 |     await refused('change.undo', { changeId: late.id }, 'zmienione', 'zadania „')
+  554 |     await refused('startup.set', { target: p.id, state: 'off' }, 'odmowa', 'zadania „')
+  555 |     expect(switchOf(p)).toBe(left)
+  556 |     await done('change.undo', { changeId: before.id })
+  557 |     await othersWork()
+  558 |   } finally {
+  559 |     rmSync(spoiled)
+  560 |   }
+  561 |   expect(await told(late.id)).toEqual(late)
+  562 |   await done('change.undo', { changeId: late.id })
+  563 | })
+  564 | 
+  565 | test('klucz przełączników zamknięty przed kontem: zmiana zostaje w mocy z powodem, inne działają', async () => {
+  566 |   makeEntries()
+  567 |   const p = PLACES[0]!
+  568 |   const off = await done('startup.set', { target: p.id, state: 'off' })
+  569 |   raw('key-deny', 'HKCU', p.switches, 'on')
+  570 |   try {
+  571 |     expect(await told(off.id)).toEqual({ ...off, trouble: expect.stringContaining('nie pozwala otworzyć') as unknown })
+  572 |     await refused('change.undo', { changeId: off.id }, 'zmienione', 'nie pozwala otworzyć')
+  573 |     await refused('startup.set', { target: p.id, state: 'off' }, 'odmowa', 'nie pozwala otworzyć')
+  574 |     await othersWork()
+  575 |   } finally {
+  576 |     raw('key-deny', 'HKCU', p.switches, 'off')
+  577 |   }
+  578 |   expect(await told(off.id)).toEqual(off)
+  579 |   await done('change.undo', { changeId: off.id })
+  580 |   expect(switchOf(p)).toBe('-')
+  581 | })
+  582 | 
+  583 | test('zajęty plik: skrót wstrzymywany przez inny program i wpis dziennika czytany przez antywirusa', async () => {
+  584 |   makeEntries()
+  585 |   const p = PLACES[3]!, second = Agent.open('helper-test')
+  586 |   const holder = await holding('oplock', p.file!)
+  587 |   try {
+  588 |     const change = ask('startup.set', { target: p.id, state: 'off' })
+  589 |     expect(await second.ask('svc', { call: { cmd: 'changes.list' } }, 10_000)).toMatchObject({ ok: true })
+  590 |     const r = await change
+  591 |     expect(r).toMatchObject({ ok: false, code: 'zajete' })
+  592 |     expect(r.error).toContain(p.name)
+  593 |   } finally {
+  594 |     holder.kill()
+  595 |     await second.close()
+  596 |   }
+  597 |   const c = await done('startup.set', { target: p.id, state: 'off' })
+  598 |   await holding('hold', `${JOURNAL}\\${c.id}.json`, '1000')
+  599 |   expect(await done('change.undo', { changeId: c.id })).toEqual({ ...c, state: 'undone' })
+  600 | })
+  601 | 
+  602 | test('zmienna w poleceniu wspólnego wpisu: straż ocenia je z ustawień komputera i z ustawień konta', async () => {
+  603 |   const name = 'RS_ZMIANY_X', system = 'SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'
+  604 |   const [plain, defender, sly] = [`${HERE}\\zwykly`, `${HERE}\\Windows Defender`, `${HERE}\\inny.exe`]
+  605 |   for (const d of [plain, defender]) mkdirSync(d, { recursive: true })
+  606 |   for (const f of [`${plain}\\rs.exe`, `${defender}\\rs.exe`, sly]) copyFileSync(PROGRAM, f)
+  607 |   const wpis = PLACES[1]!, skrot = PLACES[4]!
+  608 |   try {
+  609 |     set(wpis.hive, wpis.run!, wpis.name, text(`%${name}%\\rs.exe /x`, 2))
+  610 |     writeFileSync(skrot.file!, shortcutTo(`%${name}%\\rs.exe`))
+  611 |     for (const p of [wpis, skrot]) {
+  612 |       for (const [computer, account, code, word] of [[dirname(GUARDED), `${sly} `, 'ostrzezenie', 'Tailscale'], [defender, `${sly} `, 'odmowa', 'zabezpieczeń'], [plain, dirname(GUARDED), 'ostrzezenie', 'Tailscale'], [plain, defender, 'odmowa', 'zabezpieczeń'], [dirname(GUARDED), defender, 'odmowa', 'zabezpieczeń']] as const) {
+  613 |         set('HKLM', system, name, text(computer))
+  614 |         set('HKCU', 'Environment', name, text(account))
+  615 |         await refused('startup.set', { target: p.id, state: 'off', ...(code === 'odmowa' && { ack: true }) }, code, word)
+  616 |         expect(switchOf(p)).toBe('-')
+  617 |       }
+  618 |     }
+  619 |   } finally {
+  620 |     set('HKLM', system, name, '-')
+  621 |     set('HKCU', 'Environment', name, '-')
+  622 |     makeEntries()
+  623 |   }
+  624 | })
+  625 | 
+  626 | // ------------------------------------------------------------------ refusals
+  627 | 
+  628 | test('odmowy: złe argumenty, cudze miejsca, lista chroniona', async () => {
+  629 |   makeEntries()
+  630 |   const start = 'startup.set'
+  631 |   for (const id of ['', 'run-user', 'run-user:', 'inne:RS wpis', 'run-user:RS wpis\0', 'store:a', 'store:..\\..\\x', 'store:Rs.Test_x\\a\\b', 'folder-user:..\\x.lnk', 'folder-user:desktop.ini', 'folder-user:a:b', 'folder-user:..', null, 5, ['run-user:RS wpis']]) await refused(start, { target: id, state: 'off' }, 'argument')
+  632 |   for (const state of ['on', '', null, 'OFF']) await refused(start, { target: PLACES[0]!.id, state }, 'argument')
+  633 |   await refused(start, { target: 'run-user:nie ma takiego', state: 'off' }, 'brak')
+  634 |   await refused(start, { target: 'folder-user:nie ma.lnk', state: 'off' }, 'brak')
+  635 |   for (const id of ['', 'task:', 'task:RS', 'task:\\', 'task:\\Microsoft\\..\\x', 'task:\\a/b', 'task:\\\\a', 'service:x', null]) await refused('task.set', { target: id, enabled: false }, 'argument')
+  636 |   await refused('task.set', { target: 'task:\\nie ma', enabled: false }, 'brak')
+  637 |   for (const enabled of [true, 'false', 0, null, undefined]) await refused('task.set', { target: `task:${makeTask('cel', PROGRAM)}`, enabled }, 'argument')
+  638 |   for (const id of ['', 'service:', 'service:a\\b', 'service:..\\x', 'task:\\x', null]) await refused('service.set', { target: id, start: 'manual' }, 'argument')
+  639 |   await refused('service.set', { target: 'service:NieMaTakiej', start: 'manual' }, 'brak')
+  640 |   for (const s of ['auto', 'disabled', '', null]) await refused('service.set', { target: 'service:Spooler', start: s }, 'argument')
+  641 |   for (const changeId of ['', '..\\..\\config', 'f'.repeat(31), null, 5]) await refused('change.undo', { changeId }, 'argument')
+  642 |   await refused('change.undo', { changeId: 'f'.repeat(32) }, 'brak')
+  643 | 
+  644 |   await refused('service.set', { target: 'service:Tcpip', start: 'manual' }, 'odmowa', 'sterownik')
+  645 |   await refused('service.set', { target: `service:${TEST.service}`, start: 'manual' }, 'odmowa')
+  646 |   await refused('service.set', { target: 'service:WinDefend', start: 'manual', ack: true }, 'odmowa', 'zabezpieczeń')
+  647 |   await refused('service.set', { target: 'service:Spooler', start: 'manual', ack: true }, 'odmowa', 'czeka na zatwierdzenie')
+  648 |   await refused('service.set', { target: 'service:Dhcp', start: 'manual', ack: true }, 'odmowa', 'spoza sprawdzonej listy')
+  649 | 
+  650 |   // A protected program: the sentence first, the change only after it was read.
+  651 |   const p = PLACES[0]!
 ```

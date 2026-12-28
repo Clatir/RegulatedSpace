@@ -186,12 +186,12 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
       {shown && !searching && (
         <div className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] text-muted" data-testid="doubles-sum">
           {groups.length > 0 && `${counted(groups.length, 'grupa', 'grupy', 'grup')}, do odzyskania ${formatSize(gain)}. `}
+          {groups.length > 0 && 'Dwuklik albo Enter pokazuje plik w Eksploratorze. '}
           {shown.unreadTotal > 0 && `Nie udało się porównać: ${counted(shown.unreadTotal, 'plik', 'pliki', 'plików')}. `}
           <button type="button" className="text-accent underline" onClick={() => useDoubles.setState({ leftOpen: true })} data-testid="doubles-left">
             Czego nie porównano
           </button>{' '}
           {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów. '}
-          {groups.length > 0 && 'Dwuklik albo Enter pokazuje plik w Eksploratorze.'}
         </div>
       )}
       {!shown ? (

@@ -246,6 +246,8 @@ export interface RsApi {
   app: {
     info(): Promise<AppInfo>
     openLogs(): Promise<void>
+    /** Asks where to save the text (Windows' own window) and writes it there; the path, or null when the user gave up. */
+    saveCsv(name: string, text: string): Promise<Outcome<string | null>>
   }
   settings: {
     get(): Promise<Settings>

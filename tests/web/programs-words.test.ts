@@ -1,7 +1,7 @@
 /** The table of „Programy”: what is shown, in what order, and what is said where a number is missing. */
 import { describe, expect, it } from 'vitest'
 import type { ProgramRow } from '@shared/programs'
-import { afterMonths, filterPrograms, monthsWords, sizeWhy, sortPrograms } from '../../src/renderer/features/programs/words'
+import { afterMonths, diskOf, filterPrograms, monthsWords, sizeWhy, sortPrograms } from '../../src/renderer/features/programs/words'
 
 const row = (name: string, o: Partial<ProgramRow> = {}): ProgramRow => ({
   id: name,
@@ -38,6 +38,13 @@ describe('filterPrograms', () => {
     expect(names(filterPrograms(rows, 'nieuzywane', ''))).toEqual(['Żaba'])
     expect(names(filterPrograms(rows, 'nie-wiadomo', ''))).toEqual(['Zegar'])
     expect(filterPrograms(rows, 'wszystkie', '')).toHaveLength(4)
+  })
+  it('„Gry” are those from a library of games, unused or not', () => {
+    const games = [...rows, row('Szlak', { source: 'steam', state: 'nieuzywany' }), row('Turniej', { source: 'xbox' }), row('Wiadomości', { source: 'store' })]
+    expect(names(filterPrograms(games, 'gry', ''))).toEqual(['Szlak', 'Turniej'])
+  })
+  it('names the disk only when the folder says it', () => {
+    expect([{ folder: 'd:\\Gry\\X' }, { folder: '\\\\serwer\\x' }, { folder: null }].map(diskOf)).toEqual(['D:', null, null])
   })
   it('searches the name and the publisher, whatever the letter case', () => {
     expect(names(filterPrograms(rows, 'wszystkie', 'ŁĄKA'))).toEqual(['Żaba'])

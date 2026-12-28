@@ -2,6 +2,7 @@
 export const CH = {
   appInfo: 'rs:app.info',
   appOpenLogs: 'rs:app.openLogs',
+  appSaveCsv: 'rs:app.saveCsv',
   settingsGet: 'rs:settings.get',
   settingsSet: 'rs:settings.set',
   settingsKeep: 'rs:settings.keep',

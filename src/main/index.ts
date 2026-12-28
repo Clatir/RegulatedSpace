@@ -129,7 +129,12 @@ async function main(): Promise<void> {
     handle,
     info: { version: app.getVersion(), name: identity.name, installed: identity.installed, platform: process.platform, usedBefore: existsSync(placeFile) },
     logsDir,
-    openPath: (path) => shell.openPath(path)
+    openPath: (path) => shell.openPath(path),
+    pickSave: async (name) => {
+      const o = { title: 'Zapisz listę', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Lista CSV', extensions: ['csv'] }] }
+      const r = win && !win.isDestroyed() ? await dialog.showSaveDialog(win, o) : await dialog.showSaveDialog(o)
+      return r.canceled || !r.filePath ? null : r.filePath
+    }
   })
   registerSettings({ handle, send, settings })
   registerHelper({ handle, send, helper: features.helper })

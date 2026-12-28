@@ -1,5 +1,5 @@
 /** „Programy”: the list with its honest unknowns, the threshold, „Zostaw”, the program's own uninstaller and what stays. */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
@@ -277,4 +277,31 @@ test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięci
   await expect(crowd('Pamięć miniatur')).toContainText('w kwarantannie')
   expect(errors).toEqual([])
   await app.close()
+})
+
+test('gry osobno, a lista zapisuje się do pliku, który wybrał właściciel', async () => {
+  const { app, page, errors } = await openPrograms(computer())
+  await scanFirst(page)
+  await page.getByTestId('nav-programs').click()
+  await page.getByTestId('programs-filter').getByText(/^Gry \(\d+\)$/).click()
+  await expect(row(page, 'Gwiezdny Szlak')).toContainText('SteamC:')
+  await expect(row(page, 'Pakiet Biurowy')).toHaveCount(0)
+  await shot(page, 'programy-gry')
+  expect(await sideways(page)).toEqual([])
+
+  // Given up in Windows' window: nothing is written and nothing is said.
+  await app.evaluate(({ dialog }) => void (dialog.showSaveDialog = (async () => ({ canceled: true, filePath: '' })) as typeof dialog.showSaveDialog))
+  await page.getByTestId('save-list').click()
+  await expect(page.getByTestId('save-list')).toBeEnabled()
+  await expect(toasts(page)).toHaveCount(0)
+
+  const file = join(mkdtempSync(join(tmpdir(), 'rs-e2e-csv-')), 'lista.csv')
+  await app.evaluate(({ dialog }, path) => void (dialog.showSaveDialog = (async () => ({ canceled: false, filePath: path })) as typeof dialog.showSaveDialog), file)
+  await page.getByTestId('save-list').click()
+  await expect(toasts(page)).toContainText('Lista zapisana.')
+  const lines = readFileSync(file, 'utf8').trimEnd().split('\r\n')
+  expect(lines[0]).toBe('\ufeffNazwa;Wydawca;Wersja;Źródło;Folder;Rozmiar na dysku (bajty);Ostatnie użycie;Skąd wiadomo;Stan')
+  expect(lines).toHaveLength(2)
+  expect(lines[1]).toMatch(/^Gwiezdny Szlak;.*;Steam;C:\\XboxGames\\Gwiezdny Szlak;\d+;\d{4}-\d\d-\d\d \d\d:\d\d;biblioteka gier;nieużywany$/)
+  expect(errors).toEqual([])
 })

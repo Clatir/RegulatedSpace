@@ -20,7 +20,8 @@ const listen =
 const api: RsApi = {
   app: {
     info: call(CH.appInfo),
-    openLogs: call(CH.appOpenLogs)
+    openLogs: call(CH.appOpenLogs),
+    saveCsv: call(CH.appSaveCsv)
   },
   settings: {
     get: call(CH.settingsGet),

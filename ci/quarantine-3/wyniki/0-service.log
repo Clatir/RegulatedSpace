@@ -1,33 +1,33 @@
-2026-12-28T22:55:31.487Z INFO start 0.4.0, proces 2600
-2026-12-28T22:55:33.034Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.070Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.074Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.076Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.078Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: parents
-2026-12-28T22:55:33.114Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: parents
-2026-12-28T22:55:33.116Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: parents
-2026-12-28T22:55:33.118Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: parents
-2026-12-28T22:55:33.120Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.156Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.158Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.159Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.160Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.197Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.199Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.199Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.203Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.242Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.244Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.246Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: meta.json: path
-2026-12-28T22:55:33.253Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: JSON: niezamknięty tekst
-2026-12-28T22:55:33.253Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: JSON: niezamknięty tekst
-2026-12-28T22:55:33.306Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: JSON: niezamknięty tekst
-2026-12-28T22:55:33.357Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: JSON: niezamknięty tekst
-2026-12-28T22:55:33.357Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
-2026-12-28T22:55:33.363Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: obcy właściciel pliku meta.json
-2026-12-28T22:55:33.365Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: obcy właściciel pliku meta.json
-2026-12-28T22:55:33.416Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: obcy właściciel pliku meta.json
-2026-12-28T22:55:33.468Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: obcy właściciel pliku meta.json
-2026-12-28T22:55:33.468Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
-2026-12-28T22:55:33.470Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: obcy właściciel pliku meta.json
-2026-12-28T22:55:33.506Z WARN wpis kwarantanny 3ad6df1c51084b28a7753bc969666f45: obcy właściciel pliku meta.json
+2026-12-28T22:58:07.759Z INFO start 0.3.0, proces 2972
+2026-12-28T22:58:09.432Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.476Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.481Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.483Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.485Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: parents
+2026-12-28T22:58:09.533Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: parents
+2026-12-28T22:58:09.536Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: parents
+2026-12-28T22:58:09.536Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: parents
+2026-12-28T22:58:09.538Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.583Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.587Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.588Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.590Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.632Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.636Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.636Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.638Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.687Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.690Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.690Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: meta.json: path
+2026-12-28T22:58:09.698Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: JSON: niezamknięty tekst
+2026-12-28T22:58:09.699Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: JSON: niezamknięty tekst
+2026-12-28T22:58:09.750Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: JSON: niezamknięty tekst
+2026-12-28T22:58:09.802Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: JSON: niezamknięty tekst
+2026-12-28T22:58:09.802Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2026-12-28T22:58:09.810Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: obcy właściciel pliku meta.json
+2026-12-28T22:58:09.810Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: obcy właściciel pliku meta.json
+2026-12-28T22:58:09.861Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: obcy właściciel pliku meta.json
+2026-12-28T22:58:09.914Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: obcy właściciel pliku meta.json
+2026-12-28T22:58:09.914Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2026-12-28T22:58:09.917Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: obcy właściciel pliku meta.json
+2026-12-28T22:58:09.961Z WARN wpis kwarantanny 38472e0cd06d4b6694addf9c54cd30bd: obcy właściciel pliku meta.json

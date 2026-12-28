@@ -49,7 +49,13 @@ namespace RegulatedSpace.Ntfs
                 b[end] = b[at + fixups + i * 2];
                 b[end + 1] = b[at + fixups + i * 2 + 1];
             }
-            if (torn) return RecordCheck.Torn;
+            return torn ? RecordCheck.Torn : Check(b, at, size);
+        }
+
+        /// <summary>Checks the header of a record whose sectors have their real ends.</summary>
+        internal static RecordCheck Check(byte[] b, int at, int size)
+        {
+            if (Bytes.U32(b, at) != FileSignature) return RecordCheck.NotFile;
             int first = Bytes.U16(b, at + 0x14);
             uint used = Bytes.U32(b, at + 0x18);
             return first < 0x28 || (first & 7) != 0 || used > size || first + 8 > used ? RecordCheck.Broken : RecordCheck.Good;

@@ -4,7 +4,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { appendFileSync, closeSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -455,8 +455,8 @@ test('sieć: plik z drugą nazwą poza folderem jest policzony jak w skanie', as
 // ------------------------------------------------------------------ cut off
 
 /** Asks and dies at the point; true = the operation had no such point any more and ended by itself. */
-async function cut(crash: number | string, cmd: string, args: Record<string, unknown>): Promise<boolean> {
-  point({ crash })
+async function cut(crash: number | string, cmd: string, args: Record<string, unknown>, more = {}): Promise<boolean> {
+  point({ crash, ...more })
   const answer = await agent.ask(cmd, args, LONG).catch(() => null)
   point(null)
   if (answer) {
@@ -528,8 +528,8 @@ test('sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a
     if (seen) expect(seen.files, `punkt ${n}`).toBe(Object.values(rest).filter((v) => v !== 'folder').length)
     if (seen && seen.files < 4) expect(seen.partial).toBe(true)
     if (left.length) {
-      // Both are marked, each in two steps, and weighed; until then the consent is still good for exactly this. Later it is used up.
-      if (n > 5) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
+      // The disk is asked, both are marked, each in two steps, and weighed; until then the consent is still good for exactly this. Later it is used up.
+      if (n > 6) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
       const r = await purge(await allowed(...left.map((i) => i.id)), ...left.map((i) => i.id))
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: left.reduce((a, i) => a + i.files, 0), bytes: left.reduce((a, i) => a + i.bytes, 0) })
     }
@@ -628,6 +628,85 @@ test('sieć: rzecz zmieniona po zgodzie zostaje', async () => {
   // What came after the removal began is not a rest of it.
   expect(await agent.ask('net.weigh', { ids: [a] })).toMatchObject({ ok: false, code: 'zmienione' })
   expect(await restore(a)).toEqual([{ id: a, path: 'N:\\a' }])
+})
+
+/** As if the server were another one than Windows, which marks nothing that leads elsewhere. */
+const OTHER = { fail: 'net.disk.marks', times: 9999 }
+const WORK = { 'Praca\\a.txt': 'a', 'Praca\\lato\\d.txt': 'd', 'Praca\\rok\\b.txt': 'b', 'Praca\\rok\\maj\\c.txt': 'c', 'Praca\\zima\\e.txt': 'e' }
+/** A file that some program has open and lets nobody rename or remove; the answer closes it. */
+async function open(path: string): Promise<() => Promise<void>> {
+  const p = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${path}', 'Open', 'Read', 'Read'); 'mam'; Start-Sleep 60`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((r) => p.stdout!.once('data', r))
+  return async () => {
+    p.kill()
+    await sleep(500)
+  }
+}
+
+test('sieć: na serwerze innym niż Windows folder dostaje na chwilę inną nazwę, a po przerwaniu „Przywróć” oddaje mu właściwą', async () => {
+  lay(WORK)
+  mkdirSync(`${DISK}\\Praca\\pusty`)
+  const whole = tree(DISK)
+  const [whole1] = (await put('N:\\Praca')) as [string]
+  point(OTHER)
+  expect(await purge(await allowed(whole1), whole1)).toMatchObject({ ok: true, files: 5, results: [{ id: whole1 }] })
+  expect(existsSync(HOLD)).toBe(false)
+
+  // Cut off with the other name on it: first at one folder, then at the next.
+  point(null)
+  lay(WORK)
+  mkdirSync(`${DISK}\\Praca\\pusty`)
+  const [id] = (await put('N:\\Praca')) as [string]
+  const ending = `~${id.slice(5, 13)}`
+  const inside = (): string[] => Object.keys(tree(`${held(id)}\\item`))
+  expect(await cut('net.purge.aside', 'net.purge', { ticketId: await allowed(id), ids: [id] }, OTHER)).toBe(false)
+  expect(inside()).toContain(`lato${ending}\\d.txt`)
+  expect(await page()).toMatchObject({ gaps: [], items: [{ id, files: 4, partial: true, path: 'N:\\Praca' }] })
+  expect(await restore(id)).toEqual([{ id, path: 'N:\\Praca' }])
+  const { 'Praca\\a.txt': _, ...rest } = whole
+  expect(tree(DISK)).toEqual(rest)
+  expect(existsSync(HOLD)).toBe(false)
+})
+
+test('sieć: folder, który nie daje się nazwać inaczej, zostaje, a imię, które nie wróciło, zatrzymuje usuwanie', async () => {
+  lay(WORK)
+  const [id] = (await put('N:\\Praca')) as [string]
+  const inside = (): Record<string, string> => tree(`${held(id)}\\item`)
+  // Something is open below; on such a server nobody can tell that from a place mounted there.
+  const close = await open(`${held(id)}\\item\\rok\\maj\\c.txt`)
+  point(OTHER)
+  const kept = await purge(await allowed(id), id)
+  await close()
+  expect(kept, JSON.stringify(kept)).toMatchObject({ ok: true, files: 3, results: [{ id, code: 'czesciowo', error: expect.stringMatching(/^Serwer nie pozwala zmienić nazwy folderu „rok”/) }] })
+  expect(inside()).toEqual({ rok: 'folder', 'rok\\b.txt': hash(Buffer.from('b')), 'rok\\maj': 'folder', 'rok\\maj\\c.txt': hash(Buffer.from('c')) })
+
+  // Opened just when the folder has the other name.
+  const ending = `~${id.slice(5, 13)}`
+  const ticketId = await allowed(id)
+  point({ ...OTHER, pause: 'net.purge.aside', ms: 6000 })
+  const asked = purge(ticketId, id)
+  while (!existsSync(`${POINT}.here`)) await sleep(20)
+  const close2 = await open(`${held(id)}\\item\\rok${ending}\\b.txt`)
+  const r = await asked
+  point(null)
+  await close2()
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 0, results: [{ id, code: 'blad', error: expect.stringContaining(`nazywa się teraz „rok${ending}”`) }] })
+  expect(Object.keys(inside())).toContain(`rok${ending}\\b.txt`)
+  expect(await restore(id)).toEqual([{ id, path: 'N:\\Praca' }])
+  expect(Object.keys(tree(DISK))).toEqual(['Praca', 'Praca\\rok', 'Praca\\rok\\b.txt', 'Praca\\rok\\maj', 'Praca\\rok\\maj\\c.txt'])
+})
+
+test('sieć: plik tylko do odczytu, który ma drugą nazwę poza rzeczą, zostaje pod nią tylko do odczytu', async () => {
+  lay({ 'rzecz\\plik.txt': 'x' })
+  linkSync(`${DISK}\\rzecz\\plik.txt`, `${DISK}\\druga.txt`)
+  ps(`(Get-Item '${DISK}\\druga.txt').IsReadOnly = $true`)
+  const [id] = (await put('N:\\rzecz')) as [string]
+  // As with Samba, which knows only the older way to remove a file.
+  point({ fail: 'net.delete.now', times: 9999 })
+  expect(await purge(await allowed(id), id)).toMatchObject({ ok: true, files: 1, results: [{ id }] })
+  expect(existsSync(HOLD)).toBe(false)
+  expect(ps(`(Get-Item '${DISK}\\druga.txt').IsReadOnly`)).toBe('True')
+  ps(`(Get-Item '${DISK}\\druga.txt').IsReadOnly = $false`)
 })
 
 test('sieć: otwarty plik zostaje po zgodzie w kwarantannie, a reszta znika', async () => {
@@ -777,10 +856,29 @@ test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', asyn
       say(`Numery folderów (${fs}): ${places.join(' ')} = ${chain(places).join(', ')}`)
       say(`Wolumin (${fs}): ${volumeOf('\\\\localhost\\rs-drugi\\')}`)
       expect(chain(places)).not.toContain('gdzie indziej')
+      // What such a server marks itself needs no numbers, which some of its disks do not have. On a share of this computer the
+      // service refuses these disks, so the thing comes there as another computer would have put it.
+      rmSync(`${DISK}\\rzecz`, { recursive: true, force: true })
+      lay({ 'rzecz\\a\\b\\plik.txt': 'plik', 'rzecz\\a\\stały.txt': 'stały' })
+      for (const f of ['a\\b\\plik.txt', 'a\\stały.txt']) utimesSync(`${DISK}\\rzecz\\${f}`, 1_700_000_000, 1_700_000_000)
+      ps(`(Get-Item '${DISK}\\rzecz\\a\\stały.txt').IsReadOnly = $true`)
+      const [id] = (await put('N:\\rzecz')) as [string]
+      cpSync(HOLD, `W:\\${FOLDER}`, { recursive: true, preserveTimestamps: true })
+      ps(`(Get-Item '${held(id)}\\item\\a\\stały.txt').IsReadOnly = $false`)
+      rmSync(HOLD, { recursive: true })
+      connect('M', '\\\\localhost\\rs-drugi')
+      expect(await list()).toMatchObject([{ id, path: 'M:\\rzecz', files: 2 }])
+      expect((await scan('M:\\', `skan-${fs}`)).view.s.header).not.toHaveProperty('serverLinks')
+      const r = await purge(await allowed(id), id)
+      expect(r, `${fs}: ${JSON.stringify(r)}`).toMatchObject({ ok: true, files: 2, results: [{ id }] })
+      expect(r.results[0], fs).not.toHaveProperty('code')
+      expect(readdirSync('W:\\')).not.toContain(FOLDER)
+      say(`Trwałe usunięcie na udziale ${fs}: jest`)
     } catch (e) {
       if (!String(e).includes('diskpart')) throw e
       say(`Numery folderów (${fs}): ta maszyna nie robi takiego dysku`)
     } finally {
+      if (existsSync('M:\\')) disconnect('M')
       unshare('rs-drugi')
       if (existsSync(file)) ps(`$f = New-TemporaryFile; 'select vdisk file=${file}','detach vdisk' | Out-File $f -Encoding ascii; diskpart /s $f | Out-Null; Remove-Item $f; Remove-Item '${file}' -Force`)
     }

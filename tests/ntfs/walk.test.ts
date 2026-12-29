@@ -166,6 +166,13 @@ describe('links a server follows by itself (helper/src/Walk/ServerLinks.cs)', ()
     expect(ask(['U|root', 'D|a|5', 'D|a\\b|6', 'D|a\\b\\c|7', 'V|a\\b\\c'])).toEqual(['-'])
   })
 
+  it('make a second name of what lies beside them, and then nobody knows which of the two is the link', () => {
+    const lines = ['U|real', 'D|w|2', 'D|w\\v3|6', 'L|w\\najnowsze|w\\v3|6', 'D|w\\inny|7', file('w\\film', 4096, { id: 8 }), file('w\\skrot', 4096, { id: 8 }), file('w\\sam', 4096, { id: 9 })]
+    expect(ask([...lines, 'Y|w\\v3|1', 'Y|w\\najnowsze|1', 'Y|w\\inny|1', 'Y|w\\film|1', 'Y|w\\sam|1'])).toEqual(['najnowsze', 'v3', '-', 'skrot', '-'])
+    // Two real names of one file.
+    expect(ask([...lines, 'Y|w\\film|2'])).toEqual(['-'])
+  })
+
   it('are told also when the folder itself has nobody to ask, by what the rest of the disk says', () => {
     const lines = ['U|real', 'D|a|5', 'D|a\\b|6', 'D|poza|7', file('poza\\x', 4096), 'L|a\\skrot|poza|7']
     const v = walk(lines)
@@ -257,6 +264,40 @@ describe('removing for good from a server (helper/src/Files/NetRemoval.cs)', () 
     // Too often for anybody to tell where a folder lies: then nothing goes.
     if (n === 1) expect(said).toMatch(/^odmowa\|Serwer nie mówi, gdzie naprawdę leży folder|^odmowa\|Ten serwer nie podaje/)
     else expect([said, left]).toEqual(['14|57344|22|', SAFE])
+  })
+
+  it('does not enter a folder with another one mounted over it, and removes the rest', () => {
+    const lines = base('D|poza\\wspólne|22', file('poza\\wspólne\\umowa', 4096), `M|${Q}\\p\\zamont|poza\\wspólne`)
+    // No number tells: it lies where it stands.
+    expect(counted(lines, [Q])[0]).toMatchObject({ files: 3, link: '-', unsure: '-' })
+    const [said, left] = remove(lines)
+    expect(said).toMatch(/^2\|8192\|2\|Serwer nie pozwala zmienić nazwy folderu „p\\zamont”: coś w nim jest otwarte albo to miejsce podłączone/)
+    expect(left).toBe([SAFE, 'poza\\wspólne\\umowa', `${Q}\\p\\zamont`].join(','))
+  })
+
+  it('stops when a folder does not get its name back, and the next „Przywróć” gives it', () => {
+    const lines = base('Z|p', `D|${Q}\\r|6`, file(`${Q}\\r\\c`, 4096), `D|${Q}\\p\\w|7`, file(`${Q}\\p\\w\\d`, 4096))
+    const [said, left] = remove(lines)
+    expect(said).toBe('1|4096|1|Usuwanie zostało przerwane: serwer nie pozwolił oddać nazwy folderowi „p”, który nazywa się teraz „p~1a2b3c4d”. „Przywróć” odda mu właściwą.')
+    expect(left).toBe([SAFE, `${Q}\\p~1a2b3c4d\\b`, `${Q}\\p~1a2b3c4d\\w\\d`, `${Q}\\r\\c`].join(','))
+    expect(ask([...lines, `X|${Q}`, `H|${Q}`])[2]).toBe([SAFE, `${Q}\\p\\b`, `${Q}\\p\\w\\d`, `${Q}\\r\\c`].join(','))
+    // Cut off twice, or the removal is repeated before anybody restores: the ending says it as often.
+    expect(ask([...base(`D|${Q}\\x~1a2b3c4d~1a2b3c4d|6`, file(`${Q}\\x~1a2b3c4d~1a2b3c4d\\c`, 4096)), `H|${Q}`])[0]).toBe([SAFE, `${Q}\\a`, `${Q}\\p\\b`, `${Q}\\x\\c`].join(','))
+    expect(remove(base(`D|${Q}\\x~1a2b3c4d|6`, file(`${Q}\\x~1a2b3c4d\\c`, 4096)))).toEqual(['3|12288|6|', SAFE])
+  })
+
+  it('does not count as gone what the server only agreed to remove', () => {
+    const lines = base(file(`${Q}\\p\\c`, 8192), `T|${Q}\\p\\b`)
+    const [said, left] = remove(lines)
+    expect(said).toBe('2|12288|2|Serwer nie potwierdza, że „p\\b” zniknęło, więc to zostało w kwarantannie.')
+    expect(left).toBe(`${SAFE},${Q}\\p\\b`)
+  })
+
+  it('asks no numbers of a server that marks its links itself, because some of its disks have none', () => {
+    const lines = ['S', ...base().slice(1)]
+    expect(remove(lines)).toEqual(['2|8192|4|', SAFE])
+    expect(walk(lines).s.header).not.toHaveProperty('serverLinks')
+    expect(walk(lines.slice(1)).s.header.serverLinks).toBe('unknown')
   })
 
   it.each([['U|root'], ['U|self'], ['']])('touches nothing on a server whose numbers prove nothing (%s)', (line) => {

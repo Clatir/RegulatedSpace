@@ -63,6 +63,8 @@ namespace RegulatedSpace.Walk
         public string Letter, Path, Label, Fs, Serial, Kind;
         public long ClusterBytes, TotalBytes, UsedBefore, StartedAtMs;
         public bool System;
+        /// <summary>The server marks what leads elsewhere by itself, as Windows does; then no number has to tell.</summary>
+        public bool Marks;
         /// <summary>1, 0, -1 = not known.</summary>
         public int LastAccess;
     }
@@ -255,7 +257,7 @@ namespace RegulatedSpace.Walk
                 }
             }
             // The disks of this computer mark every link, and so does a server with the links it wants the client to follow.
-            bool asked = facts.Kind == "network" && at.Node != 0 && !Marked(at.Node);
+            bool asked = facts.Kind == "network" && !facts.Marks && at.Node != 0 && !Marked(at.Node);
             bool? inside = true;
             // What is in it has been read; when it cannot be asked again, nobody knows only where it lies.
             if (asked)
@@ -287,7 +289,7 @@ namespace RegulatedSpace.Walk
         void Enter(Place at, List<FolderEntry> entries, FolderPlace own, bool sure)
         {
             if (!sure && entries.Count > 0) unsure = true;
-            HashSet<int> twice = facts.Kind == "network" ? ServerLinks.Twice(entries) : null;
+            HashSet<int> twice = facts.Kind == "network" && !facts.Marks ? ServerLinks.Twice(entries) : null;
             for (int i = 0; i < entries.Count; i++)
             {
                 FolderEntry e = entries[i];

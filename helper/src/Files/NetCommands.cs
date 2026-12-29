@@ -345,7 +345,7 @@ namespace RegulatedSpace.Files
                     using (NetRoom room = new NetRoom(disk, id, meta))
                     {
                         turn.Is(new JObj().Set("path", w.Path).Set("code", Codes.Failed).Set("error", "Dysk sieciowy przestał odpowiadać w trakcie przenoszenia. Nie wiadomo, czy ta rzecz jest już w kwarantannie. Nic nie zginęło: gdy dysk wróci, będzie tam albo na swoim miejscu."));
-                        error = Move(h, room.Item, t.Directory);
+                        error = NetFile.Rename(h, room.Item, t.Directory);
                         if (error != 0)
                         {
                             // The answer got lost on the way, not the question: then only the disk itself can say.
@@ -365,17 +365,6 @@ namespace RegulatedSpace.Files
                     if (shared) one.Set("shared", true);
                     NetList.SeenOn(id, disk);
                 }
-            }
-        }
-
-        /// <summary>By a change of the name alone. For a moment an antivirus or an index can stand in the way.</summary>
-        static int Move(SafeFileHandle h, string to, bool folder)
-        {
-            for (int i = 0; ; i++)
-            {
-                int error = NetFile.Rename(h, to);
-                if (i == 10 || !(NetFile.InUse(error) || folder && NetFile.Denied(error))) return error;
-                Thread.Sleep(50);
             }
         }
 
@@ -435,6 +424,7 @@ namespace RegulatedSpace.Files
                 if (why != null) throw new Refusal(Codes.Refused, why);
                 bool folder = (entry.Thing.Attributes & Native.ATTR_DIRECTORY) != 0;
                 int cut = meta.Rel.LastIndexOf('\\'), error;
+                if (folder && entry.Purging) NetRemoval.Mend(NetFile.Hands(disk), disk.Count(entry.Thing, item, new FolderEntry[0], entry.Place, entry.Proven, false).Top, item, NetDisk.AsideOf(id));
                 using (SafeFileHandle h = NetFile.Try(item, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NetFile.Stay, out error))
                 {
                     if (h == null) throw NetFile.Problem(error, disk.Place.Root + meta.Rel);
@@ -448,7 +438,7 @@ namespace RegulatedSpace.Files
                         for (int attempt = 0; back == null; attempt++)
                         {
                             string to = way.Folder + "\\" + QuarantineRules.NextName(meta.Name, folder, attempt);
-                            error = Move(h, to, folder);
+                            error = NetFile.Rename(h, to, folder);
                             if (NetFile.Taken(error) && attempt < 1000) continue;
                             if (FolderReader.Gone(error))
                             {
@@ -506,11 +496,24 @@ namespace RegulatedSpace.Files
             {
                 Top = way.Find(rest.Substring(cut + 1));
                 if (NetEntry.Link(Top)) throw new Refusal(Codes.Refused, "To dowiązanie do innego miejsca, a nie plik ani folder.");
+                string other = disk.Double(way.Folder, Top.Name, Names);
+                if (other != null) throw new Refusal(Codes.Refused, "„" + Top.Name + "” i „" + other + "” to na serwerze ta sama rzecz pod dwiema nazwami. Jedna z nich jest skrótem, a serwer nie mówi która, więc program jej nie rusza. Usuń skrót na samym serwerze.");
                 string why = leaving ? disk.Rules.Reason(Rest, Directory) ?? QuarantineRules.InsideReason(Top.Name, Directory, Top.Attributes, NetEntry.TagOf(Top)) ?? disk.AboveReason(way.Folder) ?? disk.OwnReason(Rest) : disk.Rules.PlaceReason(Rest);
                 if (why != null) throw new Refusal(Codes.Refused, why);
                 passed = true;
             }
             finally { if (!passed) way.Dispose(); }
+        }
+
+        uint Names()
+        {
+            int error;
+            if (Directory) return 1;
+            using (SafeFileHandle h = NetFile.Try(Path, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, out error))
+            {
+                if (h == null) throw NetFile.Problem(error, Path);
+                return NetFile.Info(h, Path).NumberOfLinks;
+            }
         }
 
         public NetContent Count(bool rules)

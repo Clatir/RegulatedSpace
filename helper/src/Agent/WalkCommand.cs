@@ -45,6 +45,7 @@ namespace RegulatedSpace
             f.Fs = v.Fs;
             f.Serial = v.Serial;
             f.Kind = network ? "network" : "internal";
+            f.Marks = network && Volumes.MarksLinks(path);
             f.ClusterBytes = v.ClusterBytes;
             f.TotalBytes = v.TotalBytes;
             f.UsedBefore = v.UsedBytes;

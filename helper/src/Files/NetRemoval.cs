@@ -1,6 +1,7 @@
 // Removes for good what was weighed, and nothing else (docs/kontrakty.md 10). A server that follows links by itself shows the
 // files of another place as if they were inside, so nothing goes from a folder that does not say, once more and by its own
-// handle, that it lies in the one above it. No call of Windows: tests/ntfs/walk.test.ts removes from made-up servers.
+// handle, that it lies in the one above it, nor from one the server refuses another name: something may be mounted there.
+// Windows marks all of these itself. No call of Windows: tests/ntfs/walk.test.ts removes from made-up servers.
 using System;
 using System.Collections.Generic;
 using RegulatedSpace.Walk;
@@ -44,7 +45,7 @@ namespace RegulatedSpace.Files
 
     public sealed class NetRemoval
     {
-        const int NotFound = 2, PathNotFound = 3, NotEmpty = 145;
+        const int NotFound = 2, PathNotFound = 3, NotEmpty = 145, InvalidName = 123, TooLong = 206;
         /// <summary>So many times one folder is listed anew for numbers that have changed.</summary>
         const int MostLists = 50;
 
@@ -72,14 +73,18 @@ namespace RegulatedSpace.Files
         readonly INetHands hands;
         /// <summary>The one the thing lies in.</summary>
         readonly Folder under;
+        readonly string aside;
+        /// <summary>Nothing more goes.</summary>
+        bool over;
         readonly Gone gone;
         readonly List<Folder> open = new List<Folder>();
         /// <summary>What stayed first, and why.</summary>
         Refusal stayed;
 
-        NetRemoval(INetHands hands, NetEntry top, INetOpen from, Gone gone)
+        NetRemoval(INetHands hands, NetEntry top, INetOpen from, string aside, Gone gone)
         {
             this.hands = hands;
+            this.aside = aside;
             this.gone = gone;
             under = new Folder();
             under.Entry = new NetEntry();
@@ -125,11 +130,12 @@ namespace RegulatedSpace.Files
         /// <summary>
         /// Removes `top` with everything below it, but only what was weighed: what came or changed later stays, and so do the
         /// folders around it. What cannot be removed is left and the rest goes on. The refusal says what stayed first and why;
-        /// null = everything is gone. `from` = the folder it lies in, held by the caller.
+        /// null = everything is gone. `from` = the folder it lies in, held by the caller. `aside` = what a name ends with for a
+        /// moment (Own); null = a server that marks what leads elsewhere by itself.
         /// </summary>
-        public static Refusal Remove(INetHands hands, NetEntry top, string path, INetOpen from, Gone gone)
+        public static Refusal Remove(INetHands hands, NetEntry top, string path, INetOpen from, string aside, Gone gone)
         {
-            NetRemoval r = new NetRemoval(hands, top, from, gone);
+            NetRemoval r = new NetRemoval(hands, top, from, aside, gone);
             try { r.All(top, path); }
             finally { foreach (Folder f in r.open) f.Handle.Dispose(); }
             return r.stayed;
@@ -138,7 +144,7 @@ namespace RegulatedSpace.Files
         void All(NetEntry top, string path)
         {
             Enter(top, path);
-            while (open.Count > 0)
+            while (open.Count > 0 && !over)
             {
                 Folder f = open[open.Count - 1];
                 if (f.Next < f.Entry.Inside.Count)
@@ -216,7 +222,64 @@ namespace RegulatedSpace.Files
                 Last.Place = Last.Handle.Place();
                 place = h.Place();
             }
-            return place.In(Last.Place) == true;
+            bool? inside = place.In(Last.Place);
+            return aside == null ? inside != false : inside == true;
+        }
+
+        /// <summary>
+        /// On a server another folder or disk may be mounted over one of these (a bind mount), and its files are somebody else's.
+        /// No number tells, but the server refuses it another name, so each folder gets one for a moment. The thing itself does
+        /// not: it came here by a change of its name. What a cut-off leaves behind is told by its ending, for Mend.
+        /// </summary>
+        bool Own(NetEntry e, string path)
+        {
+            INetOpen h = Open(path, NetHold.Loose, 0);
+            if (h == null) return false;
+            using (h)
+            {
+                if (!Listed(e, h)) { Stays(Later(path)); return false; }
+                int error = h.Rename(path + aside);
+                if (FolderReader.Gone(error)) throw hands.Problem(error, path);
+                if (error != 0)
+                {
+                    Stays(new Refusal(Codes.Refused, error == InvalidName || error == TooLong
+                        ? "Nazwa folderu „" + Shown(path) + "” jest za długa, żeby sprawdzić, czy to nie miejsce podłączone na serwerze z innego folderu. Został więc w kwarantannie. Przywróć tę rzecz i usuń ją na samym serwerze."
+                        : "Serwer nie pozwala zmienić nazwy folderu „" + Shown(path) + "”: coś w nim jest otwarte albo to miejsce podłączone na serwerze z innego folderu lub dysku. Wtedy zniknęłyby cudze pliki, więc został w kwarantannie."));
+                    return false;
+                }
+                QuarantinePoints.At("net.purge.aside");
+                error = h.Rename(path);
+                if (FolderReader.Gone(error)) throw hands.Problem(error, path);
+                if (error == 0) return true;
+                over = true;
+                stayed = new Refusal(Codes.Failed, "Usuwanie zostało przerwane: serwer nie pozwolił oddać nazwy folderowi „" + Shown(path) + "”, który nazywa się teraz „" + Shown(path + aside) + "”. „Przywróć” odda mu właściwą.");
+                return false;
+            }
+        }
+
+        /// <summary>Gives back the names a removal that was cut off has left changed. `path` = where `top` lies.</summary>
+        public static void Mend(INetHands hands, NetEntry top, string path, string aside)
+        {
+            Stack<KeyValuePair<NetEntry, string>> waiting = new Stack<KeyValuePair<NetEntry, string>>();
+            waiting.Push(new KeyValuePair<NetEntry, string>(top, path));
+            while (waiting.Count > 0)
+            {
+                KeyValuePair<NetEntry, string> at = waiting.Pop();
+                foreach (NetEntry e in at.Key.Inside)
+                {
+                    if (e.Inside == null) continue;
+                    string name = e.Facts.Name, now = at.Value + "\\" + name;
+                    while (name.Length > aside.Length && name.EndsWith(aside, StringComparison.Ordinal)) name = name.Substring(0, name.Length - aside.Length);
+                    string was = at.Value + "\\" + name;
+                    if (was != now)
+                    {
+                        int error;
+                        using (INetOpen h = hands.Open(now, NetHold.Loose, 0, out error)) if (h != null) error = h.Rename(was);
+                        if (error != 0) throw hands.Problem(error, Shown(now));
+                    }
+                    waiting.Push(new KeyValuePair<NetEntry, string>(e, was));
+                }
+            }
         }
 
         // ------------------------------------------------------------ one after another
@@ -254,22 +317,48 @@ namespace RegulatedSpace.Files
             if (error != 0)
             {
                 // A link that leads nowhere is not listed, and one server says of its folder that it is not there.
-                Stays(error == NotEmpty || e.Inside != null && NotThere(error) ? new Refusal(Codes.Changed, "W tym folderze jest coś, czego serwer nie pokazuje albo czego nie było przy ważeniu („" + Shown(path) + "”).") : hands.Problem(error, Shown(path)));
+                Stays(error == NotEmpty || e.Inside != null && NotThere(error) ? StillIn(e, path) : hands.Problem(error, Shown(path)));
                 return;
             }
-            if (look != null && hands.Exists(look) != false)
-            {
-                Stays(new Refusal(Codes.Failed, "Serwer nie potwierdza, że „" + Shown(path) + "” zniknęło, więc to zostało w kwarantannie."));
-                return;
-            }
+            if (look != null && hands.Exists(look) != false) { Stays(Unproven(path)); return; }
+            Count(e, 1);
+            QuarantinePoints.At("net.purge.deleted");
+        }
+
+        static Refusal Unproven(string path) { return new Refusal(Codes.Failed, "Serwer nie potwierdza, że „" + Shown(path) + "” zniknęło, więc to zostało w kwarantannie."); }
+
+        void Count(NetEntry e, int one)
+        {
+            e.Dropped = one > 0;
             NetAsk.Say(delegate()
             {
-                gone.Things++;
+                gone.Things += one;
                 if (e.Directory || e.Again) return;
-                gone.Files++;
-                gone.Bytes += Math.Max(0, e.Facts.Alloc);
+                gone.Files += one;
+                gone.Bytes += one * Math.Max(0, e.Facts.Alloc);
             });
-            QuarantinePoints.At("net.purge.deleted");
+        }
+
+        /// <summary>
+        /// A folder that is not empty after all. A server may agree to remove a file and say to nobody that it could not (Samba,
+        /// where the account may not write into the folder), so what is still listed is not counted as gone.
+        /// </summary>
+        Refusal StillIn(NetEntry e, string path)
+        {
+            Dictionary<string, NetEntry> dropped = new Dictionary<string, NetEntry>();
+            foreach (NetEntry o in e.Inside) if (o.Dropped) dropped[o.Facts.Name] = o;
+            List<FolderEntry> list = new List<FolderEntry>();
+            int error;
+            using (INetOpen h = hands.Open(path, NetHold.Place, 0, out error)) if (h != null) h.List(list);
+            Refusal why = null;
+            foreach (FolderEntry f in list)
+            {
+                NetEntry o;
+                if (!dropped.TryGetValue(f.Name, out o)) continue;
+                Count(o, -1);
+                if (why == null) why = Unproven(path + "\\" + f.Name);
+            }
+            return why ?? new Refusal(Codes.Changed, "W tym folderze jest coś, czego serwer nie pokazuje albo czego nie było przy ważeniu („" + Shown(path) + "”).");
         }
 
         /// <summary>Removes a file or a marked link; a folder is left open on the pile, for what has to go first.</summary>
@@ -277,7 +366,9 @@ namespace RegulatedSpace.Files
         {
             bool folder = e.Inside != null;
             if (e.Linked || !Last.Sure) { Stays(Elsewhere(Shown(path), "")); return; }
-            NetHold hold = !folder ? NetHold.Loose : e.Inside.Exists(delegate(NetEntry i) { return i.Twins != null; }) ? NetHold.Place : NetHold.Folder;
+            // Of an empty one nothing is entered.
+            if (folder && aside != null && open.Count > 0 && e.Inside.Count > 0 && !Own(e, path)) return;
+            NetHold hold = !folder ? NetHold.Loose : e.Inside.Exists(delegate(NetEntry i) { return i.Twins != null || aside != null && i.Inside != null; }) ? NetHold.Place : NetHold.Folder;
             INetOpen h = Open(path, hold, e.Facts.Attributes);
             if (h == null) return;
             bool kept = false;

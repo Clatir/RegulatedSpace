@@ -29,6 +29,8 @@ namespace RegulatedSpace.Files
         public readonly FolderPlace Place;
         /// <summary>It says that it lies in the quarantine, where the agent has made it: then the server's words about places are true.</summary>
         public readonly bool Proven;
+        /// <summary>It is a link the server follows, so what is in it is somebody else's. Not where the numbers are made up: there every entry would seem to be one.</summary>
+        public readonly bool Elsewhere;
         readonly SafeFileHandle handle;
 
         /// <summary>Descriptions read before, by the folder, the date and the size: a list asks for all of them again and again.</summary>
@@ -45,7 +47,11 @@ namespace RegulatedSpace.Files
             {
                 Mark = NetFile.MarkOf(handle, Folder);
                 List<FolderEntry> all = disk.List(Folder, Folder, out Place);
-                Proven = disk.Inside(Folder, Place, store.Place) == true;
+                bool? inside = disk.Inside(Folder, Place, store.Place);
+                Proven = inside == true;
+                FolderEntry plain = new FolderEntry();
+                plain.Attributes = Native.ATTR_DIRECTORY;
+                Elsewhere = inside == false && disk.Linked(plain, Folder, Place, store.Place);
                 Empty = all.Count == 0;
                 Plain = true;
                 string described = null, key = null;
@@ -245,7 +251,7 @@ namespace RegulatedSpace.Files
             NetHeld e;
             try { e = new NetHeld(disk, store, id, owner, false); }
             catch (Refusal x) { if (x.Code == Codes.Missing) throw None(); throw; }
-            string why = !e.Item || e.Meta != null && e.Meta.Owner != owner ? "" : e.Meta == null ? "Opis tej rzeczy nie daje się odczytać (" + e.Why + "), więc nie wiadomo, czyja jest." : NetEntry.Link(e.Thing) ? "W kwarantannie na miejscu tej rzeczy leży dowiązanie do innego miejsca." : null;
+            string why = !e.Item || e.Meta != null && e.Meta.Owner != owner ? "" : e.Meta == null ? "Opis tej rzeczy nie daje się odczytać (" + e.Why + "), więc nie wiadomo, czyja jest." : NetEntry.Link(e.Thing) ? "W kwarantannie na miejscu tej rzeczy leży dowiązanie do innego miejsca." : e.Elsewhere ? "Folder tej rzeczy leży naprawdę poza kwarantanną, więc to na serwerze skrót do innego miejsca." : null;
             if (why == null) return e;
             e.Dispose();
             throw why.Length == 0 ? None() : new Refusal(Codes.Refused, why + " Program jej nie rusza. Leży w „" + e.Folder + "”.");
@@ -269,7 +275,7 @@ namespace RegulatedSpace.Files
         /// </summary>
         public static bool Left(NetHeld h, string owner, long now)
         {
-            if (h.Item || !h.Plain) return false;
+            if (h.Item || !h.Plain || h.Elsewhere) return false;
             if (h.Meta != null) return h.Meta.Owner == owner && (now - h.Meta.MovedAtMs >= LeftMs || h.Meta.MovedAtMs > now + LeftMs);
             return h.Empty || h.Draft && h.Why == null && !h.Purging;
         }

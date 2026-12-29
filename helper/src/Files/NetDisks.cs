@@ -69,6 +69,8 @@ namespace RegulatedSpace.Files
         NetRules rules;
         Reader reader;
         string fs;
+        /// <summary>The server marks what leads elsewhere (Volumes.MarksLinks), so no number has to tell.</summary>
+        bool marks;
         readonly object once = new object();
         bool? trusted;
         /// <summary>„” = not a folder of this computer.</summary>
@@ -94,8 +96,23 @@ namespace RegulatedSpace.Files
             NetAsk.Beat();
             if (v == null) throw new NetGone("dysk " + Shown + " nie odpowiada");
             fs = v.Fs;
+            NetAsk.Beat();
+            marks = Volumes.MarksLinks(Place.Root);
+            // Only for a test: there is no other server than Windows there.
+            try { QuarantinePoints.At("net.disk.marks"); }
+            catch (IOException) { marks = false; }
+            NetAsk.Beat();
             reader = new Reader(fs);
         }
+
+        /// <summary>For NetRemoval: what the name of a folder in the thing `id` ends with for a moment; null = this server needs no such trial.</summary>
+        public string Aside(string id)
+        {
+            Ask();
+            return marks ? null : AsideOf(id);
+        }
+
+        public static string AsideOf(string id) { return "~" + id.Substring(0, 8); }
 
         public List<FolderEntry> List(string folder, string shown)
         {
@@ -138,6 +155,7 @@ namespace RegulatedSpace.Files
         public bool? Inside(string path, FolderPlace held, FolderPlace from)
         {
             Ask();
+            if (marks) return true;
             try { return ServerLinks.Inside(reader, path + "\\", held, from); }
             catch (FolderException e) { throw NetContent.Problem(e, path); }
         }
@@ -168,7 +186,19 @@ namespace RegulatedSpace.Files
         public NetContent Count(FolderEntry top, string path, IList<FolderEntry> way, FolderPlace from, bool proven, bool rules)
         {
             Ask();
-            return NetContent.Count(reader, fs, top, path, way, from, delegate() { return proven || Trusted(); }, rules ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
+            return NetContent.Count(reader, fs, top, path, way, from, marks ? (Func<bool>)null : delegate() { return proven || Trusted(); }, rules ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
+        }
+
+        readonly Dictionary<string, List<FolderEntry>> lists = new Dictionary<string, List<FolderEntry>>();
+
+        /// <summary>ServerLinks.Double in this folder, which is listed once for one command.</summary>
+        public string Double(string folder, string name, Func<uint> names)
+        {
+            Ask();
+            if (marks) return null;
+            List<FolderEntry> list;
+            if (!lists.TryGetValue(folder, out list)) lists[folder] = list = List(folder, folder);
+            return ServerLinks.Double(list, name, names);
         }
 
         /// <summary>Bins a server fills by itself when somebody on another computer removes something: Synology, QNAP, Samba. Asked anew each time, because some are made with the first file.</summary>

@@ -3,12 +3,14 @@
 Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
-- **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
+- **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45, do wydania 1.0.0.
 - Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. Wydane 29.12.2026: **0.3.0 Programy** o 01:35, **0.4.0 Czyszczenie** o 02:25,
   **0.5.0 Diagnoza** o 02:45 i **0.6.0 Szukanie i duplikaty** ([PR #6](https://github.com/Clatir/RegulatedSpace/pull/6)). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **1.0.0 Całość**: wszystko połączone, zostaje pełny zielony bieg i wydanie.
+- **1.0.0 Całość** ([PR #7](https://github.com/Clatir/RegulatedSpace/pull/7)): ostatnia paczka planu; wydanie powstaje samo po scaleniu. Dowody: `docs/gotowe.json`.
+- **Kolejka jest pusta.** Dalej idą tylko odpowiedzi na „Pytania do właściciela” i uwagi z `docs/odbior.md`.
 - **Praca równoległa** (D49, od 28.12, 23:45): poprawki po drugich rundach przeglądu szły obok wydań. Zasady: `.claude/skills/etap`.
 - Ostatnia gałąź robocza: `claude/w-stare` (1.0.0), zawiera wszystkie poprzednie.
+- Czerwony test długiego folderu z biegu 1.0.0 miał przyczynę w programie (T551), nie w maszynie testowej.
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
@@ -109,3 +111,4 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 | 2 | 28.12, 17:40 | 19:40 | Przegląd silnika i poprawki (68 min) wstrzymały 0.1.0; pełne CI ok. 45 min; E2E mylił się na Linuksie przez dziedziczone połączenie |
 | 3 | 28.12, 19:40 | 22:27 | Bieg na Windowsie 13–20 min przy kilku gałęziach naraz; od 22:05 długie obszary podzielone (pełny bieg ok. 8 min), a po poprawce biegnie sam wskazany test (ok. 4 min) |
 | 4 | 28.12, 21:20 | 29.12, 02:30 | Uwaga blokująca z wrogiego przeglądu 0.3.0; rzadkie wyścigi na Windowsie (rejestr, kończąca się usługa), każdy z testem; 0.4.0–1.0.0 szły równolegle na swoich gałęziach |
+| 5 | 29.12, 02:30 | 03:55 | Sprawdzenie zlecenia punkt po punkcie i „Usuń trwale” wszędzie (dwie rundy przeglądu); pełny bieg ok. 22 min, dwa razy zatrzymany przez błąd |

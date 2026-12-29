@@ -105,18 +105,18 @@ namespace RegulatedSpace
             if (known != null) facts.Synced.Add(known);
         }
 
-        /// <summary>A place of „nie ruszać”, or a repository the window knows of.</summary>
-        public void Keep(NetPlace p)
+        /// <summary>A place of „nie ruszać”, or a repository the window knows of. `shown` = as the person has it.</summary>
+        public void Keep(NetPlace p, string shown)
         {
             string known = Known(p);
-            if (known != null) keep.Add(new[] { known, p.Path });
+            if (known != null) keep.Add(new[] { known, shown });
         }
 
         /// <summary>The desktop or the documents of this account, kept on the server: what is inside may go, the folder itself may not.</summary>
-        public void Whole(NetPlace p)
+        public void Whole(NetPlace p, string shown)
         {
             string known = Known(p);
-            if (known != null) whole.Add(new[] { known, p.Path });
+            if (known != null) whole.Add(new[] { known, shown });
         }
 
         // ------------------------------------------------------------ the answers

@@ -102,7 +102,7 @@ namespace RegulatedSpace
             return GetComputerNameEx(which, sb, ref size) ? sb.ToString() : "";
         }
 
-        static OwnServer Own()
+        public static OwnServer Own()
         {
             return new OwnServer(new[] { Environment.MachineName, Name(HostName), Name(FullName) }, Name(DomainName), Addresses());
         }

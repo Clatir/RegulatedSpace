@@ -69,6 +69,7 @@ namespace RegulatedSpace.QuarantineCli
                     foreach (string p in QuarantineTexts.Programs(Json.Str(q, "text"))) programs.Add(p);
                     a.Set("programs", programs);
                     break;
+                case "through": a.Set("place", NetPlace.ThroughShare(Json.Str(q, "path"), Json.Str(q, "share"), Json.Str(q, "folder"))); break;
                 case "net":
                     Dictionary<string, object> letters = Json.Obj(q, "letters");
                     NetPlace n = NetPlace.Of(Json.Str(q, "path"), delegate(string letter) { return Json.Str(letters, letter); });
@@ -102,8 +103,8 @@ namespace RegulatedSpace.QuarantineCli
             foreach (string s in Texts(q, "services")) rules.Service(place(s.Split('|')[0]), s.Split('|')[1]);
             foreach (string s in Texts(q, "running")) rules.Running(place(s.Split('|')[0]), s.Split('|')[1]);
             foreach (string s in Texts(q, "synced")) rules.Synced(place(s));
-            foreach (string s in Texts(q, "keep")) rules.Keep(place(s));
-            foreach (string s in Texts(q, "whole")) rules.Whole(place(s));
+            foreach (string s in Texts(q, "keep")) rules.Keep(place(s.Split('|')[0]), s.Split('|')[s.Split('|').Length - 1]);
+            foreach (string s in Texts(q, "whole")) rules.Whole(place(s), s);
             a.Set("why", Json.Bool(q, "back", false) ? rules.SystemReason(p.Rest) : rules.Reason(p.Rest, Json.Bool(q, "dir", false)));
         }
 

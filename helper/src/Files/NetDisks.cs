@@ -167,19 +167,21 @@ namespace RegulatedSpace.Files
             if (shape == null) throw new Refusal(Codes.Refused, "Serwer nie pozwala zajrzeć na dysk " + disk.Shown + ", więc nie wiadomo, co można z niego zabrać.");
             lock (once) if (places == null) places = HomePlaces.Read(account);
             NetRules rules = new NetRules(p, p.Address.Length > p.Share.Length ? Shape(p.Share, p.Share + "\\") : null, shape, Path.GetFileName(places.Profile));
-            foreach (MovePlace x in places.Programs) Tell(x.Path, x.Name, rules.Program);
-            foreach (MovePlace x in places.Services) Tell(x.Path, x.Name, rules.Service);
-            foreach (MovePlace x in places.Running) Tell(x.Path, x.Name, rules.Running);
-            foreach (string x in places.Synced) Tell(x, null, delegate(NetPlace at, string name) { rules.Synced(at); });
-            foreach (string x in places.Known) Tell(x, null, delegate(NetPlace at, string name) { rules.Whole(at); });
-            foreach (string x in keep) Tell(x, null, delegate(NetPlace at, string name) { rules.Keep(at); });
+            // On a share of this computer lies what is known by an ordinary path: its programs, and what was marked there.
+            string shared = p.Share.Length > 0 && DiskList.Own().Is(p.Share) == true ? NetLetters.FolderOf(p.Share.Substring(p.Share.LastIndexOf('\\') + 1)) : null;
+            Action<string, Action<NetPlace>> tell = delegate(string path, Action<NetPlace> what)
+            {
+                NetPlace at = NetLetters.PlaceOf(path);
+                if (at == null && shared != null) at = NetLetters.PlaceOf(NetPlace.ThroughShare(path, p.Share, shared));
+                if (at != null) what(at);
+            };
+            foreach (MovePlace m in places.Programs) { MovePlace x = m; tell(x.Path, delegate(NetPlace at) { rules.Program(at, x.Name); }); }
+            foreach (MovePlace m in places.Services) { MovePlace x = m; tell(x.Path, delegate(NetPlace at) { rules.Service(at, x.Name); }); }
+            foreach (MovePlace m in places.Running) { MovePlace x = m; tell(x.Path, delegate(NetPlace at) { rules.Running(at, x.Name); }); }
+            foreach (string x in places.Synced) tell(x, rules.Synced);
+            foreach (string k in places.Known) { string x = k; tell(x, delegate(NetPlace at) { rules.Whole(at, x); }); }
+            foreach (string k in keep) { string x = k; tell(x, delegate(NetPlace at) { rules.Keep(at, x); }); }
             return rules;
-        }
-
-        static void Tell(string path, string name, Action<NetPlace, string> what)
-        {
-            NetPlace at = NetLetters.PlaceOf(path);
-            if (at != null) what(at, name);
         }
     }
 }

@@ -27,6 +27,15 @@ describe.skipIf(!able)('a place on a network disk', () => {
     expect(places('Q:\\x')[0]).toMatchObject({ share: '', address: '', root: 'Q:\\', rest: 'x', unc: 'Q:\\x' })
   })
 
+  it('of a share of this computer: the same place by its address', () => {
+    const through = (path: string, folder: string): unknown => tool.ask({ of: 'through', path, share: '\\\\serwer\\dane', folder })[0]!.place
+    expect(through('D:\\Praca\\a.txt', 'D:\\')).toBe('\\\\serwer\\dane\\Praca\\a.txt')
+    expect(through('d:\\praca\\a.txt', 'D:\\Praca\\')).toBe('\\\\serwer\\dane\\a.txt')
+    // The whole share lies in that place.
+    for (const above of ['D:\\', 'D:\\Praca', 'D:\\Praca\\2019']) expect(through(above, 'D:\\Praca\\2019'), above).toBe('\\\\serwer\\dane')
+    for (const other of ['E:\\Praca', 'D:\\Praca 2', 'D:\\Pra']) expect(through(other, 'D:\\Praca'), other).toBeNull()
+  })
+
   it('is nothing for a disk of this computer, a device, a server without a folder and a path that is not full', () => {
     expect(places('C:\\Users\\Test', '\\\\?\\N:\\x', '\\\\.\\PhysicalDrive0', '\\\\serwer', '\\\\serwer\\', '\\\\\\dane\\x', 'N:x', 'Filmy', '\\Filmy', '')).toEqual(Array(10).fill(null))
   })

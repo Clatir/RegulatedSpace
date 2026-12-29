@@ -82,6 +82,8 @@ describe.skipIf(!able)('the rules of a network disk', () => {
       for (const path of ['N:\\projekty\\ważne\\a.txt', 'P:\\ważne\\a.txt', 'N:\\projekty', '\\\\serwer\\dane\\projekty\\ważne']) expect(why(path, { keep: [keep], share: [] }), `${keep} ${path}`).toBe(`To miejsce jest oznaczone „nie ruszać” albo należy do kodu: ${keep}`)
       expect(why('N:\\inne', { keep: [keep] })).toBeNull()
     }
+    // On a share of this computer the mark was put on its ordinary path, and that is the one a person knows.
+    expect(why('N:\\projekty\\ważne\\a.txt', { keep: ['\\\\serwer\\dane\\projekty\\ważne|D:\\projekty\\ważne'] })).toBe('To miejsce jest oznaczone „nie ruszać” albo należy do kodu: D:\\projekty\\ważne')
     // The whole share is marked, and the letter stands for a folder in it.
     expect(why('P:\\x', { keep: ['\\\\serwer\\dane'], share: [] })).toMatch(/nie ruszać/)
   })

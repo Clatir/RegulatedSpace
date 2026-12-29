@@ -919,6 +919,9 @@ test('sieć: udział całego dysku tego komputera: kwarantanna usługi i ta z si
     expect(one!.id, JSON.stringify(r)).toEqual(expect.any(String))
     return one!.id!
   }
+  // „Nie ruszać” and the programs of this computer are known by their ordinary paths.
+  const [marked] = await measure('P:\\potem.txt')
+  for (const keep of [PLACE, `${PLACE}\\potem.txt`]) expect(await putAs([wish(marked!)], [keep]), keep).toEqual([{ path: 'P:\\potem.txt', code: 'odmowa', error: expect.stringMatching(new RegExp(`nie ruszać.*${keep.replaceAll('\\', '\\\\')}$`)) }])
   // In both orders: the service comes to a disk where the other one is, and the other way round.
   const [far] = (await put('P:\\z sieci.txt')) as [string]
   const here = await local('stąd.txt')

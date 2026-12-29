@@ -20,7 +20,7 @@ import { useToasts } from '../../src/renderer/store/toasts'
 
 const FOLDER = 'C:\\Program Files\\Gra'
 const GAME = `${FOLDER}\\gra.exe`
-const process = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '1', name: 'Gra', program: GAME, publisher: null, protected: null, windows: 1, endable: 'tak', why: null, service: null, services: null, cpuPercent: 1, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
+const process = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '1', name: 'Gra', program: GAME, publisher: null, protected: null, unread: false, windows: 1, endable: 'tak', why: null, service: null, services: null, cpuPercent: 1, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
 const entry = { publisher: null, protected: null, changeId: null, program: GAME }
 const startup = (o: Partial<StartupEntry> = {}): StartupEntry => ({ ...entry, id: 's', name: 'Gra', source: 'run-user', command: 'gra', gone: false, enabled: true, delayMinutes: null, ...o })
 const service = (o: Partial<ServiceEntry> = {}): ServiceEntry => ({ ...entry, id: 'u', name: 'Pomoc', key: 'pomoc', description: null, start: 'auto', triggered: false, running: true, pid: 1, windows: false, changeable: 'tak', why: null, ...o })
@@ -247,6 +247,32 @@ describe('a program whose file nobody could read', () => {
     await act(async () => at('slow-uninstall')!.click())
     await click('uninstall-confirm')
     expect(calls.uninstall).toHaveBeenCalledWith('win:Gra')
+  })
+
+  it('of an administrator: the service may still end it, and everything else is as careful', async () => {
+    rows = [process({ endable: 'zgoda', why: 'Windows zapyta o zgodę.', unread: true })]
+    lists.startup = [startup()]
+    await chosen()
+    await until(() => expect(at('starters')?.textContent).toContain('autostart'))
+    await asks()
+    expect(buttons('slow-bar')).toEqual(['Zakończ', 'Odinstaluj program'])
+    expect(at('slow-bar')!.textContent).toContain('nie wiadomo, czy to zabezpieczenia komputera.')
+    // It can be ended, so nobody says that it is left alone, or that it will be asked first.
+    expect(at('slow-bar')!.textContent).not.toMatch(/go nie rusza|nie zamknie się sam/)
+    await openMenu()
+    expect(menu().join('|')).not.toContain('Wyłącz to, co go uruchamia')
+    await act(async () => (document.querySelector('[data-testid="menu-slow-uninstall"]') as HTMLElement).click())
+    expect(at('uninstall-warning')?.textContent).toContain('nie wiadomo, czy to zabezpieczenia')
+    await act(async () => usePrograms.setState({ asking: null }))
+    await click('process-end')
+    expect(at('force-dialog')!.textContent).toMatch(/nie wiadomo, czy to zabezpieczenia komputera\. Pomocnik sprawdzi to/)
+    expect(at('force-dialog')!.textContent).toContain('Windows zapyta o zgodę.')
+    expect(calls.close).not.toHaveBeenCalled()
+    await key('Escape')
+    rows = []
+    await until(() => expect(at('slow-bar')!.textContent).toContain('Ten proces już nie działa.'))
+    await asks()
+    expect(calls.uninstall).not.toHaveBeenCalled()
   })
 
   it('is asked about in the same way on the other tabs', async () => {

@@ -14,6 +14,7 @@ namespace RegulatedSpace
         const int AliveMs = 2000;
         static readonly object Gate = new object();
         static Stream stdout;
+        const int ConnectMs = 30000;
         static ServiceLink link;
 
         /// <summary>A line of the service goes to the window exactly as it came.</summary>
@@ -47,7 +48,7 @@ namespace RegulatedSpace
                 Send(new JObj().Set("type", "log").Set("level", "error").Set("message", "nieobsłużony wyjątek: " + e.ExceptionObject));
                 Environment.Exit(3);
             };
-            link = new ServiceLink();
+            link = new ServiceLink(delegate() { return PipeLink.Connect(ConnectMs); }, SendRaw);
             Recorder.Failed = delegate(string why) { Send(new JObj().Set("type", "rec.failed").Set("error", why)); };
             using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
             {

@@ -42,6 +42,8 @@ Dlaczego komputer zwalnia: co zmierzono, co to znaczy i gdzie to zmienić.
 - „Na żywo” mówi, jakie usługi działają w svchost.exe.
 - Na laptopie: ile bateria mieści dziś, a ile mieściła nowa.
 - „Diagnoza” tylko czyta. Niczego w Windowsie nie zmienia.
+- Programy zapisane w autostarcie i zadaniach krótką nazwą (`TAILSC~1`) są rozpoznawane jako chronione. Wpis prowadzący na obcy serwer
+  nie jest sprawdzany w sieci.
 
 ## 0.4.0
 

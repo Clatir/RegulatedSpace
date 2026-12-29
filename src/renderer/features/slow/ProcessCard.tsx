@@ -11,7 +11,7 @@ import { usePrograms } from '../programs/store'
 import { processOffer, startersAction, type Offer } from './offers'
 import { EntryBar, rowMenu, useNow } from './parts'
 import { forceProcess, load, switchOffAll, undoChange, useSlow, type Forced, type StartersAsked, type Switched } from './store'
-import { starterKind, startersWords, switchBlock, unreadWords } from './words'
+import { guardOf, starterKind, startersWords, switchBlock, unreadWords } from './words'
 
 /** Reads the lists of what starts by itself, unless they were just read by their own tabs. */
 export function useStarterLists(): void {
@@ -52,7 +52,7 @@ export interface Subject {
   guess?: boolean
 }
 
-export const subjectOf = (row: ProcessRow, running: boolean): Subject => ({ name: row.name, program: row.program, publisher: row.publisher, service: row.service, guarded: row.protected, running: running ? row : null })
+export const subjectOf = (row: ProcessRow, running: boolean): Subject => ({ name: row.name, program: row.program, publisher: row.publisher, service: row.service, guarded: guardOf(row), running: running ? row : null })
 
 /** What can be done with a process, for its bar and for its menu. */
 export function useProcessOffer(of: Subject): { offer: Offer; words: string } {
@@ -95,6 +95,7 @@ export function ProcessCard({ of }: { of: Subject }) {
 const FORCE_WHY: Record<Forced['why'], string> = {
   dziala: 'Program nie zamknął się po zwykłej prośbie. Może czeka z pytaniem w swoim oknie, na przykład o zapisanie pracy: wtedy lepiej odpowiedzieć tam.',
   'bez-okien': 'Ten proces nie ma okna, więc nie da się go zwyczajnie zamknąć.',
+  nieczytelny: 'Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera. Pomocnik sprawdzi to, zanim go zakończy. Jeśli program ma okno, lepiej zamknąć go tam.',
   prawa: 'Najpierw zamknij jego okno samodzielnie. Program działa z prawami administratora, więc Windows nie przekazał mu prośby o zamknięcie.'
 }
 

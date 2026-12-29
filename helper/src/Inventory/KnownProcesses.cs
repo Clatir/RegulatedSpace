@@ -18,6 +18,8 @@ namespace RegulatedSpace
         public bool Early;
         /// <summary>Whether this account has the right to end it; null = the answer did not hang on it.</summary>
         public bool? Allowed;
+        /// <summary>This account could not read its file, so nobody here knows whether it is security; stays true where the service has the last word.</summary>
+        public bool Unread;
         public string Program, Title, Service;
         public Maker Maker;
         public Guarded Guard;
@@ -129,6 +131,7 @@ namespace RegulatedSpace
             f.Shielded = shielded;
             ProcessLook.Whose(f, k.Maker, package);
             k.Guard = f.Guard;
+            k.Unread = k.Guard != null && k.Guard.IsUnknown;
             f.Allowed = true;
             f.JudgedAgain = true;
             List<ServiceNow> own = services.FindAll(delegate(ServiceNow s) { return s.Pid == p.Pid; });
@@ -142,7 +145,7 @@ namespace RegulatedSpace
                 f.Allowed = k.Allowed.Value;
                 k.Answer = ProcessRules.Judge(f);
                 // Then it is for the service to read that file, and to say what it is.
-                if (!f.Allowed && k.Guard != null && k.Guard.IsUnknown) k.Guard = null;
+                if (!f.Allowed && k.Unread) k.Guard = null;
             }
             if (k.Guard != null && k.Guard.IsUnknown) k.Early = true;
             return k;

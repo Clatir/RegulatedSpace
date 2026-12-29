@@ -126,7 +126,7 @@ export function processOffer({ running, service }: { running: ProcessRow | null;
   if (!running) return { actions: [{ testId: 'process-end', label: 'Zakończ', off: gone, run: () => undefined }, ...showService(service)], why: gone }
   const waits = closing ? (closing.pid === running.pid && closing.born === running.born ? 'Czekam, aż program się zamknie.' : `Czekam, aż zamknie się „${closing.name}”.`) : null
   const no = canAsk(running) || (running.endable !== 'nie' && !running.protected) ? null : untouchable(running) ? (running.why ?? untouchable(running)) : running.protected ? 'Nie ma okna, więc nie da się go poprosić o zamknięcie, a programu chronionego RegulatedSpace nie kończy siłą.' : (running.why ?? 'Tego procesu program nie kończy.')
-  const how = running.protected ? (running.why ?? 'To program chroniony: można go tylko poprosić o zamknięcie.') : running.endable !== 'zgoda' ? null : running.windows ? 'Jeśli nie zamknie się sam, Windows zapyta o zgodę.' : 'Windows zapyta o zgodę.'
+  const how = running.protected ? (running.why ?? 'To program chroniony: można go tylko poprosić o zamknięcie.') : running.endable !== 'zgoda' ? null : canAsk(running) ? 'Jeśli nie zamknie się sam, Windows zapyta o zgodę.' : 'Windows zapyta o zgodę.'
   return {
     actions: [
       { testId: 'process-end', label: 'Zakończ', main: !running.protected, off: no ?? waits, note: 'Tylko teraz.', run: () => endProcess(running) },

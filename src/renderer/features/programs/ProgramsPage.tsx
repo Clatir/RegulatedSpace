@@ -413,9 +413,9 @@ export function ProgramsPage() {
         </>
       }
     >
+      {/* Over the list and what scrolls with it, also when it could not be read: the queue goes on, and so does its „Zatrzymaj”. */}
+      <Uninstalling />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {/* Also over a list that could not be read: the queue goes on, and so does its „Zatrzymaj”. */}
-        <Uninstalling />
         {data ? (
           data.rows.length ? (
             <List data={data} />

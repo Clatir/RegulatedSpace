@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { formatExactBytes, formatSize } from '../../src/shared/format'
+import { formatDate, formatDateTime, formatExactBytes, formatSize } from '../../src/shared/format'
 import { buildScan } from '../helpers/rsscan'
 import { otherVolumes, sampleScan, type SampleOptions } from '../helpers/sampleScan'
 import { closeWindow, launch, test } from './app'
@@ -19,6 +19,7 @@ function disk(options: Omit<SampleOptions, 'now'> = {}) {
   writeFileSync(file, sample.bytes)
   return {
     volume: sample.volume,
+    finishedAt: sample.finishedAt,
     env: { RS_FAKE_SCAN: file, RS_FAKE_VOLUMES: JSON.stringify([sample.volume, ...otherVolumes()]) },
     /** From now on a scan finds the same disk nine days later. */
     later: () => writeFileSync(file, sampleScan({ now, newer: true }).bytes)
@@ -487,6 +488,16 @@ test('historia skanów i „Co przybyło”', async () => {
   await page.keyboard.press('End')
   await expect(page.getByTestId('usage-tip')).toContainText('· od')
   if (process.env.RS_SHOTS) await page.screenshot({ path: `${process.env.RS_SHOTS}/zajetosc.png` })
+  // The scan before is nine days old, so it is the one of a week ago too, and its date is said.
+  await expect(page.getByRole('radio', { name: 'Od ostatniego skanu', exact: true })).toBeChecked()
+  await view(page, 'W tym tygodniu')
+  await expect(page.getByRole('radio', { name: 'W tym tygodniu', exact: true })).toBeChecked()
+  await expect(page.getByTestId('growth-total')).toContainText(`Od ${formatDateTime(d.finishedAt)}`)
+  if (process.env.RS_SHOTS) {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 680))
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: `${process.env.RS_SHOTS}/co-przybylo-tydzien.png` })
+  }
   const growth = page.getByTestId('growth-table')
   await expect(row(growth, 'Latarnia na krańcu')).toContainText('nowe')
   await expect(row(growth, 'Koncert z balkonu.mp4')).toContainText('usunięte')
@@ -502,7 +513,7 @@ test('historia skanów i „Co przybyło”', async () => {
   await page.getByTestId('scan-history').selectOption({ index: 1 })
   await expect(page.getByTestId('sum-windows')).toHaveText(first)
   await view(page, 'Co przybyło')
-  await expect(page.getByTestId('view-growth')).toContainText('Nie ma wcześniejszego skanu tego dysku')
+  await expect(page.getByTestId('view-growth')).toContainText('Nie ma wcześniejszego skanu tego dysku, z którym można porównać ten. To, co urosło w tym tygodniu, pokaże skan zrobiony od')
   await expect(page.getByTestId('usage-chart')).toBeVisible()
 
   await page.getByTestId('scan-remove').click()
@@ -528,7 +539,7 @@ test('„Do zrobienia” prowadzi do właściwego dysku i miejsca', async () => 
   await expect(page.getByTestId('todo-szybkosc')).toBeVisible()
   const bin = items.filter({ hasText: 'Kosz na dysku C:' })
   await expect(bin).toContainText('C:\\$Recycle.Bin')
-  await expect(bin).toContainText('według skanu')
+  await expect(bin).toContainText(`według skanu z ${formatDate(d.finishedAt)}`)
   await expect(bin).not.toContainText('teraz')
   const amount = await bin.getByTestId('todo-amount').innerText()
   // Another disk is on view: the item brings its own back.

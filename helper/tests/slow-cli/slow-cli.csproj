@@ -10,6 +10,8 @@
     <Nullable>disable</Nullable>
     <InvariantGlobalization>true</InvariantGlobalization>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The registry is only on Windows; here nothing of it is called. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
@@ -30,6 +32,7 @@
     <Compile Include="../../src/Common/ProcessRules.cs" />
     <Compile Include="../../src/Common/ServiceFollow.cs" />
     <Compile Include="../../src/Common/QuarantineExit.cs" />
+    <Compile Include="../../src/Common/RegistryNames.cs" />
     <Compile Include="../../src/Common/Words.cs" />
     <Compile Include="../../src/Inventory/BrowserPage.cs" />
   </ItemGroup>

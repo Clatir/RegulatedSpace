@@ -202,6 +202,27 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
     expect(at('leftovers-erase')).toBeNull()
   })
 
+  it('folder, który przy tym nie dał się ruszyć, zostaje na liście', async () => {
+    useApp.setState({ settings: { keep: [] } as never })
+    answers({ bin: rest({ eraseMeasured: async () => ({ ok: false, code: 'czesciowo', error: 'Nie wszystko dało się usunąć.', stayed: [left.path] }) }) })
+    usePrograms.setState({ finished: { program: { id: 'p', name: 'Gra' } as never, result: { gone: true, launcher: false, leftovers: [left, { ...left, path: `${left.path} 2` }], gaps: [] } } })
+    await show(h(FinishedDialog))
+    for (const box of Array.from(document.querySelectorAll<HTMLElement>('[data-testid="leftover"] input'))) await click(box)
+    await click(at('leftovers-erase'))
+    await settle()
+    expect(Array.from(document.querySelectorAll('[data-testid="leftover"]'), (l) => l.textContent!.includes(`${left.path} 2`))).toEqual([false])
+  })
+
+  it('czyszczenie, które się cofa, mówi, że przywraca, a nie że przenosi', async () => {
+    answers({ clean: rest({ measure: () => new Promise(() => undefined) }) })
+    useClean.setState({ running: true, step: { id: 'temp', what: 'przeniesienie', since: 1 } })
+    useBin.setState({ progress: { what: 'przywrocenie', done: 1, total: 5 } })
+    await show(h(ConfirmDialog, { asks: [{ id: 'temp' }], onClose: () => undefined }))
+    expect(at('clean-progress')!.textContent).toBe('Przywracam pliki na swoje miejsce…')
+    useClean.setState({ running: false, step: null })
+    useBin.setState({ progress: null })
+  })
+
   const ready = (o: object) => ({ id: 'temp', bytes: 2048, files: 3, places: 2, disks: ['C:'], where: [{ path: 'C:\\Windows\\Temp', places: 1200, bytes: 2048 }, { path: 'C:\\Temp\\b', places: 1, bytes: 1024 }], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null, ...o })
   const thrown = ready({ id: 'recycle-bin', where: [{ path: 'C:\\$Recycle.Bin\\S-1', places: 1, bytes: 2048 }], places: 1 })
   it('czyszczenie: widać miejsca, a przy samym Koszu jedyny przycisk mówi „Usuń trwale”', async () => {

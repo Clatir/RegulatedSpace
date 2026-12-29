@@ -163,9 +163,9 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         const r = await window.rs.bin.eraseMeasured(items, reason)
         if (!r.ok) {
           setError(r.error)
-          // What is not gone lies in the quarantine, so none of them is here any more.
+          // What is not gone lies in the quarantine, apart from what never moved.
           if (r.code === 'czesciowo') {
-            setLeft(left.filter((l) => !chosen.includes(l)))
+            setLeft(left.filter((l) => !chosen.includes(l) || r.stayed?.includes(l.path)))
             setTicked([])
           }
         } else {

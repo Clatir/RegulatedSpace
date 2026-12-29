@@ -84,7 +84,8 @@ export interface DiskState {
   removal: { scanId: string; volume: ScanSummary['volume']; rows: NodeRow[] } | null
 }
 
-const fresh = { selected: null, mapNode: 0, growthOlder: null, menu: null, namesOf: null, scroll: {}, marked: [] }
+/** Another scan on view. Made anew each time: the views write into `scroll`. */
+const fresh = () => ({ selected: null, mapNode: 0, growthOlder: null, menu: null, namesOf: null, scroll: {}, marked: [] })
 
 export const useDisk = create<DiskState>(() => ({
   volumes: null,
@@ -106,7 +107,7 @@ export const useDisk = create<DiskState>(() => ({
   rev: 0,
   show: 0,
   removal: null,
-  ...fresh
+  ...fresh()
 }))
 
 remember(useDisk, 'disk', {
@@ -152,7 +153,10 @@ export async function reloadScans(): Promise<void> {
     const damaged = await window.rs.scan.damaged()
     const ids = (of: typeof scans | null): string | undefined => of?.map((s) => s.id).join()
     const other = ids(get().scans) !== ids(scans)
-    set({ scans, damaged, scansError: null })
+    set((s) => {
+      const was = currentScan(s)?.id
+      return { scans, damaged, scansError: null, ...(was !== undefined && was !== currentScan({ ...s, scans })?.id ? fresh() : {}) }
+    })
     // The sizes of the programs are of the newest scan.
     if (other && usePrograms.getState().data) void reloadPrograms()
   } catch (e) {
@@ -211,12 +215,12 @@ export function loadDisk(): void {
 
 export function chooseDisk(key: string): void {
   set({ all: false })
-  if (key !== currentDisk(get())) set({ disk: key, ...fresh })
+  if (key !== currentDisk(get())) set({ disk: key, ...fresh() })
 }
 
 export function chooseScan(key: string, id: string): void {
   set({ all: false })
-  if (id !== currentScan(get())?.id) set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: id }, ...fresh }))
+  if (id !== currentScan(get())?.id) set((s) => ({ disk: key, chosen: { ...s.chosen, [key]: id }, ...fresh() }))
 }
 
 /** Which of the others waits for which is the main process's to say; each answers on its own. */
@@ -243,7 +247,9 @@ async function scanDisk(volume: VolumeInfo): Promise<void> {
       const here = currentDisk(get()) === key
       await reloadScans()
       // Another disk looked at meanwhile stays on view with what is chosen on it.
-      set((s) => ({ chosen: { ...s.chosen, [key]: r.value.id }, ...(here ? { disk: key, ...fresh } : {}) }))
+      // Already on view: the list came with the end of the scan and may be in use by now.
+      const shown = currentScan(get())?.id === r.value.id
+      set((s) => ({ chosen: { ...s.chosen, [key]: r.value.id }, ...(here ? { disk: key, ...(shown ? {} : fresh()) } : {}) }))
       toast(`Skan dysku ${diskName(volume)} jest gotowy.`)
     } else if (r.code === 'przerwane') toast(`Skan dysku ${diskName(volume)} przerwany. Niczego nie zapisano.`)
     else if (r.code === 'zajete') toast(r.error)
@@ -265,7 +271,7 @@ export const cancelScan = (volume?: string): void => void window.rs.scan.cancel(
 export async function removeScan(id: string): Promise<void> {
   try {
     await window.rs.scan.remove(id)
-    set({ ...fresh })
+    set({ ...fresh() })
   } catch (e) {
     toastError(e)
   }

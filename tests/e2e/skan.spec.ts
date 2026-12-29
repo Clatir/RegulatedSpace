@@ -164,6 +164,19 @@ test('folder z tysiącami pozycji dociąga kolejne strony; pliki z wieloma nazwa
   const folders = page.getByTestId('folders-table')
   await open(folders, 'Users', 'Test', 'Pictures', 'Aparat 2025')
   await expect(row(folders, 'Aparat 2025')).toContainText('1 900')
+  // The files of the last folder come after the click; there is nowhere to scroll to before.
+  await expect.poll(async () => Number(await folders.getAttribute('aria-rowcount'))).toBeGreaterThan(1900)
+  // With the animations of Windows off a list is as high as its rows at once, not a frame later: a scroll would be cut meanwhile.
+  expect(
+    await folders.evaluate((el) => {
+      const rows = el.lastElementChild as HTMLElement
+      const was = rows.style.height
+      rows.style.height = '100px'
+      const low = rows.offsetHeight
+      rows.style.height = was
+      return { low, high: rows.offsetHeight > 60_000 }
+    })
+  ).toEqual({ low: 100, high: true })
   await folders.evaluate((el) => (el.scrollTop = 32 * 1000))
   await expect(folders.getByTestId('row-name').filter({ hasText: /^IMG_\d+\.jpg$/ }).first()).toBeVisible()
   await expect(folders.getByText('Wczytuję…')).toHaveCount(0)

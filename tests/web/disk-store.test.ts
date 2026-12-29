@@ -74,6 +74,34 @@ describe('strona „Dysk”: spóźnione i nieudane odpowiedzi', () => {
     expect(useDisk.getState().selected).toEqual({ node: 3 })
   })
 
+  it('nowy skan zaczyna listy od góry, także gdy poprzedni był przewinięty', async () => {
+    // The views write the place straight into the state.
+    useDisk.getState().scroll.folders = 640
+    chooseDisk(diskKey(volume('D')))
+    expect(useDisk.getState().scroll).toEqual({})
+    useDisk.getState().scroll.folders = 320
+    chooseDisk(diskKey(volume('C')))
+    expect(useDisk.getState().scroll).toEqual({})
+  })
+
+  it('wynik, który już jest na ekranie, nie gubi zaznaczenia ani miejsca, gdy przyjdzie odpowiedź na „Skanuj”', async () => {
+    const run = later<Outcome<ScanSummary>>()
+    engine.start = () => run.promise
+    useDisk.setState({ selected: { node: 7 }, scroll: { folders: 640 } })
+    const end = startScan(volume('C'))
+    // The end of the scan is told before the answer: the new result comes on view with nothing of the old one.
+    scans = [summary('c2', 'C', 30), ...scans]
+    await reloadScans()
+    expect(on()).toBe('c2')
+    expect(useDisk.getState()).toMatchObject({ selected: null, scroll: {} })
+    useDisk.setState({ selected: { node: 4 } })
+    useDisk.getState().scroll.folders = 320
+    run.done({ ok: true, value: scans[0]! })
+    await end
+    expect(on()).toBe('c2')
+    expect(useDisk.getState()).toMatchObject({ selected: { node: 4 }, scroll: { folders: 320 } })
+  })
+
   it('kilka dysków naraz: każdy ma swój postęp i swój błąd', async () => {
     const runs = { C: later<Outcome<ScanSummary>>(), D: later<Outcome<ScanSummary>>() }
     engine.start = (path) => runs[path[0] as 'C' | 'D'].promise

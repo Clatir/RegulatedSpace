@@ -543,6 +543,24 @@ describe('„Usuń trwale” for what the program has measured itself', () => {
     expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: false, code: 'zgoda', error: 'Nie. Pliki wróciły na swoje miejsce. W kwarantannie leży to, co zmieniło się po drodze: C:\\y.' })
   })
 
+  it('after a part was removed, says what never left its place', async () => {
+    let t: ReturnType<typeof bin>
+    t = bin({ consent: () => (t.lie(t.lying().slice(1)), no('blad', 'Nie wszystko.')), put: (path) => (path === 'C:\\z' ? { code: 'uzywane', error: 'Otwarty w innym programie.' } : null) })
+    const r = await t.b.eraseMeasured([left('C:\\x'), left('C:\\y'), left('C:\\z')], 'Pozostałość')
+    expect(r).toMatchObject({ ok: false, code: 'czesciowo', stayed: ['C:\\z'], error: expect.stringMatching(/Usunięto trwale: 1\spozycja z 2\. .* Na swoim miejscu zostało: C:\\z\.$/) as string })
+  })
+
+  it('„Przerwij” just before the consent still means that nobody is asked', async () => {
+    let lists = 0
+    let t: ReturnType<typeof bin>
+    // The second reading is the one between the move and the consent.
+    t = bin({ list: () => (++lists === 2 && void t.b.stop(), null) })
+    expect(await t.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toMatchObject({ ok: false, code: 'przerwane', error: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(t.names()).toContain('q.ticket')
+    expect(t.names()).not.toContain('consent')
+    expect(t.lying()).toEqual([])
+  })
+
   it('more than one consent can take is refused before anything moves', async () => {
     const t = bin()
     expect(await t.b.eraseMeasured(Array.from({ length: 20_001 }, (_, i) => left(`C:\\${i}`)), 'Pozostałość')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/najwyżej 20\s000\srzeczy, a tu jest ich 20\s001/) as string })

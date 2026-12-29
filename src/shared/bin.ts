@@ -17,15 +17,17 @@ export interface BinTotals {
   bytes: number
 }
 
-/** What „Usuń trwale” did: removed for good, and what stayed with the reason. */
 /** `places`: the things themselves, so that an empty folder counts too. */
 export interface ErasedTotals extends BinTotals {
   places: number
 }
+/** What „Usuń trwale” did: removed for good, and what stayed with the reason. */
 export interface Erased {
   removed: ErasedTotals
   refused: PutResult[]
 }
+/** `stayed`: when only a part was removed (`czesciowo`), the paths that never left their place. */
+export type Erasure = { ok: true; value: Erased } | { ok: false; error: string; code?: string; stayed?: string[] }
 
 export interface BinContent {
   items: QuarantineItem[]
@@ -57,9 +59,9 @@ export interface BinApi {
   /** Removes for good, after Windows' consent; `seen` is what the button said, anything else is refused. */
   purge(ids: string[], seen: BinTotals): Promise<Outcome<BinTotals>>
   /** „Usuń trwale” without a stay in the quarantine; without the consent everything goes back. */
-  erase(scanId: string, nodes: number[], seen: BinTotals): Promise<Outcome<Erased>>
+  erase(scanId: string, nodes: number[], seen: BinTotals): Promise<Erasure>
   /** The same for folders the program itself has just measured. */
-  eraseMeasured(items: PutItem[], reason: string): Promise<Outcome<Erased>>
+  eraseMeasured(items: PutItem[], reason: string): Promise<Erasure>
   /** null = nothing is going on any more. */
   onProgress(cb: (p: BinProgress | null) => void): () => void
   /** What has been moved stays moved; the rest stays where it is. */

@@ -709,6 +709,13 @@ describe('„Usuń trwale” instead of the quarantine', () => {
     expect(t.calls).not.toContain('ZGODA')
   })
 
+  it('a refusal says „wróciły” only where something did come back', async () => {
+    const both: Disk[] = [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': { 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1) } } } } }, Local: { Temp: { a: file(3) } } } } } } }]
+    const t = setup({ disks: both, consent: () => no('zgoda', 'Nie wyrażono zgody.'), put: (path) => (path.endsWith('-wal') ? { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' } : undefined) })
+    const done = await t.forGood('temp', 'firefox-cookies')
+    expect(done.map((d) => [d.id, d.skipped, d.ids.length])).toEqual([['temp', 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', 0], ['firefox-cookies', null, 2]])
+  })
+
   it('no other operation comes in between two categories', async () => {
     const others: unknown[] = []
     let t: ReturnType<typeof setup>

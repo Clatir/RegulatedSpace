@@ -1,6 +1,6 @@
 /** The quarantine as the window sees it (docs/kontrakty.md 6): the scan says what a thing was, the service moves it only when it still is. */
 import type { Outcome, Settings } from '@shared/api'
-import { STOPPED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erased } from '@shared/bin'
+import { STOPPED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erased, type Erasure } from '@shared/bin'
 import { counted, formatNumber } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
@@ -344,6 +344,8 @@ export function createBin(d: BinDeps): Bin {
     if (!r.ok || typeof r.ticketId !== 'string') return said(r, 'Nie udało się przygotować usunięcia.')
     const t = r as unknown as PurgeTicket
     if (t.files !== seen.files || t.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' }
+    // The last moment: once Windows asks, only its own window can say no.
+    if (stopping) return { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
     tell({ what: 'zgoda', done: 0, total: ids.length })
     const done = await d.link.consent(t.ticketId, t.summary)
     await changed()
@@ -358,7 +360,7 @@ export function createBin(d: BinDeps): Bin {
     return count > ERASED ? { ok: false, code: 'odmowa', error: `Trwale usuniesz naraz najwyżej ${counted(ERASED, 'rzecz', 'rzeczy', 'rzeczy')}, a tu jest ich ${formatNumber(count)}. Nic nie zostało usunięte. Zaznacz mniej albo przenieś wszystko do kwarantanny i opróżnij ją częściami.` } : null
   }
 
-  const erase = async (scanId: string, nodes: number[], seen: BinTotals): Promise<Outcome<Erased>> => {
+  const erase = async (scanId: string, nodes: number[], seen: BinTotals): Promise<Erasure> => {
     const no = noErase(nodes.length)
     if (no) return no
     const { items, refused } = await pick(scanId, nodes)
@@ -366,16 +368,20 @@ export function createBin(d: BinDeps): Bin {
     if (!items.length) return { ok: true, value: { removed: { ...sum, places: 0 }, refused } }
     if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte.' }
     const moved = await move(items, FOR_GOOD)
-    return moved.ok ? withOdd(moved.value, await eraseMoved(moved.value, refused)) : moved
+    return moved.ok ? withOdd([...refused, ...moved.value], await eraseMoved(moved.value, refused)) : moved
   }
 
-  /** A failure is one sentence, so it also has to say what did not come back with the rest. */
-  const withOdd = (moved: readonly PutResult[], r: Outcome<Erased>): Outcome<Erased> => {
-    const odd = moved.filter((m) => m.id && m.error).map((m) => m.path)
-    return r.ok || !odd.length ? r : { ...r, error: `${r.error} W kwarantannie leży to, co zmieniło się po drodze: ${someOf(odd)}.` }
+  /** A failure is one sentence, so it also has to say what did not go the way of the rest. */
+  const withOdd = (all: readonly PutResult[], r: Outcome<Erased>): Erasure => {
+    if (r.ok) return r
+    const odd = all.filter((m) => m.id && m.error).map((m) => m.path)
+    // Otherwise the rest is back, so everything is at its place and there is nothing to tell apart.
+    const stayed = r.code === 'czesciowo' ? all.filter((m) => !m.id && m.code !== 'brak').map((m) => m.path) : []
+    const error = [r.error, odd.length && `W kwarantannie leży to, co zmieniło się po drodze: ${someOf(odd)}.`, stayed.length && `Na swoim miejscu zostało: ${someOf(stayed)}.`].filter(Boolean).join(' ')
+    return { ...r, error, ...(stayed.length && { stayed }) }
   }
 
-  const eraseMeasured = async (items: PutItem[], reason: string): Promise<Outcome<Erased>> => {
+  const eraseMeasured = async (items: PutItem[], reason: string): Promise<Erasure> => {
     const no = noErase(items.length)
     if (no) return no
     const moved = await move(items, reason)

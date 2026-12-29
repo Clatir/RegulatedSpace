@@ -30,13 +30,15 @@ function CleanProgress() {
   const counts = step && step.what !== 'windows' && moving?.what === 'przeniesienie' && moving.total > 1 ? moving : null
   const text = !step
     ? 'Zaczynam…'
-    : step.what === 'windows'
-      ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
-      : step.what === 'zgoda'
-        ? moving?.what === 'przywrocenie' ? 'Przywracam pliki na miejsce, bo nic nie zostało usunięte trwale…' : 'Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.'
-        : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
-          ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
-          : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
+    : moving?.what === 'przywrocenie'
+      ? 'Przywracam pliki na swoje miejsce…'
+      : step.what === 'windows'
+        ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
+        : step.what === 'zgoda'
+          ? 'Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.'
+          : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
+            ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
+            : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
   return (
     <div role="status" data-testid="clean-progress">
       <ProgressBar value={counts ? (100 * counts.done) / counts.total : null} label="Czyszczenie" />

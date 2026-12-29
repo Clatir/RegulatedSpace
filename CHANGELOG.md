@@ -19,6 +19,7 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
 - Te same rzeczy nazywają się wszędzie tak samo, a „nie wiadomo” zastępuje puste miejsca i kreski.
 - Od tej wersji starszy program na drugim koncie nie cofa nowszego pomocnika. Gdy używasz programu na kilku kontach, zaktualizuj go na każdym.
 - Ustawienie zmienione tuż przed zamknięciem programu nie ginie.
+- Długa lista wraca na to samo miejsce także przy wyłączonych animacjach Windowsa, a nowy skan zaczyna ją od góry.
 - Instalator uruchomiony ręcznie pyta, zanim zakończy otwarty program. Dotąd zamykał go po 15 sekundach, także w trakcie skanu.
 
 ## 0.6.0

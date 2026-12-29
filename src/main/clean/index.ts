@@ -429,7 +429,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     for (const o of those) {
       const ids = o.ids.filter((id) => lying.has(id))
       if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length }
-      else o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
+      // Where all of it lies in the quarantine, nothing of this one came back.
+      else if (ids.length < o.ids.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
       o.moved = { files: 0, bytes: 0 }
       o.ids = ids
     }

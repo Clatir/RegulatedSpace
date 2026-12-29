@@ -89,7 +89,7 @@ namespace RegulatedSpace.MoveCli
         public List<DataFacts> Data()
         {
             Op();
-            return M.Data.Select(d => new DataFacts { Name = d.Key, Size = d.Value.Bytes.Length, Alloc = d.Value.Bytes.Length, Sparse = d.Value.Sparse, Compressed = d.Value.Compressed }).Reverse().ToList();
+            return M.Data.Select(d => new DataFacts { Name = d.Key, Size = d.Value.Bytes.Length, Alloc = d.Value.Bytes.Length, Sparse = d.Value.Sparse && !limits.Remote, Compressed = d.Value.Compressed }).Reverse().ToList();
         }
 
         public List<Listed> List()

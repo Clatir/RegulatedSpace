@@ -187,8 +187,9 @@ namespace RegulatedSpace.Files
                 if (Journal != null) Journal.Dispose();
                 if (Memory != null) Memory.Dispose();
                 if (Tried != null) Tried.Dispose();
-                if (Folder != null) Folder.Dispose();
-                if (From != null) From.Dispose();
+                // Those on a network disk belong to NetTo and NetFrom.
+                if (Folder != null && NetTo == null) Folder.Dispose();
+                if (From != null && NetFrom == null) From.Dispose();
                 if (NetTo != null) NetTo.Dispose();
                 if (NetFrom != null) NetFrom.Dispose();
                 if (AskTo != null) AskTo.Dispose();

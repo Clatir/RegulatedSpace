@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using System.Threading;
 
 namespace RegulatedSpace.Files
@@ -704,9 +705,18 @@ namespace RegulatedSpace.Files
             for (int k = 0; same && k < data.Count; k++)
             {
                 DataFacts x = data[k], y = e.Data[k];
-                same = x.Name == y.Name && x.Size == y.Size && (!limits.Sparse || x.Sparse == y.Sparse) && (!target.CanCompress || x.Compressed == y.Compressed);
+                // Which of its streams has holes a server may know late or not at all; what is in them is compared anyway.
+                same = x.Name == y.Name && x.Size == y.Size && (limits.Remote || x.Sparse == y.Sparse) && (!target.CanCompress || x.Compressed == y.Compressed);
             }
+            if (!same) Technical = "strumienie kopii:" + Shown(data) + ", oryginału:" + Shown(e.Data);
             return same;
+        }
+
+        static string Shown(List<DataFacts> data)
+        {
+            StringBuilder s = new StringBuilder();
+            foreach (DataFacts d in data) s.Append(" [").Append(d.Name).Append(' ').Append(d.Size).Append(d.Sparse ? " rzadki" : "").Append(d.Compressed ? " skompresowany" : "").Append(']');
+            return s.ToString();
         }
 
         void FinishFolder(Step s)

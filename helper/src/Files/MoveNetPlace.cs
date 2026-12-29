@@ -150,7 +150,7 @@ namespace RegulatedSpace.Files
         {
             SafeFileHandle h = null;
             int status = Ask.Open(delegate { return NtFile.Open(folder, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
-            if (h != null) h.Dispose();
+            if (h != null) Ask.Close(h);
             if (status >= 0) return true;
             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND || status == NtFile.STATUS_NOT_A_DIRECTORY || status == NtFile.STATUS_OBJECT_NAME_INVALID) return false;
             DiskProblem p = Ask.Refused(status);
@@ -185,7 +185,7 @@ namespace RegulatedSpace.Files
             });
         }
 
-        public void Dispose() { foreach (SafeFileHandle h in way) h.Dispose(); }
+        public void Dispose() { foreach (SafeFileHandle h in way) Ask.Close(h); }
     }
 
     /// <summary>
@@ -313,7 +313,26 @@ namespace RegulatedSpace.Files
             }
         }
 
-        static SafeFileHandle Need(SafeFileHandle root, string name, uint access, uint disposition, uint options)
+        /// <summary>A file of the trial, closed as any other on a server: with a limit of time.</summary>
+        sealed class Held : IDisposable
+        {
+            readonly NetAsk ask;
+            readonly SafeFileHandle h;
+
+            public Held(NetAsk ask, SafeFileHandle h)
+            {
+                this.ask = ask;
+                this.h = h;
+            }
+
+            public static implicit operator SafeFileHandle(Held held) { return held.h; }
+
+            public void Dispose() { ask.Close(h); }
+        }
+
+        Held Need(SafeFileHandle root, string name, uint access, uint disposition, uint options) { return new Held(ask, Opened(root, name, access, disposition, options)); }
+
+        static SafeFileHandle Opened(SafeFileHandle root, string name, uint access, uint disposition, uint options)
         {
             SafeFileHandle h;
             int status = NtFile.Open(root, name, access, disposition, options, Native.SHARE_ALL, null, out h);
@@ -324,7 +343,7 @@ namespace RegulatedSpace.Files
         void Make()
         {
             const string writing = "Serwer nie pozwala Twojemu kontu tworzyć i usuwać plików w tym folderze. Wybierz inne miejsce docelowe.";
-            try { folder = ask.Ask(delegate { return Need(end.Handle, Name, Work, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose); }); }
+            try { folder = ask.Ask(delegate { return Opened(end.Handle, Name, Work, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose); }); }
             catch (DiskProblem p)
             {
                 const int writeProtected = 19;
@@ -332,15 +351,15 @@ namespace RegulatedSpace.Files
                 throw;
             }
             Number = ask.Ask(delegate { return FileApi.Facts(folder, false); }).Reference;
-            using (SafeFileHandle file = ask.Ask(delegate { return Need(folder, "a", Work | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose); }))
-            using (SafeFileHandle inner = ask.Ask(delegate { return Need(folder, "b", Work, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose); }))
+            using (Held file = new Held(ask, ask.Ask(delegate { return Opened(folder, "a", Work | FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose); })))
+            using (Held inner = new Held(ask, ask.Ask(delegate { return Opened(folder, "b", Work, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose); })))
             {
                 ItemFacts first = ask.Ask(delegate { return FileApi.Facts(file, false); }), other = ask.Ask(delegate { return FileApi.Facts(inner, false); });
                 // The first byte: on FAT the number of a file comes from the place of its data.
                 ask.Do(delegate { FileApi.SetEnd(file, 1); });
                 Limits.Streams = Can(delegate
                 {
-                    using (SafeFileHandle s = Need(file, ":rs:$DATA", Native.FILE_READ_DATA | Native.FILE_WRITE_DATA, NtFile.FILE_CREATE, 0)) FileApi.SetEnd(s, 3);
+                    using (Held s = Need(file, ":rs:$DATA", Native.FILE_READ_DATA | Native.FILE_WRITE_DATA, NtFile.FILE_CREATE, 0)) FileApi.SetEnd(s, 3);
                     return FileApi.Streams(file, end.Cluster).Exists(delegate(DataFacts d) { return d.Name == "rs" && d.Size == 3; });
                 });
                 Limits.Sparse = Can(delegate
@@ -362,12 +381,12 @@ namespace RegulatedSpace.Files
                 Limits.HidesDots = Can(delegate
                 {
                     uint tag;
-                    using (SafeFileHandle dot = Need(folder, ".a", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose)) return (FileApi.Attributes(dot, out tag) & ItemFacts.Hidden) != 0;
+                    using (Held dot = Need(folder, ".a", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose)) return (FileApi.Attributes(dot, out tag) & ItemFacts.Hidden) != 0;
                 });
                 Limits.Links = Can(delegate
                 {
                     FileApi.Link(file, folder, "c");
-                    using (SafeFileHandle second = Need(folder, "c", Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_OPEN, Options))
+                    using (Held second = Need(folder, "c", Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_OPEN, Options))
                     {
                         ItemFacts f = FileApi.Facts(second, false);
                         int status = NtFile.Delete(second);
@@ -395,14 +414,14 @@ namespace RegulatedSpace.Files
         /// <summary>As a new opening sees it: the one that made the change may be told what it wants to hear.</summary>
         ItemFacts Back(string name)
         {
-            return ask.Ask(delegate { using (SafeFileHandle h = Need(folder, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options)) return FileApi.Facts(h, false); });
+            return ask.Ask(delegate { using (Held h = Need(folder, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options)) return FileApi.Facts(h, false); });
         }
 
         /// <summary>Those that can be both set and taken away.</summary>
         uint Attributes(string name, SafeFileHandle h, bool isFolder)
         {
             const uint normal = 0x80;
-            uint kept = isFolder ? ItemFacts.Directory : Limits.Sparse ? ItemFacts.Sparse : 0;
+            uint kept = isFolder ? ItemFacts.Directory : 0;
             foreach (uint a in new[] { ItemFacts.ReadOnly, ItemFacts.Hidden, ItemFacts.SystemFile, ItemFacts.Archive, ItemFacts.Temporary, ItemFacts.NotIndexed })
             {
                 // Windows knows no temporary folders.
@@ -450,7 +469,7 @@ namespace RegulatedSpace.Files
             {
                 SafeFileHandle h = null;
                 int status = ask.Open(delegate { return NtFile.Open(folder, name, Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose, Native.SHARE_ALL, null, out h); });
-                if (h != null) h.Dispose();
+                if (h != null) ask.Close(h);
                 if (status < 0)
                 {
                     DiskProblem p = ask.Refused(status);
@@ -468,7 +487,7 @@ namespace RegulatedSpace.Files
             if (step == MoveLimits.Own || date <= 0 || (date > Early && date < Late)) return null;
             bool kept = Can(delegate
             {
-                using (SafeFileHandle h = Need(folder, "e", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
+                using (Held h = Need(folder, "e", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
                 {
                     FileApi.SetBasic(h, which == 0 ? date : 0, which == 1 ? date : 0, which == 2 ? date : 0, 0);
                     ItemFacts f = Back("e");
@@ -481,7 +500,7 @@ namespace RegulatedSpace.Files
 
         public void Dispose()
         {
-            if (folder != null) folder.Dispose();
+            if (folder != null) ask.Close(folder);
         }
     }
 }

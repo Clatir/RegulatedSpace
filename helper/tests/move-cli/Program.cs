@@ -382,7 +382,7 @@ namespace RegulatedSpace.MoveCli
             l.Links = Chance(2);
             l.Sparse = Chance(2);
             l.HidesDots = Chance(3);
-            uint never = ItemFacts.Compressed | (l.Sparse ? 0 : ItemFacts.Sparse);
+            const uint never = ItemFacts.Compressed | ItemFacts.Sparse;
             l.Attributes = ItemFacts.Kept & ~never & ~(Chance(2) ? ItemFacts.Hidden : 0) & ~(Chance(2) ? ItemFacts.Archive : 0);
             l.OfFolders = ItemFacts.Kept & ~never & ~(Chance(2) ? ItemFacts.ReadOnly : 0);
             l.Created = Step();

@@ -104,13 +104,84 @@ namespace RegulatedSpace.Files
                 if (patience <= 0) throw Problem(timedOut);
             }
             Question q = new Question(patience);
+            Stopwatch taken = Stopwatch.StartNew();
             lock (asked) asked.Add(q);
             try { return what(); }
             finally
             {
                 lock (asked) asked.Remove(q);
                 q.End();
+                Slow(what.Method.Name, taken);
             }
+        }
+
+        // ------------------------------------------------------------ closing
+
+        /// <summary>
+        /// Nothing can call off a closing that waits for a silent server, so it is done beside: whoever waits for the answer
+        /// waits only as long as for any other question. Once the server is known to be silent nobody waits at all.
+        /// </summary>
+        public override void Close(SafeFileHandle h)
+        {
+            if (h.IsClosed) return;
+            Closing one = new Closing(h);
+            lock (closings)
+            {
+                closings.Enqueue(one);
+                if (closings.Count == 1 && !closing)
+                {
+                    closing = true;
+                    Thread t = new Thread(CloseAll);
+                    t.IsBackground = true;
+                    t.Start();
+                }
+                else Monitor.Pulse(closings);
+            }
+            const int timedOut = 1460;
+            Stopwatch since = Stopwatch.StartNew();
+            while (dead == 0 && !one.Done.WaitOne(TickMs))
+                if (since.ElapsedMilliseconds > (stop() ? Math.Min(Patience, AfterStopMs) : Patience)) dead = timedOut;
+            Slow("zamknięcie", since);
+        }
+
+        sealed class Closing
+        {
+            public readonly SafeFileHandle Handle;
+            /// <summary>Left to the garbage collector: the other thread may set it long after anybody has looked.</summary>
+            public readonly ManualResetEvent Done = new ManualResetEvent(false);
+            public Closing(SafeFileHandle h) { Handle = h; }
+        }
+
+        readonly Queue<Closing> closings = new Queue<Closing>();
+        bool closing, over;
+
+        void CloseAll()
+        {
+            for (; ; )
+            {
+                Closing one;
+                lock (closings)
+                {
+                    while (closings.Count == 0 && !over) Monitor.Wait(closings);
+                    if (closings.Count == 0)
+                    {
+                        closing = false;
+                        return;
+                    }
+                    one = closings.Dequeue();
+                }
+                one.Handle.Dispose();
+                one.Done.Set();
+            }
+        }
+
+        /// <summary>For the tests, which look for whatever keeps the user waiting.</summary>
+        static void Slow(string what, Stopwatch since)
+        {
+#if RS_TEST
+            const int slow = 3000;
+            if (since.ElapsedMilliseconds > slow) AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "sieć: " + since.ElapsedMilliseconds + " ms: " + what));
+#endif
         }
 
         /// <summary>For a call after which the server has much to do.</summary>
@@ -150,7 +221,15 @@ namespace RegulatedSpace.Files
         /// <summary>The server does not know such a question.</summary>
         public static bool Unknown(int error) { return error == 1 || error == 50 || error == 87 || error == 120 || error == 124; }
 
-        public void Dispose() { timer.Dispose(); }
+        public void Dispose()
+        {
+            timer.Dispose();
+            lock (closings)
+            {
+                over = true;
+                Monitor.PulseAll(closings);
+            }
+        }
     }
 
     class NetItem : DiskItem
@@ -192,8 +271,8 @@ namespace RegulatedSpace.Files
                 }
                 // „No streams” is also what a file says that the server has closed.
                 if (!folder && !all.Exists(delegate(DataFacts d) { return d.Name.Length == 0; })) throw new Win32Exception(DiskProblem.NetNameDeleted);
-                // The attributes of a file say whether any of its streams is like that; only then each of them is asked.
-                if ((attributes & (ItemFacts.Sparse | ItemFacts.Compressed)) != 0) foreach (DataFacts d in all) Kind(d);
+                // Of a file with one stream its own attributes tell; a server does not say there what the others are like.
+                if (all.Count > 1 || (attributes & (ItemFacts.Sparse | ItemFacts.Compressed)) != 0) foreach (DataFacts d in all) Kind(d);
                 return all;
             });
         }
@@ -353,7 +432,7 @@ namespace RegulatedSpace.Files
                 if (!same) throw ask.Problem(DiskProblem.FileNotFound);
                 return Item(h, reference);
             }
-            finally { if (!same) h.Dispose(); }
+            finally { if (!same) ask.Close(h); }
         }
 
         bool Same(SafeFileHandle h, long number)
@@ -387,7 +466,7 @@ namespace RegulatedSpace.Files
                 {
                     // Nobody else knows of it yet. A server that has gone keeps it, and the journal of moves its name.
                     NtFile.Delete(h);
-                    h.Dispose();
+                    ask.Close(h);
                 }
             }
         }
@@ -410,7 +489,9 @@ namespace RegulatedSpace.Files
                 ask.Again();
                 try
                 {
-                    using (SafeFileHandle root = ask.Ask<SafeFileHandle>(end.OpenRoot))
+                    SafeFileHandle root = ask.Ask<SafeFileHandle>(end.OpenRoot);
+                    try
+                    {
                         foreach (string name in new[] { after, before })
                         {
                             SafeFileHandle h = null;
@@ -418,8 +499,11 @@ namespace RegulatedSpace.Files
                             int status = ask.Open(delegate { return NtFile.Open(root, path, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
                             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) continue;
                             if (status < 0) throw ask.Refused(status);
-                            using (h) if (Same(h, top)) return name;
+                            try { if (Same(h, top)) return name; }
+                            finally { ask.Close(h); }
                         }
+                    }
+                    finally { ask.Close(root); }
                 }
                 catch (DiskProblem) { }
             }

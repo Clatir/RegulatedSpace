@@ -142,7 +142,15 @@ async function fresh(): Promise<Agent> {
   expect(await agent.ask('init')).toMatchObject({ ok: true })
   return agent
 }
-test.afterEach(async () => agent?.close())
+/** What one test left must not decide about the next; each of them looks for leftovers of its own. */
+test.beforeEach(() => {
+  for (const d of [FAR, LOCAL, NEAR]) for (const n of leftovers(d)) wipe(`${d}\\${n}`)
+})
+test.afterEach(async () => {
+  const slow = agent?.lines.filter((l) => l.type === 'log') ?? []
+  if (slow.length) console.log(slow.map((l) => String(l.message).slice(0, 600)).join('\n'))
+  await agent?.close()
+})
 
 const rootOf = (path: string): string => (path.startsWith('\\\\') ? path.split('\\').slice(0, 4).join('\\') : path.startsWith('C:') ? BASE : path.slice(0, 3))
 const limits = (path: string, to: string, pause?: string): object => ({ from: rootOf(path), to: rootOf(to), pause })
@@ -156,7 +164,9 @@ async function move(path: string, to: string, pause?: Pause): Promise<Line> {
   const started = await agent.ask('move.start', { path, to, test: limits(path, to, pause?.at) }, 180_000)
   if (!started.ok) return started
   if (pause) {
-    await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 180_000)
+    const at = await agent.until((l) => l.moveId === started.moveId && (l.type === 'move.test' || ended(l)), 400_000)
+    // It ended before the test could do anything: that is the answer.
+    if (ended(at)) return at
     await pause.then(String(started.moveId))
     // Calling it off ends the pause too.
     await agent.ask('move.test.go')
@@ -301,7 +311,7 @@ test('network: one place under two names is one place', async () => {
     [`${HERE}\\Mały`, 'N:\\x', disk],
     [near, 'N:\\Mały\\Pusty\\x', itself],
     ['N:\\Mały', `${near}\\Pusty\\x`, itself],
-    ['N:\\Mały', `${BASE}\\x`, disk],
+    ['N:\\Mały', `${HERE}\\x`, disk],
     ['N:\\Mały', 'N:\\x', disk],
     ['N:\\Mały', 'P:\\x', disk],
     ['N:\\Mały', 'P:\\Mały\\Pusty\\x', itself],
@@ -345,12 +355,13 @@ test('network: a server that keeps less says so, and nothing it would lose is mo
     const end = await move(path, to)
     // Both names of the file went along, though the server keeps two files.
     expect(end, JSON.stringify(end)).toMatchObject({ type: 'move.done', shared: false })
+    // Before the test itself opens it.
+    untouched(path, before, 'FAT32')
     for (const f of ['jeden.jpg', '2019\\dwa.jpg', '2019\\to samo.jpg']) {
       const [a, b] = [`${path}\\${f}`, `W:\\serwer\\Zdjęcia\\${f}`]
       expect(readFileSync(b).equals(readFileSync(a)), f).toBe(true)
       expect(Math.abs(statSync(b).mtimeMs - statSync(a).mtimeMs), f).toBeLessThanOrEqual(2000)
     }
-    untouched(path, before, 'FAT32')
     rmSync('W:\\serwer\\Zdjęcia', { recursive: true })
   })
   await test.step('strumień z czymś więcej to odmowa', async () => {

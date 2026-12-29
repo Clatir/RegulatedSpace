@@ -31,6 +31,9 @@ namespace RegulatedSpace.Files
         /// <summary>The call itself: a disk of this computer always answers, a server is given only so much time.</summary>
         protected virtual T Call<T>(Func<T> what) { return what(); }
 
+        /// <summary>Also this is a question to a server, which may be silent just then.</summary>
+        public virtual void Close(SafeFileHandle h) { h.Dispose(); }
+
         public T Ask<T>(Func<T> what)
         {
             try { return Call(what); }
@@ -110,12 +113,14 @@ namespace RegulatedSpace.Files
         /// <summary>The kind belongs to each stream; the attributes of the file only say that one of them has it.</summary>
         protected void Kind(DataFacts d)
         {
-            using (SafeFileHandle h = Stream(d.Name, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, 0))
+            SafeFileHandle h = Stream(d.Name, Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, 0);
+            try
             {
                 uint tag;
                 d.Sparse = (FileApi.Attributes(h, out tag) & ItemFacts.Sparse) != 0;
                 d.Compressed = FileApi.Compressed(h);
             }
+            finally { disk.Close(h); }
         }
 
         /// <summary>To be asked inside disk.Ask.</summary>
@@ -172,7 +177,7 @@ namespace RegulatedSpace.Files
 
         public virtual void Stamp(long written) { disk.Do(delegate { FileApi.SetBasic(Handle, 0, 0, written, 0); }); }
 
-        public void Dispose() { Handle.Dispose(); }
+        public void Dispose() { disk.Close(Handle); }
     }
 
     class DiskData : IMoveData
@@ -206,7 +211,7 @@ namespace RegulatedSpace.Files
 
         public virtual void End(long size) { }
 
-        public void Dispose() { h.Dispose(); }
+        public void Dispose() { disk.Close(h); }
     }
 
     class DiskSource : IMoveSource

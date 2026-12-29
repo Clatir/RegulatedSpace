@@ -8,7 +8,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace.Walk
 {
-    public sealed class FolderReader : IFolderReader
+    public sealed class FolderReader : IFolderReader, IPlaceReader
     {
         const uint ListDirectory = 1, ShareAll = 7, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
         const int IdBothDirectoryInfo = 10, IdBothDirectoryRestartInfo = 11, IdExtdDirectoryInfo = 19, IdExtdDirectoryRestartInfo = 20;
@@ -46,11 +46,21 @@ namespace RegulatedSpace.Walk
 
         public FolderReader(string fs) { wide = fs == "ReFS"; }
 
+        static SafeFileHandle Open(string path)
+        {
+            SafeFileHandle h = CreateFile(Exact(path), ListDirectory, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics | OpenReparsePoint, IntPtr.Zero);
+            if (!h.IsInvalid) return h;
+            int error = Marshal.GetLastWin32Error();
+            h.Dispose();
+            throw Problem(error);
+        }
+
+        public FolderPlace Place(string path) { using (SafeFileHandle h = Open(path)) return PlaceOf(h); }
+
         public FolderPlace Read(string path, List<FolderEntry> into)
         {
-            using (SafeFileHandle h = CreateFile(Exact(path), ListDirectory, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics | OpenReparsePoint, IntPtr.Zero))
+            using (SafeFileHandle h = Open(path))
             {
-                if (h.IsInvalid) throw Problem(Marshal.GetLastWin32Error());
                 FolderPlace place = new FolderPlace();
                 Read(h, into, ref place, false);
                 Own(h, ref place);
@@ -71,15 +81,37 @@ namespace RegulatedSpace.Walk
         void Own(SafeFileHandle h, ref FolderPlace place)
         {
             if (numberless || place.Id != 0 || place.IdHigh != 0) return;
+            Number(h, wide, out place.Id, out place.IdHigh);
+            if (place.Id == 0 && place.IdHigh == 0) numberless = true;
+        }
+
+        void Number(SafeFileHandle h, bool wide, out ulong id, out ulong high)
+        {
             byte[] info = new byte[52];
             const int fileIdInfo = 18;
+            id = high = 0;
             if (wide)
             {
-                if (GetFileInformationByHandleEx(h, fileIdInfo, info, 24)) { place.Id = BitConverter.ToUInt64(info, 8); place.IdHigh = BitConverter.ToUInt64(info, 16); }
+                if (GetFileInformationByHandleEx(h, fileIdInfo, info, 24)) { id = BitConverter.ToUInt64(info, 8); high = BitConverter.ToUInt64(info, 16); }
             }
-            else if (GetFileInformationByHandle(h, info)) place.Id = (ulong)BitConverter.ToUInt32(info, 44) << 32 | BitConverter.ToUInt32(info, 48);
+            else if (GetFileInformationByHandle(h, info)) id = (ulong)BitConverter.ToUInt32(info, 44) << 32 | BitConverter.ToUInt32(info, 48);
             if (Answered != null) Answered();
-            if (place.Id == 0 && place.IdHigh == 0) numberless = true;
+        }
+
+        /// <summary>Whether this is open under the number a list told; null = one of them is not known.</summary>
+        public bool? Is(SafeFileHandle h, FolderEntry listed)
+        {
+            ulong id, high;
+            if (!FolderPlace.Told(listed.FileId, listed.FileIdHigh)) return null;
+            Number(h, listed.WideId, out id, out high);
+            return FolderPlace.Told(id, high) ? id == listed.FileId && high == listed.FileIdHigh : (bool?)null;
+        }
+
+        /// <summary>All that is in a folder that is open already.</summary>
+        public void List(SafeFileHandle folder, List<FolderEntry> into)
+        {
+            FolderPlace place = new FolderPlace();
+            Read(folder, into, ref place, false);
         }
 
         void Read(SafeFileHandle h, List<FolderEntry> into, ref FolderPlace place, bool placeOnly)

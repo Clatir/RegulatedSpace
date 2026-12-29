@@ -749,6 +749,10 @@ test('sieć: Windows mówi, czy odpowiada serwer, czy kopia na tym komputerze', 
 const placesOf = (fs: string, ...paths: string[]): string[] =>
   ps(`[void][Reflection.Assembly]::LoadFrom('${exe('helper-test', 'rs-agent')}'); $r = New-Object RegulatedSpace.Walk.FolderReader '${fs}'; $b = $null; foreach ($p in @(${paths.map((p) => `'${p}'`).join(', ')})) { $l = New-Object 'Collections.Generic.List[RegulatedSpace.Walk.FolderEntry]'; $n = $r.Read($p, $l); $in = if ($null -eq $b) { 'korzeń' } else { $w = $n.In($b); if ($null -eq $w) { 'nie mówi' } elseif ($w) { 'w środku' } else { 'gdzie indziej' } }; "$in|$($n.IdHigh)-$($n.Id)|$($n.UpHigh)-$($n.Up)"; $b = $n }`).split(/\r?\n/)
 
+/** What the volume of a share says of itself: its flags, and the answers to the questions only a file system of Windows knows. */
+const volumeOf = (root: string): string =>
+  ps(`Add-Type -Namespace P -Name V -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool GetVolumeInformationW(string r, System.Text.StringBuilder n, int a, out uint s, out uint m, out uint f, System.Text.StringBuilder t, int b); [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern IntPtr CreateFileW(string p, uint a, uint s, IntPtr x, uint d, uint f, IntPtr t); [DllImport("kernel32.dll", SetLastError=true)] public static extern bool DeviceIoControl(IntPtr h, uint c, byte[] i, int a, byte[] o, int b, out int n, IntPtr v); [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h); public static string Ask(string p, uint c) { IntPtr h = CreateFileW(p, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero); byte[] o = new byte[65536]; int n; bool k = DeviceIoControl(h, c, null, 0, o, o.Length, out n, IntPtr.Zero); int e = Marshal.GetLastWin32Error(); CloseHandle(h); return k || n > 0 ? n + " B, rodzaj " + BitConverter.ToUInt16(o, 0) : "błąd " + e; }'; $n = New-Object Text.StringBuilder 261; $t = New-Object Text.StringBuilder 261; $s = 0; $m = 0; $f = 0; [void][P.V]::GetVolumeInformationW('${root}', $n, 261, [ref]$s, [ref]$m, [ref]$f, $t, 261); "$t 0x$($f.ToString('x')), statystyki: $([P.V]::Ask('${root}', 0x90060)), wpis dziennika: $([P.V]::Ask('${root}', 0x900eb)), dowiązanie: $([P.V]::Ask('${root}', 0x900a8))"`)
+
 test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', async () => {
   lay({ 'a\\b\\c\\plik.txt': 'plik' })
   const chain = (places: string[]): string[] => places.slice(1).map((p) => p.split('|')[0]!)
@@ -761,6 +765,7 @@ test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', asyn
   const disk = placesOf('NTFS', '\\\\localhost\\C$\\', '\\\\localhost\\C$\\Windows\\', '\\\\localhost\\C$\\Windows\\System32\\')
   say(`Numery folderów (cały dysk): ${disk.join(' ')} = ${chain(disk).join(', ')}`)
   expect(chain(disk)).toEqual(['w środku', 'w środku'])
+  say(`Wolumin (ntfs): ${volumeOf('N:\\')}`)
   for (const fs of ['exfat', 'fat32', 'refs']) {
     const file = `${ROOT}\\siec-${fs}.vhdx`
     const part = (...lines: string[]): string => ps(`$f = New-TemporaryFile; '${lines.join("','")}' | Out-File $f -Encoding ascii; diskpart /s $f | Out-Null; $c = $LASTEXITCODE; Remove-Item $f; if ($c) { throw "diskpart $c" }`)
@@ -770,6 +775,7 @@ test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', asyn
       share('rs-drugi', 'W:\\')
       const places = placesOf(fs === 'refs' ? 'ReFS' : fs, '\\\\localhost\\rs-drugi\\', '\\\\localhost\\rs-drugi\\a\\', '\\\\localhost\\rs-drugi\\a\\b\\')
       say(`Numery folderów (${fs}): ${places.join(' ')} = ${chain(places).join(', ')}`)
+      say(`Wolumin (${fs}): ${volumeOf('\\\\localhost\\rs-drugi\\')}`)
       expect(chain(places)).not.toContain('gdzie indziej')
     } catch (e) {
       if (!String(e).includes('diskpart')) throw e

@@ -45,7 +45,7 @@ namespace RegulatedSpace.Files
             {
                 Mark = NetFile.MarkOf(handle, Folder);
                 List<FolderEntry> all = disk.List(Folder, Folder, out Place);
-                Proven = Place.In(store.Place) == true;
+                Proven = disk.Inside(Folder, Place, store.Place) == true;
                 Empty = all.Count == 0;
                 Plain = true;
                 string described = null, key = null;
@@ -148,6 +148,9 @@ namespace RegulatedSpace.Files
             using (SafeFileHandle h = NetFile.Try(folder + "\\" + NetMeta.Marked, Native.DELETE | Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, out error)) if (h != null) NetFile.Rename(h, folder + "\\" + NetMeta.File);
         }
 
+        /// <summary>Its folder for NetRemoval, for as long as this is held.</summary>
+        public INetOpen Open(NetDisk disk) { return NetFile.Held(disk, handle, Folder); }
+
         public void Dispose() { handle.Dispose(); }
     }
 
@@ -173,7 +176,7 @@ namespace RegulatedSpace.Files
                 QuarantinePoints.At("net.put.store");
                 storeHeld = NetFile.Hold(store, store);
                 // A quarantine that is elsewhere would take the thing there.
-                if (disk.PlaceOf(storeHeld, store).In(root.Place) == false) using (NetStore.Open(disk)) { }
+                if (disk.Inside(store, disk.PlaceOf(storeHeld, store), root.Place) == false) using (NetStore.Open(disk)) { }
                 if (!NetFile.MakeFolder(Folder, Folder)) throw new Refusal(Codes.Failed, "Nie udało się założyć miejsca w kwarantannie na tym dysku.");
                 QuarantinePoints.At("net.put.folder");
                 folderHeld = NetFile.Hold(Folder, Folder);

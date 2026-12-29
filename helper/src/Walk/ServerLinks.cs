@@ -1,16 +1,50 @@
 // Links a server follows by itself (Samba does): the folder they lead to is listed like any other, with no mark of a link.
 // Entered, it would be counted twice, and removing „what is in it” would remove the files of another place. What tells it is
 // the number of the folder it lies in (FolderPlace). Some servers make these numbers up, so a number that does not agree
-// means a link only where the same server is seen to tell the truth. No call of Windows: tests/ntfs/walk.test.ts.
+// means a link only where the same server is seen to tell the truth. Others give a folder a new number now and then, so one
+// that does not agree is asked for again first. No call of Windows: tests/ntfs/walk.test.ts.
 using System;
 using System.Collections.Generic;
 
 namespace RegulatedSpace.Walk
 {
+    /// <summary>A reader that knows how to ask for the numbers of a folder without the whole list of it.</summary>
+    public interface IPlaceReader
+    {
+        FolderPlace Place(string path);
+    }
+
     public static class ServerLinks
     {
         /// <summary>So many folders are asked before nobody knows.</summary>
         const int Few = 4, Many = 24;
+        const int Times = 3;
+
+        static FolderPlace Place(IFolderReader reader, string path)
+        {
+            IPlaceReader quick = reader as IPlaceReader;
+            return quick != null ? quick.Place(path) : reader.Read(path, new List<FolderEntry>());
+        }
+
+        /// <summary>
+        /// Whether a folder lies in the one it was found in: `place` = what it says itself, `from` = what that one said when it was
+        /// read. A disk without lasting numbers (exFAT or FAT in a NAS) gives a folder a new one whenever the server has forgotten
+        /// it, so „no” counts only when the folder above says the same right before and right after. null = nobody can tell.
+        /// `path` ends with a backslash.
+        /// </summary>
+        public static bool? Inside(IFolderReader reader, string path, FolderPlace place, FolderPlace from)
+        {
+            bool? inside = place.In(from);
+            string above = path.Substring(0, path.LastIndexOf('\\', path.Length - 2) + 1);
+            for (int i = 0; inside == false; i++)
+            {
+                if (i == Times) return null;
+                FolderPlace before = Place(reader, above);
+                inside = Place(reader, path).In(before);
+                if (inside == false && Place(reader, above).Same(before)) return false;
+            }
+            return inside;
+        }
 
         /// <summary>One that the server itself does not call a link. A marked one is told by its tag, and one of DFS leads to another server openly.</summary>
         public static bool Plain(FolderEntry e) { return (e.Attributes & 0x410) == 0x10; }
@@ -27,10 +61,9 @@ namespace RegulatedSpace.Walk
             {
                 if (!Plain(e)) continue;
                 if (asked++ == Few) break;
-                FolderPlace below;
-                try { below = reader.Read(path + e.Name + "\\", new List<FolderEntry>()); }
+                bool? inside;
+                try { inside = Inside(reader, path + e.Name + "\\", Place(reader, path + e.Name + "\\"), place); }
                 catch (FolderException) { continue; }
-                bool? inside = below.In(place);
                 if (inside == true) return true;
                 if (inside == false) said = false;
             }
@@ -39,11 +72,11 @@ namespace RegulatedSpace.Walk
 
         /// <summary>
         /// Whether a folder is a link the server follows. `path` ends with a backslash, `list` and `place` are what it says itself,
-        /// `from` is the folder it was found in, and `trusted` tells of the whole disk where the folder has nobody to ask.
+        /// `inside` is the answer of Inside, and `trusted` tells of the whole disk where the folder has nobody to ask.
         /// </summary>
-        public static bool Leads(IFolderReader reader, FolderEntry e, string path, List<FolderEntry> list, FolderPlace place, FolderPlace from, Func<bool> trusted)
+        public static bool Leads(IFolderReader reader, FolderEntry e, string path, List<FolderEntry> list, FolderPlace place, bool? inside, Func<bool> trusted)
         {
-            return Plain(e) && place.In(from) == false && (Honest(reader, path, list, place) ?? trusted());
+            return Plain(e) && inside == false && (Honest(reader, path, list, place) ?? trusted());
         }
 
         /// <summary>

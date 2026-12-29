@@ -126,8 +126,11 @@ namespace RegulatedSpace.Files
                     try { at.Entry.Place = reader.Read(at.Path + "\\", list); }
                     catch (FolderException e) { throw Problem(e, name + at.Below); }
                     FolderPlace up = at.Up == null ? from : at.Up.Entry.Place;
-                    if (ServerLinks.Leads(reader, at.Entry.Facts, at.Path + "\\", list, at.Entry.Place, up, trusted)) { c.Linked(at, all); continue; }
-                    if (at.Entry.Place.In(up) != true && list.Count > 0 && c.Unsure == null) c.Unsure = at.Below;
+                    bool? inside;
+                    try { inside = ServerLinks.Inside(reader, at.Path + "\\", at.Entry.Place, up); }
+                    catch (FolderException e) { throw Problem(e, name + at.Below); }
+                    if (ServerLinks.Leads(reader, at.Entry.Facts, at.Path + "\\", list, at.Entry.Place, inside, trusted)) { c.Linked(at, all); continue; }
+                    if (inside != true && list.Count > 0 && c.Unsure == null) c.Unsure = at.Below;
                     // One server lists by the letters, another as it likes.
                     list.Sort(delegate(FolderEntry a, FolderEntry b) { return string.CompareOrdinal(a.Name, b.Name); });
                     if (check != null && QuarantineRules.Bare(list.ConvertAll<string>(delegate(FolderEntry e) { return e.Name; }))) throw No(QuarantineRules.RepositoryWhy, at == first ? "" : name + at.Below);

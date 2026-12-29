@@ -12,7 +12,7 @@ namespace RegulatedSpace.Files
     /// <summary>One network disk during one command. Everything here asks the server, so only inside NetAsk.</summary>
     sealed class NetDisk
     {
-        sealed class Reader : IFolderReader
+        sealed class Reader : IFolderReader, IPlaceReader
         {
             readonly FolderReader inner;
 
@@ -30,12 +30,35 @@ namespace RegulatedSpace.Files
                 return place;
             }
 
+            public FolderPlace Place(string path)
+            {
+                NetAsk.Beat();
+                FolderPlace place = inner.Place(path);
+                NetAsk.Beat();
+                return place;
+            }
+
             public FolderPlace PlaceOf(SafeFileHandle folder)
             {
                 NetAsk.Beat();
                 FolderPlace place = inner.PlaceOf(folder);
                 NetAsk.Beat();
                 return place;
+            }
+
+            public bool? Is(SafeFileHandle h, FolderEntry listed)
+            {
+                NetAsk.Beat();
+                bool? same = inner.Is(h, listed);
+                NetAsk.Beat();
+                return same;
+            }
+
+            public void List(SafeFileHandle folder, List<FolderEntry> into)
+            {
+                NetAsk.Beat();
+                inner.List(folder, into);
+                NetAsk.Beat();
             }
         }
 
@@ -97,6 +120,28 @@ namespace RegulatedSpace.Files
             catch (FolderException e) { throw NetContent.Problem(e, shown); }
         }
 
+        /// <summary>The list of a folder that is held: also of one whose path somebody has meanwhile led elsewhere.</summary>
+        public void List(SafeFileHandle folder, string shown, List<FolderEntry> into)
+        {
+            Ask();
+            try { reader.List(folder, into); }
+            catch (FolderException e) { throw NetContent.Problem(e, shown); }
+        }
+
+        public bool? Is(SafeFileHandle h, FolderEntry listed)
+        {
+            Ask();
+            return reader.Is(h, listed);
+        }
+
+        /// <summary>ServerLinks.Inside. `held` = what the folder at `path` says itself, `from` = the one it was found in.</summary>
+        public bool? Inside(string path, FolderPlace held, FolderPlace from)
+        {
+            Ask();
+            try { return ServerLinks.Inside(reader, path + "\\", held, from); }
+            catch (FolderException e) { throw NetContent.Problem(e, path); }
+        }
+
         /// <summary>Whether this server tells the truth about where its folders lie.</summary>
         bool Trusted()
         {
@@ -113,7 +158,7 @@ namespace RegulatedSpace.Files
         public bool Linked(FolderEntry facts, string path, FolderPlace held, FolderPlace from)
         {
             // Asked for its list only when there is a doubt.
-            return held.In(from) == false && ServerLinks.Leads(reader, facts, path + "\\", List(path, path), held, from, Trusted);
+            return Inside(path, held, from) == false && ServerLinks.Leads(reader, facts, path + "\\", List(path, path), held, false, Trusted);
         }
 
         /// <summary>

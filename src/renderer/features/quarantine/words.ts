@@ -58,6 +58,9 @@ const JOURNAL_WHAT: Record<JournalEntry['what'], string> = {
   czyszczenie: 'Czyszczenie'
 }
 
+/** `note`: that nobody knows where the folders of a server really lie. What the agent does about it: NetRemoval.cs. */
+export const linksWords = (note: string): string => `${note} Program przeniesie taki folder do kwarantanny, ale trwałego usunięcia może odmówić, żeby nie skasować plików z innego miejsca.`
+
 /** Of a thing on a network disk the window knows only that it left the quarantine: what its server keeps, nobody says. */
 export const journalWhat = (e: JournalEntry): string => (e.what === 'usuniecie' && e.of ? 'Usunięcie z kwarantanny' : JOURNAL_WHAT[e.what])
 

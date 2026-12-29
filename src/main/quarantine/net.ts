@@ -9,7 +9,7 @@ import type { NetPurged, NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import { letterOf, netLetters, sameShare, type NetLetter } from '@shared/shares'
-import { MOST, SAMPLE, type NetBin, type NetBooks, type NetMove, type NetPurge } from './netBooks'
+import { SAMPLE, type NetBin, type NetBooks, type NetMove, type NetPurge } from './netBooks'
 import { allPages, said, type Fail } from './pages'
 
 /** Another computer may be slow, and the agent gives each disk its own time to answer. */
@@ -38,6 +38,8 @@ const samePlace = (a: string, b: string): boolean => a.slice(2).toLowerCase() ==
 /** What the agent writes down of a move may be rounded to a second. */
 const ROUNDED_MS = 2000
 
+const moveKey = (m: NetMove): string => `${m.at} ${m.path}`
+
 const noteOf = (r: HelperReply): { note?: string } => (typeof r.note === 'string' && r.note ? { note: r.note } : {})
 
 export function createNet(link: NetLink, books: NetBooks) {
@@ -49,8 +51,27 @@ export function createNet(link: NetLink, books: NetBooks) {
   let removing = false
   /** The same of a move. */
   let putting = false
+  /** Moves the program no longer waits for, though the agent may still be at work on them: a list says nothing about their end either. */
+  const going = new Set<string>()
+  /** Moves whose end is known, until it is in the file of the journal: only then may the program forget that it asked for them. */
+  const ended = new Set<string>()
+  let last: NetLetter[] | null = null
 
-  const letters = async (): Promise<NetLetter[] | null> => netLetters(await link.agent('volumes'))
+  const letters = async (): Promise<NetLetter[] | null> => {
+    const now = netLetters(await link.agent('volumes'))
+    last = now ?? last
+    return now
+  }
+  const tidy = async (): Promise<void> => {
+    if (!ended.size || !books.written()) return
+    const over = new Set(ended)
+    if (await books.changeMoves((was) => was.filter((m) => !over.has(moveKey(m))))) for (const key of over) ended.delete(key)
+  }
+  /** The agent changes one thing after another, so an answer about the next change says that the one before is over. */
+  const answered = (r: HelperReply): HelperReply => {
+    if (!r.lost && r.code !== 'zajete') going.clear()
+    return r
+  }
 
   /** What is known of things that are about to leave the quarantine; `path` = where each was taken from. */
   const known = (ids: readonly string[]): Map<string, NetPurge> => {
@@ -85,7 +106,7 @@ export function createNet(link: NetLink, books: NetBooks) {
     const renamed = <T extends { share: string }>(all: readonly T[]): T[] => all.map((o) => ({ ...o, share: names.get(o.share.toLowerCase()) ?? o.share }))
     await books.setBins(books.bins().filter((b) => !names.has(b.share.toLowerCase())))
     await books.setPurges(renamed(books.purges()))
-    await books.setMoves(renamed(books.moves()))
+    await books.changeMoves(renamed)
     asked = new Map(renamed([...asked.values()]).map((p) => [p.id, p]))
   }
 
@@ -96,9 +117,9 @@ export function createNet(link: NetLink, books: NetBooks) {
   const recognize = async (): Promise<void> => {
     const all = books.entries()
     const known = new Map(all.flatMap((e) => (e.what === 'przeniesienie' && e.undo && e.path ? [[e.undo.id, e.path] as const] : [])))
-    // The journal cannot be read now, or it has let its oldest lines go.
-    const since = !books.ready() ? Infinity : all.length < MOST ? -Infinity : all.at(-1)!.at
-    const open = books.moves()
+    // From before its oldest line the journal says nothing: it may be a new one in place of a lost or a damaged one, or have let the older lines go.
+    const since = books.ready() ? (all.at(-1)?.at ?? Infinity) : Infinity
+    const open = books.moves().filter((m) => !ended.has(moveKey(m)))
     const over = new Set<NetMove>()
     const late: QuarantineItem[] = []
     items = items.map((i) => {
@@ -111,13 +132,13 @@ export function createNet(link: NetLink, books: NetBooks) {
       return i
     })
     if (putting) return
+    for (const m of over) ended.add(moveKey(m))
     await books.note(late.map((i) => moved(i, i.id, i.movedAt)))
-    if (over.size) await books.setMoves(open.filter((m) => !over.has(m)))
   }
 
   /** A removal whose answer never came: the thing that a readable disk does not show any more was removed. The same of a move: nothing came of it. */
   const settle = async (): Promise<void> => {
-    if (!putting && books.moves().some((m) => clear(m.share))) await books.setMoves(books.moves().filter((m) => !clear(m.share)))
+    if (!putting) for (const m of books.moves()) if (clear(m.share) && !going.has(moveKey(m))) ended.add(moveKey(m))
     const open = removing ? [] : books.purges()
     if (!open.length) return
     const here = new Map(items.map((i) => [i.id, i]))
@@ -179,11 +200,14 @@ export function createNet(link: NetLink, books: NetBooks) {
     const gaps = await remember(r.value, before)
     await settle()
     await books.flush()
+    await tidy()
     return { ok: true, value: { items, gaps: [...r.value.gaps, ...gaps] } }
   }
 
   return {
     letters,
+    /** As they were when the agent last told them; null = it has not yet. */
+    lastLetters: (): readonly NetLetter[] | null => last,
     list,
     /** Whether a thing of the last removal that the list does not show may lie there all the same. */
     unsure: (id: string): boolean => !asked.has(id) || !clear(asked.get(id)!.share),
@@ -193,14 +217,19 @@ export function createNet(link: NetLink, books: NetBooks) {
       const mine = list.map(({ path }): NetMove => ({ share: shareAt(path), path, at: since }))
       putting = true
       // When it cannot be written down, the worst is a question before the return of a thing whose move was cut short.
-      await books.setMoves([...books.moves(), ...mine])
-      const r = await link.agent('net.put', { items: list, reason, keep }, LONG_MS)
+      await books.changeMoves((was) => [...was, ...mine])
+      const r = answered(await link.agent('net.put', { items: list, reason, keep }, LONG_MS))
       putting = false
-      // A refusal comes before anything is touched; after a lost answer only the next list can tell.
-      if (Array.isArray(r.results) || r.code !== 'blad') await books.setMoves(books.moves().filter((m) => m.at !== since || !mine.some((x) => x.path === m.path)))
-      if (r.ok && Array.isArray(r.results)) {
+      const results = Array.isArray(r.results) ? (r.results as PutResult[]) : null
+      // A refusal comes before anything is touched. After `blad`, of all of it or of one thing, only the next list can tell where it is.
+      const unknown = new Set(results ? results.flatMap((x) => (!x.id && x.code === 'blad' ? [x.path] : [])) : r.code === 'blad' ? list.map((i) => i.path) : [])
+      for (const m of mine) {
+        if (!unknown.has(m.path)) ended.add(moveKey(m))
+        else if (r.lost) going.add(moveKey(m))
+      }
+      if (r.ok && results) {
         const of = new Map(list.map((i) => [i.path, i]))
-        const went = (r.results as PutResult[]).filter((x): x is PutResult & { id: string } => !!x.id && of.has(x.path))
+        const went = results.filter((x): x is PutResult & { id: string } => !!x.id && of.has(x.path))
         await books.note(went.map((x) => moved(of.get(x.path)!, x.id)))
         // Now and not with the next list: that one may fail, and then nobody would know that something lies there.
         const bins = books.bins().map((b) => ({ ...b, things: [...(b.things ?? [])] }))
@@ -213,11 +242,13 @@ export function createNet(link: NetLink, books: NetBooks) {
         }
         await books.setBins(bins)
       }
+      await tidy()
       return r
     },
-    restore: async (ids: string[]): Promise<HelperReply> => {
+    /** `expect` as in `NetRestore`. */
+    restore: async (ids: string[], expect: (string | null)[]): Promise<HelperReply> => {
       const was = known(ids)
-      const r = await link.agent('net.restore', { ids }, LONG_MS)
+      const r = answered(await link.agent('net.restore', { ids, ...(expect.some((p) => p !== null) && { expect }) }, LONG_MS))
       if (r.ok && Array.isArray(r.results)) {
         const back = (r.results as RestoreResult[]).filter((x) => !x.error)
         await books.note(back.flatMap((x) => (x.path ?? was.get(x.id) ? [entry('przywrocenie', 'Przywrócono z kwarantanny', { files: was.get(x.id)?.files ?? 0, bytes: was.get(x.id)?.bytes ?? 0, path: x.path ?? was.get(x.id)!.path })] : [])))
@@ -225,7 +256,7 @@ export function createNet(link: NetLink, books: NetBooks) {
       return r
     },
     weigh: async (ids: string[]): Promise<Outcome<NetWeighed>> => {
-      const r = await link.agent('net.weigh', { ids }, LONG_MS)
+      const r = answered(await link.agent('net.weigh', { ids }, LONG_MS))
       if (!r.ok || typeof r.proof !== 'string' || typeof r.files !== 'number' || typeof r.bytes !== 'number') return said(r, 'Nie udało się sprawdzić, co zniknęłoby z dysku sieciowego.')
       return { ok: true, value: { files: r.files, bytes: r.bytes, paths: Array.isArray(r.paths) ? (r.paths as string[]) : [], ...(typeof r.morePaths === 'number' && { morePaths: r.morePaths }), proof: r.proof, ...noteOf(r) } }
     },
@@ -249,7 +280,7 @@ export function createNet(link: NetLink, books: NetBooks) {
     },
     /** After `intend` and Windows' consent. */
     purge: async (ticketId: string, ids: string[]): Promise<NetEnd> => {
-      const r = await link.agent('net.purge', { ticketId, ids }, PURGE_MS)
+      const r = answered(await link.agent('net.purge', { ticketId, ids }, PURGE_MS))
       removing = false
       const results = Array.isArray(r.results) ? (r.results as NetPurged['results']) : null
       const gone = (results ?? []).filter((x) => !x.error && !x.code).map((x) => x.id)

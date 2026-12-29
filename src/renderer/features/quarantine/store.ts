@@ -104,8 +104,8 @@ export async function restore(ids: string[]): Promise<void> {
     for (const id of [...asks.map((i) => i.id), ...unseen]) want.delete(id)
     if (asks.length) useBin.setState({ asks })
     if (unseen.length) toastError(`Z dysku sieciowego nie wróciło: ${positions(unseen.length)}. ${error ?? 'Nie widać ich teraz w kwarantannie, więc nie wiadomo, dokąd by trafiły.'}`)
-  }
-  if (want.size) await restoreInTurn([...want])
+    if (want.size) await restoreInTurn([...want], undefined, new Map(far.flatMap((id) => (now.has(id) ? [[id, now.get(id)!.path] as const] : []))))
+  } else if (want.size) await restoreInTurn([...want])
 }
 /** After „Przywróć” in the question: only what still says the same place, for the one who laid it there may change that too. */
 export async function restoreForeign(shown: readonly QuarantineItem[]): Promise<void> {
@@ -117,24 +117,25 @@ export async function restoreForeign(shown: readonly QuarantineItem[]): Promise<
   const other = shown.filter((i) => !same.includes(i))
   if (error) return void toastError(`Nic nie wróciło, bo nie udało się odczytać kwarantanny. ${error}`)
   if (other.length) toastError(`Nie przywrócono, bo od pytania coś się w kwarantannie zmieniło: ${other.slice(0, 3).map((i) => i.path).join(', ')}${other.length > 3 ? ` i ${other.length - 3} więcej` : ''}. Sprawdź listę jeszcze raz.`)
-  if (same.length) await restoreInTurn(same.map((i) => i.id))
+  if (same.length) await restoreInTurn(same.map((i) => i.id), undefined, new Map(same.map((i) => [i.id, i.path])))
 }
-/** „Cofnij” of a message is gone once pressed, so it waits for its turn and is never dropped. */
-export function restoreInTurn(ids: string[], paths: ReadonlyMap<string, string> = new Map()): Promise<void> {
+/** „Cofnij” of a message is gone once pressed, so it waits for its turn and is never dropped. `paths`: what was moved, for a message with „Cofnij” once more; `seen`: where the person was told that things of network disks go. */
+export function restoreInTurn(ids: string[], paths: ReadonlyMap<string, string> = new Map(), seen: ReadonlyMap<string, string> = paths): Promise<void> {
   restoring++
-  turn = turn.then(() => bringBack(ids, paths)).finally(() => void restoring--)
+  turn = turn.then(() => bringBack(ids, paths, seen)).finally(() => void restoring--)
   return turn
 }
 
-async function bringBack(ids: string[], paths: ReadonlyMap<string, string>): Promise<void> {
+async function bringBack(ids: string[], paths: ReadonlyMap<string, string>, seen: ReadonlyMap<string, string>): Promise<void> {
   listenToBin()
+  const expect = ids.map((id) => (onNetwork(id) ? (seen.get(id) ?? null) : null))
   const before = new Map([...paths, ...(useBin.getState().items ?? []).map((i) => [i.id, i.path] as const)])
   try {
-    let r = await window.rs.bin.restore(ids)
+    let r = await window.rs.bin.restore(ids, expect)
     // Something else is at work there: it is waited for, not told about.
     for (const until = Date.now() + PATIENCE; !r.ok && r.code === 'zajete' && Date.now() < until; ) {
       await quiet()
-      r = await window.rs.bin.restore(ids)
+      r = await window.rs.bin.restore(ids, expect)
     }
     if (!r.ok) {
       const error = r.error

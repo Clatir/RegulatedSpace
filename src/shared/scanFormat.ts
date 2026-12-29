@@ -59,6 +59,8 @@ export interface ScanVolume {
   kind: 'internal' | 'network'
   /** The volume Windows starts from. */
   system: boolean
+  /** As `serverLinks` of the header, for the pages: they get the disk and not the header. */
+  serverLinks?: 'unknown'
 }
 
 export interface ScanHeader {
@@ -76,6 +78,8 @@ export interface ScanHeader {
   skipped: ScanSkip[]
   /** Windows updates the last access time on this computer; null = not known. */
   lastAccessOn: boolean | null
+  /** The server of a network disk does not tell where its folders really lie, so what a shortcut of its own leads to may be counted here once more. */
+  serverLinks?: 'unknown'
 }
 
 /** The columns after the header, in the file's order. */

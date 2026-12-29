@@ -6,8 +6,9 @@ import type { Outcome, Settings } from '@shared/api'
 import { STOPPED, type BinContent } from '@shared/bin'
 import { MOVE_CODES, PROGRAM_WHY, type CloudFreed, type FilesApi, type LeftCopy, type MoveDone, type MoveEvent, type Relocated, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
+import { LINKS_UNKNOWN } from '@shared/net'
 import type { PutItem, PutResult } from '@shared/quarantine'
-import { keptBehind, keptThrough, keptWords, letterOf, marksElsewhere, netLetters } from '@shared/shares'
+import { keptElsewhere, keptWords, letterOf, marksElsewhere, netLetters, unsaid } from '@shared/shares'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
 import type { RemoteEngine, ScanItem } from '../scan/engine'
@@ -102,10 +103,11 @@ export function createRelocate(d: RelocateDeps): Relocate {
   const keptOtherwise = async ({ path, network }: ScanItem): Promise<Outcome<never> | null> => {
     const { keep } = d.settings()
     if (!keep.length || (!network && !marksElsewhere([path], keep))) return null
-    const letters = netLetters(await d.link.agent('volumes'))
-    if (!letters && !network) return { ok: false, code: 'blad', error: 'Nie udało się sprawdzić, które dyski są teraz podłączone, więc nie wiadomo, czy to nie miejsce oznaczone „nie ruszać”.' }
-    const letter = letterOf(path)
-    const kept = network ? keptThrough(path, letters?.find((l) => l.letter === letter) ?? { letter, share: null, own: null }, keep) : keptBehind(path, letters!, keep)
+    const said = netLetters(await d.link.agent('volumes'))
+    const mine = letterOf(path)
+    // Of a letter nobody could say anything about the names of the folders have to do.
+    const letters = [...(said ?? keep.map((k) => unsaid(letterOf(k)))), ...(network && !said?.some((l) => l.letter === mine) ? [unsaid(mine)] : [])]
+    const kept = keptElsewhere(path, letters, keep)
     return kept ? { ok: false, code: 'odmowa', error: keptWords(kept) } : null
   }
 
@@ -233,7 +235,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       if (!a.ok) return a
       const r = await d.link.agent('move.check', { path: a.value.item.path, to: a.value.to })
       if (!r.ok || !Array.isArray(r.notes)) return said(r, 'Nie udało się sprawdzić nowego miejsca.')
-      return { ok: true, value: [...(a.value.sure ? [] : [UNSURE]), ...(r.notes as string[])] }
+      return { ok: true, value: [...(a.value.sure ? [] : [UNSURE]), ...(a.value.item.linksUnknown ? [LINKS_UNKNOWN] : []), ...(r.notes as string[])] }
     },
     stop,
     left: async () => {

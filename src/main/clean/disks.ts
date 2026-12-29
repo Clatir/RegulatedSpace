@@ -3,7 +3,7 @@ import type { ScanSummary, SilentVolume, VolumeInfo } from '@shared/api'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { HelperReply } from '@shared/protocol'
 import { diskKey, type ScanVolume } from '@shared/scanFormat'
-import { mayOverlap, netLetters, overlapWords, ownWords, repeated } from '@shared/shares'
+import { mayOverlap, netLetters, overlapWords, ownWords, repeated, type NetLetter } from '@shared/shares'
 
 export interface DisksNow {
   /** The newest scan of each disk that is here, by its serial number. */
@@ -38,7 +38,7 @@ export function disksNow(all: readonly ScanSummary[], reply: HelperReply): Disks
   const far = new Set(scans.filter((s) => s.volume.kind === 'network').map((s) => nameOf(s.volume)))
   const newest = new Map(volumes.map((v) => [nameOf(v), scans.find((s) => diskKey(s.volume) === diskKey(v))?.id]))
   const ordinary = volumes.flatMap((v) => (v.kind !== 'network' && v.letter && newest.get(nameOf(v)) ? [v.letter.toUpperCase()] : []))
-  const shareOf = (disk: string): string | null => netLetters(reply)?.find((l) => `${l.letter}:` === disk)?.share ?? null
+  const shareOf = (disk: string): Partial<NetLetter> => netLetters(reply)?.find((l) => `${l.letter}:` === disk) ?? {}
   const gaps = [...new Set(scans.map((s) => nameOf(s.volume)))].flatMap((disk) => {
     if (newest.get(disk)) return []
     const other = twice.get(disk)

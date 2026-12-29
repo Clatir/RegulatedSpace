@@ -42,7 +42,7 @@ const journalOf = async (b: ReturnType<typeof computer>['b']) => {
   return r.ok ? r.value.rows.map((e) => [e.what, e.path, e.ok]) : []
 }
 /** A row of `volumes` for a network letter. */
-const letter = (l: string, share: string | null = SHARE, own: boolean | null = false) => ({ letter: l, path: `${l}:\\`, label: share ?? '', kind: 'network', share, own })
+const letter = (l: string, share: string | null = SHARE, own: boolean | null = false, ownFolder: string | null = null) => ({ letter: l, path: `${l}:\\`, label: share ?? '', kind: 'network', share, own, ownFolder })
 
 function computer(o: Options = {}) {
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -231,6 +231,16 @@ describe('back to its place', () => {
     expect(t.calls.filter(([c]) => /restore/.test(c))).toEqual([['q.restore', { ids: ['q1'] }], ['net.restore', { ids: ['siec-1'] }]])
     expect(t.lying()).toEqual([])
   })
+  it('a thing of a network disk goes only where the person was told', async () => {
+    const t = computer()
+    t.lie([...both(), item('siec-2', 'Z:\\film\\b.mkv', 30)])
+    await t.b.restore(['siec-2', 'q1', 'siec-1'], ['Z:\\film\\b.mkv', null, null])
+    expect(t.given('net.restore')).toEqual({ ids: ['siec-2', 'siec-1'], expect: ['Z:\\film\\b.mkv', null] })
+    // What comes back by itself comes back to where it was taken from.
+    const no2 = computer({ consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+    await no2.b.erase(FAR, [no2.node('Z:\\film\\a.mkv')], { files: 1, bytes: 5 * MB })
+    expect(no2.given('net.restore')).toEqual({ ids: ['siec-1'], expect: ['Z:\\film\\a.mkv'] })
+  })
 })
 
 describe('removal for good', () => {
@@ -259,7 +269,8 @@ describe('removal for good', () => {
   it('takes nothing when the numbers are not those of the button', async () => {
     const t = computer()
     t.lie(both())
-    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB - 1 })).toMatchObject({ ok: false, code: 'zmienione' })
+    // The agent weighs what lies on the disk, whatever the list said of it, so the refusal tells what there is now.
+    expect(await t.b.purge(['q1', 'siec-1'], { files: 2, bytes: 6 * MB - 1 })).toEqual({ ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna: teraz to 2\u00a0pliki, 6,0\u00a0MB. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' })
     expect(t.acts()).toEqual(['q.ticket', 'net.weigh'])
   })
   it('takes nothing after a „Nie” to the first or to the second question', async () => {
@@ -378,6 +389,60 @@ describe('the journal of network disks', () => {
     expect((await rows({ ...t, b: again })).rows).toMatchObject([{ what: 'przeniesienie', path: 'Z:\\film\\a.mkv', undo: { kind: 'kwarantanna', id: 'siec-9' } }])
     expect(JSON.parse(readFileSync(t.files.moves, 'utf8'))).toEqual([])
   })
+  const foreign = async (t: ReturnType<typeof computer>, b = t.b) => {
+    const r = await b.list()
+    return r.ok ? r.value.items.map((i) => i.foreign ?? 'własna') : r.error
+  }
+  const intents = (t: ReturnType<typeof computer>) => (JSON.parse(readFileSync(t.files.moves, 'utf8')) as { path: string }[]).map((m) => m.path)
+  it('gets one also for a thing of which the agent itself could not say whether it is there already', async () => {
+    const doubt = { path: 'Z:\\film\\a.mkv', code: 'blad', error: 'Serwer przestał odpowiadać. Nie wiadomo, czy ta rzecz jest już w kwarantannie.' }
+    let silent = true
+    const t = computer({
+      says: {
+        'net.put': (a) => ok({ results: (a.items as PutItem[]).map((i) => (i.path === doubt.path ? doubt : { path: i.path, code: 'zmienione', error: 'Zmieniło się.' })) }),
+        'net.list': () => (silent ? ok({ items: [], total: 0, version: 2, gaps: ['Dysk Z: (\\\\serwer\\dane) nie odpowiada.'] }) : null)
+      }
+    })
+    await t.b.putMeasured(['a', 'b'].map((n) => ({ path: `Z:\\film\\${n}.mkv`, record: 0, seq: 0, bytes: MB, files: 1 })), 'Test')
+    // Of the other one it is known that it stayed.
+    expect(intents(t)).toEqual([doubt.path])
+    silent = false
+    t.lie([item('siec-9', doubt.path, Date.now())])
+    expect(await foreign(t)).toEqual(['własna'])
+    expect((await rows(t)).rows).toMatchObject([{ what: 'przeniesienie', path: doubt.path, undo: { id: 'siec-9' } }])
+    expect(intents(t)).toEqual([])
+  })
+  it('forgets that it asked only when the journal has the move', async () => {
+    const t = computer()
+    // Nobody can write the journal now.
+    mkdirSync(t.files.journal)
+    const b = t.again()
+    await b.put(FAR, [t.node('Z:\\film\\a.mkv')])
+    await b.list()
+    expect(intents(t)).toEqual(['Z:\\film\\a.mkv'])
+    rmSync(t.files.journal, { recursive: true })
+    // The program ended before it was written down: the next start still knows whose the thing is.
+    const next = t.again()
+    expect(await foreign(t, next)).toEqual(['własna'])
+    expect((await rows({ ...t, b: next })).rows).toMatchObject([{ what: 'przeniesienie', undo: { id: 'siec-1' } }])
+    expect(intents(t)).toEqual([])
+  })
+  it('nor when the program stopped waiting and the agent is still at it: the thing that comes later is its own', async () => {
+    const t = computer({ says: { 'net.put': (a) => ((a.reason as string) === 'Drugie' ? null : ({ ...no('blad', 'Program pomocniczy nie odpowiedział na czas.'), lost: true } as HelperReply)) } })
+    const of = (n: string): PutItem => ({ path: `Z:\\film\\${n}.mkv`, record: 0, seq: 0, bytes: MB, files: 1 })
+    await t.b.putMeasured([of('a')], 'Pierwsze')
+    expect(await foreign(t)).toEqual([])
+    expect(intents(t)).toEqual(['Z:\\film\\a.mkv'])
+    t.lie([item('siec-9', 'Z:\\film\\a.mkv', Date.now())])
+    expect(await foreign(t)).toEqual(['własna'])
+    expect(intents(t)).toEqual([])
+    // The agent answers about the next change, so the one before is over, and the list is right about what is not there.
+    t.lie([])
+    await t.b.putMeasured([of('a')], 'Pierwsze')
+    await t.b.putMeasured([of('b')], 'Drugie')
+    await t.b.list()
+    expect(intents(t)).toEqual([])
+  })
   it('but never for a thing nobody asked for here: it is another’s, and stays so', async () => {
     const t = computer()
     await t.b.put(FAR, [t.node('Z:\\film\\a.mkv')])
@@ -422,8 +487,19 @@ describe('the journal of network disks', () => {
     mkdirSync(t.files.journal)
     const held = t.again()
     t.lie([item('siec-1', 'Z:\\1', 5)])
-    const r = await held.list()
-    expect(r.ok && r.value.items[0]!.foreign).toBe('nie wiadomo')
+    expect(await foreign(t, held)).toEqual(['nie wiadomo'])
+  })
+  it('that is new, damaged or younger than the thing cannot tell whose it is', async () => {
+    const t = computer()
+    const now = Date.now()
+    t.lie([item('siec-1', 'Z:\\1', now)])
+    expect(await foreign(t)).toEqual(['nie wiadomo'])
+    writeFileSync(t.files.journal, '{"zepsuty')
+    expect(await foreign(t, t.again())).toEqual(['nie wiadomo'])
+    writeFileSync(t.files.journal, JSON.stringify([entry('s', now + 1000)]))
+    expect(await foreign(t, t.again())).toEqual(['nie wiadomo'])
+    writeFileSync(t.files.journal, JSON.stringify([entry('s', now - 1000)]))
+    expect(await foreign(t, t.again())).toEqual(['obca'])
   })
   it('of a server with a bin of its own says so before the consent, in the result and beside the entry, and promises no space', async () => {
     const NOTE = 'Ten serwer ma własny Kosz, więc miejsce może się nie zwolnić.'
@@ -433,10 +509,10 @@ describe('the journal of network disks', () => {
     await t.b.list()
     const told: (string | undefined)[] = []
     t.b.onProgress((p) => p?.what === 'zgoda' && told.push(p.note))
-    // Said before any question, and only the second click goes on to it.
-    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: false, code: 'uwaga', error: NOTE })
-    expect(t.acts()).toEqual(['net.weigh'])
-    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB, note: NOTE } })
+    // Said before any question, each time the window is opened anew, and only a window that has said it goes on.
+    for (let opened = 0; opened < 2; opened++) expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: false, code: 'uwaga', error: NOTE })
+    expect(t.acts()).toEqual(['net.weigh', 'net.weigh'])
+    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB, note: NOTE })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB, note: NOTE } })
     expect(told).toEqual([NOTE])
     // The service signs numbers and paths, and takes nothing else.
     expect(t.given('net.ticket')).not.toHaveProperty('note')
@@ -445,7 +521,7 @@ describe('the journal of network disks', () => {
     const lost: ReturnType<typeof computer> = computer(weighed({ 'net.purge': () => (lost.lie([]), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) }))
     lost.lie(both().slice(1))
     await lost.b.list()
-    for (let click = 0; click < 2; click++) await lost.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })
+    await lost.b.purge(['siec-1'], { files: 1, bytes: 5 * MB, note: NOTE })
     expect((await rows(lost)).rows).toMatchObject([{ what: 'usuniecie', ok: true, mayStay: true }])
   })
 })
@@ -529,7 +605,29 @@ describe('a share of this very computer', () => {
     expect(await go(false, ['Z:\\d'])).toMatchObject({ put: ['q.put'] })
     // Marks of the same disk need no question about the others.
     expect(await go(true, ['C:\\inne'])).toMatchObject({ put: ['q.put'], asked: 0 })
-    expect(await go(true, ['Z:\\d'], no('blad', 'Brak odpowiedzi.'))).toMatchObject({ put: [], answer: { ok: false, code: 'blad' } })
+  })
+  it('a list of disks that did not come stops only what may be the marked place', async () => {
+    const t = computer({ keep: ['Z:\\d', 'Y:\\Zdjęcia'], tree: { d: MB, inne: MB }, says: { volumes: () => no('blad', 'Brak odpowiedzi.') } })
+    expect(await t.b.put(LOCAL, ['C:\\inne', 'C:\\d'].map(t.node))).toMatchObject({ ok: true, value: [{ path: 'C:\\inne', id: 'q1' }, { path: 'C:\\d', code: 'odmowa', error: expect.stringContaining('Z:\\d') }] })
+    // What was known of the letters a moment ago still counts.
+    let silent = false
+    const was = computer({ keep: ['Z:\\d'], tree: { d: MB, inne: MB }, says: { volumes: () => (silent ? no('blad', 'Brak odpowiedzi.') : null) } })
+    await was.b.put(LOCAL, [was.node('C:\\inne')])
+    silent = true
+    expect(await was.b.put(LOCAL, [was.node('C:\\d')])).toMatchObject({ ok: true, value: [{ id: 'q2' }] })
+  })
+  it('is known by its folder when Windows says it, whatever the names are', async () => {
+    const go = async (scan: string, path: string, keep: string, folder: string) => {
+      const t = computer({ keep: [keep], tree: { d: { film: { 'a.mkv': MB } }, film: { 'a.mkv': MB } }, volumes: [letter('Z', '\\\\komputer\\dane', true, folder)] })
+      const r = await t.b.put(scan, [t.node(path)])
+      return r.ok ? (r.value[0]!.id ? 'poszło' : r.value[0]!.code) : r.code
+    }
+    // Through the share: the folder above it, the shared one, the thing, what lies in it; and what only has the same name.
+    for (const keep of ['C:\\', 'C:\\d', 'c:\\D\\film', 'C:\\d\\film\\a.mkv']) expect(await go(FAR, 'Z:\\film', keep, 'C:\\d'), keep).toBe('odmowa')
+    for (const keep of ['C:\\film', 'D:\\d\\film', 'C:\\d\\inne']) expect(await go(FAR, 'Z:\\film', keep, 'C:\\d'), keep).toBe('poszło')
+    // Through the ordinary disk.
+    for (const keep of ['Z:\\', 'Z:\\film', 'Z:\\film\\a.mkv']) expect(await go(LOCAL, 'C:\\d', keep, 'C:\\d'), keep).toBe('odmowa')
+    for (const keep of ['Z:\\', 'Z:\\film']) expect(await go(LOCAL, 'C:\\film', keep, 'C:\\d'), keep).toBe('poszło')
   })
   const OWN = '\\\\komputer\\dane'
   const film = async (share: string | null, own: boolean | null, keep: string[]) => {

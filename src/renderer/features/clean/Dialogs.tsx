@@ -9,7 +9,7 @@ import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { forGoodNote, goneWord, refusal } from '../quarantine/words'
+import { forGoodNote, goneWord, linksWords, refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -74,6 +74,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
   const droppedCount = (ready ?? []).reduce((a, r) => a + r.droppedCount, 0)
   const net = going.reduce((a, r) => a + (r.net ?? 0), 0)
   const near = going.some((r) => categoryOf(r.id)!.how === 'kwarantanna' && r.places > (r.net ?? 0))
+  const note = going.find((r) => r.note)?.note
   const special = specialWords(going.reduce((a, r) => a + r.special, 0))
   const close = () => {
     if (running) return
@@ -165,6 +166,12 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
         </p>
       )}
       {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{forGoodNote(near, net > 0)}</p>}
+      {note && (
+        <p className="leading-snug text-warn" data-testid="clean-confirm-note">
+          Miejsca na dysku sieciowym: {note[0]!.toLowerCase()}
+          {linksWords(note).slice(1)}
+        </p>
+      )}
       {byWindows.length > 0 && (
         <p className="leading-snug text-warn" data-testid="clean-confirm-gone">
           Bez cofnięcia: {byWindows.map((r) => goneWords({ ...r, name: categoryOf(r.id)!.name, where: r.where.map((w) => w.path) })).join('; ')}. Usuwa to Windows i przedtem zapyta o zgodę.{special && ` ${special}`}

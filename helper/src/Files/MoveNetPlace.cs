@@ -21,7 +21,7 @@ namespace RegulatedSpace.Files
         static extern uint GetLongPathNameW(string path, StringBuilder to, uint size);
 
         public readonly NetPlace Place;
-        public readonly NetAsk Ask;
+        public readonly MoveAsk Ask;
         readonly List<SafeFileHandle> way = new List<SafeFileHandle>();
         /// <summary>How each is called from the one before it; "" = the root.</summary>
         readonly List<string> names = new List<string>();
@@ -35,7 +35,7 @@ namespace RegulatedSpace.Files
         /// <summary>The number of the disk, for a guess alone; 0 = not known.</summary>
         public uint Serial { get; private set; }
 
-        NetEnd(NetPlace place, NetAsk ask)
+        NetEnd(NetPlace place, MoveAsk ask)
         {
             Place = place;
             Ask = ask;
@@ -63,7 +63,7 @@ namespace RegulatedSpace.Files
         /// Each name is opened from the folder before it: a server follows its own links without a word, so a link is seen only
         /// by asking for it.
         /// </summary>
-        public static NetEnd Open(NetPlace place, NetAsk ask)
+        public static NetEnd Open(NetPlace place, MoveAsk ask)
         {
             string why = MoveNet.PathReason(place.Rest);
             if (why != null) throw No(why);
@@ -214,7 +214,7 @@ namespace RegulatedSpace.Files
             }
             int left = All - (int)since.ElapsedMilliseconds;
             if (left <= 0) return null;
-            using (NetAsk ask = new NetAsk(true, delegate { return false; }))
+            using (MoveAsk ask = new MoveAsk(true, delegate { return false; }))
             {
                 ask.Patience = Math.Min(One, left);
                 try
@@ -272,7 +272,7 @@ namespace RegulatedSpace.Files
         const long Early = 119600064000000000, Late = 137919168000000000;
 
         readonly NetEnd end;
-        readonly NetAsk ask;
+        readonly MoveAsk ask;
         SafeFileHandle folder;
         /// <summary>Not the name of a copy (isMovingCopy in src/shared/files.ts): if it ever stayed, a scan would call it the only one left.</summary>
         public readonly string Name = "~RegulatedSpace proba " + Guid.NewGuid().ToString("N") + ".tmp";
@@ -316,10 +316,10 @@ namespace RegulatedSpace.Files
         /// <summary>A file of the trial, closed as any other on a server: with a limit of time.</summary>
         sealed class Held : IDisposable
         {
-            readonly NetAsk ask;
+            readonly MoveAsk ask;
             readonly SafeFileHandle h;
 
-            public Held(NetAsk ask, SafeFileHandle h)
+            public Held(MoveAsk ask, SafeFileHandle h)
             {
                 this.ask = ask;
                 this.h = h;
@@ -372,7 +372,7 @@ namespace RegulatedSpace.Files
                 {
                     byte[] sample = Sample();
                     FileApi.SetExtra(file, sample);
-                    byte[] back = FileApi.Extra(file, NetAsk.MostExtra);
+                    byte[] back = FileApi.Extra(file, MoveAsk.MostExtra);
                     return back != null && back.Length >= sample.Length && Encoding.ASCII.GetString(back, 8, 6) == "RS.TRY";
                 });
                 Limits.Attributes = Attributes("a", file, false);

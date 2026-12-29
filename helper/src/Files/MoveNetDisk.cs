@@ -24,7 +24,7 @@ namespace RegulatedSpace.Files
     /// Asks a server. After its first silence nothing more is asked: every open file of that connection is dead anyway, and
     /// each next question would wait as long again.
     /// </summary>
-    sealed class NetAsk : DiskAsk, IDisposable
+    sealed class MoveAsk : DiskAsk, IDisposable
     {
         const int TickMs = 500, AfterStopMs = 3000;
         /// <summary>A disk that has to wake up may take long, and one with much to write longer. Quick: while the window waits.</summary>
@@ -79,7 +79,7 @@ namespace RegulatedSpace.Files
         public volatile int Patience = Quick;
 
         /// <summary>`stop`: the user has called the whole move off, so nobody waits for long any more.</summary>
-        public NetAsk(bool copy, Func<bool> stop) : base(copy)
+        public MoveAsk(bool copy, Func<bool> stop) : base(copy)
         {
             this.stop = stop;
             timer = new Timer(delegate
@@ -235,7 +235,7 @@ namespace RegulatedSpace.Files
     class NetItem : DiskItem
     {
         public readonly NetEnd End;
-        protected readonly NetAsk ask;
+        protected readonly MoveAsk ask;
 
         public NetItem(SafeFileHandle handle, NetEnd end, bool dated) : base(handle, end.Ask, dated, end.Cluster, null)
         {
@@ -250,7 +250,7 @@ namespace RegulatedSpace.Files
 
         public override byte[] Extra()
         {
-            return ask.Ask(delegate { return FileApi.ExtraBytes(Handle) == 0 ? null : FileApi.Extra(Handle, NetAsk.MostExtra); });
+            return ask.Ask(delegate { return FileApi.ExtraBytes(Handle) == 0 ? null : FileApi.Extra(Handle, MoveAsk.MostExtra); });
         }
 
         public override List<DataFacts> Data()
@@ -265,7 +265,7 @@ namespace RegulatedSpace.Files
                 catch (Win32Exception e)
                 {
                     // A disk that has streams must say which; one that has none does not know the question.
-                    if (!NetAsk.Unknown(e.NativeErrorCode) || End.HasStreams) throw;
+                    if (!MoveAsk.Unknown(e.NativeErrorCode) || End.HasStreams) throw;
                     all = new List<DataFacts>();
                     if (!folder) all.Add(FileApi.MainData(Handle));
                 }
@@ -313,10 +313,10 @@ namespace RegulatedSpace.Files
     /// <summary>The data of a file on a server; `limits` only of a copy.</summary>
     sealed class NetData : DiskData
     {
-        readonly NetAsk ask;
+        readonly MoveAsk ask;
         readonly MoveLimits limits;
 
-        public NetData(SafeFileHandle h, NetAsk ask, MoveLimits limits) : base(h, ask)
+        public NetData(SafeFileHandle h, MoveAsk ask, MoveLimits limits) : base(h, ask)
         {
             this.ask = ask;
             this.limits = limits;
@@ -329,7 +329,7 @@ namespace RegulatedSpace.Files
                 try { return FileApi.Parts(h); }
                 catch (Win32Exception e)
                 {
-                    if (!NetAsk.Unknown(e.NativeErrorCode)) throw;
+                    if (!MoveAsk.Unknown(e.NativeErrorCode)) throw;
                     // It has holes and does not say where: then all of it is read.
                     List<Span> all = new List<Span>();
                     all.Add(new Span(0, FileApi.MainData(h).Size));
@@ -381,7 +381,7 @@ namespace RegulatedSpace.Files
         const uint Options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL;
 
         readonly NetEnd end;
-        readonly NetAsk ask;
+        readonly MoveAsk ask;
         readonly NetTry tried;
         readonly MoveLimits limits;
         /// <summary>

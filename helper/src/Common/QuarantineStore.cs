@@ -258,7 +258,7 @@ namespace RegulatedSpace
                 + (from == null ? "Nie wiadomo, skąd pochodzi." : gaps.OfOthers(from) ? "Według opisu należy do innego konta Windowsa." : "Według opisu pochodzi z „" + QuarantineWords.Shown(from, most) + "”.") + " Nadal tam leży: możesz ją skopiować w Eksploratorze.";
         }
 
-        static List<string> Entries(List<FolderItem> items)
+        internal static List<string> Entries(List<FolderItem> items)
         {
             List<string> ids = new List<string>();
             foreach (FolderItem i in items) if ((i.Attributes & Native.ATTR_DIRECTORY) != 0 && Tickets.ValidId(i.Name)) ids.Add(i.Name);
@@ -292,7 +292,7 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ the folder
 
-        static SafeFileHandle Top(VolumeFacts v, string testRoot)
+        internal static SafeFileHandle Top(VolumeFacts v, string testRoot)
         {
             SafeFileHandle root = PathGuard.OpenRoot(v);
             if (testRoot == null || testRoot.Length <= 3) return root;

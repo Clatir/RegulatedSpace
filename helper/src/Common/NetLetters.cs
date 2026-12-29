@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Microsoft.Win32;
 
 namespace RegulatedSpace
 {
@@ -16,11 +17,31 @@ namespace RegulatedSpace
             if (Native.GetDriveType(letter + ":\\") != Native.DRIVE_REMOTE) return null;
             StringBuilder sb = new StringBuilder(1024);
             int size = sb.Capacity;
-            if (Native.WNetGetConnection(letter + ":", sb, ref size) == 0 && sb.Length > 2) return sb.ToString();
+            if (Native.WNetGetConnection(letter + ":", sb, ref size) == 0 && sb.Length > 2) return sb.ToString().TrimEnd('\\');
             // `subst N: \\server\folder` is no connection of its own.
             const string unc = "\\??\\UNC\\";
             string device = Volumes.Device(letter);
-            return device != null && device.StartsWith(unc, StringComparison.OrdinalIgnoreCase) ? "\\\\" + device.Substring(unc.Length) : "";
+            return device != null && device.StartsWith(unc, StringComparison.OrdinalIgnoreCase) ? "\\\\" + device.Substring(unc.Length).TrimEnd('\\') : "";
+        }
+
+        /// <summary>The folder of this computer that is shared under this name; null = Windows does not say.</summary>
+        public static string FolderOf(string name)
+        {
+            // The shares Windows makes for administrators are not on its list.
+            if (name.Length == 2 && name[1] == '$') return name.Substring(0, 1).ToUpperInvariant() + ":\\";
+            try
+            {
+                using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey shares = machine.OpenSubKey("SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Shares"))
+                {
+                    string[] facts = shares == null ? null : shares.GetValue(name) as string[];
+                    if (facts != null) foreach (string f in facts) if (f.StartsWith("Path=", StringComparison.OrdinalIgnoreCase) && f.Length > 7) return f.Substring(5);
+                }
+            }
+            catch (System.Security.SecurityException e) { Log.Warn("udziały tego komputera: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn("udziały tego komputera: " + e.Message); }
+            catch (System.IO.IOException e) { Log.Warn("udziały tego komputera: " + e.Message); }
+            return null;
         }
 
         /// <summary>Every network letter of this account, by its root.</summary>

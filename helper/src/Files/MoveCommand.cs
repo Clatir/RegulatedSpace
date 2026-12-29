@@ -116,7 +116,7 @@ namespace RegulatedSpace.Files
         }
 
         /// <summary>One end on a network disk, open; the caller closes what it asks with.</summary>
-        static NetEnd OpenNet(NetPlace place, NetAsk ask, string testRoot, bool root)
+        static NetEnd OpenNet(NetPlace place, MoveAsk ask, string testRoot, bool root)
         {
             if (place.Rest.Length == 0 && !root) throw No("To cały dysk sieciowy. Wybierz coś w środku.");
 #if RS_TEST
@@ -177,7 +177,7 @@ namespace RegulatedSpace.Files
             public Mover Mover;
             /// <summary>The side that is on a network disk; null = it is on a disk of this computer.</summary>
             public NetEnd NetFrom, NetTo;
-            public NetAsk AskFrom, AskTo;
+            public MoveAsk AskFrom, AskTo;
             public NetTry Tried;
             /// <summary>Where the thing is on this computer, when a shared folder led back to it; null = on another one.</summary>
             public string Here;
@@ -311,7 +311,7 @@ namespace RegulatedSpace.Files
                 if (fromNet == null) FromHere(v, path, account, limits, places);
                 else
                 {
-                    v.AskFrom = new NetAsk(false, stop);
+                    v.AskFrom = new MoveAsk(false, stop);
                     v.AskFrom.Within(within);
                     FromNet(v, fromNet, limits, places, distant);
                 }
@@ -320,7 +320,7 @@ namespace RegulatedSpace.Files
                 if (toNet == null) ToHere(v, folder, account, limits, places);
                 else
                 {
-                    v.AskTo = new NetAsk(true, stop);
+                    v.AskTo = new MoveAsk(true, stop);
                     // Both sides together: the window waits for one answer.
                     if (within != 0) v.AskTo.Within(Math.Max(1, within - (int)since.ElapsedMilliseconds));
                     ToNet(v, NetLetters.PlaceOf(folder), limits, places, distant);
@@ -460,7 +460,7 @@ namespace RegulatedSpace.Files
                 IMoveTarget target = v.NetTo == null ? (IMoveTarget)new DiskTarget(v.Folder.Handle, v.Folder.Volume, account) : new NetTarget(v.NetTo, v.Tried);
                 v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
-                foreach (NetAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = NetAsk.Patient;
+                foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = MoveAsk.Patient;
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);

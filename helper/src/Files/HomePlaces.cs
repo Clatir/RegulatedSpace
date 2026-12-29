@@ -59,7 +59,9 @@ namespace RegulatedSpace.Files
             string s = value as string;
             if (s == null) return null;
             s = s.Trim().Trim('"').Replace('/', '\\');
-            if (s.Length < 3 || s[1] != ':' || s[2] != '\\') return null;
+            // `\\server\folder` too: the documents of a company account often lie there.
+            bool server = s.Length > 4 && s[0] == '\\' && s[1] == '\\' && s[2] != '?' && s[2] != '.' && s.IndexOf('\\', 2) > 2;
+            if (!server && (s.Length < 3 || s[1] != ':' || s[2] != '\\')) return null;
             try { return Path.GetFullPath(s).TrimEnd('\\'); }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }

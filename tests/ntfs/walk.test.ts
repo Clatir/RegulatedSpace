@@ -118,3 +118,83 @@ describe('walk of folders', () => {
     expect(v.summary().balance.reasons).toContain('Dysk sieciowy przestał odpowiadać.')
   })
 })
+
+/** Files, size on disk, and the two marks. */
+interface Counted {
+  files: number
+  bytes: number
+  stamp: string
+  content: string
+}
+function counted(lines: string[], paths: string[], fs = 'NTFS'): (Counted | string)[] {
+  const said = execFileSync('dotnet', [program, join(dir, 'wynik.rss'), fs], { input: [...lines, ...paths.map((p) => `N|${p}`)].join('\n'), encoding: 'utf8' })
+  return said.trim().split('\n').map((l) => {
+    const [files, bytes, stamp, content] = l.split('|')
+    return stamp ? { files: Number(files), bytes: Number(bytes), stamp, content: content! } : l
+  })
+}
+const count = (lines: string[], path: string, fs?: string): Counted => counted(lines, [path], fs)[0] as Counted
+
+describe('the count of one thing on a network disk (helper/src/Files/NetContent.cs)', () => {
+  const link = { attributes: 0x410, tag: 0xa0000003 }
+  const LINES = [
+    'D|a|5', 'D|a\\b|6', file('a\\b\\x', 8192, { size: 5000 }), file('a\\y', 4096), file('z', 0, { size: 100 }), 'D|pusty', file('a\\skrót', 4096, link), 'L|a\\b\\w górę|a|5',
+    'D|k', file('k\\jeden', 4096, { id: 7 }), file('k\\drugi', 4096, { id: 7 }), file('k\\trzeci', 4096, { id: 8 }), file('k\\inny', 8192, { id: 8 }), 'D|k\\@eaDir', file('k\\@eaDir\\mini.jpg', 4096)
+  ]
+
+  it.each(['NTFS', 'inny'])('is the same as in the scan of the whole disk (%s)', (fs) => {
+    const v = walk(LINES, fs)
+    const nodes = Array.from({ length: v.s.n - 1 }, (_, i) => v.row(i + 1))
+    const numbers = counted(LINES, nodes.map((r) => r.path.slice(3)), fs) as Counted[]
+    expect(numbers).toHaveLength(nodes.length)
+    for (const [i, r] of nodes.entries()) {
+      // The scan keeps a file with two names at one of them, and nobody asks for the other one alone.
+      if (r.path === 'N:\\k\\drugi' || r.path === 'N:\\k\\jeden') continue
+      expect({ files: numbers[i]!.files, bytes: numbers[i]!.bytes }, r.path).toEqual({ files: r.files, bytes: r.alloc })
+    }
+  })
+
+  it('has another mark after any change of a name, a size, an attribute or the date of a file, and the same after a rename of the thing', () => {
+    const base = count(LINES, 'a')
+    const change = (from: string, to: string): Counted => count(LINES.map((l) => l.replace(from, to)), 'a')
+    expect(change('a\\y|4096|4096', 'a\\y|4096|4095').stamp).not.toBe(base.stamp)
+    expect(change('a\\y|4096|4096|20', 'a\\y|4096|4096|22').stamp).not.toBe(base.stamp)
+    expect(change('a\\y|', 'a\\Y|').stamp).not.toBe(base.stamp)
+    expect(change('D|a\\b|6', 'D|a\\b|6|133000000000000001').stamp).not.toBe(base.stamp)
+    // NTFS writes the date of a folder into the list it stands in only when somebody opens the folder, as counting it does.
+    expect(change('D|a\\b|6', 'D|a\\b|6|0|133000000000000001').stamp).toBe(change('D|a\\b|6', 'D|a\\b|6|0|133000000000000002').stamp)
+    // „Archive” comes with a rename.
+    expect(change('a\\y|4096|4096|20', 'a\\y|4096|4096|80').stamp).toBe(base.stamp)
+    expect(count(LINES.map((l) => l.replace(/\|a(\\|\|)/g, '|nowa$1')), 'nowa')).toEqual(base)
+  })
+
+  it('tells a file somebody put there from what the server added by itself', () => {
+    const base = count(LINES, 'k')
+    const server = count([...LINES, file('k\\@eaDir\\nowa.jpg', 4096)], 'k')
+    expect(server.stamp).not.toBe(base.stamp)
+    expect(server.content).toBe(base.content)
+    expect(count([...LINES, file('k\\nowy', 4096)], 'k').content).not.toBe(base.content)
+  })
+
+  it('refuses for what lies inside, by the same rules as the quarantine of this computer', () => {
+    const ask = (line: string[], path = 'a'): string => {
+      const said = execFileSync('dotnet', [program, join(dir, 'wynik.rss'), 'NTFS'], { input: [...LINES, ...line, `N|${path}|tak`].join('\n'), encoding: 'utf8' }).trim()
+      return said
+    }
+    expect(ask([])).toMatch(/^2\|/)
+    expect(ask(['D|a\\b\\.git'])).toBe('odmowa|To repozytorium albo folder w repozytorium kodu. Program nigdy ich nie rusza. (a\\b\\.git)')
+    expect(ask(['D|a\\b\\objects', 'D|a\\b\\refs', file('a\\b\\HEAD', 0)])).toMatch(/^odmowa\|To repozytorium.*\(a\\b\)$/)
+    expect(ask([file('a\\chmura', 0, { attributes: 0x400400, tag: 0x9000701a })])).toMatch(/^odmowa\|To plik z chmury/)
+    expect(ask(['D|a\\$RegulatedSpace.Quarantine'])).toMatch(/^odmowa\|To kwarantanna/)
+    // What a server keeps for itself goes with its folder.
+    expect(ask([], 'k')).toMatch(/^4\|/)
+  })
+
+  it('says why a folder in it could not be read, and never counts it as empty', () => {
+    const ask = (why: string): string => execFileSync('dotnet', [program, join(dir, 'wynik.rss'), 'NTFS'], { input: ['D|a', 'D|a\\b', `E|a\\b\\|${why}|0`, 'N|a'].join('\n'), encoding: 'utf8' }).trim()
+    expect(ask('denied')).toBe('odmowa|Serwer nie pozwala zajrzeć do folderu „a\\b”, więc nie wiadomo, co w nim jest.')
+    expect(ask('busy')).toMatch(/^uzywane\|/)
+    expect(ask('offline')).toBe('blad|Połączenie z dyskiem sieciowym zostało przerwane (powód).')
+    expect(ask('changed')).toMatch(/^zmienione\|/)
+  })
+})

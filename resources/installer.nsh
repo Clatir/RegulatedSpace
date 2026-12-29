@@ -265,11 +265,14 @@ Var rsModules
     IntFmt $R9 "%c" $R8
     System::Call 'kernel32::GetDriveType(t "$R9:\") i .R7'
     ${if} $R7 = 3
-    ${andIf} ${FileExists} "$R9:\$$RegulatedSpace.Quarantine"
-      ${if} ${_RETURN} != ""
-        StrCpy ${_RETURN} "${_RETURN}, "
+      ; The second one is the quarantine of a share that is this very disk.
+      ${if} ${FileExists} "$R9:\$$RegulatedSpace.Quarantine"
+      ${orIf} ${FileExists} "$R9:\$$RegulatedSpace.Quarantine.siec"
+        ${if} ${_RETURN} != ""
+          StrCpy ${_RETURN} "${_RETURN}, "
+        ${endIf}
+        StrCpy ${_RETURN} "${_RETURN}$R9:"
       ${endIf}
-      StrCpy ${_RETURN} "${_RETURN}$R9:"
     ${endIf}
   ${Next}
   ClearErrors

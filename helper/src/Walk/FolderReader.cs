@@ -24,6 +24,9 @@ namespace RegulatedSpace.Walk
         [ThreadStatic]
         static byte[] buffer;
 
+        /// <summary>Said after each answer of Windows: a long list from a slow server is many of them, and that is not silence.</summary>
+        public Action Answered;
+
         /// <summary>`C:\folder` → `\\?\C:\folder`, `\\serwer\udział` → `\\?\UNC\serwer\udział`: no limit of length, no rewriting of names.</summary>
         static string Exact(string path)
         {
@@ -62,7 +65,7 @@ namespace RegulatedSpace.Walk
         }
 
         /// <summary>False = Windows does not know this form of the list, and nothing was added.</summary>
-        static bool List(SafeFileHandle h, bool wide, List<FolderEntry> into, out int error)
+        bool List(SafeFileHandle h, bool wide, List<FolderEntry> into, out int error)
         {
             byte[] b = buffer;
             // Up to the lengths both forms are the same.
@@ -70,6 +73,7 @@ namespace RegulatedSpace.Walk
             int what = wide ? IdExtdDirectoryRestartInfo : IdBothDirectoryRestartInfo;
             while (GetFileInformationByHandleEx(h, what, b, b.Length))
             {
+                if (Answered != null) Answered();
                 what = wide ? IdExtdDirectoryInfo : IdBothDirectoryInfo;
                 for (int at = 0; ; )
                 {
@@ -98,13 +102,16 @@ namespace RegulatedSpace.Walk
             return !wide || what != IdExtdDirectoryRestartInfo || error != InvalidFunction && error != NotSupported && error != InvalidParameter && error != InvalidLevel;
         }
 
+        /// <summary>The server or the way to it is gone.</summary>
+        public static bool Gone(int error) { return error == NotReady || Offline.Contains(error); }
+
         static FolderException Problem(int error)
         {
             string detail = new Win32Exception(error).Message.Trim();
             if (error == AccessDenied) return new FolderException("denied", detail);
             if (error == FileNotFound || error == PathNotFound || error == DirectoryName) return new FolderException("changed", detail);
             if (error == SharingViolation) return new FolderException("busy", detail);
-            if (error == NotReady || Offline.Contains(error)) return new FolderException("offline", detail);
+            if (Gone(error)) return new FolderException("offline", detail);
             if (error == NotSupported || error == InvalidParameter) return new FolderException("damaged", "Ten dysk nie podaje listy plików w potrzebnej postaci. " + detail);
             return new FolderException("damaged", detail);
         }

@@ -74,6 +74,18 @@ namespace RegulatedSpace
             return new NetPlace(to, letter + ":\\", path.Substring(2).Trim('\\'));
         }
 
+        /// <summary>
+        /// A path of this computer as its own share shows it; `folder` = what is shared. The share itself when all of it lies in
+        /// that place, null = it is not there.
+        /// </summary>
+        public static string ThroughShare(string path, string share, string folder)
+        {
+            path = path.TrimEnd('\\');
+            folder = folder.TrimEnd('\\');
+            if (QuarantineRules.Within(path, folder)) return share + path.Substring(folder.Length);
+            return QuarantineRules.Within(folder, path) ? share : null;
+        }
+
         /// <summary>Two roots of one place: `N:` and `\\server\folder`, or two letters. By the text, so another name of the server is another place.</summary>
         public bool SameRoot(NetPlace other)
         {

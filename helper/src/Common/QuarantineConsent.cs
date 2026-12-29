@@ -10,6 +10,8 @@ namespace RegulatedSpace
     public static class QuarantineConsent
     {
         public const string Out = "take", Back = "back";
+        /// <summary>To remove for good what lies on a network disk: there only the account itself can do it (NetTickets).</summary>
+        public const string Net = "net";
         /// <summary>The key of the ticket with the account that asked.</summary>
         public const string Client = "client";
         const string Rights = "O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)";
@@ -32,7 +34,7 @@ namespace RegulatedSpace
             return ExitCode.Ok;
         }
 
-        /// <summary>The service's side: used up before anything moves. `kind` = Out or Back, `client` = the account that asks now.</summary>
+        /// <summary>The service's side: used up before anything moves. `kind` = Out, Back or Net, `client` = the account that asks now.</summary>
         public static Ticket Take(string id, string kind, string client)
         {
             try

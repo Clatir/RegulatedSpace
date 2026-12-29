@@ -1,0 +1,9 @@
+2026-12-29T00:02:04.810Z INFO start 0.6.0, proces 8688
+2026-12-29T00:02:10.053Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:02:13.266Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:02:16.258Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:02:19.236Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:02:22.997Z INFO start 0.6.0, proces 6172
+2026-12-29T00:02:23.034Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 47193fb92c2248adb50e5a10674b5c39
+2026-12-29T00:02:23.038Z WARN wpis kwarantanny 47193fb92c2248adb50e5a10674b5c39: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T00:02:38.087Z WARN wpis kwarantanny 211cfaf5ac6e4b6bb417e0cba0b2bd3c dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003

@@ -451,7 +451,7 @@ test('zatrzymanie usługi, która wymaga zgody: wpis jest dopiero po zgodzie, a 
 
 test('dwie zmiany naraz, z usługi i za zgodą: druga czeka na swoją kolej, a gdy się nie doczeka, mówi to i niczego nie rusza', async () => {
   // Another program is in the middle of a change: it has the file both of them take first.
-  const lockFile = (ms: number): Promise<ChildProcess> => holding('hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'alone')
+  const lockFile = (ms: number): Promise<ChildProcess> => holding('hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'sam')
   const id = await make(PLAIN), guarded = await make(GUARD)
   await begin(PLAIN)
   await begin(GUARD)

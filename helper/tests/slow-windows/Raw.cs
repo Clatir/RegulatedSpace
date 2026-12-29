@@ -329,7 +329,8 @@ static class Raw
             case "hold":
                 // Nobody can replace or remove the file meanwhile; „sam”: nor read it. The lock too, because rs-setup has been
                 // seen to open and read a file that was only not shared. „pisze”: it is open for writing, and others may read it.
-                bool alone = a.Length > 3 && a[3] == "sam", writes = a.Length > 3 && !alone;
+                bool alone = a.Length > 3 && a[3] == "sam", writes = a.Length > 3 && a[3] == "pisze";
+                if (a.Length > 3 && !alone && !writes) throw new ArgumentException("hold: " + a[3]);
                 using (FileStream held = new FileStream(a[1], FileMode.Open, writes ? FileAccess.ReadWrite : FileAccess.Read, alone ? FileShare.None : writes ? FileShare.Read : FileShare.ReadWrite))
                 {
                     if (alone) held.Lock(0, long.MaxValue);

@@ -559,17 +559,18 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 | `net.put {items, reason, keep}` | agent | `results: PutResult[]`, `id` = `siec-<guid>` |
 | `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list` i `gapsOf: {share, text, others?}[]` (`others` = cudze rzeczy: nie przeszkadzają domknąć usuwania); pyta wszystkie podłączone dyski sieciowe naraz |
 | `net.restore {ids}` | agent | `results: RestoreResult[]`; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` i `renamed` |
-| `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz i `proof` |
+| `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz, `proof` i `note` (serwer ma własny Kosz, więc miejsce może się nie zwolnić); okno mówi to przed zgodą |
 | `net.ticket {count, files, bytes, paths, morePaths?, proof}` | usługa | `ticketId`, `summary`; `admin.run` pokazuje okno zgody (D24), `rs-admin.exe` niczego nie usuwa, tylko zapisuje podpisaną zgodę |
-| `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>` |
+| `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>`. Też z `note`; kod `uwaga` = usunięte, ale z zastrzeżeniem |
 | `files.measure` | agent | przyjmuje też ścieżki sieciowe: `record` i `seq` = 0, reszta bez zmian |
 
-- **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo.
+- **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo. Zamiar jest zapisany przed `net.put` (`net-moves.json`). Rzecz bez wpisu
+  i zamiaru ma `QuarantineItem.foreign`: przeniósł ją inny komputer albo ktoś inny i „Przywróć” pyta osobno, z pełną ścieżką. `JournalEntry.mayStay` = pliki mogą leżeć w Koszu serwera.
 - **Przenoszenie**: `move.check` i `move.start` przyjmują dysk sieciowy jako źródło i jako cel (cel także `\\serwer\folder`). Porównanie bajt po bajcie zostaje. Czego serwer nie przyjmie
   (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
 - **Reszta okna**: duplikaty, stare pliki, małe pliki, „co przybyło”, wykres zajętości, czyszczenie (miejsca `%DRIVE%`), „Do zrobienia” i „Odinstaluj” z dysku działają dla dysku sieciowego tak samo.
   Nie dotyczą go i ekran mówi dlaczego: Kosz (Windows go tam nie ma), zdrowie dysku, „Trzyma Windows”, „Tylko w chmurze” i próg 0,1%.
-- **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
+- **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`, `things`: do 8 `id`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
 
 ### Ustawienia Windowsa z „Cofnij” (D54)
 Typy: `src/shared/system.ts`. `Change.what`: `power`, `hibernation`, `wake`, `display`.

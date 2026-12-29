@@ -21,9 +21,9 @@ startu mierzy od zalogowania, bo po szybkim uruchamianiu zadania „przy starcie
 | --- | --- | --- | --- | --- |
 | W26 Kwarantanna na dysku sieciowym: agent i zgoda | Opus xhigh | `claude/w-siec-pomocnik` | T552–T559 | w toku |
 | W27 Przenoszenie z dysku sieciowego i na niego | Opus xhigh | `claude/w-siec-przenoszenie` | T560–T567 | w toku |
-| W28 Dyski sieciowe w oknie: kierowanie, dziennik, ekrany | Opus xhigh | `claude/w-siec-okno` | T568–T575 | połączone; przegląd |
+| W28 Dyski sieciowe w oknie: kierowanie, dziennik, ekrany | Opus xhigh | `claude/w-siec-okno` | T568–T575 | połączone, poprawki po dwóch przeglądach też |
 | W29 Zasilanie, monitor, hibernacja, budzenie | Opus xhigh | `claude/w-ustawienia` | T576–T583 | połączone, poprawki po przeglądzie też |
-| W30 Pomiar następnego startu | Opus xhigh | `claude/w-start` | T584–T591 | w toku |
+| W30 Pomiar następnego startu | Opus xhigh | `claude/w-start` | T584–T591 | połączone, poprawki po przeglądzie też |
 | W31 Wielkość interfejsu i kolejka odinstalowania | Opus high | `claude/w-kolejka` | T592–T599 | połączone, poprawki po przeglądzie też |
 | W32 Klatki gry (PresentMon) | Opus xhigh | `claude/w-klatki` | T600–T607 | połączone; przegląd |
 

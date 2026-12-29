@@ -72,7 +72,7 @@ namespace RegulatedSpace
                         Named(machine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\ShellIconOverlayIdentifiers", found);
                         using (RegistryKey previews = machine.OpenSubKey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers"))
                             if (previews != null)
-                                foreach (string id in previews.GetValueNames())
+                                foreach (string id in RegistryNames.Values(previews))
                                 {
                                     Guid g;
                                     if (Guid.TryParse(id, out g)) found.Add(new[] { g.ToString("B"), previews.GetValue(id) as string });
@@ -92,7 +92,7 @@ namespace RegulatedSpace
             using (RegistryKey k = root.OpenSubKey(path))
             {
                 if (k == null) return;
-                foreach (string name in k.GetSubKeyNames())
+                foreach (string name in RegistryNames.Keys(k))
                 {
                     using (RegistryKey h = k.OpenSubKey(name))
                     {
@@ -175,7 +175,7 @@ namespace RegulatedSpace
 
         static bool Has(RegistryKey hive, string id)
         {
-            using (RegistryKey k = hive == null ? null : hive.OpenSubKey(Blocked)) return k != null && Array.Exists(k.GetValueNames(), delegate(string v) { return string.Equals(v, id, StringComparison.OrdinalIgnoreCase); });
+            using (RegistryKey k = hive == null ? null : hive.OpenSubKey(Blocked)) return k != null && Array.Exists(RegistryNames.Values(k), delegate(string v) { return string.Equals(v, id, StringComparison.OrdinalIgnoreCase); });
         }
     }
 }

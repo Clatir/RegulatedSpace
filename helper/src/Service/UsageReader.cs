@@ -29,7 +29,7 @@ namespace RegulatedSpace
                 if (k != null)
                 {
                     bam = Ms(DateTime.UtcNow - BamKeeps);
-                    foreach (string name in k.GetValueNames())
+                    foreach (string name in RegistryNames.Values(k))
                     {
                         byte[] b = k.GetValue(name) as byte[];
                         if (b == null || b.Length < 8) continue;

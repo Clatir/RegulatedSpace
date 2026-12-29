@@ -25,6 +25,11 @@ function ask(...questions: Record<string, unknown>[]): Answer[] {
 }
 const one = (q: Record<string, unknown>): Answer => ask(q)[0]!
 
+it.skipIf(!able)('nazwa, która znika z rejestru w trakcie czytania, nie kończy polecenia', () => {
+  expect(one({ of: 'names', gone: 3 })).toEqual(expect.objectContaining({ names: ['a', 'b'] }))
+  expect(() => one({ of: 'names', gone: 1000 })).toThrow('No more data is available')
+})
+
 describe.skipIf(!able)('command line of a startup entry', () => {
   const app = 'C:\\Program Files\\App\\app.exe'
   const split = (command: string, files = [app]): Answer => one({ of: 'split', command, files })

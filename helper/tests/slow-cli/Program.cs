@@ -141,6 +141,14 @@ namespace RegulatedSpace.SlowCli
                     ProcessAnswer a = ProcessRules.Judge(facts);
                     r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
                     break;
+                case "names":
+                    int gone = (int)Json.Long(q, "gone", 0);
+                    r.Set("names", new List<object>(RegistryNames.Steady(delegate()
+                    {
+                        if (gone-- > 0) throw new IOException("No more data is available.");
+                        return new[] { "a", "b" };
+                    })));
+                    break;
                 case "follow":
                     Computer.Answer(q, r);
                     break;

@@ -78,7 +78,7 @@ namespace RegulatedSpace
             using (RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
             using (RegistryKey k = root.OpenSubKey(list))
                 if (k != null)
-                    foreach (string other in k.GetSubKeyNames())
+                    foreach (string other in RegistryNames.Keys(k))
                     {
                         // Only people: the accounts of services have theirs inside Windows.
                         if (string.Equals(other, sid, StringComparison.OrdinalIgnoreCase) || !other.StartsWith("S-1-5-21-", StringComparison.Ordinal) && !other.StartsWith("S-1-12-1-", StringComparison.Ordinal)) continue;

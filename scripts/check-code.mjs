@@ -93,6 +93,15 @@ export function checkHelperNetwork(sources) {
   return cs(sources, HELPER_NETWORK).map((path) => `${path}: połączenie sieciowe w pomocniku – sieci używają tylko aktualizacje w programie`)
 }
 
+/** .NET stops at a name that goes while it reads, so the names are read in one place, which reads them again. */
+const NAMES = /\.Get(?:SubKey|Value)Names\b/
+const REGISTRY_NAMES = 'helper/src/Common/RegistryNames.cs'
+export function checkRegistryNames(sources) {
+  return cs(sources, NAMES)
+    .filter((path) => path !== REGISTRY_NAMES)
+    .map((path) => `${path}: nazwy z rejestru czyta tylko RegistryNames (Keys, Values), bo klucz może zniknąć w trakcie`)
+}
+
 /** The folders of the programs that are installed with the consent of Windows; the agent comes with the window. */
 const INSTALLED = new Set(PROGRAMS.filter((p) => p.name !== 'rs-agent').flatMap((p) => p.dirs))
 
@@ -125,6 +134,7 @@ function selfTest() {
     ['sieć w pomocniku', checkHelperNetwork({ 'helper/src/Ntfs/A.cs': 'using System.Net;', 'helper/src/Service/B.cs': 'new TcpClient()', 'helper/src/Agent/C.cs': '[DllImport("winhttp.dll")]' }), 3],
     ['potok nazwany', checkHelperNetwork({ 'helper/src/Common/A.cs': 'using System.IO.Pipes; new NamedPipeClientStream("."); // System.Net' }), 0],
     ['program z listy', checkProcessStart({ 'helper/src/Common/Programs.cs': 'Process.Start(x);' }), 0],
+    ['nazwy z rejestru', checkRegistryNames({ 'helper/src/Service/A.cs': 'k.GetSubKeyNames()', 'helper/src/Admin/B.cs': 'k.GetValueNames();', 'helper/src/Common/RegistryNames.cs': 'k.GetSubKeyNames' }), 2],
     ['stara suma', checkHelperVersion({ sources: 'a' }, 'b'), 1],
     ['zgodna suma', checkHelperVersion({ sources: 'b' }, 'b'), 0]
   ]
@@ -147,7 +157,7 @@ function main(argv) {
   const read = (list) => Object.fromEntries(list.map((p) => [rel(p), readFileSync(p, 'utf8')]))
   problems.push(...checkNetwork(read(files(join(root, 'src'), ['.ts', '.tsx']))))
   const helper = read(files(join(root, 'helper', 'src'), ['.cs']))
-  problems.push(...checkProcessStart(helper), ...checkHelperNetwork(helper))
+  problems.push(...checkProcessStart(helper), ...checkHelperNetwork(helper), ...checkRegistryNames(helper))
   const version = join(root, 'helper', 'version.json')
   // Not in the hook: parallel branches would fight over one sum; the leading session writes it before the pull request.
   if (!argv.includes('--quick') && existsSync(version)) problems.push(...checkHelperVersion(JSON.parse(readFileSync(version, 'utf8')), helperSum()))

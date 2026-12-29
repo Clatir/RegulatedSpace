@@ -1,7 +1,7 @@
 /** „Czyszczenie” (D32–D37): the categories to be ticked, each with its effect, and what stands in the way of it. */
 import { useEffect, useRef, useState } from 'react'
 import type { CleanAsk, CleanRow } from '@shared/clean'
-import { counted, formatDateTime, formatSize } from '@shared/format'
+import { counted, formatDateTime, formatSize, shownName } from '@shared/format'
 import { EmptyState, PageFrame, cx } from '../../components/ui'
 import { PathList } from '../../components/PathList'
 import { useToastLift } from '../../lib/useToastLift'
@@ -10,7 +10,8 @@ import { useAsked } from '../scan/useAsked'
 import { ConfirmDialog, DoneDialog, ForceDialog } from './Dialogs'
 import { PickList } from './PickList'
 import { closeApp, loadClean, reloadClean, setTicked, tick, toggleOpen, useClean } from './store'
-import { amountWords, chosenOf, closeWords, isEmpty, leftWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, whyNot } from './words'
+import { askWhere, useWhere } from './where'
+import { amountWords, chosenOf, closeWords, isEmpty, leftWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, UNTOUCHED, whyNot } from './words'
 
 const places = (n: number): string => counted(n, 'miejsce', 'miejsca', 'miejsc')
 
@@ -62,6 +63,26 @@ function Details({ row, at }: { row: CleanRow; at: number | null }) {
   )
 }
 
+/** Under the name of the category, before anything is opened (D9). */
+function WhereLine({ id, testId }: { id: string; testId: string }) {
+  const told = useWhere((s) => s[id])
+  if (told && told.error === undefined && !told.where) return null
+  return (
+    <p className={cx('text-[12px] leading-snug', !told && 'text-muted')} data-testid={testId}>
+      {!told ? (
+        'Czytam, gdzie to leży…'
+      ) : told.error !== undefined ? (
+        `Nie udało się odczytać, gdzie to leży. ${told.error}`
+      ) : (
+        <>
+          <span className="selectable break-all">{shownName(told.where!.path)}</span>
+          {told.where!.more && <span className="text-muted"> {told.where!.more}</span>}
+        </>
+      )}
+    </p>
+  )
+}
+
 function Row({ row, at }: { row: CleanRow; at: number | null }) {
   const c = row.category
   const line = useRef<HTMLLIElement>(null)
@@ -101,6 +122,7 @@ function Row({ row, at }: { row: CleanRow; at: number | null }) {
             )}
             {!c.undo && <span className="text-[12px] text-warn">bez cofnięcia, za zgodą Windowsa{row.disks.length > 0 && `, ${row.disks.length > 1 ? 'dyski' : 'dysk'} ${row.disks.join(', ')}`}</span>}
           </div>
+          {row.places > 0 && <WhereLine id={c.id} testId={`${id}-where`} />}
           <p id={`${id}-effect`} className="text-[12px] leading-snug text-muted">
             {c.effect}
           </p>
@@ -171,6 +193,24 @@ function ShelfBox({ rows, name }: { rows: CleanRow[]; name: string }) {
   )
 }
 
+/** The third group (D33): looks like the others and has nothing to tick. */
+function Untouched() {
+  return (
+    <section className="rounded-lg border border-line bg-panel" data-testid="shelf-nie-ruszac">
+      <h2 className="border-b border-line px-4 py-2.5 text-[14px] font-medium">Nie ruszać</h2>
+      <p className="border-b border-line px-4 py-2 text-[12px] leading-snug text-muted">Tych rzeczy program nie rusza. Tylko Kosz znika w całości, bo to, co w nim leży, zostało już wyrzucone.</p>
+      <ul>
+        {UNTOUCHED.map((u) => (
+          <li key={u.what} className="border-b border-line px-4 py-2.5 last:border-b-0">
+            <p className="font-medium">{u.what}</p>
+            <p className="text-[12px] leading-snug text-muted">{u.why}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ChosenBar({ rows, onGo }: { rows: readonly CleanRow[]; onGo: (asks: CleanAsk[]) => void }) {
   const bar = useToastLift<HTMLElement>()
   const { running, ticked, picked } = useClean()
@@ -200,6 +240,7 @@ export function CleanPage() {
   useEffect(loadClean, [])
   const { data, error, loading, showEmpty, running, led } = useClean()
   const [asking, setAsking] = useState<CleanAsk[] | null>(null)
+  useEffect(() => void (data && askWhere(data)), [data])
   const rows = data?.rows ?? []
   const empty = rows.filter(isEmpty).length
   const never = data !== null && data.scannedAt === null
@@ -263,9 +304,7 @@ export function CleanPage() {
                   {showEmpty ? 'Ukryj puste' : `Pokaż puste (${empty})`}
                 </button>
               )}
-              <p className="text-[12px] leading-snug text-muted">
-                Program nigdy nie proponuje repozytoriów i folderów z kodem, plików z chmury ani tego, co oznaczysz „nie ruszać” na ekranie „Dysk”. Tylko Kosz znika w całości, bo te rzeczy zostały już wyrzucone. Pamięci podręczne narzędzi programisty widać tylko w skanie.
-              </p>
+              <Untouched />
             </div>
           </div>
           <ChosenBar rows={rows} onGo={setAsking} />

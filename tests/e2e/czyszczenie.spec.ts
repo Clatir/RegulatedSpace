@@ -75,7 +75,14 @@ test('nic nie jest zaznaczone samo, liczby zgadzają się z „Dyskiem”, a pli
   await page.getByTestId('clean-all-safe').check()
   await expect(page.getByTestId('clean-temp-box')).toBeChecked()
   await expect(page.getByTestId('clean-chrome-cookies-box')).not.toBeChecked()
+  // Where it lies is said before anything is opened (D9).
+  await expect(page.getByTestId('clean-chrome-cache-where')).toContainText(`${LOCAL}\\Google\\Chrome\\User Data\\Default\\`)
+  await expect(page.getByTestId('clean-temp-where')).toContainText(/^C:\\.*\\Temp\\.* i jeszcze [\d\s]+miejsc/)
+  await expect(page.locator('[data-testid^="clean-details-"]')).toHaveCount(0)
   await shot(page, 'czyszczenie')
+  await page.getByTestId('shelf-nie-ruszac').scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('shelf-nie-ruszac').getByRole('checkbox')).toHaveCount(0)
+  await shot(page, 'czyszczenie-nie-ruszac')
   await page.getByTestId('clean-all-safe').uncheck()
 
   const size = await plain(page.getByTestId('clean-chrome-cache-size'))

@@ -14,6 +14,28 @@ export const SHELVES: { id: Shelf; name: string; hint: string }[] = [
 ]
 export const shelfOf = (r: CleanRow): Shelf => (r.category.sensitive ? 'osobno' : r.category.group)
 
+/** What the cleaning leaves alone (D33, D37, spec 9), each with why. */
+export const UNTOUCHED: { what: string; why: string }[] = [
+  { what: 'Repozytoria i foldery z kodem', why: 'To Twoje projekty, więc program nigdy ich nie proponuje.' },
+  { what: 'Pliki z chmury', why: 'Mogą być wśród nich dane Twoich aplikacji, więc program nigdy ich nie proponuje.' },
+  { what: 'To, co oznaczysz „nie ruszać” na ekranie „Dysk”', why: 'O tych miejscach decydujesz Ty, więc czyszczenie je omija.' },
+  { what: 'Pamięci podręczne narzędzi programisty', why: 'Widać je tylko w skanie, czyszczenie ich nie proponuje.' },
+  { what: 'Folder WinSxS w folderze Windowsa', why: 'Jego plików nie wolno usuwać ręcznie, więc sprząta go tylko Windows swoim narzędziem.' },
+  { what: 'Folder Prefetch w folderze Windowsa', why: 'Pomaga w starcie programów i mówi, kiedy były ostatnio używane.' }
+]
+
+export interface Where {
+  path: string
+  /** „i jeszcze 3 miejsca”; null = it is all in one place. */
+  more: string | null
+}
+/** The place that takes the most, which is also the first in the details, and how many more there are. */
+export function whereWords(places: readonly CleanPlace[]): Where | null {
+  if (!places.length) return null
+  const first = places.reduce((a, p) => (p.bytes > a.bytes ? p : a))
+  return { path: first.path, more: places.length > 1 ? `i jeszcze ${counted(places.length - 1, 'miejsce', 'miejsca', 'miejsc')}` : null }
+}
+
 /** Nothing to take and nothing to say about it. */
 export const isEmpty = (r: CleanRow): boolean => r.bytes === 0 && r.places === 0 && r.leftCount === 0 && r.tooNew === 0
 /** Null = it can be ticked. */

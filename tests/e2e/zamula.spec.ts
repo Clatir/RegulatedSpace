@@ -19,14 +19,16 @@ async function slow(env: Record<string, string> = {}): Promise<Launched> {
 const tab = (page: Page, name: string): Promise<void> => page.getByRole('radio', { name, exact: true }).click()
 const row = (page: Page, table: string, name: string): Locator => page.getByTestId(table).getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText(name, { exact: true }) })
 
-/** The lists render only the rows on view: scrolls down from the top until the row is there. */
+/**
+ * The lists render only the rows on view: scrolls down from the top until the row is there. „Na żywo” sorts itself anew with
+ * every reading, and a row may pass the view the other way: then once more from the top.
+ */
 async function find(page: Page, table: string, name: string): Promise<Locator> {
   const list = page.getByTestId(table)
   const found = row(page, table, name)
   await expect(list.getByTestId('table-row').first()).toBeVisible()
-  await list.evaluate((el) => (el.scrollTop = 0))
-  for (let i = 0; i < 20 && !(await found.isVisible()); i++) {
-    await list.evaluate((el) => (el.scrollTop += 120))
+  for (let i = 0; i < 60 && !(await found.isVisible()); i++) {
+    await list.evaluate((el, top) => (el.scrollTop = top ? 0 : el.scrollTop + 120), i % 20 === 0)
     await page.waitForTimeout(50)
   }
   await found.scrollIntoViewIfNeeded()
@@ -322,6 +324,8 @@ test('obraz, który stoi w chwili skrótu, jest zacięciem, choć jego klatka ni
   await expect(page.getByTestId('frames-summary')).not.toContainText('nie widać')
   await expect(page.getByTestId('recording-chart-note')).toContainText('Klatki dłuższe niż 250')
   await shot(run, 'nagranie-zamrozone', true)
+  await page.getByTestId('recording-chart-note').scrollIntoViewIfNeeded()
+  await shot(run, 'nagranie-zamrozone-wykres')
   // One stutter of a third of a second is in the row of its second, whichever of its readings it fell on.
   await page.getByRole('radio', { name: 'Liczby', exact: true }).click()
   const numbers = page.getByTestId('recording-numbers')

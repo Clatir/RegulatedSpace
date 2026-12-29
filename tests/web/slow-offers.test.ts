@@ -78,14 +78,14 @@ describe('services', () => {
 })
 
 describe('an approved service of Windows', () => {
-  // As the helper's list gives it once the owner has approved it (`approved: true` in WindowsServices.cs).
+  // As the helper's list gives it (`approved: true` in WindowsServices.cs, D56).
   const effect = 'Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.'
   const search = (o: Partial<ServiceEntry> = {}) => service({ windows: true, changeable: 'zgoda', why: effect, only: 'delayed', ...o })
 
   it('offers the one change that was checked, with its effect, and nothing else', () => {
     const offer = serviceOffer(search(), free)
     expect(offer.actions.map((a) => [a.label, a.off, a.note])).toEqual([['Uruchamiaj z opóźnieniem', null, effect]])
-    expect(offer.why).toBe(`${effect} Windows zapyta o zgodę.`)
+    expect(offer.why).toBe(`${effect} Zmiana działa od następnego startu Windowsa. Windows zapyta o zgodę.`)
     expect(serviceOffer(search({ only: 'manual' }), free).actions.map((a) => a.label)).toEqual(['Tylko na żądanie'])
   })
   it('has nothing to do when it already starts so, and only „Cofnij” when it was changed here', () => {

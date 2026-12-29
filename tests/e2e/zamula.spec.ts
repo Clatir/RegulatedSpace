@@ -180,8 +180,12 @@ test('usługi: powód odmowy widać od razu, a chroniona pyta o zgodę Windowsa'
   await expect(page.getByTestId('service-delayed')).toBeEnabled()
   await page.getByRole('radio', { name: 'Windowsa', exact: true }).click()
   await row(page, 'services-table', 'Windows Search').click()
-  await expect(page.getByTestId('service-delayed')).toBeDisabled()
-  await expect(page.getByTestId('slow-why')).toContainText('Ta zmiana czeka na zatwierdzenie.')
+  await expect(page.getByTestId('service-delayed')).toBeEnabled()
+  await expect(page.getByTestId('slow-why')).toHaveText('Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej. Zmiana działa od następnego startu Windowsa. Windows zapyta o zgodę.')
+  // Only the one change that was checked (D20): it is neither stopped nor switched off from here.
+  for (const id of ['service-off', 'service-stop', 'service-manual']) await expect(page.getByTestId(id)).toHaveCount(0)
+  await row(page, 'services-table', 'Klient DHCP').click()
+  await expect(page.getByTestId('slow-why')).toHaveText('To usługa Windowsa spoza sprawdzonej listy.')
 
   await page.getByRole('radio', { name: 'Wszystkie', exact: true }).click()
   await row(page, 'services-table', 'OpenSSH SSH Server').click()
@@ -206,6 +210,26 @@ test('usługa chroniona: zmienia się dopiero po zgodzie Windowsa, a cofnięcie 
   await expect(toasts(page)).toContainText('rusza tylko na żądanie')
   await bar(page).getByTestId('slow-undo').click()
   await expect(bar(page).getByTestId('service-manual')).toBeVisible()
+  expect(readFileSync(log, 'utf8').split('\n').filter((l) => /^(service\.set|admin\.run|change\.undo)$/.test(l))).toEqual(['service.set', 'admin.run', 'change.undo', 'admin.run'])
+  await done(run)
+})
+
+test('usługa Windowsa z listy: jedna zmiana, po zgodzie Windowsa, i „Cofnij”', async () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'rs-e2e-log-')), 'agent.log')
+  const run = await slow({ RS_FAKE_LOG: log })
+  const { page } = run
+  await tab(page, 'Usługi')
+  await page.getByRole('radio', { name: 'Windowsa', exact: true }).click()
+  const spooler = row(page, 'services-table', 'Bufor wydruku')
+  await expect(spooler).toContainText('za zgodą Windowsa')
+  await spooler.click()
+  await expect(page.getByTestId('slow-why')).toContainText('nie da się drukować, także do PDF.')
+  await page.getByTestId('service-manual').click()
+  await expect(toasts(page)).toContainText('rusza tylko na żądanie')
+  // It goes on working until Windows starts anew.
+  await expect(spooler).toContainText('działa')
+  await bar(page).getByTestId('slow-undo').click()
+  await expect(bar(page).getByTestId('service-manual')).toBeEnabled()
   expect(readFileSync(log, 'utf8').split('\n').filter((l) => /^(service\.set|admin\.run|change\.undo)$/.test(l))).toEqual(['service.set', 'admin.run', 'change.undo', 'admin.run'])
   await done(run)
 })

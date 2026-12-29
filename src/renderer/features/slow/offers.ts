@@ -68,7 +68,7 @@ function windowsServiceOffer(s: ServiceEntry, only: 'delayed' | 'manual', now: N
   const run = () => change(s, (ack) => window.rs.slow.setService(s.id, only, false, ack))
   return {
     actions: [{ testId: `service-${only}`, label: SERVICE_START[only], main: true, off: already ?? now.block, ...(s.why && { note: s.why }), run }],
-    why: already ?? now.told ?? ([s.why, 'Windows zapyta o zgodę.'].filter(Boolean).join(' '))
+    why: already ?? now.told ?? ([s.why, 'Zmiana działa od następnego startu Windowsa.', 'Windows zapyta o zgodę.'].filter(Boolean).join(' '))
   }
 }
 

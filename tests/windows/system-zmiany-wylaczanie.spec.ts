@@ -294,7 +294,7 @@ test('odmowy przy usługach: sterownik, Windows, zabezpieczenia, pomocnik, złe 
   await dropServices()
   for (const target of ['', 'service:', 'service:a\\b', 'task:\\x', null, 5]) await refused('service.stop', { target }, 'argument')
   await refused('service.stop', { target: 'service:NieMaTakiej' }, 'brak')
-  for (const [key, word] of [['Tcpip', 'sterownik'], ['WinDefend', 'zabezpieczeń'], ['Dhcp', 'spoza sprawdzonej listy'], ['Spooler', 'czeka na zatwierdzenie'], [TEST.service, 'pomocnik']] as const) {
+  for (const [key, word] of [['Tcpip', 'sterownik'], ['WinDefend', 'zabezpieczeń'], ['Dhcp', 'spoza sprawdzonej listy'], ['Spooler', 'tylko inna zmiana'], [TEST.service, 'pomocnik']] as const) {
     await refused('service.stop', { target: `service:${key}`, ack: true }, 'odmowa', word)
     await refused('service.set', { target: `service:${key}`, start: 'disabled', stopNow: true, ack: true }, 'odmowa', word)
   }

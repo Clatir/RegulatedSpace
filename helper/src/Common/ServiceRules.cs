@@ -49,9 +49,9 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Throws a Refusal with a sentence when this is not allowed. `start`: `delayed`, `manual` or `disabled`; null = only
-        /// stopping it now, with the start as it is.
+        /// stopping it now, with the start as it is. `stop`: it is to stop at once as well.
         /// </summary>
-        public static ServiceFacts Judge(string key, string start)
+        public static ServiceFacts Judge(string key, string start, bool stop)
         {
             if (!ServiceSettings.ValidKey(key)) throw new Refusal(Codes.Argument, "Nieprawidłowa nazwa usługi.");
             if (start != null && start != "delayed" && start != "manual" && start != ServiceSettings.Off) throw new Refusal(Codes.Argument, "Usługa może startować później, ręcznie albo wcale.");
@@ -76,7 +76,8 @@ namespace RegulatedSpace
                     WindowsService listed = WindowsService.Find(f.Key);
                     if (listed == null) throw No(f.Program == null ? "Nie wiadomo, do jakiego programu należy ta usługa." : "To usługa Windowsa spoza sprawdzonej listy.");
                     if (!listed.Approved) throw No("Zmiana tej usługi Windowsa czeka na zatwierdzenie.");
-                    if (start != null && listed.Start != start) throw No("Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.");
+                    // The owner said yes to this one start, not to stopping it: that is another thing, and nobody checked it.
+                    if (stop || listed.Start != start) throw No("Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.");
                     f.Consent = true;
                 }
                 else f.Consent = f.Guard != null;

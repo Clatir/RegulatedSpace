@@ -110,8 +110,8 @@ test('services have the names, the start and the state Windows gives them', asyn
   expect(states).toBeLessThan(8)
   expect(ours.get('windefend')).toMatchObject({ changeable: 'nie', protected: { id: 'zabezpieczenia' } })
   expect(ours.get('wuauserv')).toMatchObject({ windows: true, changeable: 'nie' })
-  // Waiting for the owner's word (D20): every one of the short list is still refused.
-  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', only: null, why: expect.stringContaining('czeka na zatwierdzenie') })
+  // The short list (D20, D56): with Windows' consent, and only the change that was checked.
+  for (const [key, only] of [['sysmain', 'manual'], ['spooler', 'manual'], ['diagtrack', 'manual'], ['wsearch', 'delayed']] as const) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'zgoda', only, why: expect.stringMatching(/\.$/) })
 })
 
 test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {

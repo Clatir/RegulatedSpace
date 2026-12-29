@@ -268,7 +268,7 @@ namespace RegulatedSpace
             string key = Id(args, "service:").Substring(8), start = Json.Str(args, "start");
             if (start == null) throw new Refusal(Codes.Argument, "Usługa może startować później, ręcznie albo wcale.");
             bool stop = StopNow(args);
-            ServiceFacts f = ServiceRules.Judge(key, start);
+            ServiceFacts f = ServiceRules.Judge(key, start, stop);
             using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
@@ -322,7 +322,7 @@ namespace RegulatedSpace
         /// <summary>Only now, with its start as it is. „Cofnij” starts it again, as long as that is still something to undo (ServiceFollow.Look).</summary>
         Action<JObj> StopService(Client c, Dictionary<string, object> args)
         {
-            ServiceFacts f = ServiceRules.Judge(Id(args, "service:").Substring(8), null);
+            ServiceFacts f = ServiceRules.Judge(Id(args, "service:").Substring(8), null, true);
             NeedWord(f.Guard, args);
             NeedTestPlace(f.Program);
             bool runs = ServicePower.Pid(f.Key) != 0;

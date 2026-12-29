@@ -105,7 +105,8 @@ const service = (key, name, extra = {}) => ({
 })
 
 const svchost = 'C:\\Windows\\System32\\svchost.exe'
-const pending = (effect) => ({ windows: true, program: svchost, publisher: 'Microsoft Corporation', changeable: 'nie', why: `${effect} Ta zmiana czeka na zatwierdzenie.` })
+/** Of the short list (D20): one change and its effect, as WindowsServices.cs has them. */
+const checked = (only, why) => ({ windows: true, program: svchost, publisher: 'Microsoft Corporation', changeable: 'zgoda', why, only })
 
 /** `event`: a line of the agent that answers nothing. */
 export function createSlowData(env = process.env, event = () => undefined) {
@@ -146,8 +147,8 @@ export function createSlowData(env = process.env, event = () => undefined) {
     service('ArgusMonitorService', 'Argus Monitor Service', { program: `${PF86}\\ArgusMonitor\\ArgusControlService.exe`, publisher: 'Argotronic UG', protected: guarded('argus'), changeable: 'zgoda', why: WARNINGS.argus, pid: 1880 }),
     service('sshd', 'OpenSSH SSH Server', { program: `${PF}\\OpenSSH\\sshd.exe`, publisher: 'Microsoft Corporation', protected: guarded('ssh'), changeable: 'zgoda', why: WARNINGS.ssh, pid: 4120 }),
     service('WinDefend', 'Usługa antywirusowa Microsoft Defender', { windows: true, program: `${PF}\\Windows Defender\\MsMpEng.exe`, publisher: 'Microsoft Corporation', protected: guarded('zabezpieczenia'), changeable: 'nie', why: 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.', pid: 1204 }),
-    service('WSearch', 'Windows Search', { ...pending('Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.'), start: 'auto', pid: 5332 }),
-    service('Spooler', 'Bufor wydruku', { ...pending('Do czasu uruchomienia usługi nie da się drukować, także do PDF.'), pid: 2604 }),
+    service('WSearch', 'Windows Search', { ...checked('delayed', 'Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.'), start: 'auto', pid: 5332 }),
+    service('Spooler', 'Bufor wydruku', { ...checked('manual', 'Do czasu uruchomienia usługi nie da się drukować, także do PDF.'), pid: 2604 }),
     service('Dhcp', 'Klient DHCP', { windows: true, program: svchost, publisher: 'Microsoft Corporation', changeable: 'nie', why: 'To usługa Windowsa spoza sprawdzonej listy.', pid: 988 }),
     service('CosBezPliku', 'CosBezPliku', { windows: true, start: 'manual', running: false, changeable: 'nie', why: 'Nie wiadomo, do jakiego programu należy ta usługa.' })
   ]
@@ -268,6 +269,7 @@ export function createSlowData(env = process.env, event = () => undefined) {
     'service.set': ({ target, start, stopNow, ack }) => {
       const e = services.find((x) => x.id === target)
       if (e && e.changeable === 'nie') return fail('odmowa', e.why)
+      if (e?.only && (start !== e.only || stopNow)) return fail('odmowa', 'Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.')
       const no = refused(e, ack) ?? twice(e)
       if (no) return no
       const summary = start === 'disabled' ? `Wyłączono usługę „${e.name}”.` : `Usługa „${e.name}” rusza ${start === 'delayed' ? 'z opóźnieniem' : 'tylko na żądanie'}.`
@@ -282,6 +284,7 @@ export function createSlowData(env = process.env, event = () => undefined) {
     'service.stop': ({ target, ack }) => {
       const e = services.find((x) => x.id === target)
       if (e && e.changeable === 'nie') return fail('odmowa', e.why)
+      if (e?.only) return fail('odmowa', 'Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.')
       const no = refused(e, ack)
       if (no) return no
       const apply = (id) => {

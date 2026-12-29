@@ -709,7 +709,10 @@ test('odmowy: złe argumenty, cudze miejsca, lista chroniona', async () => {
   await refused('service.set', { target: 'service:Tcpip', start: 'manual' }, 'odmowa', 'sterownik')
   await refused('service.set', { target: `service:${TEST.service}`, start: 'manual' }, 'odmowa')
   await refused('service.set', { target: 'service:WinDefend', start: 'manual', ack: true }, 'odmowa', 'zabezpieczeń')
-  await refused('service.set', { target: 'service:Spooler', start: 'manual', ack: true }, 'odmowa', 'czeka na zatwierdzenie')
+  // Of a service of Windows from the short list only the change that was checked, and never stopping it (D20).
+  for (const start of ['delayed', 'disabled']) await refused('service.set', { target: 'service:Spooler', start, ack: true }, 'odmowa', 'tylko inna zmiana')
+  await refused('service.set', { target: 'service:Spooler', start: 'manual', stopNow: true, ack: true }, 'odmowa', 'tylko inna zmiana')
+  await refused('service.stop', { target: 'service:Spooler', ack: true }, 'odmowa', 'tylko inna zmiana')
   await refused('service.set', { target: 'service:Dhcp', start: 'manual', ack: true }, 'odmowa', 'spoza sprawdzonej listy')
 
   // A protected program: the sentence first, the change only after it was read.
@@ -763,8 +766,9 @@ test('niczego z tej maszyny nie da się zmienić, a powody zgadzają się z list
   for (const e of await list<TaskEntry>('tasks.list')) await check('task.set', { target: e.id, enabled: false }, [e.microsoft ? 'odmowa' : outside(e.protected, e.enabled)])
   for (const e of await list<ServiceEntry>('services.list')) {
     const own = e.key === TEST.service
-    const may = (possible: boolean): string[] => [own || e.changeable === 'nie' || !possible ? 'odmowa' : e.changeable === 'zgoda' ? 'ostrzezenie' : 'odmowa-test']
-    for (const start of ['manual', 'delayed']) await check('service.set', { target: e.id, start }, may(e.start === 'auto' || (e.start === 'delayed' && start === 'manual')))
+    // `only`: a service of Windows from the short list. Nothing is told beforehand, and one change alone is taken.
+    const may = (possible: boolean, start?: string): string[] => [own || e.changeable === 'nie' || !possible || (e.only && start !== e.only) ? 'odmowa' : e.changeable === 'zgoda' && !e.only ? 'ostrzezenie' : 'odmowa-test']
+    for (const start of ['manual', 'delayed']) await check('service.set', { target: e.id, start }, may(e.start === 'auto' || (e.start === 'delayed' && start === 'manual'), start))
     await check('service.set', { target: e.id, start: 'disabled', stopNow: true }, may(e.start !== 'disabled'))
     await check('service.stop', { target: e.id }, may(true))
   }

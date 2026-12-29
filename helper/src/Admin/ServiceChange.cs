@@ -26,12 +26,13 @@ namespace RegulatedSpace
         /// </summary>
         static Refusal Judge(Ticket ticket)
         {
-            ChangePart p = Take(ticket, ChangeState.Waiting).OfService;
+            ChangeRecord r = Take(ticket, ChangeState.Waiting);
+            ChangePart p = r.OfService;
             // Of a service only stopped there is no start to judge.
             string start = p.Kind == ChangePart.Stop ? null : p.Name;
             try
             {
-                ServiceFacts f = ServiceRules.Judge(p.Key, start);
+                ServiceFacts f = ServiceRules.Judge(p.Key, start, r.StopNow);
                 if (start != null) ServiceRules.NeedLess(f, start);
                 return f.Consent ? null : new Refusal(Codes.Refused, "ta usługa nie wymaga zgody");
             }

@@ -112,6 +112,7 @@ namespace RegulatedSpace
             {
                 JObj answer = Lines.Ok(id);
                 try { work(answer); }
+                catch (Refusal e) { answer = Lines.No(id, e.Code, e.Message); }
                 catch (Exception e)
                 {
                     Log.Error("polecenie: " + e);

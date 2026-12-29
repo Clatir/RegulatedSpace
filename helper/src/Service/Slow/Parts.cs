@@ -6,7 +6,12 @@ using Microsoft.Win32.SafeHandles;
 namespace RegulatedSpace
 {
     /// <summary>Whose value is there now.</summary>
-    public enum Holds { After, Before, Other, Unknown }
+    public enum Holds
+    {
+        After, Before, Other, Unknown,
+        /// <summary>„Cofnij” has begun here and is not at its end.</summary>
+        Half
+    }
 
     public static class Parts
     {
@@ -38,6 +43,7 @@ namespace RegulatedSpace
                 return Holds.Unknown;
             }
             p.Found = now;
+            if (SystemParts.Has(p)) return SystemParts.Compare(p, out trouble);
             return now == p.After ? Holds.After : now == p.Before ? Holds.Before : Holds.Other;
         }
 
@@ -57,7 +63,7 @@ namespace RegulatedSpace
         public static Holds Settle(ChangePart p, string account, bool undoing, out Exception trouble)
         {
             Holds h = Compare(p, account, out trouble);
-            if (h == Holds.Other && SystemParts.Has(p)) return SystemParts.Settle(p, undoing, out trouble);
+            if (h == Holds.Other && SystemParts.Has(p)) return SystemParts.Settle(p, undoing);
             if (h != Holds.Other || p.Kind == ChangePart.Value) return h;
             string now = Now(p, account);
             if (now == null) return Holds.Other;
@@ -86,9 +92,10 @@ namespace RegulatedSpace
         public static void Do(ChangePart p, string account)
         {
             if (p.Kind == ChangePart.Value) { Value(p, account, p.Before, p.After); return; }
-            if (Now(p, account) != p.Before) throw Moved();
-            if (SystemParts.Has(p)) SystemParts.Put(p, p.After);
-            else if (p.Kind == ChangePart.Task) Scheduler.Make(p.Key, p.After, p.Place == RawKey.Machine ? null : account);
+            if (Now(p, account) != (p.From ?? p.Before)) throw Moved();
+            // What was meant stays: Put has looked whether it is there.
+            if (SystemParts.Has(p)) { SystemParts.Put(p, p.After); return; }
+            if (p.Kind == ChangePart.Task) Scheduler.Make(p.Key, p.After, p.Place == RawKey.Machine ? null : account);
             else if (p.Kind == ChangePart.Switch) Scheduler.Switch(p.Key, false);
             else ServiceSettings.Put(p.Key, p.After);
             p.After = Now(p, account);
@@ -97,8 +104,9 @@ namespace RegulatedSpace
         public static void Undo(ChangePart p, string account)
         {
             if (p.Kind == ChangePart.Value) { Value(p, account, p.After, p.Before); return; }
-            if (Now(p, account) != p.After) throw Moved();
-            if (SystemParts.Has(p)) SystemParts.Put(p, p.Before);
+            string now = Now(p, account);
+            if (SystemParts.Has(p) ? !SystemParts.Is(p, now, p.After) : now != p.After) throw Moved();
+            if (SystemParts.Has(p)) SystemParts.Put(p, p.From ?? p.Before);
             else if (p.Kind == ChangePart.Task) Scheduler.Remove(p.Key);
             else if (p.Kind == ChangePart.Switch) Scheduler.Switch(p.Key, true);
             else ServiceSettings.Put(p.Key, p.Before);
@@ -111,6 +119,7 @@ namespace RegulatedSpace
 #if RS_TEST
         public static string At;
 #endif
+        /// <summary>As if Windows had said no after it did what it was asked.</summary>
         [System.Diagnostics.Conditional("RS_TEST")]
         public static void Refuse(string place)
         {

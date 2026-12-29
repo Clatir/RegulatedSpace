@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace RegulatedSpace
 {
@@ -27,10 +28,6 @@ namespace RegulatedSpace
 #else
         const string Class = "MSPower_DeviceWakeEnable";
 #endif
-#if RS_TEST
-        public static int StallMs;
-        public static string Away;
-#endif
         const int NotSupported = unchecked((int)0x8004100C), NotFound = unchecked((int)0x80041002);
         const int Most = 500;
 
@@ -49,12 +46,47 @@ namespace RegulatedSpace
         static object Get(object of, string name) { return of.GetType().InvokeMember(name, BindingFlags.GetProperty, null, of, null); }
         static object Call(object of, string name, params object[] given) { return of.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, of, given); }
 
+        /// <summary>WMI may answer in a minute or never, and then nobody waits for it longer than this.</summary>
+        const int MostMs = 4000;
+        static readonly object Turn = new object();
+        /// <summary>The question nobody waits for any more. While it lasts no other is asked: it may even be a change on its way.</summary>
+        static Thread late;
+#if RS_TEST
+        /// <summary>For the test: how long WMI thinks, and a device that is pulled out.</summary>
+        public static int StallMs;
+        public static string Away;
+#endif
+
+        static void Ask(ThreadStart work, string noAnswer)
+        {
+            if (!Monitor.TryEnter(Turn, MostMs)) throw new Refusal(Codes.Failed, noAnswer);
+            Exception trouble = null;
+            try
+            {
+                if (late != null && late.IsAlive) throw new Refusal(Codes.Failed, noAnswer);
+                Thread t = new Thread(delegate()
+                {
+#if RS_TEST
+                    Thread.Sleep(StallMs);
+#endif
+                    try { work(); }
+                    catch (Exception e) { trouble = e; }
+                });
+                t.IsBackground = true;
+                t.Start();
+                if (!t.Join(MostMs))
+                {
+                    late = t;
+                    throw new Refusal(Codes.Failed, noAnswer);
+                }
+            }
+            finally { Monitor.Exit(Turn); }
+            if (trouble != null) throw trouble;
+        }
+
         /// <summary>Every switch of the drivers; `each` gives false when it has seen enough.</summary>
         static void Visit(Func<string, object, bool> each)
         {
-#if RS_TEST
-            System.Threading.Thread.Sleep(StallMs);
-#endif
             object locator = Activator.CreateInstance(Type.GetTypeFromProgID("WbemScripting.SWbemLocator", true));
             try
             {
@@ -63,9 +95,6 @@ namespace RegulatedSpace
                 foreach (object row in (IEnumerable)found)
                 {
                     string id = IdOf(Get(row, "InstanceName") as string);
-#if RS_TEST
-                    if (id == Away) continue;
-#endif
                     if (id != null && (!each(id, row) || ++n == Most)) return;
                 }
             }
@@ -95,8 +124,17 @@ namespace RegulatedSpace
         public static List<WakeDevice> All()
         {
             List<WakeDevice> all = new List<WakeDevice>();
+            Ask(delegate { Read(all); }, "Windows nie odpowiedział na czas, więc nie wiadomo, które urządzenia mogą teraz obudzić komputer. Spróbuj za chwilę.");
+            return all;
+        }
+
+        static void Read(List<WakeDevice> all)
+        {
             Visit(delegate(string id, object row)
             {
+#if RS_TEST
+                if (id == Away) return true;
+#endif
                 uint node;
                 if (CM_Locate_DevNodeW(out node, id, 0) != 0) return true;
                 WakeDevice d = new WakeDevice();
@@ -112,7 +150,6 @@ namespace RegulatedSpace
                 int c = string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
                 return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
             });
-            return all;
         }
 
         /// <summary>A mouse is „HID-compliant mouse”; the name it was sold under lies on the receiver or the plug above it.</summary>
@@ -140,35 +177,50 @@ namespace RegulatedSpace
             return s.Length == 0 ? null : s;
         }
 
-        static Refusal Gone() { return new Refusal(Codes.Changed, "Tego urządzenia nie ma teraz w komputerze, więc nie wiadomo, czy ta zmiana jest jeszcze w mocy. Podłącz je w to samo gniazdo i spróbuj jeszcze raz."); }
-
-        public static bool Armed(string id)
-        {
-            bool? armed = null;
-            Visit(delegate(string found, object row)
-            {
-                if (!string.Equals(found, id, StringComparison.OrdinalIgnoreCase)) return true;
-                armed = Convert.ToBoolean(Get(row, "Enable"));
-                return false;
-            });
-            if (armed == null) throw Gone();
-            return armed.Value;
-        }
-
         /// <summary>This one device alone.</summary>
         public static void Set(string id, bool on)
         {
             bool found = false;
-            Visit(delegate(string one, object row)
+            Ask(delegate
             {
-                if (!string.Equals(one, id, StringComparison.OrdinalIgnoreCase)) return true;
-                found = true;
-                row.GetType().InvokeMember("Enable", BindingFlags.SetProperty, null, row, new object[] { on });
-                Call(row, "Put_");
-                return false;
-            });
-            if (!found) throw Gone();
-            if (Armed(id) != on) throw new Refusal(Codes.Failed, "Sterownik tego urządzenia nie przyjął zmiany. Zostało tak, jak było.");
+                Visit(delegate(string one, object row)
+                {
+                    if (!string.Equals(one, id, StringComparison.OrdinalIgnoreCase)) return true;
+                    found = true;
+                    row.GetType().InvokeMember("Enable", BindingFlags.SetProperty, null, row, new object[] { on });
+                    Call(row, "Put_");
+                    return false;
+                });
+            }, "Windows nie odpowiedział na czas, więc nie wiadomo, czy przyjął tę zmianę. Za chwilę pokaże to zakładka „Zmiany”.");
+            if (!found) throw WakeLook.Gone();
+            if (new WakeLook(All()).Armed(id) != on) throw new Refusal(Codes.Failed, "Sterownik tego urządzenia nie przyjął zmiany. Zostało tak, jak było.");
+        }
+    }
+
+    /// <summary>What all of them said at one moment, for everybody who asks about one of them; also that they said nothing.</summary>
+    public sealed class WakeLook
+    {
+        readonly List<WakeDevice> all;
+        readonly Exception trouble;
+
+        public WakeLook(List<WakeDevice> all) { this.all = all; }
+        WakeLook(Exception trouble) { this.trouble = trouble; }
+
+        public static WakeLook Now()
+        {
+            try { return new WakeLook(WakeDevices.All()); }
+            catch (Exception e) { return new WakeLook(e); }
+        }
+
+        public static Refusal Gone() { return new Refusal(Codes.Changed, "Tego urządzenia nie ma teraz w komputerze, więc nie wiadomo, czy ta zmiana jest jeszcze w mocy. Podłącz je w to samo gniazdo i spróbuj jeszcze raz."); }
+
+        public bool Armed(string id)
+        {
+            if (trouble is Refusal) throw new Refusal(((Refusal)trouble).Code, trouble.Message);
+            if (trouble != null) throw new InvalidOperationException(trouble.Message, trouble);
+            WakeDevice d = all.Find(delegate(WakeDevice x) { return string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase); });
+            if (d == null) throw Gone();
+            return d.Armed;
         }
     }
 }

@@ -1,6 +1,10 @@
 // display.try, display.keep, display.drop, display.set (docs/kontrakty.md 10): another refresh rate of one monitor, first on
-// trial. The picture may be gone with it, so nobody has to answer: this program itself puts the old one back after 15 s, and
-// also when the window is gone before that. Until it is kept nothing is saved, so a new start of Windows brings the old one too.
+// trial. The picture may be gone with it, so nobody has to answer: after 15 s the old one comes back by itself, and also when
+// the window is gone before that. Until it is kept nothing is saved, so a new start of Windows brings the old one too.
+//
+// Windows takes no change of the picture from a program while the screen is locked or a consent window is open, but the end of
+// the program that has made a change for as long as it runs gives the old picture back even then. So the change belongs to a
+// program of its own (TrialHolder), which this one ends.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -10,19 +14,26 @@ namespace RegulatedSpace
 {
     public static class SystemRefresh
     {
-        const int TrialMs = 15000;
+        const int TrialMs = 15000, AgainMs = 1000;
+        /// <summary>The program that holds the picture ends by itself only when this one hangs.</summary>
+        const int HungMs = 2000;
         const uint ForNow = 0, Save = 1, OnlyAsk = 2;
-        /// <summary>CDS_FULLSCREEN: Windows itself takes such a change back when this program ends, even one that was killed.</summary>
-        const uint WhileWeRun = 4;
         const int Done = 0, NeedsRestart = 1;
-        /// <summary>DM_PELSWIDTH, DM_PELSHEIGHT and DM_DISPLAYFREQUENCY; the rest (place, depth, turn) stays as Windows gave it.</summary>
-        const uint SizeAndRate = 0x580000;
 
         static readonly object Gate = new object();
+        /// <summary>The monitor on trial as it was before; stays until the old picture is there or is no longer ours to bring back.</summary>
         static DisplayNow tried;
-        /// <summary>What is on the screen during the trial; `tried.Mode` is what was there before.</summary>
+        /// <summary>What is on the screen during the trial.</summary>
         static Displays.DEVMODE trial;
+        static TrialHolder holder;
         static Timer clock;
+        /// <summary>The trial is over and `wanted` is on its way back; `left`: what was on the screen when it was last looked at.</summary>
+        static bool leaving;
+        /// <summary>`wanted` is not the old picture but the one somebody else has put there during the trial.</summary>
+        static bool theirs;
+        static Displays.DEVMODE wanted, left;
+        /// <summary>How the last trial ended without an answer; null = with the old picture.</summary>
+        static Refusal last;
 
         static DisplayNow Find(string id)
         {
@@ -35,11 +46,13 @@ namespace RegulatedSpace
             return a.Width == b.Width && a.Height == b.Height && a.Frequency == b.Frequency;
         }
 
-        /// <summary>The rates of television are 59.94 and 23.976 Hz: asked for 60, Windows may say 59.</summary>
         static bool Near(Displays.DEVMODE a, Displays.DEVMODE b)
         {
-            return a.Width == b.Width && a.Height == b.Height && Math.Abs((long)a.Frequency - b.Frequency) <= 1;
+            return a.Width == b.Width && a.Height == b.Height && RefreshRates.Near(a.Frequency, b.Frequency);
         }
+
+        /// <summary>`now` is `one` and not `other`, which may be as near to it.</summary>
+        static bool Is(Displays.DEVMODE now, Displays.DEVMODE one, Displays.DEVMODE other) { return Same(now, one) || (Near(now, one) && !Same(now, other)); }
 
         static string Words(long hz) { return hz.ToString(CultureInfo.InvariantCulture) + " Hz"; }
 
@@ -51,11 +64,12 @@ namespace RegulatedSpace
             if (id == null || hz < 2 || hz > 10000 || (back && from < 2)) throw new Refusal(Codes.Argument, "Nieprawidłowe odświeżanie monitora.");
             lock (Gate)
             {
-                if (tried != null) throw new Refusal(Codes.Busy, "Trwa już próba innego odświeżania. Zostaw je albo przywróć poprzednie.");
+                if (tried != null) throw new Refusal(Codes.Busy, leaving ? "Windows nie przywrócił jeszcze obrazu sprzed poprzedniej próby. RegulatedSpace próbuje dalej co sekundę, aż wróci." : "Trwa już próba innego odświeżania. Zostaw je albo przywróć poprzednie.");
                 DisplayNow d = Find(id);
                 if (d.Hz == 0) throw new Refusal(Codes.Refused, "Windows nie podał, jak często odświeża się teraz ten monitor, więc nie byłoby do czego wrócić.");
                 if (d.Dynamic) throw new Refusal(Codes.Refused, "Windows sam dobiera odświeżanie tego monitora. Wyłącz to najpierw w zaawansowanych ustawieniach ekranu.");
-                if (back && d.Hz != from) throw new Refusal(Codes.Changed, "Odświeżanie tego monitora zmienił potem ktoś inny (Ty w Windowsie albo inny program), więc RegulatedSpace niczego nie ruszył.");
+                if (back && !RefreshRates.Still(d.Hz, from, hz)) throw new Refusal(Codes.Changed, "Odświeżanie tego monitora zmienił potem ktoś inny (Ty w Windowsie albo inny program), więc RegulatedSpace niczego nie ruszył.");
+                hz = RefreshRates.Of(d.Choices, hz);
                 Displays.DEVMODE next = d.Mode;
                 bool sized = false;
 #if RS_TEST
@@ -67,16 +81,19 @@ namespace RegulatedSpace
                 if (hz == d.Hz && !sized) throw new Refusal(Codes.Refused, "Ten monitor odświeża się już " + Words(hz) + ".");
                 if (!d.Choices.Contains(hz)) throw new Refusal(Codes.Refused, "Przy tej rozdzielczości Windows nie ma dla tego monitora odświeżania " + Words(hz) + ".");
                 next.Frequency = (uint)hz;
-                next.Fields |= SizeAndRate;
+                next.Fields |= Displays.SizeAndRate;
                 if (Displays.Switch(d.Device, next, OnlyAsk) != Done) throw new Refusal(Codes.Refused, "Windows sprawdził, że ten monitor albo karta nie przyjmie " + Words(hz) + ". Nic się nie zmieniło.");
+                holder = TrialHolder.Start();
                 tried = d;
                 trial = next;
-                int answer = Displays.Switch(d.Device, next, WhileWeRun);
+                leaving = theirs = false;
+                last = null;
+                int answer = holder.Show(d.Device, next, TrialMs + HungMs);
                 Displays.DEVMODE now;
                 if (answer != Done || !Displays.Now(d.Device, out now) || !Near(now, next) || Same(now, d.Mode))
                 {
-                    string left = Back();
-                    throw new Refusal(Codes.Failed, left ?? (answer == NeedsRestart ? "Ten monitor zmieni odświeżanie dopiero po ponownym uruchomieniu Windowsa, więc nie da się tego wypróbować. Nic się nie zmieniło." : "Windows nie włączył " + Words(hz) + ". Zostało poprzednie odświeżanie."));
+                    clock = new Timer(delegate { TimeUp(d); }, null, AgainMs, Timeout.Infinite);
+                    throw Back(PatienceMs) ?? new Refusal(Codes.Failed, answer == NeedsRestart ? "Ten monitor zmieni odświeżanie dopiero po ponownym uruchomieniu Windowsa, więc nie da się tego wypróbować. Nic się nie zmieniło." : "Windows nie włączył " + Words(hz) + ". Zostało poprzednie odświeżanie.");
                 }
                 trial = now;
                 clock = new Timer(delegate { TimeUp(d); }, null, TrialMs, Timeout.Infinite);
@@ -86,84 +103,110 @@ namespace RegulatedSpace
 
         static void TimeUp(DisplayNow d)
         {
-            string trouble;
+            Refusal end;
+            bool again, over;
             lock (Gate)
             {
                 // Another trial has begun meanwhile, or this one was answered.
                 if (tried != d) return;
-                trouble = Back();
+                again = leaving;
+                end = Back(PatienceMs);
+                over = tried == null;
+                if (!over) clock.Change(AgainMs, Timeout.Infinite);
             }
+            // Once a second would fill the log.
+            if (again && !over) return;
             // Not from inside: when the window is gone, the sending itself asks for End.
-            AgentProgram.Send(new JObj().Set("type", "log").Set("level", trouble == null ? "info" : "error").Set("message", "próba odświeżania bez odpowiedzi: " + (trouble ?? "jest poprzednie")));
+            AgentProgram.Send(new JObj().Set("type", "log").Set("level", over ? "info" : "warn").Set("message", "próba odświeżania bez odpowiedzi: " + (end == null ? "jest poprzednie" : end.Message)));
         }
 
-        static void Over()
+        /// <summary>How long the program that holds the picture has to end, and the driver to show the old one.</summary>
+        const int PatienceMs = 3000, HurryMs = 700;
+
+        static string NotYet() { return "Windows nie przywrócił jeszcze poprzedniego odświeżania (" + Words(tried.Hz) + "). RegulatedSpace próbuje dalej co sekundę, aż wróci."; }
+
+        /// <summary>
+        /// One try. null = the old one is there; a refusal = what is there instead. As long as `tried` stays, it is not over, and
+        /// the clock comes here again: a locked screen or a consent window may hold it up for any time.
+        /// </summary>
+        static Refusal Back(int patience)
+        {
+            DisplayNow d = tried;
+            // Between two readings the number of a monitor may have gone to another one.
+            string device = Displays.DeviceOf(d);
+            Displays.DEVMODE now = d.Mode;
+            bool there = device != null && Displays.Now(device, out now);
+            if (!leaving)
+            {
+                wanted = d.Mode;
+                // Somebody has changed it since: that stays, also when the end of our own program would take it away.
+                theirs = there && !Is(now, trial, d.Mode) && !Is(now, d.Mode, trial);
+                if (theirs) wanted = now;
+            }
+            // Between two of our tries.
+            else if (there && !Same(now, left) && !Is(now, wanted, trial))
+            {
+                theirs = true;
+                wanted = now;
+            }
+            leaving = true;
+            if (holder != null) holder.End(patience);
+            holder = null;
+            if (!there || !Displays.Now(device, out now)) return Over(new Refusal(Codes.Missing, "Tego monitora nie widać teraz w Windowsie. Nowe odświeżanie nie było zapisane, więc po podłączeniu będzie poprzednie."));
+            if (Is(now, wanted, trial) || (Displays.Switch(device, wanted, ForNow) == Done && Displays.Now(device, out now) && Is(now, wanted, trial)))
+                return Over(theirs ? new Refusal(Codes.Changed, "Ustawienia ekranu zmienił w tym czasie ktoś inny (Ty w Windowsie albo inny program), więc RegulatedSpace niczego nie zapisał i zostawił je takie, jakie są.") : null);
+            left = now;
+            return new Refusal(Codes.Failed, theirs ? "Ustawienia ekranu zmienił w tym czasie ktoś inny, ale Windows jeszcze ich nie przywrócił. RegulatedSpace próbuje dalej co sekundę, aż wrócą." : NotYet());
+        }
+
+        static Refusal Over(Refusal end)
         {
             tried = null;
             if (clock != null) clock.Dispose();
             clock = null;
-        }
-
-        /// <summary>null = the old one is there; a sentence = it is not.</summary>
-        static string Back()
-        {
-            DisplayNow d = tried;
-            Displays.DEVMODE before = d.Mode, now;
-            Over();
-            // Between two readings the number of a monitor may have gone to another one.
-            string device = Displays.DeviceOf(d.Id) ?? d.Device;
-            // It may also have been taken away: for the next time it is plugged in the old one is saved.
-            if (!Displays.Now(device, out now) || Same(now, before)) return null;
-            // Somebody has changed it since, so it is no longer ours to put back.
-            if (!Same(now, trial)) return null;
-            for (int i = 0; i < 3; i++)
-            {
-                if (Displays.Switch(device, before, ForNow) == Done && Displays.Now(device, out now) && Same(now, before)) return null;
-                Thread.Sleep(200);
-            }
-            return "Windows nie przywrócił poprzedniego odświeżania (" + Words(d.Hz) + "). Uruchom komputer ponownie: nowe nie jest zapisane, więc wróci poprzednie.";
+            last = end;
+            return end;
         }
 
         public static void Keep(JObj r)
         {
             lock (Gate)
             {
-                if (tried == null) throw new Refusal(Codes.Missing, "Minęło 15 sekund bez odpowiedzi, więc wróciło poprzednie odświeżanie.");
+                if (tried == null) throw last ?? new Refusal(Codes.Missing, "Minęło 15 sekund bez odpowiedzi, więc wróciło poprzednie odświeżanie.");
+                if (leaving || holder.Ended) throw new Refusal(Codes.Missing, "Minęło 15 sekund bez odpowiedzi, więc program przywraca poprzednie odświeżanie.");
                 DisplayNow d = tried;
-                Displays.DEVMODE now;
-                if (!Displays.Now(d.Device, out now) || !Same(now, trial))
+                Displays.DEVMODE now, saved, old;
+                if (!Displays.Now(d.Device, out now) || !Is(now, trial, d.Mode)) throw Back(PatienceMs) ?? new Refusal(Codes.Changed, "W tym czasie wróciło poprzednie odświeżanie, więc RegulatedSpace niczego nie zapisał.");
+                bool had = Displays.Saved(d.Device, out old);
+                if (Displays.Switch(d.Device, trial, Save) != Done || !Displays.Saved(d.Device, out saved) || !Near(saved, trial))
                 {
-                    Over();
-                    throw new Refusal(Codes.Changed, "Ustawienia ekranu zmienił w tym czasie ktoś inny, więc RegulatedSpace niczego nie zapisał.");
-                }
-                Displays.DEVMODE saved;
-                if (Displays.Switch(d.Device, trial, Save) != Done || !Displays.Saved(d.Device, out saved) || !Same(saved, trial))
-                {
-                    string trouble = Back();
                     // It may have been saved halfway.
-                    if (trouble == null) Displays.Switch(d.Device, d.Mode, Save);
-                    throw new Refusal(Codes.Failed, trouble ?? "Windows nie zapisał nowego odświeżania, więc wróciło poprzednie.");
+                    if (had) Displays.Switch(d.Device, old, Save);
+                    throw Back(PatienceMs) ?? new Refusal(Codes.Failed, "Windows nie zapisał nowego odświeżania, więc wróciło poprzednie.");
                 }
-                Over();
+                // The end of that program brings what is saved, which is now the new one.
+                holder.End(PatienceMs);
+                holder = null;
+                if (!Displays.Now(d.Device, out now) || !Is(now, trial, d.Mode)) Displays.Switch(d.Device, trial, ForNow);
+                Over(null);
                 r.Set("display", d.Id).Set("before", d.Hz).Set("after", (long)trial.Frequency);
             }
         }
 
-        /// <summary>Also when the trial is already over: then the old one is there and nothing is left to do.</summary>
+        /// <summary>Also when the trial is already over: then the answer is how it ended.</summary>
         public static void Drop()
         {
             lock (Gate)
             {
-                if (tried == null) return;
-                string trouble = Back();
-                if (trouble != null) throw new Refusal(Codes.Failed, trouble);
+                Refusal end = tried == null ? last : Back(PatienceMs);
+                if (end != null) throw new Refusal(end.Code, end.Message);
             }
         }
 
         /// <summary>This program ends: the window is gone, so nobody will answer.</summary>
         public static void End()
         {
-            lock (Gate) if (tried != null) Back();
+            lock (Gate) if (tried != null) Back(HurryMs);
         }
     }
 }

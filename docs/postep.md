@@ -4,11 +4,11 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
-- Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. Wydane 29.12.2026: **0.3.0 Programy** o 01:35 i **0.4.0 Czyszczenie**
-  ([PR #4](https://github.com/Clatir/RegulatedSpace/pull/4)). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.5.0 Diagnoza**: wszystko połączone, zostaje pełny zielony bieg i wydanie.
-- **Praca równoległa** (D49, od 28.12, 23:45): poprawki po drugich rundach przeglądu 0.6.0 i 1.0.0 idą obok wydań. Zasady: `.claude/skills/etap`.
-- Kolejność gałęzi, każda zawiera poprzednią: `claude/w-diagnoza` (0.5.0) → `claude/w-szukanie` (0.6.0) → `claude/w-stare` (1.0.0).
+- Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. Wydane 29.12.2026: **0.3.0 Programy** o 01:35, **0.4.0 Czyszczenie** o 02:25
+  i **0.5.0 Diagnoza** ([PR #5](https://github.com/Clatir/RegulatedSpace/pull/5)). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
+- **0.6.0 Szukanie i duplikaty**: wszystko połączone, zostaje pełny zielony bieg i wydanie.
+- **Praca równoległa** (D49, od 28.12, 23:45): poprawki po drugich rundach przeglądu szły obok wydań. Zasady: `.claude/skills/etap`.
+- Kolejność gałęzi, każda zawiera poprzednią: `claude/w-szukanie` (0.6.0) → `claude/w-stare` (1.0.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 

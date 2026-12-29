@@ -21,6 +21,8 @@ import { ScanHistory } from './history'
 export interface ScanItem {
   node: number
   path: string
+  /** By the scan. */
+  network: boolean
   /** Both 0 on a network disk: the numbers of records mean nothing there. */
   record: number
   seq: number
@@ -253,7 +255,7 @@ export class ScanEngine {
     const far = v.s.header.volume.kind === 'network'
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
-      return { node: n, path: r.path, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone }
+      return { node: n, path: r.path, network: far, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone }
     })
   }
 

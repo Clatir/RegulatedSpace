@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BinProgress } from '@shared/bin'
 
-type Reply = { ok: true; value: { id: string; path?: string; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
+type Reply = { ok: true; value: { id: string; path?: string; renamed?: true; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
 let answer: (ids: string[]) => Promise<Reply>
 let progress: (p: BinProgress | null) => void = () => undefined
 ;(globalThis as { window?: unknown }).window = {
@@ -29,6 +29,14 @@ describe('„Cofnij” of a move', () => {
     for (const said of [texts()[0]!, removedWords({ files: 1, bytes: 4096 }, true)]) expect(said).toContain('które mają jeszcze inne nazwy, nie wróci')
     expect(removedWords({ files: 1, bytes: 4096 })).toBe('Usunięto trwale: 1\u00a0plik, 4,0\u00a0KB.')
     expect(removedWords({ files: 0, bytes: 0, places: 2 })).toBe('Usunięto trwale: 2\u00a0puste foldery. Miejsca od tego nie przybędzie.')
+  })
+  it('a thing of a network disk that came back under another letter has its name; only a taken one is said', async () => {
+    useBin.setState({ items: [{ id: 'siec-1', path: 'Y:\\a.mkv' }, { id: 'q1', path: 'C:\\b.mkv' }] as never })
+    answer = async () => ({ ok: true, value: [{ id: 'siec-1', path: 'Z:\\a.mkv' }] })
+    await restore(['siec-1'])
+    answer = async () => ({ ok: true, value: [{ id: 'siec-1', path: 'Z:\\a (1).mkv', renamed: true }, { id: 'q1', path: 'C:\\b (1).mkv' }] })
+    await restore(['siec-1', 'q1'])
+    expect(texts()).toEqual(['Przywrócono: 1\u00a0pozycja.', 'Przywrócono: 2\u00a0pozycje. Stara nazwa była zajęta, więc pod nową: Z:\\a (1).mkv, C:\\b (1).mkv'])
   })
   it('pressed twice in a row brings back both', async () => {
     const asked: string[][] = []

@@ -1,6 +1,11 @@
 /** The sizes of the interface, one step for each press of Ctrl+Plus or Ctrl+Minus (D52). */
 export const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2] as const
 
+/** On the settings told to the page after a press of the keys: this size could not be written down. */
+export interface UnsavedZoom {
+  zoomUnsaved?: true
+}
+
 /** A factor read back from a file or a computation is not exactly the step it was. */
 const NEAR = 0.005
 

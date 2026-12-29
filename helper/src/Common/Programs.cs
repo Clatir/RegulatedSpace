@@ -1,5 +1,6 @@
 // The only place in the helper that starts a program (scripts/check-code.mjs), and the whole list of what it can start: two
-// programs of its own through Windows' consent, and two tools of Windows, which rs-admin starts after it. The commands are fixed.
+// programs of its own through Windows' consent, two tools of Windows, which rs-admin starts after it, and the one that sets the
+// kind of the file of hibernation, which the service starts. The commands are fixed.
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -54,6 +55,16 @@ namespace RegulatedSpace
 
         /// <summary>Disk Cleanup with a selection saved under this number; `done` says that what it was started for is gone.</summary>
         public static int DiskCleanup(int selection, int most, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done); }
+
+        /// <summary>„size 40”, „type full” or „type reduced” (HibernationState.Steps): Windows has no other documented way to them.</summary>
+        public static int HibernationFile(string step, int most)
+        {
+            int percent;
+            if (step.StartsWith("size ", StringComparison.Ordinal) && int.TryParse(step.Substring(5), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out percent) && percent <= 100)
+                return Tool("powercfg.exe", "/hibernate /size " + percent.ToString(System.Globalization.CultureInfo.InvariantCulture), most, null);
+            if (step == "type full" || step == "type reduced") return Tool("powercfg.exe", "/hibernate /" + step, most, null);
+            throw new ArgumentException(step);
+        }
 
         const int QuietSeconds = 30, SecondsToClose = 10;
 

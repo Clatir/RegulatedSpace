@@ -164,6 +164,10 @@ namespace RegulatedSpace.SlowCli
                     if (!BrowserPage.ValidProfile(Json.Str(q, "profile"))) throw new FormatException("nazwa profilu");
                     r.Set("program", page.Program).Set("address", page.Address).Set("arguments", page.Arguments(Json.Str(q, "home"), Json.Str(q, "profile")));
                     break;
+                case "hibernation":
+                    if (q.ContainsKey("file")) r.Set("text", HibernationState.Text(Json.Bool(q, "file", false), (int)Json.Long(q, "type", 0), (int)Json.Long(q, "percent", 0)));
+                    else r.Set("steps", HibernationState.Steps(Json.Str(q, "now"), Json.Str(q, "wanted")).ConvertAll<object>(delegate(string x) { return x; }));
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }

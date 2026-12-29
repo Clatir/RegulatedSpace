@@ -183,7 +183,7 @@ input.on('line', (line) => {
       process.exit(0)
       return
     case 'volumes':
-      return ok(id, { volumes, silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
+      return ok(id, { volumes: volumes.map(net.disk), silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
     case 'helper.status':
       return ok(id, helperStatus())
     case 'helper.install':

@@ -1,5 +1,5 @@
 // programs.uninstall (D28): starts the uninstaller of a program from the entry the agent has just read itself, never from what
-// the window sends, waits for all the programs it opens and says whether the entry is gone. The register is not touched (D29).
+// the window sends, waits for all the programs it opens and says whether they ended and whether the entry is gone. The register is not touched (D29).
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -10,7 +10,8 @@ namespace RegulatedSpace
     public static class Uninstaller
     {
         const int StepMs = 400, QuietMs = 2500;
-        static readonly TimeSpan Longest = TimeSpan.FromHours(1);
+        /// <summary>The longest wait for a person, in ms of the computer being awake: a laptop closed over its question is not an hour gone.</summary>
+        const long Longest = 60 * 60 * 1000;
         static readonly Regex Msi = new Regex("^\"?(?:.*\\\\)?msiexec(?:\\.exe)?\"?\\s+/[ix]\\s*(\\{[0-9a-f-]{36}\\})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static readonly Regex NoWindow = new Regex("(?:^|\\s)(?:/s|/silent|/verysilent|/quiet|/passive|/uninstall|/q[nb]?[-!+]*|--?s|--?silent|--?quiet|--?(?:force-)?uninstall\\S*)(?=\\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static int busy;
@@ -21,7 +22,8 @@ namespace RegulatedSpace
             return p.Id.StartsWith("store:", StringComparison.Ordinal) || (!Msi.IsMatch(p.Uninstall) && NoWindow.IsMatch(p.Uninstall));
         }
 
-        public static void Run(JObj r, string id)
+        /// <summary>`waited`: false = its uninstaller still works after `longest`, so nothing else may be opened next to it.</summary>
+        public static void Run(JObj r, string id, long longest)
         {
             if (Interlocked.Exchange(ref busy, 1) == 1) throw new Refusal(Codes.Busy, "Trwa odinstalowanie innego programu. Zakończ je i spróbuj ponownie.");
             try
@@ -33,8 +35,8 @@ namespace RegulatedSpace
                 bool launcher = p.Uninstall.IndexOf("steam://", StringComparison.OrdinalIgnoreCase) >= 0;
                 long pid = Start(p);
                 // Steam goes on running afterwards, and asks in its own window.
-                if (!launcher && pid > 0) Wait(pid, from);
-                r.Set("gone", Find(id) == null).Set("launcher", launcher);
+                bool waited = launcher || pid <= 0 || Wait(pid, from, Math.Max(0, Math.Min(Longest, longest)));
+                r.Set("gone", Find(id) == null).Set("launcher", launcher).Set("waited", waited);
             }
             finally { Interlocked.Exchange(ref busy, 0); }
         }
@@ -68,15 +70,15 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Uninstallers copy themselves to the temporary folder and end, so waiting for the first process is not enough: every
-        /// process opened by one of the tree belongs to it, also one that asked for more rights.
+        /// process opened by one of the tree belongs to it, also one that asked for more rights. False = it still works.
         /// </summary>
-        static void Wait(long pid, DateTime from)
+        static bool Wait(long pid, DateTime from, long longest)
         {
             Dictionary<long, long> tree = new Dictionary<long, long>();
             tree[pid] = 0;
-            DateTime quiet = DateTime.UtcNow;
+            long begun = Awake(), quiet = begun;
             long started = from.AddSeconds(-2).ToFileTimeUtc();
-            while (DateTime.UtcNow - from < Longest)
+            while (true)
             {
                 bool alive = false, more = true;
                 Dictionary<long, ProcessState> all = ProcessTable.Read();
@@ -96,10 +98,20 @@ namespace RegulatedSpace
                     ProcessState s;
                     if (all.TryGetValue(t.Key, out s) && s.Created >= started) alive = true;
                 }
-                if (alive) quiet = DateTime.UtcNow;
-                else if ((DateTime.UtcNow - quiet).TotalMilliseconds >= QuietMs) return;
+                long now = Awake();
+                if (alive) quiet = now;
+                else if (now - quiet >= QuietMs) return true;
+                if (alive && now - begun >= longest) return false;
                 Thread.Sleep(StepMs);
             }
+        }
+
+        /// <summary>ms since the start of Windows without the time it slept, whatever happens to the clock.</summary>
+        static long Awake()
+        {
+            ulong time;
+            Native.QueryUnbiasedInterruptTime(out time);
+            return (long)(time / 10000);
         }
     }
 }

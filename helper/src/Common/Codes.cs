@@ -106,7 +106,7 @@ namespace RegulatedSpace
 
         public static string Text(int code)
         {
-            if (KeptChanges(code) >= 0) return "Pomocnik jest odinstalowany. Zmiany w starcie Windowsa, które wprowadził, zostają: cofniesz je po ponownej instalacji pomocnika.";
+            if (KeptChanges(code) >= 0) return "Pomocnik jest odinstalowany. Zmiany w ustawieniach Windowsa, które wprowadził, zostają: cofniesz je po ponownej instalacji pomocnika.";
             if (code >= OldWindowsAlso && code < OldWindowsAlso + 26)
                 return "Folder „Windows.old” jest także na dysku " + (char)('A' + code - OldWindowsAlso) + ":, a narzędzie Windowsa usunęłoby oba. Nic nie zostało usunięte. Zmień nazwę tamtego folderu albo usuń go w Eksploratorze i spróbuj jeszcze raz.";
             switch (code)
@@ -124,8 +124,8 @@ namespace RegulatedSpace
                 case Undo: return "Nowy pomocnik nie uruchomił się, a poprzedniego nie udało się przywrócić. Pomocnika teraz nie ma, zainstaluj go jeszcze raz.";
                 case Quarantine: return "W kwarantannie coś leży albo nie da się tego sprawdzić na którymś dysku. Pomocnik zostaje: najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
-                case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
-                case KeptUnknown: return "Pomocnik jest odinstalowany. Część zmian w starcie Windowsa mogła zostać w mocy, ale ich zapisu nie da się odczytać.";
+                case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w ustawieniach Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
+                case KeptUnknown: return "Pomocnik jest odinstalowany. Część zmian w ustawieniach Windowsa mogła zostać w mocy, ale ich zapisu nie da się odczytać.";
                 case NewerInstalled: return "Na tym komputerze jest już nowszy pomocnik, więc ten go nie zastąpi. Nic nie zostało zmienione. Zaktualizuj program na tym koncie i spróbuj jeszcze raz.";
                 case Trapped: return "Pomocnik niczego nie zmienił, bo gdy czekało okno zgody, na koncie pojawiła się zmienna środowiskowa, która wstrzykuje obcy kod do programów .NET. Program, który ją dodał, mógł już dostać uprawnienia administratora. Sprawdź komputer antywirusem.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";

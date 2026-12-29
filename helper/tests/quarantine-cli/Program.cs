@@ -28,6 +28,7 @@ namespace RegulatedSpace.QuarantineCli
             {
                 case "reason": a.Set("why", QuarantineRules.Reason(Json.Str(q, "path"), Json.Bool(q, "dir", false), Facts(Json.Obj(q, "facts")), Texts(q, "keep"))); break;
                 case "system": a.Set("why", QuarantineRules.SystemReason(Json.Str(q, "path"), Facts(Json.Obj(q, "facts")))); break;
+                case "own": a.Set("own", new OwnServer(Texts(q, "names"), Json.Str(q, "domain"), q.ContainsKey("addresses") ? Texts(q, "addresses").ConvertAll<byte[]>(OwnServer.Address) : null).Is(Json.Str(q, "share"))); break;
                 case "guard": a.Set("why", Protected.Reason(Json.Str(q, "path"), "S-1-5-21-1")); break;
                 case "inside": a.Set("why", QuarantineRules.InsideReason(Json.Str(q, "name"), Json.Bool(q, "dir", false), (uint)Json.Long(q, "attributes", 0), (uint)Json.Long(q, "tag", 0))); break;
                 case "next": a.Set("name", QuarantineRules.NextName(Json.Str(q, "name"), Json.Bool(q, "dir", false), (int)Json.Long(q, "attempt", 0))); break;

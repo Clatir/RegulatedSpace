@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
+import type { VolumeInfo } from '../../src/shared/api'
 import { ScanView } from '../../src/scan/view'
 import { formatSize } from '../../src/shared/format'
 import { buildScan, type TestDir } from '../helpers/rsscan'
@@ -42,9 +43,15 @@ interface Start {
   history?: string
   /** The same scan of N: from a hundred days ago with less in it. */
   before?: TestDir
+  /** What the agent says of N: besides the usual. */
+  net?: Partial<VolumeInfo>
+  /** Another letter for a share, with the same scan as N:. */
+  also?: { letter: string; share: string }
+  /** „Nie ruszać”. */
+  marked?: string[]
 }
 
-async function start({ env = {}, history = '', before }: Start = {}) {
+async function start({ env = {}, history = '', before, net: about = {}, also, marked }: Start = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rs-e2e-siec-'))
   const userData = join(dir, 'userData')
   mkdirSync(join(userData, 'scans'), { recursive: true })
@@ -56,11 +63,13 @@ async function start({ env = {}, history = '', before }: Start = {}) {
   const net = buildScan({ tree: N, header: { ...NET_HEADER, startedAt: at, finishedAt: at + 1000 } })
   const own = buildScan({ tree: C, header: { startedAt: at, finishedAt: at + 1000, volume: volumeC } })
   if (history.includes('C')) keep('c0000000-0000-4000-8000-000000000000', own)
+  if (marked) writeFileSync(join(userData, 'settings.json'), JSON.stringify({ updates: { enabled: false }, keep: marked }))
+  if (also) keep('d0000000-0000-4000-8000-000000000000', buildScan({ tree: N, header: { ...NET_HEADER, volume: { ...inScanN, letter: also.letter, path: `${also.letter}:\\` }, startedAt: at, finishedAt: at + 1000 } }))
   if (history.includes('N')) keep('a0000000-0000-4000-8000-000000000000', net)
   if (before) keep('b0000000-0000-4000-8000-000000000000', buildScan({ tree: before, header: { ...NET_HEADER, startedAt: at - 100 * 86_400_000, finishedAt: at - 100 * 86_400_000 + 1000 } }))
   // The scan the program makes itself is of now: what was moved a moment ago is not in the one from the history.
   writeFileSync(join(dir, 'n.rss'), buildScan({ tree: N, header: { ...NET_HEADER, startedAt: Date.now(), finishedAt: Date.now() + 100 } }))
-  const volumes = [{ ...volumeC, usedBytes: 100 * GB, freeBytes: 400 * GB, method: 'mft', drives: [0] }, volumeN]
+  const volumes = [{ ...volumeC, usedBytes: 100 * GB, freeBytes: 400 * GB, method: 'mft', drives: [0] }, { ...volumeN, ...about }, ...(also ? [{ ...volumeN, ...also, path: `${also.letter}:\\` }] : [])]
   const log = join(dir, 'log.txt')
   const launched = await launch({ userData, env: { RS_FAKE_SCAN_N: join(dir, 'n.rss'), RS_FAKE_VOLUMES: JSON.stringify(volumes), RS_FAKE_LOG: log, ...env } })
   await small(launched.app)
@@ -383,6 +392,88 @@ test('pomocnika można usunąć, gdy leżą tylko rzeczy z dysku sieciowego, i o
   await page.getByTestId('row-restore').click()
   await expect(toasts(page).last()).toContainText('Przywrócono: 1 pozycja.')
   await shot(page, 'siec-bez-pomocnika')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('udział tego komputera: poza sumami, ze zdaniem dlaczego, a „nie ruszać” ze zwykłego dysku działa i tu', async () => {
+  const kept = 'C:\\Users\\Test\\Dane\\Filmy\\Wakacje.mp4'
+  const { app, page, errors, commands } = await start({ history: 'CN', net: { share: '\\\\KOMPUTER\\Dane', own: true }, marked: [kept] })
+  await opened(page)
+  await expect(page.getByTestId('own-share')).toHaveText('To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.')
+  await shot(page, 'udzial-dysk')
+  await page.getByTestId('all-disks').click()
+  await expect(page.getByTestId('all-twice')).toHaveText('Poza sumą i listą plików: N:, bo to folder tego komputera i te same pliki są na jego zwykłym dysku.')
+  await expect(page.getByTestId('all-files-N')).toHaveCount(0)
+  await shot(page, 'udzial-wszystkie')
+
+  await page.getByTestId('disk-N').click()
+  const folders = page.getByTestId('folders-table')
+  await row(folders, 'Filmy').getByTestId('tree-toggle').click()
+  await row(folders, 'Wakacje.mp4').click()
+  await page.getByTestId('detail-remove').click()
+  await dialog(page).getByTestId('remove-move').click()
+  await expect(page.getByText(`To może być to samo miejsce, które oznaczono „nie ruszać”: ${kept}.`).first()).toBeVisible()
+  await shot(page, 'udzial-nie-ruszac')
+  expect(commands()).not.toContain('net.put')
+  await page.keyboard.press('Escape')
+  // Everything else there can be moved to its quarantine.
+  await row(folders, 'Koncert.mkv').click()
+  await page.getByTestId('detail-remove').click()
+  await dialog(page).getByTestId('remove-move').click()
+  await expect(toasts(page).last()).toContainText('Przeniesiono do kwarantanny: „Koncert.mkv”')
+
+  await page.getByTestId('nav-clean').click()
+  await expect(page.getByTestId('clean-gap').first()).toContainText('Dysk N: to folder tego komputera. Te same pliki są na jego zwykłym dysku, więc tu nie są liczone drugi raz.', { timeout: 30_000 })
+  await shot(page, 'udzial-czyszczenie')
+  await page.getByTestId('nav-todo').click()
+  await expect(page.getByTestId('todo-item').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByTestId('todo-item').filter({ hasText: 'N:' })).toHaveCount(0)
+  await shot(page, 'udzial-do-zrobienia')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('ten sam udział pod dwiema literami liczy się raz, a dwa udziały jednego serwera mają zdanie', async () => {
+  const one = await start({ history: 'CN', also: { letter: 'Z', share: '\\\\serwer\\dane' } })
+  await one.page.getByTestId('nav-disk').click()
+  await one.page.getByTestId('all-disks').click()
+  await expect(one.page.getByTestId('all-twice')).toHaveText('Poza sumą i listą plików: Z:, bo pokazuje te same pliki co dysk N:.')
+  await expect(one.page.getByTestId('all-overlap')).toHaveCount(0)
+  await shot(one.page, 'dwie-litery-wszystkie')
+  await one.page.getByTestId('nav-clean').click()
+  await expect(one.page.getByTestId('clean-shaders-steam-size')).toHaveText(/1,5\sGB/, { timeout: 30_000 })
+  await expect(one.page.getByTestId('clean-gap').first()).toContainText('Dysk Z: pokazuje te same pliki co dysk N:')
+  expect(one.errors).toEqual([])
+  await one.app.close()
+
+  const two = await start({ history: 'CN', also: { letter: 'Z', share: '\\\\serwer\\foto' } })
+  await two.page.getByTestId('nav-disk').click()
+  await two.page.getByTestId('all-disks').click()
+  await expect(two.page.getByTestId('all-overlap')).toHaveText('Dyski sieciowe N: i Z: mogą częściowo pokazywać te same pliki. Takie pliki są tu wtedy policzone więcej niż raz.')
+  await expect(two.page.getByTestId('all-files-Z')).toBeVisible()
+  await shot(two.page, 'dwa-udzialy-wszystkie')
+  await two.page.getByTestId('nav-clean').click()
+  await expect(two.page.getByTestId('clean-shaders-steam-size')).toHaveText(/3,0\sGB/, { timeout: 30_000 })
+  await expect(two.page.getByTestId('clean-gap').first()).toContainText('mogą częściowo pokazywać te same pliki')
+  await shot(two.page, 'dwa-udzialy-czyszczenie')
+  expect(two.errors).toEqual([])
+  await two.app.close()
+})
+
+test('zepsuty pomocnik da się usunąć, choć jego kwarantanny nie da się odczytać, a zajęta nazwa jest powiedziana', async () => {
+  const { app, page, errors } = await start({ env: { RS_FAKE_NET: '1', RS_FAKE_HELPER: 'error', RS_FAKE_NET_TAKEN: 'urodziny' } })
+  await page.getByTestId('nav-settings').click()
+  await page.getByTestId('helper-remove').click()
+  await expect(page.getByTestId('helper-remove-unread')).toContainText('Nie udało się sprawdzić, czy coś leży w kwarantannie na dyskach tego komputera.')
+  await expect(page.getByTestId('helper-remove-network')).toContainText('N:')
+  await shot(page, 'zepsuty-pomocnik')
+  await page.getByTestId('helper-remove-confirm').click()
+  await expect(page.getByTestId('helper-remove-dialog')).toHaveCount(0)
+  await page.getByTestId('nav-quarantine').click()
+  await lying(page).filter({ hasText: 'urodziny.mkv' }).click()
+  await page.getByTestId('row-restore').click()
+  await expect(toasts(page).last()).toContainText('Stara nazwa była zajęta, więc pod nową: N:\\Filmy\\urodziny (1).mkv')
   expect(errors).toEqual([])
   await app.close()
 })

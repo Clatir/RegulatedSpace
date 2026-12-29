@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 import { findPath } from '../../src/scan/tree'
 import { ScanView } from '../../src/scan/view'
 import type { BinApi } from '../../src/shared/bin'
-import type { NetPurged, NetWeighed } from '../../src/shared/net'
+import type { NetListReply, NetPurged, NetWeighed } from '../../src/shared/net'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
 import { Agent, PLACE, Pipe, PROGRAMS, ROOT, TEST, exe, holdService, makeAccount, prepare, ps, psAs, run, service, sleep, stopService, type Account, type Line, type Ran } from './tools'
 
@@ -102,13 +102,7 @@ interface Measured {
   code?: string
   error?: string
 }
-interface Page {
-  items: QuarantineItem[]
-  total: number
-  version: string
-  gaps: string[]
-  gapsOf: { share: string; text: string; others?: true }[]
-}
+type Page = NetListReply
 
 async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
   const r = await agent.ask(cmd, args, LONG)
@@ -802,7 +796,7 @@ test('sieć: tysiące rzeczy naraz mieszczą się w odpowiedziach i w czasie', a
   expect(ids.every(Boolean)).toBe(true)
   const items: QuarantineItem[] = []
   let pages = 0
-  let version = ''
+  let version: unknown
   await time('lista 3000 rzeczy', async () => {
     for (let total = 1; items.length < total; pages++) {
       const p = (await good('net.list', { offset: items.length })) as unknown as Page
@@ -830,7 +824,7 @@ test('sieć: tysiące rzeczy naraz mieszczą się w odpowiedziach i w czasie', a
 /** The window's own side. It is no part of the tests' project (tsconfig.e2e.json), so only what is used here is described. */
 interface Main {
   createBin(d: Record<string, unknown>): BinApi & { dispose(): void }
-  createNetBooks(o: { journal: string; bins: string; log: (level: string, text: string, e?: unknown) => void }): { entries(): JournalEntry[] }
+  createNetBooks(o: { journal: string; bins: string; purges: string; log: (level: string, text: string, e?: unknown) => void }): { entries(): JournalEntry[] }
   ScanEngine: new (dir: string) => { take(id: string, file: string): unknown; items(id: string, nodes: number[]): unknown[]; bin(list: unknown): void; row(id: string, node: number): { files: number; alloc: number } }
 }
 // Loaded with this file: later Playwright does not know „@shared” any more.
@@ -842,7 +836,7 @@ test('sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, 
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const engine = new ScanEngine(dir)
-  const books = createNetBooks({ journal: `${dir}\\net-journal.json`, bins: `${dir}\\net-bins.json`, log: (_, m, e) => say(`${m} ${String(e)}`) })
+  const books = createNetBooks({ journal: `${dir}\\net-journal.json`, bins: `${dir}\\net-bins.json`, purges: `${dir}\\net-purges.json`, log: (_, m, e) => say(`${m} ${String(e)}`) })
   let agree = true
   const bin = createBin({
     link: {

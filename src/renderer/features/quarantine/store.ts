@@ -5,6 +5,7 @@
 import { create } from 'zustand'
 import { STOPPED, type BinProgress, type BinTotals } from '@shared/bin'
 import { counted, formatSize } from '@shared/format'
+import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
@@ -106,8 +107,8 @@ async function bringBack(ids: string[], paths: ReadonlyMap<string, string>): Pro
     }
     const back = r.value.filter((x) => !x.error)
     if (back.length) {
-      // A taken name: the thing is beside the old place, and the message has to say where.
-      const renamed = back.filter((x) => x.path && before.has(x.id) && x.path !== before.get(x.id)).map((x) => x.path!)
+      // A taken name: the thing is beside the old place, and the message has to say where. A network disk may have another letter by now, so there the helper says it.
+      const renamed = back.filter((x) => x.path && (onNetwork(x.id) ? x.renamed : before.has(x.id) && x.path !== before.get(x.id))).map((x) => x.path!)
       toast(`Przywrócono: ${positions(back.length)}.${renamed.length ? ` Stara nazwa była zajęta, więc pod nową: ${renamed.join(', ')}` : ''}`)
     }
     const waiting = r.value.filter((x) => x.code === STOPPED).length

@@ -962,3 +962,47 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
     expect(follow({ kind: 'stop', stop: [[]] })).toMatchObject({ dropped: true, state: null, said: 'Nadal działa.' })
   })
 })
+
+describe.skipIf(!able)('hibernation: what is remembered and the way back', () => {
+  const text = (file: boolean, type: number, percent: number): unknown => one({ of: 'hibernation', file, type, percent }).text
+  const steps = (now: string, wanted: string): unknown => one({ of: 'hibernation', now, wanted }).steps
+
+  it('writes the state down, or says that it cannot be remembered', () => {
+    expect(text(false, 0, 0)).toBe('wyl')
+    expect(text(true, 2, 0)).toBe('wl rodzaj=2 rozmiar=0')
+    expect(text(true, 1, 0)).toBe('wl rodzaj=1 rozmiar=0')
+    expect(text(true, 2, 60)).toBe('wl rodzaj=2 rozmiar=60')
+    // An unknown kind or an unreadable size: there would be no way back, so hibernation may not be switched off.
+    expect(text(true, 0, 0)).toBeNull()
+    expect(text(true, 3, 0)).toBeNull()
+    expect(text(true, 2, -1)).toBeNull()
+  })
+
+  it('switches off and on, and leaves alone what is already so', () => {
+    expect(steps('wl rodzaj=2 rozmiar=0', 'wyl')).toEqual(['off'])
+    expect(steps('wyl', 'wyl')).toEqual([])
+    expect(steps('wyl', 'wl')).toEqual(['on'])
+    expect(steps('wl rodzaj=1 rozmiar=0', 'wl')).toEqual([])
+    expect(steps('wl rodzaj=2 rozmiar=60', 'wl rodzaj=2 rozmiar=60')).toEqual([])
+  })
+
+  it('brings back the kind and the size of the file from any other one', () => {
+    /** What powercfg makes of a file: a size of its own is always the full file, and the small one takes none. */
+    const run = (state: string, step: string): string => {
+      if (step === 'on') return 'wl rodzaj=2 rozmiar=0'
+      if (step === 'off') return 'wyl'
+      const [, type, percent] = /rodzaj=(\d) rozmiar=(\d+)/.exec(state)!
+      if (step.startsWith('size ')) return `wl rodzaj=${step === 'size 0' ? type : 2} rozmiar=${step.slice(5)}`
+      if (step === 'type reduced' && percent !== '0') throw new Error('powercfg: 0x57')
+      return `wl rodzaj=${step === 'type reduced' ? 1 : 2} rozmiar=${percent}`
+    }
+    const states = ['wyl', 'wl rodzaj=1 rozmiar=0', 'wl rodzaj=2 rozmiar=0', 'wl rodzaj=2 rozmiar=40', 'wl rodzaj=2 rozmiar=60']
+    for (const from of states)
+      for (const to of states) {
+        let now = from
+        for (let i = 0; i < 3; i++) for (const step of steps(now, to) as string[]) now = run(now, step)
+        expect(now, `${from} → ${to}`).toBe(to)
+      }
+    expect(steps('wl rodzaj=1 rozmiar=40', 'wl rodzaj=2 rozmiar=40')).toEqual(['size 40'])
+  })
+})

@@ -98,6 +98,8 @@ namespace RegulatedSpace
 
         public const string RepositoryWhy = "To repozytorium albo folder w repozytorium kodu. Program nigdy ich nie rusza.";
         public const string SyncedWhy = "To folder synchronizowany z chmurą albo innym komputerem. Usunięcie stąd usunęłoby pliki także tam.";
+        /// <summary>The place follows.</summary>
+        public const string KeepWhy = "To miejsce jest oznaczone „nie ruszać” albo należy do kodu: ";
         public const string CloudWhy = "To plik z chmury. Przeniesienie usunęłoby go z chmury albo pobrało na dysk.";
 
         static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
@@ -216,7 +218,7 @@ namespace RegulatedSpace
         {
             string why = PlaceReason(path, f);
             if (why != null) return why;
-            foreach (string k in keep) if (Touches(path, k)) return "To miejsce jest oznaczone „nie ruszać” albo należy do kodu: " + k;
+            foreach (string k in keep) if (Touches(path, k)) return KeepWhy + k;
             foreach (QuarantinePlace p in f.Programs)
             {
                 if (Within(p.Path, path)) return "W tym miejscu jest zainstalowany program „" + p.Name + "”. Odinstaluj go zamiast usuwać jego folder.";

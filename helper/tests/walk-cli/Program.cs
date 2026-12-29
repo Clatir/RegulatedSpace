@@ -2,10 +2,12 @@
 //   D|path[|id[|created]]   an empty folder     E|path|reason|times   listing it fails, `times` times (0 = always)
 //   L|path|target|id        a folder that shows what the target holds: a link the server follows by itself
 //   F|path|alloc|size|attributes(hex)|tag(hex)|id[|upper half of a 128-bit id]
+//   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content, or code|sentence
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using RegulatedSpace.Files;
 using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.WalkCli
@@ -59,6 +61,7 @@ namespace RegulatedSpace.WalkCli
             Made made = new Made();
             const string root = "N:\\";
             made.Folders[root] = new List<FolderEntry>();
+            List<string[]> asked = new List<string[]>();
             string line;
             while ((line = Console.ReadLine()) != null)
             {
@@ -70,6 +73,7 @@ namespace RegulatedSpace.WalkCli
                     made.Times[root + p[1]] = times == 0 ? 0 : times + 1;
                     continue;
                 }
+                if (p[0] == "N") { asked.Add(p); continue; }
                 int cut = p[1].LastIndexOf('\\');
                 FolderEntry e = new FolderEntry();
                 e.Name = p[1].Substring(cut + 1);
@@ -100,7 +104,29 @@ namespace RegulatedSpace.WalkCli
             WalkFacts f = new WalkFacts { Letter = "N", Path = root, Label = "Dane \"wspólne\"", Fs = args[1], Serial = "1-2", Kind = "network", ClusterBytes = 4096, TotalBytes = 1L << 40, UsedBefore = 5, StartedAtMs = 1000, LastAccess = -1 };
             using (FileStream s = File.Create(args[0]))
                 WalkScan.Run(made, f, delegate { return new WalkAfter { UsedAfter = 7, FreeAfter = 8, FinishedAtMs = 2000 }; }, s, delegate { }, delegate { return false; }, 4, 1);
+            foreach (string[] q in asked) Console.WriteLine(Counted(made, args[1], q[1], q.Length > 2));
             return 0;
+        }
+
+        static string Counted(Made made, string fs, string path, bool check)
+        {
+            List<FolderEntry> above = new List<FolderEntry>();
+            FolderEntry top = new FolderEntry();
+            string folder = "N:\\";
+            foreach (string name in path.Split('\\'))
+            {
+                if (folder.Length > 3) above.Add(top);
+                List<FolderEntry> list = new List<FolderEntry>();
+                made.Read(folder, list);
+                top = list.Find(delegate(FolderEntry e) { return e.Name == name; });
+                folder += name + "\\";
+            }
+            try
+            {
+                NetContent c = NetContent.Count(made, fs, top, "N:\\" + path, above, check ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
+                return c.Files + "|" + c.Bytes + "|" + c.Stamp + "|" + c.Content;
+            }
+            catch (Refusal e) { return e.Code + "|" + e.Message; }
         }
     }
 }

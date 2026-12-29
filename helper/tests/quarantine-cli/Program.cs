@@ -73,9 +73,37 @@ namespace RegulatedSpace.QuarantineCli
                     NetPlace n = NetPlace.Of(Json.Str(q, "path"), delegate(string letter) { return Json.Str(letters, letter); });
                     a.Set("place", n == null ? null : new JObj().Set("share", n.Share).Set("address", n.Address).Set("root", n.Root).Set("rest", n.Rest).Set("path", n.Path).Set("unc", n.Unc).Set("exact", n.Exact));
                     break;
+                case "netreason": NetReason(q, a); break;
+                case "netabove": a.Set("why", NetRules.AboveReason(Texts(q, "names"))); break;
+                case "netmeta":
+                    NetMeta d = NetMeta.Parse(Json.Str(q, "json"));
+                    a.Set("json", d.ToJson()).Set("name", d.Name).Set("expired", d.Expired(Json.Long(q, "now", 0)));
+                    break;
+                case "proof":
+                    Dictionary<string, string> stamps = new Dictionary<string, string>();
+                    foreach (string s in Texts(q, "stamps")) stamps[s.Split('|')[0]] = s.Split('|')[1];
+                    a.Set("proof", NetMeta.Proof(stamps)).Set("valid", NetMeta.ValidProof(NetMeta.Proof(stamps)));
+                    break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }
+        }
+
+        /// <summary>`share` and `root` = what lies in the shared folder and in the folder the letter stands for; no `share` = nobody may look there.</summary>
+        static void NetReason(Dictionary<string, object> q, JObj a)
+        {
+            Dictionary<string, object> letters = Json.Obj(q, "letters");
+            Func<string, NetPlace> place = delegate(string path) { return NetPlace.Of(path, delegate(string letter) { return Json.Str(letters, letter); }); };
+            NetPlace p = place(Json.Str(q, "path"));
+            List<string> share = Texts(q, "share"), root = Texts(q, "root");
+            NetRules rules = new NetRules(p, q.ContainsKey("share") ? NetShape.Of(p.Share, share.Contains) : null, NetShape.Of(p.Address, root.Contains), "Test");
+            foreach (string s in Texts(q, "programs")) rules.Program(place(s.Split('|')[0]), s.Split('|')[1]);
+            foreach (string s in Texts(q, "services")) rules.Service(place(s.Split('|')[0]), s.Split('|')[1]);
+            foreach (string s in Texts(q, "running")) rules.Running(place(s.Split('|')[0]), s.Split('|')[1]);
+            foreach (string s in Texts(q, "synced")) rules.Synced(place(s));
+            foreach (string s in Texts(q, "keep")) rules.Keep(place(s));
+            foreach (string s in Texts(q, "whole")) rules.Whole(place(s));
+            a.Set("why", Json.Bool(q, "back", false) ? rules.SystemReason(p.Rest) : rules.Reason(p.Rest, Json.Bool(q, "dir", false)));
         }
 
         static void Said(JObj a, string text) { a.Set("text", text).Set("valid", QuarantineWords.Valid(text)); }

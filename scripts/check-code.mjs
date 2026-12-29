@@ -4,6 +4,7 @@
  * Checks of the code that types and tests do not catch:
  * - the built `out/main/start.js` requires only electron and Node, and loads `index.js` itself (`checkStart`);
  * - no two files in one folder have names that differ only in letter case (`checkCaseClash`) – Windows does not tell them apart;
+ * - no file has the marks of a merge left unsolved (`checkMergeMarks`): inside a comment they even compile;
  * - the network is used only by the updates (`checkNetwork`): spec 3.10, no telemetry;
  * - the sources of the privileged helper match the sum in helper/version.json (`checkHelperVersion`, T5): a change of theirs
  *   without a new number would leave an old helper installed;
@@ -55,6 +56,10 @@ export function checkCaseClash(paths) {
     else seen.set(key, bare)
   }
   return problems
+}
+
+export function checkMergeMarks(sources) {
+  return Object.entries(sources).filter(([, text]) => /^(?:<{7}|>{7}) /m.test(text)).map(([p]) => `${p}: został znacznik nierozwiązanego konfliktu`)
 }
 
 const NETWORK = /\b(?:fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|https?\.(?:get|request)\s*\(|net\.request\s*\(|node:https?['"]|navigator\.sendBeacon)/
@@ -126,6 +131,8 @@ function selfTest() {
     ['start z zależnością', checkStart('require("zod")'), 1],
     ['start poprawny', checkStart('require("electron");require("node:fs");require(join(__dirname, "index.js"))'), 0],
     ['wielkość liter', checkCaseClash(['a/Scan.tsx', 'a/scan.ts']), 1],
+    ['konflikt', checkMergeMarks({ 'a.cs': `// a\n${'<'.repeat(7)} HEAD\n// b\n` }), 1],
+    ['bez konfliktu', checkMergeMarks({ 'a.md': 'Nagłówek\n=======\n' }), 0],
     ['bez kolizji', checkCaseClash(['a/Scan.tsx', 'b/scan.ts', 'a/Scan.ts']), 0],
     ['sieć na ekranie', checkNetwork({ 'src/renderer/a.ts': 'await fetch(url)' }), 1],
     ['sieć w aktualizacjach', checkNetwork({ 'src/main/update/a.ts': 'await fetch(url)' }), 0],
@@ -159,6 +166,7 @@ function main(argv) {
   problems.push(...checkCaseClash(['src', 'tests', 'scripts'].flatMap((d) => files(join(root, d), ['.ts', '.tsx', '.mjs'])).map(rel)))
   const read = (list) => Object.fromEntries(list.map((p) => [rel(p), readFileSync(p, 'utf8')]))
   problems.push(...checkNetwork(read(files(join(root, 'src'), ['.ts', '.tsx']))))
+  problems.push(...checkMergeMarks(read(['src', 'tests', 'scripts', 'helper', 'docs', '.github', '.claude'].flatMap((d) => files(join(root, d), ['.ts', '.tsx', '.mjs', '.cs', '.json', '.md', '.yml', '.css', '.html', '.sh'])))))
   const helper = read(files(join(root, 'helper', 'src'), ['.cs']))
   problems.push(...checkProcessStart(helper), ...checkHelperNetwork(helper), ...checkRegistryNames(helper))
   const version = join(root, 'helper', 'version.json')

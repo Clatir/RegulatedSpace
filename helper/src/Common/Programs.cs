@@ -1,12 +1,7 @@
 // The only place in the helper that starts a program (scripts/check-code.mjs), and the whole list of what it can start: two
 // programs of its own through Windows' consent, two tools of Windows, which rs-admin starts after it, the one that sets the
-<<<<<<< HEAD
-// kind of the file of hibernation, which the service starts, and PresentMon, which the service starts with fewer rights than
-// its own. The commands are fixed.
-=======
-// kind of the file of hibernation, which the service starts, and the agent once more, for a picture on trial. The commands are
-// fixed.
->>>>>>> d032f4b5b18f3a86671160dacf3d2097799a92e9
+// kind of the file of hibernation, which the service starts, PresentMon, which the service starts with fewer rights than its
+// own, and the agent once more, for a picture on trial. The commands are fixed.
 using System;
 using System.ComponentModel;
 using System.IO;

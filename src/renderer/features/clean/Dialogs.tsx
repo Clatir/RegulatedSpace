@@ -161,7 +161,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       )}
       {sum.back.files > 0 && (
         <p className="leading-snug" data-testid="clean-confirm-back">
-          Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
+          Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu.{near && ' Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.'}
         </p>
       )}
       {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{forGoodNote(near, net > 0)}</p>}

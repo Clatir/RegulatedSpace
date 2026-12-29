@@ -71,10 +71,10 @@ namespace RegulatedSpace
             blind = gaps.Count > before;
             Dictionary<string, bool> background = Background();
             foreach (Installed p in hidden) Real(p, places);
+            foreach (Installed p in all) Real(p, places);
+            AtOnce.Each(all.Count, delegate(int i) { if (all[i].Folder != null) Fold(all[i]); });
             foreach (Installed p in all)
             {
-                Real(p, places);
-                if (p.Folder != null) Fold(p);
                 p.Guard = GuardOf(p);
                 if (p.Essential == null) p.Essential = Kind(p, background);
             }
@@ -297,8 +297,9 @@ namespace RegulatedSpace
                         }
                     }
                     if (at.Value < 3)
-                        foreach (string d in Directory.GetDirectories(at.Key))
-                            if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) todo.Enqueue(new KeyValuePair<string, int>(d, at.Value + 1));
+                        // The attributes come with the names: asked for one by one, each would open its folder.
+                        foreach (DirectoryInfo d in new DirectoryInfo(at.Key).GetDirectories())
+                            if ((d.Attributes & FileAttributes.ReparsePoint) == 0) todo.Enqueue(new KeyValuePair<string, int>(Path.Combine(at.Key, d.Name), at.Value + 1));
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }

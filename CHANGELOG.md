@@ -1,5 +1,15 @@
 # Zmiany
 
+## 1.1.2
+
+Szybsze czyszczenie i kwarantanna.
+
+- „Czyszczenie”: okno „Sprawdzam na dysku, ile tego jest teraz…” nie wisi już przy tysiącach małych plików. Program co kilkadziesiąt plików od nowa czytał
+  listę zainstalowanych programów, usług i procesów, choć do samego liczenia jej nie potrzebuje. Kto używa pliku, sprawdza teraz raz, tuż przed przeniesieniem.
+- Przenoszenie do kwarantanny, przywracanie i trwałe usuwanie wielu plików trwa krócej, a kwarantanna z tysiącami rzeczy nie spowalnia każdej następnej operacji.
+  Zabezpieczenia są te same: plik po zaniku prądu jest cały w jednym z dwóch miejsc.
+- Lista kwarantanny i dziennik otwierają się szybciej, gdy jest w nich dużo rzeczy. „Programy” i „Usługi” też, poza pierwszym otwarciem po starcie komputera.
+
 ## 1.1.1
 
 - „Co zamula” → „Usługi”: osiem usług Windowsa z krótkiej listy można zmienić. Wyszukiwanie może ruszać z opóźnieniem (jeśli jeszcze tak nie rusza), a wczytywanie programów z wyprzedzeniem,

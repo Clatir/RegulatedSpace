@@ -11,17 +11,44 @@ namespace RegulatedSpace
     /// <summary>One operation at a time, also between the service and rs-admin: Windows gives the lock back when a program dies.</summary>
     public sealed class QuarantineLock : IDisposable
     {
-        FileStream file;
+        /// <summary>This very run of the program.</summary>
+        static readonly byte[] Me = Encoding.ASCII.GetBytes(Guid.NewGuid().ToString("N"));
 
-        QuarantineLock(FileStream file) { this.file = file; }
+        readonly FileStream file;
+        /// <summary>Somebody else held it last, or nobody knows who: what that one left behind may still have to be finished.</summary>
+        public readonly bool AfterOther;
+
+        QuarantineLock(FileStream file)
+        {
+            this.file = file;
+            AfterOther = true;
+            try
+            {
+                byte[] last = new byte[Me.Length];
+                AfterOther = file.Length != Me.Length || file.Read(last, 0, last.Length) != last.Length || !Same(last, Me);
+                if (!AfterOther) return;
+                file.SetLength(0);
+                file.Write(Me, 0, Me.Length);
+                file.Flush();
+            }
+            // Without the mark the next one goes through everything once more, and that is all.
+            catch (IOException e) { Log.Warn("znak blokady kwarantanny: " + e.Message); }
+        }
+
+        static bool Same(byte[] a, byte[] b)
+        {
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
 
         /// <summary>null = somebody else holds it for longer than this.</summary>
         public static QuarantineLock Take(int waitMs)
         {
-            const int step = 100, sharingViolation = unchecked((int)0x80070020);
+            // Without a buffer: a mark that could not be written would wait in it, and fail once more when the lock is given back.
+            const int step = 100, unbuffered = 1, sharingViolation = unchecked((int)0x80070020);
             for (int waited = 0; ; waited += step)
             {
-                try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+                try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, unbuffered)); }
                 catch (IOException e) { if (System.Runtime.InteropServices.Marshal.GetHRForException(e) != sharingViolation) throw; }
                 if (waited >= waitMs) return null;
                 Thread.Sleep(step);
@@ -38,6 +65,14 @@ namespace RegulatedSpace
 
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
 
+        /// <summary>For writing to the file, and for waiting until it is on the disk; of the two, `Turn` first.</summary>
+        static readonly object Gate = new object(), Turn = new object();
+        /// <summary>Lines written by this program, under `Gate`, and how many of them are on the disk, under `Turn`.</summary>
+        static long added, saved;
+
+        /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
+        public static volatile bool Owed;
+
         static string Sentence(string what, bool ok, string name)
         {
             switch (what)
@@ -48,23 +83,48 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>`path` = where the thing was, or for a restoring, where it is now. The caller holds the lock.</summary>
-        public static void Add(string what, string item, string path, long files, long bytes, bool ok, long atMs)
+        /// <summary>
+        /// `path` = where the thing was, or for a restoring, where it is now. Returns the number of the line, which is on the disk
+        /// only after `Lasting`. The caller holds the lock.
+        /// </summary>
+        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs)
         {
             JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
             byte[] b = Lines.Bytes(Json.Write(line));
-            Shorten();
-            using (FileStream f = new FileStream(File_, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read))
+            if (Full()) lock (Turn) lock (Gate) Shorten();
+            lock (Gate)
             {
-                if (f.Length > 0)
+                using (FileStream f = Opened(FileMode.OpenOrCreate))
                 {
-                    // The last line was cut off: ours must not become its end.
-                    f.Seek(-1, SeekOrigin.End);
-                    if (f.ReadByte() != '\n') f.WriteByte((byte)'\n');
+                    if (f.Length > 0)
+                    {
+                        // The last line was cut off: ours must not become its end.
+                        f.Seek(-1, SeekOrigin.End);
+                        if (f.ReadByte() != '\n') f.WriteByte((byte)'\n');
+                    }
+                    f.Write(b, 0, b.Length);
+                    f.Flush();
                 }
-                f.Write(b, 0, b.Length);
-                f.Flush(true);
+                return ++added;
+            }
+        }
+
+        static FileStream Opened(FileMode mode) { return new FileStream(File_, mode, FileAccess.ReadWrite, FileShare.ReadWrite); }
+
+        /// <summary>
+        /// The line with this number and all before it are on the disk after this. Of several threads that wait one does it for all
+        /// whose lines were there when it began.
+        /// </summary>
+        static void Lasting(long line)
+        {
+            lock (Turn)
+            {
+                if (saved >= line) return;
+                long all;
+                lock (Gate) all = added;
+                using (FileStream f = Opened(FileMode.Open)) f.Flush(true);
+                saved = all;
             }
         }
 
@@ -74,22 +134,61 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs)
         {
+            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs)); });
+        }
+
+        /// <summary>
+        /// A line about a thing that has come, one of many: on the disk only after `Save`. A loss of power before it takes the line
+        /// away and not the entry, and QuarantineReconcile writes it from there.
+        /// </summary>
+        public static bool TryAddMoved(QuarantineMeta m, string path)
+        {
+            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs); });
+        }
+
+        /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
+        public static bool TryAddPurged(string item, string path, long files, long bytes)
+        {
+            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs()); });
+        }
+
+        /// <summary>All the lines so far are on the disk after this; false = they may not be.</summary>
+        public static bool Save()
+        {
+            return Tried(delegate()
+            {
+                long all;
+                lock (Gate) all = added;
+                Lasting(all);
+            });
+        }
+
+        static bool Tried(Action write)
+        {
+            string why;
             try
             {
-                Add(what, item, path, files, bytes, ok, atMs);
+                write();
                 return true;
             }
-            catch (IOException e) { Log.Error("dziennik: " + e.Message); }
-            catch (UnauthorizedAccessException e) { Log.Error("dziennik: " + e.Message); }
-            catch (System.ComponentModel.Win32Exception e) { Log.Error("dziennik: " + e.Message); }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
+            Log.Error("dziennik: " + why);
+            Owed = true;
             return false;
+        }
+
+        static bool Full()
+        {
+            FileInfo now = new FileInfo(File_);
+            return now.Exists && now.Length >= MostBytes;
         }
 
         /// <summary>The older half goes when the file is full.</summary>
         static void Shorten()
         {
-            FileInfo now = new FileInfo(File_);
-            if (!now.Exists || now.Length < MostBytes) return;
+            if (!Full()) return;
             byte[] all = File.ReadAllBytes(File_);
             int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
             string tmp = File_ + ".new";

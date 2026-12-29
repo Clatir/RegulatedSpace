@@ -1,0 +1,166 @@
+/**
+ * How long the work on many small things takes, with the real helper: counting, moving, the list and the way back
+ * (docs/kontrakty.md 6). Windows CI only.
+ */
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { Agent, exe, PROGRAMS, REAL, ROOT, run, stopService, type Line } from './tools'
+
+test.skip(process.platform !== 'win32', 'tylko Windows')
+
+/** As many as the window asks for at once when the parts go quickly (src/main/quarantine). */
+const PART = 200
+const HERE = 'C:\\Windows\\Temp\\rs-czas'
+let agent: Agent
+test.beforeAll(() => {
+  rmSync(ROOT, { recursive: true, force: true })
+  mkdirSync(PROGRAMS, { recursive: true })
+  cpSync(resolve('build/helper'), join(PROGRAMS, 'helper'), { recursive: true })
+  const r = run(exe('helper', 'rs-setup'), ['install'])
+  if (r.code !== 0) throw new Error(`rs-setup install: ${r.code} ${r.out}`)
+  agent = Agent.open('helper')
+})
+test.afterAll(async () => {
+  rmSync(HERE, { recursive: true, force: true })
+  await agent?.close()
+  await stopService(REAL)
+  run(exe('helper', 'rs-setup'), ['remove'])
+})
+
+const say = (text: string): void => {
+  console.log(text)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n\n`)
+}
+async function timed(cmd: string, args: Record<string, unknown> = {}): Promise<{ ms: number; r: Line }> {
+  const from = performance.now()
+  const r = await agent.ask(cmd, args, 5 * 60_000)
+  return { ms: performance.now() - from, r }
+}
+async function good(cmd: string, args: Record<string, unknown> = {}): Promise<{ ms: number; r: Line }> {
+  const done = await timed(cmd, args)
+  expect(done.r, JSON.stringify(done.r).slice(0, 500)).toMatchObject({ ok: true })
+  return done
+}
+const service = (cmd: string, args: Record<string, unknown> = {}): Promise<{ ms: number; r: Line }> => good('svc', { call: { ...args, cmd } })
+const middle = (all: number[]): number => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]!
+const shown = (all: number[]): string => all.map((ms) => ms.toFixed(0)).join(' ')
+const parts = <T>(all: T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size))
+
+interface Item {
+  path: string
+  record: number
+  seq: number
+  bytes: number
+  files: number
+  stamp: string
+  code?: string
+}
+
+test('how long it takes: many small files are counted, moved, listed and brought back', async () => {
+  test.setTimeout(20 * 60_000)
+  mkdirSync(HERE, { recursive: true })
+  const files = Array.from({ length: 1200 }, (_, i) => `${HERE}\\plik ${i}.tmp`)
+  for (const f of files) writeFileSync(f, f)
+
+  const one = [(await good('files.measure', { paths: [files[0]!] })).ms]
+  for (let i = 1; i < 6; i++) one.push((await good('files.measure', { paths: [files[i]!] })).ms)
+  say(`czas: files.measure z jednym plikiem: ${shown(one)} ms`)
+  const leaving: number[] = []
+  for (let i = 6; i < 10; i++) leaving.push((await good('files.measure', { paths: [files[i]!], leaving: true })).ms)
+  say(`czas: to samo z pytaniem, kto tego używa: ${shown(leaving)} ms`)
+  // Who uses a thing is looked for only when it is about to go: 1.1.1 did half of it for every hundred names, and with thousands of
+  // temporary files the question before the cleaning took a quarter of an hour.
+  expect(middle(one) * 10).toBeLessThan(middle(leaving))
+
+  // As the window asked in 1.1.1: each file with the three names a database has beside it, a hundred paths at a time.
+  const four = parts(files.slice(0, 200).flatMap((f) => ['', '-wal', '-shm', '-journal'].map((end) => f + end)), 100)
+  const asked: number[] = []
+  for (const paths of four) asked.push((await good('files.measure', { paths })).ms)
+  say(`czas: files.measure po 100 ścieżek (25 plików i 75 nazw, których nie ma): ${shown(asked)} ms`)
+
+  const items: Item[] = []
+  const counted: number[] = []
+  for (const paths of parts(files, 200)) {
+    const { ms, r } = await good('files.measure', { paths })
+    counted.push(ms)
+    items.push(...(r.items as Item[]))
+  }
+  expect(items.filter((i) => i.code)).toEqual([])
+  say(`czas: files.measure po 200 plików: ${shown(counted)} ms`)
+
+  const moving: number[] = []
+  const ids: string[] = []
+  for (const some of parts(items, PART)) {
+    const { ms, r } = await service('q.put', { items: some.map(({ path, record, seq, bytes, files: n, stamp }) => ({ path, record, seq, bytes, files: n, stamp })), reason: 'x'.repeat(1000), keep: [] })
+    moving.push(ms)
+    const results = r.results as { id?: string; error?: string }[]
+    expect(results.filter((x) => !x.id)).toEqual([])
+    ids.push(...results.map((x) => x.id!))
+  }
+  say(`czas: q.put po ${PART} plików, ${files.length} razem: ${shown(moving)} ms`)
+  expect(files.filter(existsSync)).toEqual([])
+
+  const pages: number[] = []
+  for (let got = 0, total = 1; got < total; ) {
+    const { ms, r } = await service('q.list', { offset: got })
+    pages.push(ms)
+    got += (r.items as unknown[]).length
+    total = r.total as number
+  }
+  say(`czas: q.list, ${files.length} rzeczy, strona po stronie: ${shown(pages)} ms`)
+  // Only the first page opens every entry. The later ones and the journal did it too, so the time grew with the square of the number.
+  expect(pages.length).toBeGreaterThan(3)
+  expect(middle(pages.slice(1)) * 4).toBeLessThan(pages[0]!)
+  const lines: number[] = []
+  for (let offset = 0; offset < 1500; offset += 500) lines.push((await service('journal.list', { offset, limit: 500 })).ms)
+  say(`czas: journal.list po 500: ${shown(lines)} ms`)
+  expect(middle(lines) * 4).toBeLessThan(pages[0]!)
+
+  const back: number[] = []
+  for (const some of parts(ids, PART)) {
+    const { ms, r } = await service('q.restore', { ids: some })
+    back.push(ms)
+    expect((r.results as { error?: string }[]).filter((x) => x.error)).toEqual([])
+  }
+  say(`czas: q.restore po ${PART}: ${shown(back)} ms`)
+  for (const f of files) expect(readFileSync(f, 'utf8')).toBe(f)
+
+  const again = (await good('files.measure', { paths: files.slice(0, 200) })).r.items as Item[]
+  const put = await service('q.put', { items: again.map(({ path, record, seq, bytes, files: n, stamp }) => ({ path, record, seq, bytes, files: n, stamp })), reason: 'Test', keep: [] })
+  const t = await service('q.ticket', { ids: (put.r.results as { id: string }[]).map((x) => x.id) })
+  const from = performance.now()
+  expect(run(exe('helper', 'rs-admin'), ['purge', '--ticket', String(t.r.ticketId), '--files', String(t.r.files), '--bytes', String(t.r.bytes)]).code).toBe(0)
+  say(`czas: q.ticket i trwałe usunięcie 200 plików: ${shown([t.ms, performance.now() - from])} ms`)
+})
+
+test('how long it takes: one folder with many files', async () => {
+  test.setTimeout(20 * 60_000)
+  const top = `${HERE}-folder`
+  for (let i = 0; i < 100; i++) {
+    mkdirSync(`${top}\\${i}`, { recursive: true })
+    for (let k = 0; k < 200; k++) writeFileSync(`${top}\\${i}\\${k}`, 'x')
+  }
+  const counted: number[] = []
+  for (let i = 0; i < 3; i++) counted.push((await good('files.measure', { paths: [top] })).ms)
+  say(`czas: files.measure folderu z 20 000 plików: ${shown(counted)} ms`)
+  const [item] = (await good('files.measure', { paths: [top] })).r.items as Item[]
+  const put = await service('q.put', { items: [{ path: top, record: item!.record, seq: item!.seq, bytes: item!.bytes, files: item!.files, stamp: item!.stamp }], reason: 'Test', keep: [] })
+  const [moved] = put.r.results as { id?: string; error?: string }[]
+  expect(moved!.error).toBeUndefined()
+  const back = await service('q.restore', { ids: [moved!.id] })
+  say(`czas: q.put i q.restore tego folderu: ${shown([put.ms, back.ms])} ms`)
+  rmSync(top, { recursive: true })
+})
+
+test('how long it takes: what the screens ask the agent for', async () => {
+  test.setTimeout(20 * 60_000)
+  for (const cmd of ['helper.status', 'volumes', 'startup.list', 'tasks.list', 'services.list', 'addons.list', 'startup.other', 'programs.list', 'system.facts', 'diagnosis.read', 'troubles.list', 'system.settings', 'sensors.read', 'usage.user', 'app.list']) {
+    const times: number[] = []
+    for (let i = 0; i < 3; i++) {
+      times.push((await timed(cmd, cmd === 'app.list' ? { names: [] } : {})).ms)
+    }
+    say(`czas: ${cmd}: ${shown(times)} ms`)
+  }
+  say(`czas: usage.system: ${shown([(await service('usage.system')).ms, (await service('usage.system')).ms])} ms`)
+})

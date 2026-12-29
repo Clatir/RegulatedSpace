@@ -54,22 +54,28 @@ namespace RegulatedSpace
             Dictionary<string, ServiceNow> running = new Dictionary<string, ServiceNow>(StringComparer.OrdinalIgnoreCase);
             foreach (ServiceNow s in ServiceTable.All()) running[s.Key] = s;
             List<object> entries = new List<object>(), gaps = new List<object>();
-            using (RegistryKey root = Registry.LocalMachine.OpenSubKey(Root))
+            string[] keys;
+            using (RegistryKey root = Registry.LocalMachine.OpenSubKey(Root)) keys = RegistryNames.Keys(root);
+            // The file of each is opened and read for its maker: one after another, they take seconds after a start of the computer.
+            JObj[] rows = new JObj[keys.Length];
+            bool[] closed = new bool[keys.Length];
+            AtOnce.Each(keys.Length, delegate(int i)
             {
-                foreach (string key in RegistryNames.Keys(root))
+                try
                 {
-                    try
+                    using (RegistryKey k = Registry.LocalMachine.OpenSubKey(Root + "\\" + keys[i]))
                     {
-                        using (RegistryKey k = root.OpenSubKey(key))
-                        {
-                            // The settings of a copy are those of the service it was made from, which is on the list.
-                            if (k == null || (Number(k, "Type", 0) & WIN32) == 0 || (Number(k, "Type", 0) & CopyForUser) != 0) continue;
-                            entries.Add(Row(key, k, running));
-                        }
+                        // The settings of a copy are those of the service it was made from, which is on the list.
+                        if (k != null && (Number(k, "Type", 0) & WIN32) != 0 && (Number(k, "Type", 0) & CopyForUser) == 0) rows[i] = Row(keys[i], k, running);
                     }
-                    catch (System.Security.SecurityException) { gaps.Add("Usługa " + key + ": Windows nie pozwala odczytać jej ustawień."); }
-                    catch (UnauthorizedAccessException) { gaps.Add("Usługa " + key + ": Windows nie pozwala odczytać jej ustawień."); }
                 }
+                catch (System.Security.SecurityException) { closed[i] = true; }
+                catch (UnauthorizedAccessException) { closed[i] = true; }
+            });
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (rows[i] != null) entries.Add(rows[i]);
+                if (closed[i]) gaps.Add("Usługa " + keys[i] + ": Windows nie pozwala odczytać jej ustawień.");
             }
             r.Set("entries", entries).Set("gaps", gaps);
         }

@@ -16,8 +16,17 @@ import { createNet } from './net'
 import type { NetBooks } from './netBooks'
 import { allPages, said, type Fail } from './pages'
 
-/** Few enough that the window has something to count and „Przerwij” does not wait long; the service would take 2000. */
+/**
+ * So many things are asked for at once. The service looks around before every part (what runs, what is planned, what is installed),
+ * and with a part of 40 that takes longer than the work itself. So a part grows while the parts go quickly, up to what takes about
+ * PART_MS: the window has something to count, and „Przerwij” does not wait long. The network keeps to BATCH.
+ */
 const BATCH = 40
+const MOST = 200
+const PART_MS = 2000
+/** Above BATCH only as many as have so many letters in their paths (one message holds 1 MB) and so many files inside. */
+const PART_LETTERS = 100_000
+const PART_FILES = 50_000
 /** So many entries of the journal are asked for at once, and so many times at most. */
 const JOURNAL_PAGE = 500
 const JOURNAL_PAGES = 20
@@ -99,6 +108,18 @@ const LOSS_FAR = 'Okno zgody Windowsa zostanie otwarte, ale nic nie zniknie, cok
 const LOSS_BOTH = 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki z dysków tego komputera znikną, ale program nie pokaże wyniku. Z dysku sieciowego nic nie zniknie.'
 const WHAT_FAR = 'Windows pyta o zgodę na trwałe usunięcie z dysku sieciowego.'
 const WHAT: Record<BinProgress['what'], string> = { przeniesienie: 'Trwa przenoszenie do kwarantanny.', przywrocenie: 'Trwa przywracanie z kwarantanny.', pozwolenie: 'Windows pyta o zgodę na przeniesienie.', zgoda: 'Trwa trwałe usuwanie.', usuwanie: 'Trwa trwałe usuwanie z dysku sieciowego.' }
+
+/** How many of these go in one part: at least BATCH, and more only while they are small; one nobody knows the size of is not. */
+function partOf(sizes: readonly ({ path: string; files: number } | undefined)[]): number {
+  let [n, letters, files] = [0, 0, 0]
+  for (const s of sizes) {
+    letters += s?.path.length ?? PART_LETTERS
+    files += s?.files ?? 0
+    if (n >= BATCH && (letters > PART_LETTERS || files > PART_FILES)) break
+    n++
+  }
+  return n
+}
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 const someOf = (paths: readonly string[]): string => `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ` i ${paths.length - 3} więcej` : ''}`
@@ -286,7 +307,7 @@ export function createBin(d: BinDeps): Bin {
    * Everything of one side and then of the other, a part at a time. A part that got no answer ends its own side only; when nothing
    * was answered at all, the whole of it is one failure.
    */
-  const inParts = async <T, R>(parts: Record<Side, T[]>, o: { what: 'przeniesienie' | 'przywrocenie'; ask(side: Side, part: T[]): Promise<HelperReply>; stay(one: T, code: string, error: string): R; or: string }): Promise<Outcome<R[]>> => {
+  const inParts = async <T, R>(parts: Record<Side, T[]>, o: { what: 'przeniesienie' | 'przywrocenie'; size(one: T): { path: string; files: number } | undefined; ask(side: Side, part: T[]): Promise<HelperReply>; stay(one: T, code: string, error: string): R; or: string }): Promise<Outcome<R[]>> => {
     const results: R[] = []
     const total = parts.near.length + parts.far.length
     let done = 0
@@ -294,14 +315,18 @@ export function createBin(d: BinDeps): Bin {
     let failure: Fail | null = null
     for (const side of SIDES) {
       const all = parts[side]
-      for (let at = 0; at < all.length; at += BATCH) {
+      let most = BATCH
+      for (let at = 0, n = 0; at < all.length; at += n) {
         if (stopping) {
           results.push(...all.slice(at).map((i) => o.stay(i, STOPPED, 'Przerwano, zanim przyszła na to kolej.')))
           answered = true
           break
         }
         tell({ what: o.what, done: done + at, total })
-        const r = await o.ask(side, all.slice(at, at + BATCH))
+        n = partOf(all.slice(at, at + most).map(o.size))
+        const from = performance.now()
+        const r = await o.ask(side, all.slice(at, at + n))
+        if (side === 'near') most = Math.min(MOST, 2 * n, Math.max(BATCH, Math.round((n * PART_MS) / Math.max(1, performance.now() - from))))
         if (!r.ok || !Array.isArray(r.results)) {
           failure = said(r, o.or)
           // What has gone is gone: the rest says why it stayed.
@@ -338,6 +363,7 @@ export function createBin(d: BinDeps): Bin {
     try {
       const all = await inParts<PutItem, PutResult>(parts, {
         what: 'przeniesienie',
+        size: (i) => i,
         ask: (side, part) => (side === 'far' ? net.put(part, reason, d.settings().keep, letters!) : d.link.service('q.put', { items: part, reason, keep: d.settings().keep })),
         stay: (i, code, error) => ({ path: i.path, code, error }),
         or: 'Nie udało się przenieść do kwarantanny.'
@@ -396,9 +422,11 @@ export function createBin(d: BinDeps): Bin {
   const restore = async (ids: string[], expect: Expected = [], ask = true): Promise<Outcome<RestoreResult[]>> => {
     const parts = split(ids, sideOf)
     const seen = new Map(ids.map((id, k) => [id, expect[k] ?? null]))
+    const there = new Map(lying.near.map((i) => [i.id, i]))
     try {
       const all = await inParts<string, RestoreResult>(parts, {
         what: 'przywrocenie',
+        size: (id) => there.get(id),
         ask: (side, part) => (side === 'far' ? net.restore(part, part.map((id) => seen.get(id)!)) : d.link.service('q.restore', { ids: part })),
         stay: (id, code, error) => ({ id, code, error }),
         or: 'Nie udało się przywrócić.'

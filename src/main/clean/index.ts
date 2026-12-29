@@ -21,9 +21,9 @@ const DAY = 24 * 60 * 60_000
 /** How long a tool of Windows is waited for; then it works on by itself. The rest of the time is for the consent. */
 const TOOL_SECONDS = 30 * 60
 const TOOL_MS = (TOOL_SECONDS + 30 * 60) * 1000
-/** `files.measure` takes 200 paths; fewer at once keep one answer short. */
-const MEASURED = 100
-const MEASURE_MS = 120_000
+/** `files.measure` takes so many paths; on a network disk they take long. */
+const MEASURED = 200
+const MEASURE_MS = 240_000
 const DROPPED = 50
 /** The longest reason of a move the service takes. */
 const REASON = 1000

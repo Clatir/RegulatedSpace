@@ -30,6 +30,10 @@ namespace RegulatedSpace
     public sealed class QuarantineMover : IDisposable
     {
         const int WaitMs = 100, Attempts = 10, MostNames = 1000;
+        /// <summary>A folder with more inside is counted alone: all it holds is kept in memory meanwhile.</summary>
+        const int MostApart = 1000;
+        /// <summary>One at a time: whoever finds a folder of somebody else under the name of the quarantine gives that name to a new one.</summary>
+        static readonly object Opening = new object();
         const uint Attributes = Native.FILE_READ_ATTRIBUTES;
         const uint ReadOwnerAndRights = Native.READ_CONTROL;
         const long NumberMask = 0xFFFFFFFFFFFFL, UnixEpoch = 116444736000000000L;
@@ -37,7 +41,13 @@ namespace RegulatedSpace
         readonly Config config;
         readonly PathGuard guard;
         readonly QuarantineFacts facts;
-        bool tasks;
+        /// <summary>`facts` know who uses what as well.</summary>
+        bool uses;
+        /// <summary>
+        /// Each disk is asked once what it is: this object lives for one command, and to ask takes longer than to open a file.
+        /// Everything of a thing then happens on the very disk that was asked, also when its letter goes to another one meanwhile.
+        /// </summary>
+        readonly Dictionary<string, VolumeFacts> disks = new Dictionary<string, VolumeFacts>();
         readonly Dictionary<string, QuarantineVolume> volumes = new Dictionary<string, QuarantineVolume>();
         readonly Dictionary<string, QuarantineStore> stores = new Dictionary<string, QuarantineStore>();
         /// <summary>
@@ -46,15 +56,30 @@ namespace RegulatedSpace
         /// </summary>
         readonly Dictionary<string, string> renamed = new Dictionary<string, string>();
 
-        public QuarantineMover(Config config)
+        public QuarantineMover(Config config) : this(config, QuarantineLook.Closed(config.Owner)) { }
+
+        QuarantineMover(Config config, QuarantineFacts facts)
         {
             this.config = config;
+            this.facts = facts;
 #if RS_TEST
             guard = new PathGuard(config.Owner, config.TestRoot);
 #else
             guard = new PathGuard(config.Owner);
 #endif
-            facts = QuarantineLook.Facts(config.Owner);
+            guard.Disk = Disk;
+        }
+
+        /// <summary>
+        /// One more for another thread of the same command, with handles of its own; what this one has learned already is shared.
+        /// This one rests meanwhile. Neither may learn more then: `Apart` has done it before.
+        /// </summary>
+        public QuarantineMover Another()
+        {
+            QuarantineMover m = new QuarantineMover(config, facts);
+            m.uses = uses;
+            foreach (KeyValuePair<string, VolumeFacts> d in disks) m.disks[d.Key] = d.Value;
+            return m;
         }
 
         public void Dispose()
@@ -84,9 +109,17 @@ namespace RegulatedSpace
         {
             QuarantineStore s;
             if (stores.TryGetValue(v.Letter, out s)) return s;
-            s = QuarantineStore.Open(v, config.TestRoot, create);
+            lock (Opening) s = QuarantineStore.Open(v, config.TestRoot, create);
             if (s != null) stores[v.Letter] = s;
             return s;
+        }
+
+        /// <summary>A disk the quarantine does not work on is asked again each time: it may only just have been locked or away.</summary>
+        VolumeFacts Disk(string letter)
+        {
+            VolumeFacts v;
+            if (!disks.TryGetValue(letter, out v)) disks[letter] = v = QuarantineStore.NeedVolume(letter);
+            return v;
         }
 
         // ------------------------------------------------------------ looking
@@ -95,7 +128,7 @@ namespace RegulatedSpace
         GuardedPath Find(string path, uint access, uint share)
         {
             if (path != null && path.StartsWith("\\\\", StringComparison.Ordinal)) throw No("To adres w sieci albo ścieżka urządzenia. Kwarantanna tam nie działa: podaj ścieżkę z literą dysku tego komputera.");
-            if (path != null && path.Length >= 3 && path[1] == ':') QuarantineStore.NeedVolume(path.Substring(0, 1).ToUpperInvariant());
+            if (path != null && path.Length >= 3 && path[1] == ':') Disk(path.Substring(0, 1).ToUpperInvariant());
             return guard.Open(path, access, share, true);
         }
 
@@ -117,12 +150,17 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>Why this thing may not go there; null = it may. The scheduler is asked once, and only for this.</summary>
+        /// <summary>Why this thing may not go there; null = it may. Who uses what is read once, and only for this.</summary>
         string Stays(GuardedPath g, IList<string> keep)
         {
-            if (!tasks) QuarantineLook.Tasks(facts);
-            tasks = true;
+            Learn();
             return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
+        }
+
+        void Learn()
+        {
+            if (!uses) QuarantineLook.Uses(facts, config.Owner);
+            uses = true;
         }
 
         QuarantineContent Count(GuardedPath g, bool rules)
@@ -296,6 +334,46 @@ namespace RegulatedSpace
         }
 
         /// <summary>
+        /// By the file table: a file with one name or a small folder, so the way of no other thing depends on it. A guess: `Put`
+        /// checks everything itself, and what is wrong about the wish is told there.
+        /// </summary>
+        public bool Apart(QuarantineWish wish)
+        {
+            if (wish.Path.Length < 3 || wish.Path[1] != ':' || wish.Files > MostApart) return false;
+            try
+            {
+                Learn();
+                RecordFacts f = VolumeOf(Disk(wish.Path.Substring(0, 1).ToUpperInvariant())).Facts(wish.Reference);
+                return f != null && (f.Directory || f.Names.Count == 1);
+            }
+            catch (Refusal) { return false; }
+            catch (Win32Exception) { return false; }
+            catch (IOException) { return false; }
+            catch (BadRecord) { return false; }
+        }
+
+        /// <summary>
+        /// The same for the way back: the path it came from, when the folder is there; null = it goes alone, because the folder has
+        /// to be made again, because another name of the file may lie here too, or because `Restore` will refuse.
+        /// </summary>
+        public string ApartBack(QuarantineStore store, string id)
+        {
+            try
+            {
+                using (QuarantineEntry e = store.Open(id))
+                {
+                    if (e == null || !e.Kept || e.Meta.Files > MostApart || (e.Meta.Shared && !e.Meta.Directory)) return null;
+                    List<QuarantineParent> gone;
+                    Parent(store.Volume, e.Meta, out gone).Dispose();
+                    return gone.Count > 0 ? null : store.Volume.Letter + ":" + e.Meta.Path;
+                }
+            }
+            catch (Refusal) { return null; }
+            catch (Win32Exception) { return null; }
+            catch (IOException) { return null; }
+        }
+
+        /// <summary>
         /// Returns the entry's number; `shared` = its space will not all come back. `who` is asked about the open thing and its
         /// folder: whether the client could take it away itself; null = Windows has consented to it.
         /// </summary>
@@ -403,7 +481,7 @@ namespace RegulatedSpace
                     entry.Meta = m;
                     if (c.Log != null) entry.Last = DiskLog.End(entry.Folder);
                     QuarantinePoints.At("put.entry");
-                    QuarantineFile.Create(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References)).Dispose();
+                    QuarantineFile.Before(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References));
                     QuarantinePoints.At("put.content");
                     byte[] text = Lines.Bytes(m.ToJson());
                     entry.MetaHash = QuarantineMeta.HashOf(text);
@@ -472,7 +550,7 @@ namespace RegulatedSpace
                 if (!m.Directory && content.Shared) renamed[now.Stamp] = Before(content.Stamp);
                 SealAgain(store, volume, siblings, entry.Item, last);
             }
-            QuarantineJournal.TryAdd(QuarantineJournal.Moved, m.Id, store.Volume.Letter + ":" + m.Path, m.Files, m.Bytes, true, m.MovedAtMs);
+            QuarantineJournal.TryAddMoved(m, store.Volume.Letter + ":" + m.Path);
             QuarantinePoints.At("put.journal");
             if (failed == null && !differs) return;
             // Not to a place of an administrator: that is where it could do harm.

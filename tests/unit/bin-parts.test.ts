@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from '@shared/api'
 import type { ProgramEntry, UsageTrace } from '@shared/programs'
 import type { HelperReply } from '@shared/protocol'
@@ -25,7 +25,7 @@ const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true,
 const no = (code: HelperReply['code'], error: string, o: { lost?: true } = {}): HelperReply => ({ re: 1, ok: false, code, error, ...o })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
+function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; onPut?: (n: number) => void; keep?: string[]; problem?: Settings['problem'] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
   const engine = new ScanEngine(join(dir, 'scans'))
@@ -54,6 +54,7 @@ function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?:
       return ok({ ticketId: 'pozwolenie', paths: asked.map((i) => i.path), summary: 'Przenieś', files: 1, bytes: 1, ...(o.warning ? { warning: o.warning } : {}) })
     }
     if (cmd === 'q.put') {
+      o.onPut?.((args.items as unknown[] | undefined)?.length ?? asked.length)
       const results = (args.ticketId ? asked : (args.items as typeof asked)).map((i) => {
         const bad = args.ticketId ? null : o.put?.(i.path)
         if (bad) return { path: i.path, ...bad }
@@ -328,14 +329,38 @@ describe('the quarantine', () => {
     expect(told).toEqual(['przywrocenie 0/1', null])
     expect(t.b.busy()).toBeNull()
   })
+  it('takes more at a time while the parts go quickly, less when one was slow, and never more than a message or a wait may be', async () => {
+    const things = (n: number, o: Partial<PutItem> & { name?: string } = {}): PutItem[] => Array.from({ length: n }, (_, i) => ({ path: `C:\\x\\${o.name ?? ''}${i}`, record: i + 1, seq: 1, bytes: 1, files: o.files ?? 1 }))
+    const sizes = async (items: PutItem[], took: (n: number) => number = () => 0): Promise<number[]> => {
+      const clock = vi.spyOn(performance, 'now')
+      let now = 0
+      clock.mockImplementation(() => now)
+      try {
+        const t = bin({ onPut: (n) => void (now += took(n)) })
+        const r = await t.b.putMeasured(items, 'próba')
+        expect(r.ok && r.value.map((x) => x.path)).toEqual(items.map((i) => i.path))
+        expect(r.ok && r.value.every((x) => x.id)).toBe(true)
+        return t.calls.flatMap(([c, a]) => (c === 'q.put' ? [(a as { items: PutItem[] }).items.length] : []))
+      } finally {
+        clock.mockRestore()
+      }
+    }
+    expect(await sizes(things(700))).toEqual([40, 80, 160, 200, 200, 20])
+    // 20 ms for each: a part for about two seconds, so that „Przerwij” does not wait long.
+    expect(await sizes(things(300), (n) => n * 20)).toEqual([40, 80, 100, 80])
+    expect(await sizes(things(200), (n) => n * 500)).toEqual([40, 40, 40, 40, 40])
+    // Long names, or folders with much in them: as before.
+    expect(await sizes(things(130, { name: 'x'.repeat(5000) }))).toEqual([40, 40, 40, 10])
+    expect(await sizes(things(130, { files: 20_000 }))).toEqual([40, 40, 40, 10])
+  })
   it('„Przerwij” leaves the rest where it is, and before a permanent removal it takes everything back', async () => {
-    const files = Array.from({ length: 90 }, (_, i) => ({ path: `C:\\x\\${i}`, record: i + 1, seq: 1, bytes: 1, files: 1 }))
+    const files = Array.from({ length: 200 }, (_, i) => ({ path: `C:\\x\\${i}`, record: i + 1, seq: 1, bytes: 1, files: 1 }))
     const t = bin()
     t.b.onProgress((p) => p?.done === 40 && void t.b.stop())
     const r = await t.b.putMeasured(files, 'próba')
     // The part that was under way is finished: a file is never left between two places.
-    expect(r.ok && r.value.filter((x) => x.id)).toHaveLength(80)
-    expect(r.ok && r.value.filter((x) => x.code === 'przerwane')).toHaveLength(10)
+    expect(r.ok && r.value.filter((x) => x.id)).toHaveLength(120)
+    expect(r.ok && r.value.filter((x) => x.code === 'przerwane')).toHaveLength(80)
     // The next operation is not stopped by the old click.
     expect(await t.b.restore(t.lying().map((q) => q.id))).toMatchObject({ ok: true })
     expect(t.lying()).toEqual([])

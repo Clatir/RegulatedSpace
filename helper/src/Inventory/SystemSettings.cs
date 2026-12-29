@@ -2,23 +2,39 @@
 // Only read. What cannot be read is null and a sentence, and it does not hide the rest.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace RegulatedSpace
 {
     public static class SystemSettings
     {
-        /// <summary>`only` = „displays”: nothing else is asked, which takes a moment.</summary>
-        public static void Fill(JObj r, string only)
+        /// <summary>How long the rest waits for the devices, and how long somebody who wants only them.</summary>
+        const int SoonMs = 1000, FollowMs = 20000;
+
+        /// <summary>
+        /// `only` = „displays”: nothing else is asked, which takes a moment. `reading`: the answer to a question of before
+        /// (`wakeReading`), which had not come yet; 0 = everything anew.
+        /// </summary>
+        public static void Fill(JObj r, string only, long reading)
         {
             List<object> gaps = new List<object>();
+            OneByOne<List<WakeDevice>>.Question asked = null;
+            Stopwatch since = Stopwatch.StartNew();
+            if (only != "displays") asked = WakeDevices.Ask(reading);
+            bool late = false;
+            // First, so that the rest is of the same moment.
+            if (reading > 0 && asked != null) r.Set("wake", Part(delegate { return Wake(asked, FollowMs, out late); }, NoDevices, gaps));
             r.Set("displays", Part(Monitors, "Nie udało się odczytać ustawień monitora.", gaps));
             if (only != "displays")
                 r.Set("plans", Part(Plans, "Nie udało się odczytać planów zasilania.", gaps))
                     .Set("mode", Part(Mode, "Nie udało się odczytać trybu zasilania.", gaps))
-                    .Set("hibernation", Part(Sleep, "Nie udało się odczytać, czy hibernacja jest włączona.", gaps))
-                    .Set("wake", Part(Wake, "Nie udało się odczytać, które urządzenia mogą obudzić komputer.", gaps));
+                    .Set("hibernation", Part(Sleep, "Nie udało się odczytać, czy hibernacja jest włączona.", gaps));
+            if (reading <= 0 && asked != null) r.Set("wake", Part(delegate { return Wake(asked, Math.Max(0, SoonMs - since.ElapsedMilliseconds), out late); }, NoDevices, gaps));
+            if (asked != null) r.Set("wakeReading", late ? (object)asked.Number : null);
             r.Set("gaps", gaps);
         }
+
+        const string NoDevices = "Nie udało się odczytać, które urządzenia mogą obudzić komputer.";
 
         static object Part(Func<object> read, string otherwise, List<object> gaps)
         {
@@ -72,10 +88,13 @@ namespace RegulatedSpace
                 .Set("file", !on || (kind != HibernationState.Reduced && kind != HibernationState.Full) ? null : kind == HibernationState.Full ? "pelny" : "maly");
         }
 
-        static object Wake()
+        static object Wake(OneByOne<List<WakeDevice>>.Question asked, long ms, out bool late)
         {
+            List<WakeDevice> found = WakeDevices.Of(asked, ms);
+            late = found == null;
+            if (late) return null;
             List<object> all = new List<object>();
-            foreach (WakeDevice d in WakeDevices.All()) all.Add(new JObj().Set("id", d.Id).Set("name", d.Name).Set("model", d.Model).Set("armed", d.Armed));
+            foreach (WakeDevice d in found) all.Add(new JObj().Set("id", d.Id).Set("name", d.Name).Set("model", d.Model).Set("armed", d.Armed));
             return all;
         }
     }

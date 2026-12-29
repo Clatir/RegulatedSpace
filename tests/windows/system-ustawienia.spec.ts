@@ -33,10 +33,14 @@ function no(r: Line, code: string, word: string): void {
   expect(r.error).toMatch(sentence)
 }
 const undo = async (id: string): Promise<void> => expect(await ask('change.undo', { changeId: id })).toMatchObject({ ok: true })
+/** As the window does it: while Windows is still looking for the devices, the list is read again in a moment. */
 async function told(id: string, how: Record<string, unknown> = {}): Promise<Change> {
-  const r = await ask('changes.list', how)
-  expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  return (r.entries as Change[]).find((c) => c.id === id)!
+  for (const until = Date.now() + 60_000; ; await sleep(1000)) {
+    const r = await ask('changes.list', how)
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    const c = (r.entries as Change[]).find((x) => x.id === id)!
+    if (!c?.reading || Date.now() > until) return c
+  }
 }
 const newest = async (): Promise<Change> => ((await ask('changes.list')).entries as Change[]).sort((a, b) => b.at - a.at)[0]!
 /** The service ends at this place as if the power went out; the next question starts it again. */
@@ -45,10 +49,15 @@ async function cut(cmd: string, args: Record<string, unknown>, at: string): Prom
   expect({ at, ok: r.ok }, JSON.stringify(r)).toEqual({ at, ok: false })
   expect((await untilState(TEST, 1)).state).toBe(1)
 }
+/** As the window does it: the devices Windows was still looking for are waited for with the number of that very question. */
 async function settings(of = agent): Promise<SystemSettings> {
-  const r = await of.ask('system.settings')
-  expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  return r as unknown as SystemSettings
+  for (let wakeReading: unknown = undefined; ; ) {
+    const r = await of.ask('system.settings', { wakeReading })
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    if (!r.wakeReading) return r as unknown as SystemSettings
+    expect(r).toMatchObject({ wake: null, gaps: [] })
+    wakeReading = r.wakeReading
+  }
 }
 
 const plan = (): string => /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(run('powercfg.exe', ['/getactivescheme']).out)![0]
@@ -94,36 +103,12 @@ test.afterAll(async () => {
   run(exe('helper-test', 'rs-setup'), ['remove'])
 })
 
-test('pomiar: ile trwa pytanie o urządzenia budzące', async () => {
-  const ask = async (a: Agent, when: string): Promise<void> => {
-    const from = Date.now()
-    const r = await a.ask('system.settings', { measure: true })
-    console.log(`POMIAR ${when}: ${Date.now() - from} ms ${JSON.stringify(r)}`)
-  }
-  const cold = Agent.open('helper-test')
-  await ask(cold, 'pierwsze na maszynie')
-  await ask(cold, 'drugie w tym samym procesie')
-  await cold.close()
-  for (let i = 0; i < 3; i++) {
-    const a = Agent.open('helper-test')
-    await ask(a, 'nowy proces')
-    await a.close()
-  }
-  for (let i = 0; i < 3; i++) {
-    const from = Date.now()
-    ps('Restart-Service winmgmt -Force; (Get-Service winmgmt).Status')
-    console.log(`POMIAR ponowny start winmgmt: ${Date.now() - from} ms`)
-    const a = Agent.open('helper-test')
-    await ask(a, 'pierwsze po starcie WMI')
-    await ask(a, 'drugie po starcie WMI')
-    await a.close()
-  }
-})
-
 test('odczyt: to samo, co powercfg i Windows, także na zwykłym koncie', async () => {
+  const from = Date.now()
   const s = await settings()
-  console.log(JSON.stringify(s))
+  console.log(`odczyt po ${Date.now() - from} ms`, JSON.stringify(s))
   expect(s.gaps).toEqual([])
+  expect(s.wake).not.toBeNull()
   const listed = [...run('powercfg.exe', ['/l']).out.matchAll(/([0-9a-f-]{36})\s+\((.+)\)( \*)?/g)].map(([, id, name, active]) => ({ id, name, active: !!active }))
   expect(listed.length).toBeGreaterThan(0)
   expect(s.plans).toEqual(listed)
@@ -134,7 +119,9 @@ test('odczyt: to samo, co powercfg i Windows, także na zwykłym koncie', async 
   expect(s.displays![0]).toMatchObject({ width: w, height: h, hz, dynamic: false })
   expect(s.displays![0]!.choices).toContain(hz)
   if (s.displays![0]!.choices.length === 1) console.log(`ten monitor ma tylko ${hz} Hz: próbę sprawdza zmiana wielkości obrazu, a samo odświeżanie zostaje do odbioru`)
-  const ordinary = agentAs(owner, 'helper-test', [{ send: { cmd: 'system.settings' } }]).answers[0]!
+  // The second one is the end of the first question, and the same answer when that one had ended already.
+  const [first, ordinary] = agentAs(owner, 'helper-test', [{ send: { cmd: 'system.settings' } }, { send: { cmd: 'system.settings', wakeReading: 1 } }]).answers
+  expect(first).toMatchObject({ ok: true, plans: s.plans, gaps: [] })
   expect(ordinary).toMatchObject({ ok: true, plans: s.plans, mode: s.mode, hibernation: s.hibernation, wake: s.wake, gaps: [] })
   // The real build: what may wake this computer.
   const real = Agent.open('helper')
@@ -393,7 +380,7 @@ test('urządzenie: zmienia się tylko wskazane, „Cofnij” przywraca, a odłą
   }
 })
 
-test('Windows milczy o urządzeniach: po kilku sekundach „nie wiadomo”, nikt inny nie czeka; urządzenia z dziennika już nie ma', async () => {
+test('Windows milczy o urządzeniach: lista mówi, że jeszcze szuka, nikt inny nie czeka, a „Cofnij” się doczeka; urządzenia z dziennika już nie ma', async () => {
   const before = switches(), was = plan()
   const device = (await settings()).wake!.find((d) => d.armed)
   if (!device) {
@@ -411,20 +398,25 @@ test('Windows milczy o urządzeniach: po kilku sekundach „nie wiadomo”, nikt
   const second = Agent.open('helper-test')
   await second.service('hello')
   const asked = Date.now()
-  const list = told(c.id, { stall: 9000 })
-  await sleep(500)
+  const list = async (how: Record<string, unknown> = {}): Promise<Change> => ((await ask('changes.list', how)).entries as Change[]).find((x) => x.id === c.id)!
+  const slow = list({ stall: 9000 })
+  await sleep(300)
   const p = (await second.service('system.set', { what: 'plan', plan: was === BALANCED ? FAST : BALANCED })) as Did
   expect(p, JSON.stringify(p)).toMatchObject({ ok: true })
   expect(Date.now() - asked).toBeLessThan(3500)
   await second.close()
-  expect(await list).toMatchObject({ state: 'active', trouble: expect.stringContaining('nie wiadomo') as unknown })
-  expect(Date.now() - asked).toBeLessThan(6500)
-  // That question still hangs: no other one is put behind it.
+  const reading = { state: 'active', reading: true, trouble: expect.stringContaining('jeszcze szuka') as unknown }
+  expect(await slow).toMatchObject(reading)
+  expect(Date.now() - asked).toBeLessThan(3500)
   const again = Date.now()
-  expect(await told(c.id)).toMatchObject({ trouble: expect.stringContaining('nie wiadomo') as unknown })
-  expect(Date.now() - again).toBeLessThan(2000)
-  await sleep(asked + 10_000 - Date.now())
-  expect(await told(c.id)).not.toHaveProperty('trouble')
+  expect(await list()).toMatchObject(reading)
+  expect(Date.now() - again).toBeLessThan(2500)
+  // It comes by itself, as soon as Windows has found them.
+  const known = await told(c.id)
+  expect(known).not.toHaveProperty('trouble')
+  expect(known).not.toHaveProperty('reading')
+  expect(Date.now() - asked).toBeGreaterThan(8500)
+  expect(Date.now() - asked).toBeLessThan(13_000)
   await undo(p.change!.id)
   expect(plan()).toBe(was)
 
@@ -432,6 +424,8 @@ test('Windows milczy o urządzeniach: po kilku sekundach „nie wiadomo”, nikt
   expect(await told(c.id, { away: device.id })).toMatchObject({ state: 'active', trouble: expect.stringContaining('nie ma teraz w komputerze') as unknown })
   expect(await told(p.change!.id, { away: device.id })).not.toHaveProperty('trouble')
   no(await ask('change.undo', { changeId: c.id, away: device.id }), 'zmienione', 'nie ma teraz w komputerze')
+  // „Cofnij” waits for a slow Windows instead of refusing.
+  await list({ stall: 6000 })
   await undo(c.id)
   expect(switches()).toEqual(before)
 })

@@ -313,6 +313,12 @@ describe('one list of changes', () => {
 it('the settings come from the agent; its refusal is said', async () => {
   const c = computer()
   expect(await c.s.system()).toMatchObject({ ok: true, value: { plans: [], mode: null, displays: [{ id: 'A' }, { id: 'B' }], gaps: [] } })
+  // The devices Windows was still looking for: the same question again, with its number.
+  const said: unknown[] = []
+  const slow = createSystem({ link: { agent: async (_, args) => (said.push(args), { re: 1, ok: true, plans: [], mode: null, displays: [], hibernation: null, wake: args?.wakeReading ? [] : null, wakeReading: args?.wakeReading ? null : 7, gaps: [] }) }, service: { changes: async () => ({ ok: true, value: { entries: [], gaps: [] } }), undo: async () => ({ ok: true, value: { trouble: null } }) }, file, now: () => 0, log: () => undefined })
+  expect(await slow.system()).toMatchObject({ ok: true, value: { wake: null, wakeReading: 7, gaps: [] } })
+  expect(await slow.system(7)).toMatchObject({ ok: true, value: { wake: [], wakeReading: null } })
+  expect(said).toEqual([{}, { wakeReading: 7 }])
   const deaf = createSystem({ link: { agent: async () => no('blad', 'Pomocnik milczy.') }, service: { changes: async () => ({ ok: true, value: { entries: [], gaps: [] } }), undo: async () => ({ ok: true, value: { trouble: null } }) }, file, now: () => 0, log: () => undefined })
   expect(await deaf.system()).toEqual({ ok: false, code: 'blad', error: 'Pomocnik milczy.' })
 })

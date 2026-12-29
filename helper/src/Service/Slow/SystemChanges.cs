@@ -133,7 +133,7 @@ namespace RegulatedSpace
 
         static Wish Wake(string id)
         {
-            List<WakeDevice> all = WakeDevices.All();
+            List<WakeDevice> all = WakeDevices.All(WakeDevices.PatienceMs);
             WakeDevice d = all.Find(delegate(WakeDevice x) { return id != null && string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase); });
             if (d == null) throw new Refusal(Codes.Missing, "Nie ma teraz takiego urządzenia. Odśwież listę.");
             Wish w = new Wish();

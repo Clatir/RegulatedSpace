@@ -203,9 +203,10 @@ function Hibernation({ of: h, block }: { of: SystemSettings['hibernation']; bloc
   )
 }
 
-function Waking({ devices, block }: { devices: SystemSettings['wake']; block: string | null }) {
+function Waking({ devices, reading, block }: { devices: SystemSettings['wake']; reading: boolean; block: string | null }) {
   const changes = useSlow((s) => s.read.changes.data?.entries)
   const title = 'Urządzenia, które mogą obudzić komputer'
+  if (reading) return <Row id="wake" title={title} now={<span className="text-muted">Odczytuję… Zaraz po włączeniu komputera Windows szuka ich dłużej.</span>} />
   if (!devices) return <Row id="wake" title={title} now="nie wiadomo" />
   const all = namedDevices(devices).map((d) => ({ ...d, made: changes?.find((c) => c.state === 'active' && c.target === wakeTarget(d.id)) ?? null }))
   const armed = all.filter((d) => d.armed)
@@ -271,7 +272,7 @@ export function SystemSection() {
             <Mode of={of} block={block} />
             <Displays displays={of.displays} />
             <Hibernation of={of.hibernation} block={block} />
-            <Waking devices={of.wake} block={block} />
+            <Waking devices={of.wake} reading={!!of.wakeReading} block={block} />
           </ul>
         </>
       )}

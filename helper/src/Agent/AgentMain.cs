@@ -224,9 +224,8 @@ namespace RegulatedSpace
                 case "system.settings":
 #if RS_TEST
                     WakeDevices.StallMs = (int)Json.Long(m, "stall", 0);
-                    if (Json.Bool(m, "measure", false)) { Later(id, WakeDevices.Measure); break; }
 #endif
-                    Later(id, delegate(JObj r) { SystemSettings.Fill(r, Json.Str(m, "only")); });
+                    Later(id, delegate(JObj r) { SystemSettings.Fill(r, Json.Str(m, "only"), Json.Long(m, "wakeReading", 0)); });
                     break;
                 case "display.try":
                     Later(id, delegate(JObj r) { SystemRefresh.Try(r, m, false); });

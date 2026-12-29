@@ -46,43 +46,19 @@ namespace RegulatedSpace
         static object Get(object of, string name) { return of.GetType().InvokeMember(name, BindingFlags.GetProperty, null, of, null); }
         static object Call(object of, string name, params object[] given) { return of.GetType().InvokeMember(name, BindingFlags.InvokeMethod, null, of, given); }
 
-        /// <summary>WMI may answer in a minute or never, and then nobody waits for it longer than this.</summary>
-        const int MostMs = 4000;
-        static readonly object Turn = new object();
-        /// <summary>The question nobody waits for any more. While it lasts no other is asked: it may even be a change on its way.</summary>
-        static Thread late;
+        /// <summary>
+        /// The first question after the start of Windows may take many seconds, and one to a broken WMI has no end. After GiveUpMs
+        /// it is said that Windows does not answer.
+        /// </summary>
+        const int GiveUpMs = 60000;
+        /// <summary>For somebody who can do nothing without them; and where the journal of changes waits with them.</summary>
+        public const int PatienceMs = 20000, InTurnMs = 4000;
+        static readonly OneByOne<List<WakeDevice>> Line = new OneByOne<List<WakeDevice>>(GiveUpMs);
 #if RS_TEST
         /// <summary>For the test: how long WMI thinks, and a device that is pulled out.</summary>
         public static int StallMs;
         public static string Away;
 #endif
-
-        static void Ask(ThreadStart work, string noAnswer)
-        {
-            if (!Monitor.TryEnter(Turn, MostMs)) throw new Refusal(Codes.Failed, noAnswer);
-            Exception trouble = null;
-            try
-            {
-                if (late != null && late.IsAlive) throw new Refusal(Codes.Failed, noAnswer);
-                Thread t = new Thread(delegate()
-                {
-#if RS_TEST
-                    Thread.Sleep(StallMs);
-#endif
-                    try { work(); }
-                    catch (Exception e) { trouble = e; }
-                });
-                t.IsBackground = true;
-                t.Start();
-                if (!t.Join(MostMs))
-                {
-                    late = t;
-                    throw new Refusal(Codes.Failed, noAnswer);
-                }
-            }
-            finally { Monitor.Exit(Turn); }
-            if (trouble != null) throw trouble;
-        }
 
         /// <summary>Every switch of the drivers; `each` gives false when it has seen enough.</summary>
         static void Visit(Func<string, object, bool> each)
@@ -121,28 +97,34 @@ namespace RegulatedSpace
             return instance.Substring(0, at);
         }
 
-        public static List<WakeDevice> All()
+        /// <summary>
+        /// Asks Windows, and waits for nothing. `number`: of a question of before, whose answer is wanted now; 0 = a new one.
+        /// </summary>
+        public static OneByOne<List<WakeDevice>>.Question Ask(long number) { return number > 0 ? Line.Read(Read, number) : Line.Read(Read); }
+
+        /// <summary>null = Windows is still looking for them, and the question goes on. Throws when it could not find out.</summary>
+        public static List<WakeDevice> Of(OneByOne<List<WakeDevice>>.Question q, long ms)
         {
-            List<WakeDevice> all = new List<WakeDevice>();
-            Ask(delegate { Read(all); }, "Windows nie odpowiedział na czas, więc nie wiadomo, które urządzenia mogą teraz obudzić komputer. Spróbuj za chwilę.");
+            Told told = Line.Wait(q, ms);
+            if (told == Told.Silent) throw new Refusal(Codes.Failed, "Windows nie odpowiada, więc nie wiadomo, które urządzenia mogą teraz obudzić komputer.");
+            if (told == Told.Reading) return null;
+            if (q.Trouble != null) throw new InvalidOperationException(q.Trouble.Message, q.Trouble);
+            return q.Found;
+        }
+
+        public static List<WakeDevice> All(int ms)
+        {
+            List<WakeDevice> all = Of(Ask(0), ms);
+            if (all == null) throw new Refusal(Codes.Failed, "Windows długo szuka urządzeń, które mogą obudzić komputer. Spróbuj za chwilę.");
             return all;
         }
 
+        static List<WakeDevice> Read()
+        {
 #if RS_TEST
-        public static void Measure(JObj r)
-        {
-            System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew();
-            int n = 0;
-            long first = -1;
-            Visit(delegate(string id, object row) { if (n++ == 0) first = w.ElapsedMilliseconds; return true; });
-            long seen = w.ElapsedMilliseconds;
-            Read(new List<WakeDevice>());
-            r.Set("rows", (long)n).Set("first", first).Set("seen", seen).Set("again", w.ElapsedMilliseconds - seen);
-        }
+            Thread.Sleep(StallMs);
 #endif
-
-        static void Read(List<WakeDevice> all)
-        {
+            List<WakeDevice> all = new List<WakeDevice>();
             Visit(delegate(string id, object row)
             {
 #if RS_TEST
@@ -163,6 +145,7 @@ namespace RegulatedSpace
                 int c = string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
                 return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
             });
+            return all;
         }
 
         /// <summary>A mouse is „HID-compliant mouse”; the name it was sold under lies on the receiver or the plug above it.</summary>
@@ -194,8 +177,11 @@ namespace RegulatedSpace
         public static void Set(string id, bool on)
         {
             bool found = false;
-            Ask(delegate
+            OneByOne<List<WakeDevice>>.Question q = Line.Do(delegate
             {
+#if RS_TEST
+                Thread.Sleep(StallMs);
+#endif
                 Visit(delegate(string one, object row)
                 {
                     if (!string.Equals(one, id, StringComparison.OrdinalIgnoreCase)) return true;
@@ -204,9 +190,13 @@ namespace RegulatedSpace
                     Call(row, "Put_");
                     return false;
                 });
-            }, "Windows nie odpowiedział na czas, więc nie wiadomo, czy przyjął tę zmianę. Za chwilę pokaże to zakładka „Zmiany”.");
+                return null;
+            });
+            if (Line.Wait(q, InTurnMs) != Told.Here)
+                throw new Refusal(Codes.Failed, Line.Withdraw(q) ? "Windows szuka jeszcze urządzeń, więc niczego nie zmienił. Spróbuj za chwilę." : "Windows nie odpowiedział na czas, więc nie wiadomo, czy przyjął tę zmianę. Za chwilę pokaże to zakładka „Zmiany”.");
+            if (q.Trouble != null) throw q.Trouble;
             if (!found) throw WakeLook.Gone();
-            if (new WakeLook(All()).Armed(id) != on) throw new Refusal(Codes.Failed, "Sterownik tego urządzenia nie przyjął zmiany. Zostało tak, jak było.");
+            if (new WakeLook(All(InTurnMs)).Armed(id) != on) throw new Refusal(Codes.Failed, "Sterownik tego urządzenia nie przyjął zmiany. Zostało tak, jak było.");
         }
     }
 
@@ -215,13 +205,32 @@ namespace RegulatedSpace
     {
         readonly List<WakeDevice> all;
         readonly Exception trouble;
+        /// <summary>Windows has not finished looking.</summary>
+        public bool Reading;
 
         public WakeLook(List<WakeDevice> all) { this.all = all; }
         WakeLook(Exception trouble) { this.trouble = trouble; }
 
-        public static WakeLook Now()
+        public static WakeLook Now(int ms) { return Of(delegate { return WakeDevices.All(ms); }); }
+
+        /// <summary>For a list, whose other rows wait with it: when Windows is still looking, it says so and is asked again soon.</summary>
+        public static WakeLook Soon(int ms)
         {
-            try { return new WakeLook(WakeDevices.All()); }
+            bool reading = false;
+            WakeLook look = Of(delegate
+            {
+                List<WakeDevice> all = WakeDevices.Of(WakeDevices.Ask(0), ms);
+                reading = all == null;
+                if (reading) throw new Refusal(Codes.Failed, "Windows jeszcze szuka urządzeń, które mogą obudzić komputer. Za chwilę będzie wiadomo, czy ta zmiana jest w mocy.");
+                return all;
+            });
+            look.Reading = reading;
+            return look;
+        }
+
+        static WakeLook Of(Func<List<WakeDevice>> ask)
+        {
+            try { return new WakeLook(ask()); }
             catch (Exception e) { return new WakeLook(e); }
         }
 

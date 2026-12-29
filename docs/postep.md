@@ -5,7 +5,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. Wydane 29.12.2026: **0.3.0 Programy** o 01:35, **0.4.0 Czyszczenie** o 02:25,
-  **0.5.0 Diagnoza** o 02:47 i **0.6.0 Szukanie i duplikaty** ([PR #6](https://github.com/Clatir/RegulatedSpace/pull/6)). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
+  **0.5.0 Diagnoza** o 02:45 i **0.6.0 Szukanie i duplikaty** ([PR #6](https://github.com/Clatir/RegulatedSpace/pull/6)). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
 - **1.0.0 Całość**: wszystko połączone, zostaje pełny zielony bieg i wydanie.
 - **Praca równoległa** (D49, od 28.12, 23:45): poprawki po drugich rundach przeglądu szły obok wydań. Zasady: `.claude/skills/etap`.
 - Ostatnia gałąź robocza: `claude/w-stare` (1.0.0), zawiera wszystkie poprzednie.

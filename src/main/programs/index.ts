@@ -85,7 +85,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     const now = d.now()
     const own = await d.history.take(traces, coverage, now)
     // Windows' own traces first: with the same date the source named on the page is theirs.
-    const o = { traces: [...traces, ...own.traces], coverage: [...coverage, own.coverage], ambiguous: ambiguousNames(entries), now, months: d.settings.get().programs.months }
+    const o = { traces: [...traces, ...own.traces], coverage: [...own.windows, own.coverage], ambiguous: ambiguousNames(entries), now, months: d.settings.get().programs.months }
     const keep = d.settings.get().programs.keep
     // Without the list of disks nobody knows whose scan it is that lies under this letter.
     const present = disks.ok && Array.isArray(disks.volumes) ? (disks.volumes as VolumeInfo[]).map(diskKey) : []

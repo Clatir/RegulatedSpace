@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import type { ServiceEntry } from '@shared/slow'
 import { Segmented } from '../../components/ui'
-import { serviceOffer } from './offers'
+import { nothingToChange, serviceOffer } from './offers'
 import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
 import { load, useSlow, type Filters } from './store'
 import { changeableWords, guardTag, serviceStartWords } from './words'
@@ -39,7 +39,7 @@ export function ServicesTab() {
           { id: 'name', header: 'Usługa', width: 'minmax(0,1fr)', cell: (s) => <Name name={s.name} below={s.key} tags={[guardTag(s, 'chroniona')]} /> },
           { id: 'running', header: 'Teraz', width: '90px', cell: (s) => <span className={s.running ? undefined : 'text-muted'}>{s.running ? 'działa' : 'stoi'}</span> },
           { id: 'start', header: 'Rusza', width: '170px', cell: (s) => <span className="leading-tight whitespace-normal">{serviceStartWords(s)}</span> },
-          { id: 'change', header: 'Zmiana', width: '150px', cell: (s) => <span className={s.changeable === 'nie' ? 'text-muted' : undefined}>{changeableWords(s.changeable)}</span> }
+          { id: 'change', header: 'Zmiana', width: '150px', cell: (s) => <span className={s.changeable === 'nie' ? 'text-muted' : undefined}>{nothingToChange(s) ? 'nie trzeba' : changeableWords(s.changeable)}</span> }
         ]}
         bar={(s) => (
           <EntryBar offer={serviceOffer(s, now, unknown)} program={s.program} guarded={s.protected}>

@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test'
 import type { Change, ServiceEntry } from '../../src/shared/slow'
-import { Agent, exe, prepare, REAL, run, service, type Line } from './tools'
+import { Agent, exe, prepare, REAL, run, service, untilState, type Line } from './tools'
 
 test.skip(process.platform !== 'win32' || !process.env.CI, 'tylko maszyna CI z Windowsem')
 
@@ -36,9 +36,12 @@ test.beforeAll(() => {
   agent = Agent.open('helper')
 })
 test.afterAll(async () => {
-  for (const [key, start] of was) if (startOf(key) !== start) starts(key, HOW[start]!)
-  await agent?.close()
-  expect(setup('remove')).toBe(0)
+  try {
+    for (const [key, start] of was) if (startOf(key) !== start) starts(key, HOW[start]!)
+  } finally {
+    await agent?.close()
+    expect(setup('remove')).toBe(0)
+  }
 })
 
 const entries = async (): Promise<ServiceEntry[]> => {
@@ -61,6 +64,8 @@ test('usługi Windowsa z listy: każda zmienia się naprawdę, działa dalej i w
   const here = (await entries()).filter((s) => listed(s.key))
   console.log('usługi z listy na tej maszynie:', here.map((s) => `${s.key} ${s.start}${s.running ? ', działa' : ''}`).join(' · '), '| brak:', LIST.filter((k) => !here.some((s) => s.key.toLowerCase() === k.toLowerCase())).join(', ') || 'żadnej')
   expect(here.length).toBeGreaterThanOrEqual(6)
+  // Without one that runs „it goes on” would prove nothing.
+  expect(here.filter((s) => s.running).length).toBeGreaterThanOrEqual(2)
   for (const s of here) {
     expect.soft(s, s.key).toMatchObject({ windows: true, changeable: 'zgoda', only: s.key === 'WSearch' ? 'delayed' : 'manual', protected: null })
     was.set(s.key, startOf(s.key))
@@ -72,7 +77,13 @@ test('usługi Windowsa z listy: każda zmienia się naprawdę, działa dalej i w
     expect.soft(await state(t.changeId), s.key).toBe('active')
     // Nothing is stopped: the change is about the next start.
     expect.soft(service({ ...REAL, service: s.key }).pid, s.key).toBe(pid)
+    // As after a restart of the computer: it stands, and „Cofnij” starts it again.
+    if (s.key === 'Spooler') {
+      run('sc.exe', ['stop', s.key])
+      await untilState({ ...REAL, service: s.key }, 1)
+    }
     await consent('change.undo', { changeId: t.changeId }, () => undefined)
+    if (pid > 0) expect.soft((await untilState({ ...REAL, service: s.key }, 4)).state, s.key).toBe(4)
     expect.soft(await state(t.changeId), s.key).toBe('undone')
     expect.soft(values(s.key), s.key).toBe(before)
     expect.soft(startOf(s.key), s.key).toBe('AUTO_START')

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Settings } from '@shared/api'
-import type { ProgramEntry } from '@shared/programs'
+import type { ProgramEntry, UsageTrace } from '@shared/programs'
 import type { HelperReply } from '@shared/protocol'
 import type { JournalEntry, PutItem, QuarantineItem } from '@shared/quarantine'
-import { MONTH_MS } from '@shared/usage'
+import { MONTH_MS, usageOf } from '@shared/usage'
 import { createBin } from '../../src/main/quarantine'
 import { createNetBooks } from '../../src/main/quarantine/netBooks'
 import { createPrograms, foldersOf } from '../../src/main/programs'
@@ -382,6 +382,31 @@ describe('the own history of starts', () => {
     expect((await history().take([], [{ source: 'prefetch', since: null }], NOW + 51 * DAY)).coverage.since).toBeNull()
     // One reading that failed forgets nothing: the next whole one overlaps the last whole one.
     expect((await history().take([], [{ source: 'prefetch', since: NOW + 49 * DAY }], NOW + 52 * DAY)).coverage.since).toBe(NOW + 40 * DAY)
+  })
+  it('knows when Windows had stopped writing: the old files hide the hole, so everything begins after it (SysMain, D56)', async () => {
+    const pf = (at: number) => ({ source: 'prefetch', program: 'C:\\X\\A.EXE', at }) as const
+    const clicked = (at: number) => ({ source: 'userassist', program: 'C:\\X\\B.EXE', at }) as const
+    const old = NOW - 200 * DAY
+    const one = async (at: number, traces: UsageTrace[], since: number | null) => {
+      const r = await history().take(traces, [{ source: 'prefetch', since }, { source: 'bam', since: at - 7 * DAY }], at)
+      return [r.coverage.since, r.windows.find((c) => c.source === 'prefetch')!.since]
+    }
+    expect(await one(NOW, [pf(NOW - DAY)], old)).toEqual([old, old])
+    // Back from two weeks away: this program was opened a moment ago, and Windows has not written its first trace yet.
+    expect(await one(NOW + 14 * DAY, [pf(NOW), clicked(NOW + 14 * DAY - 30_000)], null)).toEqual([null, null])
+    expect(await one(NOW + 15 * DAY, [pf(NOW + 15 * DAY)], old)).toEqual([old, old])
+    // A program was opened yesterday and left no trace: Windows does not write them now.
+    expect(await one(NOW + 60 * DAY, [pf(NOW + 15 * DAY), clicked(NOW + 59 * DAY)], null)).toEqual([null, null])
+    const back = NOW + 90 * DAY
+    expect(await one(back, [pf(back - DAY), clicked(back - DAY)], old)).toEqual([back, back])
+    expect(await one(back + 30 * DAY, [pf(back + 29 * DAY)], old)).toEqual([back, back])
+    // Once the files from before the hole are gone, Windows' own beginning is the later one.
+    expect(await one(back + 60 * DAY, [pf(back + 59 * DAY)], back + 5 * DAY)).toEqual([back, back + 5 * DAY])
+    // Opened during the hole or not, nobody knows.
+    const p: ProgramEntry = { id: 'y', name: 'Y', publisher: null, version: null, source: 'windows', installedAt: NOW - 900 * DAY, folder: 'C:\\y', executables: [], claimedBytes: null, canUninstall: true, essential: null, builtIn: false }
+    const now = back + 61 * DAY
+    const r = await history().take([{ source: 'prefetch', program: 'C:\\Y\\Y.EXE', at: NOW - DAY }], [{ source: 'prefetch', since: old }], now)
+    expect(usageOf(p, { traces: r.traces, coverage: [...r.windows, r.coverage], ambiguous: new Set(), now, months: 3 }).state).toBe('nie-wiadomo')
   })
   it('starts anew over a damaged file and never keeps a date from the future', async () => {
     writeFileSync(join(dir, 'usage.json'), '{')

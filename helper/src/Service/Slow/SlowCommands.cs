@@ -277,8 +277,8 @@ namespace RegulatedSpace
                 NeedWord(f.Guard, args);
                 NeedTestPlace(f.Program);
                 ChangeRecord change = Changes.New(sid, "service", "service:" + f.Key, f.Name);
-                string how = start == "delayed" ? "startuje z opóźnieniem zamiast razem z Windowsem" : start == "manual" ? "startuje dopiero, gdy coś jej potrzebuje, zamiast razem z Windowsem" : "jest wyłączona i nic jej nie uruchomi";
-                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") " + how + ".";
+                string how = start == "delayed" ? "startuje z opóźnieniem zamiast razem z Windowsem" : start == "manual" ? "startuje dopiero, gdy coś ją uruchomi, zamiast razem z Windowsem" : "jest wyłączona i nic jej nie uruchomi";
+                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") " + how + "." + (f.Effect == null ? "" : " " + f.Effect);
                 ChangePart part = new ChangePart();
                 part.Kind = ChangePart.Service;
                 part.Key = f.Key;

@@ -115,6 +115,8 @@ namespace RegulatedSpace
         {
             JObj o = new JObj().Set("id", Id).Set("at", At).Set("what", What).Set("target", Target).Set("name", Name).Set("summary", Summary)
                 .Set("delayMinutes", Delay == 0 ? null : (object)Delay).Set("state", state);
+            // With the fast start Windows only sleeps, and the service goes on as it was.
+            if (What == ChangePart.Service && !StopNow) o.Set("atRestart", true);
             return Trouble == null ? o : o.Set("trouble", Trouble);
         }
     }

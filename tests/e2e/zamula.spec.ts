@@ -181,7 +181,7 @@ test('usługi: powód odmowy widać od razu, a chroniona pyta o zgodę Windowsa'
   await page.getByRole('radio', { name: 'Windowsa', exact: true }).click()
   await row(page, 'services-table', 'Windows Search').click()
   await expect(page.getByTestId('service-delayed')).toBeEnabled()
-  await expect(page.getByTestId('slow-why')).toHaveText('Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej. Zmiana działa od następnego startu Windowsa. Windows zapyta o zgodę.')
+  await expect(page.getByTestId('slow-why')).toHaveText('Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej. Zmiana działa po „Uruchom ponownie”. Samo „Zamknij” może nie wystarczyć. Windows zapyta o zgodę.')
   // Only the one change that was checked (D20): it is neither stopped nor switched off from here.
   for (const id of ['service-off', 'service-stop', 'service-manual']) await expect(page.getByTestId(id)).toHaveCount(0)
   await row(page, 'services-table', 'Klient DHCP').click()
@@ -228,6 +228,7 @@ test('usługa Windowsa z listy: jedna zmiana, po zgodzie Windowsa, i „Cofnij�
   await expect(toasts(page)).toContainText('rusza tylko na żądanie')
   // It goes on working until Windows starts anew.
   await expect(spooler).toContainText('działa')
+  await expect(page.getByTestId('slow-why')).toContainText('nie da się drukować, także do PDF.')
   await bar(page).getByTestId('slow-undo').click()
   await expect(bar(page).getByTestId('service-manual')).toBeEnabled()
   expect(readFileSync(log, 'utf8').split('\n').filter((l) => /^(service\.set|admin\.run|change\.undo)$/.test(l))).toEqual(['service.set', 'admin.run', 'change.undo', 'admin.run'])

@@ -27,6 +27,6 @@ describe('services of Windows that may be changed', () => {
   })
 
   it('says that without SysMain this program too knows less: Prefetch gives the dates of use (spec. 9)', () => {
-    expect(listed.find((s) => s.key === 'SysMain')!.effect).toContain('kiedy ostatnio używano programów')
+    expect(listed.find((s) => s.key === 'SysMain')!.effect).toContain('„nie wiadomo”')
   })
 })

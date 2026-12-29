@@ -28,8 +28,9 @@ const median = (v: number[]): number => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
 
-export function bootEffect(changeId: string, changes: readonly { id: string; at: number }[], boots: readonly BootRow[]): BootEffect {
-  const at = changes.find((c) => c.id === changeId)?.at
+export function bootEffect(changeId: string, changes: readonly { id: string; at: number; atRestart?: true }[], boots: readonly BootRow[]): BootEffect {
+  const change = changes.find((c) => c.id === changeId)
+  const at = change?.at
   const nothing: BootEffect = { kind: null, before: null, after: null, verdict: 'za-malo', together: [] }
   if (at === undefined) return nothing
   const starts = [...boots].sort((a, b) => a.at - b.at)
@@ -40,12 +41,13 @@ export function bootEffect(changeId: string, changes: readonly { id: string; at:
   const end = Math.min(...changes.filter((c) => c.at >= next).map((c) => c.at), Infinity)
   // The same the other way round: what was measured before an earlier change was another computer.
   const begin = Math.max(...changes.filter((c) => c.at <= previous).map((c) => c.at), -Infinity)
+  const from = change?.atRestart ? (starts.find((b) => b.at > at && b.kind === 'pelny')?.at ?? Infinity) : at
 
   let best: BootEffect = { ...nothing, together }
   for (const kind of ['pelny', 'szybki'] as const) {
     const measured = starts.filter((b) => b.kind === kind && b.ms !== null)
     const before = measured.filter((b) => b.at <= at && b.at > begin).slice(-MAX_BOOTS).map((b) => b.ms!)
-    const after = measured.filter((b) => b.at > at && b.at < end).slice(0, MAX_BOOTS).map((b) => b.ms!)
+    const after = measured.filter((b) => b.at > at && b.at >= from && b.at < end).slice(0, MAX_BOOTS).map((b) => b.ms!)
     const enough = Math.min(before.length, after.length)
     if (best.kind !== null && enough <= Math.min(best.before?.count ?? 0, best.after?.count ?? 0)) continue
     if (before.length + after.length === 0) continue

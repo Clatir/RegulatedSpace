@@ -7,6 +7,13 @@ const boot = (hour: number, seconds: number | null, kind: BootRow['kind'] = 'pel
 const change = (id: string, hour: number) => ({ id, at: hour * HOUR })
 
 describe('the effect of a change on the start of Windows', () => {
+  it('a service that only starts otherwise waits for a full start: with the fast one it goes on as it was', () => {
+    const fast = [boot(10, 20, 'szybki'), boot(20, 20, 'szybki'), boot(40, 20, 'szybki'), boot(50, 20, 'szybki')]
+    const waits = { ...change('a', 35), atRestart: true as const }
+    expect(bootEffect('a', [change('a', 35)], fast).verdict).toBe('bez-zmian')
+    expect(bootEffect('a', [waits], fast)).toMatchObject({ verdict: 'za-malo', after: null })
+    expect(bootEffect('a', [waits], [...fast, boot(60, 40), boot(70, 12, 'szybki'), boot(80, 12, 'szybki')])).toMatchObject({ kind: 'szybki', verdict: 'lepiej', after: { ms: 12_000, count: 2 } })
+  })
   it('compares typical starts before and after', () => {
     const r = bootEffect('a', [change('a', 35)], [boot(10, 60), boot(20, 90), boot(30, 62), boot(40, 40), boot(50, 44)])
     expect(r).toEqual({ kind: 'pelny', before: { ms: 62_000, count: 3 }, after: { ms: 42_000, count: 2 }, verdict: 'lepiej', together: [] })

@@ -19,7 +19,7 @@ namespace RegulatedSpace
 
         public static readonly WindowsService[] All =
         {
-            new WindowsService("SysMain", "manual", "Często używane programy mogą otwierać się wolniej. Windows przestanie też zapisywać, kiedy ostatnio używano programów, więc RegulatedSpace będzie wiedzieć o tym mniej.", true),
+            new WindowsService("SysMain", "manual", "Często używane programy mogą otwierać się wolniej. Windows zapisze też mniej śladów używania programów, więc w „Programach” częściej zobaczysz „nie wiadomo”.", true),
             new WindowsService("WSearch", "delayed", "Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.", true),
             new WindowsService("DiagTrack", "manual", "Dopóki coś jej nie uruchomi, Windows nie wysyła danych diagnostycznych. Funkcje, które od nich zależą, mogą nie działać.", true),
             new WindowsService("MapsBroker", "manual", "Aplikacje z mapami pobranymi do użycia bez internetu mogą ich nie pokazać.", true),

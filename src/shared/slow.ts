@@ -185,6 +185,8 @@ export interface Change {
   /** Started so many minutes later instead of not at all. */
   delayMinutes: number | null
   state: 'active' | 'undone' | 'changed-elsewhere'
+  /** Of a service: only its start was changed, so nothing is different until the computer is restarted; the fast start is no restart. */
+  atRestart?: true
   /** A sentence: the state could not be read now, or the change no longer does what it should. */
   trouble?: string
   /** Windows is still looking for what `trouble` says it does not know: the list is worth reading again in a moment. */

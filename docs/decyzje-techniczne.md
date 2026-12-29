@@ -401,3 +401,5 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T606 | Czas pierwszej klatki po powrocie gry na wierzch liczy się od powrotu. |
 | T607 | Koszt nagrywania w testach mierzymy w cyklach procesora: czas z Windowsa dawał dla tego samego raz 0,04%, a raz 0,53%. |
 | T608 | Dla usługi Windowsa z listy (D56) pomocnik i `rs-admin` przyjmują tylko tę jedną zmianę startu. Zatrzymanie i wyłączenie odmawiają, choćby poprosił o nie obcy program i ktoś kliknął zgodę: na to właściciel się nie zgadzał. |
+| T609 | Gdy Prefetch milczy, a menu Start zna nowsze otwarcie sprzed ponad godziny, Windows nie zapisuje śladów (np. bez SysMain). Kiedy zacznie znowu, stare pliki zasłaniają przerwę, więc historia używania liczy się od tego odczytu, a program nie nazwie „nieużywanym” niczego sprzed niej. |
+| T610 | Zmiana samego startu usługi działa dopiero po pełnym starcie Windowsa. Starty z szybkim uruchamianiem przed nim nie liczą się jako „po zmianie”. |

@@ -13,6 +13,8 @@ namespace RegulatedSpace
         public Guarded Guard;
         /// <summary>Only with Windows' consent window.</summary>
         public bool Consent;
+        /// <summary>Of a service of Windows from the short list: what its change does.</summary>
+        public string Effect;
         /// <summary>ServiceSettings.Now</summary>
         public string Now;
     }
@@ -79,6 +81,7 @@ namespace RegulatedSpace
                     // The owner said yes to this one start, not to stopping it: that is another thing, and nobody checked it.
                     if (stop || listed.Start != start) throw No("Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.");
                     f.Consent = true;
+                    f.Effect = listed.Effect;
                 }
                 else f.Consent = f.Guard != null;
                 f.Now = ServiceSettings.Now(f.Key);

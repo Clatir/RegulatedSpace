@@ -277,7 +277,13 @@ test('klatki: aktualizacja pomocnika, który nie miał PresentMona, jej cofnięc
 
 test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całość kosztuje najwyżej 2% sześciu rdzeni', async () => {
   const agent = Agent.open('helper-test')
-  const pid = await game(60, 80, 45_000, 300)
+  const pid = await game(60, 120, 40_000, 300)
+  // Who is in front, asked of Windows apart from the agent: on this machine other programs come to the front too.
+  const fronts = psLater(`
+    Add-Type -Namespace Rs -Name F -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr w, out int pid);'
+    $seen = @{}; $t = [Diagnostics.Stopwatch]::StartNew(); $p = 0
+    while ($t.ElapsedMilliseconds -lt 75000) { [Rs.F]::GetWindowThreadProcessId([Rs.F]::GetForegroundWindow(), [ref]$p) | Out-Null; $seen["$p"] += 1; Start-Sleep -Milliseconds 50 }
+    ConvertTo-Json -Compress $seen`)
   expect(await agent.ask('rec.start', { frames: true })).toMatchObject({ ok: true })
   await agent.until((l) => l.type === 'rec.frames' && l.on === true, 40_000)
   // Until it is known how frames can be read on this machine.
@@ -300,11 +306,15 @@ test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całoś
   const rows = rec.frames!.rows
   console.log(`${rows.length} klatek, ${rec.samples.length} próbek, ${rec.samples[0]!.t}–${rec.samples.at(-1)!.t} ms, klatki ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, why: ${String(rec.frames!.why)}`)
   expect(rec.frames!.why).toBe(null)
-  expect(new Set(rows.map((r) => r[1]))).toEqual(new Set([pid]))
+  const seen = JSON.parse(await fronts) as Record<string, number>
+  const others = [...new Set(rows.map((r) => r[1]))].filter((p) => p !== pid)
+  console.log(`na wierzchu: ${JSON.stringify(seen)}, okno ${pid}, inne z klatkami: ${others.map((p) => `${rec.processes[p]} (${p}), ${rows.filter((r) => r[1] === p).length} klatek`).join('; ') || 'żadne'}`)
+  for (const p of others) expect(Object.keys(seen).map(Number), `${rec.processes[p]} nie był na wierzchu`).toContain(p)
+  expect(rows.filter((r) => r[1] === pid).length / rows.length).toBeGreaterThan(0.9)
   expect(rec.processes[pid]).toMatch(/okno/i)
   // The last frames before the shortcut are there too.
   expect(rec.samples.at(-1)!.t - rows.at(-1)![0]).toBeLessThan(1200)
-  const still = rows.filter((r) => r[2] > 250)
+  const still = rows.filter((r) => r[1] === pid && r[2] > 250)
   expect(still).toHaveLength(1)
   expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
   await nothingLeft(5000)

@@ -28,6 +28,7 @@ describe('„Cofnij” of a move', () => {
     toastMoved([{ path: 'C:\\a', id: 'q1', shared: true }], () => 4096)
     for (const said of [texts()[0]!, removedWords({ files: 1, bytes: 4096 }, true)]) expect(said).toContain('które mają jeszcze inne nazwy, nie wróci')
     expect(removedWords({ files: 1, bytes: 4096 })).toBe('Usunięto trwale: 1\u00a0plik, 4,0\u00a0KB.')
+    expect(removedWords({ files: 0, bytes: 0, places: 2 })).toBe('Usunięto trwale: 2\u00a0puste foldery. Miejsca od tego nie przybędzie.')
   })
   it('pressed twice in a row brings back both', async () => {
     const asked: string[][] = []

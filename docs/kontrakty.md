@@ -416,8 +416,9 @@ jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `sto
 `erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Gdy usuwanie się zaczęło i nie
 skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Wiersz skanu ma `inBin` (przeniesione po tym
 skanie) i `gone` (usunięte trwale po tym skanie, według dziennika); żaden nie wchodzi drugi raz do list ani do kwarantanny.
-„Usuń trwale” poza ekranem „Dysk” (T548) idzie tą samą drogą: własne przeniesienie, a potem `eraseMoved` (jedna zgoda, bez niej wszystko wraca);
-`noErase` odmawia przy uszkodzonych ustawieniach, zanim cokolwiek się ruszy.
+„Usuń trwale” poza ekranem „Dysk” (T548) idzie tą samą drogą. Kilka kroków to jedna operacja `together(steps)`: `put`, `restore`, `eraseMoved` (jedna
+zgoda, bez niej wszystko wraca); nic nie wchodzi pomiędzy, a „Przerwij” działa na całość. `noErase(n)` odmawia, zanim cokolwiek się ruszy: przy
+uszkodzonych ustawieniach i powyżej 20 000 rzeczy (tyle mieści bilet).
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
 z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.

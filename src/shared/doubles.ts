@@ -1,6 +1,6 @@
 /** `window.rs.doubles`: files with the same content, on one disk or on several (docs/kontrakty.md 6). */
 import type { KindId, Outcome } from './api'
-import type { BinTotals } from './bin'
+import type { ErasedTotals } from './bin'
 import type { PutResult } from './quarantine'
 
 /** Why a file is never chosen together with others: the user's own documents and pictures, or a file next to a program. */
@@ -64,7 +64,7 @@ export interface DoublesTaken {
   /** Moved, but the one that was to stay is not as it was: the copy in the quarantine may be the only one now. */
   lost: { path: string; why: string }[]
   /** „Usuń trwale”: what is gone for good; null = nothing was to be, or nothing was. */
-  removed: BinTotals | null
+  removed: ErasedTotals | null
   /** Why nothing was removed for good, and where everything is now. */
   notRemoved: string | null
 }

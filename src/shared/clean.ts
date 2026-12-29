@@ -1,6 +1,6 @@
 /** `window.rs.clean`: what may be cleaned, how much of it there is and what stands in the way (docs/kontrakty.md 8). */
 import type { Outcome } from './api'
-import type { BinTotals } from './bin'
+import type { BinTotals, ErasedTotals } from './bin'
 import type { CleanCategory } from './catalog/types'
 import type { PutResult } from './quarantine'
 
@@ -135,7 +135,7 @@ export interface CleanDone {
   /** Moved to the quarantine; for the tools of Windows zero. */
   moved: BinTotals
   /** Removed for good without a stay in the quarantine; what the tools of Windows remove is in `freed`. */
-  removed: BinTotals
+  removed: ErasedTotals
   /** What „Cofnij” puts back. */
   ids: string[]
   refused: PutResult[]

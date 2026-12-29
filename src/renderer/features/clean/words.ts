@@ -142,8 +142,8 @@ export function doneWords(d: CleanDone): string {
   const check = lying.length ? `W kwarantannie do sprawdzenia: ${counted(lying.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const own = d.going || d.skipped
   // Empty folders are things too, and they lie in the quarantine.
-  const folders = moved ? 0 : d.ids.length - lying.length
-  const empty = folders ? `Do kwarantanny: ${counted(folders, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : null
+  const folders = moved ? 0 : d.removed.places || d.ids.length - lying.length
+  const empty = folders ? `${d.removed.places ? 'Usunięto trwale' : 'Do kwarantanny'}: ${counted(folders, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : null
   // A tool of Windows says nothing itself: the number is the free space before and after.
   const tool = own || moved || empty || stayed || check ? null : d.freed === null ? 'Wyczyszczone. Ile miejsca wróciło, nie wiadomo.' : `Wyczyszczone. Wolnego miejsca jest więcej o ${formatSize(d.freed)}.`
   return [moved ?? empty ?? tool, check, stayed, own, own ? won : null].filter(Boolean).join(' ')

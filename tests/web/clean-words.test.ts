@@ -21,7 +21,7 @@ const row = (o: Partial<CleanRow> = {}, category: Partial<CleanRow['category']> 
   running: [],
   ...o
 })
-const done = (o: Partial<CleanDone> = {}): CleanDone => ({ id: 'a', moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false, ...o })
+const done = (o: Partial<CleanDone> = {}): CleanDone => ({ id: 'a', moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0, places: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false, ...o })
 
 describe('kategoria na liście', () => {
   it('ciasteczka i konta stoją osobno, także gdy ktoś da je do bezpiecznych', () => {
@@ -129,6 +129,9 @@ describe('wynik', () => {
     const refused = [{ path: 'C:\\Users\\Test\\a', code: 'uzywane', error: 'Plik jest otwarty.' }]
     expect(plain(doneWords(done({ moved: { files: 3, bytes: GB }, refused })))).toBe('Do kwarantanny: 3 pliki, 1,0 GB. Zostało na miejscu: 1 pozycja.')
     expect(plain(doneWords(done({ refused })))).toBe('Zostało na miejscu: 1 pozycja.')
+  })
+  it('puste foldery usunięte trwale to nie „nie wiadomo”', () => {
+    expect(plain(doneWords(done({ removed: { files: 0, bytes: 0, places: 2 } })))).toBe('Usunięto trwale: 2 puste foldery. Miejsca od tego nie przybędzie.')
   })
   it('o tym, co leży w kwarantannie, nie mówi, że zostało na miejscu', () => {
     const refused = [{ path: 'C:\\Users\\Test\\a', id: 'q1', error: 'Leży w kwarantannie.' }, { path: 'C:\\Users\\Test\\b', code: 'uzywane', error: 'Plik jest otwarty.' }]

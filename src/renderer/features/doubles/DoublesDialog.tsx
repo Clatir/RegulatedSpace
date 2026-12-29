@@ -28,7 +28,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
       const { results, lost, removed, notRemoved } = r.value
       const sizes = new Map(asked.files.map((f) => [f.path, freedBy(f)]))
       if (!forGood) toastMoved(results, (path) => sizes.get(path) ?? 0)
-      else if (removed?.files) toast(removedWords(removed, asked.files.some((f) => f.shared)))
+      else if (removed?.places) toast(removedWords(removed, asked.files.some((f) => f.shared)))
       useDoubles.setState({ chosen: new Set() })
       await reloadDoubles()
       const refused = apartFromStopped(results.filter((x) => !x.id || x.error))

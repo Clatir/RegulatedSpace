@@ -62,7 +62,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     try {
       const r = await window.rs.bin.erase(scanId, nodes, sum)
       if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
-      if (r.value.removed.files || r.value.removed.bytes) {
+      if (r.value.removed.places) {
         const stayed = new Set(r.value.refused.map((x) => x.path))
         toast(removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))))
       }

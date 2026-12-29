@@ -524,7 +524,7 @@ describe('„Usuń trwale” for what the program has measured itself', () => {
 
   it('goes through the quarantine and away, with one consent', async () => {
     const t = bin()
-    expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: true, value: { removed: { files: 2, bytes: 2 * MB }, refused: [] } })
+    expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: true, value: { removed: { files: 2, bytes: 2 * MB, places: 2 }, refused: [] } })
     expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
     expect(t.lying()).toEqual([])
   })
@@ -536,5 +536,56 @@ describe('„Usuń trwale” for what the program has measured itself', () => {
     const damaged = bin({ problem: 'damaged' })
     expect(await damaged.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toMatchObject({ ok: false, code: 'odmowa' })
     expect(damaged.names()).not.toContain('q.put')
+  })
+
+  it('names what stayed in the quarantine when the rest came back', async () => {
+    const t = bin({ consent: () => no('zgoda', 'Nie.'), put: (path) => (path === 'C:\\y' ? { id: 'q9', code: 'zmienione', error: 'Zmienił się w ostatniej chwili.' } : null) })
+    expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: false, code: 'zgoda', error: 'Nie. Pliki wróciły na swoje miejsce. W kwarantannie leży to, co zmieniło się po drodze: C:\\y.' })
+  })
+
+  it('more than one consent can take is refused before anything moves', async () => {
+    const t = bin()
+    expect(await t.b.eraseMeasured(Array.from({ length: 20_001 }, (_, i) => left(`C:\\${i}`)), 'Pozostałość')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/najwyżej 20\s000\srzeczy, a tu jest ich 20\s001/) as string })
+    expect(t.names()).not.toContain('q.put')
+  })
+})
+
+describe('several steps as one operation', () => {
+  const thing = (path: string): PutItem => ({ path, record: 7, seq: 1, bytes: MB, files: 1 })
+
+  it('„Przerwij” in the only part is not lost: nobody is asked and everything goes back', async () => {
+    const t = bin()
+    const r = await t.b.together(async (steps) => {
+      const moved = await steps.put([thing('C:\\x')], 'Duplikat')
+      await t.b.stop()
+      return moved.ok ? steps.eraseMoved(moved.value) : moved
+    })
+    expect(r).toMatchObject({ ok: false, code: 'przerwane', error: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(t.names()).not.toContain('consent')
+    expect(t.lying()).toEqual([])
+  })
+
+  it('between the steps it is still busy, and nothing else gets in', async () => {
+    const t = bin()
+    const r = await t.b.together(async (steps) => {
+      const moved = await steps.put([thing('C:\\x')], 'Duplikat')
+      expect(t.b.busy()).not.toBeNull()
+      expect(await t.b.restore(['q1'])).toMatchObject({ ok: false, code: 'zajete' })
+      return moved.ok ? steps.eraseMoved(moved.value) : moved
+    })
+    expect(r).toMatchObject({ ok: true, value: { removed: { files: 1, places: 1 } } })
+    expect(t.b.busy()).toBeNull()
+  })
+
+  it('a step back works after „Przerwij” too, and does not take it away', async () => {
+    const t = bin()
+    const r = await t.b.together(async (steps) => {
+      await steps.put([thing('C:\\x'), thing('C:\\y')], 'Czyszczenie')
+      await t.b.stop()
+      expect(await steps.restore(['q1'], false)).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\x' }] })
+      return steps.eraseMoved([{ path: 'C:\\y', id: 'q2' }])
+    })
+    expect(r).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.lying()).toEqual([])
   })
 })

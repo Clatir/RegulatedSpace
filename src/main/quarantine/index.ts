@@ -1,7 +1,7 @@
 /** The quarantine as the window sees it (docs/kontrakty.md 6): the scan says what a thing was, the service moves it only when it still is. */
 import type { Outcome, Settings } from '@shared/api'
 import { STOPPED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erased } from '@shared/bin'
-import { counted } from '@shared/format'
+import { counted, formatNumber } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
 import type { Busy } from '../features'
@@ -18,6 +18,8 @@ const JOURNAL_PAGES = 20
 const ALLOWED = 2000
 const MESSAGE = 900_000
 const bytesOf = (o: unknown): number => Buffer.byteLength(JSON.stringify(o)) + 1
+/** One consent takes so many things (QuarantineCommands.cs). */
+const ERASED = 20_000
 const REASON = 'Usunięte z ekranu „Dysk”'
 const FOR_GOOD = 'Usuń trwale'
 
@@ -38,18 +40,23 @@ type Fail = { ok: false; error: string; code?: string }
 
 const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals>((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
 
+export interface BinSteps {
+  put(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
+  /** Also after „Przerwij”: what has to come back comes back. */
+  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
+  /** The second half of „Usuń trwale”: one consent for all that `put` has moved, and without it everything goes back. */
+  eraseMoved(moved: readonly PutResult[]): Promise<Outcome<Erased>>
+}
+
 export interface Bin extends BinApi {
   moved(): AwayPlace[]
   /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
   putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
   restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
-  /** Why nothing may be removed for good now; null = it may. Asked before anything moves. */
-  noErase(): Fail | null
-  /**
-   * The second half of „Usuń trwale” for whoever moved the things: one consent, and without it everything goes back.
-   * `stopped`: „Przerwij” came before it, so nobody is asked and everything goes back.
-   */
-  eraseMoved(moved: readonly PutResult[], stopped?: boolean): Promise<Outcome<Erased>>
+  /** Why so many things may not be removed for good now; null = they may. Asked before anything moves. */
+  noErase(count: number): Fail | null
+  /** Several steps as one operation: nothing else comes in between, and „Przerwij” is one for all of them. */
+  together<T>(work: (steps: BinSteps) => Promise<Outcome<T>>): Promise<Outcome<T>>
   /** „Przerwij” also for whoever moves things in several goes, one after another. */
   onStop(cb: () => void): void
   busy(): Busy | null
@@ -65,6 +72,7 @@ const LOSS: Record<BinProgress['what'], string> = {
 const WHAT: Record<BinProgress['what'], string> = { przeniesienie: 'Trwa przenoszenie do kwarantanny.', przywrocenie: 'Trwa przywracanie z kwarantanny.', pozwolenie: 'Windows pyta o zgodę na przeniesienie.', zgoda: 'Trwa trwałe usuwanie.' }
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
+const someOf = (paths: readonly string[]): string => `${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ` i ${paths.length - 3} więcej` : ''}`
 /** Where everything is after it was given back; `was`: from where each thing had been taken. */
 function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, string>): string {
   if (!back.ok || back.value.some((b) => b.error)) {
@@ -74,7 +82,7 @@ function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, stri
   }
   const renamed = back.value.flatMap((b) => (b.path && b.path !== was.get(b.id) ? [b.path] : []))
   if (!renamed.length) return 'Pliki wróciły na swoje miejsce.'
-  return `Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: ${renamed.slice(0, 3).join(', ')}${renamed.length > 3 ? ` i ${renamed.length - 3} więcej` : ''}.`
+  return `Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: ${someOf(renamed)}.`
 }
 
 export function createBin(d: BinDeps): Bin {
@@ -345,35 +353,44 @@ export function createBin(d: BinDeps): Bin {
   }
 
   /** A damaged list may lack an entry: the quarantine gives a thing back, a permanent removal does not. */
-  const noErase = (): Fail | null => (d.settings().problem === 'damaged' ? { ok: false, code: 'odmowa', error: 'Plik ustawień był uszkodzony i lista „nie ruszać” może być niepełna. Sprawdź ją w ustawieniach i uruchom program ponownie. Do tego czasu działa tylko kwarantanna.' } : null)
+  const noErase = (count: number): Fail | null => {
+    if (d.settings().problem === 'damaged') return { ok: false, code: 'odmowa', error: 'Plik ustawień był uszkodzony i lista „nie ruszać” może być niepełna. Sprawdź ją w ustawieniach i uruchom program ponownie. Do tego czasu działa tylko kwarantanna.' }
+    return count > ERASED ? { ok: false, code: 'odmowa', error: `Trwale usuniesz naraz najwyżej ${counted(ERASED, 'rzecz', 'rzeczy', 'rzeczy')}, a tu jest ich ${formatNumber(count)}. Nic nie zostało usunięte. Zaznacz mniej albo przenieś wszystko do kwarantanny i opróżnij ją częściami.` } : null
+  }
 
   const erase = async (scanId: string, nodes: number[], seen: BinTotals): Promise<Outcome<Erased>> => {
-    const no = noErase()
+    const no = noErase(nodes.length)
     if (no) return no
     const { items, refused } = await pick(scanId, nodes)
     const sum = sumOf(items)
-    if (!items.length) return { ok: true, value: { removed: sum, refused } }
+    if (!items.length) return { ok: true, value: { removed: { ...sum, places: 0 }, refused } }
     if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte.' }
     const moved = await move(items, FOR_GOOD)
-    return moved.ok ? eraseMoved(moved.value, refused) : moved
+    return moved.ok ? withOdd(moved.value, await eraseMoved(moved.value, refused)) : moved
+  }
+
+  /** A failure is one sentence, so it also has to say what did not come back with the rest. */
+  const withOdd = (moved: readonly PutResult[], r: Outcome<Erased>): Outcome<Erased> => {
+    const odd = moved.filter((m) => m.id && m.error).map((m) => m.path)
+    return r.ok || !odd.length ? r : { ...r, error: `${r.error} W kwarantannie leży to, co zmieniło się po drodze: ${someOf(odd)}.` }
   }
 
   const eraseMeasured = async (items: PutItem[], reason: string): Promise<Outcome<Erased>> => {
-    const no = noErase()
+    const no = noErase(items.length)
     if (no) return no
     const moved = await move(items, reason)
-    return moved.ok ? eraseMoved(moved.value) : moved
+    return moved.ok ? withOdd(moved.value, await eraseMoved(moved.value)) : moved
   }
 
-  const eraseMoved = async (moved: readonly PutResult[], refused: readonly PutResult[] = [], stopped = false): Promise<Outcome<Erased>> => {
+  const eraseMoved = async (moved: readonly PutResult[], refused: readonly PutResult[] = []): Promise<Outcome<Erased>> => {
     // One that changed at the last moment lies there with an error: it is not what the user saw, so it is not removed.
     const ids = moved.flatMap((m) => (m.id && !m.error ? [m.id] : []))
     const stayed = [...refused, ...moved.filter((m) => !m.id || m.error)]
     let done: Outcome<BinTotals>
     let asked: BinTotals | null = null
     // Also a click that came during the last part: after „Przerwij” nobody is asked for a consent.
-    if (stopped || stopping || moved.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
-    else if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0 }, refused: stayed } }
+    if (stopping || moved.some((m) => m.code === STOPPED)) done = { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
+    else if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0, places: 0 }, refused: stayed } }
     else {
       const now = await read()
       const mine = now.ok ? now.value.items.filter((q) => ids.includes(q.id)) : []
@@ -382,7 +399,7 @@ export function createBin(d: BinDeps): Bin {
         done = await purge(ids, asked)
       } else done = { ok: false, error: now.ok ? 'Kwarantanna nie pokazuje przeniesionych plików.' : now.error }
     }
-    if (done.ok) return { ok: true, value: { removed: done.value, refused: stayed } }
+    if (done.ok) return { ok: true, value: { removed: { ...done.value, places: ids.length }, refused: stayed } }
     if (!ids.length) return done
     if (asked && done.code !== 'zgoda') {
       // The removal may have begun: only the quarantine itself knows what is left, and half of a folder must not go back as a whole one.
@@ -390,7 +407,7 @@ export function createBin(d: BinDeps): Bin {
       if (!after.ok) return { ...done, error: `${done.error} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.` }
       const rest = after.value.items.filter((q) => ids.includes(q.id))
       const gone = ids.length - rest.length
-      if (!rest.length) return { ok: true, value: { removed: asked, refused: stayed } }
+      if (!rest.length) return { ok: true, value: { removed: { ...asked, places: ids.length }, refused: stayed } }
       if (gone || rest.some((q) => q.partial)) {
         d.log('warn', 'usunięto trwale tylko część', done.error)
         return { ok: false, code: 'czesciowo', error: `Nie wszystko dało się usunąć. ${gone ? `Usunięto trwale: ${positions(gone)} z ${ids.length}. ` : 'Część plików jest już usunięta trwale. '}Reszta leży w kwarantannie: stamtąd możesz ją usunąć jeszcze raz albo przywrócić.` }
@@ -399,6 +416,29 @@ export function createBin(d: BinDeps): Bin {
     // Nothing was removed: everything goes back to where it was, whatever „Przerwij” said about the way there.
     stopping = false
     return { ...done, error: `${done.error} ${backWords(await restore(ids, false), new Map(moved.map((m) => [m.id!, m.path])))}` }
+  }
+
+  /** Between two steps nothing is under way to be shown. */
+  const step = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work()
+    } finally {
+      tell(null)
+    }
+  }
+  const steps: BinSteps = {
+    put: (items, reason, ask) => step(() => move(items, reason, ask)),
+    restore: (ids, ask) =>
+      step(async () => {
+        const was = stopping
+        stopping = false
+        try {
+          return await restore(ids, ask)
+        } finally {
+          stopping ||= was
+        }
+      }),
+    eraseMoved: (moved) => step(() => eraseMoved(moved))
   }
 
   return {
@@ -423,7 +463,7 @@ export function createBin(d: BinDeps): Bin {
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     eraseMeasured: (items, reason) => alone(() => eraseMeasured(items, reason)),
     noErase,
-    eraseMoved: (moved, stopped) => alone(() => eraseMoved(moved, [], stopped)),
+    together: (work) => alone(() => work(steps)),
     journal: async (o) => {
       const r = await d.link.service('journal.list', o)
       return r.ok && Array.isArray(r.entries) ? { ok: true, value: { rows: r.entries as JournalEntry[], total: Number(r.total) || 0 } } : said(r, 'Nie udało się odczytać dziennika.')

@@ -139,4 +139,6 @@ export function apartFromStopped(refused: readonly PutResult[]): PutResult[] {
   return refused.filter((r) => r.code !== STOPPED)
 }
 
-export const removedWords = (t: BinTotals, shared = false): string => `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`
+/** `places`: how many things, for when there was no file in them. */
+export const removedWords = (t: BinTotals & { places?: number }, shared = false): string =>
+  t.places && !t.files && !t.bytes ? `Usunięto trwale: ${counted(t.places, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`

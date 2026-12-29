@@ -43,17 +43,21 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
     link: { agent: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
     engine: { doubles: async () => ({ files: candidates, left: { away: 4, owned: 1, cloud: 2, small: 3 } }), list: async () => [{ id: 's', volume: { path: 'C:\\' }, finishedAt: 5 }] as never },
     programs: async () => ({ folders: [], whole: true }),
-    put: async (items) => {
-      put.push(items)
-      o.during?.('put', {})
-      away = [...away, ...items.map((i) => ({ path: i.path, movedAt: Date.now() + 1000, gone: false }))]
-      return { ok: true, value: items.map((i): PutResult => ({ path: i.path, id: `q-${i.path}` })) }
-    },
+    together: (work) =>
+      work({
+        put: async (items) => {
+          put.push(items)
+          o.during?.('put', {})
+          away = [...away, ...items.map((i) => ({ path: i.path, movedAt: Date.now() + 1000, gone: false }))]
+          return { ok: true, value: items.map((i): PutResult => ({ path: i.path, id: `q-${i.path}` })) }
+        },
+        restore: async () => ({ ok: true, value: [] }),
+        eraseMoved: async (moved) => {
+          erased.push(moved.map((m) => m.path))
+          return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB, places: moved.length }, refused: [] } }
+        }
+      }),
     noErase: () => (o.damaged ? { ok: false, code: 'odmowa', error: 'Lista może być niepełna.' } : null),
-    eraseMoved: async (moved) => {
-      erased.push(moved.map((m) => m.path))
-      return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB }, refused: [] } }
-    },
     away: () => (asked++, away),
     keep: () => keep,
     log: () => undefined

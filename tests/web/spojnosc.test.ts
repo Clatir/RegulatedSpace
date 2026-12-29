@@ -153,7 +153,7 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
   })
 
   it('duplikaty: pyta o to samo, co przy kwarantannie, i mówi, ile zniknęło', async () => {
-    const take = vi.fn(async () => ({ ok: true, value: { results: [{ path: taken.path, id: 'q1' }], lost: [], removed: { files: 1, bytes: 2048 }, notRemoved: null } }))
+    const take = vi.fn(async () => ({ ok: true, value: { results: [{ path: taken.path, id: 'q1' }], lost: [], removed: { files: 1, bytes: 2048, places: 1 }, notRemoved: null } }))
     answers({ doubles: rest({ take, last: async () => null }) })
     await show(h(DoublesDialog, { asked: { run: 7, files: [taken], bytes: 2048, disk: 'C:\\' } }))
     expect(at('doubles-erase')!.textContent).toMatch(/^Usuń trwale: 2,0\sKB$/)
@@ -175,7 +175,7 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
 
   it('foldery po odinstalowanym programie', async () => {
     useApp.setState({ settings: { keep: [] } as never })
-    const eraseMeasured = vi.fn(async () => ({ ok: true, value: { removed: { files: 3, bytes: 2048 }, refused: [] } }))
+    const eraseMeasured = vi.fn(async () => ({ ok: true, value: { removed: { files: 3, bytes: 2048, places: 2 }, refused: [] } }))
     answers({ bin: rest({ eraseMeasured }) })
     usePrograms.setState({ finished: { program: { id: 'p', name: 'Gra' } as never, result: { gone: true, launcher: false, leftovers: [left], gaps: [] } } })
     await show(h(FinishedDialog))
@@ -187,6 +187,19 @@ describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
     expect(eraseMeasured).toHaveBeenCalledWith([{ path: left.path, record: 1, seq: 1, bytes: 2048, files: 3 }], 'Pozostałość po programie „Gra”')
     expect(at('finished-dialog')).toBeNull()
     expect(said()).toEqual(['Usunięto trwale: 3 pliki, 2,0 KB.'])
+  })
+
+  it('foldery po programie usunięte tylko w części: nie ma ich już na liście, bo reszta leży w kwarantannie', async () => {
+    useApp.setState({ settings: { keep: [] } as never })
+    answers({ bin: rest({ eraseMeasured: async () => ({ ok: false, code: 'czesciowo', error: 'Nie wszystko dało się usunąć. Reszta leży w kwarantannie.' }) }) })
+    usePrograms.setState({ finished: { program: { id: 'p', name: 'Gra' } as never, result: { gone: true, launcher: false, leftovers: [left], gaps: [] } } })
+    await show(h(FinishedDialog))
+    await click(at('leftover')!.querySelector('input'))
+    await click(at('leftovers-erase'))
+    await settle()
+    expect(at('finished-dialog')!.textContent).toContain('Reszta leży w kwarantannie.')
+    expect(at('leftover')).toBeNull()
+    expect(at('leftovers-erase')).toBeNull()
   })
 
   const ready = (o: object) => ({ id: 'temp', bytes: 2048, files: 3, places: 2, disks: ['C:'], where: [{ path: 'C:\\Windows\\Temp', places: 1200, bytes: 2048 }, { path: 'C:\\Temp\\b', places: 1, bytes: 1024 }], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null, ...o })
@@ -226,7 +239,7 @@ describe('powód odmowy', () => {
   })
 
   it('po czyszczeniu też', async () => {
-    useClean.setState({ finished: [{ id: 'temp', moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0 }, ids: [], refused: [held], skipped: null, going: null, freed: null, shared: false }] })
+    useClean.setState({ finished: [{ id: 'temp', moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0, places: 0 }, ids: [], refused: [held], skipped: null, going: null, freed: null, shared: false }] })
     await show(h(DoneDialog))
     expect(at('clean-done-refused')!.textContent).toContain(said)
   })

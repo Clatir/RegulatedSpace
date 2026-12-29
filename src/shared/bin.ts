@@ -18,8 +18,12 @@ export interface BinTotals {
 }
 
 /** What „Usuń trwale” did: removed for good, and what stayed with the reason. */
+/** `places`: the things themselves, so that an empty folder counts too. */
+export interface ErasedTotals extends BinTotals {
+  places: number
+}
 export interface Erased {
-  removed: BinTotals
+  removed: ErasedTotals
   refused: PutResult[]
 }
 

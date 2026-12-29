@@ -498,7 +498,10 @@ test('wspólny autostart i usługa za dowiązaniem do sieci: usługa tam nie zag
       raw('set', 'HKLM', RUN, NAME, `1:${Buffer.from(`"${link}\\rs.exe" wait\0`, 'utf16le').toString('hex')}`)
       const args = { target: `run-machine:${NAME}`, state: 'off' }
       expect.soft(await timed('startup.set', args), link).toMatchObject({ ok: false, code: 'ostrzezenie', error: expect.stringContaining('nie wiadomo, czy to zabezpieczenia') as unknown })
-      expect.soft(await timed('startup.set', { ...args, ack: true }), link).toMatchObject({ ok: false, code: 'odmowa-test' })
+      // The words of the first lead into the place of the tests, so after the question it may be switched off.
+      const sure = await timed('startup.set', { ...args, ack: true })
+      expect.soft(sure, link).toMatchObject(link.startsWith(HERE) ? { ok: true } : { ok: false, code: 'odmowa-test' })
+      if (sure.change) await done('change.undo', { changeId: (sure.change as Change).id })
     }
     // Its program is here, only the folder it starts in is there.
     ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${shortcut}'); $s.TargetPath = '${PROGRAM}'; $s.WorkingDirectory = '${links[3][0]}'; $s.Save()`)

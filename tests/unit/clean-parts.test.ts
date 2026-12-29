@@ -41,6 +41,10 @@ const usual: Disk = {
   }
 }
 
+const FOX = `${HOME}\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default`
+const profile = (o: TestDir): Disk[] => [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': o } } } } } } } } }]
+const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 'cookies.sqlite-shm': file(1) })
+
 interface Now { dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
 interface Options {
   disks?: Disk[]
@@ -147,7 +151,7 @@ function setup(o: Options = {}) {
   const settings = o.settings ?? (() => ({ keep: [] }))
   const bin = createBin({ link: { service, consent }, engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), put: bin.putMeasured, restore: bin.restore, noErase: bin.noErase, eraseMoved: bin.eraseMoved, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -310,7 +314,7 @@ describe('the cleaning', () => {
     const t = setup()
     const steps: (CleanStep | null)[] = []
     t.clean.onStep((s) => steps.push(s))
-    expect(await t.go('temp')).toEqual([{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, removed: { files: 0, bytes: 0 }, ids: [expect.stringMatching(/^q/), expect.stringMatching(/^q/)], refused: [], skipped: null, going: null, freed: null, shared: false }])
+    expect(await t.go('temp')).toEqual([{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, removed: { files: 0, bytes: 0, places: 0 }, ids: [expect.stringMatching(/^q/), expect.stringMatching(/^q/)], refused: [], skipped: null, going: null, freed: null, shared: false }])
     expect(t.calls).toEqual(['Czyszczenie: Pliki tymczasowe'])
     expect(steps).toEqual([{ id: 'temp', what: 'przeniesienie', since: NOW }, null])
   })
@@ -425,9 +429,6 @@ describe('the cleaning', () => {
 })
 
 describe('a database goes with all its files or not at all', () => {
-  const FOX = `${HOME}\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default`
-  const profile = (o: TestDir): Disk[] => [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': o } } } } } } } } }]
-  const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 'cookies.sqlite-shm': file(1) })
   const ends = (end: string, now: Now) => ({ disk: (path: string) => (path.endsWith(end) ? now : undefined) })
 
   it('also with a part that was born after the scan', async () => {
@@ -696,6 +697,38 @@ describe('„Usuń trwale” instead of the quarantine', () => {
     expect(done!.removed.files).toBe(1)
     expect(done!.ids).toEqual(['q1'])
     expect(t.lying.map((q) => q.id)).toEqual(['q1'])
+  })
+
+  it('a database is not split: when its journal changed on its way, all of it stays in the quarantine', async () => {
+    const t = setup({ disks: fox, put: (path) => (path.endsWith('-wal') ? { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' } : undefined) })
+    const [done] = await t.forGood('firefox-cookies')
+    expect(done).toMatchObject({ removed: { files: 0, places: 0 }, moved: { files: 0 } })
+    expect(done!.ids).toHaveLength(3)
+    expect(done!.refused.map((r) => r.error)).toContain('Leży w kwarantannie, bo plik „cookies.sqlite-wal” z tej samej bazy danych zmienił się po drodze.')
+    expect(t.lying).toHaveLength(3)
+    expect(t.calls).not.toContain('ZGODA')
+  })
+
+  it('no other operation comes in between two categories', async () => {
+    const others: unknown[] = []
+    let t: ReturnType<typeof setup>
+    t = setup({ apps: () => (t?.lying.length && void t.bin.restore(['q1']).then((r) => others.push(r)), []) })
+    const done = await t.forGood('temp', 'chrome-cache')
+    expect(others.length).toBeGreaterThan(0)
+    for (const r of others) expect(r).toMatchObject({ ok: false, code: 'zajete' })
+    expect(done.every((d) => d.removed.files > 0 && !d.skipped)).toBe(true)
+    expect(t.lying).toEqual([])
+  })
+
+  it('while the quarantine is at something else nothing moves', async () => {
+    const t = setup()
+    const ready = await t.measure('temp')
+    let end = (): void => undefined
+    const other = t.bin.together<null>(() => new Promise((r) => (end = () => r({ ok: true, value: null }))))
+    expect(await t.clean.run(t.seenOf(ready), false)).toMatchObject({ ok: false, code: 'zajete' })
+    end()
+    await other
+    expect(t.puts).toEqual([])
   })
 
   it('the question knows where everything lies', async () => {

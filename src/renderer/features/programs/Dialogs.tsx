@@ -161,9 +161,15 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
       }
       if (forGood) {
         const r = await window.rs.bin.eraseMeasured(items, reason)
-        if (!r.ok) setError(r.error)
-        else {
-          if (r.value.removed.files) toast(removedWords(r.value.removed))
+        if (!r.ok) {
+          setError(r.error)
+          // What is not gone lies in the quarantine, so none of them is here any more.
+          if (r.code === 'czesciowo') {
+            setLeft(left.filter((l) => !chosen.includes(l)))
+            setTicked([])
+          }
+        } else {
+          if (r.value.removed.places) toast(removedWords(r.value.removed))
           done(r.value.refused)
         }
       } else {

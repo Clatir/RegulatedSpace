@@ -176,7 +176,7 @@ namespace RegulatedSpace
         {
             JObj mark = new JObj().Set("at", Tickets.NowMs());
             if (e.Meta.Directory) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, mark);
-            else QuarantineFile.Before(e.Folder, QuarantineMeta.Purging, Lines.Bytes(Json.Write(mark)));
+            else QuarantineFile.Mark(e.Folder, QuarantineMeta.Purging, Lines.Bytes(Json.Write(mark)));
         }
 
         /// <summary>The thing is gone and the journal says so. An entry that does not go now goes with the next operation.</summary>

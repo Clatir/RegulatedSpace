@@ -702,7 +702,7 @@ namespace RegulatedSpace
         /// <summary>Written and on the disk when it returns the open file; the caller closes it.</summary>
         public static FileStream Create(SafeFileHandle folder, string name, byte[] content)
         {
-            return Create(folder, name, content, true);
+            return Create(folder, name, content, true, 0);
         }
 
         /// <summary>
@@ -711,16 +711,25 @@ namespace RegulatedSpace
         /// </summary>
         public static void Before(SafeFileHandle folder, string name, byte[] content)
         {
-            Create(folder, name, content, false).Dispose();
+            Create(folder, name, content, false, NtFile.FILE_WRITE_THROUGH).Dispose();
         }
 
-        static FileStream Create(SafeFileHandle folder, string name, byte[] content, bool lasting)
+        /// <summary>
+        /// Waits for nothing. That there is such a file is in the log of NTFS before whatever is done on this disk after it, so when that
+        /// is still there after a loss of power, the file is too. Its content may be missing: only for marks that say all by their name.
+        /// </summary>
+        public static void Mark(SafeFileHandle folder, string name, byte[] content)
+        {
+            Create(folder, name, content, false, 0).Dispose();
+        }
+
+        static FileStream Create(SafeFileHandle folder, string name, byte[] content, bool lasting, uint more)
         {
             // Named, because Windows makes Administrators the owner of what its own account creates, and `Read` tells the two apart.
             // The rights come from the folder.
             string rights = System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem ? "O:SYG:SY" : "O:BAG:BA";
             SafeFileHandle h;
-            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, lasting ? Options : Options | NtFile.FILE_WRITE_THROUGH, 1, Folders.Descriptor(rights), out h);
+            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, Options | more, 1, Folders.Descriptor(rights), out h);
             if (status < 0) throw NtFile.Error(status, name);
             FileStream f = new FileStream(h, FileAccess.Write, 1, false);
             try

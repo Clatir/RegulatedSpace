@@ -277,6 +277,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |
 | T523 | Zgodę Windowsa na przeniesienie podpisuje `rs-admin.exe` osobnym rodzajem podpisu („zgoda”), a nie dowodzi jej sama nazwa pliku i właściciel: bilet usługi ma te same prawa i tego samego rodzaju właściciela. |
 | T524 | Usługa i `rs-admin.exe` trzymają w każdym swoim folderze w ProgramData otwarty plik `uzywany-<losowy numer>`, zakładany dopiero po sprawdzeniu folderu, przez ten sam uchwyt. Folderu z otwartym plikiem Windows nie przemianuje, nie usunie ani nie zamieni w dowiązanie, więc sprawdzona ścieżka zostaje tą, do której się pisze. Właściciela i prawa folderów sprawdza też przed każdym poleceniem. Dlatego instalator zatrzymuje usługę, zanim odłoży zmieniony folder na bok. |
+| T525 | Własny uchwyt jest zamykany przed liczeniem do pieczęci i od razu otwierany na nowo, na wyłączność. Windows dopiero przy zamknięciu wpisuje datę zmiany i znacznik archiwum, a nowy uchwyt nie wpuszcza antywirusa przed ewentualnym cofnięciem. |
+| T526 | Wpis dziennika zmian zapisuje się przez uchwyt folderu, do zawsze nowego pliku, który zastępuje poprzedni przez uchwyt: dowiązanie w tym miejscu nigdzie nie prowadzi. |
 | T527 | O dysk z uszkodzonym wpisem (nagłówek, atrybut, lista fragmentów, błąd odczytu) skan nie pyta Windowsa, także gdy uszkodzenie wyjdzie dopiero w drugim odczycie, bo NTFS oznacza wtedy dysk do naprawy. Zostaje odczyt samego dysku. |
 | T528 | Gdy Windows nie odpowie albo dziennik zmian jest wyłączony, krótszy niż 5 minut lub dłuższy niż 1 GB, drugi odczyt czeka do 6 × 5 s, aż mapa dysku zgodzi się z liczbą Windowsa. |
 | T529 | W odczycie z pytaniami plik, którego części opisują inną liczbę klastrów, niż mają jego strumienie, trafia do pominiętych z powodem: spis części pochodzi z dysku i bywa starszy niż wpis z Windowsa. |
+| T530 | Pliku, którego agent nie odczyta w procesie bez prawa do zakończenia, nie osądza agent: lista mówi `zgoda`, a rozstrzyga usługa i jeszcze raz `rs-admin`. |
+| T531 | Proces z pakietu, którego pliku nikt nie odczyta, jest zwykłym programem, chyba że nazwa pakietu pasuje do listy zabezpieczeń. Tak chroni swoje pliki Game Pass. |
+| T532 | Program otwarty przez inny program do zapisu zostaje „nie wiadomo”, bo Windows nie podaje wtedy jego wersji; plik bez `MZ` nie ma wydawcy. |
+| T533 | Przy „nie wiadomo” okno zostawia tylko deinstalator samego programu, zawsze z pytaniem. |

@@ -50,7 +50,7 @@ function Culprit({ blamed, rows, unknown }: { blamed: Blamed; rows: readonly Pro
   const gone =
     unknown ??
     (!others ? 'Ten program teraz nie działa.' : found ? `Ten proces już nie działa, ale ${others === 1 ? 'działa inny' : 'działają inne'} o tej samej nazwie.` : 'Nie wiadomo, który z działających teraz procesów o tej nazwie to ten z nagrania.')
-  const subject: Subject = now.row && (now.sure || guess) ? { ...subjectOf(now.row, true), ...(guess && { guess }) } : { ...(found ? subjectOf(found, false) : { name: blamed.name, program: blamed.program, publisher: null, service: null, running: null }), gone }
+  const subject: Subject = now.row && (now.sure || guess) ? { ...subjectOf(now.row, true), ...(guess && { guess }) } : { ...(found ? subjectOf(found, false) : { name: blamed.name, program: blamed.program, publisher: null, service: null, guarded: null, running: null }), gone }
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border border-line bg-panel px-3 py-2" data-testid="culprit">
       {guess && (

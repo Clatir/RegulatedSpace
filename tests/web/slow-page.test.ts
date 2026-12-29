@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '../../src/renderer/store/app'
 import type { ProgramRow } from '@shared/programs'
 import type { Moment } from '@shared/recording'
-import type { ProcessRow, ServiceEntry, StartupEntry, TaskEntry } from '@shared/slow'
+import type { AddonEntry, Change, ProcessRow, ServiceEntry, StartupEntry, TaskEntry } from '@shared/slow'
 import { UninstallAsked } from '../../src/renderer/features/programs/Dialogs'
 import { uninstallHere, usePrograms } from '../../src/renderer/features/programs/store'
 import { Culprits } from '../../src/renderer/features/slow/Culprits'
@@ -28,7 +28,7 @@ const program = (o: Partial<ProgramRow> = {}): ProgramRow => ({ id: 'win:Gra', n
 const onedrive = { id: 'onedrive', warning: 'OneDrive przestanie synchronizować pliki.' } as const
 
 let rows: ProcessRow[]
-let lists: { startup: StartupEntry[]; tasks: TaskEntry[]; services: ServiceEntry[]; gaps: string[] }
+let lists: { startup: StartupEntry[]; tasks: TaskEntry[]; services: ServiceEntry[]; changes: Change[]; addons: AddonEntry[]; gaps: string[] }
 const calls = { close: vi.fn(), kill: vi.fn(), undo: vi.fn(), setStartup: vi.fn(), setService: vi.fn(), uninstall: vi.fn() }
 let root: Root
 let removeEscape: () => void
@@ -38,7 +38,7 @@ const programs = (...all: ProgramRow[]) => usePrograms.setState({ uninstalling: 
 
 beforeEach(() => {
   rows = [process()]
-  lists = { startup: [], tasks: [], services: [], gaps: [] }
+  lists = { startup: [], tasks: [], services: [], changes: [], addons: [], gaps: [] }
   for (const c of Object.values(calls)) c.mockReset()
   calls.close.mockResolvedValue({ ok: true, value: { closed: false } })
   calls.uninstall.mockReturnValue(new Promise(() => undefined))
@@ -50,8 +50,8 @@ beforeEach(() => {
     startup: list(() => lists.startup, () => lists.gaps),
     tasks: list(() => lists.tasks),
     services: list(() => lists.services),
-    changes: list(() => []),
-    addons: list(() => []),
+    changes: list(() => lists.changes),
+    addons: list(() => lists.addons),
     boots: no,
     facts: no,
     closeProcess: calls.close,
@@ -139,6 +139,22 @@ describe('a process that ends while it is on view', () => {
   })
 })
 
+describe('the changes', () => {
+  it('a service „Cofnij” could not start has „Uruchom”, which does the rest of it; nothing else that was undone has a button', async () => {
+    const change = (id: string, o: Partial<Change>): Change => ({ id, at: 1, what: 'service', target: 'service:pomoc', name: 'Pomoc', summary: `Zmiana ${id}.`, delayMinutes: null, state: 'undone', ...o })
+    const trouble = 'Usługa jeszcze nie działa.'
+    lists.changes = [change('a', { trouble }), change('b', { what: 'stop', trouble }), change('c', {}), change('d', { what: 'startup', trouble: 'Nie da się odczytać.' }), change('e', { what: 'stop', state: 'changed-elsewhere', trouble: 'Nie ma czego cofać.' }), change('f', { what: 'stop', state: 'active' })]
+    calls.undo.mockResolvedValue({ ok: true, value: { trouble: null } })
+    useSlow.setState({ tab: 'changes' })
+    await render(h(SlowPage))
+    await until(() => expect(all('change')).toHaveLength(6))
+    expect(all('change').map((c) => [...c.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')))).toEqual([['Uruchom: Pomoc'], ['Uruchom: Pomoc'], [], [], [], ['Cofnij: Zmiana f.']])
+    await click('change-start')
+    await until(() => expect(calls.undo.mock.calls).toEqual([['a']]))
+    await until(() => expect(useSlow.getState().busy).toBe(false))
+  })
+})
+
 describe('what starts it', () => {
   it('a list with a gap is not a whole one: „nie wiadomo”, not „nic”', async () => {
     lists.gaps = ['Windows nie pozwala odczytać zadań w folderze „\\X”.']
@@ -195,6 +211,55 @@ describe('what starts it', () => {
     expect(all('starter-result').map((r) => [r.textContent, r.classList.contains('text-danger')])).toEqual([['Nie wyrażono zgody.', false], ['Nie udało się.', true], ['Wyłączono usługę.', false]])
     await click('starter-undo')
     await until(() => expect(all('starter-result')[2]!.textContent).toBe('Cofnięto. Usługa nie ruszyła.'))
+  })
+})
+
+describe('a program whose file nobody could read', () => {
+  const WHY = 'Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera. RegulatedSpace go nie rusza.'
+  const unread = { id: 'nie-wiadomo', warning: WHY } as const
+  const menu = () => [...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)
+  const openMenu = () => act(async () => void all('table-row')[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
+  /** Only the uninstaller of the program itself is left, and it says first what may be at stake. */
+  const asks = async () => {
+    await click('slow-uninstall')
+    expect(calls.uninstall).not.toHaveBeenCalled()
+    expect(at('uninstall-warning')?.textContent).toMatch(/nie wiadomo, czy to zabezpieczenia komputera\. Jeśli tak, po odinstalowaniu/)
+    await act(async () => usePrograms.setState({ asking: null }))
+  }
+
+  it('is not kept from starting, and is uninstalled only after a question, also once it has ended', async () => {
+    rows = [process({ endable: 'nie', why: WHY, protected: unread })]
+    lists.startup = [startup()]
+    await chosen()
+    await until(() => expect(at('starters')?.textContent).toContain('autostart'))
+    expect(buttons('slow-bar')).toEqual(['Zakończ (wyłączone)', 'Odinstaluj program'])
+    await openMenu()
+    expect(menu().join('|')).toContain('Odinstaluj program')
+    expect(menu().join('|')).not.toContain('Wyłącz to, co go uruchamia')
+    await act(async () => (document.querySelector('[data-testid="menu-slow-uninstall"]') as HTMLElement).click())
+    expect(at('uninstall-warning')?.textContent).toContain('nie wiadomo, czy to zabezpieczenia')
+    await act(async () => usePrograms.setState({ asking: null }))
+    await asks()
+    rows = []
+    await until(() => expect(at('slow-bar')!.textContent).toContain('Ten proces już nie działa.'))
+    expect(buttons('slow-bar')).toEqual(['Zakończ (wyłączone)', 'Odinstaluj program'])
+    await asks()
+    await act(async () => at('slow-uninstall')!.click())
+    await click('uninstall-confirm')
+    expect(calls.uninstall).toHaveBeenCalledWith('win:Gra')
+  })
+
+  it('is asked about in the same way on the other tabs', async () => {
+    lists.startup = [startup({ protected: unread })]
+    lists.services = [service({ protected: unread, changeable: 'nie', why: WHY })]
+    lists.addons = [{ id: 'eksplorator:{1}', where: 'eksplorator', profile: null, name: 'Menu gry', version: null, enabled: true, program: `${FOLDER}\\menu.dll`, changeable: 'nie', why: WHY, protected: unread, changeId: null }]
+    await render(h(SlowPage))
+    for (const [tab, name] of [['startup', 'Gra'], ['services', 'Pomoc'], ['addons', 'Menu gry']] as const) {
+      await act(async () => useSlow.setState({ tab }))
+      await until(() => expect(at('slow-name')?.textContent).toContain(name))
+      expect(at('slow-bar')!.textContent!.split(WHY)).toHaveLength(2)
+      await asks()
+    }
   })
 })
 

@@ -4,7 +4,7 @@ import type { DelayRow, DiagnosisFacts, DiskTrend, SettingsPage, Troubles } from
 import type { BootEffect } from './effect'
 import type { Moment } from './recording'
 
-/** `nie-wiadomo`: its file could not be read, so it may be security; nothing is offered for it. */
+/** `nie-wiadomo`: its file could not be read, so it may be security. Only its own uninstaller is offered for it, after a question. */
 export type ProtectedId = 'nie-wiadomo' | 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
 
 export interface Protected {
@@ -91,6 +91,8 @@ export interface AddonEntry {
   /** Of Explorer: `tak` = `setAddon` can switch it off. A browser's own are switched only in the browser (`openAddons`). */
   changeable: 'tak' | 'nie'
   why: string | null
+  /** Only what forbids every change (`zabezpieczenia`, `nie-wiadomo`): switching off a menu takes nothing else away. */
+  protected: Protected | null
   /** The change RegulatedSpace made to it, still in force. */
   changeId: string | null
   changeTrouble?: string
@@ -293,7 +295,7 @@ export interface SlowApi {
   disableTask(id: string, ack: boolean): Promise<Outcome<Change>>
   /** `stopNow`: also stops it at once; `Change.trouble` says when that did not work. */
   setService(id: string, start: 'delayed' | 'manual' | 'disabled', stopNow: boolean, ack: boolean): Promise<Outcome<Change>>
-  /** Only now: it starts again as before. `changeId`: what „Cofnij” starts it again by, null when there is nothing to undo. */
+  /** Only now: it starts again as before. `changeId`: what „Cofnij” starts it again by, null when there is nothing to undo; `trouble` then says why, null = it did not run any more. */
   stopService(id: string, ack: boolean): Promise<Outcome<{ running: boolean; trouble: string | null; changeId: string | null }>>
   /** Explorer's only. */
   setAddon(id: string): Promise<Outcome<Change>>

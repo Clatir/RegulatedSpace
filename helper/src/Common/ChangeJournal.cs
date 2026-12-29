@@ -53,19 +53,41 @@ namespace RegulatedSpace
             Write(r.Id, Signature.Seal(Paper, o));
         }
 
+        /// <summary>By the handle of the folder, and always a new file: a link somebody has put there leads nowhere.</summary>
         static void Write(string id, string text)
         {
             byte[] b = Lines.Bytes(text);
-            string tmp = Folder + "\\" + id + ".new";
+            string tmp = id + ".new";
             Patiently(delegate()
             {
-                using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+                using (SafeFileHandle folder = Own())
                 {
-                    f.Write(b, 0, b.Length);
-                    f.Flush(true);
+                    // What a write that was broken off has left.
+                    QuarantineFile.Remove(folder, tmp);
+                    SafeFileHandle h;
+                    int status = NtFile.Open(folder, tmp, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | NtFile.FILE_WRITE_THROUGH, 0, null, out h);
+                    if (status < 0) throw NtFile.Error(status, tmp);
+                    using (FileStream f = new FileStream(h, FileAccess.Write, 4096, false))
+                    {
+                        f.Write(b, 0, b.Length);
+                        f.Flush(true);
+                        status = NtFile.Replace(h, id + ".json");
+                        if (status < 0) throw NtFile.Error(status, id + ".json");
+                    }
                 }
-                if (!Native.MoveFileEx(tmp, PathOf(id), Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) throw new Win32Exception();
             });
+        }
+
+        static SafeFileHandle Own()
+        {
+            using (SafeFileHandle data = Folders.Look(Places.Data))
+            {
+                if (data == null) throw new DirectoryNotFoundException(Places.Data);
+                SafeFileHandle h;
+                int status = NtFile.Open(data, Folder.Substring(Places.Data.Length + 1), Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out h);
+                if (status < 0) throw NtFile.Error(status, Folder);
+                return h;
+            }
         }
 
         /// <summary>An antivirus looks at a new file for a moment, and the service and rs-admin read what the other one writes.</summary>

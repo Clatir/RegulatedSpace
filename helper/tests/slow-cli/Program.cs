@@ -133,7 +133,10 @@ namespace RegulatedSpace.SlowCli
                     facts.Critical = Json.Bool(q, "critical", false);
                     facts.Shielded = Json.Bool(q, "shielded", false);
                     facts.Allowed = Json.Bool(q, "allowed", false);
-                    facts.Guard = Guarded.Find(null, facts.Program ?? facts.Name, null, MakerOf(q, "unread"));
+                    facts.JudgedAgain = Json.Bool(q, "judgedAgain", false);
+                    facts.Network = Json.Bool(q, "network", false);
+                    facts.OfWindows = MakerOf(q, "unread").OfWindows;
+                    facts.Guard = Guarded.OfProcess(facts.Program ?? facts.Name, MakerOf(q, "unread"), Json.Str(q, "package"));
                     if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) facts.Services.Add((string)x);
                     ProcessAnswer a = ProcessRules.Judge(facts);
                     r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
@@ -155,7 +158,7 @@ namespace RegulatedSpace.SlowCli
             }
         }
 
-        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), null); }
+        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), Json.Str(q, "version")); }
 
         static OtherAccounts Accounts(Dictionary<string, object> q)
         {

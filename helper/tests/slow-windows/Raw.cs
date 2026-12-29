@@ -53,6 +53,38 @@ static class Raw
         protected override void OnStop() { Thread.Sleep(StopMs); }
     }
 
+    // A service without .NET around it: only one like this can keep Windows waiting for the answer to an order.
+    delegate void Started(int count, IntPtr names);
+    delegate int Ordered(int order, int type, IntPtr data, IntPtr context);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Row { public string Name; public Started Main; }
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool StartServiceCtrlDispatcher([In] Row[] table);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr RegisterServiceCtrlHandlerEx(string name, Ordered handler, IntPtr context);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceStatus(IntPtr service, int[] status);
+
+    /// <summary>Stops when it is told to, but says so only after so many milliseconds.</summary>
+    static void Deaf(int ms)
+    {
+        const int own = 0x10, stopped = 1, running = 4, stop = 1;
+        ManualResetEvent done = new ManualResetEvent(false);
+        IntPtr service = IntPtr.Zero;
+        Ordered ordered = delegate(int order, int type, IntPtr data, IntPtr context)
+        {
+            if (order != stop) return 0;
+            Thread.Sleep(ms);
+            SetServiceStatus(service, new[] { own, stopped, 0, 0, 0, 0, 0 });
+            done.Set();
+            return 0;
+        };
+        Started started = delegate(int count, IntPtr names)
+        {
+            service = RegisterServiceCtrlHandlerEx("", ordered, IntPtr.Zero);
+            SetServiceStatus(service, new[] { own, running, stop, 0, 0, 0, 0 });
+            done.WaitOne();
+        };
+        if (!StartServiceCtrlDispatcher(new[] { new Row { Name = "", Main = started }, new Row() })) throw new Exception("usługa " + Marshal.GetLastWin32Error());
+        GC.KeepAlive(ordered);
+    }
+
     static void Check(int e, string what) { if (e != 0) throw new Exception(what + ": " + e); }
 
     static void Enable(string name)
@@ -209,6 +241,9 @@ static class Raw
                 // Takes the order to stop and goes on for so many milliseconds.
                 ServiceBase.Run(new Quiet { StopMs = int.Parse(a[1]) });
                 return 0;
+            case "deaf":
+                Deaf(int.Parse(a[1]));
+                return 0;
             case "wait":
                 System.Threading.Thread.Sleep(600000);
                 return 0;
@@ -292,11 +327,12 @@ static class Raw
                 Remap(a[1], a[2], File.ReadAllText(a[3]), a[4]);
                 return 0;
             case "hold":
-                // Nobody can replace or remove the file meanwhile; „alone”: nor read it. The lock too, because rs-setup has been
-                // seen to open and read a file that was only not shared.
-                using (FileStream held = new FileStream(a[1], FileMode.Open, FileAccess.Read, a.Length > 3 ? FileShare.None : FileShare.ReadWrite))
+                // Nobody can replace or remove the file meanwhile; „sam”: nor read it. The lock too, because rs-setup has been
+                // seen to open and read a file that was only not shared. „pisze”: it is open for writing, and others may read it.
+                bool alone = a.Length > 3 && a[3] == "sam", writes = a.Length > 3 && !alone;
+                using (FileStream held = new FileStream(a[1], FileMode.Open, writes ? FileAccess.ReadWrite : FileAccess.Read, alone ? FileShare.None : writes ? FileShare.Read : FileShare.ReadWrite))
                 {
-                    if (a.Length > 3) held.Lock(0, long.MaxValue);
+                    if (alone) held.Lock(0, long.MaxValue);
                     Console.WriteLine("trzyma");
                     Thread.Sleep(int.Parse(a[2]));
                 }

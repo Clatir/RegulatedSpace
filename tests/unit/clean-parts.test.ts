@@ -220,6 +220,38 @@ describe('the list', () => {
     expect((await t.measure('temp'))[0]).not.toHaveProperty('net')
   })
 
+  describe('one place seen under several letters', () => {
+    const shaders = (letter: string, mb: number): Disk => ({ letter, network: true, tree: { SteamLibrary: { steamapps: { shadercache: { 440: file(mb) } } } } })
+    const net = (letter: string, share: string, own = false) => ({ letter, kind: 'network' as const, fs: 'ext4', share, own })
+    const see = async (disks: Disk[], volumes: Options['volumes']) => {
+      const t = setup({ disks: [usual, ...disks], volumes: [{ letter: 'C' }, ...volumes!] })
+      const [row, { gaps }] = [await t.row('shaders-steam'), await t.list()]
+      return { bytes: (row.bytes ?? 0) / MB, disks: row.disks, partial: row.partial, gaps, crowds: t }
+    }
+    it('one share under two letters is counted once', async () => {
+      expect(await see([shaders('Y', 6), shaders('Z', 6)], [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\dane')])).toMatchObject({ bytes: 6, disks: ['C:', 'Y:'], partial: null, gaps: ['Dysk Z: pokazuje te same pliki co dysk Y:, więc jego skan nie jest tu liczony drugi raz.'] })
+      // Also when only one of the letters was scanned: the other needs no scan.
+      expect(await see([shaders('Z', 6)], [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\dane')])).toMatchObject({ bytes: 6, disks: ['C:', 'Z:'], partial: null })
+    })
+    it('two shares of one server are both counted, with a word that they may overlap', async () => {
+      expect(await see([shaders('Y', 6), shaders('Z', 7)], [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\foto')])).toMatchObject({ bytes: 13, gaps: ['Dyski sieciowe Y: i Z: mogą częściowo pokazywać te same pliki. Takie pliki są tu wtedy policzone więcej niż raz.'] })
+      expect(await see([shaders('Y', 6), shaders('Z', 7)], [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\nas\\foto')])).toMatchObject({ bytes: 13, gaps: [] })
+    })
+    it('a share of this computer is left out: its files are on an ordinary disk', async () => {
+      const r = await see([shaders('Z', 6)], [net('Z', '\\\\komputer\\dane', true)])
+      expect(r).toMatchObject({ bytes: 0, disks: ['C:'], partial: null, gaps: ['Dysk Z: to folder tego komputera. Te same pliki są na jego zwykłym dysku, więc tu nie są liczone drugi raz.'] })
+      expect(await r.crowds.row('recycle-bin')).toMatchObject({ partial: null })
+      expect(await r.crowds.clean.crowds('11111111-2222-3333-4444-555555555555')).toEqual([])
+      // Not scanned is no gap either.
+      expect(await see([], [net('Z', '\\\\komputer\\dane', true)])).toMatchObject({ disks: ['C:'], partial: null })
+    })
+  })
+
+  it('counts by the kind of the disk which things lie on a network one', async () => {
+    const t = setup({ disk: () => ({ record: 0, seq: 0 }) })
+    expect((await t.measure('temp'))[0]).not.toHaveProperty('net')
+  })
+
   it('a network disk that is not connected now is said by its own words', async () => {
     const net: Disk = { letter: 'N', network: true, tree: { a: file(1) } }
     expect((await setup({ disks: [usual, net], volumes: [{ letter: 'C' }] }).list()).gaps).toEqual(['Dysk sieciowy N: nie jest teraz podłączony, więc jego skan nie jest tu liczony.'])

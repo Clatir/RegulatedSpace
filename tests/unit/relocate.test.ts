@@ -18,12 +18,16 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-move-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
+function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; exfat?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; volumes?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
   const file = join(dir, 'x.rss')
   writeFileSync(file, buildScan({ tree: { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB }, ...(o.network && { header: { volume: { kind: 'network', letter: 'Z', path: 'Z:\\', fs: 'ext4' } } }) }))
   const engine = new ScanEngine(join(dir, 'scans'))
   engine.keep(o.keep ?? [])
   engine.take(S, file)
+  if (o.exfat) {
+    const items = engine.items.bind(engine)
+    engine.items = (id, nodes) => items(id, nodes).map((i) => ({ ...i, record: 0, seq: 0 }))
+  }
   const calls: [string, Record<string, unknown>, number?][] = []
   /** What the scan knows of a path; the service says the same as long as nobody touched it. */
   const seenBy = (path: string) => {
@@ -40,6 +44,7 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
       agent: async (cmd, args = {}, ms) => {
         calls.push([cmd, args, ms])
         if (cmd === 'files.measure') return o.measured ?? { re: 1, ok: true, items: (args.paths as string[]).map((path) => ({ ...seenBy(path), dir: true, stamp: 's1' })) }
+        if (cmd === 'volumes') return o.volumes ?? { re: 1, ok: true, volumes: [{ letter: 'Z', path: 'Z:\\', kind: 'network', share: '\\\\serwer\\dane', own: false }] }
         if (cmd === 'move.check') return o.start ?? { re: 1, ok: true, notes: ['Na nowym miejscu te pliki będą mogły otworzyć także inne konta tego komputera.'] }
         if (cmd === 'move.left') return o.left ?? { re: 1, ok: true, items: [] }
         if (cmd === 'cloud.free') return o.free ?? { re: 1, ok: true, freed: 3, already: 1, skipped: 0, unpinned: 2, bytes: MB, reasons: [] }
@@ -118,6 +123,29 @@ describe('przenoszenie na inny dysk', () => {
       expect(await t.relocate.move(S, t.node('Z:\\filmy'), 'D:\\Archiwum'), JSON.stringify(other)).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringContaining('Zeskanuj') })
       expect(t.calls.map((c) => c[0])).toEqual(['files.measure'])
     }
+  })
+  it('z udziału tego komputera nie idzie to, co na zwykłym dysku ma „nie ruszać”, i nic się nie kopiuje', async () => {
+    const own = (own: boolean): HelperReply => ({ re: 1, ok: true, volumes: [{ letter: 'Z', path: 'Z:\\', kind: 'network', share: '\\\\komputer\\dane', own }] })
+    for (const volumes of [own(true), { re: 1, ok: false, error: 'Brak odpowiedzi.' } as HelperReply]) {
+      const t = setup({ network: true, keep: ['C:\\Dane\\filmy'], volumes })
+      t.relocate.trust('D:\\Archiwum')
+      expect(await t.relocate.move(S, t.node('Z:\\filmy'), 'D:\\Archiwum')).toEqual({ ok: false, code: 'odmowa', error: 'To może być to samo miejsce, które oznaczono „nie ruszać”: C:\\Dane\\filmy.' })
+      expect(t.calls.map((c) => c[0])).toEqual(['volumes'])
+    }
+    const other = setup({ network: true, keep: ['C:\\Dane\\filmy'], volumes: own(false) })
+    other.relocate.trust('D:\\Archiwum')
+    expect(await other.relocate.move(S, other.node('Z:\\filmy'), 'D:\\Archiwum')).toMatchObject({ ok: true })
+  })
+  it('o rzeczy bez numerów z dysku tego komputera (exFAT) mówią braki tego komputera, nie sieci', async () => {
+    const zero: HelperReply = { re: 1, ok: true, items: [{ path: 'C:\\filmy', record: 0, seq: 0, bytes: 5 * MB, files: 1, stamp: 's1' }] }
+    const original = async (o: Parameters<typeof setup>[0]) => {
+      const t = setup({ exfat: true, measured: zero, put: () => ({ ok: false as const, error: 'Brak odpowiedzi.' }), ...o })
+      t.relocate.trust('D:\\Archiwum')
+      const r = await t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum')
+      return r.ok ? r.value.original : r.error
+    }
+    expect(await original({ gaps: ['Dysk E: nie odpowiada.'] })).toBe('unknown')
+    expect(await original({ netGaps: ['Dysk Z: nie odpowiada.'] })).toBe('place')
   })
   it('cichy dysk sieciowy nie odbiera pewności co do rzeczy z dysku tego komputera, i odwrotnie', async () => {
     const failed = { put: () => ({ ok: false as const, error: 'Brak odpowiedzi.' }) }

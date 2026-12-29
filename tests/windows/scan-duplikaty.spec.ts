@@ -70,15 +70,22 @@ test('the digest says which file it is: the same through a share of this compute
   const computer = process.env.COMPUTERNAME!
   const shares: [string, string][] = [['rs-dupl', DIR], ['rs-dupl-w', inner]]
   const letters: [string, string][] = [['T', '\\\\localhost\\rs-dupl'], ['U', '\\\\127.0.0.1\\rs-dupl-w'], ['V', `\\\\${computer}\\rs-dupl\\zdjęcia 2019`]]
-  const drop = (): void => {
-    for (const [l] of letters) ps(`if (Test-Path ${l}:) { net use ${l}: /delete /y | Out-Null }; exit 0`)
-    for (const [name] of shares) ps(`Get-SmbShare ${name} -ErrorAction SilentlyContinue | Remove-SmbShare -Force`)
+  // One script for each step: starting PowerShell takes far longer than what it does here.
+  const drop = (): void => void ps([...letters.map(([l]) => `if (Test-Path ${l}:) { net use ${l}: /delete /y | Out-Null }`), ...shares.map(([name]) => `Get-SmbShare ${name} -ErrorAction SilentlyContinue | Remove-SmbShare -Force`), 'exit 0'].join('\n'))
+  const timed = async <T>(what: string, work: () => Promise<T>): Promise<T> => {
+    const from = Date.now()
+    const r = await work()
+    console.log(`${what}: ${Date.now() - from} ms`)
+    return r
   }
   drop()
   try {
-    for (const [name, path] of shares) ps(`$all = (New-Object Security.Principal.SecurityIdentifier 'S-1-1-0').Translate([Security.Principal.NTAccount]).Value; New-SmbShare -Name ${name} -Path '${path}' -FullAccess $all | Out-Null`)
-    for (const [l, address] of letters) ps(`net use ${l}: '${address}' /persistent:no | Out-Null; if ($LASTEXITCODE) { throw 'net use' }`)
-    const disks = await agent.ask('volumes')
+    ps([
+      "$all = (New-Object Security.Principal.SecurityIdentifier 'S-1-1-0').Translate([Security.Principal.NTAccount]).Value",
+      ...shares.map(([name, path]) => `New-SmbShare -Name ${name} -Path '${path}' -FullAccess $all | Out-Null`),
+      ...letters.map(([l, address]) => `net use ${l}: '${address}' /persistent:no | Out-Null; if ($LASTEXITCODE) { throw 'net use' }`)
+    ].join('\n'))
+    const disks = await timed('volumes', () => agent.ask('volumes'))
     const rows = (disks.volumes as { letter: string; share?: string; own?: boolean }[]).filter((v) => letters.some(([l]) => l === v.letter)).map((v) => [v.letter, v.share, v.own])
     expect(rows).toEqual(letters.map(([l, address]) => [l, address, true]))
     expect((disks.volumes as { letter: string; share?: string }[]).find((v) => v.letter === 'C')).not.toHaveProperty('share')
@@ -86,8 +93,9 @@ test('the digest says which file it is: the same through a share of this compute
     const ways = [original, `${DIR}\\druga nazwa.jpg`, 'T:\\zdjęcia 2019\\plaża.jpg', 'T:\\druga nazwa.jpg', 'U:\\plaża.jpg', 'V:\\plaża.jpg']
     const copies = [copy, 'T:\\zdjęcia 2019\\kopia.jpg', 'U:\\kopia.jpg', 'V:\\kopia.jpg']
     const read = async (whole: boolean): Promise<Digest[]> => {
-      const r = await digest(whole, ...ways, ...copies)
-      expect(r.map((d) => [d.path, d.digest]), JSON.stringify(r)).toEqual([...ways, ...copies].map((path) => [path, sha(content)]))
+      const r = await timed(whole ? 'całość' : 'końcówki', () => digest(whole, ...ways, ...copies))
+      const read = whole ? content : Buffer.concat([content.subarray(0, 65536), content.subarray(-65536)])
+      expect(r.map((d) => [d.path, d.digest]), JSON.stringify(r)).toEqual([...ways, ...copies].map((path) => [path, sha(read)]))
       return r
     }
     const one = await read(true)

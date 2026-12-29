@@ -37,6 +37,18 @@ describe('scanTodos', () => {
     expect(todo([net], [scan({ volume: net })])).toEqual([])
     expect(todo([net], [scan({ volume: net })], 120 * DAY)).toMatchObject([{ title: 'Zeskanuj dysk Z: ponownie' }])
   })
+  it('leaves out a share of this computer and a second letter of one share: their things are on another disk already', () => {
+    const net = (letter: string, share: string, own = false) => volume({ kind: 'network', letter, path: `${letter}:\\`, serial: '', system: false, method: 'walk', drives: [], freeBytes: GB, share, own })
+    const full = (v: VolumeInfo) => scan({ id: v.letter!, volume: v, places: [place('Kopie', 20 * GB)] })
+    const own = net('Z', '\\\\komputer\\dane', true)
+    expect(todo([own], [])).toEqual([])
+    expect(todo([own], [full(own)], 121 * DAY)).toEqual([])
+    const [y, z] = [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\dane')]
+    expect(todo([y, z], [full(y), full(z)]).map((r) => r.id)).toEqual(['malo-y:\\', 'miejsce-C:\\Kopie'])
+    // Until one of them is scanned both can be.
+    expect(todo([y, z], [])).toHaveLength(2)
+    expect(todo([y, z], [full(z)]).map((r) => r.id)).toEqual(['malo-z:\\', 'miejsce-C:\\Kopie'])
+  })
   it('lists places from the largest, without those marked „nie ruszać”', () => {
     const rows = todo([volume()], [scan({ places: [place('Windows.old', 9 * GB), place('$Recycle.Bin', 20 * GB), place('Inne', 50 * GB, true)] })])
     expect(rows.map((r) => [r.title, r.bytes! / GB])).toEqual([

@@ -7,6 +7,7 @@ import { STOPPED, type BinContent } from '@shared/bin'
 import { MOVE_CODES, PROGRAM_WHY, type CloudFreed, type FilesApi, type LeftCopy, type MoveDone, type MoveEvent, type Relocated, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult } from '@shared/quarantine'
+import { keptThrough, keptWords, letterOf, netLetters } from '@shared/shares'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
 import type { RemoteEngine, ScanItem } from '../scan/engine'
@@ -97,6 +98,16 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return s.keep.some((k) => within(k, path)) ? { ok: false, code: 'odmowa', error: 'W środku jest coś oznaczonego „nie ruszać”.' } : null
   }
 
+  /** On a share of this computer: the same place on its ordinary disk may be one of „nie ruszać”. */
+  const keptBehind = async (path: string): Promise<Outcome<never> | null> => {
+    const { keep } = d.settings()
+    if (!keep.length) return null
+    const letter = letterOf(path)
+    const at = netLetters(await d.link.agent('volumes'))?.find((l) => l.letter === letter) ?? { letter, share: null, own: null }
+    const kept = keptThrough(path, at, keep)
+    return kept ? { ok: false, code: 'odmowa', error: keptWords(kept) } : null
+  }
+
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
   /** The thing and its new path, or why it does not even come to asking the agent. */
@@ -106,7 +117,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
     if (!item || node === 0) return { ok: false, code: 'argument', error: 'Całego dysku nie da się przenieść.' }
     if (item.gone) return { ok: false, code: 'brak', error: 'Usunięte trwale po tym skanie.' }
     if (item.inBin) return { ok: false, code: 'brak', error: 'Już jest w kwarantannie.' }
-    const no = refusal(item.path, item.keep)
+    const no = refusal(item.path, item.keep) ?? (item.network ? await keptBehind(item.path) : null)
     if (no) return no
     // Games of Epic and Steam are not on the list of Windows, the only one the helper compares with.
     const { folders, whole } = await d.programs()
@@ -164,15 +175,15 @@ export function createRelocate(d: RelocateDeps): Relocate {
     // Measured before the copying: whatever changes from now on, the original does not leave.
     const before = await measure(item.path)
     if (!before.ok) return before
-    // On a network disk the numbers are 0 and tell nothing, so the thing has to be as large as the scan saw it.
-    const far = item.record === 0 && item.seq === 0
-    if (before.value.record !== item.record || before.value.seq !== item.seq || (far && (before.value.bytes !== item.bytes || before.value.files !== item.files))) return { ok: false, code: MOVE_CODES.changed, error: far ? 'Od skanu coś się tu zmieniło, więc zostaje na swoim miejscu. Zeskanuj ten dysk jeszcze raz.' : 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
+    // On a disk without a file table the numbers are 0 and tell nothing, so the thing has to be as large as the scan saw it.
+    const plain = item.record === 0 && item.seq === 0
+    if (before.value.record !== item.record || before.value.seq !== item.seq || (plain && (before.value.bytes !== item.bytes || before.value.files !== item.files))) return { ok: false, code: MOVE_CODES.changed, error: plain ? 'Od skanu coś się tu zmieniło, więc zostaje na swoim miejscu. Zeskanuj ten dysk jeszcze raz.' : 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
     if (stopping) return STOP
     const r = await copy(item.path, to)
     if (!r.ok) return r
     copied = true
     tell({ name: name!, phase: 'quarantine', done: 1, total: 1 })
-    const { original, why } = await putAway(r.value, before.value, far)
+    const { original, why } = await putAway(r.value, before.value, item.network)
     // The numbers of the quarantine, which counts the folders too: one thing, one number.
     const { bytes, files } = before.value
     d.log('info', `przeniesiono na inny dysk: ${files} plików, ${bytes} B, oryginał: ${original}`)

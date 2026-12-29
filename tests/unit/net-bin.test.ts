@@ -705,6 +705,17 @@ describe('the answer to a removal that got lost', () => {
     }
     expect(await half()).toEqual(end)
   })
+  it('a thing seen there again was not removed, whatever was concluded from a list in which it was missing', async () => {
+    let missing = false
+    const t: ReturnType<typeof computer> = computer({ says: { 'net.purge': () => ((missing = true), no('blad', 'Program pomocniczy nie odpowiedział na czas.')), 'net.list': () => (missing ? ok({ items: [], total: 0, version: 5, gaps: [], gapsOf: [] }) : null) } })
+    const node = t.node('Z:\\film\\a.mkv')
+    await t.b.put(FAR, [node])
+    await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })
+    expect(t.engine.row(FAR, node)).toMatchObject({ gone: true })
+    missing = false
+    await t.b.list()
+    expect(t.engine.row(FAR, node)).toMatchObject({ inBin: true, gone: false })
+  })
   it('of many things what surely went is said and written down at once, the rest waits for the disk', async () => {
     let silent = false
     const t: ReturnType<typeof computer> = computer({

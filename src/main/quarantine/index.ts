@@ -165,8 +165,9 @@ export function createBin(d: BinDeps): Bin {
   }
   const goneFor = (): AwayPlace[] => {
     const moved = new Map<string, number>()
-    // On a network disk one thing may have two paths, and the entry of its removal says all that is needed.
-    const gone = d.books.entries().flatMap((e): AwayPlace[] => (e.what === 'usuniecie' && e.ok && e.path && e.of ? [e.path, e.of.seenAs].flatMap((path) => (path ? [{ path, movedAt: e.of!.movedAt, gone: true }] : [])) : []))
+    // On a network disk one thing may have two paths, and the entry of its removal says all that is needed. One that is seen there again was not removed.
+    const there = new Set(lying.far.map((i) => i.id))
+    const gone = d.books.entries().flatMap((e): AwayPlace[] => (e.what === 'usuniecie' && e.ok && e.path && e.of && !there.has(e.of.id) ? [e.path, e.of.seenAs].flatMap((path) => (path ? [{ path, movedAt: e.of!.movedAt, gone: true }] : [])) : []))
     for (const e of [...told.values()].sort((a, b) => a.at - b.at || (a.what === 'usuniecie' ? 1 : -1))) {
       const key = e.path!.toLowerCase()
       const movedAt = moved.get(key)

@@ -30,10 +30,12 @@ export interface BinState {
 
 export const useBin = create<BinState>(() => ({ items: null, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content' }))
 
+type Listed = Pick<BinState, 'items' | 'error' | 'gaps'>
 let round = 0
-export async function reloadBin(): Promise<void> {
+/** Gives what was read also when a newer reading has the word on the page. */
+export async function reloadBin(): Promise<Listed> {
   const mine = ++round
-  let next: Pick<BinState, 'items' | 'error' | 'gaps'>
+  let next: Listed
   try {
     const r = await window.rs.bin.list()
     next = r.ok ? { ...r.value, error: null } : { items: null, gaps: [], error: r.error }
@@ -41,6 +43,7 @@ export async function reloadBin(): Promise<void> {
     next = { items: null, gaps: [], error: errorText(e) }
   }
   if (mine === round) useBin.setState(next)
+  return next
 }
 
 let started = false
@@ -83,22 +86,33 @@ const PATIENCE = 60 * 60_000
 
 let turn: Promise<void> = Promise.resolve()
 let restoring = 0
-/** From a button of the page: a second click of the same hand is no second wish. What this computer did not move is asked about apart. */
+/**
+ * From a button of the page: a second click of the same hand is no second wish. What this computer did not move is asked about
+ * apart, and on a share the page may be older than what others wrote there since, so whose it is gets read again first.
+ */
 export async function restore(ids: string[]): Promise<void> {
   if (restoring !== 0) return
   const want = new Set(ids)
-  const asks = (useBin.getState().items ?? []).filter((i) => i.foreign && want.has(i.id))
-  if (asks.length) useBin.setState({ asks })
-  for (const i of asks) want.delete(i.id)
+  const far = ids.filter(onNetwork)
+  if (far.length) {
+    restoring++
+    const { items, error } = await reloadBin()
+    restoring--
+    const now = new Map((items ?? []).map((i) => [i.id, i]))
+    const asks = far.flatMap((id) => (now.get(id)?.foreign ? [now.get(id)!] : []))
+    const unseen = far.filter((id) => !now.has(id))
+    for (const id of [...asks.map((i) => i.id), ...unseen]) want.delete(id)
+    if (asks.length) useBin.setState({ asks })
+    if (unseen.length) toastError(`Z dysku sieciowego nie wróciło: ${positions(unseen.length)}. ${error ?? 'Nie widać ich teraz w kwarantannie, więc nie wiadomo, dokąd by trafiły.'}`)
+  }
   if (want.size) await restoreInTurn([...want])
 }
 /** After „Przywróć” in the question: only what still says the same place, for the one who laid it there may change that too. */
 export async function restoreForeign(shown: readonly QuarantineItem[]): Promise<void> {
-  await reloadBin()
-  const { items, error, asks } = useBin.getState()
+  const { items, error } = await reloadBin()
   const now = new Map((items ?? []).map((i) => [i.id, i]))
   const asked = new Set(shown.map((i) => i.id))
-  useBin.setState({ asks: asks.filter((i) => !asked.has(i.id)) })
+  useBin.setState((s) => ({ asks: s.asks.filter((i) => !asked.has(i.id)) }))
   const same = shown.filter((i) => now.get(i.id)?.path === i.path)
   const other = shown.filter((i) => !same.includes(i))
   if (error) return void toastError(`Nic nie wróciło, bo nie udało się odczytać kwarantanny. ${error}`)

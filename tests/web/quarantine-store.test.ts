@@ -33,7 +33,7 @@ describe('„Cofnij” of a move', () => {
     expect(removedWords({ files: 0, bytes: 0, places: 2 })).toBe('Usunięto trwale: 2\u00a0puste foldery. Miejsca od tego nie przybędzie.')
   })
   it('a thing of a network disk that came back under another letter has its name; only a taken one is said', async () => {
-    useBin.setState({ items: [{ id: 'siec-1', path: 'Y:\\a.mkv' }, { id: 'q1', path: 'C:\\b.mkv' }] as never })
+    listed = { ok: true, value: { items: [{ id: 'siec-1', path: 'Y:\\a.mkv' }, { id: 'q1', path: 'C:\\b.mkv' }], gaps: [] } }
     answer = async () => ({ ok: true, value: [{ id: 'siec-1', path: 'Z:\\a.mkv' }] })
     await restore(['siec-1'])
     answer = async () => ({ ok: true, value: [{ id: 'siec-1', path: 'Z:\\a (1).mkv', renamed: true }, { id: 'q1', path: 'C:\\b (1).mkv' }] })
@@ -45,7 +45,7 @@ describe('„Cofnij” of a move', () => {
     const other = { id: 'siec-2', path: 'Z:\\Wspólne\\start.exe', foreign: 'obca' }
     const asked: string[][] = []
     answer = async (ids) => (asked.push(ids), { ok: true, value: ids.map((id) => ({ id })) })
-    useBin.setState({ items: [own, other] as never })
+    listed = { ok: true, value: { items: [own, other], gaps: [] } }
     await restore(['siec-1', 'siec-2'])
     expect(asked).toEqual([['siec-1']])
     expect(useBin.getState().asks).toEqual([other])
@@ -62,6 +62,23 @@ describe('„Cofnij” of a move', () => {
     listed = { ok: false, error: 'Dysk nie odpowiada.' }
     await restoreForeign([other] as never)
     expect(asked).toHaveLength(2)
+  })
+  it('whose a thing is gets read again at the click: the page may be older than what others wrote on the share', async () => {
+    const asked: string[][] = []
+    answer = async (ids) => (asked.push(ids), { ok: true, value: ids.map((id) => ({ id })) })
+    const own = { id: 'siec-1', path: 'Z:\\a.mkv' }
+    const moved = { ...own, path: 'Z:\\Autostart\\a.exe', foreign: 'obca' }
+    useBin.setState({ items: [own] as never })
+    listed = { ok: true, value: { items: [moved], gaps: [] } }
+    await restore(['siec-1', 'q1'])
+    expect(asked).toEqual([['q1']])
+    expect(useBin.getState().asks).toEqual([moved])
+    // What nobody can see now has no known place to go to.
+    useBin.setState({ asks: [], items: [own] as never })
+    listed = { ok: false, error: 'Dysk nie odpowiada.' }
+    await restore(['siec-1'])
+    expect(asked).toHaveLength(1)
+    expect(texts().at(-1)).toBe('Z dysku sieciowego nie wróciło: 1\u00a0pozycja. Dysk nie odpowiada.')
   })
   it('of a server with a bin of its own nothing is said to be gone for good', () => {
     expect(removedWords({ files: 1, bytes: 4096, note: 'Serwer ma własny Kosz.' })).toBe('Usunięto: 1\u00a0plik, 4,0\u00a0KB. Serwer ma własny Kosz.')

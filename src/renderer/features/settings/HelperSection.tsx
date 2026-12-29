@@ -107,6 +107,7 @@ export function HelperSection() {
         Bez niego skan nie zobaczy wszystkiego, a usuwać ani zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, przy trwałym usuwaniu plików i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się,
         gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.
       </p>
+      <p className="leading-snug text-muted">Skan pokazuje nazwy i rozmiary plików wszystkich kont tego komputera. Ich treści w wyniku nie ma.</p>
       <StateLine text={view.text} tone={view.tone} data-testid="helper-state" />
       {busy && (
         <>

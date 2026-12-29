@@ -26,7 +26,7 @@ zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśni
 **Konta** (`accounts`, nie są w drzewie):
 | id | Co | Skąd |
 | --- | --- | --- |
-| `mft` | Tablica plików | rekordy 0 i 1, wszystkie ich atrybuty |
+| `mft` | Spis plików (MFT) | rekordy 0 i 1, wszystkie ich atrybuty |
 | `logfile` | Dziennik NTFS | rekord 2 |
 | `bitmap` | Mapa zajętości | rekord 6 |
 | `badclusters` | Uszkodzone klastry | rekord 8, tylko prawdziwe fragmenty |
@@ -89,10 +89,13 @@ rekordzie, zły fixup, części pliku niezgodne z jego spisem albo spis na dysku
 - **Miejsca**: `%ProgramFiles%\RegulatedSpace` (programy; zapis tylko administrator) i `%ProgramData%\RegulatedSpace` (`scans`,
   `tickets`, `journal`, `log`, `config.json`). Setup ustawia właściciela i chroniony DACL (SYSTEM i Administratorzy: pełny; `scans`:
   konto użytkownika tylko do odczytu). Zastany folder innego właściciela albo dowiązanie: nie używa go, zmienia mu nazwę i tworzy nowy.
+  Najpierw zatrzymuje usługę (T513). Odmawia (`odmowa`), gdy jest nowszy pomocnik (kod 26) albo program ze zgodą dostał zmienną
+  wstrzykującą kod (27).
 - **Usługa**: start na żądanie; prawo startu i odczytu stanu ma konto, które zainstalowało (SID w `config.json`). Kończy się 60 s po
   rozłączeniu ostatniego klienta, gdy nic nie trwa. Ścieżka programu w cudzysłowie.
 - **Potok** `\\.\pipe\RegulatedSpace.Helper`: pierwsza instancja z `FILE_FLAG_FIRST_PIPE_INSTANCE`, bez połączeń zdalnych, DACL: SYSTEM,
   Administratorzy, SID z `config.json`. Agent przed pierwszą linią sprawdza, że serwerem potoku jest proces usługi (PID z menedżera usług).
+  8 połączeń; przy tłoku wypada najdłużej milczące z tych, które na nic nie czekają, a milczące 30 min jest zamykane (T510).
 - **Wersja testowa** (`/define:RS_TEST`, folder `build/helper-test`): usługa nazywa się `RegulatedSpaceHelperTest`, potok
   `RegulatedSpace.Helper.Test`, foldery z dopiskiem ` Test`; `rs-setup.exe install --test-root <folder>` zapisuje miejsce testu, a każda
   ścieżka i wolumin poza nim dostaje odmowę `odmowa-test`. Wersja zwykła nie zna `--test-root`.
@@ -111,7 +114,7 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
-| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
+| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'newer' \| 'error'` (`newer`: inne konto ma nowszego pomocnika, `detail` mówi, co zrobić), `installed`, `bundled` (numery wersji), `detail` |
 | `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy (`null` = nie wiadomo, bo zapisu nie da się odczytać), i `left`: odłożone foldery, które zostały na dysku. Przy zmianach zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
 | `walk.write` | `scanId` | po `scan.progress {phase: 'waiting'}`: agent ma całą listę i zapisuje ją dopiero na to polecenie, gdy okno nie skanuje dysku z Windowsem |
@@ -194,7 +197,7 @@ nigdy zgadnięta wartość.
 **Zmiany przez usługę.** Klient podaje tylko identyfikator wpisu z listy i stan; ścieżkę, polecenie i poprzednią wartość usługa czyta sama:
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
+| `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Folder należy do Administratorów, Użytkownicy tylko czytają (T511). Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
 | `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione` |

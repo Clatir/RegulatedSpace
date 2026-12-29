@@ -42,11 +42,11 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W17 Poprawki ekranów „Wyłącz” (0.4.0) | Opus high | `claude/w-wylacz-poprawki` | T480–T484 | połączone |
 | W18 Poprawki diagnozy, runda 2 (0.5.0) | Opus high | `claude/w-diagnoza-poprawki` | T485–T489 | połączone |
 | W19 Liczby w 0.6.0: duplikaty, szukanie, wszystkie dyski | Opus xhigh | `claude/w-liczby-060` | T490–T494 | połączone |
-| W20 Poprawki przenoszenia i chmury (1.0.0) | Opus xhigh | `claude/w-stare-poprawki-2` | T500–T504 | trwa; przegląd: 1 blokująca, 1 poważna, 8 drobnych |
+| W20 Poprawki przenoszenia i chmury (1.0.0) | Opus xhigh | `claude/w-stare-poprawki-2` | T500–T504 | połączone |
 | W21 Dziennik zmian i „Cofnij” usług (0.4.0) | Opus xhigh | `claude/w-wylacz-dziennik` | T495–T499 | trwa; przegląd pomocnika D48: 1 blokująca, 1 poważna, 10 drobnych |
 | W22 Drugi odczyt skanu na żywo (0.3.0) | Opus xhigh | `claude/w-skan-zywy` | T505–T507, T527–T529 | połączone, uwagi z przeglądu poprawione |
-| W23 Drobne uwagi o uprawnieniach (1.0.0) | Opus xhigh | `claude/w-uprawnienia` | T509–T513 | trwa; przegląd całości: 0 blokujących, 2 poważne, 7 drobnych |
-| W24 Spójność ekranów (1.0.0) | Sonnet high | `claude/w-stare-ekrany` | T514–T516 | trwa; przegląd: 4 poważne, 21 drobnych |
+| W23 Drobne uwagi o uprawnieniach (1.0.0) | Opus xhigh | `claude/w-uprawnienia` | T509–T513 | połączone |
+| W24 Spójność ekranów (1.0.0) | Sonnet high | `claude/w-stare-ekrany` | T514–T516 | połączone |
 | Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | przegląd zamknięty (15 uwag), testy na Windowsie |
 | Skan kilku dysków (0.2.0) | sesja główna | `claude/w-wiele-dyskow` | T176 | wydane |
 | Przegląd konkurencji: dysk i szybkość | świeże subagenty | tylko odczyt | – | zamknięte, wybór niżej |
@@ -75,7 +75,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 10. Folder Windowsa i pliki rozruchowe są zablokowane na twardo.
 11. Nieużywane programy idą przed czyszczeniem.
 12. Instalator i pomocnik nie mają podpisu (jest płatny). Windows może ostrzec przy pierwszej instalacji, a obcy program na Twoim koncie mógłby
-    podmienić pliki przed oknem zgody.
+    podmienić pliki przed oknem zgody albo dopisać wtedy zmienną, która wstrzykuje kod do programów .NET. To drugie program wykrywa
+    i ostrzega, ale nie zawsze zdąży zapobiec.
 13. Katalog czyszczenia (`src/shared/catalog/index.ts`): co jest „bezpieczne”, a co „do przejrzenia” (T111–T113).
 14. To, co leży w kwarantannie, zachowuje swoje uprawnienia, więc inne konto tego komputera, które mogło czytać plik, nadal może.
     Zmiana uprawnień na czas pobytu utrudniłaby wierne przywrócenie.

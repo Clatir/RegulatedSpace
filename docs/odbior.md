@@ -251,3 +251,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Uruchom skan C: w trakcie pobierania gry albo dużej aktualizacji, a potem skan dysku talerzowego, jeśli go masz.
 - **Oczekiwany efekt:** Skan jest „pełny”, „Niewyjaśnione” najwyżej 0,1%. Może trwać dłużej, bo czyta dysk drugi raz.
 - **Co oznacza błąd:** „Niewyjaśnione” powyżej 0,1% mimo spokojnego dysku przy powtórzeniu albo skan dłuższy niż kilka minut na dysku talerzowym: zgłoś czas i rozmiar dysku.
+
+### O49 Drugie konto ze starszą wersją programu (1.0.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zaktualizuj program i pomocnika na jednym koncie. Na drugim otwórz starszą wersję (co najmniej 1.0.0) → Ustawienia → Pomocnik.
+- **Oczekiwany efekt:** „Na tym komputerze jest już nowszy pomocnik … Zaktualizuj program na tym koncie”, bez przycisku instalacji. Pierwsze konto działa jak przedtem.
+- **Co oznacza błąd:** Jest przycisk albo pierwsze konto traci pomocnika: zgłoś.

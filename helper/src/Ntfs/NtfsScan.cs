@@ -28,7 +28,7 @@ namespace RegulatedSpace.Ntfs
             catch (IndexOutOfRangeException e)
             {
                 // The last line of defence: whatever is on the disk, the service gets the one error it knows.
-                throw new NtfsException("Tablica plików jest uszkodzona w sposób, którego program nie rozumie.", e);
+                throw new NtfsException("Spis plików jest uszkodzony w sposób, którego program nie rozumie.", e);
             }
         }
     }

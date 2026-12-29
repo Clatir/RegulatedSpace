@@ -92,7 +92,7 @@ describe('tablica w wielu kawałkach', () => {
     expect(scan.n).toBeLessThan(whole.n)
     expect(scan.header.skipped.length).toBeGreaterThan(0)
     expect(scan.header.skipped[0]).toMatchObject({ path: 'T:\\$MFT', reason: 'damaged' })
-    expect(scan.header.skipped[0]!.detail).toMatch(/^Brakuje części tablicy plików: wpisy od \d+ do \d+\.$/)
+    expect(scan.header.skipped[0]!.detail).toMatch(/^Brakuje części spisu plików: wpisy od \d+ do \d+\.$/)
   })
 
   it('uszkodzony początek tablicy czyta z kopii', () => {
@@ -103,7 +103,7 @@ describe('tablica w wielu kawałkach', () => {
     raw.close()
     const scan = disk.scan()
     expect(view(scan, '\\plik').alloc).toBe(8192)
-    expect(scan.header.skipped).toEqual([{ path: 'T:\\$MFT', reason: 'damaged', detail: 'Wpis nr 0 w tablicy plików jest uszkodzony: brakuje znacznika FILE.' }])
+    expect(scan.header.skipped).toEqual([{ path: 'T:\\$MFT', reason: 'damaged', detail: 'Wpis nr 0 w spisie plików jest uszkodzony: brakuje znacznika FILE.' }])
   })
 })
 
@@ -117,7 +117,7 @@ describe('błędy odczytu', () => {
     const at = raw.place(record)
     raw.close()
     const scan = disk.scan('--fail', `${at + 512}-${at + 1024}`)
-    expect(scan.header.skipped).toEqual([{ path: 'T:\\$MFT', reason: 'damaged', detail: `Wpis nr ${record} w tablicy plików: dysk zwraca błąd odczytu.` }])
+    expect(scan.header.skipped).toEqual([{ path: 'T:\\$MFT', reason: 'damaged', detail: `Wpis nr ${record} w spisie plików: dysk zwraca błąd odczytu.` }])
     expect(scan.n).toBe(whole.n - 1)
     expect(whole.total - scan.total).toBe(4096)
   })
@@ -142,7 +142,7 @@ describe('błędy odczytu', () => {
     const from = raw.place(64)
     raw.close()
     const run = cli('scan', disk.file, join(disk.folder, 'w'), '--fail', `${from}-${64 * MIB}`)
-    expect(run).toMatchObject({ status: 1, err: 'NtfsException: Dysk nie oddaje danych: za dużo błędów odczytu tablicy plików.\n' })
+    expect(run).toMatchObject({ status: 1, err: 'NtfsException: Dysk nie oddaje danych: za dużo błędów odczytu spisu plików.\n' })
   })
 
   it('co innego niż NTFS', () => {
@@ -356,7 +356,7 @@ describe('dysk zmienia się w trakcie skanu', () => {
       const gap = [4, 6].map((n) => `${n}-${n}@${at(raw, part, 510, 'aa55')}`).join(',')
       raw.close()
       const far = ['--used', String(64 * MIB)]
-      expect(ask('--first', gap, ...far).header.skipped).toEqual([expect.objectContaining({ detail: expect.stringContaining('Brakuje części tablicy plików') })])
+      expect(ask('--first', gap, ...far).header.skipped).toEqual([expect.objectContaining({ detail: expect.stringContaining('Brakuje części spisu plików') })])
       const { questions } = count('--first', gap, ...far)
       // The last question is refused, when the gap is already known.
       same(ask('--first', gap, ...far, '--answers', String(questions - 1)), disk.scan())

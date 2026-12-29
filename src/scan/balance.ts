@@ -9,7 +9,7 @@ import type { Tree } from './tree'
 export const COMPLETE_SHARE = 0.001
 
 export const ACCOUNTS: Record<AccountId, { name: string; note: string }> = {
-  mft: { name: 'Tablica plików (MFT)', note: 'Spis wszystkich plików na dysku. Rośnie z liczbą plików i sam się nie zmniejsza.' },
+  mft: { name: 'Spis plików (MFT)', note: 'Windows ma w nim każdy plik na dysku. Rośnie z liczbą plików i sam się nie zmniejsza.' },
   logfile: { name: 'Dziennik systemu plików ($LogFile)', note: 'Chroni dysk przed uszkodzeniem po nagłym wyłączeniu.' },
   bitmap: { name: 'Mapa zajętości ($Bitmap)', note: 'Zapis, które części dysku są zajęte.' },
   badclusters: { name: 'Uszkodzone miejsca ($BadClus)', note: 'Części dysku, których Windows już nie używa, bo zawiodły.' },

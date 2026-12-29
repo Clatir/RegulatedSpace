@@ -161,3 +161,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.
 - **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
 - **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.
+
+### O48 Zatrzymanie usługi i ponowny start komputera (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → „Zatrzymaj teraz” przy usłudze programu. Wybierz „Uruchom ponownie” i otwórz „Zmiany”. Potem to samo jeszcze raz, ale z „Zamknij” i włączonym szybkim uruchamianiem.
+- **Oczekiwany efekt:** Po „Uruchom ponownie” wpis mówi, że nie ma czego cofać, i nie ma „Cofnij”. Po „Zamknij”, jeśli usługa nadal stoi, „Cofnij” ją uruchamia.
+- **Co oznacza błąd:** „Cofnij” przy działającej usłudze albo zdanie o ponownym uruchomieniu, którego nie było: zgłoś.

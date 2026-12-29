@@ -235,7 +235,7 @@ namespace RegulatedSpace
             return (long)(time / 10000);
         }
 
-        static string ShownName(ProcessState p)
+        internal static string ShownName(ProcessState p)
         {
             if (p.Pid == 4) return "System";
             return p.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p.Name.Substring(0, p.Name.Length - 4) : p.Name;

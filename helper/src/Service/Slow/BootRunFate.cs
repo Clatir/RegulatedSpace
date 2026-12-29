@@ -13,7 +13,7 @@ namespace RegulatedSpace
         public const string Gone = "Zadanie pomiaru zniknęło z Harmonogramu zadań Windowsa, więc start nie został zmierzony." + Again;
         public const string SwitchedOff = "Zadanie pomiaru zostało wyłączone w Harmonogramie zadań Windowsa, więc start nie został zmierzony." + Again;
         public const string Cut = "Pomiar startu urwał się przed końcem, na przykład przez wylogowanie albo wyłączenie komputera, więc nie ma z niego wyniku." + Again;
-        public const string NoPlace = "Start został zmierzony, ale wyniku nie udało się zapisać w folderze danych programu. Sprawdź, czy na dysku z Windowsem jest wolne miejsce." + Again;
+        public const string NoPlace = "Wyniku pomiaru startu nie udało się zapisać w folderze danych programu. Sprawdź, czy na dysku z Windowsem jest wolne miejsce." + Again;
         public const string Broken = "Pomiar startu przerwał błąd, więc nie ma z niego wyniku." + Again;
 
         /// <summary>

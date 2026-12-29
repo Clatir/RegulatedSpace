@@ -1,5 +1,5 @@
-// The Task Scheduler of Windows, asked by the service and, when the helper is removed, by rs-setup. Tasks are named by their full path (`\Folder\Task`); the text of a
-// task's definition is what the journal keeps and compares.
+// The Task Scheduler of Windows, asked by the service and, when the helper is removed, by rs-setup. Tasks are named by their
+// full path (`\Folder\Task`); the text of a task's definition is what the journal keeps and compares.
 using System;
 using System.Collections.Generic;
 using System.IO;

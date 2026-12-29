@@ -12,7 +12,10 @@ namespace RegulatedSpace
         public const string Argument = "boot-run";
         public const string Prefix = "Pomiar startu (";
 
-        /// <summary>What the agent tells the service at the end (`bootrun.done`).</summary>
+        /// <summary>
+        /// What the agent tells the service at the end (`bootrun.done`). `Second`: this measurement has begun once and was cut
+        /// off, so this sign-in is not measured.
+        /// </summary>
         public const string Saved = "zapisany", Second = "drugi-raz", NoPlace = "bez-miejsca", Broken = "blad";
 
         /// <summary>The exit codes of the agent in this mode: the scheduler remembers them when the service could not be told.</summary>

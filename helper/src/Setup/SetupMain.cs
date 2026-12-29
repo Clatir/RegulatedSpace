@@ -1,5 +1,5 @@
-// rs-setup.exe: installs, updates and removes the helper, after Windows' consent. It carries rs-service.exe and
-// rs-admin.exe inside, so what gets installed is what the consent was given for. Its answer is the exit code (ExitCode).
+// rs-setup.exe: installs, updates and removes the helper, after Windows' consent. It carries rs-service.exe, rs-admin.exe and
+// rs-agent.exe inside, so what gets installed is what the consent was given for. Its answer is the exit code (ExitCode).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -16,7 +16,9 @@ namespace RegulatedSpace
     public static class SetupProgram
     {
         // The service last: the version of the helper is the version of its file, so an update cut off in between is seen as not done.
-        static readonly string[] Files = { Names.AdminExe, Names.ServiceExe };
+        // The agent here is only for the measurement of a start (BootRunTask): the window's own one lies where any program of the account
+        // may put another in its place, and a helper of 1.0.0 has none.
+        static readonly string[] Files = { Names.AdminExe, Names.AgentExe, Names.ServiceExe };
 
         public static int Main(string[] args)
         {
@@ -291,13 +293,15 @@ namespace RegulatedSpace
             }
         }
 
-        static bool Move(string from, string to)
+        static bool Move(string from, string to) { return Move(from, to, 40); }
+
+        static bool Move(string from, string to, int tries)
         {
             for (int i = 0; ; i++)
             {
                 if (Native.MoveFileEx(from, to, Native.MOVEFILE_REPLACE_EXISTING | Native.MOVEFILE_WRITE_THROUGH)) return true;
                 // An antivirus looks at a new file for a moment; rs-admin may still be working.
-                if (i >= 40) { Log.Error(to + ": " + new Win32Exception(Marshal.GetLastWin32Error()).Message); return false; }
+                if (i >= tries) { Log.Error(to + ": " + new Win32Exception(Marshal.GetLastWin32Error()).Message); return false; }
                 Thread.Sleep(250);
             }
         }
@@ -305,12 +309,24 @@ namespace RegulatedSpace
         /// <summary>Each file changes in one step, never missing in between.</summary>
         static void Swap(bool update)
         {
-            if (update) foreach (string f in Files) File.Copy(Places.Programs + "\\" + f, Places.Programs + "\\" + f + ".old", true);
+            if (update) foreach (string f in Files) if (File.Exists(Places.Programs + "\\" + f)) File.Copy(Places.Programs + "\\" + f, Places.Programs + "\\" + f + ".old", true);
             foreach (string f in Files)
             {
-                if (!Move(Places.Programs + "\\" + f + ".new", Places.Programs + "\\" + f)) throw new Stop(ExitCode.Replace, f);
+                string at = Places.Programs + "\\" + f;
+                // It may be measuring a start right now, and that is let to end: up to five minutes nobody has to wait for.
+                bool measures = f == Names.AgentExe;
+                if (!Move(at + ".new", at, measures ? 4 : 40) && !(measures && Aside(at) && Move(at + ".new", at))) throw new Stop(ExitCode.Replace, f);
                 Swapped.Add(f);
             }
+        }
+
+        /// <summary>A running program cannot be written over but can be renamed; it goes with the next start of Windows.</summary>
+        static bool Aside(string at)
+        {
+            string aside = at + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".old";
+            if (!Native.MoveFileEx(at, aside, Native.MOVEFILE_WRITE_THROUGH)) return false;
+            Native.MoveFileEx(aside, null, Native.MOVEFILE_DELAY_UNTIL_REBOOT);
+            return true;
         }
 
         /// <summary>The files that are new now; the others were never touched.</summary>
@@ -322,12 +338,10 @@ namespace RegulatedSpace
             foreach (string f in Swapped)
             {
                 string at = Places.Programs + "\\" + f;
+                // The previous helper had none.
+                if (f == Names.AgentExe && !File.Exists(at + ".old")) { DropFile(at); continue; }
                 if (Move(at + ".old", at)) continue;
-                // A running program cannot be written over but can be renamed; it goes with the next start of Windows.
-                string aside = at + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".old";
-                bool moved = Native.MoveFileEx(at, aside, Native.MOVEFILE_WRITE_THROUGH);
-                if (moved) Native.MoveFileEx(aside, null, Native.MOVEFILE_DELAY_UNTIL_REBOOT);
-                if (!moved || !Move(at + ".old", at)) whole = false;
+                if (!Aside(at) || !Move(at + ".old", at)) whole = false;
             }
             return whole;
         }
@@ -381,6 +395,9 @@ namespace RegulatedSpace
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                 if (!empty) throw new Stop(ExitCode.Quarantine, kept);
                 ServiceSetup.Remove();
+                // A measurement of a start that was asked for has nobody to report to any more, and the program it runs goes too.
+                try { Scheduler.StopAndRemoveAll(BootRunTask.Prefix); }
+                catch (Exception e) { Log.Warn("zadanie pomiaru startu: " + e.Message); }
                 string place;
                 if (QuarantinePlace(out place)) QuarantineReconcile.Leave(place);
                 clean = QuarantineJournal.Forget();

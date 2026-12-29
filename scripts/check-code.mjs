@@ -102,13 +102,13 @@ export function checkRegistryNames(sources) {
     .map((path) => `${path}: nazwy z rejestru czyta tylko RegistryNames (Keys, Values), bo klucz może zniknąć w trakcie`)
 }
 
-/** The folders of the programs that are installed with the consent of Windows; the agent comes with the window. */
-const INSTALLED = new Set(PROGRAMS.filter((p) => p.name !== 'rs-agent').flatMap((p) => p.dirs))
+/** The sources of what is installed with the consent of Windows, as the beginnings of their paths. */
+const INSTALLED = PROGRAMS.flatMap((p) => p.installed ?? p.dirs.map((d) => `${d}/`)).map((d) => `helper/src/${d}`)
 
 /** Everything that ends in the privileged programs, in a fixed order; line ends do not count. */
 export function helperSum() {
   const h = createHash('sha256')
-  for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => INSTALLED.has(p.split('/')[2])).sort()) {
+  for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => INSTALLED.some((d) => p.startsWith(d))).sort()) {
     h.update(`${f}\n`).update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n'))
   }
   return h.digest('hex')

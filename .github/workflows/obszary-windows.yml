@@ -35,6 +35,7 @@ jobs:
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
           - { obszar: system-przenoszenie, nazwa: Przenoszenie }
+          - { obszar: system-start, nazwa: Pomiar startu }
           - { obszar: quarantine, nazwa: Kwarantanna 1/4, czesc: 1/4, wynik: quarantine-1 }
           - { obszar: quarantine, nazwa: Kwarantanna 2/4, czesc: 2/4, wynik: quarantine-2 }
           - { obszar: quarantine, nazwa: Kwarantanna 3/4, czesc: 3/4, wynik: quarantine-3 }

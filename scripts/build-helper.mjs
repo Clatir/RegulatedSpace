@@ -2,7 +2,7 @@
 // adapted from RD scripts/build-helper.mjs @ 36452d6
 /**
  * Builds the four C# programs of the helper (docs/kontrakty.md 3) into build/helper: rs-service.exe, rs-admin.exe,
- * rs-setup.exe (with the first two inside, hence the order) and rs-agent.exe. On Windows with csc.exe of .NET Framework
+ * rs-agent.exe and rs-setup.exe (with the other three inside, hence the order). On Windows with csc.exe of .NET Framework
  * (C# 5, nothing to install); with RS_HELPER_ROSLYN=1 on Linux with Roslyn into build/helper-roslyn, only to check that
  * the sources compile against .NET Framework 4.7.2.
  *

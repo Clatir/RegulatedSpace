@@ -23,6 +23,8 @@ namespace RegulatedSpace
             AsClient.Prepare();
             try { changes.Recover(); }
             catch (Exception e) { Log.Error("dziennik zmian: " + e); }
+            try { BootRunOrders.Recover(); }
+            catch (Exception e) { Log.Error("pomiar startu: " + e); }
         }
 
         /// <summary>`beside`: long questions; what they return works outside the client's thread, so its other commands do not wait.</summary>
@@ -56,6 +58,10 @@ namespace RegulatedSpace
 #endif
                 return delegate(JObj r) { DiskHealth.Fill(r, silent); };
             });
+            table("bootrun.arm", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.Arm(c, r); });
+            table("bootrun.disarm", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.Disarm(c, r); });
+            table("bootrun.state", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.State(c, r); });
+            table("bootrun.done", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.Done(c, a); });
         }
 
         static void Break(Dictionary<string, object> args)
@@ -170,6 +176,7 @@ namespace RegulatedSpace
                 // The scheduler's own name of the task decides, not the text the client has sent.
                 if (!string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka zadania.");
                 if (t.Path.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "To zadanie Windowsa. Program nigdy ich nie zmienia.");
+                if (BootRunOrders.Has(t.Path)) throw new Refusal(Codes.Refused, "To zadanie zmierzy następny start Windowsa i zniknie. Anulujesz je w „Co zamula”, w zakładce „Diagnoza”.");
                 foreach (KeyValuePair<ChangeRecord, string> x in changes.InForce(c, sid))
                     foreach (ChangePart p in x.Key.Parts)
                         if (p.Kind == ChangePart.Task && string.Equals(p.Key, t.Path, StringComparison.OrdinalIgnoreCase))

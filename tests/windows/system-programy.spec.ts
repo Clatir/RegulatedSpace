@@ -1,5 +1,6 @@
 /** Installed programs and the traces of their use against what Windows' own tools say (docs/kontrakty.md 7). Windows CI only. */
 import { expect, test } from '@playwright/test'
+import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { InstalledPart, ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
@@ -92,6 +93,26 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect([...ours].sort()).toEqual([...new Set(theirs)].sort())
   for (const e of entries) expect(e.folder ?? 'x', e.name).not.toMatch(/^C:\\(Windows|Program Files( \(x86\))?|ProgramData)?$/i)
   console.log(entries.filter((e) => e.essential).map((e) => `${e.essential}: ${e.name}`).join('\n'))
+})
+
+test('lista programów czyta się także wtedy, gdy inny program zakłada i usuwa klucze w rejestrze', async () => {
+  const busy = spawn('powershell.exe', ['-NoProfile', '-Command', `
+    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', $true)
+    'jest'
+    while ($true) { foreach ($i in 1..60) { $k.CreateSubKey("RsZnika$i").Close() }; foreach ($i in 1..60) { $k.DeleteSubKey("RsZnika$i") } }`])
+  try {
+    await new Promise((r) => busy.stdout.once('data', r))
+    const failed: string[] = []
+    for (let i = 0; i < 40; i++) {
+      const r = await agent.ask('programs.list')
+      if (!r.ok) failed.push(String(r.error))
+    }
+    expect(failed).toEqual([])
+  } finally {
+    const gone = new Promise((r) => busy.once('exit', r))
+    busy.kill()
+    await gone
+  }
 })
 
 test('a program installed through a link is where the link leads, and its files have both names', async () => {

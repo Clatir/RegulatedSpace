@@ -42,7 +42,7 @@ namespace RegulatedSpace
             List<object> entries = new List<object>(), gaps = new List<object>();
             using (RegistryKey root = Registry.LocalMachine.OpenSubKey(Root))
             {
-                foreach (string key in root.GetSubKeyNames())
+                foreach (string key in RegistryNames.Keys(root))
                 {
                     try
                     {

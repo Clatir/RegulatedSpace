@@ -21,7 +21,7 @@ namespace RegulatedSpace
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(Count))
             {
                 if (k == null) gaps.Add("Windows nie prowadzi na tym koncie spisu programów otwieranych z menu Start.");
-                else foreach (string name in k.GetValueNames())
+                else foreach (string name in RegistryNames.Values(k))
                 {
                     long at = LastRun(k.GetValue(name) as byte[]);
                     string program = at < 0 ? null : Place(Rot13(name));

@@ -4,16 +4,14 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
-- **0.1.0 Skan** wydane 28.12.2026, 19:51. **0.2.0 Co zamula** wydane 28.12.2026, 22:27: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2).
-  Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.3.0** na `claude/w-programy`, [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Pieczęć kwarantanny, foldery pomocnika i drugi odczyt
-  skanu poprawione po przeglądach; ostatni bez uwag blokujących. Zostaje pełny zielony bieg i wydanie.
+- Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. **0.3.0 Programy** wydane 29.12.2026 w nocy:
+  [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
+- **0.4.0 Czyszczenie** na `claude/w-wylacz`: poprawki po drugiej rundzie przeglądu „Wyłącz” (W14, W21), potem pełny bieg i wydanie.
 - **Praca równoległa** (D49, od 28.12, 23:45): 0.4.0 (W14, W21), 0.5.0 (W18) i 1.0.0 (W20 i dwa przeglądy końcowe) idą naraz; pełny bieg każdej
   gałęzi na GitHubie. Zasady: `.claude/skills/etap`.
 - Kolejność gałęzi, każda zawiera poprzednią: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0; do niej `claude/w-wylacz`) → `claude/w-diagnoza`
   (0.5.0) → `claude/w-szukanie` (0.6.0) → `claude/w-stare` (1.0.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
-- D48 (28.12, 23:06): w „Co zamula” wszystko da się wyłączyć, zakończyć albo odinstalować. Wchodzi do 0.4.0; kontrakt na `claude/w-wylacz`, robią W14 i W15.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
 ## Zadania

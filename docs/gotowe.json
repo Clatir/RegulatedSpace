@@ -1,96 +1,84 @@
 {
-  "etap": "0.3.0 – E5 Kwarantanna, E6 Nieużywane programy",
+  "etap": "0.4.0 – E7 Czyszczenie, D48 Wyłączanie w „Co zamula”",
   "items": [
     {
-      "id": "E5.1",
-      "opis": "Plik i folder wracają z tymi samymi uprawnieniami, datami, atrybutami i strumieniami",
-      "test": "tests/windows/quarantine.spec.ts",
-      "passes": true,
-      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56"
+      "id": "E7.1",
+      "opis": "Każda kategoria ma źródło, skutek, sposób powrotu i test na sztucznych plikach",
+      "test": "tests/unit/catalog-data.test.ts, tests/unit/scan/catalog.test.ts",
+      "passes": false
     },
     {
-      "id": "E5.2",
-      "opis": "Przerwanie w dowolnym punkcie przenoszenia, przywracania i usuwania nie gubi pliku",
-      "test": "tests/windows/quarantine.spec.ts",
-      "passes": true,
-      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56, z przerwaniem w każdym punkcie"
+      "id": "E7.2",
+      "opis": "Nic z D37 (aplikacje własne na OneDrive, repozytoria, kod) nie pojawia się w propozycjach",
+      "test": "tests/unit/scan/catalog.test.ts, tests/unit/catalog-data.test.ts",
+      "passes": false
     },
     {
-      "id": "E5.3",
-      "opis": "Trwałe usunięcie odmawia bez zgody Windowsa i bez ważnego biletu, a znika tylko to, co było w bilecie",
-      "test": "tests/windows/quarantine.spec.ts, tests/unit/bin-parts.test.ts",
-      "passes": true,
-      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56; bin-parts.test.ts"
+      "id": "E7.3",
+      "opis": "Program otwarty w trakcie jest pominięty i nazwany; wymuszenie to osobne kliknięcie, nigdy dla chronionych",
+      "test": "tests/unit/clean-parts.test.ts, tests/e2e/czyszczenie.spec.ts, tests/windows/system-czyszczenie.spec.ts",
+      "passes": false
     },
     {
-      "id": "E5.4",
-      "opis": "Podmiana folderu na dowiązanie w trakcie nie zabiera cudzego pliku; miejsca zakazane i pliki z chmury dostają odmowę",
-      "test": "tests/windows/quarantine.spec.ts, tests/unit/quarantine-rules.test.ts",
-      "passes": true,
-      "dowod": "bieg na Windowsie 52399887080: „Kwarantanna” 56/56; quarantine-rules.test.ts 37/37"
+      "id": "E7.4",
+      "opis": "Składniki Windowsa, poprzedni Windows i Kosz: tylko za zgodą Windowsa, bez /ResetBase",
+      "test": "tests/windows/system-czyszczenie.spec.ts",
+      "passes": false
     },
     {
-      "id": "E5.5",
-      "opis": "Pomocnika i programu nie da się odinstalować bez ostrzeżenia, gdy w kwarantannie coś leży",
-      "test": "tests/windows/quarantine.spec.ts, tests/windows/ (instalator)",
-      "passes": true,
-      "dowod": "bieg 52402850786 na 9205d81: „Kwarantanna” 1–4 z 4 (quarantine.spec.ts, „pomocnika nie da się odinstalować…”), „instalacja i aktualizacja” (install.spec.ts, tryb cichy i pytanie)"
+      "id": "E7.5",
+      "opis": "Ciasteczka, historia i konta osobno, domyślnie niezaznaczone",
+      "test": "tests/e2e/czyszczenie.spec.ts",
+      "passes": false
     },
     {
-      "id": "E5.6",
-      "opis": "Świeży recenzent szukał sposobu, by program usunął coś, czego nie powinien; potwierdzone uwagi naprawione",
+      "id": "E7.6",
+      "opis": "Świeży recenzent sprawdził kategorie i źródła; potwierdzone uwagi naprawione",
       "test": "docs/pomiar-przegladow.md",
-      "passes": true,
-      "dowod": "docs/pomiar-przegladow.md, PR 3: sześć rund wrogiego przeglądu, ostatnia bez blokujących; bieg na Windowsie z poprawkami: 52414937341 (19ad7d6), zielony"
+      "passes": false
     },
     {
-      "id": "E6.1",
-      "opis": "Przy każdej dacie używania jest źródło, a program bez śladów ma „nie wiadomo”",
-      "test": "tests/unit/usage.test.ts, tests/windows/",
-      "passes": true,
-      "dowod": "bieg na Windowsie 52399887080: „Odczyt systemu” 9/9; usage.test.ts"
+      "id": "E7.7",
+      "opis": "Ekran „Czyszczenie” obejrzany na zrzutach",
+      "test": "docs/zrzuty/czyszczenie*.png",
+      "passes": false
     },
     {
-      "id": "E6.2",
-      "opis": "Odinstalowanie działa jednym kliknięciem, a pozostałe foldery trafiają do kwarantanny",
-      "test": "tests/e2e/programy.spec.ts, tests/unit/bin-parts.test.ts",
-      "passes": true,
-      "dowod": "E2E programy.spec.ts i kwarantanna.spec.ts po połączeniu z poprawkami liczb: zielone; bin-parts.test.ts"
+      "id": "D48.1",
+      "opis": "Każdy element „Co zamula” ma działanie albo zdanie, dlaczego go nie ma: autostart, zadanie, usługa, dodatek, proces",
+      "test": "tests/web/slow-offers.test.ts, tests/e2e/zamula.spec.ts",
+      "passes": false
     },
     {
-      "id": "E6.3",
-      "opis": "„Usuń” ze skanu: kwarantanna z „Cofnij” albo trwale za zgodą",
-      "test": "tests/e2e/skan-usuwanie.spec.ts",
-      "passes": true,
-      "dowod": "E2E skan-usuwanie.spec.ts po połączeniu z poprawkami liczb: zielone"
+      "id": "D48.2",
+      "opis": "Wyłączona usługa programu zatrzymuje się od razu, a „Cofnij” przywraca poprzedni stan; usługa Windowsa i program chroniony dostają odmowę",
+      "test": "tests/windows/system-zmiany-wylaczanie.spec.ts",
+      "passes": false
     },
     {
-      "id": "E6.4",
-      "opis": "Aktualizacja z 0.2.0 zachowuje ustawienia, historię i zmiany z „Co zamula”",
-      "test": "tests/update/from-release.spec.ts",
-      "passes": true,
-      "dowod": "bieg 52408144518: z wydanej wersji 0.2.0 i z 0.1.0 (tests/update/from-release.spec.ts), zielone"
+      "id": "D48.3",
+      "opis": "Zakończenie procesu: najpierw prośba, siła to osobne pytanie; nigdy część Windowsa, program chroniony ani inny proces o tym samym numerze",
+      "test": "tests/windows/system-zmiany-wylaczanie.spec.ts, tests/web/slow-store.test.ts, tests/e2e/zamula.spec.ts",
+      "passes": false
     },
     {
-      "id": "E6.5",
-      "opis": "Ekrany „Programy” i „Kwarantanna” obejrzane na zrzutach",
-      "test": "docs/zrzuty/",
-      "passes": true,
-      "dowod": "docs/zrzuty/programy.png, programy-resztki.png, kwarantanna.png, dysk-usun-okno.png obejrzane"
+      "id": "D48.4",
+      "opis": "Dodatek Eksploratora wyłącza się i cofa; dodatki przeglądarek otwierają stronę dodatków tej przeglądarki",
+      "test": "tests/windows/system-zmiany-wylaczanie.spec.ts, tests/e2e/zamula.spec.ts",
+      "passes": false
     },
     {
-      "id": "E6.6",
-      "opis": "„Odinstaluj” ze struktury dysku od razu uruchamia deinstalator, a folder bez pewnego programu nie ma przycisku",
-      "test": "tests/e2e/programy.spec.ts, tests/unit/owner.test.ts, tests/windows/system-programy.spec.ts",
-      "passes": true,
-      "dowod": "bieg na Windowsie 52399887080: „Programy” 6/6; E2E programy.spec.ts; owner.test.ts"
+      "id": "D48.5",
+      "opis": "Świeży recenzent sprawdził wyłączanie i kończenie; potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
+      "passes": false
     },
     {
-      "id": "E6.7",
-      "opis": "„Małe pliki”: skupiska rozłączne, liczby jak w „Folderach”, przy każdym program albo „nie wiadomo”",
-      "test": "tests/unit/scan/crowds.test.ts, tests/e2e/programy.spec.ts",
+      "id": "D48.6",
+      "opis": "Ekrany wyłączania obejrzane na zrzutach",
+      "test": "docs/zrzuty/zamula-*.png",
       "passes": true,
-      "dowod": "crowds.test.ts; E2E programy.spec.ts"
+      "dowod": "zrzuty z E2E obejrzane 29.12, docs/zrzuty/zamula-*.png"
     }
   ]
 }

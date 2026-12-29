@@ -1,7 +1,7 @@
-2026-12-28T23:49:48.932Z INFO start 0.3.0, proces 9284
-2026-12-28T23:49:57.374Z INFO pomiar pieczec T:\Programy admina\Stary program\dane koniec=2616 b5ac4e5d010a7bc871d997668c3fd673df7333b81df08428 tablica: usn=2616 utworzony=134429753916876966 zapisany=134429753916890818 zmieniony=134429753916890818 atrybuty=0 nazw=1 bajtow=0 prawa=265; uchwyt: utworzony=134429753916876966 zapisany=134429753916890818 zmieniony=134429753973731570 atrybuty=16
-2026-12-28T23:49:57.394Z INFO pomiar po zamknieciu T:\Programy admina\Stary program\dane b5ac4e5d010a7bc871d997668c3fd673df7333b81df08428 tablica: usn=2616 utworzony=134429753916876966 zapisany=134429753916890818 zmieniony=134429753973731570 atrybuty=0 nazw=1 bajtow=0 prawa=265; uchwyt: utworzony=134429753916876966 zapisany=134429753916890818 zmieniony=134429753973731570 atrybuty=16
-2026-12-28T23:49:57.402Z INFO pomiar pieczec T:\Programy admina\luzem.txt koniec=3600 3778f79338a5d8aee3b0c44298fc1c149afbf4c8996fb924 tablica: usn=3600 utworzony=134429753916890818 zapisany=134429753916890818 zmieniony=134429753916890818 atrybuty=32 nazw=1 bajtow=0 prawa=266; uchwyt: utworzony=134429753916890818 zapisany=134429753916890818 zmieniony=134429753974011114 atrybuty=32
-2026-12-28T23:49:57.412Z INFO pomiar po zamknieciu T:\Programy admina\luzem.txt e5033fe801c4bcbee3b0c44298fc1c149afbf4c8996fb924 tablica: usn=3600 utworzony=134429753916890818 zapisany=134429753916890818 zmieniony=134429753974011114 atrybuty=32 nazw=1 bajtow=0 prawa=266; uchwyt: utworzony=134429753916890818 zapisany=134429753916890818 zmieniony=134429753974011114 atrybuty=32
-2026-12-28T23:50:00.169Z INFO pomiar powrot \Programy admina\Stary program\dane b5ac4e5d010a7bc871d997668c3fd673df7333b81df08428 tablica: usn=2616 utworzony=134429753916876966 zapisany=134429753916890818 zmieniony=134429753973731570 atrybuty=0 nazw=1 bajtow=0 prawa=265; uchwyt: utworzony=134429753916876966 zapisany=134429753916890818 zmieniony=134429753973731570 atrybuty=16
-2026-12-28T23:50:00.171Z INFO pomiar powrot \Programy admina\luzem.txt e5033fe801c4bcbee3b0c44298fc1c149afbf4c8996fb924 tablica: usn=3600 utworzony=134429753916890818 zapisany=134429753916890818 zmieniony=134429753974011114 atrybuty=32 nazw=1 bajtow=0 prawa=266; uchwyt: utworzony=134429753916890818 zapisany=134429753916890818 zmieniony=134429753974011114 atrybuty=32
+2026-12-29T00:00:23.362Z INFO start 0.3.0, proces 8632
+2026-12-29T00:00:35.558Z WARN zgoda 30: bilet: 0xC0000034
+2026-12-29T00:00:40.072Z WARN zgoda 31: wiek biletu 660567 ms
+2026-12-29T00:00:43.082Z WARN zgoda 33: back
+2026-12-29T00:00:44.557Z WARN zgoda 30: bilet: 0xC0000034
+2026-12-29T00:00:47.491Z WARN zgoda 11: numer biletu
+2026-12-29T00:01:02.052Z WARN zgoda 30: bilet: 0xC0000034

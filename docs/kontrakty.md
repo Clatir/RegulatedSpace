@@ -587,7 +587,7 @@ i `hibernation.file` (`pelny`, `maly`, `null`) mówią, którego monitora i jaki
 
 Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Gdy przerwie się w połowie, start usługi kończy je
 tylko wtedy, gdy stan jest dokładnie taki, jaki zostawił ostatni krok (`left` w części wpisu); inaczej wpis czeka na człowieka. Zmiany monitora należą do sesji
-użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`. `Listed.displayGaps` = braki, które dotyczą tylko tego dziennika. `reading: true` przy zmianie = stan urządzenia jeszcze się czyta.
+użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`. `Listed.displayGaps` = braki, które dotyczą tylko tego dziennika. `reading: true` przy zmianie = stan urządzenia jeszcze się czyta; wtedy `Listed.wakeReading` to numer pytania usługi (inny niż w `system.settings`), z którym okno pyta dalej (`changes.list {wakeReading?}`). Jedno konto ma naraz najwyżej 4 zmiany w toku (`service.set`, `service.stop`, `system.set`, `change.undo`), piąta dostaje `zajete`.
 
 ### Pomiar następnego startu (D51)
 Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootrun.state` → `armed`, `armedAt`, `running`, `left` (zadanie, którego Windows nie oddał), `trouble`; agent kończy przez `bootrun.done {run, outcome}`. `arm` tworzy w `\RegulatedSpace\` jedno zadanie przy najbliższym

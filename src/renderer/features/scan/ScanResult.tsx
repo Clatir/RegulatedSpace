@@ -84,7 +84,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'growth' && older.length === 0 && <EmptyState why="Nie ma wcześniejszego skanu tego dysku, z którym można porównać ten." />}
         {kinds.error && view !== 'folders' && <LoadError>{kinds.error}</LoadError>}
       </div>
-      {view !== 'doubles' && <DetailsBar overview={overview.data} />}
+      {view !== 'doubles' && <DetailsBar overview={overview.data} several={view === 'folders' || view === 'largest' || view === 'search'} />}
     </>
   )
 }

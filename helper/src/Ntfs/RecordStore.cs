@@ -214,6 +214,15 @@ namespace RegulatedSpace.Ntfs
             }
         }
 
+        /// <summary>Takes a record in use as Windows gave it: it never comes torn, and the table's bitmap has nothing to add.</summary>
+        internal Problem TakeLive(int record, byte[] b)
+        {
+            RecordCheck check = RecordHeader.Check(b, 0, recordBytes);
+            if (check == RecordCheck.Good) return Parse(record, b, 0);
+            MarkUnreadable(record);
+            return check == RecordCheck.NotFile ? Problem.Signature : Problem.Header;
+        }
+
         internal void MarkUnreadable(int record)
         {
             Touch(record);
@@ -387,14 +396,14 @@ namespace RegulatedSpace.Ntfs
         }
 
         /// <summary>Remembers which other records the list of a file names. Its entries go by type, so one record often comes several
-        /// times in a row.</summary>
-        internal void AddListed(uint owner, byte[] b, int at, int end)
+        /// times in a row. False: the list ends before its length says.</summary>
+        internal bool AddListed(uint owner, byte[] b, int at, int end)
         {
             uint last = owner;
             while (at + 26 <= end)
             {
                 int length = Bytes.U16(b, at + 4);
-                if (length < 26 || at + length > end) return;
+                if (length < 26 || at + length > end) return false;
                 ulong target = Bytes.U64(b, at + 16);
                 ListedPart part;
                 part.Base = owner;
@@ -404,6 +413,7 @@ namespace RegulatedSpace.Ntfs
                 last = part.Record;
                 at += length;
             }
+            return at == end;
         }
 
         /// <summary>Finds the record a list names and marks it; false when it is not there or belongs to something else.</summary>

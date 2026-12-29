@@ -55,3 +55,10 @@ it('no file of tests is left without a machine', () => {
   const files = readdirSync(new URL('tests/windows/', root)).filter((f) => f.endsWith('.spec.ts'))
   expect(files.map((f) => [f, [...areas].filter((a) => f.startsWith(a)).length])).toEqual(files.map((f) => [f, 1]))
 })
+
+it('a step written by others is named by its full commit, so nobody can put another one in its place', () => {
+  const dir = new URL('../../.github/workflows/', import.meta.url)
+  const uses = readdirSync(dir).flatMap((f) => [...readFileSync(new URL(f, dir), 'utf8').matchAll(/uses: (\S+)/g)].map((m) => `${f}: ${m[1]}`))
+  expect(uses.length).toBeGreaterThan(20)
+  expect(uses.filter((u) => !/: \.\/|@[0-9a-f]{40}$/.test(u))).toEqual([])
+})

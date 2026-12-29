@@ -8,6 +8,7 @@ import { PathList } from '../../components/PathList'
 import { errorText } from '../../lib/errors'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, toastMoved } from '../quarantine/store'
+import { refusal } from '../quarantine/words'
 import { reloadDoubles, useDoubles, type Asked } from './store'
 
 type Step = { at: 'ask' | 'move' } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost'] }
@@ -47,7 +48,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
       actions={
         offer ? (
           <>
-            <button type="button" className="btn mr-auto" onClick={close} disabled={step.at === 'move'}>
+            <button type="button" className="btn" onClick={close} disabled={step.at === 'move'}>
               Anuluj
             </button>
             <button type="button" className="btn btn-accent" onClick={() => void move()} disabled={step.at === 'move'} data-autofocus="" data-testid="doubles-move">
@@ -71,7 +72,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
               <PathList label="Kopie do przywrócenia" testId="doubles-lost" rows={step.lost.map((l) => ({ path: l.path, note: l.why, bad: true }))} />
             </>
           )}
-          {step.refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="doubles-refused" rows={step.refused.map((r) => ({ path: r.path, note: r.error ?? 'Nie udało się przenieść.', bad: true }))} />}
+          {step.refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="doubles-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
         </>
       ) : (
         <>

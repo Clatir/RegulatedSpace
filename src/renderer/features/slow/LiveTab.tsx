@@ -68,7 +68,7 @@ const same = (a: ProcessRef, b: ProcessRef | null): boolean => b !== null && a.p
 
 /** Stays with the process it was opened for, however the list moves meanwhile. */
 function RowMenu({ row, running, at, onClose }: { row: ProcessRow; running: boolean; at: Point; onClose: () => void }) {
-  return <ContextMenu label={row.name} at={at} items={useProcessMenu(subjectOf(row, running))} onClose={onClose} />
+  return <ContextMenu label={row.name} heading at={at} items={useProcessMenu(subjectOf(row, running))} onClose={onClose} />
 }
 
 export function LiveTab() {

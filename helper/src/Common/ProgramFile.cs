@@ -9,6 +9,9 @@ namespace RegulatedSpace
 {
     public static class ProgramFile
     {
+        /// <summary>ERROR_CANT_ACCESS_FILE.</summary>
+        const int CantAccessFile = unchecked((int)0x80070780);
+
         [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
         static extern int SHLoadIndirectString(string source, StringBuilder text, int size, IntPtr reserved);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -54,10 +57,13 @@ namespace RegulatedSpace
                             if (File.Exists(dir + "\\" + path + ext)) return dir + "\\" + path + ext;
                     return null;
                 }
-                if (!Path.IsPathRooted(path) || path.StartsWith("\\\\", StringComparison.Ordinal)) return null;
-                if (places != null && path.Length > 3 && path[1] == ':' && places.Of(Path.GetFullPath(path)) == null) return null;
-                if (File.Exists(path)) return Path.GetFullPath(path);
-                return File.Exists(path + ".exe") ? Path.GetFullPath(path + ".exe") : null;
+                if (!Path.IsPathRooted(path)) return null;
+                // Made plain first: Windows reads `//server/share` as an address of a network too. The service works as Windows
+                // itself, so only looking whether such a file is there would greet that server with the account of the computer.
+                string full = Path.GetFullPath(path);
+                if (full.Length < 4 || full[1] != ':' || (places != null && places.Of(full) == null)) return null;
+                if (File.Exists(full)) return full;
+                return File.Exists(full + ".exe") ? full + ".exe" : null;
             }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
@@ -84,6 +90,12 @@ namespace RegulatedSpace
             return true;
         }
 
+        /// <summary>On a disk of this computer: the only files the service may open, for the same reason.</summary>
+        public static bool OnDisk(string path)
+        {
+            return path != null && path.Length > 3 && path[1] == ':' && Native.GetDriveType(path.Substring(0, 2) + "\\") != Native.DRIVE_REMOTE;
+        }
+
         static FileVersionInfo Info(string file)
         {
             if (file == null) return null;
@@ -95,11 +107,27 @@ namespace RegulatedSpace
 
         static string Clean(string s) { return s == null || s.Trim().Length == 0 ? null : s.Trim(); }
 
-        /// <summary>What the file says about its maker; not proof (no signature is checked), so it only describes and warns.</summary>
-        public static string Publisher(string file)
+        public static Maker MakerOf(string file)
         {
-            FileVersionInfo i = Info(file);
-            return i == null ? null : Clean(i.CompanyName);
+            if (file == null) return Maker.Nobody;
+            try
+            {
+                // Windows calls a file it could not open one without a version. Held like this, it can be opened to the end of this,
+                // and nobody is writing it.
+                using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                {
+                    FileVersionInfo i = FileVersionInfo.GetVersionInfo(file);
+                    return new Maker(Clean(i.CompanyName), i.FileVersion);
+                }
+            }
+            catch (FileNotFoundException) { return Maker.Nobody; }
+            catch (DirectoryNotFoundException) { return Maker.Nobody; }
+            catch (DriveNotFoundException) { return Maker.Nobody; }
+            // The name by which an app of the Store is started from outside: a sign to its package, with no content anybody can read.
+            catch (IOException e) { return e.HResult == CantAccessFile ? Maker.Nobody : Maker.Unread; }
+            catch (UnauthorizedAccessException) { return Maker.Unread; }
+            catch (ArgumentException) { return Maker.Nobody; }
+            catch (NotSupportedException) { return Maker.Nobody; }
         }
 
         public static string Title(string file)

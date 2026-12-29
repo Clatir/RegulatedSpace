@@ -8,6 +8,7 @@ import { DoublesView } from '../../src/renderer/features/doubles/DoublesView'
 import { choose, findDoubles, useDoubles } from '../../src/renderer/features/doubles/store'
 import { DiskPage } from '../../src/renderer/features/scan/DiskPage'
 import { select, setView, useDisk } from '../../src/renderer/features/scan/store'
+import { useToasts } from '../../src/renderer/store/toasts'
 import { ScanView } from '@scan/view'
 import { buildScan, type TestDir } from '../helpers/rsscan'
 
@@ -155,6 +156,19 @@ describe('what is chosen among duplicates', () => {
     expect(host.textContent).toContain('Nie wiadomo, czy są duplikaty')
     await click(at('doubles-left'))
     expect(at('doubles-unread')!.textContent).toContain('Brak dostępu.')
+  })
+
+  it('says how a file is shown, and why it could not be', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
+    useDoubles.setState({ found: last })
+    ;(window.rs.scan as { reveal: unknown }).reveal = async () => ({ ok: false, error: 'Tego pliku już tam nie ma.' })
+    await show(C)
+    expect(at('doubles-sum')!.textContent).toContain('Dwuklik albo Enter pokazuje plik w Eksploratorze.')
+    const row = at('doubles-table')!.querySelectorAll<HTMLElement>('[data-testid="table-row"]')[1]!
+    await act(async () => void row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    await settle()
+    expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Tego pliku już tam nie ma.'])
+    useToasts.setState({ toasts: [] })
   })
 
   it('a network disk has no search, because nothing can go from it to the quarantine', async () => {

@@ -4,8 +4,10 @@ import { counted, formatDate, formatDateTime, formatSize, shownName } from '@sha
 import { QUARANTINE_DAYS, type QuarantineItem } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { keepFocus } from '../../lib/focus'
 import { useToastLift } from '../../lib/useToastLift'
 import { go } from '../../store/nav'
+import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
 import { PurgeDialog } from './PurgeDialog'
@@ -131,7 +133,7 @@ function List({ items }: { items: QuarantineItem[] }) {
             disabled={busy}
             data-testid="bin-empty-ready"
           >
-            Opróżnij gotowe do usunięcia: {formatSize(totalsOf(ready).bytes)}
+            Opróżnij gotowe do usunięcia: {formatSize(totalsOf(ready).bytes)}…
           </button>
         )}
       </div>
@@ -143,11 +145,20 @@ function List({ items }: { items: QuarantineItem[] }) {
               Zaznaczone: {positions(chosen.length)}, {formatSize(totalsOf(chosen).bytes)}
             </span>
             <span className="ml-auto flex flex-wrap gap-2">
-              <button type="button" className="btn" onClick={() => void restore(chosen.map((r) => r.id))} disabled={busy} data-testid="bin-restore">
+              <button
+                type="button"
+                className="btn"
+                onClick={(e) => {
+                  keepFocus(e.currentTarget)
+                  void restore(chosen.map((r) => r.id))
+                }}
+                disabled={busy}
+                data-testid="bin-restore"
+              >
                 Przywróć zaznaczone
               </button>
               <button type="button" className="btn" onClick={() => askPurge(chosen)} disabled={busy} data-testid="bin-purge">
-                Usuń trwale: {formatSize(totalsOf(chosen).bytes)}
+                Usuń trwale: {formatSize(totalsOf(chosen).bytes)}…
               </button>
             </span>
           </>
@@ -196,11 +207,20 @@ function List({ items }: { items: QuarantineItem[] }) {
               )}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn" onClick={() => void restore([row.id])} disabled={busy} data-testid="row-restore">
+              <button
+                type="button"
+                className="btn"
+                onClick={(e) => {
+                  keepFocus(e.currentTarget)
+                  void restore([row.id])
+                }}
+                disabled={busy}
+                data-testid="row-restore"
+              >
                 Przywróć
               </button>
               <button type="button" className="btn" onClick={() => askPurge([row])} disabled={busy} data-testid="row-purge">
-                Usuń trwale: {formatSize(row.bytes)}
+                Usuń trwale: {formatSize(row.bytes)}…
               </button>
               <button type="button" className="btn" onClick={() => copyPath(row.path)}>
                 Kopiuj ścieżkę
@@ -237,6 +257,9 @@ export function ContentTab() {
   const gaps = useBin((s) => s.gaps)
   const items = useBin((s) => s.items)
   const error = useBin((s) => s.error)
+  const noHelper = useHelperInTheWay()
+  // The banner above says what is wrong and offers the way out; a second try would end the same.
+  if (error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co leży w kwarantannie.</p>
   if (error)
     return (
       <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="bin-error">
@@ -256,7 +279,7 @@ export function ContentTab() {
   if (!items.length)
     return (
       <EmptyState
-        why="Kwarantanna jest pusta. Trafia tu to, co usuwasz na ekranie „Dysk”, i to, co zostaje po odinstalowanych programach. Czeka, aż sam to usuniesz."
+        why="Kwarantanna jest pusta. Trafia tu to, co usuwasz na ekranach „Dysk”, „Stare pliki” i „Czyszczenie”, oryginały plików przeniesionych na inny dysk i to, co zostaje po odinstalowanych programach. Nic nie znika stąd samo."
         action={{ label: 'Przejdź do Dysku', run: () => go('disk') }}
         data-testid="bin-empty"
       />

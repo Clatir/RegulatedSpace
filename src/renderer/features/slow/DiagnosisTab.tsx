@@ -265,7 +265,7 @@ function Disks() {
                   ))}
                 </Rows>
               </div>
-              <p className="border-t border-line pt-3 text-[12px] leading-snug text-muted">Program zapisuje te liczby najwyżej raz dziennie, gdy jest otwarty. O pogorszeniu mówi, gdy błędów przybyło w ostatnich 30&nbsp;dniach. Nie da się z nich przewidzieć, kiedy dysk się zepsuje.</p>
+              <p className="border-t border-line pt-3 text-[12px] leading-snug text-muted">Program zapisuje te liczby najwyżej raz dziennie, gdy jest otwarty. O pogorszeniu mówi, gdy błędów przybyło od ostatniego odczytu sprzed ponad 30&nbsp;dni, a gdy takiego nie ma, od najstarszego. Nie da się z nich przewidzieć, kiedy dysk się zepsuje.</p>
             </>
           ) : (
             <p className="text-muted">Żaden dysk nie podał swojego stanu.</p>

@@ -1,10 +1,11 @@
 // adapted from RD src/renderer/components/Dialog.tsx @ 36452d6
 /**
  * A dialog: over the page, closed by Esc and by its own buttons. It opens only on a click. Tab stays inside it, the focus
- * goes back where it was when it closes, and the pages' shortcuts wait meanwhile.
+ * goes back where it was when it closes (lib/focus when that is gone), and the pages' shortcuts wait meanwhile.
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { onModal, tabTarget, topModal, useEscapeLayer } from '../lib/escape'
+import { modalOpen, onModal, tabTarget, topModal, useEscapeLayer } from '../lib/escape'
+import { keepFocus } from '../lib/focus'
 import { cx } from './ui'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -53,7 +54,9 @@ export function Dialog({
     return () => {
       document.removeEventListener('keydown', onKey, true)
       modal.off()
-      if (before?.isConnected) before.focus()
+      // Over another window only its own button may take the focus back.
+      if (!modalOpen()) keepFocus(before)
+      else if (before?.isConnected) before.focus()
     }
   }, [])
   // The button that had the focus may be gone or off after the answer it asked for: the next Enter must meet something.

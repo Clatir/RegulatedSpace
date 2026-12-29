@@ -36,7 +36,8 @@ namespace RegulatedSpace
 
         static readonly object Gate = new object();
         static readonly Queue<Sample> Ring = new Queue<Sample>();
-        static readonly Dictionary<long, string> Names = new Dictionary<long, string>();
+        /// <summary>Every process the readings name, as it was last seen.</summary>
+        static readonly Dictionary<long, ProcessState> Seen = new Dictionary<long, ProcessState>();
         static Thread thread;
         static volatile bool stop;
         static long startedAt, memoryTotal;
@@ -49,7 +50,7 @@ namespace RegulatedSpace
             {
                 if (thread != null) throw new Refusal(Codes.Busy, "Nagrywanie już trwa.");
                 Ring.Clear();
-                Names.Clear();
+                Seen.Clear();
                 broken = null;
                 stop = false;
                 long used;
@@ -78,7 +79,7 @@ namespace RegulatedSpace
             {
                 thread = null;
                 Ring.Clear();
-                Names.Clear();
+                Seen.Clear();
             }
         }
 
@@ -87,6 +88,7 @@ namespace RegulatedSpace
         {
             if (string.IsNullOrEmpty(file) || !Path.IsPathRooted(file)) throw new Refusal(Codes.Argument, "Brak miejsca na nagranie.");
             JObj recording;
+            List<ProcessState> named = new List<ProcessState>();
             lock (Gate)
             {
                 if (broken != null) throw new Refusal(Codes.Failed, "Nagrywanie przerwał błąd: " + broken);
@@ -101,16 +103,45 @@ namespace RegulatedSpace
                         .Set("hardFaults", s.HardFaults).Set("disks", s.Disks).Set("gpuBusy", s.Gpu < 0 ? null : (object)s.Gpu).Set("gpuMemoryUsed", s.GpuMemory < 0 ? null : (object)s.GpuMemory).Set("top", s.Top));
                 }
                 JObj names = new JObj();
-                foreach (long pid in used.Keys) names.Set(pid.ToString(System.Globalization.CultureInfo.InvariantCulture), Names[pid]);
+                foreach (long pid in used.Keys)
+                {
+                    named.Add(Seen[pid]);
+                    names.Set(Number(pid), ShownName(Seen[pid]));
+                }
                 recording = new JObj().Set("format", 1).Set("startedAt", startedAt).Set("markedAt", marked).Set("memoryTotal", memoryTotal)
                     .Set("cores", Environment.ProcessorCount).Set("gpu", gpuName).Set("processes", names).Set("samples", samples);
             }
+            // Outside the lock: the readings do not wait for it.
+            recording.Set("origins", Origins(named));
             using (FileStream f = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 byte[] b = new UTF8Encoding(false).GetBytes(Json.Write(recording));
                 f.Write(b, 0, b.Length);
             }
             r.Set("file", file);
+        }
+
+        static string Number(long pid) { return pid.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+
+        /// <summary>
+        /// Which process each number was, so that later the window does not take another one for it: when it was made and,
+        /// while it is still there, its file. Asked once, when the recording is saved, never while it measures.
+        /// </summary>
+        static JObj Origins(List<ProcessState> named)
+        {
+            JObj r = new JObj();
+            foreach (ProcessState p in named)
+            {
+                JObj one = new JObj().Set("born", HeldProcess.Text(p.Created));
+                bool denied;
+                using (HeldProcess h = HeldProcess.ToLook(p.Pid, out denied))
+                {
+                    string program = h == null || h.Born != p.Created ? null : h.Program;
+                    if (program != null) one.Set("program", program);
+                }
+                r.Set(Number(p.Pid), one);
+            }
+            return r;
         }
 
         /// <summary>The recording ended by itself; the window would otherwise go on saying that it lasts.</summary>
@@ -170,7 +201,7 @@ namespace RegulatedSpace
                     foreach (Drive d in drives) Disk(s, d);
                     lock (Gate)
                     {
-                        foreach (long pid in s.Pids) Names[pid] = ShownName(after[pid]);
+                        foreach (long pid in s.Pids) Seen[pid] = after[pid];
                         Ring.Enqueue(s);
                         while (Ring.Count > 0 && now - Ring.Peek().T > KeepMs) Ring.Dequeue();
                     }

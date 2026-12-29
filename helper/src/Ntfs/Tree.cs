@@ -25,9 +25,9 @@ namespace RegulatedSpace.Ntfs
         internal const string OrphanFolder = "(bez folderu)";
         internal const int Root = 5;
 
-        private const int Extend = 11;
+        internal const int Extend = 11;
         /// <summary>The first record a user's file can have; the ones below belong to NTFS.</summary>
-        private const int FirstUser = 24;
+        internal const int FirstUser = 24;
         private const uint Nobody = RecordStore.Nobody;
         // Windows allows 32767 units; longer ones exist only on a damaged disk and are not worth comparing.
         private const int LongestCompared = 1 << 16;

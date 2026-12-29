@@ -126,7 +126,7 @@ export function AllDisks({ here, away }: NewestScans) {
                 </td>
                 {k.alloc.map((bytes, i) => (
                   <td key={data.scans[i]!.id} className="px-2 py-1 text-right">
-                    {bytes ? <Size bytes={bytes} /> : <span className="text-dim">–</span>}
+                    <Size bytes={bytes} className={bytes ? undefined : 'text-dim'} />
                   </td>
                 ))}
                 <td className="py-1 pl-2 text-right font-medium">
@@ -152,6 +152,7 @@ export function AllDisks({ here, away }: NewestScans) {
         {away.length > 0 && <AwayDisks scans={away} />}
       </div>
       <div className="flex min-h-[200px] flex-1 flex-col border-t border-line">
+        <p className="shrink-0 px-5 py-1 text-[12px] text-muted">Dwuklik albo Enter pokazuje plik w widoku „Foldery” jego dysku.</p>
         <VirtualTable label="Największe pliki na wszystkich dyskach" data-testid="all-largest" columns={columns} total={data.largest.length} rowAt={(i) => data.largest[i]} rowHeight={44} selected={cursor} onSelect={setCursor} onActivate={(i) => data.largest[i] && open(data.largest[i])} />
       </div>
     </div>

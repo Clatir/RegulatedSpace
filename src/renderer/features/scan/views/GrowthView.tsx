@@ -1,7 +1,7 @@
 /** What came and what went between an older scan of the disk and the one on view. */
 import { useState } from 'react'
 import type { Growth, GrowthRow, ScanOverview, ScanSummary, SpecialRow } from '@shared/api'
-import { formatDateTime, shortPath } from '@shared/format'
+import { formatDateTime, shortPath, shownName } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { cx, EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
@@ -22,8 +22,8 @@ const COUNTED: Record<NonNullable<GrowthRow['counted']>, string> = {
 /** What the numbers of a row do not say goes before the folder. */
 function secondLine(row: GrowthRow, name: string): string {
   if (row.state === 'nie wiadomo') return 'Jeden z tych skanów nie odczytał tego folderu.'
-  if (row.rest) return row.path
-  return `${row.counted ? COUNTED[row.counted] : ''}${folderOf(row.path, name)}`
+  if (row.rest) return shownName(row.path)
+  return `${row.counted ? COUNTED[row.counted] : ''}${shownName(folderOf(row.path, name))}`
 }
 
 const lastPart = (path: string): string => path.replace(/\\$/, '').split('\\').at(-1) ?? path
@@ -57,17 +57,18 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         if (line.kind === 'special')
           return (
             <span className="truncate" title={line.special.note}>
-              {line.special.name}
+              {shownName(line.special.name)}
             </span>
           )
         const { row } = line
         const name = lastPart(row.path)
+        const shown = shownName(name)
         return (
           <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
             <span className="flex min-w-0 items-center gap-1.5">
               <KindOfRow dir={row.dir} />
               <span className="min-w-0 truncate" data-testid="row-name">
-                {row.rest ? `Drobne zmiany w folderze ${name}` : name}
+                {row.rest ? `Drobne zmiany w folderze ${shown}` : shown}
               </span>
             </span>
             <span className="truncate text-[12px] text-muted">{secondLine(row, name)}</span>

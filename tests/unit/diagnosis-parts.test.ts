@@ -144,6 +144,12 @@ describe('the disks over time', () => {
     ])
   })
 
+  it('a clock that stood years back for a day does not become the oldest reading', async () => {
+    await disk(HOUR * 500_000, 0)
+    await disk(HOUR * 400_000, 0)
+    expect((await disk(HOUR * 500_030, 1)).before!.map((s) => s.at / HOUR)).toEqual([500_000, 400_000])
+  })
+
   it('a history held by another program is „not now”, not „none”, and comes back', async () => {
     await disk(HOUR * 100, 0)
     const file = join(dir, 'disk-health.json'), kept = readFileSync(file, 'utf8')
@@ -190,6 +196,13 @@ describe('an older helper, not updated yet', () => {
 })
 
 describe('the rest', () => {
+  it('hands on what the helper says about the plan and about sources read in part', async () => {
+    const partial = [{ id: 'reset', since: 5 }]
+    const { api } = opening({ at: 1, answers: { 'troubles.list': reply({ rows: [], since: 1, partial, gaps: [] }), 'diagnosis.read': reply({ savingPlan: true, gaps: [] }) } })
+    expect(await api.troubles()).toMatchObject({ ok: true, value: { partial } })
+    expect(await api.diagnosis()).toMatchObject({ ok: true, value: { savingPlan: true } })
+  })
+
   it('opens only a page of the closed list', async () => {
     const o = opening({ at: 1 })
     await o.api.openSettings('ekran')

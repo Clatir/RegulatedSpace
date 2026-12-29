@@ -46,13 +46,15 @@ namespace RegulatedSpace
             int broken = 0;
             foreach (Source s in Sources)
             {
+                int before = rows.Count;
                 LogRead got = ask(s.Log, Query(s), Most, delegate(LogEvent e)
                 {
                     JObj row = TroubleEvent.From(e);
                     if (row != null) rows.Add(row);
                 });
                 broken += got.Broken;
-                if (got.Failed || !got.All && got.Oldest == null)
+                // Cut before anything of its own: what else it wrote down says nothing about it.
+                if (got.Failed || !got.All && rows.Count == before)
                 {
                     if (!unread.Contains(s.About)) unread.Add(s.About);
                 }

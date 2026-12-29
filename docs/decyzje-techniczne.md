@@ -179,6 +179,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
 | T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
 | T335 | Brak zapisu w dzienniku nie blokuje odzyskania plików. |
+| T336 | Pieczęć rzeczy w kwarantannie jest podpisana kluczem pomocnika i ma numer dziennika zmian dysku. Folder w ProgramData niczego nie dowodzi, gdy ktoś dostanie do niego prawa, a bez dziennika nie widać podmiany treści o tej samej długości z cofniętą datą. |
+| T337 | Rzecz administratora jest porównywana zaraz po przeniesieniu i jeszcze raz po powrocie. Gdy ktoś mógł jej dosięgnąć w kwarantannie, zostaje tam i nie wraca w miejsce administratora. |
+| T338 | Gdy zmienia się jedna nazwa pliku, jego druga nazwa leżąca w kwarantannie dostaje nową pieczęć od razu, a nie po całej paczce. Zanik prądu nie zostawia wtedy wielu rzeczy bez pieczęci. |
+| T339 | Zgoda Windowsa wymienia każdy folder, a nie każdą rzecz. Czego opis nie mieści, to dostaje następną zgodę. |
 | T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
 | T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
 | T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |
@@ -204,9 +208,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
-| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czeka i czyta go drugi, ostatni raz. Czeka po 5 s, najwyżej 30 s, aż mapa zajętości na dysku zgodzi się z liczbą Windowsa: Windows zapisuje zmiany z opóźnieniem (bieg 52396833955: 5 s nie wystarczyło). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
-| T400 | **Dzienniki Windowsa**: jeden czytnik (`EventLogs`, `LogEvent`), od najnowszych, najwyżej 8 s na dziennik i określona liczba wpisów. Tekst zdarzenia to dane: do 1024 znaków, bez DTD, nieczytelny wpis nie zasłania innych. |
-| T401 | Diagnostics-Performance czyta tylko usługa (`boot.delays`, do 300 wpisów). System i Application czyta agent (`troubles.list`, 30 dni, do 1000 z każdego), bo może je czytać każde konto. |
+| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czyta go drugi, ostatni raz (jak: T505). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T400 | **Dzienniki Windowsa**: jeden czytnik (`EventLogs`, `LogEvent`), od najnowszych, najwyżej 3 s na pytanie i 20 s na polecenie, z określoną liczbą wpisów. Koniec czekania ma zapas 100 ms. Tekst zdarzenia to dane: do 1024 znaków, bez DTD, nieczytelny wpis nie zasłania innych. |
+| T401 | Diagnostics-Performance czyta tylko usługa (`boot.delays`, do 300 wpisów). System i Application czyta agent (`troubles.list`, 30 dni, do 500 wpisów na pytanie), bo może je czytać każde konto. |
 | T402 | Opóźnienie łączy się ze startem po `StartTime` (do 3 minut różnicy). Część Windowsa ma nazwę po polsku, sterownik podaje też urządzenie, na które czekał. |
 | T403 | `extraMs` to o ile dłużej niż zwykle według Windowsa. Program nie obiecuje, że bez winnego start skróci się o tyle samo. |
 | T404 | „Nowe w autostarcie” to różnica od poprzedniego otwarcia (`startup-seen.json`), zapis tylko przy otwarciu. RunOnce nie bywa „nowe”, a wpis nieprzeczytany jednego dnia nie jest nowy następnego. |
@@ -215,11 +219,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T407 | Awarie grupują się po programie i pliku, w którym był błąd, bez wskazywania winy. WHEA: ostrzeżenie = naprawione samo, wyżej = nie; zdarzenie 29 jest poważne mimo poziomu ostrzeżenia. |
 | T408 | Zdarzenie 2004 czyta się z zagnieżdżonej postaci (`Process_1/Name`, `CommitCharge`), do 3 programów. Płaskie nazwy są tylko w opisie szablonu. |
 | T409 | 129 i 153 liczą się tylko, gdy pierwsza wartość to `\Device\…`, a 153 tylko od źródła `disk`, bo tych numerów używają też inne składniki. |
-| T410 | Dysk poznaje się po skrócie producenta, modelu i numeru seryjnego (16 znaków SHA-256). Sam numer nie wychodzi z usługi. Bez numeru nie ma porównania. |
-| T411 | Liczniki dysku: jeden zapis na 20 godzin, do 120, najstarszy zostaje (`disk-health.json`). Porównanie tylko z wcześniejszymi otwarciami, bez przewidywania awarii. |
+| T410 | Dysk poznaje się po skrócie producenta, modelu i numeru seryjnego (16 znaków SHA-256). Sam numer nie wychodzi z usługi. Bez numeru, bez odpowiedzi albo gdy dwa dyski mają ten sam skrót, nie ma porównania, a okno mówi dlaczego. |
+| T411 | Liczniki dysku: jeden zapis na 20 godzin, do 120, w kolejności odczytów, najstarszy zostaje (`disk-health.json`). Błędy porównuje się z ostatnim odczytem sprzed ponad 30 dni, a gdy go nie ma, z najstarszym. Licznik, który zmalał, zaczyna porównanie od nowa. Bez przewidywania awarii. |
 | T412 | Pamięć i BIOS z tabeli SMBIOS, bez WMI. Gdy płyta podaje dwie szybkości w różnych miarach (jedna dwa razy mniejsza), jest „nie wiadomo”. |
 | T413 | Monitor porównuje się z trybami tej samej rozdzielczości i głębi kolorów, które podaje Windows. Różnica poniżej 10% to ta sama częstotliwość; dynamiczna jest w normie. |
-| T414 | Tryb zasilania z powiadomienia Windowsa o trybie efektywnym, nie z planu zasilania. Oszczędzanie na baterii to fakt, nie usterka. |
+| T414 | Tryb zasilania z powiadomienia Windowsa o trybie efektywnym, a obok osobno starszy plan „Oszczędzanie energii” (`savingPlan`). Gdy działają oba, rada obejmuje oba. Oszczędzanie na baterii to fakt, nie usterka. |
 | T415 | Dławienie to stan z chwili odczytu: angielskie liczniki PDH „Thermal Zone Information” i powody z NVML. Limit mocy to informacja, tylko ciepło jest „do sprawdzenia”. |
 | T416 | Bateria przez IOCTL sterownika. UPS i bateria myszy nie są baterią komputera; 0 cykli to „nie wiadomo”. |
 | T417 | Ustawienia Windowsa otwierają się tylko z zamkniętej listy: `display-advanced`, `powersleep`, `startupapps`. Okno podaje nazwę strony, nie adres. |
@@ -244,7 +248,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
 | T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
 | T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |
-| T450 | Każde z 10 źródeł „Awarii” ma własne zapytanie, limit 500 wpisów i 3 s, razem 20 s. Zastępuje wspólny limit z T400 i T401: zalew drobnych błędów nie ukryje niebieskiego ekranu. Gdy limit zadziałał, okno mówi „co najmniej”. |
+| T450 | Każde z 10 źródeł „Awarii” ma własne zapytanie, limit 500 wpisów i 3 s, razem 20 s. Zastępuje wspólny limit z T400 i T401: zalew drobnych błędów nie ukryje niebieskiego ekranu. Gdy limit zadziałał, okno mówi „co najmniej” i że wcześniejsze zapisy mogły zostać pominięte. Źródło ucięte bez żadnego wiersza jest nieprzeczytane. |
 | T451 | „Przybywa błędów” liczy się z 30 dni, a po spadku licznika od nowa. Zużycie i zapisane TB pokazuje cała historia, bez oceny. |
 | T452 | Programy z profili innych kont wychodzą z usługi bez nazwy i ścieżki. Gdy profil pytającego jest nieznany, każdy profil jest cudzy. |
 | T453 | Nazwa ucięta przez Windowsa jest opisana jako ucięta i nie ma ścieżki. |
@@ -254,6 +258,14 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T457 | Pole, którego starsza usługa nie zna, to „nie wiadomo” ze zdaniem o nowszym pomocniku. Jeden nieudany odczyt nie zabiera innych. |
 | T458 | Powtórzony numer seryjny wyłącza historię tych dysków. Zapisy z przyszłości zostają w pliku, ale nie są porównywane. |
 | T459 | Program w „Awariach” poznaje się po ścieżce bez numeru wersji w folderze. Wpis bez ścieżki dołącza tylko, gdy znana jest dokładnie jedna. |
+| T460 | O tym, czy proces wolno zakończyć, decyduje lista w danych; sama nazwa liczy się tylko dla pliku z folderu Windowsa albo o nieznanej ścieżce. |
+| T461 | Proces jest trzymany jednym uchwytem od sprawdzenia do końca, a numer otwartego procesu musi być równy podanemu, bo Windows pomija dwa najniższe bity. |
+| T462 | Fakty o procesie czytamy raz na parę pid i `born`; ponownie tylko dla młodszych niż 10 s i nieodczytanych. |
+| T463 | Okno zgody pokazuje prawdziwą ścieżkę i pid, a prawo do cudzych procesów (`SeDebugPrivilege`) ma tylko `rs-admin.exe`. |
+| T464 | Zatrzymanie i start usługi idą poza kolejką zmian, usług zależnych nie zatrzymujemy, a powód nieudanego zatrzymania zostaje przy zmianie z pid, którego dotyczy. |
+| T465 | Wydawca pliku ma trzy odpowiedzi (jest, nie ma, nie wiadomo), „nie wiadomo” wstrzymuje każdą zmianę, a usługę Windowsa poznajemy po folderze albo po „WinBuild”. |
+| T466 | Dodatek Eksploratora to wszystkie numery jego biblioteki, wyłączane w `Shell Extensions\Blocked` konta; działa to na CI, ale opisu Microsoftu nie znaleźliśmy. |
+| T467 | `addon.open` zna zamkniętą listę przeglądarek z App Paths; Chrome i Edge nie otwierają swojej strony z zewnątrz, więc okno dostaje `page: false` i adres. |
 | T468 | „Co zamula”: pasek i menu wiersza biorą działania i powody z jednego miejsca (`offers.ts`), więc nie mówią różnych rzeczy. |
 | T469 | Zakończenie siłą to zawsze osobne pytanie: po nieudanej prośbie albo gdy program nie ma okna. Czy proces zniknął, mówi świeża próbka. |
 | T470 | Plik, który uruchamia cokolwiek (`rundll32`, `cmd`, `java`), to dopasowanie niepewne i niezaznaczone. svchost liczy się tylko przez własną usługę. |
@@ -266,3 +278,28 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
 | T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
 | T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |
+| T480 | Nagranie zapisuje przy zachowaniu, kiedy powstał każdy wymieniony proces i z jakiego jest pliku (`origins`). Winny jest pewny tylko przy tym samym numerze i pliku. Inny proces o tej nazwie to „może być” i da się go tylko zakończyć. |
+| T481 | „Co zamula” pokazuje jedno okno pytania naraz. Późniejsze czeka, aż człowiek zamknie wcześniejsze. |
+| T482 | Usługa Windowsa z zatwierdzonej listy niesie w `only` jedyną sprawdzoną zmianę. Okno pokazuje tylko ją i jej skutek. |
+| T483 | Ostrzeżenie D22 idzie z listą programów, więc przed deinstalatorem jest takie samo z każdego ekranu. |
+| T484 | Menu wiersza zamyka kółko myszy, a nie samo przesunięcie listy. Wybór w menu trzyma się pozycji, nie jej numeru. |
+| T485 | „Program innego konta Windowsa” mówi się tylko o folderze konta, które Windows zna. Inny folder pod folderem kont to „konto, którego nie da się ustalić”. Ścieżka zapisana inaczej niż `X:\` jest ukrywana, gdy ma w sobie folder kont i nie jest własna. |
+| T490 | Grupa duplikatów obiecuje tylko tyle, ile da się w niej zaznaczyć. Plik oznaczony „nie ruszać” zostaje zawsze, według listy z tej chwili. |
+| T491 | Pliki w koszu i w kwarantannie nie są porównywane. Mają własny wiersz w „Czego nie porównano”. |
+| T492 | „Wszystkie dyski” sumują tylko dyski obecne. Przycisk jest, gdy skan ma co najmniej jeden obecny dysk, a wszystkich razem jest co najmniej dwa. |
+| T493 | Plik z wieloma nazwami liczy się przy głównej nazwie. „Szukaj” mówi to przy pozostałych. |
+| T505 | Drugi odczyt czyta tablicę bez czekania, a potem bierze z pamięci Windowsa (`FSCTL_GET_NTFS_FILE_RECORD`) wpisy plików, które dziennik USN podaje jako zmienione od 5 minut przed tym odczytem albo nadal otwarte, z ich folderami i częściami. Zastępuje czekanie do 30 s z T385. Pełny odczyt przez pytania odpadł: 235 s, gdy tablicy nie ma w pamięci (bieg 52405141130). Wynik: niewyjaśnione 0 B w 16 próbach, drugi odczyt ok. 5 s (bieg 52407133560). |
+| T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
+| T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |
+| T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |
+| T514 | Gdy po oknie albo po „Przywróć” nie ma już przycisku, od którego się zaczęło, fokus przechodzi na tabelę strony, a bez niej na jej treść. |
+| T515 | Koniec przenoszenia poza „Dyskiem” i „Starymi plikami”: zwykły dymek tylko, gdy oryginał leży w kwarantannie; inaczej czerwony, z tytułem wyniku i odesłaniem na „Dysk”. |
+| T516 | „Kwarantanna” bez pomocnika pokazuje pasek pomocnika i „Nie wiadomo, …” zamiast błędu odczytu; po instalacji czyta się sama. |
+| T517 | Kroki CI napisane przez innych są wskazane pełnym SHA (z logu GitHuba), bo wersję z nazwą można podmienić, a te kroki budują i publikują instalator. Pilnuje `tests/unit/windows-tests.test.ts`. |
+| T518 | Instalator uruchomiony ręcznie pyta, zanim zakończy program, który został otwarty mimo prośby. „Nie” jest domyślne i niczego nie zmienia. Aktualizacja z programu i tryb cichy nie pytają. |
+| T519 | Zaplanowane zadanie chroni swój program, skrypt i folder startowy tylko wtedy, gdy jest włączone. |
+| T520 | O tym, czy zastany folder kwarantanny jest nasz, rozstrzyga dziennik operacji, a nie sama nazwa folderu. |
+| T521 | Prawdziwe miejsce za dowiązaniem ustalamy krok po kroku, bez pytania dysku sieciowego. |
+| T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |
+| T523 | Zgodę Windowsa na przeniesienie podpisuje `rs-admin.exe` osobnym rodzajem podpisu („zgoda”), a nie dowodzi jej sama nazwa pliku i właściciel: bilet usługi ma te same prawa i tego samego rodzaju właściciela. |
+| T524 | Usługa i `rs-admin.exe` trzymają w każdym swoim folderze w ProgramData otwarty plik `uzywany-<proces>`. Folderu z otwartym plikiem Windows nie przemianuje, nie usunie ani nie zamieni w dowiązanie, więc sprawdzona ścieżka zostaje tą, do której się pisze. Prawa folderów sprawdza przed każdym poleceniem, nie tylko przy starcie. |

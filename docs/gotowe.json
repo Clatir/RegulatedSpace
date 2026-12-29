@@ -33,7 +33,8 @@
       "id": "E5.5",
       "opis": "Pomocnika i programu nie da się odinstalować bez ostrzeżenia, gdy w kwarantannie coś leży",
       "test": "tests/windows/quarantine.spec.ts, tests/windows/ (instalator)",
-      "passes": false
+      "passes": true,
+      "dowod": "bieg 52402850786 na 9205d81: „Kwarantanna” 1–4 z 4 (quarantine.spec.ts, „pomocnika nie da się odinstalować…”), „instalacja i aktualizacja” (install.spec.ts, tryb cichy i pytanie)"
     },
     {
       "id": "E5.6",
@@ -65,8 +66,9 @@
     {
       "id": "E6.4",
       "opis": "Aktualizacja z 0.2.0 zachowuje ustawienia, historię i zmiany z „Co zamula”",
-      "test": "tests/update/update.spec.ts, tests/windows/helper.spec.ts",
-      "passes": false
+      "test": "tests/update/from-release.spec.ts",
+      "passes": true,
+      "dowod": "bieg 52408144518: z wydanej wersji 0.2.0 i z 0.1.0 (tests/update/from-release.spec.ts), zielone"
     },
     {
       "id": "E6.5",

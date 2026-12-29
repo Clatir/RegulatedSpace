@@ -7,7 +7,7 @@ import { EmptyState, ProgressBar } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { diskKey, diskList, diskName } from '../scan/disks'
 import { folderOf } from '../scan/parts'
-import { useDisk } from '../scan/store'
+import { revealInExplorer, useDisk } from '../scan/store'
 import { DoublesDialog } from './DoublesDialog'
 import { LeftDialog } from './LeftDialog'
 import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
@@ -111,7 +111,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                   {shownName(nameOf(file.path))}
                 </span>
                 {file.keep && <Tag>nie ruszać</Tag>}
-                {file.byHand && <Tag>{file.byHand === 'wlasne' ? 'zaznacz sam' : 'obok programu'}</Tag>}
+                {file.byHand && <Tag>{file.byHand === 'wlasne' ? 'do ręcznego zaznaczenia' : 'obok programu'}</Tag>}
                 {file.shared && <Tag>ma inną nazwę</Tag>}
                 {!file.path.startsWith(disk) && <Tag>inny dysk</Tag>}
               </span>
@@ -171,7 +171,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
                 ))}
               </select>
             </label>
-            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz sam." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
+            <button type="button" className="btn" title="Bez dokumentów, zdjęć i plików obok programów: te zaznaczasz ręcznie." onClick={() => useDoubles.setState({ chosen: new Set(chooseCopies(groups, stay, disk)) })} data-testid="doubles-choose">
               Zaznacz resztę
             </button>
           </span>
@@ -186,11 +186,12 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
       {shown && !searching && (
         <div className="num shrink-0 border-b border-line px-5 py-1.5 text-[12px] text-muted" data-testid="doubles-sum">
           {groups.length > 0 && `${counted(groups.length, 'grupa', 'grupy', 'grup')}, do odzyskania ${formatSize(gain)}. `}
+          {groups.length > 0 && 'Dwuklik albo Enter pokazuje plik w Eksploratorze. '}
           {shown.unreadTotal > 0 && `Nie udało się porównać: ${counted(shown.unreadTotal, 'plik', 'pliki', 'plików')}. `}
           <button type="button" className="text-accent underline" onClick={() => useDoubles.setState({ leftOpen: true })} data-testid="doubles-left">
             Czego nie porównano
           </button>{' '}
-          {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów.'}
+          {!shown.programsKnown && 'Lista programów jest niepełna, więc mogą tu być też pliki programów. '}
         </div>
       )}
       {!shown ? (
@@ -215,7 +216,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           }}
           onActivate={(i) => {
             const file = lines[i]?.file
-            if (file) void window.rs.scan.reveal(file.scanId, file.node)
+            if (file) void revealInExplorer(file.scanId, file.node)
           }}
         />
       )}

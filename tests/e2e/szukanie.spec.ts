@@ -41,7 +41,7 @@ test('szukanie: nazwa bez polskich liter, filtry, suma i „Usuń” z wyniku', 
   await page.getByTestId('remove-move').click()
   await expect(row('Wakacje nad morzem.mp4')).toContainText('w kwarantannie')
 
-  await page.getByRole('button', { name: 'Wyczyść' }).click()
+  await page.getByRole('button', { name: 'Wyczyść filtry' }).click()
   await page.getByTestId('search-text').fill('nie ma takiej nazwy')
   await expect(page.getByTestId('view-search')).toContainText('Nic takiego nie ma w tym skanie.')
   expect(errors).toEqual([])

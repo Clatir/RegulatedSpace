@@ -25,12 +25,12 @@ namespace RegulatedSpace
         public bool Off { get { return Numbers.TrueForAll(delegate(string n) { return OffForAll.Contains(n) || OffHere.Contains(n); }); } }
         public string Path { get { return Library.IndexOf('\\') > 0 ? Library : null; } }
         /// <summary>null = it may be switched off.</summary>
-        public string Never
+        public Refusal Never
         {
             get
             {
-                if (Guard != null && Guard.Id == Guarded.Security) return "To część zabezpieczeń komputera. Program nigdy ich nie zmienia.";
-                return Numbers.TrueForAll(delegate(string n) { return OffForAll.Contains(n); }) ? "Ten dodatek jest już wyłączony dla wszystkich kont na tym komputerze." : null;
+                if (Guard != null && Guard.Never != null) return Guard.Never;
+                return Numbers.TrueForAll(delegate(string n) { return OffForAll.Contains(n); }) ? new Refusal(Codes.Refused, "Ten dodatek jest już wyłączony dla wszystkich kont na tym komputerze.") : null;
             }
         }
     }
@@ -126,9 +126,10 @@ namespace RegulatedSpace
                 }
             }
             if (library == null || library.StartsWith(Places.Windows + "\\", StringComparison.OrdinalIgnoreCase)) return;
+            Maker maker = library.IndexOf('\\') > 0 ? ProgramFile.MakerOf(library) : Maker.Unread;
+            // Parts of Windows lie in Program Files too.
+            if (maker.OfWindows) return;
             string title = ProgramFile.Title(library), version = Version(library);
-            // Parts of Windows lie in Program Files too; their version says where they were built.
-            if (version != null && version.IndexOf("WinBuild", StringComparison.OrdinalIgnoreCase) >= 0) return;
             string same = library.Substring(0, library.LastIndexOf('\\') + 1) + (title ?? library);
             ExplorerAddon a;
             if (!all.TryGetValue(same, out a))
@@ -141,7 +142,7 @@ namespace RegulatedSpace
                 all[same] = a;
                 inOrder.Add(a);
             }
-            a.Guard = Guarded.Stricter(a.Guard, Guarded.Find(null, library, null, ProgramFile.Publisher(library)));
+            a.Guard = Guarded.Stricter(a.Guard, Guarded.Find(null, library, null, maker));
             if (!a.Numbers.Contains(id)) a.Numbers.Add(id);
             if (!a.OffForAll.Contains(id) && Has(machine, id)) a.OffForAll.Add(id);
             if (!a.OffHere.Contains(id) && Has(user, id)) a.OffHere.Add(id);

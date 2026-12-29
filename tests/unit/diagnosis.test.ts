@@ -97,6 +97,11 @@ describe('hamulce', () => {
     expect(at({ savingPlan: true, onBattery: true }, 'zasilanie').state).toBe('fakt')
     expect(at({ savingPlan: true, powerMode: null }, 'zasilanie').state).toBe('uwaga')
     expect(at({ savingPlan: null }, 'zasilanie').meaning).not.toContain('nie ogranicza')
+    // Both at once: changing one of them leaves the other brake on.
+    for (const powerMode of ['oszczedny', 'oszczedzanie-baterii'] as const) {
+      expect(at({ powerMode, savingPlan: true }, 'zasilanie')).toMatchObject({ state: 'uwaga', settings: 'zasilanie', change: expect.stringMatching(/w Ustawieniach\..*plan „Zrównoważony” w Panelu sterowania/) as unknown })
+      expect(at({ powerMode }, 'zasilanie').change).not.toContain('Panelu')
+    }
   })
 
   it('restart: the newest full start counts, not a quick one', () => {
@@ -113,7 +118,12 @@ describe('hamulce', () => {
     expect(unsure.meaning).toContain('27.12.2026')
     expect(of(full(1, null), full(3)).state).toBe('norma')
     expect(of(full(20), full(40, null)).state).toBe('uwaga')
-    expect(of(full(1, 'szybki'), full(30, null)).state).toBe('nieznane')
+    expect(of(full(1, 'szybki'), full(10, null), full(20, 'szybki')).state).toBe('nieznane')
+    // One before all the quick ones changes nothing: the full one was before them too.
+    expect(of(full(1, 'szybki'), full(20, 'szybki'), full(60, null))).toMatchObject({ state: 'uwaga', title: `Ostatni pełny start Windowsa: dawniej niż 20${S}dni temu` })
+    const recent = of(full(1, 'szybki'), full(30, null))
+    expect(recent.state).toBe('fakt')
+    expect(recent.meaning).not.toContain('nie ma już')
     expect(of(full(1, null)).state).toBe('nieznane')
     expect(of().state).toBe('nieznane')
   })
@@ -214,10 +224,24 @@ describe('crashes', () => {
     const partial: Troubles['partial'] = [{ id: 'sprzet-naprawiony', since: NOW - 499_000 }]
     const [line] = troubleLines(flood, partial)
     expect(line!.title).toBe(`Sprzęt sam naprawił błąd: co najmniej 500${S}razy`)
-    expect(line!.detail).toContain('Policzone od 28.12.2026')
+    expect(line!.detail).toMatch(/ Policzone od 28\.12\.2026,\s\d\d:\d\d; wcześniejsze zapisy mogły zostać pominięte\.$/)
     expect(troubleLines(flood)[0]!.detail).not.toContain('Policzone')
-    expect(partialWords([{ id: 'awaria', since: NOW - DAY }])).toEqual([expect.stringMatching(/^Zapisów o awariach programów jest więcej, niż program czyta\. Policzone są od 27\.12\.2026/)])
+    expect(partialWords([{ id: 'awaria', since: NOW - DAY }])).toEqual([expect.stringMatching(/^Awarie programów są policzone od 27\.12\.2026,\s\d\d:\d\d; wcześniejsze zapisy mogły zostać pominięte\.$/)])
     expect(partialWords(partial)).toEqual([])
+  })
+
+  it('a source cut by the time is not said to have more', () => {
+    // One blue screen came before the log fell silent.
+    const rows: TroubleRow[] = [{ at: NOW, kind: 'wylaczenie', stopCode: 0x9f, button: false, sleeping: false }, { at: NOW, kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' }, { at: NOW, kind: 'dysk', what: 'powtorka', disk: 1, driver: 'disk' }]
+    const partial: Troubles['partial'] = (['wylaczenie', 'reset', 'powtorka'] as const).map((id) => ({ id, since: NOW }))
+    const lines = [...troubleLines(rows, partial), ...diskEvents(rows, new Map(), partial)]
+    expect(lines.map((l) => l.id)).toEqual(['niebieski', 'reset', 'powtorka-1'])
+    for (const l of lines) {
+      expect(l.title).toMatch(/: co najmniej raz$/)
+      expect(l.detail).toMatch(/ Policzone od 28\.12\.2026,\s\d\d:\d\d; wcześniejsze zapisy mogły zostać pominięte\.$/)
+      expect(l.detail).not.toContain('więcej')
+    }
+    expect(diagnosisTodos({ facts: null, troubles: { rows, since: 0, partial, gaps: [] }, disks: null, now: NOW }).map((t) => [t.title, t.detail])).toEqual(expect.arrayContaining(lines.map((l) => [l.title, l.detail])))
   })
 
   it('the computer: only an error of Windows itself is a blue screen', () => {
@@ -258,7 +282,7 @@ describe('crashes', () => {
 const NONE: DiskNumbers = { used: null, spare: null, errors: null, written: null, moved: null, waiting: null, lost: null }
 const disk = (now: Partial<DiskNumbers>, before: Partial<DiskNumbers>[] | null): DiskTrend => ({ id: 'dysk:1', name: 'Dysk X', health: 'dobry', detail: '', now: { ...NONE, ...now }, noHistory: before ? null : 'bez-numeru', before: before && before.map((b, i) => ({ ...NONE, ...b, at: NOW - (before.length - i) * DAY })) })
 describe('disks over time', () => {
-  it('compares with the oldest opening of the last month and warns only of growing errors', () => {
+  it('compares with the oldest opening when there is no month yet and warns only of growing errors', () => {
     expect(diskGrowth(disk({ moved: 8 }, [{ moved: 0 }, { moved: 4 }]), NOW)).toBe('przybyło uszkodzonych miejsc: było 0, jest 8 (od 26.12.2026)')
     expect(diskGrowth(disk({ moved: 8 }, [{ moved: 8 }]), NOW)).toBeNull()
     expect(diskGrowth(disk({ used: 9, written: 5e12 }, [{ used: 3, written: 1e12 }]), NOW)).toBeNull()
@@ -278,15 +302,27 @@ describe('disks over time', () => {
     const still = days({ moved: 8 }, [400, { moved: 0 }], ...[300, 200, 100, 29, 15, 1].map((ago): [number, Partial<DiskNumbers>] => [ago, { moved: 8 }]))
     expect(diskGrowth(still, NOW)).toBeNull()
     expect(diagnosisTodos({ facts: null, troubles: null, disks: [still], now: NOW })).toEqual([])
-    expect(diskGrowth(days({ moved: 9 }, [400, { moved: 0 }], [29, { moved: 8 }]), NOW)).toBe('przybyło uszkodzonych miejsc: było 8, jest 9 (od 29.11.2026)')
+    expect(diskGrowth(days({ moved: 9 }, [400, { moved: 0 }], [31, { moved: 8 }], [29, { moved: 8 }]), NOW)).toBe('przybyło uszkodzonych miejsc: było 8, jest 9 (od 27.11.2026)')
   })
 
-  it('without a reading of the last month there is no verdict, only the older number', () => {
-    const line = diskLines(days({ moved: 8, spare: 90 }, [90, { moved: 0, spare: 100 }], [60, { moved: 1 }]), NOW)
-    expect(line.map((l) => [l.id, l.earlier?.value, l.worse])).toEqual([
-      ['moved', '1', false],
-      ['spare', '100%', false]
+  it('what grew while the program was not opened for over a month is told, on that day and the next ones', () => {
+    const told = 'przybyło uszkodzonych miejsc: było 0, jest 50 (od 22.11.2026)'
+    expect(diskGrowth(days({ moved: 50 }, [36, { moved: 0 }]), NOW)).toBe(told)
+    expect(diskGrowth(days({ moved: 50 }, [36, { moved: 0 }], [1, { moved: 50 }]), NOW)).toBe(told)
+    // One more every 31 days.
+    expect(diskGrowth(days({ moved: 3 }, [62, { moved: 1 }], [31, { moved: 2 }]), NOW)).toContain('było 2, jest 3')
+    // The last of the older ones counts, not the oldest.
+    expect(diskLines(days({ moved: 8, spare: 90 }, [90, { moved: 0, spare: 100 }], [60, { moved: 1 }]), NOW).map((l) => [l.id, l.earlier?.value, l.worse])).toEqual([
+      ['moved', '1', true],
+      ['spare', '100%', true]
     ])
+    expect(diskLines(days({ waiting: 0 }, [60, { waiting: 5 }]), NOW)[0]).toMatchObject({ earlier: { value: '5' }, worse: false })
+  })
+
+  it('a day on which the clock stood years back is not taken for the beginning', () => {
+    // In the order they were written down in.
+    const odd = days({ moved: 8, used: 9 }, [5, { moved: 0, used: 3 }], [4000, { moved: 0, used: 3 }])
+    expect(diskLines(odd, NOW).map((l) => [l.id, l.earlier?.at])).toEqual([['moved', NOW - 5 * DAY], ['used', NOW - 5 * DAY]])
   })
 
   it('a counter that went down begins the comparison anew', () => {
@@ -338,6 +374,8 @@ describe('„Do zrobienia”', () => {
       now: NOW
     })
     expect(items.map((i) => i.id)).toEqual(['dysk-rosnie-dysk:1', 'klopot-powtorka-1', 'hamulec-ekran-a'])
+    const turned = { ...disk({ moved: 8 }, [{ moved: 0 }]), name: 'Dysk\u202EX' }
+    expect(diagnosisTodos({ facts: null, troubles: null, disks: [turned], now: NOW })[0]!.title).toBe('Dysk[U+202E]X: stan się pogarsza')
     expect(items.every((i) => i.page === 'slow' && i.open?.tab === 'diagnosis' && i.seconds === null && i.bytes === null)).toBe(true)
   })
 

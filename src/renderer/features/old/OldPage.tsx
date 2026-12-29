@@ -124,7 +124,7 @@ function List({ overview }: { overview: ScanOverview }) {
           />
         )}
       </div>
-      <DetailsBar overview={overview} move />
+      <DetailsBar overview={overview} move several />
     </>
   )
 }
@@ -187,6 +187,9 @@ export function OldPage() {
         <LeftCopies className="mx-5 mt-2" />
         {!volumes || !scans ? null : lost ? (
           <LoadError retry={() => void reloadScans()}>Nie udało się odczytać historii skanów. {lost}</LoadError>
+        ) : !disks.length ? (
+          // A computer has a disk: none on either list means that the list was not read.
+          <EmptyState why="Nie udało się odczytać listy dysków, więc nie wiadomo, co na nich leży." />
         ) : !scan ? (
           <EmptyState why="Ten dysk nie był jeszcze skanowany, więc nie wiadomo, co na nim leży." action={toDisk} data-testid="old-no-scan" />
         ) : overview.error ? (

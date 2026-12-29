@@ -4,7 +4,7 @@ import type { Moment, Cause, Culprit } from '@shared/recording'
 import { shortcutAllowed } from '@shared/shortcut'
 import type { AddonEntry, BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '@shared/slow'
 import { isOther } from '@shared/slowTodo'
-import type { Starter } from '@shared/starters'
+import { hasFileName, type Starter } from '@shared/starters'
 
 const KIND = { pelny: 'pełny start', szybki: 'szybkie uruchamianie', hibernacja: 'wybudzenie z hibernacji' } as const
 
@@ -37,7 +37,12 @@ export function factWords(f: SystemFacts): string[] {
 
 /** The computer's protection is not even offered: the helper refuses it whatever the answer to a warning. */
 export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.'
-export const isSecurity = (e: { protected: Protected | null }): boolean => e.protected?.id === 'zabezpieczenia'
+/** Why nothing at all is offered for a thing: it is the computer's protection, or nobody knows that it is not. */
+export function untouchable({ protected: p }: { protected: Protected | null }): string | null {
+  return p?.id === 'zabezpieczenia' ? NEVER_SECURITY : p?.id === 'nie-wiadomo' ? p.warning : null
+}
+/** „chroniony” only where it is known. */
+export const guardTag = (e: { protected: Protected | null }, word: string): string | false => (!e.protected ? false : e.protected.id === 'nie-wiadomo' ? 'plik nieodczytany' : word)
 
 /** `known`: whether the list of this program's changes could be read. */
 export function startupState(e: StartupEntry, known = true): string {
@@ -113,9 +118,11 @@ export function switchBlock({ kind, entry }: Pick<Starter, 'kind' | 'entry'>): s
   if (kind === 'service') {
     const s = entry as ServiceEntry
     if (s.changeable === 'nie') return s.why ?? 'Tej usługi program nie zmienia.'
+    if (s.only) return 'To usługa Windowsa. Da się tylko zmienić to, kiedy rusza, w zakładce „Usługi”.'
   }
   if (kind === 'startup' && isOther(entry as StartupEntry)) return otherWords((entry as StartupEntry).source)
-  if (isSecurity(entry)) return NEVER_SECURITY
+  const never = untouchable(entry)
+  if (never) return never
   if (kind === 'task') {
     const t = entry as TaskEntry
     if (t.path.startsWith(OURS)) return 'To opóźniony start, który ustawił RegulatedSpace. Cofniesz go w zakładce „Zmiany”.'
@@ -136,7 +143,17 @@ function starterWords({ kind, entry }: Starter): string {
 const MOST_STARTERS = 3
 const listWords = (all: readonly Starter[]): string => all.slice(0, MOST_STARTERS).map(starterWords).join(', ') + (all.length > MOST_STARTERS ? ` i jeszcze ${all.length - MOST_STARTERS}` : '')
 
-/** What starts a program. `unread`: which of the three lists could not be read, and why. */
+/** Gaps beyond these are counted: each tab has its own above its list. */
+const MOST_GAPS = 2
+
+/** What of the three lists is missing, null = they are whole. A list with a gap may lack the very entry that matters. */
+export function unreadWords(lists: readonly { data: { gaps: readonly string[] } | null; error: string | null }[]): string | null {
+  const all = [...new Set(lists.flatMap((l) => (l.error ? [l.error] : (l.data?.gaps ?? []))))]
+  const more = all.length - MOST_GAPS
+  return all.slice(0, MOST_GAPS).join(' ') + (more > 0 ? ` Takich braków jest jeszcze ${more}: są nad listami „Autostart”, „Zadania” i „Usługi”.` : '') || null
+}
+
+/** What starts a program. `unread`: what of the three lists could not be read, and why. */
 export function startersWords(program: string | null, starters: readonly Starter[], unread: string | null): string {
   const sure = starters.filter((s) => s.how === 'plik')
   const maybe = starters.filter((s) => s.how !== 'plik')
@@ -144,7 +161,7 @@ export function startersWords(program: string | null, starters: readonly Starter
   if (sure.length) out.push(`Uruchamia go: ${listWords(sure)}.`)
   if (maybe.length) out.push(`${sure.length ? 'Może go też' : 'Może go'} uruchamiać: ${listWords(maybe)}.`)
   if (unread) out.push(starters.length ? `To może nie być wszystko. ${unread}` : `Nie wiadomo, co go uruchamia. ${unread}`)
-  else if (!starters.length) out.push(program ? 'Nie uruchamia go żaden autostart, zadanie ani usługa: ruszył od Ciebie, z Windowsem albo od innego programu.' : 'Nie wiadomo, z którego pliku działa, więc nie wiadomo też, co go uruchamia.')
+  else if (!starters.length) out.push(program ? 'Nie znaleziono wpisu autostartu, zadania ani usługi, które by go uruchamiały. Mógł ruszyć od Ciebie, z Windowsem albo od innego programu.' : 'Nie wiadomo, z którego pliku działa, więc nie wiadomo też, co go uruchamia.')
   return out.join(' ')
 }
 
@@ -246,21 +263,39 @@ export function momentWords(m: Moment, markedAt: number): MomentText {
   }
 }
 
+/** A program a recording blames, and every process of it that was blamed. */
+export interface Blamed {
+  name: string
+  /** Null = the recording does not say. */
+  program: string | null
+  seen: { pid: number; born?: string }[]
+}
+
+/** Two files of one name are two programs. */
+export const blamedKey = (c: Blamed): string => `${c.name} ${c.program?.toLowerCase() ?? ''}`
+
 /** Every program the moments blame, once. */
-export function culpritsOf(moments: readonly Moment[]): Pick<Culprit, 'pid' | 'name'>[] {
-  const out = new Map<string, Pick<Culprit, 'pid' | 'name'>>()
-  for (const { pid, name } of moments.flatMap((m) => m.culprits)) if (!out.has(name)) out.set(name, { pid, name })
+export function culpritsOf(moments: readonly Moment[]): Blamed[] {
+  const out = new Map<string, Blamed>()
+  for (const { pid, name, born, program = null } of moments.flatMap((m) => m.culprits)) {
+    const one: Blamed = { name, program, seen: [] }
+    const known = out.get(blamedKey(one)) ?? one
+    if (!known.seen.some((s) => s.pid === pid && s.born === born)) known.seen.push({ pid, ...(born && { born }) })
+    out.set(blamedKey(one), known)
+  }
   return [...out.values()]
 }
 
 /**
- * The culprit among what runs now. The recording keeps only its number and name: another process with that number is not
- * it, and with several of the name nobody knows which one is (`others`). The only one of the name is the same program.
+ * The culprit among what runs now. Only the very process the recording saw is `sure`: its number, its time of birth where
+ * the recording has it, and its file. Another one of that name may belong to another program, so the only one is but a
+ * guess to be said as such, and of several nobody knows which (`others`).
  */
-export function culpritNow(c: Pick<Culprit, 'pid' | 'name'>, rows: readonly ProcessRow[]): { row: ProcessRow | null; others: number } {
-  const named = rows.filter((r) => r.name.toLowerCase() === c.name.toLowerCase())
-  const row = named.find((r) => r.pid === c.pid) ?? (named.length === 1 ? named[0]! : null)
-  return { row, others: row ? 0 : named.length }
+export function culpritNow(c: Blamed, rows: readonly ProcessRow[]): { row: ProcessRow | null; sure: boolean; others: number } {
+  const named = rows.filter((r) => (c.program && r.program ? r.program.toLowerCase() === c.program.toLowerCase() : hasFileName(r, c.name)))
+  const seen = c.seen.map((s) => named.find((r) => r.pid === s.pid && (s.born === undefined || r.born === s.born))).find(Boolean)
+  if (seen) return { row: seen, sure: true, others: 0 }
+  return named.length === 1 ? { row: named[0]!, sure: false, others: 0 } : { row: null, sure: false, others: named.length }
 }
 
 /** Why a pressed shortcut cannot be the recording's one, null when it can. */

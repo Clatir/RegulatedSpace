@@ -34,12 +34,13 @@ test.afterAll(async () => {
   await github?.close()
 })
 
-/** Is the program of the test in the autostart of Windows, as the app itself reads it. */
+/** The program of the test in the autostart of Windows, as the app itself reads it; its name there is the one its file gives. */
 const entry = (page: Page) =>
-  page.evaluate(async (name) => {
+  page.evaluate(async (id) => {
     const r = await window.rs.slow.startup()
-    return r.ok ? r.value.entries.find((e) => e.name === name) : undefined
-  }, ENTRY)
+    if (!r.ok) throw new Error(r.error)
+    return r.value.entries.find((e) => e.id === id)
+  }, `run-user:${ENTRY}`)
 
 const changes = (page: Page): Promise<Change[]> =>
   page.evaluate(async () => {
@@ -51,7 +52,9 @@ const changes = (page: Page): Promise<Change[]> =>
 test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany zostają, a pomocnik dostaje nową wersję`, async () => {
   test.setTimeout(20 * 60_000)
   const withChanges = RELEASED !== '0.1.0'
-  powershell(`Set-ItemProperty -LiteralPath '${RUN}' -Name '${ENTRY}' -Value '"${process.execPath}" --version'`)
+  // A fresh account has no such key yet; New-Item on one that is there would empty it.
+  powershell(`if (-not (Test-Path '${RUN}')) { New-Item -Path '${RUN}' -Force | Out-Null }; Set-ItemProperty -LiteralPath '${RUN}' -Name '${ENTRY}' -Value '"${process.execPath}" --version'`)
+  expect(powershell(`(Get-ItemProperty -LiteralPath '${RUN}').'${ENTRY}'`)).toContain('--version')
   const dir = await install(OLD_SETUP, RELEASED)
   const old = await launch(dir, { RS_UPDATE_FEED: github.base })
   expect(await old.page.evaluate(() => window.rs.app.info())).toMatchObject({ version: RELEASED, installed: true })
@@ -65,8 +68,9 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
   if (!scan.ok) throw new Error(scan.error)
   let change: Change | undefined
   if (withChanges) {
-    const id = (await entry(old.page))!.id
-    const r = await old.page.evaluate((i) => window.rs.slow.setStartup(i, { state: 'off' }, true), id)
+    const own = await entry(old.page)
+    expect(own).toMatchObject({ enabled: true })
+    const r = await old.page.evaluate((id) => window.rs.slow.setStartup(id, { state: 'off' }, true), own!.id)
     if (!r.ok) throw new Error(r.error)
     change = r.value
   }
@@ -103,7 +107,7 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
   // What the old version switched off is still known, and can still be undone.
   if (change) {
     expect(await entry(page)).toMatchObject({ enabled: false })
-    expect((await changes(page)).find((c) => c.id === change.id)).toMatchObject({ name: ENTRY, state: 'active' })
+    expect((await changes(page)).find((c) => c.id === change.id)).toMatchObject({ name: change.name, state: 'active' })
     expect(await page.evaluate((id) => window.rs.slow.undo(id), change.id)).toMatchObject({ ok: true })
     expect(await entry(page)).toMatchObject({ enabled: true })
   }

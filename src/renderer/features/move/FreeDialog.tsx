@@ -30,7 +30,7 @@ export function FreeDialog() {
               Anuluj
             </button>
             <button type="button" className="btn btn-accent" onClick={() => void startFree()} disabled={freeing} data-testid="free-go">
-              {freeing ? 'Pytam chmurę…' : `Zwolnij: ${formatSize(cloud.row.alloc)}`}
+              {freeing ? 'Pytam chmurę…' : `Zostaw tylko w chmurze: ${formatSize(cloud.row.alloc)}`}
             </button>
           </>
         )

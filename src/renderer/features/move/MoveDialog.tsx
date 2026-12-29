@@ -1,5 +1,5 @@
 /** „Przenieś na inny dysk”: where to, then the copying with „Przerwij”, then what came of it. */
-import { formatSize, shownName } from '@shared/format'
+import { formatPercent, formatSize, shownName } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
 import { cx, ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
@@ -100,7 +100,7 @@ export function MoveDialog() {
           <ProgressBar value={percentOf(progress)} label={phaseWords(progress)} />
           <p className="num mt-1 text-[12px] text-muted">
             {phaseWords(progress)}
-            {progress && progress.total > 0 ? `: ${Math.floor(percentOf(progress)!)}%. Każdy plik jest kopiowany i porównywany, więc to potrwa.` : '…'}
+            {progress && progress.total > 0 ? `: ${formatPercent(progress.done, progress.total)}. Każdy plik jest kopiowany i porównywany, więc to potrwa.` : '…'}
           </p>
         </div>
       ) : (

@@ -5,7 +5,7 @@ import { Segmented } from '../../components/ui'
 import { serviceOffer } from './offers'
 import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
 import { load, useSlow, type Filters } from './store'
-import { changeableWords, serviceStartWords } from './words'
+import { changeableWords, guardTag, serviceStartWords } from './words'
 
 const FILTERS = [
   { value: 'programs', label: 'Programów' },
@@ -36,21 +36,20 @@ export function ServicesTab() {
         by={{ name: { by: (s) => s.name }, running: { by: (s) => (s.running ? 0 : 1) }, start: { by: serviceStartWords }, change: { by: (s) => ['tak', 'zgoda', 'nie'].indexOf(s.changeable) } }}
         empty="Nie ma takich usług."
         columns={[
-          { id: 'name', header: 'Usługa', width: 'minmax(0,1fr)', cell: (s) => <Name name={s.name} below={s.key} tags={[s.protected && 'chroniona']} /> },
+          { id: 'name', header: 'Usługa', width: 'minmax(0,1fr)', cell: (s) => <Name name={s.name} below={s.key} tags={[guardTag(s, 'chroniona')]} /> },
           { id: 'running', header: 'Teraz', width: '90px', cell: (s) => <span className={s.running ? undefined : 'text-muted'}>{s.running ? 'działa' : 'stoi'}</span> },
           { id: 'start', header: 'Rusza', width: '170px', cell: (s) => <span className="leading-tight whitespace-normal">{serviceStartWords(s)}</span> },
           { id: 'change', header: 'Zmiana', width: '150px', cell: (s) => <span className={s.changeable === 'nie' ? 'text-muted' : undefined}>{changeableWords(s.changeable)}</span> }
         ]}
         bar={(s) => (
-          <EntryBar offer={serviceOffer(s, now, unknown)} program={s.program}>
+          <EntryBar offer={serviceOffer(s, now, unknown)} program={s.program} guarded={s.protected}>
             <p className="selectable font-medium break-all" data-testid="slow-name">
               {s.name} <span className="font-normal text-muted">({s.key})</span>
             </p>
             <p className="selectable text-[12px] break-all text-muted" data-testid="slow-command">
               {s.program ?? 'Nie wiadomo, który program to uruchamia.'}
             </p>
-            <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca nieznany', s.description].filter(Boolean).join(' · ')}</p>
-            {s.protected && s.protected.warning !== (s.changeable === 'nie' ? s.why : null) && <p className="text-[12px] leading-snug text-warn">{s.protected.warning}</p>}
+            <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca: nie wiadomo', s.description].filter(Boolean).join(' · ')}</p>
           </EntryBar>
         )}
         menu={(s) => rowMenu(serviceOffer(s, now, unknown), s.program)}

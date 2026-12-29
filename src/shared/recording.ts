@@ -8,6 +8,9 @@ export type Cause = 'procesor' | 'pamiec' | 'dysk' | 'karta' | 'sterowniki' | 'z
 
 export interface Culprit {
   pid: number
+  /** As `ProcessRow.born` and its file; absent = the recording does not say. */
+  born?: string
+  program?: string
   name: string
   /** In the unit of the cause: % of the processor or the card, B/s, pages/s. */
   value: number
@@ -105,7 +108,7 @@ function culprits(cause: Cause, inside: RecordingSample[], outside: RecordingSam
   }
   const now = average(inside)
   const before = outside.length ? average(outside) : new Map<number, number>()
-  const rows = [...now].map(([pid, value]) => ({ pid, name: r.processes[pid] ?? `proces ${pid}`, value, usual: before.get(pid) ?? 0 }))
+  const rows = [...now].map(([pid, value]) => ({ pid, name: r.processes[pid] ?? `proces ${pid}`, ...r.origins?.[pid], value, usual: before.get(pid) ?? 0 }))
   const total = rows.reduce((sum, x) => sum + Math.max(0, x.value - x.usual), 0)
   return rows
     .filter((x) => x.value - x.usual > 0 && x.value - x.usual >= total * 0.1)

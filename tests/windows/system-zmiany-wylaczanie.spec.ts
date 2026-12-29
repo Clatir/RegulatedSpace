@@ -458,11 +458,12 @@ test('krótka nazwa na drodze do sieci: usługa nie szuka jej, bo przedstawiłab
     for (const [file, args] of [[`${far}\\RSDANE~1\\rs.exe`, ''], [`${link}\\RSDANE~1\\rs.exe`, ''], [PROGRAM, `wait ${link}\\RSDANE~1\\rs.exe`]] as const) {
       ps(`Register-ScheduledTask -TaskPath '${TASKS}\\' -TaskName 'daleko' -Action (New-ScheduledTaskAction -Execute '${file}'${args && ` -Argument '${args}'`}) -Force | Out-Null`)
       const from = Date.now()
-      const c = await done('task.set', { target: t, enabled: false })
-      const ms = Date.now() - from
+      const r = await ask('task.set', { target: t, enabled: false }), ms = Date.now() - from
       console.log(`${file} ${args}: ${ms} ms`)
+      // Of a file nobody looked for the test build cannot know that it is one of the test.
+      expect.soft(r, file).toMatchObject(args ? { ok: true } : { ok: false, code: 'odmowa-test' })
       expect.soft(ms, `${file} ${args}`).toBeLessThan(5000)
-      await done('change.undo', { changeId: c.id })
+      if (r.change) await done('change.undo', { changeId: r.change.id })
     }
   } finally {
     raw('tasks-drop', TASKS)

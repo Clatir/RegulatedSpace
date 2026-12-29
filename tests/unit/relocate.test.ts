@@ -18,9 +18,9 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-move-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
+function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
   const file = join(dir, 'x.rss')
-  writeFileSync(file, buildScan({ tree: { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB } }))
+  writeFileSync(file, buildScan({ tree: { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB }, ...(o.network && { header: { volume: { kind: 'network', letter: 'Z', path: 'Z:\\', fs: 'ext4' } } }) }))
   const engine = new ScanEngine(join(dir, 'scans'))
   engine.keep(o.keep ?? [])
   engine.take(S, file)
@@ -34,7 +34,7 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
   const put: { items: PutItem[]; reason: string }[] = []
   let event: (e: HelperEvent) => void = () => undefined
   let gone: () => void = () => undefined
-  const done = (id: string): HelperEvent => ({ type: 'move.done', moveId: id, path: 'C:\\filmy', to: 'D:\\Archiwum\\filmy', record: 77, seq: 3, bytes: 4 * MB, files: 1, shared: false })
+  const done = (id: string): HelperEvent => ({ type: 'move.done', moveId: id, path: o.network ? 'Z:\\filmy' : 'C:\\filmy', to: 'D:\\Archiwum\\filmy', record: 77, seq: 3, bytes: 4 * MB, files: 1, shared: false })
   const relocate = createRelocate({
     link: {
       agent: async (cmd, args = {}, ms) => {
@@ -71,7 +71,7 @@ function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?
       if (r && 'ok' in r) return r
       return { ok: true, value: items.map((i) => ({ path: i.path, ...(r ?? { id: 'q1' }) })) }
     },
-    bin: async () => (o.bin === null ? { ok: false, error: 'Usługa nie odpowiada.' } : { ok: true, value: { items: (o.bin ?? []) as QuarantineItem[], gaps: o.gaps ?? [] } }),
+    bin: async () => (o.bin === null ? { ok: false, error: 'Usługa nie odpowiada.' } : { ok: true, value: { items: (o.bin ?? []) as QuarantineItem[], gaps: [...(o.gaps ?? []), ...(o.netGaps ?? [])], ...(o.netGaps && { netGaps: o.netGaps }) } }),
     programs: async () => ({ folders: o.programs ?? [], whole: !o.blind }),
     pick: async () => 'D:\\Archiwum',
     awake: (work) => work(),
@@ -103,6 +103,35 @@ describe('przenoszenie na inny dysk', () => {
     expect(t.seen).toContainEqual({ name: 'filmy', phase: 'copy', done: MB, total: 10 * MB })
     expect(t.seen.at(-1)).toBeNull()
     expect(t.relocate.busy()).toBeNull()
+  })
+  it('z dysku sieciowego idzie tak samo: oryginał z pieczęcią sprzed kopiowania, z numerami równymi zero', async () => {
+    const t = setup({ network: true })
+    t.relocate.trust('D:\\Archiwum')
+    const { bytes, files } = t.seenBy('Z:\\filmy')
+    expect(await t.relocate.move(S, t.node('Z:\\filmy'), 'D:\\Archiwum')).toMatchObject({ ok: true, value: { original: 'bin' } })
+    expect(t.put[0]!.items).toEqual([{ path: 'Z:\\filmy', record: 0, seq: 0, bytes, files, stamp: 's1' }])
+  })
+  it('na dysku sieciowym numery nic nie mówią, więc inny rozmiar albo inna liczba plików to już nie to samo', async () => {
+    for (const other of [{ bytes: MB }, { files: 9 }]) {
+      const t = setup({ network: true, measured: { re: 1, ok: true, items: [{ path: 'Z:\\filmy', record: 0, seq: 0, bytes: 5 * MB, files: 1, stamp: 's1', ...other }] } })
+      t.relocate.trust('D:\\Archiwum')
+      expect(await t.relocate.move(S, t.node('Z:\\filmy'), 'D:\\Archiwum'), JSON.stringify(other)).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringContaining('Zeskanuj') })
+      expect(t.calls.map((c) => c[0])).toEqual(['files.measure'])
+    }
+  })
+  it('cichy dysk sieciowy nie odbiera pewności co do rzeczy z dysku tego komputera, i odwrotnie', async () => {
+    const failed = { put: () => ({ ok: false as const, error: 'Brak odpowiedzi.' }) }
+    const original = async (o: Parameters<typeof setup>[0], path: string) => {
+      const t = setup({ ...failed, ...o })
+      t.relocate.trust('D:\\Archiwum')
+      const r = await t.relocate.move(S, t.node(path), 'D:\\Archiwum')
+      return r.ok && r.value.original
+    }
+    const lost = ['Dysk sieciowy Z: nie odpowiada.']
+    expect(await original({ netGaps: lost }, FILMY)).toBe('place')
+    expect(await original({ gaps: lost }, FILMY)).toBe('unknown')
+    expect(await original({ network: true, netGaps: lost }, 'Z:\\filmy')).toBe('unknown')
+    expect(await original({ network: true, gaps: ['Dysk D: nie odpowiada.'] }, 'Z:\\filmy')).toBe('place')
   })
   it('powód mieści się w tysiącu znaków, także przy bardzo długiej ścieżce', async () => {
     const long = `D:\\${`${'📁'.repeat(50)}\\`.repeat(12)}filmy`

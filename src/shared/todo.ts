@@ -67,7 +67,6 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
       page: 'settings'
     })
   for (const v of o.volumes) {
-    if (v.kind !== 'internal') continue
     // A copy of a disk has the same serial number, and it is another disk.
     const key = diskKey(v)
     const last = o.scans.filter((s) => diskKey(s.volume) === key).sort((a, b) => b.finishedAt - a.finishedAt)[0]
@@ -138,7 +137,7 @@ export function oldTodos(disks: readonly OldTodoInput[]): TodoItem[] {
   return disks
     .filter((d) => d.total > 0)
     .map((d) => ({
-      id: `stare-${d.volume.serial}`,
+      id: `stare-${d.volume.serial} ${d.volume.path.toLowerCase()}`,
       group: 'miejsce' as const,
       title: `Stare pliki na ${diskOf(d.volume)}`,
       detail: `${counted(d.total, 'duży plik', 'duże pliki', 'dużych plików')} ${d.date === 'otwarcie' ? 'bez otwarcia' : 'bez zmiany'} od ponad roku.`,

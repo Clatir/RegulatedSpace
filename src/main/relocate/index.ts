@@ -136,7 +136,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
   }
 
   /** Where the original is after the quarantine was asked to take it. */
-  const putAway = async (m: MoveDone, before: PutItem): Promise<Pick<Relocated, 'original' | 'why'>> => {
+  const putAway = async (m: MoveDone, before: PutItem, far: boolean): Promise<Pick<Relocated, 'original' | 'why'>> => {
     const since = Date.now()
     for (;;) {
       const r = await d.put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
@@ -154,7 +154,9 @@ export function createRelocate(d: RelocateDeps): Relocate {
       // The answer may have been lost after the move: only the quarantine itself knows.
       const bin = await d.bin()
       if (bin.ok && bin.value.items.some((i) => lower(i.path) === lower(m.path) && i.movedAt >= since)) return { original: 'bin', why: null }
-      return { original: bin.ok && !bin.value.gaps.length ? 'place' : 'unknown', why: r.ok ? 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' : r.error }
+      // A silent server says nothing about the disks of this computer, nor they about it.
+      const dark = !bin.ok || bin.value.gaps.some((g) => (bin.value.netGaps?.includes(g) ?? false) === far)
+      return { original: dark ? 'unknown' : 'place', why: r.ok ? 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' : r.error }
     }
   }
 
@@ -162,13 +164,15 @@ export function createRelocate(d: RelocateDeps): Relocate {
     // Measured before the copying: whatever changes from now on, the original does not leave.
     const before = await measure(item.path)
     if (!before.ok) return before
-    if (before.value.record !== item.record || before.value.seq !== item.seq) return { ok: false, code: MOVE_CODES.changed, error: 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
+    // On a network disk the numbers are 0 and tell nothing, so the thing has to be as large as the scan saw it.
+    const far = item.record === 0 && item.seq === 0
+    if (before.value.record !== item.record || before.value.seq !== item.seq || (far && (before.value.bytes !== item.bytes || before.value.files !== item.files))) return { ok: false, code: MOVE_CODES.changed, error: far ? 'Od skanu coś się tu zmieniło, więc zostaje na swoim miejscu. Zeskanuj ten dysk jeszcze raz.' : 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
     if (stopping) return STOP
     const r = await copy(item.path, to)
     if (!r.ok) return r
     copied = true
     tell({ name: name!, phase: 'quarantine', done: 1, total: 1 })
-    const { original, why } = await putAway(r.value, before.value)
+    const { original, why } = await putAway(r.value, before.value, far)
     // The numbers of the quarantine, which counts the folders too: one thing, one number.
     const { bytes, files } = before.value
     d.log('info', `przeniesiono na inny dysk: ${files} plików, ${bytes} B, oryginał: ${original}`)

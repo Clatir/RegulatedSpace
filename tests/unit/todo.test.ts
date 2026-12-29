@@ -31,7 +31,12 @@ describe('scanTodos', () => {
     expect(todo([volume()], [])).toMatchObject([{ title: 'Zeskanuj dysk C:', bytes: 300 * GB, page: 'disk', open: { volume: 'C:\\' } }])
   })
   it('has nothing to say about a scanned disk in order', () => expect(todo([volume()], [scan()])).toEqual([]))
-  it('leaves network folders alone', () => expect(todo([volume({ kind: 'network' })], [])).toEqual([]))
+  it('asks for a scan of a network disk like of any other', () => {
+    const net = volume({ kind: 'network', letter: 'Z', path: 'Z:\\', serial: '', system: false, method: 'walk', drives: [] })
+    expect(todo([net], [])).toMatchObject([{ id: 'skan-z:\\', title: 'Zeskanuj dysk Z:', open: { volume: 'Z:\\' } }])
+    expect(todo([net], [scan({ volume: net })])).toEqual([])
+    expect(todo([net], [scan({ volume: net })], 120 * DAY)).toMatchObject([{ title: 'Zeskanuj dysk Z: ponownie' }])
+  })
   it('lists places from the largest, without those marked „nie ruszać”', () => {
     const rows = todo([volume()], [scan({ places: [place('Windows.old', 9 * GB), place('$Recycle.Bin', 20 * GB), place('Inne', 50 * GB, true)] })])
     expect(rows.map((r) => [r.title, r.bytes! / GB])).toEqual([
@@ -147,10 +152,15 @@ describe('oldTodos', () => {
   const disk = (letter: string, total: number, bytes: number, date: 'otwarcie' | 'zmiana' = 'zmiana') => ({ volume: volume({ letter, path: `${letter}:\\`, serial: letter }), scanId: `s-${letter}`, scannedAt: 100 * DAY, total, bytes, date })
   it('one entry for a disk, with the date it was judged by, and it opens that very scan', () => {
     expect(oldTodos([disk('C', 3, 40 * GB), disk('D', 0, 0), disk('E', 1, GB, 'otwarcie')])).toMatchObject([
-      { id: 'stare-C', title: 'Stare pliki na dysku C:', detail: '3\u00a0duże pliki bez zmiany od ponad roku.', bytes: 40 * GB, page: 'old', open: { scanId: 's-C' } },
-      { id: 'stare-E', detail: '1\u00a0duży plik bez otwarcia od ponad roku.', bytes: GB }
+      { id: 'stare-C c:\\', title: 'Stare pliki na dysku C:', detail: '3\u00a0duże pliki bez zmiany od ponad roku.', bytes: 40 * GB, page: 'old', open: { scanId: 's-C' } },
+      { id: 'stare-E e:\\', detail: '1\u00a0duży plik bez otwarcia od ponad roku.', bytes: GB }
     ])
   })
+})
+
+it('two network disks without a number have an entry each', () => {
+  const net = (letter: string) => ({ volume: volume({ kind: 'network', letter, path: `${letter}:\\`, serial: '' }), scanId: letter, scannedAt: DAY, total: 1, bytes: GB, date: 'zmiana' as const })
+  expect(new Set(oldTodos([net('Y'), net('Z')]).map((t) => t.id)).size).toBe(2)
 })
 
 describe('programTodos', () => {

@@ -47,6 +47,13 @@ describe('categoriesOf', () => {
 })
 
 describe('findCategory', () => {
+  it('on a network disk finds the places of any disk, and never a bin: Windows has none there', () => {
+    const v = open({ tree: { SteamLibrary: { a: MB }, '$Recycle.Bin': { S: { $R1: MB } } }, header: { volume: { kind: 'network', letter: 'Z', path: 'Z:\\', fs: 'ext4' } } })
+    const sid = { ...places, sid: 'S' }
+    expect(paths(findCategory(v, category({ places: ['%DRIVE%\\SteamLibrary\\*'] }), sid, NOW * 1000))).toEqual(['Z:\\SteamLibrary\\a'])
+    expect(findCategory(v, category({ places: ['%BIN%\\*'], how: 'recycle-bin' }), sid, NOW * 1000)).toMatchObject({ items: [], left: [], unread: 0 })
+  })
+
   it('takes what lies in a folder, not the folder, and shows the scan’s own numbers', () => {
     const v = open({ tree: local({ Temp: { a: MB, b: { c: 2 * MB, d: MB } }, Inne: { x: 9 * MB } }) })
     const r = find(v, category({}))

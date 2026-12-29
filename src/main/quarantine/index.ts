@@ -181,11 +181,12 @@ export function createBin(d: BinDeps): Bin {
   const whole = (): Outcome<BinContent> => {
     const [near, far] = [last.near!, last.far!]
     if (!near.ok && !(far.ok && far.value.items.length)) return near
-    const gaps = SIDES.flatMap((side) => {
+    const missing = (side: Side): string[] => {
       const r = last[side]!
       return r.ok ? r.value.gaps : [`${NOT_READ[side]} ${r.error}`]
-    })
-    return { ok: true, value: { items: [near, far].flatMap((r) => (r.ok ? r.value.items : [])).sort((a, b) => b.movedAt - a.movedAt), gaps } }
+    }
+    const netGaps = missing('far')
+    return { ok: true, value: { items: [near, far].flatMap((r) => (r.ok ? r.value.items : [])).sort((a, b) => b.movedAt - a.movedAt), gaps: [...missing('near'), ...netGaps], ...(netGaps.length && { netGaps }) } }
   }
   const readNow = async (sides: readonly Side[]): Promise<Outcome<BinContent>> => {
     await Promise.all(

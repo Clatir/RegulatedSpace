@@ -33,6 +33,8 @@ export interface BinContent {
   items: QuarantineItem[]
   /** What lies there and cannot be shown, one sentence each. */
   gaps: string[]
+  /** Those of `gaps` that are about network disks: the helper has nothing to do with them. */
+  netGaps?: string[]
 }
 
 /** What is under way: `done` things of `total`; in a consent (`pozwolenie` to move, `zgoda` to remove) and in a removal from a network disk (`usuwanie`) nothing can be counted or stopped. */

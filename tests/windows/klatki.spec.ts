@@ -114,7 +114,12 @@ async function saved(agent: Agent, name: string): Promise<Recording> {
   console.log(`${rows.length} klatek, ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, skrót ${rec.markedAt} ms, ${JSON.stringify(about)}`)
   return rec
 }
-const sessions = (): string => run('logman.exe', ['query', '-ets']).out
+const sessions = (): string => {
+  const r = run('logman.exe', ['query', '-ets'])
+  // No answer is not „there is none”.
+  if (r.code !== 0) throw new Error(`logman: ${r.code} ${r.out}`)
+  return r.out
+}
 /** Neither the process nor its trace session. */
 async function nothingLeft(ms: number): Promise<void> {
   const end = Date.now() + ms
@@ -258,7 +263,9 @@ test('klatki: po ciszy, po zabiciu usługi i po zabiciu PresentMona nic nie zost
     expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
     expect(running()).toHaveLength(1)
     run('taskkill.exe', ['/f', '/pid', String(service(TEST).pid)])
-    await nothingLeft(30_000)
+    const killed = Date.now()
+    await nothingLeft(12_000)
+    console.log(`po awarii ${i + 1}: czysto po ${Date.now() - killed} ms`)
     expect(await pipe.gone()).toBe(true)
     pipe = await holdService(TEST)
   }

@@ -83,6 +83,7 @@ afterEach(async () => {
   useDoubles.setState({ found: null, chosen: new Set(), searching: false, asking: null, leftOpen: false })
   useDisk.setState({ removal: null, all: false, volumes: null, scans: null })
   useApp.setState({ settings: null })
+  useToasts.setState({ toasts: [] })
 })
 
 /** The whole page of the disk C: with the duplicates on view. */
@@ -246,7 +247,6 @@ describe('what is chosen among duplicates', () => {
     await act(async () => void row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
     await settle()
     expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Tego pliku już tam nie ma.'])
-    useToasts.setState({ toasts: [] })
   })
 
   it('a network disk has no search, because nothing can go from it to the quarantine', async () => {

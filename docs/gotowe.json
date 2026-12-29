@@ -40,7 +40,8 @@
       "id": "E5.6",
       "opis": "Świeży recenzent szukał sposobu, by program usunął coś, czego nie powinien; potwierdzone uwagi naprawione",
       "test": "docs/pomiar-przegladow.md",
-      "passes": false
+      "passes": true,
+      "dowod": "docs/pomiar-przegladow.md, PR 3: sześć rund wrogiego przeglądu, ostatnia bez blokujących; bieg na Windowsie z poprawkami: 52414937341 (19ad7d6), zielony"
     },
     {
       "id": "E6.1",

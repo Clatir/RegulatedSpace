@@ -471,32 +471,36 @@ namespace RegulatedSpace
                 List<QuarantineStore> homes = ids.ConvertAll<QuarantineStore>(delegate(string id) { return StoreOf(stores, id); });
                 List<string> places = new List<string>(), paths = new List<string>();
                 HashSet<string> taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                List<QuarantineEntry> entries = new List<QuarantineEntry>();
                 using (QuarantineMover mover = new QuarantineMover(config))
+                try
                 {
                     for (int i = 0; i < ids.Count; i++)
                     {
-                        string id = ids[i];
+                        string id = ids[i], place = null;
                         QuarantineStore s = homes[i];
-                        Named(PathOf(s, id, accounts), delegate() { places.Add(mover.WayBack(s, id, taken)); });
+                        Named(PathOf(s, id, accounts), delegate() { entries.Add(mover.WayBack(s, id, taken, out place)); });
+                        places.Add(place);
                     }
                     long text = 0;
                     foreach (int i in QuarantineWords.Fit(QuarantineWords.Back, places))
                     {
                         // As much as one answer of `Restore` has room for: what was agreed to has to come back.
                         if ((text += 3L * places[i].Length) > MostText && covered.Count > 0) break;
-                        string id = ids[i];
+                        QuarantineEntry e = entries[i];
                         QuarantineStore s = homes[i];
-                        Named(PathOf(s, id, accounts), delegate()
+                        Named(PathOf(s, e.Id, accounts), delegate()
                         {
-                            QuarantineContent now = mover.CheckBack(s, id);
+                            QuarantineContent now = mover.CheckBack(s, e);
                             files += now.Files;
                             bytes += now.Bytes;
                         });
                         paths.Add(places[i]);
-                        covered.Add(id);
-                        items.Add(new JObj().Set("id", id).Set("path", places[i]));
+                        covered.Add(e.Id);
+                        items.Add(new JObj().Set("id", e.Id).Set("path", places[i]).Set("meta", e.MetaHash));
                     }
                 }
+                finally { foreach (QuarantineEntry e in entries) e.Dispose(); }
                 string summary = QuarantineWords.Consent(QuarantineWords.Back, files, bytes, paths);
                 Ticket t = Tickets.Create(QuarantineConsent.Back, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items));
                 r.Set("ticketId", t.Id).Set("ids", covered).Set("summary", summary).Set("files", files).Set("bytes", bytes);
@@ -524,7 +528,8 @@ namespace RegulatedSpace
                 QuarantineWayBack back = new QuarantineWayBack();
                 back.Id = Json.Str(i, "id");
                 back.Path = Json.Str(i, "path");
-                if (!Tickets.ValidId(back.Id) || back.Path == null) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja w przygotowanej operacji.");
+                back.Meta = Json.Str(i, "meta");
+                if (!Tickets.ValidId(back.Id) || back.Path == null || back.Meta == null) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja w przygotowanej operacji.");
                 all.Add(back);
             }
             return all;
@@ -563,7 +568,7 @@ namespace RegulatedSpace
                             if (text > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
                             QuarantineStore s = StoreOf(stores, id);
                             if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
-                            string path = mover.Restore(s, id, who, back.Path);
+                            string path = mover.Restore(s, back, who);
                             text += 3 * path.Length;
                             one.Set("path", path);
                         }));

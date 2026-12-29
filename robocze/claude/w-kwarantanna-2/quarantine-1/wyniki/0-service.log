@@ -1,2 +1,18 @@
-2026-12-29T00:33:09.680Z INFO start 0.4.0, proces 2628
-2026-12-29T00:33:15.706Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:36:44.283Z INFO start 0.4.0, proces 8388
+2026-12-29T00:36:53.927Z WARN liczenie po przywróceniu f9bb8084fe97469bb2d8207609778f5d: odczyt przerwany przez test
+2026-12-29T00:37:01.446Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:01.548Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:01.649Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:01.750Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:01.851Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:01.954Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:02.055Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:02.155Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:02.258Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:02.359Z WARN liczenie po przywróceniu 94d8d245179847d685ec8a9440d7b8bc: odczyt przerwany przez test
+2026-12-29T00:37:11.911Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:37:19.532Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:37:32.122Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:37:44.717Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:37:59.017Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:38:05.949Z WARN cofnięcie c96cc2498e5448818204639ff9fa6077: Nie udało się zapisać, jaka ta rzecz trafiła do kwarantanny (odczyt przerwany przez test)

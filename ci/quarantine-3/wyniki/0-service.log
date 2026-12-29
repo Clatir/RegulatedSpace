@@ -1,13 +1,13 @@
-2026-12-29T01:03:21.570Z INFO start 0.4.0, proces 676
-2026-12-29T01:03:24.330Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-29T01:03:24.429Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-29T01:03:24.634Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-29T01:03:24.636Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-bc276233
-2026-12-29T01:03:25.242Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-29T01:03:25.277Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-29T01:03:25.463Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-29T01:03:25.463Z WARN cudzy folder kwarantanny na T (dowiązanie) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-dca7895d
-2026-12-29T01:03:26.050Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-29T01:03:26.086Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-29T01:03:26.266Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-29T01:03:26.267Z WARN cudzy folder kwarantanny na T (plik zamiast folderu) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-2a084140
+2026-12-29T01:17:13.384Z INFO start 0.4.0, proces 5152
+2026-12-29T01:17:15.890Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T01:17:15.977Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T01:17:16.168Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T01:17:16.169Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-1677a33d
+2026-12-29T01:17:16.557Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
+2026-12-29T01:17:16.591Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
+2026-12-29T01:17:16.760Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
+2026-12-29T01:17:16.760Z WARN cudzy folder kwarantanny na T (dowiązanie) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-d0032b8b
+2026-12-29T01:17:17.126Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
+2026-12-29T01:17:17.164Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
+2026-12-29T01:17:17.330Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
+2026-12-29T01:17:17.330Z WARN cudzy folder kwarantanny na T (plik zamiast folderu) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-f9089488

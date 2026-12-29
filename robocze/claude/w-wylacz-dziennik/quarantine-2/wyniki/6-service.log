@@ -1,0 +1,8 @@
+2026-12-29T00:05:38.704Z INFO start 0.4.0, proces 5440
+2026-12-29T00:05:44.239Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:05:47.581Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:05:50.914Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:05:54.568Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:05:58.795Z INFO start 0.4.0, proces 2440
+2026-12-29T00:05:58.828Z INFO dziennik uzupełniony po przerwaniu: przeniesienie d2f4347329fb48c88c1f2abb0dda80b5
+2026-12-29T00:05:58.835Z WARN wpis kwarantanny d2f4347329fb48c88c1f2abb0dda80b5: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora

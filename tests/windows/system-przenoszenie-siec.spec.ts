@@ -401,7 +401,7 @@ test('network: before the start the window hears what the server decides, and th
   rmSync(`${FAR}\\zajęte`, { recursive: true })
 })
 
-test('network: of what an ended trial left on the server only an empty folder of exactly that name goes', async () => {
+test('network: of what an ended trial left on the server only a folder of exactly that name goes, with nothing of anybody in it', async () => {
   const place = `${FAR}\\Po próbie`
   const file = `${HERE}\\do próby.txt`
   mkdirSync(place)
@@ -409,29 +409,34 @@ test('network: of what an ended trial left on the server only an empty folder of
   const name = (digits: string, end = '.tmp'): string => `~RegulatedSpace proba ${digits}${end}`
   const hex = (first: string, length = 32): string => first.padEnd(length, '0a1b2c3d')
   const [empty, full, open, link, plain] = ['1', '2', '3', '4', '5'].map((n) => name(hex(n))) as [string, string, string, string, string]
+  // Ended just when the file of the trial had its second name: that one does not go by itself.
+  const [second, long, more] = ['c', 'd', 'e'].map((n) => name(hex(n))) as [string, string, string]
   const alike = [name(hex('6', 31)), name(hex('7', 33)), name(hex('g')), name(hex('8'), '.tmp — kopia'), `x${name(hex('9'))}`, name(hex('a'), ''), `~RegulatedSpace ${hex('b')}.tmp`]
-  for (const n of [empty, full, open, ...alike]) mkdirSync(`${place}\\${n}`)
+  for (const n of [empty, full, open, second, long, more, ...alike]) mkdirSync(`${place}\\${n}`)
   writeFileSync(`${place}\\${full}\\praca.docx`, 'praca')
   writeFileSync(`${place}\\${plain}`, 'plik')
+  for (const [n, text] of [[second, '\0'], [long, 'praca'], [more, '\0']] as const) writeFileSync(`${place}\\${n}\\c`, text)
+  writeFileSync(`${place}\\${more}\\d`, '')
   symlinkSync(NEAR, `${place}\\${link}`, 'junction')
   const there = (): string[] => readdirSync(place).sort()
   const all = there()
-  expect(all).toHaveLength(12)
+  expect(all).toHaveLength(15)
   await fresh()
   const held = openSync(`${place}\\${open}`, 'r')
   try {
     await notes(file, 'O:\\Po próbie\\x.txt')
     // The folder of the new trial goes with its last handle, a moment after the answer.
-    await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty))
+    await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== second))
   } finally {
     closeSync(held)
   }
   expect(readFileSync(`${place}\\${full}\\praca.docx`, 'utf8')).toBe('praca')
   expect(readFileSync(`${place}\\${plain}`, 'utf8')).toBe('plik')
+  expect([readFileSync(`${place}\\${long}\\c`, 'utf8'), readdirSync(`${place}\\${more}`)]).toEqual(['praca', ['c', 'd']])
   expect(existsSync(`${place}\\${link}`) && existsSync(NEAR)).toBe(true)
   // Nobody has it open any more; the rest stays also then.
   await notes(file, 'O:\\Po próbie\\x.txt')
-  await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== open))
+  await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== second && n !== open))
   // Only the link itself, or everything behind it would go with the folder.
   rmdirSync(`${place}\\${link}`)
   rmSync(place, { recursive: true })

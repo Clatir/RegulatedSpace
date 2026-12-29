@@ -442,6 +442,8 @@ namespace RegulatedSpace.Files
         /// <summary>Not the name of a copy (isMovingCopy in src/shared/files.ts): if it ever stayed, a scan would call it the only one left.</summary>
         const string Start = "~RegulatedSpace proba ", End = ".tmp";
         public readonly string Name = Start + Guid.NewGuid().ToString("N") + End;
+        /// <summary>The second name the file of the trial gets for a moment.</summary>
+        const string Second = "c";
         public readonly MoveLimits Limits = new MoveLimits();
         /// <summary>The server gives every file a number of its own, the same each time (MoveNet.Lasting).</summary>
         public bool Numbers { get; private set; }
@@ -555,8 +557,8 @@ namespace RegulatedSpace.Files
                 });
                 Limits.Links = Can(delegate
                 {
-                    FileApi.Link(file, folder, "c");
-                    using (Held second = Need(folder, "c", Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_OPEN, Options))
+                    FileApi.Link(file, folder, Second);
+                    using (Held second = Need(folder, Second, Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_OPEN, Options))
                     {
                         ItemFacts f = FileApi.Facts(second, false);
                         int status = NtFile.Delete(second);
@@ -572,8 +574,8 @@ namespace RegulatedSpace.Files
 
         /// <summary>
         /// Everything of a trial goes with the last handle, but of a program that was ended the server may close the folder first,
-        /// while its files are still there, and then it stays. Only an empty one goes, and only one nobody has open: another
-        /// computer may be trying the same server just now.
+        /// while its files are still there, and then it stays. A second name does not go by itself at all. Only a folder with nothing
+        /// else in it goes, and only one nobody has open: another computer may be trying the same server just now.
         /// </summary>
         void Sweep()
         {
@@ -596,7 +598,16 @@ namespace RegulatedSpace.Files
                 {
                     FolderPlace place;
                     uint tag;
-                    bool empty = ask.Ask(delegate { return (FileApi.Attributes(h, out tag) & ItemFacts.Reparse) == 0 && FileApi.Entries(h, false, out place).Count == 0; });
+                    bool empty = ask.Ask(delegate
+                    {
+                        if ((FileApi.Attributes(h, out tag) & ItemFacts.Reparse) != 0) return false;
+                        List<FolderEntry> inside = FileApi.Entries(h, false, out place);
+                        if (inside.Count != 1) return inside.Count == 0;
+                        // The file of a trial has one byte at most (Make); anything longer is somebody's.
+                        FolderEntry one = inside[0];
+                        if (one.Name != Second || (one.Attributes & (ItemFacts.Directory | ItemFacts.Reparse)) != 0 || one.Size > 1) return false;
+                        using (Held second = Need(h, Second, Native.FILE_READ_ATTRIBUTES | Native.DELETE, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | Options)) return NtFile.Delete(second) >= 0;
+                    });
                     // Windows and Samba refuse this for a folder with anything in it, so also for what came a moment later.
                     if (empty) ask.Open(delegate { return NtFile.Delete(h); });
                 }

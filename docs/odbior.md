@@ -297,8 +297,8 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O56 Klatki gry w nagraniu (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu.
-- **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę i najdłuższe klatki z tej chwili. Gra działa jak bez nagrywania, a po wyłączeniu w Menedżerze zadań nie ma PresentMon.
+- **Jak sprawdzić:** Zaktualizuj pomocnika, włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu. W trakcie zsumuj w Menedżerze zadań procesor `rs-service`, `rs-agent` i `PresentMon`. Potem wyłącz nagrywanie.
+- **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę, bliskie licznikowi w grze, i najdłuższe klatki z tej chwili. Gra działa jak bez nagrywania, a trzy programy razem biorą do 2% procesora. Po wyłączeniu `PresentMon` znika w kilka sekund.
 - **Co oznacza błąd:** Zdanie, że klatek nie widać: gra blokuje śledzenie, reszta nagrania działa. Ostrzeżenie zabezpieczeń gry: wyłącz „Klatki gier” w Ustawieniach i zgłoś.
 
 ### O57 Dysk lokalny i sieciowy naraz (1.1.0)

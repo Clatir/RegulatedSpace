@@ -2,18 +2,19 @@
 // adapted from RD scripts/build-helper.mjs @ 36452d6
 /**
  * Builds the four C# programs of the helper (docs/kontrakty.md 3) into build/helper: rs-service.exe, rs-admin.exe,
- * rs-setup.exe (with the first two inside, hence the order) and rs-agent.exe. On Windows with csc.exe of .NET Framework
+ * rs-setup.exe (with the first two and PresentMon inside, hence the order) and rs-agent.exe. On Windows with csc.exe of .NET Framework
  * (C# 5, nothing to install); with RS_HELPER_ROSLYN=1 on Linux with Roslyn into build/helper-roslyn, only to check that
  * the sources compile against .NET Framework 4.7.2.
  *
  *   --test              the test build (RS_TEST) into build/helper-test
  *   --version <x.y.z>   another number and --out <folder> another place; only with --test (an update of the helper in tests)
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { PROGRAMS } from './helper-programs.mjs'
+import { PLACE, PRESENTMON, fetched } from './presentmon.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const src = join(root, 'helper', 'src')
@@ -75,6 +76,7 @@ namespace RegulatedSpace
     public static class Build
     {
         public static readonly string Version = "${version}";
+        public const string PresentMon = "${PRESENTMON.file}", PresentMonSum = "${PRESENTMON.sha256}";
     }
 }
 `
@@ -128,11 +130,18 @@ function withCsc(p, files) {
       ...(existsSync(icon) ? [`/win32icon:${icon}`] : []),
       ...(defines.length ? [`/define:${defines.join(';')}`] : []),
       ...(p.carries ?? []).map((c) => `/resource:${join(out, `${c}.exe`)},${c}.exe`),
+      ...(p.carries ? [`/resource:${join(out, PRESENTMON.file)},${PRESENTMON.file}`] : []),
       '/r:System.dll', '/r:System.Core.dll', '/r:System.Xml.dll',
       ...files
     ],
     p.name
   )
+}
+
+// Only for the programs that ship: Roslyn on Linux checks the sources, and nothing there installs the result.
+if (!roslyn) {
+  const presentmon = await fetched(PLACE).catch((e) => fail(e.message))
+  if (out !== resolve(PLACE)) copyFileSync(presentmon, join(out, PRESENTMON.file))
 }
 
 for (const p of PROGRAMS) {

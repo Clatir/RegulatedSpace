@@ -18,6 +18,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PROGRAMS } from './helper-programs.mjs'
+import { PRESENTMON } from './presentmon.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const rel = (p) => relative(root, p).replace(/\\/g, '/')
@@ -111,6 +112,8 @@ export function helperSum() {
   for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => INSTALLED.has(p.split('/')[2])).sort()) {
     h.update(`${f}\n`).update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n'))
   }
+  // PresentMon is installed with it: another one has to reach the computers that have the helper already.
+  h.update(JSON.stringify(PRESENTMON))
   return h.digest('hex')
 }
 

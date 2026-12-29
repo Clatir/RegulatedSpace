@@ -595,7 +595,8 @@ Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
 
 ### Klatki gry (D55)
 `PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed
-każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows`, `next`, `why` · `frames.stop`. Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
+każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows` (`[takty licznika QPC, pid, ms od poprzedniej, ms na ekranie]`, −2 = nie wiadomo, czy trafiła na ekran), `next`, `why`, `ended` · `frames.stop`. Agent: `rec.start {frames}`, zdarzenie
+`rec.frames {on, why}`; `SavedRecording.stutters` = liczba zacięć. Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
 systemowym, które kończy się razem z usługą; bez `frames.take` przez 10 s kończy go sama i zamyka sesję śledzenia. Agent zostawia tylko klatki programu na wierzchu i dopisuje je do nagrania (`Recording.frames`). Bez niego
 nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest wstrzykiwane do gry ani rysowane nad nią.
 

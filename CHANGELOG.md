@@ -10,6 +10,8 @@ Dyski sieciowe z pełną obsługą i kilka rzeczy, o które wcześniej pytał pr
   Nowe odświeżanie działa najpierw na próbę: bez „Zostaw” poprzednie wraca po 15 sekundach.
 - Kilka programów odinstalujesz jeden po drugim. Błąd przy jednym nie zatrzymuje reszty, a na końcu jedno okno pokazuje wynik każdego
   i foldery, które zostały. Gry z bibliotek idą na końcu, po jednej.
+- Nagranie z „Co zamula” pokazuje klatki gry: ile było ich na sekundę, kiedy gra się zacięła i co było wtedy u granicy. Mierzy je dołączony
+  program PresentMon firmy Intel, tylko w trakcie nagrywania. Wyłączysz to w Ustawieniach.
 - Wielkość tekstu i przycisków: Ctrl+Plus, Ctrl+Minus, Ctrl+0 albo Ustawienia. Program ją pamięta.
 
 ## 1.0.0

@@ -369,3 +369,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T597 | Przy szerokości do 760 px menu pokazuje same ikony, a przy wysokości do 460 px przewija się tylko treść okna. |
 | T598 | Tabela zostawia nazwie 140 px i przewija się w bok, gdy reszta kolumn się nie mieści. |
 | T599 | Kolejka odinstalowania staje, gdy poprzedni deinstalator może jeszcze działać (koniec godziny czekania, bez liczenia snu, albo brak agenta). Gry z bibliotek idą na końcu, po jednej. |
+| T600 | PresentMon jedzie wewnątrz `rs-setup.exe`, a jego wersja i suma wchodzą do sumy pomocnika. Zła suma przy budowaniu zatrzymuje budowanie. |
+| T601 | Token `LocalService` powstaje przy starcie usługi, a `SeTcbPrivilege` jest oddawane, zanim usługa przyjmie pierwsze polecenie. |
+| T602 | Windows wznawia usługę po awarii tylko w trakcie mierzenia klatek, żeby zamknęła osieroconą sesję śledzenia. |
+| T603 | Usługa sama sprawdza, czy komputer mówi, co trafiło na ekran; gdy nie, mierzy do oddania klatki. |
+| T604 | Zacięcie to klatka co najmniej 2,5 raza dłuższa niż zwykle w tej części nagrania i co najmniej 40 ms. „Zwykle” wyznacza najszybsza jedna trzecia czasu z ±15 s. |
+| T605 | To, co było u granicy przez większość nagrania, nie tłumaczy pojedynczego zacięcia, i ekran to mówi. |
+| T606 | Czas pierwszej klatki po powrocie gry na wierzch liczy się od powrotu. |
+| T607 | Koszt nagrywania w testach mierzymy w cyklach procesora: czas z Windowsa dawał dla tego samego raz 0,04%, a raz 0,53%. |

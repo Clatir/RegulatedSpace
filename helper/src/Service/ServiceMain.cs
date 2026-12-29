@@ -27,6 +27,7 @@ namespace RegulatedSpace
         const long SilentMs = 30 * 60 * 1000;
 
         Scans scans;
+        Commands commands;
         PipeServer server;
 
         public int Begin()
@@ -50,8 +51,8 @@ namespace RegulatedSpace
             Scans.Clean();
             Tickets.DropExpired();
             scans = new Scans();
-            Commands commands = new Commands(config, scans);
-            server = new PipeServer(config.Owner, commands.OnLine, scans.ClientGone, scans.BusyFor);
+            commands = new Commands(config, scans);
+            server = new PipeServer(config.Owner, commands.OnLine, delegate(Client c) { scans.ClientGone(c); commands.Frames.ClientGone(c); }, scans.BusyFor);
             if (!server.Open()) return ExitCode.ServicePipe;
             Log.Info("start " + Build.Version + ", proces " + Native.GetCurrentProcessId());
             return 0;
@@ -85,6 +86,7 @@ namespace RegulatedSpace
         public void End()
         {
             if (server != null) server.Dispose();
+            if (commands != null) commands.Frames.Dispose();
             if (scans != null)
             {
                 scans.Dispose();

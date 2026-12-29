@@ -113,6 +113,9 @@ test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany z
   screen(`pomocnik-do-aktualizacji-z-${RELEASED}`)
   expect(await page.evaluate(() => window.rs.helper.install())).toMatchObject({ ok: true })
   await expect.poll(() => page.evaluate(() => window.rs.helper.status()), { timeout: 60_000 }).toMatchObject({ helper: { state: 'ready', installed: CURRENT } })
+  // Beside the service, also where the released helper had none (D55).
+  const presentMon = JSON.parse(readFileSync(resolve('helper/presentmon.json'), 'utf8')) as { file: string }
+  expect(existsSync(join('C:\\Program Files\\RegulatedSpace', presentMon.file))).toBe(true)
 
   // What the old version switched off is still known, and can still be undone.
   if (change) {

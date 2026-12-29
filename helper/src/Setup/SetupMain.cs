@@ -1,5 +1,5 @@
-// rs-setup.exe: installs, updates and removes the helper, after Windows' consent. It carries rs-service.exe and
-// rs-admin.exe inside, so what gets installed is what the consent was given for. Its answer is the exit code (ExitCode).
+// rs-setup.exe: installs, updates and removes the helper, after Windows' consent. It carries rs-service.exe, rs-admin.exe and
+// PresentMon inside, so what gets installed is what the consent was given for. Its answer is the exit code (ExitCode).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -16,7 +16,7 @@ namespace RegulatedSpace
     public static class SetupProgram
     {
         // The service last: the version of the helper is the version of its file, so an update cut off in between is seen as not done.
-        static readonly string[] Files = { Names.AdminExe, Names.ServiceExe };
+        static readonly string[] Files = { Build.PresentMon, Names.AdminExe, Names.ServiceExe };
 
         public static int Main(string[] args)
         {
@@ -131,6 +131,7 @@ namespace RegulatedSpace
                     throw;
                 }
                 foreach (string f in Files) DropFile(Places.Programs + "\\" + f + ".old");
+                DropOldPresentMon();
                 SetupNotes.Changes(0);
                 Log.Info("gotowe");
             }
@@ -288,7 +289,17 @@ namespace RegulatedSpace
                     from.CopyTo(file);
                     file.Flush(true);
                 }
+                if (f != Build.PresentMon) continue;
+                try { PresentMonFile.Hold(to).Dispose(); }
+                catch (IOException e) { throw new Stop(ExitCode.Replace, e.Message); }
             }
+        }
+
+        /// <summary>Its version is in its name, so the one of the previous helper is not written over.</summary>
+        static void DropOldPresentMon()
+        {
+            foreach (string f in Directory.GetFiles(Places.Programs, "PresentMon-*.exe"))
+                if (!string.Equals(Path.GetFileName(f), Build.PresentMon, StringComparison.OrdinalIgnoreCase)) DropFile(f);
         }
 
         static bool Move(string from, string to)
@@ -305,7 +316,14 @@ namespace RegulatedSpace
         /// <summary>Each file changes in one step, never missing in between.</summary>
         static void Swap(bool update)
         {
-            if (update) foreach (string f in Files) File.Copy(Places.Programs + "\\" + f, Places.Programs + "\\" + f + ".old", true);
+            if (update)
+                foreach (string f in Files)
+                {
+                    // An old copy from an update that was cut off would pass for what lies here now.
+                    DropFile(Places.Programs + "\\" + f + ".old");
+                    // PresentMon is not there in a helper older than 1.1.0.
+                    if (File.Exists(Places.Programs + "\\" + f)) File.Copy(Places.Programs + "\\" + f, Places.Programs + "\\" + f + ".old", true);
+                }
             foreach (string f in Files)
             {
                 if (!Move(Places.Programs + "\\" + f + ".new", Places.Programs + "\\" + f)) throw new Stop(ExitCode.Replace, f);
@@ -322,6 +340,7 @@ namespace RegulatedSpace
             foreach (string f in Swapped)
             {
                 string at = Places.Programs + "\\" + f;
+                if (f == Build.PresentMon && !File.Exists(at + ".old")) { DropFile(at); continue; }
                 if (Move(at + ".old", at)) continue;
                 // A running program cannot be written over but can be renamed; it goes with the next start of Windows.
                 string aside = at + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".old";

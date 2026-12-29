@@ -387,22 +387,20 @@ test('autostart i zadania: nieodczytany wydawca wstrzymuje zmianę, a brak pliku
       await done('change.undo', { changeId: (await done('startup.set', { target, state: 'off' })).id })
     }
 
-    // Open for writing in another program it can still be read, and what is no program at all has no maker to look for.
-    const quiet = `${HERE}\\rs cichy.exe`, script = `${HERE}\\rs polecenie.cmd`
-    copyFileSync(RAW, quiet)
-    writeFileSync(script, '@exit')
+    // Open for writing in another program: Windows then gives no version, which is not the same as a program that has none.
     starts(HEIMDAL)
     await held(HEIMDAL, async () => {
-      expect(await entry()).toMatchObject({ publisher: 'Heimdal Security A/S', protected: { id: 'zabezpieczenia' } })
-      await refused('startup.set', { target, state: 'off', ack: true }, 'odmowa', 'zabezpieczeń')
+      expect(await entry()).toMatchObject({ publisher: null, protected: { id: 'nie-wiadomo' } })
+      await refused('startup.set', { target, state: 'off', ack: true }, 'zajete', UNKNOWN)
     }, 'pisze')
-    for (const program of [quiet, script]) {
-      starts(program)
-      await held(program, async () => {
-        expect(await entry(), program).toMatchObject({ program, protected: null })
-        await done('change.undo', { changeId: (await done('startup.set', { target, state: 'off' })).id })
-      }, 'pisze')
-    }
+    // What is no program at all has no maker to look for.
+    const script = `${HERE}\\rs polecenie.cmd`
+    writeFileSync(script, '@exit')
+    starts(script)
+    await held(script, async () => {
+      expect(await entry()).toMatchObject({ program: script, protected: null })
+      await done('change.undo', { changeId: (await done('startup.set', { target, state: 'off' })).id })
+    }, 'pisze')
 
     expect(await task(HEIMDAL)).toMatchObject({ protected: { id: 'zabezpieczenia' } })
     const t = `task:${TASKS}\\wydawca`

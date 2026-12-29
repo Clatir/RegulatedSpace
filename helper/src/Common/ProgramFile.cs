@@ -134,9 +134,10 @@ namespace RegulatedSpace
             {
                 // A script, a shortcut, a document: no program, so no maker either.
                 if (s.ReadByte() != 'M' || s.ReadByte() != 'Z') return Maker.Nobody;
+                // Of a program that is being written Windows gives no version, as if it had none.
+                if (written) return Maker.Unread;
                 FileVersionInfo i = FileVersionInfo.GetVersionInfo(file);
-                Maker m = new Maker(Clean(i.CompanyName), i.FileVersion);
-                return written && m.Name == null && Clean(i.FileVersion) == null ? Maker.Unread : m;
+                return new Maker(Clean(i.CompanyName), i.FileVersion);
             }
         }
 

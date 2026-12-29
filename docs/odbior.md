@@ -285,18 +285,36 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O54 Odświeżanie monitora (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Potem jeszcze raz i kliknij „Zostaw”, a na końcu „Cofnij”.
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Drugi raz w trakcie próby naciśnij Win+L i odblokuj po 20 s. Trzeci raz kliknij „Zostaw”, a na końcu „Cofnij”.
 - **Oczekiwany efekt:** Bez odpowiedzi poprzednie odświeżanie wraca po 15 s. „Zostaw” je zapisuje, „Cofnij” przywraca poprzednie. Drugi monitor się nie zmienia.
 - **Co oznacza błąd:** Czarny ekran dłużej niż 15 s: naciśnij Win+Ctrl+Shift+B i zgłoś.
 
 ### O55 Zasilanie, hibernacja i budzenie (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** W tej samej sekcji zmień tryb zasilania, wyłącz hibernację i zabierz jednemu urządzeniu prawo do budzenia. Sprawdź uśpienie, potem cofnij wszystko w „Zmiany”.
-- **Oczekiwany efekt:** Ustawienia Windowsa pokazują to samo co program. Plik `hiberfil.sys` znika i wraca. Po cofnięciu wszystko jest jak przedtem.
-- **Co oznacza błąd:** Inny stan w Ustawieniach Windowsa niż w programie: zgłoś, którego ustawienia dotyczy.
+- **Jak sprawdzić:** Zapisz wynik `powercfg /a`, rozmiar `hiberfil.sys` i `powercfg /devicequery wake_armed`. W tej samej sekcji zmień tryb zasilania, wyłącz hibernację i zabierz myszy prawo do budzenia. Uśpij komputer i rusz myszą, potem cofnij wszystko w „Zmiany”. Na laptopie powtórz tryb na baterii.
+- **Oczekiwany efekt:** Ustawienia Windowsa pokazują to samo co program, a tryb zmienia się tylko dla zasilania używanego teraz. Mysz nie budzi. Po cofnięciu `hiberfil.sys` ma ten sam rozmiar, a trzy polecenia dają to samo co przedtem.
+- **Co oznacza błąd:** Inny stan w Ustawieniach Windowsa niż w programie: zgłoś, którego ustawienia dotyczy. „Nie wiadomo” przy urządzeniach: zwykłe konto nie może ich odczytać, też zgłoś.
 
 ### O56 Klatki gry w nagraniu (1.1.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu.
 - **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę i najdłuższe klatki z tej chwili. Gra działa jak bez nagrywania, a po wyłączeniu w Menedżerze zadań nie ma PresentMon.
 - **Co oznacza błąd:** Zdanie, że klatek nie widać: gra blokuje śledzenie, reszta nagrania działa. Ostrzeżenie zabezpieczeń gry: wyłącz „Klatki gier” w Ustawieniach i zgłoś.
+
+### O57 Dysk lokalny i sieciowy naraz (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Kwarantannie” zaznacz jedną zbędną rzecz z C: i jedną z dysku sieciowego, „Usuń trwale”, a w drugim pytaniu Windowsa kliknij „Nie”. Potem wyłącz serwer i otwórz „Kwarantannę” jeszcze raz.
+- **Oczekiwany efekt:** Po „Nie” obie rzeczy dalej leżą w kwarantannie. Bez serwera widać rzeczy lokalne, a o sieciowych jest zdanie.
+- **Co oznacza błąd:** Brak którejś rzeczy po „Nie”: przestań używać „Usuń trwale” i zgłoś od razu. Okno, które się zawiesza bez serwera: zgłoś.
+
+### O58 Wielkość interfejsu (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Ctrl+Plus kilka razy, także klawiszem z części numerycznej, potem wpisz „ąęż” w wyszukiwarkę. Zamknij i otwórz program przy 150%. Kliknij kilka folderów na mapie. Na końcu Ctrl+0.
+- **Oczekiwany efekt:** Wielkość zmienia się o jeden krok, polskie znaki się wpisują, a program otwiera się od razu w wybranej wielkości. Klik na mapie trafia w ten folder, który wskazujesz.
+- **Co oznacza błąd:** Klik w inny folder: podaj skalowanie Windowsa (Ustawienia → Ekran) i wielkość z programu.
+
+### O59 Kilka programów naraz (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Programy” → zaznacz cztery zbędne, w tym dwie gry ze Steama → „Odinstaluj zaznaczone”. W deinstalatorze drugiego programu kliknij „Anuluj”. Na laptopie zostaw raz otwarty deinstalator i uśpij komputer na ponad godzinę.
+- **Oczekiwany efekt:** Otwarty jest zawsze tylko jeden deinstalator, także po uśpieniu. Gry idą na końcu, a okno drugiej otwiera się dopiero po usunięciu pierwszej albo po „Dalej”. Jedno okno pokazuje wynik każdego programu i foldery, które po nich zostały.
+- **Co oznacza błąd:** Dwa deinstalatory naraz albo wynik niezgodny z listą programów w Windowsie: zgłoś, przy którym programie.

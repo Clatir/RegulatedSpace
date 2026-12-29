@@ -345,3 +345,25 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T549 | „W tym tygodniu” to najnowszy skan tego dysku starszy od oglądanego o co najmniej 7 dni. Gdy go nie ma, ekran mówi, od kiedy będzie, i nie bierze bliższego. |
 | T550 | Wiele rzeczy z jednego folderu to w Czyszczeniu jedna linia z folderem i liczbą, tak samo w wierszu kategorii i w oknie pytania. |
 | T551 | Przy wyłączonych animacjach Windowsa przejścia są wyłączone całkiem, nie skrócone do 1 ms: skrócone zmieniały też wysokość listy klatkę później i przewinięcie było ucinane. Miejsce na liście i zaznaczenie znikają wtedy, gdy na ekran wchodzi inny skan, a nie z każdą odpowiedzią na „Skanuj”. |
+| T568 | Kwarantanna z rzeczami lokalnymi i sieciowymi naraz: najpierw pytanie o sieć, bo ta zgoda sama niczego nie usuwa. „Nie” w którymkolwiek z dwóch okien Windowsa zostawia wszystko. |
+| T569 | Dziennik rzeczy sieciowych prowadzi okno i uzgadnia go z tym, co leży na dysku; usługa nie ma dostępu do cudzego komputera. |
+| T570 | `net-bins.json` pamięta udział, dopóki ten nie odpowie, że jest pusty. Deinstalator czyta plik i nie pyta sieci. |
+| T573 | Miejsca Windowsa na udziale są chronione tylko wtedy, gdy jest na nim `Windows\System32`. Kosze i migawki serwera są zablokowane na każdej głębokości. |
+| T574 | Na dysku sieciowym program nie zgaduje, do którego programu należy folder z danymi. |
+| T575 | Dysk sieciowy bez skanu jest w „Do zrobienia”, a czyszczenie mówi, którego skanu brakuje. |
+| T576 | Tryb zasilania zmieniamy udokumentowanymi `PowerSetUserConfiguredACPowerMode` i `…DCPowerMode`, tylko dla źródła używanego teraz i tylko przy planie „Zrównoważony”. |
+| T577 | Hibernację zapamiętujemy jako rodzaj i rozmiar pliku. Gdy Windows ich nie poda, nie wolno jej wyłączyć, bo „Cofnij” nie wróciłoby do tego samego. |
+| T578 | Usługa ma dodatkowo `SeCreatePagefilePrivilege`: bez niego Windows nie włączy ani nie wyłączy hibernacji. |
+| T579 | Urządzenia budzące rozróżniamy po numerze przez WMI `MSPower_DeviceWakeEnable`, bo `powercfg` zna tylko nazwy, a dwie myszy mogą mieć tę samą. |
+| T580 | Próba odświeżania używa `CDS_FULLSCREEN`, więc Windows cofa ją także po zabiciu agenta. |
+| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga zmiana cofa pierwszą, a „Cofnij” prowadzi zawsze do stanu sprzed programu. |
+| T582 | Wpis o monitorze powstaje przed `display.keep`; wpis przerwany w połowie rozlicza to, co monitor naprawdę pokazuje. |
+| T583 | Maszyna testowa nie ma drugiej częstotliwości ani urządzeń budzących: build testowy zastępuje je zmianą wielkości obrazu i podobnym przełącznikiem urządzeń. Prawdziwe sprawdza odbiór. |
+| T592 | Skróty wielkości rozpoznaje proces główny po znaku, nie po klawiszu; Ctrl+Alt (AltGr) jest pomijany, więc polskie znaki przechodzą. |
+| T593 | Przytrzymany klawisz to jeden krok. |
+| T594 | Zwykłe „Odinstaluj” i kolejka mają jedną bramkę: nigdy dwa deinstalatory naraz. |
+| T595 | Wynik kolejki czeka w procesie głównym, także po zmianie ekranu. |
+| T596 | Program z ostrzeżeniem (D22) nie wchodzi do zaznaczenia zakresem, tylko pojedynczym kliknięciem; pasek mówi, ile pominięto. |
+| T597 | Przy szerokości do 760 px menu pokazuje same ikony, a przy wysokości do 460 px przewija się tylko treść okna. |
+| T598 | Tabela zostawia nazwie 140 px i przewija się w bok, gdy reszta kolumn się nie mieści. |
+| T599 | Kolejka odinstalowania staje, gdy poprzedni deinstalator może jeszcze działać (koniec godziny czekania, bez liczenia snu, albo brak agenta). Gry z bibliotek idą na końcu, po jednej. |

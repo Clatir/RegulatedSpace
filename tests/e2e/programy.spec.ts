@@ -361,12 +361,15 @@ const ticks = (page: Page): Locator => page.getByTestId('programs-ticked')
 const box = (page: Page, name: string): Locator => row(page, name).getByTestId('program-tick')
 
 test('kolejka: zaznaczanie jak na innych listach, suma, a programy z ostrzeżeniem tylko pojedynczo', async () => {
-  const { app, page, errors } = await openPrograms(computer())
+  const { app, page, errors } = await openPrograms(computer({ RS_FAKE_OWN: '1' }))
   await scanFirst(page)
   await expect(ticks(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Nazwa i wydawca' }).click()
   const names = await table(page).getByTestId('row-name').allInnerTexts()
-  expect(names.length).toBe(9)
+  expect(names.length).toBe(10)
+  // Its own uninstaller would close the program in the middle of the queue.
+  await expect(box(page, 'RegulatedSpace')).toBeDisabled()
+  await expect(box(page, 'RegulatedSpace')).toHaveAttribute('title', /tylko osobno/)
   await expect(box(page, 'Przenośne Narzędzie')).toBeDisabled()
 
   // The boxes, Ctrl and the space bar choose one by one; a click elsewhere in a row takes nothing off.
@@ -409,12 +412,25 @@ test('kolejka: zaznaczanie jak na innych listach, suma, a programy z ostrzeżeni
   await box(page, 'Sterownik drukarki testowej').click()
   await expect(ticks(page)).toContainText('Zaznaczone: 8')
 
+  // A shorter range takes the place of the longer one, and what was ticked by hand stays.
+  await page.getByTestId('programs-untick').click()
+  await box(page, 'Sterownik drukarki testowej').click()
+  await row(page, names[0]!).click()
+  await row(page, names.at(-1)!).click({ modifiers: ['Shift'] })
+  await expect(ticks(page)).toContainText('Zaznaczone: 8')
+  await row(page, names[1]!).click({ modifiers: ['Shift'] })
+  await expect(ticks(page)).toContainText('Zaznaczone: 3')
+  await expect(box(page, 'Sterownik drukarki testowej')).toBeChecked()
+  await row(page, names.at(-1)!).click({ modifiers: ['Shift'] })
+  await expect(ticks(page)).toContainText('Zaznaczone: 8')
+
   // The question has all of them with their sizes, and the warning beside the one it is about.
   await page.getByTestId('programs-queue').click()
   const ask = page.getByTestId('queue-dialog')
   await expect(ask).toContainText(/Odinstalować po kolei: 8.programów\?/)
   await expect(ask).toContainText('Bez cofnięcia.')
-  await expect(ask).toContainText('Gry ze Steama otworzą jego okno.')
+  await expect(ask).toContainText('Gry z bibliotek są na końcu, po jednej')
+  await expect(ask.getByTestId('queue-item').last()).toContainText('Otworzy okno programu Steam.')
   await expect(ask.getByRole('button', { name: 'Anuluj' })).toBeFocused()
   await expect(ask.getByTestId('queue-item')).toHaveCount(8)
   await expect(ask.getByTestId('queue-item').filter({ hasText: 'Sterownik drukarki testowej' })).toContainText('jakieś urządzenie może przestać działać')
@@ -453,15 +469,23 @@ test('kolejka: błąd, rezygnacja i gra z biblioteki nie zatrzymują reszty, a n
   await page.getByTestId('nav-programs').click()
   await expect(strip).toContainText(/[45] z 5/)
 
+  // The game is the last, and the queue waits for it with the window of Steam open.
+  await expect(strip).toContainText('5 z 5: Gwiezdny Szlak. Dokończ w oknie programu Steam.')
+  await expect(page.getByTestId('queue-next')).toBeVisible()
+  await shot(page, 'kolejka-biblioteka')
+
   const done = page.getByTestId('finished-dialog')
-  await expect(done).toContainText(/Odinstalowano [23] z 5.programów/)
+  await page.getByTestId('programs-search').focus()
+  await expect(done).toContainText(/Odinstalowano 3 z 5.programów/)
+  // It came by itself, perhaps in the middle of a word: a space presses nothing.
+  await expect(done).toBeFocused()
+  await page.keyboard.press('Space')
   const state = (name: string): Locator => done.getByTestId('queue-row').filter({ hasText: name })
   await expect(state('Nowy Notatnik')).toContainText('nie udało się')
   await expect(state('Nowy Notatnik')).toContainText('Nie ma pliku, który odinstalowuje ten program.')
   await expect(state('Stary Odtwarzacz')).toContainText('odinstalowany')
   await expect(state('Pakiet Biurowy')).toContainText('nadal zainstalowany')
   await expect(state('Edytor Grafiki 4.2')).toContainText('odinstalowany')
-  // Removed in Steam while the last one was still going, so it is told here too.
   await expect(state('Gwiezdny Szlak')).toContainText('odinstalowany')
   await expect(done.getByTestId('leftover')).toHaveCount(3)
   await expect(done.getByTestId('leftover').first()).toContainText('„Stary Odtwarzacz”:')
@@ -476,12 +500,32 @@ test('kolejka: błąd, rezygnacja i gra z biblioteki nie zatrzymują reszty, a n
   await expect(row(page, 'Stary Odtwarzacz')).toHaveCount(0)
   await page.getByTestId('nav-quarantine').click()
   await expect(page.getByTestId('bin-table').getByTestId('table-row')).toHaveCount(3)
-  // Read once, the result does not come back.
+  // It does not come back by itself, but it can be shown again, without the folders that are gone.
   await page.reload()
   await page.getByTestId('nav-programs').click()
   await expect(row(page, 'Pakiet Biurowy')).toBeVisible()
+  await expect(page.getByTestId('queue-last')).toBeVisible()
   await expect(done).toHaveCount(0)
+  await shot(page, 'kolejka-ostatni')
+  await page.getByTestId('queue-last').click()
+  await expect(done.getByTestId('queue-row')).toHaveCount(5)
+  await expect(done.getByTestId('leftover')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('queue-last')).toBeFocused()
   expect(errors).toEqual([])
+  await app.close()
+})
+
+test('kolejka: „Dalej” nie czeka na grę, która została w bibliotece', async () => {
+  const { app, page } = await openPrograms(computer({ RS_FAKE_UNINSTALL: 'stays' }))
+  for (const name of ['Gwiezdny Szlak', 'Pakiet Biurowy']) await box(page, name).click()
+  await page.getByTestId('programs-queue').click()
+  await page.getByTestId('queue-confirm').click()
+  await expect(page.getByTestId('uninstalling')).toContainText('2 z 2: Gwiezdny Szlak. Dokończ w oknie programu Steam.')
+  await page.getByTestId('queue-next').click()
+  const done = page.getByTestId('finished-dialog')
+  await expect(done.getByTestId('queue-row').filter({ hasText: 'Gwiezdny Szlak' })).toContainText('dokończ w bibliotece')
+  await expect(done.getByTestId('queue-row').filter({ hasText: 'Pakiet Biurowy' })).toContainText('nadal zainstalowany')
   await app.close()
 })
 

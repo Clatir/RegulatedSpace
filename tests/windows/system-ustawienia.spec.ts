@@ -94,6 +94,32 @@ test.afterAll(async () => {
   run(exe('helper-test', 'rs-setup'), ['remove'])
 })
 
+test('pomiar: ile trwa pytanie o urządzenia budzące', async () => {
+  const ask = async (a: Agent, when: string): Promise<void> => {
+    const from = Date.now()
+    const r = await a.ask('system.settings', { measure: true })
+    console.log(`POMIAR ${when}: ${Date.now() - from} ms ${JSON.stringify(r)}`)
+  }
+  const cold = Agent.open('helper-test')
+  await ask(cold, 'pierwsze na maszynie')
+  await ask(cold, 'drugie w tym samym procesie')
+  await cold.close()
+  for (let i = 0; i < 3; i++) {
+    const a = Agent.open('helper-test')
+    await ask(a, 'nowy proces')
+    await a.close()
+  }
+  for (let i = 0; i < 3; i++) {
+    const from = Date.now()
+    ps('Restart-Service winmgmt -Force; (Get-Service winmgmt).Status')
+    console.log(`POMIAR ponowny start winmgmt: ${Date.now() - from} ms`)
+    const a = Agent.open('helper-test')
+    await ask(a, 'pierwsze po starcie WMI')
+    await ask(a, 'drugie po starcie WMI')
+    await a.close()
+  }
+})
+
 test('odczyt: to samo, co powercfg i Windows, także na zwykłym koncie', async () => {
   const s = await settings()
   console.log(JSON.stringify(s))
@@ -117,6 +143,27 @@ test('odczyt: to samo, co powercfg i Windows, także na zwykłym koncie', async 
   const names = run('powercfg.exe', ['/devicequery', 'wake_programmable']).out.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && l !== 'NONE')
   if (!names.length) console.log('żadne urządzenie tej maszyny nie może jej obudzić: zmianę sprawdza bliźniaczy przełącznik, a prawdziwe urządzenie zostaje do odbioru')
   expect(waking.length).toBe(names.length)
+})
+
+test('Windows długo szuka urządzeń: reszta przychodzi od razu, a one dochodzą, i nikt nie mówi, że się nie udało', async () => {
+  const a = Agent.open('helper-test')
+  await a.ask('volumes')
+  const from = Date.now()
+  const s = (await a.ask('system.settings', { stall: 6000 })) as unknown as SystemSettings & { wakeReading: number }
+  const soon = Date.now() - from
+  expect(s).toMatchObject({ ok: true, wake: null, gaps: [], plans: expect.arrayContaining([expect.anything()]) as unknown })
+  expect(s.wakeReading).toBeGreaterThan(0)
+  expect(soon).toBeLessThan(3000)
+  // Whoever asks in the meantime starts no question of their own beside it: all of them end soon after the first.
+  const others = Array.from({ length: 5 }, () => a.ask('system.settings', {}))
+  const rest = await a.ask('system.settings', { wakeReading: s.wakeReading })
+  const took = Date.now() - from
+  console.log(`reszta po ${soon} ms, urządzenia po ${took} ms`)
+  expect(rest).toMatchObject({ ok: true, wakeReading: null, gaps: [], wake: (await settings()).wake })
+  expect(took).toBeGreaterThan(5900)
+  expect(took).toBeLessThan(9000)
+  for (const o of await Promise.all(others)) expect(o).toMatchObject({ ok: true, wake: null, gaps: [], wakeReading: s.wakeReading + 1 })
+  await a.close()
 })
 
 test('plan zasilania: zmiana i „Cofnij”, druga zmiana, zmiana gdzie indziej i nieznany plan', async () => {

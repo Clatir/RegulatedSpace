@@ -128,6 +128,19 @@ namespace RegulatedSpace
             return all;
         }
 
+#if RS_TEST
+        public static void Measure(JObj r)
+        {
+            System.Diagnostics.Stopwatch w = System.Diagnostics.Stopwatch.StartNew();
+            int n = 0;
+            long first = -1;
+            Visit(delegate(string id, object row) { if (n++ == 0) first = w.ElapsedMilliseconds; return true; });
+            long seen = w.ElapsedMilliseconds;
+            Read(new List<WakeDevice>());
+            r.Set("rows", (long)n).Set("first", first).Set("seen", seen).Set("again", w.ElapsedMilliseconds - seen);
+        }
+#endif
+
         static void Read(List<WakeDevice> all)
         {
             Visit(delegate(string id, object row)

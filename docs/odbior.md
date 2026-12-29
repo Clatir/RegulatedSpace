@@ -318,3 +318,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Programy” → zaznacz cztery zbędne, w tym dwie gry ze Steama → „Odinstaluj zaznaczone”. W deinstalatorze drugiego programu kliknij „Anuluj”. Na laptopie zostaw raz otwarty deinstalator i uśpij komputer na ponad godzinę.
 - **Oczekiwany efekt:** Otwarty jest zawsze tylko jeden deinstalator, także po uśpieniu. Gry idą na końcu, a okno drugiej otwiera się dopiero po usunięciu pierwszej albo po „Dalej”. Jedno okno pokazuje wynik każdego programu i foldery, które po nich zostały.
 - **Co oznacza błąd:** Dwa deinstalatory naraz albo wynik niezgodny z listą programów w Windowsie: zgłoś, przy którym programie. Gra z innej biblioteki zniknęła, a kolejka stoi: zamknij okno biblioteki i zgłoś, której.
+
+### O60 Ten sam udział dwa razy (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze.
+- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. Prawdziwa kopia zdjęć na serwerze jest duplikatem.
+- **Co oznacza błąd:** Plik pokazany jako kopia samego siebie: niczego nie zaznaczaj i zgłoś nazwę serwera.

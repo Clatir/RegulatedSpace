@@ -135,6 +135,7 @@ namespace RegulatedSpace
                 foreach (string f in Files) DropFile(Places.Programs + "\\" + f + ".old");
                 DropOldPresentMon();
                 SetupNotes.Changes(0);
+                SetupNotes.Task(false);
                 Log.Info("gotowe");
             }
             DropFile(LockFile);
@@ -433,11 +434,10 @@ namespace RegulatedSpace
                 // What stays on the disk against our will stays readable for the next installation.
                 if (keep || !clean) SetupNotes.Changes(changes);
                 else Signature.Forget();
+                if (task) SetupNotes.Task(true);
             }
             clean = Drop(Places.Programs, null) && clean;
-            if (task) return keep ? ExitCode.TaskLeftKept : ExitCode.TaskLeft;
-            if (!clean) return keep ? ExitCode.LeftoversKept : ExitCode.Leftovers;
-            return changes < 0 ? ExitCode.KeptUnknown : keep ? ExitCode.WithKept(changes) : ExitCode.Ok;
+            return ExitCode.Removed(task, !clean, changes);
         }
 
         /// <summary>false = at least one is left. One that Windows holds is no reason to leave those of other accounts.</summary>

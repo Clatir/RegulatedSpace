@@ -106,6 +106,10 @@ namespace RegulatedSpace.SlowCli
                 case "boot-broken":
                     r.Set("why", BootRunWatch.Broken(Json.Long(q, "passedMs", 0), Json.Long(q, "awakeMs", 0)));
                     break;
+                case "removed":
+                    int code = ExitCode.Removed(Json.Bool(q, "task", false), Json.Bool(q, "files", false), (int)Json.Long(q, "changes", 0));
+                    r.Set("code", code).Set("text", ExitCode.Text(code));
+                    break;
                 case "boot-orders":
                     BootOrders(q, r);
                     break;
@@ -279,18 +283,20 @@ namespace RegulatedSpace.SlowCli
                 for (int i = 0; i < disks; i++) busy[i] = Double(((List<object>)step["disks"])[i]);
                 w.Load(t, Json.Long(step, "cpu", 0), busy);
             }
-            if (Json.Bool(q, "forget", false)) w.ForgetSignIn();
+            List<LogEvent> events = new List<LogEvent>();
+            if (q.ContainsKey("log")) foreach (object x in (List<object>)q["log"]) events.Add(LogEvent.Read((string)x));
+            LogQuestion ask = delegate(string log, string query, int most, Action<LogEvent> take)
+            {
+                foreach (LogEvent e in events) if (query.Contains("'" + e.Provider + "'")) take(e);
+                return new LogRead { All = !Json.Bool(q, "cut", false), Failed = Json.Bool(q, "failed", false) };
+            };
+            string doubt = Json.Has(q, "awakeMs") ? w.Doubt(Json.Long(q, "awakeMs", 0), ask) : null;
+            if (doubt != null) gaps.Add(doubt);
+            if (doubt != null || Json.Bool(q, "forget", false)) w.ForgetSignIn();
             w.DiskGaps(gaps, (int)Json.Long(q, "dumb", 0));
             List<object> rows = new List<object>();
             foreach (BootProcess p in w.Most()) rows.Add(w.Row(p, p.Last.Name, new List<string>()));
-            List<LogEvent> starts = new List<LogEvent>();
-            if (q.ContainsKey("log")) foreach (object x in (List<object>)q["log"]) starts.Add(LogEvent.Read((string)x));
-            BootStart start = w.Start(delegate(string log, string query, int most, Action<LogEvent> take)
-            {
-                foreach (LogEvent e in starts) take(e);
-                return new LogRead();
-            });
-            r.Set("fresh", fresh).Set("result", w.Result(5, start, 8, rows, gaps));
+            r.Set("fresh", fresh).Set("result", w.Result(5, w.Start(ask), 8, rows, gaps));
         }
 
         static double? Double(object v) { return v == null ? null : (double?)Convert.ToDouble(v, CultureInfo.InvariantCulture); }
@@ -300,7 +306,7 @@ namespace RegulatedSpace.SlowCli
         {
             Places.Data = Json.Str(q, "folder");
             Scheduler.Tasks.Clear();
-            Scheduler.Holds = false;
+            Scheduler.Holds = null;
             List<object> said = new List<object>();
             foreach (object o in (List<object>)q["steps"])
             {
@@ -313,8 +319,10 @@ namespace RegulatedSpace.SlowCli
                     else if (step == "disarm") BootRunOrders.Disarm(null, one);
                     else if (step == "state") BootRunOrders.State(null, one);
                     else if (step == "recover") BootRunOrders.Recover();
-                    else if (step == "hold") Scheduler.Holds = true;
-                    else if (step == "let go") Scheduler.Holds = false;
+                    else if (step == "hold") Scheduler.Holds = "";
+                    else if (step == "let go") Scheduler.Holds = null;
+                    // As of another account whose file is gone: nobody remembers it, and Windows does not let go of it.
+                    else if (step == "stray") Scheduler.Put(Scheduler.Own + "\\" + BootRunTask.Prefix + (Scheduler.Holds = "zzzzzzzz") + ")", 3, 1);
                     else if (step == "cut off") foreach (string task in new List<string>(Scheduler.Tasks.Keys)) Scheduler.Put(task, 3, 0x40010004);
                     else if (step == "zeros") File.WriteAllBytes(file, new byte[120]);
                     else if (step == "bytes") File.WriteAllBytes(file, new byte[] { 0xff, 0xfe, 0x80 });

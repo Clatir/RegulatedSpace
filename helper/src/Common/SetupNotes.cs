@@ -7,7 +7,7 @@ namespace RegulatedSpace
 {
     public static class SetupNotes
     {
-        const string Active = "ActiveChanges", Unknown = "UnknownChanges", Waiting = "JournalsSetAside";
+        const string Active = "ActiveChanges", Unknown = "UnknownChanges", Waiting = "JournalsSetAside", LeftTask = "TaskLeft";
 
         static RegistryKey Root() { return RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64); }
 
@@ -32,6 +32,9 @@ namespace RegulatedSpace
             Put(Active, inForce > 0 ? (object)inForce : null, RegistryValueKind.DWord);
             Put(Unknown, inForce < 0 ? (object)1 : null, RegistryValueKind.DWord);
         }
+
+        /// <summary>For the same reader: Windows did not let go of the task that measures a start. The next installation takes it back.</summary>
+        public static void Task(bool left) { Put(LeftTask, left ? (object)1 : null, RegistryValueKind.DWord); }
 
         /// <summary>
         /// Journals in folders that were set aside, whose changes are not all taken over yet: paths below ProgramData. Written

@@ -47,8 +47,7 @@ namespace RegulatedSpace
                 {
                     if (!Sweep()) throw new Refusal(Codes.Failed, Left);
                     if (!System.IO.File.Exists(Places.AgentExe)) throw new Refusal(Codes.Failed, "W folderze pomocnika nie ma programu, który mierzy start. Zainstaluj pomocnika jeszcze raz w Ustawieniach.");
-                    o = new Order();
-                    o.Sid = sid;
+                    o = Nobody(sid);
                     o.Id = Guid.NewGuid().ToString("N");
                     o.ArmedAt = Tickets.NowMs();
                     // First the file: a task nobody remembers would start at every sign-in until its last day.
@@ -71,15 +70,21 @@ namespace RegulatedSpace
             lock (Gate)
             {
                 Order o = Load(sid);
-                if (o != null && o.Id != null)
+                bool own = o != null && o.Id != null;
+                if (own)
                 {
                     if (!Gone(o.Task)) throw new Refusal(Codes.Failed, Stuck);
                     Forget(o);
-                    o = null;
+                }
+                if (!Sweep())
+                {
+                    // What was asked for is taken back; a task nobody asked for is a trouble of its own.
+                    if (!own) throw new Refusal(Codes.Failed, Stuck);
+                    Fill(r, Stays(Nobody(sid)));
+                    return;
                 }
                 // Only then the damaged file: without it nobody would know that something is left.
-                if (!Sweep()) throw new Refusal(Codes.Failed, Stuck);
-                if (o != null) Forget(o);
+                if (!own && o != null) Forget(o);
                 Fill(r, null);
             }
         }
@@ -87,7 +92,13 @@ namespace RegulatedSpace
         public static void State(Client c, JObj r)
         {
             string sid = Changes.SidOf(c);
-            lock (Gate) Fill(r, Settle(sid));
+            lock (Gate)
+            {
+                Order o = Settle(sid);
+                // A task nobody remembers stands in the way of the next measurement, so the window has to know of it.
+                if ((o == null || (o.Id == null && !o.Left)) && !Sweep()) o = Stays(o ?? Nobody(sid));
+                Fill(r, o);
+            }
         }
 
         /// <summary>
@@ -195,6 +206,13 @@ namespace RegulatedSpace
             if (!Gone(task)) return Stays(o);
             Log.Info("pomiar startu rozliczony: " + (trouble ?? "wynik jest"));
             return Close(o, trouble);
+        }
+
+        static Order Nobody(string sid)
+        {
+            Order o = new Order();
+            o.Sid = sid;
+            return o;
         }
 
         /// <summary>The file stays as it was, so the next look tries again.</summary>

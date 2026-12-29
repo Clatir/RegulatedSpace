@@ -42,8 +42,8 @@ namespace RegulatedSpace
     {
         public const string Own = "\\RegulatedSpace";
         public static readonly Dictionary<string, TaskRun> Tasks = new Dictionary<string, TaskRun>();
-        /// <summary>Windows says no to every removal.</summary>
-        public static bool Holds;
+        /// <summary>Windows says no to the removal of every task with this in its name; null = of none.</summary>
+        public static string Holds;
 
         public static void Make(string path, string xml, string sid) { Put(path, 3, TaskRun.Never); }
         public static void Put(string path, int state, int result) { Tasks[path] = new TaskRun { State = state, Result = result }; }
@@ -52,7 +52,7 @@ namespace RegulatedSpace
 
         public static void Remove(string path)
         {
-            if (Holds) throw new COMException("Odmowa.");
+            if (Holds != null && path.Contains(Holds)) throw new COMException("Odmowa.");
             Tasks.Remove(path);
         }
 

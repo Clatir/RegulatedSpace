@@ -36,7 +36,7 @@ export function stutterWords(s: Stutter, name: string, markedAt: number): Stutte
     title: s.frames === 1 ? `${spell(s.ms)} bez nowej klatki` : `${counted(s.frames, 'długa klatka', 'długie klatki', 'długich klatek')}, najdłuższa ${spell(s.ms)}`,
     when: `${formatNumber(Math.max(0, Math.round((markedAt - s.to) / 1000)))}${NBSP}s przed zachowaniem`,
     text: `${name}: przez ${spell(s.ms)} nie było nowej klatki. ${pace} ${m ? `W tej samej chwili ${lower(m.text)}` : `${s.always.length ? 'Nic więcej' : 'Nic'} nie było wtedy u granicy (${watched.join(', ')}), więc nagranie nie mówi, skąd ta przerwa.`}`,
-    culprit: m?.culprit ?? null,
+    culprit: m?.culprit.replace(/^Winn[yi]: /, 'Kto brał wtedy najwięcej: ') ?? null,
     more
   }
 }

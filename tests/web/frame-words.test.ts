@@ -19,7 +19,7 @@ describe('zacięcie', () => {
       title: '180 ms bez nowej klatki',
       when: '12 s przed zachowaniem',
       text: 'gra: przez 180 ms nie było nowej klatki. Zwykle w tej części nagrania nowa była co 17 ms. W tej samej chwili procesor był zajęty w 99% (zwykle w tym nagraniu 40%).',
-      culprit: 'Winny: kopia, 58% procesora (zwykle 1%).',
+      culprit: 'Kto brał wtedy najwięcej: kopia, 58% procesora (zwykle 1%).',
       more: ['W tej samej chwili u granicy były też: dysk.']
     })
   })

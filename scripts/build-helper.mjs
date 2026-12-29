@@ -76,6 +76,7 @@ namespace RegulatedSpace
     public static class Build
     {
         public static readonly string Version = "${version}";
+        public const string PresentMon = "${PRESENTMON.file}", PresentMonSum = "${PRESENTMON.sha256}";
     }
 }
 `

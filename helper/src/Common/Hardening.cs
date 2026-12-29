@@ -51,7 +51,12 @@ namespace RegulatedSpace
         }
 
         /// <summary>Turns on a privilege the token holds; false = it does not hold it.</summary>
-        public static bool Privilege(string name)
+        public static bool Privilege(string name) { return Change(name, 2); }
+
+        /// <summary>Takes a privilege out of the token until the end of the process.</summary>
+        public static void GiveUp(string name) { Change(name, 4); }
+
+        static bool Change(string name, uint how)
         {
             IntPtr token;
             if (!Native.OpenProcessToken(Native.GetCurrentProcess(), 0x0028, out token)) return false;
@@ -59,7 +64,7 @@ namespace RegulatedSpace
             {
                 TOKEN_PRIVILEGE p = new TOKEN_PRIVILEGE();
                 p.Count = 1;
-                p.Attributes = 2;
+                p.Attributes = how;
                 if (!Native.LookupPrivilegeValue(null, name, out p.Luid)) return false;
                 return Native.AdjustTokenPrivileges(token, false, ref p, 0, IntPtr.Zero, IntPtr.Zero) && Marshal.GetLastWin32Error() == 0;
             }

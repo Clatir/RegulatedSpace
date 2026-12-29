@@ -64,6 +64,17 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>The session of Windows it works in; null = Windows does not say.</summary>
+        public uint? Session
+        {
+            get
+            {
+                uint session;
+                try { return Native.GetNamedPipeClientSessionId(pipe.SafePipeHandle, out session) ? session : (uint?)null; }
+                catch (InvalidOperationException) { return null; }
+            }
+        }
+
         public LineReader Reader() { return new LineReader(pipe); }
 
         /// <summary>Runs `work` with the rights of this client, on the thread that has read its line.</summary>

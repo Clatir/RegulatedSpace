@@ -60,7 +60,7 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 17. „Zostaw tylko w chmurze” zdejmuje z pliku „Zawsze zachowuj na tym urządzeniu”; okno mówi o tym przed kliknięciem (T503).
 18. Dyski sieciowe (1.1.0): kwarantanna to ukryty folder na samym serwerze; trwałe usunięcie z niego też pyta Windowsa, choć serwer tego nie wymaga (D24).
 19. Rzecz, którą do kwarantanny na serwerze przeniósł inny komputer, widać, ale wraca dopiero po osobnym pytaniu z pełną ścieżką.
-20. Udział, który nie jest prawdziwym serwerem plików (dysk z chmury podłączony pod literę), i praca offline: skan tak, usuwanie i przenoszenie nie.
+20. Praca offline na kopii dysku sieciowego: skan tak, zmiany nie. Dysk z chmury podłączony pod literę: skan i kwarantanna tak, przenoszenie nie, bo nie wiadomo, czy kopia tam dotarła.
 21. Nowe odświeżanie monitora działa na próbę 15 s i samo wraca bez „Zostaw”.
 22. Pomiar następnego startu liczy od zalogowania, nie od włączenia zasilania, i trwa, aż komputer się uspokoi.
 23. Klatki gry są włączone razem z nagrywaniem; wyłącznik jest w Ustawieniach.

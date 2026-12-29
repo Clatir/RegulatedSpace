@@ -23,7 +23,7 @@ export async function allPages(ask: (offset: number) => Promise<HelperReply>): P
       items.push(...(r.items as QuarantineItem[]))
       const total = r.total
       if (typeof total !== 'number') return { ok: false, error: 'Pomocnik nie powiedział, ile pozycji jest w kwarantannie.' }
-      if (items.length >= total) return { ok: true, value: { items, gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter((g): g is string => typeof g === 'string') } }
+      if (items.length >= total) return { ok: true, value: { items, gaps: (Array.isArray(r.gaps) ? r.gaps : []).filter((g): g is string => typeof g === 'string'), ...(Array.isArray(r.gapsOf) && { gapsOf: r.gapsOf as BinContent['gapsOf'] }) } }
       if (!r.items.length) return { ok: false, error: `Pomocnik pokazał ${items.length} z ${total} pozycji kwarantanny.` }
     }
   }

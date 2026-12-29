@@ -35,6 +35,10 @@ export interface BinContent {
   gaps: string[]
   /** Those of `gaps` that are about network disks: the helper has nothing to do with them. */
   netGaps?: string[]
+  /** Those of `netGaps` whose disk is known: the others may be about any. */
+  gapsOf?: { share: string; text: string; others?: true }[]
+  /** Why nothing of the disks of this computer could be read; `gaps` says so as well. */
+  unread?: string
 }
 
 /** What is under way: `done` things of `total`; in a consent (`pozwolenie` to move, `zgoda` to remove) and in a removal from a network disk (`usuwanie`) nothing can be counted or stopped. */

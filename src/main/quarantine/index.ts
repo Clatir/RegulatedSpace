@@ -9,6 +9,7 @@ import { counted, formatNumber, formatSize } from '@shared/format'
 import { onNetwork, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
+import { keptThrough, keptWords, letterOf, type NetLetter } from '@shared/shares'
 import type { Busy } from '../features'
 import type { RemoteEngine } from '../scan/engine'
 import { createNet } from './net'
@@ -30,14 +31,17 @@ const REASON = 'Usunięte z ekranu „Dysk”'
 const FOR_GOOD = 'Usuń trwale'
 /** A scan is a picture from its day; on a network disk others write too. */
 const CHANGED = 'Od skanu coś się tu zmieniło, więc zostaje na swoim miejscu. Zeskanuj ten dysk jeszcze raz.'
+/** A consent for the network is good for 10 minutes from its preparation (Tickets.cs), and the removal has to begin within them. */
+const FRESH_MS = 9 * 60_000
+const AGAIN = 'Usuwanie z dysków tego komputera trwało tak długo, że zgoda na dysk sieciowy wygasła. Windows pyta o nią jeszcze raz. „Nie” zostawia wszystko, co jest na dysku sieciowym.'
 const TWICE = 'Windows zapyta dwa razy: najpierw o dysk sieciowy, potem o dyski tego komputera. „Nie” w którymkolwiek oknie zostawia wszystko.'
 
 /** The service, for the disks of this computer, or the agent, for the network ones. */
 type Side = 'near' | 'far'
 const SIDES: readonly Side[] = ['near', 'far']
 const sideOf = (id: string): Side => (onNetwork(id) ? 'far' : 'near')
-/** The file table of a disk of this computer begins with its own record, so no file of it has the number 0; on a network disk every one has. */
-const sideOfItem = (i: PutItem): Side => (i.record === 0 && i.seq === 0 ? 'far' : 'near')
+/** Nothing on a network disk has a number, but nothing on a disk of this computer without a file table (exFAT) either: the kind of the disk decides. */
+const numberless = (i: PutItem): boolean => i.record === 0 && i.seq === 0
 
 export interface BinDeps {
   link: {
@@ -87,6 +91,10 @@ const LOSS: Record<BinProgress['what'], string> = {
   zgoda: 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki znikną, ale program nie pokaże wyniku.',
   usuwanie: 'To, co już zniknęło z dysku sieciowego, nie wróci. Reszta zostanie w kwarantannie.'
 }
+/** Closing the program while Windows asks about the network, or about this computer with the network to follow: only this program removes from a network disk. */
+const LOSS_FAR = 'Okno zgody Windowsa zostanie otwarte, ale nic nie zniknie, cokolwiek w nim wybierzesz.'
+const LOSS_BOTH = 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki z dysków tego komputera znikną, ale program nie pokaże wyniku. Z dysku sieciowego nic nie zniknie.'
+const WHAT_FAR = 'Windows pyta o zgodę na trwałe usunięcie z dysku sieciowego.'
 const WHAT: Record<BinProgress['what'], string> = { przeniesienie: 'Trwa przenoszenie do kwarantanny.', przywrocenie: 'Trwa przywracanie z kwarantanny.', pozwolenie: 'Windows pyta o zgodę na przeniesienie.', zgoda: 'Trwa trwałe usuwanie.', usuwanie: 'Trwa trwałe usuwanie z dysku sieciowego.' }
 
 const positions = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
@@ -98,7 +106,7 @@ function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, stri
     const asks = back.ok && back.value.some((b) => b.code === 'uprawnienia')
     return `${all ? 'Pliki zostały' : 'Część plików została'} w kwarantannie: przywrócisz je z ekranu „Kwarantanna”${asks ? ', za zgodą Windowsa, bo leżały w miejscu administratora' : ''}.`
   }
-  const renamed = back.value.flatMap((b) => (b.path && b.path !== was.get(b.id) ? [b.path] : []))
+  const renamed = back.value.flatMap((b) => (b.path && (onNetwork(b.id) ? b.renamed : b.path !== was.get(b.id)) ? [b.path] : []))
   if (!renamed.length) return 'Pliki wróciły na swoje miejsce.'
   return `Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: ${someOf(renamed)}.`
 }
@@ -112,6 +120,8 @@ export function createBin(d: BinDeps): Bin {
     for (const cb of stoppers) cb()
   }
   let now: BinProgress | null = null
+  /** About what Windows is asking, when it is not about the disks of this computer alone. */
+  let asking: 'far' | 'both' | null = null
   let working = false
   let stopping = false
   const tell = (p: BinProgress | null): void => {
@@ -127,6 +137,7 @@ export function createBin(d: BinDeps): Bin {
       return await d.awake(work)
     } finally {
       working = false
+      asking = null
       tell(null)
     }
   }
@@ -154,9 +165,9 @@ export function createBin(d: BinDeps): Bin {
   }
   const goneFor = (): AwayPlace[] => {
     const moved = new Map<string, number>()
-    const gone: AwayPlace[] = []
-    const far = d.books.entries().filter((e) => e.ok && e.path && (e.what === 'przeniesienie' || e.what === 'usuniecie'))
-    for (const e of [...told.values(), ...far].sort((a, b) => a.at - b.at || (a.what === 'usuniecie' ? 1 : -1))) {
+    // On a network disk one thing may have two paths, and the entry of its removal says all that is needed.
+    const gone = d.books.entries().flatMap((e): AwayPlace[] => (e.what === 'usuniecie' && e.ok && e.path && e.of ? [e.path, e.of.seenAs].flatMap((path) => (path ? [{ path, movedAt: e.of!.movedAt, gone: true }] : [])) : []))
+    for (const e of [...told.values()].sort((a, b) => a.at - b.at || (a.what === 'usuniecie' ? 1 : -1))) {
       const key = e.path!.toLowerCase()
       const movedAt = moved.get(key)
       if (e.what === 'przeniesienie') moved.set(key, e.at)
@@ -177,16 +188,17 @@ export function createBin(d: BinDeps): Bin {
     })
   }
   const NOT_READ: Record<Side, string> = { near: 'Nie wiadomo, co leży w kwarantannie na dyskach tego komputera.', far: 'Nie wiadomo, co leży w kwarantannie na dyskach sieciowych.' }
+  const NOR_FAR = 'Nie wiadomo też, co leży w kwarantannie na dyskach sieciowych.'
   /** One list of both sides, the newest first. One that cannot be read does not hide the other, but the list says that it lacks it. */
   const whole = (): Outcome<BinContent> => {
     const [near, far] = [last.near!, last.far!]
-    if (!near.ok && !(far.ok && far.value.items.length)) return near
+    if (!near.ok && !(far.ok && far.value.items.length)) return { ...near, error: [near.error, ...(far.ok ? far.value.gaps : [`${NOR_FAR} ${far.error}`])].join(' ') }
     const missing = (side: Side): string[] => {
       const r = last[side]!
       return r.ok ? r.value.gaps : [`${NOT_READ[side]} ${r.error}`]
     }
     const netGaps = missing('far')
-    return { ok: true, value: { items: [near, far].flatMap((r) => (r.ok ? r.value.items : [])).sort((a, b) => b.movedAt - a.movedAt), gaps: [...missing('near'), ...netGaps], ...(netGaps.length && { netGaps }) } }
+    return { ok: true, value: { items: [near, far].flatMap((r) => (r.ok ? r.value.items : [])).sort((a, b) => b.movedAt - a.movedAt), gaps: [...missing('near'), ...netGaps], ...(netGaps.length && { netGaps }), ...(!near.ok && { unread: near.error }) } }
   }
   const readNow = async (sides: readonly Side[]): Promise<Outcome<BinContent>> => {
     await Promise.all(
@@ -303,16 +315,26 @@ export function createBin(d: BinDeps): Bin {
   const move = async (items: PutItem[], reason: string, ask = true): Promise<Outcome<PutResult[]>> => {
     // What the user forbade is unknown, so nothing may be taken.
     if (d.settings().problem === 'unreadable') return { ok: false, code: 'odmowa', error: 'Nie udało się odczytać listy „nie ruszać”, więc nic nie zostało przeniesione. Uruchom program ponownie.' }
-    const parts = split(items, sideOfItem)
+    const plain = items.filter(numberless)
+    const letters = plain.length ? await net.letters() : []
+    const at = (i: PutItem): NetLetter | undefined => letters?.find((l) => l.letter === letterOf(i.path))
+    const stayed: PutResult[] = letters ? [] : plain.map((i) => ({ path: i.path, code: 'blad', error: 'Nie udało się sprawdzić, na jakim dysku to leży. Zostaje na swoim miejscu.' }))
+    if (stayed.length && stayed.length === items.length) return { ok: false, code: 'blad', error: 'Nie udało się sprawdzić, które dyski są teraz podłączone. Nic nie zostało przeniesione.' }
+    const parts = split(letters ? items : items.filter((i) => !numberless(i)), (i) => (at(i) ? 'far' : 'near'))
+    parts.far = parts.far.filter((i) => {
+      const kept = keptThrough(i.path, at(i)!, d.settings().keep)
+      if (kept) stayed.push({ path: i.path, code: 'odmowa', error: `${keptWords(kept)} Zostaje na swoim miejscu.` })
+      return !kept
+    })
     try {
       const all = await inParts<PutItem, PutResult>(parts, {
         what: 'przeniesienie',
-        ask: (side, part) => (side === 'far' ? net.put(part, reason, d.settings().keep) : d.link.service('q.put', { items: part, reason, keep: d.settings().keep })),
+        ask: (side, part) => (side === 'far' ? net.put(part, reason, d.settings().keep, letters!) : d.link.service('q.put', { items: part, reason, keep: d.settings().keep })),
         stay: (i, code, error) => ({ path: i.path, code, error }),
         or: 'Nie udało się przenieść do kwarantanny.'
       })
-      if (!all.ok) return all
-      const results = all.value
+      if (!all.ok && !stayed.length) return all
+      const results = [...(all.ok ? all.value : [...parts.near, ...parts.far].map((i): PutResult => ({ path: i.path, code: all.code ?? 'blad', error: all.error }))), ...stayed]
       const asks = new Set(results.filter((r) => r.code === 'uprawnienia').map((r) => r.path))
       if (!asks.size || !ask) return { ok: true, value: results }
       const given = await withConsent<PutItem, PutResult>(
@@ -349,7 +371,7 @@ export function createBin(d: BinDeps): Bin {
   /** Things as a scan saw them. On a network disk only what is seen from here can tell that they are the same. */
   const moveScanned = async (items: PutItem[], reason: string): Promise<Outcome<PutResult[]>> => {
     const r = await move(items, reason)
-    const far = new Set(items.filter((i) => sideOfItem(i) === 'far').map((i) => i.path))
+    const far = new Set(items.filter(numberless).map((i) => i.path))
     return r.ok ? { ok: true, value: r.value.map((x) => (x.code === 'zmienione' && !x.id && far.has(x.path) ? { ...x, error: CHANGED } : x)) } : r
   }
 
@@ -414,31 +436,62 @@ export function createBin(d: BinDeps): Bin {
     }
     const sum = sumOf([near, far].filter((x) => x !== null))
     if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' }
-    const ticket = far && (await net.ticket(parts.far.length, far))
+    const asked = Date.now()
+    let ticket = far && (await net.ticket(parts.far.length, far))
     if (ticket && !ticket.ok) return ticket
     // The last moment: once Windows asks, only its own window can say no.
     if (stopping) return { ok: false, code: STOPPED, error: 'Przerwano. Nic nie zostało usunięte.' }
+    const lost = far && (await net.intend(parts.far))
+    if (lost) return lost
+    /** The agent was not asked to remove anything. */
+    const back = async <R>(r: R): Promise<R> => {
+      if (far) await net.forget()
+      return r
+    }
     tell({ what: 'zgoda', done: 0, total: ids.length, ...(near && far && { note: TWICE }) })
     if (ticket) {
+      asking = 'far'
       const yes = await d.link.consent(ticket.value.ticketId, ticket.value.summary)
-      if (!yes.ok) return said(yes, 'Nie udało się zapytać o zgodę.')
+      if (!yes.ok) return back(said(yes, 'Nie udało się zapytać o zgodę.'))
     }
     if (near) {
+      asking = far && 'both'
       const done = await d.link.consent(near.ticketId, near.summary)
+      asking = null
       if (!done.ok || !ticket) await changed(['near'])
       if (!done.ok) {
         const f = said(done, 'Nie udało się usunąć.')
-        return far && f.code !== 'zgoda' ? { ...f, error: `${f.error} Z dysku sieciowego nic nie zniknęło.` } : f
+        return back(far && f.code !== 'zgoda' ? { ...f, error: `${f.error} Z dysku sieciowego nic nie zniknęło.` } : f)
       }
     }
-    if (ticket) {
+    if (far && ticket) {
+      const half = (error: string): Fail => ({ ok: false, code: 'czesciowo', error: `Z dysków tego komputera usunięto trwale: ${counted(near!.files, 'plik', 'pliki', 'plików')}, ${formatSize(near!.bytes)}. ${error}` })
+      // The part of this computer goes with its own consent at once and may take long. A consent that ran out meanwhile is asked for anew.
+      const age = Date.now() - asked
+      if (near && (age < 0 || age > FRESH_MS)) {
+        const stay = async (why: string): Promise<Fail> => {
+          await back(null)
+          await changed(['near'])
+          return half(`Z dysku sieciowego nic nie zniknęło. ${why}`)
+        }
+        const again = await net.weigh(parts.far)
+        if (!again.ok) return stay(again.error)
+        if (again.value.files !== far.files || again.value.bytes !== far.bytes) return stay('Jego kwarantanna zmieniła się w tym czasie.')
+        ticket = await net.ticket(parts.far.length, again.value)
+        if (!ticket.ok) return stay(ticket.error)
+        tell({ what: 'zgoda', done: 0, total: parts.far.length, note: AGAIN })
+        asking = 'far'
+        const yes = await d.link.consent(ticket.value.ticketId, ticket.value.summary)
+        if (!yes.ok) return stay(yes.error ?? 'Nie udało się zapytać o zgodę.')
+      }
+      asking = null
       tell({ what: 'usuwanie', done: 0, total: parts.far.length })
       const end = await net.purge(ticket.value.ticketId, parts.far)
       await changed(touched(parts))
       if (!end.ok) {
         gone = new Set(end.gone)
         d.log('warn', 'usuwanie z dysku sieciowego nie skończyło się', end.error)
-        return { ok: false, code: near ? 'czesciowo' : (end.code ?? 'blad'), error: near ? `Z dysków tego komputera usunięto trwale: ${counted(near.files, 'plik', 'pliki', 'plików')}, ${formatSize(near.bytes)}. ${end.error}` : end.error }
+        return near ? half(end.error) : { ok: false, code: end.code ?? 'blad', error: end.error }
       }
     }
     d.log('info', `usunięto trwale: ${sum.files} plików, ${sum.bytes} B`)
@@ -482,6 +535,7 @@ export function createBin(d: BinDeps): Bin {
   const eraseMoved = async (moved: readonly PutResult[], refused: readonly PutResult[] = []): Promise<Outcome<Erased>> => {
     // One that changed at the last moment lies there with an error: it is not what the user saw, so it is not removed.
     const ids = moved.flatMap((m) => (m.id && !m.error ? [m.id] : []))
+    const all = new Set(ids)
     const stayed = [...refused, ...moved.filter((m) => !m.id || m.error)]
     const sides = touched(split(ids, sideOf))
     let done: Outcome<BinTotals>
@@ -491,7 +545,7 @@ export function createBin(d: BinDeps): Bin {
     else if (!ids.length) return { ok: true, value: { removed: { files: 0, bytes: 0, places: 0 }, refused: stayed } }
     else {
       const now = await read(sides)
-      const mine = now.ok ? now.value.items.filter((q) => ids.includes(q.id)) : []
+      const mine = now.ok ? now.value.items.filter((q) => all.has(q.id)) : []
       if (now.ok && mine.length === ids.length) {
         asked = sumOf(mine)
         done = await purge(ids, asked)
@@ -505,11 +559,10 @@ export function createBin(d: BinDeps): Bin {
       const there = new Set(after.ok ? after.value.items.map((q) => q.id) : [])
       // A silent server shows nothing of what lies on it: that is no sign that it is gone.
       const blind = (id: string): boolean => {
-        const r = last[sideOf(id)]!
-        return !r.ok || (onNetwork(id) && r.value.gaps.length > 0)
+        return !last[sideOf(id)]!.ok || (onNetwork(id) && net.unsure(id))
       }
       if (!after.ok || ids.some((id) => !there.has(id) && !gone.has(id) && blind(id))) return { ...done, error: `${done.error} Nie wiadomo, czy coś zostało usunięte. Sprawdź to na ekranie „Kwarantanna”.` }
-      const rest = after.value.items.filter((q) => ids.includes(q.id))
+      const rest = after.value.items.filter((q) => all.has(q.id))
       const away = ids.length - rest.length
       if (!rest.length) return { ok: true, value: { removed: { ...asked, places: ids.length }, refused: stayed } }
       if (away || rest.some((q) => q.partial)) {
@@ -575,7 +628,11 @@ export function createBin(d: BinDeps): Bin {
   return {
     list: () => read(),
     moved: () => content,
-    busy: () => (working ? { what: WHAT[now?.what ?? 'przeniesienie'], loss: LOSS[now?.what ?? 'przeniesienie'] } : null),
+    busy: () => {
+      if (!working) return null
+      if (asking) return { what: asking === 'far' ? WHAT_FAR : WHAT.zgoda, loss: asking === 'far' ? LOSS_FAR : LOSS_BOTH }
+      return { what: WHAT[now?.what ?? 'przeniesienie'], loss: LOSS[now?.what ?? 'przeniesienie'] }
+    },
     dispose: halt,
     stop: async () => halt(),
     onStop: (cb) => void stoppers.push(cb),

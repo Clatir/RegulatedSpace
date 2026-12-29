@@ -1,9 +1,33 @@
-2026-12-29T00:16:04.946Z INFO start 1.0.0, proces 3652
-2026-12-29T00:16:10.057Z ERROR pieczęć: odczyt przerwany przez test
-2026-12-29T00:16:12.994Z ERROR pieczęć: odczyt przerwany przez test
-2026-12-29T00:16:15.932Z ERROR pieczęć: odczyt przerwany przez test
-2026-12-29T00:16:18.871Z ERROR pieczęć: odczyt przerwany przez test
-2026-12-29T00:16:22.634Z INFO start 1.0.0, proces 2396
-2026-12-29T00:16:22.671Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c46f7ba60ad64384a332fbbbe07144b3
-2026-12-29T00:16:22.676Z WARN wpis kwarantanny c46f7ba60ad64384a332fbbbe07144b3: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2026-12-29T00:16:37.441Z WARN wpis kwarantanny c59f94a81f614356a6c4cf86e280400f dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:29:36.039Z INFO start 0.3.0, proces 5608
+2026-12-29T00:29:37.741Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.787Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.792Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.794Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.797Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: parents
+2026-12-29T00:29:37.841Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: parents
+2026-12-29T00:29:37.845Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: parents
+2026-12-29T00:29:37.847Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: parents
+2026-12-29T00:29:37.850Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.895Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.898Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.898Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.900Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.945Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.947Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.949Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.951Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:37.997Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:38.001Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:38.001Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: meta.json: path
+2026-12-29T00:29:38.009Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: JSON: niezamknięty tekst
+2026-12-29T00:29:38.011Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: JSON: niezamknięty tekst
+2026-12-29T00:29:38.063Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: JSON: niezamknięty tekst
+2026-12-29T00:29:38.114Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: JSON: niezamknięty tekst
+2026-12-29T00:29:38.114Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2026-12-29T00:29:38.121Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: obcy właściciel pliku meta.json
+2026-12-29T00:29:38.121Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: obcy właściciel pliku meta.json
+2026-12-29T00:29:38.173Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: obcy właściciel pliku meta.json
+2026-12-29T00:29:38.225Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: obcy właściciel pliku meta.json
+2026-12-29T00:29:38.225Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: jej opis jest nieczytelny, zmieniony przez kogoś innego albo go brakuje
+2026-12-29T00:29:38.228Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: obcy właściciel pliku meta.json
+2026-12-29T00:29:38.275Z WARN wpis kwarantanny bed254417fce4a69a05c6d2e8e9b871c: obcy właściciel pliku meta.json

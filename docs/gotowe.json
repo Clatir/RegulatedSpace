@@ -1,89 +1,16 @@
 {
-  "etap": "1.0.0 – E8 Stare pliki i chmura, E9 Przegląd końcowy",
+  "etap": "1.1.0 – Dyski sieciowe, pomiar startu, ustawienia z „Cofnij”, klatki gry",
   "items": [
-    {
-      "id": "E8.1",
-      "opis": "„Stare pliki” pokazują duże, dawno nieruszane pliki i mówią, czy to data otwarcia, czy zmiany; bez Windowsa, programów, gier i kodu",
-      "test": "tests/unit/scan/old.test.ts, tests/e2e/stare.spec.ts",
-      "passes": true,
-      "dowod": "old.test.ts zielony, E2E 115/115 29.12"
-    },
-    {
-      "id": "E8.2",
-      "opis": "Przeniesiony plik jest porównany z oryginałem bajt po bajcie, a oryginał idzie do kwarantanny; przerwanie w każdej chwili nie gubi pliku",
-      "test": "tests/windows/system-przenoszenie.spec.ts",
-      "passes": true,
-      "dowod": "system-przenoszenie.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52425400913"
-    },
-    {
-      "id": "E8.3",
-      "opis": "„Zostaw tylko w chmurze” zwalnia tylko pliki, które chmura już ma, i niczego nie pobiera",
-      "test": "tests/windows/system-przenoszenie.spec.ts, docs/odbior.md",
-      "passes": true,
-      "dowod": "system-przenoszenie.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52425400913; prawdziwy OneDrive i Dysk Google: docs/odbior.md"
-    },
-    {
-      "id": "E8.4",
-      "opis": "„Co przybyło” porównuje dwa skany tego samego dysku",
-      "test": "tests/e2e/skan.spec.ts",
-      "passes": true,
-      "dowod": "E2E 115/115 29.12"
-    },
-    {
-      "id": "E8.5",
-      "opis": "„Do zrobienia” zbiera wszystko, a liczby są takie jak na ekranach, z których pochodzą",
-      "test": "tests/unit/todo.test.ts, tests/e2e/strony.spec.ts",
-      "passes": true,
-      "dowod": "todo.test.ts zielony, E2E 115/115 29.12"
-    },
-    {
-      "id": "E8.6",
-      "opis": "Świeży recenzent sprawdził przenoszenie i chmurę; potwierdzone uwagi naprawione",
-      "test": "docs/pomiar-przegladow.md",
-      "passes": true,
-      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
-    },
-    {
-      "id": "E9.1",
-      "opis": "Przegląd końcowy liczb: potwierdzone uwagi naprawione",
-      "test": "docs/pomiar-przegladow.md",
-      "passes": true,
-      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
-    },
-    {
-      "id": "E9.2",
-      "opis": "Przegląd końcowy usuwania: potwierdzone uwagi naprawione",
-      "test": "docs/pomiar-przegladow.md",
-      "passes": true,
-      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących; usuwanie sprawdzały też przeglądy 0.3.0 i 0.4.0"
-    },
-    {
-      "id": "E9.3",
-      "opis": "Przegląd końcowy uprawnień: potwierdzone uwagi naprawione",
-      "test": "docs/pomiar-przegladow.md",
-      "passes": true,
-      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
-    },
-    {
-      "id": "E9.4",
-      "opis": "Przegląd końcowy spójności ekranów: potwierdzone uwagi naprawione",
-      "test": "docs/pomiar-przegladow.md",
-      "passes": true,
-      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
-    },
-    {
-      "id": "E9.5",
-      "opis": "Aktualizacja z najstarszej i z ostatniej wydanej wersji zachowuje ustawienia, skany i zmiany",
-      "test": "tests/update/from-release.spec.ts",
-      "passes": true,
-      "dowod": "próby z najstarszej i ostatniej wydanej wersji w biegu pull requesta 1.0.0: warunek scalenia"
-    },
-    {
-      "id": "E9.6",
-      "opis": "Nowe ekrany obejrzane na zrzutach",
-      "test": "docs/zrzuty/",
-      "passes": true,
-      "dowod": "obejrzane 29.12: docs/zrzuty/stare.png, przenies-postep.png i arkusz ekranów „Do zrobienia”, „Dysk”, „Programy”, „Czyszczenie”"
-    }
+    { "id": "S.1", "opis": "Rzecz z dysku sieciowego idzie do kwarantanny na tym dysku i wraca na miejsce; nic nie jest kopiowane", "test": "tests/windows/siec.spec.ts, tests/e2e/siec.spec.ts", "passes": false, "dowod": "" },
+    { "id": "S.2", "opis": "Trwałe usunięcie z dysku sieciowego dopiero po zgodzie Windowsa; bez niej nic nie znika, a rzecz zmieniona po zgodzie zostaje", "test": "tests/windows/siec.spec.ts", "passes": false, "dowod": "" },
+    { "id": "S.3", "opis": "Cudze rzeczy, dysk bez odpowiedzi i zerwane połączenie: zdanie, a nie zgadywanie ani zawieszone okno", "test": "tests/windows/siec.spec.ts, tests/unit/net-bin.test.ts", "passes": false, "dowod": "" },
+    { "id": "S.4", "opis": "Przeniesienie z dysku sieciowego i na niego, porównane bajt po bajcie; przerwanie w każdej chwili nie gubi pliku", "test": "tests/windows/system-przenoszenie-siec.spec.ts", "passes": false, "dowod": "" },
+    { "id": "S.5", "opis": "Duplikaty, stare i małe pliki, co przybyło, wykres, czyszczenie, „Do zrobienia” i „Odinstaluj” działają dla dysku sieciowego, z tą samą liczbą na każdym ekranie", "test": "tests/e2e/siec.spec.ts", "passes": false, "dowod": "" },
+    { "id": "P.1", "opis": "Pomiar następnego startu: na kliknięcie, raz, zadanie znika po pomiarze i po rezygnacji", "test": "tests/windows/system-start.spec.ts, tests/e2e/pomiar-startu.spec.ts", "passes": false, "dowod": "" },
+    { "id": "P.2", "opis": "Ctrl+Plus, Ctrl+Minus i Ctrl+0 zmieniają wielkość interfejsu; zostaje po ponownym otwarciu, a każdy ekran mieści się przy 200%", "test": "tests/e2e/wielkosc.spec.ts", "passes": false, "dowod": "" },
+    { "id": "P.3", "opis": "Kilka programów odinstalowuje się po kolei; błąd jednego nie zatrzymuje reszty, a wynik mówi, co się stało z każdym", "test": "tests/unit/uninstall-queue.test.ts, tests/e2e/programy.spec.ts", "passes": false, "dowod": "" },
+    { "id": "P.4", "opis": "Plan zasilania, hibernacja i budzenie: zmiana i „Cofnij” przywracają dokładnie poprzedni stan", "test": "tests/windows/system-ustawienia.spec.ts", "passes": false, "dowod": "" },
+    { "id": "P.5", "opis": "Nowe odświeżanie monitora bez potwierdzenia wraca samo po 15 s, także po zamknięciu okna", "test": "tests/windows/system-ustawienia.spec.ts, docs/odbior.md", "passes": false, "dowod": "" },
+    { "id": "P.6", "opis": "Nagranie pokazuje klatki gry z PresentMon; bez niego działa jak dotąd i mówi dlaczego; po zatrzymaniu nic nie zostaje w tle", "test": "tests/windows/klatki.spec.ts, tests/unit/recording-frames.test.ts, docs/odbior.md", "passes": false, "dowod": "" }
   ]
 }

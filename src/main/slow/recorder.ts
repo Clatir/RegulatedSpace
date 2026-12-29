@@ -35,7 +35,7 @@ export function createRecorder(d: RecorderDeps) {
   /** The one saving under way: a second press of the shortcut means the same moment. */
   let saving: Promise<Outcome<SavedRecording>> | null = null
 
-  const state = (): RecorderState => ({ on, startedAt, shortcut: d.settings.get().recording.shortcut, shortcutFree: !on || held !== null, note })
+  const state = (): RecorderState => ({ on, startedAt, shortcut: d.settings.get().recording.shortcut, shortcutFree: !on || held !== null, frames: { on: false, why: null }, note })
   const tell = (): void => states.forEach((cb) => cb(state()))
 
   const letGo = (): void => {

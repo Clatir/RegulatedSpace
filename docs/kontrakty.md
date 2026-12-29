@@ -531,3 +531,68 @@ Typy: `src/shared/files.ts`.
 - **Okno** (`window.rs.files`): `pickFolder`, `check(scanId, node, folder)`, `move(scanId, node, folder)`, `stop`, `left()`, `putLeft(id)` (resztka do
   kwarantanny), `free(scanId, node)`, `onProgress`. Folder programu, jego środek i folder nad nim = odmowa. Folder docelowy to tylko
   taki, który wskazano w oknie Windowsa. „Nie ruszać” na rzeczy, nad nią albo w niej = odmowa przed kopiowaniem.
+
+## 10. Dyski sieciowe i zmiany ustawień (1.1.0)
+
+### Dyski sieciowe (D50)
+Typy: `src/shared/net.ts`, `PutItem.mtime`, `QuarantineItem.share`. Usługa działa na koncie SYSTEM i nie ma dostępu do cudzego komputera, więc wszystko na
+dysku sieciowym robi **agent prawami użytkownika**. Okno kieruje rzecz po rodzaju dysku: lokalna do usługi, sieciowa do agenta. Człowiek widzi
+jedną kwarantannę, jeden dziennik i te same słowa.
+
+- **Miejsce**: `X:\$RegulatedSpace.Quarantine\<guid>\item` i `meta.json` na samym udziale, folder ukryty, znika z ostatnią rzeczą. Tylko zmiana nazwy w obrębie
+  udziału, nigdy kopiowanie. `meta.json`: `format`, `owner` (SID konta), `rel` (ścieżka od korzenia dysku), `share`, `movedAt`, `reason`, `files`, `bytes`, `stamp`, `dir`.
+  Zapisany i odłożony na dysk przed zmianą nazwy; `item` istnieje = w kwarantannie, sam `meta.json` = przeniesienie nie doszło i wpis się sprząta (tylko własny).
+- **Czyje**: na liście jest tylko to, co przeniosło to konto (`owner`). Cudze i nieczytelne to zdanie w `gaps` z folderem, w którym leżą; niczego w nich nie ruszamy.
+  Zastany folder o tej nazwie, który jest dowiązaniem, nie jest używany. Dwie litery do tego samego udziału to jedna kwarantanna, liczona raz.
+- **Ten sam plik**: numery rekordów w sieci nic nie znaczą (`record` i `seq` = 0). Zgadzać się muszą ścieżka, liczba plików, rozmiar i, dla pojedynczego pliku, `mtime` (do
+  pełnej sekundy); ze `stamp` z `files.measure` także każda nazwa, rozmiar, data i atrybut w środku. Inaczej `zmienione` i nic się nie rusza.
+- **Odmowy** jak w rozdz. 6 (`odmowa`): korzeń, kwarantanna, `System Volume Information`, `$Recycle.Bin`, kosze i migawki serwera (`#recycle`, `#snapshot`, `@eaDir`,
+  `.snapshot`), repozytorium, „nie ruszać”, znaki programów synchronizujących, a gdy udział jest dyskiem z Windowsem: także jego foldery z rozdz. 6. Dowiązań się nie otwiera.
+  Brak prawa na serwerze: `odmowa` ze zdaniem, że serwer na to nie pozwala (zgoda Windowsa na tym komputerze nic tu nie da).
+- **Cisza**: każde pytanie do udziału ma termin; dysk, który nie odpowiada, to zdanie w `gaps`, a nie zawieszone okno. Zerwane połączenie w połowie: wynik mówi, co się stało, albo „nie wiadomo”.
+
+| Polecenie | Kto | Odpowiedź |
+| --- | --- | --- |
+| `net.put {items, reason, keep}` | agent | `results: PutResult[]`, `id` = `siec-<guid>` |
+| `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list`; pyta wszystkie podłączone dyski sieciowe naraz |
+| `net.restore {ids}` | agent | `results: RestoreResult[]`; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` |
+| `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz i `proof` |
+| `net.ticket {count, files, bytes, paths, morePaths?, proof}` | usługa | `ticketId`, `summary`; `admin.run` pokazuje okno zgody (D24), `rs-admin.exe` niczego nie usuwa, tylko zapisuje podpisaną zgodę |
+| `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>` |
+| `files.measure` | agent | przyjmuje też ścieżki sieciowe: `record` i `seq` = 0, reszta bez zmian |
+
+- **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo.
+- **Przenoszenie**: `move.check` i `move.start` przyjmują dysk sieciowy jako źródło i jako cel (cel także `\\serwer\folder`). Porównanie bajt po bajcie zostaje. Czego serwer nie przyjmie
+  (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
+- **Reszta okna**: duplikaty, stare pliki, małe pliki, „co przybyło”, wykres zajętości, czyszczenie (miejsca `%DRIVE%`), „Do zrobienia” i „Odinstaluj” z dysku działają dla dysku sieciowego tak samo.
+  Nie dotyczą go i ekran mówi dlaczego: Kosz (Windows go tam nie ma), zdrowie dysku, „Trzyma Windows”, „Tylko w chmurze” i próg 0,1%.
+- **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
+
+### Ustawienia Windowsa z „Cofnij” (D54)
+Typy: `src/shared/system.ts`. `Change.what`: `power`, `hibernation`, `wake`, `display`.
+| Polecenie | Kto | Uwagi |
+| --- | --- | --- |
+| `system.settings` | agent | `SystemSettings` bez `gaps` zgadywania: czego nie da się odczytać, to `null` i zdanie. Tylko odczyt |
+| `system.set {what: 'plan', plan}` · `{what: 'mode', mode}` · `{what: 'hibernation', on}` · `{what: 'wake', device, on: false}` | usługa | `change`. Wartość sprzed zmiany usługa czyta sama i zapisuje w dzienniku przed zmianą; urządzenie i plan muszą być na liście, którą usługa właśnie odczytała. Bez okna zgody (D24 dotyczy usuwania i usług). `change.undo` jak zawsze: zmienione gdzie indziej = `zmienione` |
+| `display.try {display, hz}` | agent | `RefreshTrial`: najpierw sprawdzenie bez zmiany, potem zmiana bez zapisu; po 15 s bez `display.keep` agent sam przywraca poprzednie, także po zamknięciu okna |
+| `display.keep` · `display.drop` | agent | zapisuje na stałe → `before`, `after` · przywraca od razu |
+| `display.set {display, hz, from}` | agent | „Cofnij”: tylko gdy teraz jest `from`, inaczej `zmienione`; też z próbą 15 s |
+
+Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Zmiany monitora należą do sesji
+użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`.
+
+### Pomiar następnego startu (D51)
+Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootrun.state` → `armed`, `armedAt`, `trouble`. `arm` tworzy w `\RegulatedSpace\` jedno zadanie przy najbliższym
+logowaniu **tego konta**, bez podniesienia, które uruchamia `rs-agent.exe` z folderu pomocnika w trybie pomiaru. Pomiar trwa do spokoju (procesor i dyski poniżej 10% przez 30 s), najdłużej 5 minut, i zapisuje
+wynik w folderze danych użytkownika. Potem zadanie znika: usuwa je usługa po sygnale agenta, a gdy sygnału nie było, przy swoim najbliższym starcie; ma też datę końca. Jedno uzbrojenie = najwyżej jeden pomiar.
+Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
+
+### Klatki gry (D55)
+`PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed
+każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows`, `next`, `why` · `frames.stop`. Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
+systemowym, które kończy się razem z usługą; bez `frames.take` przez 10 s kończy go sama i zamyka sesję śledzenia. Agent zostawia tylko klatki programu na wierzchu i dopisuje je do nagrania (`Recording.frames`). Bez niego
+nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest wstrzykiwane do gry ani rysowane nad nią.
+
+### Kolejka odinstalowania i wielkość interfejsu (D52, D53)
+`programs.uninstallMany(ids)`: deinstalatory po kolei, każdy zwykłą drogą `programs.uninstall`; błąd albo rezygnacja przy jednym nie zatrzymuje reszty. `stopQueue` zostawia to, co już działa, człowiekowi i pomija resztę.
+Kolejkę prowadzi proces główny, więc przeżywa zmianę ekranu, a zamknięcie programu ostrzega. `Settings.zoom`: 0,8–2 (`ZOOMS`), Ctrl+Plus, Ctrl+Minus, Ctrl+0 i wybór w Ustawieniach.

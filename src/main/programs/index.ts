@@ -12,6 +12,7 @@ import type { Busy } from '../features'
 import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
+import { createQueue } from './queue'
 
 /** An uninstaller waits for a person; the agent itself ends the waiting after an hour. */
 const UNINSTALL_MS = 65 * 60_000
@@ -130,6 +131,19 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     return { leftovers: out, gaps }
   }
 
+  const uninstall = async (id: string): Promise<Outcome<UninstallResult>> => {
+    const before = await installed()
+    if (!before.ok) return before
+    const program = before.value.entries.find((e) => e.id === id)
+    if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
+    going = program.name
+    const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS).finally(() => (going = null))
+    if (!r.ok) return said(r, 'Nie udało się uruchomić deinstalatora.')
+    const gone = r.gone === true
+    if (r.launcher === true && !gone) waiting.set(id, program)
+    return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftoversAfter(program) : { leftovers: [], gaps: [] }) } }
+  }
+
   return {
     list,
     folders: async () => {
@@ -144,18 +158,8 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       })
       return { ok: true, value: undefined }
     },
-    uninstall: async (id): Promise<Outcome<UninstallResult>> => {
-      const before = await installed()
-      if (!before.ok) return before
-      const program = before.value.entries.find((e) => e.id === id)
-      if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
-      going = program.name
-      const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS).finally(() => (going = null))
-      if (!r.ok) return said(r, 'Nie udało się uruchomić deinstalatora.')
-      const gone = r.gone === true
-      if (r.launcher === true && !gone) waiting.set(id, program)
-      return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftoversAfter(program) : { leftovers: [], gaps: [] }) } }
-    },
+    uninstall,
+    ...createQueue({ uninstall }),
     leftovers: async (id): Promise<Outcome<UninstallResult>> => {
       const program = waiting.get(id)
       if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }

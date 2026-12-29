@@ -46,6 +46,10 @@ export interface Settings {
   keep: string[]
   /** The recording's shortcut, as Electron writes it; works only while recording. */
   recording: { shortcut: string }
+  /** Frames of games in a recording, through PresentMon. */
+  frames: { enabled: boolean }
+  /** The size of the interface, 1 = as designed (Ctrl+Plus, Ctrl+Minus, Ctrl+0). */
+  zoom: number
   /** After how many months without a trace a program is „nieużywany”, and the ones left alone with the reason. */
   programs: { months: number; keep: Record<string, KeepReason> }
   /**

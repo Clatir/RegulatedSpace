@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.1.0
+
+Dyski sieciowe z pełną obsługą i kilka rzeczy, o które wcześniej pytał program.
+
+- Dyski sieciowe: wszystko, co na zwykłym dysku, razem z kwarantanną i „Cofnij”.
+
 ## 1.0.0
 
 Ostatnia część: duże stare pliki, drugi dysk i chmura.

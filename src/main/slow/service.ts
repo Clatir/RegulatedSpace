@@ -7,6 +7,7 @@ import type { createMeasure } from './measure'
 
 /** What `diagnosis.ts` adds to or reads beside these lists. */
 type Diagnosis = 'startup' | 'delays' | 'diagnosis' | 'troubles' | 'disks' | 'openSettings'
+type Elsewhere = 'system' | 'setSystem' | 'tryRefresh' | 'keepRefresh' | 'dropRefresh' | 'bootRun' | 'armBootRun'
 type Recording = 'recorder' | 'record' | 'mark' | 'onRecorder' | 'onRecording' | 'recordings' | 'recording' | 'removeRecording'
 
 export interface SlowDeps {
@@ -21,7 +22,7 @@ export interface SlowDeps {
   now(): number
 }
 
-export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis> & { startup(): Promise<Outcome<Listed<StartupEntry>>>; catchUp(): Promise<void>; dispose(): void } {
+export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis | Elsewhere> & { startup(): Promise<Outcome<Listed<StartupEntry>>>; catchUp(): Promise<void>; dispose(): void } {
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
   const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 

@@ -67,6 +67,13 @@ export const CH = {
   slowUndo: 'rs:slow.undo',
   slowChanges: 'rs:slow.changes',
   slowEffect: 'rs:slow.effect',
+  slowSystem: 'rs:slow.system',
+  slowSetSystem: 'rs:slow.setSystem',
+  slowTryRefresh: 'rs:slow.tryRefresh',
+  slowKeepRefresh: 'rs:slow.keepRefresh',
+  slowDropRefresh: 'rs:slow.dropRefresh',
+  slowBootRun: 'rs:slow.bootRun',
+  slowArmBootRun: 'rs:slow.armBootRun',
   slowRecorder: 'rs:slow.recorder',
   slowRecord: 'rs:slow.record',
   slowMark: 'rs:slow.mark',
@@ -110,7 +117,11 @@ export const CH = {
   programsList: 'rs:programs.list',
   programsKeep: 'rs:programs.keep',
   programsUninstall: 'rs:programs.uninstall',
-  programsLeftovers: 'rs:programs.leftovers'
+  programsLeftovers: 'rs:programs.leftovers',
+  programsUninstallMany: 'rs:programs.uninstallMany',
+  programsStopQueue: 'rs:programs.stopQueue',
+  programsQueue: 'rs:programs.queue',
+  programsQueueChanged: 'rs:programs.queue.changed'
 } as const
 
 export type Channel = (typeof CH)[keyof typeof CH]

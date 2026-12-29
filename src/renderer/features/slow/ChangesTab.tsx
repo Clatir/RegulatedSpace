@@ -8,7 +8,7 @@ import { Gaps, Waiting, useChangeBlock } from './parts'
 import { load, undoChange, useSlow } from './store'
 import { ADDON_WHEN, effectWords } from './words'
 
-const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa', stop: 'Zatrzymana usługa', addon: 'Dodatek' } as const
+const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa', stop: 'Zatrzymana usługa', addon: 'Dodatek', power: 'Zasilanie', hibernation: 'Hibernacja', wake: 'Budzenie komputera', display: 'Monitor' } as const
 const STATE = { active: 'obowiązuje', undone: 'cofnięta', 'changed-elsewhere': 'potem zmieniona poza programem' } as const
 
 /** A measurement may have been added since the tab was last on view, so each visit asks again. */

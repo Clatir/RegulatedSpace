@@ -394,7 +394,7 @@ describe('programs', () => {
   const entry = (o: Partial<ProgramEntry>): Partial<ProgramEntry> => ({ id: 'hklm64:A', name: 'Edytor', publisher: 'Firma', version: '1', source: 'windows', installedAt: NOW - 20 * MONTH_MS, folder: 'C:\\a', executables: ['C:\\a\\b'], claimedBytes: null, canUninstall: true, essential: null, ...o })
   function programs(o: { entries?: Partial<ProgramEntry>[]; after?: Partial<ProgramEntry>[]; agent?: (cmd: string, args: Record<string, unknown>) => HelperReply | null; service?: () => HelperReply; disk?: string; dataFolders?: string[] } = {}) {
     const { engine } = bin()
-    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
+    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, frames: { enabled: true }, zoom: 1, programs: { months: 6, keep: {} } }
     let removed = false
     const went: string[] = []
     const api = createPrograms({

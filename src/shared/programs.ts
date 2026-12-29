@@ -94,6 +94,17 @@ export interface UninstallResult {
   gaps: string[]
 }
 
+/** One program of the queue; they go one after another, in the order they were chosen. */
+export interface QueueRow {
+  id: string
+  name: string
+  /** `zostal` = its uninstaller ended and the program is still there; `pominiety` = the queue was stopped before it. */
+  state: 'czeka' | 'trwa' | 'odinstalowany' | 'zostal' | 'biblioteka' | 'blad' | 'pominiety'
+  error?: string
+  /** What it left, once it is gone. */
+  result?: UninstallResult
+}
+
 export interface ProgramsApi {
   list(): Promise<Outcome<ProgramsList>>
   /** null takes the mark off. */
@@ -102,4 +113,11 @@ export interface ProgramsApi {
   uninstall(id: string): Promise<Outcome<UninstallResult>>
   /** What a game left whose removal was finished in the window of its library: asked once it is off the list. */
   leftovers(id: string): Promise<Outcome<UninstallResult>>
+  /** Their own uninstallers, one after another; resolves when the last one has ended. One that fails or is given up does not stop the rest. */
+  uninstallMany(ids: string[]): Promise<Outcome<QueueRow[]>>
+  /** The one that works now is left to the person; the rest stays. */
+  stopQueue(): Promise<void>
+  /** Empty = no queue. */
+  queue(): Promise<QueueRow[]>
+  onQueue(cb: (rows: QueueRow[]) => void): () => void
 }

@@ -1,0 +1,57 @@
+/** Windows' own settings this program can change and take back: power, refresh rate, hibernation, waking (docs/kontrakty.md 5). null = nie wiadomo. */
+
+/** The power mode of Settings. */
+export type PowerChoice = 'oszczedny' | 'zrownowazony' | 'wydajny'
+
+export interface PowerPlan {
+  /** The plan's GUID. */
+  id: string
+  name: string
+  active: boolean
+}
+
+export interface RefreshDisplay {
+  id: string
+  name: string | null
+  width: number
+  height: number
+  hz: number | null
+  /** Every rate Windows lists at this very resolution, the highest first. */
+  choices: number[]
+  /** Windows itself moves between two frequencies. */
+  dynamic: boolean
+}
+
+export interface WakeDevice {
+  id: string
+  name: string
+  /** May wake the computer now. */
+  armed: boolean
+}
+
+export interface SystemSettings {
+  /** A computer with Modern Standby has only one plan. */
+  plans: PowerPlan[] | null
+  /** `now` null = Windows does not say; `choices` empty = this computer has no such switch with the plan it uses. */
+  mode: { now: PowerChoice | null; choices: PowerChoice[] } | null
+  displays: RefreshDisplay[] | null
+  /** `fileBytes`: hiberfil.sys on the disk now. `fastStart`: the fast startup, which hibernation carries. */
+  hibernation: { on: boolean; possible: boolean; fileBytes: number | null; fastStart: boolean | null } | null
+  wake: WakeDevice[] | null
+  gaps: string[]
+}
+
+/** The service reads the value before by itself; a wish names only what is to be. */
+export type SystemWish = { what: 'plan'; plan: string } | { what: 'mode'; mode: PowerChoice } | { what: 'hibernation'; on: boolean } | { what: 'wake'; device: string; on: false }
+
+/** The new refresh rate is on trial: without `keepRefresh` the agent itself puts the old one back at `until`, even when the window is gone. */
+export interface RefreshTrial {
+  display: string
+  hz: number
+  before: number
+  /** ms UTC */
+  until: number
+}
+export const REFRESH_TRIAL_MS = 15_000
+/** The changes of a monitor belong to the session of the user, so the window keeps their journal: their ids begin with this. */
+export const DISPLAY_CHANGE = 'ekran-'

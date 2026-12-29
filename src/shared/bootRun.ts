@@ -1,0 +1,58 @@
+/** The measurement of the next start of Windows: once, on a click, and it removes itself (docs/kontrakty.md 5, D51). null = nie wiadomo. */
+
+export interface BootRunRow {
+  pid: number
+  /** As `ProcessRow.born`. */
+  born: string
+  name: string
+  program: string | null
+  /** From its start to the end of the measurement. */
+  cpuMs: number
+  readBytes: number
+  writtenBytes: number
+  /** The most memory it held at a reading. */
+  memory: number
+  /** ms after the sign-in; null = it ran before the measurement began. */
+  startedMs: number | null
+  ended: boolean
+}
+
+export interface BootRunPoint {
+  /** ms after the sign-in. */
+  t: number
+  /** 0–100 of the whole processor. */
+  cpu: number
+  /** The busiest disk, 0–100. */
+  disk: number | null
+}
+
+export interface BootRun {
+  format: 1
+  /** The sign-in, ms UTC. */
+  at: number
+  /** The start of Windows itself; with fast startup the time Windows woke its core. */
+  startedAt: number | null
+  /** How long after the sign-in the first reading came. */
+  firstMs: number
+  /** When the computer had nothing more to do: the processor and the disks quiet for 30 s; null = not within the measurement. */
+  calmMs: number | null
+  lengthMs: number
+  cores: number
+  points: BootRunPoint[]
+  /** What took the most, the first ones first. */
+  rows: BootRunRow[]
+  gaps: string[]
+}
+
+export interface BootRunState {
+  /** The next start will be measured. */
+  armed: boolean
+  armedAt: number | null
+  /** The measurement goes on right now. */
+  running: boolean
+  last: BootRun | null
+  /** Why there is no result although a start was to be measured, or the task could not be removed: a full sentence. */
+  trouble: string | null
+}
+/** The measurement ends when the computer is calm, and after this long at the latest. */
+export const BOOT_RUN_MAX_MS = 5 * 60_000

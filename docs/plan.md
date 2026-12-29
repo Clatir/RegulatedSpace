@@ -17,6 +17,7 @@ Etapy i warunki „gotowe, gdy” ze specyfikacji (rozdz. 11). Stan bieżący: `
 | **0.6.0 Szukanie i duplikaty** (D47) | **E11** | Szukanie po nazwie, rodzaju, rozmiarze i dacie; duplikaty po treści, jeden plik zawsze zostaje; wszystkie dyski razem; rozszerzenia w „Rodzajach”; gry dawno niegrane; „Trzyma Windows”; zajętość w czasie; zapis listy do CSV |
 | **1.0.0 Całość** | **E8 Stare pliki i chmura** | Duże i stare pliki, „co urosło”, przenoszenie, tylko w chmurze |
 | | **E9 Przegląd końcowy** | Świeży subagent szukał powodu, żeby nie ufać liczbom i usuwaniu; potwierdzone znaleziska naprawione |
+| **1.1.0 Sieć i ustawienia** (D50–D55) | **E12** | Dysk sieciowy: wszystko, co na zwykłym dysku; pomiar następnego startu; wielkość interfejsu; kolejka odinstalowania; ustawienia Windowsa z „Cofnij”; klatki gry w nagraniu |
 
 ## Fale
 | Fala | Idzie naraz |

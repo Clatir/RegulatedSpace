@@ -24,6 +24,8 @@ export interface QuarantineItem {
   partial?: boolean
   /** Some of its files had another name elsewhere when it came: removing it will not give all of `bytes` back. */
   shared?: boolean
+  /** On a network disk: its address, `\\\\server\\folder`. */
+  share?: string
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -35,6 +37,8 @@ export interface PutItem {
   files: number
   /** From `files.measure`: the service moves it only while not a single file inside has changed. */
   stamp?: string
+  /** Of a single file, ms UTC of a whole second: on a network disk nobody trusts `record` and `seq` (both 0), so the date tells. */
+  mtime?: number
 }
 
 export interface PutResult {

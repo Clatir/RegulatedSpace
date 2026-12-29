@@ -173,3 +173,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Uruchom skan C: w trakcie pobierania gry albo dużej aktualizacji, a potem skan dysku talerzowego, jeśli go masz.
 - **Oczekiwany efekt:** Skan jest „pełny”, „Niewyjaśnione” najwyżej 0,1%. Może trwać dłużej, bo czyta dysk drugi raz.
 - **Co oznacza błąd:** „Niewyjaśnione” powyżej 0,1% mimo spokojnego dysku przy powtórzeniu albo skan dłuższy niż kilka minut na dysku talerzowym: zgłoś czas i rozmiar dysku.
+
+### O50 Gra z Game Pass i „Zabezpieczenia Windows” (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom grę z Game Pass → „Co zamula” → „Na żywo” → zaznacz jej proces. Potem otwórz okno „Zabezpieczenia Windows” i zaznacz jego proces.
+- **Oczekiwany efekt:** Przy grze „Zakończ” jest czynne, bez zdania o nieodczytanym pliku. Przy zabezpieczeniach jest odmowa.
+- **Co oznacza błąd:** Gry nie da się zakończyć albo zabezpieczenia można: zgłoś.

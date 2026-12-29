@@ -249,3 +249,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T527 | O dysk z uszkodzonym wpisem (nagłówek, atrybut, lista fragmentów, błąd odczytu) skan nie pyta Windowsa, także gdy uszkodzenie wyjdzie dopiero w drugim odczycie, bo NTFS oznacza wtedy dysk do naprawy. Zostaje odczyt samego dysku. |
 | T528 | Gdy Windows nie odpowie albo dziennik zmian jest wyłączony, krótszy niż 5 minut lub dłuższy niż 1 GB, drugi odczyt czeka do 6 × 5 s, aż mapa dysku zgodzi się z liczbą Windowsa. |
 | T529 | W odczycie z pytaniami plik, którego części opisują inną liczbę klastrów, niż mają jego strumienie, trafia do pominiętych z powodem: spis części pochodzi z dysku i bywa starszy niż wpis z Windowsa. |
+| T530 | Pliku, którego agent nie odczyta w procesie bez prawa do zakończenia, nie osądza agent: lista mówi `zgoda`, a rozstrzyga usługa i jeszcze raz `rs-admin`. |
+| T531 | Proces z pakietu, którego pliku nikt nie odczyta, jest zwykłym programem, chyba że nazwa pakietu pasuje do listy zabezpieczeń. Tak chroni swoje pliki Game Pass. |
+| T532 | Program otwarty przez inny program do zapisu zostaje „nie wiadomo”, bo Windows nie podaje wtedy jego wersji; plik bez `MZ` nie ma wydawcy. |
+| T533 | Przy „nie wiadomo” okno zostawia tylko deinstalator samego programu, zawsze z pytaniem. |

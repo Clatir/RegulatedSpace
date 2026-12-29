@@ -221,9 +221,11 @@ z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy n
 
 Usługa Windowsa (`windows: true`) to także usługa z `Program Files\Windows *` i zbudowana razem z Windowsem („WinBuild” w wersji pliku).
 
-**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno niczego
-wtedy nie proponuje, a każde polecenie zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po
-wydaniu biletu, `rs-admin.exe` odpowiada `odmowa`.
+**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno nie
+proponuje wtedy żadnej zmiany ani „Wyłącz to, co go uruchamia”. Zostaje „Odinstaluj program”, zawsze z pytaniem (T533). Każde polecenie
+zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po wydaniu biletu, `rs-admin.exe` odpowiada
+`odmowa`. `addons.list` też daje `protected`: `zabezpieczenia`, `nie-wiadomo` albo `null`. Nieczytelny plik procesu z pakietu (Sklep, Game
+Pass) to zwykły program, chyba że nazwa pakietu wskazuje zabezpieczenia (T531).
 
 **Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
 | Polecenie | Argumenty | Uwagi |
@@ -233,7 +235,10 @@ wydaniu biletu, `rs-admin.exe` odpowiada `odmowa`.
 | `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
 | `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
 
-`nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki), nasze własne i procesy usług (`why` mówi, jaka to
+`zgoda` bez `protected`: agent nie odczytał pliku i nie ma prawa zakończyć procesu; osądza go `process.ticket` i może odmówić (T530).
+
+`nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki; w sesji 0 także „WinBuild” spoza
+`C:\Windows`), program z sieci, którego to konto nie może zakończyć (`process.ticket` odmawia tym samym zdaniem), nasze własne i procesy usług (`why` mówi, jaka to
 usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej). Program z listy chronionej też ma `nie`, ale poza
 `zabezpieczenia` można go poprosić o zamknięcie (`process.close` z `ack`).
 

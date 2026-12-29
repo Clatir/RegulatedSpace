@@ -35,6 +35,8 @@ namespace RegulatedSpace
             {
                 KnownProcess k = Need(pid, born, h, denied);
                 if (!k.Answer.Askable) throw new Refusal(k.Answer.Code, k.Answer.Why);
+                // To end it the service would read the file first; a request to close goes out from here, with nobody to judge it.
+                if (k.Unread) throw new Refusal(Codes.Busy, "Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera. Zamknij jego okno samodzielnie.");
                 if (k.Guard != null && !ack) throw new Refusal(Codes.Warning, k.Guard.Warning);
                 if (h == null) throw new Refusal(QuarantineExit.Rights, "Ten program działa na innym koncie i Windows nie pozwala go stąd zamknąć. Zamknij jego okno samodzielnie.");
                 ProgramWindows.AskToClose(pid);

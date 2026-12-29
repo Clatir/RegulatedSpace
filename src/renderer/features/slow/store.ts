@@ -62,8 +62,8 @@ type Asking = Pick<Warn, 'title' | 'note' | 'yes' | 'no'>
 /** A process that did not close when it was asked, or cannot be asked: only by force, and only after a yes. */
 export interface Forced {
   row: ProcessRow
-  /** `prawa`: Windows did not pass the request on, so the program never got it. */
-  why: 'dziala' | 'bez-okien' | 'prawa'
+  /** `prawa`: Windows did not pass the request on, so the program never got it; `nieczytelny`: it is not asked, because nobody here knows what it is. */
+  why: 'dziala' | 'bez-okien' | 'prawa' | 'nieczytelny'
   /** Windows has to be asked. */
   consent: boolean
 }
@@ -303,7 +303,7 @@ const ended = (text: string): void => {
 }
 
 /** Protected programs too can be asked to close, but never the computer's protection. */
-export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && (row.endable !== 'nie' || (row.protected !== null && !untouchable(row)))
+export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && !row.unread && (row.endable !== 'nie' || (row.protected !== null && !untouchable(row)))
 
 /** Asks the program to close, as a click on its × does. Force is a question of its own, and never comes for a protected one. */
 export function endProcess(row: ProcessRow): void {
@@ -313,7 +313,7 @@ export function endProcess(row: ProcessRow): void {
     else toastError(`„${row.name}” nadal działa. To program chroniony, więc RegulatedSpace nie kończy go siłą: zamknij go w jego własnym oknie.`)
   }
   if (!canAsk(row)) {
-    if (row.endable !== 'nie' && !row.protected) force('bez-okien')
+    if (row.endable !== 'nie' && !row.protected) force(row.unread ? 'nieczytelny' : 'bez-okien')
     return
   }
   acked(

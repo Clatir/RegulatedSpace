@@ -337,6 +337,7 @@ export function createSlowData(env = process.env) {
     program,
     publisher: null,
     protected: null,
+    unread: false,
     windows: 0,
     endable: 'tak',
     why: null,

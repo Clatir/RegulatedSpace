@@ -334,7 +334,7 @@ test('obraz, który stoi w chwili skrótu, jest zacięciem, choć jego klatka ni
 
 test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak dotąd', async () => {
   const why = 'Klatek gier nie ma w nagraniu. Zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
-  const run = await slow({ RS_FAKE_FRAMES: why })
+  const run = await slow({ RS_FAKE_FRAMES: why, RS_FAKE_PRESENTMON: 'brak' })
   const { page } = run
   await tab(page, 'Nagrywanie')
   await page.getByTestId('record-toggle').click()
@@ -348,6 +348,13 @@ test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak 
   await page.getByTestId('record-toggle').click()
 
   await page.getByTestId('nav-settings').click()
+  // The helper works, and the part of it that is gone comes back with the same button that mends the whole.
+  await expect(page.getByTestId('helper-state')).toContainText('(PresentMon) brakuje')
+  await page.getByTestId('helper-state').scrollIntoViewIfNeeded()
+  await shot(run, 'ustawienia-bez-presentmona')
+  await page.getByTestId('helper-repair').click()
+  await expect(page.getByTestId('helper-state')).not.toContainText('PresentMon')
+  await expect(page.getByTestId('helper-repair')).toHaveCount(0)
   const frames = page.getByTestId('frames-enabled')
   await expect(frames).toHaveAttribute('aria-checked', 'true')
   await frames.scrollIntoViewIfNeeded()

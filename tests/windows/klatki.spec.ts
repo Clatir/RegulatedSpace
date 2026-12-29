@@ -114,9 +114,10 @@ async function saved(agent: Agent, name: string): Promise<Recording> {
   console.log(`${rows.length} klatek, ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, skrót ${rec.markedAt} ms, ${JSON.stringify(about)}`)
   return rec
 }
-const sessions = (): string => {
-  const r = run('logman.exe', ['query', '-ets'])
-  // No answer is not „there is none”.
+/** While a session opens or closes, the list itself may fail; that is not „there is none”. */
+function sessions(): string {
+  let r = run('logman.exe', ['query', '-ets'])
+  for (let i = 0; i < 20 && r.code !== 0; i++) r = run('logman.exe', ['query', '-ets'])
   if (r.code !== 0) throw new Error(`logman: ${r.code} ${r.out}`)
   return r.out
 }

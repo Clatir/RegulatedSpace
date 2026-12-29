@@ -20,11 +20,12 @@ namespace RegulatedSpace.Files
                 inner.Answered = NetAsk.Beat;
             }
 
-            public void Read(string path, List<FolderEntry> into)
+            public FolderPlace Read(string path, List<FolderEntry> into)
             {
                 NetAsk.Beat();
-                inner.Read(path, into);
+                FolderPlace place = inner.Read(path, into);
                 NetAsk.Beat();
+                return place;
             }
         }
 

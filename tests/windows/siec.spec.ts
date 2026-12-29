@@ -659,6 +659,42 @@ test('sieć: Windows mówi, czy odpowiada serwer, czy kopia na tym komputerze', 
   expect([flags('N:\\plik.txt'), flags(`${DISK}\\plik.txt`)]).toEqual(['1', 'nie mówi'])
 })
 
+/** „id|up” of each folder, as the agent's own reader finds them in its list. */
+const placesOf = (fs: string, ...paths: string[]): string[] =>
+  ps(`[void][Reflection.Assembly]::LoadFrom('${exe('helper-test', 'rs-agent')}'); foreach ($p in @(${paths.map((p) => `'${p}'`).join(', ')})) { $l = New-Object 'Collections.Generic.List[RegulatedSpace.Walk.FolderEntry]'; $n = (New-Object RegulatedSpace.Walk.FolderReader '${fs}').Read($p, $l); "$($n.Id)|$($n.Up)" }`).split(/\r?\n/)
+
+test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', async () => {
+  lay({ 'a\\b\\c\\plik.txt': 'plik' })
+  const chain = (places: string[]): string[] => places.slice(1).map((p, i) => (p.split('|')[1] === '0' ? 'nie mówi' : p.split('|')[1] === places[i]!.split('|')[0] ? 'w środku' : 'gdzie indziej'))
+  for (const root of ['N:\\', `${SHARE}\\`]) {
+    const places = placesOf('NTFS', root, `${root}a\\`, `${root}a\\b\\`, `${root}a\\b\\c\\`)
+    say(`Numery folderów (${root}): ${places.join(' ')}`)
+    expect(chain(places), places.join(' ')).toEqual(['w środku', 'w środku', 'w środku'])
+  }
+  // The whole disk shared, and what is no NTFS: the answer decides what may be removed for good there, so it is written down.
+  const disk = placesOf('NTFS', '\\\\localhost\\C$\\', '\\\\localhost\\C$\\Windows\\', '\\\\localhost\\C$\\Windows\\System32\\')
+  say(`Numery folderów (cały dysk): ${disk.join(' ')} = ${chain(disk).join(', ')}`)
+  expect(chain(disk)[1]).toBe('w środku')
+  for (const fs of ['exfat', 'fat32', 'refs']) {
+    const file = `${ROOT}\\siec-${fs}.vhdx`
+    const part = (...lines: string[]): string => ps(`$f = New-TemporaryFile; '${lines.join("','")}' | Out-File $f -Encoding ascii; diskpart /s $f | Out-Null; $c = $LASTEXITCODE; Remove-Item $f; if ($c) { throw "diskpart $c" }`)
+    try {
+      part(`create vdisk file=${file} maximum=6000 type=expandable`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick`, 'assign letter=W')
+      lay({ 'a\\b\\plik.txt': 'plik' }, 'W:')
+      share('rs-drugi', 'W:\\')
+      const places = placesOf(fs === 'refs' ? 'ReFS' : fs, '\\\\localhost\\rs-drugi\\', '\\\\localhost\\rs-drugi\\a\\', '\\\\localhost\\rs-drugi\\a\\b\\')
+      say(`Numery folderów (${fs}): ${places.join(' ')} = ${chain(places).join(', ')}`)
+      expect(chain(places)).not.toContain('gdzie indziej')
+    } catch (e) {
+      if (!String(e).includes('diskpart')) throw e
+      say(`Numery folderów (${fs}): ta maszyna nie robi takiego dysku`)
+    } finally {
+      unshare('rs-drugi')
+      if (existsSync(file)) ps(`$f = New-TemporaryFile; 'select vdisk file=${file}','detach vdisk' | Out-File $f -Encoding ascii; diskpart /s $f | Out-Null; Remove-Item $f; Remove-Item '${file}' -Force`)
+    }
+  }
+})
+
 test('sieć: usługa nie dotyka sieci', async () => {
   lay({ 'plik.txt': 'x' })
   for (const path of ['N:\\plik.txt', `${SHARE}\\plik.txt`, `\\\\?\\UNC\\localhost\\rs-dane\\plik.txt`]) {

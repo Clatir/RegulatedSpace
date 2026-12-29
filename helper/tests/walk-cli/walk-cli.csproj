@@ -15,6 +15,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="../../src/Walk/WalkScan.cs" />
+    <Compile Include="../../src/Walk/FolderReader.cs" />
     <Compile Include="../../src/Files/NetContent.cs" />
     <Compile Include="../../src/Common/NetRules.cs" />
     <Compile Include="../../src/Common/NetPlace.cs" />

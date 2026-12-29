@@ -24,6 +24,24 @@ namespace RegulatedSpace.Walk
         public bool WideId;
     }
 
+    /// <summary>
+    /// The numbers a folder's own list gives for the folder itself (`.`) and for the one it lies in (`..`). A server that follows
+    /// a link by itself (Samba does) shows the target like any other folder, and only the second number says that it lies elsewhere.
+    /// </summary>
+    public struct FolderPlace
+    {
+        public ulong Id, IdHigh, Up, UpHigh;
+
+        static bool Told(ulong id, ulong high) { return id != ulong.MaxValue && (id != 0 || high != 0); }
+
+        /// <summary>null = the server does not tell the numbers.</summary>
+        public bool? In(FolderPlace parent)
+        {
+            if (!Told(Up, UpHigh) || !Told(parent.Id, parent.IdHigh)) return null;
+            return Up == parent.Id && UpHigh == parent.IdHigh;
+        }
+    }
+
     /// <summary>Why a folder could not be listed; Reason as in docs/kontrakty.md 2.</summary>
     public sealed class FolderException : Exception
     {
@@ -33,8 +51,8 @@ namespace RegulatedSpace.Walk
 
     public interface IFolderReader
     {
-        /// <summary>Everything in the folder but `.` and `..`; FolderException when it cannot be listed.</summary>
-        void Read(string path, List<FolderEntry> into);
+        /// <summary>Everything in the folder; `.` and `..` are the answer. FolderException when it cannot be listed.</summary>
+        FolderPlace Read(string path, List<FolderEntry> into);
     }
 
     public sealed class WalkFacts

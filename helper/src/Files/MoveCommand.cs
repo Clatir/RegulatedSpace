@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -66,6 +67,18 @@ namespace RegulatedSpace.Files
         sealed class Limits
         {
             public string From = null, To = null, Pause = null;
+            public int Patience = MoveAsk.Patient;
+
+#if RS_TEST
+            /// <summary>A shared folder of this very computer, made by the test.</summary>
+            static string Root(string path, string account)
+            {
+                NetPlace n = NetLetters.PlaceOf(path);
+                if (n == null) return PathGuard.ValidTestRoot(path, account);
+                if (!n.Unc.StartsWith("\\\\localhost\\rs-", StringComparison.OrdinalIgnoreCase) && !n.Unc.StartsWith("\\\\127.0.0.1\\rs-", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.RefusedTest, "Wersja testowa działa tylko na udziale testu.");
+                return n.Unc;
+            }
+#endif
 
             public static Limits Of(Dictionary<string, object> m)
             {
@@ -74,9 +87,10 @@ namespace RegulatedSpace.Files
                 Dictionary<string, object> t = Json.Obj(m, "test");
                 if (t == null) throw new Refusal(Codes.RefusedTest, "Wersja testowa działa tylko w miejscu testu.");
                 string account = Account();
-                l.From = PathGuard.ValidTestRoot(Json.Str(t, "from"), account);
-                l.To = Json.Str(t, "to") == null ? null : PathGuard.ValidTestRoot(Json.Str(t, "to"), account);
+                l.From = Root(Json.Str(t, "from"), account);
+                l.To = Json.Str(t, "to") == null ? null : Root(Json.Str(t, "to"), account);
                 l.Pause = Json.Str(t, "pause");
+                l.Patience = (int)Json.Long(t, "patience", MoveAsk.Patient);
 #endif
                 return l;
             }
@@ -96,10 +110,21 @@ namespace RegulatedSpace.Files
         sealed class Chosen : IDisposable
         {
             public SafeFileHandle Handle;
+            /// <summary>null = it is on a network disk, and then so is Serial.</summary>
             public VolumeFacts Volume;
             public string Path, Serial;
 
             public void Dispose() { if (Handle != null) Handle.Dispose(); }
+        }
+
+        /// <summary>One end on a network disk, open; the caller closes what it asks with.</summary>
+        static NetEnd OpenNet(NetPlace place, MoveAsk ask, string testRoot, bool root)
+        {
+            if (place.Rest.Length == 0 && !root) throw No("To cały dysk sieciowy. Wybierz coś w środku.");
+#if RS_TEST
+            if (testRoot == null || !Protected.Within(place.Unc, testRoot)) throw new Refusal(Codes.RefusedTest, "Wersja testowa działa tylko w miejscu testu.");
+#endif
+            return NetEnd.Open(place, ask);
         }
 
         static string SerialOf(SafeFileHandle h)
@@ -152,13 +177,28 @@ namespace RegulatedSpace.Files
             public MoveJournal Journal;
             public Leftover Left;
             public Mover Mover;
+            /// <summary>The side that is on a network disk; null = it is on a disk of this computer.</summary>
+            public NetEnd NetFrom, NetTo;
+            public MoveAsk AskFrom, AskTo;
+            public NetTry Tried;
+            /// <summary>On a server that does not tell where its folders lie: some may be links it follows by itself.</summary>
+            public bool MaybeLinks;
+            /// <summary>Where the thing is on this computer, when a shared folder led back to it; null = on another one.</summary>
+            public string Here;
 
             public void Dispose()
             {
                 if (Journal != null) Journal.Dispose();
+                if (Memory != null && ((AskTo != null && AskTo.Abandoned) || (AskFrom != null && AskFrom.Abandoned))) Memory.Leave();
                 if (Memory != null) Memory.Dispose();
-                if (Folder != null) Folder.Dispose();
-                if (From != null) From.Dispose();
+                if (Tried != null) Tried.Dispose();
+                // Those on a network disk belong to NetTo and NetFrom.
+                if (Folder != null && NetTo == null) Folder.Dispose();
+                if (From != null && NetFrom == null) From.Dispose();
+                if (NetTo != null) NetTo.Dispose();
+                if (NetFrom != null) NetFrom.Dispose();
+                if (AskTo != null) AskTo.Dispose();
+                if (AskFrom != null) AskFrom.Dispose();
             }
         }
 
@@ -210,32 +250,62 @@ namespace RegulatedSpace.Files
 
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
 
-        /// <summary>move.check: the same refusals as move.start, and what to know before it starts. Nothing is written.</summary>
+        /// <summary>
+        /// move.check: the same refusals as move.start, and what to know before it starts. Nothing stays written: only what a
+        /// server keeps of a file is tried, in a folder that goes at once.
+        /// </summary>
         public static void Check(JObj r, Dictionary<string, object> m)
         {
             CloudFiles.Expose();
             string account = Account();
-            using (Move v = Allowed(account, Json.Str(m, "path"), Json.Str(m, "to"), Limits.Of(m)))
+            using (Move v = Allowed(account, Json.Str(m, "path"), Json.Str(m, "to"), Limits.Of(m), delegate { return false; }, CheckMs))
             {
-                // A file keeps rights that are only its own; the others come from the new folder.
-                bool own = FileApi.OnlyOwnRights(v.From.Handle);
-                List<object> notes = new List<object>();
-                foreach (string note in new[]
-                {
-                    MoveRules.CloudNote(v.From.Path, false, false),
-                    MoveRules.CloudNote(v.To, HomePlaces.MarkAbove(v.To, MoveRules.HintMarks) != null, true),
-                    own ? null : MoveRules.ReadersNote(FileApi.Readers(v.From.Handle, false), FileApi.Readers(v.Folder.Handle, true), account)
-                }) if (note != null) notes.Add(note);
-                r.Set("notes", notes);
+                try { r.Set("notes", Notes(v, account)); }
+                catch (DiskProblem p) { throw Silent(p, v.NetFrom == null ? null : v.NetFrom.Place, v.NetTo == null ? null : v.NetTo.Place); }
             }
         }
 
-        /// <summary>Both sides open and every rule passed that does not need to look inside.</summary>
-        static Move Allowed(string account, string path, string to, Limits limits)
+        /// <summary>The window lists them by the sentence itself, so none may come twice.</summary>
+        static List<object> Notes(Move v, string account)
         {
+            List<object> notes = new List<object>();
+            foreach (string note in new[]
+            {
+                MoveRules.CloudNote(v.From.Path, false, false),
+                MoveRules.CloudNote(v.To, (v.NetTo != null ? v.NetTo.Mark(MoveRules.HintMarks, true) : HomePlaces.MarkAbove(v.To, MoveRules.HintMarks)) != null, true),
+                v.MaybeLinks ? MoveNet.MaybeLinks : null,
+                v.NetFrom != null && v.Top.Folder ? MoveNet.Opened : null,
+                v.NetTo != null ? null : v.NetFrom != null ? MoveNet.RightsOfFolder : OwnersNote(v, account)
+            }) if (note != null) notes.Add(note);
+            if (v.NetTo != null)
+            {
+                // Two shared folders of one server can lie on one disk of it; only the number of that disk hints at it.
+                bool one = v.NetFrom != null && v.NetFrom.Serial != 0 && v.NetFrom.Serial == v.NetTo.Serial;
+                foreach (string note in MoveNet.TargetNotes(v.Tried.Limits, v.Top.Attributes, new NetTarget(v.NetTo, v.Tried).Free() != long.MaxValue, one)) notes.Add(note);
+            }
+            return notes;
+        }
+
+        static string OwnersNote(Move v, string account)
+        {
+            // A file keeps rights that are only its own; the others come from the new folder.
+            return FileApi.OnlyOwnRights(v.From.Handle) ? null : MoveRules.ReadersNote(FileApi.Readers(v.From.Handle, false), FileApi.Readers(v.Folder.Handle, true), account);
+        }
+
+        /// <summary>The window waits 30 seconds for move.check (request in src/main/helper/client.ts).</summary>
+        const int CheckMs = 24000;
+
+        /// <summary>
+        /// Both sides open and every rule passed that does not need to look inside. `stop`: the user has called it off. `within`:
+        /// how long the questions to servers may take together, in milliseconds; 0 = as long as each of them needs.
+        /// </summary>
+        static Move Allowed(string account, string path, string to, Limits limits, Func<bool> stop, int within)
+        {
+            Stopwatch since = Stopwatch.StartNew();
             if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(to)) throw new Refusal(Codes.Argument, "Brak ścieżki.");
             int cut = to.LastIndexOf('\\');
-            if (cut < 2 || to[1] != ':') throw new Refusal(Codes.Argument, "Miejsce docelowe musi być pełną ścieżką z nazwą, na przykład D:\\Folder\\plik.txt.");
+            NetPlace toNet = NetLetters.PlaceOf(to), fromNet = NetLetters.PlaceOf(path);
+            if (cut < 2 || (toNet == null ? to[1] != ':' : toNet.Rest.Length == 0)) throw new Refusal(Codes.Argument, "Miejsce docelowe musi być pełną ścieżką z nazwą, na przykład D:\\Folder\\plik.txt albo \\\\serwer\\folder\\plik.txt.");
             string name = to.Substring(cut + 1), folder = cut == 2 ? to.Substring(0, 3) : to.Substring(0, cut);
             string why = MoveRules.NameReason(name);
             if (why != null) throw No(why);
@@ -244,51 +314,153 @@ namespace RegulatedSpace.Files
             try
             {
                 v.Name = name;
-                v.From = Guard(account, limits.From).Open(path, Native.READ_CONTROL);
-                MovePlaces places = HomePlaces.Read(account);
-                why = MoveRules.SourceReason(v.From.Path, places);
-                if (why != null) throw No(why);
-                uint tag;
-                uint attributes = Folders.Attributes(v.From.Handle, out tag);
-                why = MoveRules.KindReason(attributes, tag);
-                if (why != null) throw No(why);
-                if (CloudFiles.InSyncRoot(v.From.Handle)) throw No(MoveRules.AboveReason(""));
-                // The quarantine will not take the original from there; better to hear it now than after an hour of copying.
-                string mark = HomePlaces.MarkAbove(v.From.Path, MoveRules.MarksAbove) ?? HomePlaces.MarkAbove(v.From.Path + "\\", MoveRules.HintMarks);
-                if (mark == null && HomePlaces.InBareRepository(v.From.Path)) mark = QuarantineRules.Repository[0];
-                if (mark != null) throw No(MoveRules.AboveReason(mark));
-                v.Top.Name = v.From.Path.Substring(v.From.Path.LastIndexOf('\\') + 1);
-                v.Top.Folder = v.From.Directory;
-                v.Top.Attributes = attributes;
-                v.Top.Tag = tag;
+                MovePlaces places = HomePlaces.Read(account), distant = fromNet == null && toNet == null ? null : MoveNet.OnNetwork(places, HomePlaces.KnownAnywhere(), NetLetters.PlaceOf);
+                if (fromNet == null) FromHere(v, path, account, limits, places);
+                else
+                {
+                    v.AskFrom = new MoveAsk(false, stop);
+                    v.AskFrom.Within(within);
+                    FromNet(v, fromNet, limits, places, distant);
+                }
                 why = MoveRules.InsideReason(v.Top.Name) ?? (v.Top.Folder ? null : MoveRules.FileReason(v.Top.Name));
                 if (why != null) throw No(why);
-
-                v.Folder = OpenFolder(folder, account, limits.To);
-                v.To = v.Folder.Path.TrimEnd('\\') + "\\" + name;
-                // Two letters of one disk (`subst`) do not pass the guard; two partitions of one drive are two disks here, as in Explorer.
-                if (v.Folder.Volume.Device == v.From.Volume.Device || v.Folder.Serial == SerialOf(v.From.Handle)) throw No("To ten sam dysk. Przeniesienie nie zwolniłoby na nim miejsca.");
-                why = MoveRules.TargetReason(v.Folder.Path, places);
-                if (why != null) throw No(why);
-                uint folderAttributes = Folders.Attributes(v.Folder.Handle, out tag);
-                if (ItemFacts.Cloud(folderAttributes, tag) || CloudFiles.InSyncRoot(v.Folder.Handle)) throw No("To miejsce synchronizuje się z chmurą, więc plik zostałby tam wysłany. Wybierz inne miejsce docelowe.");
-                if ((folderAttributes & ItemFacts.Encrypted) != 0) throw No("Folder docelowy szyfruje swoje pliki (EFS), więc kopia nie byłaby taka sama. Wybierz inne miejsce docelowe.");
-                mark = HomePlaces.MarkAbove(v.To, MoveRules.MarksAbove);
-                if (mark != null) throw No(MoveRules.AboveReason(mark) + " Wybierz inne miejsce docelowe.");
-                SafeFileHandle there;
-                int status = NtFile.Open(v.Folder.Handle, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, Native.SHARE_ALL, null, out there);
-                if (there != null) there.Dispose();
-                if (status != NtFile.STATUS_OBJECT_NAME_NOT_FOUND) throw No("W folderze docelowym jest już coś o nazwie „" + name + "”. Program niczego nie nadpisuje.");
+                if (toNet == null) ToHere(v, folder, account, limits, places);
+                else
+                {
+                    v.AskTo = new MoveAsk(true, stop);
+                    // Both sides together: the window waits for one answer.
+                    if (within != 0) v.AskTo.Within(Math.Max(1, within - (int)since.ElapsedMilliseconds));
+                    ToNet(v, NetLetters.PlaceOf(folder), limits, places, distant);
+                }
                 ready = true;
                 return v;
             }
+            // A server that does not answer, while nothing is on its way yet.
+            catch (DiskProblem p) { throw Silent(p, fromNet, toNet); }
             finally { if (!ready) v.Dispose(); }
+        }
+
+        static Refusal Silent(DiskProblem p, NetPlace from, NetPlace to)
+        {
+            return new Refusal(Codes.Failed, "Dysk " + NetEnd.DiskOf(p.Copy ? to : from) + (p.Lost ? " nie odpowiada. " : " zwrócił błąd. ") + p.Message);
+        }
+
+        static void SetTop(Move v, uint attributes, uint tag)
+        {
+            v.Top.Name = v.From.Path.Substring(v.From.Path.LastIndexOf('\\') + 1);
+            v.Top.Folder = v.From.Directory;
+            v.Top.Attributes = attributes;
+            v.Top.Tag = tag;
+        }
+
+        static void Need(string why) { if (why != null) throw No(why); }
+
+        static void FromHere(Move v, string path, string account, Limits limits, MovePlaces places)
+        {
+            v.From = Guard(account, limits.From).Open(path, Native.READ_CONTROL);
+            Need(MoveRules.SourceReason(v.From.Path, places));
+            uint tag;
+            uint attributes = Folders.Attributes(v.From.Handle, out tag);
+            Need(MoveRules.KindReason(attributes, tag));
+            if (CloudFiles.InSyncRoot(v.From.Handle)) throw No(MoveRules.AboveReason(""));
+            // The quarantine will not take the original from there; better to hear it now than after an hour of copying.
+            string mark = HomePlaces.MarkAbove(v.From.Path, MoveRules.MarksAbove) ?? HomePlaces.MarkAbove(v.From.Path + "\\", MoveRules.HintMarks);
+            if (mark == null && HomePlaces.InBareRepository(v.From.Path)) mark = QuarantineRules.Repository[0];
+            if (mark != null) throw No(MoveRules.AboveReason(mark));
+            SetTop(v, attributes, tag);
+        }
+
+        static void FromNet(Move v, NetPlace place, Limits limits, MovePlaces places, MovePlaces distant)
+        {
+            NetEnd e = v.NetFrom = OpenNet(place, v.AskFrom, limits.From, false);
+            v.From = new GuardedPath();
+            v.From.Handle = e.Handle;
+            v.From.Path = place.Path;
+            v.From.Directory = e.Thing.Folder;
+            Need(MoveNet.SourceReason(place.Rest, e.Windows) ?? MoveRules.SourceReason(place.Unc, distant));
+            // A shared folder of this computer: the rules for its own files hold on every way to them.
+            string here = NetHome.PathOf(e.Thing.Reference, delegate(SafeFileHandle h, string p) { return FileApi.Facts(h, e.Journal).SameAs(e.Thing); });
+            if (here != null) Need(MoveRules.SourceReason(here, places));
+            Need(MoveRules.KindReason(e.Thing.Attributes, e.Thing.Tag));
+            string mark = e.Mark(MoveRules.MarksAbove, false) ?? e.Mark(MoveRules.HintMarks, true);
+            if (mark == null && e.InBareRepository()) mark = QuarantineRules.Repository[0];
+            if (mark != null) throw No(MoveRules.AboveReason(mark));
+            Need(e.LinkReason(out v.MaybeLinks));
+            Need(e.Kept());
+            SetTop(v, e.Thing.Attributes, e.Thing.Tag);
+            v.Here = here;
+        }
+
+        static void ToHere(Move v, string folder, string account, Limits limits, MovePlaces places)
+        {
+            v.Folder = OpenFolder(folder, account, limits.To);
+            v.To = v.Folder.Path.TrimEnd('\\') + "\\" + v.Name;
+            if (v.NetFrom == null)
+            {
+                // Two letters of one disk (`subst`) do not pass the guard; two partitions of one drive are two disks here, as in Explorer.
+                if (v.Folder.Volume.Device == v.From.Volume.Device || v.Folder.Serial == SerialOf(v.From.Handle)) throw No(MoveNet.SameDisk);
+            }
+            else if (v.Here != null && v.Here[0] == v.Folder.Path[0]) throw No(Protected.Within(v.Folder.Path, v.Here) ? MoveNet.Itself : MoveNet.SameDisk);
+            Need(MoveRules.TargetReason(v.Folder.Path, places));
+            uint tag;
+            uint attributes = Folders.Attributes(v.Folder.Handle, out tag);
+            Attributes(attributes, tag, CloudFiles.InSyncRoot(v.Folder.Handle));
+            string mark = HomePlaces.MarkAbove(v.To, MoveRules.MarksAbove);
+            if (mark != null) throw No(MoveRules.AboveReason(mark) + " Wybierz inne miejsce docelowe.");
+            SafeFileHandle there;
+            int status = NtFile.Open(v.Folder.Handle, v.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL, Native.SHARE_ALL, null, out there);
+            if (there != null) there.Dispose();
+            if (status != NtFile.STATUS_OBJECT_NAME_NOT_FOUND) throw No(Taken(v.Name));
+        }
+
+        static string Taken(string name) { return "W folderze docelowym jest już coś o nazwie „" + name + "”. Program niczego nie nadpisuje."; }
+
+        static void Attributes(uint attributes, uint tag, bool synced)
+        {
+            if (ItemFacts.Cloud(attributes, tag) || synced) throw No("To miejsce synchronizuje się z chmurą, więc plik zostałby tam wysłany. Wybierz inne miejsce docelowe.");
+            if ((attributes & ItemFacts.Encrypted) != 0) throw No("Folder docelowy szyfruje swoje pliki (EFS), więc kopia nie byłaby taka sama. Wybierz inne miejsce docelowe.");
+        }
+
+        static void ToNet(Move v, NetPlace place, Limits limits, MovePlaces places, MovePlaces distant)
+        {
+            NetEnd e = v.NetTo = OpenNet(place, v.AskTo, limits.To, true);
+            v.Folder = new Chosen();
+            v.Folder.Handle = e.Handle;
+            v.Folder.Path = place.Path;
+            v.To = place.Path.TrimEnd('\\') + "\\" + v.Name;
+            if (!e.Thing.Folder) throw No("Miejsce docelowe nie jest folderem.");
+            if (v.NetFrom != null && MoveNet.OneShare(v.NetFrom.Place, place)) throw No(v.From.Directory && Protected.Within(place.Unc, v.NetFrom.Place.Unc) ? MoveNet.Itself : MoveNet.SameDisk);
+            Need(MoveNet.TargetReason(place.Rest, e.Windows) ?? MoveRules.TargetReason(place.Unc, distant));
+            Attributes(e.Thing.Attributes, e.Thing.Tag, false);
+            string mark = e.Mark(MoveRules.MarksAbove, true);
+            if (mark != null) throw No(MoveRules.AboveReason(mark) + " Wybierz inne miejsce docelowe.");
+            if (e.Exists(e.Handle, v.Name)) throw No(Taken(v.Name));
+
+            v.Tried = new NetTry(e);
+            // What was just made there is seen from the other side too: only that proves one place, not the numbers of a server.
+            string made = NetHome.PathOf(v.Tried.Number, delegate(SafeFileHandle h, string p) { return p.EndsWith("\\" + v.Tried.Name, StringComparison.Ordinal); });
+            if (made != null)
+            {
+                string folder = made.Substring(0, made.LastIndexOf('\\')), from = v.NetFrom == null ? v.From.Path : v.Here;
+                if (from != null && from[0] == made[0]) throw No(Protected.Within(folder, from) ? MoveNet.Itself : MoveNet.SameDisk);
+                Need(MoveRules.TargetReason(folder + "\\", places));
+            }
+            if (v.NetFrom != null) Need(v.NetFrom.SamePlace(e, v.Tried.Name));
+            Need(v.Tried.Reason(v.Name, v.NetFrom == null ? FileApi.Facts(v.From.Handle) : v.NetFrom.Thing));
+            if (!v.Top.Folder && LengthOf(v) > v.Tried.Limits.Largest) throw No(MoveNet.TooLong);
+        }
+
+        /// <summary>Of a single file: a longer one than the disk can have is refused already when the window asks.</summary>
+        static long LengthOf(Move v)
+        {
+            Func<long> length = delegate { return FileApi.MainData(v.From.Handle).Size; };
+            return v.NetFrom == null ? length() : v.AskFrom.Ask(length);
         }
 
         static Move Prepare(string moveId, string path, string to, Limits limits)
         {
             string account = Account();
-            Move v = Allowed(account, path, to, limits);
+            Move v = Allowed(account, path, to, limits, delegate { return cancelled; }, 0);
             bool ready = false;
             try
             {
@@ -297,11 +469,15 @@ namespace RegulatedSpace.Files
                 if (v.Journal == null) throw new Refusal(Codes.Busy, "Inne okno programu właśnie coś przenosi.");
                 v.Left = new Leftover();
                 v.Left.Move = moveId;
-                v.Left.Folder = v.Folder.Path;
-                v.Left.Volume = v.Folder.Serial;
+                v.Left.Folder = v.NetTo == null ? v.Folder.Path : v.NetTo.Place.Unc;
+                v.Left.Volume = v.NetTo == null ? v.Folder.Serial : MoveNet.VolumeOf(v.NetTo.Place);
                 v.Left.From = v.From.Path;
                 v.Memory = new DiskMemory();
-                v.Mover = new Mover(new DiskSource(v.From), new DiskTarget(v.Folder.Handle, v.Folder.Volume, account), v.Memory, v.Top, v.Left.Name, v.Name);
+                IMoveSource source = v.NetFrom == null ? new DiskSource(v.From) : new NetSource(v.NetFrom);
+                IMoveTarget target = v.NetTo == null ? (IMoveTarget)new DiskTarget(v.Folder.Handle, v.Folder.Volume, account) : new NetTarget(v.NetTo, v.Tried);
+                v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
+                if (v.Tried != null) v.Mover.Itself = v.Tried.In;
+                foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);
@@ -335,6 +511,8 @@ namespace RegulatedSpace.Files
             try
             {
                 if (v.From.Directory) v.Mover.Look();
+                // What was tried there is known now, and the folder of the attempt would be in the way.
+                if (v.Tried != null) v.Tried.Dispose();
                 // Written before the copy exists: a copy nobody knows about would stay forever.
                 v.Journal.Begin(v.Left);
                 begun = true;
@@ -369,7 +547,9 @@ namespace RegulatedSpace.Files
         {
             Mover m = v.Mover;
             if (m.Left == null) return Untouched;
-            string path = "„" + v.Folder.Path.TrimEnd('\\') + "\\" + m.Left + "”.";
+            string folder = v.Folder.Path.TrimEnd('\\') + "\\", path = "„" + folder + m.Left + "”.";
+            if (m.Perhaps) return Untouched + " Nie wiadomo, czy na dysku docelowym powstał już początek kopii. Jeśli tak, leży tutaj: " + path;
+            if (m.OrNamed != null) return Untouched + " Kopia jest cała i sprawdzona, ale nie wiadomo, czy dostała już swoją nazwę. Leży tutaj: „" + folder + m.OrNamed + "” albo tutaj: " + path;
             if (m.Missing != null) return " Oryginału „" + v.From.Path + m.Missing + "” nie ma już na swoim miejscu. Jego kopia została, bo może być jedyna: " + path;
             if (m.Unsure) return " Nie udało się sprawdzić, czy oryginał jest na swoim miejscu, więc kopia została: " + path;
             return Untouched + (m.Ready ? " Kopia leży tutaj: " + path : " Nie cała kopia dała się usunąć, została: " + path);
@@ -413,6 +593,7 @@ namespace RegulatedSpace.Files
             List<object> items = new List<object>();
             r.Set("items", items);
             if (!File.Exists(JournalFolder(account) + "\\move.json")) return;
+            List<Leftover> distant = new List<Leftover>(), gone = new List<Leftover>();
             Take("left");
             try
             {
@@ -421,12 +602,50 @@ namespace RegulatedSpace.Files
                     if (journal == null) throw new Refusal(Codes.Busy, "Inne okno programu właśnie coś przenosi.");
                     foreach (Leftover l in journal.Left.ToArray())
                     {
+                        if (l.Remote)
+                        {
+                            distant.Add(l);
+                            continue;
+                        }
                         string letter = LetterOf(l.Volume);
                         // Its disk is not here today.
                         if (letter == null) continue;
                         string path = PathOf(l, letter);
                         if (path == null) journal.Gone(l);
                         else items.Add(new JObj().Set("id", l.Move).Set("path", path).Set("from", l.From));
+                    }
+                }
+            }
+            finally { Leave(); }
+            // A silent server takes its time, and a move that starts meanwhile must not wait for it.
+            NetLeft net = new NetLeft();
+            foreach (Leftover l in distant)
+            {
+                bool away;
+                string path = net.PathOf(l, out away);
+                if (away) gone.Add(l);
+                else if (path != null) items.Add(new JObj().Set("id", l.Move).Set("path", path).Set("from", l.From));
+            }
+            if (gone.Count > 0) Forget(account, gone);
+        }
+
+        /// <summary>Copies that are not there any more. While something is moving the lines stay: the next look finds the same.</summary>
+        static void Forget(string account, List<Leftover> gone)
+        {
+            lock (Gate)
+            {
+                if (running != null) return;
+                running = "left";
+            }
+            try
+            {
+                using (MoveJournal journal = OpenJournal(account))
+                {
+                    if (journal == null) return;
+                    foreach (Leftover l in gone)
+                    {
+                        Leftover same = journal.Left.Find(delegate(Leftover x) { return x.Move == l.Move; });
+                        if (same != null) journal.Gone(same);
                     }
                 }
             }

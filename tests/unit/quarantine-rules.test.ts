@@ -70,7 +70,7 @@ describe.skipIf(!able)('guard of the quarantine', () => {
   })
 
   it('keeps the program itself, the quarantine and the protected programs', () => {
-    refused(['C:\\Program Files\\RegulatedSpace', 'C:\\ProgramData\\RegulatedSpace\\journal\\operations.jsonl', 'D:\\$RegulatedSpace.Quarantine', 'D:\\x\\$RegulatedSpace.Quarantine Test\\0\\item', 'C:\\Program Files\\Riot Vanguard', 'C:\\Program Files\\Riot Vanguard\\x.log',
+    refused(['C:\\Program Files\\RegulatedSpace', 'C:\\ProgramData\\RegulatedSpace\\journal\\operations.jsonl', 'D:\\$RegulatedSpace.Quarantine', 'D:\\x\\$RegulatedSpace.Quarantine Test\\0\\item', 'D:\\$RegulatedSpace.Quarantine.siec', 'D:\\foto\\$RegulatedSpace.Quarantine.siec\\0\\item', 'C:\\Program Files\\Riot Vanguard', 'C:\\Program Files\\Riot Vanguard\\x.log',
       'C:\\Program Files\\Tailscale\\x', 'C:\\Program Files\\Windows Defender', 'C:\\ProgramData\\Microsoft', 'C:\\ProgramData\\Microsoft\\x\\y', 'C:\\ProgramData\\Package Cache\\x', 'C:\\Program Files\\WindowsApps\\App', `${home}\\AppData\\Local\\Microsoft\\WindowsApps\\x.exe`,
       `${home}\\AppData\\Local\\Packages\\Aplikacja_1`])
     allowed([`${home}\\AppData\\Local\\Packages\\Aplikacja_1\\LocalCache\\x`])
@@ -141,7 +141,7 @@ describe.skipIf(!able)('guard of the quarantine', () => {
     const facts = { synced: ['D:\\Dane'], programs: ['D:\\Dane\\Program|Program'] }
     const system = (path: string): unknown => tool.ask({ of: 'system', path, facts })[0]!.why
     expect(system('D:\\Dane\\Program\\x')).toBeNull()
-    for (const p of ['C:\\Windows\\System32\\x.dll', 'C:\\Users\\Obcy\\x', 'C:\\ProgramData\\RegulatedSpace\\x', 'C:\\Program Files', 'D:\\$RegulatedSpace.Quarantine\\x']) expect(system(p), p).toBeTruthy()
+    for (const p of ['C:\\Windows\\System32\\x.dll', 'C:\\Users\\Obcy\\x', 'C:\\ProgramData\\RegulatedSpace\\x', 'C:\\Program Files', 'D:\\$RegulatedSpace.Quarantine\\x', 'D:\\foto\\$RegulatedSpace.Quarantine.siec\\x']) expect(system(p), p).toBeTruthy()
   })
 })
 
@@ -149,7 +149,7 @@ describe.skipIf(!able)('things inside a folder', () => {
   const inside = (name: string, o: { dir?: boolean; attributes?: number; tag?: number } = {}): string | null => tool.ask({ of: 'inside', name, ...o })[0]!.why as string | null
 
   it('refuses repositories, marks of synchronisation and names nobody could open', () => {
-    for (const n of ['.git', '.HG', '.svn', '.stfolder', '.dropbox', '.sync', '.tmp.driveupload', '.tmp.drivedownload', 'a*b', 'a?b', 'a:b', 'a|b', 'a\\b', 'a\u0001b', '$RegulatedSpace.Quarantine']) expect(inside(n), n).toBeTruthy()
+    for (const n of ['.git', '.HG', '.svn', '.stfolder', '.dropbox', '.sync', '.tmp.driveupload', '.tmp.drivedownload', 'a*b', 'a?b', 'a:b', 'a|b', 'a\\b', 'a\u0001b', '$RegulatedSpace.Quarantine', '$RegulatedSpace.Quarantine.siec']) expect(inside(n), n).toBeTruthy()
     for (const n of ['a.txt', '.gitignore', 'koniec.', 'spacja ', 'git', '\ud800']) expect(inside(n), n).toBeNull()
   })
 
@@ -426,5 +426,6 @@ describe.skipIf(!able)('exit codes of the programs with rights', () => {
     expect(of(50)).toEqual([['zmienione', 'Zawartość kwarantanny zmieniła się od przygotowania operacji']])
     expect(of(51)).toEqual([['czesciowo', 'Części rzeczy nie udało się usunąć i nadal leżą w kwarantannie']])
     expect(of(52)).toEqual([['zajete', 'Trwa inna operacja na kwarantannie']])
+    expect(of(53)).toEqual([['odmowa', 'Na dysku tego komputera, udostępnionym w sieci, leży kwarantanna, a w niej Twoje rzeczy (folder „$RegulatedSpace']])
   })
 })

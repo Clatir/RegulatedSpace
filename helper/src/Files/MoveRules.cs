@@ -110,6 +110,7 @@ namespace RegulatedSpace.Files
         {
             string first = path.Substring(3).Split('\\')[0];
             if (first.StartsWith("$", StringComparison.Ordinal)) return "To folder systemowy („" + first + "”).";
+            foreach (string s in path.Split('\\')) if (QuarantineRules.Ours(s)) return QuarantineRules.OursWhy;
             if (Within(path, p.Windows) || Within(p.Windows, path)) return "To folder Windowsa.";
             foreach (string f in p.ProgramFiles) if (Within(path, f) || Within(f, path)) return "To folder zainstalowanych programów. Po przeniesieniu przestałyby działać.";
             if (Within(path, p.ProgramData) || Within(p.ProgramData, path)) return "To dane programów wspólne dla całego komputera. Po przeniesieniu programy by ich nie znalazły.";
@@ -168,6 +169,7 @@ namespace RegulatedSpace.Files
             if (Listed(name, Repository)) return "W środku jest repozytorium kodu. Program nigdy go nie rusza.";
             if (Listed(name, Code)) return "To folder z kodem. Program nigdy go nie rusza.";
             if (Listed(name, SyncMarks)) return SyncedWhy;
+            if (QuarantineRules.Ours(name)) return QuarantineRules.OursWhy;
             return PlainName(name) ? null : "Nazwy pliku w środku Windows nie umie otworzyć, więc nie da się go skopiować.";
         }
 
@@ -231,12 +233,14 @@ namespace RegulatedSpace.Files
             return null;
         }
 
+        public const string Link = "To dowiązanie do innego miejsca. Po przeniesieniu mogłoby prowadzić donikąd.";
+
         /// <summary>A kind of file whose copy would not be the same thing.</summary>
         public static string KindReason(uint attributes, uint tag)
         {
             if (ItemFacts.Cloud(attributes, tag)) return "To plik albo folder z chmury. Przeniesienie usunęłoby go stamtąd albo pobrało na dysk.";
             if ((attributes & ItemFacts.Reparse) != 0) return (tag & 0x20000000) != 0
-                ? "To dowiązanie do innego miejsca. Po przeniesieniu mogłoby prowadzić donikąd."
+                ? Link
                 : "To plik szczególnego rodzaju, którego program nie umie wiernie skopiować.";
             if ((attributes & ItemFacts.Encrypted) != 0) return "To jest zaszyfrowane przez Windows (EFS). Kopia nie miałaby tej ochrony.";
             return null;

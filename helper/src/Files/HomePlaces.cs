@@ -34,6 +34,14 @@ namespace RegulatedSpace.Files
             return all;
         }
 
+        /// <summary>The same as Windows says them: a folder „Dokumenty” may lie on a server.</summary>
+        public static List<string> KnownAnywhere()
+        {
+            List<string> all = new List<string>();
+            foreach (string id in KnownFolders) Add(all, Known(id));
+            return all;
+        }
+
         static string Known(string id)
         {
             // KF_FLAG_DONT_VERIFY: only the answer, nothing is created.
@@ -51,7 +59,9 @@ namespace RegulatedSpace.Files
             string s = value as string;
             if (s == null) return null;
             s = s.Trim().Trim('"').Replace('/', '\\');
-            if (s.Length < 3 || s[1] != ':' || s[2] != '\\') return null;
+            // `\\server\folder` too: the documents of a company account often lie there.
+            bool server = s.Length > 4 && s[0] == '\\' && s[1] == '\\' && s[2] != '?' && s[2] != '.' && s.IndexOf('\\', 2) > 2;
+            if (!server && (s.Length < 3 || s[1] != ':' || s[2] != '\\')) return null;
             try { return Path.GetFullPath(s).TrimEnd('\\'); }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }

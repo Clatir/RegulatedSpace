@@ -154,8 +154,10 @@ describe('odinstalowanie a kwarantanna', () => {
     const rules = readFileSync('helper/src/Common/QuarantineRules.cs', 'utf8')
     const name = /FolderName = "([^"]+)"/.exec(rules)![1]!
     expect(name).toBe('$RegulatedSpace.Quarantine')
-    expect(look).toContain(`\${FileExists} "$R9:\\$${name}"`)
-    expect(look).toMatch(/GetDriveType\(t "\$R9:\\"\) i \.R7'\s+\$\{if\} \$R7 = 3\s+\$\{andIf\} \$\{FileExists\}/)
+    const shared = /NetFolderName = FolderName \+ "([^"]+)"/.exec(rules)![1]!
+    // The disk is a fixed one before its folders are looked for: the letter of a server that is off would keep the uninstaller waiting.
+    expect(look).toMatch(/GetDriveType\(t "\$R9:\\"\) i \.R7'\s+\$\{if\} \$R7 = 3\s+\$\{if\} \$\{FileExists\}/)
+    for (const n of [name, name + shared]) expect(look).toContain(`\${FileExists} "$R9:\\$${n}"`)
     expect(look).toMatch(/\$\{For\} \$R8 65 90/)
   })
 

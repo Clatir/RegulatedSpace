@@ -50,6 +50,8 @@ namespace RegulatedSpace
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
+            table["net.ticket"] = NetTickets.Ticket;
+            table["net.consent"] = NetTickets.Consent;
             q.Start();
 #if RS_TEST
             this.config = config;

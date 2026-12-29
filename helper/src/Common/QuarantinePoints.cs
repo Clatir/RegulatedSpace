@@ -44,6 +44,15 @@ namespace RegulatedSpace
 #endif
         }
 
+        /// <summary>Not a moment between two writes, so nothing ends here and it is not counted: only „fail” is meant for it, as an answer of another server.</summary>
+        [Conditional("RS_TEST")]
+        public static void Asked(string point)
+        {
+#if RS_TEST
+            if (failAt == point && passes-- <= 0 && times-- > 0) throw new IOException("odpowiedź zmieniona przez test");
+#endif
+        }
+
         [Conditional("RS_TEST")]
         public static void At(string point)
         {

@@ -21,7 +21,8 @@ namespace RegulatedSpace
 
     public static class Volumes
     {
-        const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x560000, FSCTL_GET_NTFS_VOLUME_DATA = 0x90064;
+        const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x560000, FSCTL_GET_NTFS_VOLUME_DATA = 0x90064, FSCTL_FILESYSTEM_GET_STATISTICS = 0x90060;
+        const int MoreData = 234;
         const int Bus1394 = 4, BusUsb = 7, BusSd = 12, BusMmc = 13;
 
         /// <summary>„C” → `\Device\HarddiskVolume3`; null = no such letter.</summary>
@@ -114,6 +115,24 @@ namespace RegulatedSpace
             v.SectorBytes = (int)perSector;
             v.ClusterBytes = (long)perCluster * perSector;
             return v;
+        }
+
+        /// <summary>
+        /// Behind this root of a network disk stands Windows with NTFS, FAT, exFAT or ReFS: it marks by itself everything that leads
+        /// elsewhere. Asked for the statistics only those keep, because a NAS calls its disk „NTFS” as well, and Windows does not
+        /// tell over the network which of its features the disk has.
+        /// </summary>
+        public static bool MarksLinks(string root)
+        {
+            using (SafeFileHandle h = Native.CreateFile(root, Native.FILE_READ_ATTRIBUTES, 7, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
+            {
+                // One part for each processor of the server; when they do not fit, the first ones come anyway.
+                byte[] b = new byte[64 * 1024];
+                int got;
+                if (h.IsInvalid || !Native.DeviceIoControl(h, FSCTL_FILESYSTEM_GET_STATISTICS, null, 0, b, b.Length, out got, IntPtr.Zero) && Marshal.GetLastWin32Error() != MoreData) return false;
+                int kind = BitConverter.ToUInt16(b, 0);
+                return got >= 56 && kind >= 1 && kind <= 4;
+            }
         }
 
         /// <summary>What NTFS holds back for Windows: counted as used, though no file has it. Opened for reading, because a

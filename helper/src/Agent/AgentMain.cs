@@ -94,7 +94,24 @@ namespace RegulatedSpace
                     break;
                 case "files.measure":
                     // The sizes of the scan are in the file table, and an ordinary account cannot read that: the service does.
-                    link.Post(id, m);
+                    // Only of a network disk: there the service has no account.
+                    if (NetCommands.HasNetwork(Paths(m))) Later(id, delegate(JObj r) { NetCommands.Measure(r, m); });
+                    else link.Post(id, m);
+                    break;
+                case "net.put":
+                    Later(id, delegate(JObj r) { NetCommands.Put(r, m); });
+                    break;
+                case "net.list":
+                    Later(id, delegate(JObj r) { NetList.Fill(r, m); });
+                    break;
+                case "net.restore":
+                    Later(id, delegate(JObj r) { NetCommands.Restore(r, m); });
+                    break;
+                case "net.weigh":
+                    Later(id, delegate(JObj r) { NetPurge.Weigh(r, m); });
+                    break;
+                case "net.purge":
+                    Later(id, delegate(JObj r) { NetPurge.Purge(r, m); });
                     break;
                 case "volumes":
                     Later(id, delegate(JObj r) { DiskList.Fill(r); });

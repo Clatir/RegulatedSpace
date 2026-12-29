@@ -58,6 +58,7 @@ namespace RegulatedSpace
                 case "process.end": return ProcessEnd.Run(ticket);
                 case QuarantineConsent.Out:
                 case QuarantineConsent.Back: return QuarantineConsent.Give(ticket);
+                case QuarantineConsent.Net: return QuarantineConsent.Give(ticket);
 #if RS_TEST
                 case "test":
                     return ExitCode.Ok;

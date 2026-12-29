@@ -52,7 +52,7 @@ namespace RegulatedSpace
         static Refusal No(string why) { return new Refusal(Codes.Refused, why); }
 
         /// <summary>The rules for the text alone; the parts of the path after „C:\”.</summary>
-        static string[] Parts(string path, bool exact)
+        internal static string[] Parts(string path, bool exact)
         {
             if (string.IsNullOrEmpty(path)) throw new Refusal(Codes.Argument, "Brak ścieżki.");
             if (path.Length > 32000) throw No("Ścieżka jest za długa.");

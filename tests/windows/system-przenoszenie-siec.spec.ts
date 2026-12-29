@@ -1,6 +1,6 @@
 /** move.start from, to and between network disks on a real Windows. Windows CI only. */
 import { test } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { prepare, ps, PROGRAMS, ROOT, run } from './tools'
 
@@ -18,6 +18,15 @@ test('rozpoznanie sieci', () => {
     New-Item -ItemType SymbolicLink '${local}\\symlink' -Target 'C:\\Windows' | Out-Null`)
   console.log(ps(`(Get-CimInstance Win32_OperatingSystem).Caption; Get-SmbConnection | Format-List | Out-String; Get-SmbClientConfiguration | Format-List | Out-String; Get-PSDrive | Out-String`))
   console.log(run(SIEC, ['look', 'N:\\', '\\\\localhost\\rs-net', local]).out)
-  console.log(run(SIEC, ['broken', 'N:\\', 'rs-net', local], {}, 900_000).out)
-  console.log(run(SIEC, ['frozen', 'O:\\', '\\\\127.0.0.1\\rs-net'], {}, 1500_000).out)
+  for (const fs of ['fat32', 'exfat']) {
+    const script = `${ROOT}\\diskpart.txt`
+    const vhd = `${ROOT}\\${fs}.vhdx`
+    writeFileSync(script, [`create vdisk file=${vhd} maximum=300 type=expandable`, `select vdisk file=${vhd}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick label=RS`, `assign letter=W`].join('\r\n'))
+    console.log(`##### ${fs}`, run('diskpart.exe', ['/s', script]).code)
+    ps(`New-SmbShare -Name rs-${fs} -Path 'W:\\' -FullAccess (whoami) | Out-Null`)
+    console.log(run(SIEC, ['look', `\\\\localhost\\rs-${fs}\\`, `\\\\localhost\\rs-${fs}`, 'W:']).out)
+    ps(`Remove-SmbShare rs-${fs} -Force`)
+    writeFileSync(script, [`select vdisk file=${vhd}`, 'detach vdisk'].join('\r\n'))
+    run('diskpart.exe', ['/s', script])
+  }
 })

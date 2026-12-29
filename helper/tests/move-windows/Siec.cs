@@ -144,7 +144,21 @@ static class Siec
         Say("nazwa folderu z otwartym plikiem w środku i po", delegate { if (file != null) file.Dispose(); int s = NtFile.Rename(dir, "folder3"); string r = St(s) + " " + Directory.Exists(local + "\\folder3"); int back = NtFile.Rename(dir, "folder"); return r + " " + St(back); });
         string name = File.Exists(local + "\\folder\\nowa4.txt") ? "nowa4.txt" : File.Exists(local + "\\folder\\nowa3.txt") ? "nowa3.txt" : Path.GetFileName(Directory.GetFiles(local + "\\folder")[0]);
         file = null;
+        Say("bez tylko do odczytu", delegate { using (SafeFileHandle h = Nt(dir, name, 0x180, 1, Opts)) FileApi.SetBasic(h, 0, 0, 0, 0x80); return "ok"; });
         Say("ponownie " + name, delegate { file = Nt(dir, name, All, 1, Opts); return Facts(file); });
+        Say("rozmiar atrybutów rozszerzonych", delegate { return EaSize(file); });
+        Say("zapis atrybutów rozszerzonych lokalnie", delegate { using (SafeFileHandle h = Native.CreateFile("\\\\?\\" + local + "\\folder\\" + name, 0x18, 7, IntPtr.Zero, 3, Native.FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero)) { FileApi.SetExtra(h, Ea()); return FileApi.Extra(h).Length + " " + EaSize(h); } });
+        Say("rozmiar atrybutów rozszerzonych po", delegate { return EaSize(file); });
+        foreach (int size in new[] { 512, 4096, 65535, 65536, 71680 })
+            foreach (bool single in new[] { false, true })
+            {
+                int n = size;
+                bool one = single;
+                Say("odczyt atrybutów rozszerzonych " + n + " " + one, delegate { byte[] b = new byte[n]; Io io; return St(NtQueryEaFile(file, out io, b, n, one, IntPtr.Zero, 0, IntPtr.Zero, true)) + " " + BitConverter.ToString(b, 0, 20); });
+            }
+        Say("zapis atrybutów rozszerzonych zdalnie", delegate { FileApi.SetExtra(file, Ea()); return EaSize(file); });
+        Say("miejsce z uchwytu", delegate { byte[] b = new byte[32]; Io io; string t = St(NtQueryVolumeInformationFile(dir, out io, b, 32, 7)); return t + " " + BitConverter.ToInt64(b, 0) + " " + BitConverter.ToInt64(b, 8) + " " + BitConverter.ToInt32(b, 24) + "×" + BitConverter.ToInt32(b, 28); });
+        Say("opróżnienie folderu", delegate { FileApi.Flush(dir); return "ok"; });
         Say("dowiązanie z uchwytem", delegate { return St(Set(file, dir, "druga1.txt", 11, 0)) + " " + File.Exists(local + "\\folder\\druga1.txt"); });
         Say("dowiązanie pełne", delegate { return St(Set(file, null, "\\??\\UNC\\" + unc.Substring(2) + "\\folder\\druga2.txt", 11, 0)) + " " + File.Exists(local + "\\folder\\druga2.txt"); });
         Say("dowiązanie proste", delegate { return St(Set(file, null, "druga3.txt", 11, 0)) + " " + File.Exists(local + "\\folder\\druga3.txt") + " " + Facts(file); });
@@ -166,6 +180,27 @@ static class Siec
         Say("kto używa", delegate { return FileApi.Users(file).Count; });
         Say("wyłączność", delegate { SafeFileHandle h; int s = NtFile.Open(dir, name, 1, 1, Opts, 0, null, out h); return St(s); });
         foreach (SafeFileHandle h in new[] { file, dir, top }) if (h != null) h.Dispose();
+    }
+
+    [DllImport("ntdll.dll")] static extern int NtQueryEaFile(SafeFileHandle file, out Io io, byte[] buffer, int length, bool single, IntPtr list, int listLength, IntPtr index, bool restart);
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationFile(SafeFileHandle file, out Io io, byte[] info, int length, int infoClass);
+    [DllImport("ntdll.dll")] static extern int NtQueryVolumeInformationFile(SafeFileHandle file, out Io io, byte[] info, int length, int infoClass);
+
+    static string EaSize(SafeFileHandle h)
+    {
+        byte[] b = new byte[4];
+        Io io;
+        return St(NtQueryInformationFile(h, out io, b, 4, 7)) + " " + BitConverter.ToInt32(b, 0);
+    }
+
+    static byte[] Ea()
+    {
+        byte[] ea = new byte[8 + 4 + 1 + 3];
+        ea[5] = 4;
+        ea[6] = 3;
+        Encoding.ASCII.GetBytes("RS.T").CopyTo(ea, 8);
+        ea[13] = 7;
+        return ea;
     }
 
     static SafeFileHandle PathById(SafeFileHandle root, long id)

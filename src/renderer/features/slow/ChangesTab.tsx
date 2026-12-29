@@ -31,7 +31,10 @@ function Effect({ id }: { id: string }) {
 }
 
 function Card({ change }: { change: Change }) {
-  const block = useChangeBlock()
+  const helper = useChangeBlock()
+  const busy = useSlow((s) => s.busy)
+  // The agent alone puts a monitor back.
+  const block = change.what !== 'display' ? helper : busy ? 'Trwa zmiana.' : null
   const active = change.state === 'active'
   // „Cofnij” has put everything back but could not start the service: asked again, it does only that.
   const stands = change.state === 'undone' && change.trouble !== undefined && (change.what === 'service' || change.what === 'stop')
@@ -61,7 +64,7 @@ function Card({ change }: { change: Change }) {
           </button>
         )}
       </div>
-      {active && change.what !== 'stop' && <Effect id={change.id} />}
+      {active && !['stop', 'wake', 'display'].includes(change.what) && <Effect id={change.id} />}
     </li>
   )
 }

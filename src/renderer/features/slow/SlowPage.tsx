@@ -16,6 +16,7 @@ import { SensorsTab } from './SensorsTab'
 import { ServicesTab } from './ServicesTab'
 import { StartupTab } from './StartupTab'
 import { load, useSlow, type TabId } from './store'
+import { TrialDialog } from './SystemSection'
 import { TasksTab } from './TasksTab'
 import { bootWords, factWords } from './words'
 
@@ -61,7 +62,7 @@ function Top() {
   )
 }
 
-const DIALOGS = { warn: WarnDialog, starters: StartersDialog, asking: UninstallAsked, removing: RemoveDialog, forced: ForceDialog, finished: FinishedDialog }
+const DIALOGS = { warn: WarnDialog, starters: StartersDialog, asking: UninstallAsked, removing: RemoveDialog, forced: ForceDialog, finished: FinishedDialog, trial: TrialDialog }
 type DialogId = keyof typeof DIALOGS
 
 /**
@@ -69,11 +70,12 @@ type DialogId = keyof typeof DIALOGS
  * window on view is closed, instead of opening under it and taking the keyboard.
  */
 export function OneDialog() {
-  const { warn, starters, removing, forced } = useSlow()
+  const { warn, starters, removing, forced, trial } = useSlow()
   const { asking, finished } = usePrograms()
-  const wanted: Record<DialogId, unknown> = { warn, starters, asking, removing, forced, finished }
+  const wanted: Record<DialogId, unknown> = { warn, starters, asking, removing, forced, finished, trial }
   const [shown, setShown] = useState<DialogId | null>(null)
-  const now = shown && wanted[shown] ? shown : ((Object.keys(DIALOGS) as DialogId[]).find((id) => wanted[id]) ?? null)
+  // A picture on trial does not wait: its time runs.
+  const now = trial ? 'trial' : shown && wanted[shown] ? shown : ((Object.keys(DIALOGS) as DialogId[]).find((id) => wanted[id]) ?? null)
   if (now !== shown) setShown(now)
   const Shown = now && DIALOGS[now]
   return Shown && <Shown />

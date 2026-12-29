@@ -61,3 +61,12 @@ export interface RefreshTrial {
 export const REFRESH_TRIAL_MS = 15_000
 /** The changes of a monitor belong to the session of the user, so the window keeps their journal: their ids begin with this. */
 export const DISPLAY_CHANGE = 'ekran-'
+
+/** `Change.target` of each setting, as the service and the window's own journal write it. */
+export const PLAN_TARGET = 'power:plan'
+/** „Zrównoważony”, whatever its name is in this Windows: the only plan the power modes work with. */
+export const BALANCED_PLAN = '381b4222-f694-41f0-9685-ff5bb260df2e'
+export const HIBERNATION_TARGET = 'hibernation'
+export const modeTarget = (source: 'prad' | 'bateria' | null): string => `power:mode:${source ?? 'prad'}`
+export const wakeTarget = (device: string): string => `wake:${device}`
+export const displayTarget = (display: string): string => `display:${display}`

@@ -220,6 +220,8 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
   `zabezpieczenia` nigdy.
   Krótkie nazwy (`TAILSC~1`) są rozwijane w ścieżce programu i w poleceniu, które uruchamia go przez inny program; nigdy na ścieżce
   sieciowej ani, w poleceniu, przez dowiązanie poza dyski wewnętrzne.
+  Gdy plik wpisu wspólnego albo zadania leży w sieci lub za takim dowiązaniem, usługa go nie czyta: odpowiedź `ostrzezenie`, że nie
+  wiadomo, co to jest, a z `ack: true` zmiana przechodzi (T539).
 - **Usługa Windowsa** = plik albo `ServiceDll` w folderze Windowsa. Zmiana tylko z listy najwyżej 10 pozycji (`WindowsServices.cs`, pole
   `approved`), przez bilet i okno zgody. Dopóki `approved` jest fałszem, odpowiedź to `odmowa`, a przycisk jest wyłączony.
 - **Pomiar** (D17) robi okno: `processes.sample` w spoczynku i `boot.history`. „Przed” zapisuje się w chwili zmiany, „po” przy następnym

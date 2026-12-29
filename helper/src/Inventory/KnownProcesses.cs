@@ -147,7 +147,8 @@ namespace RegulatedSpace
                 // Then it is for the service to read that file, and to say what it is.
                 if (!f.Allowed && k.Unread) k.Guard = null;
             }
-            if (k.Guard != null && k.Guard.IsUnknown) k.Early = true;
+            // Another program may hold the file only for a moment.
+            if (k.Unread) k.Early = true;
             return k;
         }
 

@@ -15,7 +15,7 @@ namespace RegulatedSpace.SlowCli
         readonly string ends;
         bool over;
 
-        /// <summary>`ends`: null = it lives; „przed” = it has gone before the command, „po” = after it has heard the command.</summary>
+        /// <summary>`ends`: null = it lives; „przed” = it has gone before the command, „po” = after it has heard the command, „odwołane” = as „przed”, but .NET calls it a cancelled work.</summary>
         FakeService(string ends, List<object> heard)
         {
             this.ends = ends;
@@ -26,13 +26,13 @@ namespace RegulatedSpace.SlowCli
         {
             List<object> heard = new List<object>(), lines = new List<object>();
             Queue<object> ends = new Queue<object>((List<object>)q["ends"]);
-            int links = 0;
+            int links = 0, slow = (int)Json.Long(q, "slow", 0);
             ManualResetEvent answered = new ManualResetEvent(false);
-            ServiceLink link = new ServiceLink(delegate() { links++; return new FakeService(ends.Count > 0 ? (string)ends.Dequeue() : null, heard); }, delegate(string line)
+            ServiceLink link = new ServiceLink(delegate() { links++; Thread.Sleep(slow); return new FakeService(ends.Count > 0 ? (string)ends.Dequeue() : null, heard); }, delegate(string line)
             {
                 lock (lines) lines.Add(line);
                 answered.Set();
-            });
+            }, (int)Json.Long(q, "patience", 60000));
             link.Post(7, new Dictionary<string, object> { { "cmd", "changes.list" } });
             answered.WaitOne(20000);
             // A second answer to the same command would come now.
@@ -46,6 +46,7 @@ namespace RegulatedSpace.SlowCli
             {
                 while (said.Count == 0)
                 {
+                    if (over && ends == "odwołane") throw new OperationCanceledException();
                     if (over) return 0;
                     Monitor.Wait(said);
                 }
@@ -59,7 +60,7 @@ namespace RegulatedSpace.SlowCli
         {
             Dictionary<string, object> m = Json.ParseObject(Encoding.UTF8.GetString(buffer, offset, count).TrimEnd('\n'));
             bool command = Json.Str(m, "cmd") != "hello";
-            if (command && ends != "przed") heard.Add(Json.Str(m, "cmd"));
+            if (command && (ends == null || ends == "po")) heard.Add(Json.Str(m, "cmd"));
             lock (said)
             {
                 if (command && ends != null) over = true;
@@ -70,6 +71,7 @@ namespace RegulatedSpace.SlowCli
             // The one who reads finds the end first.
             Thread.Sleep(200);
             if (ends == "przed") throw new IOException("Pipe is broken.");
+            if (ends == "odwołane") throw new OperationCanceledException();
         }
 
         public override void Flush() { }

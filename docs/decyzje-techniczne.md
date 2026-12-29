@@ -332,9 +332,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |
 | T537 | Wpis pamięta, że proces usługi przyjął polecenie zatrzymania (`stopTaken`). „Cofnij” uznaje usługę za uruchomioną dopiero w innym procesie. Windows nie mówi, czy taka usługa jeszcze stanie, więc lista milczy, dopóki ona działa. |
 | T538 | Polecenie, którego nie udało się zapisać w całości, agent wysyła nowym połączeniem: usługa właśnie się skończyła i go nie widziała. Wysłane i bez odpowiedzi mogło się wykonać, więc się nie powtarza. |
+| T539 | Usługa nie idzie za dowiązaniem do sieci ani na dysk, którego nie sprawdziła: także przy wspólnym autostarcie, usługach i na dyskach bez NTFS (`RealPlace(true)`). O wpisie, za który nie zagląda, mówi „nie wiadomo” i wymaga potwierdzenia. Nie odmawia, bo wpisu z sieci nie dałoby się wyłączyć. |
 | T540 | „Rodzaje” łączą rozszerzenia, które „Szukaj” uznaje za to samo (wielkość liter, znaki), i pokazują zapis zajmujący najwięcej. Nazwa złożona z samego rozszerzenia (`.pak`) liczy się do niego. |
 | T541 | Znacznik pojedynczego pliku bierze daty od Windowsa, a nie z tablicy plików: zapis w otwartym pliku trafia do niej dopiero po zamknięciu. Pieczęcie i pliki wewnątrz folderów zostają przy tablicy. |
 | T542 | Punkty zajętości późniejsze niż jutro zostają w pliku, ale nie są pokazywane (jak T458). |
+| T543 | Polecenie, które czekało na usługę dłużej niż 115 s, nie jest już wysyłane: okno po 130 s mówi, że nie było odpowiedzi, więc nic nie może się wtedy zmienić. |
+| T544 | Program, którego pliku nie udało się odczytać, jest czytany w każdej próbce od nowa, bo plik bywa zajęty tylko przez chwilę. |
 | T545 | Przed przenoszeniem na inny dysk zaplanowane zadania liczą się tak samo jak przy oddawaniu do kwarantanny. Zwykły pomiar ich nie czyta: jest częsty, a zadań są setki. |
 | T546 | Dziennik pomocnika nigdy nie pisze przez dowiązanie, a po zmianie praw folderów usługa przestaje go pisać do ponownej instalacji: T524 trzyma foldery, nie pliki w nich. |
 | T547 | Po aktualizacji przerwanej między dwoma plikami `rs-setup` odmawia, gdy jest starszy od starszego z nich. Okno nie proponuje instalacji, która zostałaby odrzucona. |

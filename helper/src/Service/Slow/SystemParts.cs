@@ -23,8 +23,8 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>Throws when the value is not there afterwards.</summary>
-        public static void Put(ChangePart p, string value)
+        /// <summary>Throws when the value is not there afterwards. `left`: told what there is after each step, where there are several.</summary>
+        public static void Put(ChangePart p, string value, Action<string> left = null)
         {
             // What was seen before it is good no longer.
             p.Armed = null;
@@ -35,7 +35,7 @@ namespace RegulatedSpace
                     PowerSettings.SetPlan(value);
                     break;
                 case ChangePart.Mode: PowerSettings.SetMode(p.Key == Battery, value); break;
-                case ChangePart.Hibernation: Hibernation.Put(value); break;
+                case ChangePart.Hibernation: Hibernation.Put(value, left); break;
                 default: WakeDevices.Set(p.Key, value == Yes); break;
             }
         }
@@ -57,7 +57,7 @@ namespace RegulatedSpace
             return Holds.Unknown;
         }
 
-        /// <summary>Of an interrupted change, when the value is neither the one before nor the one meant. Only read here: what is left to do waits for „Cofnij” or the start of the service.</summary>
+        /// <summary>Of an interrupted change, when the value is neither the one before nor the one meant. Only read here: what is left to do waits for „Cofnij”, or for the start of the service when nobody has touched it since.</summary>
         public static Holds Settle(ChangePart p, bool undoing)
         {
             // The second change of the same thing never came, so what the first one has left is still there.

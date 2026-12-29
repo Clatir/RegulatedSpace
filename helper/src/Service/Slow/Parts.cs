@@ -101,12 +101,12 @@ namespace RegulatedSpace
             p.After = Now(p, account);
         }
 
-        public static void Undo(ChangePart p, string account)
+        public static void Undo(ChangePart p, string account, Action<string> left = null)
         {
             if (p.Kind == ChangePart.Value) { Value(p, account, p.After, p.Before); return; }
             string now = Now(p, account);
             if (SystemParts.Has(p) ? !SystemParts.Is(p, now, p.After) : now != p.After) throw Moved();
-            if (SystemParts.Has(p)) SystemParts.Put(p, p.From ?? p.Before);
+            if (SystemParts.Has(p)) SystemParts.Put(p, p.From ?? p.Before, left);
             else if (p.Kind == ChangePart.Task) Scheduler.Remove(p.Key);
             else if (p.Kind == ChangePart.Switch) Scheduler.Switch(p.Key, true);
             else ServiceSettings.Put(p.Key, p.Before);

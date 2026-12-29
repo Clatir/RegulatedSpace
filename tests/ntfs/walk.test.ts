@@ -119,6 +119,24 @@ describe('walk of folders', () => {
   })
 })
 
+/**
+ * Lists as Samba 4.19 sent them (`wide links = yes`), with the links on its side: projekt\\zdjecia → ..\\Photos, projekt\\album → a folder
+ * outside of the share, projekt\\najnowsza → wersja3, skrot → Photos, film\\okladka.jpg → a file of Photos.
+ */
+const SAMBA = Object.entries(JSON.parse(readFileSync(resolve('tests/ntfs/samba-lista.json'), 'utf8')) as Record<string, string>).map(([path, list]) => `B|${path}|${list}`)
+
+describe('the numbers in the list of a folder (helper/src/Walk/FolderReader.cs)', () => {
+  it('tell where the folder lies, in the words of a real server', () => {
+    const said = execFileSync('dotnet', [program, join(dir, 'wynik.rss'), 'NTFS'], { input: [...SAMBA, ...['', 'projekt\\', 'projekt\\src\\', 'projekt\\zdjecia\\', 'projekt\\album\\', 'skrot\\'].map((p) => `P|${p}`)].join('\n'), encoding: 'utf8' })
+    const [root, project, src, photos, album, skrot] = said.trim().split('\n').map((l) => l.split('|')) as [string, string, string][]
+    expect([root![2], project![2], src![2]]).toEqual(['4', '5', '2'])
+    expect([project![1], src![1], skrot![1]]).toEqual([root![0], project![0], root![0]])
+    // Not in the folder they were found in.
+    for (const link of [photos!, album!]) expect(Number(link[1]) > 0 && link[1] !== project![0]).toBe(true)
+    expect(photos![1]).toBe(root![0])
+  })
+})
+
 /** Files, size on disk, and the two marks. */
 interface Counted {
   files: number

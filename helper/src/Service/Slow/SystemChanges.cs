@@ -169,6 +169,7 @@ namespace RegulatedSpace
                 string before = old == null ? now : old.Parts[0].Before;
                 if (old == null || !SystemParts.Is(p, before, w.After))
                 {
+                    if (!SystemParts.Can(p, now)) throw new Refusal(Codes.Refused, "Windows nie pokazuje na liście planu, który jest teraz włączony, więc „Cofnij” nie miałoby do czego wrócić. Nic się nie zmieniło.");
                     if (!SystemParts.Can(p, before))
                     {
                         // The way back is gone, whatever is done now. From here on it leads to what there is now.

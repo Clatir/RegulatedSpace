@@ -39,6 +39,10 @@ zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśni
 
 Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie są węzłami drzewa.
 
+**Drugi odczyt:** gdy suma jest dalej niż 0,05% od liczby Windowsa, skan czyta tablicę drugi, ostatni raz i poprawia ją wpisami z pamięci
+Windowsa dla plików zmienionych niedawno (T505). `bitmapUsed` jest wtedy bieżącą mapą od Windowsa, a nie z dysku. Bez dziennika zmian
+drugi odczyt jest z samego dysku (T506).
+
 ## 2. Plik wyniku skanu `RSSCAN01`
 
 Little-endian. Każdy blok po nagłówku dopełniony zerami do wielokrotności 8 bajtów.

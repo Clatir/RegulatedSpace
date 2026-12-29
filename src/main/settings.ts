@@ -129,6 +129,8 @@ function read(file: string, log: Log): Read {
 
 export class SettingsStore {
   private state: Read
+  /** Holds although it could not be written; the next change that can be takes it along. */
+  private held: Partial<Settings> = {}
   private readonly listeners = new Set<Listener>()
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -161,13 +163,23 @@ export class SettingsStore {
     return next
   }
 
+  /** A part that goes on for this run although writing it failed, so that `get` says what is in force. */
+  hold(part: Partial<Settings>): void {
+    this.held = { ...this.held, ...part }
+    this.state = this.with(this.state)
+  }
+
+  private with(state: Read): Read {
+    return { ...state, value: { ...state.value, ...this.held } }
+  }
+
   /** Every change asked for so far is on the disk, or its failure has been told to whoever asked. */
   async flush(): Promise<void> {
     for (let last: unknown; last !== this.queue; await this.queue) last = this.queue
   }
 
   private async write(change: (now: Settings) => Partial<Settings>): Promise<Settings> {
-    if (this.state.problem === 'unreadable') this.state = read(this.file, this.log)
+    if (this.state.problem === 'unreadable') this.state = this.with(read(this.file, this.log))
     if (this.state.problem === 'unreadable') throw new Error(`Nie można odczytać pliku ustawień ${this.file}, więc zmiana nie została zapisana.`)
     const patch = SettingsPatch.safeParse(change(this.state.value))
     if (!patch.success) throw new Error('Nieprawidłowe ustawienia – nic nie zostało zapisane.')
@@ -175,6 +187,7 @@ export class SettingsStore {
     await writeFileAtomic(this.file, `${JSON.stringify(joined(value, this.state.foreign), null, 2)}\n`)
     // What a damaged file lost stays lost until the next start, also after this write.
     this.state = { ...this.state, value }
+    this.held = {}
     const now = this.get()
     for (const cb of this.listeners) cb(now)
     return now

@@ -1,8 +1,11 @@
 /** The size of the interface (D52): its steps, its keys, and that it holds in the window and in the settings. */
-import { describe, expect, it, vi } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from '@shared/api'
-import { ZOOMS, zoomStep, zoomWords } from '@shared/zoom'
-import { DEFAULT_SETTINGS } from '../../src/main/settings'
+import { type UnsavedZoom, ZOOMS, zoomStep, zoomWords } from '@shared/zoom'
+import { DEFAULT_SETTINGS, SettingsStore } from '../../src/main/settings'
 import { createZoom, zoomKey, type ZoomContents } from '../../src/main/windows/zoom'
 
 const press = (key: string, code: string, o: Partial<Record<'control' | 'alt' | 'shift' | 'meta', boolean>> & { type?: string; modifiers?: string[] } = {}) => ({ type: 'keyDown', key, code, control: true, alt: false, shift: false, meta: false, isAutoRepeat: false, modifiers: [], ...o })
@@ -72,6 +75,7 @@ function program(zoom = 1, fails = false) {
       for (const cb of changed) cb(settings)
       return settings
     }),
+    hold: (part: Partial<Settings>) => void (settings = { ...settings, ...part }),
     onChange: (cb: (s: Settings) => void) => (changed.add(cb), () => changed.delete(cb))
   }
   const z = createZoom({ settings: store, tell: (s) => told.push(s), log: () => undefined })
@@ -134,5 +138,72 @@ describe('okno', () => {
     await p.quiet()
     expect(p.factors.at(-1)).toBe(1.25)
     expect(p.told.at(-1)!.zoom).toBe(1.25)
+  })
+})
+
+describe('gdy zapis się nie uda', () => {
+  let dir: string
+  beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'rs-zoom-'))))
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  /** The settings of the program over a file whose folder can be taken away: then nothing can be written. */
+  function real() {
+    const place = join(dir, 'dane')
+    const file = join(place, 'settings.json')
+    const block = () => (rmSync(place, { recursive: true, force: true }), writeFileSync(place, ''))
+    const free = () => (rmSync(place, { recursive: true, force: true }), mkdirSync(place))
+    const store = new SettingsStore(file, () => undefined)
+    const told: (Settings & UnsavedZoom)[] = []
+    const factors: number[] = []
+    let press_: (e: { preventDefault(): void }, i: unknown) => void = () => undefined
+    const z = createZoom({ settings: store, tell: (s) => told.push(s), log: () => undefined })
+    z.attach({ on: (name: string, cb: typeof press_) => void (name === 'before-input-event' && (press_ = cb)), setZoomFactor: (f: number) => void factors.push(f), isDestroyed: () => false } as unknown as ZoomContents)
+    const plus = async () => {
+      press_({ preventDefault: () => undefined }, press('=', 'Equal'))
+      await vi.waitFor(() => expect(store.get().zoom).toBe(z.factor()))
+      await store.flush()
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    return { store, told, factors, z, plus, block, free, saved: () => (JSON.parse(readFileSync(file, 'utf8')) as Settings).zoom }
+  }
+
+  it('okno się o tym dowiaduje, a zmiana czegoś innego nie cofa wielkości, tylko ją zapisuje', async () => {
+    const p = real()
+    p.block()
+    await p.plus()
+    expect(p.factors).toEqual([1.1])
+    expect(p.told.map((s) => [s.zoom, s.zoomUnsaved])).toEqual([[1.1, true]])
+    p.free()
+    await p.store.set({ keep: ['C:\\Users\\Test\\Wideo'] })
+    expect(p.factors).toEqual([1.1])
+    expect(p.z.factor()).toBe(1.1)
+    expect(p.saved()).toBe(1.1)
+    // Kept now: the next change says nothing about it.
+    await p.plus()
+    expect(p.told).toHaveLength(1)
+    expect(p.saved()).toBe(1.25)
+  })
+
+  it('powrót do zapisanej wielkości w Ustawieniach działa', async () => {
+    const p = real()
+    p.block()
+    await p.plus()
+    p.free()
+    await p.store.set({ zoom: 1 })
+    expect(p.factors).toEqual([1.1, 1])
+    expect(p.saved()).toBe(1)
+  })
+
+  it('także gdy pliku ustawień przez chwilę nie dało się odczytać', async () => {
+    mkdirSync(join(dir, 'dane', 'settings.json'), { recursive: true })
+    const p = real()
+    expect(p.store.get().problem).toBe('unreadable')
+    await p.plus()
+    await p.plus()
+    expect(p.factors).toEqual([1.1, 1.25])
+    p.free()
+    await p.store.set({ keep: [] })
+    expect(p.z.factor()).toBe(1.25)
+    expect(p.saved()).toBe(1.25)
   })
 })

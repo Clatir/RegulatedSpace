@@ -57,7 +57,5 @@ namespace System.Diagnostics.Eventing.Reader
 
 namespace RegulatedSpace
 {
-    public static class Log { public static void Warn(string message) { } }
-
     public static class BootHistory { public const string Performance = "wydajność"; }
 }

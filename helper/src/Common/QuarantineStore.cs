@@ -702,17 +702,31 @@ namespace RegulatedSpace
         /// <summary>Written and on the disk when it returns the open file; the caller closes it.</summary>
         public static FileStream Create(SafeFileHandle folder, string name, byte[] content)
         {
+            return Create(folder, name, content, true);
+        }
+
+        /// <summary>
+        /// Sent to the disk, and there for sure as soon as `Create` or `Flush(true)` for another file of this disk returns: of two
+        /// files that have to be there before a third step only the last one needs the disk to empty its memory.
+        /// </summary>
+        public static void Before(SafeFileHandle folder, string name, byte[] content)
+        {
+            Create(folder, name, content, false).Dispose();
+        }
+
+        static FileStream Create(SafeFileHandle folder, string name, byte[] content, bool lasting)
+        {
             // Named, because Windows makes Administrators the owner of what its own account creates, and `Read` tells the two apart.
             // The rights come from the folder.
             string rights = System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem ? "O:SYG:SY" : "O:BAG:BA";
             SafeFileHandle h;
-            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, Options, 1, Folders.Descriptor(rights), out h);
+            int status = NtFile.Open(folder, name, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, lasting ? Options : Options | NtFile.FILE_WRITE_THROUGH, 1, Folders.Descriptor(rights), out h);
             if (status < 0) throw NtFile.Error(status, name);
             FileStream f = new FileStream(h, FileAccess.Write, 1, false);
             try
             {
                 f.Write(content, 0, content.Length);
-                f.Flush(true);
+                f.Flush(lasting);
                 return f;
             }
             catch

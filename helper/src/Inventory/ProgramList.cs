@@ -48,7 +48,7 @@ namespace RegulatedSpace
             bool blind;
             foreach (Installed p in Read(gaps, parts, out blind)) entries.Add(p.ToJson());
             foreach (Installed p in parts) hidden.Add(new JObj().Set("name", p.Name).Set("publisher", p.Publisher).Set("folder", p.Folder));
-            r.Set("entries", entries).Set("gaps", gaps).Set("hidden", hidden).Set("blind", blind).Set("czasy", Times.Told());
+            r.Set("entries", entries).Set("gaps", gaps).Set("hidden", hidden).Set("blind", blind);
         }
 
         public static List<Installed> Read(List<object> gaps)
@@ -61,22 +61,21 @@ namespace RegulatedSpace
         static List<Installed> Read(List<object> gaps, List<Installed> hidden, out bool blind)
         {
             List<Installed> all = new List<Installed>();
-            Times.Begin();
             RealPlace places = new RealPlace();
             FromUninstall("hklm64", RegistryHive.LocalMachine, RegistryView.Registry64, places, all, hidden);
             FromUninstall("hklm32", RegistryHive.LocalMachine, RegistryView.Registry32, places, all, hidden);
             FromUninstall("hkcu", RegistryHive.CurrentUser, RegistryView.Registry64, places, all, hidden);
-            Times.Lap("uninstall"); FromStore(all, gaps); Times.Lap("store");
+            FromStore(all, gaps);
             int before = gaps.Count;
             Games.Add(all, gaps);
             blind = gaps.Count > before;
-            Times.Lap("games"); Dictionary<string, bool> background = Background(); Times.Lap("background");
+            Dictionary<string, bool> background = Background();
             foreach (Installed p in hidden) Real(p, places);
+            foreach (Installed p in all) Real(p, places);
+            AtOnce.Each(all.Count, delegate(int i) { if (all[i].Folder != null) Fold(all[i]); });
             foreach (Installed p in all)
             {
-                Times.Lap("rest"); Real(p, places); Times.Lap("real");
-                if (p.Folder != null) Fold(p);
-                Times.Lap("fold"); p.Guard = GuardOf(p); Times.Lap("guard");
+                p.Guard = GuardOf(p);
                 if (p.Essential == null) p.Essential = Kind(p, background);
             }
             return all;
@@ -298,8 +297,9 @@ namespace RegulatedSpace
                         }
                     }
                     if (at.Value < 3)
-                        foreach (string d in Directory.GetDirectories(at.Key))
-                            if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0) todo.Enqueue(new KeyValuePair<string, int>(d, at.Value + 1));
+                        // The attributes come with the names: asked for one by one, each would open its folder.
+                        foreach (DirectoryInfo d in new DirectoryInfo(at.Key).GetDirectories())
+                            if ((d.Attributes & FileAttributes.ReparsePoint) == 0) todo.Enqueue(new KeyValuePair<string, int>(Path.Combine(at.Key, d.Name), at.Value + 1));
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }

@@ -9,9 +9,10 @@ namespace RegulatedSpace
 {
     public static class QuarantineReconcile
     {
-        /// <summary>The caller holds the lock.</summary>
+        /// <summary>The caller holds the lock. Every entry is opened, so with many of them this takes seconds.</summary>
         public static void Run(List<QuarantineStore> stores)
         {
+            QuarantineJournal.Owed = false;
             HashSet<string> journal = null;
             bool unread = false;
             foreach (QuarantineStore s in stores)
@@ -25,6 +26,19 @@ namespace RegulatedSpace
                     // The journal cannot be read or a mark not written: what is there stays as it is until a later time.
                     catch (IOException e) { unread |= journal == null; Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
                     catch (UnauthorizedAccessException e) { unread |= journal == null; Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
+            if (unread) QuarantineJournal.Owed = true;
+        }
+
+        /// <summary>
+        /// The part of it a thing needs that is about to leave, when all the rest was gone through a moment ago: its rights come
+        /// back when somebody was let into it meanwhile.
+        /// </summary>
+        public static void Mend(List<QuarantineStore> stores, List<string> ids)
+        {
+            foreach (QuarantineStore s in stores)
+                foreach (string id in ids)
+                    try { s.Mend(id); }
+                    catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
         }
 
         /// <summary>

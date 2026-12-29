@@ -20,7 +20,11 @@ namespace RegulatedSpace
         const string CurrentVersion = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion";
         const string Profiles = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList";
 
-        public static QuarantineFacts Facts(string owner)
+        /// <summary>
+        /// The places nothing is taken from and nothing is put back to: all that QuarantineRules.PlaceReason and SystemReason ask
+        /// about. Quick, for every question about a size; who uses a place is in `Uses`.
+        /// </summary>
+        public static QuarantineFacts Closed(string owner)
         {
             QuarantineFacts f = new QuarantineFacts();
             f.Windows = Places.Windows;
@@ -28,7 +32,6 @@ namespace RegulatedSpace
             f.Profile = Places.Profile(owner);
             QuarantineNames names = new QuarantineNames(f);
             using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
-            using (RegistryKey machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
             using (RegistryKey users = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Registry64))
             using (RegistryKey user = users.OpenSubKey(owner))
             {
@@ -38,25 +41,41 @@ namespace RegulatedSpace
                         string p = names.Place(Text(k, name));
                         if (p != null && !f.ProgramFiles.Contains(p)) f.ProgramFiles.Add(p);
                     }
-                Accounts(machine, owner, f, names); Times.Lap("f.accounts");
+                Accounts(machine, owner, f, names);
                 f.Own.Add(Places.Programs);
                 f.Own.Add(Places.Data);
-                Synced(machine, user, f, names); Times.Lap("f.synced");
-                foreach (RegistryKey root in new[] { machine, machine32, user }) if (root != null) Programs(root, f, names); Times.Lap("f.programs");
-                QuarantineGames.Add(machine32, user, f, names); Times.Lap("f.games");
-                Services(machine, f, names); Times.Lap("f.services");
+                Synced(machine, user, f, names);
             }
-            Running(f); Times.Lap("f.running");
             return f;
         }
 
         /// <summary>
-        /// The programs of the scheduled tasks. Asked only before something is taken: the scheduler has hundreds of them. One that
-        /// does not answer starts no task either, so nothing is lost without its list.
+        /// Who uses what: the rest QuarantineRules.Reason asks about. Only before something is taken, because it reads every
+        /// installed program, game, service, running program and scheduled task. `f` is from `Closed`.
         /// </summary>
-        public static void Tasks(QuarantineFacts f)
+        public static void Uses(QuarantineFacts f, string owner)
         {
             QuarantineNames names = new QuarantineNames(f);
+            using (RegistryKey machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey machine32 = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
+            using (RegistryKey users = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Registry64))
+            using (RegistryKey user = users.OpenSubKey(owner))
+            {
+                foreach (RegistryKey root in new[] { machine, machine32, user }) if (root != null) Programs(root, f, names);
+                QuarantineGames.Add(machine32, user, f, names);
+                Services(machine, f, names);
+            }
+            Tasks(f, names);
+            // Last: a program that starts while the rest is read is seen as well.
+            Running(f);
+        }
+
+        /// <summary>
+        /// The programs of the scheduled tasks. A scheduler that does not answer starts no task either, so nothing is lost without
+        /// its list.
+        /// </summary>
+        static void Tasks(QuarantineFacts f, QuarantineNames names)
+        {
             try
             {
                 foreach (string[] task in Scheduler.Commands())

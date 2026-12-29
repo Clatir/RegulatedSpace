@@ -33,6 +33,8 @@ namespace RegulatedSpace
     public class PathGuard
     {
         readonly string owner;
+        /// <summary>What the disk of a letter is, or a refusal. Whoever asks about many paths at once may remember it.</summary>
+        internal Func<string, VolumeFacts> Disk = Volumes.NeedInternalNtfs;
 #if RS_TEST
         /// <summary>A test build refuses everything outside of this folder.</summary>
         readonly string testRoot;
@@ -164,7 +166,7 @@ namespace RegulatedSpace
             string wanted = letter + ":\\" + string.Join("\\", parts);
             string reason = Protected.Reason(wanted, owner);
             if (reason != null) throw No(reason);
-            VolumeFacts volume = Volumes.NeedInternalNtfs(letter);
+            VolumeFacts volume = Disk(letter);
             using (SafeFileHandle root = OpenRoot(volume))
             {
                 GuardedPath g = new GuardedPath();

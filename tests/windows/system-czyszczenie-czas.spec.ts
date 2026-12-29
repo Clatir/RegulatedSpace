@@ -9,6 +9,8 @@ import { Agent, exe, PROGRAMS, REAL, ROOT, run, stopService, type Line } from '.
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
+/** As many as the window asks for at once when the parts go quickly (src/main/quarantine). */
+const PART = 200
 const HERE = 'C:\\Windows\\Temp\\rs-czas'
 let agent: Agent
 test.beforeAll(() => {
@@ -20,7 +22,6 @@ test.beforeAll(() => {
   agent = Agent.open('helper')
 })
 test.afterAll(async () => {
-  for (const line of readFileSync(`${REAL.data}\\log\\service.log`, 'utf8').split('\n').filter((l) => l.includes('czasy')).filter((_, i, all) => i % 8 === 0 || i > all.length - 4)) console.log(line)
   rmSync(HERE, { recursive: true, force: true })
   await agent?.close()
   await stopService(REAL)
@@ -42,6 +43,7 @@ async function good(cmd: string, args: Record<string, unknown> = {}): Promise<{ 
   return done
 }
 const service = (cmd: string, args: Record<string, unknown> = {}): Promise<{ ms: number; r: Line }> => good('svc', { call: { ...args, cmd } })
+const middle = (all: number[]): number => [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]!
 const shown = (all: number[]): string => all.map((ms) => ms.toFixed(0)).join(' ')
 const parts = <T>(all: T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size))
 
@@ -64,6 +66,12 @@ test('how long it takes: many small files are counted, moved, listed and brought
   const one = [(await good('files.measure', { paths: [files[0]!] })).ms]
   for (let i = 1; i < 6; i++) one.push((await good('files.measure', { paths: [files[i]!] })).ms)
   say(`czas: files.measure z jednym plikiem: ${shown(one)} ms`)
+  const leaving: number[] = []
+  for (let i = 6; i < 10; i++) leaving.push((await good('files.measure', { paths: [files[i]!], leaving: true })).ms)
+  say(`czas: to samo z pytaniem, kto tego używa: ${shown(leaving)} ms`)
+  // Who uses a thing is looked for only when it is about to go: 1.1.1 did half of it for every hundred names, and with thousands of
+  // temporary files the question before the cleaning took a quarter of an hour.
+  expect(middle(one) * 10).toBeLessThan(middle(leaving))
 
   // As the window asked in 1.1.1: each file with the three names a database has beside it, a hundred paths at a time.
   const four = parts(files.slice(0, 200).flatMap((f) => ['', '-wal', '-shm', '-journal'].map((end) => f + end)), 100)
@@ -83,14 +91,14 @@ test('how long it takes: many small files are counted, moved, listed and brought
 
   const moving: number[] = []
   const ids: string[] = []
-  for (const some of parts(items, 40)) {
-    const { ms, r } = await service('q.put', { items: some.map(({ path, record, seq, bytes, files: n, stamp }) => ({ path, record, seq, bytes, files: n, stamp })), reason: 'Test', keep: [] })
+  for (const some of parts(items, PART)) {
+    const { ms, r } = await service('q.put', { items: some.map(({ path, record, seq, bytes, files: n, stamp }) => ({ path, record, seq, bytes, files: n, stamp })), reason: 'x'.repeat(1000), keep: [] })
     moving.push(ms)
     const results = r.results as { id?: string; error?: string }[]
     expect(results.filter((x) => !x.id)).toEqual([])
     ids.push(...results.map((x) => x.id!))
   }
-  say(`czas: q.put po 40 plików, ${files.length} razem: ${shown(moving)} ms`)
+  say(`czas: q.put po ${PART} plików, ${files.length} razem: ${shown(moving)} ms`)
   expect(files.filter(existsSync)).toEqual([])
 
   const pages: number[] = []
@@ -101,18 +109,29 @@ test('how long it takes: many small files are counted, moved, listed and brought
     total = r.total as number
   }
   say(`czas: q.list, ${files.length} rzeczy, strona po stronie: ${shown(pages)} ms`)
+  // Only the first page opens every entry. The later ones and the journal did it too, so the time grew with the square of the number.
+  expect(pages.length).toBeGreaterThan(3)
+  expect(middle(pages.slice(1)) * 4).toBeLessThan(pages[0]!)
   const lines: number[] = []
   for (let offset = 0; offset < 1500; offset += 500) lines.push((await service('journal.list', { offset, limit: 500 })).ms)
   say(`czas: journal.list po 500: ${shown(lines)} ms`)
+  expect(middle(lines) * 4).toBeLessThan(pages[0]!)
 
   const back: number[] = []
-  for (const some of parts(ids, 40)) {
+  for (const some of parts(ids, PART)) {
     const { ms, r } = await service('q.restore', { ids: some })
     back.push(ms)
     expect((r.results as { error?: string }[]).filter((x) => x.error)).toEqual([])
   }
-  say(`czas: q.restore po 40: ${shown(back)} ms`)
+  say(`czas: q.restore po ${PART}: ${shown(back)} ms`)
   for (const f of files) expect(readFileSync(f, 'utf8')).toBe(f)
+
+  const again = (await good('files.measure', { paths: files.slice(0, 200) })).r.items as Item[]
+  const put = await service('q.put', { items: again.map(({ path, record, seq, bytes, files: n, stamp }) => ({ path, record, seq, bytes, files: n, stamp })), reason: 'Test', keep: [] })
+  const t = await service('q.ticket', { ids: (put.r.results as { id: string }[]).map((x) => x.id) })
+  const from = performance.now()
+  expect(run(exe('helper', 'rs-admin'), ['purge', '--ticket', String(t.r.ticketId), '--files', String(t.r.files), '--bytes', String(t.r.bytes)]).code).toBe(0)
+  say(`czas: q.ticket i trwałe usunięcie 200 plików: ${shown([t.ms, performance.now() - from])} ms`)
 })
 
 test('how long it takes: one folder with many files', async () => {
@@ -139,9 +158,7 @@ test('how long it takes: what the screens ask the agent for', async () => {
   for (const cmd of ['helper.status', 'volumes', 'startup.list', 'tasks.list', 'services.list', 'addons.list', 'startup.other', 'programs.list', 'system.facts', 'diagnosis.read', 'troubles.list', 'system.settings', 'sensors.read', 'usage.user', 'app.list']) {
     const times: number[] = []
     for (let i = 0; i < 3; i++) {
-      const { ms, r } = await timed(cmd, cmd === 'app.list' ? { names: [] } : {})
-      times.push(ms)
-      if (r.czasy) say(`czasy: ${cmd} ${String(r.czasy)}`)
+      times.push((await timed(cmd, cmd === 'app.list' ? { names: [] } : {})).ms)
     }
     say(`czas: ${cmd}: ${shown(times)} ms`)
   }

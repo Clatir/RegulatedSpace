@@ -11,9 +11,35 @@ namespace RegulatedSpace
     /// <summary>One operation at a time, also between the service and rs-admin: Windows gives the lock back when a program dies.</summary>
     public sealed class QuarantineLock : IDisposable
     {
-        FileStream file;
+        /// <summary>This very run of the program.</summary>
+        static readonly byte[] Me = Encoding.ASCII.GetBytes(Guid.NewGuid().ToString("N"));
 
-        QuarantineLock(FileStream file) { this.file = file; }
+        readonly FileStream file;
+        /// <summary>Somebody else held it last, or nobody knows who: what that one left behind may still have to be finished.</summary>
+        public readonly bool AfterOther;
+
+        QuarantineLock(FileStream file)
+        {
+            this.file = file;
+            AfterOther = true;
+            try
+            {
+                byte[] last = new byte[Me.Length];
+                AfterOther = file.Length != Me.Length || file.Read(last, 0, last.Length) != last.Length || !Same(last, Me);
+                if (!AfterOther) return;
+                file.SetLength(0);
+                file.Write(Me, 0, Me.Length);
+                file.Flush();
+            }
+            // Without the mark the next one goes through everything once more, and that is all.
+            catch (IOException e) { Log.Warn("znak blokady kwarantanny: " + e.Message); }
+        }
+
+        static bool Same(byte[] a, byte[] b)
+        {
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
 
         /// <summary>null = somebody else holds it for longer than this.</summary>
         public static QuarantineLock Take(int waitMs)
@@ -38,6 +64,9 @@ namespace RegulatedSpace
 
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
 
+        /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
+        public static volatile bool Owed;
+
         static string Sentence(string what, bool ok, string name)
         {
             switch (what)
@@ -48,8 +77,11 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>`path` = where the thing was, or for a restoring, where it is now. The caller holds the lock.</summary>
-        public static void Add(string what, string item, string path, long files, long bytes, bool ok, long atMs)
+        /// <summary>
+        /// `path` = where the thing was, or for a restoring, where it is now. `lasting` = it is on the disk when this returns;
+        /// without it only after `Save`. The caller holds the lock.
+        /// </summary>
+        static void Add(string what, string item, string path, long files, long bytes, bool ok, long atMs, bool lasting)
         {
             JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
@@ -64,7 +96,7 @@ namespace RegulatedSpace
                     if (f.ReadByte() != '\n') f.WriteByte((byte)'\n');
                 }
                 f.Write(b, 0, b.Length);
-                f.Flush(true);
+                f.Flush(lasting);
             }
         }
 
@@ -74,14 +106,40 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs)
         {
+            return Tried(delegate() { Add(what, item, path, files, bytes, ok, atMs, true); });
+        }
+
+        /// <summary>
+        /// A line about a thing that has come, one of many: on the disk only after `Save`. A loss of power before it takes the line
+        /// away and not the entry, and QuarantineReconcile writes it from there.
+        /// </summary>
+        public static bool TryAddMoved(QuarantineMeta m, string path)
+        {
+            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs, false); });
+        }
+
+        /// <summary>All the lines so far are on the disk after this.</summary>
+        public static void Save()
+        {
+            Tried(delegate()
+            {
+                if (File.Exists(File_)) using (FileStream f = new FileStream(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) f.Flush(true);
+            });
+        }
+
+        static bool Tried(Action write)
+        {
+            string why;
             try
             {
-                Add(what, item, path, files, bytes, ok, atMs);
+                write();
                 return true;
             }
-            catch (IOException e) { Log.Error("dziennik: " + e.Message); }
-            catch (UnauthorizedAccessException e) { Log.Error("dziennik: " + e.Message); }
-            catch (System.ComponentModel.Win32Exception e) { Log.Error("dziennik: " + e.Message); }
+            catch (IOException e) { why = e.Message; }
+            catch (UnauthorizedAccessException e) { why = e.Message; }
+            catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
+            Log.Error("dziennik: " + why);
+            Owed = true;
             return false;
         }
 

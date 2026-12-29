@@ -41,6 +41,12 @@ export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigd
 export function untouchable({ protected: p }: { protected: Protected | null }): string | null {
   return p?.id === 'zabezpieczenia' ? NEVER_SECURITY : p?.id === 'nie-wiadomo' ? p.warning : null
 }
+/**
+ * What is known of the program of a process, against everything but „Zakończ”: where this account could not read the file,
+ * only the service may still find out what it is, and it is asked only to end the process.
+ */
+export const guardOf = (row: ProcessRow): Protected | null =>
+  row.protected ?? (row.unread ? { id: 'nie-wiadomo', warning: 'Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera.' } : null)
 /** „chroniony” only where it is known. */
 export const guardTag = (e: { protected: Protected | null }, word: string): string | false => (!e.protected ? false : e.protected.id === 'nie-wiadomo' ? 'plik nieodczytany' : word)
 

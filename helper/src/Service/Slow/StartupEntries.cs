@@ -163,7 +163,7 @@ namespace RegulatedSpace
         static Guarded Judge(string command, out string program, out string arguments)
         {
             CommandLine.Split(command, There, out program, out arguments);
-            return Guarded.Find(null, program ?? CommandLine.Named(command), command, ProgramFile.MakerOf(program));
+            return Guarded.Find(null, program ?? CommandLine.Named(command), ProgramFile.LongIn(command), ProgramFile.MakerOf(program));
         }
 
         static void Take(StartupEntry e, string command)
@@ -243,7 +243,7 @@ namespace RegulatedSpace
 
         static Guarded JudgeFile(string target, string program, string arguments)
         {
-            return Guarded.Find(null, program ?? target, arguments.Length == 0 ? target : target + " " + arguments, ProgramFile.MakerOf(program));
+            return Guarded.Find(null, program ?? target, ProgramFile.LongIn(arguments.Length == 0 ? target : target + " " + arguments), ProgramFile.MakerOf(program));
         }
 
         /// <summary>The file in the Startup folder and what it leads to; the answer: the shortcut, null = another file.</summary>

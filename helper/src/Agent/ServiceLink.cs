@@ -3,7 +3,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 
@@ -11,20 +10,29 @@ namespace RegulatedSpace
 {
     public sealed class ServiceLink
     {
-        const int ConnectMs = 30000, HelloMs = 10000;
+        const int HelloMs = 10000;
         const long HelloId = -1;
         const string Broken = "Usługa pomocnika przerwała połączenie.";
 
+        /// <summary>A new connection, whose other end has proved that it is the service.</summary>
+        readonly Func<Stream> connect;
+        /// <summary>A line for the window.</summary>
+        readonly Action<string> send;
         readonly object gate = new object();
         readonly Queue<Action> queue = new Queue<Action>();
         /// <summary>Commands without an answer yet: number → name.</summary>
         readonly Dictionary<long, string> waiting = new Dictionary<long, string>();
         readonly HashSet<string> scans = new HashSet<string>();
-        NamedPipeClientStream pipe;
+        Stream pipe;
         ManualResetEvent hello;
+        /// <summary>The command that is being written right now, and whether the connection broke meanwhile: only `Pass` knows if it went.</summary>
+        long? sending;
+        bool cut;
 
-        public ServiceLink()
+        public ServiceLink(Func<Stream> connect, Action<string> send)
         {
+            this.connect = connect;
+            this.send = send;
             Thread t = new Thread(Work);
             t.IsBackground = true;
             t.Start();
@@ -59,32 +67,50 @@ namespace RegulatedSpace
             {
                 string cmd = Json.Str(call, "cmd");
                 if (cmd == null) throw new Refusal(Codes.Argument, "Brak polecenia dla usługi.");
-                NamedPipeClientStream to = Open();
                 call["id"] = id;
-                lock (gate)
+                byte[] line = Bytes(call);
+                // A connection the service has just ended may still look open here. What did not go whole the service has not seen,
+                // so it is asked anew; what went and has no answer may have been done, and is not repeated.
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
-                    if (pipe != to) throw new Refusal(Codes.Failed, Broken);
-                    waiting[id] = cmd;
+                    Stream to = Open();
+                    lock (gate)
+                    {
+                        if (pipe != to) continue;
+                        waiting[id] = cmd;
+                        sending = id;
+                        cut = false;
+                    }
+                    bool wrote = Write(to, line), unanswered;
+                    lock (gate)
+                    {
+                        sending = null;
+                        unanswered = cut;
+                        if (!wrote || cut) waiting.Remove(id);
+                    }
+                    if (wrote && !unanswered) return;
+                    Lost(to);
+                    if (wrote) break;
                 }
-                if (!Write(to, Json.Write(call))) Lost(to);
+                throw new Refusal(Codes.Failed, Broken);
             }
-            catch (Refusal e) { AgentProgram.Send(Lines.No(id, e.Code, e.Message)); }
-            catch (Exception e) { AgentProgram.Send(Lines.No(id, Codes.Failed, "Usługa pomocnika jest niedostępna: " + e.Message)); }
+            catch (Refusal e) { send(Json.Write(Lines.No(id, e.Code, e.Message))); }
+            catch (Exception e) { send(Json.Write(Lines.No(id, Codes.Failed, "Usługa pomocnika jest niedostępna: " + e.Message))); }
         }
 
         /// <summary>The open connection or a new one. The first word is ours: a service that is just ending accepts and hangs up, so once more then.</summary>
-        NamedPipeClientStream Open()
+        Stream Open()
         {
             for (int attempt = 0; ; attempt++)
             {
                 lock (gate) if (pipe != null) return pipe;
-                NamedPipeClientStream p = PipeLink.Connect(ConnectMs);
+                Stream p = connect();
                 ManualResetEvent said = new ManualResetEvent(false);
                 lock (gate) { pipe = p; hello = said; }
                 Thread t = new Thread(delegate() { Read(p); });
                 t.IsBackground = true;
                 t.Start();
-                bool wrote = Write(p, Json.Write(new JObj().Set("id", HelloId).Set("cmd", "hello")));
+                bool wrote = Write(p, Lines.Bytes(Json.Write(new JObj().Set("id", HelloId).Set("cmd", "hello"))));
                 if (wrote && said.WaitOne(HelloMs))
                 {
                     lock (gate) if (pipe == p) return p;
@@ -95,17 +121,22 @@ namespace RegulatedSpace
             }
         }
 
-        static bool Write(NamedPipeClientStream to, string line)
+        static byte[] Bytes(Dictionary<string, object> call)
         {
-            byte[] b = Lines.Bytes(line);
+            byte[] b = Lines.Bytes(Json.Write(call));
             // The service would hang up on it, and every other command with it.
             if (b.Length > LineReader.MaxLine) throw new Refusal(Codes.Argument, "Polecenie jest za długie.");
-            try { to.Write(b, 0, b.Length); return true; }
+            return b;
+        }
+
+        static bool Write(Stream to, byte[] line)
+        {
+            try { to.Write(line, 0, line.Length); return true; }
             catch (IOException) { return false; }
             catch (InvalidOperationException) { return false; }
         }
 
-        void Read(NamedPipeClientStream from)
+        void Read(Stream from)
         {
             try
             {
@@ -119,7 +150,7 @@ namespace RegulatedSpace
             Lost(from);
         }
 
-        void OnLine(NamedPipeClientStream from, string line)
+        void OnLine(Stream from, string line)
         {
             Dictionary<string, object> m;
             try { m = Json.ParseObject(line); }
@@ -142,11 +173,11 @@ namespace RegulatedSpace
                     if (type == "scan.done" || type == "scan.failed" || type == "scan.cancelled") scans.Remove(Json.Str(m, "scanId") ?? "");
                 }
             }
-            AgentProgram.SendRaw(line);
+            send(line);
         }
 
         /// <summary>The connection broke: every command and every scan that waited gets its end from here.</summary>
-        void Lost(NamedPipeClientStream p)
+        void Lost(Stream p)
         {
             List<JObj> ends = new List<JObj>();
             lock (gate)
@@ -154,14 +185,18 @@ namespace RegulatedSpace
                 if (pipe != p) return;
                 pipe = null;
                 hello.Set();
-                foreach (long id in waiting.Keys) ends.Add(Lines.No(id, Codes.Failed, Broken));
+                foreach (long id in waiting.Keys)
+                {
+                    if (id == sending) cut = true;
+                    else ends.Add(Lines.No(id, Codes.Failed, Broken));
+                }
                 foreach (string s in scans) ends.Add(new JObj().Set("type", "scan.failed").Set("scanId", s).Set("code", Codes.Failed).Set("error", Broken));
                 waiting.Clear();
                 scans.Clear();
             }
             try { p.Dispose(); }
             catch (IOException) { }
-            foreach (JObj e in ends) AgentProgram.Send(e);
+            foreach (JObj e in ends) send(Json.Write(e));
         }
     }
 }

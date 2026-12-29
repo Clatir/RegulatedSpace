@@ -149,6 +149,9 @@ namespace RegulatedSpace.SlowCli
                         return new[] { "a", "b" };
                     })));
                     break;
+                case "pipe":
+                    FakeService.Ask(q, r);
+                    break;
                 case "follow":
                     Computer.Answer(q, r);
                     break;

@@ -215,6 +215,8 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
   `regulatedday`, każda pozycja z rozpoznaniem (nazwa usługi, wydawca, ścieżka) i zdaniem, co przestanie działać. Autostart i zadanie z tej
   listy wymaga `ack: true` (bez niego odpowiedź `ostrzezenie` z tym zdaniem); usługa z tej listy tylko przez bilet i okno zgody;
   `zabezpieczenia` nigdy.
+  Krótkie nazwy (`TAILSC~1`) są rozwijane w ścieżce programu i w poleceniu, które uruchamia go przez inny program; nigdy na ścieżce
+  sieciowej ani, w poleceniu, przez dowiązanie poza dyski wewnętrzne.
 - **Usługa Windowsa** = plik albo `ServiceDll` w folderze Windowsa. Zmiana tylko z listy najwyżej 10 pozycji (`WindowsServices.cs`, pole
   `approved`), przez bilet i okno zgody. Dopóki `approved` jest fałszem, odpowiedź to `odmowa`, a przycisk jest wyłączony.
 - **Pomiar** (D17) robi okno: `processes.sample` w spoczynku i `boot.history`. „Przed” zapisuje się w chwili zmiany, „po” przy następnym
@@ -279,8 +281,8 @@ Pass) to zwykły program, chyba że nazwa pakietu wskazuje zabezpieczenia (T531)
 **Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę. Pid musi być dokładnym numerem procesu, inaczej kod `brak` (T461) |
-| `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak`. Okno programu z prawami administratora: kod `uprawnienia` |
+| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę. Pid musi być dokładnym numerem procesu, inaczej kod `brak` (T461). `unread: boolean`: agent nie odczytał pliku, więc nie wiadomo, czy to zabezpieczenia. Przy `endable: 'zgoda'` `protected` jest wtedy `null`, bo rozstrzyga usługa; okno traktuje taki wiersz jak `nie-wiadomo` we wszystkim poza zakończeniem za zgodą |
+| `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak`. Okno programu z prawami administratora: kod `uprawnienia`. Plik nieodczytany (`unread`): kod `zajete`, także z `ack` |
 | `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
 | `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
 

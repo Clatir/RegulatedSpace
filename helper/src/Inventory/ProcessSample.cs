@@ -161,7 +161,7 @@ namespace RegulatedSpace
                 bool host = string.Equals(p.Name, "svchost.exe", StringComparison.OrdinalIgnoreCase);
                 if (host && services != null) services.TryGetValue(p.Pid, out inside);
                 rows.Add(new JObj().Set("pid", p.Pid).Set("born", HeldProcess.Text(p.Created)).Set("name", Shown(p, k)).Set("program", k.Program)
-                    .Set("publisher", k.Maker.Name).Set("protected", k.Guard == null ? null : k.Guard.ToJson()).Set("windows", windows.TryGetValue(p.Pid, out own) ? own.Count : 0)
+                    .Set("publisher", k.Maker.Name).Set("protected", k.Guard == null ? null : k.Guard.ToJson()).Set("unread", k.Unread).Set("windows", windows.TryGetValue(p.Pid, out own) ? own.Count : 0)
                     .Set("endable", k.Answer.Endable).Set("why", k.Answer.Why).Set("service", k.Service).Set("services", host ? (object)inside : new List<string>())
                     .Set("cpuPercent", Math.Round(Math.Min(100, Math.Max(0, (p.CpuTicks - b.CpuTicks) / 1e5 / seconds / Environment.ProcessorCount)), 2))
                     .Set("memoryBytes", p.PrivateBytes)

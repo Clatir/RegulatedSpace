@@ -32,6 +32,18 @@ it.skipIf(!able)('nazwa, która znika z rejestru w trakcie czytania, nie kończy
   expect(() => one({ of: 'names', gone: 1, code: 1018 })).toThrow('No more data is available')
 })
 
+it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do następnej; wysłane i bez odpowiedzi się nie powtarza', () => {
+  const link = (...ends: string[]): Answer => {
+    const r = one({ of: 'pipe', ends }) as { lines: string[]; links: number; heard: string[] }
+    return { ...r, lines: r.lines.map((l) => JSON.parse(l) as unknown) }
+  }
+  const broken = { re: 7, ok: false, code: 'blad', error: 'Usługa pomocnika przerwała połączenie.' }
+  expect(link()).toEqual({ lines: [{ re: 7, ok: true }], links: 1, heard: ['changes.list'] })
+  expect(link('przed')).toEqual({ lines: [{ re: 7, ok: true }], links: 2, heard: ['changes.list'] })
+  expect(link('przed', 'przed', 'przed')).toEqual({ lines: [broken], links: 3, heard: [] })
+  expect(link('po')).toEqual({ lines: [broken], links: 1, heard: ['changes.list'] })
+})
+
 describe.skipIf(!able)('command line of a startup entry', () => {
   const app = 'C:\\Program Files\\App\\app.exe'
   const split = (command: string, files = [app]): Answer => one({ of: 'split', command, files })

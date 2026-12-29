@@ -80,7 +80,7 @@ namespace RegulatedSpace
         static JObj Row(string source, string name, string shown, string command, string program, bool on, bool gone)
         {
             Maker maker = ProgramFile.MakerOf(program);
-            Guarded guard = Guarded.Find(null, program, command, maker);
+            Guarded guard = Guarded.Find(null, program, ProgramFile.LongIn(command), maker);
             return new JObj().Set("id", source + ":" + name).Set("name", shown).Set("program", program).Set("publisher", maker.Name)
                 .Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
                 .Set("source", source).Set("command", command).Set("enabled", on).Set("delayMinutes", null).Set("gone", gone);
@@ -117,7 +117,7 @@ namespace RegulatedSpace
                     gaps.Add("Nie udało się odczytać skrótu „" + name + "” w folderze Autostart.");
                     target = file;
                 }
-                string program = File.Exists(target) ? target : null;
+                string program = File.Exists(target) ? ProgramFile.Long(target) : null;
                 entries.Add(Row(p.Source, name, ProgramFile.Title(program) ?? Path.GetFileNameWithoutExtension(name), arguments.Length == 0 ? target : target + " " + arguments, program, StartupPlace.On(Switch(p, name)), ProgramFile.Gone("\"" + target + "\"")));
             }
         }

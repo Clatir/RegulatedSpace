@@ -102,14 +102,16 @@ namespace RegulatedSpace
         /// <summary>
         /// Numbers of the thing as `Put` compares them. `leaving` = it is about to go there, so whatever `Put` would refuse for
         /// its place, for what is in it or for who uses it is refused now; otherwise only the rules of the place count.
+        /// `rulesOnly` = nothing is counted and nobody looks inside: the agent does that by the share of this computer the thing is on.
         /// </summary>
-        public JObj Measure(string path, bool leaving)
+        public JObj Measure(string path, bool leaving, bool rulesOnly)
         {
             using (GuardedPath g = Find(path, Attributes, Native.SHARE_ALL))
             {
                 string why = leaving ? Stays(g, new string[0]) : QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
                 if (leaving) Parents(g);
+                if (rulesOnly) return new JObj().Set("path", path).Set("dir", g.Directory);
                 QuarantineContent c = Count(g, leaving);
                 return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
             }

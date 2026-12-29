@@ -1043,7 +1043,7 @@ test('sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, 
   await new Promise((r) => hold.stdout!.once('data', r))
   const part = await bin.purge([id], { files: m!.files, bytes: m!.bytes })
   hold.kill()
-  expect(part, JSON.stringify(part)).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringMatching(/tylko część: 1\splik/) })
+  expect(part, JSON.stringify(part)).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringMatching(/usunięto trwale: 1\splik/) })
   expect(await bin.list()).toMatchObject({ ok: true, value: { items: [{ id, partial: true, files: 1 }] } })
   // A service that cannot be asked: nothing has gone, and the window does not say that it does not know.
   await sleep(500)

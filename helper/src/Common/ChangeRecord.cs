@@ -63,6 +63,8 @@ namespace RegulatedSpace
         /// </summary>
         public long StopPid;
         public string StopWhy;
+        /// <summary>That process has taken the order to stop, so it may still do it at any time.</summary>
+        public bool StopTaken;
         /// <summary>Of a change of a service „Cofnij” takes back: the service still has to be started, and why it was not.</summary>
         public bool StartDue;
         public string StartWhy;

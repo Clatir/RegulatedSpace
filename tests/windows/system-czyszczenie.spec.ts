@@ -55,9 +55,15 @@ test('a program is seen once, with the title of its window, and closes when aske
   for (const born of [undefined, '', '1', `${app!.born.slice(0, -1)}${app!.born.endsWith('0') ? 1 : 0}`]) for (const cmd of ['app.close', 'app.kill']) expect(await agent.ask(cmd, { pid: app!.pid, born })).toMatchObject({ ok: false, code: 'brak' })
   expect(alive('Spotify')).toBe(2)
   expect(await agent.ask('app.close', { pid: app!.pid, born: app!.born })).toMatchObject({ ok: true })
-  // The second process stays and still holds the files: it is the program now.
-  await expect(async () => expect(await open('Spotify')).toMatchObject([{ name: 'Spotify', title: null, windows: 0 }])).toPass({ timeout: 30_000 })
-  const [left] = await open('Spotify')
+  // The second process stays and still holds the files: it is the program now. The first one may take a while to end after
+  // its window is gone, and until then it is the program.
+  let left: RunningApp | undefined
+  await expect(async () => {
+    const now = await open('Spotify')
+    expect(now).toMatchObject([{ name: 'Spotify', title: null, windows: 0 }])
+    expect(now[0]!.pid).not.toBe(app!.pid)
+    left = now[0]
+  }).toPass({ timeout: 60_000 })
   expect(await agent.ask('app.close', { pid: left!.pid, born: left!.born })).toMatchObject({ ok: false, code: 'brak' })
   expect(await agent.ask('app.kill', { pid: app!.pid, born: app!.born })).toMatchObject({ ok: false, code: 'brak' })
   expect(await agent.ask('app.kill', { pid: left!.pid, born: left!.born })).toMatchObject({ ok: true })

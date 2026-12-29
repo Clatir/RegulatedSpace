@@ -419,16 +419,33 @@ test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, bo us�
   // How long Windows waits for an answer is a setting of the computer: 30 seconds unless it says otherwise, and CI does.
   const set = /^4:(..)(..)(..)(..)$/.exec(raw('get', 'HKLM', 'SYSTEM\\CurrentControlSet\\Control', 'ServicesPipeTimeout'))
   const waits = set ? parseInt(set.slice(1).reverse().join(''), 16) : 30_000
-  const id = await make(HANGS, `deaf ${waits + 15_000}`)
+  const id = await make(HANGS, `deaf ${waits + 15_000} 0`)
   await begin(HANGS)
   const r = (await agent.ask('svc', { call: { cmd: 'service.stop', target: id } }, waits + 60_000)) as Did
   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { what: 'stop', target: id, state: 'active' } })
-  // Windows has given up on it, and says so only when the program is back: by then it may have stopped already.
+  // Windows has given up on it, but says so only once the program has ended.
   expect(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8')).toMatch(new RegExp(`${r.change!.id}, service:${HANGS}: .*nie odpowiada`))
   expect((await untilState(named(HANGS), 1)).state).toBe(1)
   says(await told(r.change!.id), 'active', null)
   says(await done('change.undo', { changeId: r.change!.id }), 'undone', null)
   expect(now(HANGS)).toEqual(ON)
+  run('taskkill.exe', ['/f', '/pid', String(service(named(HANGS)).pid)])
+})
+
+test('zatrzymanie usługi, która przyjęła polecenie i dalej działa: „Cofnij” czeka, aż stanie, i uruchamia ją znowu', async () => {
+  const id = await make(HANGS, 'deaf 0 45000')
+  await begin(HANGS)
+  const { pid } = service(named(HANGS))
+  const r = await ask('service.stop', { target: id })
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, running: true, change: { what: 'stop', target: id } })
+  says(r.change, 'active', 'po 30 sekundach nadal działa')
+  // Windows shows no trace of the order.
+  expect(service(named(HANGS))).toMatchObject({ state: 4, pid })
+  says(await done('change.undo', { changeId: r.change!.id }), 'undone', null)
+  await sleep(20_000)
+  expect(now(HANGS)).toEqual(ON)
+  expect(service(named(HANGS)).pid).not.toBe(pid)
+  says(await told(r.change!.id), 'undone', null)
   run('taskkill.exe', ['/f', '/pid', String(service(named(HANGS)).pid)])
 })
 
@@ -451,7 +468,7 @@ test('zatrzymanie usługi, która wymaga zgody: wpis jest dopiero po zgodzie, a 
 
 test('dwie zmiany naraz, z usługi i za zgodą: druga czeka na swoją kolej, a gdy się nie doczeka, mówi to i niczego nie rusza', async () => {
   // Another program is in the middle of a change: it has the file both of them take first.
-  const lockFile = (ms: number): Promise<ChildProcess> => holding('hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'alone')
+  const lockFile = (ms: number): Promise<ChildProcess> => holding('hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'sam')
   const id = await make(PLAIN), guarded = await make(GUARD)
   await begin(PLAIN)
   await begin(GUARD)

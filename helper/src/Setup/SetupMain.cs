@@ -162,11 +162,10 @@ namespace RegulatedSpace
             if (Swapped.Count == 0)
             {
                 // Only the rights of the folders and the start of the service were touched.
-                try
-                {
-                    if (before != null) DataFolders(before.Owner);
-                    ServiceSetup.Allow();
-                }
+                try { if (before != null) DataFolders(before.Owner); }
+                catch (Exception e) { Log.Error("cofnięcie: " + e.Message); }
+                // Also when the folders stay as they are: the service looks at them itself.
+                try { ServiceSetup.Allow(); }
                 catch (Exception e) { Log.Error("cofnięcie: " + e.Message); }
             }
             else

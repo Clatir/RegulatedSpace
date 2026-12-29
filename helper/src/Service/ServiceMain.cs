@@ -27,6 +27,7 @@ namespace RegulatedSpace
         {
             string why;
             try { why = Folders.Hold(); }
+            catch (Stop e) { return e.Code; }
             catch (System.ComponentModel.Win32Exception e) { why = e.Message; }
             // Without the folder there is no log either: the reason is only in the exit code.
             if (why != null) return ExitCode.ServiceFolder;

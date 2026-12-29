@@ -175,8 +175,15 @@ namespace RegulatedSpace
                 if (journal == null || Distrust(journal) != null) throw new Win32Exception(Places.Journal);
                 int status = NtFile.Open(journal, ChangeJournal.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE, Native.SHARE_ALL, Descriptor(DataRights), out h);
                 if (status >= 0) h.Dispose();
-                else if (status != NtFile.STATUS_OBJECT_NAME_COLLISION) throw NtFile.Error(status, ChangeJournal.Folder);
+                else if (status != NtFile.STATUS_OBJECT_NAME_COLLISION) throw Failure(status, ChangeJournal.Folder);
             }
+        }
+
+        static Exception Failure(int status, string what)
+        {
+            const int diskFull = 112, handleDiskFull = 39;
+            Win32Exception e = NtFile.Error(status, what);
+            return e.NativeErrorCode == diskFull || e.NativeErrorCode == handleDiskFull ? new Stop(ExitCode.NoSpace, e.Message) : (Exception)e;
         }
 
         static readonly List<SafeFileHandle> held = new List<SafeFileHandle>();
@@ -208,13 +215,13 @@ namespace RegulatedSpace
             const uint deleteOnClose = 0x1000;
             SafeFileHandle h, file;
             int status = NtFile.Open(data, folder, Native.READ_CONTROL | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out h);
-            if (status < 0) throw NtFile.Error(status, folder);
+            if (status < 0) throw Failure(status, folder);
             using (h)
             {
                 string why = Foreign(h);
                 if (why != null) return why;
                 status = NtFile.Open(h, "uzywany-" + Guid.NewGuid().ToString("N"), Native.DELETE, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | deleteOnClose, 0, null, out file);
-                if (status < 0) throw NtFile.Error(status, folder);
+                if (status < 0) throw Failure(status, folder);
                 held.Add(file);
                 return null;
             }

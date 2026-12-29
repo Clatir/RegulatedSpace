@@ -3,7 +3,7 @@
  * a foreign program on the user's account. The tests follow one another on one installation and run in this order; after a
  * failure the rest goes on with a new one (`ready`).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import {
   Agent, PLACE, Pipe, REAL, ROOT, SHARED, TEST, agentAs, aside, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, untilState, versionOf,
@@ -678,6 +678,30 @@ test('folder zmian zwykłego konta z dobrymi prawami: usługa nie rusza, a insta
     await agent.close()
     for (const old of aside(TEST)) ps(`Remove-Item -Recurse -Force '${old}'`)
   }
+})
+
+test('naprawa, która się nie udała, zostawia usługę włączoną', async () => {
+  await ready('helper-test-next')
+  const seals = `${TEST.data}\\seals`
+  const start = (): string => /START_TYPE\s*:\s*(\d)/.exec(run('sc.exe', ['qc', TEST.service]).out)?.[1] ?? ''
+  expect(start()).toBe('3')
+  await stopService(TEST)
+  ps(`icacls '${seals}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; [IO.File]::WriteAllText('${seals}\\otwarty.txt', 'a')`)
+  // Windows does not move a folder with an open file, so it cannot be set aside.
+  const open = openSync(`${seals}\\otwarty.txt`, 'r')
+  try {
+    const r = install('helper-test-next')
+    expect(r.code, r.out).toBe(13)
+    expect(start()).toBe('3')
+  } finally {
+    closeSync(open)
+  }
+  const again = install('helper-test-next')
+  expect(again.code, again.out).toBe(0)
+  const agent = Agent.open('helper-test-next')
+  expect(await agent.service('hello')).toMatchObject({ ok: true })
+  await agent.close()
+  ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
 })
 
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {

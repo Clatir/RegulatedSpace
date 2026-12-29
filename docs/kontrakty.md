@@ -41,7 +41,8 @@ Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie s�
 
 **Drugi odczyt:** gdy suma jest dalej niż 0,05% od liczby Windowsa, skan czyta tablicę drugi, ostatni raz i poprawia ją wpisami z pamięci
 Windowsa dla plików zmienionych niedawno (T505). `bitmapUsed` jest wtedy bieżącą mapą od Windowsa, a nie z dysku. Bez dziennika zmian
-drugi odczyt jest z samego dysku (T506).
+drugi odczyt jest z samego dysku i czeka, aż mapa dysku dogoni liczbę Windowsa (T506, T528). O dysk z uszkodzonym wpisem Windows nie jest
+pytany (T527).
 
 ## 2. Plik wyniku skanu `RSSCAN01`
 

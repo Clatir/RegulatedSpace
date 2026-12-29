@@ -70,8 +70,8 @@ type DialogId = keyof typeof DIALOGS
  */
 export function OneDialog() {
   const { warn, starters, removing, forced } = useSlow()
-  const { asking, finished } = usePrograms()
-  const wanted: Record<DialogId, unknown> = { warn, starters, asking, removing, forced, finished }
+  const { asking, finished, queueResult } = usePrograms()
+  const wanted: Record<DialogId, unknown> = { warn, starters, asking, removing, forced, finished: finished ?? queueResult }
   const [shown, setShown] = useState<DialogId | null>(null)
   const now = shown && wanted[shown] ? shown : ((Object.keys(DIALOGS) as DialogId[]).find((id) => wanted[id]) ?? null)
   if (now !== shown) setShown(now)

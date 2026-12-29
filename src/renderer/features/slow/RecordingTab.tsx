@@ -173,8 +173,8 @@ export function RecordingTab() {
       ) : !saved ? (
         <p className="px-5 py-3 text-muted">Nie ma jeszcze żadnego nagrania.</p>
       ) : (
-        <div className="flex min-h-[200px] flex-1">
-          <ul className="w-[190px] shrink-0 overflow-y-auto border-r border-line py-2" aria-label="Nagrania">
+        <div className="flex min-h-[200px] flex-1 narrow:flex-none narrow:flex-col">
+          <ul className="w-[190px] shrink-0 overflow-y-auto border-r border-line py-2 narrow:max-h-[130px] narrow:w-full narrow:border-r-0 narrow:border-b" aria-label="Nagrania">
             {recordings.map((r) => (
               <li key={r.id}>
                 <button

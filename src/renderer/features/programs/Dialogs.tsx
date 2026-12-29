@@ -1,31 +1,36 @@
-/** The windows of „Programy”: the question before an uninstall, what it left behind, and „Zostaw” with its reason. */
-import { useState } from 'react'
+/** The windows of „Programy”: the question before an uninstall or a queue of them, what they left behind, and „Zostaw” with its reason. */
+import { useState, type ReactNode } from 'react'
 import { builtInNote } from '@shared/builtin'
 import { counted, formatSize, shownName } from '@shared/format'
-import { KEEP_REASONS, type KeepReason, type Leftover, type ProgramRow } from '@shared/programs'
+import { KEEP_REASONS, type KeepReason, type Leftover, type ProgramRow, type QueueRow } from '@shared/programs'
 import type { PutResult } from '@shared/quarantine'
 import type { Protected } from '@shared/slow'
+import { programsTotal } from '@shared/todo'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
-import { ProgressBar } from '../../components/ui'
+import { cx, ProgressBar } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
 import { toast } from '../../store/toasts'
 import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
 import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
-import { keepProgram, uninstall, usePrograms } from './store'
-import { ESSENTIAL_WORDS, SOURCE_LABEL } from './words'
+import { closeQueueResult, keepProgram, stopQueue, uninstall, uninstallMany, usePrograms } from './store'
+import { ESSENTIAL_WORDS, queueWords, SOURCE_LABEL, totalWords } from './words'
 
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
 
 /** Its file could not be read: the helper leaves it alone, and only its own uninstaller may take it away. */
 export const UNREAD_WORDS = 'Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera. Jeśli tak, po odinstalowaniu wirusy mogą działać niezauważone.'
 
+/** What else may stop working without it, said before its uninstaller starts. */
+const warningsOf = (program: ProgramRow, guard?: Protected | null): string =>
+  (program.protected ? [program.protected.warning] : [guard?.id === 'nie-wiadomo' ? UNREAD_WORDS : guard?.warning, program.essential && ESSENTIAL_WORDS[program.essential]]).filter(Boolean).join(' ')
+
 export function UninstallDialog({ program, guard, onClose }: { program: ProgramRow; guard?: Protected | null; onClose: () => void }) {
   // Only Steam is asked to do it itself; the others have an ordinary uninstaller.
   const library = program.source === 'steam'
-  const warnings = program.protected ? [program.protected.warning] : [guard?.id === 'nie-wiadomo' ? UNREAD_WORDS : guard?.warning, program.essential && ESSENTIAL_WORDS[program.essential]].filter(Boolean)
+  const warnings = warningsOf(program, guard)
   return (
     <Dialog
       title={`Odinstalować „${program.name}”?`}
@@ -57,9 +62,9 @@ export function UninstallDialog({ program, guard, onClose }: { program: ProgramR
           : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże foldery, które po nim zostały.'}
       </p>
       {program.builtIn && <p className="leading-snug">{BUILT_IN_WORDS}</p>}
-      {warnings.length > 0 && (
+      {warnings && (
         <p className="leading-snug text-warn" data-testid="uninstall-warning">
-          {warnings.join(' ')}
+          {warnings}
         </p>
       )}
       <p className="num text-muted">Rozmiar na dysku: {formatSize(program.bytes)}</p>
@@ -73,9 +78,92 @@ export function UninstallAsked() {
   return asking ? <UninstallDialog {...asking} onClose={() => usePrograms.setState({ asking: null })} /> : null
 }
 
+const programs = (n: number): string => counted(n, 'program', 'programy', 'programów')
+
+/** The question before a queue: everything that is about to go, with what each of them is worth and may cost. */
+export function QueueDialog({ rows, onClose }: { rows: readonly ProgramRow[]; onClose: () => void }) {
+  return (
+    <Dialog
+      title={`Odinstalować po kolei: ${programs(rows.length)}?`}
+      wide
+      onClose={onClose}
+      data-testid="queue-dialog"
+      actions={
+        <>
+          <button type="button" className="btn" onClick={onClose} data-autofocus="">
+            Anuluj
+          </button>
+          <button
+            type="button"
+            className="btn btn-accent"
+            onClick={() => {
+              onClose()
+              void uninstallMany(rows)
+            }}
+            data-testid="queue-confirm"
+          >
+            Odinstaluj po kolei
+          </button>
+        </>
+      }
+    >
+      <p className="leading-snug font-medium">Bez cofnięcia. Odinstalowanego programu nie da się przywrócić z kwarantanny.</p>
+      <p className="leading-snug">
+        Deinstalatory uruchomią się jeden po drugim. Każdy może zadać swoje pytania albo od razu usunąć program. Błąd albo rezygnacja przy jednym nie zatrzymuje reszty. Na końcu zobaczysz, co się stało z każdym i jakie
+        foldery po nich zostały.
+      </p>
+      {rows.some((r) => r.source === 'steam') && <p className="leading-snug">Gry ze Steama otworzą jego okno. Tam dokończysz ich odinstalowanie, a kolejka od razu pójdzie dalej.</p>}
+      <ol className="max-h-[260px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Programy do odinstalowania" data-testid="queue-list">
+        {rows.map((r, i) => {
+          const warning = warningsOf(r)
+          return (
+            <li key={r.id} className="flex items-start gap-2.5 border-b border-line px-3 py-1.5 last:border-b-0" data-testid="queue-item">
+              <span className="num w-[20px] shrink-0 text-right text-muted">{i + 1}.</span>
+              <span className="min-w-0 flex-1">
+                <span className="block leading-snug [overflow-wrap:anywhere]">{shownName(r.name)}</span>
+                {warning && <span className="block text-[12px] leading-snug text-warn">{warning}</span>}
+              </span>
+              <span className="num shrink-0 text-[12px] text-muted">{formatSize(r.bytes)}</span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="num text-muted" data-testid="queue-sum">
+        Razem na dysku: {totalWords(programsTotal(rows))}.
+      </p>
+      {rows.some((r) => r.builtIn) && <p className="leading-snug text-muted">Aplikacje wbudowane w Windowsa można potem pobrać ponownie ze Sklepu Microsoft.</p>}
+    </Dialog>
+  )
+}
+
+function QueueStrip() {
+  const queue = usePrograms((s) => s.queue)
+  const at = queue.findIndex((r) => r.state === 'trwa')
+  const waiting = queue.filter((r) => r.state === 'czeka').length
+  const skipped = queue.filter((r) => r.state === 'pominiety').length
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-tint px-5 py-1.5" data-testid="queue-strip">
+      <div className="min-w-[200px] flex-1">
+        <p className="mb-1" role="status" data-testid="uninstalling">
+          Odinstalowanie po kolei, {at + 1} z {queue.length}: <b className="font-medium [overflow-wrap:anywhere]">{shownName(queue[at]!.name)}</b>. Dokończ w oknie deinstalatora.
+          {skipped > 0 && ` Potem kolejka się zatrzyma. Pominięte: ${programs(skipped)}.`}
+        </p>
+        <ProgressBar value={(at / queue.length) * 100} label={`Odinstalowanie po kolei: ${at + 1} z ${queue.length}`} />
+      </div>
+      {waiting > 0 && (
+        <button type="button" className="btn" onClick={stopQueue} data-testid="queue-stop">
+          Zatrzymaj po tym programie
+        </button>
+      )}
+    </div>
+  )
+}
+
 /** The line of the uninstaller that works now. */
 export function Uninstalling() {
   const running = usePrograms((s) => s.uninstalling)
+  const queued = usePrograms((s) => s.queue.length > 0)
+  if (queued) return <QueueStrip />
   return running ? (
     <div className="shrink-0 border-b border-line bg-tint px-5 py-1.5" role="status" data-testid="uninstalling">
       <p className="mb-1">Trwa odinstalowanie „{running.name}”: dokończ w oknie deinstalatora. RegulatedSpace poczeka, aż się skończy.</p>
@@ -126,23 +214,82 @@ export function KeepDialog({ program, onClose }: { program: ProgramRow; onClose:
 
 const under = (path: string, folder: string): boolean => path.toLowerCase() === folder.toLowerCase() || path.toLowerCase().startsWith(`${folder.toLowerCase()}\\`)
 
+/** A folder that stayed, with the program it is of. */
+type LeftOf = Leftover & { program: string }
+
 export function FinishedDialog() {
   const finished = usePrograms((s) => s.finished)
+  const queue = usePrograms((s) => s.queueResult)
+  if (queue) return <QueueFinished rows={queue} />
   return finished ? <Finished key={`${finished.program.id} ${finished.result.gone}`} {...finished} /> : null
 }
 
+function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
+  const all = [...new Map(rows.flatMap((r) => (r.result?.leftovers ?? []).map((l) => [l.path.toLowerCase(), { ...l, program: r.name }] as const))).values()]
+  // Named by two of them it is there once, as measured last, and one inside another goes with the outer.
+  const leftovers = all.filter((l) => !all.some((o) => o !== l && under(l.path, o.path)))
+  const gone = rows.filter((r) => r.state === 'odinstalowany').length
+  return (
+    <Result
+      title={`Odinstalowano ${gone} z ${counted(rows.length, 'programu', 'programów', 'programów')}`}
+      leftovers={leftovers}
+      gaps={[...new Set(rows.flatMap((r) => r.result?.gaps ?? []))]}
+      several
+      onClose={closeQueueResult}
+    >
+      <ul className="max-h-[220px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Co się stało z każdym programem" data-testid="queue-result">
+        {rows.map((r) => {
+          const words = queueWords(r)
+          return (
+            <li key={r.id} className="flex items-start gap-3 border-b border-line px-3 py-1.5 last:border-b-0" data-testid="queue-row">
+              <span className="min-w-0 flex-1">
+                <span className="block leading-snug [overflow-wrap:anywhere]">{shownName(r.name)}</span>
+                {words.note && <span className="block text-[12px] leading-snug text-muted">{words.note}</span>}
+              </span>
+              <span className={cx('shrink-0 text-[12px] leading-snug', words.bad ? 'text-danger' : r.state === 'odinstalowany' ? 'text-accent' : 'text-muted')}>{words.state}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {gone > 0 && !leftovers.length && !rows.some((r) => r.result?.gaps.length) && <p className="text-muted">Nie widać folderów, które by po nich zostały.</p>}
+    </Result>
+  )
+}
+
 function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms.getState>['finished']>) {
+  return (
+    <Result
+      title={result.gone ? `Odinstalowano „${program.name}”` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`}
+      leftovers={result.leftovers.map((l) => ({ ...l, program: program.name }))}
+      gaps={result.gaps}
+      note={program.builtIn && result.gone && builtInNote(program.id) ? 'Wrócisz do niego przez Sklep Microsoft.' : undefined}
+      onClose={() => usePrograms.setState({ finished: null })}
+    >
+      <p className="leading-snug" data-testid="finished-words">
+        {result.gone
+          ? 'Programu nie ma już na liście zainstalowanych.'
+          : result.launcher
+            ? `Resztę zrobisz w oknie programu ${SOURCE_LABEL[program.source]}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się foldery, które po niej zostały.`
+            : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
+      </p>
+      {result.gone && !result.leftovers.length && !result.gaps.length && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}
+    </Result>
+  )
+}
+
+/** What became of one program or of a queue of them, and the folders that stayed, to be moved, removed or left. */
+function Result({ title, leftovers, gaps, several, note, onClose, children }: { title: string; leftovers: LeftOf[]; gaps: readonly string[]; several?: boolean; note?: string; onClose: () => void; children: ReactNode }) {
   const kept = useApp((s) => s.settings?.keep ?? [])
   // Nothing is ticked: what stays behind is only a proposal to look at.
   const [ticked, setTicked] = useState<string[]>([])
-  const [left, setLeft] = useState<Leftover[]>(result.leftovers)
+  const [left, setLeft] = useState<LeftOf[]>(leftovers)
   const [refused, setRefused] = useState<PutResult[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const chosen = left.filter((l) => ticked.includes(l.path))
   const sum = chosen.reduce((a, l) => a + l.bytes, 0)
   const close = () => {
-    if (!busy) usePrograms.setState({ finished: null })
+    if (!busy) onClose()
   }
 
   const remove = async (forGood: boolean) => {
@@ -150,10 +297,11 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
     setError(null)
     try {
       const items = chosen.map(({ path, record, seq, bytes, files, stamp }) => ({ path, record, seq, bytes, files, ...(stamp && { stamp }) }))
-      const reason = `Pozostałość po programie „${program.name}”`.slice(0, 200)
+      const of = new Set(chosen.map((l) => l.program))
+      const reason = (of.size > 1 ? `Pozostałość po programach: ${[...of].join(', ')}` : `Pozostałość po programie „${chosen[0]!.program}”`).slice(0, 200)
       const done = (stayed: PutResult[]) => {
         const failed = apartFromStopped(stayed)
-        if (!failed.length) return usePrograms.setState({ finished: null })
+        if (!failed.length) return onClose()
         const still = new Set(stayed.filter((x) => !x.id).map((x) => x.path))
         setRefused(failed)
         setLeft(left.filter((l) => still.has(l.path) || !chosen.includes(l)))
@@ -186,7 +334,6 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
     setBusy(false)
   }
 
-  const title = result.gone ? `Odinstalowano „${program.name}”` : result.launcher ? 'Dokończ w bibliotece gier' : `„${program.name}” nadal jest zainstalowany`
   return (
     <Dialog
       title={title}
@@ -211,21 +358,14 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         </>
       }
     >
-      <p className="leading-snug" data-testid="finished-words">
-        {result.gone
-          ? 'Programu nie ma już na liście zainstalowanych.'
-          : result.launcher
-            ? `Resztę zrobisz w oknie programu ${SOURCE_LABEL[program.source]}. Gdy tu wrócisz, a gra zniknie z listy, pokażą się foldery, które po niej zostały.`
-            : 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa. Niczego więcej nie ruszono.'}
-      </p>
-      {result.gone && !result.leftovers.length && !result.gaps.length && <p className="text-muted">Nie widać folderów, które by po nim zostały.</p>}
+      {children}
       {left.length > 0 && (
         <>
           <p className="leading-snug">
             Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.
           </p>
           <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
-          <ul className="max-h-[220px] shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Pozostałe foldery">
+          <ul className="max-h-[220px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Pozostałe foldery">
             {left.map((l) => {
               const blocked = kept.some((k) => under(l.path, k))
               return (
@@ -240,7 +380,10 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block leading-snug break-all">{shownName(l.path)}</span>
-                      <span className="block text-[12px] leading-snug text-muted">{blocked ? 'Oznaczone „nie ruszać”.' : l.why}</span>
+                      <span className="block text-[12px] leading-snug text-muted">
+                        {several && `„${shownName(l.program)}”: `}
+                        {blocked ? 'Oznaczone „nie ruszać”.' : l.why}
+                      </span>
                     </span>
                     <span className="num shrink-0 text-right text-[12px] text-muted">
                       <span className="block">{formatSize(l.bytes)}</span>
@@ -254,9 +397,9 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         </>
       )}
       {refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
-      {result.gaps.length > 0 && (
+      {gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
-          {result.gaps.map((g) => (
+          {gaps.map((g) => (
             <li key={g} className="break-all">
               {g}
             </li>
@@ -264,7 +407,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
         </ul>
       )}
       {busy && <BinProgress or="przeniesienie" />}
-      {program.builtIn && result.gone && builtInNote(program.id) && <p className="text-muted">Wrócisz do niego przez Sklep Microsoft.</p>}
+      {note && <p className="text-muted">{note}</p>}
       {error && (
         <p className="text-danger" role="alert">
           {error}

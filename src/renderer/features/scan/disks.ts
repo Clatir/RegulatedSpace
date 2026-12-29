@@ -1,5 +1,6 @@
 /** The disks of the page: what Windows lists now, joined with the disks the history remembers. */
 import type { ScanSummary, VolumeInfo } from '@shared/api'
+import type { Owner } from '@shared/owner'
 import { diskKey, type ScanVolume } from '@shared/scanFormat'
 
 export interface DiskEntry {
@@ -32,6 +33,9 @@ export function diskList(volumes: ReadonlyArray<VolumeInfo>, scans: ReadonlyArra
   }
   return out
 }
+
+/** A program here may be installed on a network disk, but a folder with its data there is of another computer's program. */
+export const ownerOn = <T>(volume: ScanVolume, owner: Owner<T> | null): Owner<T> | null => (volume.kind === 'network' && owner?.how === 'dane' ? null : owner)
 
 /** „C:” for a disk with a letter, the path for a network folder without one. */
 export const diskName = (v: { letter: string | null; path: string }): string => (v.letter ? `${v.letter}:` : v.path)

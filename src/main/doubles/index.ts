@@ -101,7 +101,20 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     return out
   }
 
-  const search = async (runId: string, scanIds: string[], minBytes: number): Promise<{ groups: { size: number; files: Sealed[] }[]; compared: number; left: LeftOut; unread: { path: string; error: string }[]; whole: boolean }> => {
+  /**
+   * Whether two files on network disks may be one: a second letter for the same folder, or for one inside it. The numbers of
+   * files say nothing there, and the number of a disk is often missing.
+   */
+  const maybeOne = (a: DoubleCandidate, b: DoubleCandidate, serials: ReadonlyMap<string, string>): boolean => {
+    const [x, y] = [a, b].map((c) => c.row.path.toLowerCase()) as [string, string]
+    if (x[0] === y[0] || a.row.mtime !== b.row.mtime) return false
+    const [m, n] = [serials.get(a.scanId), serials.get(b.scanId)]
+    if (m && n && m !== n) return false
+    return x.endsWith(y.slice(2)) || y.endsWith(x.slice(2))
+  }
+
+  /** `serials`: of the network disks among the scans, by the scan. */
+  const search = async (runId: string, scanIds: string[], minBytes: number, serials: ReadonlyMap<string, string>): Promise<{ groups: { size: number; files: Sealed[] }[]; compared: number; left: LeftOut; unread: { path: string; error: string }[]; whole: boolean }> => {
     const goOn = (): void => {
       if (stopping) throw new Stopped()
     }
@@ -170,8 +183,14 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     goOn()
     const ready = maybe.filter((c) => seals.has(c))
     const groups = (await alike(ready, 'tresc')).map((g) => {
-      // A second name given to a file after the scan: the same file, not a double.
-      const one = new Map(g.map((c): [string, Sealed] => [`${c.row.path.slice(0, 2).toLowerCase()} ${seals.get(c)!.record} ${seals.get(c)!.seq}`, { c, item: seals.get(c)! }]))
+      const one = new Map<string, Sealed>()
+      for (const c of g) {
+        const item = seals.get(c)!
+        const twin = serials.has(c.scanId) ? [...one.values()].find((o) => serials.has(o.c.scanId) && maybeOne(o.c, c, serials)) : undefined
+        if (twin) unread.push({ path: c.row.path, error: `Nie wiadomo, czy to nie ten sam plik co ${twin.c.row.path}, widziany pod drugą literą.` })
+        // A second name given to a file after the scan: the same file, not a double.
+        else one.set(serials.has(c.scanId) ? c.row.path.toLowerCase() : `${c.row.path.slice(0, 2).toLowerCase()} ${item.record} ${item.seq}`, { c, item })
+      }
       return { size: g[0]!.row.size, files: [...one.values()] }
     })
     return { groups: groups.filter((g) => g.files.length > 1), compared: all.length - unread.length, left, unread, whole: programs.whole }
@@ -185,7 +204,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const since = Date.now()
     try {
       const scans = (await d.engine.list()).filter((s) => scanIds.includes(s.id))
-      const r = await search(searching, scans.map((s) => s.id), minBytes)
+      const r = await search(searching, scans.map((s) => s.id), minBytes, new Map(scans.flatMap((s) => (s.volume.kind === 'network' ? [[s.id, s.volume.serial]] : []))))
       const seals = new Map<number, PutItem>()
       let id = 0
       const groups = r.groups

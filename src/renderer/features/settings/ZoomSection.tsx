@@ -1,0 +1,49 @@
+/** The size of the interface (D52): the same steps as the keys, which the main process takes (src/main/windows/zoom.ts). */
+import { zoomStep, zoomWords } from '@shared/zoom'
+import { Field, Section } from '../../components/ui'
+import { useApp } from '../../store/app'
+import { useNav } from '../../store/nav'
+import { closeToast, toast, toastError } from '../../store/toasts'
+
+/** After a change by the keys: a short word on any page but the one that shows the number itself. */
+export function watchZoom(): void {
+  let said = 0
+  useApp.subscribe((now, was) => {
+    if (!now.settings || !was.settings || now.settings.zoom === was.settings.zoom || useNav.getState().page === 'settings') return
+    // A few presses in a row leave one message, the last.
+    closeToast(said)
+    said = toast(`Wielkość interfejsu: ${zoomWords(now.settings.zoom)}.${now.settings.problem === 'unreadable' ? ' Nie da się jej zapisać, więc po ponownym otwarciu wróci poprzednia.' : ''}`)
+  })
+}
+
+export function ZoomSection() {
+  const zoom = useApp((s) => s.settings?.zoom)
+  const set = (next: number) =>
+    void window.rs.settings
+      .set({ zoom: next })
+      .then((settings) => useApp.setState({ settings }))
+      .catch(toastError)
+  const button = (by: 1 | -1, sign: string, name: string) => {
+    const end = zoom === undefined || zoomStep(zoom, by) === zoom
+    return (
+      // Not `disabled`: at the last step the focus would fall off the button.
+      <button type="button" className="btn w-[34px]" aria-label={name} title={name} aria-disabled={end || undefined} onClick={() => !end && set(zoomStep(zoom, by))} data-testid={by > 0 ? 'zoom-in' : 'zoom-out'}>
+        {sign}
+      </button>
+    )
+  }
+  return (
+    <Section title="Wygląd" rows data-testid="settings-zoom">
+      <Field label="Wielkość interfejsu" hint="Zmienia wszystko naraz: tekst, przyciski i listy. Z klawiatury działa na każdym ekranie: Ctrl i plus powiększa, Ctrl i minus zmniejsza, a Ctrl i 0 przywraca 100%.">
+        {button(-1, '−', 'Zmniejsz')}
+        <span className="num w-[44px] text-center" aria-live="polite" data-testid="zoom-value">
+          {zoom === undefined ? '…' : zoomWords(zoom)}
+        </span>
+        {button(1, '+', 'Powiększ')}
+        <button type="button" className="btn" aria-disabled={zoom === undefined || zoom === 1 || undefined} onClick={() => zoom !== undefined && zoom !== 1 && set(1)} data-testid="zoom-reset">
+          Przywróć
+        </button>
+      </Field>
+    </Section>
+  )
+}

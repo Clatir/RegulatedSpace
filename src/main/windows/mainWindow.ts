@@ -5,6 +5,7 @@ import { minimumSize, windowBounds } from '@shared/bounds'
 import { THEME_TOKENS } from '@shared/theme'
 import type { WindowPlace } from '../windowPlace'
 import { keepOnPage } from './navigation'
+import type { Zoom } from './zoom'
 
 export interface MainWindowDeps {
   preload: string
@@ -16,6 +17,7 @@ export interface MainWindowDeps {
   devUrl: string | null
   /** The built page. */
   page: string
+  zoom: Zoom
   savePlace: (place: WindowPlace) => void
   /** false = the window stays: something is going on and the user is being asked. */
   mayClose: () => boolean
@@ -47,11 +49,14 @@ export function createMainWindow(d: MainWindowDeps): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // From the first painting on: set later, the page would be seen changing its size.
+      zoomFactor: d.zoom.factor(),
       spellcheck: false,
       webviewTag: false
     }
   })
   keepOnPage(win.webContents, d.devUrl)
+  d.zoom.attach(win.webContents)
   // An error of the page (a failed drawing, a rejected call) is in the log of the program too.
   win.webContents.on('console-message', (e) => {
     if (e.level === 'error') d.log(`błąd w oknie: ${e.message}`)

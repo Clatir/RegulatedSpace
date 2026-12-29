@@ -1,5 +1,6 @@
 /** Plain sentences for places the user will meet in every scan and cannot be expected to know. */
 import type { HeldPlace } from '@shared/api'
+import { serverFolder, serverWords } from '@shared/net'
 import { quarantineFolder } from '@shared/quarantine'
 import type { AccountId } from '@shared/scanFormat'
 import { childrenOf, findPath, type Tree } from './tree'
@@ -35,8 +36,11 @@ const HELD: { path?: string; account?: AccountId; name: string; what: string; ho
   { account: 'reserved', name: 'Zarezerwowane na aktualizacje', what: 'Miejsce, które Windows trzyma wolne na aktualizacje, ale liczy jako zajęte.', how: 'Zostaw. Windows używa go, gdy brakuje miejsca na aktualizację.' }
 ]
 
+/** This Windows keeps nothing on a network disk and has no bin there. */
+const onServer = (s: Scan): boolean => s.header.volume.kind === 'network'
+
 export const heldPlaces = (s: Scan, t: Tree): HeldPlace[] =>
-  HELD.map(({ path, account, name, what, how }) => {
+  (onServer(s) ? [] : HELD).map(({ path, account, name, what, how }) => {
     const i = path ? findPath(s, t, s.header.volume.path + path) : -1
     const bytes = account ? s.header.accounts.reduce((sum, a) => sum + (a.id === account ? a.bytes : 0), 0) : i > 0 ? t.alloc[i]! : 0
     return { node: i > 0 ? i : null, name, bytes, what, how }
@@ -51,7 +55,7 @@ export const WORTH = ['$Recycle.Bin', 'Windows.old', 'Windows\\MEMORY.DMP', 'Win
 export const WORTH_FROM = 500 * 1024 * 1024
 
 export const worthPlaces = (s: Scan, t: Tree): number[] =>
-  WORTH.map((path) => findPath(s, t, s.header.volume.path + path))
+  (onServer(s) ? [] : WORTH).map((path) => findPath(s, t, s.header.volume.path + path))
     .filter((i) => i > 0 && t.alloc[i]! >= WORTH_FROM)
     .sort((a, b) => t.alloc[b]! - t.alloc[a]!)
 
@@ -67,7 +71,8 @@ export function quarantineNote(s: Scan, i: number): string {
 
 export function buildNotes(s: Scan, t: Tree): Map<number, string> {
   const out = new Map<number, string>()
-  for (const [path, note] of Object.entries(NOTES)) {
+  if (onServer(s)) for (const c of childrenOf(t, 0)) if (serverFolder(nameOf(s, c))) out.set(c, serverWords(nameOf(s, c))!)
+  for (const [path, note] of onServer(s) ? [] : Object.entries(NOTES)) {
     const i = findPath(s, t, s.header.volume.path + path)
     if (i > 0) out.set(i, note)
   }

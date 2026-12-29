@@ -25,8 +25,8 @@ const WORDS: Record<DoublesProgress['phase'], string> = {
   poczatek: 'Porównuję początki i końce plików',
   tresc: 'Porównuję całą treść'
 }
-/** The quarantine works on the disks of this computer that keep files the way Windows does. */
-const can = (v: ScanSummary['volume']): boolean => v.kind !== 'network' && v.fs === 'NTFS'
+/** The quarantine works on the disks of this computer that keep files the way Windows does, and on network disks. */
+const can = (v: ScanSummary['volume']): boolean => v.kind === 'network' || v.fs === 'NTFS'
 const emptyWords = (f: DoublesFound, disk: string): string => {
   const away = [...new Set(open(f.groups).flatMap(present).map((x) => x.path.slice(0, 2)))].sort()
   if (!away.length) return noneWords(f)
@@ -141,7 +141,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
     }
   ]
 
-  if (!can(overview.volume)) return <EmptyState why="Duplikatów szukam tylko na dyskach NTFS w tym komputerze, bo tylko z nich można oddać plik do kwarantanny." />
+  if (!can(overview.volume)) return <EmptyState why="Duplikatów szukam na dyskach NTFS w tym komputerze i na dyskach sieciowych, bo tylko z nich można oddać plik do kwarantanny." />
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-5 py-1.5">
@@ -200,7 +200,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
         </div>
       )}
       {!shown ? (
-        !searching && <EmptyState why="Program przeczyta pliki o tej samej długości i pokaże te, które mają identyczną treść. Pomija Windowsa, programy, gry i kod. Niczego nie zaznacza ani nie usuwa sam." />
+        !searching && <EmptyState why={`Program przeczyta pliki o tej samej długości i pokaże te, które mają identyczną treść. Pomija Windowsa, programy, gry i kod. Niczego nie zaznacza ani nie usuwa sam.${overview.volume.kind === 'network' ? ' Pliki z dysku sieciowego idą przez sieć, więc to potrwa dłużej.' : ''}`} />
       ) : groups.length === 0 ? (
         !searching && <EmptyState why={emptyWords(shown, diskName(overview.volume))} data-testid="doubles-empty" />
       ) : (
@@ -233,7 +233,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           <button type="button" className="btn" onClick={() => useDoubles.setState({ chosen: new Set() })}>
             Odznacz
           </button>
-          <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: { run: shown!.run, files: sum.files, bytes: sum.bytes, disk } })} data-testid="doubles-take">
+          <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: { run: shown!.run, files: sum.files, bytes: sum.bytes, disk, net: sum.files.filter((f) => scans.some((s) => s.id === f.scanId && s.volume.kind === 'network')).length } })} data-testid="doubles-take">
             Usuń zaznaczone…
           </button>
         </div>

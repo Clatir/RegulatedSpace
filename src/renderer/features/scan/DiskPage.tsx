@@ -4,6 +4,8 @@ import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState, PageFrame } from '../../components/ui'
 import { isEditable, modalOpen } from '../../lib/escape'
 import { diskList, diskName } from './disks'
+import { DoublesDialog } from '../doubles/DoublesDialog'
+import { useDoubles } from '../doubles/store'
 import { FinishedDialog, UninstallAsked, Uninstalling } from '../programs/Dialogs'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { AllDisks, AllDisksButton, useNewest } from './AllDisks'
@@ -49,6 +51,7 @@ export function DiskPage() {
   const menu = useDisk((s) => s.menu)
   const view = useDisk((s) => s.view)
   const namesOf = useDisk((s) => s.namesOf)
+  const doubles = useDoubles((s) => s.asking)
   const newest = useNewest()
   const all = useDisk((s) => s.all) && newest !== null
   return (
@@ -82,6 +85,8 @@ export function DiskPage() {
       )}
       {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}
       <RemoveDialog />
+      {/* Not in its view: a scan that ends in the middle takes the view away for a moment, and the answer would have nowhere to go. */}
+      {doubles && <DoublesDialog key={doubles.run} asked={doubles} />}
       <UninstallAsked />
       <FinishedDialog />
     </PageFrame>

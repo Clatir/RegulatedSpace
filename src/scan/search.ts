@@ -9,7 +9,7 @@ const BACKSLASH = 92
 const STAR = 42
 const ANY = 63
 
-/** Each letter as it is compared: small and without its accent, so that „zolw” finds „Żółw”. */
+/** Each letter as it is compared: small and without its accent, so that „zolw” finds „Żółw”; 0 = an accent written apart, as in names from a Mac. */
 let plain: Uint16Array | null = null
 function plainLetters(): Uint16Array {
   if (plain) return plain
@@ -19,11 +19,19 @@ function plainLetters(): Uint16Array {
     // Halves of a pair are no letters by themselves.
     if (c >= 0xd800 && c < 0xe000) continue
     const bare = String.fromCharCode(c).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    if (bare.length === 1) plain[c] = bare.charCodeAt(0)
+    if (bare.length < 2) plain[c] = bare ? bare.charCodeAt(0) : 0
   }
   for (const l of 'łŁ') plain[l.charCodeAt(0)] = 108
   return plain
 }
+
+const unitsOf = (text: string): Uint16Array => {
+  const p = plainLetters()
+  // By number: a text gives a sign of two halves as one.
+  return Uint16Array.from({ length: text.length }, (_, k) => p[text.charCodeAt(k)]!).filter((c) => c !== 0)
+}
+/** Two texts are the same for „Szukaj” when this is. */
+export const plainText = (text: string): string => String.fromCharCode(...unitsOf(text))
 
 interface Word {
   units: Uint16Array
@@ -33,13 +41,12 @@ interface Word {
 }
 
 function wordsOf(text: string): Word[] {
-  const p = plainLetters()
   return Array.from(text.matchAll(/"([^"]*)"?|(\S+)/g), (m) => m[1] ?? m[2] ?? '')
-    .filter(Boolean)
     .map((w) => {
-      const units = Uint16Array.from(w.normalize('NFC'), (c) => p[c.charCodeAt(0)]!)
+      const units = unitsOf(w)
       return { units, whole: units.includes(STAR) || units.includes(ANY), path: units.includes(BACKSLASH) }
     })
+    .filter((w) => w.units.length > 0)
 }
 
 /** `at` … `end` of `text` against a pattern with * and ?. */
@@ -49,10 +56,12 @@ function fits(text: Uint16Array, at: number, end: number, word: Uint16Array, p: 
   let back = 0
   while (at < end) {
     const w = word[k]
+    const c = p[text[at]!]
     if (k < word.length && w === STAR) {
       star = k++
       back = at
-    } else if (k < word.length && (w === ANY || w === p[text[at]!])) {
+    } else if (c === 0) at++
+    else if (k < word.length && (w === ANY || w === c)) {
       k++
       at++
     } else if (star >= 0) {
@@ -69,7 +78,11 @@ function holds(text: Uint16Array, at: number, end: number, word: Uint16Array, p:
   for (const last = end - word.length; at <= last; at++) {
     if (p[text[at]!] !== first) continue
     let k = 1
-    while (k < word.length && p[text[at + k]!] === word[k]) k++
+    for (let j = at + 1; j < end && k < word.length; j++) {
+      const c = p[text[j]!]
+      if (c === word[k]) k++
+      else if (c !== 0) break
+    }
     if (k === word.length) return true
   }
   return false

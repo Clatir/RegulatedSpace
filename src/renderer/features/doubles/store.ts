@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { STOPPED } from '@shared/bin'
 import type { DoubleFile, DoublesFound, DoublesProgress } from '@shared/doubles'
 import { errorText } from '../../lib/errors'
+import { useApp } from '../../store/app'
 
 /** The question with what it was asked about: the list below may change while it is open. */
 export interface Asked {
@@ -40,6 +41,10 @@ export function listenToDoubles(): void {
     if (!progress) void reloadDoubles()
   })
   window.rs.bin.onChange(() => void reloadDoubles())
+  // „Cofnij” in a notice takes a mark back while the list is on view.
+  useApp.subscribe((now, was) => {
+    if (was.settings && now.settings?.keep.join('\n') !== was.settings.keep.join('\n')) void reloadDoubles()
+  })
   void window.rs.doubles.progress().then((progress) => progress && useDoubles.setState({ progress, searching: true }))
 }
 

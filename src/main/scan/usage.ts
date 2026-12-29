@@ -12,7 +12,10 @@ const BORN = Date.UTC(2026, 0, 1)
 const Point = z.object({ at: z.number(), used: z.number(), total: z.number() })
 const File = z.record(z.string(), z.array(Point))
 
+const DAY = 24 * 60 * 60_000
 const day = (ms: number): string => new Date(ms).toDateString()
+/** A clock that ran ahead leaves points that have not come yet: they wait in the file and are not shown. One years back judges nothing. */
+const come = (points: UsagePoint[], now: number): UsagePoint[] => (now < BORN ? points : points.filter((p) => p.at <= now + DAY))
 
 export interface UsageLog {
   note(volumes: readonly VolumeInfo[]): Promise<void>
@@ -23,14 +26,14 @@ export function createUsageLog(o: { file: string; log: (level: 'warn', msg: stri
   const file = jsonFile({ file: o.file, schema: File, empty: {}, log: o.log })
   const now = o.now ?? Date.now
   return {
-    of: (key) => file.get()[key] ?? [],
+    of: (key) => come(file.get()[key] ?? [], now()),
     note: async (volumes) => {
       const at = now()
       // A computer whose clock lost its battery wakes up years back: a point from there would spoil the whole line.
       if (at < BORN) return
       const news = volumes.filter((v) => {
         if (v.kind === 'network' || !(v.totalBytes > 0)) return false
-        const last = file.get()[diskKey(v)]?.at(-1)
+        const last = come(file.get()[diskKey(v)] ?? [], at).at(-1)
         return !last || day(last.at) !== day(at) || last.used !== v.usedBytes
       })
       if (!news.length) return

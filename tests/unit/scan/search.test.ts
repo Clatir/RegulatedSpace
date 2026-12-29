@@ -60,6 +60,30 @@ describe('looking for things in a scan', () => {
     expect(search('inna')).toMatchObject({ found: 1, bytes: 0 })
   })
 
+  it('an ending is one in „Rodzaje” when „Szukaj” takes it for one: another letter case, accent or way to write it', () => {
+    const v = new ScanView('s', buildScan({
+      tree: {
+        Rozne: { 'a.zól': f(5), 'b.zol': f(1), 'c.ZOL': f(2), 'd.zo\u0301l': f(3), 'e.żół': { ...f(4), link: 'z' }, 'f.xyz': f(1), '.xyz': f(6), 'g.\u{1f600}': f(1), 'h.\u{1f601}': f(2), 'bez': f(1) },
+        Kopia: { 'e2.zol': { ...f(4), link: 'z' } }
+      }
+    }))
+    const [row, ...others] = v.kindRows().filter((r) => r.exts.length)
+    expect(others).toEqual([])
+    expect(row!.exts.map((e) => [e.ext, e.alloc / MB, e.files])).toEqual([['zól', 15, 5], ['xyz', 7, 2], ['\u{1f601}', 2, 1], ['', 1, 1], ['\u{1f600}', 1, 1]])
+    expect(row!.exts.reduce((sum, e) => sum + e.files, 0)).toBe(row!.files)
+    for (const e of row!.exts) {
+      if (!e.ext) continue
+      const r = v.search({ text: `*.${e.ext}`, kind: row!.kind, what: 'files', offset: 0, limit: 9 })
+      expect([e.ext, r.found - r.links, r.bytes]).toEqual([e.ext, e.files, e.alloc])
+    }
+  })
+
+  it('a name with its accents written apart is found like any other, also with * and ?', () => {
+    const v = new ScanView('s', buildScan({ tree: { a: { 'zdje\u0328cie z\u0301ro\u0301dla.jpg': f(1) } } }))
+    for (const text of ['zdjęcie', 'zdjecie zrodla', '*źródła.jpg', 'zdj?cie*r?dla.jpg', 'a\\zdje\u0328cie', '"cie źr"']) expect([text, v.search({ text, offset: 0, limit: 9 }).found]).toEqual([text, 1])
+    for (const text of ['zdj??cie*', 'zdjecie zrodlo', '\u0301']) expect([text, v.search({ text, offset: 0, limit: 9 }).found]).toEqual([text, 0])
+  })
+
   it('nothing asked is nothing found, and the disk itself is no result', () => {
     expect(search('')).toMatchObject({ found: 0, rows: [] })
     expect(search('   ')).toMatchObject({ found: 0 })

@@ -153,6 +153,40 @@ test('how long it takes: one folder with many files', async () => {
   rmSync(top, { recursive: true })
 })
 
+const asItem = ({ path, record, seq, bytes, files, stamp }: Item): Record<string, unknown> => ({ path, record, seq, bytes, files, stamp })
+/** Through the ticket and rs-admin, as after „Tak” in Windows' window. */
+async function removed(ids: string[], what: string): Promise<{ ticket: number; admin: number }> {
+  const t = await service('q.ticket', { ids })
+  const from = performance.now()
+  const r = run(exe('helper', 'rs-admin'), ['purge', '--ticket', String(t.r.ticketId), '--files', String(t.r.files), '--bytes', String(t.r.bytes)])
+  const admin = performance.now() - from
+  expect(r.code, r.out).toBe(0)
+  say(`czas: trwałe usunięcie, ${what}: q.ticket ${t.ms.toFixed(0)} ms, rs-admin ${admin.toFixed(0)} ms`)
+  return { ticket: t.ms, admin }
+}
+
+test('how long it takes: removing for good many things and one big folder', async () => {
+  test.setTimeout(20 * 60_000)
+  mkdirSync(HERE, { recursive: true })
+  const files = Array.from({ length: 3000 }, (_, i) => `${HERE}\\duzo ${i}.tmp`)
+  for (const f of files) writeFileSync(f, f)
+  const items: Item[] = []
+  for (const paths of parts(files, 200)) items.push(...((await good('files.measure', { paths })).r.items as Item[]))
+  const ids: string[] = []
+  for (const some of parts(items, PART)) ids.push(...((await service('q.put', { items: some.map(asItem), reason: 'Test', keep: [] })).r.results as { id: string }[]).map((x) => x.id))
+  expect(ids.filter(Boolean)).toHaveLength(files.length)
+  await removed(ids, '3000 osobnych plików')
+
+  const top = `${HERE}-duzy`
+  for (let i = 0; i < 150; i++) {
+    mkdirSync(`${top}\\${i}`, { recursive: true })
+    for (let k = 0; k < 200; k++) writeFileSync(`${top}\\${i}\\${k}`, 'x')
+  }
+  const [folder] = (await good('files.measure', { paths: [top] })).r.items as Item[]
+  const [moved] = (await service('q.put', { items: [asItem(folder!)], reason: 'Test', keep: [] })).r.results as { id: string }[]
+  await removed([moved!.id], 'folder z 30 000 plików')
+})
+
 test('how long it takes: what the screens ask the agent for', async () => {
   test.setTimeout(20 * 60_000)
   for (const cmd of ['helper.status', 'volumes', 'startup.list', 'tasks.list', 'services.list', 'addons.list', 'startup.other', 'programs.list', 'system.facts', 'diagnosis.read', 'troubles.list', 'system.settings', 'sensors.read', 'usage.user', 'app.list']) {

@@ -19,7 +19,7 @@ startu mierzy od zalogowania, bo po szybkim uruchamianiu zadania „przy starcie
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Zakres T | Stan |
 | --- | --- | --- | --- | --- |
-| W26 Kwarantanna na dysku sieciowym: agent i zgoda | Opus xhigh | `claude/w-siec-pomocnik` | T552–T559 | połączone (trzeci przegląd w toku) |
+| W26 Kwarantanna na dysku sieciowym: agent i zgoda | Opus xhigh | `claude/w-siec-pomocnik` | T552–T559 | gotowe (trzy przeglądy) |
 | W27 Przenoszenie z dysku sieciowego i na niego | Opus xhigh | `claude/w-siec-przenoszenie` | T560–T567 | gotowe (trzy przeglądy) |
 | W28 Dyski sieciowe w oknie: kierowanie, dziennik, ekrany | Opus xhigh | `claude/w-siec-okno` | T568–T575 | gotowe (trzy przeglądy), z prawdziwym agentem też |
 | W29 Zasilanie, monitor, hibernacja, budzenie | Opus xhigh | `claude/w-ustawienia` | T576–T583 | gotowe (trzy przeglądy) |
@@ -78,6 +78,9 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - **1.1.0, dyski sieciowe:** na serwerze, który zmyśla numery plików, folder z zawartością nie daje się usunąć trwale; własny Kosz serwera
   poznajemy tylko po nazwach `#recycle`, `@Recycle` i `.recycle`; folder na serwerze innym niż Windows z czymś otwartym w środku zostaje cały.
   Po przeniesieniu data ostatniego otwarcia głównego folderu może się zmienić: przyczyny nie znamy, program o tym uprzedza.
+  Program zabity w ułamku sekundy między zdjęciem a oddaniem „tylko do odczytu” zostawia plik bez tego atrybutu, z całą treścią.
+  Skrót do folderu, w którym każdy podfolder też jest skrótem, skan liczy dwa razy; tak samo skróty na serwerze za folderem DFS.
+  Bezwzględny skrót do sąsiada w środku rzeczy może zostać po trwałym usunięciu jako martwy.
   Dwa konta naraz mogą na chwilę zająć wszystkie miejsca na polecenia zmieniające; trzecie dostaje „zajęte”.
   Prawdziwy NAS nie był próbowany: O51, O52, O57 i O60 w `docs/odbior.md`.
 - **1.1.0, pomiar startu:** zmianę zegara w trakcie poznajemy po dzienniku Windowsa; pewniejsze byłoby porównanie z zegarem, którego nikt nie przestawia.

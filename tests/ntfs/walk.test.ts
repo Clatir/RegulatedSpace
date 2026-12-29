@@ -275,6 +275,20 @@ describe('removing for good from a server (helper/src/Files/NetRemoval.cs)', () 
     expect(left).toBe([SAFE, 'poza\\wspólne\\umowa', `${Q}\\p\\zamont`].join(','))
   })
 
+  it('does not enter it through a link beside it either, whichever of the two names comes first', () => {
+    for (const link of ['a-skrót', 'zz-skrót']) {
+      const lines = base('D|poza\\wspólne|22', file('poza\\wspólne\\umowa', 4096), `M|${Q}\\p\\v3|poza\\wspólne`, `L|${Q}\\p\\${link}|${Q}\\p\\v3|22`)
+      const [said, left] = remove(lines)
+      expect(left.split(','), link).toContain('poza\\wspólne\\umowa')
+      expect(said, link).toMatch(/^2\|8192\|\d\|Serwer nie pozwala zmienić nazwy folderu „p\\v3”/)
+    }
+  })
+
+  it('says that the disk is full when that is why a folder gets no other name', () => {
+    const full = remove(base(`D|${Q}\\p\\w|7`, file(`${Q}\\p\\w\\d`, 4096), 'G|w|112'))
+    expect(full).toEqual(['2|8192|2|Na dysku sieciowym nie ma miejsca na sprawdzenie folderu „p\\w”, więc został w kwarantannie. Zwolnij na nim trochę miejsca i usuń tę rzecz ponownie.', `${SAFE},${Q}\\p\\w\\d`])
+  })
+
   it('stops when a folder does not get its name back, and the next „Przywróć” gives it', () => {
     const lines = base('Z|p', `D|${Q}\\r|6`, file(`${Q}\\r\\c`, 4096), `D|${Q}\\p\\w|7`, file(`${Q}\\p\\w\\d`, 4096))
     const [said, left] = remove(lines)

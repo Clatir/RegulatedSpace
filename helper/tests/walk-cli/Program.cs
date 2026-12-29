@@ -4,6 +4,7 @@
 //   M|path|target      a folder with another one mounted over it: it lies where it is, holds what the target holds, and gets no other name
 //   S                  the server marks its links, as Windows does
 //   Z|name             a folder of this name does not get it back once it has another one
+//   G|name|error       a folder of this name gets no other name, and the server says this error
 //   F|path|alloc|size|attributes(hex)|tag(hex)|id[|upper half of a 128-bit id]
 //   R|n                after every n lists the server gives all folders and files new numbers, but not to what somebody has open
 //   U|real, U|root, U|self   what the server says in `..`: where the folder lies, always the root (1), the folder itself; without a line: 0
@@ -39,6 +40,7 @@ namespace RegulatedSpace.WalkCli
         public readonly HashSet<string> Mounts = new HashSet<string>();
         public readonly HashSet<string> Kept = new HashSet<string>();
         public string Up, Stuck;
+        public readonly Dictionary<string, int> Stiff = new Dictionary<string, int>();
         public bool Marks;
 
         /// <summary>How many lists between new numbers; 0 = they last.</summary>
@@ -86,12 +88,18 @@ namespace RegulatedSpace.WalkCli
             }
         }
 
-        /// <summary>The folder a mounted one stands in; null = it is not one.</summary>
+        public bool Mounted(string path) { return path.Length > 3 && Mounts.Contains(Real(path.TrimEnd('\\')) + "\\"); }
+
+        /// <summary>The folder a mounted one stands in, also when a link leads to it; null = no mounted one there.</summary>
         public string MountedIn(string path)
         {
-            if (path.Length == 3) return null;
-            string real = Real(path.TrimEnd('\\'));
-            return Mounts.Contains(real + "\\") ? real.Substring(0, real.LastIndexOf('\\') + 1) : null;
+            for (string next = path; next.Length > 3; )
+            {
+                string real = Real(next.TrimEnd('\\'));
+                if (Mounts.Contains(real + "\\")) return real.Substring(0, real.LastIndexOf('\\') + 1);
+                if (!Links.TryGetValue(real + "\\", out next)) return null;
+            }
+            return null;
         }
 
         // ------------------------------------------------------------ removing
@@ -231,7 +239,8 @@ namespace RegulatedSpace.WalkCli
         /// <summary>Where it lies, also when its path has meanwhile been led elsewhere; of a folder with a backslash at the end.</summary>
         public string Real;
         public readonly NetHold Hold;
-        readonly string mounted;
+        readonly string stands;
+        readonly bool mounted;
         /// <summary>The turn of the numbers when it was opened: it keeps its own.</summary>
         public readonly int Since;
         public bool Folder { get { return folder; } }
@@ -242,7 +251,8 @@ namespace RegulatedSpace.WalkCli
             this.path = path;
             this.folder = folder;
             Real = folder ? made.Follow(path + "\\") : made.Real(path);
-            mounted = folder ? made.MountedIn(path + "\\") : null;
+            stands = folder ? made.MountedIn(path + "\\") : null;
+            mounted = folder && made.Mounted(path + "\\");
             Hold = hold;
             Since = made.Turn;
         }
@@ -254,12 +264,12 @@ namespace RegulatedSpace.WalkCli
             if (e.FileId == 0) return null;
             return (folder ? made.IdOf(Real) : Facts.FileId) == e.FileId;
         }
-        public FolderPlace Place() { return made.PlaceOf(Real, mounted); }
+        public FolderPlace Place() { return made.PlaceOf(Real, stands); }
         public void List(List<FolderEntry> into) { made.Read(Real, into); }
 
         public int Remove(uint attributes)
         {
-            if (mounted != null) return 5;
+            if (mounted) return 5;
             if (folder && made.Folders[Real].Count > 0) return 145;
             // A link goes itself; what else is open goes from where it lies by now.
             bool link = folder && made.Links.ContainsKey(path + "\\");
@@ -270,7 +280,9 @@ namespace RegulatedSpace.WalkCli
 
         public int Rename(string to)
         {
-            if (mounted != null || made.Stuck != null && to.EndsWith("\\" + made.Stuck, StringComparison.Ordinal)) return 5;
+            if (mounted || made.Stuck != null && to.EndsWith("\\" + made.Stuck, StringComparison.Ordinal)) return 5;
+            int no;
+            if (made.Stiff.TryGetValue(path.Substring(path.LastIndexOf('\\') + 1), out no)) return no;
             // As Samba and Windows: not into a folder that somebody has open to be removed.
             string into = made.Follow(to.Substring(0, to.LastIndexOf('\\') + 1));
             if (made.Now.Exists(delegate(Opened o) { return o.Real == into && o.Hold != NetHold.Place; })) return 32;
@@ -308,6 +320,7 @@ namespace RegulatedSpace.WalkCli
                 if (p[0] == "T") { made.Kept.Add(root + p[1]); continue; }
                 if (p[0] == "S") { made.Marks = true; continue; }
                 if (p[0] == "Z") { made.Stuck = p[1]; continue; }
+                if (p[0] == "G") { made.Stiff[p[1]] = int.Parse(p[2], CultureInfo.InvariantCulture); continue; }
                 if (p[0] == "R") { made.Lasts = int.Parse(p[1], CultureInfo.InvariantCulture); continue; }
                 if (p[0] == "B") { made.Raw[root + p[1]] = Convert.FromBase64String(p[2]); continue; }
                 int cut = p[1].LastIndexOf('\\');

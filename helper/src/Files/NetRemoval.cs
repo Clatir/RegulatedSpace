@@ -45,7 +45,7 @@ namespace RegulatedSpace.Files
 
     public sealed class NetRemoval
     {
-        const int NotFound = 2, PathNotFound = 3, NotEmpty = 145, InvalidName = 123, TooLong = 206;
+        const int NotFound = 2, PathNotFound = 3, NotEmpty = 145, InvalidName = 123, TooLong = 206, HandleFull = 39, DiskFull = 112, QuotaFull = 1295;
         /// <summary>So many times one folder is listed anew for numbers that have changed.</summary>
         const int MostLists = 50;
 
@@ -242,7 +242,9 @@ namespace RegulatedSpace.Files
                 if (FolderReader.Gone(error)) throw hands.Problem(error, path);
                 if (error != 0)
                 {
-                    Stays(new Refusal(Codes.Refused, error == InvalidName || error == TooLong
+                    Stays(error == HandleFull || error == DiskFull || error == QuotaFull
+                        ? new Refusal(Codes.Failed, "Na dysku sieciowym nie ma miejsca na sprawdzenie folderu „" + Shown(path) + "”, więc został w kwarantannie. Zwolnij na nim trochę miejsca i usuń tę rzecz ponownie.")
+                        : new Refusal(Codes.Refused, error == InvalidName || error == TooLong
                         ? "Nazwa folderu „" + Shown(path) + "” jest za długa, żeby sprawdzić, czy to nie miejsce podłączone na serwerze z innego folderu. Został więc w kwarantannie. Przywróć tę rzecz i usuń ją na samym serwerze."
                         : "Serwer nie pozwala zmienić nazwy folderu „" + Shown(path) + "”: coś w nim jest otwarte albo to miejsce podłączone na serwerze z innego folderu lub dysku. Wtedy zniknęłyby cudze pliki, więc został w kwarantannie."));
                     return false;
@@ -367,7 +369,12 @@ namespace RegulatedSpace.Files
             bool folder = e.Inside != null;
             if (e.Linked || !Last.Sure) { Stays(Elsewhere(Shown(path), "")); return; }
             // Of an empty one nothing is entered.
-            if (folder && aside != null && open.Count > 0 && e.Inside.Count > 0 && !Own(e, path)) return;
+            if (folder && aside != null && open.Count > 0 && e.Inside.Count > 0)
+            {
+                if (!Own(e, path)) return;
+                // A link beside a mounted folder does get another name, and leads into it all the same: every name has to be asked.
+                if (e.Twins != null) foreach (NetEntry t in e.Twins) if (!Own(t, path.Substring(0, path.LastIndexOf('\\') + 1) + t.Facts.Name)) return;
+            }
             NetHold hold = !folder ? NetHold.Loose : e.Inside.Exists(delegate(NetEntry i) { return i.Twins != null || aside != null && i.Inside != null; }) ? NetHold.Place : NetHold.Folder;
             INetOpen h = Open(path, hold, e.Facts.Attributes);
             if (h == null) return;

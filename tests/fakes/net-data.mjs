@@ -7,6 +7,7 @@
 //   RS_FAKE_NET_CHANGED=<text>  a path with this text is not what the scan saw any more
 //   RS_FAKE_NET_CONSENT=deny    the consent for the network is refused; `allow` gives it also when RS_FAKE_CONSENT refuses the other
 //   RS_FAKE_NET_PURGE=part      the connection breaks after the first thing is removed
+//   RS_FAKE_NET_TAKEN=<text>    the old name of a path with this text is taken, so the thing comes back beside it
 import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 
@@ -59,7 +60,9 @@ export function createNetData(env, volumes) {
   const has = (path, what) => !!what && path.toLowerCase().includes(what.toLowerCase())
   const far = (path) => letters.has(path[0]) && path[1] === ':'
   const quiet = () => !!env.RS_FAKE_NET_SILENT && existsSync(env.RS_FAKE_NET_SILENT)
-  const share = (letter) => `\\\\serwer\\${letter === 'N' ? 'dane' : letter.toLowerCase()}`
+  const share = (letter) => volumes.find((v) => v.letter === letter)?.share ?? `\\\\serwer\\${letter === 'N' ? 'dane' : letter.toLowerCase()}`
+  /** A row of `volumes` with what the agent says only of a network disk. */
+  const disk = (v) => (letters.has(v.letter) ? { share: share(v.letter), own: false, ...v } : v)
   const sum = (items, key) => items.reduce((a, i) => a + i[key], 0)
   const keepIn = (item) => {
     const id = `siec-${randomBytes(8).toString('hex')}`
@@ -107,7 +110,7 @@ export function createNetData(env, volumes) {
       const item = bin.get(id)
       if (!item) return { id, code: 'brak', error: 'Tej pozycji nie ma już w kwarantannie.' }
       bin.delete(id)
-      return { id, path: item.path }
+      return has(item.path, env.RS_FAKE_NET_TAKEN) ? { id, path: item.path.replace(/(\.[^.\\]*)?$/, ' (1)$1'), renamed: true } : { id, path: item.path }
     }
     return ok({ results: m.ids.map(one) })
   }
@@ -141,13 +144,16 @@ export function createNetData(env, volumes) {
       return ok({ items: m.paths.map((path) => (far(path) ? measured(path) : other.items.find((i) => i.path === path))) })
     }
     if (!m.cmd.startsWith('net.')) return null
-    if (m.cmd === 'net.list')
+    if (m.cmd === 'net.list') {
+      const lost = quiet() ? [...letters].map((l) => ({ share: share(l), text: `Dysk sieciowy ${l}: nie odpowiada, więc nie wiadomo, co leży w jego kwarantannie.` })) : []
       return ok({
         items: quiet() ? [] : [...bin.values()].slice(m.offset, m.offset + 20),
         total: quiet() ? 0 : bin.size,
         version,
-        gaps: [...(env.RS_FAKE_NET_OTHERS ? [env.RS_FAKE_NET_OTHERS] : []), ...(quiet() ? [...letters].map((l) => `Dysk sieciowy ${l}: nie odpowiada, więc nie wiadomo, co leży w jego kwarantannie.`) : [])]
+        gaps: [...(env.RS_FAKE_NET_OTHERS ? [env.RS_FAKE_NET_OTHERS] : []), ...lost.map((g) => g.text)],
+        gapsOf: lost
       })
+    }
     if (quiet()) return no('blad', 'Dysk sieciowy nie odpowiada.')
     const known = { 'net.put': put, 'net.restore': restore, 'net.weigh': weigh, 'net.purge': purge }[m.cmd]
     return known ? known(m) : null
@@ -175,5 +181,5 @@ export function createNetData(env, volumes) {
     return ok()
   }
 
-  return { agent, service, consent }
+  return { agent, service, consent, disk }
 }

@@ -1,5 +1,6 @@
 /** Two letters for the same folder of a server, and a share of this very computer (src/shared/shares.ts). */
 import { describe, expect, it } from 'vitest'
+import { quarantineFolder } from '@shared/quarantine'
 import { mayOverlap, netLetters, overlapWords, repeated, type NetLetter } from '@shared/shares'
 
 const at = (letter: string, share: string | null, own: boolean | null = false, silent = false): NetLetter => ({ letter, share, own, silent })
@@ -14,6 +15,10 @@ describe('netLetters', () => {
     expect(netLetters({ ok: false })).toBeNull()
     expect(netLetters({ ok: true })).toBeNull()
   })
+})
+
+it('the quarantine of a network disk has its own folder, which is known by its name too', () => {
+  expect(['$RegulatedSpace.Quarantine.siec', '$RegulatedSpace.Quarantine', '$RegulatedSpace.Quarantine.obcy-1', 'Quarantine'].map(quarantineFolder)).toEqual(['własny', 'własny', 'obcy', null])
 })
 
 describe('what counts once', () => {

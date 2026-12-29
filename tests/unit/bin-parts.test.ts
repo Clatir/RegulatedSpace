@@ -9,6 +9,7 @@ import type { HelperReply } from '@shared/protocol'
 import type { JournalEntry, PutItem, QuarantineItem } from '@shared/quarantine'
 import { MONTH_MS } from '@shared/usage'
 import { createBin } from '../../src/main/quarantine'
+import { createNetBooks } from '../../src/main/quarantine/netBooks'
 import { createPrograms, foldersOf } from '../../src/main/programs'
 import { createHistory, createRemoved } from '../../src/main/programs/history'
 import { diskAt } from '../../src/main/clean/disks'
@@ -99,7 +100,7 @@ function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?:
     }
     return r
   }
-  const b = createBin({ link: { service, consent }, engine: later(engine), settings: () => ({ keep: o.keep ?? [], problem: o.problem }), awake: (work) => work(), log: () => undefined })
+  const b = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), log: () => undefined }), engine: later(engine), settings: () => ({ keep: o.keep ?? [], problem: o.problem }), awake: (work) => work(), log: () => undefined })
   const node = (path: string): number => engine.places([path])[0]!.node
   return { b, engine, calls, node, lie: (items: QuarantineItem[]) => void (lying = items), lying: () => lying, names: () => calls.map(([c]) => c) }
 }

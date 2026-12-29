@@ -17,7 +17,7 @@ export function QuarantinePage() {
   return (
     <PageFrame title="Kwarantanna" fill>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <HelperBanner why="Kwarantanną zajmuje się pomocnik: mała usługa Windowsa. Bez niej nie da się tu nic odczytać, przywrócić ani usunąć. Windows zapyta raz o zgodę na jej instalację." />
+        <HelperBanner why="Kwarantanną zajmuje się pomocnik: mała usługa Windowsa. Bez niej nie da się odczytać ani przywrócić tego, co pochodzi z dysków tego komputera, ani niczego usunąć trwale. Windows zapyta raz o zgodę na jej instalację." />
         <div className="shrink-0 border-b border-line px-5 py-1.5">
           <Segmented aria-label="Co pokazać" value={tab} options={TABS} onChange={(t: 'content' | 'journal') => useBin.setState({ tab: t })} data-testid="bin-tabs" />
         </div>

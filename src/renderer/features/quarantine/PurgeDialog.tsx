@@ -1,6 +1,7 @@
 /** Removal for good: how many files, how much and from where, before Windows asks for its consent. */
 import { useState } from 'react'
 import { formatNumber, formatSize } from '@shared/format'
+import { onNetwork } from '@shared/net'
 import type { QuarantineItem } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
@@ -9,7 +10,7 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from './BinProgress'
 import { reloadBin, removedWords } from './store'
-import { returnWords, sharedNote, totalsOf } from './words'
+import { consentWords, returnWords, sharedNote, totalsOf } from './words'
 
 export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]; title: string; onClose: () => void }) {
   // As asked: the numbers of the button are the ones the service is held to.
@@ -74,7 +75,7 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
           {returns}
         </p>
       )}
-      <p className="leading-snug">Tego nie da się cofnąć. Windows zapyta o zgodę.</p>
+      <p className="leading-snug" data-testid="purge-consent">Tego nie da się cofnąć. {consentWords(asked.items.some((i) => !onNetwork(i.id)), asked.items.some((i) => onNetwork(i.id)))}</p>
       {busy && (
         <BinProgress or="zgoda" />
       )}

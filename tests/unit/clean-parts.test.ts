@@ -10,6 +10,7 @@ import type { PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/
 import { F } from '@shared/scanFormat'
 import { createClean } from '../../src/main/clean'
 import { createBin } from '../../src/main/quarantine'
+import { createNetBooks } from '../../src/main/quarantine/netBooks'
 import { ScanEngine } from '../../src/main/scan/engine'
 import { buildScan, type TestDir } from '../helpers/rsscan'
 
@@ -149,7 +150,7 @@ function setup(o: Options = {}) {
     })
   }
   const settings = o.settings ?? (() => ({ keep: [] }))
-  const bin = createBin({ link: { service, consent }, engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
+  const bin = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), log: () => undefined }), engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
   const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {

@@ -35,9 +35,9 @@ export interface BinContent {
   gaps: string[]
 }
 
-/** What is under way: `done` things of `total`; in a consent (`pozwolenie` to move, `zgoda` to remove) nothing can be counted or stopped. */
+/** What is under way: `done` things of `total`; in a consent (`pozwolenie` to move, `zgoda` to remove) and in a removal from a network disk (`usuwanie`) nothing can be counted or stopped. */
 export interface BinProgress {
-  what: 'przeniesienie' | 'przywrocenie' | 'pozwolenie' | 'zgoda'
+  what: 'przeniesienie' | 'przywrocenie' | 'pozwolenie' | 'zgoda' | 'usuwanie'
   done: number
   total: number
   /** What the person should know before the answer to the consent. */
@@ -66,5 +66,6 @@ export interface BinApi {
   onProgress(cb: (p: BinProgress | null) => void): () => void
   /** What has been moved stays moved; the rest stays where it is. */
   stop(): Promise<void>
-  journal(o: { offset: number; limit: number }): Promise<Outcome<Page<JournalEntry>>>
+  /** `gap`: which entries are missing and why, when only one of the two journals (docs/kontrakty.md 10) could be read. */
+  journal(o: { offset: number; limit: number }): Promise<Outcome<Page<JournalEntry> & { gap?: string }>>
 }

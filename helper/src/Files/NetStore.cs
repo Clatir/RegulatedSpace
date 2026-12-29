@@ -330,6 +330,7 @@ namespace RegulatedSpace.Files
             bool kept = false;
             try
             {
+                OfflineFiles.Refuse(h);
                 if (!NetFile.Same(NetFile.Info(h, path), e.Facts))
                 {
                     if (stayed == null) stayed = new Refusal(Codes.Changed, "Ta rzecz zmieniła się po ważeniu („" + Shown(path) + "”).");

@@ -310,6 +310,7 @@ namespace RegulatedSpace.Files
                 using (SafeFileHandle h = NetFile.Try(t.Path, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NetFile.Stay, out error))
                 {
                     if (h == null) throw NetFile.Problem(error, t.Path);
+                    OfflineFiles.Refuse(h);
                     BY_HANDLE_FILE_INFORMATION info = NetFile.Info(h, t.Path);
                     if (!NetFile.Same(info, t.Top)) throw Changed("Ten plik zmienia się w tej chwili. Zamknij program, który go zapisuje, i spróbuj jeszcze raz.");
                     if (!t.Directory && w.Stamp == null)
@@ -414,6 +415,7 @@ namespace RegulatedSpace.Files
                 using (SafeFileHandle h = NetFile.Try(item, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NetFile.Stay, out error))
                 {
                     if (h == null) throw NetFile.Problem(error, disk.Place.Root + meta.Rel);
+                    OfflineFiles.Refuse(h);
                     if (!NetFile.Same(NetFile.Info(h, item), entry.Thing)) throw Changed("Ta rzecz zmienia się w tej chwili. Spróbuj jeszcze raz.");
                     using (NetWay way = new NetWay(disk.Place, cut < 0 ? "" : meta.Rel.Substring(0, cut), true))
                     {

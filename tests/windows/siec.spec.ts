@@ -652,6 +652,13 @@ test('sieć: folder kwarantanny, który jest dowiązaniem, nie jest używany', a
   rmSync(HOLD)
 })
 
+test('sieć: Windows mówi, czy odpowiada serwer, czy kopia na tym komputerze', async () => {
+  lay({ 'plik.txt': 'plik' })
+  // The offline copy itself needs a server to lose; that the right field is read shows in „this very computer” (1).
+  const flags = (path: string): string => ps(`[void][Reflection.Assembly]::LoadFrom('${exe('helper-test', 'rs-agent')}'); $f = [IO.File]::OpenRead('${path}'); $v = [RegulatedSpace.OfflineFiles]::Flags($f.SafeFileHandle); $f.Dispose(); if ($null -eq $v) { 'nie mówi' } else { $v -band 3 }`)
+  expect([flags('N:\\plik.txt'), flags(`${DISK}\\plik.txt`)]).toEqual(['1', 'nie mówi'])
+})
+
 test('sieć: usługa nie dotyka sieci', async () => {
   lay({ 'plik.txt': 'x' })
   for (const path of ['N:\\plik.txt', `${SHARE}\\plik.txt`, `\\\\?\\UNC\\localhost\\rs-dane\\plik.txt`]) {

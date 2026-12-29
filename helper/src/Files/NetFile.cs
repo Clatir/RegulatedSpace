@@ -83,6 +83,7 @@ namespace RegulatedSpace.Files
             bool passed = false;
             try
             {
+                OfflineFiles.Refuse(h);
                 uint a = Info(h, shown).FileAttributes;
                 if ((a & Native.ATTR_DIRECTORY) == 0) throw new Refusal(Codes.Missing, "Nie ma takiego folderu: „" + shown + "”.");
                 if ((a & Native.ATTR_REPARSE) != 0 && IsLink(h)) throw new Refusal(Codes.Refused, "Na tej ścieżce jest dowiązanie do innego miejsca („" + shown + "”).");

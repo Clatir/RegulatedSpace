@@ -278,6 +278,55 @@ Var rsModules
   Pop $R7
 !macroend
 
+; _RETURN: the network disks where something was left in the quarantine („ na dysku sieciowym Z:”), "" = none. The program writes
+; them down in its data, one on a line (src/main/quarantine/netBooks.ts): asked here, a server that is off could answer after minutes.
+!macro rsNetQuarantine _RETURN
+  Push $R5
+  Push $R6
+  Push $R7
+  Push $R8
+  Push $R9
+  StrCpy ${_RETURN} ""
+  StrCpy $R5 0
+  StrCpy $R6 ""
+  ClearErrors
+  FileOpen $R7 "$APPDATA\RegulatedSpace\net-bins.json" r
+  ${ifNot} ${Errors}
+    ${do}
+      FileRead $R7 $R8
+      ${if} ${Errors}
+        ${exitDo}
+      ${endIf}
+      StrCpy $R9 $R8 11
+      ${if} $R9 == '{"letter":"'
+        StrCpy $R9 $R8 1 11
+        ${if} $R9 == '"'
+          StrCpy $R9 "bez litery"
+        ${else}
+          StrCpy $R9 "$R9:"
+        ${endIf}
+        ${if} $R6 != ""
+          StrCpy $R6 "$R6, "
+        ${endIf}
+        StrCpy $R6 "$R6$R9"
+        IntOp $R5 $R5 + 1
+      ${endIf}
+    ${loop}
+    FileClose $R7
+  ${endIf}
+  ${if} $R5 = 1
+    StrCpy ${_RETURN} " na dysku sieciowym $R6"
+  ${elseIf} $R5 > 1
+    StrCpy ${_RETURN} " na dyskach sieciowych $R6"
+  ${endIf}
+  ClearErrors
+  Pop $R9
+  Pop $R8
+  Pop $R7
+  Pop $R6
+  Pop $R5
+!macroend
+
 ; _RETURN: the first variable in this key of the account that loads foreign code into .NET programs, as AccountTraps of the
 ; helper knows them. Not only up to the first empty answer: the name of the key's default value is empty too.
 !macro rsTrapIn _RETURN _KEY
@@ -324,18 +373,26 @@ Var rsModules
   ${ifNot} ${isUpdated}
     Push $R1
     Push $R2
+    Push $R3
     ${GetParameters} $R1
     ${GetOptions} $R1 "/S" $R2
     ${if} ${Errors}
       !insertmacro rsQuarantine $R2
+      !insertmacro rsNetQuarantine $R3
       ${if} $R2 != ""
+      ${andIf} $R3 != ""
+        StrCpy $R3 ", także$R3"
+      ${endIf}
+      ${if} $R2 != ""
+      ${orIf} $R3 != ""
         ; Without /SD: a one-click uninstaller is silent by now also when you started it by hand, and /SD would answer for you.
-        MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "W kwarantannie leżą pliki. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?" IDYES rsUninstallAnyway
+        MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "W kwarantannie leżą pliki$R3. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?" IDYES rsUninstallAnyway
         Quit
         rsUninstallAnyway:
       ${endIf}
     ${endIf}
     ClearErrors
+    Pop $R3
     Pop $R2
     Pop $R1
   ${endIf}

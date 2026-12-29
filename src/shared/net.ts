@@ -8,6 +8,19 @@ import type { PutItem, PutResult, RestoreResult } from './quarantine'
 export const NET_ID = 'siec-'
 export const onNetwork = (id: string): boolean => id.startsWith(NET_ID)
 
+/** What the server of a network disk keeps for itself, in the root or in any folder: its bin, or its copies and notes. The agent refuses it. */
+export const serverFolder = (name: string): 'kosz' | 'dane' | null => {
+  const low = name.toLowerCase()
+  if (low === '$recycle.bin' || low === '#recycle') return 'kosz'
+  return low === '#snapshot' || low === '.snapshot' || low === '@eadir' || low === 'system volume information' ? 'dane' : null
+}
+/** The same of a whole path, in words. */
+export function serverWords(path: string): string | null {
+  const what = path.split('\\').map(serverFolder).find(Boolean)
+  if (!what) return null
+  return what === 'kosz' ? 'To Kosz serwera, który udostępnia ten dysk. Opróżnia się go na tamtym komputerze.' : 'To kopie albo dane serwera, który udostępnia ten dysk. Zarządza nimi on sam.'
+}
+
 /** `net.put` */
 export interface NetPut {
   items: PutItem[]

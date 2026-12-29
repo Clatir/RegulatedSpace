@@ -38,6 +38,7 @@ namespace RegulatedSpace
             beside("service.stop", StopService);
             beside("change.undo", Undo);
             table("process.ticket", EndProcess);
+            table("system.set", SetSystem);
             table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { changes.List(c, r); });
             beside("boot.history", delegate(Client c, Dictionary<string, object> a) { return BootHistory.Fill; });
             beside("boot.delays", delegate(Client c, Dictionary<string, object> a)
@@ -378,6 +379,13 @@ namespace RegulatedSpace
         static void Waits(JObj r, Ticket ticket, ChangeRecord change)
         {
             r.Set("ticketId", ticket.Id).Set("summary", ticket.Summary).Set("changeId", change.Id);
+        }
+
+        void SetSystem(Client c, Dictionary<string, object> args, JObj r)
+        {
+            Break(args);
+            ChangeRecord change = SystemChanges.Set(changes, c, args);
+            r.Set("change", change.ToJson(change.State));
         }
 
         Action<JObj> Undo(Client c, Dictionary<string, object> args)

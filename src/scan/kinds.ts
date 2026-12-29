@@ -1,5 +1,6 @@
 /** What kind of thing a file is (D13). The place decides first, then the extension; whatever neither knows is „inne”. */
 import type { KindId } from '@shared/api'
+import { serverFolder } from '@shared/net'
 import { quarantineFolder } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
 import { childNamed, childrenOf, findPath, fold, type Tree } from './tree'
@@ -101,7 +102,10 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
   const set = (node: number, k: KindId) => {
     if (node > 0) own.set(node, K[k])
   }
-  if (s.header.volume.kind === 'internal') {
+  const network = s.header.volume.kind === 'network'
+  if (network) for (const c of childrenOf(t, 0)) if (flags[c]! & F.DIR && quarantineFolder(nameOf(s, c))) set(c, 'kwarantanna')
+  // On a server „Boot” or „Windows” may be anybody's folder, unless what it shares is the disk of a Windows.
+  if (!network || findPath(s, t, `${s.header.volume.path}Windows\\System32`) > 0) {
     for (const c of childrenOf(t, 0)) {
       const name = fold(nameOf(s, c))
       if (flags[c]! & F.DIR) {
@@ -128,6 +132,10 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
     const up = i === 0 ? PLACE : from[parent[i]!]!
     let mine = own.get(i) ?? up
     if (flags[i]! & F.DIR) {
+      if (network && !away(mine)) {
+        const servers = serverFolder(nameOf(s, i))
+        if (servers) mine = servers === 'kosz' ? K.kosz : K.system
+      }
       if (own.get(i) === undefined && !away(mine) && s.nameLen[i]! === 9 && fold(nameOf(s, i)) === 'steamapps') mine = K.gry
       if (mine === PLACE || mine === K.programy) {
         for (const c of childrenOf(t, i)) {

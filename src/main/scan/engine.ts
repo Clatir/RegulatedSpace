@@ -21,10 +21,13 @@ import { ScanHistory } from './history'
 export interface ScanItem {
   node: number
   path: string
+  /** Both 0 on a network disk: the numbers of records mean nothing there. */
   record: number
   seq: number
   bytes: number
   files: number
+  /** Of a single file on a network disk, ms UTC of a whole second: it stands for the numbers above. */
+  mtime: number | null
   keep: boolean
   inBin: boolean
   gone: boolean
@@ -247,9 +250,10 @@ export class ScanEngine {
   /** What the service needs to move these places: the same thing it was during the scan, or nothing happens. */
   items(id: string, nodes: number[]): ScanItem[] {
     const v = this.view(id)
+    const far = v.s.header.volume.kind === 'network'
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
-      return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin, gone: r.gone }
+      return { node: n, path: r.path, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone }
     })
   }
 

@@ -3,7 +3,7 @@
 import { act, createElement as h, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { VirtualTable, type VirtualTableProps } from '../../src/renderer/components/VirtualTable'
+import { tracks, VirtualTable, type VirtualTableProps } from '../../src/renderer/components/VirtualTable'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -107,5 +107,12 @@ describe('several rows at once', () => {
     expect(marked).toEqual([])
     key(' ')
     expect(marked).toEqual([6])
+  })
+})
+
+describe('a window too narrow for every column', () => {
+  it('leaves the name its place and scrolls sideways instead', () => {
+    expect(tracks(['40px', 'minmax(0,1fr)', '124px', 'minmax(0,244px)'])).toEqual({ template: '40px minmax(140px,1fr) 124px minmax(0,244px)', least: 414 })
+    expect(tracks(['minmax(0,1fr)', 'minmax(0,60px)']).least).toBe(200)
   })
 })

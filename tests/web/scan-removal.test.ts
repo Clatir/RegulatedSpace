@@ -19,9 +19,22 @@ describe('blockReason', () => {
     expect(why('C:\\Users\\Test\\a', { keep: true })).toContain('nie ruszać')
     expect(why('C:\\Users\\Test\\a', { inBin: true })).toContain('w kwarantannie')
   })
-  it('keeps off a network disk and a disk without NTFS', () => {
-    expect(why('N:\\a', {}, { kind: 'network', path: 'N:\\' })).toContain('sieciowy')
+  it('keeps off a disk of this computer without NTFS, for the quarantine does not work there', () => {
     expect(why('E:\\a', {}, { fs: 'exFAT', path: 'E:\\' })).toContain('NTFS')
+  })
+  it('lets things on a network disk go, whatever system of files its server has', () => {
+    const net = (path: string, o: Partial<NodeRow> = {}, fs = 'NTFS') => why(path, o, { kind: 'network', path: 'N:\\', letter: 'N', fs })
+    for (const fs of ['NTFS', 'exFAT', 'ext4', '']) expect(net('N:\\Filmy\\a.mkv', {}, fs), fs).toBeNull()
+    // Names that mean something only on the disk of Windows: only the agent can see whether this is one.
+    for (const path of ['N:\\Users', 'N:\\Boot', 'N:\\Windows\\obraz.iso']) expect(net(path), path).toBeNull()
+    expect(net('N:\\', { id: 0 })).not.toBeNull()
+    expect(net('N:\\a', { keep: true })).toContain('nie ruszać')
+    expect(net('N:\\$RegulatedSpace.Quarantine\\x')).toContain('Kwarantanna')
+  })
+  it('keeps off what the server of a network disk keeps for itself', () => {
+    const net = (path: string) => why(path, {}, { kind: 'network', path: 'N:\\', letter: 'N' })
+    for (const path of ['N:\\#recycle', 'N:\\$RECYCLE.BIN\\S-1-5-21-1\\a', 'N:\\Filmy\\#recycle\\a']) expect(net(path), path).toContain('Kosz serwera')
+    for (const path of ['N:\\#snapshot', 'N:\\.snapshot\\nocny', 'N:\\Filmy\\@eaDir', 'N:\\System Volume Information']) expect(net(path), path).toContain('dane serwera')
   })
   it('keeps off the cloud', () => {
     expect(why('C:\\Users\\Test\\OneDrive\\a.docx', { flags: F.CLOUD })).toContain('chmur')

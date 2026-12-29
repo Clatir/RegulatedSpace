@@ -32,8 +32,12 @@ export function returnWords(items: readonly QuarantineItem[]): string | null {
 export const sharedNote = (i: QuarantineItem): string | undefined =>
   !i.shared ? undefined : i.dir ? 'Część plików ma inne nazwy poza tym folderem: ich miejsce nie wróci, dopóki one zostają.' : 'Ta sama treść ma inne nazwy: miejsce nie wróci, dopóki one zostają.'
 
+/** The service asks about the disks of this computer and the agent about the network ones, so both kinds at once are two questions. */
+export const consentWords = (near: boolean, far: boolean): string =>
+  near && far ? 'Windows zapyta o zgodę dwa razy: raz o dysk sieciowy i raz o dyski tego komputera. „Nie” w którymkolwiek oknie zostawia wszystko.' : 'Windows zapyta o zgodę.'
 /** Beside every „Usuń trwale” that goes past the quarantine. */
-export const FOR_GOOD_NOTE = '„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.'
+export const forGoodNote = (near: boolean, far: boolean): string => `„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. ${consentWords(near, far)}`
+export const FOR_GOOD_NOTE = forGoodNote(true, false)
 
 /** Why a thing stayed, with the program that holds it: the same on every screen that says it. */
 export const refusal = (r: PutResult, otherwise = 'Nie udało się przenieść.'): string => `${r.error ?? otherwise}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`

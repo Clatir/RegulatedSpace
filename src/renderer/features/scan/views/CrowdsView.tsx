@@ -7,6 +7,7 @@ import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { useCrowdCategories } from '../../clean/crowds'
 import { ownerIn } from '../../programs/owners'
 import { usePrograms } from '../../programs/store'
+import { ownerOn } from '../disks'
 import { LoadError } from '../LoadError'
 import { folderOf, Marks, sizeOf } from '../parts'
 import { select, showInFolders, useDisk } from '../store'
@@ -31,7 +32,7 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
 
   /** The program, or what else the place is. */
   const whose = ({ row }: CrowdPlace): { text: string; why?: string } => {
-    const owner = ownerIn(programs, row.path)
+    const owner = ownerOn(overview.volume, ownerIn(programs, row.path))
     // A folder the program only lies in is not its own: uninstalling would leave these files.
     if (owner && owner.how !== 'wokol') return { text: owner.programs.map((p) => shownName(p.name)).join(', '), why: owner.why }
     if (row.kind === 'system') return { text: 'Windows' }

@@ -1,4 +1,4 @@
-/** „Diagnoza”: what may hold the computer back, what delayed it, what crashed and how its disks change. Only read. */
+/** „Diagnoza”: what may hold the computer back, what delayed it, what crashed and how its disks change. Only read, but for SystemSection. */
 import { useEffect, type ReactNode } from 'react'
 import {
   batteryWords,
@@ -30,8 +30,9 @@ import { toastError } from '../../store/toasts'
 import { BootRunSection } from './BootRunSection'
 import { Again } from './parts'
 import { load, useSlow, type Loaded, type ReadingId } from './store'
+import { showSetting, SystemSection } from './SystemSection'
 
-const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'bootRun'] as const satisfies readonly ReadingId[]
+const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'system', 'changes', 'bootRun'] as const satisfies readonly ReadingId[]
 
 const STATE = { uwaga: ['do sprawdzenia', 'text-warn'], norma: ['w normie', 'text-accent'], fakt: ['informacja', 'text-muted'], nieznane: ['nie wiadomo', 'text-muted'] } as const
 
@@ -64,18 +65,36 @@ const Rows = ({ children, ...rest }: { children: ReactNode; 'data-testid'?: stri
   </ul>
 )
 
+/** The row of SystemSection that changes what this finding is about, null = none does. */
+function useHere(f: Finding): string | null {
+  const plan = useSlow((s) => s.read.diagnosis.data?.savingPlan)
+  if (f.state !== 'uwaga') return null
+  if (f.id === 'zasilanie') return plan ? 'plan' : 'mode'
+  return f.id.startsWith('ekran-') ? 'display-0' : null
+}
+
 function FindingRow({ f }: { f: Finding }) {
   const [word, color] = STATE[f.state]
+  const here = useHere(f)
   return (
     <li className="flex items-start gap-4 py-2.5" data-testid={`finding-${f.id}`} data-state={f.state}>
       <div className="min-w-0 flex-1 leading-snug">
         <p className="font-medium break-words">{f.title}</p>
         <p className="text-[12px] text-muted">{f.meaning}</p>
         {f.change && <p className="text-[12px]">{f.change}</p>}
-        {f.settings && (
-          <button type="button" className="btn mt-1.5" onClick={() => openSettings(f.settings!)} data-testid={`settings-${f.id}`}>
-            Otwórz ustawienia Windowsa
-          </button>
+        {(f.settings || here) && (
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {here && (
+              <button type="button" className="btn" onClick={() => showSetting(here)} data-testid={`here-${f.id}`}>
+                Zmień tutaj
+              </button>
+            )}
+            {f.settings && (
+              <button type="button" className="btn" onClick={() => openSettings(f.settings!)} data-testid={`settings-${f.id}`}>
+                Otwórz ustawienia Windowsa
+              </button>
+            )}
+          </div>
         )}
       </div>
       <span className={cx('w-[96px] shrink-0 text-right text-[12px]', color)}>{word}</span>
@@ -288,13 +307,14 @@ export function DiagnosisTab() {
       <div className="flex max-w-[860px] flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Again ids={['boots', ...READS]} data-testid="diagnosis-again" />
-          <p className="min-w-0 flex-1 text-[12px] text-muted">Program tylko czyta, co zmierzył Windows i sam sprzęt. Następny start zmierzy dopiero po Twoim kliknięciu.</p>
+          <p className="min-w-0 flex-1 text-[12px] text-muted">Program czyta, co zmierzył Windows i sam sprzęt. Zmieniasz coś tylko w części „Ustawienia Windowsa”, a każdą zmianę cofniesz. Następny start zmierzy dopiero po Twoim kliknięciu.</p>
         </div>
         <Section title="Hamulce" data-testid="diagnosis-brakes">
           <Read of={facts} id="diagnosis">
             {(f) => <Brakes facts={f} />}
           </Read>
         </Section>
+        <SystemSection />
         <BootRunSection />
         <Section title="Start i zamykanie" data-testid="diagnosis-delays">
           <Read of={delays} id="delays">

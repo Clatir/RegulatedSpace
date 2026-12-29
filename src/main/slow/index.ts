@@ -49,7 +49,7 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
   return {
     ...calls,
     ...diagnosis,
-    ...createSystem({ link }),
+    ...createSystem({ link, service: calls, file: join(d.userData, 'display-changes.json'), now: Date.now, log: d.log }),
     ...createBootRun({ dir: join(d.userData, 'boot-run'), link, log: d.log }),
     ...recording,
     dispose: async () => {

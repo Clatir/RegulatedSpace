@@ -5,7 +5,7 @@
 //   RS_FAKE_BOOT=brak     Windows wrote no measurement of the newest start
 //   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
-//   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs.
+//   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs, and Windows' own settings: system-data.mjs.
 //
 // „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
 // they are asked, notatki.exe has a window that belongs to an administrator, and czat.exe can be ended only with Windows' consent.
@@ -14,6 +14,7 @@
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { createDiagnosisData } from './diagnosis-data.mjs'
+import { createSystemData } from './system-data.mjs'
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
@@ -394,6 +395,8 @@ export function createSlowData(env = process.env) {
     return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia', [backup.pid]: 'kopia', [browser.pid]: 'przegladarka' }, origins, samples: samplesOfIt }
   }
 
+  const system = createSystemData(env, { changes, made, undo: (changeId) => commands['change.undo']({ changeId }), fail, facts })
+
   let recordingSince = null
   return {
     /** The answer of the agent to `cmd`, null = not a command of „Co zamula”. */
@@ -447,7 +450,7 @@ export function createSlowData(env = process.env) {
           writeFileSync(m.out, JSON.stringify(recording(Date.now() - 120_000)))
           return { ok: true }
         default:
-          return m.cmd === 'boot.delays' ? null : diagnosis.answer(m.cmd)
+          return system.agent(m) ?? (m.cmd === 'boot.delays' ? null : m.cmd === 'diagnosis.read' ? system.joined(diagnosis.answer(m.cmd)) : diagnosis.answer(m.cmd))
       }
     },
     /** Windows' consent to a prepared change, only with the words the service gave it. */
@@ -462,7 +465,7 @@ export function createSlowData(env = process.env) {
     active: () => changes.filter((c) => c.state === 'active' && c.what !== 'stop').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
-      return commands[call?.cmd]?.(call) ?? (call?.cmd === 'boot.delays' ? diagnosis.answer(call.cmd) : null)
+      return commands[call?.cmd]?.(call) ?? system.service(call) ?? (call?.cmd === 'boot.delays' ? diagnosis.answer(call.cmd) : null)
     }
   }
 }

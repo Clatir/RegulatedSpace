@@ -8,11 +8,11 @@ import { createDoubles } from '../../src/main/doubles'
 const MB = 1024 * 1024
 
 interface Disk {
-  [path: string]: { text: string; size?: number; stamp?: string; record?: number; error?: string; otherNames?: number }
+  [path: string]: { text: string; size?: number; stamp?: string; record?: number; seq?: number; error?: string; otherNames?: number }
 }
 
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; volumes?: { letter: string; serial: string; kind: 'internal' | 'network' }[] } = {}) {
   const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
@@ -35,13 +35,14 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
         })
       }
     if (cmd === 'files.measure')
-      return { ok: true, items: paths.map((path) => (disk[path] ? { path, dir: false, record: disk[path]!.record ?? Object.keys(disk).indexOf(path) + 50, seq: 1, bytes: 5 * MB, files: 1, stamp: disk[path]!.stamp ?? 'pieczec' } : { path, code: 'brak', error: 'Tego już nie ma.' })) }
+      return { ok: true, items: paths.map((path) => (disk[path] ? { path, dir: false, record: disk[path]!.record ?? Object.keys(disk).indexOf(path) + 50, seq: disk[path]!.seq ?? 1, bytes: 5 * MB, files: 1, stamp: disk[path]!.stamp ?? 'pieczec' } : { path, code: 'brak', error: 'Tego już nie ma.' })) }
     return { ok: true }
   }
-  const candidates = Object.keys(disk).map((path, node) => ({ scanId: 's', row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: keep.some((k) => path.startsWith(k)), otherNames: disk[path]!.otherNames ?? 0 }, ctime: 1, byHand: null }) as unknown as DoubleCandidate)
+  const scanOf = (path: string): string => (o.volumes ? path[0]! : 's')
+  const candidates = Object.keys(disk).map((path, node) => ({ scanId: scanOf(path), row: { id: node, path, name: path, size: disk[path]!.size ?? 5 * MB, alloc: 5 * MB, mtime: 1, kind: 'inne', keep: keep.some((k) => path.startsWith(k)), otherNames: disk[path]!.otherNames ?? 0 }, ctime: 1, byHand: null }) as unknown as DoubleCandidate)
   const doubles = createDoubles({
     link: { agent: agent as never, onEvent: (cb) => (events.add(cb), () => void events.delete(cb)) },
-    engine: { doubles: async () => ({ files: candidates, left: { away: 4, owned: 1, cloud: 2, small: 3 } }), list: async () => [{ id: 's', volume: { path: 'C:\\' }, finishedAt: 5 }] as never },
+    engine: { doubles: async () => ({ files: candidates, left: { away: 4, owned: 1, cloud: 2, small: 3 } }), list: async () => (o.volumes?.map((v) => ({ id: v.letter, volume: { ...v, path: `${v.letter}:\\` }, finishedAt: 5 })) ?? [{ id: 's', volume: { path: 'C:\\', kind: 'internal' }, finishedAt: 5 }]) as never },
     programs: async () => ({ folders: [], whole: true }),
     together: (work) =>
       work({
@@ -95,6 +96,35 @@ describe('duplicates by content', () => {
     const r = await find(world({ 'C:\\a': { text: 'xyz', record: 9 }, 'C:\\b': { text: 'xyz', record: 9 }, 'C:\\c': { text: 'xyz', record: 10 } }))
     expect(r.groups).toHaveLength(1)
     expect(r.groups[0]!.files).toHaveLength(2)
+  })
+
+  describe('on a network disk', () => {
+    const net = (letter: string, serial = '') => ({ letter, serial, kind: 'network' as const })
+    const same = { text: 'xyz', record: 0 }
+    const run = async (disk: Disk, volumes: ReturnType<typeof net>[]) => {
+      const w = world(Object.fromEntries(Object.entries(disk).map(([path, f]) => [path, { ...f, seq: 0 }])), { volumes })
+      const r = await w.doubles.find({ scanIds: volumes.map((v) => v.letter), minBytes: MB })
+      if (!r.ok) throw new Error(r.error)
+      return { w, r: r.value }
+    }
+    it('the numbers of all files are the same there, and they are still separate files', async () => {
+      const { w, r } = await run({ 'Z:\\a': same, 'Z:\\b': same, 'Z:\\c\\a': same }, [net('Z')])
+      expect(r.groups.map(paths)).toEqual([['Z:\\a', 'Z:\\b', 'Z:\\c\\a']])
+      const id = r.groups[0]!.files.find((f) => f.path === 'Z:\\b')!.id
+      expect(await w.doubles.take(r.run, [id], false)).toMatchObject({ ok: true })
+      // Both numbers are 0: the quarantine knows by it that the agent keeps the thing.
+      expect(w.put).toMatchObject([[{ path: 'Z:\\b', record: 0, seq: 0, stamp: 'pieczec' }]])
+    })
+    it('one file seen under two letters is no double of itself: nobody can tell, so it is said and not offered', async () => {
+      for (const serial of ['', 'AAAA-1111']) {
+        const { r } = await run({ 'Y:\\a': same, 'Z:\\Filmy\\a': same, 'Z:\\inny': same }, [net('Y', serial), net('Z', serial)])
+        expect(r.groups.map(paths), serial).toEqual([['Y:\\a', 'Z:\\inny']])
+        expect(r.unread, serial).toEqual([{ path: 'Z:\\Filmy\\a', error: 'Nie wiadomo, czy to nie ten sam plik co Y:\\a, widziany pod drugą literą.' }])
+      }
+      // Two disks of servers with numbers of their own are two disks.
+      const { r } = await run({ 'Y:\\a': same, 'Z:\\a': same }, [net('Y', 'AAAA-1111'), net('Z', 'BBBB-2222')])
+      expect(r.groups.map(paths)).toEqual([['Y:\\a', 'Z:\\a']])
+    })
   })
 
   it('what could not be read is said, and does not hide the rest', async () => {

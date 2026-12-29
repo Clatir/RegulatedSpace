@@ -69,7 +69,7 @@ export function Dialog({
     ;(next ?? b).focus()
   })
   return (
-    <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10 low:py-2" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={box}
         tabIndex={-1}
@@ -84,13 +84,14 @@ export function Dialog({
         onKeyDownCapture={(e) => {
           if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest('button')) e.preventDefault()
         }}
-        className={cx('flex w-full animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
+        className={cx('flex w-full low:max-h-[calc(100vh-16px)] animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
       >
-        <h2 id={heading} className="border-b border-line px-4 py-2.5 text-[14px] font-medium">
+        <h2 id={heading} className="shrink-0 border-b border-line px-4 py-2.5 text-[14px] font-medium">
           {title}
         </h2>
-        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
-        {actions && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-2.5">{actions}</div>}
+        {/* In a low window the title and the buttons stay in sight and only what is between them scrolls. */}
+        <div className="flex max-h-[70vh] low:max-h-none low:min-h-0 low:flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-2.5">{actions}</div>}
       </div>
     </div>
   )

@@ -49,7 +49,7 @@ export async function foldersOf(roots: readonly string[], installation: string |
   return out
 }
 
-export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; folders(): Promise<ProgramFolders> } {
+export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; dispose(): void; folders(): Promise<ProgramFolders> } {
   /** As the last reading gave them. */
   let folders: ProgramFolders | null = null
   /** The program whose own uninstaller works now. */
@@ -144,13 +144,33 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftoversAfter(program) : { leftovers: [], gaps: [] }) } }
   }
 
+  const leftovers = async (id: string): Promise<Outcome<UninstallResult>> => {
+    const program = waiting.get(id)
+    if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }
+    const now = await installed()
+    if (!now.ok) return now
+    if (now.value.entries.some((e) => e.id === id)) return { ok: true, value: { gone: false, launcher: true, leftovers: [], gaps: [] } }
+    waiting.delete(id)
+    return { ok: true, value: { gone: true, launcher: true, ...(await leftoversAfter(program)) } }
+  }
+
+  const { busy: queued, ...queue } = createQueue({
+    uninstall,
+    leftovers,
+    names: async () => {
+      const r = await installed()
+      return r.ok ? { ok: true, value: r.value.entries } : r
+    },
+    log: d.log
+  })
+
   return {
     list,
     folders: async () => {
       if (!folders) await installed()
       return folders ?? { folders: [], whole: false }
     },
-    busy: () => (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
+    busy: () => queued() ?? (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
     keep: async (id, reason) => {
       await d.settings.update((s) => {
         const { [id]: _was, ...rest } = s.programs.keep
@@ -158,16 +178,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       })
       return { ok: true, value: undefined }
     },
-    uninstall,
-    ...createQueue({ uninstall }),
-    leftovers: async (id): Promise<Outcome<UninstallResult>> => {
-      const program = waiting.get(id)
-      if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }
-      const now = await installed()
-      if (!now.ok) return now
-      if (now.value.entries.some((e) => e.id === id)) return { ok: true, value: { gone: false, launcher: true, leftovers: [], gaps: [] } }
-      waiting.delete(id)
-      return { ok: true, value: { gone: true, launcher: true, ...(await leftoversAfter(program)) } }
-    }
+    ...queue,
+    leftovers
   }
 }

@@ -88,6 +88,8 @@ interface Inside {
 export function findCategory(v: ScanView, c: CleanCategory, places: Places, now: number, days = c.minAgeDays): CleanFound {
   const { s, t } = v
   const root = s.header.volume.path
+  // Windows has no bin on a network disk: a folder with that name belongs to the computer that shares it.
+  const here = s.header.volume.kind === 'network' ? { ...places, sid: null } : places
   const opened = c.pick && s.header.lastAccessOn === true
   const out: CleanFound = { id: c.id, alloc: 0, files: 0, items: [], count: 0, by: c.places.map(() => ({ alloc: 0, files: 0, count: 0 })), date: opened ? 'otwarcie' : 'zmiana', tooNew: 0, left: [], leftCount: 0, unread: 0, special: 0 }
   /** Everything the patterns name, with the first pattern that does; what lies inside another of them is counted with it. */
@@ -191,7 +193,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
   /** On the way of a pattern and not read: what would be found behind them is not known. */
   const closed = new Set<number>()
   c.places.forEach((pattern, p) => {
-    const segments = segmentsOf(pattern, places, root)
+    const segments = segmentsOf(pattern, here, root)
     if (!segments) return
     let at = [0]
     segments.forEach((segment, k) => {

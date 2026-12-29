@@ -110,6 +110,8 @@ export interface CleanReady {
   bytes: number | null
   files: number
   places: number
+  /** How many of `places` lie on a network disk: Windows asks about them apart. Missing = none. */
+  net?: number
   disks: string[]
   /** Where it lies, the largest first: the thing itself, or the folder when several things in it go. */
   where: CleanWhere[]

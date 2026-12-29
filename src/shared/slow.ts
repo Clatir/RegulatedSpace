@@ -321,8 +321,11 @@ export interface SlowApi {
   closeProcess(p: ProcessRef, ack: boolean): Promise<Outcome<{ closed: boolean }>>
   /** At once, without saving anything; asks Windows for consent when the account has no right to it. Never what is protected: that can only be asked to close. */
   killProcess(p: ProcessRef): Promise<Outcome>
-  /** `trouble`: it was taken back, but not all is as before (a service that did not start again). */
-  undo(changeId: string): Promise<Outcome<{ trouble: string | null }>>
+  /**
+   * `trouble`: it was taken back, but not all is as before (a service that did not start again). `trial`: the old refresh rate of
+   * a monitor is only on trial so far; the change is taken back by `keepRefresh`.
+   */
+  undo(changeId: string): Promise<Outcome<{ trouble: string | null; trial?: RefreshTrial }>>
   /** Newest first. */
   changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>

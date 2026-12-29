@@ -15,24 +15,36 @@ namespace RegulatedSpace
             public string Already;
             /// <summary>From the value before; only when it is really about to be changed.</summary>
             public Func<string, string> Summary;
-            /// <summary>Throws when it may not be changed now.</summary>
-            public Action Check = delegate { };
+            /// <summary>Of a device: what all of them said when it was found among them.</summary>
+            public Func<string, bool> Armed;
+            /// <summary>Throws when it may not be changed from what there is now.</summary>
+            public Action<string> Check = delegate { };
 
-            /// <summary>For hibernation „on” is as good as any file of it.</summary>
-            public bool Is(string value) { return value == After || (After == HibernationState.On && HibernationState.IsOn(value)); }
+            public ChangePart Part()
+            {
+                ChangePart p = new ChangePart();
+                p.Kind = Kind;
+                p.Key = Key;
+                p.After = After;
+                p.Armed = Armed;
+                return p;
+            }
         }
+
+        /// <summary>Whether a change is one of these, by its `what`.</summary>
+        public static bool Own(string what) { return what == "power" || what == "hibernation" || what == "wake"; }
 
         static Wish Read(Dictionary<string, object> args)
         {
             switch (Json.Str(args, "what"))
             {
                 case "plan": return Plan(Json.Str(args, "plan"));
-                case "mode": return Mode(Json.Str(args, "mode"));
+                case "mode": return Mode(Json.Str(args, "mode"), Json.Str(args, "source") ?? SystemParts.Mains);
                 case "hibernation":
                     Wish hibernate = Hibernate(On(args));
 #if RS_TEST
                     // A virtual machine cannot hibernate; past this question Windows itself says so, which is a failure on the way.
-                    if (Json.Bool(args, "anyway", false)) hibernate.Check = delegate { };
+                    if (Json.Bool(args, "anyway", false)) hibernate.Check = delegate(string now) { };
 #endif
                     return hibernate;
                 case "wake":
@@ -77,12 +89,15 @@ namespace RegulatedSpace
             return word == "oszczedny" ? "oszczędny" : word == "zrownowazony" ? "zrównoważony" : word == "wydajny" ? "wydajny" : "inny";
         }
 
-        static Wish Mode(string word)
+        /// <summary>`source`: which of the two modes the client saw when it chose this one.</summary>
+        static Wish Mode(string word, string source)
         {
             string id = word == null ? null : PowerSettings.ModeId(word);
-            if (id == null) throw new Refusal(Codes.Argument, "Nie ma takiego trybu zasilania.");
+            if (id == null || (source != SystemParts.Mains && source != SystemParts.Battery)) throw new Refusal(Codes.Argument, "Nie ma takiego trybu zasilania.");
             // As in Settings: the one that is used now.
             bool battery = PowerSettings.OnBattery() == true;
+            if (battery != (source == SystemParts.Battery))
+                throw new Refusal(Codes.Changed, "Komputer przeszedł w tym czasie na zasilanie z " + (battery ? "baterii" : "prądu") + ", a ono ma swój tryb. Program niczego nie zmienił. Sprawdź wybór i spróbuj jeszcze raz.");
             Wish w = new Wish();
             w.What = "power";
             w.Key = battery ? SystemParts.Battery : SystemParts.Mains;
@@ -93,7 +108,7 @@ namespace RegulatedSpace
             w.Already = "Ten tryb zasilania jest już włączony.";
             string where = PowerSettings.HasBattery() == false ? "" : battery ? " przy pracy z baterii" : " przy pracy z prądu";
             w.Summary = delegate(string before) { return "Tryb zasilania" + where + ": " + ModeName(id) + " zamiast: " + ModeName(before) + "."; };
-            w.Check = delegate
+            w.Check = delegate(string now)
             {
                 if (PowerSettings.Plan() != PowerSettings.Balanced) throw new Refusal(Codes.Refused, "Tryb zasilania działa tylko z planem „Zrównoważony”. Najpierw włącz ten plan.");
             };
@@ -108,8 +123,9 @@ namespace RegulatedSpace
             w.After = on ? HibernationState.On : HibernationState.Off;
             w.Already = on ? "Hibernacja jest już włączona." : "Hibernacja jest już wyłączona.";
             w.Summary = delegate(string before) { return on ? "Hibernacja jest włączona." : "Hibernacja jest wyłączona, a plik hiberfil.sys zniknął z dysku. Szybkie uruchamianie Windowsa też nie działa."; };
-            w.Check = delegate
+            w.Check = delegate(string now)
             {
+                if (!on && now == HibernationState.On) throw new Refusal(Codes.Refused, "Windows nie podał, jaki ma teraz plik hibernacji, więc po wyłączeniu nie dałoby się przywrócić dokładnie takiego samego.");
                 if (on && !Hibernation.Possible()) throw new Refusal(Codes.Refused, "Ten komputer nie obsługuje hibernacji, więc nie da się jej włączyć. Tak mówi Windows, a zależy to od płyty głównej i jej BIOS-u.");
             };
             return w;
@@ -117,7 +133,8 @@ namespace RegulatedSpace
 
         static Wish Wake(string id)
         {
-            WakeDevice d = WakeDevices.All().Find(delegate(WakeDevice x) { return id != null && string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase); });
+            List<WakeDevice> all = WakeDevices.All();
+            WakeDevice d = all.Find(delegate(WakeDevice x) { return id != null && string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase); });
             if (d == null) throw new Refusal(Codes.Missing, "Nie ma teraz takiego urządzenia. Odśwież listę.");
             Wish w = new Wish();
             w.What = "wake";
@@ -126,48 +143,56 @@ namespace RegulatedSpace
             w.Kind = ChangePart.Wake;
             w.Key = d.Id;
             w.After = SystemParts.No;
+            w.Armed = new WakeLook(all).Armed;
             w.Already = "To urządzenie nie budzi komputera.";
             w.Summary = delegate(string before) { return "Urządzenie „" + d.Name + "”" + (d.Model == null ? "" : " (" + d.Model + ")") + " nie budzi już komputera."; };
             return w;
         }
 
         /// <summary>
-        /// A second change of the same thing first takes back the one in force: so „Cofnij” always leads to what was there
-        /// before this program, and choosing that very value is „Cofnij” itself (then the answer is the change it took back).
+        /// A second change of the same thing goes straight from what the first one has left to what is chosen now, and takes over
+        /// what was there before the first: so „Cofnij” always leads there. When it cannot be done, the first one stays in force.
+        /// Choosing that very value is „Cofnij” itself; then the answer is the change it took back.
         /// </summary>
-        public static ChangeRecord Set(Changes changes, Client c, Dictionary<string, object> args)
+        public static ChangeRecord Set(Changes changes, string sid, Dictionary<string, object> args)
         {
             Wish w = Read(args);
-            string sid = Changes.SidOf(c);
             ChangeRecord old = null;
             using (ChangeJournal.Alone())
-                foreach (KeyValuePair<ChangeRecord, string> x in changes.InForce(c, sid))
-                    if (string.Equals(x.Key.Target, w.Target, StringComparison.OrdinalIgnoreCase)) old = x.Key;
-            if (old != null)
             {
-                if (w.Is(old.Parts[0].After)) throw new Refusal(Codes.Refused, w.Already);
-                w.Check();
-                Ticket none;
-                old = changes.Undo(c, old.Id, out none);
-                if (w.Is(old.Parts[0].Before)) return old;
-            }
-            using (ChangeJournal.Alone())
-            {
-                Changes.NeedFree(c, sid, w.Target);
-                ChangeRecord r = Changes.New(sid, w.What, w.Target, w.Name);
-                ChangePart p = new ChangePart();
-                p.Kind = w.Kind;
-                p.Key = w.Key;
+                foreach (KeyValuePair<ChangeRecord, string> x in Changes.InForce(null, sid, Changes.By(w.Armed, Changes.Of(w.Target)))) old = x.Key;
+                ChangePart p = w.Part();
                 // Whoever cannot say what is there now has nothing to go back to: this throws, and nothing is touched.
-                p.Before = SystemParts.Now(p);
-                if (w.Is(p.Before)) throw new Refusal(Codes.Refused, w.Already);
-                w.Check();
-                p.After = w.After;
-                r.Parts.Add(p);
-                r.Summary = w.Summary(p.Before);
-                Changes.Make(c, r, null);
-                return r;
+                string now = SystemParts.Now(p);
+                if (SystemParts.Is(p, now, w.After)) throw new Refusal(Codes.Refused, w.Already);
+                w.Check(now);
+                string before = old == null ? now : old.Parts[0].Before;
+                if (old == null || !SystemParts.Is(p, before, w.After))
+                {
+                    if (!SystemParts.Can(p, now)) throw new Refusal(Codes.Refused, "Windows nie pokazuje na liście planu, który jest teraz włączony, więc „Cofnij” nie miałoby do czego wrócić. Nic się nie zmieniło.");
+                    if (!SystemParts.Can(p, before))
+                    {
+                        // The way back is gone, whatever is done now. From here on it leads to what there is now.
+                        Changes.Close(old, ChangeState.Elsewhere);
+                        old = null;
+                        before = now;
+                    }
+                    Changes.NeedFree(null, sid, w.Target, old, w.Armed);
+                    ChangeRecord r = Changes.New(sid, w.What, w.Target, w.Name);
+                    if (old != null)
+                    {
+                        r.Over = old.Id;
+                        p.From = now;
+                    }
+                    p.Before = before;
+                    r.Parts.Add(p);
+                    r.Summary = w.Summary(before);
+                    Changes.Make(null, r, null);
+                    return r;
+                }
             }
+            Ticket none;
+            return changes.Undo(null, old.Id, out none);
         }
     }
 }

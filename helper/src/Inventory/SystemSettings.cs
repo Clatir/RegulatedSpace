@@ -38,7 +38,7 @@ namespace RegulatedSpace
             {
                 List<object> choices = new List<object>();
                 foreach (long hz in d.Choices) choices.Add(hz);
-                all.Add(new JObj().Set("id", d.Id).Set("name", d.Name).Set("width", (long)d.Mode.Width).Set("height", (long)d.Mode.Height)
+                all.Add(new JObj().Set("id", d.Id).Set("device", d.Device).Set("name", d.Name).Set("width", (long)d.Mode.Width).Set("height", (long)d.Mode.Height)
                     .Set("hz", d.Hz == 0 ? null : (object)d.Hz).Set("choices", choices).Set("dynamic", d.Dynamic));
             }
             return all;
@@ -67,7 +67,9 @@ namespace RegulatedSpace
         {
             bool on = Hibernation.On();
             long? bytes = Hibernation.FileBytes();
-            return new JObj().Set("on", on).Set("possible", on || Hibernation.Possible()).Set("fileBytes", bytes == null ? null : (object)bytes.Value).Set("fastStart", on ? SystemFacts.FastStartup() : false);
+            int kind = on ? Hibernation.Kind() : 0;
+            return new JObj().Set("on", on).Set("possible", on || Hibernation.Possible()).Set("fileBytes", bytes == null ? null : (object)bytes.Value).Set("fastStart", on ? SystemFacts.FastStartup() : false)
+                .Set("file", !on || (kind != HibernationState.Reduced && kind != HibernationState.Full) ? null : kind == HibernationState.Full ? "pelny" : "maly");
         }
 
         static object Wake()

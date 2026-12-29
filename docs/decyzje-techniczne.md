@@ -357,8 +357,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T577 | Hibernację zapamiętujemy jako rodzaj i rozmiar pliku. Gdy Windows ich nie poda, nie wolno jej wyłączyć, bo „Cofnij” nie wróciłoby do tego samego. |
 | T578 | Usługa ma dodatkowo `SeCreatePagefilePrivilege`: bez niego Windows nie włączy ani nie wyłączy hibernacji. |
 | T579 | Urządzenia budzące rozróżniamy po numerze przez WMI `MSPower_DeviceWakeEnable`, bo `powercfg` zna tylko nazwy, a dwie myszy mogą mieć tę samą. |
-| T580 | Próba odświeżania używa `CDS_FULLSCREEN`, więc Windows cofa ją także po zabiciu agenta. |
-| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga zmiana cofa pierwszą, a „Cofnij” prowadzi zawsze do stanu sprzed programu. |
+| T580 | Próba odświeżania używa `CDS_FULLSCREEN` w osobnym krótkim procesie `rs-agent.exe display-trial`: jego koniec przywraca obraz także przy zablokowanym ekranie, gdy Windows odrzuca zwykłą zmianę. Czego to nie przywróci, agent ponawia co sekundę bez limitu. |
+| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga idzie wprost i przejmuje stan sprzed pierwszej, więc „Cofnij” prowadzi zawsze do stanu sprzed programu. Nieudana druga zostawia pierwszą w mocy. |
 | T582 | Wpis o monitorze powstaje przed `display.keep`; wpis przerwany w połowie rozlicza to, co monitor naprawdę pokazuje. |
 | T583 | Maszyna testowa nie ma drugiej częstotliwości ani urządzeń budzących: build testowy zastępuje je zmianą wielkości obrazu i podobnym przełącznikiem urządzeń. Prawdziwe sprawdza odbiór. |
 | T592 | Skróty wielkości rozpoznaje proces główny po znaku, nie po klawiszu; Ctrl+Alt (AltGr) jest pomijany, więc polskie znaki przechodzą. |

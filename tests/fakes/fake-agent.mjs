@@ -21,6 +21,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { createBootData } from './boot-data.mjs'
 import { createCleanData } from './clean-data.mjs'
 import { createMoveData } from './move-data.mjs'
 import { createNetData } from './net-data.mjs'
@@ -55,6 +56,7 @@ const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
 const slow = createSlowData(env, (o) => out(o))
+const boot = createBootData(env)
 const programs = createProgramsData(env)
 const clean = createCleanData(env)
 const net = createNetData(env, volumes)
@@ -151,7 +153,7 @@ function service(id, call) {
       return ok(id)
     }
     default: {
-      const result = slow.service(call) ?? net.service(call) ?? programs.service(call) ?? clean.service(call)
+      const result = slow.service(call) ?? net.service(call) ?? programs.service(call) ?? clean.service(call) ?? boot.service(call)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

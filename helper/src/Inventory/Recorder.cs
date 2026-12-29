@@ -12,8 +12,7 @@ namespace RegulatedSpace
 {
     public static class Recorder
     {
-        const int StepMs = 250, KeepMs = 120000, MaxDisks = 32, SleptMs = 1000;
-        const uint IOCTL_DISK_PERFORMANCE = 0x70020;
+        const int StepMs = 250, KeepMs = 120000, SleptMs = 1000;
 
         sealed class Sample
         {
@@ -24,14 +23,6 @@ namespace RegulatedSpace
             public List<object> Disks = new List<object>();
             public List<object> Top = new List<object>();
             public List<long> Pids = new List<long>();
-        }
-
-        sealed class Drive : IDisposable
-        {
-            public string Name;
-            public SafeFileHandle Handle;
-            public byte[] Before;
-            public void Dispose() { Handle.Dispose(); }
         }
 
         static readonly object Gate = new object();
@@ -124,7 +115,7 @@ namespace RegulatedSpace
                 {
                     if (!Seen.ContainsKey(pid)) continue;
                     named.Add(Seen[pid]);
-                    names.Set(Number(pid), ShownName(Seen[pid]));
+                    names.Set(Number(pid), ProcessTable.ShownName(Seen[pid]));
                 }
                 recording = new JObj().Set("format", 1).Set("startedAt", startedAt).Set("markedAt", marked).Set("memoryTotal", memoryTotal)
                     .Set("cores", Environment.ProcessorCount).Set("gpu", gpuName).Set("processes", names).Set("samples", samples);
@@ -168,33 +159,34 @@ namespace RegulatedSpace
 
         static void Run()
         {
-            List<Drive> drives = new List<Drive>();
+            List<DiskMeter.Drive> drives = new List<DiskMeter.Drive>();
             Nvml nvml = null;
             try
             {
                 nvml = Nvml.Open();
                 gpuName = nvml == null ? null : nvml.Name(0);
-                for (int i = 0; i < MaxDisks; i++) Open(i, drives);
+                DiskMeter.Open(drives);
+                foreach (DiskMeter.Drive d in drives) d.Name = Sensors.DiskName(d.Handle, d.Number);
                 CpuTimes cpu = CpuTimes.Read();
                 Dictionary<long, ProcessState> before = ProcessTable.Read();
-                foreach (Drive d in drives) d.Before = Performance(d.Handle);
-                long last = clock.ElapsedMilliseconds, due = last + StepMs, awake = Awake();
+                foreach (DiskMeter.Drive d in drives) d.Before = DiskMeter.Performance(d.Handle);
+                long last = clock.ElapsedMilliseconds, due = last + StepMs, awake = CpuTimes.Awake();
                 while (!stop)
                 {
                     int wait = (int)(due - clock.ElapsedMilliseconds);
                     if (wait > 0) Thread.Sleep(wait);
                     if (stop) return;
-                    long now = clock.ElapsedMilliseconds, awakeNow = Awake();
+                    long now = clock.ElapsedMilliseconds, awakeNow = CpuTimes.Awake();
                     if (now - last - (awakeNow - awake) > SleptMs)
                     {
                         // The computer slept: that is no stall, and what was before it says nothing about the time after.
                         lock (Gate) Ring.Clear();
                         cpu = CpuTimes.Read();
                         before = ProcessTable.Read();
-                        foreach (Drive d in drives) d.Before = Performance(d.Handle);
+                        foreach (DiskMeter.Drive d in drives) d.Before = DiskMeter.Performance(d.Handle);
                         last = clock.ElapsedMilliseconds;
                         due = last + StepMs;
-                        awake = Awake();
+                        awake = CpuTimes.Awake();
                         continue;
                     }
                     awake = awakeNow;
@@ -217,7 +209,7 @@ namespace RegulatedSpace
                     }
                     Processes(s, before, after, gpu, seconds);
                     before = after;
-                    foreach (Drive d in drives) Disk(s, d);
+                    foreach (DiskMeter.Drive d in drives) Disk(s, d);
                     lock (Gate)
                     {
                         foreach (long pid in s.Pids) Seen[pid] = after[pid];
@@ -247,22 +239,9 @@ namespace RegulatedSpace
             }
             finally
             {
-                foreach (Drive d in drives) d.Dispose();
+                foreach (DiskMeter.Drive d in drives) d.Dispose();
                 if (nvml != null) nvml.Dispose();
             }
-        }
-
-        static long Awake()
-        {
-            ulong time;
-            Native.QueryUnbiasedInterruptTime(out time);
-            return (long)(time / 10000);
-        }
-
-        static string ShownName(ProcessState p)
-        {
-            if (p.Pid == 4) return "System";
-            return p.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p.Name.Substring(0, p.Name.Length - 4) : p.Name;
         }
 
         static void Processor(Sample s, CpuTimes a, CpuTimes b)
@@ -325,34 +304,16 @@ namespace RegulatedSpace
             for (int i = 0; i < Math.Min(count, uses.Count) && by(uses[i]) >= least; i++) uses[i].Picked = true;
         }
 
-        static void Open(int number, List<Drive> drives)
-        {
-            SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + number, 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero);
-            if (h.IsInvalid || Performance(h) == null) { h.Dispose(); return; }
-            Drive d = new Drive();
-            d.Handle = h;
-            d.Name = Sensors.DiskName(h, number);
-            drives.Add(d);
-        }
-
-        static byte[] Performance(SafeFileHandle h)
-        {
-            byte[] b = new byte[96];
-            int got;
-            return Native.DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, null, 0, b, b.Length, out got, IntPtr.Zero) ? b : null;
-        }
-
         /// <summary>DISK_PERFORMANCE: read time at 16, write time 24, idle time 32, reads 40, writes 44, queue 48, the time of the reading 56.</summary>
-        static void Disk(Sample s, Drive d)
+        static void Disk(Sample s, DiskMeter.Drive d)
         {
-            byte[] a = d.Before, b = Performance(d.Handle);
+            byte[] a = d.Before, b = DiskMeter.Performance(d.Handle);
             if (b == null) return;
             d.Before = b;
             if (a == null) return;
-            long query = BitConverter.ToInt64(b, 56) - BitConverter.ToInt64(a, 56), idle = BitConverter.ToInt64(b, 32) - BitConverter.ToInt64(a, 32);
             long time = BitConverter.ToInt64(b, 16) - BitConverter.ToInt64(a, 16) + BitConverter.ToInt64(b, 24) - BitConverter.ToInt64(a, 24);
             long count = (uint)(BitConverter.ToInt32(b, 40) - BitConverter.ToInt32(a, 40)) + (long)(uint)(BitConverter.ToInt32(b, 44) - BitConverter.ToInt32(a, 44));
-            s.Disks.Add(new JObj().Set("name", d.Name).Set("queue", (long)BitConverter.ToUInt32(b, 48)).Set("busy", query <= 0 ? 0 : Math.Round(100 - CpuTimes.Share(idle, query)))
+            s.Disks.Add(new JObj().Set("name", d.Name).Set("queue", (long)BitConverter.ToUInt32(b, 48)).Set("busy", Math.Round(DiskMeter.Busy(a, b)))
                 .Set("msPerIo", count == 0 ? 0 : Math.Round(Math.Max(0, time) / 1e4 / count, 2)));
         }
     }

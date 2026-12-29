@@ -65,6 +65,8 @@ namespace RegulatedSpace
         /// <summary>The sizes of DISPLAYCONFIG_PATH_INFO and DISPLAYCONFIG_MODE_INFO.</summary>
         const int PathSize = 72, ModeSize = 64;
         const int MaxModes = 5000;
+        /// <summary>DM_PELSWIDTH, DM_PELSHEIGHT and DM_DISPLAYFREQUENCY; the rest (place, depth, turn) stays as Windows gave it.</summary>
+        public const uint SizeAndRate = 0x580000;
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string device, ref DEVMODE mode, IntPtr window, uint flags, IntPtr param);
 
@@ -116,11 +118,15 @@ namespace RegulatedSpace
             return all;
         }
 
-        /// <summary>Where this monitor is now; null = nowhere. Much faster than All, which asks for every mode.</summary>
-        public static string DeviceOf(string id)
+        /// <summary>
+        /// Where this monitor is now; null = nowhere, or it shares its picture with another one. When Windows gives no list, where
+        /// it was. Much faster than All, which asks for every mode.
+        /// </summary>
+        public static string DeviceOf(DisplayNow d)
         {
-            foreach (KeyValuePair<string, Path> p in Paths()) if (p.Value.Monitor == id) return p.Key;
-            return null;
+            Dictionary<string, Path> paths = Paths();
+            foreach (KeyValuePair<string, Path> p in paths) if (p.Value.Monitor == d.Id) return p.Key;
+            return paths.Count == 0 || d.Id == d.Device ? d.Device : null;
         }
 
         public static bool Now(string device, out DEVMODE now)
@@ -136,7 +142,7 @@ namespace RegulatedSpace
             return EnumDisplaySettingsEx(device, Registry, ref saved, 0);
         }
 
-        /// <summary>`how`: 0 = until the next start or the next change of anybody, 1 = also saved, 2 = only asks whether it would work. 0 = done.</summary>
+        /// <summary>`how`: 0 = until the next start or the next change of anybody, 1 = also saved, 2 = only asks whether it would work, 4 = until this program ends. 0 = done.</summary>
         public static int Switch(string device, DEVMODE mode, uint how)
         {
             return ChangeDisplaySettingsEx(device, ref mode, IntPtr.Zero, how, IntPtr.Zero);

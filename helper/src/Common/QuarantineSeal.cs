@@ -56,7 +56,31 @@ namespace RegulatedSpace
             catch (DirectoryNotFoundException) { return null; }
         }
 
-        /// <summary>null = nobody has touched the thing or its description since; otherwise why it does not go back. `now` = as it is, `log` = that of its disk now.</summary>
+        /// <summary>
+        /// The same thing after a change of this program, `stamp` = as it is now. All else is as the seal that `Broken` found whole
+        /// says: whatever were read from the entry again could be somebody else's by now.
+        /// </summary>
+        public static void Renew(QuarantineEntry e, string stamp)
+        {
+            QuarantinePoints.At("seal.write");
+            Save(Checked(e).Set("stamp", stamp), e.Id, true);
+        }
+
+        /// <summary>It was on its way back and could not be looked at there, so nobody will ever know. Again only from the seal that was whole.</summary>
+        public static void Doubt(QuarantineEntry e)
+        {
+            Save(Checked(e).Set("stamp", Json.Str(e.Seal, "stamp")).Set("doubt", true), e.Id, true);
+        }
+
+        static JObj Checked(QuarantineEntry e)
+        {
+            return new JObj().Set("id", e.Id).Set("meta", Json.Str(e.Seal, "meta")).Set("log", Json.Str(e.Seal, "log"));
+        }
+
+        /// <summary>
+        /// null = nobody has touched the thing or its description since, and `e.Seal` says so; otherwise why it does not go back.
+        /// `now` = as it is, `log` = that of its disk now.
+        /// </summary>
         public static string Broken(QuarantineEntry e, QuarantineContent now, string log)
         {
             Dictionary<string, object> o;
@@ -69,9 +93,14 @@ namespace RegulatedSpace
             if (o == null) return (e.Meta.NoLog ? "Gdy ta rzecz trafiła do kwarantanny, Windows nie zapisywał zmian w plikach na tym dysku," : "Nie ma zapisu, jaka ta rzecz trafiła do kwarantanny,") + End;
             string stamp = Json.Str(o, "stamp");
             if (stamp == null) return "Przy przenoszeniu tej rzeczy program nie zdążył potwierdzić, że nikt jej nie ruszył," + End;
+            if (o.ContainsKey("doubt")) return "Przy poprzednim przywracaniu nie udało się sprawdzić, czy to nadal ta sama rzecz," + End;
             if (log == null || log != Json.Str(o, "log")) return "Windows na jakiś czas przestał zapisywać zmiany w plikach na tym dysku i nie wiadomo, czy ktoś nie ruszył tej rzeczy," + End;
             bool described = Json.Str(o, "meta") == e.MetaHash;
-            if (described && stamp == now.Stamp) return null;
+            if (described && stamp == now.Stamp)
+            {
+                e.Seal = o;
+                return null;
+            }
             if (e.State == QuarantineState.PartlyPurged) return "Część tej rzeczy jest już trwale usunięta," + End;
             return described && (e.Meta.Shared || now.Shared) ? "Pliki tej rzeczy mają albo miały też inne nazwy. Od przeniesienia coś się zmieniło i nie wiadomo, czy tutaj, czy pod tamtą nazwą," + End : Touched;
         }

@@ -1,10 +1,13 @@
 /** The measurement of the next start (D51): the pure parts of the helper through helper/tests/slow-cli, and what the window reads. */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { BootRun } from '../../src/shared/bootRun'
+import type { BootRun, BootRunRow } from '../../src/shared/bootRun'
+import { bootGroups, calmWords, groupWords, previousWords, signInWords } from '../../src/shared/bootRunView'
+import { createBootRun } from '../../src/main/slow/bootRun'
+import type { HelperReply } from '../../src/shared/protocol'
 
 // CI always has the .NET SDK; a computer without it can still run the rest of the tests.
 const able = !!process.env.CI || spawnSync('dotnet', ['--version']).status === 0
@@ -141,5 +144,106 @@ describe.skipIf(!able)('pomiar startu', () => {
     expect(started('2026-11-03T09:01:00Z', ...log)).toBe(Date.parse('2026-11-03T09:00:00Z'))
     expect(started('2026-10-01T09:01:00Z', ...log)).toBeNull()
     expect(started('2026-11-03T09:01:00Z', boot('2026-11-03T09:00:00Z', null))).toBeNull()
+  })
+})
+
+const row = (o: Partial<BootRunRow>): BootRunRow => ({ pid: 1, born: '1', name: 'Program', program: 'C:\\Gry\\program.exe', cpuMs: 0, readBytes: 0, writtenBytes: 0, memory: 1, startedMs: 0, ended: false, services: [], ...o })
+const run = (o: Partial<BootRun> = {}): BootRun => ({ format: 1, at: Date.parse('2026-11-02T08:02:00'), startedAt: Date.parse('2026-11-02T08:01:20'), firstMs: 3000, calmMs: 72_000, lengthMs: 102_000, cores: 8, points: [{ t: 4000, cpu: 50, disk: null }], rows: [row({})], gaps: [], ...o })
+
+describe('wyniki pomiaru startu w folderze danych', () => {
+  const id = (c: string): string => c.repeat(32)
+  let folder = ''
+  const make = (reply: Partial<HelperReply> | ((cmd: string) => Partial<HelperReply>), files: Record<string, unknown> = {}) => {
+    folder = join(mkdtempSync(join(tmpdir(), 'rs-boot-wyniki-')), 'boot-run')
+    if (Object.keys(files).length) mkdirSync(folder)
+    for (const [name, value] of Object.entries(files)) writeFileSync(join(folder, name), typeof value === 'string' ? value : JSON.stringify(value))
+    const asked: string[] = []
+    const api = createBootRun({ dir: folder, link: { service: async (cmd) => (asked.push(cmd), { re: 1, ok: true, armed: false, armedAt: null, running: false, trouble: null, ...(typeof reply === 'function' ? reply(cmd) : reply) } as HelperReply) }, log: () => undefined })
+    return { api, asked }
+  }
+  const state = async (m: ReturnType<typeof make>) => {
+    const r = await m.api.bootRun()
+    if (!r.ok) throw new Error(r.error)
+    return r.value
+  }
+
+  it('bez pomiaru nie ma wyniku i niczego nie trzeba tłumaczyć', async () => {
+    expect(await state(make({}))).toEqual({ armed: false, armedAt: null, running: false, last: null, previous: null, trouble: null, unread: null })
+  })
+
+  it('pokazuje dwa ostatnie, a starsze i pozostałości po przerwanym usuwa', async () => {
+    const m = make({}, { [`${id('a')}.json`]: run({ at: 2000 }), [`${id('b')}.json`]: run({ at: 3000 }), [`${id('c')}.json`]: run({ at: 1000 }), [`${id('d')}.json.part`]: '', 'moje.txt': 'x' })
+    const s = await state(m)
+    expect([s.last?.at, s.previous?.at]).toEqual([3000, 2000])
+    expect(readdirSync(folder).sort()).toEqual([`${id('a')}.json`, `${id('b')}.json`, 'moje.txt'])
+  })
+
+  it('póki pomiar czeka, trwa albo nie wiadomo, czego jeszcze nie skończył, nie rusza', async () => {
+    for (const reply of [{ armed: true, armedAt: 5 }, { running: true, armedAt: 5 }, { ok: false, code: 'blad', error: 'Usługa nie odpowiada.' }] satisfies Partial<HelperReply>[]) {
+      await state(make(reply, { [`${id('d')}.json.part`]: '' }))
+      expect(existsSync(join(folder, `${id('d')}.json.part`)), JSON.stringify(reply)).toBe(true)
+    }
+  })
+
+  it('bez odpowiedzi pomocnika wynik zostaje na widoku, a czy pomiar czeka, nie wiadomo', async () => {
+    const s = await state(make({ ok: false, code: 'brak', error: 'Pomocnik nie jest zainstalowany.' }, { [`${id('a')}.json`]: run() }))
+    expect(s).toMatchObject({ armed: false, unread: 'Pomocnik nie jest zainstalowany.' })
+    expect(s.last?.calmMs).toBe(72_000)
+    expect((await state(make({ ok: false, code: 'nieznane', error: 'Pomocnik nie zna takiego polecenia.' }))).unread).toContain('Zaktualizuj pomocnika')
+  })
+
+  it('zepsuty wynik nie udaje braku pomiaru, a następne zamówienie go sprząta', async () => {
+    const m = make((cmd) => (cmd === 'bootrun.arm' ? { armed: true, armedAt: 7 } : {}), { [`${id('a')}.json`]: '{"format":1', [`${id('b')}.json`]: { ...run(), points: 'x' }, [`${id('c')}.json`]: run() })
+    const s = await state(m)
+    expect(s.trouble).toContain('nie da się odczytać')
+    expect(s.last?.calmMs).toBe(72_000)
+    expect(await m.api.armBootRun(true)).toMatchObject({ ok: true, value: { armed: true, armedAt: 7, trouble: null } })
+    expect(readdirSync(folder)).toEqual([`${id('c')}.json`])
+    expect(m.asked).toEqual(['bootrun.state', 'bootrun.arm'])
+  })
+
+  it('odmowa pomocnika dochodzi do okna bez zmian', async () => {
+    const m = make({ ok: false, code: 'zajete', error: 'Pomiar startu właśnie trwa.' })
+    expect(await m.api.armBootRun(true)).toEqual({ ok: false, code: 'zajete', error: 'Pomiar startu właśnie trwa.' })
+    expect(await m.api.armBootRun(false)).toMatchObject({ ok: false })
+    expect(m.asked).toEqual(['bootrun.arm', 'bootrun.disarm'])
+  })
+})
+
+describe('wynik pomiaru startu słowami', () => {
+  const plain = (s: string): string => s.replace(/\u00a0/g, ' ')
+
+  it('mówi, kiedy komputer się uspokoił, i nie zgaduje, gdy tego nie zmierzył', () => {
+    expect(plain(calmWords(run()))).toBe('Komputer uspokoił się 1 min 12 s po zalogowaniu.')
+    expect(plain(calmWords(run({ calmMs: 3000 })))).toBe('Komputer był spokojny już przy pierwszym odczycie, 3 s po zalogowaniu.')
+    expect(plain(calmWords(run({ calmMs: null, lengthMs: 303_400 })))).toBe('Komputer nie uspokoił się w 5 minut.')
+    expect(plain(calmWords(run({ calmMs: null, lengthMs: 60_000 })))).toBe('Nie wiadomo, kiedy komputer się uspokoił: pomiar skończył się po 57 s.')
+  })
+
+  it('start Windowsa, którego dziennik nie podał, to „nie wiadomo”', () => {
+    expect(plain(signInWords(run()))).toBe('Zalogowanie: 02.11.2026, 08:02. Windows zaczął startować 40 s wcześniej.')
+    expect(plain(signInWords(run({ startedAt: null })))).toBe('Zalogowanie: 02.11.2026, 08:02. Kiedy zaczął startować Windows, nie wiadomo.')
+  })
+
+  it('poprzedni wynik stoi obok bez obiecywania zysku', () => {
+    expect(plain(previousWords(run()))).toBe('Poprzedni pomiar (02.11.2026, 08:02): spokój 1 min 12 s po zalogowaniu.')
+    expect(plain(previousWords(run({ calmMs: null, lengthMs: 303_400 })))).toBe('Poprzedni pomiar (02.11.2026, 08:02): bez spokoju w 5 minut.')
+    expect(plain(previousWords(run({ calmMs: null, lengthMs: 60_000 })))).toBe('Poprzedni pomiar (02.11.2026, 08:02): nie wiadomo, kiedy był spokój.')
+  })
+
+  it('procesy jednego programu to jedna pozycja, a każdy host usług osobna', () => {
+    const host = { name: 'Host usług', program: 'C:\\Windows\\System32\\svchost.exe' }
+    const groups = bootGroups([
+      row({ pid: 1, cpuMs: 500, readBytes: 10, startedMs: 9000, ended: true }),
+      row({ pid: 2, program: 'c:\\gry\\PROGRAM.exe', cpuMs: 700, readBytes: 5, startedMs: 4000 }),
+      row({ pid: 3, ...host, cpuMs: 900, services: ['Usługa A'] }),
+      row({ pid: 4, ...host, cpuMs: 100, services: ['Usługa B'], startedMs: null }),
+      row({ pid: 5, name: 'nieznany', program: null, cpuMs: 1, readBytes: 900 })
+    ])
+    expect(groups.map((g) => [g.name, g.count, g.cpuMs, g.readBytes])).toEqual([['Program', 2, 1200, 15], ['Host usług', 1, 900, 0], ['Host usług', 1, 100, 0], ['nieznany', 1, 1, 900]])
+    expect(plain(groupWords(groups[0]!))).toBe('2 procesy, od 4 s po zalogowaniu')
+    expect(groups[0]!.seen).toEqual([{ pid: 1, born: '1' }, { pid: 2, born: '1' }])
+    expect(plain(groupWords(groups[2]!))).toBe('działał już przed zalogowaniem')
+    expect(plain(groupWords(bootGroups([row({ startedMs: 0, ended: true })])[0]!))).toBe('od 0 s po zalogowaniu, skończył się w trakcie pomiaru')
   })
 })

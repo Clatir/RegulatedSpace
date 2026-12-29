@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '@shared/diagnosis'
 import type { AddonEntry, BootRow, Change, Listed, ProcessRow, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
+import type { BootRunState } from '@shared/bootRun'
 import { errorText } from '../../lib/errors'
 import type { Starter } from '@shared/starters'
 import type { Order } from '../../lib/lists'
@@ -38,6 +39,7 @@ interface Readings {
   troubles: Troubles
   disks: DiskTrend[]
   changes: Listed<Change>
+  bootRun: BootRunState
 }
 export type ReadingId = keyof Readings
 
@@ -121,7 +123,7 @@ const unread = { data: null, error: null }
 
 export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
-  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread },
+  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread, bootRun: unread },
   selected: {},
   search: {},
   scroll: {},
@@ -177,7 +179,8 @@ const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   diagnosis: () => window.rs.slow.diagnosis(),
   troubles: () => window.rs.slow.troubles(),
   disks: () => window.rs.slow.disks(),
-  changes: () => window.rs.slow.changes()
+  changes: () => window.rs.slow.changes(),
+  bootRun: () => window.rs.slow.bootRun()
 }
 
 const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read: { ...s.read, [id]: value } }))

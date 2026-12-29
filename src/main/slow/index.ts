@@ -50,7 +50,7 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
     ...calls,
     ...diagnosis,
     ...createSystem({ link }),
-    ...createBootRun({ link }),
+    ...createBootRun({ dir: join(d.userData, 'boot-run'), link, log: d.log }),
     ...recording,
     dispose: async () => {
       clearTimeout(first)

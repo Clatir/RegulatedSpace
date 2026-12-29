@@ -12,9 +12,11 @@ export interface BootRunRow {
   writtenBytes: number
   /** The most memory it held at a reading. */
   memory: number
-  /** ms after the sign-in; null = it ran before the measurement began. */
+  /** ms after the sign-in; null = it ran before the sign-in, so it is counted from the first reading only. */
   startedMs: number | null
   ended: boolean
+  /** As `ProcessRow.services`. */
+  services: string[] | null
 }
 
 export interface BootRunPoint {
@@ -51,8 +53,13 @@ export interface BootRunState {
   /** The measurement goes on right now. */
   running: boolean
   last: BootRun | null
+  /** The one before the last, to compare with. */
+  previous: BootRun | null
   /** Why there is no result although a start was to be measured, or the task could not be removed: a full sentence. */
   trouble: string | null
+  /** Why the helper did not say whether a measurement waits: `armed` and `running` mean nothing then. */
+  unread: string | null
 }
+
 /** The measurement ends when the computer is calm, and after this long at the latest. */
 export const BOOT_RUN_MAX_MS = 5 * 60_000

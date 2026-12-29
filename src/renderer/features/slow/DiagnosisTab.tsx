@@ -27,10 +27,11 @@ import {
 import { counted, formatDate, formatNumber, plural, shortPath, shownName } from '@shared/format'
 import { cx, Section } from '../../components/ui'
 import { toastError } from '../../store/toasts'
+import { BootRunSection } from './BootRunSection'
 import { Again } from './parts'
 import { load, useSlow, type Loaded, type ReadingId } from './store'
 
-const READS = ['diagnosis', 'delays', 'troubles', 'disks'] as const satisfies readonly ReadingId[]
+const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'bootRun'] as const satisfies readonly ReadingId[]
 
 const STATE = { uwaga: ['do sprawdzenia', 'text-warn'], norma: ['w normie', 'text-accent'], fakt: ['informacja', 'text-muted'], nieznane: ['nie wiadomo', 'text-muted'] } as const
 
@@ -287,13 +288,14 @@ export function DiagnosisTab() {
       <div className="flex max-w-[860px] flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Again ids={['boots', ...READS]} data-testid="diagnosis-again" />
-          <p className="min-w-0 flex-1 text-[12px] text-muted">Tu niczego nie zmienisz: program tylko czyta, co zmierzył Windows i sam sprzęt.</p>
+          <p className="min-w-0 flex-1 text-[12px] text-muted">Program tylko czyta, co zmierzył Windows i sam sprzęt. Następny start zmierzy dopiero po Twoim kliknięciu.</p>
         </div>
         <Section title="Hamulce" data-testid="diagnosis-brakes">
           <Read of={facts} id="diagnosis">
             {(f) => <Brakes facts={f} />}
           </Read>
         </Section>
+        <BootRunSection />
         <Section title="Start i zamykanie" data-testid="diagnosis-delays">
           <Read of={delays} id="delays">
             {(d) => <Delays {...d} />}

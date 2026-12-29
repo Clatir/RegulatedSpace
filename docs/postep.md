@@ -6,8 +6,8 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - **0.1.0 Skan** wydane 28.12.2026, 19:51. **0.2.0 Co zamula** wydane 28.12.2026, 22:27: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2).
   Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.3.0** na `claude/w-programy`, [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Obie poprawki połączone 29.12, 0:31: pieczęć kwarantanny
-  (W8) i drugi odczyt skanu (W22, 0 B niewyjaśnione w 16 próbach). Wydanie czeka na dwa sprawdzenia świeżym okiem i pełny zielony bieg.
+- **0.3.0** na `claude/w-programy`, [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Pieczęć kwarantanny, foldery pomocnika i drugi odczyt
+  skanu poprawione po przeglądach; ostatni bez uwag blokujących. Zostaje pełny zielony bieg i wydanie.
 - **Praca równoległa** (D49, od 28.12, 23:45): 0.4.0 (W14, W21), 0.5.0 (W18) i 1.0.0 (W20 i dwa przeglądy końcowe) idą naraz; pełny bieg każdej
   gałęzi na GitHubie. Zasady: `.claude/skills/etap`.
 - Kolejność gałęzi, każda zawiera poprzednią: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0; do niej `claude/w-wylacz`) → `claude/w-diagnoza`
@@ -28,7 +28,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | Silnik wyniku, historia, skan przez foldery, katalog, odczyt autostartu i czujników, nagrywanie | sesja główna | gałąź paczki | T107–T129 | gotowe |
 | W6b Ekran „Co zamula” (0.2.0) | Sonnet high | `claude/w-ekrany` | T264–T279 | wydane |
 | W7 Zmiany w systemie z „Cofnij” (0.2.0) | Opus xhigh | `claude/w-zmiany` | T280–T309 | zamknięte |
-| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | połączone; trzecia runda: 2 blokujące, 1 poważna, 4 drobne; poprawki sprawdza świeży recenzent |
+| W8 Silnik kwarantanny (0.3.0) | Opus xhigh | `claude/w-kwarantanna` | T310–T339 | połączone; sześć rund przeglądu, ostatnia bez blokujących |
 | Programy i ślady użycia (0.3.0) | sesja główna | `claude/w-programy` | T121–T129 | gotowe; ekrany (W10) połączone |
 | W9 Przenoszenie i zwalnianie z chmury (1.0.0) | Opus xhigh | `claude/w-przenoszenie` | T340–T359 | gotowe, czeka na 1.0.0 |
 | W10 Ekrany programów i kwarantanny (0.3.0) | Sonnet high | `claude/w-okna-programy` | T360–T379 | w paczce 0.3.0 |
@@ -44,7 +44,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 | W19 Liczby w 0.6.0: duplikaty, szukanie, wszystkie dyski | Opus xhigh | `claude/w-liczby-060` | T490–T494 | połączone |
 | W20 Poprawki przenoszenia i chmury (1.0.0) | Opus xhigh | `claude/w-stare-poprawki-2` | T500–T504 | trwa; przegląd: 1 blokująca, 1 poważna, 8 drobnych |
 | W21 Dziennik zmian i „Cofnij” usług (0.4.0) | Opus xhigh | `claude/w-wylacz-dziennik` | T495–T499 | trwa; przegląd pomocnika D48: 1 blokująca, 1 poważna, 10 drobnych |
-| W22 Drugi odczyt skanu na żywo (0.3.0) | Opus xhigh | `claude/w-skan-zywy` | T505–T507 | połączone; przegląd |
+| W22 Drugi odczyt skanu na żywo (0.3.0) | Opus xhigh | `claude/w-skan-zywy` | T505–T507, T527–T529 | połączone, uwagi z przeglądu poprawione |
 | W23 Drobne uwagi o uprawnieniach (1.0.0) | Opus xhigh | `claude/w-uprawnienia` | T509–T513 | trwa; przegląd całości: 0 blokujących, 2 poważne, 7 drobnych |
 | W24 Spójność ekranów (1.0.0) | Sonnet high | `claude/w-stare-ekrany` | T514–T516 | trwa; przegląd: 4 poważne, 21 drobnych |
 | Szukanie i duplikaty (0.6.0) | sesja główna | `claude/w-szukanie` | T420–T439 | przegląd zamknięty (15 uwag), testy na Windowsie |
@@ -86,7 +86,8 @@ Decyzje przyjęte bez pytania. Bez odpowiedzi do startu następnej paczki: „zo
 ## Braki do wersji
 Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela (243 pomysły; same pomysły, bez kodu).
 - **0.3.0:** zrobione. Po wydaniu: rzeczy z kwarantanny na odłączonym dysku program mógłby pamiętać z ostatniego odczytu (dziś ich nie widać, dopóki
-  dysk nie wróci); foldery gier z Ubisoftu, EA, GOG Galaxy i Xboxa chroni tylko ich wpis na liście programów Windowsa.
+  dysk nie wróci); foldery gier z Ubisoftu, EA, GOG Galaxy i Xboxa chroni tylko ich wpis na liście programów Windowsa. Skan: plik otwarty dłużej, niż sięga dziennik zmian (dysk maszyny wirtualnej, baza), i rosnący w trakcie
+  skanu nie trafia do pytań drugiego odczytu; zdrowy plik ze spóźnionym spisem ma powód „nieczytelne miejsce”, choć dysk jest dobry.
 - **0.4.0:** komputer nie zasypia w trakcie czyszczenia i przenoszenia; jedno repozytorium w Koszu nie zeruje całego Kosza.
 - **1.0.0:** niezależna wyrocznia dla rodzajów, „Co przybyło”, kategorii i programów; porównanie przeniesionego kodu z nowszym źródłem (tylko błędy).
 - **Bez terminu:** jednorazowe zerwanie połączenia z usługą zaraz po jej starcie (bieg 52378777010, nie wróciło w czterech następnych; testy

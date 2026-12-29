@@ -91,7 +91,8 @@ namespace RegulatedSpace
         const string Paper = "changes", Unreadable = "{}";
         const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100, Tries = 20;
 
-        public static string Folder { get { return Places.Journal + "\\changes"; } }
+        public const string Name = "changes";
+        public static string Folder { get { return Places.Journal + "\\" + Name; } }
         static string PathOf(string id) { return Folder + "\\" + id + ".json"; }
 
         public static void Save(ChangeRecord r)
@@ -109,7 +110,6 @@ namespace RegulatedSpace
         static void Write(string id, string text)
         {
             byte[] b = Lines.Bytes(text);
-            Directory.CreateDirectory(Folder);
             string tmp = Folder + "\\" + id + ".new";
             Patiently(delegate()
             {
@@ -273,7 +273,7 @@ namespace RegulatedSpace
             {
                 if (top.IsInvalid) throw new Win32Exception();
                 SafeFileHandle folder;
-                int status = NtFile.Open(top, journal + "\\changes", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out folder);
+                int status = NtFile.Open(top, journal + "\\" + Name, Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_TRAVERSE, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | options, Native.SHARE_ALL, null, out folder);
                 // A link in its place: whatever it leads to was never the journal.
                 if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND || status == NtFile.STATUS_REPARSE_POINT_ENCOUNTERED || status == NtFile.STATUS_NOT_A_DIRECTORY) return 0;
                 if (status < 0) return 1;

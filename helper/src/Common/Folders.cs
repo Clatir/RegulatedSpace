@@ -93,9 +93,14 @@ namespace RegulatedSpace
         public static string DistrustRights(SafeFileHandle handle)
         {
             RawSecurityDescriptor sd = SecurityOf(handle, OwnerAndDacl);
-            if (sd.Owner == null || (sd.Owner.Value != System_ && sd.Owner.Value != Administrators)) return "obcy właściciel";
+            if (!Trusted(sd.Owner)) return "obcy właściciel";
             if (sd.DiscretionaryAcl != null && (sd.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0) return "uprawnienia dziedziczone";
             return Writer(sd);
+        }
+
+        static bool Trusted(SecurityIdentifier owner)
+        {
+            return owner != null && (owner.Value == System_ || owner.Value == Administrators);
         }
 
         /// <summary>Who besides Windows and administrators may change it, in words; null = nobody.</summary>
@@ -141,31 +146,91 @@ namespace RegulatedSpace
                 string why = DistrustAt(p);
                 if (why != null) return p + ": " + why;
             }
-            // Made by the service itself, so its rights are those of the folder above.
-            using (SafeFileHandle h = Look(ChangeJournal.Folder))
+            using (SafeFileHandle journal = Look(Places.Journal))
             {
-                string why = h == null ? null : Link(h) ?? Writer(SecurityOf(h, OwnerAndDacl));
+                string why = journal == null ? "nie istnieje" : DistrustChanges(journal);
                 return why == null ? null : ChangeJournal.Folder + ": " + why;
             }
+        }
+
+        /// <summary>
+        /// The folder of changes inside this journal; null = trusted or not there. One the service of 0.2.0 has made has the
+        /// rights of the folder above.
+        /// </summary>
+        public static string DistrustChanges(SafeFileHandle journal)
+        {
+            SafeFileHandle h;
+            int status = NtFile.Open(journal, ChangeJournal.Name, Native.READ_CONTROL | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out h);
+            if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) return null;
+            if (status < 0) throw NtFile.Error(status, ChangeJournal.Name);
+            using (h) return Link(h) ?? Foreign(h);
+        }
+
+        /// <summary>The folder of changes, when it is not there: with an owner of its own, because without one it would be the person's who installs.</summary>
+        public static void MakeChanges()
+        {
+            SafeFileHandle h;
+            using (SafeFileHandle journal = Look(Places.Journal))
+            {
+                if (journal == null || Distrust(journal) != null) throw new Win32Exception(Places.Journal);
+                int status = NtFile.Open(journal, ChangeJournal.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE, Native.SHARE_ALL, Descriptor(DataRights), out h);
+                if (status >= 0) h.Dispose();
+                else if (status != NtFile.STATUS_OBJECT_NAME_COLLISION) throw Failure(status, ChangeJournal.Folder);
+            }
+        }
+
+        static Exception Failure(int status, string what)
+        {
+            const int diskFull = 112, handleDiskFull = 39;
+            Win32Exception e = NtFile.Error(status, what);
+            return e.NativeErrorCode == diskFull || e.NativeErrorCode == handleDiskFull ? new Stop(ExitCode.NoSpace, e.Message) : (Exception)e;
         }
 
         static readonly List<SafeFileHandle> held = new List<SafeFileHandle>();
 
         /// <summary>
-        /// Before DistrustData, for as long as the program runs: Windows neither renames nor removes a folder with a file open in
-        /// it, nor turns it into a link, whatever rights somebody gets to it. So the paths that were checked stay the ones that
-        /// are written to. The files go with their last handle, also after a crash.
+        /// DistrustData, and from then on, for as long as the program runs, folders nobody can swap: Windows neither renames nor
+        /// removes a folder with a file open in it, nor turns it into a link, whatever rights somebody gets to it. So the paths
+        /// that were checked stay the ones that are written to. The files go with their last handle, also after a crash.
+        /// null = all is well.
         /// </summary>
-        public static void Hold()
+        public static string Hold()
         {
-            const uint createAlways = 2, hidden = 2, deleteOnClose = 0x04000000, openLink = 0x200000;
-            string name = "\\uzywany-" + Native.GetCurrentProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture);
-            foreach (string p in new[] { Places.Scans, Places.Tickets, Places.Journal, Places.Seals, Places.LogFolder })
+            string why = DistrustData();
+            if (why != null) return why;
+            MakeChanges();
+            using (SafeFileHandle data = Look(Places.Data))
+                foreach (string p in new[] { Places.Scans, Places.Tickets, Places.Journal, ChangeJournal.Folder, Places.Seals, Places.LogFolder })
+                {
+                    why = Pin(data, p.Substring(Places.Data.Length + 1));
+                    if (why != null) return p + ": " + why;
+                }
+            // Whatever was swapped between the look and the file is seen now, and can no longer change.
+            return DistrustData();
+        }
+
+        /// <summary>Nothing is made in a folder before the same handle has shown whose it is, and no link is followed on the way.</summary>
+        static string Pin(SafeFileHandle data, string folder)
+        {
+            const uint deleteOnClose = 0x1000;
+            SafeFileHandle h, file;
+            int status = NtFile.Open(data, folder, Native.READ_CONTROL | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | NtFile.FILE_OPEN_FOR_BACKUP_INTENT, Native.SHARE_ALL, null, out h);
+            if (status < 0) throw Failure(status, folder);
+            using (h)
             {
-                SafeFileHandle h = Native.CreateFile(p + name, Native.DELETE, 0, IntPtr.Zero, createAlways, hidden | deleteOnClose | openLink, IntPtr.Zero);
-                if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), p);
-                held.Add(h);
+                string why = Foreign(h);
+                if (why != null) return why;
+                status = NtFile.Open(h, "uzywany-" + Guid.NewGuid().ToString("N"), Native.DELETE, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | deleteOnClose, 0, null, out file);
+                if (status < 0) throw Failure(status, folder);
+                held.Add(file);
+                return null;
             }
+        }
+
+        static string Foreign(SafeFileHandle handle)
+        {
+            RawSecurityDescriptor sd = SecurityOf(handle, OwnerAndDacl);
+            return Trusted(sd.Owner) ? Writer(sd) : "obcy właściciel";
         }
 
         /// <summary>An account of a person: never a group, Everyone or a service account.</summary>

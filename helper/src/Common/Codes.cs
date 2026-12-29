@@ -70,6 +70,7 @@ namespace RegulatedSpace
         public const int ServiceFolder = 40;
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
+        public const int NoSpace = 43;
 
         public const int OtherAccount = 60;
         public const int BinChanged = 61;
@@ -140,6 +141,7 @@ namespace RegulatedSpace
                 case NothingToClean: return "Na dysku z Windowsem nie ma już poprzedniego Windowsa.";
                 case OldWindowsNew: return "Folder „Windows.old” powstał dopiero po skanie, więc na ekranie był inny. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz.";
                 case SelectionLeft: return "Po przerwanym sprzątaniu został w Windowsie jego wybór i nie dał się usunąć. Nic nie zostało usunięte. Uruchom komputer ponownie i spróbuj jeszcze raz.";
+                case NoSpace: return "Na dysku z Windowsem nie ma ani trochę miejsca, więc pomocnik nie może ruszyć. Zwolnij kilka megabajtów i spróbuj jeszcze raz.";
                 default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }

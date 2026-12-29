@@ -1,13 +1,9 @@
-2026-12-29T00:10:55.622Z INFO start 0.3.0, proces 4344
-2026-12-29T00:10:58.405Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-29T00:10:58.531Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-29T00:10:58.854Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
-2026-12-29T00:10:58.856Z WARN cudzy folder kwarantanny na T (obcy właściciel) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-82b52bf2
-2026-12-29T00:10:59.461Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-29T00:10:59.511Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-29T00:10:59.802Z WARN folder kwarantanny na T nie jest nasz: dowiązanie
-2026-12-29T00:10:59.802Z WARN cudzy folder kwarantanny na T (dowiązanie) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-03a419c6
-2026-12-29T00:11:00.361Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-29T00:11:00.418Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-29T00:11:00.706Z WARN folder kwarantanny na T nie jest nasz: plik zamiast folderu
-2026-12-29T00:11:00.706Z WARN cudzy folder kwarantanny na T (plik zamiast folderu) ma teraz nazwę $RegulatedSpace.Quarantine Test.obcy-0ae645bb
+2026-12-29T00:16:04.946Z INFO start 1.0.0, proces 3652
+2026-12-29T00:16:10.057Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:16:12.994Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:16:15.932Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:16:18.871Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:16:22.634Z INFO start 1.0.0, proces 2396
+2026-12-29T00:16:22.671Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c46f7ba60ad64384a332fbbbe07144b3
+2026-12-29T00:16:22.676Z WARN wpis kwarantanny c46f7ba60ad64384a332fbbbe07144b3: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T00:16:37.441Z WARN wpis kwarantanny c59f94a81f614356a6c4cf86e280400f dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003

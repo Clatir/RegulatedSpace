@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -11,98 +12,32 @@ using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
-    public static class ChangeState
-    {
-        /// <summary>Prepared, nothing touched: waits for Windows' consent.</summary>
-        public const string Waiting = "waiting";
-        /// <summary>The system is being changed; found at the start of the service, it was interrupted.</summary>
-        public const string Pending = "pending";
-        public const string Undoing = "undoing";
-        public const string Active = "active";
-        public const string Undone = "undone";
-        public const string Elsewhere = "changed-elsewhere";
-
-        public static bool Known(string s) { return s == Waiting || s == Pending || s == Undoing || s == Active || s == Undone || s == Elsewhere; }
-    }
-
-    /// <summary>One place in the system. Before and After: null = there was or is nothing.</summary>
-    public sealed class ChangePart
-    {
-        /// <summary>A value of the registry · a task switched off · a task this program made · the start of a service.</summary>
-        public const string Value = "value", Switch = "switch", Task = "task", Service = "service";
-
-        public string Kind;
-        /// <summary>RawKey's place, for a value.</summary>
-        public string Place;
-        /// <summary>The key of the registry, the path of the task or the name of the service.</summary>
-        public string Key;
-        public string Name;
-        public string Before, After;
-        /// <summary>Of a service: it was running before the change, so „Cofnij” starts it.</summary>
-        public bool Running;
-        /// <summary>Not kept: what Parts.Compare has found there.</summary>
-        public string Found;
-
-        public bool OfUser { get { return Kind == Value && Place != RawKey.Machine; } }
-    }
-
-    public sealed class ChangeRecord
-    {
-        public string Id, Account, What, Target, Name, Summary, State;
-        /// <summary>What the system showed the last time somebody asked about a change in force, when it was something else; null = still in force.</summary>
-        public string Seen;
-        /// <summary>Of a delayed start: the command of the entry as it was written, and the file its task opens.</summary>
-        public string Written, Program;
-        /// <summary>The sentence for when only the first part got through: a program delayed without its task is switched off.</summary>
-        public string FirstPartSummary;
-        public long At, TouchedAt;
-        /// <summary>0 = not delayed.</summary>
-        public int Delay;
-        /// <summary>Done and undone only by rs-admin, with Windows' consent.</summary>
-        public bool Consent;
-        /// <summary>The ticket that waits for the consent; null = none.</summary>
-        public string Ticket;
-        /// <summary>Of a service: it is also stopped at once.</summary>
-        public bool StopNow;
-        /// <summary>
-        /// What did not work beside the change itself: a service that goes on running, or one „Cofnij” could not start. True as
-        /// long as the service runs in the process NotePid; 0 = as long as it does not run.
-        /// </summary>
-        public string Note;
-        public long NotePid;
-        public List<ChangePart> Parts = new List<ChangePart>();
-        /// <summary>Not kept: what to know about it before „Cofnij”, a sentence. null = nothing.</summary>
-        public string Trouble;
-        /// <summary>Not kept: only the task is left of a delay, because the program was switched on again elsewhere.</summary>
-        public bool OnlyTask;
-
-        public bool OfUser
-        {
-            get
-            {
-                foreach (ChangePart p in Parts) if (p.OfUser) return true;
-                return false;
-            }
-        }
-
-        /// <summary>`Change` of src/shared/slow.ts.</summary>
-        public JObj ToJson(string state)
-        {
-            JObj o = new JObj().Set("id", Id).Set("at", At).Set("what", What).Set("target", Target).Set("name", Name).Set("summary", Summary)
-                .Set("delayMinutes", Delay == 0 ? null : (object)Delay).Set("state", state);
-            return Trouble == null ? o : o.Set("trouble", Trouble);
-        }
-    }
-
     public static class ChangeJournal
     {
         /// <summary>Finished changes kept for reading; those in force are never dropped.</summary>
         const int KeptFinished = 300;
         const string Paper = "changes", Unreadable = "{}";
-        const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100, Tries = 20;
+        const int MaxBytes = 4 * 1024 * 1024, MostUnsigned = 100, Tries = 20, WaitMs = 15000;
 
         public static string Folder { get { return Places.Journal + "\\changes"; } }
         static string PathOf(string id) { return Folder + "\\" + id + ".json"; }
+
+        /// <summary>
+        /// One at a time, in the service and in rs-admin alike: what was read here is still true when it is written back. Windows
+        /// takes the turn away from a process that is gone, so a change found half done was broken off.
+        /// </summary>
+        public static IDisposable Alone()
+        {
+            const int inUse = 32;
+            Stopwatch time = Stopwatch.StartNew();
+            while (true)
+            {
+                try { return new FileStream(Places.Journal + "\\changes.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+                catch (IOException e) { if ((e.HResult & 0xFFFF) != inUse) throw; }
+                if (time.ElapsedMilliseconds > WaitMs) throw new Refusal(Codes.Busy, "Trwa inna zmiana. Spróbuj za chwilę.");
+                Thread.Sleep(20);
+            }
+        }
 
         public static void Save(ChangeRecord r)
         {
@@ -113,7 +48,7 @@ namespace RegulatedSpace
             JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
                 .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
                 .Set("written", r.Written).Set("program", r.Program).Set("consent", r.Consent).Set("ticket", r.Ticket)
-                .Set("stopNow", r.StopNow).Set("note", r.Note).Set("notePid", r.NotePid).Set("parts", parts);
+                .Set("stopNow", r.StopNow).Set("stopPid", r.StopPid).Set("stopWhy", r.StopWhy).Set("startDue", r.StartDue).Set("startWhy", r.StartWhy).Set("run", r.Run).Set("parts", parts);
             Write(r.Id, Signature.Seal(Paper, o));
         }
 
@@ -179,8 +114,11 @@ namespace RegulatedSpace
             r.Consent = Json.Bool(o, "consent", false);
             r.Ticket = Json.Str(o, "ticket");
             r.StopNow = Json.Bool(o, "stopNow", false);
-            r.Note = Json.Str(o, "note");
-            r.NotePid = Json.Long(o, "notePid", 0);
+            r.StopPid = Json.Long(o, "stopPid", 0);
+            r.StopWhy = Json.Str(o, "stopWhy");
+            r.StartDue = Json.Bool(o, "startDue", false);
+            r.StartWhy = Json.Str(o, "startWhy");
+            r.Run = Json.Str(o, "run");
             object parts;
             List<object> list = o.TryGetValue("parts", out parts) ? parts as List<object> : null;
             if (r.Id == null || r.Target == null || !ChangeState.Known(r.State) || list == null || list.Count == 0) throw new FormatException("wpis zmiany");
@@ -329,13 +267,13 @@ namespace RegulatedSpace
         /// <summary>
         /// Before the helper goes: how many changes are in force, as changes.list last had them; −1 = there are entries nobody can
         /// read, and each may be one. The system is not asked again: a user's registry is open only to that user. An interrupted
-        /// change may have got through, so it counts.
+        /// change may have got through, so it counts. A service only stopped starts again by itself, so it does not.
         /// </summary>
         public static int InForce()
         {
             int unreadable, n = 0;
             foreach (ChangeRecord r in All(out unreadable))
-                if ((r.State == ChangeState.Active && r.Seen == null) || r.State == ChangeState.Pending || r.State == ChangeState.Undoing) n++;
+                if ((r.State == ChangeState.Active && r.Seen == null && !r.OnlyStop) || r.State == ChangeState.Pending || r.State == ChangeState.Undoing) n++;
             return unreadable > 0 ? -1 : n;
         }
 

@@ -2,32 +2,12 @@
 // system, and back again exactly as it was. What a change of the user's own registry needs is done as the user.
 using System;
 using System.Collections.Generic;
-using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
     public sealed class Changes
     {
-        const int WaitMs = 15000;
-        /// <summary>rs-admin works on a change in its own process; one it has just touched is still its.</summary>
-        const long AdminMs = 60000;
-
-        readonly object gate = new object();
-
-        sealed class Turn : IDisposable
-        {
-            readonly object gate;
-            public Turn(object gate)
-            {
-                if (!Monitor.TryEnter(gate, WaitMs)) throw new Refusal(Codes.Busy, "Trwa inna zmiana. Spróbuj za chwilę.");
-                this.gate = gate;
-            }
-            public void Dispose() { Monitor.Exit(gate); }
-        }
-
-        public IDisposable Alone() { return new Turn(gate); }
-
         /// <summary>Runs `work` for one place with the rights it calls for; the user's only as the user the record belongs to.</summary>
         static void With(Client c, ChangeRecord r, ChangePart p, Action work)
         {
@@ -41,12 +21,6 @@ namespace RegulatedSpace
 
         static bool Unfinished(ChangeRecord r) { return r.State == ChangeState.Pending || r.State == ChangeState.Undoing; }
 
-        static bool WithAdmin(ChangeRecord r)
-        {
-            long age = Tickets.NowMs() - r.TouchedAt;
-            return r.Consent && Unfinished(r) && age >= 0 && age < AdminMs;
-        }
-
         /// <summary>
         /// The state the system itself shows; null = it cannot be read now, `r.Trouble` says why, and nothing may be saved.
         /// `settle`: the change was interrupted, so the record learns what is there.
@@ -56,6 +30,8 @@ namespace RegulatedSpace
             Holds[] h = new Holds[r.Parts.Count];
             r.Trouble = null;
             r.OnlyTask = false;
+            // It is in force until ServiceFollow.Look finds that the service runs again.
+            if (r.OnlyStop) return ChangeState.Active;
             for (int i = 0; i < h.Length; i++)
             {
                 int at = i;
@@ -129,11 +105,11 @@ namespace RegulatedSpace
         /// </summary>
         public void Recover()
         {
-            using (Alone())
+            using (ChangeJournal.Alone())
             {
                 foreach (ChangeRecord r in ChangeJournal.All())
                 {
-                    if (!Unfinished(r) || r.OfUser || WithAdmin(r)) continue;
+                    if (!Unfinished(r) || r.OfUser) continue;
                     try { Settle(null, r); }
                     catch (Exception e) { Log.Error("przerwana zmiana " + r.Id + ": " + e); }
                 }
@@ -161,9 +137,9 @@ namespace RegulatedSpace
             foreach (ChangeRecord r in ChangeJournal.All(out unreadable))
             {
                 if (r.State == ChangeState.Waiting || (r.OfUser && r.Account != sid)) continue;
+                Look(r);
                 string state = r.State;
-                if (WithAdmin(r)) state = StateOf(c, r, false);
-                else if (Unfinished(r)) { Settle(c, r); state = Unfinished(r) ? null : r.State; }
+                if (Unfinished(r)) { Settle(c, r); state = Unfinished(r) ? null : r.State; }
                 else if (state == ChangeState.Active)
                 {
                     state = StateOf(c, r, false);
@@ -172,6 +148,13 @@ namespace RegulatedSpace
                 seen.Add(new KeyValuePair<ChangeRecord, string>(r, state));
             }
             return seen;
+        }
+
+        /// <summary>One service Windows says nothing about does not hide the other changes.</summary>
+        static void Look(ChangeRecord r)
+        {
+            try { if (ServiceFollow.Look(r)) ChangeJournal.Save(r); }
+            catch (Exception e) { Log.Warn("zmiana " + r.Id + ", usługa: " + e.Message); }
         }
 
         /// <summary>For the removal of the helper, which cannot look into a user's registry (ChangeJournal.InForce).</summary>
@@ -189,11 +172,11 @@ namespace RegulatedSpace
             List<object> entries = new List<object>(), gaps = new List<object>();
             List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
-            using (Alone()) seen = Seen(c, SidOf(c), out unreadable);
+            using (ChangeJournal.Alone()) seen = Seen(c, SidOf(c), out unreadable);
             foreach (KeyValuePair<ChangeRecord, string> x in seen)
             {
                 if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
-                if (x.Value == ChangeState.Active || x.Value == ChangeState.Undone) x.Key.Trouble = x.Key.Trouble ?? ServiceFollow.NoteNow(x.Key);
+                x.Key.Trouble = x.Key.Trouble ?? ServiceFollow.NoteNow(x.Key, x.Value);
                 entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
             }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
@@ -258,21 +241,27 @@ namespace RegulatedSpace
             return r;
         }
 
+        /// <summary>A newer change of `target` is asked for, so nobody waits for a consent to an older one any more.</summary>
+        public static void DropWaiting(string target)
+        {
+            foreach (ChangeRecord r in ChangeJournal.All())
+                if (r.State == ChangeState.Waiting && string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) ChangeJournal.Drop(r.Id);
+        }
+
         /// <summary>
         /// Before a new change of `target`: one change in force at a time, so that „Cofnij” always leads back to the state from
-        /// before this program. The older ones keep the state they have now for good. The answer: a change of which only our own
+        /// before this program. The older ones keep the state they have now for good. A service that was only stopped is no such
+        /// change: its „Cofnij” starts it and nothing else, whatever its start is by then. The answer: a change of which only our own
         /// task is left, to be given to Make; null = none.
         /// </summary>
         public static ChangeRecord NeedFree(Client c, string sid, string target)
         {
             ChangeRecord left = null;
-            foreach (ChangeRecord r in ChangeJournal.All())
-                if (r.State == ChangeState.Waiting && string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) ChangeJournal.Drop(r.Id);
+            DropWaiting(target);
             foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
             {
                 ChangeRecord r = x.Key;
-                if (!string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) continue;
-                if (WithAdmin(r)) throw new Refusal(Codes.Busy, "Ta zmiana właśnie trwa.");
+                if (r.OnlyStop || !string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) continue;
                 if (x.Value == null) throw new Refusal(Codes.Refused, r.Trouble);
                 if (r.OnlyTask) { left = r; continue; }
                 if (x.Value == ChangeState.Active) throw new Refusal(Codes.Refused, "RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.");
@@ -346,7 +335,7 @@ namespace RegulatedSpace
         public ChangeRecord Undo(Client c, string id, out Ticket ticket)
         {
             ticket = null;
-            using (Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = SidOf(c);
                 ChangeRecord r = null;
@@ -354,8 +343,7 @@ namespace RegulatedSpace
                 foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
                     if (x.Key.Id == id) { r = x.Key; state = x.Value; }
                 if (r == null) throw new Refusal(Codes.Missing, "Nie ma takiej zmiany.");
-                if (WithAdmin(r)) throw new Refusal(Codes.Busy, "Ta zmiana właśnie trwa.");
-                if (r.State == ChangeState.Undone) throw new Refusal(Codes.Missing, "Ta zmiana jest już cofnięta.");
+                if (r.State == ChangeState.Undone && !r.StartDue) throw new Refusal(Codes.Missing, "Ta zmiana jest już cofnięta.");
                 if (state == null) throw new Refusal(Codes.Changed, r.Trouble);
                 if (r.OnlyTask)
                 {
@@ -363,19 +351,21 @@ namespace RegulatedSpace
                     r.Trouble = null;
                     return r;
                 }
-                if (state == ChangeState.Undone)
+                if (state != ChangeState.Active && state != ChangeState.Undone) throw new Refusal(Codes.Changed, Elsewhere(r));
+                ServiceFollow.ExpectBack(r);
+                if (state == ChangeState.Undone || r.OnlyStop)
                 {
-                    // Somebody has put it back to the byte: nothing is left to do but to start what was stopped (Follow).
-                    r.State = ChangeState.Undone;
-                    r.Note = null;
+                    // Nothing has to be put back: somebody has done it to the byte, „Cofnij” was broken off, or nothing but the
+                    // service itself was touched. What is left is to start it (Follow), which takes the same consent.
+                    if (r.StartDue && ServiceFollow.SwitchedOff(r)) throw new Refusal(Codes.Changed, "Ta usługa jest teraz wyłączona, więc Windows jej nie uruchomi. Najpierw cofnij jej wyłączenie.");
+                    if (r.StartDue && r.Consent) ticket = Ask(r, false);
+                    else r.State = ChangeState.Undone;
                     ChangeJournal.Save(r);
                     return r;
                 }
-                if (state != ChangeState.Active) throw new Refusal(Codes.Changed, Elsewhere(r));
                 if (r.Consent)
                 {
-                    ticket = Tickets.Create("service.undo", ServiceText.Ticket("Cofnij zmianę usługi", r.Name, r.Parts[0].Key, null));
-                    r.Ticket = ticket.Id;
+                    ticket = Ask(r, true);
                     ChangeJournal.Save(r);
                     return r;
                 }
@@ -402,42 +392,32 @@ namespace RegulatedSpace
                     throw new Refusal(Codes.Failed, "Windows nie przyjął cofnięcia: " + e.Message);
                 }
                 r.State = ChangeState.Undone;
-                r.Trouble = r.Note = null;
+                r.Trouble = null;
                 ChangeJournal.Save(r);
                 Log.Info("cofnięcie " + r.Id + ": " + r.Target);
                 return r;
             }
         }
 
-        /// <summary>
-        /// What a change of a service still needs once it is made or undone (ServiceFollow). It may take half a minute, so it
-        /// happens outside the turn: the other changes go on, and this record may have changed meanwhile.
-        /// </summary>
-        public void Follow(ChangeRecord r)
+        /// <summary>The consent to „Cofnij”; `back`: the start is put back too. rs-admin does no more than this text says (ServiceChange.Undo).</summary>
+        static Ticket Ask(ChangeRecord r, bool back)
         {
-            string state = r.State;
-            if (state == ChangeState.Active && ServiceFollow.Stops(r)) ServiceFollow.Stop(r);
-            else if (state == ChangeState.Undone && ServiceFollow.Starts(r)) ServiceFollow.Start(r);
-            else return;
-            r.Trouble = r.Note;
-            if (r.Note != null) Log.Warn("zmiana " + r.Id + ", " + r.Target + ": " + r.Note);
-            try
-            {
-                using (Alone())
-                {
-                    ChangeRecord now = ChangeJournal.Load(r.Id);
-                    if (now == null || now.State != state) return;
-                    now.Note = r.Note;
-                    now.NotePid = r.NotePid;
-                    ChangeJournal.Save(now);
-                }
-            }
-            // The change itself is made and its answer has the sentence.
-            catch (Exception e) { Log.Warn("zmiana " + r.Id + ", dopisek: " + e.Message); }
+            Ticket ticket = Tickets.Create("service.undo", ServiceText.Undo(r, back), new JObj().Set("back", back));
+            r.Ticket = ticket.Id;
+            return ticket;
+        }
+
+        /// <summary>Outside the turn, because it may take half a minute (ServiceFollow.Run). The change as it is then, with what has to be said.</summary>
+        public static ChangeRecord Follow(ChangeRecord r)
+        {
+            r = ServiceFollow.Run(r);
+            r.Trouble = ServiceFollow.NoteNow(r, r.State);
+            return r;
         }
 
         static string Elsewhere(ChangeRecord r)
         {
+            if (r.OnlyStop) return r.StopWhy;
             string s = "To ustawienie zmienił potem ktoś inny (Ty w Windowsie albo sam program), więc RegulatedSpace niczego nie ruszył.";
             // Its task was changed as well and may go on starting the program; the list of tasks can switch it off.
             foreach (ChangePart p in r.Parts)

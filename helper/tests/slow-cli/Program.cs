@@ -105,6 +105,9 @@ namespace RegulatedSpace.SlowCli
                     ProcessAnswer a = ProcessRules.Judge(f);
                     r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
                     break;
+                case "follow":
+                    Computer.Answer(q, r);
+                    break;
                 case "uri":
                     r.Set("path", FileUri.PathOf(Json.Str(q, "uri")));
                     break;

@@ -61,7 +61,8 @@ function RemoveWords({ asking }: { asking: number }) {
   // The question also makes the service notice what somebody else has changed since.
   const asked = useAsked(`changes before removal ${asking}`, 0, () => window.rs.slow.changes())
   const r = asked.data
-  const active = r?.ok ? r.value.entries.filter((c) => c.state === 'active').length : 0
+  // A service that was only stopped starts again by itself.
+  const active = r?.ok ? r.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop').length : 0
   const unknown = asked.error !== null || (r !== null && (!r.ok || r.value.gaps.length > 0))
   return (
     <>

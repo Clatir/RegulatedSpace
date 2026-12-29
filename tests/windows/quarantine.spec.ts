@@ -2750,6 +2750,8 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
     const ms = await answer
     if (delay < 0) took[what] = ms
     else if (!ms) cut++
+    // The machine has become faster: the next moments are drawn from what the work takes now.
+    else took[what] = Math.min(took[what], ms)
     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms`)
     await ready()
     const kept = await list()
@@ -2778,8 +2780,9 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const t = await ticket(...ids)
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-    const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
-    // The first start of the program is slow, the second one is measured.
+    let lasted = 0
+    const end = new Promise<number | null>((r) => child.once('exit', (code) => { lasted = Date.now() - from; r(code) }))
+    // The first start of the program is slow, the second one is measured. Later ones may be faster still.
     const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
       tries++
@@ -2787,8 +2790,9 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
       child.kill()
     }
     const code = await end
-    if (delay < 0) took = Date.now() - from
+    if (delay < 0) took = lasted
     else if (code !== 0) cut++
+    else took = Math.min(took, lasted)
     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
     expect(textsBelow(v.dir), why).toEqual([])
     const kept = await list()

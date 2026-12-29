@@ -6,37 +6,27 @@
 
 # Test info
 
-- Name: windows\system-ustawienia.spec.ts >> odświeżanie monitora na próbę >> zablokowany ekran: poprzedni obraz wraca po 15 s
-- Location: tests\windows\system-ustawienia.spec.ts:479:3
+- Name: windows\system-ustawienia.spec.ts >> odświeżanie monitora na próbę >> czego Windows nie ma na liście, tego nie włącza; cudza zmiana w trakcie próby zostaje
+- Location: tests\windows\system-ustawienia.spec.ts:431:3
 
 # Error details
 
 ```
-Error: expect(received).toEqual(expected) // deep equality
-
-- Expected  - 1
-+ Received  + 1
-
-  Object {
--   "now": "1024x768x32@64 0,0 0",
-+   "now": "800x600x32@64 0,0 0",
-    "saved": "1024x768x32@64 0,0 0",
-  }
-```
-
-```
 Error: expect(received).toBe(expected) // Object.is equality
 
-Expected: 0
-Received: 4294967295
-
-Call Log:
-- Timeout 25000ms exceeded while waiting on the predicate
+Expected: "800x600x32@64 0,0 0"
+Received: "1024x768x32@64 0,0 0"
 ```
 
 # Test source
 
 ```ts
+  271 |     // „Cofnij” gets half way: hibernation is on, but Windows does not take the small file it had.
+  272 |     stand('1 1 0 0')
+  273 |     const d = await set({ what: 'hibernation', on: false })
+  274 |     expect(stood()).toBe('0 1 0 0')
+  275 |     stand('0 2 0 1')
+  276 |     no(await ask('change.undo', { changeId: d.id }), 'blad', 'rodzaju')
   277 |     stand('1 2 0 0')
   278 |     expect(await told(d.id)).toMatchObject({ state: 'active', trouble: expect.stringContaining('Kliknij „Cofnij” jeszcze raz') as unknown })
   279 |     expect(stood()).toBe('1 2 0 0')
@@ -131,14 +121,14 @@ Call Log:
   368 |     id = d.id
   369 |     hz = d.hz!
   370 |     start = screen()
-  371 |     expect(start.now).toBe(start.saved)
+> 371 |     expect(start.now).toBe(start.saved)
+      |                       ^ Error: expect(received).toBe(expected) // Object.is equality
   372 |   })
   373 |   test.afterEach(async () => {
   374 |     const found = screen()
   375 |     // What a failed test has left is not the next one's failure too. Another desktop may be on the screen for a while yet.
   376 |     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
-> 377 |     if (found.now !== start.now) await expect(() => expect(run(SCREEN, [w!, h!]).code).toBe(0)).toPass({ timeout: 25_000, intervals: [500] })
-      |                                                                                                 ^ Error: expect(received).toBe(expected) // Object.is equality
+  377 |     if (found.now !== start.now) await expect(() => expect(run(SCREEN, [w!, h!]).code).toBe(0)).toPass({ timeout: 25_000, intervals: [500] })
   378 |     expect(found).toEqual(start)
   379 |     // The program the trial belonged to is gone with it.
   380 |     await expect(() => expect(ps(`(Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe'" | ? CommandLine -match 'display-trial' | Measure-Object).Count`)).toBe('0')).toPass({ timeout: 5000 })
@@ -233,10 +223,4 @@ Call Log:
   469 |     no(await agent.ask('display.drop'), 'blad', 'próbuje dalej')
   470 |     no(await attempt(agent), 'zajete', 'próbuje dalej')
   471 |     expect(await longer).toBe(0)
-  472 |     await expect(() => expect(screen()).toEqual(before)).toPass({ timeout: 4000, intervals: [200] })
-  473 |     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
-  474 |     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
-  475 |     expect(run(SCREEN, [w!, h!]).code).toBe(0)
-  476 |   })
-  477 | 
 ```

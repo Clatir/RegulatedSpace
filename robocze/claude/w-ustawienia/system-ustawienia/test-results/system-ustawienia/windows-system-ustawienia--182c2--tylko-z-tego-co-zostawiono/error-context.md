@@ -6,34 +6,34 @@
 
 # Test info
 
-- Name: windows\system-ustawienia.spec.ts >> odświeżanie monitora na próbę >> ekran należy do kogo innego: po 15 s poprzedni obraz i tak wraca, a gdy Windows nie pozwala, to zaraz potem
-- Location: tests\windows\system-ustawienia.spec.ts:450:3
+- Name: windows\system-ustawienia.spec.ts >> odświeżanie monitora na próbę >> „Przywróć” od razu, „Zostaw” na stałe, a „Cofnij” tylko z tego, co zostawiono
+- Location: tests\windows\system-ustawienia.spec.ts:415:3
 
 # Error details
 
 ```
-Error: expect(received).toEqual(expected) // deep equality
+Error: expect(received).toMatchObject(expected)
 
 - Expected  - 1
 + Received  + 1
 
   Object {
--   "now": "1024x768x32@64 0,0 0",
-+   "now": "800x600x32@64 0,0 0",
-    "saved": "1024x768x32@64 0,0 0",
+-   "ok": true,
++   "ok": false,
   }
 ```
 
 ```
 Error: expect(received).toEqual(expected) // deep equality
 
-- Expected  - 1
-+ Received  + 1
+- Expected  - 2
++ Received  + 2
 
   Object {
 -   "now": "1024x768x32@64 0,0 0",
+-   "saved": "1024x768x32@64 0,0 0",
 +   "now": "800x600x32@64 0,0 0",
-    "saved": "1024x768x32@64 0,0 0",
++   "saved": "800x600x32@64 0,0 0",
   }
 ```
 

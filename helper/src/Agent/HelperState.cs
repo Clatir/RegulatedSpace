@@ -31,19 +31,7 @@ namespace RegulatedSpace
                     ? "Pomocnik nie działa, a jego pliki są nowsze (wersja " + lowest + ") niż ten program, więc ten program go nie naprawi. Zaktualizuj program."
                     : "Na tym komputerze jest już nowszy pomocnik (wersja " + lowest + "), zainstalowany przez inne konto Windowsa. Zaktualizuj program na tym koncie.";
             }
-            if (state == "ready" && installed == Build.Version && !MeasuresFrames())
-                detail = "Programu mierzącego klatki gier (PresentMon) brakuje albo został zmieniony, więc nagrania nie mają klatek. Zainstaluj pomocnika ponownie.";
             r.Set("state", state).Set("installed", installed).Set("bundled", bundled).Set("detail", detail);
-        }
-
-        /// <summary>Everything else of the helper works without it. One of another version has another file, which this one does not know.</summary>
-        static bool MeasuresFrames()
-        {
-            try
-            {
-                using (PresentMonFile.Hold(Places.PresentMon)) return true;
-            }
-            catch (IOException) { return false; }
         }
     }
 }

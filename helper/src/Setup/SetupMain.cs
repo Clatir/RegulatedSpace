@@ -104,7 +104,6 @@ namespace RegulatedSpace
                     return ExitCode.NewerInstalled;
                 }
                 Config before = Before();
-                string privileges = ServiceSetup.Privileges();
                 bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
                 try
                 {
@@ -120,14 +119,14 @@ namespace RegulatedSpace
                     c.Owner = owner;
                     c.TestRoot = testRoot;
                     c.Save();
-                    try { ServiceSetup.Install(owner, null); }
+                    try { ServiceSetup.Install(owner); }
                     catch (Win32Exception e) { throw new Stop(ExitCode.ServiceCreate, e.Message); }
                     Trial();
                 }
                 catch (Exception e)
                 {
                     Log.Error("cofnięcie: " + e.Message);
-                    if (!Undo(update, before, privileges)) throw new Stop(ExitCode.Undo, e.Message);
+                    if (!Undo(update, before)) throw new Stop(ExitCode.Undo, e.Message);
                     if (e is Stop) throw new Stop(((Stop)e).Code, e.Message);
                     throw;
                 }
@@ -169,7 +168,7 @@ namespace RegulatedSpace
         /// Everything as it was: the files, the owner, the rights and the start of the service. False = the previous helper did
         /// not come back; then there is none, so that nobody takes a broken one for a working one.
         /// </summary>
-        static bool Undo(bool update, Config before, string privileges)
+        static bool Undo(bool update, Config before)
         {
             bool whole = true;
             if (Swapped.Count == 0)
@@ -199,7 +198,7 @@ namespace RegulatedSpace
                         {
                             DataFolders(before.Owner);
                             before.Save();
-                            ServiceSetup.Install(before.Owner, privileges);
+                            ServiceSetup.Install(before.Owner);
                         }
                     }
                     catch (Exception e) { Log.Error("cofnięcie: " + e.Message); whole = false; }

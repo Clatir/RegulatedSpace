@@ -31,6 +31,8 @@ namespace RegulatedSpace.MoveCli
     {
         public byte[] Bytes = new byte[0];
         public bool Sparse, Compressed;
+        /// <summary>How much was written to it.</summary>
+        public long Put;
     }
 
     /// <summary>Both disks with one clock and one count of operations.</summary>
@@ -48,6 +50,10 @@ namespace RegulatedSpace.MoveCli
         public bool FalseHoles;
         /// <summary>The server with the original gives no numbers of files.</summary>
         public bool NoNumbers;
+        /// <summary>It forgets the numbers it gave and gives new ones, as a network disk with exFAT does.</summary>
+        public bool Renumbers;
+        long given = 1L << 40;
+        public long NumberOf(Made m) { return NoNumbers ? 0 : Renumbers ? ++given : m.Id; }
         /// <summary>From this operation on Windows works on its own copy of the server: everything goes well and nothing gets there.</summary>
         public int AsideAt = -1, AsideFromAt = -1;
         public string Doubt(bool copy) { int at = copy ? AsideAt : AsideFromAt; return at >= 0 && Operations >= at ? copy ? "Kopia tylko tutaj." : "Stara kopia." : null; }
@@ -92,7 +98,7 @@ namespace RegulatedSpace.MoveCli
         public ItemFacts Facts()
         {
             Op();
-            return new ItemFacts { Folder = M.Folder, Reference = world.NoNumbers && !copy ? 0 : M.Id, Attributes = M.Attributes, Created = M.Created, Accessed = M.Accessed, Written = M.Written, Changed = M.Changed, Usn = M.Usn, Links = M.Links };
+            return new ItemFacts { Folder = M.Folder, Reference = copy ? M.Id : world.NumberOf(M), Attributes = M.Attributes, Created = M.Created, Accessed = M.Accessed, Written = M.Written, Changed = M.Changed, Usn = M.Usn, Links = M.Links };
         }
 
         public List<DataFacts> Data()
@@ -212,6 +218,7 @@ namespace RegulatedSpace.MoveCli
             Op();
             if (size < 0) throw new InvalidOperationException("zapis przed Shape");
             Buffer.BlockCopy(from.Bytes, from.At, d.Bytes, (int)at, count);
+            d.Put += count;
             world.Touch(item.M, true);
         }
 
@@ -219,7 +226,7 @@ namespace RegulatedSpace.MoveCli
         public void Dispose() { }
     }
 
-    public enum Numbers { True, MadeUp, None }
+    public enum Numbers { True, MadeUp, None, Changing }
 
     /// <summary>A server that follows its links by itself: a folder is then in two places, and only its numbers may tell which is its own.</summary>
     public sealed class MadeShare : IFolderReader
@@ -230,10 +237,14 @@ namespace RegulatedSpace.MoveCli
         /// <summary>Where each folder really lies.</summary>
         readonly Dictionary<Made, Made> home = new Dictionary<Made, Made>();
         ulong invented = 1 << 20;
+        /// <summary>Changing: what each folder is called until the server forgets it.</summary>
+        readonly Dictionary<Made, ulong> now = new Dictionary<Made, ulong>();
+        readonly Random forgets;
 
         /// <summary>Before any link is made in it.</summary>
-        public MadeShare(Made root, Numbers kind)
+        public MadeShare(Made root, Numbers kind, int seed)
         {
+            forgets = new Random(seed);
             Root = root;
             Kind = kind;
             Links = new MoveLinks(this, "S:\\");
@@ -242,12 +253,21 @@ namespace RegulatedSpace.MoveCli
 
         void Settle(Made m) { foreach (Made c in m.Inside.Values) if (c.Folder) { home[c] = m; Settle(c); } }
 
-        ulong Number(Made m) { return Kind == Numbers.None || m == null ? 0 : Kind == Numbers.MadeUp ? ++invented : (ulong)m.Id; }
+        ulong Number(Made m)
+        {
+            if (Kind == Numbers.None || m == null) return 0;
+            if (Kind == Numbers.True) return (ulong)m.Id;
+            if (Kind == Numbers.MadeUp) return ++invented;
+            ulong n;
+            if (!now.TryGetValue(m, out n)) now[m] = n = ++invented;
+            return n;
+        }
 
         public FolderPlace List(Made m, List<FolderEntry> into)
         {
             Made up;
             home.TryGetValue(m, out up);
+            if (forgets.Next(3) == 0) now.Clear();
             foreach (KeyValuePair<string, Made> c in m.Inside) into.Add(new FolderEntry { Name = c.Key, Attributes = c.Value.Attributes, FileId = Number(c.Value), Created = c.Value.Created, Modified = c.Value.Written });
             return new FolderPlace { Id = Number(m), Up = Number(up) };
         }

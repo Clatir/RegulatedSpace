@@ -19,7 +19,8 @@ jobs:
   obszar:
     name: ${{ matrix.nazwa }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    # `minut`: an area whose tests wait on purpose for a server that is silent; one that hangs has to end soon.
+    timeout-minutes: ${{ matrix.minut || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,8 +35,9 @@ jobs:
           - { obszar: system-diagnoza, nazwa: Diagnoza }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie 1/2, czesc: 1/2, wynik: system-przenoszenie-1 }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie 2/2, czesc: 2/2, wynik: system-przenoszenie-2 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 1/3, czesc: 1/3, wynik: system-przenoszenie-1, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 2/3, czesc: 2/3, wynik: system-przenoszenie-2, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 3/3, czesc: 3/3, wynik: system-przenoszenie-3, minut: 15 }
           - { obszar: siec, nazwa: Dyski sieciowe }
           - { obszar: system-start, nazwa: Pomiar startu }
           - { obszar: system-ustawienia, nazwa: Ustawienia Windowsa }

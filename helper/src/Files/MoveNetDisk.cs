@@ -88,6 +88,9 @@ namespace RegulatedSpace.Files
                 Question[] now;
                 lock (asked) now = asked.ToArray();
                 foreach (Question q in now) if (q.CallOff(stop())) calledOff = true;
+#if RS_TEST
+                waits.Tell();
+#endif
             }, null, TickMs, TickMs);
         }
 
@@ -105,14 +108,18 @@ namespace RegulatedSpace.Files
                 if (patience <= 0) throw Problem(timedOut);
             }
             Question q = new Question(patience);
-            Stopwatch taken = Stopwatch.StartNew();
+#if RS_TEST
+            object wait = waits.Begin(what.Method.Name, what.Target, patience);
+#endif
             lock (asked) asked.Add(q);
             try { return what(); }
             finally
             {
                 lock (asked) asked.Remove(q);
                 q.End();
-                Slow(what.Method.Name, taken);
+#if RS_TEST
+                waits.End(wait);
+#endif
             }
         }
 
@@ -140,9 +147,14 @@ namespace RegulatedSpace.Files
             }
             const int timedOut = 1460;
             Stopwatch since = Stopwatch.StartNew();
+#if RS_TEST
+            object wait = waits.Begin("czekanie na zamknięcie", h, Patience);
+#endif
             while (dead == 0 && !one.Done.WaitOne(TickMs))
                 if (since.ElapsedMilliseconds > (stop() ? Math.Min(Patience, AfterStopMs) : Patience)) dead = timedOut;
-            Slow("zamknięcie", since);
+#if RS_TEST
+            waits.End(wait);
+#endif
         }
 
         sealed class Closing
@@ -171,21 +183,20 @@ namespace RegulatedSpace.Files
                     }
                     one = closings.Dequeue();
                 }
-                Stopwatch taken = Stopwatch.StartNew();
+#if RS_TEST
+                object wait = waits.Begin("zamykanie obok", one.Handle, 0);
+#endif
                 one.Handle.Dispose();
                 one.Done.Set();
-                Slow("zamykanie obok", taken);
+#if RS_TEST
+                waits.End(wait);
+#endif
             }
         }
 
-        /// <summary>For the tests, which look for whatever keeps the user waiting.</summary>
-        static void Slow(string what, Stopwatch since)
-        {
 #if RS_TEST
-            const int slow = 3000;
-            if (since.ElapsedMilliseconds > slow) AgentProgram.Send(new JObj().Set("type", "log").Set("level", "warn").Set("message", "sieć: " + since.ElapsedMilliseconds + " ms: " + what));
+        readonly NetWaits waits = new NetWaits();
 #endif
-        }
 
         /// <summary>For a call after which the server has much to do.</summary>
         public void Slowly(Action what)
@@ -254,7 +265,7 @@ namespace RegulatedSpace.Files
 
         public override List<Listed> List()
         {
-            Entries = ask.Ask(delegate { return FileApi.Entries(Handle, out Place); });
+            Entries = ask.Ask(delegate { return FileApi.Entries(Handle, false, out Place); });
             return Entries.ConvertAll<Listed>(delegate(FolderEntry e)
             {
                 Listed l = new Listed();

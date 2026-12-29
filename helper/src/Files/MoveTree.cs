@@ -29,9 +29,12 @@ namespace RegulatedSpace.Files
         }
 
         /// <summary>Nothing happened to it since. The date of the last reading does not count.</summary>
-        public bool SameAs(ItemFacts o)
+        public bool SameAs(ItemFacts o) { return Reference == o.Reference && SameButNumber(o); }
+
+        /// <summary>For a server, which may give a file a new number at any time. Whatever is done to it shows in its dates.</summary>
+        public bool SameButNumber(ItemFacts o)
         {
-            return Reference == o.Reference && Folder == o.Folder && Attributes == o.Attributes && Tag == o.Tag && Created == o.Created && Written == o.Written && Changed == o.Changed && Usn == o.Usn && Links == o.Links;
+            return Folder == o.Folder && Attributes == o.Attributes && Tag == o.Tag && Created == o.Created && Written == o.Written && Changed == o.Changed && Usn == o.Usn && Links == o.Links;
         }
     }
 
@@ -65,6 +68,16 @@ namespace RegulatedSpace.Files
         public byte[] Bytes;
         public int At;
         public IntPtr Address;
+
+        /// <summary>The same memory from here on.</summary>
+        public Block From(int bytes)
+        {
+            Block b = new Block();
+            b.Bytes = Bytes;
+            b.At = At + bytes;
+            b.Address = Address == IntPtr.Zero ? IntPtr.Zero : IntPtr.Add(Address, bytes);
+            return b;
+        }
     }
 
     /// <summary>

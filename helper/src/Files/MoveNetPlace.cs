@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -13,14 +14,14 @@ using RegulatedSpace.Walk;
 namespace RegulatedSpace.Files
 {
     /// <summary>Folders of a server for MoveLinks, each asked with a limit of time.</summary>
-    sealed class NetReader : IFolderReader
+    sealed class NetReader : IFolderReader, IPlaceReader
     {
         readonly MoveAsk ask;
 
         public NetReader(MoveAsk ask) { this.ask = ask; }
 
         /// <summary>The date of its last opening stays, where this account may see to that.</summary>
-        public static FolderPlace Listed(MoveAsk ask, Func<uint, SafeFileHandle> open, List<FolderEntry> into)
+        public static FolderPlace Listed(MoveAsk ask, Func<uint, SafeFileHandle> open, bool numbers, List<FolderEntry> into)
         {
             const uint list = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES;
             SafeFileHandle h;
@@ -36,13 +37,16 @@ namespace RegulatedSpace.Files
             {
                 if (dated) ask.KeepAccessed(h);
                 FolderPlace place = new FolderPlace();
-                into.AddRange(ask.Ask(delegate { return FileApi.Entries(h, out place); }));
+                into.AddRange(ask.Ask(delegate { return FileApi.Entries(h, numbers, out place); }));
                 return place;
             }
             finally { ask.Close(h); }
         }
 
-        public FolderPlace Read(string path, List<FolderEntry> into)
+        public FolderPlace Read(string path, List<FolderEntry> into) { return Read(path, false, into); }
+        public FolderPlace Place(string path) { return Read(path, true, new List<FolderEntry>()); }
+
+        FolderPlace Read(string path, bool numbers, List<FolderEntry> into)
         {
             const uint openReparsePoint = 0x200000;
             try
@@ -55,7 +59,7 @@ namespace RegulatedSpace.Files
                         if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
                         return h;
                     });
-                }, into);
+                }, numbers, into);
             }
             catch (DiskProblem p)
             {
@@ -239,7 +243,7 @@ namespace RegulatedSpace.Files
                     int status = Ask.Open(delegate { return NtFile.Open(way[i], "", access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
                     if (status < 0) throw Ask.Refused(status);
                     return h;
-                }, all);
+                }, false, all);
             }
             catch (DiskProblem p)
             {
@@ -267,7 +271,7 @@ namespace RegulatedSpace.Files
                 if (i > 0 && !last && Links.Leads(path, from, i == 1, own, all)) return "Na tej ścieżce jest dowiązanie do innego miejsca.";
                 string link = i > 0 && last ? Links.Find(path, from, i == 1, own, all) : null;
                 if (link != null) return MoveRules.Link + (link.Length == 0 ? "" : " (" + names[i] + link + ")");
-                if (last) unsure = i > 0 && Links.Unsure(path, own, all);
+                if (last) unsure = i > 0 && Links.Unsure(path, from, own, all);
                 from = own;
             }
             return null;
@@ -436,9 +440,10 @@ namespace RegulatedSpace.Files
         readonly MoveAsk ask;
         SafeFileHandle folder;
         /// <summary>Not the name of a copy (isMovingCopy in src/shared/files.ts): if it ever stayed, a scan would call it the only one left.</summary>
-        public readonly string Name = "~RegulatedSpace proba " + Guid.NewGuid().ToString("N") + ".tmp";
+        const string Start = "~RegulatedSpace proba ", End = ".tmp";
+        public readonly string Name = Start + Guid.NewGuid().ToString("N") + End;
         public readonly MoveLimits Limits = new MoveLimits();
-        /// <summary>The server gives every file a number of its own, the same each time.</summary>
+        /// <summary>The server gives every file a number of its own, the same each time (MoveNet.Lasting).</summary>
         public bool Numbers { get; private set; }
         public long Number { get; private set; }
 
@@ -507,6 +512,7 @@ namespace RegulatedSpace.Files
         void Make()
         {
             const string writing = "Serwer nie pozwala Twojemu kontu tworzyć i usuwać plików w tym folderze. Wybierz inne miejsce docelowe.";
+            Sweep();
             try { folder = ask.Ask(delegate { return Opened(end.Handle, Name, Work, NtFile.FILE_CREATE, NtFile.FILE_DIRECTORY_FILE | DeleteOnClose); }); }
             catch (DiskProblem p)
             {
@@ -559,8 +565,35 @@ namespace RegulatedSpace.Files
                     }
                 });
                 if (!Can(delegate { return NtFile.Rename(file, "d") >= 0; })) throw No("Serwer nie pozwala zmieniać nazw w tym folderze, a kopia dostaje swoją nazwę dopiero po sprawdzeniu. Wybierz inne miejsce docelowe.");
-                Numbers = first.Reference != 0 && first.Reference != other.Reference && Number != 0 && Back("d").Reference == first.Reference;
+                Numbers = first.Reference != 0 && first.Reference != other.Reference && Number != 0 && Back("d").Reference == first.Reference && MoveNet.Lasting(Limits.Written);
                 Limits.Links &= Numbers;
+            }
+        }
+
+        /// <summary>
+        /// Everything of a trial goes with the last handle, but of a program that was ended the server may close the folder first,
+        /// while its files are still there, and then it stays. Only an empty one goes, and only one nobody has open: another
+        /// computer may be trying the same server just now.
+        /// </summary>
+        void Sweep()
+        {
+            string[] old = ask.Ask(delegate
+            {
+                try { return Directory.GetDirectories(NetPlace.Exactly(end.Place.Path), Start + "*" + End); }
+                // What cannot be listed is not looked for.
+                catch (IOException) { return new string[0]; }
+                catch (UnauthorizedAccessException) { return new string[0]; }
+            });
+            foreach (string path in old)
+            {
+                Guid ours;
+                string name = path.Substring(path.LastIndexOf('\\') + 1);
+                if (name.Length != Name.Length || !Guid.TryParseExact(name.Substring(Start.Length, name.Length - Start.Length - End.Length), "N", out ours)) continue;
+                SafeFileHandle h = null;
+                int status = ask.Open(delegate { return NtFile.Open(end.Handle, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | Options, 0, null, out h); });
+                if (status < 0) continue;
+                try { ask.Open(delegate { return NtFile.Delete(h); }); }
+                finally { ask.Close(h); }
             }
         }
 

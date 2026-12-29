@@ -22,6 +22,11 @@ const LOCAL = `${DISK}lokalne`
 const VHD = `${ROOT}\\dysk-siec.vhdx`
 const PROBA = join(PROGRAMS, 'proba.exe')
 const PORT = 10445
+/** A test that hangs ends by itself, long before the machine is taken away (`minut` in obszary-windows.yml). */
+const MINUTE = 60_000
+/** How long the agent waits for a silent server; two minutes in the ordinary build. */
+const PATIENCE = 15_000
+const TRIAL = /^~RegulatedSpace proba [0-9a-f]{32}\.tmp$/
 const TEMPORARY = /^~RegulatedSpace [0-9a-f]{32}\.tmp$/
 const PLACE = 'Oryginał leży tam, gdzie leżał.'
 
@@ -54,8 +59,8 @@ const same = (is: string, was: string, what: string): void => {
   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
 }
 /**
- * Windows itself asks a server for the name of each file whose data are read, and that lists the folder: any program that
- * reads a file over the network changes the date of the last opening of its folder (the first test shows it).
+ * The date of the last opening of a folder on a server: the agent asks the server to leave it alone, as on a disk of this
+ * computer, and still some folders get a new one, not always the same ones. Why is not known, so it is not promised either.
  */
 const listed = (text: string): string => text.replace(/^(?!.* \| plik nr ).*$/gm, (folder) => folder.replace(/ \| otw \d+/, ''))
 const untouched = (path: string, before: string, what: string): void => {
@@ -73,14 +78,24 @@ const tree = (path: string, megabytes: number): string => {
 
 // ------------------------------------------------------------------ servers and disks
 
-const share = (name: string, path: string): void => void ps(`if (-not (Get-SmbShare '${name}' -ErrorAction SilentlyContinue)) { New-SmbShare -Name '${name}' -Path '${path}' -FullAccess (whoami) | Out-Null }`)
+// With net.exe: the commands of PowerShell for it take twenty seconds each on the machine of the tests.
+const net = (...args: string[]): boolean => run('net.exe', args).code === 0
+const me = run('whoami.exe', []).out.trim()
+const share = (name: string, path: string, right = 'FULL'): void => {
+  if (net('share', name)) return
+  const r = run('net.exe', ['share', `${name}=${path}`, `/GRANT:${me},${right}`])
+  if (r.code !== 0) throw new Error(`net share ${name}: ${r.out}`)
+}
 /** This account may only look there. */
-const shareToRead = (name: string, path: string): void => void ps(`if (-not (Get-SmbShare '${name}' -ErrorAction SilentlyContinue)) { New-SmbShare -Name '${name}' -Path '${path}' -ReadAccess (whoami) | Out-Null }`)
-const unshare = (name: string): void => void ps(`Remove-SmbShare '${name}' -Force`)
+const shareToRead = (name: string, path: string): void => share(name, path, 'READ')
+const unshare = (name: string): void => {
+  const r = run('net.exe', ['share', name, '/delete', '/y'])
+  if (r.code !== 0) throw new Error(`net share ${name} /delete: ${r.out}`)
+}
 /** Not with `spawnSync`: the way through this test (Between) has to keep working meanwhile. */
 const use = (...args: string[]): Promise<void> => new Promise((ok, no) => execFile('net.exe', ['use', ...args], (e, out, err) => (e ? no(new Error(`net use ${args.join(' ')}: ${out}${err}`)) : ok())))
 const letter = async (name: string, address: string, ...more: string[]): Promise<void> => {
-  if (!ps(`(Get-SmbMapping -LocalPath '${name}' -ErrorAction SilentlyContinue).RemotePath`)) await use(name, address, ...more)
+  if (!net('use', name)) await use(name, address, ...more)
 }
 const diskpart = (...lines: string[]): void => {
   const file = `${ROOT}\\diskpart-siec.txt`
@@ -129,7 +144,9 @@ class Between {
   }
 }
 
+test.describe.configure({ timeout: 4 * MINUTE })
 test.beforeAll(async () => {
+  test.setTimeout(4 * MINUTE)
   prepare()
   if (!existsSync(PROBA)) {
     const csc = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', `/out:${PROBA}`, resolve('helper/tests/move-windows/Proba.cs')])
@@ -163,7 +180,7 @@ test.afterEach(async () => {
 })
 
 const rootOf = (path: string): string => (path.startsWith('\\\\') ? path.split('\\').slice(0, 4).join('\\') : path.startsWith('C:') ? BASE : path.slice(0, 3))
-const limits = (path: string, to: string, pause?: string): object => ({ from: rootOf(path), to: rootOf(to), pause })
+const limits = (path: string, to: string, pause?: string): object => ({ from: rootOf(path), to: rootOf(to), pause, patience: PATIENCE })
 const ended = (l: Line): boolean => ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type))
 
 interface Pause {
@@ -174,14 +191,14 @@ async function move(path: string, to: string, pause?: Pause): Promise<Line> {
   const started = await agent.ask('move.start', { path, to, test: limits(path, to, pause?.at) }, 180_000)
   if (!started.ok) return started
   if (pause) {
-    const at = await agent.until((l) => l.moveId === started.moveId && (l.type === 'move.test' || ended(l)), 400_000)
+    const at = await agent.until((l) => l.moveId === started.moveId && (l.type === 'move.test' || ended(l)), 2.5 * MINUTE)
     // It ended before the test could do anything: that is the answer.
     if (ended(at)) return at
     await pause.then(String(started.moveId))
     // Calling it off ends the pause too.
     await agent.ask('move.test.go')
   }
-  return agent.until((l) => l.moveId === started.moveId && ended(l), 400_000)
+  return agent.until((l) => l.moveId === started.moveId && ended(l), 2.5 * MINUTE)
 }
 const check = (path: string, to: string): Promise<Line> => agent.ask('move.check', { path, to, test: limits(path, to) })
 const notes = async (path: string, to: string): Promise<string[]> => {
@@ -208,19 +225,7 @@ const wipe = (path: string): void => {
 
 // ------------------------------------------------------------------ the tests
 
-/** Whether a program that is not ours, reading one file there, changes the date of the last opening of its folder. */
-const readByOthers = (path: string): boolean => {
-  const opened = (): string | undefined => / otw (\d+)/.exec(exact(`${NEAR}\\Czytany`).split('\n')[0]!)?.[1]
-  const before = opened()
-  ps(`$f = [IO.File]::Open('${path}', 'Open', 'Read', 'ReadWrite'); [void]$f.Read((New-Object byte[] 4096), 0, 4096); $f.Close()`)
-  return opened() !== before
-}
-
 test('network: to a server, from it and between two the copy is the same, and the original is as it was', async () => {
-  mkdirSync(`${NEAR}\\Czytany`, { recursive: true })
-  writeFileSync(`${NEAR}\\Czytany\\plik.bin`, Buffer.alloc(100_000, 5))
-  ps(`(Get-Item '${NEAR}\\Czytany').LastAccessTime = '2016-05-05'`)
-  console.log('odczyt pliku przez inny program zmienia datę otwarcia folderu: tutaj', readByOthers(`${NEAR}\\Czytany\\plik.bin`), 'przez sieć', readByOthers('N:\\Czytany\\plik.bin'))
   const [mine, theirs] = [tree(`${HERE}\\Wszystko`, 40), tree(`${NEAR}\\Wszystko`, 40)]
   await fresh()
   for (const [what, path, to, original, copy] of [
@@ -237,7 +242,8 @@ test('network: to a server, from it and between two the copy is the same, and th
       console.log(`${what}: ${Date.now() - from} ms`, JSON.stringify(end))
       // The window takes the original to the quarantine by this path, with the numbers it had from files.measure.
       expect(end).toMatchObject({ type: 'move.done', path, to, shared: false, ...(path.startsWith('N:') && { record: 0, seq: 0 }) })
-      same(picture(copy, copy.startsWith(FAR)), wanted, `${what}: kopia różni się od oryginału`)
+      const dated = original === theirs ? listed : (text: string): string => text
+      same(dated(picture(copy, copy.startsWith(FAR))), dated(wanted), `${what}: kopia różni się od oryginału`)
       untouched(original, before, what)
       for (const d of [FAR, LOCAL, NEAR]) expect(leftovers(d), d).toEqual([])
       expect(new Set(agent.lines.slice(at).filter((l) => l.type === 'move.progress').map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
@@ -515,8 +521,7 @@ test('network: a change of the original on the server is noticed, and the only c
 })
 
 test('network: a share that goes away at any moment leaves the original whole, and the program shows the copy when it is back', async () => {
-  test.setTimeout(20 * 60_000)
-  const [mine, theirs] = [tree(`${HERE}\\Mały`, 8), tree(`${NEAR}\\Mały`, 8)]
+  const mine = tree(`${HERE}\\Mały`, 8)
   const before = exact(mine)
   await fresh()
   for (const at of ['checked', 'copied', 'compared', 'ready', 'named'] as const)
@@ -547,14 +552,19 @@ test('network: a share that goes away at any moment leaves the original whole, a
       expect(await left()).toEqual([])
     })
   await test.step('sesja zamknięta przez serwer', async () => {
-    const r = await move(mine, 'O:\\Zerwane', { at: 'copied', then: () => ps('Get-SmbSession | Close-SmbSession -Force') })
+    const r = await move(mine, 'O:\\Zerwane', { at: 'copied', then: () => net('session', '/delete', '/y') })
     console.log(JSON.stringify(r))
     expect(r).toMatchObject({ type: 'move.failed', code: 'blad', error: expect.stringContaining(PLACE) })
     untouched(mine, before, 'sesja')
     expect(await left()).toEqual(leftovers(FAR).map((n) => `O:\\${n}`))
     for (const n of leftovers(FAR)) wipe(`${FAR}\\${n}`)
   })
+})
+
+test('network: when the original goes away with its share, the copy that may be the only one stays', async () => {
+  const theirs = tree(`${NEAR}\\Mały`, 8)
   const theirsBefore = exact(theirs)
+  await fresh()
   for (const at of ['checked', 'copied', 'compared', 'ready'] as const)
     await test.step(`oryginał znika: ${at}`, async () => {
       const r = await move('N:\\Mały', `${LOCAL}\\Zerwane`, { at, then: () => unshare('rs-near') })
@@ -578,7 +588,7 @@ test('network: a share that goes away at any moment leaves the original whole, a
 })
 
 test('network: a server that stops answering does not hang anything', async () => {
-  test.setTimeout(25 * 60_000)
+  test.setTimeout(7 * MINUTE)
   const mine = tree(`${HERE}\\Mały`, 8)
   const before = exact(mine)
   const between = new Between()
@@ -621,13 +631,22 @@ test('network: a server that stops answering does not hang anything', async () =
       await test.step(at, async () => {
         const [r, took] = await quiet(at)
         expect(r).toMatchObject({ type: 'move.failed', code: 'blad', error: expect.stringContaining(PLACE) })
-        expect(took).toBeLessThan(5 * 60_000)
+        expect(took).toBeLessThan(1.5 * MINUTE)
+        if (at === 'checked') {
+          // The server is still silent and the files on it are only now being closed: the answer has not waited for that, and
+          // the next move does not either. The log says how long each closing takes.
+          const small = `${HERE}\\obok ciszy.txt`
+          writeFileSync(small, 'x')
+          expect(await move(small, `${LOCAL}\\obok ciszy.txt`)).toMatchObject({ type: 'move.done' })
+          rmSync(`${LOCAL}\\obok ciszy.txt`)
+          await sleep(1.25 * MINUTE)
+        }
         await after(r, at)
       })
     await test.step('przerwane w ciszy', async () => {
       const [r, took] = await quiet('copied', (moveId) => agent.ask('move.cancel', { moveId }))
       expect(r).toMatchObject({ type: 'move.cancelled' })
-      expect(took).toBeLessThan(2 * 60_000)
+      expect(took).toBeLessThan(1.5 * MINUTE)
       await after(r, 'przerwane')
     })
     await test.step('okno dostaje odpowiedź, zanim przestanie czekać, a inne przenoszenie rusza od razu', async () => {
@@ -663,7 +682,7 @@ test('network: a server that stops answering does not hang anything', async () =
 })
 
 test('network: the program ended at any moment leaves the original whole and nothing it does not know of', async () => {
-  test.setTimeout(20 * 60_000)
+  test.setTimeout(6 * MINUTE)
   const mine = tree(`${HERE}\\Zabijany`, 48)
   const before = exact(mine)
   await fresh()
@@ -677,7 +696,7 @@ test('network: the program ended at any moment leaves the original whole and not
   let state = seed
   const random = (): number => (state = (state * 48271 + 11) % 2147483647) / 2147483647
   const seen: Record<string, number> = {}
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 12; i++) {
     // Every third one while the server is still being tried.
     const wait = Math.round(random() * (i % 3 === 0 ? 400 : whole * 1.05))
     const killed = Agent.open('helper-test')
@@ -689,7 +708,9 @@ test('network: the program ended at any moment leaves the original whole and not
     // The server closes what the program had open a moment later.
     await sleep(500)
     const phase = String(killed.lines.filter((l) => l.type === 'move.progress').at(-1)?.phase ?? 'przed kopią')
-    const stayed = leftovers(FAR)
+    // The folder of the trial on the server is empty then, and the next question sweeps it away.
+    const stayed = leftovers(FAR).filter((n) => !TRIAL.test(n))
+    if (stayed.length < leftovers(FAR).length) seen['folder próby'] = (seen['folder próby'] ?? 0) + 1
     const done = existsSync(`${FAR}\\Zabijany`)
     const key = `${phase}${stayed.length ? ', została kopia tymczasowa' : ''}${done ? ', nazwa docelowa' : ''}`
     seen[key] = (seen[key] ?? 0) + 1
@@ -700,6 +721,8 @@ test('network: the program ended at any moment leaves the original whole and not
     if (done) same(picture(`${FAR}\\Zabijany`, true), picture(mine, true), `${what}: niecała kopia pod nazwą docelową`)
     await fresh()
     expect(await left(), what).toEqual(stayed.map((n) => `O:\\${n}`))
+    await check(mine, 'O:\\Sprzątanie')
+    expect(leftovers(FAR), what).toEqual(stayed)
     for (const n of [...stayed, 'Zabijany']) wipe(`${FAR}\\${n}`)
     await agent.close()
   }

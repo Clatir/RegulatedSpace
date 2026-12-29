@@ -111,13 +111,18 @@ namespace RegulatedSpace.Files
         }
 
         /// <summary>The list of a folder on a server as the scan has it: with the numbers and dates, and where the folder says that it lies.</summary>
-        public static List<FolderEntry> Entries(SafeFileHandle folder, out FolderPlace place)
+        /// <summary>`numbers`: only what it says of itself, which stands at the beginning.</summary>
+        public static List<FolderEntry> Entries(SafeFileHandle folder, bool numbers, out FolderPlace place)
         {
             const int first = 11, next = 10;
             List<FolderEntry> all = new List<FolderEntry>();
             byte[] b = new byte[64 * 1024];
             place = new FolderPlace();
-            for (int what = first; Native.GetFileInformationByHandleEx(folder, what, b, b.Length); what = next) FolderReader.Take(b, false, all, ref place);
+            for (int what = first; Native.GetFileInformationByHandleEx(folder, what, b, b.Length); what = next) 
+            {
+                FolderReader.Take(b, false, all, ref place);
+                if (numbers) return all;
+            }
             int error = Marshal.GetLastWin32Error();
             if (error != NoMoreFiles && error != FileNotFound) throw new Win32Exception(error);
             return all;

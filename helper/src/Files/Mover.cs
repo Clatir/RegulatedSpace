@@ -20,7 +20,7 @@ namespace RegulatedSpace.Files
 
     public sealed class Mover
     {
-        const int BlockBytes = 4 << 20, Page = 4096;
+        const int BlockBytes = 4 << 20, Page = 4096, Hole = 64 << 10;
         /// <summary>Below this a second thread costs more than it saves.</summary>
         const int Alongside = 1 << 20;
         const long Reserve = 100L << 20, ReserveOfSystem = 5L << 30;
@@ -153,6 +153,8 @@ namespace RegulatedSpace.Files
             why = why ?? source.Doubt(from);
             if (why != null) throw No(why);
         }
+
+        bool Untouched(ItemFacts now, ItemFacts was) { return source.Sure ? now.SameAs(was) : now.SameButNumber(was); }
 
         void Going()
         {
@@ -554,7 +556,7 @@ namespace RegulatedSpace.Files
             IMoveItem from = source.Open(up == null ? null : up.From, e.Name, Use.Read);
             try
             {
-                if (!from.Facts().SameAs(e.Facts)) throw Changed();
+                if (!Untouched(from.Facts(), e.Facts)) throw Changed();
                 return from;
             }
             catch
@@ -654,22 +656,35 @@ namespace RegulatedSpace.Files
                 Span last = new Span(0, 0);
                 // Zeros read where a server says nothing certain are not written: there the copy has a hole.
                 bool holes = d.Sparse && !source.Sure;
-                if (holes && zeros == null) zeros = memory.Take(BlockBytes);
+                if (holes && zeros == null) zeros = memory.Take(Hole);
                 foreach (Span piece in Pieces(Parts(input, d), d.Size))
                 {
                     Going();
                     Span writing = last, reading = piece;
                     Block full = now, empty = next;
                     // The disks are two, so one writes while the other reads the next part.
-                    Together(piece.Length, delegate { if (writing.Length > 0) output.Write(writing.From, full, (int)writing.Length); }, delegate { ReadAll(input, reading, empty); });
+                    Together(piece.Length, delegate { Put(output, writing, full, holes); }, delegate { ReadAll(input, reading, empty); });
                     now = empty;
                     next = full;
-                    last = holes && memory.Same(now, zeros, (int)piece.Length) ? new Span(piece.From, 0) : piece;
+                    last = piece;
                     Forward(piece.Length);
                 }
-                if (last.Length > 0) output.Write(last.From, now, (int)last.Length);
+                Put(output, last, now, holes);
                 output.End(d.Size);
             }
+        }
+
+        /// <summary>`holes`: without the zeros, in pieces as large as the smallest hole Windows makes.</summary>
+        void Put(IMoveData output, Span part, Block from, bool holes)
+        {
+            int size = (int)part.Length, first = 0;
+            for (int at = 0; holes && at < size; at += Hole)
+            {
+                if (!memory.Same(from.From(at), zeros, Math.Min(Hole, size - at))) continue;
+                if (at > first) output.Write(part.From + first, from.From(first), at - first);
+                first = at + Hole;
+            }
+            if (size > first) output.Write(part.From + first, from.From(first), size - first);
         }
 
         /// <summary>
@@ -861,7 +876,7 @@ namespace RegulatedSpace.Files
                     Together(piece.Length, delegate { got = output.Read(piece.From, b, (int)piece.Length); }, delegate { ReadAll(input, piece, a); });
                     if (got != piece.Length || !memory.Same(a, b, got))
                     {
-                        if (!from.Facts().SameAs(was)) throw Changed();
+                        if (!Untouched(from.Facts(), was)) throw Changed();
                         throw Unfaithful("dysk " + target.Disk + " zapisał inne dane niż te, które dostał. Sprawdź ten dysk");
                     }
                     Forward(piece.Length);
@@ -896,7 +911,7 @@ namespace RegulatedSpace.Files
             for (int i = 0; i < Math.Min(now.Count, all.Count); i++)
             {
                 about = Below(now, i);
-                if (now[i].Parent != all[i].Parent || now[i].Name.Name != all[i].Name.Name || !now[i].Facts.SameAs(all[i].Facts)) throw Changed();
+                if (now[i].Parent != all[i].Parent || now[i].Name.Name != all[i].Name.Name || !Untouched(now[i].Facts, all[i].Facts)) throw Changed();
                 if (all[i].First >= 0) continue;
                 if (now[i].Data.Count != all[i].Data.Count) throw Changed();
                 for (int k = 0; k < now[i].Data.Count; k++) if (!now[i].Data[k].SameAs(all[i].Data[k])) throw Changed();

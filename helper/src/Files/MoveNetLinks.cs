@@ -30,13 +30,20 @@ namespace RegulatedSpace.Files
             return trusted.Value;
         }
 
+        /// <summary>null = nobody can tell: no numbers, or one of the two folders is not to be asked again just now.</summary>
+        bool? Inside(string path, FolderPlace above, FolderPlace own)
+        {
+            try { return ServerLinks.Inside(reader, path + "\\", own, above); }
+            catch (FolderException) { return null; }
+        }
+
         /// <summary>
         /// This folder is such a link. `above` = the folder it was found in; `inRoot`: that one is the root of the disk, which
         /// proves nothing (ServerLinks.Trusted).
         /// </summary>
         public bool Leads(string path, FolderPlace above, bool inRoot, FolderPlace own, List<FolderEntry> list)
         {
-            bool? inside = own.In(above);
+            bool? inside = Inside(path, above, own);
             if (inside == true && !inRoot) trusted = true;
             return inside == false && (ServerLinks.Honest(reader, path + "\\", list, own) ?? Trusted());
         }
@@ -49,9 +56,11 @@ namespace RegulatedSpace.Files
             return null;
         }
 
-        /// <summary>There are folders in it, and nobody can tell whether some of them are such links.</summary>
-        public bool Unsure(string path, FolderPlace own, List<FolderEntry> list)
+        /// <summary>Of a folder that is not known to be such a link: nobody can tell whether it is one, or whether folders in it are.</summary>
+        public bool Unsure(string path, FolderPlace above, FolderPlace own, List<FolderEntry> list)
         {
+            if (list.Count == 0) return false;
+            if (Inside(path, above, own) != true) return true;
             return list.Exists(ServerLinks.Plain) && ServerLinks.Honest(reader, path + "\\", list, own) != true && !Trusted();
         }
     }

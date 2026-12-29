@@ -163,6 +163,17 @@ namespace RegulatedSpace.Files
         /// <summary>The moment the attempt gives to a date: an odd second and a tail in which every rounding shows.</summary>
         public const long TrialDate = 130000000019876543;
 
+        /// <summary>
+        /// Whether the numbers of files last as long as a move does. FAT and exFAT have none: Windows makes them out of the place
+        /// of a file, and a small network disk gives a new one once it has forgotten the file. Such a server may well call its
+        /// disk „NTFS”, but its dates of writing are rounded to ten milliseconds or more.
+        /// </summary>
+        public static bool Lasting(long written)
+        {
+            const long tenMilliseconds = 100000;
+            return written != MoveLimits.Own && written < tenMilliseconds;
+        }
+
         /// <summary>How exact the server keeps a date, from what came back for TrialDate; further than two seconds = it put its own there.</summary>
         public static long StepOf(long given, long back)
         {

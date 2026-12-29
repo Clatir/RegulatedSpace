@@ -152,7 +152,7 @@ namespace RegulatedSpace.MoveCli
             {
                 random = new Random(unchecked(seed * 1000003 + i));
                 string wrong;
-                try { wrong = !server ? One() : i % 8 == 7 ? Shortcuts() : Distant(); }
+                try { wrong = !server ? One() : i % 8 == 7 ? Shortcuts() : i % 80 == 4 ? Holes() : Distant(); }
                 catch (Exception e) { wrong = "wyjątek: " + e; }
                 if (wrong == null) continue;
                 Console.WriteLine("ziarno " + seed + ", próba " + i + ": " + wrong);
@@ -428,7 +428,7 @@ namespace RegulatedSpace.MoveCli
 
             bool stream = !l.Streams && all.Any(m => m.Data.Any(d => d.Key != "" && d.Key != "Zone.Identifier" && d.Value.Bytes.Length > 0)), extra = !l.Extra && all.Any(m => m.Extra != null);
             string fault = new[] { "nic", "zerwane", "zerwane źródło", "cisza przy nazwie", "cisza przy tworzeniu", "przerwane w ciszy", "zła nazwa", "to samo miejsce", "dwie wielkości liter", "fałszywa druga nazwa",
-                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi" }[random.Next(18)];
+                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi", "serwer zmienia numery" }[random.Next(19)];
             // A tree the server cannot take is a trial of that alone.
             if (stream || extra) fault = stream ? "strumienie" : "atrybuty rozszerzone";
             World dry = new World { NextId = 5000 };
@@ -467,6 +467,8 @@ namespace RegulatedSpace.MoveCli
                 case "cisza przy tworzeniu": if (l.Remote) target.MakesInSilence = Chance(2); break;
                 case "zmiana oryginału": w.ActAt = moment; w.Act = delegate { changedAt = at; Disturb(w, top); }; break;
                 case "zmyślone dziury": w.FalseHoles = remote; foreach (Made m in all) foreach (MadeData d in m.Data.Values) d.Sparse = true; break;
+                // Such a disk knows no second names.
+                case "serwer zmienia numery": w.Renumbers = remote && all.All(m => m.Links == 1); break;
                 case "kopia tylko tutaj": if (l.Remote) w.AsideAt = random.Next(2) == 0 ? 0 : moment; break;
                 case "stara kopia oryginału": if (remote) w.AsideFromAt = random.Next(2) == 0 ? 0 : moment; break;
                 case "za długi plik": case "za długi plik bez zapowiedzi": if (l.Remote) { target.Longest = 60; target.TellsLongest = fault == "za długi plik"; } break;
@@ -521,7 +523,7 @@ namespace RegulatedSpace.MoveCli
             {
                 case "nic": return code == "przeniesione" ? null : bad("bez powodu");
                 case "uszkodzona kopia": return code == (damaged ? "blad" : "przeniesione") ? null : bad("uszkodzenie niewykryte");
-                case "zmyślone dziury": return code == "przeniesione" ? null : bad("bez powodu");
+                case "zmyślone dziury": case "serwer zmienia numery": return code == "przeniesione" ? null : bad("bez powodu");
                 case "obcy plik w kopii":
                     if (stays == null) return null;
                     if (code == "przeniesione") return bad("obcy plik niewykryty");
@@ -563,6 +565,29 @@ namespace RegulatedSpace.MoveCli
             return null;
         }
 
+        /// <summary>A long file with little in it comes from a server: the copy may take no more room than what is really there.</summary>
+        string Holes()
+        {
+            const int unit = 65536;
+            World w = new World();
+            Made top = new Made { Id = ++w.NextId, Links = 1, Created = 5, Written = 6, Accessed = 7, Changed = 8, Data = { { "", new MadeData { Sparse = true, Bytes = new byte[random.Next(1, 10 << 20)] } } } };
+            byte[] bytes = top.Data[""].Bytes;
+            HashSet<int> full = new HashSet<int>();
+            for (int i = random.Next(6); i > 0; i--)
+            {
+                int at = random.Next(bytes.Length);
+                bytes[at] = 1;
+                full.Add(at / unit);
+            }
+            MadeTarget target = new MadeTarget(w);
+            new Mover(new MadeSource(top, w) { Remote = true }, target, new PlainMemory(), new Listed { Name = "Rzadki", Attributes = top.Attributes }, "~temp", "Cel").Run();
+            MadeData copy = target.Root.Inside["Cel"].Data[""];
+            Saw("dziury → przeniesione");
+            if (!copy.Bytes.SequenceEqual(bytes)) return "dziury: inna treść";
+            long most = full.Sum(u => (long)Math.Min(unit, bytes.Length - u * unit));
+            return copy.Put == most ? null : "dziury: zapisane " + copy.Put + " zamiast " + most;
+        }
+
         /// <summary>A server that follows its own links: one of the folders of the thing is really somewhere else, or the thing itself.</summary>
         string Shortcuts()
         {
@@ -577,8 +602,9 @@ namespace RegulatedSpace.MoveCli
             deep.Inside["plik"] = new Made { Id = ++w.NextId, Links = 1, Created = 5, Written = 5, Accessed = 5, Data = { { "", Content() } } };
             root.Inside["obok"] = beside;
             root.Inside["Rzecz"] = top;
-            MadeShare share = new MadeShare(root, (Numbers)random.Next(3));
+            MadeShare share = new MadeShare(root, (Numbers)random.Next(4), random.Next());
             w.NoNumbers = share.Kind == Numbers.None;
+            w.Renumbers = share.Kind == Numbers.Changing && All(top, new List<Made>()).All(m => m.Links == 1);
             List<Made> folders = All(top, new List<Made>()).Where(m => m.Folder).ToList();
             Made at = folders[random.Next(folders.Count)];
             string what = new[] { "nic", "w górę", "obok siebie", "gdzie indziej", "sama rzecz" }[random.Next(5)];
@@ -598,11 +624,13 @@ namespace RegulatedSpace.MoveCli
             string code = "przeniesione", said = "";
             try { mover.Run(); }
             catch (Refusal e) { code = e.Code; said = e.Message; }
-            string kind = share.Kind == Numbers.True ? "prawdziwe numery" : share.Kind == Numbers.MadeUp ? "zmyślone numery" : "bez numerów";
+            string kind = share.Kind == Numbers.True ? "prawdziwe numery" : share.Kind == Numbers.MadeUp ? "zmyślone numery" : share.Kind == Numbers.Changing ? "zmienne numery" : "bez numerów";
             Saw("skrót serwera, " + what + ", " + kind + " → " + code);
             string where = "skrót serwera, " + what + ", " + kind + " (" + code + ", " + said + "): ";
             // A way that leads back is seen on any server; the others only where the numbers are true.
             bool seen = what == "w górę" || (what != "nic" && share.Kind == Numbers.True);
+            // It may forget them just when it is asked, so a link may pass; nothing else may be taken for one.
+            if (share.Kind == Numbers.Changing && what != "nic") seen |= code == "odmowa";
             if (code != (seen ? "odmowa" : "przeniesione")) return where + "miało być inaczej";
             if (!seen) return null;
             if (!said.Contains("dowiązanie") || (what != "sama rzecz" && !said.Contains("skrót") && what != "obok siebie")) return where + "nie mówi, gdzie";

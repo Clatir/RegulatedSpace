@@ -67,6 +67,7 @@ namespace RegulatedSpace.Files
         sealed class Limits
         {
             public string From = null, To = null, Pause = null;
+            public int Patience = MoveAsk.Patient;
 
 #if RS_TEST
             /// <summary>A shared folder of this very computer, made by the test.</summary>
@@ -89,6 +90,7 @@ namespace RegulatedSpace.Files
                 l.From = Root(Json.Str(t, "from"), account);
                 l.To = Json.Str(t, "to") == null ? null : Root(Json.Str(t, "to"), account);
                 l.Pause = Json.Str(t, "pause");
+                l.Patience = (int)Json.Long(t, "patience", MoveAsk.Patient);
 #endif
                 return l;
             }
@@ -473,7 +475,7 @@ namespace RegulatedSpace.Files
                 IMoveTarget target = v.NetTo == null ? (IMoveTarget)new DiskTarget(v.Folder.Handle, v.Folder.Volume, account) : new NetTarget(v.NetTo, v.Tried);
                 v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
-                foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = MoveAsk.Patient;
+                foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };
                 v.Mover.Report = Reporter(moveId);

@@ -6,7 +6,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
 - Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56). Żaden etap nie jest otwarty.
 - **1.1.2, szybkość (29.12), na gałęzi:** okno czyszczenia stało minutami przy „ile tego jest teraz”, bo pomocnik przy każdej setce ścieżek czytał listę
-  programów, usług i procesów. Poprawione razem z kwarantanną, dziennikiem i listami programów (T611–T618). Czasy pilnuje
+  programów, usług i procesów. Poprawione razem z kwarantanną, dziennikiem i listami programów (T611–T618). Czasów pilnuje
   `tests/windows/system-czyszczenie-czas.spec.ts` i wypisuje je w dzienniku CI. Do sprawdzenia u właściciela: O62.
 - Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 

@@ -24,19 +24,25 @@ namespace RegulatedSpace
                 try { for (int i; Volatile.Read(ref failed) == null && (i = Interlocked.Increment(ref next)) < count; ) work(i); }
                 catch (Exception e) { Interlocked.CompareExchange(ref failed, e, null); }
             };
-            List<Thread> threads = new List<Thread>();
-            for (int i = 1; i < Math.Min(count, Most); i++)
+            // With room for all of them: a thread that runs is on the list whatever happens next.
+            List<Thread> threads = new List<Thread>(Most);
+            try
             {
-                Thread t = new Thread(go);
-                t.IsBackground = true;
-                // Short of memory Windows starts no more of them. Those there are do all of it, and none is left at work after this.
-                try { t.Start(); }
-                catch (OutOfMemoryException) { break; }
-                catch (ThreadStartException) { break; }
-                threads.Add(t);
+                for (int i = 1; i < Math.Min(count, Most); i++)
+                    try
+                    {
+                        Thread t = new Thread(go);
+                        t.IsBackground = true;
+                        t.Start();
+                        threads.Add(t);
+                    }
+                    // Short of memory Windows makes no more of them. Those there are do all of it.
+                    catch (OutOfMemoryException) { break; }
+                    catch (ThreadStartException) { break; }
+                go();
             }
-            go();
-            foreach (Thread t in threads) t.Join();
+            // Nobody is left at work after this, on things the caller gives back.
+            finally { foreach (Thread t in threads) t.Join(); }
             if (failed != null) ExceptionDispatchInfo.Capture(failed).Throw();
         }
     }

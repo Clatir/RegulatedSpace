@@ -4,7 +4,7 @@
 
 Szybsze czyszczenie i kwarantanna.
 
-- „Czyszczenie”: okno „Sprawdzam na dysku, ile tego jest teraz…” nie wisi już przy tysiącach małych plików. Program przy każdej setce plików od nowa czytał
+- „Czyszczenie”: okno „Sprawdzam na dysku, ile tego jest teraz…” nie wisi już przy tysiącach małych plików. Program co kilkadziesiąt plików od nowa czytał
   listę zainstalowanych programów, usług i procesów, choć do samego liczenia jej nie potrzebuje. Kto używa pliku, sprawdza teraz raz, tuż przed przeniesieniem.
 - Przenoszenie do kwarantanny, przywracanie i trwałe usuwanie wielu plików trwa krócej, a kwarantanna z tysiącami rzeczy nie spowalnia każdej następnej operacji.
   Zabezpieczenia są te same: plik po zaniku prądu jest cały w jednym z dwóch miejsc.

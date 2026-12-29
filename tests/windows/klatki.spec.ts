@@ -288,13 +288,18 @@ test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całoś
   await agent.until((l) => l.type === 'rec.frames' && l.on === true, 40_000)
   // Until it is known how frames can be read on this machine.
   await sleep(16_000)
-  const names = `Get-Process rs-service, PresentMon* -ErrorAction SilentlyContinue; Get-Process -Id ${agent.child.pid}`
-  const used = (): Record<string, number> => JSON.parse(ps(`$r = @{}; @(${names}) | % { $r["$($_.Name)"] += [math]::Round($_.TotalProcessorTime.TotalMilliseconds) }; ConvertTo-Json -Compress $r`)) as Record<string, number>
-  const [from, before] = [Date.now(), used()]
-  await sleep(15_000)
-  const [took, after] = [Date.now() - from, used()]
-  const spent = Object.fromEntries(Object.entries(after).map(([k, v]) => [k, v - (before[k] ?? 0)]))
-  const share = Object.values(spent).reduce((a, b) => a + b, 0) / took / 6
+  // In cycles: what works in short bursts between two ticks of the clock is hardly seen in the processor time Windows counts.
+  const { ms: took, spent } = JSON.parse(await psLater(`
+    [Diagnostics.Process]::EnterDebugMode()
+    Add-Type -Namespace Rs -Name C -MemberDefinition '[DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p); [DllImport("kernel32.dll", SetLastError=true)] public static extern bool QueryProcessCycleTime(IntPtr p, out ulong c);'
+    $mhz = (Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0').'~MHz'
+    $all = @(Get-Process rs-service, PresentMon*) + @(Get-Process -Id ${agent.child.pid})
+    $open = @($all | % { [Rs.C]::OpenProcess(0x1000, $false, $_.Id) })
+    function Cycles { foreach ($h in $open) { $c = [uint64]0; if (-not [Rs.C]::QueryProcessCycleTime($h, [ref]$c)) { throw "cykle: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }; $c } }
+    $t = [Diagnostics.Stopwatch]::StartNew(); $a = @(Cycles); Start-Sleep -Seconds 15; $b = @(Cycles); $ms = $t.ElapsedMilliseconds
+    $r = @{}; for ($i = 0; $i -lt $all.Count; $i++) { $r[$all[$i].Name] = [math]::Round(($b[$i] - $a[$i]) / $mhz / 1000) }
+    ConvertTo-Json -Compress @{ ms = $ms; spent = $r }`)) as { ms: number; spent: Record<string, number> }
+  const share = Object.values(spent).reduce((x, y) => x + y, 0) / took / 6
   console.log(`nagrywanie z klatkami: ${JSON.stringify(spent)} ms procesora na ${took} ms, czyli ${(100 * share).toFixed(2)}% z sześciu rdzeni`)
   expect(Object.keys(spent)).toHaveLength(3)
   expect(share).toBeLessThan(0.02)

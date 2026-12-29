@@ -1,5 +1,6 @@
 // The only place where the program removes anything for good (docs/kontrakty.md 6): things in the quarantine, those the
-// ticket names, and only when the disk still holds exactly what the ticket and the consent window said.
+// ticket names, and of them each one the disk still holds exactly as the ticket and the consent window said. One that has
+// changed since stays with its reason, and the rest goes: that is less than what was agreed to, never more.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -10,13 +11,23 @@ namespace RegulatedSpace
     public static class QuarantinePurge
     {
         public const string Kind = "purge";
-        const int WaitMs = 20000, Few = 8;
+        /// <summary>The service holds the lock for as long as one part of a move takes.</summary>
+        const int WaitMs = 60000;
+        const int Few = AtOnce.Few, Threads = 8;
+        /// <summary>A folder with so many files goes alone, and its files several at a time.</summary>
+        const long Big = 2000;
+        /// <summary>With fewer files than these it is not worth the threads.</summary>
+        const long Some = 64;
 
         sealed class Thing
         {
-            public string Id, Letter, Serial, Path, Stayed;
+            public string Id, Letter, Serial, Path;
+            /// <summary>Why something of it is still there; null = nothing is, or nobody has tried yet.</summary>
+            public string Stayed;
             public long Files, Bytes;
             public HashSet<long> Allowed;
+            /// <summary>Open from the count until the end: nobody but Windows and administrators can change it, and they wait for the lock.</summary>
+            public QuarantineEntry Entry;
             /// <summary>All of it is gone and the journal has its line.</summary>
             public bool Told;
         }
@@ -33,14 +44,16 @@ namespace RegulatedSpace
                 Ticket t = Tickets.Take(args[2], null);
                 if (t.Kind != Kind) return ExitCode.UnknownKind;
                 if (Json.Long(t.Body, "files", -1) != files || Json.Long(t.Body, "bytes", -1) != bytes) return ExitCode.OtherSummary;
-                return Purge(t);
+                using (PurgeSteps steps = new PurgeSteps(t)) return Purge(t, steps);
             }
         }
 
         /// <summary>The same for a ticket taken by „run --ticket … --summary …”: there the numbers are in the description.</summary>
         public static int Run(Ticket t)
         {
-            using (QuarantineLock held = QuarantineLock.Take(WaitMs)) return held == null ? QuarantineExit.Busy : Purge(t);
+            using (PurgeSteps steps = new PurgeSteps(t))
+            using (QuarantineLock held = QuarantineLock.Take(WaitMs, delegate() { return steps.Stopped; }))
+                return held != null ? Purge(t, steps) : steps.Stopped ? QuarantineExit.Stopped : QuarantineExit.Busy;
         }
 
         static bool Number(string text, out long n)
@@ -48,7 +61,7 @@ namespace RegulatedSpace
             return long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n);
         }
 
-        static int Purge(Ticket t)
+        static int Purge(Ticket t, PurgeSteps steps)
         {
             QuarantinePoints.Begin();
             // Folders whose rights leave administrators out are in the quarantine as well.
@@ -60,42 +73,73 @@ namespace RegulatedSpace
             {
                 foreach (Thing x in things)
                 {
-                    if (stores.ContainsKey(x.Letter)) continue;
-                    VolumeFacts v = Volumes.NeedInternalNtfs(x.Letter);
-                    if (testRoot != null && !testRoot.StartsWith(x.Letter, StringComparison.OrdinalIgnoreCase)) return QuarantineExit.OtherContent;
-                    QuarantineStore s = v.Serial == x.Serial ? QuarantineStore.Open(v, testRoot, false) : null;
-                    if (s == null) return QuarantineExit.OtherContent;
-                    stores[x.Letter] = s;
+                    QuarantineStore s;
+                    if (!stores.TryGetValue(x.Letter, out s)) stores[x.Letter] = s = StoreOf(x, testRoot);
+                    // Another disk may have this letter now.
+                    if (s == null || s.Volume.Serial != x.Serial) x.Stayed = "na dysku " + x.Letter + ": nie ma teraz tej kwarantanny";
                 }
-                if (!Agrees(t, things, stores)) return QuarantineExit.OtherContent;
-                // Several at a time: a folder waits for the disk before its first file goes. The entries go last, when the journal is on
-                // the disk, and one wait is enough for that: after a cut-off QuarantineReconcile does with them what was left to do.
-                Every(things, delegate(Thing x) { Remove(stores[x.Letter], x); });
-                if (QuarantineJournal.Save()) Every(things.FindAll(delegate(Thing x) { return x.Told; }), delegate(Thing x) { Clear(stores[x.Letter], x); });
-                bool all = things.TrueForAll(delegate(Thing x) { return x.Stayed == null; });
+                // Everything is counted again before the first thing goes: a file with several names counts by all of them.
+                steps.Phase(PurgeSteps.Counts, things.Count);
+                using (QuarantineTables tables = new QuarantineTables())
+                    Every(things.FindAll(Left), delegate(Thing x)
+                    {
+                        if (steps.Stopped) x.Stayed = PurgeSteps.StoppedWhy;
+                        else Check(stores[x.Letter], x, tables);
+                        steps.Thing();
+                    });
+                List<Thing> good = things.FindAll(Left);
+                steps.Phase(PurgeSteps.Removes, good.Count);
+                if (good.Count > 0) Remove(good, stores, steps);
                 Result(t, things);
-                QuarantineStore.Tidy(new List<QuarantineStore>(stores.Values));
-                return all ? ExitCode.Ok : QuarantineExit.PartlyRemoved;
+                QuarantineStore.Tidy(new List<QuarantineStore>(new List<QuarantineStore>(stores.Values).FindAll(delegate(QuarantineStore s) { return s != null; })));
+                if (things.TrueForAll(Left)) return ExitCode.Ok;
+                return steps.Stopped ? QuarantineExit.Stopped : good.Count == 0 ? QuarantineExit.OtherContent : QuarantineExit.PartlyRemoved;
             }
-            catch (Refusal e)
+            finally
             {
-                Log.Error(e.Code + ": " + e.Message);
-                return QuarantineExit.OtherContent;
+                foreach (Thing x in things) if (x.Entry != null) x.Entry.Dispose();
+                foreach (QuarantineStore s in stores.Values) if (s != null) s.Dispose();
             }
-            finally { foreach (QuarantineStore s in stores.Values) s.Dispose(); }
         }
 
-        static void Every(List<Thing> things, Action<Thing> work)
+        /// <summary>Nothing speaks against it so far.</summary>
+        static bool Left(Thing x) { return x.Stayed == null; }
+
+        static QuarantineStore StoreOf(Thing x, string testRoot)
         {
-            if (things.Count < Few) things.ForEach(work);
-            else AtOnce.Each(things.Count, delegate(int i) { work(things[i]); });
+            if (testRoot != null && !testRoot.StartsWith(x.Letter, StringComparison.OrdinalIgnoreCase)) return null;
+            try { return QuarantineStore.Open(Volumes.NeedInternalNtfs(x.Letter), testRoot, false); }
+            catch (Refusal e) { Log.Error(e.Code + ": " + e.Message); }
+            catch (Win32Exception e) { Log.Error("kwarantanna na " + x.Letter + ": " + e.Message); }
+            return null;
         }
+
+        /// <summary>
+        /// Several at a time: a folder waits for the disk before its first file goes. The entries go last, when the journal is on the
+        /// disk, and one wait is enough for that: after a cut-off QuarantineReconcile does with them what was left to do.
+        /// </summary>
+        static void Remove(List<Thing> good, Dictionary<string, QuarantineStore> stores, PurgeSteps steps)
+        {
+            using (QuarantineJournal.Many())
+            {
+                List<Thing> small = new List<Thing>();
+                foreach (Thing x in good)
+                    if (x.Files < Big) small.Add(x);
+                    else Remove(x, steps, Threads);
+                bool alone = small.Count < Few;
+                Every(small, delegate(Thing x) { Remove(x, steps, alone && x.Files > Some ? Threads : 1); });
+                if (QuarantineJournal.Save()) Every(good.FindAll(delegate(Thing x) { return x.Told; }), delegate(Thing x) { Clear(stores[x.Letter], x); });
+            }
+        }
+
+        static void Every(List<Thing> things, Action<Thing> work) { AtOnce.Some(things.Count, delegate(int i) { work(things[i]); }); }
 
         static List<Thing> ThingsOf(Ticket t)
         {
             List<Thing> things = new List<Thing>();
             HashSet<string> seen = new HashSet<string>();
             object v;
+            long files = 0, bytes = 0;
             List<object> items = t.Body.TryGetValue("items", out v) ? v as List<object> : null;
             foreach (object o in items ?? new List<object>())
             {
@@ -107,65 +151,66 @@ namespace RegulatedSpace
                 x.Files = Json.Long(i, "files", -1);
                 x.Bytes = Json.Long(i, "bytes", -1);
                 if (!Tickets.ValidId(x.Id) || !Volumes.Letter(x.Letter) || x.Files < 0 || x.Bytes < 0 || !seen.Add(x.Id)) throw new Stop(ExitCode.NotFromService, "zawartość biletu");
+                files += x.Files;
+                bytes += x.Bytes;
                 things.Add(x);
             }
             if (things.Count == 0) throw new Stop(ExitCode.NotFromService, "pusty bilet");
+            // The consent window has shown the sum, so it has to be the sum of these.
+            if (files != Json.Long(t.Body, "files", -1) || bytes != Json.Long(t.Body, "bytes", -1)) throw new Stop(QuarantineExit.OtherContent, "suma w bilecie");
             return things;
         }
 
-        /// <summary>Everything is counted again before the first thing goes.</summary>
-        static bool Agrees(Ticket t, List<Thing> things, Dictionary<string, QuarantineStore> stores)
+        /// <summary>Counts it again. `x.Stayed` says afterwards why it may not go.</summary>
+        static void Check(QuarantineStore s, Thing x, QuarantineTables tables)
         {
-            long files = 0, bytes = 0;
-            Dictionary<string, QuarantineVolume> volumes = new Dictionary<string, QuarantineVolume>();
             try
             {
-                foreach (Thing x in things)
+                x.Entry = s.Open(x.Id);
+                if (x.Entry == null || !x.Entry.Kept) x.Stayed = "nie ma tego w kwarantannie";
+                else
                 {
-                    QuarantineVolume volume;
-                    if (!volumes.TryGetValue(x.Letter, out volume))
-                    {
-                        volumes[x.Letter] = volume = new QuarantineVolume(stores[x.Letter].Volume);
-                        volume.Origin = stores[x.Letter].Origin;
-                    }
-                    using (QuarantineEntry e = stores[x.Letter].Open(x.Id))
-                    {
-                        if (e == null || !e.Kept) { Log.Error("nie ma w kwarantannie: " + x.Id); return false; }
-                        QuarantineContent now = QuarantineStore.Count(e, volume);
-                        x.Path = x.Letter + ":" + e.Meta.Path;
-                        x.Allowed = QuarantineStore.ContentOf(e);
-                        if (now.Files != x.Files || now.Bytes != x.Bytes || !now.References.IsSubsetOf(x.Allowed)) { Log.Error("inna zawartość: " + x.Id); return false; }
-                        // Nothing that comes after this moment may go either, not even one that was here once.
-                        x.Allowed = now.References;
-                        files += x.Files;
-                        bytes += x.Bytes;
-                    }
+                    x.Path = x.Letter + ":" + x.Entry.Meta.Path;
+                    HashSet<long> came = QuarantineStore.ContentOf(x.Entry);
+                    QuarantineContent now = tables.Count(s, x.Entry);
+                    if (!now.References.IsSubsetOf(came)) x.Stayed = "przybyło tu plików, których nie było przy przeniesieniu";
+                    else if (now.Files != x.Files || now.Bytes != x.Bytes) x.Stayed = "zawartość zmieniła się od pytania o zgodę";
+                    // Nothing that comes after this moment may go either, not even one that was here once.
+                    x.Allowed = now.References;
                 }
             }
-            finally { foreach (QuarantineVolume v in volumes.Values) v.Dispose(); }
-            return files == Json.Long(t.Body, "files", -1) && bytes == Json.Long(t.Body, "bytes", -1);
+            // Whatever goes wrong with one thing, nothing of it has gone yet, and it is no reason to keep the others.
+            catch (Exception e) { x.Stayed = Why(e); }
+            if (x.Stayed != null) Log.Error("nie usuwam " + x.Id + ": " + x.Stayed);
         }
 
         /// <summary>`x.Stayed` says afterwards why something is still there; null = nothing is.</summary>
-        static void Remove(QuarantineStore s, Thing x)
+        static void Remove(Thing x, PurgeSteps steps, int threads)
         {
+            // One that nobody has begun stays whole and without a mark.
+            if (steps.Stopped) { x.Stayed = PurgeSteps.StoppedWhy; return; }
             try
             {
-                using (QuarantineEntry e = s.Open(x.Id))
-                {
-                    if (e == null || !e.Kept) { x.Stayed = "wpis zniknął"; return; }
-                    QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
-                    if (e.State != QuarantineState.PartlyPurged) Mark(e);
-                    QuarantinePoints.At("purge.marked");
-                    x.Stayed = QuarantineContent.Remove(e.Folder, QuarantineMeta.Item, e.Item, x.Allowed);
-                    // Of one that stayed in part nobody could tell later what was tried, so its line waits for the disk at once.
-                    if (x.Stayed == null) x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, x.Files, x.Bytes);
-                    else QuarantineJournal.TryAdd(QuarantineJournal.Purged, x.Id, x.Path, x.Files, x.Bytes, false, Tickets.NowMs());
-                    QuarantinePoints.At("purge.journal");
-                }
+                QuarantineEntry e = x.Entry;
+                QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
+                if (e.State != QuarantineState.PartlyPurged) Mark(e);
+                QuarantinePoints.At("purge.marked");
+                x.Stayed = QuarantineContent.Remove(e.Folder, QuarantineMeta.Item, e.Item, e.Meta.Directory, x.Allowed, steps, threads);
+                // Of one that stayed in part nobody could tell later what was tried, so its line waits for the disk at once.
+                if (x.Stayed == null) x.Told = QuarantineJournal.TryAddPurged(x.Id, x.Path, x.Files, x.Bytes);
+                else QuarantineJournal.TryAdd(QuarantineJournal.Purged, x.Id, x.Path, x.Files, x.Bytes, false, Tickets.NowMs());
+                QuarantinePoints.At("purge.journal");
             }
-            catch (Win32Exception e) { x.Stayed = e.Message; }
+            // A mark that could not be written (a full disk), for one: this one stays, and the others still go.
+            catch (Exception e) { x.Stayed = Why(e); }
+            steps.Thing();
             if (x.Stayed != null) Log.Warn("zostało w kwarantannie: " + x.Id + ": " + x.Stayed);
+        }
+
+        static string Why(Exception e)
+        {
+            if (!(e is Refusal || e is Win32Exception || e is IOException || e is UnauthorizedAccessException)) Log.Error("usuwanie: " + e);
+            return e.Message;
         }
 
         /// <summary>
@@ -182,23 +227,21 @@ namespace RegulatedSpace
         /// <summary>The thing is gone and the journal says so. An entry that does not go now goes with the next operation.</summary>
         static void Clear(QuarantineStore s, Thing x)
         {
-            try
-            {
-                using (QuarantineEntry e = s.Open(x.Id)) if (e != null && !e.Kept) s.Clear(e);
-            }
+            try { s.Clear(x.Entry); }
             catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + x.Id + ": " + e.Message); }
             catch (IOException e) { Log.Warn("wpis kwarantanny " + x.Id + ": " + e.Message); }
             catch (UnauthorizedAccessException e) { Log.Warn("wpis kwarantanny " + x.Id + ": " + e.Message); }
         }
 
+        /// <summary>For the service, which tells the window what stayed and why (q.purging).</summary>
         static void Result(Ticket t, List<Thing> things)
         {
             List<object> items = new List<object>();
             foreach (Thing x in things) items.Add(new JObj().Set("id", x.Id).Set("path", x.Path).Set("files", x.Files).Set("bytes", x.Bytes).Set("ok", x.Stayed == null).Set("stayed", x.Stayed));
-            byte[] b = Lines.Bytes(Json.Write(new JObj().Set("ticketId", t.Id).Set("at", Tickets.NowMs()).Set("items", items)));
+            byte[] b = Lines.Bytes(Json.Write(new JObj().Set("ticketId", t.Id).Set(QuarantineConsent.Client, Json.Str(t.Body, QuarantineConsent.Client)).Set("at", Tickets.NowMs()).Set("items", items)));
             try
             {
-                using (FileStream f = new FileStream(Places.Tickets + "\\" + t.Id + ".result", FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (FileStream f = new FileStream(Places.Tickets + "\\" + t.Id + PurgeSteps.Ended, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     f.Write(b, 0, b.Length);
                     f.Flush(true);

@@ -34,7 +34,8 @@ namespace RegulatedSpace
             this.scans = scans;
             table["hello"] = Hello;
             table["scan.start"] = ScanStart;
-            table["usage.system"] = delegate(Client c, Dictionary<string, object> a, JObj r) { UsageReader.Fill(r, config.Owner); return null; };
+            // Reads a thousand files, and nothing in it depends on who asks.
+            beside["usage.system"] = delegate(Client c, Dictionary<string, object> a) { return delegate(JObj r) { UsageReader.Fill(r, config.Owner); }; };
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
             table["clean.ticket"] = delegate(Client c, Dictionary<string, object> a, JObj r) { CleanTickets.Create(a, r); return null; };
@@ -53,6 +54,8 @@ namespace RegulatedSpace
             table["q.restore"] = q.Restore;
             table["q.allowBack"] = q.AllowBack;
             table["q.ticket"] = q.Ticket;
+            table["q.purging"] = q.Purging;
+            table["q.purgeStop"] = q.PurgeStop;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
             table["net.ticket"] = NetTickets.Ticket;

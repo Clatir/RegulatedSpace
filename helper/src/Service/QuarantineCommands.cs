@@ -10,6 +10,10 @@ namespace RegulatedSpace
     public sealed class QuarantineCommands
     {
         const int MostItems = 2000, MostIds = 20000, MostPaths = 200, MostKeep = 5000, MostLines = 500;
+        /// <summary>One consent for all of it (D24), asked for in parts of `MostIds`.</summary>
+        const int MostPurged = 200000;
+        /// <summary>Another part of the window may just be looking at the quarantine, and that takes a moment.</summary>
+        const int WaitMs = 3000;
         /// <summary>An answer has to fit into one line of the protocol (1 MB).</summary>
         const int MostText = 600 * 1024;
         const long NumberMask = 0xFFFFFFFFFFFFL;
@@ -96,10 +100,11 @@ namespace RegulatedSpace
         void Alone(List<string> leaving, Work work)
         {
             Ready();
-            using (QuarantineLock held = QuarantineLock.Take(0))
+            using (QuarantineLock held = QuarantineLock.Take(WaitMs))
             {
                 if (held == null) throw new Refusal(Codes.Busy, "Trwa inna operacja na kwarantannie. Poczekaj, aż się skończy.");
                 QuarantinePoints.Begin();
+                using (QuarantineJournal.Many())
                 try
                 {
                     Stores(null, delegate(List<QuarantineStore> stores)
@@ -376,15 +381,25 @@ namespace RegulatedSpace
             }
             Fits(paths);
             bool leaving = Json.Bool(args, "leaving", false), rulesOnly = Json.Bool(args, "rulesOnly", false);
-            List<object> items = new List<object>();
-            using (QuarantineMover mover = new QuarantineMover(config))
-                foreach (string p in paths)
+            object[] items = new object[paths.Count];
+            using (QuarantineCrew crew = new QuarantineCrew(config))
+            {
+                if (leaving) crew.Mover.Learn();
+                for (int i = 0; i < items.Length; i++)
                 {
-                    JObj measured = null;
-                    JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p, leaving, rulesOnly); });
-                    items.Add(measured ?? failed);
+                    int at = i;
+                    string p = paths[i];
+                    // Nothing is changed, so nothing of one depends on another.
+                    crew.Do(p, true, delegate(QuarantineMover mover)
+                    {
+                        JObj measured = null;
+                        JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p, leaving, rulesOnly); });
+                        items[at] = measured ?? failed;
+                    });
                 }
-            r.Set("items", items);
+                crew.Finish();
+            }
+            r.Set("items", new List<object>(items));
             return null;
         }
 
@@ -444,28 +459,30 @@ namespace RegulatedSpace
             {
                 at = Tidied(stores, true);
                 long now = Tickets.NowMs();
-                foreach (QuarantineStore s in stores)
-                {
-                    QuarantineVolume volume = null;
-                    try
+                List<KeyValuePair<QuarantineStore, string>> ids = new List<KeyValuePair<QuarantineStore, string>>();
+                foreach (QuarantineStore s in stores) foreach (string id in s.Ids(gaps)) ids.Add(new KeyValuePair<QuarantineStore, string>(s, id));
+                // null = it is not there any more; one without a path = of another account.
+                JObj[] shown = new JObj[ids.Count];
+                using (QuarantineTables tables = new QuarantineTables())
+                    AtOnce.Some(ids.Count, delegate(int i)
                     {
-                        foreach (string id in s.Ids(gaps))
-                            using (QuarantineEntry e = s.OpenOrTell(id, gaps))
-                            {
-                                if (e == null || !e.Kept) continue;
-                                string first;
-                                if (places.TryGetValue(id, out first))
-                                {
-                                    string copy = "Dysk " + s.Volume.Letter + ": ma kopię kwarantanny z dysku " + first + ":. Odłącz jeden z nich.";
-                                    if (!twice.Contains(copy)) twice.Add(copy);
-                                    continue;
-                                }
-                                places[id] = s.Volume.Letter;
-                                if (QuarantineRules.OtherAccount(s.Volume.Letter + ":" + e.Meta.Path, accounts)) others++;
-                                else all.Add(Shown(s, e, now, ref volume));
-                            }
+                        QuarantineStore s = ids[i].Key;
+                        using (QuarantineEntry e = s.OpenOrTell(ids[i].Value, gaps))
+                            if (e != null && e.Kept) shown[i] = QuarantineRules.OtherAccount(s.Volume.Letter + ":" + e.Meta.Path, accounts) ? new JObj() : Shown(s, e, now, tables);
+                    });
+                for (int i = 0; i < shown.Length; i++)
+                {
+                    if (shown[i] == null) continue;
+                    string id = ids[i].Value, letter = ids[i].Key.Volume.Letter, first;
+                    if (places.TryGetValue(id, out first))
+                    {
+                        string copy = "Dysk " + letter + ": ma kopię kwarantanny z dysku " + first + ":. Odłącz jeden z nich.";
+                        if (!twice.Contains(copy)) twice.Add(copy);
+                        continue;
                     }
-                    finally { if (volume != null) volume.Dispose(); }
+                    places[id] = letter;
+                    if (shown[i].Contains("path")) all.Add(shown[i]);
+                    else others++;
                 }
             });
             List<string> said = twice;
@@ -511,7 +528,7 @@ namespace RegulatedSpace
                 return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.ASCII.GetBytes(s.ToString())), 0, 16).Replace("-", "").ToLowerInvariant();
         }
 
-        static JObj Shown(QuarantineStore s, QuarantineEntry e, long now, ref QuarantineVolume volume)
+        static JObj Shown(QuarantineStore s, QuarantineEntry e, long now, QuarantineTables tables)
         {
             QuarantineMeta m = e.Meta;
             long files = m.Files, bytes = m.Bytes;
@@ -522,8 +539,7 @@ namespace RegulatedSpace
                 // not true any more, and those of the removal would never agree with them.
                 try
                 {
-                    if (volume == null) volume = VolumeOf(s);
-                    QuarantineContent left = QuarantineStore.Count(e, volume);
+                    QuarantineContent left = tables.Count(s, e);
                     files = left.Files;
                     bytes = left.Bytes;
                 }
@@ -549,14 +565,6 @@ namespace RegulatedSpace
                 }
             if (found == null) throw new Refusal(Codes.Missing, "Nie ma tej rzeczy w kwarantannie.");
             return found;
-        }
-
-        /// <summary>The caller disposes it.</summary>
-        static QuarantineVolume VolumeOf(QuarantineStore s)
-        {
-            QuarantineVolume v = new QuarantineVolume(s.Volume);
-            v.Origin = s.Origin;
-            return v;
         }
 
         static List<string> SomeIds(Dictionary<string, object> args)
@@ -698,46 +706,153 @@ namespace RegulatedSpace
             return null;
         }
 
-        // ------------------------------------------------------------ q.ticket
+        // ------------------------------------------------------------ q.ticket, q.purging, q.purgeStop
 
+        /// <summary>What one consent is to be about, while its parts come in. Nothing but numbers that are counted once more later.</summary>
+        sealed class Draft
+        {
+            public readonly string Id = Guid.NewGuid().ToString("N");
+            public string Client;
+            public readonly HashSet<string> Seen = new HashSet<string>();
+            public readonly List<object> Items = new List<object>(), Paths = new List<object>();
+            public long Files, Bytes;
+            public int Text, More;
+            /// <summary>Why the first of those that stay may not go.</summary>
+            public Refusal First;
+        }
+
+        /// <summary>The one that waits for its next part; null = none. Whoever works on one has taken it from here.</summary>
+        Draft draft;
+
+        /// <summary>
+        /// Counts what is to go for good and prepares the consent. What may not go is named with its reason and the rest gets its
+        /// ticket; when nothing is left, that reason is the answer. With `more` this is only a part, and the next one brings the `draft`.
+        /// </summary>
         public Action Ticket(Client c, Dictionary<string, object> args, JObj r)
         {
             List<string> ids = Ids(args);
+            string client = SidOf(c), number = Json.Str(args, "draft");
+            Draft d = System.Threading.Interlocked.Exchange(ref draft, null);
+            if (number == null) d = new Draft { Client = client };
+            else if (d == null || d.Id != number || d.Client != client) throw new Refusal(Codes.Changed, "Przygotowanie usuwania zaczęło się od nowa. Nic nie zostało usunięte. Spróbuj jeszcze raz.");
+            ids.RemoveAll(delegate(string id) { return !d.Seen.Add(id); });
+            if (d.Seen.Count > MostPurged) throw new Refusal(Codes.Argument, "Za dużo rzeczy naraz (najwyżej " + MostPurged + "). Usuń część z nich, a potem resztę.");
             QuarantineFacts accounts = QuarantineLook.Accounts(config.Owner);
-            Alone(delegate(List<QuarantineStore> stores)
+            JObj[] found = new JObj[ids.Count];
+            Refusal[] refused = new Refusal[ids.Count];
+            Alone(ids, delegate(List<QuarantineStore> stores)
             {
-                long files = 0, bytes = 0;
-                List<object> items = new List<object>(), paths = new List<object>();
-                int text = 0, more = 0;
-                Dictionary<string, QuarantineVolume> volumes = new Dictionary<string, QuarantineVolume>();
-                try
-                {
-                    foreach (string id in ids)
+                using (QuarantineTables tables = new QuarantineTables())
+                    AtOnce.Some(ids.Count, delegate(int i)
                     {
-                        QuarantineStore s = StoreOf(stores, id);
-                        QuarantineVolume volume;
-                        if (!volumes.TryGetValue(s.Volume.Letter, out volume)) volumes[s.Volume.Letter] = volume = VolumeOf(s);
-                        using (QuarantineEntry e = s.Open(id))
-                        {
-                            string path = s.Volume.Letter + ":" + e.Meta.Path;
-                            if (QuarantineRules.OtherAccount(path, accounts)) throw new Refusal(Codes.Refused, "To rzecz innego konta Windowsa. Usunąć ją może tylko ono.");
-                            QuarantineContent now = QuarantineStore.Count(e, volume);
-                            if (!now.References.IsSubsetOf(QuarantineStore.ContentOf(e))) throw new Refusal(Codes.Changed, "W kwarantannie przybyło plików, których nie było przy przeniesieniu: " + path + ". Przywróć tę rzecz i sprawdź, co to jest.");
-                            files += now.Files;
-                            bytes += now.Bytes;
-                            items.Add(new JObj().Set("id", id).Set("letter", s.Volume.Letter).Set("serial", s.Volume.Serial).Set("files", now.Files).Set("bytes", now.Bytes));
-                            text += 3 * path.Length;
-                            if (text <= MostText) paths.Add(path);
-                            else more++;
-                        }
-                    }
-                }
-                finally { foreach (QuarantineVolume v in volumes.Values) v.Dispose(); }
-                string summary = QuarantineWords.Summary(files, bytes);
-                Ticket t = Tickets.Create("purge", summary, new JObj().Set("files", files).Set("bytes", bytes).Set("items", items));
-                r.Set("ticketId", t.Id).Set("files", files).Set("bytes", bytes).Set("paths", paths).Set("summary", summary);
-                if (more > 0) r.Set("morePaths", more);
+                        JObj one = found[i] = new JObj().Set("id", ids[i]);
+                        JObj failed = Each(new JObj(), delegate() { Count(stores, tables, accounts, one); });
+                        if (failed.Contains("code")) refused[i] = new Refusal((string)failed["code"], (string)failed["error"]);
+                    });
             });
+            List<object> left = new List<object>();
+            int text = 0;
+            for (int i = 0; i < found.Length; i++)
+            {
+                string path = found[i].Contains("path") ? (string)found[i]["path"] : null;
+                text += path == null ? 0 : 3 * path.Length;
+                if (refused[i] != null)
+                {
+                    d.First = d.First ?? refused[i];
+                    JObj why = new JObj().Set("id", ids[i]).Set("code", refused[i].Code).Set("error", refused[i].Message);
+                    left.Add(path == null || text > MostText ? why : why.Set("path", path));
+                    continue;
+                }
+                d.Files += (long)found[i]["files"];
+                d.Bytes += (long)found[i]["bytes"];
+                found[i].Remove("path");
+                d.Items.Add(found[i]);
+                d.Text += 3 * path.Length;
+                if (d.Text <= MostText) d.Paths.Add(path);
+                else d.More++;
+            }
+            r.Set("left", left).Set("files", d.Files).Set("bytes", d.Bytes);
+            if (Json.Bool(args, "more", false))
+            {
+                System.Threading.Interlocked.Exchange(ref draft, d);
+                r.Set("draft", d.Id);
+                return null;
+            }
+            if (d.Items.Count == 0) throw d.First;
+            string summary = QuarantineWords.Summary(d.Files, d.Bytes);
+            Ticket t = Tickets.Create("purge", summary, new JObj().Set(QuarantineConsent.Client, client).Set("files", d.Files).Set("bytes", d.Bytes).Set("items", d.Items));
+            r.Set("ticketId", t.Id).Set("paths", d.Paths).Set("summary", summary);
+            if (d.More > 0) r.Set("morePaths", d.More);
+            return null;
+        }
+
+        /// <summary>Fills in what the ticket says of one thing, and its path as soon as that may be told.</summary>
+        static void Count(List<QuarantineStore> stores, QuarantineTables tables, QuarantineFacts accounts, JObj one)
+        {
+            string id = (string)one["id"];
+            QuarantineStore s = StoreOf(stores, id);
+            using (QuarantineEntry e = s.Open(id))
+            {
+                if (e == null || !e.Kept) throw new Refusal(Codes.Missing, "Nie ma tej rzeczy w kwarantannie.");
+                string path = s.Volume.Letter + ":" + e.Meta.Path;
+                if (QuarantineRules.OtherAccount(path, accounts)) throw new Refusal(Codes.Refused, "To rzecz innego konta Windowsa. Usunąć ją może tylko ono.");
+                one.Set("path", path);
+                QuarantineContent now = tables.Count(s, e);
+                if (!now.References.IsSubsetOf(QuarantineStore.ContentOf(e))) throw new Refusal(Codes.Changed, "W kwarantannie przybyło plików, których nie było przy przeniesieniu: " + path + ". Przywróć tę rzecz i sprawdź, co to jest.");
+                one.Set("letter", s.Volume.Letter).Set("serial", s.Volume.Serial).Set("files", now.Files).Set("bytes", now.Bytes);
+            }
+        }
+
+        static string TicketId(Dictionary<string, object> args)
+        {
+            string id = Json.Str(args, "ticketId");
+            if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer operacji.");
+            return id;
+        }
+
+        /// <summary>
+        /// How far rs-admin is with a ticket of this account: `state` „zgoda” (it does not work yet, or not any more), one of PurgeSteps
+        /// or „koniec”, and then what has stayed and why. Needs no lock: it only reads what rs-admin writes.
+        /// </summary>
+        public Action Purging(Client c, Dictionary<string, object> args, JObj r)
+        {
+            string id = TicketId(args), client = SidOf(c);
+            Dictionary<string, object> end = PurgeSteps.Result(id, client);
+            if (end == null)
+            {
+                Dictionary<string, object> now = PurgeSteps.Now(id, client);
+                r.Set("state", now == null ? "zgoda" : Json.Str(now, "what"));
+                foreach (string key in new[] { "things", "ofThings", "files", "ofFiles" }) r.Set(key, now == null ? 0 : Json.Long(now, key, 0));
+                return null;
+            }
+            List<object> left = new List<object>();
+            long gone = 0, files = 0, bytes = 0, more = 0;
+            int text = 0;
+            object v;
+            foreach (object o in (end.TryGetValue("items", out v) ? v as List<object> : null) ?? new List<object>())
+            {
+                Dictionary<string, object> i = o as Dictionary<string, object>;
+                if (Json.Bool(i, "ok", false))
+                {
+                    gone++;
+                    files += Json.Long(i, "files", 0);
+                    bytes += Json.Long(i, "bytes", 0);
+                    continue;
+                }
+                string path = Json.Str(i, "path"), why = Json.Str(i, "stayed") ?? "";
+                text += 100 + 3 * ((path ?? "").Length + why.Length);
+                if (text > MostText) more++;
+                else left.Add(new JObj().Set("id", Json.Str(i, "id")).Set("path", path).Set("error", why));
+            }
+            r.Set("state", "koniec").Set("gone", gone).Set("files", files).Set("bytes", bytes).Set("left", left);
+            if (more > 0) r.Set("moreLeft", more);
+            return null;
+        }
+
+        /// <summary>What has not gone yet stays in the quarantine, whole or, of a folder, in part.</summary>
+        public Action PurgeStop(Client c, Dictionary<string, object> args, JObj r)
+        {
+            r.Set("stopping", PurgeSteps.Stop(TicketId(args), SidOf(c)));
             return null;
         }
 

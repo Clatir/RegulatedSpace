@@ -10,6 +10,15 @@ namespace RegulatedSpace
     public static class AtOnce
     {
         const int Most = 8;
+        /// <summary>With fewer things than these it is not worth the threads.</summary>
+        public const int Few = 8;
+
+        /// <summary>As `Each`, but a few things go one after another.</summary>
+        public static void Some(int count, Action<int> work)
+        {
+            if (count >= Few) Each(count, work);
+            else for (int i = 0; i < count; i++) work(i);
+        }
 
         /// <summary>
         /// Returns once all of it is done. `work` gets the place of a thing on the list and may touch nothing the others touch. The

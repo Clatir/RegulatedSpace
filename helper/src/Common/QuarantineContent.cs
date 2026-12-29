@@ -383,84 +383,222 @@ namespace RegulatedSpace
         /// <summary>
         /// Removes `name` from the folder `parent` with everything below, but only what is in `allowed`: a thing that somebody
         /// put there after the count stays, and so do the folders around it. What cannot be removed is left, the rest goes on.
-        /// Returns the first thing that stayed and why; null = everything is gone.
+        /// Returns one thing that stayed and why; null = everything is gone. `folder`: what the thing is said to be, so that
+        /// the right way of opening it is tried first. `threads`: how many files may go at a time.
         /// </summary>
-        public static string Remove(SafeFileHandle parent, string name, long reference, HashSet<long> allowed)
+        public static string Remove(SafeFileHandle parent, string name, long reference, bool folder, HashSet<long> allowed, PurgeSteps steps, int threads)
         {
-            string stayed = null;
-            List<Folder> open = new List<Folder>();
-            try
-            {
-                Folder f = Enter(parent, name, reference, allowed, "", ref stayed);
-                if (f != null) open.Add(f);
-                while (open.Count > 0)
-                {
-                    f = open[open.Count - 1];
-                    if (f.Next < f.Items.Count)
-                    {
-                        FolderItem item = f.Items[f.Next++];
-                        Folder below = Enter(f.Handle, item.Name, item.Reference, allowed, f.Path, ref stayed);
-                        if (below != null) open.Add(below);
-                        continue;
-                    }
-                    Drop(f.Handle, f.Path, ref stayed);
-                    open.RemoveAt(open.Count - 1);
-                }
-            }
-            finally { foreach (Folder f in open) f.Handle.Dispose(); }
+            using (QuarantineRemoval r = new QuarantineRemoval(allowed, steps)) return r.Run(parent, name, reference, folder, threads);
+        }
+    }
+
+    /// <summary>
+    /// One removal. A disk answers to many questions at once, so several threads take the files of the folders, always from the
+    /// folder that was entered last: few of them are open at a time. A folder goes when the last thing in it is done.
+    /// </summary>
+    sealed class QuarantineRemoval : IDisposable
+    {
+        const int Together = 32;
+        /// <summary>How long one file in use may keep a thread, and how long all of them together: an antivirus looks for a moment, a program stays.</summary>
+        const int Attempts = 20, WaitMs = 50, MostWaits = 400;
+
+        sealed class Folder
+        {
+            public Folder Above;
+            public SafeFileHandle Handle;
+            /// <summary>Below the removed thing: „\Sub\Deeper”.</summary>
+            public string Path;
+            public List<FolderItem> Items;
+            /// <summary>The first of Items nobody has taken, and how many are not done yet.</summary>
+            public int Next, Left;
+        }
+
+        readonly HashSet<long> allowed;
+        readonly PurgeSteps steps;
+        /// <summary>Guards everything below, and the numbers in the folders.</summary>
+        readonly object gate = new object();
+        /// <summary>Folders with something to take, the last entered at the end; and all that are open.</summary>
+        readonly List<Folder> ready = new List<Folder>();
+        readonly HashSet<Folder> open = new HashSet<Folder>();
+        string stayed;
+        int waits;
+        /// <summary>One thread ended with an error nobody foresaw: what it had taken is never done, and the others must not wait for it.</summary>
+        bool broken;
+
+        public QuarantineRemoval(HashSet<long> allowed, PurgeSteps steps)
+        {
+            this.allowed = allowed;
+            this.steps = steps;
+        }
+
+        public string Run(SafeFileHandle parent, string name, long reference, bool folder, int threads)
+        {
+            Folder top = Enter(null, parent, name, reference, folder);
+            if (top == null) return stayed;
+            Open(top);
+            if (threads > 1) AtOnce.Each(threads, delegate(int i) { Guarded(); });
+            else Guarded();
             return stayed;
         }
 
-        static void Stay(ref string stayed, string path, string why)
+        public void Dispose() { foreach (Folder f in open) f.Handle.Dispose(); }
+
+        void Stay(string path, string why)
         {
-            if (stayed == null) stayed = path.TrimStart('\\') + ": " + why;
+            lock (gate) if (stayed == null) stayed = path == "" ? why : path.TrimStart('\\') + ": " + why;
         }
 
-        static void Drop(SafeFileHandle h, string path, ref string stayed)
+        void Open(Folder f)
+        {
+            f.Left = f.Items.Count;
+            lock (gate)
+            {
+                open.Add(f);
+                if (f.Left == 0) return;
+                ready.Add(f);
+                Monitor.PulseAll(gate);
+            }
+        }
+
+        void Guarded()
+        {
+            bool whole = false;
+            try
+            {
+                Work();
+                whole = true;
+            }
+            finally
+            {
+                if (!whole)
+                    lock (gate)
+                    {
+                        broken = true;
+                        Monitor.PulseAll(gate);
+                    }
+            }
+        }
+
+        void Work()
+        {
+            for (Folder f; ; )
+            {
+                int from, to;
+                lock (gate)
+                {
+                    while (ready.Count == 0 && open.Count > 0 && !steps.Stopped && !broken) Monitor.Wait(gate, WaitMs);
+                    if (ready.Count == 0 || steps.Stopped || broken)
+                    {
+                        if (steps.Stopped && open.Count > 0) Stay("", PurgeSteps.StoppedWhy);
+                        return;
+                    }
+                    f = ready[ready.Count - 1];
+                    from = f.Next;
+                    // A folder ends what one thread takes: it goes down there, and the others take the rest.
+                    for (to = from; to < f.Items.Count && to - from < Together; )
+                        if ((f.Items[to++].Attributes & Native.ATTR_DIRECTORY) != 0) break;
+                    f.Next = to;
+                    if (to == f.Items.Count) ready.RemoveAt(ready.Count - 1);
+                }
+                int done = 0;
+                for (int i = from; i < to; i++)
+                {
+                    if (steps.Stopped) break;
+                    FolderItem item = f.Items[i];
+                    Folder below = Enter(f, f.Handle, item.Name, item.Reference, (item.Attributes & Native.ATTR_DIRECTORY) != 0);
+                    // Not done before everything in it is.
+                    if (below == null) done++;
+                    else { Open(below); if (below.Items.Count == 0) Finish(below); }
+                }
+                Done(f, done);
+            }
+        }
+
+        void Done(Folder f, int count)
+        {
+            if (count == 0) return;
+            lock (gate) if ((f.Left -= count) > 0) return;
+            Finish(f);
+        }
+
+        /// <summary>Nothing is left to do in it: it goes, and so may the ones above, as many as there are.</summary>
+        void Finish(Folder f)
+        {
+            while (f != null)
+            {
+                Drop(f.Handle, f.Path, false);
+                Folder above = f.Above;
+                lock (gate)
+                {
+                    open.Remove(f);
+                    if (open.Count == 0) Monitor.PulseAll(gate);
+                    if (above != null && --above.Left > 0) return;
+                }
+                f = above;
+            }
+        }
+
+        void Drop(SafeFileHandle h, string path, bool file)
         {
             int status = NtFile.DeleteNow(h);
             h.Dispose();
-            if (status < 0) Stay(ref stayed, path, NtFile.Error(status, "usuwanie").Message);
+            if (status < 0) Stay(path, NtFile.Error(status, "usuwanie").Message);
+            else if (file) steps.File_();
             QuarantinePoints.At("purge.deleted");
         }
 
         /// <summary>Removes a file or a link and returns null; a folder is returned open, with the list of what has to go first.</summary>
-        static Folder Enter(SafeFileHandle parent, string name, long reference, HashSet<long> allowed, string above, ref string stayed)
+        Folder Enter(Folder above, SafeFileHandle parent, string name, long reference, bool asFolder)
         {
-            string path = above + "\\" + name;
+            string path = above == null ? "" : above.Path + "\\" + name;
             if (!allowed.Contains(reference))
             {
-                Stay(ref stayed, path, "tej rzeczy nie było tu przy przeniesieniu do kwarantanny");
+                Stay(path, "tej rzeczy nie było tu przy przeniesieniu do kwarantanny");
                 return null;
             }
             SafeFileHandle h = null;
-            int status = 0;
-            for (int i = 0; i < 20; i++)
-            {
-                // While it is open others may only read the folder: nobody can move a thing of somebody else into it.
-                status = NtFile.OpenExact(parent, name, Native.DELETE | FolderAccess, NtFile.FILE_OPEN, FolderOptions, 1, out h);
-                if (status == NtFile.STATUS_NOT_A_DIRECTORY)
-                    status = NtFile.OpenExact(parent, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | OpenOptions, Native.SHARE_ALL, out h);
-                if (status != NtFile.STATUS_SHARING_VIOLATION) break;
-                // An antivirus or the index of Windows looks for a moment.
-                Thread.Sleep(50);
-            }
-            if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) return null;
-            if (status < 0) { Stay(ref stayed, path, NtFile.Error(status, "otwarcie").Message); return null; }
             Folder folder = null;
             try
             {
-                if (ReferenceOf(h) != reference) { Stay(ref stayed, path, "to już inny plik"); return null; }
-                uint tag;
-                uint attributes = Folders.Attributes(h, out tag);
-                if ((attributes & Native.ATTR_DIRECTORY) == 0 || ((attributes & Native.ATTR_REPARSE) != 0 && QuarantineRules.Link(tag))) { Drop(h, path, ref stayed); return null; }
-                folder = new Folder();
-                folder.Handle = h;
-                folder.Path = path;
-                folder.Items = List(h);
-                return folder;
+                int status = Opened(parent, name, asFolder, out h);
+                if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) return null;
+                if (status < 0) { Stay(path, NtFile.Error(status, "otwarcie").Message); return null; }
+                BY_HANDLE_FILE_INFORMATION info;
+                if (!Native.GetFileInformationByHandle(h, out info)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                if (((long)info.FileIndexHigh << 32 | info.FileIndexLow) != reference) { Stay(path, "to już inny plik"); return null; }
+                uint tag = 0;
+                bool directory = (info.FileAttributes & Native.ATTR_DIRECTORY) != 0;
+                if (directory && (info.FileAttributes & Native.ATTR_REPARSE) != 0) Folders.Attributes(h, out tag);
+                if (!directory || QuarantineRules.Link(tag)) { Drop(h, path, !directory); return null; }
+                Folder f = new Folder();
+                f.Above = above;
+                f.Handle = h;
+                f.Path = path;
+                f.Items = QuarantineContent.List(h);
+                return folder = f;
             }
-            finally { if (folder == null || folder.Items == null) h.Dispose(); }
+            // One thing that cannot be looked at stays, and what is beside it still goes.
+            catch (Win32Exception e) { Stay(path, e.Message); return null; }
+            finally { if (folder == null && h != null) h.Dispose(); }
+        }
+
+        int Opened(SafeFileHandle parent, string name, bool asFolder, out SafeFileHandle h)
+        {
+            for (int i = 1; ; i++)
+            {
+                int status = OpenAs(parent, name, asFolder, out h);
+                if (status == (asFolder ? NtFile.STATUS_NOT_A_DIRECTORY : NtFile.STATUS_FILE_IS_A_DIRECTORY)) status = OpenAs(parent, name, !asFolder, out h);
+                if (status != NtFile.STATUS_SHARING_VIOLATION || i == Attempts || Interlocked.Increment(ref waits) > MostWaits) return status;
+                // An antivirus or the index of Windows looks for a moment.
+                Thread.Sleep(WaitMs);
+            }
+        }
+
+        static int OpenAs(SafeFileHandle parent, string name, bool folder, out SafeFileHandle h)
+        {
+            // While a folder is open others may only read it: nobody can move a thing of somebody else into it.
+            return folder ? NtFile.OpenExact(parent, name, Native.DELETE | QuarantineContent.FolderAccess, NtFile.FILE_OPEN, QuarantineContent.FolderOptions, 1, out h)
+                : NtFile.OpenExact(parent, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_NON_DIRECTORY_FILE | QuarantineContent.OpenOptions, Native.SHARE_ALL, out h);
         }
     }
 }

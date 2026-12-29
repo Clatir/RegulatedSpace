@@ -2618,6 +2618,147 @@ test('plik, którego nie da się usunąć, zostaje w kwarantannie i można go pr
   expect(await list()).toEqual([])
 })
 
+interface Purging {
+  state: string
+  things: number
+  ofThings: number
+  files: number
+  ofFiles: number
+  gone: number
+  bytes: number
+  left: { id: string; path?: string; error: string }[]
+}
+const purging = async (t: { ticketId: string }): Promise<Purging> => (await good('q.purging', { ticketId: t.ticketId })) as unknown as Purging
+/** rs-admin beside the test, so that the service can be asked meanwhile. */
+function purgeBeside(t: TicketLine): Promise<number | null> {
+  const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
+  return new Promise((go) => child.once('exit', go))
+}
+
+test('jedna zła rzecz nie zatrzymuje usuwania reszty, a usługa mówi, co zostało i dlaczego', async () => {
+  const dir = fresh('Reszta')
+  for (const n of ['zły', 'późny']) {
+    mkdirSync(`${dir}\\${n}`)
+    file(`${dir}\\${n}\\a`, 9000)
+  }
+  const [bad, late, one, two] = await put(`${dir}\\zły`, `${dir}\\późny`, file(`${dir}\\jeden.txt`, 9000), file(`${dir}\\dwa.txt`, 9000))
+  file(`${itemOf(bad!.id!)}\\dodany`)
+  const nobody = 'a'.repeat(32)
+  const t = (await good('q.ticket', { ids: [bad!.id!, late!.id!, nobody, one!.id!, two!.id!] })) as unknown as TicketLine & { left: { id: string; path?: string; code: string; error: string }[] }
+  expect(t).toMatchObject({ files: 3, paths: [`${dir}\\późny`, `${dir}\\jeden.txt`, `${dir}\\dwa.txt`] })
+  expect(t.left).toEqual([
+    { id: bad!.id, path: `${dir}\\zły`, code: 'zmienione', error: expect.stringMatching(/przybyło plików/) },
+    { id: nobody, code: 'brak', error: 'Nie ma tej rzeczy w kwarantannie.' }
+  ])
+  // Before the consent nobody works on it, and there is nothing to end.
+  expect(await purging(t)).toMatchObject({ state: 'zgoda' })
+  expect(await good('q.purgeStop', { ticketId: t.ticketId })).toMatchObject({ stopping: false })
+  file(`${itemOf(late!.id!)}\\nowy`)
+  expect(purge(t)).toBe(51)
+  const end = await purging(t)
+  expect(end).toMatchObject({ state: 'koniec', gone: 2, files: 2, left: [{ id: late!.id, path: `${dir}\\późny`, error: 'przybyło tu plików, których nie było przy przeniesieniu' }] })
+  expect(end.bytes).toBeGreaterThanOrEqual(18_000)
+  expect(held().sort()).toEqual([bad!.id!, late!.id!].sort())
+  expect(readdirSync(itemOf(late!.id!)).sort()).toEqual(['a', 'nowy'])
+  rmSync(`${itemOf(bad!.id!)}\\dodany`)
+  rmSync(`${itemOf(late!.id!)}\\nowy`)
+  expect(purge(await ticket(bad!.id!, late!.id!))).toBe(0)
+  expect(await list()).toEqual([])
+})
+
+test('usuwanie mówi, ile już zniknęło, i daje się przerwać: reszta leży dalej i da się dokończyć', async () => {
+  const dir = fresh('Postęp')
+  const big = `${dir}\\Duży`
+  mkdirSync(big)
+  for (let i = 0; i < 3000; i++) file(`${big}\\${i}`, 10)
+  const [a, b] = await put(big, file(`${dir}\\mały.txt`))
+  // The big one goes first; rs-admin stands before the small one.
+  const t = await ticket(a!.id!, b!.id!)
+  writeFileSync(POINT, JSON.stringify({ pause: 'purge.journal', ms: 4000 }))
+  const end = purgeBeside(t)
+  await waitFor(`${POINT}.here`)
+  await sleep(700)
+  expect(await purging(t)).toMatchObject({ state: 'usuwanie', ofThings: 2, files: 3000, ofFiles: 3001 })
+  // Another number is not this one.
+  expect(await purging({ ticketId: 'b'.repeat(32) })).toMatchObject({ state: 'zgoda', files: 0 })
+  expect(await good('q.purgeStop', { ticketId: t.ticketId })).toMatchObject({ stopping: true })
+  expect(await end).toBe(54)
+  rmSync(POINT)
+  rmSync(`${POINT}.here`)
+  expect(await purging(t)).toMatchObject({ state: 'koniec', gone: 1, files: 3000, left: [{ id: b!.id, path: `${dir}\\mały.txt`, error: 'usuwanie zostało przerwane' }] })
+  expect(existsSync(`${TEST.data}\\tickets\\${t.ticketId}.progress`)).toBe(false)
+  expect(existsSync(`${TEST.data}\\tickets\\${t.ticketId}.stop`)).toBe(false)
+  // What nobody has begun has no mark of a removal, so it comes back like anything else.
+  const [left] = await list()
+  expect(left).toMatchObject({ id: b!.id })
+  expect(left!.partial).toBeUndefined()
+  await back(b!.id!)
+})
+
+test('przerwany w środku folder leży dalej w części, której nie zdążył usunąć', async () => {
+  const dir = fresh('Połowa')
+  const big = `${dir}\\Duży`
+  mkdirSync(big)
+  for (let i = 0; i < 6000; i++) file(`${big}\\${i}`, 10)
+  const [a] = await put(big)
+  const t = await ticket(a!.id!)
+  writeFileSync(POINT, JSON.stringify({ pause: 'purge.marked', ms: 2500 }))
+  const end = purgeBeside(t)
+  await waitFor(`${POINT}.here`)
+  expect(await good('q.purgeStop', { ticketId: t.ticketId })).toMatchObject({ stopping: true })
+  expect(await end).toBe(54)
+  rmSync(POINT)
+  rmSync(`${POINT}.here`)
+  expect(readdirSync(itemOf(a!.id!))).toHaveLength(6000)
+  expect(await list()).toMatchObject([{ id: a!.id, files: 6000, partial: true }])
+  expect(purge(await ticket(a!.id!))).toBe(0)
+  expect(await list()).toEqual([])
+})
+
+test('jedna zgoda na rzeczy podane w częściach: suma jest wspólna, a cudzy albo stary szkic nic nie znaczy', async () => {
+  const dir = fresh('Części')
+  const paths = Array.from({ length: 30 }, (_, i) => file(`${dir}\\plik ${i}`, 9000))
+  const ids = (await put(...paths)).map((r) => r.id!)
+  const first = await good('q.ticket', { ids: ids.slice(0, 12), more: true })
+  expect(first).toMatchObject({ files: 12, left: [] })
+  expect(first.ticketId).toBeUndefined()
+  // The same thing twice counts once.
+  const second = await good('q.ticket', { ids: ids.slice(10, 20), more: true, draft: first.draft })
+  expect(second).toMatchObject({ files: 20, draft: first.draft })
+  const whole = (await good('q.ticket', { ids: ids.slice(20), draft: first.draft })) as unknown as TicketLine
+  expect(whole).toMatchObject({ files: 30, paths })
+  for (const draft of [first.draft, 'c'.repeat(32)]) expect(await pipe.ask('q.ticket', { ids: ids.slice(0, 1), draft })).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringMatching(/od nowa/) })
+  expect(purge(whole)).toBe(0)
+  expect(await purging(whole)).toMatchObject({ state: 'koniec', gone: 30, left: [] })
+  expect(await list()).toEqual([])
+})
+
+test('długa operacja na kwarantannie nie zatrzymuje reszty rozmowy z usługą', async () => {
+  const dir = fresh('Obok siebie')
+  const what = file(`${dir}\\plik.txt`)
+  const items = (await measure(what)).map(exact)
+  const agent = Agent.open('helper-test')
+  try {
+    writeFileSync(POINT, JSON.stringify({ pause: 'put.checked', ms: 6000 }))
+    let done = false
+    const move = agent.service('q.put', { items, reason: 'Test', keep: [] }).then((r) => {
+      done = true
+      return r
+    })
+    await waitFor(`${POINT}.here`)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    expect(await agent.service('q.purging', { ticketId: 'd'.repeat(32) })).toMatchObject({ ok: true, state: 'zgoda' })
+    expect(done).toBe(false)
+    const results = (await move).results as PutResult[]
+    expect(results).toMatchObject([{ path: what, id: expect.any(String) }])
+    rmSync(POINT)
+    rmSync(`${POINT}.here`)
+    await back(results[0]!.id!)
+  } finally {
+    await agent.close()
+  }
+})
+
 // ------------------------------------------------------------------ the whole list, and what is missing from it
 
 test('lista dłuższa niż strona: stała kolejność, a zmiana między stronami zmienia znacznik listy', async () => {

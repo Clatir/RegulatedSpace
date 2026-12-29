@@ -34,7 +34,7 @@ namespace RegulatedSpace
         }
     }
 
-    /// <summary>Sentences for the person about what could not be read or is not used; null in its place = nobody asks.</summary>
+    /// <summary>Sentences for the person about what could not be read or is not used; null in its place = nobody asks. Entries are read several at a time.</summary>
     public sealed class QuarantineGaps
     {
         /// <summary>More would push the things themselves out of an answer, and anybody may lay thousands of folders of these names on a disk.</summary>
@@ -56,17 +56,23 @@ namespace RegulatedSpace
         /// <summary>`sentence` is made, and what it needs read, only while there is room for it.</summary>
         public void Add(bool ours, Func<string> sentence)
         {
-            List<string> all = ours ? Ours : Strange;
-            if (all.Count < Most) all.Add(sentence());
-            else More++;
+            lock (Ours)
+            {
+                List<string> all = ours ? Ours : Strange;
+                if (all.Count < Most) all.Add(sentence());
+                else More++;
+            }
         }
 
         /// <summary>QuarantineStore.Known, read once for all of them.</summary>
         public HashSet<string> Known()
         {
-            if (!asked) known = QuarantineStore.Known();
-            asked = true;
-            return known;
+            lock (Ours)
+            {
+                if (!asked) known = QuarantineStore.Known();
+                asked = true;
+                return known;
+            }
         }
     }
 
@@ -85,6 +91,8 @@ namespace RegulatedSpace
         readonly SafeFileHandle folder;
         /// <summary>QuarantineMeta.Path of the entries `Origin` was asked about.</summary>
         readonly Dictionary<string, string> origins = new Dictionary<string, string>();
+        /// <summary>Several things may be counted at once, and all of them ask for the same store.</summary>
+        readonly object asked = new object();
         string home;
 
         QuarantineStore(VolumeFacts volume, string testRoot, SafeFileHandle folder)
@@ -671,9 +679,13 @@ namespace RegulatedSpace
         public string Origin(string path)
         {
             const string item = "\\" + QuarantineMeta.Item;
-            string id = EntryOf(path), was;
-            if (id == null) return path;
-            if (!origins.TryGetValue(id, out was)) using (QuarantineEntry e = Open(id)) origins[id] = was = e == null || e.Meta == null ? null : e.Meta.Path;
+            string id, was;
+            lock (asked)
+            {
+                id = EntryOf(path);
+                if (id == null) return path;
+                if (!origins.TryGetValue(id, out was)) using (QuarantineEntry e = Open(id)) origins[id] = was = e == null || e.Meta == null ? null : e.Meta.Path;
+            }
             string below = path.Substring(Home.Length + id.Length);
             return was == null || !below.StartsWith(item, StringComparison.Ordinal) ? path : was + below.Substring(item.Length);
         }
@@ -691,6 +703,35 @@ namespace RegulatedSpace
                     }
             return all;
         }
+    }
+
+    /// <summary>The file tables of the disks with a quarantine: each has room for one question at a time, so every thread takes one of its own.</summary>
+    public sealed class QuarantineTables : IDisposable
+    {
+        readonly List<QuarantineVolume> idle = new List<QuarantineVolume>();
+
+        public QuarantineContent Count(QuarantineStore s, QuarantineEntry e)
+        {
+            QuarantineVolume v = null;
+            lock (idle)
+            {
+                int at = idle.FindIndex(delegate(QuarantineVolume x) { return x.Volume == s.Volume; });
+                if (at >= 0)
+                {
+                    v = idle[at];
+                    idle.RemoveAt(at);
+                }
+            }
+            if (v == null)
+            {
+                v = new QuarantineVolume(s.Volume);
+                v.Origin = s.Origin;
+            }
+            try { return QuarantineStore.Count(e, v); }
+            finally { lock (idle) idle.Add(v); }
+        }
+
+        public void Dispose() { foreach (QuarantineVolume v in idle) v.Dispose(); }
     }
 
     /// <summary>The small files beside a thing in the quarantine, by the handle of their folder.</summary>

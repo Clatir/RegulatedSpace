@@ -13,20 +13,29 @@ namespace RegulatedSpace
         public static void Run(List<QuarantineStore> stores)
         {
             QuarantineJournal.Owed = false;
+            List<KeyValuePair<QuarantineStore, string>> all = new List<KeyValuePair<QuarantineStore, string>>();
+            foreach (QuarantineStore s in stores) foreach (string id in s.Ids(null)) all.Add(new KeyValuePair<QuarantineStore, string>(s, id));
+            if (all.Count == 0) return;
             HashSet<string> journal = null;
-            bool unread = false;
-            foreach (QuarantineStore s in stores)
-                foreach (string id in s.Ids(null))
+            try { journal = QuarantineJournal.Done(QuarantineJournal.Read()); }
+            // What is there stays as it is until a later time; only the rights come back.
+            catch (IOException e) { Log.Warn("dziennik: " + e.Message); }
+            catch (UnauthorizedAccessException e) { Log.Warn("dziennik: " + e.Message); }
+            // Most of it is waiting for the disk, and nothing of one entry depends on another.
+            using (QuarantineJournal.Many())
+                AtOnce.Some(all.Count, delegate(int i)
+                {
+                    string id = all[i].Value;
                     try
                     {
-                        s.Mend(id);
-                        if (!unread) One(s, id, ref journal);
+                        all[i].Key.Mend(id);
+                        if (journal != null) One(all[i].Key, id, journal);
                     }
                     catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
-                    // The journal cannot be read or a mark not written: what is there stays as it is until a later time.
-                    catch (IOException e) { unread |= journal == null; Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
-                    catch (UnauthorizedAccessException e) { unread |= journal == null; Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
-            if (unread) QuarantineJournal.Owed = true;
+                    catch (IOException e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
+                    catch (UnauthorizedAccessException e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
+                });
+            if (journal == null) QuarantineJournal.Owed = true;
         }
 
         /// <summary>
@@ -36,9 +45,11 @@ namespace RegulatedSpace
         public static void Mend(List<QuarantineStore> stores, List<string> ids)
         {
             foreach (QuarantineStore s in stores)
-                foreach (string id in ids)
-                    try { s.Mend(id); }
-                    catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + id + ": " + e.Message); }
+                AtOnce.Some(ids.Count, delegate(int i)
+                {
+                    try { s.Mend(ids[i]); }
+                    catch (Win32Exception e) { Log.Warn("wpis kwarantanny " + ids[i] + ": " + e.Message); }
+                });
         }
 
         /// <summary>
@@ -67,12 +78,11 @@ namespace RegulatedSpace
             catch (Exception e) { Log.Error("porządek po kwarantannie: " + e.Message); }
         }
 
-        static void One(QuarantineStore s, string id, ref HashSet<string> journal)
+        static void One(QuarantineStore s, string id, HashSet<string> journal)
         {
             using (QuarantineEntry e = s.Open(id))
             {
                 if (e == null || e.State == QuarantineState.Unknown) return;
-                if (journal == null) journal = QuarantineJournal.Done(QuarantineJournal.Read());
                 string what = e.State == QuarantineState.Restored ? QuarantineJournal.Restored : e.State == QuarantineState.Purged ? QuarantineJournal.Purged : QuarantineJournal.Moved;
                 if (e.State != QuarantineState.NotMoved && e.Meta != null && !journal.Contains(QuarantineJournal.Mark(what, id)))
                 {

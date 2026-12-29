@@ -157,7 +157,8 @@ namespace RegulatedSpace
             return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
         }
 
-        void Learn()
+        /// <summary>`Another` shares what this one has learned, so it has to learn before there is one.</summary>
+        public void Learn()
         {
             if (!uses) QuarantineLook.Uses(facts, config.Owner);
             uses = true;

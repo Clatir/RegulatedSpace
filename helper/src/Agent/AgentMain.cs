@@ -15,7 +15,12 @@ namespace RegulatedSpace
         static readonly object Gate = new object();
         static Stream stdout;
         const int ConnectMs = 30000;
-        static ServiceLink link;
+        /// <summary>
+        /// The service answers one connection line by line, so what may take minutes has a connection of its own: moving, counting and
+        /// the journal. Everything else goes on beside it, also the question how far a removal is and the wish to end it.
+        /// </summary>
+        static ServiceLink link, slow;
+        static readonly HashSet<string> Slow = new HashSet<string>(StringComparer.Ordinal) { "q.put", "q.allow", "q.list", "q.restore", "q.allowBack", "q.ticket", "files.measure", "journal.list" };
 
         /// <summary>A line of the service goes to the window exactly as it came.</summary>
         public static void SendRaw(string line)
@@ -51,6 +56,7 @@ namespace RegulatedSpace
                 Environment.Exit(3);
             };
             link = new ServiceLink(delegate() { return PipeLink.Connect(ConnectMs); }, SendRaw);
+            slow = new ServiceLink(delegate() { return PipeLink.Connect(ConnectMs); }, SendRaw);
             Recorder.Failed = delegate(string why) { Send(new JObj().Set("type", "rec.failed").Set("error", why)); };
             FrameReader.Changed = delegate(bool on, string why) { Send(new JObj().Set("type", "rec.frames").Set("on", on).Set("why", why)); };
             using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
@@ -89,14 +95,15 @@ namespace RegulatedSpace
                 case "quit":
                     return false;
                 case "svc":
-                    // One queue, because a cancel must not overtake the start it belongs to.
-                    link.Post(id, Json.Obj(m, "call"));
+                    // One queue for all of a scan, because a cancel must not overtake the start it belongs to.
+                    Dictionary<string, object> call = Json.Obj(m, "call");
+                    (Slow.Contains(Json.Str(call, "cmd") ?? "") ? slow : link).Post(id, call);
                     break;
                 case "files.measure":
                     // The sizes of the scan are in the file table, and an ordinary account cannot read that: the service does.
                     // Only of a network disk: there the service has no account.
                     if (NetCommands.HasNetwork(Paths(m))) Later(id, delegate(JObj r) { NetCommands.Measure(r, m); });
-                    else link.Post(id, m);
+                    else slow.Post(id, m);
                     break;
                 case "net.put":
                     Later(id, delegate(JObj r) { NetCommands.Put(r, m); });

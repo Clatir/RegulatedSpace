@@ -42,7 +42,10 @@ namespace RegulatedSpace
         }
 
         /// <summary>null = somebody else holds it for longer than this.</summary>
-        public static QuarantineLock Take(int waitMs)
+        public static QuarantineLock Take(int waitMs) { return Take(waitMs, null); }
+
+        /// <summary>The same; `enough` = the person does not want to wait any more.</summary>
+        public static QuarantineLock Take(int waitMs, Func<bool> enough)
         {
             // Without a buffer: a mark that could not be written would wait in it, and fail once more when the lock is given back.
             const int step = 100, unbuffered = 1, sharingViolation = unchecked((int)0x80070020);
@@ -50,7 +53,7 @@ namespace RegulatedSpace
             {
                 try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, unbuffered)); }
                 catch (IOException e) { if (System.Runtime.InteropServices.Marshal.GetHRForException(e) != sharingViolation) throw; }
-                if (waited >= waitMs) return null;
+                if (waited >= waitMs || (enough != null && enough())) return null;
                 Thread.Sleep(step);
             }
         }
@@ -72,6 +75,42 @@ namespace RegulatedSpace
 
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;
+
+        /// <summary>The file, open for as long as somebody has `Many` lines to write; both under `Gate`.</summary>
+        static FileStream kept;
+        static int writers;
+
+        sealed class Writing : IDisposable
+        {
+            bool over;
+
+            public void Dispose()
+            {
+                lock (Gate)
+                {
+                    if (over) return;
+                    over = true;
+                    if (--writers == 0) Leave();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Many lines are about to come, one after another: to open the file for each takes longer than to write it. The caller holds
+        /// the lock of the quarantine until it disposes this, so nobody else writes here meanwhile.
+        /// </summary>
+        public static IDisposable Many()
+        {
+            lock (Gate) writers++;
+            return new Writing();
+        }
+
+        static void Leave()
+        {
+            FileStream f = kept;
+            kept = null;
+            if (f != null) f.Dispose();
+        }
 
         static string Sentence(string what, bool ok, string name)
         {
@@ -95,8 +134,15 @@ namespace RegulatedSpace
             if (Full()) lock (Turn) lock (Gate) Shorten();
             lock (Gate)
             {
-                using (FileStream f = Opened(FileMode.OpenOrCreate))
+                bool whole = false;
+                FileStream f = kept;
+                try
                 {
+                    if (f == null)
+                    {
+                        f = Opened(FileMode.OpenOrCreate);
+                        if (writers > 0) kept = f;
+                    }
                     if (f.Length > 0)
                     {
                         // The last line was cut off: ours must not become its end.
@@ -105,6 +151,13 @@ namespace RegulatedSpace
                     }
                     f.Write(b, 0, b.Length);
                     f.Flush();
+                    whole = true;
+                }
+                finally
+                {
+                    // After an error nobody knows what is in its buffer, so the next line opens it anew.
+                    if (kept != null && !whole) kept = null;
+                    if (kept == null && f != null) f.Dispose();
                 }
                 return ++added;
             }
@@ -181,6 +234,7 @@ namespace RegulatedSpace
 
         static bool Full()
         {
+            lock (Gate) if (kept != null) return kept.Length >= MostBytes;
             FileInfo now = new FileInfo(File_);
             return now.Exists && now.Length >= MostBytes;
         }
@@ -189,6 +243,7 @@ namespace RegulatedSpace
         static void Shorten()
         {
             if (!Full()) return;
+            Leave();
             byte[] all = File.ReadAllBytes(File_);
             int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
             string tmp = File_ + ".new";

@@ -63,7 +63,7 @@ namespace RegulatedSpace
                 if (((int)type & CopyForUser) != 0) throw No("To kopia usługi, którą Windows tworzy przy każdym logowaniu.");
                 ServiceFacts f = new ServiceFacts();
                 // The name as the register writes it: the lists compare it letter by letter.
-                foreach (string n in root.GetSubKeyNames()) if (string.Equals(n, key, StringComparison.OrdinalIgnoreCase)) f.Key = n;
+                foreach (string n in RegistryNames.Keys(root)) if (string.Equals(n, key, StringComparison.OrdinalIgnoreCase)) f.Key = n;
                 f.Name = ProgramFile.Text(Value(k, "DisplayName") as string) ?? f.Key;
                 f.Program = CodeOf(k);
                 Maker maker = ProgramFile.MakerOf(f.Program);

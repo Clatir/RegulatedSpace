@@ -132,7 +132,7 @@ namespace RegulatedSpace
             Dictionary<string, bool> r = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             using (RegistryKey root = Registry.LocalMachine.OpenSubKey("SYSTEM\\CurrentControlSet\\Services"))
             {
-                foreach (string key in root.GetSubKeyNames())
+                foreach (string key in RegistryNames.Keys(root))
                 {
                     try
                     {
@@ -163,7 +163,7 @@ namespace RegulatedSpace
             using (RegistryKey list = root.OpenSubKey(UninstallKey))
             {
                 if (list == null) return;
-                foreach (string key in list.GetSubKeyNames())
+                foreach (string key in RegistryNames.Keys(list))
                 {
                     using (RegistryKey k = list.OpenSubKey(key))
                     {
@@ -318,7 +318,7 @@ namespace RegulatedSpace
             using (RegistryKey packages = Registry.CurrentUser.OpenSubKey(Repository + "\\Packages"))
             {
                 if (packages == null) return;
-                foreach (string full in packages.GetSubKeyNames())
+                foreach (string full in RegistryNames.Keys(packages))
                 {
                     string[] part = full.Split('_');
                     if (part.Length != 5) continue;

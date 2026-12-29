@@ -92,7 +92,7 @@ namespace RegulatedSpace
             using (RegistryKey k = hive.OpenSubKey(p.Key))
             {
                 if (k == null) return;
-                foreach (string name in k.GetValueNames())
+                foreach (string name in RegistryNames.Values(k))
                 {
                     string command = k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
                     // Windows runs neither the default value nor an empty one.
@@ -155,7 +155,7 @@ namespace RegulatedSpace
             {
                 if (packages != null)
                 {
-                    foreach (string full in packages.GetSubKeyNames())
+                    foreach (string full in RegistryNames.Keys(packages))
                     {
                         // Name_Version_Architecture_Resource_Publisher → Name_Publisher
                         string[] part = full.Split('_');
@@ -172,7 +172,7 @@ namespace RegulatedSpace
             using (RegistryKey apps = Registry.CurrentUser.OpenSubKey(AppData))
             {
                 if (apps == null) return;
-                foreach (string family in apps.GetSubKeyNames())
+                foreach (string family in RegistryNames.Keys(apps))
                 {
                     // Leftovers of an app that is gone keep their switch.
                     string shown;
@@ -180,7 +180,7 @@ namespace RegulatedSpace
                     using (RegistryKey app = apps.OpenSubKey(family))
                     {
                         if (app == null) continue;
-                        foreach (string task in app.GetSubKeyNames())
+                        foreach (string task in RegistryNames.Keys(app))
                         {
                             using (RegistryKey k = app.OpenSubKey(task))
                             {

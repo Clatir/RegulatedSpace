@@ -21,6 +21,9 @@ namespace RegulatedSpace.Walk
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, byte[] info, int size);
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetFileInformationByHandle(SafeFileHandle file, byte[] info);
+
         [ThreadStatic]
         static byte[] buffer;
 
@@ -38,6 +41,8 @@ namespace RegulatedSpace.Walk
         /// is opened for its number. False again for good when this Windows does not know that form.
         /// </summary>
         volatile bool wide;
+        /// <summary>This disk has no numbers for its folders, so it is not asked again.</summary>
+        volatile bool numberless;
 
         public FolderReader(string fs) { wide = fs == "ReFS"; }
 
@@ -48,6 +53,7 @@ namespace RegulatedSpace.Walk
                 if (h.IsInvalid) throw Problem(Marshal.GetLastWin32Error());
                 FolderPlace place = new FolderPlace();
                 Read(h, into, ref place, false);
+                Own(h, ref place);
                 return place;
             }
         }
@@ -57,7 +63,23 @@ namespace RegulatedSpace.Walk
         {
             FolderPlace place = new FolderPlace();
             Read(folder, new List<FolderEntry>(), ref place, true);
+            Own(folder, ref place);
             return place;
+        }
+
+        /// <summary>The root of a disk has no `.` in its list, and then the folder itself is asked.</summary>
+        void Own(SafeFileHandle h, ref FolderPlace place)
+        {
+            if (numberless || place.Id != 0 || place.IdHigh != 0) return;
+            byte[] info = new byte[52];
+            const int fileIdInfo = 18;
+            if (wide)
+            {
+                if (GetFileInformationByHandleEx(h, fileIdInfo, info, 24)) { place.Id = BitConverter.ToUInt64(info, 8); place.IdHigh = BitConverter.ToUInt64(info, 16); }
+            }
+            else if (GetFileInformationByHandle(h, info)) place.Id = (ulong)BitConverter.ToUInt32(info, 44) << 32 | BitConverter.ToUInt32(info, 48);
+            if (Answered != null) Answered();
+            if (place.Id == 0 && place.IdHigh == 0) numberless = true;
         }
 
         void Read(SafeFileHandle h, List<FolderEntry> into, ref FolderPlace place, bool placeOnly)
@@ -95,11 +117,12 @@ namespace RegulatedSpace.Walk
             return !wide || what != IdExtdDirectoryRestartInfo || error != InvalidFunction && error != NotSupported && error != InvalidParameter && error != InvalidLevel;
         }
 
-        /// <summary>One answer to the question about a list, as Windows and the servers write it. True = both numbers of the folder have been told.</summary>
+        /// <summary>One answer to the question about a list, as Windows and the servers write it. True = `..`, which comes after `.`, was in it.</summary>
         public static bool Take(byte[] b, bool wide, List<FolderEntry> into, ref FolderPlace place)
         {
             // Up to the lengths both forms are the same.
             int tagAt = wide ? 68 : 64, idAt = wide ? 72 : 96, nameAt = wide ? 88 : 104;
+            bool told = false;
             for (int at = 0; ; )
             {
                 FolderEntry e = new FolderEntry();
@@ -119,9 +142,9 @@ namespace RegulatedSpace.Walk
                 Buffer.BlockCopy(b, at + nameAt, name, 0, nameBytes);
                 e.Name = new string(name);
                 if (e.Name == ".") { place.Id = e.FileId; place.IdHigh = e.FileIdHigh; }
-                else if (e.Name == "..") { place.Up = e.FileId; place.UpHigh = e.FileIdHigh; }
+                else if (e.Name == "..") { place.Up = e.FileId; place.UpHigh = e.FileIdHigh; told = true; }
                 else into.Add(e);
-                if (next == 0) return place.Id != 0 && place.Up != 0;
+                if (next == 0) return told;
                 at += next;
             }
         }

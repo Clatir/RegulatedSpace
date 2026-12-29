@@ -26,6 +26,8 @@ namespace RegulatedSpace
         /// <summary>The same of its files alone, without the folders a server adds by itself. While it agrees, nobody has put or changed a file here.</summary>
         public string Content;
         public bool Directory, Shared;
+        /// <summary>There was a link in it that the server follows by itself. Led by a relative path, it leads nowhere from here, and then no list shows it.</summary>
+        public bool Links;
         public long MovedAtMs, Files, Bytes;
 
         public string Name { get { return Rel.Substring(Rel.LastIndexOf('\\') + 1); } }
@@ -37,6 +39,7 @@ namespace RegulatedSpace
             JObj o = new JObj().Set("format", FormatNow).Set("owner", Owner).Set("rel", Rel).Set("share", Share).Set("movedAt", MovedAtMs).Set("reason", Reason)
                 .Set("files", Files).Set("bytes", Bytes).Set("stamp", Stamp).Set("content", Content).Set("dir", Directory);
             if (Shared) o.Set("shared", true);
+            if (Links) o.Set("links", true);
             return Json.Write(o);
         }
 
@@ -100,6 +103,7 @@ namespace RegulatedSpace
             m.Content = Mark(o, "content");
             m.Directory = Flag(o, "dir", true);
             m.Shared = Flag(o, "shared", false);
+            m.Links = Flag(o, "links", false);
             return m;
         }
 

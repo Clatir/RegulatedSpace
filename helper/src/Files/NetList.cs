@@ -58,7 +58,7 @@ namespace RegulatedSpace.Files
                 {
                     try
                     {
-                        using (NetHeld e = new NetHeld(disk, store.Folder, ids[i], me, true))
+                        using (NetHeld e = new NetHeld(disk, store, ids[i], me, true))
                         {
                             if (NetStore.Left(e, me, now)) { lock (f) f.Left.Add(ids[i]); return; }
                             if (e.Meta != null && e.Meta.Owner != me) { lock (f) f.Others++; return; }
@@ -94,7 +94,7 @@ namespace RegulatedSpace.Files
             if (e.Purging)
             {
                 // Part of it is gone, so what counts is what is left.
-                NetContent left = disk.Count(e.Thing, e.Folder + "\\" + NetMeta.Item, new FolderEntry[0], false);
+                NetContent left = disk.Count(e.Thing, e.Folder + "\\" + NetMeta.Item, new FolderEntry[0], e.Place, e.Proven, false);
                 files = left.Files;
                 bytes = left.Bytes;
             }
@@ -115,7 +115,7 @@ namespace RegulatedSpace.Files
                 {
                     try
                     {
-                        using (NetHeld e = new NetHeld(disk, store.Folder, id, me, false)) if (NetStore.Left(e, me, now)) NetStore.Drop(e, me);
+                        using (NetHeld e = new NetHeld(disk, store, id, me, false)) if (NetStore.Left(e, me, now)) NetStore.Drop(e, me);
                     }
                     catch (NetGone) { throw; }
                     catch (Refusal x) { Log.Warn("wpis kwarantanny " + id + ": " + x.Message); }

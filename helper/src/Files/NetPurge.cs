@@ -20,10 +20,14 @@ namespace RegulatedSpace.Files
             public long Files, Bytes;
         }
 
+        /// <summary>For numbers that are only shown.</summary>
+        public const string UnsureNote = "Nie wiadomo, czy są tu skróty serwera do innych miejsc.";
+
         static NetContent Count(NetDisk disk, NetHeld e)
         {
-            NetContent c = disk.Count(e.Thing, e.Folder + "\\" + NetMeta.Item, new FolderEntry[0], false);
+            NetContent c = disk.Count(e.Thing, e.Folder + "\\" + NetMeta.Item, new FolderEntry[0], e.Place, e.Proven, false);
             NetMeta m = e.Meta;
+            NetRemoval.Check(c, m.Name, e.Proven, m.Links);
             bool same = c.Stamp == m.Stamp || !e.Purging && c.Content == m.Content;
             // Part of it is gone, so only what must not be there can be told: what came after the removal began.
             if (!same && e.Purging) same = c.Files <= m.Files && c.NewestFile <= e.PurgingSince;
@@ -111,7 +115,7 @@ namespace RegulatedSpace.Files
             {
                 string me = NetCommands.Account();
                 JObj[] results = new JObj[ids.Count];
-                NetStore.Gone gone = new NetStore.Gone();
+                NetRemoval.Gone gone = new NetRemoval.Gone();
                 Weight w;
                 try
                 {
@@ -137,7 +141,7 @@ namespace RegulatedSpace.Files
             });
         }
 
-        static void Remove(NetDisk disk, string id, string stamp, string me, JObj one, NetCommands.Turn turn, NetStore.Gone gone)
+        static void Remove(NetDisk disk, string id, string stamp, string me, JObj one, NetCommands.Turn turn, NetRemoval.Gone gone)
         {
             using (NetWay store = NetStore.Need(disk))
             using (NetHeld e = NetStore.Mine(disk, store, id, me))
@@ -150,7 +154,7 @@ namespace RegulatedSpace.Files
                 QuarantinePoints.At("net.purge.begun");
                 turn.Is(new JObj().Set("id", NetCommands.Prefix + id).Set("code", QuarantineExit.Partly).Set("error", Left));
                 long before = gone.Things;
-                Refusal stayed = NetStore.Remove(c.Top, e.Folder + "\\" + NetMeta.Item, gone);
+                Refusal stayed = NetRemoval.Remove(NetFile.Hands(disk), c.Top, e.Folder + "\\" + NetMeta.Item, e.Place, gone);
                 if (stayed == null)
                 {
                     turn.Is(new JObj().Set("id", NetCommands.Prefix + id));

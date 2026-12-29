@@ -84,6 +84,16 @@ namespace RegulatedSpace.Walk
         {
             public int Node;
             public string Path;
+            /// <summary>The folder it was found in.</summary>
+            public FolderPlace From;
+        }
+
+        /// <summary>A folder that says it lies elsewhere, while nothing yet shows whether this server tells the truth.</summary>
+        sealed class Doubt
+        {
+            public Place At;
+            public FolderPlace Own;
+            public List<FolderEntry> Entries;
         }
 
         readonly IFolderReader reader;
@@ -95,6 +105,11 @@ namespace RegulatedSpace.Walk
 
         readonly object gate = new object();
         readonly Stack<Place> waiting = new Stack<Place>();
+        readonly Stack<Doubt> doubts = new Stack<Doubt>();
+        /// <summary>A folder below the root has told where it lies, and it was true.</summary>
+        bool trusted;
+        /// <summary>A folder was entered although the server does not tell where it lies, or makes that up: it may be a link.</summary>
+        bool unsure;
         int working;
         int offlineInARow;
         bool gone;
@@ -159,6 +174,7 @@ namespace RegulatedSpace.Walk
             if (cancelled()) throw new WalkCancelled();
             if (!gone) return;
             foreach (Place p in waiting) Unreached(p);
+            foreach (Doubt d in doubts) Unreached(d.At);
             // One line instead of one for each folder.
             Skip(facts.Path, "offline", "Dysk przestał odpowiadać. Folderów, do których skan nie dotarł: " + unreached.ToString(CultureInfo.InvariantCulture) + ".");
         }
@@ -178,6 +194,15 @@ namespace RegulatedSpace.Walk
                 lock (gate)
                 {
                     while (waiting.Count == 0 && working > 0 && !Over()) Monitor.Wait(gate, 200);
+                    if (waiting.Count == 0 && doubts.Count > 0 && !Over())
+                    {
+                        // Everything else has been read, so nobody will say more about this server.
+                        Doubt d = doubts.Pop();
+                        if (trusted) Linked(d.At.Node);
+                        else Enter(d.At, d.Entries, d.Own, false);
+                        Monitor.PulseAll(gate);
+                        continue;
+                    }
                     if (waiting.Count == 0 || Over())
                     {
                         Monitor.PulseAll(gate);
@@ -206,12 +231,13 @@ namespace RegulatedSpace.Walk
 
         void ReadOne(Place at, List<FolderEntry> entries)
         {
+            FolderPlace own;
             for (int attempt = 1; ; attempt++)
             {
                 entries.Clear();
                 try
                 {
-                    reader.Read(at.Path, entries);
+                    own = reader.Read(at.Path, entries);
                     break;
                 }
                 catch (FolderException e)
@@ -225,23 +251,43 @@ namespace RegulatedSpace.Walk
                     return;
                 }
             }
+            // The disks of this computer mark every link, and so does a server with the links it wants the client to follow.
+            bool asked = facts.Kind == "network" && at.Node != 0 && !Marked(at.Node);
+            bool? inside = asked ? own.In(at.From) : true;
+            bool? honest = inside == false ? ServerLinks.Honest(reader, at.Path, entries, own) : null;
             lock (gate)
             {
                 offlineInARow = 0;
-                foreach (FolderEntry e in entries)
-                {
-                    string path = at.Path + e.Name;
-                    if (e.Name.Length > 255)
-                    {
-                        Skip(path, "damaged", "nazwa dłuższa niż 255 znaków");
-                        continue;
-                    }
-                    int node = Add(e, at.Node);
-                    if ((e.Attributes & 0x10) == 0 || (flags[node] & Surrogate) != 0) continue;
-                    if (LeadsBack(node)) flags[node] |= Reparse | Surrogate;
-                    else waiting.Push(new Place { Node = node, Path = path + "\\" });
-                }
+                if (honest == true || asked && inside == true && parent[at.Node] != 0) trusted = true;
+                if (honest == true) Linked(at.Node);
+                else if (inside == false && honest == null) doubts.Push(new Doubt { At = at, Own = own, Entries = new List<FolderEntry>(entries) });
+                else Enter(at, entries, own, inside == true);
                 Monitor.PulseAll(gate);
+            }
+        }
+
+        bool Marked(int node) { lock (gate) return (flags[node] & Reparse) != 0; }
+
+        /// <summary>What is behind it has a place of its own, and is counted there if that is on this disk.</summary>
+        void Linked(int node) { flags[node] |= Reparse | Surrogate; }
+
+        void Enter(Place at, List<FolderEntry> entries, FolderPlace own, bool sure)
+        {
+            if (!sure && entries.Count > 0) unsure = true;
+            HashSet<int> twice = facts.Kind == "network" ? ServerLinks.Twice(entries) : null;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                FolderEntry e = entries[i];
+                string path = at.Path + e.Name;
+                if (e.Name.Length > 255)
+                {
+                    Skip(path, "damaged", "nazwa dłuższa niż 255 znaków");
+                    continue;
+                }
+                int node = Add(e, at.Node);
+                if ((e.Attributes & 0x10) == 0 || (flags[node] & Surrogate) != 0) continue;
+                if (LeadsBack(node) || twice != null && twice.Contains(i)) Linked(node);
+                else waiting.Push(new Place { Node = node, Path = path + "\\", From = own });
             }
         }
 
@@ -484,7 +530,9 @@ namespace RegulatedSpace.Walk
                 Text(j, skipped[i][2]);
                 j.Append('}');
             }
-            j.Append("],\"lastAccessOn\":").Append(facts.LastAccess < 0 ? "null" : facts.LastAccess > 0 ? "true" : "false").Append('}');
+            j.Append("],\"lastAccessOn\":").Append(facts.LastAccess < 0 ? "null" : facts.LastAccess > 0 ? "true" : "false");
+            if (unsure) j.Append(",\"serverLinks\":\"unknown\"");
+            j.Append('}');
             return j.ToString();
         }
 

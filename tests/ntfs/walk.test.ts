@@ -98,9 +98,9 @@ describe('walk of folders', () => {
     expect(inside.s.header.skipped).toEqual([])
     expect(inside.summary().balance.files).toBe(1 << 30)
     expect(inside.s.flags[find(inside, 'w górę')]! & F.SURROGATE).toBeTruthy()
-    // The number of the root itself is not known, so the first of these links is entered once, and the file is still counted once.
+    // The number of the root itself is not known, so one of these links is entered, and the others are the same folder again.
     const root = walk([file(film, 1 << 30, { id: 7 }), 'L|w1||3', 'L|w2||3', 'L|w3||3'])
-    expect(root.s.n).toBe(1 + 4 + 3 * 4)
+    expect(root.s.n).toBe(1 + 4 + 4)
     expect(root.summary().balance.files).toBe(1 << 30)
   })
 
@@ -120,20 +120,113 @@ describe('walk of folders', () => {
 })
 
 /**
- * Lists as Samba 4.19 sent them (`wide links = yes`), with the links on its side: projekt\\zdjecia → ..\\Photos, projekt\\album → a folder
- * outside of the share, projekt\\najnowsza → wersja3, skrot → Photos, film\\okladka.jpg → a file of Photos.
+ * Lists as Samba 4.19 sent them (`wide links = yes`), with the links on its side: projekt\\zdjecia → Photos, projekt\\album → a folder
+ * outside of the share, wydania\\najnowsze and wydania\\zz → v3 beside them, skrot → Photos, film\\okladka.jpg → a file of Photos.
+ * `po`: with projekt, wydania, skrot and film moved, in this order, into a quarantine.
  */
-const SAMBA = Object.entries(JSON.parse(readFileSync(resolve('tests/ntfs/samba-lista.json'), 'utf8')) as Record<string, string>).map(([path, list]) => `B|${path}|${list}`)
+const SAMBA = JSON.parse(readFileSync(resolve('tests/ntfs/samba-lista.json'), 'utf8')) as Record<'przed' | 'po', Record<string, string>>
+const samba = (when: 'przed' | 'po'): string[] => Object.entries(SAMBA[when]).map(([path, list]) => `B|${path}|${list}`)
+const taken = (n: number): string => `$RegulatedSpace.Quarantine.siec\\${String(n).padStart(32, '0')}\\item`
+const ask = (lines: string[]): string[] => execFileSync('dotnet', [program, join(dir, 'wynik.rss'), 'NTFS'], { input: lines.join('\n'), encoding: 'utf8' }).trimEnd().split('\n')
 
-describe('the numbers in the list of a folder (helper/src/Walk/FolderReader.cs)', () => {
-  it('tell where the folder lies, in the words of a real server', () => {
-    const said = execFileSync('dotnet', [program, join(dir, 'wynik.rss'), 'NTFS'], { input: [...SAMBA, ...['', 'projekt\\', 'projekt\\src\\', 'projekt\\zdjecia\\', 'projekt\\album\\', 'skrot\\'].map((p) => `P|${p}`)].join('\n'), encoding: 'utf8' })
-    const [root, project, src, photos, album, skrot] = said.trim().split('\n').map((l) => l.split('|')) as [string, string, string][]
-    expect([root![2], project![2], src![2]]).toEqual(['4', '5', '2'])
+describe('links a server follows by itself (helper/src/Walk/ServerLinks.cs)', () => {
+  const linked = (v: ScanView, path: string): boolean => !!(v.s.flags[Array.from({ length: v.s.n }, (_, i) => i).find((i) => v.row(i).path === `N:\\${path}`)!]! & F.SURROGATE)
+
+  it('show in the number of the folder they lie in, in the words of a real server', () => {
+    const [root, project, src, photos, album, skrot] = ask([...samba('przed'), ...['', 'projekt\\', 'projekt\\src\\', 'projekt\\zdjecia\\', 'projekt\\album\\', 'skrot\\'].map((p) => `P|${p}`)]).map((l) => l.split('|')) as [string, string, string][]
     expect([project![1], src![1], skrot![1]]).toEqual([root![0], project![0], root![0]])
     // Not in the folder they were found in.
     for (const link of [photos!, album!]) expect(Number(link[1]) > 0 && link[1] !== project![0]).toBe(true)
     expect(photos![1]).toBe(root![0])
+  })
+
+  it('are not entered by the scan, so that nothing is counted twice', () => {
+    const v = walk(samba('przed'))
+    for (const p of ['projekt\\zdjecia', 'projekt\\album', 'skrot', 'wydania\\v3', 'wydania\\zz']) expect(linked(v, p), p).toBe(true)
+    for (const p of ['Photos', 'Photos\\2019', 'projekt', 'projekt\\src', 'projekt\\src\\g', 'wydania\\najnowsze', 'wydania\\najnowsze\\x']) expect(linked(v, p), p).toBe(false)
+    // Photos, projekt\src, wydania and film; the link to a file is known by the number of the file.
+    expect(v.summary().balance).toMatchObject({ files: 7 * 8192, complete: true })
+    expect(v.s.header).not.toHaveProperty('serverLinks')
+  })
+
+  it.each([
+    ['says „in the root” of every folder', 'U|root'],
+    ['says of every folder that it lies in itself', 'U|self'],
+    ['says nothing', '']
+  ])('of a server that %s are not known, and everything is counted as before', (_, line) => {
+    const v = walk([...(line ? [line] : []), 'D|a|5', 'D|a\\b|6', 'D|a\\b\\c|7', file('a\\b\\c\\x', 4096), 'D|a\\d|8', file('a\\d\\y', 4096), 'D|e|9', file('e\\z', 4096)])
+    expect(v.summary().balance.files).toBe(3 * 4096)
+    expect(v.s.header).toMatchObject({ serverLinks: 'unknown' })
+  })
+
+  it('are told also when the folder itself has nobody to ask, by what the rest of the disk says', () => {
+    const lines = ['U|real', 'D|a|5', 'D|a\\b|6', 'D|poza|7', file('poza\\x', 4096), 'L|a\\skrot|poza|7']
+    const v = walk(lines)
+    expect([linked(v, 'a\\skrot'), v.summary().balance.files]).toEqual([true, 4096])
+    // Only folders in the root: „in the root” of all of them proves nothing.
+    expect(walk(['U|real', 'D|a|5', 'D|poza|7', 'D|poza\\w|8', file('poza\\w\\x', 4096), 'L|a\\skrot|poza\\w|8']).summary().balance.files).toBe(4096)
+  })
+})
+
+describe('removing for good from a server (helper/src/Files/NetRemoval.cs)', () => {
+  const Q = 'q\\1\\item'
+  /** A guard outside of the thing: whatever happens, it stays. */
+  const GUARD = ['D|poza|20', file('poza\\straznik', 4096), 'D|poza\\w|21', file('poza\\w\\straznik', 4096)]
+  const base = (...more: string[]): string[] => ['U|real', ...GUARD, 'D|q|2', 'D|q\\1|3', `D|${Q}|4`, file(`${Q}\\a`, 4096), `D|${Q}\\p|5`, file(`${Q}\\p\\b`, 4096), ...more]
+  const remove = (lines: string[], what = `X|${Q}`): [string, string] => ask([...lines, what]) as [string, string]
+  const SAFE = 'poza\\straznik,poza\\w\\straznik'
+
+  it('takes everything in the thing and nothing else', () => {
+    expect(remove(base())).toEqual(['2|8192|4|', SAFE])
+  })
+
+  it('touches nothing when a link in the thing leads out of it, or the thing itself is a link', () => {
+    for (const target of ['poza', 'poza\\w']) {
+      const [said, left] = remove(base(`L|${Q}\\p\\skrot|${target}|${target === 'poza' ? 20 : 21}`))
+      expect(said).toBe('odmowa|„item\\p\\skrot” to na serwerze dowiązanie do innego miejsca. Usuwanie stąd skasowałoby pliki, które tam leżą. Nic nie zostało usunięte. Przywróć tę rzecz i usuń ją na samym serwerze.')
+      expect(left).toBe([SAFE, `${Q}\\a`, `${Q}\\p\\b`, `${Q}\\p\\skrot`].sort().join(','))
+    }
+    const [said, left] = remove(['U|real', ...GUARD, 'D|q|2', 'D|q\\1|3', `L|${Q}|poza|20`])
+    expect(said).toMatch(/^odmowa\|„item” to na serwerze dowiązanie/)
+    expect(left).toBe(`${SAFE},${Q}`)
+  })
+
+  it('takes a folder with two names once, whichever of them is the link, and leaves nothing behind', () => {
+    for (const [real, link] of [['v3', 'najnowsze'], ['v3', 'zz']] as const) {
+      const lines = base(`D|${Q}\\${real}|6`, file(`${Q}\\${real}\\w`, 4096), `D|${Q}\\${real}\\x|7`, `L|${Q}\\${link}|${Q}\\${real}|6`)
+      expect(counted(lines, [Q])[0]).toMatchObject({ files: 3, bytes: 3 * 4096, link: '-', unsure: '-' })
+      expect(remove(lines), link).toEqual(['3|12288|8|', SAFE])
+    }
+    // A link to a link, and one more.
+    expect(remove(base(`D|${Q}\\v3|6`, file(`${Q}\\v3\\w`, 4096), `L|${Q}\\a1|${Q}\\v3|6`, `L|${Q}\\b2|${Q}\\a1|6`, `L|${Q}\\zz|${Q}\\a1|6`))).toEqual(['3|12288|9|', SAFE])
+  })
+
+  it('says that a link stayed when the server only pretends to remove it, and gives it its name back', () => {
+    const [said, left] = remove(base('K', `D|${Q}\\v3|6`, file(`${Q}\\v3\\w`, 4096), `L|${Q}\\zz|${Q}\\v3|6`))
+    expect(said).toMatch(/^3\|12288\|4\|Serwer nie potwierdza, że „zz” zniknęło/)
+    expect(left).toBe(`${SAFE},${Q}\\zz`)
+    // The thing itself.
+    expect(remove(['K', 'U|real', ...GUARD, 'D|q|2', 'D|q\\1|3', 'D|q\\2|4', `L|${Q}|q\\2|4`])[1]).toBe(`${SAFE},${Q}`)
+  })
+
+  it('stops at a folder that became a link after it was weighed', () => {
+    const [said, left] = remove(base(), `X|${Q}|W|poza`)
+    expect(said).toBe('1|4096|1|„p” to na serwerze dowiązanie do innego miejsca. Usuwanie stąd skasowałoby pliki, które tam leżą.')
+    expect(left).toContain(SAFE)
+  })
+
+  it.each([['U|root'], ['U|self'], ['']])('touches nothing on a server whose numbers prove nothing (%s)', (line) => {
+    const [said, left] = remove([...base().slice(1), ...(line ? [line] : [])])
+    expect(said).toMatch(/^odmowa\|Ten serwer nie podaje prawdziwych numerów folderów, więc nie wiadomo, gdzie naprawdę leży „item(\\p)?”\. .* Nic nie zostało usunięte\./)
+    expect(left).toBe(`${SAFE},${Q}\\a,${Q}\\p\\b`)
+    // A file is no folder of another place.
+    expect(remove([...GUARD, 'D|q|2', 'D|q\\1|3', file(Q, 4096), ...(line ? [line] : [])])[0]).toBe('1|4096|1|')
+  })
+
+  it('knows the three kinds of links on a real server, also after the move into the quarantine', () => {
+    const said = counted(samba('po'), [1, 2, 3, 4].map(taken)) as Counted[]
+    // Leads out of the thing; stands beside its target; the thing itself leads to its former neighbour; no folder at all.
+    expect(said.map((c) => [c.files, c.link, c.unsure])).toEqual([[2, '\\zdjecia', '-'], [2, '-', '-'], [0, '', '-'], [1, '-', '-']])
   })
 })
 
@@ -143,12 +236,15 @@ interface Counted {
   bytes: number
   stamp: string
   content: string
+  /** The first link the server follows by itself, and the first folder that may be one; „-” = there is none. */
+  link: string
+  unsure: string
 }
 function counted(lines: string[], paths: string[], fs = 'NTFS'): (Counted | string)[] {
   const said = execFileSync('dotnet', [program, join(dir, 'wynik.rss'), fs], { input: [...lines, ...paths.map((p) => `N|${p}`)].join('\n'), encoding: 'utf8' })
   return said.trim().split('\n').map((l) => {
-    const [files, bytes, stamp, content] = l.split('|')
-    return stamp ? { files: Number(files), bytes: Number(bytes), stamp, content: content! } : l
+    const [files, bytes, stamp, content, link, unsure] = l.split('|')
+    return stamp ? { files: Number(files), bytes: Number(bytes), stamp, content: content!, link: link!, unsure: unsure! } : l
   })
 }
 const count = (lines: string[], path: string, fs?: string): Counted => counted(lines, [path], fs)[0] as Counted

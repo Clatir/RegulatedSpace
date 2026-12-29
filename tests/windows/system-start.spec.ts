@@ -29,7 +29,8 @@ const signIn = (): void => void ps(`Start-ScheduledTask -TaskPath '\\RegulatedSp
 const measuring = (): number[] => [...run('tasklist.exe', ['/FI', 'IMAGENAME eq rs-agent.exe', '/FO', 'CSV', '/NH']).out.matchAll(/^"rs-agent\.exe","(\d+)"/gm)].map((m) => Number(m[1])).filter((pid) => pid !== agent.child.pid)
 /** Windows writes some of the accounts in a definition down by name. */
 const sidOf = (user: string): string => (user.startsWith('S-1-') ? user : ps(`(New-Object Security.Principal.NTAccount('${user}')).Translate([Security.Principal.SecurityIdentifier]).Value`))
-const programs = (): string[] => readdirSync(TEST.programs).filter((f) => f.includes('.exe')).sort()
+/** Ours only: what else the helper brings along is not a matter of this file. */
+const programs = (): string[] => readdirSync(TEST.programs).filter((f) => /^rs-.*\.exe/.test(f)).sort()
 async function until<T>(what: string, look: () => T | Promise<T>, ok: (v: T) => boolean, ms = 60_000): Promise<T> {
   for (const end = Date.now() + ms; ; await sleep(250)) {
     const v = await look()

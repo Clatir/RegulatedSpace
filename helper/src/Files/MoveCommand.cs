@@ -254,21 +254,28 @@ namespace RegulatedSpace.Files
             string account = Account();
             using (Move v = Allowed(account, Json.Str(m, "path"), Json.Str(m, "to"), Limits.Of(m), delegate { return false; }, CheckMs))
             {
-                List<object> notes = new List<object>();
-                foreach (string note in new[]
-                {
-                    MoveRules.CloudNote(v.From.Path, false, false),
-                    MoveRules.CloudNote(v.To, (v.NetTo != null ? v.NetTo.Mark(MoveRules.HintMarks, true) : HomePlaces.MarkAbove(v.To, MoveRules.HintMarks)) != null, true),
-                    v.NetTo != null ? null : v.NetFrom != null ? MoveNet.RightsOfFolder : OwnersNote(v, account)
-                }) if (note != null) notes.Add(note);
-                if (v.NetTo != null)
-                {
-                    // Two shared folders of one server can lie on one disk of it; only the number of that disk hints at it.
-                    bool one = v.NetFrom != null && v.NetFrom.Serial != 0 && v.NetFrom.Serial == v.NetTo.Serial;
-                    foreach (string note in MoveNet.TargetNotes(v.Tried.Limits, v.Top.Attributes, new NetTarget(v.NetTo, v.Tried).Free() != long.MaxValue, one)) notes.Add(note);
-                }
-                r.Set("notes", notes);
+                try { r.Set("notes", Notes(v, account)); }
+                catch (DiskProblem p) { throw Silent(p, v.NetFrom == null ? null : v.NetFrom.Place, v.NetTo == null ? null : v.NetTo.Place); }
             }
+        }
+
+        /// <summary>The window lists them by the sentence itself, so none may come twice.</summary>
+        static List<object> Notes(Move v, string account)
+        {
+            List<object> notes = new List<object>();
+            foreach (string note in new[]
+            {
+                MoveRules.CloudNote(v.From.Path, false, false),
+                MoveRules.CloudNote(v.To, (v.NetTo != null ? v.NetTo.Mark(MoveRules.HintMarks, true) : HomePlaces.MarkAbove(v.To, MoveRules.HintMarks)) != null, true),
+                v.NetTo != null ? null : v.NetFrom != null ? MoveNet.RightsOfFolder : OwnersNote(v, account)
+            }) if (note != null) notes.Add(note);
+            if (v.NetTo != null)
+            {
+                // Two shared folders of one server can lie on one disk of it; only the number of that disk hints at it.
+                bool one = v.NetFrom != null && v.NetFrom.Serial != 0 && v.NetFrom.Serial == v.NetTo.Serial;
+                foreach (string note in MoveNet.TargetNotes(v.Tried.Limits, v.Top.Attributes, new NetTarget(v.NetTo, v.Tried).Free() != long.MaxValue, one)) notes.Add(note);
+            }
+            return notes;
         }
 
         static string OwnersNote(Move v, string account)
@@ -321,12 +328,13 @@ namespace RegulatedSpace.Files
                 return v;
             }
             // A server that does not answer, while nothing is on its way yet.
-            catch (DiskProblem p)
-            {
-                string disk = "Dysk " + NetEnd.DiskOf(p.Copy ? toNet : fromNet);
-                throw new Refusal(Codes.Failed, disk + (p.Lost ? " nie odpowiada. " : " zwrócił błąd. ") + p.Message);
-            }
+            catch (DiskProblem p) { throw Silent(p, fromNet, toNet); }
             finally { if (!ready) v.Dispose(); }
+        }
+
+        static Refusal Silent(DiskProblem p, NetPlace from, NetPlace to)
+        {
+            return new Refusal(Codes.Failed, "Dysk " + NetEnd.DiskOf(p.Copy ? to : from) + (p.Lost ? " nie odpowiada. " : " zwrócił błąd. ") + p.Message);
         }
 
         static void SetTop(Move v, uint attributes, uint tag)

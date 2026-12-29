@@ -77,6 +77,8 @@ describe('moving to another disk', () => {
     // The window shows them as a list keyed by the sentence itself.
     expect(new Set(all).size).toBe(all.length)
     expect(said('daty')[1]).toContain('zaokrągla')
+    // As FAT32: the day of the last opening alone, the rest to two seconds.
+    expect(said('daty otwarcie').filter((n) => n.includes('dat'))).toEqual([expect.stringContaining('ostatniego otwarcia'), expect.stringContaining('zaokrągla')])
   })
 
   const rules = (kind: string, texts: string[]): string[] => lines(['rules'], texts.map((t) => `${kind} ${t}`))

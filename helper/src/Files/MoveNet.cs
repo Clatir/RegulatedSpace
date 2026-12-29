@@ -168,7 +168,7 @@ namespace RegulatedSpace.Files
             if (l.Written == MoveLimits.Own) lost.Add("zmiany");
             if (l.Accessed == MoveLimits.Own) lost.Add("ostatniego otwarcia");
             if (lost.Count > 0) notes.Add("Serwer nie zachowa daty " + And(lost) + ". W tych miejscach wpisze własną.");
-            else if (Math.Max(l.Created, l.Written) >= Second) notes.Add("Serwer zaokrągla daty plików, więc daty kopii mogą się różnić od dat oryginału o 1–2 sekundy.");
+            if ((l.Created != MoveLimits.Own && l.Created >= Second) || (l.Written != MoveLimits.Own && l.Written >= Second)) notes.Add("Serwer zaokrągla daty plików, więc daty kopii mogą się różnić od dat oryginału o 1–2 sekundy.");
             List<string> marks = new List<string>();
             if ((l.Attributes & ItemFacts.ReadOnly) == 0) marks.Add("„tylko do odczytu”");
             if ((l.Attributes & ItemFacts.Hidden) == 0) marks.Add("„ukryty”");

@@ -66,28 +66,40 @@ beforeEach(async () => {
   loadPrograms()
   await settle()
 })
-afterEach(() => {
+afterEach(async () => {
   act(() => root.unmount())
   removeEscape()
+  // `keepFocus` still watches the page: it has to see it go before the document does.
+  document.body.innerHTML = ''
+  await settle()
 })
 
 describe('zaznaczanie', () => {
   it('następny zakres zastępuje poprzedni, a to, co zaznaczono pojedynczo, zostaje', () => {
     tick(rows[3]!)
-    tickRange(rows.slice(0, 3))
-    tickRange(rows.slice(0, 1))
+    tickRange(rows.slice(0, 3), 'a')
+    tickRange(rows.slice(0, 1), 'a')
     expect(usePrograms.getState().ticked).toEqual(['d', 'a'])
     // A box pressed by hand closes the range: the next one starts from there.
     tick(rows[1]!)
-    tickRange(rows.slice(1, 3))
+    tickRange(rows.slice(1, 3), 'b')
     expect(usePrograms.getState().ticked).toEqual(['d', 'a', 'b', 'c'])
-    tickRange(rows.slice(1, 2))
+    tickRange(rows.slice(1, 2), 'b')
     expect(usePrograms.getState().ticked).toEqual(['d', 'a', 'b'])
     // What another filter showed is not on view, so a range here does not take it away.
     untick()
-    tickRange(rows.slice(0, 2))
+    tickRange(rows.slice(0, 2), 'a')
     usePrograms.setState({ filter: 'nieuzywane' })
-    tickRange(rows.slice(2, 3))
+    tickRange(rows.slice(2, 3), 'a')
+    expect(usePrograms.getState().ticked).toEqual(['a', 'b', 'c'])
+  })
+
+  it('zakres zaczęty w innym miejscu dokłada się do poprzedniego', () => {
+    tickRange(rows.slice(0, 2), 'a')
+    // A click on a row empties nothing here, it only says where the next range starts.
+    tickRange(rows.slice(2, 4), 'c')
+    expect(usePrograms.getState().ticked).toEqual(['a', 'b', 'c', 'd'])
+    tickRange(rows.slice(2, 3), 'c')
     expect(usePrograms.getState().ticked).toEqual(['a', 'b', 'c'])
   })
 
@@ -95,7 +107,7 @@ describe('zaznaczanie', () => {
     rows = [row('a'), row(`hkcu:${OWN_KEY}`, { name: 'RegulatedSpace' })]
     await act(async () => reloadPrograms())
     tick(rows[1]!)
-    tickRange(rows)
+    tickRange(rows, rows[0]!.id)
     expect(usePrograms.getState().ticked).toEqual(['a'])
     // On its own it goes as before.
     usePrograms.setState({ selected: rows[1]!.id })

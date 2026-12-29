@@ -557,7 +557,7 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 | Polecenie | Kto | Odpowiedź |
 | --- | --- | --- |
 | `net.put {items, reason, keep}` | agent | `results: PutResult[]`, `id` = `siec-<guid>` |
-| `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list` i `gapsOf: {share, text}[]`; pyta wszystkie podłączone dyski sieciowe naraz |
+| `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list` i `gapsOf: {share, text, others?}[]` (`others` = cudze rzeczy: nie przeszkadzają domknąć usuwania); pyta wszystkie podłączone dyski sieciowe naraz |
 | `net.restore {ids}` | agent | `results: RestoreResult[]`; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` i `renamed` |
 | `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz i `proof` |
 | `net.ticket {count, files, bytes, paths, morePaths?, proof}` | usługa | `ticketId`, `summary`; `admin.run` pokazuje okno zgody (D24), `rs-admin.exe` niczego nie usuwa, tylko zapisuje podpisaną zgodę |

@@ -359,7 +359,7 @@ function List({ data }: { data: ProgramsList }) {
               any: chosenRows.length > 0,
               has: (i) => ticked.has(rows[i]?.id ?? ''),
               toggle: (i) => tick(rows[i]!),
-              range: (from, to) => tickRange(rows.slice(Math.min(from, to), Math.max(from, to) + 1)),
+              range: (from, to) => tickRange(rows.slice(Math.min(from, to), Math.max(from, to) + 1), rows[from]?.id ?? ''),
               // The boxes are on view, so a click on a row does not empty them.
               clear: () => undefined
             }}

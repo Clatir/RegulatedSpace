@@ -1,61 +1,89 @@
 {
-  "etap": "0.6.0 – E11 Szukanie i duplikaty",
+  "etap": "1.0.0 – E8 Stare pliki i chmura, E9 Przegląd końcowy",
   "items": [
     {
-      "id": "E11.1",
-      "opis": "„Szukaj” znajduje po nazwie, ścieżce, rodzaju, rozmiarze i dacie, a suma liczy każdą rzecz raz",
-      "test": "tests/unit/scan/search.test.ts, tests/e2e/szukanie.spec.ts",
+      "id": "E8.1",
+      "opis": "„Stare pliki” pokazują duże, dawno nieruszane pliki i mówią, czy to data otwarcia, czy zmiany; bez Windowsa, programów, gier i kodu",
+      "test": "tests/unit/scan/old.test.ts, tests/e2e/stare.spec.ts",
       "passes": true,
-      "dowod": "search.test.ts zielony (3000 losowych drzew: suma „Szukaj” równa „Rodzajom”), E2E 107/107 29.12"
+      "dowod": "old.test.ts zielony, E2E 115/115 29.12"
     },
     {
-      "id": "E11.2",
-      "opis": "Duplikat to ta sama treść; w każdej grupie zostaje co najmniej jeden plik, sprawdzony tuż przed przeniesieniem reszty",
-      "test": "tests/unit/doubles.test.ts, tests/unit/scan/doubles.test.ts, tests/e2e/duplikaty.spec.ts, tests/windows/scan-duplikaty.spec.ts",
+      "id": "E8.2",
+      "opis": "Przeniesiony plik jest porównany z oryginałem bajt po bajcie, a oryginał idzie do kwarantanny; przerwanie w każdej chwili nie gubi pliku",
+      "test": "tests/windows/system-przenoszenie.spec.ts",
       "passes": true,
-      "dowod": "doubles.test.ts zielony, E2E 107/107 29.12; pełny bieg na Windowsie https://github.com/Clatir/RegulatedSpace/actions/runs/52423727272; w drugim przeglądzie 300 losowych przebiegów bez utraty ostatniej kopii"
+      "dowod": "system-przenoszenie.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52425400913"
     },
     {
-      "id": "E11.3",
-      "opis": "Czytanie do porównania niczego nie zmienia i nie pobiera z chmury",
-      "test": "tests/windows/scan-duplikaty.spec.ts",
+      "id": "E8.3",
+      "opis": "„Zostaw tylko w chmurze” zwalnia tylko pliki, które chmura już ma, i niczego nie pobiera",
+      "test": "tests/windows/system-przenoszenie.spec.ts, docs/odbior.md",
       "passes": true,
-      "dowod": "scan-duplikaty.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52423727272"
+      "dowod": "system-przenoszenie.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52425400913; prawdziwy OneDrive i Dysk Google: docs/odbior.md"
     },
     {
-      "id": "E11.4",
-      "opis": "„Wszystkie dyski”: liczby każdego dysku takie jak w jego własnym wyniku",
-      "test": "tests/unit/scan/history.test.ts, tests/e2e/duplikaty.spec.ts",
+      "id": "E8.4",
+      "opis": "„Co przybyło” porównuje dwa skany tego samego dysku",
+      "test": "tests/e2e/skan.spec.ts",
       "passes": true,
-      "dowod": "history.test.ts zielony, E2E 107/107 29.12"
+      "dowod": "E2E 115/115 29.12"
     },
     {
-      "id": "E11.5",
-      "opis": "„Trzyma Windows” i zajętość w czasie: liczby jak w „Folderach” i jak podał Windows",
-      "test": "tests/unit/scan/view.test.ts, tests/unit/scan/usage.test.ts, tests/e2e/skan.spec.ts",
+      "id": "E8.5",
+      "opis": "„Do zrobienia” zbiera wszystko, a liczby są takie jak na ekranach, z których pochodzą",
+      "test": "tests/unit/todo.test.ts, tests/e2e/strony.spec.ts",
       "passes": true,
-      "dowod": "view.test.ts i usage.test.ts zielone, E2E 107/107 29.12; prawdziwe liczby Windowsa: docs/odbior.md O32"
+      "dowod": "todo.test.ts zielony, E2E 115/115 29.12"
     },
     {
-      "id": "E11.6",
-      "opis": "Lista CSV otwiera się w arkuszu, nazwa podobna do formuły zostaje tekstem, a miejsce wybiera właściciel",
-      "test": "tests/unit/csv.test.ts, tests/e2e/programy.spec.ts",
+      "id": "E8.6",
+      "opis": "Świeży recenzent sprawdził przenoszenie i chmurę; potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
       "passes": true,
-      "dowod": "csv.test.ts zielony, E2E 107/107 29.12"
+      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
     },
     {
-      "id": "E11.7",
-      "opis": "Aktualizacja z 0.5.0 zachowuje ustawienia i historię",
-      "test": "tests/update/update.spec.ts",
+      "id": "E9.1",
+      "opis": "Przegląd końcowy liczb: potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
       "passes": true,
-      "dowod": "próby z wydanej wersji w biegu pull requesta 0.6.0: warunek scalenia"
+      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
     },
     {
-      "id": "E11.8",
+      "id": "E9.2",
+      "opis": "Przegląd końcowy usuwania: potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
+      "passes": true,
+      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących; usuwanie sprawdzały też przeglądy 0.3.0 i 0.4.0"
+    },
+    {
+      "id": "E9.3",
+      "opis": "Przegląd końcowy uprawnień: potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
+      "passes": true,
+      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
+    },
+    {
+      "id": "E9.4",
+      "opis": "Przegląd końcowy spójności ekranów: potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
+      "passes": true,
+      "dowod": "docs/pomiar-przegladow.md, wiersz 1.0.0: dwie rundy, w drugiej 0 blokujących"
+    },
+    {
+      "id": "E9.5",
+      "opis": "Aktualizacja z najstarszej i z ostatniej wydanej wersji zachowuje ustawienia, skany i zmiany",
+      "test": "tests/update/from-release.spec.ts",
+      "passes": true,
+      "dowod": "próby z najstarszej i ostatniej wydanej wersji w biegu pull requesta 1.0.0: warunek scalenia"
+    },
+    {
+      "id": "E9.6",
       "opis": "Nowe ekrany obejrzane na zrzutach",
       "test": "docs/zrzuty/",
       "passes": true,
-      "dowod": "obejrzane 29.12: docs/zrzuty/szukaj.png, duplikaty.png, wszystkie-dyski.png, trzyma-windows.png, zajetosc.png, programy-gry.png"
+      "dowod": "obejrzane 29.12: docs/zrzuty/stare.png, przenies-postep.png i arkusz ekranów „Do zrobienia”, „Dysk”, „Programy”, „Czyszczenie”"
     }
   ]
 }

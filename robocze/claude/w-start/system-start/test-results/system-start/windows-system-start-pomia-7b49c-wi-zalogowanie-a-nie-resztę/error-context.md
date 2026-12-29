@@ -7,7 +7,7 @@
 # Test info
 
 - Name: windows\system-start.spec.ts >> pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę
-- Location: tests\windows\system-start.spec.ts:367:1
+- Location: tests\windows\system-start.spec.ts:386:1
 
 # Error details
 
@@ -25,41 +25,17 @@ Error: expect(received).toMatchObject(expected)
 -   ],
 -   "startKind": null,
 -   "startedAt": null,
-+   "at": 1798528861276,
-+   "firstMs": 244603,
++   "at": 1798529763482,
++   "firstMs": 316552,
 +   "gaps": Array [],
 +   "startKind": "pelny",
-+   "startedAt": 1798528802679,
++   "startedAt": 1798529721635,
   }
 ```
 
 # Test source
 
 ```ts
-  284 |   rmSync(HOLDS)
-  285 |   expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
-  286 |   expect(existsSync(TASKS)).toBe(false)
-  287 | 
-  288 |   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
-  289 |   // The one Windows holds comes first; the other, as of another account, goes all the same.
-  290 |   const { name } = tasks()[0]!
-  291 |   copy(name, STRAY)
-  292 |   expect(tasks()).toHaveLength(2)
-  293 |   writeFileSync(HOLDS, name)
-  294 |   const removed = setup('helper-test', 'remove')
-  295 |   // The exit code the window turns into a sentence: gone, but its task is still in the scheduler.
-  296 |   expect(removed.code, removed.out).toBe(28)
-  297 |   expect(service(TEST).exists).toBe(false)
-  298 |   expect(existsSync(TEST.data)).toBe(false)
-  299 |   expect(tasks().map((t) => t.name)).toEqual([name])
-  300 |   expect(taskLeft()).toBe('1')
-  301 |   // Nobody remembers this one any more, and the next helper removes it as soon as it runs.
-  302 |   expect(install().code).toBe(0)
-  303 |   expect(taskLeft()).toBe('')
-  304 |   await startService(TEST)
-  305 |   await until('zadanie zostało', () => existsSync(TASKS), (there) => !there)
-  306 |   expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
-  307 | })
   308 | 
   309 | test('pomiar startu: zamówiony przed aktualizacją pomocnika mierzy już nowa wersja', async () => {
   310 |   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
@@ -118,46 +94,74 @@ Error: expect(received).toMatchObject(expected)
   363 |   expect(install().code).toBe(0)
   364 | })
   365 | 
-  366 | // The last two: Windows writes down every change of its clock, and until the next start no measurement here knows its sign-in.
-  367 | test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
-  368 |   await begun()
-  369 |   // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
-  370 |   const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
-  371 |   const before = clock()
-  372 |   ps(`Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null`)
-  373 |   let moved = 0
-  374 |   try {
-  375 |     await until('brak wyniku', () => results(), (f) => f.length === 1)
-  376 |     moved = clock() - before
-  377 |     console.log(`zegar przestawiony o ${moved} ms`)
-  378 |   } finally {
-  379 |     const off = clock() - before
-  380 |     if (Math.abs(off) > 1000) ps(`Set-Date -Adjust ([TimeSpan]::FromMilliseconds(${-off})) | Out-Null`)
-  381 |   }
-  382 |   expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
-  383 |   const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
-> 384 |   expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('przestawiono zegar')] })
+  366 | /** What Windows itself keeps about its clock: the sum of all its settings, and the birth of processes by a clock nobody can set. */
+  367 | const PROBE = `Add-Type -TypeDefinition @'
+  368 | using System; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices;
+  369 | public static class P {
+  370 |   [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int c, byte[] b, int n, out int got);
+  371 |   [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int c, byte[] b, int n, out int got);
+  372 |   [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int a, bool i, int pid);
+  373 |   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  374 |   [DllImport("kernelbase.dll")] static extern void QueryInterruptTimePrecise(out ulong t);
+  375 |   static long L(byte[] b, int at) { return BitConverter.ToInt64(b, at); }
+  376 |   public static long Sw() { return Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency; }
+  377 |   public static string Bias() { byte[] b = new byte[48]; int n; int s = NtQuerySystemInformation(3, b, 48, out n); return "bias status=" + s + " dl=" + n + " boot=" + DateTime.FromFileTimeUtc(L(b, 0)).ToString("o") + " bias=" + L(b, 32) / 10000 + " ms sen=" + L(b, 40) / 10000 + " ms stoper=" + Sw(); }
+  378 |   public static string Born() { ulong now; QueryInterruptTimePrecise(out now); long off = (DateTime.UtcNow.ToFileTimeUtc() - (long)now) / 10000; List<string> all = new List<string>(); int no = 0;
+  379 |     foreach (Process p in Process.GetProcesses()) { IntPtr h = OpenProcess(0x1000, false, p.Id); if (h == IntPtr.Zero) { no++; continue; } byte[] b = new byte[2048]; int n; int s = NtQueryInformationProcess(h, 64, b, b.Length, out n); CloseHandle(h);
+  380 |       if (s != 0) { all.Add("~ " + p.ProcessName + " status=" + s.ToString("x")); continue; } all.Add(DateTime.FromFileTimeUtc(L(b, 16)).ToString("o") + " " + p.ProcessName + " s" + BitConverter.ToInt32(b, 56) + " " + ((L(b, 16) - L(b, 24)) / 10000 - off)); }
+  381 |     all.Sort(StringComparer.Ordinal); return "nieotwartych=" + no + "\\n" + string.Join("\\n", all.GetRange(0, Math.Min(all.Count, 60)).ToArray()); }
+  382 | }
+  383 | '@
+  384 | `
+  385 | // The last two: Windows writes down every change of its clock, and until the next start no measurement here knows its sign-in.
+  386 | test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
+  387 |   await begun()
+  388 |   // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
+  389 |   const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
+  390 |   const before = clock()
+  391 |   console.log(
+  392 |     ps(`${PROBE}
+  393 |       [P]::Bias(); $was = [P]::Sw(); Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null; "zmiana $was"; [P]::Bias(); $s = [Diagnostics.Stopwatch]::StartNew(); $n = 0
+  394 |       do { $n++; $x = Get-WinEvent -LogName System -MaxEvents 4 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]" -ErrorAction SilentlyContinue | ? { $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; [Math]::Abs((([DateTime]$d.NewTime) - ([DateTime]$d.OldTime)).TotalSeconds - 10) -lt 1 }; if (-not $x) { Start-Sleep -Milliseconds 200 } } while (-not $x -and $s.Elapsed.TotalSeconds -lt 60)
+  395 |       "zdarzenie w dzienniku po $($s.ElapsedMilliseconds) ms, pytan $n"; [P]::Born()`)
+  396 |   )
+  397 |   let moved = 0
+  398 |   try {
+  399 |     await until('brak wyniku', () => results(), (f) => f.length === 1)
+  400 |     moved = clock() - before
+  401 |     console.log(`zegar przestawiony o ${moved} ms\n${readFileSync(`${RESULTS}\\slad.txt`, 'utf8')}`)
+  402 |   } finally {
+  403 |     const off = clock() - before
+  404 |     if (Math.abs(off) > 1000) ps(`Set-Date -Adjust ([TimeSpan]::FromMilliseconds(${-off})) | Out-Null`)
+  405 |   }
+  406 |   expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
+  407 |   const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
+> 408 |   expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('przestawiono zegar')] })
       |             ^ Error: expect(received).toMatchObject(expected)
-  385 |   expect(r.points[0]!.t).toBeLessThan(5000)
-  386 |   expect(r.lengthMs).toBeGreaterThanOrEqual(20_000)
-  387 |   expect(r.rows.length).toBeGreaterThan(5)
-  388 |   for (const x of r.rows) expect(x.startedMs === null || (x.startedMs > 0 && x.startedMs <= r.lengthMs), JSON.stringify(x)).toBe(true)
-  389 | })
-  390 | 
-  391 | test('pomiar startu: zegar przestawiony po zalogowaniu, ale przed pomiarem, też odbiera mu zalogowanie', async () => {
-  392 |   // The test before this one has moved the clock there and back; an ordinary account reads it in the log.
-  393 |   // Windows writes to its log a moment after the change: once the way back was still missing a second later. A measurement asks at its end.
-  394 |   const moves = (): string => psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
-  395 |   const by = (seen: string): number[] => seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
-  396 |   const asked = performance.now()
-  397 |   const seen = await until('w dzienniku nie ma obu zmian zegara', moves, (s) => by(s).some((ms) => ms > 9000 && ms < 11_000) && by(s).some((ms) => ms < -9000 && ms > -11_000), 30_000)
-  398 |   console.log(`obie zmiany zegara w dzienniku po ${Math.round(performance.now() - asked)} ms\n${seen}`)
-  399 | 
-  400 |   await begun()
-  401 |   await until('brak wyniku', () => results(), (f) => f.length === 1)
-  402 |   const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
-  403 |   expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('Od startu Windowsa przestawiono zegar')] })
-  404 |   expect(r.points[0]!.t).toBeLessThan(5000)
-  405 | })
-  406 | 
+  409 |   expect(r.points[0]!.t).toBeLessThan(5000)
+  410 |   expect(r.lengthMs).toBeGreaterThanOrEqual(20_000)
+  411 |   expect(r.rows.length).toBeGreaterThan(5)
+  412 |   for (const x of r.rows) expect(x.startedMs === null || (x.startedMs > 0 && x.startedMs <= r.lengthMs), JSON.stringify(x)).toBe(true)
+  413 | })
+  414 | 
+  415 | test('pomiar startu: zegar przestawiony po zalogowaniu, ale przed pomiarem, też odbiera mu zalogowanie', async () => {
+  416 |   // The test before this one has moved the clock there and back; an ordinary account reads it in the log.
+  417 |   // Windows writes to its log a moment after the change: once the way back was still missing a second later. A measurement asks at its end.
+  418 |   const moves = (): string => psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
+  419 |   const by = (seen: string): number[] => seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
+  420 |   const plainly = performance.now()
+  421 |   psAs(owner, `Say 'x'`)
+  422 |   console.log(`samo psAs ${Math.round(performance.now() - plainly)} ms`)
+  423 |   console.log(psAs(owner, `${PROBE}\nSay ([P]::Bias()); Say ([P]::Born())`))
+  424 |   const asked = performance.now()
+  425 |   const seen = await until('w dzienniku nie ma obu zmian zegara', moves, (s) => by(s).some((ms) => ms > 9000 && ms < 11_000) && by(s).some((ms) => ms < -9000 && ms > -11_000), 30_000)
+  426 |   console.log(`obie zmiany zegara w dzienniku po ${Math.round(performance.now() - asked)} ms\n${seen}`)
+  427 | 
+  428 |   await begun()
+  429 |   await until('brak wyniku', () => results(), (f) => f.length === 1)
+  430 |   const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
+  431 |   expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('Od startu Windowsa przestawiono zegar')] })
+  432 |   expect(r.points[0]!.t).toBeLessThan(5000)
+  433 | })
+  434 | 
 ```

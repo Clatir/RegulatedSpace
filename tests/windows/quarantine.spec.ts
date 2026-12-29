@@ -2872,6 +2872,8 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
     const ms = await answer
     if (delay < 0) took[what] = ms
     else if (!ms) cut++
+    // The machine has become faster: the next moments are drawn from what the work takes now.
+    else took[what] = Math.min(took[what], ms)
     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms`)
     await ready()
     const kept = await list()

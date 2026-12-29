@@ -1,0 +1,663 @@
+// The commands of the quarantine (docs/kontrakty.md 6). One changing operation at a time; every thing in a list on its own.
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+
+namespace RegulatedSpace
+{
+    public sealed class QuarantineCommands
+    {
+        const int MostItems = 2000, MostIds = 20000, MostPaths = 200, MostKeep = 5000, MostLines = 500;
+        /// <summary>An answer has to fit into one line of the protocol (1 MB).</summary>
+        const int MostText = 600 * 1024;
+        const long NumberMask = 0xFFFFFFFFFFFFL;
+
+        readonly Config config;
+        readonly object once = new object();
+        bool ready;
+
+        public QuarantineCommands(Config config)
+        {
+            this.config = config;
+        }
+
+        // ------------------------------------------------------------ common
+
+        /// <summary>
+        /// At the start of the service, in the background: what a cut-off left behind goes at once, not with the first command, or
+        /// the uninstaller would see a quarantine that holds nothing. A failure here is told by the first command.
+        /// </summary>
+        public void Start()
+        {
+            System.Threading.Thread t = new System.Threading.Thread(delegate()
+            {
+                try { Ready(); }
+                catch (Exception e) { Log.Error("porządek w kwarantannie po starcie: " + e); }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /// <summary>Once after the start; a command waits here for its end.</summary>
+        void Ready()
+        {
+            lock (once)
+            {
+                if (ready) return;
+                if (!Hardening.Privilege("SeRestorePrivilege")) Log.Warn("brak uprawnienia SeRestorePrivilege: krótkie nazwy i właściciele odtworzonych folderów mogą nie wrócić");
+                foreach (string f in Directory.GetFiles(Places.Tickets, "*.result"))
+                    try { if (File.GetCreationTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) File.Delete(f); }
+                    catch (IOException) { }
+                Stores(null, Tidied);
+                ready = true;
+            }
+        }
+
+        delegate void Work(List<QuarantineStore> stores);
+
+        /// <summary>Under the lock, with everything a cut-off left behind put in order first.</summary>
+        void Alone(Work work)
+        {
+            Ready();
+            using (QuarantineLock held = QuarantineLock.Take(0))
+            {
+                if (held == null) throw new Refusal(Codes.Busy, "Trwa inna operacja na kwarantannie. Poczekaj, aż się skończy.");
+                QuarantinePoints.Begin();
+                try
+                {
+                    Stores(null, delegate(List<QuarantineStore> stores)
+                    {
+                        QuarantineReconcile.Run(stores);
+                        work(stores);
+                    });
+                }
+                // Looked for anew: a thing that did not come in after all may have made a folder on a disk that had none.
+                finally { Stores(null, QuarantineStore.Tidy); }
+            }
+        }
+
+        /// <summary>Somebody at work now puts things in order himself.</summary>
+        static void Tidied(List<QuarantineStore> stores)
+        {
+            using (QuarantineLock held = QuarantineLock.Take(0))
+            {
+                if (held == null) return;
+                QuarantineReconcile.Run(stores);
+                QuarantineStore.Tidy(stores);
+            }
+        }
+
+        void Stores(QuarantineGaps gaps, Work work)
+        {
+            List<QuarantineStore> stores = QuarantineStore.All(config.TestRoot, gaps);
+            try { work(stores); }
+            finally { foreach (QuarantineStore s in stores) s.Dispose(); }
+        }
+
+        static List<object> ListOf(Dictionary<string, object> args, string key, int most)
+        {
+            object v;
+            List<object> list = args.TryGetValue(key, out v) ? v as List<object> : null;
+            if (list == null || list.Count == 0) throw new Refusal(Codes.Argument, "Brak listy „" + key + "”.");
+            if (list.Count > most) throw new Refusal(Codes.Argument, "Za dużo rzeczy naraz (najwyżej " + most + ").");
+            return list;
+        }
+
+        static List<string> Ids(Dictionary<string, object> args)
+        {
+            List<string> ids = new List<string>();
+            foreach (object o in ListOf(args, "ids", MostIds))
+            {
+                string id = o as string;
+                if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer rzeczy w kwarantannie.");
+                if (!ids.Contains(id)) ids.Add(id);
+            }
+            return ids;
+        }
+
+        static void Fits(IEnumerable<string> texts)
+        {
+            long all = 0;
+            foreach (string t in texts) all += t == null ? 0 : 3L * t.Length;
+            if (all > MostText) throw new Refusal(Codes.Argument, "Za dużo rzeczy naraz. Podziel je na części.");
+        }
+
+        /// <summary>One thing of a list: what goes wrong with it is its own result.</summary>
+        static JObj Each(JObj result, Action work)
+        {
+            try { work(); }
+            catch (Refusal e)
+            {
+                result.Set("code", e.Code).Set("error", e.Message);
+                QuarantineBusy busy = e as QuarantineBusy;
+                if (busy != null && busy.Program != null) result.Set("detail", busy.Program);
+                QuarantineStranded stranded = e as QuarantineStranded;
+                if (stranded != null) result.Set("id", stranded.Id);
+            }
+            catch (Win32Exception e) { Failed(result, e); }
+            catch (IOException e) { Failed(result, e); }
+            catch (BadRecord e) { Failed(result, e); }
+            return result;
+        }
+
+        /// <summary>
+        /// One thing of those a consent is asked for: what goes wrong with it refuses all of them, so the window has to be told
+        /// which one it is to ask again about the others. `path` = „C:\\Folder\\plik.txt: ”.
+        /// </summary>
+        static void Named(string path, Action work)
+        {
+            JObj one = Each(new JObj(), work);
+            if (one.Contains("code")) throw new Refusal((string)one["code"], path + (string)one["error"]);
+        }
+
+        static void Failed(JObj result, Exception e)
+        {
+            Log.Error("kwarantanna: " + e);
+            result.Set("code", Codes.Failed).Set("error", "Nie udało się: " + e.Message);
+        }
+
+        // ------------------------------------------------------------ q.put, q.allow, files.measure
+
+        /// <summary>What is to be moved: from the client's line, or from the ticket Windows has consented to.</summary>
+        sealed class Order
+        {
+            public readonly List<QuarantineWish> Wishes = new List<QuarantineWish>();
+            public string Reason;
+            public List<string> Keep;
+        }
+
+        static Order OrderOf(Dictionary<string, object> args)
+        {
+            Order order = new Order();
+            List<QuarantineWish> wishes = order.Wishes;
+            foreach (object o in ListOf(args, "items", MostItems))
+            {
+                Dictionary<string, object> i = o as Dictionary<string, object>;
+                QuarantineWish w = new QuarantineWish();
+                w.Path = Json.Str(i, "path");
+                long record = Json.Long(i, "record", -1), seq = Json.Long(i, "seq", -1);
+                w.Bytes = Json.Long(i, "bytes", -1);
+                w.Files = Json.Long(i, "files", -1);
+                object stamp;
+                if (i != null && i.TryGetValue("stamp", out stamp) && stamp != null && !QuarantineContent.ValidStamp(w.Stamp = stamp as string)) throw new Refusal(Codes.Argument, "Nieprawidłowy znacznik na liście „items”.");
+                if (w.Path == null || record < 0 || record > NumberMask || seq < 0 || seq > 0xFFFF || w.Bytes < 0 || w.Files < 0) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja na liście „items”.");
+                w.Reference = seq << 48 | record;
+                wishes.Add(w);
+            }
+            order.Reason = Json.Str(args, "reason");
+            if (order.Reason == null || order.Reason.Length > 1000) throw new Refusal(Codes.Argument, "Brak powodu przeniesienia.");
+            order.Keep = Keep(args);
+            Fits(wishes.ConvertAll<string>(delegate(QuarantineWish w) { return w.Path; }));
+            return order;
+        }
+
+        static string SidOf(Client c)
+        {
+            string sid = null;
+            c.As(delegate(ClientAccount who) { sid = who.Sid; });
+            return sid;
+        }
+
+        /// <summary>
+        /// Prepares the consent for things the client could not move itself. The ticket keeps the very wishes, so what the consent
+        /// window says is what `q.put` with its number moves, or nothing. It names every folder, so it may cover only a part of
+        /// what was asked for; the answer says which.
+        /// </summary>
+        public Action Allow(Client c, Dictionary<string, object> args, JObj r)
+        {
+            Order order = OrderOf(args);
+            Once(order.Wishes);
+            Ready();
+            long files = 0, bytes = 0;
+            bool shared = false;
+            List<string> paths = new List<string>();
+            List<object> items = new List<object>();
+            using (QuarantineMover mover = new QuarantineMover(config))
+                foreach (int i in QuarantineWords.Fit(QuarantineWords.Out, order.Wishes.ConvertAll<string>(delegate(QuarantineWish x) { return x.Path; })))
+                {
+                    QuarantineWish w = order.Wishes[i];
+                    Named(w.Path + ": ", delegate() { shared |= mover.Check(w, order.Keep).Shared; });
+                    files += w.Files;
+                    bytes += w.Bytes;
+                    paths.Add(w.Path);
+                    JObj item = new JObj().Set("path", w.Path).Set("record", w.Reference & NumberMask).Set("seq", w.Reference >> 48 & 0xFFFF).Set("bytes", w.Bytes).Set("files", w.Files);
+                    items.Add(w.Stamp == null ? item : item.Set("stamp", w.Stamp));
+                }
+            string summary = QuarantineWords.Consent(QuarantineWords.Out, files, bytes, paths);
+            Ticket t = Tickets.Create(QuarantineConsent.Out, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items)
+                .Set("reason", order.Reason).Set("keep", order.Keep.ConvertAll<object>(delegate(string k) { return k; })));
+            r.Set("ticketId", t.Id).Set("paths", paths.ConvertAll<object>(delegate(string p) { return p; })).Set("summary", summary).Set("files", files).Set("bytes", bytes);
+            if (shared) r.Set("warning", "Są tu pliki, które mają też inne nazwy. Jeśli po przeniesieniu któraś z nich zniknie albo coś się pod nią zmieni, program nie wstawi tych plików z powrotem w miejsce administratora.");
+            return null;
+        }
+
+        /// <summary>Nothing twice and nothing inside another thing of the list: the numbers of the consent would count it twice.</summary>
+        static void Once(List<QuarantineWish> wishes)
+        {
+            HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (QuarantineWish w in wishes) if (!paths.Add(w.Path)) throw new Refusal(Codes.Argument, "Na liście jest dwa razy to samo: " + w.Path);
+            foreach (QuarantineWish w in wishes)
+                for (int at = w.Path.LastIndexOf('\\'); at > 0; at = w.Path.LastIndexOf('\\', at - 1))
+                    if (paths.Contains(w.Path.Substring(0, at))) throw new Refusal(Codes.Argument, "Na liście jest i folder, i rzecz, która w nim leży: " + w.Path);
+        }
+
+        public Action Put(Client c, Dictionary<string, object> args, JObj r)
+        {
+            QuarantineAccess who = null;
+            Order order;
+            if (args.ContainsKey("ticketId"))
+            {
+                if (args.ContainsKey("items") || args.ContainsKey("reason") || args.ContainsKey("keep")) throw new Refusal(Codes.Argument, "Podaj albo listę rzeczy, albo numer operacji ze zgodą.");
+                order = OrderOf(QuarantineConsent.Take(Json.Str(args, "ticketId"), QuarantineConsent.Out, SidOf(c)).Body);
+            }
+            else
+            {
+                order = OrderOf(args);
+                who = new QuarantineAccess(c);
+            }
+            List<object> results = new List<object>();
+            Alone(delegate(List<QuarantineStore> stores)
+            {
+                using (QuarantineMover mover = new QuarantineMover(config))
+                    foreach (QuarantineWish w in order.Wishes)
+                    {
+                        JObj one = new JObj().Set("path", w.Path);
+                        results.Add(Each(one, delegate()
+                        {
+                            bool shared;
+                            string id = mover.Put(w, order.Reason, order.Keep, who, out shared);
+                            one.Set("id", id);
+                            if (shared) one.Set("shared", true);
+                        }));
+                    }
+            });
+            r.Set("results", results);
+            return null;
+        }
+
+        /// <summary>The places of „nie ruszać” and of code. The list has to be there: without it nobody knows whether the window asked.</summary>
+        static List<string> Keep(Dictionary<string, object> args)
+        {
+            object v;
+            List<object> list = args.TryGetValue("keep", out v) ? v as List<object> : null;
+            if (list == null || list.Count > MostKeep) throw new Refusal(Codes.Argument, "Brak listy miejsc „nie ruszać”.");
+            List<string> keep = new List<string>();
+            foreach (object o in list)
+            {
+                string p = o as string;
+                if (p == null || p.Length < 3 || p[1] != ':' || p[2] != '\\') throw new Refusal(Codes.Argument, "Nieprawidłowe miejsce na liście „nie ruszać”.");
+                keep.Add(p.Length == 3 ? p : p.TrimEnd('\\'));
+            }
+            return keep;
+        }
+
+        public Action Measure(Client c, Dictionary<string, object> args, JObj r)
+        {
+            List<string> paths = new List<string>();
+            foreach (object o in ListOf(args, "paths", MostPaths))
+            {
+                if (!(o is string)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka na liście „paths”.");
+                paths.Add((string)o);
+            }
+            Fits(paths);
+            List<object> items = new List<object>();
+            using (QuarantineMover mover = new QuarantineMover(config))
+                foreach (string p in paths)
+                {
+                    JObj measured = null;
+                    JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p); });
+                    items.Add(measured ?? failed);
+                }
+            r.Set("items", items);
+            return null;
+        }
+
+        // ------------------------------------------------------------ q.list
+
+        public Action List(Client c, Dictionary<string, object> args, JObj r)
+        {
+            long offset = Json.Long(args, "offset", 0);
+            if (offset < 0) throw new Refusal(Codes.Argument, "Nieprawidłowe miejsce na liście.");
+            Ready();
+            List<JObj> all = new List<JObj>();
+            List<string> twice = new List<string>();
+            QuarantineFacts accounts = QuarantineLook.Accounts(config.Owner);
+            QuarantineGaps gaps = new QuarantineGaps(delegate(string path) { return QuarantineRules.OtherAccount(path, accounts); });
+            int others = 0;
+            Dictionary<string, string> places = new Dictionary<string, string>();
+            Stores(gaps, delegate(List<QuarantineStore> stores)
+            {
+                Tidied(stores);
+                long now = Tickets.NowMs();
+                foreach (QuarantineStore s in stores)
+                {
+                    QuarantineVolume volume = null;
+                    try
+                    {
+                        foreach (string id in s.Ids(gaps))
+                            using (QuarantineEntry e = s.OpenOrTell(id, gaps))
+                            {
+                                if (e == null || !e.Kept) continue;
+                                string first;
+                                if (places.TryGetValue(id, out first))
+                                {
+                                    string copy = "Dysk " + s.Volume.Letter + ": ma kopię kwarantanny z dysku " + first + ":. Odłącz jeden z nich.";
+                                    if (!twice.Contains(copy)) twice.Add(copy);
+                                    continue;
+                                }
+                                places[id] = s.Volume.Letter;
+                                if (QuarantineRules.OtherAccount(s.Volume.Letter + ":" + e.Meta.Path, accounts)) others++;
+                                else all.Add(Shown(s, e, now, ref volume));
+                            }
+                    }
+                    finally { if (volume != null) volume.Dispose(); }
+                }
+            });
+            List<string> said = twice;
+            if (others > 0) said.Add(OthersWhy(others));
+            said.AddRange(gaps.Ours);
+            // Last: with many of them, what could not be read is the more important.
+            said.AddRange(gaps.Strange);
+            // The number as well: things moved in the same moment must not change places between two pages.
+            all.Sort(delegate(JObj a, JObj b)
+            {
+                int newer = ((long)b["movedAt"]).CompareTo((long)a["movedAt"]);
+                return newer != 0 ? newer : string.CompareOrdinal((string)a["id"], (string)b["id"]);
+            });
+            List<object> page = new List<object>();
+            int text = 0;
+            for (long i = offset; i < all.Count; i++)
+            {
+                text += 300 + 3 * (((string)all[(int)i]["path"]).Length + ((string)all[(int)i]["reason"]).Length);
+                if (text > MostText) break;
+                page.Add(all[(int)i]);
+            }
+            List<object> told = new List<object>();
+            for (int i = 0; i < said.Count && i < QuarantineGaps.Most; i++) told.Add(said[i]);
+            int more = said.Count - told.Count + gaps.More;
+            if (more > 0) told.Add("I jeszcze " + more + " innych rzeczy, których nie da się odczytać. Nadal leżą w kwarantannie.");
+            r.Set("items", page).Set("total", all.Count).Set("version", VersionOf(all)).Set("gaps", told);
+            return null;
+        }
+
+        /// <summary>How many, and not what: names of files of another account are none of this one's business.</summary>
+        static string OthersWhy(int n)
+        {
+            int tens = n % 100;
+            bool few = n % 10 >= 2 && n % 10 <= 4 && !(tens >= 12 && tens <= 14);
+            return n + (n == 1 ? " rzecz" : " rzeczy") + " innego konta Windowsa " + (few ? "leżą" : "leży") + " w kwarantannie. Stąd nie da się " + (n == 1 ? "jej" : "ich") + " przywrócić ani usunąć.";
+        }
+
+        /// <summary>
+        /// The same for every page of one list, and another as soon as anything came, went or lost a part: then the pages do not
+        /// fit together and the window starts anew. The number of things alone would not tell one that came from one that went.
+        /// </summary>
+        static string VersionOf(List<JObj> all)
+        {
+            System.Text.StringBuilder s = new System.Text.StringBuilder();
+            foreach (JObj o in all) s.Append((string)o["id"]).Append(' ').Append((long)o["files"]).Append(' ').Append((long)o["bytes"]).Append('\n');
+            using (System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.ASCII.GetBytes(s.ToString())), 0, 16).Replace("-", "").ToLowerInvariant();
+        }
+
+        static JObj Shown(QuarantineStore s, QuarantineEntry e, long now, ref QuarantineVolume volume)
+        {
+            QuarantineMeta m = e.Meta;
+            long files = m.Files, bytes = m.Bytes;
+            bool partial = e.State == QuarantineState.PartlyPurged;
+            if (partial || m.Shared)
+            {
+                // Part of it is gone, or another name of a file is and the file counts here now: the numbers of the day it came are
+                // not true any more, and those of the removal would never agree with them.
+                try
+                {
+                    if (volume == null) volume = VolumeOf(s);
+                    QuarantineContent left = QuarantineStore.Count(e, volume);
+                    files = left.Files;
+                    bytes = left.Bytes;
+                }
+                catch (Win32Exception x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
+                catch (Refusal x) { Log.Warn("wpis kwarantanny " + e.Id + ": " + x.Message); }
+            }
+            JObj o = new JObj().Set("id", e.Id).Set("path", s.Volume.Letter + ":" + m.Path).Set("dir", m.Directory).Set("bytes", bytes).Set("files", files).Set("movedAt", m.MovedAtMs).Set("expired", m.Expired(now)).Set("reason", m.Reason);
+            if (m.Shared) o.Set("shared", true);
+            return partial ? o.Set("partial", true) : o;
+        }
+
+        // ------------------------------------------------------------ q.restore, q.allowBack
+
+        static QuarantineStore StoreOf(List<QuarantineStore> stores, string id)
+        {
+            QuarantineStore found = null;
+            foreach (QuarantineStore s in stores)
+                using (QuarantineEntry e = s.Open(id))
+                {
+                    if (e == null || !e.Kept) continue;
+                    if (found != null) throw new Refusal(Codes.Refused, "Ta sama kwarantanna jest na dyskach " + found.Volume.Letter + ": i " + s.Volume.Letter + ":, bo jeden jest kopią drugiego. Odłącz jeden z nich i spróbuj jeszcze raz.");
+                    found = s;
+                }
+            if (found == null) throw new Refusal(Codes.Missing, "Nie ma tej rzeczy w kwarantannie.");
+            return found;
+        }
+
+        /// <summary>The caller disposes it.</summary>
+        static QuarantineVolume VolumeOf(QuarantineStore s)
+        {
+            QuarantineVolume v = new QuarantineVolume(s.Volume);
+            v.Origin = s.Origin;
+            return v;
+        }
+
+        static List<string> SomeIds(Dictionary<string, object> args)
+        {
+            List<string> ids = Ids(args);
+            if (ids.Count > MostItems) throw new Refusal(Codes.Argument, "Za dużo rzeczy naraz (najwyżej " + MostItems + ").");
+            return ids;
+        }
+
+        /// <summary>
+        /// Prepares the consent for things that go where the client could not put them itself. It names every folder, so it may
+        /// cover only a part of what was asked for; the answer says which.
+        /// </summary>
+        public Action AllowBack(Client c, Dictionary<string, object> args, JObj r)
+        {
+            List<string> ids = SomeIds(args);
+            QuarantineFacts accounts = QuarantineLook.Accounts(config.Owner);
+            Alone(delegate(List<QuarantineStore> stores)
+            {
+                long files = 0, bytes = 0;
+                List<object> covered = new List<object>(), items = new List<object>();
+                List<QuarantineStore> homes = ids.ConvertAll<QuarantineStore>(delegate(string id) { return StoreOf(stores, id); });
+                List<string> places = new List<string>(), paths = new List<string>();
+                HashSet<string> taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                List<QuarantineEntry> entries = new List<QuarantineEntry>();
+                using (QuarantineMover mover = new QuarantineMover(config))
+                try
+                {
+                    for (int i = 0; i < ids.Count; i++)
+                    {
+                        string id = ids[i], place = null;
+                        QuarantineStore s = homes[i];
+                        Named(PathOf(s, id, accounts), delegate() { entries.Add(mover.WayBack(s, id, taken, out place)); });
+                        places.Add(place);
+                    }
+                    long text = 0;
+                    foreach (int i in QuarantineWords.Fit(QuarantineWords.Back, places))
+                    {
+                        // As much as one answer of `Restore` has room for: what was agreed to has to come back.
+                        if ((text += 3L * places[i].Length) > MostText && covered.Count > 0) break;
+                        QuarantineEntry e = entries[i];
+                        QuarantineStore s = homes[i];
+                        Named(PathOf(s, e.Id, accounts), delegate()
+                        {
+                            QuarantineContent now = mover.CheckBack(s, e);
+                            files += now.Files;
+                            bytes += now.Bytes;
+                        });
+                        paths.Add(places[i]);
+                        covered.Add(e.Id);
+                        items.Add(new JObj().Set("id", e.Id).Set("path", places[i]).Set("meta", e.MetaHash));
+                    }
+                }
+                finally { foreach (QuarantineEntry e in entries) e.Dispose(); }
+                string summary = QuarantineWords.Consent(QuarantineWords.Back, files, bytes, paths);
+                Ticket t = Tickets.Create(QuarantineConsent.Back, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items));
+                r.Set("ticketId", t.Id).Set("ids", covered).Set("summary", summary).Set("files", files).Set("bytes", bytes);
+            });
+            return null;
+        }
+
+        /// <summary>„C:\Folder\plik.txt: ”, the beginning of a sentence; nothing when it cannot be read or is another account's.</summary>
+        static string PathOf(QuarantineStore s, string id, QuarantineFacts accounts)
+        {
+            using (QuarantineEntry e = s.Open(id))
+            {
+                string path = e == null || e.Meta == null ? null : s.Volume.Letter + ":" + e.Meta.Path;
+                return path == null || QuarantineRules.OtherAccount(path, accounts) ? "" : path + ": ";
+            }
+        }
+
+        /// <summary>What was agreed to, in its order.</summary>
+        static List<QuarantineWayBack> Agreed(Dictionary<string, object> ticket)
+        {
+            List<QuarantineWayBack> all = new List<QuarantineWayBack>();
+            foreach (object o in ListOf(ticket, "items", MostItems))
+            {
+                Dictionary<string, object> i = o as Dictionary<string, object>;
+                QuarantineWayBack back = new QuarantineWayBack();
+                back.Id = Json.Str(i, "id");
+                back.Path = Json.Str(i, "path");
+                back.Meta = Json.Str(i, "meta");
+                if (!Tickets.ValidId(back.Id) || back.Path == null || back.Meta == null) throw new Refusal(Codes.Argument, "Nieprawidłowa pozycja w przygotowanej operacji.");
+                all.Add(back);
+            }
+            return all;
+        }
+
+        public Action Restore(Client c, Dictionary<string, object> args, JObj r)
+        {
+            QuarantineAccess who = null;
+            List<QuarantineWayBack> order;
+            if (args.ContainsKey("ticketId"))
+            {
+                if (args.ContainsKey("ids")) throw new Refusal(Codes.Argument, "Podaj albo listę rzeczy, albo numer operacji ze zgodą.");
+                order = Agreed(QuarantineConsent.Take(Json.Str(args, "ticketId"), QuarantineConsent.Back, SidOf(c)).Body);
+            }
+            else
+            {
+                order = SomeIds(args).ConvertAll<QuarantineWayBack>(delegate(string id)
+                {
+                    QuarantineWayBack back = new QuarantineWayBack();
+                    back.Id = id;
+                    return back;
+                });
+                who = new QuarantineAccess(c);
+            }
+            List<object> results = new List<object>();
+            Alone(delegate(List<QuarantineStore> stores)
+            {
+                int text = 0;
+                using (QuarantineMover mover = new QuarantineMover(config))
+                    foreach (QuarantineWayBack back in order)
+                    {
+                        string id = back.Id;
+                        JObj one = new JObj().Set("id", id);
+                        results.Add(Each(one, delegate()
+                        {
+                            if (text > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
+                            QuarantineStore s = StoreOf(stores, id);
+                            if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
+                            string path = mover.Restore(s, back, who);
+                            text += 3 * path.Length;
+                            one.Set("path", path);
+                        }));
+                    }
+            });
+            r.Set("results", results);
+            return null;
+        }
+
+        // ------------------------------------------------------------ q.ticket
+
+        public Action Ticket(Client c, Dictionary<string, object> args, JObj r)
+        {
+            List<string> ids = Ids(args);
+            QuarantineFacts accounts = QuarantineLook.Accounts(config.Owner);
+            Alone(delegate(List<QuarantineStore> stores)
+            {
+                long files = 0, bytes = 0;
+                List<object> items = new List<object>(), paths = new List<object>();
+                int text = 0, more = 0;
+                Dictionary<string, QuarantineVolume> volumes = new Dictionary<string, QuarantineVolume>();
+                try
+                {
+                    foreach (string id in ids)
+                    {
+                        QuarantineStore s = StoreOf(stores, id);
+                        QuarantineVolume volume;
+                        if (!volumes.TryGetValue(s.Volume.Letter, out volume)) volumes[s.Volume.Letter] = volume = VolumeOf(s);
+                        using (QuarantineEntry e = s.Open(id))
+                        {
+                            string path = s.Volume.Letter + ":" + e.Meta.Path;
+                            if (QuarantineRules.OtherAccount(path, accounts)) throw new Refusal(Codes.Refused, "To rzecz innego konta Windowsa. Usunąć ją może tylko ono.");
+                            QuarantineContent now = QuarantineStore.Count(e, volume);
+                            if (!now.References.IsSubsetOf(QuarantineStore.ContentOf(e))) throw new Refusal(Codes.Changed, "W kwarantannie przybyło plików, których nie było przy przeniesieniu: " + path + ". Przywróć tę rzecz i sprawdź, co to jest.");
+                            files += now.Files;
+                            bytes += now.Bytes;
+                            items.Add(new JObj().Set("id", id).Set("letter", s.Volume.Letter).Set("serial", s.Volume.Serial).Set("files", now.Files).Set("bytes", now.Bytes));
+                            text += 3 * path.Length;
+                            if (text <= MostText) paths.Add(path);
+                            else more++;
+                        }
+                    }
+                }
+                finally { foreach (QuarantineVolume v in volumes.Values) v.Dispose(); }
+                string summary = QuarantineWords.Summary(files, bytes);
+                Ticket t = Tickets.Create("purge", summary, new JObj().Set("files", files).Set("bytes", bytes).Set("items", items));
+                r.Set("ticketId", t.Id).Set("files", files).Set("bytes", bytes).Set("paths", paths).Set("summary", summary);
+                if (more > 0) r.Set("morePaths", more);
+            });
+            return null;
+        }
+
+        // ------------------------------------------------------------ journal.list
+
+        public Action Journal(Client c, Dictionary<string, object> args, JObj r)
+        {
+            long offset = Json.Long(args, "offset", 0), limit = Json.Long(args, "limit", 100);
+            if (offset < 0 || limit < 1 || limit > MostLines) throw new Refusal(Codes.Argument, "Nieprawidłowy zakres dziennika.");
+            Ready();
+            HashSet<string> kept = new HashSet<string>();
+            QuarantineFacts accounts = QuarantineLook.Accounts(config.Owner);
+            List<string> lines = null;
+            Stores(null, delegate(List<QuarantineStore> stores)
+            {
+                Tidied(stores);
+                lines = QuarantineJournal.Read();
+                foreach (QuarantineStore s in stores) foreach (string id in s.Ids(null)) kept.Add(id);
+            });
+            List<object> entries = new List<object>();
+            int text = 0;
+            for (long i = lines.Count - 1 - offset; i >= 0 && entries.Count < limit && text < MostText; i--)
+            {
+                text += 3 * lines[(int)i].Length;
+                try { entries.Add(Entry(Json.ParseObject(lines[(int)i]), kept, accounts)); }
+                catch (FormatException) { }
+            }
+            r.Set("entries", entries).Set("total", lines.Count);
+            return null;
+        }
+
+        /// <summary>What another account did keeps its line, or the pages of the journal would not fit together, but it names nothing.</summary>
+        static JObj Entry(Dictionary<string, object> o, HashSet<string> kept, QuarantineFacts accounts)
+        {
+            string item = Json.Str(o, "item"), what = Json.Str(o, "what"), path = Json.Str(o, "path"), summary = Json.Str(o, "summary");
+            bool other = path != null && QuarantineRules.OtherAccount(path, accounts);
+            if (other) summary = "Rzecz innego konta Windowsa";
+            JObj undo = !other && what == QuarantineJournal.Moved && item != null && kept.Contains(item) ? new JObj().Set("kind", "kwarantanna").Set("id", item) : null;
+            return new JObj().Set("id", Json.Str(o, "id")).Set("at", Json.Long(o, "at", 0)).Set("what", what).Set("summary", summary).Set("path", other ? null : path)
+                .Set("files", Json.Long(o, "files", 0)).Set("bytes", Json.Long(o, "bytes", 0)).Set("ok", Json.Bool(o, "ok", false)).Set("undo", undo);
+        }
+    }
+}

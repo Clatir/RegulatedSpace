@@ -118,7 +118,7 @@ namespace RegulatedSpace
                     report("write", 0, 0);
                 };
                 using (FileStream s = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20))
-                    WalkScan.Run(new FolderReader(), f, after, s, report, delegate() { return walk.Cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs, listed);
+                    WalkScan.Run(new FolderReader(f.Fs), f, after, s, report, delegate() { return walk.Cancelled; }, network ? NetworkThreads : DiskThreads, RetryMs, listed);
                 end.Set("type", "scan.done").Set("scanId", scanId).Set("file", output);
                 done = true;
             }

@@ -1,0 +1,55 @@
+/** What the page „Kwarantanna” says about time, order and the journal. */
+import { describe, expect, it } from 'vitest'
+import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
+import { journalRoom, journalUndo, leftWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+
+const DAY = 24 * 60 * 60_000
+const NOW = 100 * DAY
+const item = (id: string, days: number, o: Partial<QuarantineItem> = {}): QuarantineItem => ({ id, path: `C:\\${id}`, dir: false, bytes: 10, files: 1, movedAt: NOW - days * DAY, expired: days >= QUARANTINE_DAYS, reason: '', ...o })
+
+describe('leftWords', () => {
+  it('counts the days that are left', () => {
+    expect(leftWords(item('a', 0), NOW)).toBe('zostało 14\u00a0dni')
+    expect(leftWords(item('a', 12.5), NOW)).toBe('zostały 2\u00a0dni')
+    expect(leftWords(item('a', 13.5), NOW)).toBe('został 1\u00a0dzień')
+  })
+  it('says what the service says about the end of the time', () => {
+    expect(leftWords(item('a', 20), NOW)).toBe('gotowe do usunięcia')
+    expect(leftWords(item('a', 20, { expired: false }), NOW)).toBe('został 1\u00a0dzień')
+  })
+})
+
+describe('the list of the quarantine', () => {
+  it('has what is ready on top, then what ends first', () => {
+    expect(sortQuarantine([item('new', 1), item('ready-new', 15), item('soon', 10), item('ready-old', 30)]).map((i) => i.id)).toEqual(['ready-old', 'ready-new', 'soon', 'new'])
+  })
+  it('adds up files and bytes', () => expect(totalsOf([item('a', 1, { bytes: 5, files: 2 }), item('b', 1)])).toEqual({ files: 3, bytes: 15 }))
+})
+
+describe('what comes back after a removal for good', () => {
+  const GB = 1024 ** 3
+  const own = item('a', 20, { bytes: 4 * GB })
+  const shared = item('b', 20, { bytes: 5 * GB, shared: true })
+  it('is said only when a file has a name outside the quarantine', () => expect(returnWords([own])).toBeNull())
+  it('promises the rest and names what nobody knows', () => {
+    expect(returnWords([own, shared])).toBe('Wróci 4,0\u00a0GB. Reszta to 1\u00a0pozycja, 5,0\u00a0GB: tam są pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.')
+    expect(returnWords([shared, { ...shared, id: 'c' }])).toBe('Są tu pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.')
+  })
+})
+
+const entry = (o: Partial<JournalEntry>): JournalEntry => ({ id: 'j', at: 0, what: 'przeniesienie', summary: '', path: null, files: 1, bytes: 1024, ok: true, undo: null, ...o })
+
+describe('the journal', () => {
+  it('writes a size only where the entry is about space', () => {
+    expect(journalRoom(entry({}))).toBe('1,0\u00a0KB')
+    expect(journalRoom(entry({ what: 'zmiana', files: 0, bytes: 0 }))).toBe('nie dotyczy')
+    expect(journalRoom(entry({ what: 'odinstalowanie', files: 0, bytes: 0 }))).toBe('nie wiadomo')
+  })
+  it('says whether and where something can be taken back', () => {
+    expect(journalUndo(entry({ undo: { kind: 'kwarantanna', id: 'q1' } }), new Set(['q1']))).toBe('tak, z kwarantanny')
+    expect(journalUndo(entry({ undo: { kind: 'kwarantanna', id: 'q1' } }), new Set())).toBe('już nie')
+    expect(journalUndo(entry({ undo: { kind: 'kwarantanna', id: 'q1' } }), null)).toBe('nie wiadomo')
+    expect(journalUndo(entry({ what: 'zmiana', undo: { kind: 'zmiana', id: 'c1' } }), null)).toBe('tak, w „Co zamula”')
+    expect(journalUndo(entry({ what: 'usuniecie' }), null)).toBe('nie')
+  })
+})

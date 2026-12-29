@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { NodeRow, ScanOverview, SortKey, SpecialRow } from '@shared/api'
-import { formatDate, formatExactBytes, formatNumber, shortPath } from '@shared/format'
+import { formatDate, formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { F } from '@shared/scanFormat'
 import { cx } from '../../../components/ui'
@@ -12,7 +12,8 @@ import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { toastError } from '../../../store/toasts'
 import { LoadError } from '../LoadError'
 import { KindOfRow, Marks, Share, sizeOf } from '../parts'
-import { revealInExplorer, select, useDisk } from '../store'
+import { wholeRange } from '../../../lib/pagedRows'
+import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 import { TreeModel, type TreeRow } from '../treeModel'
 
 /** Kept over a change of view or page, so the folders stay open; one per scan. */
@@ -60,6 +61,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
   const rev = useDisk((s) => s.rev)
   const selected = useDisk((s) => s.selected)
   const jump = useDisk((s) => s.show)
+  const marked = useDisk((s) => s.marked)
   const model = useMemo(() => modelFor(scanId, sort, rev), [scanId, sort, rev])
   const version = useSyncExternalStore(model.subscribe, () => model.version)
   const [waiting, setWaiting] = useState<number | null>(null)
@@ -158,7 +160,7 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
             <KindOfRow dir={row.dir} />
             {/* The name stays whole as long as it fits the column; the marks give way first. */}
             <span className="max-w-full shrink-0 truncate" data-testid="row-name" title={row.name}>
-              {row.name}
+              {shownName(row.name)}
             </span>
             <Marks row={row} />
           </span>
@@ -212,8 +214,17 @@ export function FoldersView({ overview }: { overview: ScanOverview }) {
         const line = lineAt(i)
         return line?.kind === 'node' ? { level: line.depth + 1, expanded: expandable(line.row) ? line.open : undefined } : { level: 1 }
       }}
+      marks={tableMarks(
+        marked,
+        (i) => {
+          const line = lineAt(i)
+          return line?.kind === 'node' ? line.row : undefined
+        },
+        at,
+        (first, last) => wholeRange(model, first, Math.min(last, length), (i) => i >= model.length || model.rowAt(i)?.row !== undefined)
+      )}
       sort={sort}
-      onSort={(key) => useDisk.setState({ sort: { key: key as SortKey, desc: sort.key === key ? !sort.desc : key !== 'name' }, selected: null, scroll: {} })}
+      onSort={(key) => useDisk.setState({ sort: { key: key as SortKey, desc: sort.key === key ? !sort.desc : key !== 'name' }, selected: null, scroll: {}, marked: [] })}
       onActivate={(i) => {
         const line = lineAt(i)
         if (line?.kind !== 'node' || !line.row) return

@@ -1,0 +1,54 @@
+/** `window.rs.bin`: the quarantine, permanent removal and the journal (docs/kontrakty.md 6). */
+import type { Outcome, Page } from './api'
+import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from './quarantine'
+
+/** A place that is no longer where the scans made before `movedAt` saw it. */
+export interface AwayPlace {
+  path: string
+  movedAt: number
+  /** Removed for good; otherwise it lies in the quarantine. */
+  gone: boolean
+}
+
+export interface BinTotals {
+  files: number
+  bytes: number
+}
+
+export interface BinContent {
+  items: QuarantineItem[]
+  /** What lies there and cannot be shown, one sentence each. */
+  gaps: string[]
+}
+
+/** What is under way: `done` things of `total`; in a consent (`pozwolenie` to move, `zgoda` to remove) nothing can be counted or stopped. */
+export interface BinProgress {
+  what: 'przeniesienie' | 'przywrocenie' | 'pozwolenie' | 'zgoda'
+  done: number
+  total: number
+  /** What the person should know before the answer to the consent. */
+  note?: string
+}
+
+/** The code of what „Przerwij” left alone. */
+export const STOPPED = 'przerwane'
+
+export interface BinApi {
+  /** The content of every disk's quarantine, newest first. */
+  list(): Promise<Outcome<BinContent>>
+  onChange(cb: () => void): () => void
+  /** Moves places of a scan; one refused does not stop the others. */
+  put(scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>>
+  /** Moves folders the program itself has just measured (what an uninstalled program left). */
+  putMeasured(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
+  restore(ids: string[]): Promise<Outcome<RestoreResult[]>>
+  /** Removes for good, after Windows' consent; `seen` is what the button said, anything else is refused. */
+  purge(ids: string[], seen: BinTotals): Promise<Outcome<BinTotals>>
+  /** „Usuń trwale” without a stay in the quarantine; without the consent everything goes back. */
+  erase(scanId: string, nodes: number[], seen: BinTotals): Promise<Outcome<{ removed: BinTotals; refused: PutResult[] }>>
+  /** null = nothing is going on any more. */
+  onProgress(cb: (p: BinProgress | null) => void): () => void
+  /** What has been moved stays moved; the rest stays where it is. */
+  stop(): Promise<void>
+  journal(o: { offset: number; limit: number }): Promise<Outcome<Page<JournalEntry>>>
+}

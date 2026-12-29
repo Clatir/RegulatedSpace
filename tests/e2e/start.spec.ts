@@ -37,7 +37,7 @@ test('strona nie ma dostępu do Node i nie da się jej wyprowadzić gdzie indzie
   expect(await page.evaluate(() => [typeof (window as { require?: unknown }).require, typeof (window as { process?: unknown }).process, Object.keys(window.rs)])).toEqual([
     'undefined',
     'undefined',
-    ['app', 'settings', 'helper', 'updates', 'scan', 'slow']
+    ['app', 'settings', 'helper', 'updates', 'scan', 'slow', 'bin', 'programs']
   ])
   const before = page.url()
   expect(await page.evaluate(() => window.open('https://example.invalid/') === null)).toBe(true)

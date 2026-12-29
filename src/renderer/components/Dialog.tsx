@@ -27,9 +27,13 @@ export function Dialog({
   useEscapeLayer(true, onClose)
   const box = useRef<HTMLDivElement>(null)
   const heading = useId()
+  const mine = useRef(0)
+  /** The focus fell out and waits on the box for a button that may take it. */
+  const fallen = useRef(false)
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const modal = onModal()
+    mine.current = modal.id
     const named = box.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
     const first = named ?? box.current?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])')
     ;(first ?? box.current)?.focus()
@@ -52,6 +56,15 @@ export function Dialog({
       if (before?.isConnected) before.focus()
     }
   }, [])
+  // The button that had the focus may be gone or off after the answer it asked for: the next Enter must meet something.
+  useEffect(() => {
+    const b = box.current
+    const active = document.activeElement
+    if (!b || topModal() !== mine.current || !(active === null || active === document.body || (active === b && fallen.current))) return
+    const next = b.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
+    fallen.current = !next
+    ;(next ?? b).focus()
+  })
   return (
     <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
@@ -61,6 +74,13 @@ export function Dialog({
         aria-modal="true"
         aria-labelledby={heading}
         data-testid={rest['data-testid']}
+        // The second click of a double click, and a key still held since the button that opened this window, agree to nothing.
+        onClickCapture={(e) => {
+          if (e.detail > 1 && (e.target as Element).closest('button')) e.stopPropagation()
+        }}
+        onKeyDownCapture={(e) => {
+          if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest('button')) e.preventDefault()
+        }}
         className={cx('flex w-full animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
       >
         <h2 id={heading} className="border-b border-line px-4 py-2.5 text-[14px] font-medium">

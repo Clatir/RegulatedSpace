@@ -1,7 +1,7 @@
 /** The map of rectangles: the area of a tile is its size on the disk, the colour its kind. */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { KindRow, MapTile, ScanOverview } from '@shared/api'
-import { formatSize, shortPath } from '@shared/format'
+import { formatSize, shortPath, shownName } from '@shared/format'
 import { Size } from '../../../components/Size'
 import { ContextMenu, isMenuKey, menuPoint, type Point } from '../../../components/ContextMenu'
 import { cx } from '../../../components/ui'
@@ -24,7 +24,7 @@ const LEGEND: Record<KindGroup, string> = {
   kod: 'Kod i projekty',
   archiwa: 'Archiwa i instalatory',
   maszyny: 'Maszyny wirtualne',
-  kosz: 'Kosz',
+  kosz: 'Kosz i kwarantanna',
   inne: 'Inne i mieszane'
 }
 
@@ -189,7 +189,7 @@ export function MapView({ overview, kinds }: { overview: ScanOverview; kinds: Ki
                 title={shortPath(row.path)}
                 onClick={() => enter(row.id)}
               >
-                {row.name}
+                {shownName(row.name)}
               </button>
             ) : (
               <button type="button" className="rounded px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg" aria-label="Pozostałe foldery ścieżki" onClick={(e) => setHidden(menuPoint(null, e.currentTarget))}>

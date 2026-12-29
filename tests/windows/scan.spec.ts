@@ -3,7 +3,7 @@
  * of the machine has to add up to 0,1 % (D10), the test disk byte by byte with the second scanner. Windows CI only.
  */
 import { expect, test } from '@playwright/test'
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { F } from '../../src/shared/scanFormat'
 import { findPath } from '../../src/scan/tree'
@@ -42,23 +42,35 @@ test.afterAll(async () => {
   run(exe('helper', 'rs-setup'), ['remove'])
 })
 
-/** The scan by the service: the finished event and the file as the window would open it. */
-async function scan(letter: string, during?: (id: string) => void): Promise<{ view: ScanView; file: string; ms: number }> {
+interface Done { view: ScanView; file: string; ms: number; second: number | null; log: string[] }
+
+/** The scan by the service: the finished event, the file as the window would open it and what the service wrote about it. */
+async function scan(letter: string, during?: (id: string) => void): Promise<Done> {
   const from = Date.now()
   const started = await agent.service('scan.start', { letter })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
   const id = started.scanId!
+  // When each phase began: a table read after the names is the second reading.
+  const steps: { phase: unknown; at: number }[] = []
+  const watch = setInterval(() => {
+    const phase = agent.lines.findLast((l) => l.scanId === id && l.type === 'scan.progress')?.phase
+    if (phase !== undefined && phase !== steps.at(-1)?.phase) steps.push({ phase, at: Date.now() })
+  }, 20)
   during?.(id)
   const end = await agent.until((l: Line) => l.scanId === id && ['scan.done', 'scan.failed', 'scan.cancelled'].includes(String(l.type)), 9 * 60_000)
+  clearInterval(watch)
+  const again = steps.findIndex((x, i) => x.phase === 'mft' && steps[i - 1]?.phase === 'names')
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
   const file = String(end.file)
-  return { view: new ScanView(id, readFileSync(file)), file, ms: Date.now() - from }
+  // Every line begins with its time.
+  const log = readFileSync(`${REAL.data}\\log\\service.log`, 'utf8').split(/\r?\n/).filter((l) => l.includes(' skan: ') && l >= new Date(from).toISOString())
+  return { view: new ScanView(id, readFileSync(file)), file, log, ms: Date.now() - from, second: again < 0 ? null : (steps.slice(again).find((x) => x.phase === 'write')?.at ?? Date.now()) - steps[again]!.at }
 }
 
 const report = (what: string, v: ScanView, ms: number): void => {
   const s = v.summary()
   const b = s.balance
-  say(`${what}: ${s.files} plików, ${s.folders} folderów, ${ms} ms; Windows ${b.usedByWindows} B, pliki ${b.files} B, konta ${b.accounts} B, niewyjaśnione ${b.unexplained} B (${((100 * b.unexplained) / b.usedByWindows).toFixed(4)} %), pominięte ${v.s.header.skipped.length}`)
+  say(`${what}: ${s.files} plików, ${s.folders} folderów, ${ms} ms; Windows ${b.usedByWindows} B (w trakcie ${b.changedDuring} B, mapa zajętości ${v.s.header.bitmapUsed} B), pliki ${b.files} B, konta ${b.accounts} B, niewyjaśnione ${b.unexplained} B (${((100 * b.unexplained) / b.usedByWindows).toFixed(4)} %), pominięte ${v.s.header.skipped.length}`)
   for (const x of v.s.header.skipped.slice(0, 20)) say(`  pominięte: ${x.reason} ${x.path} ${x.detail}`)
 }
 
@@ -112,6 +124,102 @@ for (const { cluster, file } of DISKS) {
   })
 }
 
+test('what was deleted just before the scan is not counted: Windows writes its table down with a delay', async () => {
+  const image = DISKS[0]!.file
+  pwsh('dysk-testowy.ps1', '-Zbuduj', '-Klaster', '4096', '-Plik', image)
+  try {
+    // Three times, because the writing down can fall on any moment.
+    for (let i = 1; i <= 3; i++) {
+      mkdirSync('X:\\do usunięcia')
+      writeFileSync('X:\\do usunięcia\\duży.bin', Buffer.alloc(200 * 1024 * 1024, i))
+      for (let k = 0; k < 2000; k++) writeFileSync(`X:\\do usunięcia\\${k}.bin`, Buffer.alloc(20_000, i))
+      await new Promise((r) => setTimeout(r, 10_000))
+      rmSync('X:\\do usunięcia', { recursive: true })
+      const { view, ms, log } = await scan('X')
+      report(`X: zaraz po usunięciu (${i})`, view, ms)
+      say(log.map((l) => `  ${l}`).join('\n'))
+      expect.soft(at(view, 'X:\\do usunięcia')).toBe(-1)
+      expect.soft(view.summary().balance).toMatchObject({ unexplained: 0, complete: true })
+    }
+  } finally {
+    pwsh('dysk-testowy.ps1', '-Sprzatnij', '-Plik', image)
+  }
+})
+
+/** Does the work when the scan of C: has read most of the table: its records then show what is no longer true. */
+async function scanWhile(what: string, work: () => void): Promise<Done> {
+  let done = false
+  const result = await scan('C', (id) => {
+    const wait = agent.until((l: Line) => l.scanId === id && l.phase === 'mft' && Number(l.done) > Number(l.total) * 0.9, 5 * 60_000)
+    void wait.then(() => {
+      work()
+      done = true
+    })
+  })
+  expect(done).toBe(true)
+  report(`C: ${what}`, result.view, result.ms)
+  say([`  drugi odczyt: ${result.second === null ? 'nie' : `${result.second} ms`}`, ...result.log].join('\n  '))
+  // Reading the disk alone may give the right sum by luck, so the answer of Windows has to be seen: once before the table is
+  // read, to know that there is a journal, and at least once after that.
+  expect(result.log.filter((l) => l.includes('drugi odczyt pyta Windowsa')).length > 1).toBe(result.second !== null)
+  expect(result.log.filter((l) => l.includes('Windows nie podał'))).toEqual([])
+  return result
+}
+const addsUp = (view: ScanView): void => {
+  const b = view.summary().balance
+  expect(view.s.header.skipped).toEqual([])
+  expect(Math.abs(b.unexplained) / b.usedByWindows).toBeLessThanOrEqual(0.001)
+  expect(b.complete).toBe(true)
+}
+/** Takes its place on the disk at once, without the writing. */
+const big = (file: string): void => {
+  writeFileSync(file, '')
+  truncateSync(file, 512 * 1024 * 1024)
+}
+
+test('a big file deleted while the disk is read does not spoil the sum: the disk is read once more', async () => {
+  const file = `${ROOT}\\znika w trakcie.bin`
+  ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
+  await new Promise((r) => setTimeout(r, 10_000))
+  const { view, second } = await scanWhile('plik 512 MB usunięty w trakcie', () => rmSync(file))
+  expect(second).not.toBeNull()
+  expect(at(view, file)).toBe(-1)
+  addsUp(view)
+})
+
+test('a big file made while the disk is read is in the result', async () => {
+  const file = `${ROOT}\\powstaje w trakcie.bin`
+  try {
+    const { view } = await scanWhile('plik 512 MB utworzony w trakcie', () => big(file))
+    expect(view.row(at(view, file))).toMatchObject({ alloc: 512 * 1024 * 1024, size: 512 * 1024 * 1024 })
+    addsUp(view)
+  } finally {
+    rmSync(file, { force: true })
+  }
+})
+
+test('a file and a full folder moved while the disk is read are where they are now', async () => {
+  const [from, to] = [`${ROOT}\\skąd`, `${ROOT}\\dokąd`]
+  mkdirSync(`${from}\\folder\\głębiej`, { recursive: true })
+  mkdirSync(to)
+  try {
+    for (const f of ['znika.bin', 'plik.bin', 'folder\\głębiej\\plik.bin']) big(`${from}\\${f}`)
+    await new Promise((r) => setTimeout(r, 10_000))
+    const { view } = await scanWhile('plik i folder przeniesione, inny plik usunięty', () => {
+      renameSync(`${from}\\plik.bin`, `${to}\\plik.bin`)
+      renameSync(`${from}\\folder`, `${to}\\inna nazwa`)
+      // Moving alone does not change the sum, and only a sum that is off makes the scan look again.
+      rmSync(`${from}\\znika.bin`)
+    })
+    expect(view.row(at(view, from))).toMatchObject({ files: 0 })
+    expect(at(view, `${from}\\folder`)).toBe(-1)
+    for (const f of ['plik.bin', 'inna nazwa\\głębiej\\plik.bin']) expect(view.row(at(view, `${to}\\${f}`)), f).toMatchObject({ alloc: 512 * 1024 * 1024 })
+    addsUp(view)
+  } finally {
+    for (const f of [from, to]) rmSync(f, { recursive: true, force: true })
+  }
+})
+
 /** A scan through folders by the agent. */
 async function walk(path: string, name: string): Promise<{ view: ScanView; ms: number }> {
   const out = `${OUT}\\${name}.rss`
@@ -134,15 +242,25 @@ const put = (root: string): void => {
 }
 const bytes = FILES.reduce((s, [, n]) => s + n, 0)
 
-test('an internal disk with exFAT is scanned through its folders', async () => {
-  const image = 'D:\\rs-exfat.vhdx'
+/** A disk of its own as Y:, with another file system; it takes only the place that is used. */
+async function onDisk(fs: string, megabytes: number, work: () => Promise<void>): Promise<void> {
+  const image = `D:\\rs-${fs}.vhdx`
   const diskpart = (lines: string[]): void => {
     writeFileSync(`${OUT}\\diskpart.txt`, lines.join('\r\n'))
     const r = run('diskpart.exe', ['/s', `${OUT}\\diskpart.txt`])
     if (r.code !== 0) throw new Error(r.out)
   }
-  diskpart([`create vdisk file=${image} maximum=500 type=expandable`, `select vdisk file=${image}`, 'attach vdisk', 'create partition primary', 'format fs=exfat quick label=RSEXFAT', 'assign letter=Y'])
+  diskpart([`create vdisk file=${image} maximum=${megabytes} type=expandable`, `select vdisk file=${image}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick label=RS${fs.toUpperCase()}`, 'assign letter=Y'])
   try {
+    await work()
+  } finally {
+    diskpart([`select vdisk file=${image}`, 'detach vdisk'])
+    rmSync(image, { force: true })
+  }
+}
+
+test('an internal disk with exFAT is scanned through its folders', async () => {
+  await onDisk('exfat', 500, async () => {
     put('Y:\\')
     const refused = await agent.service('scan.start', { letter: 'Y' })
     expect(refused).toMatchObject({ ok: false, code: 'odmowa' })
@@ -156,10 +274,33 @@ test('an internal disk with exFAT is scanned through its folders', async () => {
     const b = view.summary().balance
     expect(b.unexplained).toBeGreaterThanOrEqual(0)
     expect(b.unexplained).toBeLessThan(16 * cluster)
-  } finally {
-    diskpart([`select vdisk file=${image}`, 'detach vdisk'])
-    rmSync(image, { force: true })
-  }
+  })
+})
+
+test('a disk with ReFS: two names of one file count once, and copies may share their place', async () => {
+  await onDisk('refs', 10_000, async () => {
+    // More than ReFS keeps for itself, so that place shared by the copies shows in the balance.
+    const size = 700 * 1024 * 1024
+    mkdirSync('Y:\\biblioteka')
+    writeFileSync('Y:\\film.bin', Buffer.alloc(size, 7))
+    linkSync('Y:\\film.bin', 'Y:\\biblioteka\\film.bin')
+    // The lower half of the number starts anew in every folder: these are three files, not one.
+    for (const k of [1, 2, 3]) {
+      mkdirSync(`Y:\\f${k}`)
+      writeFileSync(`Y:\\f${k}\\plik.bin`, Buffer.alloc(1024 * 1024, k))
+      copyFileSync('Y:\\film.bin', `Y:\\f${k}\\kopia.bin`)
+    }
+    const { view, ms } = await walk('Y:\\', 'refs')
+    report('Y: ReFS', view, ms)
+    expect(view.s.header).toMatchObject({ source: 'walk', volume: { fs: 'ReFS', kind: 'internal' } })
+    // An account without raised rights is not let in there; nothing else may be missing.
+    expect(view.s.header.skipped.filter((s) => s.path !== 'Y:\\System Volume Information\\')).toEqual([])
+    expect(view.row(at(view, 'Y:\\film.bin'))).toMatchObject({ alloc: size, otherNames: 1 })
+    expect(view.row(at(view, 'Y:\\biblioteka'))).toMatchObject({ alloc: 0, files: 0 })
+    for (const k of [1, 2, 3]) expect(view.row(at(view, `Y:\\f${k}`))).toMatchObject({ alloc: size + 1024 * 1024, files: 2 })
+    const b = view.summary().balance
+    if (b.unexplained < 0) expect(b.reasons.join(' ')).toContain('mogą mieć wspólne miejsce')
+  })
 })
 
 test('a network disk is scanned with the rights of the account', async () => {

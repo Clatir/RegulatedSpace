@@ -74,7 +74,9 @@ const place = (): string => `${SHARED}\\${randomBytes(6).toString('hex')}`
 function start(a: Account, file: string, args: string, wait: boolean): void {
   const script = `
     $c = New-Object PSCredential('${a.name}', (ConvertTo-SecureString '${a.word}' -AsPlainText -Force))
-    $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''}`
+    try { $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''} }
+    # A program quicker than Start-Process, which then complains that there is nothing left to wait for.
+    catch { if ("$_" -notmatch 'has exited') { throw } }`
   if (wait) ps(script)
   // Its output would stay open as long as the program it started runs.
   else if (spawnSync('powershell.exe', encoded(script), { stdio: 'ignore', timeout: 60_000, env: PLAIN }).status !== 0) throw new Error(`${file} nie ruszył na koncie ${a.name}`)
@@ -183,7 +185,10 @@ export class Agent extends Talk {
     createInterface({ input: child.stdout! }).on('line', (l) => this.take(l))
   }
   static open(build: string): Agent {
-    return new Agent(spawn(exe(build, 'rs-agent'), [], { stdio: ['pipe', 'pipe', 'inherit'] }))
+    return Agent.at(exe(build, 'rs-agent'))
+  }
+  static at(file: string): Agent {
+    return new Agent(spawn(file, [], { stdio: ['pipe', 'pipe', 'inherit'] }))
   }
   service(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
     return this.ask('svc', { call: { ...args, cmd } })

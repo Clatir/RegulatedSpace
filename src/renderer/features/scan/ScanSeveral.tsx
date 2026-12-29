@@ -21,7 +21,8 @@ export function ScanSeveral() {
   return (
     <>
       {/* A network disk is read folder by folder for a long time, so it waits for a tick of its own. */}
-      <button type="button" className="btn" disabled={ready.length === 0} title={ready.length === 0 ? (disks[0]!.block ?? undefined) : undefined} onClick={() => setTicked(ready.filter((v) => v.kind === 'internal').map((v) => v.path))} data-testid="scan-several">
+      {/* Never `disabled`: the window gives the focus back to it just when every disk has begun. */}
+      <button type="button" className="btn" aria-disabled={ready.length === 0 || undefined} title={ready.length === 0 ? (disks[0]!.block ?? undefined) : undefined} onClick={() => ready.length > 0 && setTicked(ready.filter((v) => v.kind === 'internal').map((v) => v.path))} data-testid="scan-several">
         Skanuj kilka dysków…
       </button>
       {ticked && (

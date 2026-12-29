@@ -71,6 +71,8 @@ namespace RegulatedSpace.Ntfs
         internal long Alloc;
         internal long Index;
         internal long Size;
+        /// <summary>See <see cref="RecordStore.Missing"/>.</summary>
+        internal long Missing;
         internal int FirstName;
     }
 
@@ -141,6 +143,9 @@ namespace RegulatedSpace.Ntfs
         internal readonly List<FarMark> FarMarks = new List<FarMark>();
         internal readonly List<ListedPart> ListedParts = new List<ListedPart>();
         internal readonly List<FarList> FarLists = new List<FarList>();
+        /// <summary>For the files with a list of attributes: the clusters their streams should have, holes too, less the ones described in
+        /// the first record. With all the parts of the file it comes to 0.</summary>
+        internal readonly Dictionary<uint, long> Missing = new Dictionary<uint, long>();
 
         private readonly int recordBytes;
         private readonly int sectorBytes;
@@ -214,6 +219,13 @@ namespace RegulatedSpace.Ntfs
             }
         }
 
+        /// <summary>Takes a record in use as Windows gave it: it never comes torn, and the table's bitmap has nothing to add. False: it is
+        /// damaged.</summary>
+        internal bool TakeLive(int record, byte[] b)
+        {
+            return RecordHeader.Check(b, 0, recordBytes) == RecordCheck.Good && Parse(record, b, 0) == Problem.None;
+        }
+
         internal void MarkUnreadable(int record)
         {
             Touch(record);
@@ -245,6 +257,7 @@ namespace RegulatedSpace.Ntfs
             else if (state == RecordState.Base)
             {
                 KillNames(first);
+                Missing.Remove((uint)record);
             }
             State[record] = (byte)RecordState.Free;
             Sequence[record] = 0;
@@ -272,7 +285,8 @@ namespace RegulatedSpace.Ntfs
             bool directory = RecordHeader.IsDirectory(b, at);
             uint flags = directory ? NodeFlags.Dir : 0;
             uint modified = 0, accessed = 0, created = 0;
-            long alloc = 0, index = 0, size = 0;
+            long alloc = 0, index = 0, size = 0, missing = 0;
+            bool listed = false;
             int names = 0;
             int dosName = -1;
             ulong owner = RecordHeader.Base(b, at);
@@ -292,6 +306,7 @@ namespace RegulatedSpace.Ntfs
                         break;
                     case AttributeType.AttributeList:
                         if (owner != 0) break;
+                        listed = true;
                         if (!a.NonResident) { AddListed((uint)record, b, a.ValueAt, a.ValueAt + a.ValueLength); break; }
                         list.Runs = new byte[a.End - a.RunsAt];
                         Buffer.BlockCopy(b, a.RunsAt, list.Runs, 0, list.Runs.Length);
@@ -337,9 +352,11 @@ namespace RegulatedSpace.Ntfs
                 }
                 if (!a.NonResident) continue;
                 long real = 0;
+                if (a.LowestVcn == 0) missing = unchecked(missing + a.AllocatedSize / clusterBytes);
                 RunReader run = new RunReader(b, a.RunsAt, a.End, clusters);
                 while (run.Next())
                 {
+                    missing = unchecked(missing - run.Length);
                     if (run.Lcn < 0) continue;
                     // One stream cannot hold more clusters than the volume has.
                     if (run.Length > clusters - real) { run.Bad = true; break; }
@@ -357,6 +374,7 @@ namespace RegulatedSpace.Ntfs
             {
                 // A record with a problem of its own is reported anyway.
                 if (list.Runs != null && problem == Problem.None) FarLists.Add(list);
+                if (listed) Missing[(uint)record] = missing;
                 State[record] = (byte)RecordState.Base;
                 Flags[record] = flags;
                 Alloc[record] = directory ? alloc : Bytes.Add(alloc, index);
@@ -377,6 +395,7 @@ namespace RegulatedSpace.Ntfs
             part.Alloc = alloc;
             part.Index = index;
             part.Size = size;
+            part.Missing = missing;
             part.FirstName = AddNames(part.Base, b, names, dosName);
             Extensions.Reach(ExtensionCount + 1);
             Extensions.Touch(ExtensionCount);
@@ -387,14 +406,14 @@ namespace RegulatedSpace.Ntfs
         }
 
         /// <summary>Remembers which other records the list of a file names. Its entries go by type, so one record often comes several
-        /// times in a row.</summary>
-        internal void AddListed(uint owner, byte[] b, int at, int end)
+        /// times in a row. False: the list ends before its length says.</summary>
+        internal bool AddListed(uint owner, byte[] b, int at, int end)
         {
             uint last = owner;
             while (at + 26 <= end)
             {
                 int length = Bytes.U16(b, at + 4);
-                if (length < 26 || at + length > end) return;
+                if (length < 26 || at + length > end) return false;
                 ulong target = Bytes.U64(b, at + 16);
                 ListedPart part;
                 part.Base = owner;
@@ -404,6 +423,7 @@ namespace RegulatedSpace.Ntfs
                 last = part.Record;
                 at += length;
             }
+            return at == end;
         }
 
         /// <summary>Finds the record a list names and marks it; false when it is not there or belongs to something else.</summary>

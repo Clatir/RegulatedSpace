@@ -1,7 +1,8 @@
 /**
  * A table of any length that draws only the rows on view (lib/virtual) and asks for those it does not have yet
  * (lib/pagedRows). One stop of Tab: ↑ ↓ Page Up, Page Down, Home and End move the chosen row, Enter opens it,
- * Shift+F10 or the menu key opens its menu; `onKey` gets the rest (a tree's ← →).
+ * Shift+F10 or the menu key opens its menu; `onKey` gets the rest (a tree's ← →). With `marks` several rows can be
+ * chosen as in Windows: Ctrl and Shift with the mouse or the arrows, Space, and a click on a box in the row.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { scrollToShow, spacerHeight, virtualRows } from '../lib/virtual'
@@ -44,6 +45,15 @@ export interface VirtualTableProps<R> {
   onScrollTop?: (top: number) => void
   sort?: { key: string; desc: boolean }
   onSort?: (key: string) => void
+  /** Several rows at once; who owns the table keeps them, as only it knows what stands in which row. */
+  marks?: {
+    any: boolean
+    has: (index: number) => boolean
+    /** With no marks yet the chosen row comes along with `index`. */
+    toggle: (index: number) => void
+    range: (from: number, to: number) => void
+    clear: () => void
+  }
   'data-testid'?: string
 }
 
@@ -121,6 +131,12 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     show(i)
   }
   const page = Math.max(1, Math.floor(viewport / rowHeight) - 1)
+  /** Where a range with Shift starts: the last row chosen without it. */
+  const anchor = useRef(-1)
+  const rangeTo = (to: number) => {
+    if (anchor.current < 0 || anchor.current >= p.total) anchor.current = Math.max(0, p.selected)
+    p.marks!.range(anchor.current, to)
+  }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
@@ -133,14 +149,31 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
       else open()
       return
     }
-    if (e.ctrlKey || e.altKey || e.metaKey) return
+    if (e.altKey || e.metaKey) return
+    if (e.key === ' ' && p.marks && p.selected >= 0) {
+      e.preventDefault()
+      anchor.current = p.selected
+      return p.marks.toggle(p.selected)
+    }
+    if (e.ctrlKey && !p.marks) return
     const moves: Record<string, number> = { ArrowDown: p.selected + 1, ArrowUp: p.selected - 1, PageDown: p.selected + page, PageUp: p.selected - page, Home: 0, End: p.total - 1 }
     const to = moves[e.key]
     if (to !== undefined) {
       e.preventDefault()
+      if (p.marks && p.total) {
+        if (e.shiftKey) rangeTo(Math.max(0, Math.min(p.total - 1, to)))
+        else {
+          anchor.current = Math.max(0, Math.min(p.total - 1, to))
+          // Ctrl moves without touching what is marked.
+          if (!e.ctrlKey) p.marks.clear()
+        }
+      }
       return choose(to)
     }
+    if (e.ctrlKey) return
     if (p.selected < 0) return
+    // A held key does it once.
+    if (e.repeat && (e.key === 'Enter' || e.key === 'Delete')) return e.preventDefault()
     if (e.key === 'Enter' && p.onActivate) {
       e.preventDefault()
       return p.onActivate(p.selected)
@@ -159,6 +192,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
       tabIndex={0}
       aria-label={p.label}
       aria-rowcount={p.total + 1}
+      aria-multiselectable={p.marks ? true : undefined}
       aria-activedescendant={p.selected >= rows.first && p.selected < rows.last ? `${id}-${p.selected}` : undefined}
       data-testid={p['data-testid']}
       className="min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
@@ -189,19 +223,30 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
         {drawn.map((i) => {
           const row = p.rowAt(i)
           const chosen = i === p.selected
+          const marked = p.marks?.any ? p.marks.has(i) : chosen
           return (
             <div
               key={i}
               id={`${id}-${i}`}
               role="row"
               aria-rowindex={i + 2}
-              aria-selected={chosen}
+              aria-selected={marked}
               aria-level={p.rowAria?.(i).level}
               aria-expanded={p.rowAria?.(i).expanded}
               data-testid="table-row"
-              className={cx('absolute right-0 left-0 grid items-center border-b border-line', chosen ? 'bg-selected shadow-[inset_2px_0_0_var(--color-accent)]' : 'hover:bg-hover')}
+              className={cx(
+                'absolute right-0 left-0 grid items-center border-b border-line',
+                p.marks?.any && marked ? 'bg-accent-soft' : chosen ? 'bg-selected' : 'hover:bg-hover',
+                chosen && 'shadow-[inset_2px_0_0_var(--color-accent)]'
+              )}
               style={{ gridTemplateColumns: template, height: rowHeight, top: rows.top + (i - rows.first) * rowHeight }}
-              onClick={() => {
+              onClick={(e) => {
+                if (p.marks && e.shiftKey) rangeTo(i)
+                else {
+                  if (p.marks && (e.ctrlKey || e.metaKey || (e.target as Element).closest('input[type=checkbox]'))) p.marks.toggle(i)
+                  else p.marks?.clear()
+                  anchor.current = i
+                }
                 p.onSelect(i)
                 box.current?.focus({ preventScroll: true })
               }}
@@ -209,6 +254,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
               onContextMenu={(e) => {
                 if (!p.onMenu) return
                 e.preventDefault()
+                if (p.marks && !p.marks.has(i)) p.marks.clear()
                 p.onSelect(i)
                 p.onMenu(i, menuPoint(e.nativeEvent, e.currentTarget))
               }}

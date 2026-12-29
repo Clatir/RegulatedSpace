@@ -25,9 +25,9 @@ namespace RegulatedSpace.Ntfs
         internal const string OrphanFolder = "(bez folderu)";
         internal const int Root = 5;
 
-        private const int Extend = 11;
+        internal const int Extend = 11;
         /// <summary>The first record a user's file can have; the ones below belong to NTFS.</summary>
-        private const int FirstUser = 24;
+        internal const int FirstUser = 24;
         private const uint Nobody = RecordStore.Nobody;
         // Windows allows 32767 units; longer ones exist only on a damaged disk and are not worth comparing.
         private const int LongestCompared = 1 << 16;
@@ -518,6 +518,24 @@ namespace RegulatedSpace.Ntfs
             if (node == 0) return -1;
             uint parent = store.NameParent[NodeName[node]];
             return parent == Nobody ? orphanNode : parent == Root ? 0 : nodeOf[(int)parent];
+        }
+
+        /// <summary>The root and the folder of orphans take no space of their own: the root's clusters are in the accounts. Of the
+        /// names of a file only the main one has its size.</summary>
+        internal bool IsMain(int node)
+        {
+            if (node == 0 || IsOrphanFolder(node)) return false;
+            int primary = NodePrimary[node];
+            return primary < 0 || primary == node;
+        }
+
+        /// <summary>All the bytes the scan has found: the files and the accounts.</summary>
+        internal long Total()
+        {
+            long sum = 0;
+            foreach (long bytes in AccountBytes) sum = Bytes.Add(sum, bytes);
+            for (int i = 0; i < Nodes; i++) if (IsMain(i)) sum = Bytes.Add(sum, store.Alloc[RecordOf(i)]);
+            return sum;
         }
 
         internal int RecordOf(int node)

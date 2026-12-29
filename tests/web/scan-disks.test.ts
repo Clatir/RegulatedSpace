@@ -1,9 +1,9 @@
 /** The disks of the disk page and the plain words for what the engine marks. */
 import { describe, expect, it } from 'vitest'
-import type { NodeRow, ScanSummary, VolumeInfo } from '@shared/api'
+import type { CrowdPlace, NodeRow, ScanSummary, VolumeInfo } from '@shared/api'
 import { F } from '@shared/scanFormat'
 import { diskKey, diskList, scansOf } from '../../src/renderer/features/scan/disks'
-import { flagWords, phaseWords, skipWords, warningFor } from '../../src/renderer/features/scan/words'
+import { crowdsWords, flagWords, phaseWords, skipWords, warningFor } from '../../src/renderer/features/scan/words'
 
 const volume = (letter: string, serial: string, extra: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial, clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: letter === 'C', usedBytes: 60, freeBytes: 40, method: 'mft', drives: [0], ...extra })
 
@@ -56,7 +56,7 @@ describe('lista dysków', () => {
   })
 })
 
-const row = (flags: number, extra: Partial<NodeRow> = {}): NodeRow => ({ id: 1, name: 'x', path: 'C:\\x', dir: (flags & F.DIR) !== 0, alloc: 0, size: 0, files: 1, mtime: 0, atime: 0, flags, kind: 'inne', otherNames: 0, note: null, keep: false, ...extra })
+const row = (flags: number, extra: Partial<NodeRow> = {}): NodeRow => ({ id: 1, name: 'x', path: 'C:\\x', dir: (flags & F.DIR) !== 0, alloc: 0, size: 0, files: 1, mtime: 0, atime: 0, flags, kind: 'inne', otherNames: 0, note: null, keep: false, inBin: false, gone: false, ...extra })
 
 describe('znaczniki zwykłymi słowami', () => {
   it('nazywa to, co widać na wierszu', () => {
@@ -94,4 +94,15 @@ describe('znaczniki zwykłymi słowami', () => {
     expect(skipWords({ path: 'C:\\a', reason: 'denied', detail: '' })).toBe('brak prawa odczytu')
     expect(skipWords({ path: '', reason: 'too-many', detail: '12' })).toBe('lista jest ucięta, dalej jest jeszcze 12')
   })
+})
+
+describe('„Małe pliki”: suma nad listą', () => {
+  const MB = 1024 * 1024
+  const crowd = (files: number, here: number, alloc: number): CrowdPlace => ({ row: row(F.DIR, { files, alloc }), here, lost: MB, newest: 0, random: false })
+  it('liczy pliki, które leżą na dysku, a te tylko w chmurze podaje osobno', () => {
+    expect(crowdsWords([crowd(30_000, 5000, 20 * MB), crowd(1000, 1000, 5 * MB)])).toBe(
+      '2\u00a0foldery, w których leży co najmniej 1000 małych plików: razem 6\u00a0000\u00a0plików, 25,0\u00a0MB. Z tego 2,0\u00a0MB to puste końcówki, bo każdy plik zajmuje na dysku całe klastry. Tylko w chmurze: jeszcze 25\u00a0000\u00a0plików.'
+    )
+  })
+  it('bez chmury o niej nie mówi', () => expect(crowdsWords([crowd(1000, 1000, MB)])).toMatch(/^1\u00a0folder, w którym .* razem 1\u00a0000\u00a0plików, 1,0\u00a0MB\. Z tego/))
 })

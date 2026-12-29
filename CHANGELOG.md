@@ -1,5 +1,23 @@
 # Zmiany
 
+## 0.3.0
+
+Druga połowa pytania: czego nie używam i co mogę usunąć.
+
+- „Programy”: kiedy ostatnio używałeś programu i skąd to wiadomo. Bez śladów jest „nie wiadomo”, nie „nieużywany”.
+- „Odinstaluj” uruchamia deinstalator programu, a foldery, które po nim zostały, oddajesz do kwarantanny jednym kliknięciem.
+- „Odinstaluj” także przy folderze programu na ekranie „Dysk”, również na mapie: od razu rusza jego deinstalator.
+- „Małe pliki”: foldery z tysiącami drobnych plików, często o losowych nazwach, i program, z którego pochodzą.
+- „Usuń” z każdego widoku skanu. Pliki idą do kwarantanny i wracają z tymi samymi datami i uprawnieniami.
+- „Kwarantanna”: po 14 dniach program tylko mówi, że można ją opróżnić. Nic nie znika samo.
+- Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
+- Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
+- Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
+  Pyta wtedy Windowsa o pliki zmienione przed chwilą, bo na dysku zmiany pojawiają się z opóźnieniem.
+- „Co przybyło” mówi, gdy plik z kilkoma nazwami liczy się teraz przy innej nazwie. Na dyskach ReFS taki plik liczy się raz.
+- Kopia dysku albo inny dysk pod tą samą literą nie pokazuje już cudzych wyników w „Do zrobienia”.
+- Pomocnik nie szuka już w sieci programu, który ktoś wpisał w zaplanowanym zadaniu.
+
 ## 0.2.0
 
 „Co zamula”: co rusza z Windowsem, co działa teraz i co przycina grę. Każdą zmianę da się cofnąć.

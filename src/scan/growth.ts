@@ -1,7 +1,7 @@
 /** What came and what went between two scans of the same disk (D14, D39). Matched by path, as the user sees it. */
 import type { GrowthRow } from '@shared/api'
 import { F } from '@shared/scanFormat'
-import { nameOf, pathOf, type Scan } from './scan'
+import { nameOf, namesOf, pathOf, type Scan } from './scan'
 import { childrenOf, fold, type Tree } from './tree'
 
 export interface Side {
@@ -71,12 +71,39 @@ export function compareScans(older: Side, newer: Side): { files: number; rows: G
     }
     if (i > 0 && was[b.s.parent[i]!]! >= 0 && !unread(b.s.parent[i]!)) gross[b.s.parent[i]!]! += gross[i]!
   }
+  /** The node of the newer scan by the older one; made only when a file with several names asks for it. */
+  let now: Int32Array | null = null
+  const nowAt = (g: number): number => {
+    if (!now) {
+      now = new Int32Array(a.s.n).fill(-1)
+      for (let i = 0; i < b.s.n; i++) if (was[i]! >= 0) now[was[i]!] = i
+    }
+    return now[g]!
+  }
+  const link = (x: Side, i: number): boolean => (x.s.flags[i]! & F.LINK) !== 0
+  const main = (x: Side, i: number): number => (x.s.primary[i]! < 0 ? i : x.s.primary[i]!)
+  /** A name can pass to another file, so the files themselves are compared. A walk of folders has no `seq`, and its numbers are only parts. */
+  const sameFile = (g: number, i: number): boolean => {
+    const [o, m] = [main(a, g), main(b, i)]
+    const size = a.s.size[o] === b.s.size[m]
+    if (a.s.header.source !== b.s.header.source) return size
+    return a.s.record[o] === b.s.record[m] && a.s.seq[o] === b.s.seq[m] && (size || b.s.seq[m] !== 0)
+  }
+  const namesA = namesOf(a.s)
+  const namesB = namesOf(b.s)
+  const countedAt = (i: number): Pick<GrowthRow, 'counted'> => {
+    const w = was[i]!
+    if (b.s.flags[i]! & F.DIR) return {}
+    if (w >= 0) return link(a, w) === link(b, i) ? {} : { counted: link(b, i) ? 'gdzie indziej' : 'tutaj' }
+    return namesB(i).some((k) => was[k]! >= 0 && sameFile(was[k]!, i)) ? { counted: 'tutaj' } : {}
+  }
+  const countedGone = (g: number): Pick<GrowthRow, 'counted'> => (namesA(g).some((k) => nowAt(k) >= 0 && sameFile(g, nowAt(k))) ? { counted: 'gdzie indziej' } : {})
   const files = b.t.alloc[0]! - a.t.alloc[0]!
   const change = (i: number): number => b.t.alloc[i]! - (was[i]! < 0 ? 0 : a.t.alloc[was[i]!]!)
   const newRow = (i: number, rest: number | null): GrowthRow => {
     const before = was[i]! < 0 ? 0 : a.t.alloc[was[i]!]!
     const c = rest ?? change(i)
-    return { path: pathOf(b.s, i), id: i, dir: (b.s.flags[i]! & F.DIR) !== 0, before, after: b.t.alloc[i]!, change: c, state: was[i]! < 0 ? 'nowe' : c >= 0 ? 'większe' : 'mniejsze', rest: rest !== null }
+    return { path: pathOf(b.s, i), id: i, dir: (b.s.flags[i]! & F.DIR) !== 0, before, after: b.t.alloc[i]!, change: c, state: was[i]! < 0 ? 'nowe' : c >= 0 ? 'większe' : 'mniejsze', rest: rest !== null, ...countedAt(i) }
   }
   const unreadRow = (i: number): GrowthRow => ({
     ...newRow(i, null),
@@ -92,7 +119,8 @@ export function compareScans(older: Side, newer: Side): { files: number; rows: G
     after: 0,
     change: -a.t.alloc[g]!,
     state: 'usunięte',
-    rest: false
+    rest: false,
+    ...countedGone(g)
   })
   for (let from = ROW_FROM; ; from *= 4) {
     const rows: GrowthRow[] = []

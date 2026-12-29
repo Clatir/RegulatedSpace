@@ -1,0 +1,155 @@
+/**
+ * „Usuń” from a scan: what will go, then the quarantine by default or removal for good with Windows' consent. Nothing
+ * leaves before a button is pressed, and what the service refuses is said at its path.
+ */
+import { useState } from 'react'
+import type { NodeRow } from '@shared/api'
+import { counted, formatNumber, formatSize, shownName } from '@shared/format'
+import { STOPPED } from '@shared/bin'
+import type { PutResult } from '@shared/quarantine'
+import { Dialog } from '../../components/Dialog'
+import { PathList } from '../../components/PathList'
+import { cx } from '../../components/ui'
+import { errorText } from '../../lib/errors'
+import { toast } from '../../store/toasts'
+import { BinProgress } from '../quarantine/BinProgress'
+import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
+import { ownerOf, ownerWarning } from '../programs/owners'
+import { sizeOf } from './parts'
+import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
+import { useDisk, type DiskState } from './store'
+
+type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean } | { at: 'refused'; refused: PutResult[] }
+
+const refusal = (r: PutResult): string => `${r.error ?? 'Nie udało się usunąć.'}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
+
+function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
+  const [step, setStep] = useState<Step>({ at: 'ask' })
+  // The rows as they were asked about: the numbers of the buttons do not move under the hand.
+  const [asked] = useState(() => {
+    const offered = outermost(rows.filter((r) => !blockReason(r, volume)))
+    const kept = rows.filter((r) => blockReason(r, volume))
+    return { offered, kept, sum: removalTotals(offered) }
+  })
+  const { offered, kept, sum } = asked
+  const busy = step.at === 'move' || step.at === 'erase'
+  const close = () => {
+    if (!busy) useDisk.setState({ removal: null })
+  }
+  const nodes = offered.map((r) => r.id)
+  const bytesOf = (path: string): number => offered.find((r) => r.path === path)?.alloc ?? 0
+
+  const finish = (all: PutResult[]) => {
+    const refused = apartFromStopped(all)
+    useDisk.setState({ marked: [] })
+    if (refused.length) setStep({ at: 'refused', refused })
+    else useDisk.setState({ removal: null })
+  }
+
+  const move = async () => {
+    setStep({ at: 'move' })
+    try {
+      const r = await window.rs.bin.put(scanId, nodes)
+      if (!r.ok) return setStep({ at: 'failed', error: r.error })
+      toastMoved(r.value, bytesOf)
+      finish(r.value.filter((x) => !x.id || x.error))
+    } catch (e) {
+      setStep({ at: 'failed', error: errorText(e) })
+    }
+  }
+
+  const erase = async () => {
+    setStep({ at: 'erase' })
+    try {
+      const r = await window.rs.bin.erase(scanId, nodes, sum)
+      if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
+      if (r.value.removed.files || r.value.removed.bytes) {
+        const stayed = new Set(r.value.refused.map((x) => x.path))
+        toast(removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))))
+      }
+      finish(r.value.refused)
+    } catch (e) {
+      setStep({ at: 'failed', error: errorText(e) })
+    }
+  }
+
+  const amount = formatSize(sum.bytes)
+  const title =
+    step.at === 'refused'
+      ? 'Nie wszystko udało się usunąć'
+      : step.at === 'failed'
+        ? 'Nie usunięto wszystkiego'
+        : offered.length === 1
+          ? `Usunąć „${shownName(offered[0]!.name)}”?`
+          : offered.length
+            ? `Usunąć zaznaczone: ${counted(offered.length, 'pozycję', 'pozycje', 'pozycji')}?`
+            : 'Tego nie da się usunąć'
+  const offer = offered.length > 0 && (step.at === 'ask' || busy)
+  const note = (r: NodeRow): string | undefined => removalNote(r, ownerOf(r.path))
+
+  return (
+    <Dialog
+      title={title}
+      wide
+      onClose={close}
+      data-testid="remove-dialog"
+      actions={
+        offer ? (
+          <>
+            <button type="button" className="btn mr-auto" onClick={close} disabled={busy}>
+              Anuluj
+            </button>
+            <button type="button" className="btn" onClick={() => void erase()} disabled={busy} data-testid="remove-erase">
+              Usuń trwale: {amount}
+            </button>
+            <button type="button" className="btn btn-accent" onClick={() => void move()} disabled={busy} data-autofocus="" data-testid="remove-move">
+              Przenieś do kwarantanny: {amount}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={close} data-autofocus="">
+            Zamknij
+          </button>
+        )
+      }
+    >
+      {step.at === 'refused' ? (
+        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />
+      ) : (
+        <>
+          {offered.length > 0 && (
+            <>
+              <p className="num" data-testid="remove-sum">
+                Liczba plików: {formatNumber(sum.files)}. Rozmiar na dysku: {amount}.
+              </p>
+              <PathList label={step.at === 'failed' ? 'Co było zaznaczone' : 'Co zniknie'} testId="remove-paths" rows={offered.map((r) => ({ path: r.path, amount: sizeOf(r), note: note(r) }))} />
+              {step.at !== 'failed' && (
+                <>
+                  <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
+                  <p className="leading-snug text-muted">„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.</p>
+                </>
+              )}
+            </>
+          )}
+          {kept.length > 0 && (
+            <>
+              <p>Tego nie usunę:</p>
+              <PathList label="Czego nie da się usunąć" testId="remove-kept" rows={kept.map((r) => ({ path: r.path, note: blockReason(r, volume) ?? undefined }))} />
+            </>
+          )}
+          {step.at === 'failed' && (
+            <p className={cx('leading-snug', !step.refused && 'text-danger')} role="alert" data-testid="remove-error">
+              {step.error}
+            </p>
+          )}
+          {busy && <BinProgress or="przeniesienie" />}
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+export function RemoveDialog() {
+  const removal = useDisk((s) => s.removal)
+  return removal ? <Removal {...removal} /> : null
+}

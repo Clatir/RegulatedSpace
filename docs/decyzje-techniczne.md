@@ -101,6 +101,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T289 | Stan, którego nie da się teraz odczytać, nie jest zapisywany: lista pokazuje ostatni znany i zdanie, a pozostałe zmiany działają. |
 | T290 | Zadanie, które zostało samo po opóźnieniu, bo program włączono gdzie indziej, znika przy „Cofnij” i przy następnej zmianie. |
 | T291 | Dysk, który nie odpowiada, dostaje wiersz z powodem po 10 s. Długie pytania idą poza kolejką klienta, więc nie wstrzymują innych poleceń. |
+| T292 | Połowa opóźnienia (samo zadanie albo sam przełącznik) to zmiana w mocy z wyjaśnieniem; „Cofnij” zdejmuje to, co zostało. |
+| T293 | Nazwa odłożonego dziennika trafia do rejestru przed zmianą nazwy folderu, a każda instalacja i usunięcie kończy zaległe przejęcie. Oryginału program nie kasuje. |
+| T294 | Liczba zmian w mocy może być nieznana i wtedy program mówi to wprost (kod 25), zamiast podać zero. |
 | T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
 | T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
 | T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
@@ -132,8 +135,73 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
 | T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
 | T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
+| T310 | Rozmiar tego, co leży w kwarantannie, pomocnik liczy z tablicy plików: ta sama liczba co w skanie, a plik z wieloma nazwami raz. |
+| T311 | Trwale znika tylko to, co stoi na liście zawartości zapisanej przy wejściu do kwarantanny. Plik dołożony potem zostaje. |
+| T312 | Stan pozycji wynika z tego, co leży na dysku, a zapis obok jest opisem. Po przerwaniu następny start usługi porównuje jedno z drugim. |
+| T313 | Folder kwarantanny jest „nasz”, tylko gdy jego właścicielem jest SYSTEM i zwykłe konto nie może w nim pisać. |
+| T314 | Usługa i `rs-admin.exe` mają jedną wspólną blokadę: przenoszenie, przywracanie i usuwanie nie nakładają się. |
+| T315 | Plik jest otwierany na wyłączność, a folder bez prawa zmiany nazwy dla innych, od sprawdzenia do końca przeniesienia. |
+| T316 | Nazwy są porównywane znak po znaku z tym, co podało okno; żadnego dopasowania ani skrótu 8.3. |
+| T317 | Miejsca zakazane to jedna lista (`QuarantineRules`), sprawdzana na końcowej ścieżce, po rozwinięciu dowiązań. |
+| T318 | Przywracanie sprawdza prawo użytkownika do folderu docelowego i nigdy nie nadpisuje pliku, który tam jest. |
+| T319 | Folder kwarantanny ze zmienionymi prawami jest naprawiany, a podstawiony przez kogoś innego odkładany pod nazwą `.obcy-…` i pokazany. |
+| T320 | Lista kwarantanny ma numer wersji, więc okno wie, że strony pochodzą z różnych chwil. |
+| T321 | Czego nie dało się odczytać na jakimś dysku, stoi w `gaps`, nigdy jako pusta kwarantanna. |
+| T322 | Usunięcie pomocnika odmawia także wtedy, gdy nie da się sprawdzić, czy coś leży w kwarantannie. |
+| T323 | Punkty przerwania do testów są tylko w testowej wersji pomocnika. |
+| T324 | Znacznik (`stamp`) z pomiaru wraca przy przenoszeniu. Gdy plik albo folder zmienił się między pytaniem a przeniesieniem, zostaje na miejscu. |
+| T325 | Daty folderów do znacznika są czytane z otwartego folderu, bo spis w folderze nadrzędnym bywa nieaktualny. |
+| T326 | Po usunięciu pomocnika z dziennika znikają nazwy i ścieżki, a zostają daty i liczby. |
+| T327 | Pusty folder kwarantanny znika z dysku, więc sama jego nazwa odpowiada deinstalatorowi, czy coś tam leży. |
+| T328 | Prawo do przeniesienia sprawdzamy żetonem klienta i tylko na przenoszonej rzeczy, nie na każdym pliku w środku. |
+| T329 | Zgodę Windowsa zapisuje `rs-admin.exe`, a przenosi zawsze usługa: jeden program i jeden zestaw reguł. |
+| T330 | Zgoda przepada przed pracą, także gdy praca się nie uda. |
+| T331 | Przywrócenie w miejsce, w którym konto samo nie może pisać, zawsze za zgodą Windowsa (`q.allowBack`). Opis wpisu mówi tylko, skąd rzecz pochodzi, i nie daje prawa do tego miejsca. |
+| T332 | Folderu z rzeczami z kwarantanny program nigdy nie przemianowuje. |
+| T333 | O rzeczach innego konta Windowsa lista podaje tylko liczbę. |
+| T334 | Przy dwóch kopiach tej samej kwarantanny (sklonowany dysk) program nie wybiera za użytkownika. |
+| T335 | Brak zapisu w dzienniku nie blokuje odzyskania plików. |
+| T336 | Pieczęć rzeczy w kwarantannie jest podpisana kluczem pomocnika i ma numer dziennika zmian dysku. Folder w ProgramData niczego nie dowodzi, gdy ktoś dostanie do niego prawa, a bez dziennika nie widać podmiany treści o tej samej długości z cofniętą datą. |
+| T337 | Rzecz administratora jest porównywana zaraz po przeniesieniu i jeszcze raz po powrocie. Gdy ktoś mógł jej dosięgnąć w kwarantannie, zostaje tam i nie wraca w miejsce administratora. |
+| T338 | Gdy zmienia się jedna nazwa pliku, jego druga nazwa leżąca w kwarantannie dostaje nową pieczęć od razu, a nie po całej paczce. Zanik prądu nie zostawia wtedy wielu rzeczy bez pieczęci. |
+| T339 | Zgoda Windowsa wymienia każdy folder, a nie każdą rzecz. Czego opis nie mieści, to dostaje następną zgodę. |
+| T360 | Okno przenosi i przywraca po 40 pozycji, żeby pokazać „x z N”; „Przerwij” działa między partiami, a rozpoczęta partia kończy się w całości. |
+| T361 | „Przerwij” przy „Usuń trwale” oddaje wszystko na stare miejsce, a okno zgody się nie pojawia. |
+| T362 | Pozycja, która zmieniła się w ostatniej chwili, leży w kwarantannie i nigdy nie jest usuwana trwale tym samym kliknięciem. |
+| T363 | Lista kwarantanny to strony jednej wersji; gdy zmienia się w trakcie, okno czyta ją od nowa, najwyżej 5 razy. |
+| T364 | Niewidoczne znaki i zmiana kierunku pisma w nazwie są pokazane jako `[U+202E]`, żeby nazwa nie udawała innej. |
+| T365 | Drugie kliknięcie dwukliku i przytrzymany klawisz nie potwierdzają okna. |
+| T366 | Pomocnika nie da się usunąć, dopóki coś leży w kwarantannie albo nie da się tego sprawdzić na którymś dysku. |
+| T367 | Co zostało usunięte trwale, okno wie z dziennika pomocnika: skan sprzed usunięcia pokazuje „usunięte” także po ponownym uruchomieniu. |
+| T368 | Po usuwaniu, które się zaczęło i nie skończyło, okno pyta kwarantannę, co zostało, i niczego nie przywraca: połowa folderu to nie folder. |
+| T369 | „Cofnij” czeka na swoją kolej i nigdy nie przepada; dwa dymki z „Cofnij” nie łączą się w jeden. |
+| T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
+| T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
+| T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
+| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”, także folder nazwany jak program, który jest też producentem innego. Program zainstalowany dla jednego konta nie ma nic w profilu drugiego. |
+| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
+| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
+| T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czyta go drugi, ostatni raz (jak: T505). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T475 | Folder wie, ile jego bajtów należy do plików, które mają nazwę także poza nim (`outside`). Pytania i wyniki obiecują tylko to, co na pewno wróci. |
+| T476 | Własna kwarantanna to osobny rodzaj: nie wchodzi do „Kosza”, filmów, gier, „Małych plików” ani starych plików, więc „Do zrobienia” nie liczy jej drugi raz. |
+| T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
+| T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
+| T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |
+| T505 | Drugi odczyt czyta tablicę bez czekania, a potem bierze z pamięci Windowsa (`FSCTL_GET_NTFS_FILE_RECORD`) wpisy plików, które dziennik USN podaje jako zmienione od 5 minut przed tym odczytem albo nadal otwarte, z ich folderami i częściami. Zastępuje czekanie do 30 s z T385. Pełny odczyt przez pytania odpadł: 235 s, gdy tablicy nie ma w pamięci (bieg 52405141130). Wynik: niewyjaśnione 0 B w 16 próbach, drugi odczyt ok. 5 s (bieg 52407133560). |
+| T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
+| T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |
+| T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |
+| T519 | Zaplanowane zadanie chroni swój program, skrypt i folder startowy tylko wtedy, gdy jest włączone. |
+| T520 | O tym, czy zastany folder kwarantanny jest nasz, rozstrzyga dziennik operacji, a nie sama nazwa folderu. |
+| T521 | Prawdziwe miejsce za dowiązaniem ustalamy krok po kroku, bez pytania dysku sieciowego. |
+| T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |
+| T523 | Zgodę Windowsa na przeniesienie podpisuje `rs-admin.exe` osobnym rodzajem podpisu („zgoda”), a nie dowodzi jej sama nazwa pliku i właściciel: bilet usługi ma te same prawa i tego samego rodzaju właściciela. |
+| T524 | Usługa i `rs-admin.exe` trzymają w każdym swoim folderze w ProgramData otwarty plik `uzywany-<losowy numer>`, zakładany dopiero po sprawdzeniu folderu, przez ten sam uchwyt. Folderu z otwartym plikiem Windows nie przemianuje, nie usunie ani nie zamieni w dowiązanie, więc sprawdzona ścieżka zostaje tą, do której się pisze. Właściciela i prawa folderów sprawdza też przed każdym poleceniem. Dlatego instalator zatrzymuje usługę, zanim odłoży zmieniony folder na bok. |
+| T527 | O dysk z uszkodzonym wpisem (nagłówek, atrybut, lista fragmentów, błąd odczytu) skan nie pyta Windowsa, także gdy uszkodzenie wyjdzie dopiero w drugim odczycie, bo NTFS oznacza wtedy dysk do naprawy. Zostaje odczyt samego dysku. |
+| T528 | Gdy Windows nie odpowie albo dziennik zmian jest wyłączony, krótszy niż 5 minut lub dłuższy niż 1 GB, drugi odczyt czeka do 6 × 5 s, aż mapa dysku zgodzi się z liczbą Windowsa. |
+| T529 | W odczycie z pytaniami plik, którego części opisują inną liczbę klastrów, niż mają jego strumienie, trafia do pominiętych z powodem: spis części pochodzi z dysku i bywa starszy niż wpis z Windowsa. |

@@ -1,0 +1,479 @@
+/** The main process of the quarantine and of the programs page, against a stand-in service. */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Settings } from '@shared/api'
+import type { ProgramEntry } from '@shared/programs'
+import type { HelperReply } from '@shared/protocol'
+import type { JournalEntry, PutItem, QuarantineItem } from '@shared/quarantine'
+import { MONTH_MS } from '@shared/usage'
+import { createBin } from '../../src/main/quarantine'
+import { createPrograms, foldersOf } from '../../src/main/programs'
+import { createHistory, createRemoved } from '../../src/main/programs/history'
+import { ScanEngine } from '../../src/main/scan/engine'
+import { buildScan } from '../helpers/rsscan'
+
+const MB = 1024 * 1024
+const S = '11111111-2222-3333-4444-555555555555'
+let dir = ''
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-bin-'))))
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true, ...o })
+const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
+const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
+
+function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
+  const file = join(dir, 'x.rss')
+  writeFileSync(file, buildScan({ tree: { a: { b: 5 * MB, c: 3 * MB }, d: MB } }))
+  const engine = new ScanEngine(join(dir, 'scans'))
+  engine.keep(o.keep ?? [])
+  engine.take(S, file)
+  const calls: [string, unknown][] = []
+  let lying: QuarantineItem[] = []
+  let version = 1
+  let n = 0
+  const journal = o.journal ?? []
+  const note = (what: JournalEntry['what'], path: string): void => void journal.unshift({ id: `j${journal.length}`, at: Date.now() + journal.length, what, summary: '', path, files: 1, bytes: 1, ok: true, undo: null })
+  let asked: { path: string; bytes: number; files: number }[] = []
+  const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
+    calls.push([cmd, args])
+    if (cmd === 'q.list') {
+      o.onPage?.(args.offset as number, () => version++)
+      // Three at a time: the real service cuts a page where a message would grow too long.
+      return o.list?.() ?? ok({ items: lying.slice(args.offset as number, (args.offset as number) + 3), total: lying.length, version, gaps: o.gaps ?? [] })
+    }
+    if (cmd === 'journal.list') return ok({ entries: journal.slice(args.offset as number, (args.offset as number) + (args.limit as number)), total: journal.length })
+    if (cmd === 'q.allow') {
+      asked = args.items as typeof asked
+      const bad = asked.find((i) => i.path === o.cannot)
+      if (bad) return no('zmienione', `${bad.path}: Zawartość jest inna niż podczas skanu.`)
+      asked = asked.slice(0, o.covers ?? asked.length)
+      return ok({ ticketId: 'pozwolenie', paths: asked.map((i) => i.path), summary: 'Przenieś', files: 1, bytes: 1, ...(o.warning ? { warning: o.warning } : {}) })
+    }
+    if (cmd === 'q.put') {
+      const results = (args.ticketId ? asked : (args.items as typeof asked)).map((i) => {
+        const bad = args.ticketId ? null : o.put?.(i.path)
+        if (bad) return { path: i.path, ...bad }
+        const id = `q${++n}`
+        lying.push({ id, path: i.path, dir: false, bytes: i.bytes, files: i.files, movedAt: Date.now() + n, expired: false, reason: String(args.reason) })
+        note('przeniesienie', i.path)
+        return { path: i.path, id }
+      })
+      return ok({ results })
+    }
+    if (cmd === 'q.ticket') {
+      const mine = lying.filter((q) => (args.ids as string[]).includes(q.id))
+      return ok({ ticketId: 't1', files: mine.reduce((a, q) => a + q.files, 0), bytes: mine.reduce((a, q) => a + q.bytes, 0), paths: mine.map((q) => q.path), summary: 'Usuń trwale' })
+    }
+    if (cmd === 'q.allowBack') {
+      asked = lying.filter((q) => (args.ids as string[]).includes(q.id))
+      const bad = asked.find((i) => i.path === o.cannot)
+      if (bad) return no('zmienione', `${bad.path}: Ktoś zmienił tę rzecz w kwarantannie.`)
+      // The real consent names every folder, so it may take fewer than were asked for.
+      asked = asked.slice(0, o.covers ?? asked.length)
+      return ok({ ticketId: 'powrót', ids: (asked as unknown as QuarantineItem[]).map((q) => q.id), summary: 'Przywróć', files: 1, bytes: 1 })
+    }
+    if (cmd === 'q.restore') {
+      const all = args.ticketId ? asked.map((a) => lying.find((q) => q.path === a.path)!.id) : (args.ids as string[])
+      const closed = args.ticketId ? [] : lying.filter((q) => all.includes(q.id) && o.closed?.includes(q.path))
+      const ids = all.filter((id) => !closed.some((q) => q.id === id))
+      if (closed.length) {
+        const back = lying.filter((q) => ids.includes(q.id))
+        lying = lying.filter((q) => !ids.includes(q.id))
+        return ok({ results: [...back.map((q) => ({ id: q.id, path: q.path })), ...closed.map((q) => ({ id: q.id, code: 'uprawnienia', error: 'Do tego miejsca może pisać tylko administrator.' }))] })
+      }
+      const back = lying.filter((q) => ids.includes(q.id))
+      lying = lying.filter((q) => !ids.includes(q.id))
+      return ok({ results: back.map((q) => ({ id: q.id, path: o.back?.(q.path) ?? q.path })) })
+    }
+    return ok()
+  }
+  const consent = async (ticketId: string, summary: string): Promise<HelperReply> => {
+    calls.push(['consent', { ticketId, summary }])
+    const r = (ticketId === 'pozwolenie' ? o.allow?.() : ticketId === 'powrót' ? o.allowBack?.() : o.consent?.()) ?? ok()
+    if (r.ok && ticketId === 't1') {
+      for (const q of lying) note('usuniecie', q.path)
+      lying = []
+    }
+    return r
+  }
+  const b = createBin({ link: { service, consent }, engine: later(engine), settings: () => ({ keep: o.keep ?? [], problem: o.problem }), log: () => undefined })
+  const node = (path: string): number => engine.places([path])[0]!.node
+  return { b, engine, calls, node, lie: (items: QuarantineItem[]) => void (lying = items), lying: () => lying, names: () => calls.map(([c]) => c) }
+}
+
+describe('the quarantine', () => {
+  it('moves what the scan knew, by record and not only by path, and marks it in the scan', async () => {
+    const t = bin()
+    let told = 0
+    t.b.onChange(() => told++)
+    expect(await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\a\\b', id: 'q1' }, { path: 'C:\\d', id: 'q2' }] })
+    const sent = t.calls[0]![1] as { items: { record: number; bytes: number; files: number }[]; keep: string[] }
+    expect(sent.items[0]).toMatchObject({ bytes: 5 * MB, files: 1 })
+    expect(sent.items[0]!.record).toBeGreaterThan(0)
+    expect(told).toBe(1)
+    expect(t.engine.row(S, t.node('C:\\a\\b')).inBin).toBe(true)
+    expect(t.engine.row(S, t.node('C:\\a')).inBin).toBe(false)
+    // A second click has nothing to do.
+    expect(await t.b.put(S, [t.node('C:\\d')])).toMatchObject({ ok: true, value: [{ code: 'brak' }] })
+  })
+  it('never sends what is marked „nie ruszać”, and one refusal does not stop the rest', async () => {
+    const t = bin({ keep: ['C:\\a'], put: () => null })
+    const r = await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])
+    expect(r).toMatchObject({ ok: true, value: [{ path: 'C:\\d', id: 'q1' }, { path: 'C:\\a\\b', code: 'odmowa' }] })
+    expect(JSON.stringify(t.calls.find(([c]) => c === 'q.put'))).not.toContain('C:\\\\a\\\\b')
+  })
+  it('takes nothing while the list „nie ruszać” is unknown, and nothing for good while it may lack an entry', async () => {
+    const lost = bin({ problem: 'unreadable' })
+    expect(await lost.b.put(S, [lost.node('C:\\d')])).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await lost.b.erase(S, [lost.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(lost.names()).toEqual([])
+    const damaged = bin({ problem: 'damaged' })
+    expect(await damaged.b.erase(S, [damaged.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(damaged.names()).toEqual([])
+    expect(await damaged.b.put(S, [damaged.node('C:\\d')])).toMatchObject({ ok: true, value: [{ id: 'q1' }] })
+  })
+  it('removes for good only what the button said, with the service’s own words in the consent', async () => {
+    const t = bin()
+    await t.b.put(S, [t.node('C:\\a')])
+    expect(await t.b.purge(['q1'], { files: 2, bytes: 8 * MB - 1 })).toMatchObject({ ok: false, code: 'zmienione' })
+    expect(t.names()).not.toContain('consent')
+    expect(await t.b.purge(['q1'], { files: 2, bytes: 8 * MB })).toEqual({ ok: true, value: { files: 2, bytes: 8 * MB } })
+    expect(t.calls.find(([c]) => c === 'consent')![1]).toEqual({ ticketId: 't1', summary: 'Usuń trwale' })
+  })
+  it('puts everything back when the consent is refused', async () => {
+    const t = bin({ consent: () => no('zgoda', 'Okno zgody zostało odrzucone.') })
+    expect(await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })).toEqual({ ok: false, code: 'zgoda', error: 'Okno zgody zostało odrzucone. Pliki wróciły na swoje miejsce.' })
+    expect(t.lying()).toEqual([])
+    expect(t.names().filter((c) => c === 'q.restore')).toHaveLength(1)
+    expect(t.engine.row(S, t.node('C:\\d')).inBin).toBe(false)
+  })
+  it('after a removal that began and did not end, says what is gone and puts nothing back', async () => {
+    let t: ReturnType<typeof bin>
+    t = bin({ consent: () => (t.lie(t.lying().slice(1)), no('blad', 'Części rzeczy nie udało się usunąć.')) })
+    const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
+    expect(r).toMatchObject({ ok: false, code: 'czesciowo' })
+    expect(!r.ok && r.error).toContain('Usunięto trwale: 1\u00a0pozycja z 2. Reszta leży w kwarantannie')
+    expect(t.names()).not.toContain('q.restore')
+    expect(t.lying()).toHaveLength(1)
+    // Half of a folder is no folder to give back.
+    let h: ReturnType<typeof bin>
+    h = bin({ consent: () => (h.lie(h.lying().map((q) => ({ ...q, partial: true }))), no('blad', 'Nie wszystko.')) })
+    expect(await h.b.erase(S, [h.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringContaining('Część plików jest już usunięta trwale.') as string })
+    expect(h.names()).not.toContain('q.restore')
+    // The helper's answer was lost, but the work was done.
+    let done: ReturnType<typeof bin>
+    done = bin({ consent: () => (done.lie([]), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) })
+    expect(await done.b.erase(S, [done.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: true, value: { removed: { files: 1, bytes: MB } } })
+    // Refused before anything was touched: back it goes.
+    const kept = bin({ consent: () => no('zajete', 'Trwa inna operacja.') })
+    expect(await kept.b.erase(S, [kept.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, error: 'Trwa inna operacja. Pliki wróciły na swoje miejsce.' })
+    expect(kept.lying()).toEqual([])
+  })
+  it('says when a thing came back under another name', async () => {
+    const t = bin({ consent: () => no('zgoda', 'Nie.'), back: (path) => `${path} (przywrócone)` })
+    expect(await t.b.erase(S, [t.node('C:\\d')], { files: 1, bytes: MB })).toMatchObject({ ok: false, error: 'Nie. Pliki wróciły, ale nie wszystkie pod swoją nazwą, bo ktoś ją w tym czasie zajął: C:\\d (przywrócone).' })
+  })
+  it('marks what was removed for good in the scans made before, also after a new start', async () => {
+    const t = bin()
+    await t.b.erase(S, [t.node('C:\\a')], { files: 2, bytes: 8 * MB })
+    expect(t.engine.row(S, t.node('C:\\a\\b'))).toMatchObject({ gone: true, inBin: false })
+    expect(t.engine.row(S, t.node('C:\\d'))).toMatchObject({ gone: false })
+    expect(await t.b.put(S, [t.node('C:\\a\\b')])).toMatchObject({ ok: true, value: [{ code: 'brak', error: 'Usunięte trwale po tym skanie.' }] })
+    const at = Date.now()
+    const entry = (id: string, ago: number, what: JournalEntry['what'], path: string, o: Partial<JournalEntry> = {}): JournalEntry => ({ id, at: at - ago, what, summary: '', path, files: 1, bytes: 1, ok: true, undo: null, ...o })
+    const journal = [entry('6', 1, 'usuniecie', 'C:\\d', { ok: false }), entry('5', 2, 'przeniesienie', 'C:\\d'), entry('3', 4, 'usuniecie', 'C:\\a\\b'), entry('2', 5, 'przeniesienie', 'C:\\a\\b')]
+    const again = bin({ journal })
+    await again.b.list()
+    expect(['C:\\a', 'C:\\a\\b', 'C:\\d'].map((p) => again.engine.row(S, again.node(p)).gone)).toEqual([false, true, false])
+  })
+  it('shows what the service warns of before the consent, and only then', async () => {
+    const admin = { code: 'uprawnienia', error: 'To należy do administratora komputera.' }
+    const said = async (warning?: string): Promise<(string | undefined)[]> => {
+      const t = bin({ put: () => admin, warning })
+      const notes: (string | undefined)[] = []
+      t.b.onProgress((p) => p && notes.push(`${p.what}: ${p.note ?? ''}`))
+      await t.b.put(S, [t.node('C:\\d')])
+      return notes
+    }
+    expect(await said('Są tu pliki, które mają też inne nazwy.')).toEqual(['przeniesienie: ', 'pozwolenie: Są tu pliki, które mają też inne nazwy.', 'przeniesienie: '])
+    expect(await said()).toEqual(['przeniesienie: ', 'pozwolenie: ', 'przeniesienie: '])
+  })
+  it('asks Windows once for all that belongs to the administrator, and leaves it without the consent', async () => {
+    const admin = { code: 'uprawnienia', error: 'To należy do administratora komputera.' }
+    const t = bin({ put: (p) => (p === 'C:\\d' ? null : admin) })
+    expect(await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\a\\c'), t.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\a\\b', id: 'q2' }, { path: 'C:\\a\\c', id: 'q3' }, { path: 'C:\\d', id: 'q1' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    // One thing that cannot go does not keep the others from being asked about.
+    const one = bin({ put: () => admin, cannot: 'C:\\d' })
+    expect(await one.b.put(S, [one.node('C:\\d'), one.node('C:\\a\\b')])).toMatchObject({ ok: true, value: [{ path: 'C:\\d', code: 'zmienione', error: 'Zawartość jest inna niż podczas skanu.' }, { path: 'C:\\a\\b', id: 'q1' }] })
+    const refused = bin({ put: () => admin, allow: () => no('zgoda', 'Nie.') })
+    expect(await refused.b.put(S, [refused.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\d', code: 'zgoda', error: 'To należy do administratora komputera, a zgody Windowsa nie było. Zostaje na swoim miejscu.' }] })
+    expect(refused.lying()).toEqual([])
+  })
+  it('gives back to a place of the administrator only with the consent of Windows, once for all of them', async () => {
+    const closed = ['C:\\a\\b', 'C:\\d']
+    const t = bin({ closed })
+    await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\a\\c'), t.node('C:\\d')])
+    expect(await t.b.restore(['q1', 'q2', 'q3'])).toMatchObject({ ok: true, value: [{ id: 'q2', path: 'C:\\a\\c' }, { id: 'q1', path: 'C:\\a\\b' }, { id: 'q3', path: 'C:\\d' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    expect(t.lying()).toEqual([])
+    const two = bin({ closed, covers: 1 })
+    await two.b.put(S, [two.node('C:\\a\\b'), two.node('C:\\d')])
+    expect(await two.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\a\\b' }, { id: 'q2', path: 'C:\\d' }] })
+    expect(two.names().filter((c) => c === 'consent')).toHaveLength(2)
+    const one = bin({ closed, cannot: 'C:\\d' })
+    await one.b.put(S, [one.node('C:\\a\\b'), one.node('C:\\d')])
+    expect(await one.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\a\\b' }, { id: 'q2', code: 'zmienione', error: 'Ktoś zmienił tę rzecz w kwarantannie.' }] })
+    const refused = bin({ closed, allowBack: () => no('zgoda', 'Nie.') })
+    await refused.b.put(S, [refused.node('C:\\d')])
+    const r = await refused.b.restore(['q1'])
+    expect(r.ok && r.value[0]).toMatchObject({ code: 'zgoda', error: expect.stringContaining('Zostaje w kwarantannie.') })
+    expect(refused.lying()).toHaveLength(1)
+  })
+  it('„Nie” in the window of Windows is an answer about everything that waits, not only about what that window named', async () => {
+    const closed = ['C:\\a\\b', 'C:\\d']
+    const t = bin({ closed, covers: 1, allowBack: () => no('zgoda', 'Nie.') })
+    await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])
+    expect(await t.b.restore(['q1', 'q2'])).toMatchObject({ ok: true, value: [{ id: 'q1', code: 'zgoda' }, { id: 'q2', code: 'zgoda' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+  })
+  it('a consent to move that names only some of the things is asked again for the others', async () => {
+    const admin = { code: 'uprawnienia', error: 'Należy do administratora.' }
+    const t = bin({ put: () => admin, covers: 1 })
+    expect(await t.b.put(S, [t.node('C:\\a\\b'), t.node('C:\\d')])).toMatchObject({ ok: true, value: [{ path: 'C:\\a\\b', id: 'q1' }, { path: 'C:\\d', id: 'q2' }] })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(2)
+  })
+  it('asks once about two thousand things, and never sends the helper more than one message holds', async () => {
+    const admin = { code: 'uprawnienia', error: 'Należy do administratora.' }
+    const many = (n: number, more = ''): PutItem[] => Array.from({ length: n }, (_, i) => ({ path: `C:\\Windows\\Temp\\${more}${i}`, record: i + 1, seq: 1, bytes: 1, files: 1 }))
+    const asks = async (items: PutItem[], keep: string[] = []): Promise<number[]> => {
+      const t = bin({ put: () => admin, keep })
+      const r = await t.b.putMeasured(items, 'Próba')
+      expect(r.ok && r.value.every((x) => x.id)).toBe(true)
+      const sent = t.calls.filter(([c]) => c === 'q.allow').map(([, a]) => a as { items: PutItem[] })
+      expect(sent.every((a) => Buffer.byteLength(JSON.stringify(a)) < 1_000_000)).toBe(true)
+      expect(t.names().filter((c) => c === 'consent')).toHaveLength(sent.length)
+      return sent.map((a) => a.items.length)
+    }
+    expect(await asks(many(1200))).toEqual([1200])
+    expect(await asks(many(2100))).toEqual([2000, 100])
+    expect((await asks(many(1000, 'ż'.repeat(900)))).length).toBe(3)
+    expect((await asks(many(1000, 'x'.repeat(400)), Array.from({ length: 2000 }, (_, i) => `D:\\${'y'.repeat(240)}${i}`))).length).toBeGreaterThan(1)
+  })
+  it('after a refused removal asks no second time: what lay in a place of the administrator waits in the quarantine', async () => {
+    const t = bin({ closed: ['C:\\a\\b'], consent: () => no('zgoda', 'Nie było zgody.') })
+    const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
+    expect(!r.ok && r.error).toBe('Nie było zgody. Część plików została w kwarantannie: przywrócisz je z ekranu „Kwarantanna”, za zgodą Windowsa, bo leżały w miejscu administratora.')
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    expect(t.lying().map((q) => q.path)).toEqual(['C:\\a\\b'])
+  })
+  it('erases with the numbers of the window, and says what stayed', async () => {
+    const t = bin({ put: (p) => (p === 'C:\\d' ? { code: 'uzywane', error: 'Otwarty.' } : null) })
+    expect(await t.b.erase(S, [t.node('C:\\d')], { files: 1, bytes: 1 })).toMatchObject({ ok: false, code: 'zmienione' })
+    expect(await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })).toMatchObject({ ok: true, value: { removed: { files: 1, bytes: 5 * MB }, refused: [{ path: 'C:\\d', code: 'uzywane' }] } })
+  })
+  const old = (n: number): QuarantineItem[] => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, path: `C:\\stare\\${i}`, dir: false, bytes: 1, files: 1, movedAt: i, expired: false, reason: '' }))
+  it('reads a long list page by page, and again from the start when it changed on the way', async () => {
+    const t = bin({ gaps: ['Dysk D nie jest podłączony.'] })
+    t.lie(old(8))
+    const r = await t.b.list()
+    expect(r.ok && r.value.items.map((i) => i.id)).toEqual(['s7', 's6', 's5', 's4', 's3', 's2', 's1', 's0'])
+    expect(r.ok && r.value.gaps).toEqual(['Dysk D nie jest podłączony.'])
+    const asked = (b: ReturnType<typeof bin>): number[] => b.calls.flatMap(([c, a]) => (c === 'q.list' ? [(a as { offset: number }).offset] : []))
+    expect(asked(t)).toEqual([0, 3, 6])
+    let touched = 0
+    const moving = bin({ onPage: (offset, touch) => offset === 3 && touched++ < 1 && touch() })
+    moving.lie(old(5))
+    const again = await moving.b.list()
+    expect(again.ok && again.value.items).toHaveLength(5)
+    expect(asked(moving)).toEqual([0, 3, 0, 3])
+    const restless = bin({ onPage: (offset, touch) => offset === 3 && touch() })
+    restless.lie(old(5))
+    expect(await restless.b.list()).toMatchObject({ ok: false, error: 'Kwarantanna zmieniała się w trakcie odczytu.' })
+  })
+  it('a service that gives fewer things than it says, or does not say how many, is not believed', async () => {
+    expect(await bin({ list: () => ok({ items: [], total: 4, version: 1, gaps: [] }) }).b.list()).toMatchObject({ ok: false, error: 'Pomocnik pokazał 0 z 4 pozycji kwarantanny.' })
+    expect(await bin({ list: () => ok({ items: old(1), version: 1 }) }).b.list()).toMatchObject({ ok: false })
+  })
+  it('does one thing at a time and says which', async () => {
+    let answer: () => void = () => undefined
+    const t = bin({ consent: () => ok() })
+    await t.b.put(S, [t.node('C:\\d')])
+    expect(t.b.busy()).toBeNull()
+    const told: (string | null)[] = []
+    t.b.onProgress((p) => told.push(p ? `${p.what} ${p.done}/${p.total}` : null))
+    const wait = new Promise<void>((r) => (answer = r))
+    t.b.onProgress((p) => p?.what === 'przywrocenie' && void (first = t.b.put(S, [t.node('C:\\a')])))
+    let first: Promise<unknown> = wait
+    const back = t.b.restore(['q1'])
+    expect(t.b.busy()).toMatchObject({ what: 'Trwa przywracanie z kwarantanny.' })
+    expect(await back).toMatchObject({ ok: true, value: [{ id: 'q1' }] })
+    answer()
+    expect(await first).toMatchObject({ ok: false, code: 'zajete' })
+    expect(told).toEqual(['przywrocenie 0/1', null])
+    expect(t.b.busy()).toBeNull()
+  })
+  it('„Przerwij” leaves the rest where it is, and before a permanent removal it takes everything back', async () => {
+    const files = Array.from({ length: 90 }, (_, i) => ({ path: `C:\\x\\${i}`, record: i + 1, seq: 1, bytes: 1, files: 1 }))
+    const t = bin()
+    t.b.onProgress((p) => p?.done === 40 && void t.b.stop())
+    const r = await t.b.putMeasured(files, 'próba')
+    // The part that was under way is finished: a file is never left between two places.
+    expect(r.ok && r.value.filter((x) => x.id)).toHaveLength(80)
+    expect(r.ok && r.value.filter((x) => x.code === 'przerwane')).toHaveLength(10)
+    // The next operation is not stopped by the old click.
+    expect(await t.b.restore(t.lying().map((q) => q.id))).toMatchObject({ ok: true })
+    expect(t.lying()).toEqual([])
+    const gone = bin()
+    gone.b.onProgress((p) => p?.what === 'przeniesienie' && p.done === 0 && void gone.b.stop())
+    const both = [gone.node('C:\\a\\b'), gone.node('C:\\d')]
+    // Both went in one part, so the click came too late to keep them: no consent is asked for, and they come back.
+    expect(await gone.b.erase(S, both, { files: 2, bytes: 6 * MB })).toEqual({ ok: false, code: 'przerwane', error: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(gone.names()).not.toContain('consent')
+    expect(gone.lying()).toEqual([])
+  })
+  it('does not remove for good what changed on its way, though it lies in the quarantine', async () => {
+    const t = bin({ put: (p) => (p === 'C:\\d' ? { id: 'q9', code: 'zmienione', error: 'Zmienił się w ostatniej chwili.' } : null) })
+    const r = await t.b.erase(S, [t.node('C:\\a\\b'), t.node('C:\\d')], { files: 2, bytes: 6 * MB })
+    expect(r).toMatchObject({ ok: true, value: { removed: { files: 1, bytes: 5 * MB }, refused: [{ path: 'C:\\d', id: 'q9' }] } })
+    expect(t.calls.find(([c]) => c === 'q.ticket')![1]).toEqual({ ids: ['q1'] })
+  })
+  it('restores when the quarantine cannot be read after the move', async () => {
+    let reads = 0
+    const t = bin({ list: () => (++reads >= 1 ? no('blad', 'Usługa nie odpowiada.') : null) })
+    const r = await t.b.erase(S, [t.node('C:\\d')], { files: 1, bytes: MB })
+    expect(r).toMatchObject({ ok: false })
+    expect(t.names()).not.toContain('consent')
+    expect(t.lying()).toEqual([])
+  })
+})
+
+describe('the own history of starts', () => {
+  const NOW = 1.8e12
+  const DAY = 86_400_000
+  const history = () => createHistory({ file: join(dir, 'usage.json'), log: () => undefined })
+  it('remembers what Windows forgets, and reaches back only without a hole', async () => {
+    const a = await history().take([{ source: 'prefetch', program: 'C:\\X\\A.EXE', at: NOW - 5 * DAY }], [{ source: 'prefetch', since: NOW - 60 * DAY }], NOW)
+    expect(a.coverage).toEqual({ source: 'historia', since: NOW - 60 * DAY })
+    // The traces of a later day overlap the last reading: the beginning stays.
+    const b = await history().take([{ source: 'bam', program: 'c:\\x\\b.exe', at: NOW + 20 * DAY }], [{ source: 'prefetch', since: NOW - DAY }], NOW + 30 * DAY)
+    expect(b.coverage.since).toBe(NOW - 60 * DAY)
+    expect(b.traces).toEqual([
+      { source: 'historia', program: 'c:\\x\\b.exe', at: NOW + 20 * DAY },
+      { source: 'historia', program: 'c:\\x\\a.exe', at: NOW - 5 * DAY }
+    ])
+    const hole = await history().take([], [{ source: 'prefetch', since: NOW + 40 * DAY }], NOW + 50 * DAY)
+    expect(hole.coverage.since).toBe(NOW + 40 * DAY)
+    expect((await history().take([], [{ source: 'prefetch', since: null }], NOW + 51 * DAY)).coverage.since).toBeNull()
+    // One reading that failed forgets nothing: the next whole one overlaps the last whole one.
+    expect((await history().take([], [{ source: 'prefetch', since: NOW + 49 * DAY }], NOW + 52 * DAY)).coverage.since).toBe(NOW + 40 * DAY)
+  })
+  it('starts anew over a damaged file and never keeps a date from the future', async () => {
+    writeFileSync(join(dir, 'usage.json'), '{')
+    expect((await history().take([{ source: 'bam', program: 'x', at: NOW + 1 }], [], NOW)).traces).toEqual([])
+    expect(JSON.parse(readFileSync(join(dir, 'usage.json'), 'utf8'))).toEqual({ since: null, readAt: 0, last: {} })
+  })
+})
+
+describe('programs', () => {
+  const NOW = Date.now()
+  const entry = (o: Partial<ProgramEntry>): Partial<ProgramEntry> => ({ id: 'hklm64:A', name: 'Edytor', publisher: 'Firma', version: '1', source: 'windows', installedAt: NOW - 20 * MONTH_MS, folder: 'C:\\a', executables: ['C:\\a\\b'], claimedBytes: null, canUninstall: true, essential: null, ...o })
+  function programs(o: { entries?: Partial<ProgramEntry>[]; after?: Partial<ProgramEntry>[]; agent?: (cmd: string, args: Record<string, unknown>) => HelperReply | null; service?: () => HelperReply; disk?: string; dataFolders?: string[] } = {}) {
+    const { engine } = bin()
+    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, programs: { months: 6, keep: {} } }
+    let removed = false
+    const went: string[] = []
+    const api = createPrograms({
+      link: {
+        agent: async (cmd, args = {}) => {
+          const own = o.agent?.(cmd, args)
+          if (own) return own
+          if (cmd === 'volumes') return ok({ volumes: [{ letter: 'C', path: 'C:\\', serial: o.disk ?? '0011-2233', kind: 'internal' }] })
+          if (cmd === 'programs.list') return ok({ entries: removed ? (o.after ?? []) : (o.entries ?? [entry({})]), gaps: [] })
+          if (cmd === 'usage.user') return ok({ traces: [{ source: 'userassist', program: 'C:\\A\\B', at: NOW - 9 * MONTH_MS }], coverage: [], gaps: [] })
+          if (cmd === 'programs.uninstall') return (removed = true), ok({ gone: true, launcher: false })
+          if (cmd === 'files.measure') return ok({ items: (args.paths as string[]).map((path) => ({ path, dir: true, record: 7, seq: 1, bytes: 4096, files: 2 })) })
+          return ok()
+        },
+        service: async () => o.service?.() ?? ok({ traces: [], coverage: [{ source: 'prefetch', since: NOW - 12 * MONTH_MS }], gaps: [] })
+      },
+      engine: later(engine),
+      history: createHistory({ file: join(dir, 'usage.json'), log: () => undefined }),
+      settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
+      dataFolders: o.dataFolders ?? [],
+      profile: 'C:\\Users\\Test',
+      removed: async (path) => void went.push(path),
+      now: () => NOW,
+      log: () => undefined
+    })
+    return { api, settings: () => settings, gone: () => removed, went }
+  }
+  it('joins the size of the scan, the traces and the user’s „Zostaw”', async () => {
+    const t = programs()
+    expect(await t.api.list()).toMatchObject({ ok: true, value: { months: 6, gaps: [], rows: [{ id: 'hklm64:A', state: 'nieuzywany', bytes: 8 * MB, builtIn: false, lastUsed: { source: 'userassist' } }] } })
+    await t.api.keep('hklm64:A', 'na studia')
+    expect(await t.api.list()).toMatchObject({ ok: true, value: { rows: [{ state: 'zostaw', keepReason: 'na studia', why: 'Zostawiony przez Ciebie: na studia.' }] } })
+    await t.api.keep('hklm64:A', null)
+    expect(t.settings().programs.keep).toEqual({})
+  })
+  it('says „nie wiadomo” and why when the service is missing', async () => {
+    const r = await programs({ service: () => no('brak', 'Pomocnik nie jest zainstalowany.') }).api.list()
+    expect(r).toMatchObject({ ok: true, value: { rows: [{ state: 'nie-wiadomo' }], gaps: ['Bez pomocnika nie widać części śladów używania programów. Pomocnik nie jest zainstalowany.'] } })
+  })
+  it('gives no size from the scan of another disk that had this letter before', async () => {
+    const size = async (o: Parameters<typeof programs>[0]) => ((await programs(o).api.list()) as { value: { rows: { bytes: number | null }[] } }).value.rows[0]!.bytes
+    expect(await size({})).toBe(8 * MB)
+    expect(await size({ disk: 'inny' })).toBeNull()
+    expect(await size({ agent: (cmd) => (cmd === 'volumes' ? no('blad', 'nie wiadomo') : null) })).toBeNull()
+  })
+  it('gives no size without a scan of that disk', async () => {
+    expect(await programs({ entries: [entry({ folder: 'E:\\x' }), entry({ id: 'b', folder: null })] }).api.list()).toMatchObject({ ok: true, value: { rows: [{ bytes: null, scan: null }, { bytes: null, scan: null }] } })
+  })
+  it('marks the folder that went with its program, and only that', async () => {
+    const away = join(dir, 'nie ma takiego')
+    const t = programs({ entries: [entry({ folder: away })] })
+    await t.api.uninstall('hklm64:A')
+    expect(t.went).toEqual([away])
+    // Still there, or never a folder of its own: nothing to mark.
+    for (const folder of [dir, null, 'C:\\Users\\Test\\Downloads']) {
+      const other = programs({ entries: [entry({ folder })] })
+      await other.api.uninstall('hklm64:A')
+      expect(other.went).toEqual([])
+    }
+  })
+  it('remembers the folders that went, for the next start too', async () => {
+    const file = join(dir, 'removed.json')
+    await createRemoved({ file, log: () => undefined }).add('C:\\Gra', 5)
+    const again = createRemoved({ file, log: () => undefined })
+    await again.add('D:\\Edytor', 9)
+    expect(again.list()).toEqual([{ path: 'D:\\Edytor', movedAt: 9, gone: true }, { path: 'C:\\Gra', movedAt: 5, gone: true }])
+  })
+  it('looks for what was left only after the program is really gone', async () => {
+    const stays = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: true }) : null) })
+    expect(await stays.api.uninstall('hklm64:A')).toEqual({ ok: true, value: { gone: false, launcher: true, leftovers: [], gaps: [] } })
+    expect(await stays.api.uninstall('nie ma')).toMatchObject({ ok: false, code: 'brak' })
+    expect(await stays.api.leftovers('hklm64:A')).toMatchObject({ ok: true, value: { gone: false } })
+    // The game is removed in the window of its library: what it left is looked for once it is off the list.
+    let there = true
+    const game = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: true }) : cmd === 'programs.list' ? ok({ entries: there ? [entry({})] : [], gaps: [] }) : null) })
+    expect(await game.api.leftovers('hklm64:A')).toMatchObject({ ok: false, code: 'brak' })
+    await game.api.uninstall('hklm64:A')
+    there = false
+    expect(await game.api.leftovers('hklm64:A')).toMatchObject({ ok: true, value: { gone: true } })
+    expect(await game.api.leftovers('hklm64:A')).toMatchObject({ ok: false, code: 'brak' })
+    const hole: ReturnType<typeof programs> = programs({ agent: (cmd) => (cmd === 'programs.list' ? ok({ entries: hole.gone() ? [] : [entry({})], gaps: ['Jedna z gier ma nieczytelny opis.'], blind: true }) : null) })
+    expect(await hole.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, leftovers: [], gaps: ['Lista programów jest niepełna, więc nie wiadomo, do kogo należą pozostałe foldery. Jedna z gier ma nieczytelny opis.'] } })
+    const blind = programs({ agent: (cmd) => (cmd === 'files.measure' ? no('blad', 'Dysk nie odpowiada.') : null) })
+    expect(await blind.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, leftovers: [] } })
+  })
+})
+
+describe('foldersOf', () => {
+  // The paths of Windows are only made with „\\”: on Linux such a name is one folder, which is enough here.
+  it('gives nothing for folders that cannot be read', async () => {
+    mkdirSync(join(dir, 'x'))
+    expect(await foldersOf([join(dir, 'brak')], 'C:\\nie\\ma')).toEqual([])
+  })
+})

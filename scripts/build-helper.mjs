@@ -128,7 +128,7 @@ function withCsc(p, files) {
       ...(existsSync(icon) ? [`/win32icon:${icon}`] : []),
       ...(defines.length ? [`/define:${defines.join(';')}`] : []),
       ...(p.carries ?? []).map((c) => `/resource:${join(out, `${c}.exe`)},${c}.exe`),
-      '/r:System.dll', '/r:System.Core.dll',
+      '/r:System.dll', '/r:System.Core.dll', '/r:System.Xml.dll',
       ...files
     ],
     p.name

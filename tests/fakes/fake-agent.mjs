@@ -14,12 +14,14 @@
 //   RS_FAKE_BOOT, RS_FAKE_BUSY, RS_FAKE_MANY   the made-up computer of slow-data.mjs
 //   RS_FAKE_LOG           a file that gets the name of every command, one per line
 //   RS_FAKE_DIR           where the "service" keeps its result files (default: a new temporary folder)
-// What „Co zamula” reads and changes is made up in slow-data.mjs, with switches of its own.
+// What „Co zamula” reads and changes is made up in slow-data.mjs, with switches of its own; programs, the quarantine and
+// the journal in programs-data.mjs, likewise.
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { createProgramsData } from './programs-data.mjs'
 import { createSlowData } from './slow-data.mjs'
 
 const env = process.env
@@ -50,6 +52,7 @@ const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
 const slow = createSlowData(env)
+const programs = createProgramsData(env)
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
 function answer(id, result) {
   if (result.delay !== undefined) return void setTimeout(() => answer(id, result.reply()), result.delay)
@@ -137,7 +140,7 @@ function service(id, call) {
       return ok(id)
     }
     default: {
-      const result = slow.service(call)
+      const result = slow.service(call) ?? programs.service(call)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }
@@ -175,12 +178,13 @@ input.on('line', (line) => {
     case 'helper.install':
       return consent(id, () => (helper = 'ready'))
     case 'helper.remove':
+      if (programs.lying()) return no(id, 'odmowa', 'W kwarantannie coś leży, więc pomocnik zostaje.')
       return consent(id, () => (helper = 'missing'), () => ({ activeChanges: env.RS_FAKE_KEPT === 'unknown' ? null : slow.active(), left: env.RS_FAKE_LEFT ? [env.RS_FAKE_LEFT] : [] }))
     case 'svc':
       // The agent numbers the call itself: an argument called `id` never reaches the service.
       return service(id, { ...m.call, id })
     case 'admin.run':
-      return answer(id, slow.consent(m))
+      return answer(id, programs.agent(m) ?? slow.consent(m))
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
       return startScan(id, m.path[0], m.out, m.scanId)
@@ -191,7 +195,7 @@ input.on('line', (line) => {
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {
-      const result = slow.agent(m)
+      const result = slow.agent(m) ?? programs.agent(m)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

@@ -96,12 +96,13 @@ namespace RegulatedSpace
                 bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
                 try
                 {
+                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in
+                    // use, and a folder it holds cannot be set aside.
+                    ServiceSetup.Block();
+                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                     DataFolders(owner);
                     Log.Info("instalacja " + Build.Version + " dla " + owner);
                     Unpack();
-                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in use.
-                    ServiceSetup.Block();
-                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                     Swap(update);
                     Config c = new Config();
                     c.Owner = owner;
@@ -136,6 +137,7 @@ namespace RegulatedSpace
             Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder, "\\journal");
             foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner))
                 if (owner != null || f.Key == "journal") Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder, f.Key == "journal" ? "" : null);
+            Folders.MakeChanges();
             Signature.Prepare();
             File.SetAttributes(Places.Data, FileAttributes.Hidden | FileAttributes.System);
             if (owner != null) Log.Init(Places.LogFolder + "\\setup.log");
@@ -160,11 +162,10 @@ namespace RegulatedSpace
             if (Swapped.Count == 0)
             {
                 // Only the rights of the folders and the start of the service were touched.
-                try
-                {
-                    if (before != null) DataFolders(before.Owner);
-                    ServiceSetup.Allow();
-                }
+                try { if (before != null) DataFolders(before.Owner); }
+                catch (Exception e) { Log.Error("cofnięcie: " + e.Message); }
+                // Also when the folders stay as they are: the service looks at them itself.
+                try { ServiceSetup.Allow(); }
                 catch (Exception e) { Log.Error("cofnięcie: " + e.Message); }
             }
             else
@@ -240,7 +241,7 @@ namespace RegulatedSpace
                     {
                         using (h)
                         {
-                            string why = Folders.Distrust(h);
+                            string why = Folders.Distrust(h) ?? (journal == "" ? Folders.DistrustChanges(h) : null);
                             if (why == null) { Folders.SetSecurity(h, rights); return; }
                             last = why;
                         }
@@ -347,19 +348,31 @@ namespace RegulatedSpace
 
         static int Remove()
         {
-            // The place of the check „the quarantine is not empty” (ExitCode.Quarantine): files the user can still restore would
-            // lose the list of where they belong. There is no quarantine before 0.3.0.
+            // Without the helper nobody could put these files back, and only their own folders would say where they belong.
+            string kept = InQuarantine();
+            if (kept != null) throw new Stop(ExitCode.Quarantine, kept);
+            QuarantinePoints.Begin();
+            QuarantinePoints.At("kept.none");
             bool clean, keep = false;
             int changes = 0;
             using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
             {
                 // Started again between its end and its removal, the service would go on running with nobody to stop it.
                 ServiceSetup.Block();
-                bool ended = false;
-                try { ended = ServiceSetup.Stop(); }
-                finally { if (!ended) ServiceSetup.Allow(); }
+                bool ended = false, empty = false;
+                try
+                {
+                    ended = ServiceSetup.Stop();
+                    // The service may have taken something in since the first look; from now on nobody can.
+                    if (ended) empty = (kept = InQuarantine()) == null;
+                }
+                finally { if (!empty) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
+                if (!empty) throw new Stop(ExitCode.Quarantine, kept);
                 ServiceSetup.Remove();
+                string place;
+                if (QuarantinePlace(out place)) QuarantineReconcile.Leave(place);
+                clean = QuarantineJournal.Forget();
                 if (Folders.DistrustAt(Places.Data) != "nie istnieje" || SetupNotes.Journals().Length > 0)
                 {
                     try
@@ -371,7 +384,7 @@ namespace RegulatedSpace
                     catch (Exception) { changes = -1; }
                 }
                 keep = changes != 0;
-                clean = Drop(Places.Data, keep ? Places.Journal : null);
+                clean = Drop(Places.Data, keep ? Places.Journal : null) && clean;
                 // What stays on the disk against our will stays readable for the next installation.
                 if (keep || !clean) SetupNotes.Changes(changes);
                 else Signature.Forget();
@@ -379,6 +392,24 @@ namespace RegulatedSpace
             clean = Drop(Places.Programs, null) && clean;
             if (!clean) return keep ? ExitCode.LeftoversKept : ExitCode.Leftovers;
             return changes < 0 ? ExitCode.KeptUnknown : keep ? ExitCode.WithKept(changes) : ExitCode.Ok;
+        }
+
+        /// <summary>null = nothing lies in the quarantine; a test build asks only about the place of the test.</summary>
+        static string InQuarantine()
+        {
+            string place;
+            return QuarantinePlace(out place) ? QuarantineStore.Kept(place) : null;
+        }
+
+        /// <summary>null = whole disks; false = a test build that does not know the place of its test.</summary>
+        static bool QuarantinePlace(out string place)
+        {
+            place = null;
+#if RS_TEST
+            try { place = Config.Load().TestRoot; }
+            catch (Exception e) { Log.Warn("miejsce testu nieznane: " + e.Message); return false; }
+#endif
+            return true;
         }
 
         static void DropFile(string path)

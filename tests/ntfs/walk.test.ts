@@ -44,6 +44,19 @@ describe('walk of folders', () => {
     expect(walk(lines, 'exFAT').summary().balance.files).toBe(8192)
   })
 
+  it('on ReFS knows a file by the whole 128 bits of its number, never by a half of it', () => {
+    const wide = (path: string, high: number): string => `${file(path, 4096, { id: 7 })}|${high}`
+    const lines = ['D|dlugi folder', 'D|k', wide('dlugi folder\\a', 3), wide('k\\a', 3)]
+    const v = walk(lines, 'ReFS')
+    expect(v.summary().balance.files).toBe(4096)
+    expect(v.otherNames(find(v, 'a'))).toHaveLength(1)
+    // The lower half repeats in every folder there.
+    expect(walk([...lines, wide('k\\b', 4)], 'ReFS').summary().balance.files).toBe(8192)
+    // One answer without the whole number: nobody knows which files are one.
+    expect(walk([...lines, file('k\\c', 4096, { id: 9 })], 'ReFS').summary().balance.files).toBe(12288)
+    expect(walk(lines, 'exFAT').summary().balance.files).toBe(8192)
+  })
+
   it('does not take a number for one file when the sizes differ', () => {
     expect(walk([file('a', 4096, { id: 7 }), file('b', 8192, { id: 7 })]).summary().balance.files).toBe(12288)
   })

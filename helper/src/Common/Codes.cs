@@ -16,7 +16,7 @@ namespace RegulatedSpace
         public const string Failed = "blad";
         /// <summary>A protected program: the sentence says what stops working, and the command waits for `ack`.</summary>
         public const string Warning = "ostrzezenie";
-        /// <summary>The thing is no longer as this program left it, so nothing was touched.</summary>
+        /// <summary>The thing is no longer as this program left it, or as the scan or the ticket says, so nothing was touched.</summary>
         public const string Changed = "zmienione";
     }
 
@@ -68,6 +68,7 @@ namespace RegulatedSpace
         public const int ServiceFolder = 40;
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
+        public const int NoSpace = 43;
 
         /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
         public const int Kept = 1000;
@@ -94,7 +95,7 @@ namespace RegulatedSpace
                 case ServiceCreate: return "Windows nie pozwolił utworzyć usługi pomocnika.";
                 case Trial: return "Nowy pomocnik nie uruchomił się, więc wszystko jest jak przed instalacją. Sprawdź, czy nie zablokował go antywirus.";
                 case Undo: return "Nowy pomocnik nie uruchomił się, a poprzedniego nie udało się przywrócić. Pomocnika teraz nie ma, zainstaluj go jeszcze raz.";
-                case Quarantine: return "Kwarantanna nie jest pusta. Najpierw przywróć albo usuń trwale to, co w niej leży.";
+                case Quarantine: return "W kwarantannie coś leży albo nie da się tego sprawdzić na którymś dysku. Pomocnik zostaje: najpierw przywróć albo usuń trwale to, co w niej leży.";
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
                 case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w starcie Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case KeptUnknown: return "Pomocnik jest odinstalowany. Część zmian w starcie Windowsa mogła zostać w mocy, ale ich zapisu nie da się odczytać.";
@@ -112,7 +113,8 @@ namespace RegulatedSpace
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
                 case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
-                default: return "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
+                case NoSpace: return "Na dysku z Windowsem nie ma ani trochę miejsca, więc pomocnik nie może ruszyć. Zwolnij kilka megabajtów i spróbuj jeszcze raz.";
+                default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }
 
@@ -131,7 +133,7 @@ namespace RegulatedSpace
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
                 case AlreadyRunning: return Codes.Busy;
-                default: return Codes.Failed;
+                default: return QuarantineExit.ProtocolCode(code) ?? Codes.Failed;
             }
         }
     }

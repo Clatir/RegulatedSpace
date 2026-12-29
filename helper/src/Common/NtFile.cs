@@ -19,7 +19,8 @@ namespace RegulatedSpace
         public const uint FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x200000, FILE_OPEN_NO_RECALL = 0x400000;
 
         const uint OBJ_CASE_INSENSITIVE = 0x40, OBJ_DONT_REPARSE = 0x1000;
-        const int FileRenameInformation = 10, FileDispositionInformation = 13, FileHardLinkInformation = 46;
+        const int FileRenameInformation = 10, FileDispositionInformation = 13, FileAlternateNameInformation = 21, FileShortNameInformation = 40;
+        const int FileHardLinkInformation = 46, FileProcessIdsUsingFileInformation = 47, FileDispositionInformationEx = 64;
 
         public const int STATUS_REPARSE_POINT_ENCOUNTERED = unchecked((int)0xC000050B);
         public const int STATUS_OBJECT_NAME_INVALID = unchecked((int)0xC0000033);
@@ -29,7 +30,10 @@ namespace RegulatedSpace
         public const int STATUS_SHARING_VIOLATION = unchecked((int)0xC0000043);
         public const int STATUS_ACCESS_DENIED = unchecked((int)0xC0000022);
         public const int STATUS_NOT_A_DIRECTORY = unchecked((int)0xC0000103);
-        const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005), STATUS_OPLOCK_BREAK_IN_PROGRESS = 0x108;
+        public const int STATUS_DIRECTORY_NOT_EMPTY = unchecked((int)0xC0000101);
+        /// <summary>Opened, but whoever has a claim on the file has not let go of it yet: a read would wait for them.</summary>
+        public const int STATUS_OPLOCK_BREAK_IN_PROGRESS = 0x108;
+        const int STATUS_BUFFER_OVERFLOW = unchecked((int)0x80000005);
         const int FullDirectoryInfo = 14, FullDirectoryRestartInfo = 15, NoMoreFiles = 18;
 
         [StructLayout(LayoutKind.Sequential)]
@@ -65,13 +69,32 @@ namespace RegulatedSpace
         [DllImport("ntdll.dll")]
         static extern int RtlNtStatusToDosError(int status);
 
+        /// <summary>The name as it is: half of a surrogate pair is a legal name for NTFS, but not for Encoding.</summary>
+        static byte[] Raw(string name)
+        {
+            byte[] b = new byte[name.Length * 2];
+            Buffer.BlockCopy(name.ToCharArray(), 0, b, 0, b.Length);
+            return b;
+        }
+
         /// <summary>
         /// Opens or creates `name` below `root` (null = `name` is a full NT path). A link anywhere on the way ends with
         /// STATUS_REPARSE_POINT_ENCOUNTERED; the last one is opened itself with FILE_OPEN_REPARSE_POINT.
         /// </summary>
         public static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, out SafeFileHandle handle)
         {
-            byte[] text = Encoding.Unicode.GetBytes(name);
+            return Open(root, name, access, disposition, options, share, security, OBJ_CASE_INSENSITIVE, out handle);
+        }
+
+        /// <summary>For a name read from the folder itself: in a folder where „a” and „A” are two files, it is this one.</summary>
+        public static int OpenExact(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, out SafeFileHandle handle)
+        {
+            return Open(root, name, access, disposition, options, share, null, 0, out handle);
+        }
+
+        static int Open(SafeFileHandle root, string name, uint access, uint disposition, uint options, uint share, byte[] security, uint letterCase, out SafeFileHandle handle)
+        {
+            byte[] text = Raw(name);
             if (text.Length > 65532) { handle = null; return STATUS_OBJECT_NAME_INVALID; }
             GCHandle textPin = GCHandle.Alloc(text, GCHandleType.Pinned);
             GCHandle namePin = new GCHandle();
@@ -87,7 +110,7 @@ namespace RegulatedSpace
                 OBJECT_ATTRIBUTES oa = new OBJECT_ATTRIBUTES();
                 oa.Length = Marshal.SizeOf(typeof(OBJECT_ATTRIBUTES));
                 oa.ObjectName = namePin.AddrOfPinnedObject();
-                oa.Attributes = OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE;
+                oa.Attributes = letterCase | OBJ_DONT_REPARSE;
                 if (root != null)
                 {
                     root.DangerousAddRef(ref held);
@@ -128,13 +151,32 @@ namespace RegulatedSpace
         /// <summary>Renames by the handle (opened with DELETE): within the same folder, or to a full NT path on the same volume.</summary>
         public static int Rename(SafeFileHandle file, string newName)
         {
-            byte[] name = Encoding.Unicode.GetBytes(newName);
+            return Move(file, null, newName);
+        }
+
+        /// <summary>
+        /// Moves by the handle (opened with DELETE) to a folder on the same volume, given by its handle too; null = the same
+        /// folder. A name that is taken ends with STATUS_OBJECT_NAME_COLLISION, nothing is ever replaced.
+        /// </summary>
+        public static int Move(SafeFileHandle file, SafeFileHandle folder, string newName)
+        {
+            byte[] name = Raw(newName);
             int lengthAt = IntPtr.Size * 2;
             byte[] info = new byte[lengthAt + 4 + name.Length + 8];
             BitConverter.GetBytes(name.Length).CopyTo(info, lengthAt);
             name.CopyTo(info, lengthAt + 4);
-            IO_STATUS_BLOCK io;
-            return NtSetInformationFile(file, out io, info, info.Length, FileRenameInformation);
+            bool held = false;
+            try
+            {
+                if (folder != null)
+                {
+                    folder.DangerousAddRef(ref held);
+                    BitConverter.GetBytes(folder.DangerousGetHandle().ToInt64()).CopyTo(info, IntPtr.Size);
+                }
+                IO_STATUS_BLOCK io;
+                return NtSetInformationFile(file, out io, info, info.Length, FileRenameInformation);
+            }
+            finally { if (held) folder.DangerousRelease(); }
         }
 
         /// <summary>Deletes by the handle (opened with DELETE): the file that was checked, not whatever now has its name.</summary>
@@ -142,6 +184,64 @@ namespace RegulatedSpace
         {
             IO_STATUS_BLOCK io;
             return NtSetInformationFile(file, out io, new byte[] { 1 }, 1, FileDispositionInformation);
+        }
+
+        /// <summary>
+        /// Like Delete, but the name is gone at once, also when somebody still reads the file, and a read-only file goes too.
+        /// The other names of the file keep that attribute.
+        /// </summary>
+        public static int DeleteNow(SafeFileHandle file)
+        {
+            const int DELETE = 1, POSIX_SEMANTICS = 2, IGNORE_READONLY_ATTRIBUTE = 0x10;
+            IO_STATUS_BLOCK io;
+            return NtSetInformationFile(file, out io, BitConverter.GetBytes(DELETE | POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE), 4, FileDispositionInformationEx);
+        }
+
+        /// <summary>The short 8.3 name; null = there is none.</summary>
+        public static string ShortName(SafeFileHandle file)
+        {
+            byte[] b = new byte[256];
+            IO_STATUS_BLOCK io;
+            int status = NtQueryInformationFile(file, out io, b, b.Length, FileAlternateNameInformation);
+            if (status == STATUS_OBJECT_NAME_NOT_FOUND) return null;
+            if (status < 0) throw Error(status, "krótka nazwa");
+            return Encoding.Unicode.GetString(b, 4, BitConverter.ToInt32(b, 0));
+        }
+
+        /// <summary>Needs SeRestorePrivilege and a handle with DELETE.</summary>
+        public static int SetShortName(SafeFileHandle file, string name)
+        {
+            byte[] text = Raw(name);
+            byte[] info = new byte[4 + text.Length + 4];
+            BitConverter.GetBytes(text.Length).CopyTo(info, 0);
+            text.CopyTo(info, 4);
+            IO_STATUS_BLOCK io;
+            return NtSetInformationFile(file, out io, info, info.Length, FileShortNameInformation);
+        }
+
+        /// <summary>The processes that have the file open, ours included; a hint, so an error is an empty list.</summary>
+        public static int[] Users(SafeFileHandle file)
+        {
+            byte[] b = new byte[8192];
+            IO_STATUS_BLOCK io;
+            if (NtQueryInformationFile(file, out io, b, b.Length, FileProcessIdsUsingFileInformation) < 0) return new int[0];
+            int[] ids = new int[Math.Min(BitConverter.ToInt32(b, 0), (b.Length - IntPtr.Size) / IntPtr.Size)];
+            for (int i = 0; i < ids.Length; i++) ids[i] = BitConverter.ToInt32(b, IntPtr.Size * (i + 1));
+            return ids;
+        }
+
+        /// <summary>
+        /// Nobody but this process has it open, in whatever way: one that may change the rights is not seen by the sharing of
+        /// files, and it stays good after the file has moved. Not being told counts as somebody.
+        /// </summary>
+        public static bool Alone(SafeFileHandle file)
+        {
+            byte[] b = new byte[8192];
+            IO_STATUS_BLOCK io;
+            if (NtQueryInformationFile(file, out io, b, b.Length, FileProcessIdsUsingFileInformation) < 0) return false;
+            int me = (int)Native.GetCurrentProcessId();
+            for (int i = BitConverter.ToInt32(b, 0); i > 0; i--) if (BitConverter.ToInt32(b, IntPtr.Size * i) != me) return false;
+            return true;
         }
 
         /// <summary>The names in a folder, by its handle (opened with FILE_READ_DATA): not of what now stands at its path.</summary>

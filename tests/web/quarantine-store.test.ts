@@ -1,0 +1,73 @@
+/** „Cofnij” of a move: it waits for its turn, is never dropped, and says what did not come back. */
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { BinProgress } from '@shared/bin'
+
+type Reply = { ok: true; value: { id: string; path?: string; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
+let answer: (ids: string[]) => Promise<Reply>
+let progress: (p: BinProgress | null) => void = () => undefined
+;(globalThis as { window?: unknown }).window = {
+  rs: { bin: { restore: (ids: string[]) => answer(ids), list: async () => ({ ok: true, value: { items: [], gaps: [] } }), onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
+}
+const { pressToast, useToasts } = await import('../../src/renderer/store/toasts')
+const { removedWords, restore, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
+
+const texts = (): string[] => useToasts.getState().toasts.map((t) => t.text)
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+beforeEach(() => {
+  useToasts.setState({ toasts: [] })
+  useBin.setState({ stayed: [], items: null, progress: null })
+})
+
+describe('„Cofnij” of a move', () => {
+  it('names the one thing that was moved', () => {
+    toastMoved([{ path: 'C:\\x\\list.txt', id: 'q1' }], () => 4096)
+    toastMoved([{ path: 'C:\\a', id: 'q2' }, { path: 'C:\\b', id: 'q3' }], () => 1024)
+    expect(texts().map((t) => t.split('. ')[0])).toEqual(['Przeniesiono do kwarantanny: „list.txt”, 4,0\u00a0KB', 'Przeniesiono do kwarantanny: 2\u00a0pozycje, 2,0\u00a0KB'])
+  })
+  it('says that a place taken under another name does not come back, after a move and after a removal', () => {
+    toastMoved([{ path: 'C:\\a', id: 'q1', shared: true }], () => 4096)
+    for (const said of [texts()[0]!, removedWords({ files: 1, bytes: 4096 }, true)]) expect(said).toContain('które mają jeszcze inne nazwy, nie wróci')
+    expect(removedWords({ files: 1, bytes: 4096 })).toBe('Usunięto trwale: 1\u00a0plik, 4,0\u00a0KB.')
+  })
+  it('pressed twice in a row brings back both', async () => {
+    const asked: string[][] = []
+    answer = async (ids) => (asked.push(ids), await wait(20), { ok: true, value: ids.map((id) => ({ id })) })
+    toastMoved([{ path: 'C:\\a.txt', id: 'q1' }], () => 4096)
+    toastMoved([{ path: 'C:\\b.txt', id: 'q2' }], () => 4096)
+    for (const t of useToasts.getState().toasts) pressToast(t.id)
+    await wait(80)
+    expect(asked).toEqual([['q1'], ['q2']])
+  })
+  it('a second click of a button on the page is no second wish', async () => {
+    let asked = 0
+    answer = async (ids) => (asked++, await wait(20), { ok: true, value: ids.map((id) => ({ id })) })
+    await Promise.all([restore(['q1']), restore(['q1'])])
+    expect(asked).toBe(1)
+  })
+  it('waits while something else is at work there', async () => {
+    let asked = 0
+    answer = async (ids) => (++asked === 1 ? { ok: false, code: 'zajete', error: 'Trwa już inna operacja.' } : { ok: true, value: ids.map((id) => ({ id })) })
+    progress({ what: 'przeniesienie', done: 0, total: 2 })
+    const back = restoreInTurn(['q1'])
+    await wait(400)
+    expect(asked).toBe(1)
+    progress(null)
+    await back
+    expect(texts()).toEqual(['Przywrócono: 1\u00a0pozycja.'])
+  })
+  it('stays to be pressed again when the helper does not answer', async () => {
+    answer = async () => ({ ok: false, error: 'Program pomocniczy nie działa.' })
+    toastMoved([{ path: 'C:\\a.txt', id: 'q1' }], () => 4096)
+    pressToast(useToasts.getState().toasts[0]!.id)
+    await wait(20)
+    const [t] = useToasts.getState().toasts
+    expect(t).toMatchObject({ kind: 'error', text: 'Program pomocniczy nie działa.', action: { label: 'Cofnij' } })
+  })
+  it('knows from where the things were, and which are not there any more', async () => {
+    answer = async () => ({ ok: true, value: [{ id: 'q1', code: 'brak', error: 'Tej pozycji nie ma już w kwarantannie.' }, { id: 'q2', code: 'odmowa', error: 'Nie da się.' }] })
+    toastMoved([{ path: 'C:\\a', id: 'q1' }, { path: 'C:\\b', id: 'q2' }], () => 1)
+    pressToast(useToasts.getState().toasts[0]!.id)
+    await wait(20)
+    expect(useBin.getState().stayed).toEqual([{ path: 'C:\\a', error: 'Tej pozycji nie ma już w kwarantannie.', gone: true }, { path: 'C:\\b', error: 'Nie da się.', gone: false }])
+  })
+})

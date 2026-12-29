@@ -13,6 +13,9 @@ namespace RegulatedSpace.Ntfs
         private const int RetryRecords = 64;
         private const int MaxFailedReads = 10000;
         private const int MaxRounds = 3;
+        private const int MaxWaits = 6;
+        /// <summary>How far back a change may still be missing on the disk; a busy one was seen to be over 30 s behind.</summary>
+        private const int BehindMs = 5 * 60 * 1000;
         private const int MaxSkipped = 5000;
         private const int MaxSkippedPath = 4096;
 
@@ -32,8 +35,8 @@ namespace RegulatedSpace.Ntfs
         private readonly Stream output;
         private readonly IScanProgress progress;
         private readonly BootSector boot;
-        private readonly MasterFileTable table;
-        private readonly RecordStore store;
+        private MasterFileTable table;
+        private RecordStore store;
         private readonly byte[] buffer = new byte[BlockBytes];
         private List<Trouble> troubles = new List<Trouble>();
         private readonly List<Trouble> gaps = new List<Trouble>();
@@ -42,6 +45,10 @@ namespace RegulatedSpace.Ntfs
         /// <summary>Unreadable records and the files they are parts of.</summary>
         private readonly Dictionary<int, uint> owners = new Dictionary<int, uint>();
         private long listBytes;
+        private readonly ILiveVolume windows;
+        /// <summary>Set while Windows is asked for records; null: they are read from the disk.</summary>
+        private ILiveVolume live;
+        private byte[] answer;
 
         internal Scanner(IVolumeSource source, ScanFacts facts, Func<WindowsAfter> readAfter, Stream output, IScanProgress progress)
         {
@@ -49,6 +56,7 @@ namespace RegulatedSpace.Ntfs
             this.readAfter = readAfter;
             this.output = output;
             this.progress = progress;
+            windows = source as ILiveVolume;
             volume = new VolumeReader(source);
             boot = new BootSector(volume);
             table = new MasterFileTable(volume, boot);
@@ -57,15 +65,20 @@ namespace RegulatedSpace.Ntfs
 
         internal void Run()
         {
-            ReadTable();
-            ReadLists(troubles);
-            Reread();
-            if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
-            CountBitmap();
-            WindowsAfter after = readAfter();
-            ReadFarMarks();
-            Tree tree = new Tree(store, delegate (long done, long total) { Step("names", done, total); });
-            tree.Build();
+            WindowsAfter after;
+            Tree tree = ReadAll(out after, null);
+            if (Apart(tree, after))
+            {
+                // A file deleted after its record was read is in the sum and not in the number of Windows. The second reading is
+                // the last one: what does not agree after it is shown as it is.
+                tree = windows != null && !Damaged() ? ReadWithWindows(out after) : null;
+                if (tree == null)
+                {
+                    Forget();
+                    AwaitWindows();
+                    tree = ReadAll(out after, null);
+                }
+            }
 
             ScanSummary summary = new ScanSummary();
             summary.Facts = facts;
@@ -81,8 +94,126 @@ namespace RegulatedSpace.Ntfs
             bool reservedKnown = after == null || after.Reserved >= 0;
             if (after != null && reservedKnown) tree.AccountBytes[(int)Account.Reserved] = after.Reserved;
             summary.Skipped = Describe(tree, reservedKnown);
-            summary.FinishedAtMs = (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
+            summary.FinishedAtMs = NowMs();
             new ScanWriter(output, store, tree, delegate (long done, long total) { Step("write", done, total); }, progress.Writing).Write(summary);
+        }
+
+        /// <param name="asked">Corrects what the disk says, because the disk is behind it; null: only the disk is read.</param>
+        private Tree ReadAll(out WindowsAfter after, ILiveVolume asked)
+        {
+            long changedSince = NowMs() - BehindMs;
+            if (table == null)
+            {
+                table = new MasterFileTable(volume, boot);
+                store = new RecordStore(boot);
+            }
+            ReadTable();
+            ReadLists(troubles);
+            if (asked != null)
+            {
+                // Damage that shows only now, unless a record was caught in the middle of a write.
+                if (Damaged()) RereadSuspects();
+                if (Damaged()) throw new IOException("Dysk ma uszkodzone wpisy, więc Windows nie jest o nie pytany.");
+                live = asked;
+                AskChanged(changedSince);
+            }
+            Reread(changedSince);
+            if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
+            CountBitmap();
+            after = readAfter();
+            ReadFarMarks();
+            Tree tree = new Tree(store, delegate (long done, long total) { Step("names", done, total); });
+            tree.Build();
+            return tree;
+        }
+
+        /// <summary>Whether a second reading can help: the disk is in use, all of it could be read, and the sum is further from
+        /// Windows than half of what a full scan may leave unexplained.</summary>
+        private bool Apart(Tree tree, WindowsAfter after)
+        {
+            if (facts.SettleMs == 0 || after == null || after.Reserved < 0 || failedReads > 0 || gaps.Count > 0) return false;
+            return Far(after, tree.Total());
+        }
+
+        private static bool Far(WindowsAfter now, long counted)
+        {
+            return Math.Abs(now.UsedAfter - now.Reserved - counted) > now.UsedAfter / 2000;
+        }
+
+        /// <summary>NTFS that is asked for a damaged record marks the disk for repair, and a scan changes nothing: a damaged disk is
+        /// only read. Parts that do not agree are no damage of a record: a healthy disk that is behind has them too.</summary>
+        private bool Damaged()
+        {
+            return troubles.Exists(delegate (Trouble trouble) { return trouble.Problem < Problem.Mark; });
+        }
+
+        /// <summary>The second reading, corrected with what Windows has in memory. Null: Windows refused; whatever it had said before
+        /// that is not used.</summary>
+        private Tree ReadWithWindows(out WindowsAfter after)
+        {
+            Forget();
+            try
+            {
+                // Refused here, before the whole table is read in vain.
+                windows.Changed(NowMs() - BehindMs, Check);
+                return ReadAll(out after, windows);
+            }
+            catch (IOException)
+            {
+                after = null;
+                return null;
+            }
+            finally
+            {
+                live = null;
+            }
+        }
+
+        /// <summary>For a disk that can only be read. Windows tells its own number at once and writes the change down later, on a busy
+        /// disk after more than one pause. The map of the disk is small and says when that has happened; the table may come a moment
+        /// after it, so a map that was late is followed by one more pause.</summary>
+        private void AwaitWindows()
+        {
+            Settle();
+            for (int round = 1; round < MaxWaits; round++)
+            {
+                WindowsAfter now = readAfter();
+                table = new MasterFileTable(volume, boot);
+                bitmapUsed = -1;
+                CountBitmap();
+                bool there = bitmapUsed < 0 || now.Reserved < 0 || !Far(now, bitmapUsed);
+                if (there && round == 1) break;
+                Settle();
+                if (there) break;
+            }
+            table = null;
+            bitmapUsed = -1;
+        }
+
+        private static long NowMs()
+        {
+            return (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
+        }
+
+        private void Forget()
+        {
+            table = null;
+            store = null;
+            troubles.Clear();
+            gaps.Clear();
+            owners.Clear();
+            tableDone = 0;
+            listBytes = 0;
+            bitmapUsed = -1;
+        }
+
+        private void Settle()
+        {
+            for (int waited = 0; waited < facts.SettleMs; waited += 50)
+            {
+                Check();
+                Thread.Sleep(50);
+            }
         }
 
         private void Step(string phase, long done, long total)
@@ -197,7 +328,7 @@ namespace RegulatedSpace.Ntfs
 
         /// <summary>Reads again what did not fit together. On a running system a file and its folder are read at different moments,
         /// so one of them can be out of date; on a damaged disk the second reading changes nothing and the loop ends.</summary>
-        private void Reread()
+        private void Reread(long changedSince)
         {
             RereadSuspects();
             bool broken = troubles.Count > 0;
@@ -205,17 +336,17 @@ namespace RegulatedSpace.Ntfs
             if (!broken) return;
             // Windows writes its changes of the table with a delay and not all at once: for a few seconds the records on a healthy disk
             // can disagree, or a new one is not there yet.
-            for (int waited = 0; waited < facts.SettleMs; waited += 50)
-            {
-                Check();
-                Thread.Sleep(50);
-            }
+            Settle();
             if (facts.SettleMs > 0)
             {
                 // A file may have got a part in a record added meanwhile.
-                if (!table.Load()) table.Load();
-                ReadTable();
-                ReadLists(troubles);
+                if (live != null) AskChanged(changedSince);
+                else
+                {
+                    if (!table.Load()) table.Load();
+                    ReadTable();
+                    ReadLists(troubles);
+                }
                 RereadSuspects();
             }
             NameBrokenFiles();
@@ -229,24 +360,73 @@ namespace RegulatedSpace.Ntfs
                 int[] records = Suspects();
                 if (records.Length == 0 || Same(records, before)) return;
                 before = records;
-                table.ForgetBitmap();
-                store.FarMarks.RemoveAll(delegate (FarMark mark) { return Array.BinarySearch(records, (int)mark.Record) >= 0; });
-                store.ListedParts.RemoveAll(delegate (ListedPart part) { return Array.BinarySearch(records, (int)part.Base) >= 0; });
-                foreach (int record in records) store.Reset(record);
-                List<Trouble> found = new List<Trouble>();
-                int i = 0;
-                while (i < records.Length)
-                {
-                    Check();
-                    int first = records[i];
-                    int end = i + 1;
-                    while (end < records.Length && records[end] - first < RetryRecords) end++;
-                    TakeAgain(records, i, end, found);
-                    i = end;
-                }
-                ReadLists(found);
-                troubles = found;
+                Renew(records);
             }
+        }
+
+        /// <summary>Takes these records once more and forgets what they said before.</summary>
+        private void Renew(int[] records)
+        {
+            table.ForgetBitmap();
+            store.FarMarks.RemoveAll(delegate (FarMark mark) { return Array.BinarySearch(records, (int)mark.Record) >= 0; });
+            store.ListedParts.RemoveAll(delegate (ListedPart part) { return Array.BinarySearch(records, (int)part.Base) >= 0; });
+            foreach (int record in records) store.Reset(record);
+            List<Trouble> found = new List<Trouble>();
+            if (live != null) AskAgain(records);
+            else ReadAgain(records, found);
+            ReadLists(found);
+            troubles = found;
+        }
+
+        private void ReadAgain(int[] records, List<Trouble> found)
+        {
+            int i = 0;
+            while (i < records.Length)
+            {
+                Check();
+                int first = records[i];
+                int end = i + 1;
+                while (end < records.Length && records[end] - first < RetryRecords) end++;
+                TakeAgain(records, i, end, found);
+                i = end;
+            }
+        }
+
+        /// <summary>From the last one down: the answer about a record that is not in use names the nearest lower one that is, so nothing in
+        /// between has to be asked about, and a deleted folder with a hundred thousand files takes a few questions.</summary>
+        private void AskAgain(int[] records)
+        {
+            long given = long.MaxValue;
+            for (int i = records.Length - 1; i >= 0; i--)
+            {
+                if ((i & 0xFF) == 0) Step("mft", records.Length - 1 - i, records.Length);
+                if (records[i] > given) continue;
+                given = live.ReadRecord(records[i], answer);
+                if (given > records[i]) throw new IOException("Windows podał wpis nr " + given.ToString(CultureInfo.InvariantCulture) + " na pytanie o " + Number(records[i]) + ".");
+                if (given == records[i] && !store.TakeLive(records[i], answer)) throw new IOException("Wpis nr " + Number(records[i]) + " od Windowsa jest uszkodzony.");
+            }
+        }
+
+        /// <summary>Takes from Windows every file it has changed lately, with all its parts. The parts have no entry of their own in
+        /// the journal: the old ones are known from the disk, the new ones from the file's list, as in every other reading.</summary>
+        private void AskChanged(long since)
+        {
+            answer = new byte[boot.RecordBytes];
+            // The table is measured after that, or a file made in between would lie past its end.
+            ICollection<long> changed = live.Changed(since, Check);
+            long count = live.CountRecords();
+            if (count > int.MaxValue - Column<int>.Size) throw new NtfsException("Tablica plików jest większa, niż program potrafi odczytać.");
+            if (count > store.Records) store.Reach(count);
+            List<int> found = new List<int>();
+            foreach (long record in changed) if (record < store.Records) found.Add((int)record);
+            foreach (Trouble trouble in troubles) found.Add(trouble.Record);
+            // NTFS does not put its own files in the journal, and the journal itself is one of them.
+            for (int record = 0; record < Math.Min(Tree.FirstUser, store.Records); record++) found.Add(record);
+            for (int name = 0; name < store.Names; name++)
+            {
+                if (store.NameParent[name] == Tree.Extend && store.NameOwner[name] < store.Records) found.Add((int)store.NameOwner[name]);
+            }
+            Renew(Together(found));
         }
 
         private void TakeAgain(int[] records, int from, int to, List<Trouble> found)
@@ -301,7 +481,8 @@ namespace RegulatedSpace.Ntfs
                     try
                     {
                         map.Read(volume, 0, buffer, 0, (int)list.Length);
-                        store.AddListed(list.Record, buffer, 0, (int)list.Length);
+                        // The list is read from the disk also when the record comes from Windows, and an older one is shorter.
+                        good = store.AddListed(list.Record, buffer, 0, (int)list.Length) || live == null;
                     }
                     catch (IOException)
                     {
@@ -316,7 +497,7 @@ namespace RegulatedSpace.Ntfs
 
         /// <summary>Compares what the lists of attributes name with the records that say whose parts they are: a part that is not there
         /// and a part its file does not know about. Both on a disk that changes and on a damaged one, and both make the size wrong.</summary>
-        /// <param name="found">Gets the file and the part.</param>
+        /// <param name="found">Gets the file and the part; the file twice when nobody knows which part is missing.</param>
         private void FindBrokenFiles(Action<uint, uint> found)
         {
             for (int i = 0; i < store.ExtensionCount; i++)
@@ -326,15 +507,23 @@ namespace RegulatedSpace.Ntfs
                 part.Listed = false;
                 store.Extensions[i] = part;
             }
+            // A list read from the disk can be older than its record from Windows and still name only parts that are there.
+            Dictionary<uint, long> missing = live != null ? new Dictionary<uint, long>(store.Missing) : new Dictionary<uint, long>();
             foreach (ListedPart listed in store.ListedParts)
             {
-                if (!store.Claim(listed)) found(listed.Base, listed.Record);
+                if (store.Claim(listed)) continue;
+                missing.Remove(listed.Base);
+                found(listed.Base, listed.Record);
             }
             for (int i = 0; i < store.ExtensionCount; i++)
             {
                 ExtensionPart part = store.Extensions[i];
-                if (!part.Dead && !part.Listed && Tree.IsBase(store, part.Base, part.BaseSequence)) found(part.Base, part.Record);
+                if (part.Dead || !Tree.IsBase(store, part.Base, part.BaseSequence)) continue;
+                if (!part.Listed) found(part.Base, part.Record);
+                long clusters;
+                if (missing.TryGetValue(part.Base, out clusters)) missing[part.Base] = unchecked(clusters + part.Missing);
             }
+            foreach (KeyValuePair<uint, long> file in missing) if (file.Value != 0) found(file.Key, file.Key);
         }
 
         private void NameBrokenFiles()
@@ -383,7 +572,12 @@ namespace RegulatedSpace.Ntfs
                 found.Add((int)file);
                 if (part < store.Records) found.Add((int)part);
             });
-            // A file is read again with all its parts, or an old part would stay beside a new one.
+            return Together(found);
+        }
+
+        /// <summary>A file is read again with all its parts, or an old part would stay beside a new one.</summary>
+        private int[] Together(List<int> found)
+        {
             found.Sort();
             int files = found.Count;
             for (int i = 0; i < store.ExtensionCount && files > 0; i++)
@@ -405,6 +599,11 @@ namespace RegulatedSpace.Ntfs
 
         private void CountBitmap()
         {
+            if (live != null)
+            {
+                AskBitmap();
+                return;
+            }
             MetadataStream map = table.OpenVolumeBitmap();
             long bytes = (boot.Clusters + 7) / 8;
             if (map == null || !map.Found) return;
@@ -421,6 +620,20 @@ namespace RegulatedSpace.Ntfs
                 int take = (int)Math.Min(BlockBytes, bytes - at);
                 try { map.Map.Read(volume, at, buffer, 0, take); }
                 catch (IOException) { return; }
+                used += Ones(buffer, take, boot.Clusters - at * 8);
+            }
+            bitmapUsed = used * boot.ClusterBytes;
+        }
+
+        private void AskBitmap()
+        {
+            long bytes = (boot.Clusters + 7) / 8;
+            long used = 0;
+            for (long at = 0; at < bytes; at += BlockBytes)
+            {
+                Check();
+                int take = (int)Math.Min(BlockBytes, bytes - at);
+                live.ReadBitmap(at, buffer, take);
                 used += Ones(buffer, take, boot.Clusters - at * 8);
             }
             bitmapUsed = used * boot.ClusterBytes;

@@ -66,24 +66,12 @@ namespace RegulatedSpace
             {
                 if (!a.Network && (!Volumes.RealDisk(Volumes.Device(a.Letter)) || Volumes.Pluggable(a.Letter))) { a.NotOurs = true; return; }
                 VolumeFacts v = Volumes.Read(a.Letter + ":\\");
-                if (v != null) a.Row = Address(Row(a.Letter, v, a.Network, a.Network && v.Label.Length == 0 ? Remote(a.Letter) : v.Label), a, own);
+                if (v != null) a.Row = Address(Row(a.Letter, v, a.Network, a.Network && v.Label.Length == 0 ? Share(a.Letter) : v.Label), a, own);
             }
             catch (Exception e) { Log.Warn("dysk " + a.Letter + ": " + e.Message); }
         }
 
         static JObj Silent(string path, string why) { return new JObj().Set("path", path).Set("detail", why); }
-
-        /// <summary>What the letter is connected to, as Windows keeps it: the server is not asked. "" = it does not say.</summary>
-        static string Remote(string letter)
-        {
-            StringBuilder sb = new StringBuilder(1024);
-            int size = sb.Capacity;
-            if (Native.WNetGetConnection(letter + ":", sb, ref size) == 0 && sb.Length > 2) return sb.ToString().TrimEnd('\\');
-            // `subst N: \\server\folder` is no connection of its own.
-            const string unc = "\\??\\UNC\\";
-            string device = Volumes.Device(letter);
-            return device != null && device.StartsWith(unc, StringComparison.OrdinalIgnoreCase) ? "\\\\" + device.Substring(unc.Length).TrimEnd('\\') : "";
-        }
 
         /// <summary>DnsHostname, DnsDomain, DnsFullyQualified of COMPUTER_NAME_FORMAT.</summary>
         const int HostName = 1, DomainName = 2, FullName = 3;
@@ -131,10 +119,13 @@ namespace RegulatedSpace
             finally { FreeMibTable(table); }
         }
 
+        /// <summary>"" = Windows does not say, or the letter has just gone.</summary>
+        static string Share(string letter) { return NetLetters.Address(letter) ?? ""; }
+
         static JObj Address(JObj row, Asked a, OwnServer own)
         {
             if (!a.Network) return row;
-            string share = Remote(a.Letter);
+            string share = Share(a.Letter);
             return row.Set("share", share.Length == 0 ? null : share).Set("own", own.Is(share));
         }
 

@@ -17,11 +17,11 @@ namespace RegulatedSpace
             if (Native.GetDriveType(letter + ":\\") != Native.DRIVE_REMOTE) return null;
             StringBuilder sb = new StringBuilder(1024);
             int size = sb.Capacity;
-            if (Native.WNetGetConnection(letter + ":", sb, ref size) == 0 && sb.Length > 2) return sb.ToString();
+            if (Native.WNetGetConnection(letter + ":", sb, ref size) == 0 && sb.Length > 2) return sb.ToString().TrimEnd('\\');
             // `subst N: \\server\folder` is no connection of its own.
             const string unc = "\\??\\UNC\\";
             string device = Volumes.Device(letter);
-            return device != null && device.StartsWith(unc, StringComparison.OrdinalIgnoreCase) ? "\\\\" + device.Substring(unc.Length) : "";
+            return device != null && device.StartsWith(unc, StringComparison.OrdinalIgnoreCase) ? "\\\\" + device.Substring(unc.Length).TrimEnd('\\') : "";
         }
 
         /// <summary>The folder of this computer that is shared under this name; null = Windows does not say.</summary>

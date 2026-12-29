@@ -13,6 +13,8 @@ import { ScanView } from '../../src/scan/view'
 import type { BinApi } from '../../src/shared/bin'
 import type { NetListReply, NetPurged, NetWeighed } from '../../src/shared/net'
 import type { JournalEntry, PutItem, PutResult, QuarantineItem, RestoreResult } from '../../src/shared/quarantine'
+import { formatSize } from '../../src/shared/format'
+import { launch } from '../e2e/app'
 import { Agent, PLACE, Pipe, PROGRAMS, ROOT, TEST, exe, holdService, makeAccount, prepare, ps, psAs, run, service, sleep, stopService, type Account, type Line, type Ran } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
@@ -901,6 +903,76 @@ test('sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, 
   expect(await bin.purge([id], { files: rest.files, bytes: rest.bytes })).toMatchObject({ ok: true })
   expect(existsSync(HOLD)).toBe(false)
   bin.dispose()
+})
+
+/** The program itself with the real agent and service. Windows' consent is given by the account of CI, as in every test here. */
+test('sieć: pełna droga w prawdziwym oknie: skan, kwarantanna, powrót i trwałe usunięcie za zgodą', async () => {
+  lay({ ...FILM, 'raport.txt': 'Raport' })
+  const before = tree(DISK, true)
+  const [film] = await measure('N:\\Filmy')
+  const size = `4 pliki, ${formatSize(film!.bytes)}`
+  if (!existsSync('out/main/index.js')) {
+    const built = run(process.execPath, ['node_modules/electron-vite/bin/electron-vite.js', 'build'])
+    if (built.code !== 0) throw new Error(`okno: ${built.code} ${built.out}`)
+  }
+  const { app, page, errors } = await launch({ env: { RS_AGENT_PATH: exe('helper-test', 'rs-agent') } })
+  const dialog = page.getByTestId('remove-dialog')
+  const lying = page.getByTestId('bin-table').getByTestId('table-row')
+  const folder = page.getByTestId('folders-table').getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText('Filmy', { exact: true }) })
+  try {
+    await page.getByTestId('nav-disk').click()
+    await page.getByTestId('disk-N').getByTestId('scan-start').click()
+    await expect(page.getByTestId('scan-state')).toHaveText('✓ Skan pełny', { timeout: 120_000 })
+    await expect(page.getByTestId('own-share')).toBeVisible()
+
+    await folder.click()
+    await expect(page.getByTestId('detail-path')).toHaveText('N:\\Filmy')
+    await page.getByTestId('detail-remove').click()
+    await dialog.getByTestId('remove-move').click()
+    await expect(folder).toContainText('w kwarantannie')
+    expect(Object.keys(tree(DISK))).toEqual(['raport.txt'])
+    expect(readdirSync(HOLD)).toHaveLength(1)
+
+    await page.getByTestId('nav-quarantine').click()
+    await expect(page.getByTestId('bin-sum')).toHaveText(`W kwarantannie: 1 pozycja, ${size}.`)
+    await expect(page.getByTestId('bin-gaps')).toHaveCount(0)
+    await lying.click()
+    await page.getByTestId('row-restore').click()
+    await expect(page.getByTestId('bin-empty')).toBeVisible()
+    // The same files, not copies of them.
+    expect(tree(DISK, true)).toEqual(before)
+    expect(existsSync(HOLD)).toBe(false)
+
+    // Again, from the same scan, and this time for good.
+    await page.getByTestId('nav-disk').click()
+    await expect(folder).not.toContainText('w kwarantannie')
+    await folder.click()
+    await page.getByTestId('detail-remove').click()
+    await dialog.getByTestId('remove-move').click()
+    await expect(folder).toContainText('w kwarantannie')
+    await page.getByTestId('nav-quarantine').click()
+    await lying.click()
+    await page.getByTestId('row-purge').click()
+    await expect(page.getByTestId('purge-consent')).toHaveText('Tego nie da się cofnąć. Windows zapyta o zgodę.')
+    expect(readdirSync(HOLD)).toHaveLength(1)
+    await page.getByTestId('purge-confirm').click()
+    await expect(page.getByTestId('toast').last()).toContainText(`Usunięto trwale: ${size}.`, { timeout: 120_000 })
+    await expect(page.getByTestId('bin-empty')).toBeVisible()
+    expect(Object.keys(tree(DISK))).toEqual(['raport.txt'])
+    expect(existsSync(HOLD)).toBe(false)
+
+    await page.getByTestId('nav-disk').click()
+    await expect(folder).toContainText('usunięte')
+    await page.getByTestId('nav-quarantine').click()
+    await page.getByRole('radio', { name: 'Dziennik' }).click()
+    await expect(page.getByTestId('journal-table').getByTestId('table-row')).toHaveCount(4)
+    expect(errors).toEqual([])
+  } catch (e) {
+    await page.screenshot({ path: test.info().outputPath('okno.png') }).catch(() => undefined)
+    throw e
+  } finally {
+    await app.close()
+  }
 })
 
 // ------------------------------------------------------------------ a disk of this computer

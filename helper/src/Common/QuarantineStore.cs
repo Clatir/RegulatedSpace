@@ -17,6 +17,8 @@ namespace RegulatedSpace
         public QuarantineMeta Meta;
         /// <summary>QuarantineMeta.HashOf the very text `Meta` was read from.</summary>
         public string MetaHash;
+        /// <summary>Its seal, once QuarantineSeal.Broken has found it whole; a new one is made of nothing else.</summary>
+        public Dictionary<string, object> Seal;
         public QuarantineState State;
         /// <summary>The number of „item” in the file table; 0 = there is none.</summary>
         public long Item;

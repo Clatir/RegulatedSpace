@@ -393,6 +393,15 @@ test('usługa: „Wyłącz” od razu ją zatrzymuje, „Zatrzymaj teraz” zost
   await expect(game).toContainText('wyłączona')
   await bar(page).getByTestId('slow-undo').click()
   await expect(game).toContainText('od razu')
+  // The stopping is a change of its own, and nobody measures the start of Windows for it.
+  await tab(page, 'Zmiany')
+  const stopped = page.getByTestId('change').filter({ hasText: 'Zatrzymana usługa' })
+  await expect(stopped).toContainText('jej start się nie zmienił')
+  await expect(stopped.getByTestId('change-effect')).toHaveCount(0)
+  await stopped.getByTestId('change-undo').click()
+  await expect(stopped).toContainText('cofnięta')
+  await tab(page, 'Usługi')
+  await expect(game).not.toContainText('stoi')
 
   await row(page, 'services-table', 'Stan drukarki domowej').click()
   await page.getByTestId('service-off').click()

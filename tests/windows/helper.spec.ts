@@ -3,7 +3,7 @@
  * a foreign program on the user's account. The tests follow one another on one installation and run in this order; after a
  * failure the rest goes on with a new one (`ready`).
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import {
   Agent, PLACE, Pipe, REAL, ROOT, SHARED, TEST, agentAs, aside, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, untilState, versionOf,
@@ -88,7 +88,7 @@ test('instalacja nie używa folderu, który ktoś założył w ProgramData wcze�
 test('foldery pomocnika: właściciel, prawa i brak zapisu ze zwykłego konta', async () => {
   await ready()
   const full = '(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
-  for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'seals', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
+  for (const [d, rest] of [[TEST.data, ''], [TEST.programs, '(A;OICI;0x1200a9;;;BU)'], [`${TEST.data}\\scans`, `(A;OICI;0x1200a9;;;${owner.sid})`], ...['tickets', 'journal', 'journal\\changes', 'seals', 'log'].map((s) => [`${TEST.data}\\${s}`, ''])] as [string, string][]) {
     const s = sddl(d)
     expect(s.slice(0, 4), d).toBe('O:BA')
     // Protected: nothing comes from the folder above.
@@ -610,6 +610,103 @@ test('folder pieczęci, do którego pisze zwykłe konto: usługa nie rusza, a in
     await agent.close()
     ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
   }
+})
+
+test('podfolder pomocnika podmieniony na dowiązanie: usługa nie rusza i niczego tam nie zapisuje', async () => {
+  await ready('helper-test-next')
+  await stopService(TEST)
+  const foreign = `${ROOT}\\obcy-folder`
+  mkdirSync(foreign)
+  ps(`Remove-Item -Recurse -Force '${TEST.data}\\seals'; New-Item -ItemType Junction '${TEST.data}\\seals' -Value '${foreign}' | Out-Null`)
+  const seen: string[] = []
+  const eye = watch(foreign, (what, name) => seen.push(`${what} ${name ?? ''}`))
+  const agent = Agent.open('helper-test-next')
+  try {
+    // The watcher works at all.
+    writeFileSync(`${foreign}\\wlasny.txt`, 'a')
+    await expect.poll(() => seen.length).toBeGreaterThan(0)
+    await sleep(500)
+    seen.length = 0
+    expect(await agent.service('hello')).toMatchObject({ ok: false, code: 'blad' })
+    expect(service(TEST)).toMatchObject({ win32: 1066, specific: 40 })
+    await sleep(500)
+    expect(seen).toEqual([])
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    await sleep(500)
+    expect(seen).toEqual([])
+    expect(readdirSync(foreign)).toEqual(['wlasny.txt'])
+  } finally {
+    eye.close()
+    await agent.close()
+    ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | ForEach-Object { cmd /c rmdir $_.FullName }`)
+  }
+})
+
+test('prawa zmienione w trakcie pracy usługi: ponowna instalacja naprawia folder bez zatrzymywania czegokolwiek ręcznie', async () => {
+  await ready('helper-test-next')
+  const seals = `${TEST.data}\\seals`
+  const right = sddl(seals)
+  const agent = Agent.open('helper-test-next')
+  try {
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    ps(`icacls '${seals}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+    expect(await agent.service('hello')).toMatchObject({ ok: false, code: 'blad' })
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    expect(sddl(seals)).toBe(right)
+  } finally {
+    await agent.close()
+    ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
+  }
+})
+
+test('folder zmian zwykłego konta z dobrymi prawami: usługa nie rusza, a instalacja zakłada go od nowa', async () => {
+  await ready('helper-test-next')
+  await stopService(TEST)
+  const changes = `${TEST.data}\\journal\\changes`
+  const right = sddl(changes)
+  // Its owner can give the rights back at any time.
+  ps(`icacls '${changes}' /setowner '*${owner.sid}' | Out-Null`)
+  expect(sddl(changes)).toContain(`O:${owner.sid}`)
+  const agent = Agent.open('helper-test-next')
+  try {
+    expect(await agent.service('hello')).toMatchObject({ ok: false, code: 'blad' })
+    expect(service(TEST)).toMatchObject({ win32: 1066, specific: 40 })
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    expect(sddl(changes)).toBe(right)
+  } finally {
+    await agent.close()
+    for (const old of aside(TEST)) ps(`Remove-Item -Recurse -Force '${old}'`)
+  }
+})
+
+test('naprawa, która się nie udała, zostawia usługę włączoną', async () => {
+  await ready('helper-test-next')
+  const seals = `${TEST.data}\\seals`
+  const start = (): string => /START_TYPE\s*:\s*(\d)/.exec(run('sc.exe', ['qc', TEST.service]).out)?.[1] ?? ''
+  expect(start()).toBe('3')
+  await stopService(TEST)
+  ps(`icacls '${seals}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; [IO.File]::WriteAllText('${seals}\\otwarty.txt', 'a')`)
+  // Windows does not move a folder with an open file, so it cannot be set aside.
+  const open = openSync(`${seals}\\otwarty.txt`, 'r')
+  try {
+    const r = install('helper-test-next')
+    expect(r.code, r.out).toBe(13)
+    expect(start()).toBe('3')
+  } finally {
+    closeSync(open)
+  }
+  const again = install('helper-test-next')
+  expect(again.code, again.out).toBe(0)
+  const agent = Agent.open('helper-test-next')
+  expect(await agent.service('hello')).toMatchObject({ ok: true })
+  await agent.close()
+  ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
 })
 
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {

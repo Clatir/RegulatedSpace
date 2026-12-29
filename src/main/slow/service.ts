@@ -41,7 +41,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis>
     if (!r.ok) return r
     // Without the helper the list as such is whole: only an entry that is off says that nobody knows who did it.
     if (!made.ok) return { ok: true, value: { ...r.value, changesUnknown: made.error, gaps: made.code === 'brak' ? r.value.gaps : [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
-    const active = new Map(made.value.entries.filter((c) => c.state === 'active').map((c) => [c.target, c]))
+    // A service that was only stopped is set as it was, so its row has nothing to undo.
+    const active = new Map(made.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop').map((c) => [c.target, c]))
     // An entry changed by a lost change would pass for one changed elsewhere.
     return { ok: true, value: { gaps: [...r.value.gaps, ...made.value.gaps], entries: r.value.entries.map((e) => (active.has(e.id) ? join(told(e, active.get(e.id)!), active.get(e.id)!) : e)) } }
   }
@@ -127,11 +128,11 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis>
       const r = await d.link.service('service.stop', { target: id, ack })
       const done = await agreed(r)
       if (!done.ok) return said(done, 'Nie udało się zatrzymać usługi.')
-      if (r === done) return { ok: true, value: { running: r.running === true, trouble: typeof r.trouble === 'string' ? r.trouble : null } }
+      if (r === done) return { ok: true, value: { running: r.running === true, trouble: typeof r.trouble === 'string' ? r.trouble : null, changeId: (r.change as Change | null)?.id ?? null } }
       // After a consent only the list knows what became of it.
       const now = await listed<ServiceEntry>('services.list', 'Nie udało się sprawdzić, czy usługa nadal działa.')
       const still = now.ok && now.value.entries.some((s) => s.id === id && s.running)
-      return now.ok ? { ok: true, value: { running: still, trouble: still ? 'Windows nie zatrzymał tej usługi.' : null } } : now
+      return now.ok ? { ok: true, value: { running: still, trouble: still ? 'Windows nie zatrzymał tej usługi.' : null, changeId: still ? null : String(r.changeId) } } : now
     },
     setAddon: (id) => change('addon.set', { target: id, enabled: false }),
     openAddons: async (id) => {
@@ -161,7 +162,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis>
     effect: async (changeId) => {
       const [made, starts] = await Promise.all([changes(), boots()])
       if (!made.ok) return made
-      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries, starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
+      // A service that was only stopped starts with Windows as ever, so it changes no start of it.
+      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries.filter((c) => c.what !== 'stop'), starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
     },
     catchUp: measure.catchUp,
     dispose: measure.dispose

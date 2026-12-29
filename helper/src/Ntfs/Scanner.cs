@@ -13,6 +13,7 @@ namespace RegulatedSpace.Ntfs
         private const int RetryRecords = 64;
         private const int MaxFailedReads = 10000;
         private const int MaxRounds = 3;
+        private const int MaxWaits = 6;
         /// <summary>How far back a change may still be missing on the disk; a busy one was seen to be over 30 s behind.</summary>
         private const int BehindMs = 5 * 60 * 1000;
         private const int MaxSkipped = 5000;
@@ -70,11 +71,11 @@ namespace RegulatedSpace.Ntfs
             {
                 // A file deleted after its record was read is in the sum and not in the number of Windows. The second reading is
                 // the last one: what does not agree after it is shown as it is.
-                tree = MayAsk() ? ReadWithWindows(out after) : null;
+                tree = windows != null && !Damaged() ? ReadWithWindows(out after) : null;
                 if (tree == null)
                 {
                     Forget();
-                    Settle();
+                    AwaitWindows();
                     tree = ReadAll(out after, null);
                 }
             }
@@ -108,8 +109,14 @@ namespace RegulatedSpace.Ntfs
             }
             ReadTable();
             ReadLists(troubles);
-            live = asked;
-            if (live != null) AskChanged(changedSince);
+            if (asked != null)
+            {
+                // Damage that shows only now, unless a record was caught in the middle of a write.
+                if (Damaged()) RereadSuspects();
+                if (Damaged()) throw new IOException("Dysk ma uszkodzone wpisy, więc Windows nie jest o nie pytany.");
+                live = asked;
+                AskChanged(changedSince);
+            }
             Reread(changedSince);
             if (table.MissingAtEnd > 0) AddGap(table.Records, table.Records + table.MissingAtEnd - 1);
             CountBitmap();
@@ -125,14 +132,19 @@ namespace RegulatedSpace.Ntfs
         private bool Apart(Tree tree, WindowsAfter after)
         {
             if (facts.SettleMs == 0 || after == null || after.Reserved < 0 || failedReads > 0 || gaps.Count > 0) return false;
-            return Math.Abs(after.UsedAfter - after.Reserved - tree.Total()) > after.UsedAfter / 2000;
+            return Far(after, tree.Total());
+        }
+
+        private static bool Far(WindowsAfter now, long counted)
+        {
+            return Math.Abs(now.UsedAfter - now.Reserved - counted) > now.UsedAfter / 2000;
         }
 
         /// <summary>NTFS that is asked for a damaged record marks the disk for repair, and a scan changes nothing: a damaged disk is
-        /// only read.</summary>
-        private bool MayAsk()
+        /// only read. Parts that do not agree are no damage of a record: a healthy disk that is behind has them too.</summary>
+        private bool Damaged()
         {
-            return windows != null && !troubles.Exists(delegate (Trouble trouble) { return store.StateOf(trouble.Record) == RecordState.Unreadable; });
+            return troubles.Exists(delegate (Trouble trouble) { return trouble.Problem < Problem.Mark; });
         }
 
         /// <summary>The second reading, corrected with what Windows has in memory. Null: Windows refused; whatever it had said before
@@ -142,6 +154,8 @@ namespace RegulatedSpace.Ntfs
             Forget();
             try
             {
+                // Refused here, before the whole table is read in vain.
+                windows.Changed(NowMs() - BehindMs, Check);
                 return ReadAll(out after, windows);
             }
             catch (IOException)
@@ -153,6 +167,27 @@ namespace RegulatedSpace.Ntfs
             {
                 live = null;
             }
+        }
+
+        /// <summary>For a disk that can only be read. Windows tells its own number at once and writes the change down later, on a busy
+        /// disk after more than one pause. The map of the disk is small and says when that has happened; the table may come a moment
+        /// after it, so a map that was late is followed by one more pause.</summary>
+        private void AwaitWindows()
+        {
+            Settle();
+            for (int round = 1; round < MaxWaits; round++)
+            {
+                WindowsAfter now = readAfter();
+                table = new MasterFileTable(volume, boot);
+                bitmapUsed = -1;
+                CountBitmap();
+                bool there = bitmapUsed < 0 || now.Reserved < 0 || !Far(now, bitmapUsed);
+                if (there && round == 1) break;
+                Settle();
+                if (there) break;
+            }
+            table = null;
+            bitmapUsed = -1;
         }
 
         private static long NowMs()
@@ -337,7 +372,7 @@ namespace RegulatedSpace.Ntfs
             store.ListedParts.RemoveAll(delegate (ListedPart part) { return Array.BinarySearch(records, (int)part.Base) >= 0; });
             foreach (int record in records) store.Reset(record);
             List<Trouble> found = new List<Trouble>();
-            if (live != null) AskAgain(records, found);
+            if (live != null) AskAgain(records);
             else ReadAgain(records, found);
             ReadLists(found);
             troubles = found;
@@ -357,17 +392,18 @@ namespace RegulatedSpace.Ntfs
             }
         }
 
-        private void AskAgain(int[] records, List<Trouble> found)
+        /// <summary>From the last one down: the answer about a record that is not in use names the nearest lower one that is, so nothing in
+        /// between has to be asked about, and a deleted folder with a hundred thousand files takes a few questions.</summary>
+        private void AskAgain(int[] records)
         {
-            for (int i = 0; i < records.Length; i++)
+            long given = long.MaxValue;
+            for (int i = records.Length - 1; i >= 0; i--)
             {
-                if ((i & 0xFF) == 0) Step("mft", i, records.Length);
-                long given = live.ReadRecord(records[i], answer);
+                if ((i & 0xFF) == 0) Step("mft", records.Length - 1 - i, records.Length);
+                if (records[i] > given) continue;
+                given = live.ReadRecord(records[i], answer);
                 if (given > records[i]) throw new IOException("Windows podał wpis nr " + given.ToString(CultureInfo.InvariantCulture) + " na pytanie o " + Number(records[i]) + ".");
-                // A lower number: this record is not in use.
-                if (given != records[i]) continue;
-                Problem problem = store.TakeLive(records[i], answer);
-                if (problem != Problem.None) found.Add(Troubled(records[i], problem));
+                if (given == records[i] && !store.TakeLive(records[i], answer)) throw new IOException("Wpis nr " + Number(records[i]) + " od Windowsa jest uszkodzony.");
             }
         }
 
@@ -376,11 +412,13 @@ namespace RegulatedSpace.Ntfs
         private void AskChanged(long since)
         {
             answer = new byte[boot.RecordBytes];
+            // The table is measured after that, or a file made in between would lie past its end.
+            ICollection<long> changed = live.Changed(since, Check);
             long count = live.CountRecords();
             if (count > int.MaxValue - Column<int>.Size) throw new NtfsException("Tablica plików jest większa, niż program potrafi odczytać.");
             if (count > store.Records) store.Reach(count);
             List<int> found = new List<int>();
-            foreach (long record in live.Changed(since)) if (record < store.Records) found.Add((int)record);
+            foreach (long record in changed) if (record < store.Records) found.Add((int)record);
             foreach (Trouble trouble in troubles) found.Add(trouble.Record);
             // NTFS does not put its own files in the journal, and the journal itself is one of them.
             for (int record = 0; record < Math.Min(Tree.FirstUser, store.Records); record++) found.Add(record);
@@ -459,7 +497,7 @@ namespace RegulatedSpace.Ntfs
 
         /// <summary>Compares what the lists of attributes name with the records that say whose parts they are: a part that is not there
         /// and a part its file does not know about. Both on a disk that changes and on a damaged one, and both make the size wrong.</summary>
-        /// <param name="found">Gets the file and the part.</param>
+        /// <param name="found">Gets the file and the part; the file twice when nobody knows which part is missing.</param>
         private void FindBrokenFiles(Action<uint, uint> found)
         {
             for (int i = 0; i < store.ExtensionCount; i++)
@@ -469,15 +507,23 @@ namespace RegulatedSpace.Ntfs
                 part.Listed = false;
                 store.Extensions[i] = part;
             }
+            // A list read from the disk can be older than its record from Windows and still name only parts that are there.
+            Dictionary<uint, long> missing = live != null ? new Dictionary<uint, long>(store.Missing) : new Dictionary<uint, long>();
             foreach (ListedPart listed in store.ListedParts)
             {
-                if (!store.Claim(listed)) found(listed.Base, listed.Record);
+                if (store.Claim(listed)) continue;
+                missing.Remove(listed.Base);
+                found(listed.Base, listed.Record);
             }
             for (int i = 0; i < store.ExtensionCount; i++)
             {
                 ExtensionPart part = store.Extensions[i];
-                if (!part.Dead && !part.Listed && Tree.IsBase(store, part.Base, part.BaseSequence)) found(part.Base, part.Record);
+                if (part.Dead || !Tree.IsBase(store, part.Base, part.BaseSequence)) continue;
+                if (!part.Listed) found(part.Base, part.Record);
+                long clusters;
+                if (missing.TryGetValue(part.Base, out clusters)) missing[part.Base] = unchecked(clusters + part.Missing);
             }
+            foreach (KeyValuePair<uint, long> file in missing) if (file.Value != 0) found(file.Key, file.Key);
         }
 
         private void NameBrokenFiles()

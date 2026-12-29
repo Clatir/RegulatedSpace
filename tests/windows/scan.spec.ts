@@ -42,8 +42,10 @@ test.afterAll(async () => {
   run(exe('helper', 'rs-setup'), ['remove'])
 })
 
-/** The scan by the service: the finished event and the file as the window would open it. */
-async function scan(letter: string, during?: (id: string) => void): Promise<{ view: ScanView; file: string; ms: number; second: number | null }> {
+interface Done { view: ScanView; file: string; ms: number; second: number | null; log: string[] }
+
+/** The scan by the service: the finished event, the file as the window would open it and what the service wrote about it. */
+async function scan(letter: string, during?: (id: string) => void): Promise<Done> {
   const from = Date.now()
   const started = await agent.service('scan.start', { letter })
   expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
@@ -60,7 +62,9 @@ async function scan(letter: string, during?: (id: string) => void): Promise<{ vi
   const again = steps.findIndex((x, i) => x.phase === 'mft' && steps[i - 1]?.phase === 'names')
   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
   const file = String(end.file)
-  return { view: new ScanView(id, readFileSync(file)), file, ms: Date.now() - from, second: again < 0 ? null : (steps.slice(again).find((x) => x.phase === 'write')?.at ?? Date.now()) - steps[again]!.at }
+  // Every line begins with its time.
+  const log = readFileSync(`${REAL.data}\\log\\service.log`, 'utf8').split(/\r?\n/).filter((l) => l.includes(' skan: ') && l >= new Date(from).toISOString())
+  return { view: new ScanView(id, readFileSync(file)), file, log, ms: Date.now() - from, second: again < 0 ? null : (steps.slice(again).find((x) => x.phase === 'write')?.at ?? Date.now()) - steps[again]!.at }
 }
 
 const report = (what: string, v: ScanView, ms: number): void => {
@@ -131,8 +135,9 @@ test('what was deleted just before the scan is not counted: Windows writes its t
       for (let k = 0; k < 2000; k++) writeFileSync(`X:\\do usunięcia\\${k}.bin`, Buffer.alloc(20_000, i))
       await new Promise((r) => setTimeout(r, 10_000))
       rmSync('X:\\do usunięcia', { recursive: true })
-      const { view, ms } = await scan('X')
+      const { view, ms, log } = await scan('X')
       report(`X: zaraz po usunięciu (${i})`, view, ms)
+      say(log.map((l) => `  ${l}`).join('\n'))
       expect.soft(at(view, 'X:\\do usunięcia')).toBe(-1)
       expect.soft(view.summary().balance).toMatchObject({ unexplained: 0, complete: true })
     }
@@ -142,9 +147,9 @@ test('what was deleted just before the scan is not counted: Windows writes its t
 })
 
 /** Does the work when the scan of C: has read most of the table: its records then show what is no longer true. */
-async function scanWhile(what: string, work: () => void): Promise<ScanView> {
+async function scanWhile(what: string, work: () => void): Promise<Done> {
   let done = false
-  const { view, ms, second } = await scan('C', (id) => {
+  const result = await scan('C', (id) => {
     const wait = agent.until((l: Line) => l.scanId === id && l.phase === 'mft' && Number(l.done) > Number(l.total) * 0.9, 5 * 60_000)
     void wait.then(() => {
       work()
@@ -152,9 +157,13 @@ async function scanWhile(what: string, work: () => void): Promise<ScanView> {
     })
   })
   expect(done).toBe(true)
-  report(`C: ${what}`, view, ms)
-  say(`  drugi odczyt: ${second === null ? 'nie' : `${second} ms`}`)
-  return view
+  report(`C: ${what}`, result.view, result.ms)
+  say([`  drugi odczyt: ${result.second === null ? 'nie' : `${result.second} ms`}`, ...result.log].join('\n  '))
+  // Reading the disk alone may give the right sum by luck, so the answer of Windows has to be seen: once before the table is
+  // read, to know that there is a journal, and at least once after that.
+  expect(result.log.filter((l) => l.includes('drugi odczyt pyta Windowsa')).length > 1).toBe(result.second !== null)
+  expect(result.log.filter((l) => l.includes('Windows nie podał'))).toEqual([])
+  return result
 }
 const addsUp = (view: ScanView): void => {
   const b = view.summary().balance
@@ -172,7 +181,8 @@ test('a big file deleted while the disk is read does not spoil the sum: the disk
   const file = `${ROOT}\\znika w trakcie.bin`
   ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
   await new Promise((r) => setTimeout(r, 10_000))
-  const view = await scanWhile('plik 512 MB usunięty w trakcie', () => rmSync(file))
+  const { view, second } = await scanWhile('plik 512 MB usunięty w trakcie', () => rmSync(file))
+  expect(second).not.toBeNull()
   expect(at(view, file)).toBe(-1)
   addsUp(view)
 })
@@ -180,7 +190,7 @@ test('a big file deleted while the disk is read does not spoil the sum: the disk
 test('a big file made while the disk is read is in the result', async () => {
   const file = `${ROOT}\\powstaje w trakcie.bin`
   try {
-    const view = await scanWhile('plik 512 MB utworzony w trakcie', () => big(file))
+    const { view } = await scanWhile('plik 512 MB utworzony w trakcie', () => big(file))
     expect(view.row(at(view, file))).toMatchObject({ alloc: 512 * 1024 * 1024, size: 512 * 1024 * 1024 })
     addsUp(view)
   } finally {
@@ -195,7 +205,7 @@ test('a file and a full folder moved while the disk is read are where they are n
   try {
     for (const f of ['znika.bin', 'plik.bin', 'folder\\głębiej\\plik.bin']) big(`${from}\\${f}`)
     await new Promise((r) => setTimeout(r, 10_000))
-    const view = await scanWhile('plik i folder przeniesione, inny plik usunięty', () => {
+    const { view } = await scanWhile('plik i folder przeniesione, inny plik usunięty', () => {
       renameSync(`${from}\\plik.bin`, `${to}\\plik.bin`)
       renameSync(`${from}\\folder`, `${to}\\inna nazwa`)
       // Moving alone does not change the sum, and only a sum that is off makes the scan look again.

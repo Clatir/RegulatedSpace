@@ -105,7 +105,7 @@ namespace RegulatedSpace
             int minutes = state == "delay" ? Minutes(args) : 0;
             // Before its turn: another program may hold these files, and the other changes would wait for it too.
             StartupEntry e = StartupEntries.Find(id, c.As);
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 ChangeRecord left = Changes.NeedFree(c, sid, id);
@@ -161,7 +161,7 @@ namespace RegulatedSpace
                     program = program ?? a[2];
                 }
             }
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, id);
@@ -213,7 +213,7 @@ namespace RegulatedSpace
                 a = ExplorerAddons.Read(from, out gaps).Find(delegate(ExplorerAddon x) { return string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase); });
             });
             if (a == null) throw new Refusal(Codes.Missing, "Nie ma już takiego dodatku.");
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, a.Id);
@@ -253,7 +253,7 @@ namespace RegulatedSpace
             if (start == null) throw new Refusal(Codes.Argument, "Usługa może startować później, ręcznie albo wcale.");
             bool stop = StopNow(args);
             ServiceFacts f = ServiceRules.Judge(key, start);
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, "service:" + f.Key);
@@ -271,52 +271,78 @@ namespace RegulatedSpace
                 part.After = ServiceSettings.Planned(f.Now, start);
                 change.Parts.Add(part);
                 change.StopNow = stop;
-                ServiceFollow.Expect(change);
                 if (!f.Consent)
                 {
+                    ServiceFollow.Expect(change);
                     Changes.Make(c, change, null);
                     return Followed(change);
                 }
                 string words = start == "delayed" ? "start opóźniony" : start == "manual" ? "start ręczny" : "wyłączenie";
-                Ticket ticket = Tickets.Create("service.set", ServiceText.Ticket("Zmień usługę", f.Name, f.Key, stop ? words + " i zatrzymanie teraz" : words));
-                change.Consent = true;
-                change.Ticket = ticket.Id;
-                change.State = ChangeState.Waiting;
-                ChangeJournal.Save(change);
+                Ticket ticket = Wait(change, "service.set", ServiceText.Ticket("Zmień usługę", f.Name, f.Key, stop ? words + " i zatrzymanie teraz" : words));
                 return delegate(JObj r) { Waits(r, ticket, change); };
             }
         }
 
-        Action<JObj> Followed(ChangeRecord change)
+        /// <summary>The change waits in the journal for Windows' consent; rs-admin finds it there by the ticket.</summary>
+        static Ticket Wait(ChangeRecord change, string kind, string summary)
+        {
+            Ticket ticket = Tickets.Create(kind, summary);
+            change.Consent = true;
+            change.Ticket = ticket.Id;
+            change.State = ChangeState.Waiting;
+            ChangeJournal.Save(change);
+            return ticket;
+        }
+
+        static Action<JObj> Followed(ChangeRecord change)
         {
             return delegate(JObj r)
             {
-                changes.Follow(change);
-                r.Set("change", change.ToJson(change.State));
+                ChangeRecord now = Changes.Follow(change);
+                r.Set("change", now.ToJson(now.State));
             };
         }
 
-        /// <summary>Only now, with its start as it is; nothing to undo, so nothing goes to the journal.</summary>
+        /// <summary>Only now, with its start as it is. „Cofnij” starts it again, as long as that is still something to undo (ServiceFollow.Look).</summary>
         Action<JObj> StopService(Client c, Dictionary<string, object> args)
         {
             ServiceFacts f = ServiceRules.Judge(Id(args, "service:").Substring(8), null);
             NeedWord(f.Guard, args);
             NeedTestPlace(f.Program);
-            if (ServicePower.Pid(f.Key) == 0) return delegate(JObj r) { r.Set("running", false).Set("trouble", null); };
-            if (f.Consent)
+            bool runs = ServicePower.Pid(f.Key) != 0;
+            // Nobody is asked for a consent to what will not happen.
+            string needed = runs && f.Consent ? ServicePower.Needed(f.Key) : null;
+            if (!runs || needed != null) return delegate(JObj r) { Stopped(r, f.Key, needed, null); };
+            using (ChangeJournal.Alone())
             {
-                // Nobody is asked for a consent to what will not happen.
-                string needed = ServicePower.Needed(f.Key);
-                if (needed != null) return delegate(JObj r) { r.Set("running", true).Set("trouble", needed); };
-                Ticket ticket = Tickets.Create("service.stop", ServiceText.Ticket("Zatrzymaj usługę", f.Name, f.Key, null), new JObj().Set("service", f.Key));
-                return delegate(JObj r) { r.Set("ticketId", ticket.Id).Set("summary", ticket.Summary); };
+                ChangeRecord change = Changes.New(Changes.SidOf(c), "stop", "service:" + f.Key, f.Name);
+                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") została zatrzymana, a jej start się nie zmienił.";
+                ChangePart part = new ChangePart();
+                part.Kind = ChangePart.Stop;
+                part.Key = f.Key;
+                change.Parts.Add(part);
+                change.StopNow = true;
+                Changes.DropWaiting(change.Target);
+                if (f.Consent)
+                {
+                    Ticket ticket = Wait(change, "service.stop", ServiceText.Ticket("Zatrzymaj usługę", f.Name, f.Key, null));
+                    return delegate(JObj r) { Waits(r, ticket, change); };
+                }
+                ServiceFollow.Expect(change);
+                if (!part.Running) return delegate(JObj r) { Stopped(r, f.Key, null, null); };
+                change.State = ChangeState.Active;
+                ChangeJournal.Save(change);
+                return delegate(JObj r)
+                {
+                    ChangeRecord now = Changes.Follow(change);
+                    Stopped(r, f.Key, now.Trouble, now.Dropped ? null : now);
+                };
             }
-            return delegate(JObj r)
-            {
-                string why = ServicePower.Stop(f.Key);
-                Log.Info("usługa " + f.Key + ": " + (why ?? "zatrzymana"));
-                r.Set("running", why != null).Set("trouble", why);
-            };
+        }
+
+        static void Stopped(JObj r, string key, string trouble, ChangeRecord change)
+        {
+            r.Set("running", ServicePower.Pid(key) != 0).Set("trouble", trouble).Set("change", change == null ? null : change.ToJson(change.State));
         }
 
         /// <summary>A process this account may not end itself. From the client come only its number and its time of birth.</summary>

@@ -173,6 +173,12 @@ namespace RegulatedSpace.Ntfs
             return true;
         }
 
+        /// <summary>Not resident only, and only in the first piece: the bytes of all its clusters, holes too.</summary>
+        internal long AllocatedSize
+        {
+            get { return Bytes.I64(Buffer, At + 0x28); }
+        }
+
         internal long DataSize
         {
             get { return NonResident ? Bytes.I64(Buffer, At + 0x30) : ValueLength; }

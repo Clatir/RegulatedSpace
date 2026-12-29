@@ -1,5 +1,5 @@
 /** „Co zamula” in the main process: the lists joined with the changes, the measurement around a change, the recording. */
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -331,6 +331,27 @@ describe('recording', () => {
     await game.r.record(true)
     expect(await game.r.mark()).toMatchObject({ ok: true, value: { stutters: 1 } })
     expect((await game.r.recordings()).map((x) => x.stutters)).toContain(1)
+    // The picture may have stood at the end: nobody knows, so nobody says „none”.
+    const still = recorder({ rows: rows.slice(0, 150) })
+    await still.r.record(true)
+    expect(await still.r.mark()).toMatchObject({ ok: true, value: { stutters: null } })
+  })
+
+  it('reads each recording once, however often the list is asked for, and again when its file is another one', async () => {
+    const { r } = recorder()
+    await r.record(true)
+    await r.mark()
+    const file = join(dir, 'recordings', readdirSync(join(dir, 'recordings'))[0]!)
+    const mtime = new Date(1_700_000_000_000)
+    utimesSync(file, mtime, mtime)
+    const [first] = await r.recordings()
+    writeFileSync(file, ' '.repeat(statSync(file).size))
+    utimesSync(file, mtime, mtime)
+    expect(await r.recordings()).toEqual([first])
+    utimesSync(file, mtime, new Date(mtime.getTime() + 5000))
+    expect((await r.recordings())[0]).toMatchObject({ unreadable: true })
+    await r.removeRecording(first!.id)
+    expect(await r.recordings()).toEqual([])
   })
 
   it('says how long it is, and keeps nothing while there is nothing yet', async () => {

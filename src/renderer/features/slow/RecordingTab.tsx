@@ -7,9 +7,9 @@ import { Segmented, cx } from '../../components/ui'
 import { VirtualTable } from '../../components/VirtualTable'
 import { go } from '../../store/nav'
 import { useAsked } from '../scan/useAsked'
-import { series } from './chart'
+import { readingAt, readingsInSecond, series } from './chart'
 import { Culprits } from './Culprits'
-import { framesOf } from './frameWords'
+import { framesOf, stutterCount } from './frameWords'
 import { Frames } from './Frames'
 import { RecordingChart } from './RecordingChart'
 import { keepRecording, loadRecordings, removeRecording, toggleRecording, useSlow } from './store'
@@ -56,9 +56,10 @@ function Controls() {
 
 function Numbers({ recording }: { recording: Recording }) {
   const [at, setAt] = useState(0)
-  const panels = series(recording)
-  // One row per second is what a person can read; the chart has every reading.
-  const rows = recording.samples.flatMap((s, i) => (i % 4 === 0 ? [i] : []))
+  const panels = useMemo(() => series(recording), [recording])
+  // One row per second is what a person can read; the chart has every reading. Counted from the end, so the last one is there.
+  const second = readingsInSecond(recording.samples)
+  const rows = recording.samples.flatMap((_, i, all) => ((all.length - 1 - i) % second === 0 ? [i] : []))
   return (
     <div className="flex h-[300px] flex-col rounded-lg border border-line" data-testid="recording-numbers">
       <VirtualTable
@@ -69,7 +70,7 @@ function Numbers({ recording }: { recording: Recording }) {
         onSelect={setAt}
         columns={[
           { id: 't', header: 'Przed skrótem', width: '110px', cell: (i) => <span className="num">{formatNumber(Math.max(0, Math.round((recording.markedAt - recording.samples[i]!.t) / 1000)))} s</span> },
-          ...panels.map((p) => ({ id: p.id, header: p.short, width: 'minmax(0,1fr)', align: 'right' as const, cell: (i: number) => <span className="num">{p.write(p.values[i] ?? null)}</span> }))
+          ...panels.map((p) => ({ id: p.id, header: p.short, width: 'minmax(0,1fr)', align: 'right' as const, cell: (i: number) => <span className="num">{p.write(readingAt(p, i, second))}</span> }))
         ]}
       />
     </div>
@@ -202,7 +203,7 @@ export function RecordingTab() {
                   data-testid="recording-row"
                 >
                   <span className="block">{formatDateTime(r.at)}</span>
-                  <span className="block text-[12px] text-muted">{r.unreadable ? 'nie da się odczytać' : [r.stutters === undefined ? null : r.stutters ? counted(r.stutters, 'zacięcie', 'zacięcia', 'zacięć') : 'bez zacięć', r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'].filter(Boolean).join(', ')}</span>
+                  <span className="block text-[12px] text-muted">{r.unreadable ? 'nie da się odczytać' : [stutterCount(r), r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'].filter(Boolean).join(', ')}</span>
                 </button>
               </li>
             ))}

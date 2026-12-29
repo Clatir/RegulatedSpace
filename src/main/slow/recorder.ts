@@ -1,10 +1,10 @@
 /** Recording before a stutter (D21): the agent keeps the last two minutes, the shortcut saves them and names the culprit. */
-import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Outcome, Settings } from '@shared/api'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { formatDateTime } from '@shared/format'
-import { findMoments, findStutters } from '@shared/recording'
+import { findMoments, findStutters, sawAll } from '@shared/recording'
 import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
 import type { Busy } from '../features'
 
@@ -26,7 +26,7 @@ const secondsOf = (r: Recording): number => (r.samples.length ? Math.max(0, Math
 /** What the list says of a recording without opening it. */
 const summary = (r: Recording): Pick<SavedRecording, 'moments' | 'seconds' | 'stutters'> => {
   const frames = findStutters(r)
-  return { moments: findMoments(r), seconds: secondsOf(r), ...(frames && { stutters: frames.count }) }
+  return { moments: findMoments(r), seconds: secondsOf(r), ...(frames && { stutters: frames.count || (sawAll(frames) ? 0 : null) }) }
 }
 
 const FILE = /^(\d{1,16})\.json$/
@@ -116,6 +116,19 @@ export function createRecorder(d: RecorderDeps) {
     return { ok: false, error: 'Tego nagrania nie da się odczytać.' }
   }
 
+  /** What the list said of each file last time: to read and count all of them anew takes long, and nothing in them changes. */
+  const known = new Map<string, { of: string; saved: SavedRecording }>()
+  const savedOf = async (id: string): Promise<SavedRecording> => {
+    const file = await stat(join(d.dir, `${id}.json`)).catch(() => null)
+    const of = file && `${file.size} ${file.mtimeMs}`
+    const before = known.get(id)
+    if (before && before.of === of) return before.saved
+    const r = await recording(id)
+    const saved: SavedRecording = { id, at: Number(id), ...(r.ok ? summary(r.value) : { moments: [], seconds: 0, unreadable: true as const }) }
+    if (of && r.ok) known.set(id, { of, saved })
+    return saved
+  }
+
   const recordings = async (): Promise<SavedRecording[]> => {
     const names = await readdir(d.dir).catch((e: NodeJS.ErrnoException) => {
       if (e.code === 'ENOENT') return [] as string[]
@@ -125,8 +138,7 @@ export function createRecorder(d: RecorderDeps) {
     for (const name of names) {
       const id = FILE.exec(name)?.[1]
       if (!id) continue
-      const r = await recording(id)
-      out.push({ id, at: Number(id), ...(r.ok ? summary(r.value) : { moments: [], seconds: 0, unreadable: true as const }) })
+      out.push(await savedOf(id))
     }
     return out.sort((a, b) => b.at - a.at)
   }
@@ -162,6 +174,7 @@ export function createRecorder(d: RecorderDeps) {
     recordings,
     removeRecording: async (id: string): Promise<void> => {
       await rm(join(d.dir, `${id}.json`), { force: true })
+      known.delete(id)
     },
     onRecorder: (cb: (s: RecorderState) => void) => {
       states.add(cb)

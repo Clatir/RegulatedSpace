@@ -310,6 +310,28 @@ test('nagrywanie: włącz, zachowaj, przeczytaj winnego, usuń', async () => {
   await done(run)
 })
 
+test('obraz, który stoi w chwili skrótu, jest zacięciem, choć jego klatka nie przyszła', async () => {
+  const run = await slow({ RS_FAKE_FREEZE: '1' })
+  const { page } = run
+  await tab(page, 'Nagrywanie')
+  await page.getByTestId('record-toggle').click()
+  await page.getByTestId('record-mark').click()
+  await expect(page.getByTestId('recording-row')).toContainText('3 zacięcia')
+  await expect(page.getByTestId('stutter').first()).toContainText('Co najmniej 6,2')
+  await expect(page.getByTestId('stutter').first()).toContainText('trwało w chwili zachowania')
+  await expect(page.getByTestId('frames-summary')).not.toContainText('nie widać')
+  await expect(page.getByTestId('recording-chart-note')).toContainText('Klatki dłuższe niż 250')
+  await shot(run, 'nagranie-zamrozone', true)
+  // One stutter of a third of a second is in the row of its second, whichever of its readings it fell on.
+  await page.getByRole('radio', { name: 'Liczby', exact: true }).click()
+  const numbers = page.getByTestId('recording-numbers')
+  await numbers.getByTestId('table-row').first().click()
+  await page.keyboard.press('End')
+  await expect(numbers).toContainText('310')
+  await page.getByTestId('record-toggle').click()
+  await done(run)
+})
+
 test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak dotąd', async () => {
   const why = 'Klatek gier nie ma w nagraniu, bo zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
   const run = await slow({ RS_FAKE_FRAMES: why })

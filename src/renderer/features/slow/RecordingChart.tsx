@@ -1,18 +1,21 @@
 /**
- * The recording over time: one small panel per measure on a shared time axis, the moments shaded, one hairline through
- * all of them that the pointer or the arrow keys move.
+ * The recording over time: one small panel per measure on a shared time axis, the frames of the game above the rest and
+ * taller, the moments shaded, one hairline through all of them that the pointer or the arrow keys move.
  */
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Moment } from '@shared/recording'
+import type { Moment, Stutter } from '@shared/recording'
 import type { Recording } from '@shared/slow'
-import { linePath, sampleAt, series } from './chart'
+import { linePath, sampleAt, series, type Series } from './chart'
 
 const PANEL = 40
+const FRAMES = 64
 const LABEL = 16
 const GAP = 8
 const AXIS = 16
 
-export function RecordingChart({ recording, moments }: { recording: Recording; moments: Moment[] }) {
+const tall = (p: Series): number => (p.id === 'frames' ? FRAMES : PANEL)
+
+export function RecordingChart({ recording, moments, stutters = [] }: { recording: Recording; moments: Moment[]; stutters?: readonly Stutter[] }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [at, setAt] = useState<number | null>(null)
@@ -28,7 +31,7 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
   const first = samples[0]?.t ?? 0
   const span = Math.max(1, (samples.at(-1)?.t ?? 0) - first)
   const x = (t: number) => ((t - first) / span) * width
-  const top = (i: number) => i * (LABEL + PANEL + GAP)
+  const top = (i: number) => panels.slice(0, i).reduce((sum, p) => sum + LABEL + tall(p) + GAP, 0)
   const height = top(panels.length) - GAP + AXIS
   const before = (t: number) => Math.max(0, Math.round((markedAt - t) / 1000))
   const move = (index: number) => setAt(Math.max(0, Math.min(samples.length - 1, index)))
@@ -62,17 +65,21 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
           <rect key={m.from} x={x(m.from)} y={0} width={Math.max(2, x(m.to) - x(m.from))} height={height - AXIS} fill="var(--color-warn)" opacity={0.16} data-moment="" />
         ))}
         {panels.map((p, i) => {
-          const y = (v: number) => top(i) + LABEL + PANEL - (Math.min(v, p.max) / p.max) * PANEL
+          const y = (v: number) => top(i) + LABEL + tall(p) - (Math.min(v, p.max) / p.max) * tall(p)
           return (
             <g key={p.id}>
               <text x={0} y={top(i) + 11} fontSize={11} fill="var(--color-muted)">
                 {p.name}
+                {p.id === 'frames' && stutters.length > 0 && ' (kropki: zacięcia opisane wyżej)'}
               </text>
               <text x={width} y={top(i) + 11} fontSize={11} textAnchor="end" fill="var(--color-muted)" className="num">
                 skala do {p.write(p.max)}
+                {p.cut && ', dłuższe sięgają jej brzegu'}
               </text>
               <line x1={0} x2={width} y1={y(0) + 0.5} y2={y(0) + 0.5} stroke="var(--color-line-strong)" />
               <path d={linePath(p.values, (k) => x(samples[k]!.t), y)} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinejoin="round" data-line={p.id} />
+              {p.id === 'frames' &&
+                stutters.map((s) => <circle key={s.from} cx={x(Math.max(first, (s.from + s.to) / 2))} cy={y(s.ms)} r={4} fill="var(--color-warn)" stroke="var(--color-bg)" strokeWidth={2} data-stutter="" />)}
               {chosen && p.values[at!] !== null && <circle cx={x(chosen.t)} cy={y(p.values[at!]!)} r={4} fill="var(--color-accent)" stroke="var(--color-bg)" strokeWidth={2} />}
             </g>
           )

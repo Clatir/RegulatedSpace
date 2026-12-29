@@ -4,8 +4,9 @@ import type { ScanVolume } from '@shared/scanFormat'
 import type { MenuEntry } from '../../components/ContextMenu'
 import { askFree, askMove } from '../move/store'
 import { cloudReason, isCloud, moveReason } from '../move/rules'
-import { uninstallsAt } from '../programs/owners'
+import { ownerOf, uninstallsAt } from '../programs/owners'
 import { uninstallHere } from '../programs/store'
+import { ownerOn } from './disks'
 import { blockReason } from './removal'
 import { askRemoval, askRemovalOf, copyPath, revealInExplorer, setKeep, showInFolders, showOnMap, useDisk, type ViewId } from './store'
 
@@ -21,14 +22,13 @@ function removeEntry(row: NodeRow, volume: ScanVolume): MenuEntry {
 }
 
 /** „Odinstaluj” of the program the place belongs to, or of each one the folder holds. */
-const uninstallEntries = (row: NodeRow): MenuEntry[] =>
-  uninstallsAt(row.path).map(({ program, why }, i) => ({ label: `Odinstaluj „${program.name}”`, ...(why ? { disabled: why } : {}), onPick: () => uninstallHere(program), testId: `menu-uninstall-${i}` }))
-
+const uninstallEntries = (row: NodeRow, volume: ScanVolume): MenuEntry[] =>
+  (ownerOn(volume, ownerOf(row.path)) ? uninstallsAt(row.path) : []).map(({ program, why }, i) => ({ label: `Odinstaluj „${program.name}”`, ...(why ? { disabled: why } : {}), onPick: () => uninstallHere(program), testId: `menu-uninstall-${i}` }))
 
 /** What makes room without losing the content: another disk, or for a cloud's file the cloud itself. */
 function awayEntry(scanId: string, row: NodeRow, volume: ScanVolume): MenuEntry {
   const cloud = isCloud(row)
-  const why = cloud ? cloudReason(row) : moveReason(row, volume)
+  const why = cloud ? cloudReason(row, volume) : moveReason(row, volume)
   const state = why ? { disabled: why } : {}
   return cloud
     ? { label: 'Zostaw tylko w chmurze…', ...state, onPick: () => askFree(scanId, row), testId: 'menu-cloud' }
@@ -47,6 +47,6 @@ export function itemMenu(scanId: string, row: NodeRow, view: ViewId | 'old', vol
   if (view !== 'map') jumps.push({ label: 'Pokaż na mapie', onPick: () => void showOnMap(scanId, row.id), testId: 'menu-map' })
   if (row.otherNames > 0) jumps.push({ label: 'Inne nazwy tego pliku', onPick: () => useDisk.setState({ namesOf: row }), testId: 'menu-names' })
   if (jumps.length) out.push({ kind: 'separator' }, ...jumps)
-  out.push({ kind: 'separator' }, { label: keepLabel(row), onPick: () => void setKeep(scanId, row, !row.keep), testId: 'menu-keep' }, awayEntry(scanId, row, volume), removeEntry(row, volume), ...(volume.kind === 'internal' ? uninstallEntries(row) : []))
+  out.push({ kind: 'separator' }, { label: keepLabel(row), onPick: () => void setKeep(scanId, row, !row.keep), testId: 'menu-keep' }, awayEntry(scanId, row, volume), removeEntry(row, volume), ...uninstallEntries(row, volume))
   return out
 }

@@ -225,7 +225,7 @@ export interface Recording {
   frames?: RecordingFrames
 }
 
-/** One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen or −1 = never shown]. */
+/** One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen, or −1 = never shown, −2 = Windows does not say here]. */
 export type RecordingFrame = [number, number, number, number]
 export interface RecordingFrames {
   rows: RecordingFrame[]
@@ -277,6 +277,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
+  /** How many times the game in front stuttered; absent = no frames, or too few to say. */
+  stutters?: number
   /** How long it really is: at most two minutes, less right after a start or after sleep; 0 = not known. */
   seconds: number
   /** The file does not read: nothing can be said about it, only that it is there. */
@@ -321,8 +323,11 @@ export interface SlowApi {
   closeProcess(p: ProcessRef, ack: boolean): Promise<Outcome<{ closed: boolean }>>
   /** At once, without saving anything; asks Windows for consent when the account has no right to it. Never what is protected: that can only be asked to close. */
   killProcess(p: ProcessRef): Promise<Outcome>
-  /** `trouble`: it was taken back, but not all is as before (a service that did not start again). */
-  undo(changeId: string): Promise<Outcome<{ trouble: string | null }>>
+  /**
+   * `trouble`: it was taken back, but not all is as before (a service that did not start again). `trial`: the old refresh rate of
+   * a monitor is only on trial so far; the change is taken back by `keepRefresh`.
+   */
+  undo(changeId: string): Promise<Outcome<{ trouble: string | null; trial?: RefreshTrial }>>
   /** Newest first. */
   changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>

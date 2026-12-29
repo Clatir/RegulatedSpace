@@ -32,7 +32,7 @@ export function createUsageLog(o: { file: string; log: (level: 'warn', msg: stri
       // A computer whose clock lost its battery wakes up years back: a point from there would spoil the whole line.
       if (at < BORN) return
       const news = volumes.filter((v) => {
-        if (v.kind === 'network' || !(v.totalBytes > 0)) return false
+        if (!(v.totalBytes > 0)) return false
         const last = come(file.get()[diskKey(v)] ?? [], at).at(-1)
         return !last || day(last.at) !== day(at) || last.used !== v.usedBytes
       })

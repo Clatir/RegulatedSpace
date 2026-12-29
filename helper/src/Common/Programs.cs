@@ -1,10 +1,14 @@
 // The only place in the helper that starts a program (scripts/check-code.mjs), and the whole list of what it can start: two
-// programs of its own through Windows' consent, and two tools of Windows, which rs-admin starts after it. The commands are fixed.
+// programs of its own through Windows' consent, two tools of Windows, which rs-admin starts after it, the one that sets the
+// kind of the file of hibernation, which the service starts, and PresentMon, which the service starts with fewer rights than
+// its own. The commands are fixed.
 using System;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
 {
@@ -54,6 +58,16 @@ namespace RegulatedSpace
 
         /// <summary>Disk Cleanup with a selection saved under this number; `done` says that what it was started for is gone.</summary>
         public static int DiskCleanup(int selection, int most, Func<bool> done) { return Tool("cleanmgr.exe", "/sagerun:" + selection.ToString(System.Globalization.CultureInfo.InvariantCulture), most, done); }
+
+        /// <summary>„size 40”, „type full” or „type reduced” (HibernationState.Steps): Windows has no other documented way to them.</summary>
+        public static int HibernationFile(string step, int most)
+        {
+            int percent;
+            if (step.StartsWith("size ", StringComparison.Ordinal) && int.TryParse(step.Substring(5), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out percent) && percent <= 100)
+                return Tool("powercfg.exe", "/hibernate /size " + percent.ToString(System.Globalization.CultureInfo.InvariantCulture), most, null);
+            if (step == "type full" || step == "type reduced") return Tool("powercfg.exe", "/hibernate /" + step, most, null);
+            throw new ArgumentException(step);
+        }
 
         const int QuietSeconds = 30, SecondsToClose = 10;
 
@@ -168,6 +182,126 @@ namespace RegulatedSpace
             }
         }
 
+        // ------------------------------------------------------------ PresentMon (D55)
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct STARTUPINFOEX
+        {
+            public int Size;
+            public string Reserved, Desktop, Title;
+            public int X, Y, Width, Height, Columns, Rows, Fill, Flags;
+            public short Show, ReservedSize;
+            public IntPtr ReservedData, Input, Output, Error, Attributes;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct PROCESS_INFORMATION
+        {
+            public IntPtr Process, Thread;
+            public uint ProcessId, ThreadId;
+        }
+
+        /// <summary>JOBOBJECT_EXTENDED_LIMIT_INFORMATION.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        struct JOB_LIMITS
+        {
+            public long ProcessTime, JobTime;
+            public uint Flags;
+            public UIntPtr LeastWorkingSet, MostWorkingSet;
+            public uint MostProcesses;
+            public UIntPtr Affinity;
+            public uint Priority, Scheduling;
+            public IO_COUNTERS Io;
+            public UIntPtr ProcessMemory, JobMemory, PeakProcess, PeakJob;
+        }
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool CreateProcessAsUser(IntPtr token, string file, StringBuilder command, IntPtr process, IntPtr thread, bool inherit, uint flags, IntPtr environment, string folder, ref STARTUPINFOEX start, out PROCESS_INFORMATION made);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool CreatePipe(out SafeFileHandle read, out SafeFileHandle write, ref SECURITY_ATTRIBUTES security, int size);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetHandleInformation(SafeFileHandle handle, uint mask, uint flags);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern IntPtr CreateJobObject(IntPtr security, string name);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool SetInformationJobObject(IntPtr job, int what, ref JOB_LIMITS limits, int size);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr what, IntPtr value, IntPtr size, IntPtr previous, IntPtr returned);
+        [DllImport("kernel32.dll")]
+        static extern void DeleteProcThreadAttributeList(IntPtr list);
+
+        /// <summary>
+        /// PresentMon on the account of `token`, without a window, its output in a pipe. It is born in a job that ends with the
+        /// service, whatever happens to the service, and gets no handle of it but the pipe. Whoever calls this holds the checked
+        /// file (PresentMonFile.Hold). `screen`: follow each frame until it is on the screen.
+        /// </summary>
+        public static MeasuringProgram Frames(IntPtr token, string session, bool screen)
+        {
+            const uint EXTENDED_STARTUPINFO = 0x80000, UNICODE_ENVIRONMENT = 0x400, DETACHED = 8, INHERIT = 1;
+            const int USE_HANDLES = 0x100, ExtendedLimits = 9, PipeSize = 1024 * 1024;
+            const uint ACTIVE_PROCESS = 8, DIE_ON_UNHANDLED = 0x400, KILL_ON_CLOSE = 0x2000;
+            IntPtr handleList = new IntPtr(0x20002), jobList = new IntPtr(0x2000D);
+
+            string file = Places.PresentMon;
+            // Never the keyboard and the mouse, and nothing about the graphics card that is not needed.
+            StringBuilder command = new StringBuilder("\"" + file + "\" --output_stdout --no_console_stats --qpc_time --no_track_input --no_track_gpu --stop_existing_session --session_name " + session + (screen ? "" : " --no_track_display"));
+            string environment = "SystemDrive=" + Places.SystemDrive + "\0SystemRoot=" + Places.Windows + "\0TEMP=" + Places.Windows + "\\Temp\0TMP=" + Places.Windows + "\\Temp\0windir=" + Places.Windows + "\0\0";
+            SafeFileHandle read = null, write = null;
+            IntPtr job = IntPtr.Zero, list = IntPtr.Zero, values = IntPtr.Zero, env = IntPtr.Zero;
+            bool ready = false;
+            try
+            {
+                job = CreateJobObject(IntPtr.Zero, null);
+                JOB_LIMITS limits = new JOB_LIMITS();
+                limits.Flags = KILL_ON_CLOSE | ACTIVE_PROCESS | DIE_ON_UNHANDLED;
+                limits.MostProcesses = 1;
+                if (job == IntPtr.Zero || !SetInformationJobObject(job, ExtendedLimits, ref limits, Marshal.SizeOf(typeof(JOB_LIMITS)))) throw new Win32Exception();
+                SECURITY_ATTRIBUTES inherited = new SECURITY_ATTRIBUTES();
+                inherited.Length = Marshal.SizeOf(typeof(SECURITY_ATTRIBUTES));
+                inherited.InheritHandle = 1;
+                if (!CreatePipe(out read, out write, ref inherited, PipeSize) || !SetHandleInformation(read, INHERIT, 0)) throw new Win32Exception();
+
+                IntPtr size = IntPtr.Zero;
+                InitializeProcThreadAttributeList(IntPtr.Zero, 2, 0, ref size);
+                list = Marshal.AllocHGlobal(size);
+                if (!InitializeProcThreadAttributeList(list, 2, 0, ref size)) { Marshal.FreeHGlobal(list); list = IntPtr.Zero; throw new Win32Exception(); }
+                values = Marshal.AllocHGlobal(2 * IntPtr.Size);
+                Marshal.WriteIntPtr(values, 0, write.DangerousGetHandle());
+                Marshal.WriteIntPtr(values, IntPtr.Size, job);
+                if (!UpdateProcThreadAttribute(list, 0, handleList, values, new IntPtr(IntPtr.Size), IntPtr.Zero, IntPtr.Zero) ||
+                    !UpdateProcThreadAttribute(list, 0, jobList, new IntPtr(values.ToInt64() + IntPtr.Size), new IntPtr(IntPtr.Size), IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();
+
+                STARTUPINFOEX start = new STARTUPINFOEX();
+                start.Size = Marshal.SizeOf(typeof(STARTUPINFOEX));
+                // An empty name: Windows gives the account a desktop of its own, which nobody sees.
+                start.Desktop = "";
+                start.Flags = USE_HANDLES;
+                start.Output = start.Error = write.DangerousGetHandle();
+                start.Attributes = list;
+                env = Marshal.StringToHGlobalUni(environment);
+                PROCESS_INFORMATION made;
+                if (!CreateProcessAsUser(token, file, command, IntPtr.Zero, IntPtr.Zero, true, EXTENDED_STARTUPINFO | UNICODE_ENVIRONMENT | DETACHED, env, Places.System32, ref start, out made)) throw new Win32Exception();
+                Native.CloseHandle(made.Thread);
+                ready = true;
+                return new MeasuringProgram(made.Process, made.ProcessId, job, new FileStream(read, FileAccess.Read, 64 * 1024, false));
+            }
+            finally
+            {
+                // The pipe ends when the program does only if nobody else holds its other end.
+                if (write != null) write.Dispose();
+                if (!ready)
+                {
+                    if (read != null) read.Dispose();
+                    if (job != IntPtr.Zero) Native.CloseHandle(job);
+                }
+                if (list != IntPtr.Zero) { DeleteProcThreadAttributeList(list); Marshal.FreeHGlobal(list); }
+                if (values != IntPtr.Zero) Marshal.FreeHGlobal(values);
+                if (env != IntPtr.Zero) Marshal.FreeHGlobal(env);
+            }
+        }
+
         /// <summary>Asks for the consent, waits for the program's end and returns its exit code.</summary>
         static int Elevated(string file, string parameters, IntPtr window)
         {
@@ -217,6 +351,52 @@ namespace RegulatedSpace
                 return (int)code;
             }
             finally { Native.CloseHandle(info.Process); }
+        }
+    }
+
+    /// <summary>PresentMon at work. Disposed or not, it does not outlive the program that started it.</summary>
+    public sealed class MeasuringProgram : IDisposable
+    {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool TerminateJobObject(IntPtr job, uint code);
+
+        readonly object gate = new object();
+        IntPtr process, job;
+        public readonly uint Pid;
+        public readonly Stream Output;
+
+        internal MeasuringProgram(IntPtr process, uint pid, IntPtr job, Stream output)
+        {
+            this.process = process;
+            this.job = job;
+            Pid = pid;
+            Output = output;
+        }
+
+        /// <summary>true = it has ended.</summary>
+        public bool Wait(int ms) { return Native.WaitForSingleObject(process, (uint)ms) == 0; }
+
+        /// <summary>How it ended, in Windows' own number; „259” = it still runs.</summary>
+        public string Code
+        {
+            get
+            {
+                uint code;
+                lock (gate) return process != IntPtr.Zero && Native.GetExitCodeProcess(process, out code) ? "0x" + code.ToString("x", System.Globalization.CultureInfo.InvariantCulture) : "nieznany";
+            }
+        }
+
+        public void Kill() { lock (gate) if (job != IntPtr.Zero) TerminateJobObject(job, 1); }
+
+        public void Dispose()
+        {
+            lock (gate)
+            {
+                if (process != IntPtr.Zero) Native.CloseHandle(process);
+                if (job != IntPtr.Zero) Native.CloseHandle(job);
+                process = job = IntPtr.Zero;
+            }
+            Output.Dispose();
         }
     }
 

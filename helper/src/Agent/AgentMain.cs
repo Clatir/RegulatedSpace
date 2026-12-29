@@ -30,6 +30,7 @@ namespace RegulatedSpace
                 }
                 catch (IOException)
                 {
+                    SystemRefresh.End();
                     // The window is gone: nobody to work for.
                     Environment.Exit(0);
                 }
@@ -46,10 +47,12 @@ namespace RegulatedSpace
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
             {
                 Send(new JObj().Set("type", "log").Set("level", "error").Set("message", "nieobsłużony wyjątek: " + e.ExceptionObject));
+                SystemRefresh.End();
                 Environment.Exit(3);
             };
             link = new ServiceLink(delegate() { return PipeLink.Connect(ConnectMs); }, SendRaw);
             Recorder.Failed = delegate(string why) { Send(new JObj().Set("type", "rec.failed").Set("error", why)); };
+            FrameReader.Changed = delegate(bool on, string why) { Send(new JObj().Set("type", "rec.frames").Set("on", on).Set("why", why)); };
             using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
             {
                 while (true)
@@ -57,9 +60,12 @@ namespace RegulatedSpace
                     string line;
                     try { line = input.Read(); }
                     catch (DecoderFallbackException) { continue; }
-                    catch (IOException) { return 2; }
-                    if (line == null) return 0;
-                    if (!OnLine(line)) return 0;
+                    catch (IOException) { SystemRefresh.End(); return 2; }
+                    if (line == null || !OnLine(line))
+                    {
+                        SystemRefresh.End();
+                        return 0;
+                    }
                 }
             }
         }
@@ -145,7 +151,7 @@ namespace RegulatedSpace
                     Later(id, ProgramList.Fill);
                     break;
                 case "programs.uninstall":
-                    Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program")); });
+                    Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program"), Json.Long(m, "waitMs", long.MaxValue)); });
                     break;
                 case "bin.check":
                     Later(id, delegate(JObj r)
@@ -176,7 +182,7 @@ namespace RegulatedSpace
                     Later(id, UserUsage.Fill);
                     break;
                 case "rec.start":
-                    Later(id, Recorder.Start);
+                    Later(id, delegate(JObj r) { Recorder.Start(r, Json.Bool(m, "frames", false)); });
                     break;
                 case "rec.mark":
                     Later(id, delegate(JObj r) { Recorder.Mark(r, Json.Str(m, "out")); });
@@ -214,6 +220,21 @@ namespace RegulatedSpace
                     break;
                 case "cloud.free":
                     Later(id, delegate(JObj r) { MoveCommand.Free(r, m); });
+                    break;
+                case "system.settings":
+                    Later(id, delegate(JObj r) { SystemSettings.Fill(r, Json.Str(m, "only")); });
+                    break;
+                case "display.try":
+                    Later(id, delegate(JObj r) { SystemRefresh.Try(r, m, false); });
+                    break;
+                case "display.set":
+                    Later(id, delegate(JObj r) { SystemRefresh.Try(r, m, true); });
+                    break;
+                case "display.keep":
+                    Later(id, SystemRefresh.Keep);
+                    break;
+                case "display.drop":
+                    Later(id, delegate(JObj r) { SystemRefresh.Drop(); });
                     break;
 #if RS_TEST
                 case "move.test.go":

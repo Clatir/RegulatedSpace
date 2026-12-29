@@ -84,8 +84,10 @@ namespace RegulatedSpace
                     }
                     if (!ChangeServiceConfig(s, WIN32_OWN_PROCESS, DEMAND_START, ERROR_NORMAL, command, "", IntPtr.Zero, "\0", "LocalSystem", "", Names.Display)) throw new Win32Exception();
                     Text(s, CONFIG_DESCRIPTION, "Skanuje dysk dla programu RegulatedSpace. Startuje, gdy program o to poprosi, i kończy się po jego zamknięciu.");
-                    // Out of everything LocalSystem could do, only what the commands of the service need.
-                    Text(s, CONFIG_REQUIRED_PRIVILEGES, "SeChangeNotifyPrivilege\0SeBackupPrivilege\0SeRestorePrivilege\0SeImpersonatePrivilege\0");
+                    // Out of everything LocalSystem could do, only what the commands of the service need. SeCreatePagefilePrivilege is
+                    // what Windows asks for before it makes or removes the file of hibernation. The last three start PresentMon on
+                    // LocalService; the service gives SeTcbPrivilege up before its first client (FramesAccount).
+                    Text(s, CONFIG_REQUIRED_PRIVILEGES, "SeChangeNotifyPrivilege\0SeBackupPrivilege\0SeRestorePrivilege\0SeImpersonatePrivilege\0SeCreatePagefilePrivilege\0SeAssignPrimaryTokenPrivilege\0SeIncreaseQuotaPrivilege\0SeTcbPrivilege\0");
                     if (!SetServiceObjectSecurity(s, 1 | 4, Folders.Descriptor(Rights(owner)))) throw new Win32Exception();
                 }
                 finally { if (s != null) s.Dispose(); }

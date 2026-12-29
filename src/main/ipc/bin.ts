@@ -55,6 +55,7 @@ export function registerBin(d: BinIpcDeps): void {
   d.handle(CH.programsLeftovers, z.tuple([ProgramId]), (id) => programs.leftovers(id))
   d.handle(CH.programsUninstallMany, z.tuple([z.array(ProgramId).min(1).max(500)]), (ids) => programs.uninstallMany(ids))
   d.handle(CH.programsStopQueue, z.tuple([]), () => programs.stopQueue())
+  d.handle(CH.programsSkipInQueue, z.tuple([]), () => programs.skipInQueue())
   d.handle(CH.programsQueue, z.tuple([]), () => programs.queue())
   programs.onQueue((rows) => d.send(CH.programsQueueChanged, rows))
   d.handle(CH.binStop, z.tuple([]), () => bin.stop())

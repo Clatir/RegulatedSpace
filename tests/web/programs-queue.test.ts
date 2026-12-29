@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+/** The queue of uninstallers on the page: what is ticked, the strip while it works, and the windows with what became of it (D53). */
+import { act, createElement as h, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Outcome } from '@shared/api'
+import { OWN_KEY, type ProgramRow, type ProgramsList, type QueueRow, type UninstallResult } from '@shared/programs'
+import { FinishedDialog, QueueDialog } from '../../src/renderer/features/programs/Dialogs'
+import { ProgramsPage } from '../../src/renderer/features/programs/ProgramsPage'
+import { loadPrograms, reloadPrograms, tick, tickRange, untick, usePrograms } from '../../src/renderer/features/programs/store'
+import { tickBlock } from '../../src/renderer/features/programs/words'
+import { installEscape } from '../../src/renderer/lib/escape'
+import { useApp } from '../../src/renderer/store/app'
+import { useNav } from '../../src/renderer/store/nav'
+import { useToasts } from '../../src/renderer/store/toasts'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const row = (id: string, o: Partial<ProgramRow> = {}): ProgramRow => ({ id, name: `Program ${id}`, publisher: null, version: null, source: 'windows', installedAt: null, folder: null, executables: [], claimedBytes: null, canUninstall: true, builtIn: false, essential: null, lastUsed: null, state: 'uzywany', why: null, bytes: null, scan: null, keepReason: null, ...o })
+const left = (path: string) => ({ path, why: 'Nazywa się jak program.', bytes: 1, files: 1, record: 1, seq: 1 })
+const gone = (path: string): UninstallResult => ({ gone: true, launcher: true, leftovers: [left(path)], gaps: [] })
+const queued = (id: string, state: QueueRow['state'], o: Partial<QueueRow> = {}): QueueRow => ({ id, name: `Program ${id}`, source: 'windows', state, ...o })
+
+let rows: ProgramRow[]
+let listWorks: boolean
+let tell: (rows: QueueRow[]) => void
+let kept: QueueRow[]
+const calls = { leftovers: vi.fn(), stopQueue: vi.fn(async () => undefined), skipInQueue: vi.fn(async () => undefined), uninstallMany: vi.fn() }
+let root: Root
+let removeEscape: () => void
+
+const other: unknown = new Proxy({}, { get: (_t, k) => (String(k).startsWith('on') ? () => () => undefined : async () => ({ ok: false, error: 'brak' })) })
+const list = async (): Promise<Outcome<ProgramsList>> => (listWorks ? { ok: true, value: { rows, gaps: [], months: 6, historySince: null, profile: null } } : { ok: false, error: 'Program pomocniczy nie działa.' })
+const settle = () => act(async () => new Promise((r) => setTimeout(r, 20)))
+const at = (id: string): HTMLElement | null => document.querySelector(`[data-testid="${id}"]`)
+const show = async (what: ReactNode) => {
+  await act(async () => root.render(what))
+  await settle()
+}
+const press = async (el: Element | null | undefined) => {
+  if (!(el instanceof HTMLElement)) throw new Error('nie ma czego kliknąć')
+  el.focus()
+  await act(async () => el.click())
+  await settle()
+}
+const queue = async (...now: QueueRow[]) => {
+  await act(async () => tell(now))
+  await settle()
+}
+
+beforeEach(async () => {
+  rows = [row('a'), row('b'), row('c'), row('d')]
+  listWorks = true
+  kept = []
+  for (const f of Object.values(calls)) f.mockClear()
+  calls.leftovers.mockImplementation(async (id: string) => ({ ok: true, value: gone(`C:\\Dane\\${id}`) }))
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} })
+  window.rs = { programs: { list, ...calls, queue: async () => kept, onQueue: (cb: typeof tell) => ((tell = cb), () => undefined) }, scan: other, slow: other, bin: other, clean: other, files: other, doubles: other } as never
+  usePrograms.setState(usePrograms.getInitialState(), true)
+  useApp.setState({ settings: { keep: [], programs: { months: 6, keep: {} }, zoom: 1 } as never })
+  useNav.setState({ page: 'programs' })
+  useToasts.setState({ toasts: [] })
+  document.body.innerHTML = '<main></main>'
+  removeEscape = installEscape()
+  root = createRoot(document.querySelector('main')!)
+  loadPrograms()
+  await settle()
+})
+afterEach(async () => {
+  act(() => root.unmount())
+  removeEscape()
+  // `keepFocus` still watches the page: it has to see it go before the document does.
+  document.body.innerHTML = ''
+  await settle()
+})
+
+describe('zaznaczanie', () => {
+  it('następny zakres zastępuje poprzedni, a to, co zaznaczono pojedynczo, zostaje', () => {
+    tick(rows[3]!)
+    tickRange(rows.slice(0, 3), 'a')
+    tickRange(rows.slice(0, 1), 'a')
+    expect(usePrograms.getState().ticked).toEqual(['d', 'a'])
+    // A box pressed by hand closes the range: the next one starts from there.
+    tick(rows[1]!)
+    tickRange(rows.slice(1, 3), 'b')
+    expect(usePrograms.getState().ticked).toEqual(['d', 'a', 'b', 'c'])
+    tickRange(rows.slice(1, 2), 'b')
+    expect(usePrograms.getState().ticked).toEqual(['d', 'a', 'b'])
+    // What another filter showed is not on view, so a range here does not take it away.
+    untick()
+    tickRange(rows.slice(0, 2), 'a')
+    usePrograms.setState({ filter: 'nieuzywane' })
+    tickRange(rows.slice(2, 3), 'a')
+    expect(usePrograms.getState().ticked).toEqual(['a', 'b', 'c'])
+  })
+
+  it('zakres zaczęty w innym miejscu dokłada się do poprzedniego', () => {
+    tickRange(rows.slice(0, 2), 'a')
+    // A click on a row empties nothing here, it only says where the next range starts.
+    tickRange(rows.slice(2, 4), 'c')
+    expect(usePrograms.getState().ticked).toEqual(['a', 'b', 'c', 'd'])
+    tickRange(rows.slice(2, 3), 'c')
+    expect(usePrograms.getState().ticked).toEqual(['a', 'b', 'c'])
+  })
+
+  it('własnego wpisu nie da się zaznaczyć, a pole mówi dlaczego', async () => {
+    rows = [row('a'), row(`hkcu:${OWN_KEY}`, { name: 'RegulatedSpace' })]
+    await act(async () => reloadPrograms())
+    tick(rows[1]!)
+    tickRange(rows, rows[0]!.id)
+    expect(usePrograms.getState().ticked).toEqual(['a'])
+    // On its own it goes as before.
+    usePrograms.setState({ selected: rows[1]!.id })
+    await show(h(ProgramsPage))
+    expect(at('program-uninstall')).toHaveProperty('disabled', false)
+    expect(tickBlock(rows[1]!)).toContain('osobno')
+    expect(tickBlock(rows[0]!)).toBeNull()
+    expect(tickBlock(row('x', { canUninstall: false }))).toContain('nie ma deinstalatora')
+  })
+})
+
+describe('pytanie', () => {
+  it('stawia gry z bibliotek na końcu i mówi przy każdej, czyje okno się otworzy', async () => {
+    const chosen = [row('g', { source: 'steam' }), row('a'), row('u', { source: 'ubisoft' })]
+    await show(h(QueueDialog, { rows: chosen, onClose: () => undefined }))
+    const items = [...document.querySelectorAll('[data-testid="queue-item"]')].map((x) => x.textContent)
+    expect(items.map((x) => /Program (.)/.exec(x!)![1])).toEqual(['a', 'g', 'u'])
+    expect(items[0]).not.toContain('okno')
+    expect(items[1]).toContain('Otworzy okno programu Steam')
+    expect(items[2]).toContain('Może otworzyć okno programu Ubisoft')
+    expect(at('queue-dialog')!.textContent).toContain('„Dalej”')
+    calls.uninstallMany.mockResolvedValue({ ok: true, value: [] })
+    await press(at('queue-confirm'))
+    expect(calls.uninstallMany).toHaveBeenCalledExactlyOnceWith(['a', 'g', 'u'])
+  })
+})
+
+describe('pasek kolejki', () => {
+  it('przy otwartej bibliotece ma „Dalej”, a fokus nie wypada, gdy przycisk znika', async () => {
+    await show(h(ProgramsPage))
+    await queue(queued('a', 'trwa'), queued('g', 'czeka', { source: 'steam' }))
+    expect(at('queue-next')).toBeNull()
+    await queue(queued('a', 'odinstalowany'), queued('g', 'trwa', { source: 'steam', inLibrary: true }), queued('h', 'czeka', { source: 'steam' }))
+    expect(at('uninstalling')!.textContent).toContain('oknie programu Steam')
+    await press(at('queue-next'))
+    expect(calls.skipInQueue).toHaveBeenCalledOnce()
+    await queue(queued('a', 'odinstalowany'), queued('g', 'biblioteka', { source: 'steam' }), queued('h', 'trwa', { source: 'steam' }))
+    expect(at('queue-next')).toBeNull()
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('„Zatrzymaj” i „Odznacz” też oddają fokus', async () => {
+    await show(h(ProgramsPage))
+    await queue(queued('a', 'trwa'), queued('b', 'czeka'))
+    await press(at('queue-stop'))
+    expect(calls.stopQueue).toHaveBeenCalledOnce()
+    await queue(queued('a', 'trwa'), queued('b', 'pominiety'))
+    expect(at('queue-stop')).toBeNull()
+    expect(document.activeElement).not.toBe(document.body)
+    act(() => tick(rows[2]!))
+    await press(at('programs-untick'))
+    expect(at('programs-untick')).toBeNull()
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('zostaje z „Zatrzymaj”, gdy listy nie da się odczytać', async () => {
+    await show(h(ProgramsPage))
+    await queue(queued('a', 'trwa'), queued('b', 'czeka'))
+    listWorks = false
+    await act(async () => reloadPrograms())
+    await settle()
+    expect(at('programs-error')).not.toBeNull()
+    expect(at('queue-strip')).not.toBeNull()
+    expect(at('queue-stop')).not.toBeNull()
+  })
+})
+
+describe('wynik', () => {
+  it('okno, które samo wyskakuje, ma fokus na sobie, a nie na „Zamknij” ani na polu', async () => {
+    await show(h(ProgramsPage))
+    at('programs-search')!.focus()
+    await queue(queued('a', 'odinstalowany', { result: gone('C:\\Dane\\a') }))
+    expect(at('leftover')).not.toBeNull()
+    expect(document.activeElement).toBe(at('finished-dialog'))
+  })
+
+  it('zamknięty da się pokazać jeszcze raz, aż zacznie się następna kolejka', async () => {
+    await show(h(ProgramsPage))
+    expect(at('queue-last')).toBeNull()
+    await queue(queued('a', 'odinstalowany', { result: gone('C:\\Dane\\a') }), queued('b', 'pominiety', { error: 'Deinstalator programu „Program a” nadal działa.' }))
+    await press([...document.querySelectorAll('button')].find((b) => b.textContent === 'Zamknij'))
+    expect(at('finished-dialog')).toBeNull()
+    await press(at('queue-last'))
+    expect(at('queue-result')!.textContent).toContain('Deinstalator programu „Program a” nadal działa.')
+    await press([...document.querySelectorAll('button')].find((b) => b.textContent === 'Zamknij'))
+    await queue(queued('c', 'trwa'))
+    expect(at('queue-last')).toBeNull()
+  })
+
+  it('folder przeniesiony z tego okna nie wraca z ostatnim wynikiem', async () => {
+    await show(h(ProgramsPage))
+    ;(window.rs as unknown as { bin: unknown }).bin = { putMeasured: async (items: { path: string }[]) => ({ ok: true, value: items.map((i) => ({ path: i.path, id: 'q1' })) }) }
+    await queue(queued('a', 'odinstalowany', { result: { ...gone('C:\\Dane\\a'), leftovers: [left('C:\\Dane\\a'), left('C:\\Dane\\a2')] } }))
+    await press(at('leftover')!.querySelector('input'))
+    await press(at('leftovers-move'))
+    await press(at('queue-last'))
+    expect([...document.querySelectorAll('[data-testid="leftover"]')].map((x) => x.textContent)).toEqual([expect.stringContaining('C:\\Dane\\a2')])
+  })
+
+  it('po odświeżeniu okna ostatni wynik czeka pod przyciskiem i nie wyskakuje drugi raz', async () => {
+    vi.resetModules()
+    const first = tell
+    kept = [queued('a', 'odinstalowany')]
+    const store = await import('../../src/renderer/features/programs/store')
+    store.loadPrograms()
+    await settle()
+    expect(store.usePrograms.getState()).toMatchObject({ queueResult: null, lastQueue: [{ id: 'a' }] })
+    tell = first
+  })
+
+  it('po kilku grach pokazuje foldery każdej: następną po zamknięciu poprzedniej', async () => {
+    rows = ['a', 'b', 'c'].map((id) => row(id, { source: 'steam' }))
+    await act(async () => reloadPrograms())
+    await show(h(FinishedDialog))
+    await queue(...rows.map((r) => queued(r.id, 'biblioteka', { source: 'steam' })))
+    // All three are removed in Steam, and the person comes back.
+    rows = []
+    const close = () => press([...document.querySelectorAll('button')].find((b) => b.textContent === 'Zamknij'))
+    await close()
+    const seen: (string | null | undefined)[] = []
+    for (let k = 0; k < 3; k++) {
+      seen.push(at('leftover')?.textContent)
+      await close()
+    }
+    expect(seen).toEqual(['a', 'b', 'c'].map((id) => expect.stringContaining(`C:\\Dane\\${id}`)))
+    expect(at('finished-dialog')).toBeNull()
+    // The last result knows it as well.
+    expect(usePrograms.getState().lastQueue!.map((r) => r.state)).toEqual(['odinstalowany', 'odinstalowany', 'odinstalowany'])
+  })
+
+  it('deinstalator, na który nie doczekano się końca, nie jest nazwany zamkniętym', async () => {
+    usePrograms.setState({ finished: { program: row('a'), result: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } } })
+    await show(h(FinishedDialog))
+    expect(at('finished-dialog')!.textContent).toContain('nadal działa')
+    expect(at('finished-dialog')!.textContent).not.toContain('został zamknięty')
+  })
+})

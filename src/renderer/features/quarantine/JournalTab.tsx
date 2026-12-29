@@ -15,15 +15,17 @@ import { JOURNAL_WHAT, journalRoom, journalUndo } from './words'
 
 export function JournalTab() {
   const changes = useBin((s) => s.changes)
+  const [gap, setGap] = useState<string | null>(null)
   const source = useCallback(async (offset: number, limit: number) => {
     const r = await window.rs.bin.journal({ offset, limit })
     if (!r.ok) throw new Error(r.error)
+    setGap(r.value.gap ?? null)
     return r.value
   }, [])
   const rows = usePagedRows<JournalEntry>(source, 'journal', changes)
   const noHelper = useHelperInTheWay()
   // Read again when the helper is there: the button of a failed read is not shown without it.
-  useEffect(() => void (!noHelper && rows.error && rows.reload()), [noHelper])
+  useEffect(() => void (!noHelper && (rows.error || gap) && rows.reload()), [noHelper])
 
   if (rows.error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co jest w dzienniku.</p>
   if (rows.error)
@@ -36,8 +38,17 @@ export function JournalTab() {
       </div>
     )
   if (rows.total === null) return <p className="px-5 py-4 text-muted">Czytam dziennik…</p>
-  if (rows.total === 0) return <EmptyState why="Dziennik jest pusty. Pojawią się tu przeniesienia, przywrócenia, usunięcia i zmiany." data-testid="journal-empty" />
-  return <Entries rows={rows} total={rows.total} />
+  if (rows.total === 0 && !gap) return <EmptyState why="Dziennik jest pusty. Pojawią się tu przeniesienia, przywrócenia, usunięcia i zmiany." data-testid="journal-empty" />
+  return (
+    <>
+      {gap && (
+        <p className="shrink-0 border-b border-line px-5 py-1.5 leading-snug text-warn" role="status" data-testid="journal-gap">
+          {gap}
+        </p>
+      )}
+      {rows.total > 0 && <Entries rows={rows} total={rows.total} />}
+    </>
+  )
 }
 
 function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number }) {

@@ -7,7 +7,7 @@ import type { createMeasure } from './measure'
 
 /** What `diagnosis.ts` adds to or reads beside these lists. */
 type Diagnosis = 'startup' | 'delays' | 'diagnosis' | 'troubles' | 'disks' | 'openSettings'
-type Elsewhere = 'system' | 'setSystem' | 'tryRefresh' | 'keepRefresh' | 'dropRefresh' | 'bootRun' | 'armBootRun'
+type Elsewhere = 'system' | 'tryRefresh' | 'keepRefresh' | 'dropRefresh' | 'bootRun' | 'armBootRun'
 type Recording = 'recorder' | 'record' | 'mark' | 'onRecorder' | 'onRecording' | 'recordings' | 'recording' | 'removeRecording'
 
 export interface SlowDeps {
@@ -69,7 +69,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis 
   /** A change that needs Windows' consent is only prepared by the service: it happens once the person says yes. */
   const agreed = async (r: HelperReply): Promise<HelperReply> => (r.ok && typeof r.ticketId === 'string' && typeof r.summary === 'string' ? await d.link.consent(r.ticketId, r.summary) : r)
 
-  const change = async (cmd: string, args: CommandArgs): Promise<Outcome<Change>> => {
+  /** `now`: it works from this moment, so what is measured after it is no longer „before”. */
+  const change = async (cmd: string, args: CommandArgs, now = false): Promise<Outcome<Change>> => {
     const r = await d.link.service(cmd, args)
     const done = await agreed(r)
     if (!done.ok) return said(done, 'Nie udało się wprowadzić zmiany.')
@@ -85,7 +86,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis 
     }
     if (!made) return { ok: false, error: 'Windows przyjął zmianę, ale nie widać jej na liście zmian. Odśwież stronę i sprawdź jej stan.' }
     // The window does not wait for it: the change works from the next start, so this is still „before”.
-    void measure.changed(made.id, made.at)
+    if (!now) void measure.changed(made.id, made.at)
     return { ok: true, value: made }
   }
 
@@ -137,6 +138,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis 
       const active = made?.state === 'active', trouble = made?.trouble ?? null
       return { ok: true, value: { running: active && trouble !== null, trouble, changeId: active ? made.id : null } }
     },
+    setSystem: (wish) => change('system.set', { ...wish }, true),
     setAddon: (id) => change('addon.set', { target: id, enabled: false }),
     openAddons: async (id) => {
       // „chrome:Default:<number of the add-on>”, as `addons.ts` makes it.
@@ -165,8 +167,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis 
     effect: async (changeId) => {
       const [made, starts] = await Promise.all([changes(), boots()])
       if (!made.ok) return made
-      // A service that was only stopped starts with Windows as ever, so it changes no start of it.
-      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries.filter((c) => c.what !== 'stop'), starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
+      // A service that was only stopped starts with Windows as ever, so it changes no start of it; what may wake the computer neither.
+      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries.filter((c) => c.what !== 'stop' && c.what !== 'wake'), starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
     },
     catchUp: measure.catchUp,
     dispose: measure.dispose

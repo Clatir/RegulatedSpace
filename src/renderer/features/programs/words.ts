@@ -1,6 +1,7 @@
 /** What the page „Programy” shows, in what order, and the sentences where a number is missing. */
-import { counted } from '@shared/format'
-import type { ProgramEntry, ProgramRow } from '@shared/programs'
+import { counted, formatSize, UNKNOWN } from '@shared/format'
+import { isGame, isOwn, type ProgramEntry, type ProgramRow, type QueueRow } from '@shared/programs'
+import type { ProgramsTotal } from '@shared/todo'
 
 export type ProgramFilter = 'nieuzywane' | 'nie-wiadomo' | 'gry' | 'wbudowane' | 'wszystkie'
 export type ProgramSortKey = 'name' | 'source' | 'bytes' | 'used' | 'state'
@@ -29,9 +30,6 @@ export const ESSENTIAL_WORDS: Record<NonNullable<ProgramEntry['essential']>, str
 export const monthsWords = (n: number): string => counted(n, 'miesiąc', 'miesiące', 'miesięcy')
 /** After „po”. */
 export const afterMonths = (n: number): string => `${n}\u00a0${n === 1 ? 'miesiącu' : 'miesiącach'}`
-
-/** From a library of games. A game installed on its own is on Windows' list like any program, and nothing there says it is one. */
-export const isGame = (r: Pick<ProgramEntry, 'source'>): boolean => r.source !== 'windows' && r.source !== 'store'
 
 /** „C:”; null = the folder is not known or lies on another computer. */
 export const diskOf = (r: Pick<ProgramEntry, 'folder'>): string | null => /^[a-z]:/i.exec(r.folder ?? '')?.[0].toUpperCase() ?? null
@@ -62,8 +60,39 @@ export function sortPrograms(rows: readonly ProgramRow[], sort: { key: ProgramSo
 }
 
 /** Why „Odinstaluj” cannot be pressed, null = it can. */
-export const uninstallBlock = (row: ProgramRow, running: ProgramRow | null): string | null =>
+export const uninstallBlock = (row: ProgramRow, running: Pick<ProgramRow, 'name'> | null): string | null =>
   running ? `Trwa odinstalowanie programu „${running.name}”. Programy odinstalowuje się po jednym.` : row.canUninstall ? null : 'Ten program nie ma deinstalatora na liście Windowsa.'
+
+/** Why it cannot be ticked for a queue, null = it can. */
+export const tickBlock = (row: ProgramRow): string | null =>
+  isOwn(row.id) ? 'RegulatedSpace odinstalujesz tylko osobno, przyciskiem „Odinstaluj…”. Jego deinstalator zamyka program, więc przerwałby kolejkę.' : uninstallBlock(row, null)
+
+/** „okno programu Steam”, after what is said of it; only Steam surely opens one. */
+export const libraryWindow = (source: ProgramEntry['source'] | undefined): string => (source && isGame({ source }) ? `programu ${SOURCE_LABEL[source]}` : 'biblioteki gier')
+
+/** Its removal costs more than the program: chosen one by one, never with a range of others (D22). */
+export const guarded = (r: Pick<ProgramRow, 'protected' | 'essential'>): boolean => !!r.protected || (r.essential !== null && r.essential !== 'w-tle')
+
+/** „4,2 GB. Rozmiaru 1 z nich nie wiadomo.” */
+export const totalWords = (t: ProgramsTotal): string => (t.bytes === null ? UNKNOWN : `${formatSize(t.bytes)}${t.unknown ? `. Rozmiaru ${t.unknown} z nich ${UNKNOWN}` : ''}`)
+
+/** What became of a program of the queue. */
+export function queueWords(r: QueueRow): { state: string; note: string | null; bad: boolean } {
+  switch (r.state) {
+    case 'odinstalowany':
+      return { state: 'odinstalowany', note: r.error ?? null, bad: false }
+    case 'zostal':
+      return { state: 'nadal zainstalowany', note: r.error ?? 'Deinstalator został zamknięty, a program wciąż jest na liście Windowsa.', bad: false }
+    case 'biblioteka':
+      return { state: 'dokończ w bibliotece', note: `Dokończ w oknie ${libraryWindow(r.source)}. Gdy gra zniknie z listy, RegulatedSpace pokaże foldery, które po niej zostały.`, bad: false }
+    case 'blad':
+      return { state: 'nie udało się', note: r.error ?? null, bad: true }
+    case 'pominiety':
+      return { state: 'pominięty', note: r.error ?? 'Kolejka została zatrzymana wcześniej, więc nic się z nim nie stało.', bad: false }
+    default:
+      return { state: 'czeka', note: null, bad: false }
+  }
+}
 
 /** Why the size of a program is not known, null when it is. */
 export function sizeWhy(r: ProgramRow): string | null {

@@ -55,8 +55,8 @@ export function Section({ title, tag, rows, children, ...rest }: { title: ReactN
 export function Field({ label, hint, children, ...rest }: { label: ReactNode; hint?: ReactNode; children?: ReactNode; 'data-testid'?: string }) {
   const inRows = useContext(RowsContext)
   return (
-    <div className={cx('flex items-center justify-between gap-4', !inRows && 'py-1')} data-testid={rest['data-testid']}>
-      <div className="min-w-0 flex-1">
+    <div className={cx('flex items-center justify-between gap-x-4 gap-y-2 narrow:flex-wrap', !inRows && 'py-1')} data-testid={rest['data-testid']}>
+      <div className="min-w-0 flex-1 narrow:min-w-[180px]">
         <div className="text-[13px] leading-snug">{label}</div>
         {hint && <div className="mt-0.5 text-[12px] leading-snug text-muted">{hint}</div>}
       </div>

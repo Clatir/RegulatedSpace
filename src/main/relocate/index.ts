@@ -7,6 +7,7 @@ import { STOPPED, type BinContent } from '@shared/bin'
 import { MOVE_CODES, PROGRAM_WHY, type CloudFreed, type FilesApi, type LeftCopy, type MoveDone, type MoveEvent, type Relocated, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult } from '@shared/quarantine'
+import { keptThrough, keptWords, letterOf, netLetters } from '@shared/shares'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
 import type { RemoteEngine, ScanItem } from '../scan/engine'
@@ -97,6 +98,18 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return s.keep.some((k) => within(k, path)) ? { ok: false, code: 'odmowa', error: 'W środku jest coś oznaczonego „nie ruszać”.' } : null
   }
 
+  /** On a share of this computer: the same place on its ordinary disk may be one of „nie ruszać”. */
+  const keptBehind = async (path: string): Promise<Outcome<never> | null> => {
+    const { keep } = d.settings()
+    if (!keep.length) return null
+    const letter = letterOf(path)
+    const at = netLetters(await d.link.agent('volumes'))?.find((l) => l.letter === letter) ?? { letter, share: null, own: null }
+    const kept = keptThrough(path, at, keep)
+    return kept ? { ok: false, code: 'odmowa', error: keptWords(kept) } : null
+  }
+
+  const barred = async (item: ScanItem): Promise<Outcome<never> | null> => refusal(item.path, item.keep) ?? (item.network ? await keptBehind(item.path) : null)
+
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
   /** The thing and its new path, or why it does not even come to asking the agent. */
@@ -106,7 +119,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
     if (!item || node === 0) return { ok: false, code: 'argument', error: 'Całego dysku nie da się przenieść.' }
     if (item.gone) return { ok: false, code: 'brak', error: 'Usunięte trwale po tym skanie.' }
     if (item.inBin) return { ok: false, code: 'brak', error: 'Już jest w kwarantannie.' }
-    const no = refusal(item.path, item.keep)
+    const no = await barred(item)
     if (no) return no
     // Games of Epic and Steam are not on the list of Windows, the only one the helper compares with.
     const { folders, whole } = await d.programs()
@@ -136,7 +149,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
   }
 
   /** Where the original is after the quarantine was asked to take it. */
-  const putAway = async (m: MoveDone, before: PutItem): Promise<Pick<Relocated, 'original' | 'why'>> => {
+  const putAway = async (m: MoveDone, before: PutItem, far: boolean): Promise<Pick<Relocated, 'original' | 'why'>> => {
     const since = Date.now()
     for (;;) {
       const r = await d.put([{ ...before, path: m.path }], reasonOf('Przeniesione na inny dysk: ', m.to))
@@ -154,7 +167,9 @@ export function createRelocate(d: RelocateDeps): Relocate {
       // The answer may have been lost after the move: only the quarantine itself knows.
       const bin = await d.bin()
       if (bin.ok && bin.value.items.some((i) => lower(i.path) === lower(m.path) && i.movedAt >= since)) return { original: 'bin', why: null }
-      return { original: bin.ok && !bin.value.gaps.length ? 'place' : 'unknown', why: r.ok ? 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' : r.error }
+      // A silent server says nothing about the disks of this computer, nor they about it.
+      const dark = !bin.ok || bin.value.gaps.some((g) => (bin.value.netGaps?.includes(g) ?? false) === far)
+      return { original: dark ? 'unknown' : 'place', why: r.ok ? 'Kwarantanna nie odpowiedziała, co zrobiła z oryginałem.' : r.error }
     }
   }
 
@@ -162,13 +177,15 @@ export function createRelocate(d: RelocateDeps): Relocate {
     // Measured before the copying: whatever changes from now on, the original does not leave.
     const before = await measure(item.path)
     if (!before.ok) return before
-    if (before.value.record !== item.record || before.value.seq !== item.seq) return { ok: false, code: MOVE_CODES.changed, error: 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
+    // On a disk without a file table the numbers are 0 and tell nothing, so the thing has to be as large as the scan saw it.
+    const plain = item.record === 0 && item.seq === 0
+    if (before.value.record !== item.record || before.value.seq !== item.seq || (plain && (before.value.bytes !== item.bytes || before.value.files !== item.files))) return { ok: false, code: MOVE_CODES.changed, error: plain ? 'Od skanu coś się tu zmieniło, więc zostaje na swoim miejscu. Zeskanuj ten dysk jeszcze raz.' : 'Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.' }
     if (stopping) return STOP
     const r = await copy(item.path, to)
     if (!r.ok) return r
     copied = true
     tell({ name: name!, phase: 'quarantine', done: 1, total: 1 })
-    const { original, why } = await putAway(r.value, before.value)
+    const { original, why } = await putAway(r.value, before.value, item.network)
     // The numbers of the quarantine, which counts the folders too: one thing, one number.
     const { bytes, files } = before.value
     d.log('info', `przeniesiono na inny dysk: ${files} plików, ${bytes} B, oryginał: ${original}`)
@@ -251,7 +268,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
     free: async (scanId, node) => {
       const [item] = await d.engine.items(scanId, [node])
       if (!item) return { ok: false, code: 'argument', error: 'Nie ma takiego miejsca w skanie.' }
-      const no = refusal(item.path, item.keep)
+      const no = await barred(item)
       if (no) return no
       const r = await d.link.agent('cloud.free', { path: item.path }, LONG_MS)
       if (!r.ok) return said(r, 'Nie udało się zostawić tego tylko w chmurze.')

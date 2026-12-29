@@ -16,6 +16,7 @@
     <Compile Include="*.cs" />
     <Compile Include="../../src/Common/QuarantineRules.cs" />
     <Compile Include="../../src/Common/NetPlace.cs" />
+    <Compile Include="../../src/Common/OwnServer.cs" />
     <Compile Include="../../src/Common/WindowsPlaces.cs" />
     <Compile Include="../../src/Common/Protected.cs" />
     <Compile Include="../../src/Common/QuarantineMeta.cs" />

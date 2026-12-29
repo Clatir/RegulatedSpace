@@ -2,11 +2,34 @@
  * The quarantine of network disks (docs/kontrakty.md 6). The service has no account on another computer, so the agent
  * keeps it with the rights of the user: `X:\$RegulatedSpace.Quarantine\<guid>\` on the share itself, nothing is copied.
  */
-import type { PutItem, PutResult, RestoreResult } from './quarantine'
+import type { PutItem, PutResult, QuarantineItem, RestoreResult } from './quarantine'
 
 /** The ids of what lies on a network disk begin with this, so that everybody knows whom to ask about it. */
 export const NET_ID = 'siec-'
 export const onNetwork = (id: string): boolean => id.startsWith(NET_ID)
+
+/** What the server of a network disk keeps for itself, in the root or in any folder: its bin, or its copies and notes. The agent refuses it. */
+export const serverFolder = (name: string): 'kosz' | 'dane' | null => {
+  const low = name.toLowerCase()
+  if (low === '$recycle.bin' || low === '#recycle') return 'kosz'
+  return low === '#snapshot' || low === '.snapshot' || low === '@eadir' || low === 'system volume information' ? 'dane' : null
+}
+/** The same of a whole path, in words. */
+export function serverWords(path: string): string | null {
+  const what = path.split('\\').map(serverFolder).find(Boolean)
+  if (!what) return null
+  return what === 'kosz' ? 'To Kosz serwera, który udostępnia ten dysk. Opróżnia się go na tamtym komputerze.' : 'To kopie albo dane serwera, który udostępnia ten dysk. Zarządza nimi on sam.'
+}
+
+/** `net.list {offset}` */
+export interface NetListReply {
+  items: QuarantineItem[]
+  total: number
+  version: number
+  gaps: string[]
+  /** Which disk each of `gaps` is about; `others` = it only says that somebody else has things there, so all of this account's are on the list. */
+  gapsOf: { share: string; text: string; others?: true }[]
+}
 
 /** `net.put` */
 export interface NetPut {

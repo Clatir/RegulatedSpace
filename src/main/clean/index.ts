@@ -14,7 +14,7 @@ import type { Busy } from '../features'
 import type { Bin, BinSteps } from '../quarantine'
 import type { CleanItem } from '../../scan/catalog'
 import type { CleanDisk, RemoteEngine } from '../scan/engine'
-import { disksNow, type DisksNow, disksOf, isCounted, needScan, withoutScan } from './disks'
+import { disksNow, type DisksNow, disksOf, isCounted, needScan, withoutBin, withoutScan } from './disks'
 
 const DAY = 24 * 60 * 60_000
 /** How long a tool of Windows is waited for; then it works on by itself. The rest of the time is for the consent. */
@@ -164,7 +164,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       const mine = found.flatMap((x) => x.found.filter((f) => f.id === category.id))
       const sum = (pick: (f: (typeof mine)[number]) => number): number => mine.reduce((a, f) => a + pick(f), 0)
       const heldSum = (key: 'alloc' | 'files' | 'count'): number => sum((f) => f.by.reduce((a, b, i) => a + (isHeld(category, i, apps) ? b[key] : 0), 0))
-      const needed = disksOf(category, { ...d.places, sid }, now?.here ?? [])
+      const needed = disksOf(category, { ...d.places, sid }, now ?? { here: [], network: [] })
       const missing = needed.filter((x) => !found.some((f) => `${f.letter}:` === x))
       const left = mine.flatMap((f) => f.left)
       const nothing = sum((f) => f.count) === 0
@@ -183,7 +183,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
         places: sum((f) => f.count),
         held: { bytes: heldSum('alloc'), files: heldSum('files'), places: heldSum('count') },
         disks: needed.filter((x) => !missing.includes(x)),
-        partial: !why && missing.length ? withoutScan(missing) : null,
+        partial: why ? null : [missing.length && withoutScan(missing), category.how === 'recycle-bin' && now?.network.length && withoutBin(now.network)].filter(Boolean).join(' ') || null,
         tooNew: sum((f) => f.tooNew),
         date: mine.length && mine.every((f) => f.date === 'otwarcie') ? 'otwarcie' : 'zmiana',
         special: sum((f) => f.special),
@@ -221,7 +221,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 
   /** The places as they are on the disk at this moment: a scan may be a hundred days old. */
-  const onDisk = async (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, days: number, only: string[] | undefined, going: () => boolean): Promise<Prepared> => {
+  const onDisk = async (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, days: number, only: string[] | undefined, network: readonly string[], going: () => boolean): Promise<Prepared> => {
     const ready = nothingOf(c.id)
     const items: Item[] = []
     const drop = (path: string, why: string): void => {
@@ -275,6 +275,8 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     ready.files = items.reduce((a, i) => a + i.files, 0)
     ready.bytes = items.reduce((a, i) => a + i.bytes, 0)
     ready.disks = [...new Set(items.map((i) => i.path.slice(0, 2)))].sort()
+    const net = items.filter((i) => network.includes(i.path.slice(0, 2).toUpperCase())).length
+    if (net) ready.net = net
     if (c.pick) {
       const ticked = new Set(named.map((i) => i.path))
       const first = new Map(items.filter((i) => ticked.has(i.path)).map((i) => [i.set, nameOf(i.path)]))
@@ -323,7 +325,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const out: Prepared[] = []
     for (const { category, only } of chosen) {
       if (mine !== round) break
-      out.push(category.how === 'kwarantanna' ? await onDisk(category, found, apps, days, only, () => mine === round) : await forWindows(category, found.map((x) => ({ ...x, found: x.found.filter((f) => f.id === category.id) })), apps))
+      out.push(category.how === 'kwarantanna' ? await onDisk(category, found, apps, days, only, now.network, () => mine === round) : await forWindows(category, found.map((x) => ({ ...x, found: x.found.filter((f) => f.id === category.id) })), apps))
     }
     if (mine !== round) return { ok: false, code: STOPPED, error: 'Przerwano.' }
     prepared = out

@@ -7,6 +7,10 @@
 
 /* A window too low for the summary and a list at full spacing; lib/useShort.ts asks the same. */
 @custom-variant short (@media (max-height: 760px));
+/* The interface enlarged to 150% and more, or a small window: the menu is its icons, and what stood side by side stands one under another. */
+@custom-variant narrow (@media (max-width: 760px));
+/* The same for the height: a window with a question takes all of it, and a list in it does not scroll on its own. */
+@custom-variant low (@media (max-height: 460px));
 
 @theme static {
   --color-bg: #121614;

@@ -56,6 +56,8 @@ export interface PutResult {
 export interface RestoreResult {
   id: string
   path?: string
+  /** From a network disk: its name was taken, so it is back under another one. `path` alone does not tell: it may begin with another letter of the same share. */
+  renamed?: true
   /** `uprawnienia` = where it came from only an administrator may write, so Windows has to be asked (`q.allowBack`). */
   code?: string
   error?: string
@@ -93,4 +95,6 @@ export interface JournalEntry {
   bytes: number
   ok: boolean
   undo: { kind: 'kwarantanna' | 'zmiana'; id: string } | null
+  /** Of a thing of a network disk that left the quarantine: which one it was, when it had come there, and its path under the letter of the list, when that is not `path`. */
+  of?: { id: string; movedAt: number; seenAs?: string }
 }

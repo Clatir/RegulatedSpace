@@ -159,6 +159,7 @@ const api: RsApi = {
     leftovers: call(CH.programsLeftovers),
     uninstallMany: call(CH.programsUninstallMany),
     stopQueue: call(CH.programsStopQueue),
+    skipInQueue: call(CH.programsSkipInQueue),
     queue: call(CH.programsQueue),
     onQueue: listen(CH.programsQueueChanged)
   }

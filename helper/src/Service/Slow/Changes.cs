@@ -36,7 +36,7 @@ namespace RegulatedSpace
             {
                 int at = i;
                 Exception trouble = null;
-                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account, out trouble) : Parts.Compare(r.Parts[at], r.Account, out trouble); });
+                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account, r.State == ChangeState.Undoing, out trouble) : Parts.Compare(r.Parts[at], r.Account, out trouble); });
                 if (trouble == null) continue;
                 Log.Warn("zmiana " + r.Id + ", " + r.Parts[at].Key + ": " + trouble.Message);
                 r.Trouble = r.Trouble ?? Parts.Sentence(r.Parts[at], trouble);
@@ -320,7 +320,7 @@ namespace RegulatedSpace
                 {
                     ChangePart p = r.Parts[i];
                     Exception trouble;
-                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account, out trouble) == Holds.After) Parts.Undo(p, r.Account); });
+                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account, false, out trouble) == Holds.After) Parts.Undo(p, r.Account); });
                 }
                 Settle(c, r);
             }

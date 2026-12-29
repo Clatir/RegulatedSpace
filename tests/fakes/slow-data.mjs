@@ -5,7 +5,8 @@
 //   RS_FAKE_BOOT=brak     Windows wrote no measurement of the newest start
 //   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
-//   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs.
+//   RS_FAKE_FRAMES=<text>  the frames of games are not recorded, and this is why
+//   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs, and Windows' own settings: system-data.mjs.
 //
 // „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
 // they are asked, notatki.exe has a window that belongs to an administrator, and czat.exe can be ended only with Windows' consent.
@@ -14,6 +15,7 @@
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { createDiagnosisData } from './diagnosis-data.mjs'
+import { createSystemData } from './system-data.mjs'
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
@@ -104,7 +106,8 @@ const service = (key, name, extra = {}) => ({
 const svchost = 'C:\\Windows\\System32\\svchost.exe'
 const pending = (effect) => ({ windows: true, program: svchost, publisher: 'Microsoft Corporation', changeable: 'nie', why: `${effect} Ta zmiana czeka na zatwierdzenie.` })
 
-export function createSlowData(env = process.env) {
+/** `event`: a line of the agent that answers nothing. */
+export function createSlowData(env = process.env, event = () => undefined) {
   const now = Date.now()
 
   const startupList = [
@@ -364,6 +367,21 @@ export function createSlowData(env = process.env) {
     return { ok: true, at: Date.now(), ms, cpuPercent: Math.round(rows.reduce((s, r) => s + r.cpuPercent, 0) * 10) / 10, memoryUsed: facts.memoryUsed, memoryTotal: facts.memoryTotal, rows }
   }
 
+  /**
+   * Sixty frames a second, a little uneven. While the backup works the game stutters three times, and once a minute earlier
+   * with nothing at its limit.
+   */
+  const frames = () => {
+    const slow = [[68_200, 140], [108_300, 95], [108_800, 310], [109_400, 120]]
+    const rows = []
+    for (let t = 0, i = 0; t < 119_700; i++) {
+      const ms = slow.length && t >= slow[0][0] ? slow.shift()[1] : 16.7 + (((i * 7) % 11) - 5) / 4
+      t += ms
+      rows.push([Math.round(t * 10) / 10, 500, Math.round(ms * 100) / 100, 16.7])
+    }
+    return rows
+  }
+
   /** Two minutes with one stutter: a backup takes the processor and the disk about ten seconds before the mark. */
   const recording = (startedAt) => {
     const [backup, browser] = [PROGRAMS.backup, `${PF}\\Przeglądarka\\przegladarka.exe`].map((program) => processList.find((p) => p.program === program))
@@ -391,10 +409,13 @@ export function createSlowData(env = process.env) {
     })
     // The game ended before the recording was saved: nobody can say any more which file it was.
     const origins = { 500: { born: '133799999999999999' }, ...Object.fromEntries([backup, browser].map(({ pid, born, program }) => [pid, { born, program }])) }
-    return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia', [backup.pid]: 'kopia', [browser.pid]: 'przegladarka' }, origins, samples: samplesOfIt }
+    return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia', [backup.pid]: 'kopia', [browser.pid]: 'przegladarka' }, origins, samples: samplesOfIt, ...(withFrames && { frames: env.RS_FAKE_FRAMES ? { rows: [], why: env.RS_FAKE_FRAMES } : { rows: frames(), why: null } }) }
   }
 
+  const system = createSystemData(env, { changes, made, undo: (changeId) => commands['change.undo']({ changeId }), fail, facts })
+
   let recordingSince = null
+  let withFrames = false
   return {
     /** The answer of the agent to `cmd`, null = not a command of „Co zamula”. */
     agent(m) {
@@ -438,6 +459,8 @@ export function createSlowData(env = process.env) {
           return { ok: true, ...facts }
         case 'rec.start':
           recordingSince = Date.now()
+          withFrames = m.frames === true
+          if (withFrames) setTimeout(() => event({ type: 'rec.frames', on: !env.RS_FAKE_FRAMES, why: env.RS_FAKE_FRAMES ?? null }), 50)
           return { ok: true }
         case 'rec.stop':
           recordingSince = null
@@ -447,7 +470,7 @@ export function createSlowData(env = process.env) {
           writeFileSync(m.out, JSON.stringify(recording(Date.now() - 120_000)))
           return { ok: true }
         default:
-          return m.cmd === 'boot.delays' ? null : diagnosis.answer(m.cmd)
+          return system.agent(m) ?? (m.cmd === 'boot.delays' ? null : m.cmd === 'diagnosis.read' ? system.joined(diagnosis.answer(m.cmd)) : diagnosis.answer(m.cmd))
       }
     },
     /** Windows' consent to a prepared change, only with the words the service gave it. */
@@ -462,7 +485,7 @@ export function createSlowData(env = process.env) {
     active: () => changes.filter((c) => c.state === 'active' && c.what !== 'stop').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
-      return commands[call?.cmd]?.(call) ?? (call?.cmd === 'boot.delays' ? diagnosis.answer(call.cmd) : null)
+      return commands[call?.cmd]?.(call) ?? system.service(call) ?? (call?.cmd === 'boot.delays' ? diagnosis.answer(call.cmd) : null)
     }
   }
 }

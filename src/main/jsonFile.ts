@@ -15,7 +15,8 @@ export interface JsonFile<T> {
   change(next: (now: T) => T): Promise<void>
 }
 
-export function jsonFile<T>(o: { file: string; schema: z.ZodType<T>; empty: T; log: (level: 'warn', msg: string, e?: unknown) => void }): JsonFile<T> {
+/** `text`: how it is written down, when somebody else than this program reads it too. */
+export function jsonFile<T>(o: { file: string; schema: z.ZodType<T>; empty: T; text?: (value: T) => string; log: (level: 'warn', msg: string, e?: unknown) => void }): JsonFile<T> {
   let value = o.empty
   let held = false
   const load = (attempts?: number): void => {
@@ -54,7 +55,7 @@ export function jsonFile<T>(o: { file: string; schema: z.ZodType<T>; empty: T; l
       if (held) load()
       if (held) throw new Error(`Inny program trzyma teraz plik ${basename(o.file)}.`)
       value = next(value)
-      await writeFileAtomic(o.file, JSON.stringify(value))
+      await writeFileAtomic(o.file, (o.text ?? JSON.stringify)(value))
     }
   }
 }

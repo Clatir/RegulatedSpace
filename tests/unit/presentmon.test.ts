@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFailed } from 'vitest'
 
 interface Pinned {
   version: string
@@ -108,7 +108,13 @@ beforeAll(() => {
 afterAll(() => {
   if (built) rmSync(built, { recursive: true, force: true })
 })
-const ask = <T>(q: Record<string, unknown>): T => JSON.parse(execFileSync('dotnet', [join(built, 'bin', 'frames-cli.dll')], { input: `${JSON.stringify(q)}\n`, encoding: 'utf8' })) as T
+/** What the service wrote in its log, and what came back, are told when the test fails: numbers alone do not say why. */
+const ask = <T>(q: Record<string, unknown>): T => {
+  const r = spawnSync('dotnet', [join(built, 'bin', 'frames-cli.dll')], { input: `${JSON.stringify(q)}\n`, encoding: 'utf8' })
+  onTestFailed(() => console.error(`frames-cli (${String(q.of)})\n${r.stderr.slice(-4000)}\n${r.stdout.slice(-2000)}`))
+  if (r.status !== 0) throw new Error(`frames-cli: ${r.error?.message ?? `kod ${r.status}`}\n${r.stderr}`)
+  return JSON.parse(r.stdout) as T
+}
 
 const PLAIN = 'Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,TimeInQPC,MsBetweenSimulationStart,MsBetweenPresents,MsInPresentAPI,MsRenderPresentLatency,CPUStartQPC,MsBetweenAppStart,MsCPUBusy,MsCPUWait'
 const SCREEN = 'Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,TimeInQPC,MsBetweenPresents,MsBetweenDisplayChange,DisplayedTime'

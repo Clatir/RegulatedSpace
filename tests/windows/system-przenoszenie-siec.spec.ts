@@ -220,7 +220,7 @@ const left = async (): Promise<string[]> => {
 const leftovers = (folder: string): string[] => readdirSync(folder).filter((n) => n.startsWith('~RegulatedSpace'))
 const wipe = (path: string): void => {
   const shut = `${path}\\Tylko odczyt`
-  if (existsSync(shut)) ps(`icacls '${shut}' /reset /T /Q | Out-Null`)
+  if (existsSync(shut)) run('icacls.exe', [shut, '/reset', '/T', '/Q'])
   // A name the server still holds for a moment after the last handle is closed.
   rmSync(path, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
 }

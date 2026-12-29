@@ -133,7 +133,7 @@ async function move(path: string, to: string, pause?: Pause): Promise<Line> {
 /** A copy is as true as to have the folder nobody may write to or delete from. */
 const wipe = (copy: string): void => {
   const closed = `${copy}\\Tylko odczyt`
-  if (existsSync(closed)) ps(`icacls '${closed}' /reset /T /Q | Out-Null`)
+  if (existsSync(closed)) run('icacls.exe', [closed, '/reset', '/T', '/Q'])
   rmSync(copy, { recursive: true, force: true })
 }
 const tree = (name: string, megabytes: number): string => {
@@ -563,12 +563,14 @@ test('the program ended right before the name and right after it leaves a whole 
   expect(wrong.join('\n')).toBe('')
 })
 
-test('the program ended at any moment leaves the original whole, and the next start says what stayed and removes nothing', async () => {
-  test.setTimeout(20 * 60_000)
-  const path = tree('Zabijany', 48)
+// In two halves: with all 36 at once a slow machine of CI did not end in time.
+for (const half of [1, 2]) test(`the program ended at any moment leaves the original whole, and the next start says what stayed and removes nothing (${half} of 2)`, async () => {
+  // Less than the job has, so that a program that hangs is named here and not cut off without a word.
+  test.setTimeout(11 * 60_000)
+  const path = tree(`Zabijany ${half}`, 48)
   const before = exact(path)
   const was = picture(path)
-  const target = `${DISK}Zabijany`
+  const target = `${DISK}Zabijany ${half}`
   await fresh()
   const from = Date.now()
   expect(await move(path, target)).toMatchObject({ type: 'move.done' })
@@ -577,12 +579,14 @@ test('the program ended at any moment leaves the original whole, and the next st
   wipe(target)
   await agent.close()
 
-  const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000)
+  const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000) + half
   console.log(`ziarno ${seed}, całe przenoszenie ${whole} ms`)
   let state = seed
   const random = (): number => (state = (state * 48271 + 11) % 2147483647) / 2147483647
   const seen: Record<string, number> = {}
-  for (let i = 0; i < 36; i++) {
+  const pace: string[] = []
+  for (let i = 0; i < 18; i++) {
+    const began = Date.now()
     const wait = Math.round(random() * whole * 1.05)
     const killed = Agent.open('helper-test')
     await killed.ask('init')
@@ -608,12 +612,14 @@ test('the program ended at any moment leaves the original whole, and the next st
     expect(leftovers(), what).toEqual(stayed)
     for (const n of stayed) wipe(join(DISK, n))
     await agent.close()
+    pace.push(((Date.now() - began) / 1000).toFixed(1))
+    if (i % 6 === 5) console.log(`próby do ${i}, sekundy każdej: ${pace.splice(0).join(' ')}`)
   }
   console.log('zabicia:', JSON.stringify(seen))
   expect(Object.keys(seen).some((k) => k.includes('tymczasowa')), 'żadna próba nie trafiła w kopiowanie').toBe(true)
   await fresh()
   expect(await move(path, target)).toMatchObject({ type: 'move.done' })
-  same(picture(target), was, 'kopia po 36 przerwanych próbach')
+  same(picture(target), was, 'kopia po 18 przerwanych próbach')
 })
 
 test('what stayed is found by its number, not by its name', async () => {

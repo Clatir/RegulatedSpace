@@ -6,7 +6,7 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
 - Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. **0.3.0 Programy** wydane 29.12.2026 w nocy:
   [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.4.0 Czyszczenie** na `claude/w-wylacz`: poprawki po drugiej rundzie przeglądu „Wyłącz” (W14, W21), potem pełny bieg i wydanie.
+- **0.4.0 Czyszczenie** w [PR #4](https://github.com/Clatir/RegulatedSpace/pull/4): wszystko połączone, zostaje pełny zielony bieg i wydanie.
 - **Praca równoległa** (D49, od 28.12, 23:45): 0.4.0 (W14, W21), 0.5.0 (W18) i 1.0.0 (W20 i dwa przeglądy końcowe) idą naraz; pełny bieg każdej
   gałęzi na GitHubie. Zasady: `.claude/skills/etap`.
 - Kolejność gałęzi, każda zawiera poprzednią: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0; do niej `claude/w-wylacz`) → `claude/w-diagnoza`

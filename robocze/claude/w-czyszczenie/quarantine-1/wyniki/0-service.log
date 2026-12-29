@@ -1,0 +1,5 @@
+2026-12-29T00:22:17.147Z INFO start 0.4.0, proces 5052
+2026-12-29T00:24:46.429Z WARN folder kwarantanny na T dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:24:46.429Z WARN wpis kwarantanny 4616dc8671344dafad5cae64091184c6 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:24:46.431Z WARN wpis kwarantanny 5bdfea2bc1ee4248917afc7c9db298f6 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:24:52.396Z WARN wpis kwarantanny 4616dc8671344dafad5cae64091184c6 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003

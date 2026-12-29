@@ -86,9 +86,12 @@ export interface Kinds {
   kind: Uint8Array
   /** The kind of the whole subtree, or MIXED. */
   pure: Uint8Array
+  /** The kind that comes from where the node lies, never from its extension; NO_PLACE = the place says nothing. */
+  place: Uint8Array
 }
 
 export const MIXED = 255
+export const NO_PLACE = 255
 
 export function buildKinds(s: Scan, t: Tree): Kinds {
   const { n, flags, parent } = s
@@ -116,7 +119,7 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
       }
     }
   }
-  const PLACE = 255
+  const PLACE = NO_PLACE
   /** Whatever was put there: it is not in use any more, so it is no game and no machine. */
   const away = (k: number): boolean => k === K.kosz || k === K.kwarantanna
   const from = new Uint8Array(n).fill(PLACE)
@@ -134,13 +137,13 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
           }
         }
       }
-      from[i] = mine
       kind[i] = mine === PLACE ? K.inne : mine
     } else {
       // A virtual disk is one wherever it lies: Docker and WSL keep theirs in AppData.
       const byExt = extKind(s, i)
       kind[i] = byExt === K.maszyny && mine !== K.system && !away(mine) ? byExt : mine !== PLACE ? mine : byExt
     }
+    from[i] = mine
   }
   const pure = kind.slice()
   const seen = new Uint8Array(n).fill(MIXED)
@@ -155,15 +158,15 @@ export function buildKinds(s: Scan, t: Tree): Kinds {
     if (seen[p] === MIXED) seen[p] = pure[i] === MIXED ? MIXED - 1 : pure[i]!
     else if (seen[p] !== pure[i]) seen[p] = MIXED - 1
   }
-  return { kind, pure }
+  return { kind, pure, place: from }
 }
 
 const DOT = 46
-function extKind(s: Scan, i: number): number {
+/** The ending of a file's name in small letters; '' when there is none, or one too long to be a type of file. */
+export function extOf(s: Scan, i: number): string {
   const at = s.nameAt[i]!
   const end = at + s.nameLen[i]!
-  for (let k = end - 1; k > at && k > end - 12; k--) {
-    if (s.names[k] === DOT) return BY_EXT.get(String.fromCharCode(...s.names.subarray(k + 1, end)).toLowerCase()) ?? K.inne
-  }
-  return K.inne
+  for (let k = end - 1; k > at && k > end - 12; k--) if (s.names[k] === DOT) return String.fromCharCode(...s.names.subarray(k + 1, end)).toLowerCase()
+  return ''
 }
+const extKind = (s: Scan, i: number): number => BY_EXT.get(extOf(s, i)) ?? K.inne

@@ -198,6 +198,18 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Ta sama pojemność dziś i fabryczna. Na komputerze stacjonarnym nie ma tej sekcji.
 - **Co oznacza błąd:** Inne liczby: podaj obie.
 
+### O31 Duplikaty na prawdziwym dysku (0.6.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → „Duplikaty” na dysku ze zdjęciami i folderem OneDrive. Otwórz trzy pary z listy i porównaj je.
+- **Oczekiwany efekt:** W każdej parze jest to samo. Pliki „tylko w chmurze” nie są na liście i nie zaczynają się pobierać.
+- **Co oznacza błąd:** Dwa różne pliki w jednej grupie: niczego nie przenoś i zgłoś, to błąd blokujący.
+
+### O32 „Trzyma Windows” (0.6.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Dysk” → C: → „Trzyma Windows”. Porównaj hibernację i pamięć zapasową z Eksploratorem (widok ukrytych plików systemowych).
+- **Oczekiwany efekt:** Te same rozmiary, a opisane miejsca w Ustawieniach istnieją pod tymi nazwami.
+- **Co oznacza błąd:** Inna nazwa w Ustawieniach: podaj, jak brzmi u Ciebie.
+
 ### O48 Zatrzymanie usługi i ponowny start komputera (0.4.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** „Co zamula” → „Usługi” → „Zatrzymaj teraz” przy usłudze programu. Wybierz „Uruchom ponownie” i otwórz „Zmiany”. Potem to samo jeszcze raz, ale z „Zamknij” i włączonym szybkim uruchamianiem.

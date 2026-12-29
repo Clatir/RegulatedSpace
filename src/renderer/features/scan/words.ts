@@ -31,6 +31,14 @@ export function warningFor(row: NodeRow): string | null {
   return null
 }
 
+/** The sum over what „Szukaj” found. A file is counted at its main name, also when only a further one was found (T434). */
+export function searchWords({ found, links, bytes }: { found: number; links: number; bytes: number }): string {
+  const further = links ? counted(links, 'dalsza nazwa', 'dalsze nazwy', 'dalszych nazw') : ''
+  const files = found > links ? counted(found - links, 'pozycja', 'pozycje', 'pozycji') : ''
+  const where = !links ? '' : ` Miejsce ${files ? `${plural(links, 'dalszej nazwy', 'dalszych nazw', 'dalszych nazw')} ` : ''}liczy się przy głównej nazwie pliku.`
+  return `${[files, further].filter(Boolean).join(' i ')}, razem na dysku ${formatSize(bytes)}.${where}`
+}
+
 /** The sum over „Małe pliki”: the places take room only with what lies on this disk. */
 export function crowdsWords(crowds: readonly CrowdPlace[]): string {
   const sum = (of: (c: CrowdPlace) => number): number => crowds.reduce((a, c) => a + of(c), 0)

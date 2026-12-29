@@ -41,7 +41,7 @@ describe('opis stanu aktualizacji – każdy stan', () => {
 })
 
 describe('opis stanu pomocnika', () => {
-  const running = (state: 'missing' | 'outdated' | 'ready' | 'error', extra: Partial<{ installed: string; bundled: string; detail: string }> = {}): HelperStatus => ({
+  const running = (state: 'missing' | 'outdated' | 'ready' | 'newer' | 'error', extra: Partial<{ installed: string; bundled: string; detail: string }> = {}): HelperStatus => ({
     agent: 'running',
     note: null,
     helper: { state, installed: extra.installed ?? null, bundled: extra.bundled ?? null, detail: extra.detail ?? null }
@@ -51,6 +51,8 @@ describe('opis stanu pomocnika', () => {
     [running('missing'), 'Pomocnik nie jest zainstalowany.', ['install']],
     [running('ready', { installed: '3' }), 'Pomocnik jest zainstalowany, wersja 3.', ['remove']],
     [running('outdated', { installed: '2', bundled: '3' }), 'Zainstalowany pomocnik ma wersję 2, a program potrzebuje wersji 3.', ['update', 'remove']],
+    [running('newer', { installed: '4', bundled: '3', detail: 'Jest już nowszy pomocnik. Zaktualizuj program na tym koncie.' }), 'Jest już nowszy pomocnik. Zaktualizuj program na tym koncie.', []],
+    [running('newer', { installed: '4', bundled: '3' }), 'Na tym komputerze jest już nowszy pomocnik. Zaktualizuj program na tym koncie.', []],
     [running('error', { detail: 'Usługa nie odpowiada.' }), 'Pomocnik nie działa. Usługa nie odpowiada.', ['repair', 'remove']]
   ] as const)('%j', (status, text, actions) => expect(helperView(status)).toMatchObject({ text, actions }))
 

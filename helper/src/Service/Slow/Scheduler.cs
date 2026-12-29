@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32.SafeHandles;
 
 namespace RegulatedSpace
@@ -166,13 +168,52 @@ namespace RegulatedSpace
             Do(task, "Enabled", BindingFlags.SetProperty, on);
         }
 
+        /// <summary>Everyone may see what is in it, as in the folders of Windows; only administrators may add and remove.</summary>
+        const string OwnRights = "O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;BU)";
+
+        /// <summary>
+        /// Makes sure of the folder. Any account can make one of this name first, and whoever owns the folder can remove the tasks
+        /// in it, whatever rights those have; one made before 1.0.0 has the rights of the root, where any account may add tasks.
+        /// </summary>
+        static void Folder(object root)
+        {
+            object own = Existing(root);
+            if (own == null)
+            {
+                try { own = Call(root, "CreateFolder", Own, OwnRights); }
+                // Somebody was faster: then it is looked at like any other.
+                catch (IOException) { own = Existing(root); }
+                catch (COMException) { own = Existing(root); }
+            }
+            if (own != null && Distrust(own) != null)
+            {
+                Log.Warn("folder zadań: " + Distrust(own) + " – prawa ustawione na nowo");
+                Call(own, "SetSecurityDescriptor", OwnRights, 0);
+                own = Existing(root);
+            }
+            if (own == null || Distrust(own) != null) throw new Refusal(Codes.Failed, "Folder zadań „" + Own + "” w Harmonogramie zadań Windowsa należy do innego konta i nie udało się go przejąć.");
+        }
+
+        static object Existing(object root)
+        {
+            try { return Call(root, "GetFolder", Own); }
+            catch (FileNotFoundException) { return null; }
+            catch (DirectoryNotFoundException) { return null; }
+        }
+
+        /// <summary>null = only Windows and administrators can change what is in the folder.</summary>
+        static string Distrust(object folder)
+        {
+            RawSecurityDescriptor sd = new RawSecurityDescriptor((string)Call(folder, "GetSecurityDescriptor", 1 | 2 | 4));
+            if (sd.Owner == null || !(sd.Owner.IsWellKnown(WellKnownSidType.LocalSystemSid) || sd.Owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid))) return "obcy właściciel";
+            return Folders.Writer(sd);
+        }
+
         /// <summary>Makes a task in the program's own folder. The account (null = every one) may see it and start it, not change it.</summary>
         public static void Make(string path, string xml, string sid)
         {
             object root = Root();
-            try { Call(root, "GetFolder", Own); }
-            catch (FileNotFoundException) { Call(root, "CreateFolder", Own, null); }
-            catch (DirectoryNotFoundException) { Call(root, "CreateFolder", Own, null); }
+            Folder(root);
             Call(root, "RegisterTask", path, xml, Create, null, null, sid == null ? OfGroup : InteractiveToken, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;" + (sid ?? "BU") + ")");
         }
 

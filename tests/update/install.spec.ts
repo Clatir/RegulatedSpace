@@ -150,6 +150,26 @@ test('gdy usługi nie da się usunąć, program i tak się odinstalowuje', async
   await expect.poll(() => service(), { timeout: 30_000 }).toBeNull()
 })
 
+test('konto ze zmienną, która wstrzykuje kod do programów .NET: deinstalator nie prosi o zgodę i mówi dlaczego', async () => {
+  const dir = await install()
+  await withHelper(dir)
+  // It loads nothing: there is no such profiler, and nothing switches profiling on. The default value has an empty name.
+  powershell(`Set-Item 'HKCU:\\Environment' 'x'; Set-ItemProperty 'HKCU:\\Environment' COR_PROFILER '{00000000-0000-0000-0000-000000000000}'`)
+  try {
+    const said = await uninstallAsking('OK', 'OK')
+    expect(said[1]!.text).toContain('Zmienna środowiskowa COR_PROFILER tego konta wstrzykuje obcy kod')
+    expect(said[1]!.text).not.toContain('zgody')
+    expect(installed()).toBeNull()
+    expect(service()).not.toBeNull()
+  } finally {
+    powershell(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER; (Get-Item 'HKCU:\\').OpenSubKey('Environment', $true).DeleteValue('')`)
+  }
+  // Without it everything goes, as it says.
+  await install()
+  expect(await uninstall()).toBe(true)
+  await expect.poll(() => service(), { timeout: 30_000 }).toBeNull()
+})
+
 /** A file of the user put into the quarantine by the installed app. */
 async function quarantined(dir: string): Promise<{ path: string; id: string; item: string }> {
   const folder = join(localData(), 'rs-test-kwarantanna')

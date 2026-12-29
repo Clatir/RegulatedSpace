@@ -6,7 +6,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import {
-  Agent, PLACE, Pipe, REAL, ROOT, SHARED, TEST, agentAs, aside, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, untilState, versionOf,
+  Agent, PLACE, PROGRAMS, Pipe, REAL, ROOT, SHARED, TEST, agentAs, aside, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, untilState, versionOf,
   type Account, type Line, type Ran
 } from './tools'
 
@@ -23,6 +23,8 @@ const install = (build = 'helper-test'): Ran => setup(build, 'install', '--test-
 /** The installed helper of this version, running. */
 async function ready(build = 'helper-test'): Promise<void> {
   const file = `${TEST.programs}\\rs-service.exe`
+  // An older setup does not replace a newer helper.
+  if (build !== 'helper-test-next' && service(TEST).exists && existsSync(file) && versionOf(file) === NEXT) setup('helper-test-next', 'remove')
   if (!service(TEST).exists || !existsSync(file) || versionOf(file) !== versionOf(exe(build, 'rs-service'))) {
     const r = install(build)
     if (r.code !== 0) throw new Error(`instalacja ${build}: ${r.code} ${r.out}`)
@@ -246,6 +248,58 @@ test('milczący, urwany i nieczytający klient nie wstrzymuje innych', async () 
   }
   expect(await silent.gone()).toBe(true)
   for (const p of [silent, half, deaf, good, ...crowd]) p.close()
+})
+
+/** A question the service answers after 10 s: the disk of the test says nothing. */
+const slowAnswer = (pipe: Pipe): Promise<Line> => pipe.ask('disks.health', { silent: 0 }, 30_000)
+
+test('tłok w trakcie długiego polecenia: wypada milczący, a nie ten, kto czeka na odpowiedź', async () => {
+  await ready()
+  const waiting = await Pipe.open(TEST)
+  const answer = slowAnswer(waiting).catch((e: Error) => ({ ok: false, error: e.message }) as Line)
+  await sleep(500)
+  // Heard of later than the one that waits, so by silence alone it would be the last to go.
+  const silent = await Pipe.open(TEST)
+  await silent.ask('hello')
+  const crowd: Pipe[] = []
+  for (let i = 0; i < 10; i++) {
+    crowd.push(await Pipe.open(TEST))
+    expect(await crowd[i]!.ask('hello', {}, 5000)).toMatchObject({ ok: true })
+  }
+  expect(await answer).toMatchObject({ ok: true })
+  expect(await silent.gone()).toBe(true)
+  for (const p of [waiting, silent, ...crowd]) p.close()
+})
+
+test('milczące połączenie nie trzyma usługi bez końca, a okno po długim czekaniu dalej ma pomocnika', async () => {
+  await ready()
+  await stopService(TEST)
+  const short = `${TEST.data}\\krotkie-milczenie`
+  writeFileSync(short, '')
+  try {
+    await startService(TEST)
+    const window = Agent.open('helper-test')
+    const first = await window.service('hello')
+    expect(first).toMatchObject({ ok: true })
+    const silent = await Pipe.open(TEST)
+    const half = await Pipe.open(TEST)
+    half.raw('{"id":1,"cmd":"he')
+    const waiting = await Pipe.open(TEST)
+    const answer = slowAnswer(waiting)
+    expect(await silent.gone(15_000), 'milczący').toBe(true)
+    expect(await half.gone(5000), 'urwany').toBe(true)
+    // Longer than anybody may be silent, but it is the service that is at work.
+    expect(await answer).toMatchObject({ ok: true })
+    expect(await untilState(TEST, 1, 30_000)).toMatchObject({ state: 1, win32: 0 })
+    const later = await window.service('hello')
+    expect(later).toMatchObject({ ok: true })
+    expect(later.pid).not.toBe(first.pid)
+    await window.close()
+    for (const p of [silent, half, waiting]) p.close()
+  } finally {
+    ps(`Remove-Item '${short}' -Force -ErrorAction SilentlyContinue`)
+    await stopService(TEST)
+  }
 })
 
 test('scan.start przyjmuje tylko literę wewnętrznego dysku NTFS', async () => {
@@ -569,6 +623,56 @@ test('przerwana aktualizacja (dwie różne wersje plików) wymaga dokończenia',
   expect(versionOf(`${TEST.programs}\\rs-admin.exe`)).toBe(NEXT)
 })
 
+const noNewer = /Na tym komputerze jest już nowszy pomocnik[\s\S]*Zaktualizuj program na tym koncie/
+
+test('starszy program nie zastępuje nowszego pomocnika, a naprawa i powrót po przerwanej aktualizacji działają', async () => {
+  await ready('helper-test-next')
+  const hello = (): Line => agentAs(owner, 'helper-test-next', [{ send: { cmd: 'svc', call: { cmd: 'hello' } } }]).answers[0]!
+  const versions = (): string[] => ['rs-service', 'rs-admin'].map((f) => versionOf(`${TEST.programs}\\${f}.exe`))
+  const old = versionOf(exe('helper-test', 'rs-setup'))
+  const config = readFileSync(`${TEST.data}\\config.json`, 'utf8'), rights = sddl(`${TEST.data}\\scans`)
+
+  // Another account with an older program: it is told what to do, and its installation is refused.
+  const other = agentAs(stranger, 'helper-test', [{ send: { cmd: 'helper.status' } }]).answers[0]!
+  expect.soft(other).toMatchObject({ ok: true, state: 'newer', installed: NEXT, bundled: old })
+  expect.soft(String(other.detail)).toMatch(noNewer)
+  await startService(TEST)
+  // Held, so that the service has a client and does not end by itself meanwhile.
+  const held = await Pipe.open(TEST)
+  const { pid } = service(TEST)
+  const r = setup('helper-test', 'install', '--test-root', PLACE, '--test-owner', stranger.sid)
+  expect(r.code, r.out).toBe(26)
+  expect(r.out).toMatch(noNewer)
+  expect(versions()).toEqual([NEXT, NEXT])
+  expect(readFileSync(`${TEST.data}\\config.json`, 'utf8')).toBe(config)
+  expect(sddl(`${TEST.data}\\scans`)).toBe(rights)
+  expect(service(TEST).pid).toBe(pid)
+  expect(await held.ask('hello')).toMatchObject({ ok: true, version: NEXT })
+  held.close()
+  expect(hello()).toMatchObject({ ok: true, version: NEXT })
+  // With a program just as new the other account may take the helper over, as before.
+  expect(agentAs(stranger, 'helper-test-next', [{ send: { cmd: 'helper.status' } }]).answers[0]).toMatchObject({ state: 'error', detail: expect.stringContaining('inne konto') as unknown })
+
+  // The same version repairs itself.
+  await stopService(TEST)
+  ps(`Remove-Item '${TEST.programs}\\rs-admin.exe' -Force`)
+  expect(install('helper-test-next').code).toBe(0)
+  expect(versions()).toEqual([NEXT, NEXT])
+  expect(hello()).toMatchObject({ ok: true, version: NEXT })
+
+  // Cut off between the two files, whichever of them is the new one: there is no newer helper that works, so the older
+  // program may put its own back.
+  for (const newer of ['rs-admin', 'rs-service']) {
+    await ready('helper-test-next')
+    await stopService(TEST)
+    const older = newer === 'rs-admin' ? 'rs-service' : 'rs-admin'
+    ps(`Copy-Item '${exe('helper-test', older)}' '${TEST.programs}\\${older}.exe' -Force`)
+    const back = install('helper-test')
+    expect(back.code, `${newer}: ${back.out}`).toBe(0)
+    expect(versions(), newer).toEqual([old, old])
+  }
+})
+
 test('folder danych podmieniony na dowiązanie: usługa nie rusza, a instalacja odkłada je na bok', async () => {
   await ready('helper-test-next')
   await stopService(TEST)
@@ -707,6 +811,146 @@ test('naprawa, która się nie udała, zostawia usługę włączoną', async () 
   expect(await agent.service('hello')).toMatchObject({ ok: true })
   await agent.close()
   ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
+})
+
+test('prawa folderu danych zmienione, gdy usługa działa: nie ma biletu, a ponowna instalacja pomaga bez zamykania programu', async () => {
+  await ready('helper-test-next')
+  const pipe = await Pipe.open(TEST), tickets = (): string[] => readdirSync(`${TEST.data}\\tickets`), old = aside(TEST)
+  try {
+    expect(await pipe.ask('ticket.test', { summary: 'przed' })).toMatchObject({ ok: true })
+    const from = Date.now()
+    for (let i = 0; i < 300; i++) await pipe.ask('hello')
+    console.log(`300 poleceń: ${Date.now() - from} ms`)
+    const before = tickets()
+    // What „Kontynuuj” in the Explorer does to it.
+    ps(`icacls '${TEST.data}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+    const r = await pipe.ask('ticket.test', { summary: 'po' })
+    expect(r).toMatchObject({ ok: false, code: 'blad' })
+    expect(r.error).toContain('zmienione uprawnienia')
+    expect(tickets()).toEqual(before)
+    const agent = Agent.open('helper-test-next')
+    expect(await agent.service('hello')).toMatchObject({ ok: false, code: 'blad', error: r.error })
+    // The program is open, so the service runs and holds the very folder that has to be set aside.
+    expect(service(TEST).state).toBe(4)
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(aside(TEST).filter((f) => !old.includes(f))).toHaveLength(1)
+    expect(await agent.service('hello')).toMatchObject({ ok: true })
+    await agent.close()
+  } finally {
+    pipe.close()
+    for (const f of aside(TEST)) ps(`Remove-Item -Recurse -Force '${f}'`)
+  }
+})
+
+const SCHEDULER = `$s = New-Object -ComObject Schedule.Service; $s.Connect(); $own = '\\RegulatedSpace Test'`
+const rightsOf = (what: string): string => ps(`${SCHEDULER}; ${what}.GetSecurityDescriptor(7)`)
+/** A program every account starts with Windows, delayed by the helper; `undo` takes it all back. */
+async function delayed(name: string): Promise<{ task: string; undo: () => Promise<void> }> {
+  const program = `${PLACE}\\rs opozniony.exe`
+  if (!existsSync(program)) ps(`Copy-Item '${PROGRAMS}\\node.exe' '${program}'`)
+  ps(`Set-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' '${name}' '"${program}" -v'`)
+  // The service of the tests ends after a few seconds without a client.
+  await ready()
+  const pipe = await Pipe.open(TEST)
+  const r = await pipe.ask('startup.set', { target: `run-machine:${name}`, state: 'delay', minutes: 5 })
+  pipe.close()
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { state: 'active' } })
+  const { id } = r.change as { id: string }
+  const agent = Agent.open('helper-test')
+  const tasks = ((await agent.ask('tasks.list', {}, 180_000)).entries as { path: string }[]).filter((t) => t.path.startsWith('\\RegulatedSpace Test\\') && t.path.endsWith(`(${id.slice(0, 8)})`))
+  await agent.close()
+  expect(tasks).toHaveLength(1)
+  return {
+    task: tasks[0]!.path.split('\\').pop()!,
+    undo: async () => {
+      await ready()
+      const again = await Pipe.open(TEST)
+      expect(await again.ask('change.undo', { changeId: id })).toMatchObject({ ok: true })
+      again.close()
+      ps(`Remove-ItemProperty 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run' '${name}'`)
+    }
+  }
+}
+/** Whatever a test left there, so that the next one starts with nothing. */
+const noFolder = (): void => void ps(`${SCHEDULER}; try { $f = $s.GetFolder($own); foreach ($t in $f.GetTasks(1)) { $f.DeleteTask($t.Name, 0) }; foreach ($k in $f.GetFolders(0)) { $f.DeleteFolder($k.Name, 0) }; $s.GetFolder('\\').DeleteFolder($own, 0) } catch [IO.FileNotFoundException] { }`)
+const trusted = /^O:(SY|BA)G:\w+D:P(AI)?(\(A;[A-Z]*;[^;]*;;;(SY|BA)\)|\(A;[A-Z]*;(FRFX|0x1200a9);;;BU\))+$/
+
+test('folder zadań założony wcześniej przez obce konto: opóźnionego startu nie da się usunąć', async () => {
+  await ready()
+  noFolder()
+  expect(psAs(stranger, `${SCHEDULER}; $s.GetFolder('\\').CreateFolder($own, $null) | Out-Null; Say 'założony'`)).toBe('założony')
+  console.log(`folder obcego: ${rightsOf(`$s.GetFolder($own)`)}`)
+  const one = await delayed('RS obcy folder')
+  console.log(`folder po zmianie: ${rightsOf(`$s.GetFolder($own)`)}`)
+  expect.soft(rightsOf(`$s.GetFolder($own)`)).toMatch(trusted)
+  expect.soft(psAs(stranger, `${SCHEDULER}; $s.GetFolder($own).DeleteTask('${one.task}', 0); Say 'usunięte'`)).toMatch(/BŁĄD/)
+  expect.soft(psAs(stranger, `${SCHEDULER}; $s.GetFolder($own).CreateFolder('moje', $null) | Out-Null; Say 'założony'`)).toMatch(/BŁĄD/)
+  expect.soft(psAs(stranger, `${SCHEDULER}; $s.GetFolder($own).SetSecurityDescriptor('D:(A;;FA;;;WD)', 0); Say 'zmienione'`)).toMatch(/BŁĄD/)
+  expect(ps(`${SCHEDULER}; $s.GetFolder($own).GetTasks(1).Count`)).toBe('1')
+  await one.undo()
+  expect(existsSync('C:\\Windows\\System32\\Tasks\\RegulatedSpace Test')).toBe(false)
+})
+
+test('folder zadań z 0.2.0: opóźnienia, które w nim są, zostają takie, jakie były', async () => {
+  await ready()
+  noFolder()
+  // As 0.2.0 made it: without rights of its own, and a task in it with closed ones.
+  ps(`${SCHEDULER}; $s.GetFolder('\\').CreateFolder($own, $null) | Out-Null
+    $xml = '<?xml version="1.0" encoding="UTF-16"?><Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers/><Principals><Principal id="Author"><GroupId>S-1-5-32-545</GroupId><RunLevel>LeastPrivilege</RunLevel></Principal></Principals><Actions Context="Author"><Exec><Command>C:\\Windows\\System32\\where.exe</Command><Arguments>cmd</Arguments></Exec></Actions></Task>'
+    $s.GetFolder('\\').RegisterTask("$own\\stare", $xml, 2, $null, $null, 4, 'D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;BU)') | Out-Null`)
+  const old = `$s.GetFolder($own).GetTask('stare')`
+  const look = (): string => ps(`${SCHEDULER}; $t = ${old}; $t.GetSecurityDescriptor(7); $t.Xml; $t.Enabled`)
+  console.log(`folder z 0.2.0: ${rightsOf(`$s.GetFolder($own)`)}\nzadanie: ${rightsOf(old)}`)
+  const before = look()
+  const one = await delayed('RS nowy wpis')
+  expect.soft(rightsOf(`$s.GetFolder($own)`)).toMatch(trusted)
+  expect(look()).toBe(before)
+  // An ordinary account still sees both and the old one still starts.
+  expect(psAs(stranger, `${SCHEDULER}; Say $s.GetFolder($own).GetTasks(0).Count`)).toBe('2')
+  expect(ps(`${SCHEDULER}; ${old}.Run($null) | Out-Null; for ($i = 0; $i -lt 60 -and (${old}).LastTaskResult -ne 0; $i++) { Start-Sleep -Milliseconds 500 }; (${old}).LastTaskResult`)).toBe('0')
+  await one.undo()
+  // Not the helper's own any more, so the folder stays for it.
+  expect(look()).toBe(before)
+  noFolder()
+})
+
+const TRAPPED = 27
+test('zmienna wstrzykująca kod dopisana w trakcie zgody: rs-setup i rs-admin nic nie robią', async () => {
+  await ready()
+  const pipe = await Pipe.open(TEST)
+  const { ticketId } = await pipe.ask('ticket.test', { summary: 'zmienna' })
+  pipe.close()
+  const admin = (env: NodeJS.ProcessEnv = {}): Ran => run(`${TEST.programs}\\rs-admin.exe`, ['run', '--ticket', String(ticketId), '--summary', 'zmienna'], env)
+  const remove = (env: NodeJS.ProcessEnv = {}): Ran => run(exe('helper-test', 'rs-setup'), ['remove'], env)
+  const refused = (r: Ran): void => {
+    expect.soft(r.code, r.out).toBe(TRAPPED)
+    expect.soft(r.out).toContain('niczego nie zmienił')
+  }
+  const profiler = '{00000000-0000-0000-0000-000000000000}'
+  // Already in the program, whoever took it back from the account meanwhile.
+  for (const name of ['COR_PROFILER', 'cor_enable_profiling', 'COMPlus_Rs', 'APPDOMAIN_MANAGER_RS']) refused(admin({ [name]: profiler }))
+  refused(remove({ COR_PROFILER: profiler }))
+  // In the account, written after the agent has looked.
+  try {
+    ps(`Set-ItemProperty 'HKCU:\\Environment' COR_PROFILER '${profiler}'`)
+    refused(admin())
+    refused(remove())
+  } finally {
+    ps(`Remove-ItemProperty 'HKCU:\\Environment' COR_PROFILER`)
+  }
+  expect(service(TEST).exists).toBe(true)
+  // Set by an administrator for the whole computer (a program that watches .NET does so): nobody's trick.
+  const machine = `HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment`
+  try {
+    ps(`Set-ItemProperty '${machine}' COR_PROFILER '${profiler}'`)
+    expect(run(`${TEST.programs}\\rs-admin.exe`, ['run', '--ticket', 'f'.repeat(32), '--summary', 'x'], { COR_PROFILER: profiler }).code).toBe(30)
+    refused(admin({ COR_PROFILER: 'inny' }))
+  } finally {
+    ps(`Remove-ItemProperty '${machine}' COR_PROFILER`)
+  }
+  // The ticket was not used up by any of them.
+  expect(admin().code).toBe(0)
 })
 
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {

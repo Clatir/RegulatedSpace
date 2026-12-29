@@ -278,6 +278,47 @@ Var rsModules
   Pop $R7
 !macroend
 
+; _RETURN: the first variable in this key of the account that loads foreign code into .NET programs, as AccountTraps of the
+; helper knows them. Not only up to the first empty answer: the name of the key's default value is empty too.
+!macro rsTrapIn _RETURN _KEY
+  ${For} $R8 0 999
+    ${if} ${_RETURN} != ""
+      ${ExitFor}
+    ${endIf}
+    EnumRegValue $R9 HKCU "${_KEY}" $R8
+    StrCpy $R6 $R9 4
+    StrCpy $R7 $R9 8
+    ${if} $R6 == "COR_"
+    ${orIf} $R7 == "COMPLUS_"
+    ${orIf} $R9 == "DEVPATH"
+    ${orIf} $R9 == "WINDIR"
+    ${orIf} $R9 == "SYSTEMROOT"
+    ${orIf} $R9 == "SYSTEMDRIVE"
+      StrCpy ${_RETURN} $R9
+    ${endIf}
+    StrCpy $R7 $R9 18
+    ${if} $R7 == "APPDOMAIN_MANAGER_"
+      StrCpy ${_RETURN} $R9
+    ${endIf}
+  ${Next}
+!macroend
+
+; _RETURN: such a variable anywhere in the account, "" = none.
+!macro rsTrap _RETURN
+  Push $R6
+  Push $R7
+  Push $R8
+  Push $R9
+  StrCpy ${_RETURN} ""
+  !insertmacro rsTrapIn ${_RETURN} "Environment"
+  !insertmacro rsTrapIn ${_RETURN} "Volatile Environment"
+  ClearErrors
+  Pop $R9
+  Pop $R8
+  Pop $R7
+  Pop $R6
+!macroend
+
 ; Before anything is removed: without the app nobody can put the files of the quarantine back or remove them.
 !macro customUnInit
   ${ifNot} ${isUpdated}
@@ -309,8 +350,12 @@ Var rsModules
     Push $R2
     ReadRegStr $R0 HKLM "${RS_SERVICE_KEY}" "ImagePath"
     ${if} $R0 != ""
+      ; With such a variable the consent would give the rights to whoever wrote it. The agent looks for it too, but here there is
+      ; no agent any more.
+      !insertmacro rsTrap $R1
       ; Not with the app's folder as the working folder of a program with administrator rights.
-      ${if} ${FileExists} "${RS_HELPER_SETUP}"
+      ${if} $R1 == ""
+      ${andIf} ${FileExists} "${RS_HELPER_SETUP}"
         SetOutPath "$SYSDIR"
         ClearErrors
         ExecShellWait "runas" "${RS_HELPER_SETUP}" "remove" SW_SHOWNORMAL
@@ -337,7 +382,11 @@ Var rsModules
         ${GetOptions} $R1 "/S" $R2
         ${if} ${Errors}
           !insertmacro rsQuarantine $R2
-          ${if} $R2 != ""
+          ; Again: rs-setup refuses too, when it came while the consent window waited.
+          !insertmacro rsTrap $R1
+          ${if} $R1 != ""
+            MessageBox MB_OK|MB_ICONEXCLAMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze razem z tym, co leży w kwarantannie. Zmienna środowiskowa $R1 tego konta wstrzykuje obcy kod do programów .NET, także tych z uprawnieniami administratora, więc pomocnika nie można teraz bezpiecznie usunąć.$\r$\n$\r$\nJeśli nie wiesz, skąd się wzięła, sprawdź komputer antywirusem. Usuń ją (Ustawienia → Zmienne środowiskowe konta), zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."
+          ${elseIf} $R2 != ""
             MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale w kwarantannie leżą pliki (dysk $R2) i nadal tam będą. Zostaje też pomocnik (usługa Windowsa RegulatedSpaceHelper), bo tylko on potrafi je przywrócić.$\r$\n$\r$\nŻeby je przywrócić albo usunąć, zainstaluj program ponownie i otwórz ekran „Kwarantanna”."
           ${else}
             MessageBox MB_OK|MB_ICONINFORMATION "Program zostanie odinstalowany, ale jego pomocnik (usługa Windowsa RegulatedSpaceHelper) zostaje na komputerze, bo Windows nie dostał zgody na jego usunięcie.$\r$\n$\r$\nPomocnik sam się nie uruchamia. Żeby go usunąć, zainstaluj program ponownie i wybierz w ustawieniach „Usuń pomocnika”."

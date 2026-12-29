@@ -118,7 +118,7 @@ namespace RegulatedSpace
                     samples.Add(new JObj().Set("t", s.T).Set("late", s.Late).Set("cpu", s.Cpu).Set("interrupts", s.Interrupts).Set("memoryUsed", s.MemoryUsed)
                         .Set("hardFaults", s.HardFaults).Set("disks", s.Disks).Set("gpuBusy", s.Gpu < 0 ? null : (object)s.Gpu).Set("gpuMemoryUsed", s.GpuMemory < 0 ? null : (object)s.GpuMemory).Set("top", s.Top));
                 }
-                List<object> shown = f == null || samples.Count == 0 ? new List<object>() : f.Rows(Ring.Peek().T - StepMs, marked + StepMs, used);
+                JObj shown = f == null ? null : f.Report(samples.Count == 0 ? marked : Ring.Peek().T - StepMs, marked, used);
                 JObj names = new JObj();
                 foreach (long pid in used.Keys)
                 {
@@ -128,7 +128,7 @@ namespace RegulatedSpace
                 }
                 recording = new JObj().Set("format", 1).Set("startedAt", startedAt).Set("markedAt", marked).Set("memoryTotal", memoryTotal)
                     .Set("cores", Environment.ProcessorCount).Set("gpu", gpuName).Set("processes", names).Set("samples", samples);
-                if (f != null) recording.Set("frames", new JObj().Set("rows", shown).Set("why", f.Why));
+                if (shown != null) recording.Set("frames", shown);
             }
             // Outside the lock: the readings do not wait for it.
             recording.Set("origins", Origins(named));

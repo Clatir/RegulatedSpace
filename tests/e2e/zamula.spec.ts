@@ -333,7 +333,7 @@ test('obraz, który stoi w chwili skrótu, jest zacięciem, choć jego klatka ni
 })
 
 test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak dotąd', async () => {
-  const why = 'Klatek gier nie ma w nagraniu, bo zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
+  const why = 'Klatek gier nie ma w nagraniu. Zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
   const run = await slow({ RS_FAKE_FRAMES: why })
   const { page } = run
   await tab(page, 'Nagrywanie')

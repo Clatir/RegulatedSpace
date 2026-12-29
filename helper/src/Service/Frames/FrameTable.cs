@@ -16,14 +16,18 @@ namespace RegulatedSpace
         public double Between;
         /// <summary>ms it stayed on the screen; −1 = never shown, −2 = Windows does not say here (ScreenProbe).</summary>
         public double Shown;
+        /// <summary>Which of the places its program draws in; 0 = the first one seen, or the only one there is to know of.</summary>
+        public int Place;
     }
 
     public sealed class FrameTable
     {
         const double LongestMs = 24.0 * 3600 * 1000;
 
-        int columns, pid = -1, at = -1, between = -1, shown = -1;
+        int columns, pid = -1, at = -1, between = -1, shown = -1, place = -1;
         bool started;
+        /// <summary>The places of each program, by the addresses PresentMon writes.</summary>
+        readonly Dictionary<long, List<string>> places = new Dictionary<long, List<string>>();
 
         /// <summary>Set when the header lacks a column that is needed: what it was, for the log.</summary>
         public string Missing { get; private set; }
@@ -37,12 +41,9 @@ namespace RegulatedSpace
             if (Said.Count < MostSaid && line.Trim().Length > 0) Said.Add(line.Length > 300 ? line.Substring(0, 300) : line);
         }
 
-        static int Named(string[] names, params string[] wanted)
+        static int Named(string[] names, string wanted)
         {
-            foreach (string w in wanted)
-                for (int i = 0; i < names.Length; i++)
-                    if (string.Equals(names[i].Trim(), w, StringComparison.OrdinalIgnoreCase)) return i;
-            return -1;
+            return Array.FindIndex(names, delegate(string n) { return string.Equals(n.Trim(), wanted, StringComparison.OrdinalIgnoreCase); });
         }
 
         /// <summary>true = the line was a frame.</summary>
@@ -58,7 +59,8 @@ namespace RegulatedSpace
                 pid = Named(cells, "ProcessID");
                 at = Named(cells, "TimeInQPC");
                 between = Named(cells, "MsBetweenPresents");
-                shown = Named(cells, "DisplayedTime", "MsBetweenDisplayChange");
+                shown = Named(cells, "DisplayedTime");
+                place = Named(cells, "SwapChainAddress");
                 if (at < 0 || between < 0) Missing = "nieznany nagłówek: " + line;
                 return false;
             }
@@ -76,7 +78,24 @@ namespace RegulatedSpace
             f.Pid = id;
             f.Between = Math.Round(b, 2);
             f.Shown = s < 0 ? s : Math.Round(s, 2);
+            f.Place = place < 0 ? 0 : PlaceOf(id, cells[place + moved].Trim());
             return true;
+        }
+
+        int PlaceOf(long id, string address)
+        {
+            List<string> known;
+            if (!places.TryGetValue(id, out known))
+            {
+                // Programs come and go while a recording lasts.
+                if (places.Count > 500) places.Clear();
+                places[id] = known = new List<string>();
+            }
+            int i = known.IndexOf(address);
+            if (i >= 0) return i;
+            if (known.Count > 100) known.Clear();
+            known.Add(address);
+            return known.Count - 1;
         }
 
         /// <summary>„NA” = there is no such number.</summary>
@@ -150,6 +169,8 @@ namespace RegulatedSpace
         readonly Frame[] kept;
         /// <summary>The number of the next frame that comes.</summary>
         long next;
+        /// <summary>When the last frame that was given out was handed over; 0 = none was yet.</summary>
+        long given;
 
         public FrameRing(int size) { kept = new Frame[size]; }
 
@@ -159,21 +180,50 @@ namespace RegulatedSpace
             next++;
         }
 
-        /// <summary>At most `most` frames from the number `from` on; `then` is where the next question begins.</summary>
-        public List<object> From(long from, int most, out long then, out long lost)
+        /// <summary>
+        /// At most `most` frames from the number `from` on; `then` is where the next question begins, and `lost` between which times
+        /// some are gone, null = none.
+        /// </summary>
+        public List<object> From(long from, int most, out long then, out long[] lost)
         {
             long first = Math.Max(0, next - kept.Length);
             from = Math.Min(Math.Max(from, 0), next);
-            lost = Math.Max(0, first - from);
+            lost = from < first ? new[] { given, kept[first % kept.Length].At } : null;
             from = Math.Max(from, first);
             List<object> rows = new List<object>();
             for (; from < next && rows.Count < most; from++)
             {
                 Frame f = kept[from % kept.Length];
-                rows.Add(new object[] { f.At, f.Pid, f.Between, f.Shown });
+                rows.Add(new object[] { f.At, f.Pid, f.Between, f.Shown, f.Place });
+                given = f.At;
             }
             then = from;
             return rows;
+        }
+
+        public bool More(long from) { return from < next; }
+    }
+
+    /// <summary>When Windows lost events: it only counts them, so what is known is between which two looks the number grew.</summary>
+    public sealed class LostEvents
+    {
+        long count, looked;
+        /// <summary>Events wait in a buffer for so long before they are handed on, and it is lost whole.</summary>
+        readonly long buffer;
+
+        public LostEvents(long now, long buffer)
+        {
+            looked = now;
+            this.buffer = buffer;
+        }
+
+        /// <summary>`total` since the session began, null = not known. Between which times some were lost; null = none.</summary>
+        public long[] Look(long now, long? total)
+        {
+            long[] span = total > count ? new[] { looked - buffer, now } : null;
+            count = total ?? count;
+            looked = now;
+            return span;
         }
     }
 }

@@ -1,12 +1,14 @@
 // A small „game” for tests/windows/klatki.spec.ts: a window in front that shows frames through Direct3D at a steady pace and,
 // when asked, stands still for a moment. Drawn by the processor (WARP), so it needs no graphics card. For CI machines only.
 //
-//   okno <frames per second> <seconds> [<stand still after ms> <for ms>]
+//   okno <frames per second> <seconds> [<stand still after ms> <for ms> [hang]]
 //
-// Writes one JSON line when it is shown and one at its end.
+// `hang`: its window does not answer either, as that of a game that froze. Writes one JSON line when it is shown and one at its
+// end; `ghost` = Windows had put its own picture over the frozen window.
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -25,6 +27,7 @@ static class Okno
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
     [DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
@@ -33,6 +36,8 @@ static class Okno
     const int Warp = 5, Sdk = 7, Bgra = 87, RenderTarget = 0x20, FlipDiscard = 4;
 
     static IntPtr window;
+    static Form form;
+    static volatile bool ghost;
 
     static void Background(ThreadStart work)
     {
@@ -52,7 +57,7 @@ static class Okno
         ManualResetEvent shown = new ManualResetEvent(false);
         Background(delegate()
         {
-            Form w = new Form();
+            Form w = form = new Form();
             w.Text = "RegulatedSpace – klatki testowe";
             w.ClientSize = new System.Drawing.Size(320, 200);
             w.StartPosition = FormStartPosition.Manual;
@@ -100,7 +105,17 @@ static class Okno
             if (!stood && stillAt >= 0 && time.ElapsedMilliseconds >= stillAt)
             {
                 stood = true;
-                Thread.Sleep((int)stillFor);
+                if (args.Length > 4) form.BeginInvoke(new ThreadStart(delegate { Thread.Sleep((int)stillFor); }));
+                for (long end = time.ElapsedMilliseconds + stillFor; time.ElapsedMilliseconds < end; Thread.Sleep(50))
+                {
+                    if (args.Length <= 4) continue;
+                    // Windows notices a window that does not answer when somebody types to it.
+                    keybd_event(0x87, 0, 0, IntPtr.Zero);
+                    keybd_event(0x87, 0, 2, IntPtr.Zero);
+                    StringBuilder name = new StringBuilder(32);
+                    GetClassName(GetForegroundWindow(), name, name.Capacity);
+                    if (name.ToString() == "Ghost") ghost = true;
+                }
                 due = time.Elapsed.TotalMilliseconds;
             }
             if (present(swap, 0, 0) < 0) failed++;
@@ -109,7 +124,7 @@ static class Okno
             int wait = (int)(due - time.Elapsed.TotalMilliseconds);
             if (wait > 0) Thread.Sleep(wait);
         }
-        Console.WriteLine("{\"count\":" + count + ",\"failed\":" + failed + ",\"ms\":" + time.ElapsedMilliseconds + ",\"front\":" + (GetForegroundWindow() == window ? "true" : "false") + "}");
+        Console.WriteLine("{\"count\":" + count + ",\"failed\":" + failed + ",\"ms\":" + time.ElapsedMilliseconds + ",\"ghost\":" + (ghost ? "true" : "false") + ",\"front\":" + (GetForegroundWindow() == window ? "true" : "false") + "}");
         return 0;
     }
 }

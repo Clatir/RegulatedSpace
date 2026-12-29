@@ -1,8 +1,9 @@
 // The pure parts of the frames of games, asked line by line (JSON in, JSON out): tests/unit/presentmon.test.ts.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.Text;
+using System.Threading;
 
 namespace RegulatedSpace.FramesCli
 {
@@ -40,7 +41,7 @@ namespace RegulatedSpace.FramesCli
                         foreach (string line in text.Take(part, part.Length))
                         {
                             Frame f;
-                            if (table.Read(line, out f)) rows.Add(new object[] { f.At, f.Pid, f.Between, f.Shown });
+                            if (table.Read(line, out f)) rows.Add(new object[] { f.At, f.Pid, f.Between, f.Shown, f.Place });
                         }
                     }
                     r.Set("rows", rows).Set("missing", table.Missing).Set("said", table.Said);
@@ -61,7 +62,7 @@ namespace RegulatedSpace.FramesCli
                             f.At = ++number;
                             ring.Add(f);
                         }
-                        long lost;
+                        long[] lost;
                         List<object> ats = new List<object>();
                         foreach (object row in ring.From(next, (int)Json.Long(q, "most", 100), out next, out lost)) ats.Add(((object[])row)[0]);
                         answers.Add(new JObj().Set("rows", ats).Set("next", next).Set("lost", lost));
@@ -86,17 +87,60 @@ namespace RegulatedSpace.FramesCli
                     r.Set("turns", turns).Set("screen", p.Screen).Set("settled", p.Settled);
                     break;
                 }
+                case "lost":
+                {
+                    // [when, how many Windows has lost since the session began]
+                    LostEvents l = new LostEvents(0, 1000);
+                    List<object> spans = new List<object>();
+                    foreach (object look in (List<object>)q["looks"])
+                    {
+                        List<object> x = (List<object>)look;
+                        spans.Add(l.Look((long)(double)x[0], x[1] == null ? (long?)null : (long)(double)x[1]));
+                    }
+                    r.Set("spans", spans);
+                    break;
+                }
+                case "stall":
+                {
+                    // The two that talk to each other, with a service that gives up after a second of silence.
+                    PipeLink.Service = new FrameCommands(100);
+                    List<object> said = new List<object>();
+                    FrameReader.Changed = delegate(bool on, string why) { lock (said) said.Add(new object[] { on, why }); };
+                    long zero = Stopwatch.GetTimestamp();
+                    FrameReader f = new FrameReader(zero);
+                    Thread.Sleep(2000);
+                    Slow.StallMs = (int)Json.Long(q, "ms", 0);
+                    Thread.Sleep((int)Json.Long(q, "ms", 0) + 2500);
+                    double now = (Stopwatch.GetTimestamp() - zero) * 1000.0 / Stopwatch.Frequency;
+                    f.CatchUp(now);
+                    r.Set("now", now).Set("report", f.Report(0, now, new Dictionary<long, bool>())).Set("started", Programs.Started);
+                    lock (said) r.Set("said", said.ToArray());
+                    f.Stop();
+                    break;
+                }
                 case "track":
                 {
                     FrameTrack track = new FrameTrack(Json.Long(q, "keep", 120000));
                     foreach (object step in (List<object>)q["steps"])
                     {
-                        double[] x = Numbers(step);
-                        if (x.Length == 2) track.InFront(x[0], (long)x[1]);
-                        else track.Add(x[0], (long)x[1], x[2], x[3]);
+                        // A word first, or numbers alone: two = who came to the front, more = a frame.
+                        List<object> all = (List<object>)step;
+                        string word = all[0] as string;
+                        if (word == "broke") track.Broke((double)all[1], all[2] as string);
+                        else if (word == "works") track.Works((double)all[1]);
+                        else if (word == "heard") track.Heard((double)all[1]);
+                        else if (word == "lost") track.Lost((double)all[1], (double)all[2]);
+                        else
+                        {
+                            double[] x = Numbers(step);
+                            if (x.Length == 2) track.InFront(x[0], (long)x[1]);
+                            else track.Add(x[0], (long)x[1], x[2], x[3], x.Length > 4 ? (int)x[4] : 0);
+                        }
                     }
                     Dictionary<long, bool> used = new Dictionary<long, bool>();
-                    r.Set("rows", track.Rows(Json.Long(q, "from", 0), Json.Long(q, "to", 1000000), used)).Set("used", new List<object>(new List<long>(used.Keys).ConvertAll(delegate(long k) { return (object)k; })));
+                    double to = Json.Long(q, "to", 1000000);
+                    r.Set("report", track.Report(Json.Long(q, "from", 0), to, used)).Set("waits", track.Waits(to));
+                    r.Set("used", new List<object>(new List<long>(used.Keys).ConvertAll(delegate(long k) { return (object)k; })));
                     break;
                 }
             }

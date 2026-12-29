@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { findStutters } from '../../src/shared/recording'
 import type { Recording } from '../../src/shared/slow'
 import { Agent, PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, exe, holdService, prepare, ps, psLater, run, service, sleep, startService, stopService, untilState, versionOf, type Line, type Ran } from './tools'
 
@@ -38,9 +39,9 @@ test.afterAll(() => {
   setup('helper-test-next', 'remove')
 })
 
-const games: ChildProcess[] = []
+const games: { child: ChildProcess; said(): string }[] = []
 test.afterEach(async ({}, info) => {
-  for (const g of games.splice(0)) g.kill()
+  for (const g of games.splice(0)) g.child.kill()
   if (info.status === info.expectedStatus) return
   const log = `${TEST.data}\\log`
   // „uzywany-” is what the service keeps open.
@@ -51,8 +52,8 @@ test.afterEach(async ({}, info) => {
 /** The small „game”; it stands still once when asked. */
 async function game(...args: (string | number)[]): Promise<number> {
   const child = spawn(WINDOW, args.map(String), { stdio: ['ignore', 'pipe', 'inherit'] })
-  games.push(child)
   let said = ''
+  games.push({ child, said: () => said })
   child.stdout.on('data', (b: Buffer) => (said += b.toString()))
   for (const end = Date.now() + 20_000; !said.includes('\n'); await sleep(100)) if (Date.now() > end) throw new Error('okno testowe się nie pokazało')
   const first = JSON.parse(said.split('\n')[0]!) as { pid: number; front: boolean }
@@ -79,6 +80,40 @@ async function meanwhile<T>(pipe: Pipe, work: Promise<T>): Promise<T> {
     await asking
   }
 }
+/**
+ * What the recording costs, in cycles: what works in short bursts between two ticks of the clock is hardly seen in the
+ * processor time Windows counts.
+ */
+async function cost(agent: Agent): Promise<number> {
+  const { ms: took, spent } = JSON.parse(await psLater(`
+    [Diagnostics.Process]::EnterDebugMode()
+    Add-Type -Namespace Rs -Name C -MemberDefinition '[DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p); [DllImport("kernel32.dll", SetLastError=true)] public static extern bool QueryProcessCycleTime(IntPtr p, out ulong c);'
+    $mhz = (Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0').'~MHz'
+    $all = @(Get-Process rs-service, PresentMon*) + @(Get-Process -Id ${agent.child.pid})
+    $open = @($all | % { [Rs.C]::OpenProcess(0x1000, $false, $_.Id) })
+    function Cycles { foreach ($h in $open) { $c = [uint64]0; if (-not [Rs.C]::QueryProcessCycleTime($h, [ref]$c)) { throw "cykle: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }; $c } }
+    $t = [Diagnostics.Stopwatch]::StartNew(); $a = @(Cycles); Start-Sleep -Seconds 15; $b = @(Cycles); $ms = $t.ElapsedMilliseconds
+    $r = @{}; for ($i = 0; $i -lt $all.Count; $i++) { $r[$all[$i].Name] = [math]::Round(($b[$i] - $a[$i]) / $mhz / 1000) }
+    ConvertTo-Json -Compress @{ ms = $ms; spent = $r }`)) as { ms: number; spent: Record<string, number> }
+  const share = Object.values(spent).reduce((x, y) => x + y, 0) / took / 6
+  console.log(`nagrywanie z klatkami: ${JSON.stringify(spent)} ms procesora na ${took} ms, czyli ${(100 * share).toFixed(2)}% z sześciu rdzeni`)
+  expect(Object.keys(spent)).toHaveLength(3)
+  return share
+}
+/** Starts recording and waits until it is known how frames can be read on this machine. */
+async function record(agent: Agent): Promise<void> {
+  expect(await agent.ask('rec.start', { frames: true })).toMatchObject({ ok: true })
+  await agent.until((l) => l.type === 'rec.frames' && l.on === true, 40_000)
+  await sleep(16_000)
+}
+async function saved(agent: Agent, name: string): Promise<Recording> {
+  const out = join(ROOT, name)
+  expect(await agent.ask('rec.mark', { out })).toMatchObject({ ok: true })
+  const rec = JSON.parse(readFileSync(out, 'utf8')) as Recording
+  const { rows, ...about } = rec.frames!
+  console.log(`${rows.length} klatek, ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, skrót ${rec.markedAt} ms, ${JSON.stringify(about)}`)
+  return rec
+}
 const sessions = (): string => run('logman.exe', ['query', '-ets']).out
 /** Neither the process nor its trace session. */
 async function nothingLeft(ms: number): Promise<void> {
@@ -92,7 +127,7 @@ async function nothingLeft(ms: number): Promise<void> {
   throw new Error(`po ${ms} ms zostało: ${left}`)
 }
 
-type Row = [number, number, number, number]
+type Row = [number, number, number, number, number]
 /** Asks as the agent does until `enough` or the time is up. */
 async function frames(pipe: Pipe, ms: number, enough: (rows: Row[]) => boolean): Promise<{ rows: Row[]; last: Line }> {
   const rows: Row[] = []
@@ -188,6 +223,11 @@ test('klatki: program z innej sesji Windowsa nie dostaje klatek tej', async () =
   // Everything that shows frames on this machine is in the other session.
   expect(r.rows).toEqual([])
   await nothingLeft(10_000)
+  // They were there: PresentMon saw them all the time, and the service kept them for itself.
+  const [, all, own] = /klatki: koniec, odebrane (\d+), z tej sesji Windowsa (\d+)/.exec(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split(/\r?\n/).findLast((l) => l.includes('klatki: koniec'))!)!
+  console.log(`odebrane ${all}, z sesji 0: ${own}`)
+  expect(Number(all)).toBeGreaterThan(300)
+  expect(Number(own)).toBe(0)
   // The same question from this session has them.
   expect(await hold.ask('frames.start')).toMatchObject({ ok: true })
   expect((await frames(hold, 25_000, (rows) => rows.some((x) => x[1] === pid))).rows.map((x) => x[1])).toContain(pid)
@@ -212,14 +252,23 @@ test('klatki: po ciszy, po zabiciu usługi i po zabiciu PresentMona nic nie zost
   expect(await pipe.ask('hello')).toMatchObject({ ok: true })
   expect(await pipe.ask('frames.stop')).toMatchObject({ ok: true })
 
-  // The service is killed: Windows ends the job with it, and starts the service once more to close the session.
+  // The service is killed: Windows ends the job with it, and starts the service once more to close the session. The second time
+  // within the hour too.
+  for (let i = 0; i < 2; i++) {
+    expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
+    expect(running()).toHaveLength(1)
+    run('taskkill.exe', ['/f', '/pid', String(service(TEST).pid)])
+    await nothingLeft(30_000)
+    expect(await pipe.gone()).toBe(true)
+    pipe = await holdService(TEST)
+  }
+  // One that is left all the same is closed by the next recording.
+  expect(run('logman.exe', ['create', 'trace', SESSION, '-p', 'Microsoft-Windows-DXGI', '-o', `${ROOT}\\sierota.etl`, '-ets']).code).toBe(0)
+  expect(sessions()).toContain(SESSION)
   expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
-  expect(running()).toHaveLength(1)
-  run('taskkill.exe', ['/f', '/pid', String(service(TEST).pid)])
-  await nothingLeft(30_000)
-  expect(await pipe.gone()).toBe(true)
+  expect(await pipe.ask('frames.stop')).toMatchObject({ ok: true })
+  await nothingLeft(0)
   // Killed when nobody measures, it is not brought back.
-  pipe = await holdService(TEST)
   expect(await pipe.ask('hello')).toMatchObject({ ok: true })
   run('taskkill.exe', ['/f', '/pid', String(service(TEST).pid)])
   await sleep(6000)
@@ -241,9 +290,14 @@ test('klatki: podmieniony albo brakujący PresentMon nie rusza, a naprawa pomocn
   expect(running()).toEqual([])
   expect(sessions()).not.toContain(SESSION)
   pipe.close()
+  // The settings have to say it, with a button that mends it.
+  const agent = Agent.open('helper-test')
+  expect(await agent.ask('helper.status')).toMatchObject({ ok: true, state: 'ready', detail: expect.stringContaining('PresentMon') as unknown })
   const r = install()
   expect(r.code, r.out).toBe(0)
   expect(readFileSync(INSTALLED).equals(good)).toBe(true)
+  expect(await agent.ask('helper.status')).toMatchObject({ ok: true, state: 'ready', detail: null })
+  await agent.close()
   const again = await holdService(TEST)
   expect(await again.ask('frames.start')).toMatchObject({ ok: true })
   expect(await again.ask('frames.stop')).toMatchObject({ ok: true })
@@ -257,15 +311,22 @@ test('klatki: aktualizacja pomocnika, który nie miał PresentMona, jej cofnięc
   await stopService(TEST)
   // As in 1.0.0; and a file of another version, as after a later update.
   ps(`Remove-Item '${INSTALLED}' -Force`)
+  const privileges = (): string[] => run('sc.exe', ['qprivs', TEST.service]).out.match(/Se\w+Privilege/g)!.sort()
+  const [all, few] = [privileges(), ['SeBackupPrivilege', 'SeChangeNotifyPrivilege', 'SeCreatePagefilePrivilege', 'SeImpersonatePrivilege', 'SeRestorePrivilege']]
+  expect(all).toHaveLength(8)
+  expect(run('sc.exe', ['privs', TEST.service, few.join('/')]).code).toBe(0)
   const failed = install('helper-test-next', '--test-fail', 'trial')
   expect(failed.code, failed.out).toBe(18)
   expect(files()).toEqual(['rs-admin.exe', 'rs-service.exe'])
   expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(old)
+  // The previous service has the rights it had, not those of the one that failed.
+  expect(privileges()).toEqual(few)
   writeFileSync(`${TEST.programs}\\PresentMon-0.0.1-x64.exe`, 'x')
   const r = install('helper-test-next')
   expect(r.code, r.out).toBe(0)
   expect(files()).toEqual([PM, 'rs-admin.exe', 'rs-service.exe'])
   expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(NEXT)
+  expect(privileges()).toEqual(all)
   await startService(TEST)
   await untilState(TEST, 4)
   const removed = setup('helper-test-next', 'remove')
@@ -284,32 +345,12 @@ test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całoś
     $seen = @{}; $t = [Diagnostics.Stopwatch]::StartNew(); $p = 0
     while ($t.ElapsedMilliseconds -lt 75000) { [Rs.F]::GetWindowThreadProcessId([Rs.F]::GetForegroundWindow(), [ref]$p) | Out-Null; $seen["$p"] += 1; Start-Sleep -Milliseconds 50 }
     ConvertTo-Json -Compress $seen`)
-  expect(await agent.ask('rec.start', { frames: true })).toMatchObject({ ok: true })
-  await agent.until((l) => l.type === 'rec.frames' && l.on === true, 40_000)
-  // Until it is known how frames can be read on this machine.
-  await sleep(16_000)
-  // In cycles: what works in short bursts between two ticks of the clock is hardly seen in the processor time Windows counts.
-  const { ms: took, spent } = JSON.parse(await psLater(`
-    [Diagnostics.Process]::EnterDebugMode()
-    Add-Type -Namespace Rs -Name C -MemberDefinition '[DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p); [DllImport("kernel32.dll", SetLastError=true)] public static extern bool QueryProcessCycleTime(IntPtr p, out ulong c);'
-    $mhz = (Get-ItemProperty 'HKLM:\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0').'~MHz'
-    $all = @(Get-Process rs-service, PresentMon*) + @(Get-Process -Id ${agent.child.pid})
-    $open = @($all | % { [Rs.C]::OpenProcess(0x1000, $false, $_.Id) })
-    function Cycles { foreach ($h in $open) { $c = [uint64]0; if (-not [Rs.C]::QueryProcessCycleTime($h, [ref]$c)) { throw "cykle: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }; $c } }
-    $t = [Diagnostics.Stopwatch]::StartNew(); $a = @(Cycles); Start-Sleep -Seconds 15; $b = @(Cycles); $ms = $t.ElapsedMilliseconds
-    $r = @{}; for ($i = 0; $i -lt $all.Count; $i++) { $r[$all[$i].Name] = [math]::Round(($b[$i] - $a[$i]) / $mhz / 1000) }
-    ConvertTo-Json -Compress @{ ms = $ms; spent = $r }`)) as { ms: number; spent: Record<string, number> }
-  const share = Object.values(spent).reduce((x, y) => x + y, 0) / took / 6
-  console.log(`nagrywanie z klatkami: ${JSON.stringify(spent)} ms procesora na ${took} ms, czyli ${(100 * share).toFixed(2)}% z sześciu rdzeni`)
-  expect(Object.keys(spent)).toHaveLength(3)
-  expect(share).toBeLessThan(0.02)
+  await record(agent)
+  expect(await cost(agent)).toBeLessThan(0.02)
 
   await sleep(12_000)
-  const out = join(ROOT, 'klatki.json')
-  expect(await agent.ask('rec.mark', { out })).toMatchObject({ ok: true })
-  const rec = JSON.parse(readFileSync(out, 'utf8')) as Recording
+  const rec = await saved(agent, 'klatki.json')
   const rows = rec.frames!.rows
-  console.log(`${rows.length} klatek, ${rec.samples.length} próbek, ${rec.samples[0]!.t}–${rec.samples.at(-1)!.t} ms, klatki ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, why: ${String(rec.frames!.why)}`)
   expect(rec.frames!.why).toBe(null)
   const seen = JSON.parse(await fronts) as Record<string, number>
   const others = [...new Set(rows.map((r) => r[1]))].filter((p) => p !== pid)
@@ -321,6 +362,9 @@ test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całoś
   expect(rec.samples.at(-1)!.t - rows.at(-1)![0]).toBeLessThan(1200)
   const still = rows.filter((r) => r[1] === pid && r[2] > 250)
   expect(still).toHaveLength(1)
+  const said = findStutters(rec)!
+  expect(said).toMatchObject({ pid, silentMs: null, leftMs: null })
+  expect(Math.abs(said.rate - 60)).toBeLessThan(5)
   expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
   await nothingLeft(5000)
 
@@ -332,4 +376,41 @@ test('klatki: nagranie ma klatki okna na wierzchu na swojej osi czasu, a całoś
   expect(await agent.ask('rec.mark', { out: plain })).toMatchObject({ ok: true })
   expect(JSON.parse(readFileSync(plain, 'utf8'))).not.toHaveProperty('frames')
   await agent.close()
+})
+
+test('klatki: nagrywanie szybkiej gry też kosztuje najwyżej 2% sześciu rdzeni', async () => {
+  const agent = Agent.open('helper-test')
+  const pid = await game(1000, 100)
+  await record(agent)
+  const share = await cost(agent)
+  const said = findStutters(await saved(agent, 'szybka.json'))!
+  console.log(`${Math.round(said.rate)} klatek na sekundę`)
+  expect(said.pid).toBe(pid)
+  expect(said.rate).toBeGreaterThan(450)
+  expect(share).toBeLessThan(0.02)
+  expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
+  await agent.close()
+})
+
+test('klatki: gra, która zamarła i nie odpowiada, zostaje na wierzchu, a skrót w tej chwili mówi, że obraz stoi', async () => {
+  const agent = Agent.open('helper-test')
+  const pid = await game(60, 60, 30_000, 12_000, 'hang')
+  const began = Date.now()
+  await record(agent)
+  await sleep(Math.max(0, began + 36_000 - Date.now()))
+  // Six seconds into it.
+  const during = await saved(agent, 'zamarla.json')
+  const standing = findStutters(during)!
+  expect(standing).toMatchObject({ pid, silentMs: null, leftMs: null })
+  expect(standing.stutters[0]).toMatchObject({ open: true })
+  expect(standing.stutters[0]!.ms).toBeGreaterThan(4000)
+  expect(standing.stutters[0]!.ms).toBeLessThan(during.markedAt - during.frames!.rows.at(-1)![0] + 100)
+  await sleep(Math.max(0, began + 46_000 - Date.now()))
+  const whole = findStutters(await saved(agent, 'ruszyla.json'))!
+  expect(whole.stutters[0]).toMatchObject({ open: false })
+  expect(whole.stutters[0]!.ms).toBeGreaterThan(11_500)
+  expect(await agent.ask('rec.stop')).toMatchObject({ ok: true })
+  await agent.close()
+  for (const end = Date.now() + 30_000; !games[0]!.said().includes('ghost') && Date.now() < end; ) await sleep(500)
+  console.log(`okno: ${games[0]!.said().trim().split('\n').at(-1)}`)
 })

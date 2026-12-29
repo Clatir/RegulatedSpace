@@ -108,14 +108,19 @@ namespace RegulatedSpace
             if (code != 0) throw new Refusal(Codes.Failed, "Hibernacja jest włączona, ale Windows nie przywrócił poprzedniego rodzaju jej pliku.");
         }
 
-        public static void Put(string wanted)
+        /// <summary>`left`: told what there is after each step.</summary>
+        public static void Put(string wanted, Action<string> left)
         {
             for (int round = 0; ; round++)
             {
                 List<string> steps = HibernationState.Steps(Now(), wanted);
                 if (steps.Count == 0) return;
                 if (round == MostRounds) throw new Refusal(Codes.Failed, "Windows przyjął zmianę hibernacji, ale jej stan jest inny, niż miał być.");
-                foreach (string s in steps) Run(s);
+                foreach (string s in steps)
+                {
+                    Run(s);
+                    if (left != null) left(Now());
+                }
             }
         }
     }

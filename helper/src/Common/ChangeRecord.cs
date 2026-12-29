@@ -39,6 +39,11 @@ namespace RegulatedSpace
         public string Before, After;
         /// <summary>Of a second change of one of Windows' own settings: what the first one had left there, for as long as this one is on its way.</summary>
         public string From;
+        /// <summary>
+        /// On the way back of hibernation, which takes more than one step: what the last of them has left there. Whatever else is
+        /// found after a break may be somebody's own choice, and then only „Cofnij” goes on.
+        /// </summary>
+        public string Left;
         /// <summary>Of a service: it was running before the change, so „Cofnij” starts it.</summary>
         public bool Running;
         /// <summary>Not kept: what Parts.Compare has found there.</summary>

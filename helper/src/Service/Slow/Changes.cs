@@ -130,6 +130,16 @@ namespace RegulatedSpace
             ChangeJournal.Save(r);
         }
 
+        static Action<string> Step(ChangeRecord r, ChangePart p)
+        {
+            return delegate(string now)
+            {
+                p.Left = now;
+                ChangeJournal.Save(r);
+                Breaks.Here("undo-step");
+            };
+        }
+
         /// <summary>
         /// At the start of the service. What lies in a user's own registry waits for that user's first question (Seen), because
         /// only the client can lend the rights to look there.
@@ -144,8 +154,9 @@ namespace RegulatedSpace
                     try
                     {
                         Settle(null, r);
-                        if (!r.Half) continue;
-                        foreach (ChangePart p in r.Parts) SystemParts.Put(p, p.Before);
+                        // Not as our own step has left it: that may be what somebody wants now, so „Cofnij” is left to them.
+                        if (!r.Half || r.Parts.Exists(delegate(ChangePart p) { return p.Found != p.Left; })) continue;
+                        foreach (ChangePart p in r.Parts) SystemParts.Put(p, p.Before, Step(r, p));
                         Close(r, ChangeState.Undone);
                     }
                     catch (Exception e) { Log.Error("przerwana zmiana " + r.Id + ": " + e); }
@@ -459,6 +470,7 @@ namespace RegulatedSpace
                     return r;
                 }
                 r.State = ChangeState.Undoing;
+                if (!r.Half) foreach (ChangePart p in r.Parts) p.Left = null;
                 ChangeJournal.Save(r);
                 Breaks.Here("undo-journal");
                 try
@@ -470,8 +482,8 @@ namespace RegulatedSpace
                         // A task somebody has removed is where „Cofnij” would take it.
                         With(c, r, p, delegate()
                         {
-                            if (r.Half) SystemParts.Put(p, p.Before);
-                            else if (Parts.Compare(p, r.Account, out trouble) != Holds.Before) Parts.Undo(p, r.Account);
+                            if (r.Half) SystemParts.Put(p, p.Before, Step(r, p));
+                            else if (Parts.Compare(p, r.Account, out trouble) != Holds.Before) Parts.Undo(p, r.Account, Step(r, p));
                         });
                         Breaks.Here("undo-part" + (i + 1));
                     }

@@ -47,6 +47,7 @@ describe('what the question says besides the size', () => {
     expect(removalNote(row('C:\\x'), null)).toBeUndefined()
     expect(removalNote(row('D:\\strona', { kind: 'kod' }), null)).toContain('czy masz jego kopię')
     expect(removalNote(row('D:\\dane.json', { dir: false, kind: 'kod' }), null)).toBeUndefined()
+    expect(removalNote(row('D:\\Archiwum\\~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp\\film.mkv', { dir: false, kind: 'filmy' }), null)).toContain('czy oryginał jest na swoim miejscu')
   })
 })
 

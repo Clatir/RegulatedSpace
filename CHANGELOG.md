@@ -1,5 +1,20 @@
 # Zmiany
 
+## 1.0.0
+
+Ostatnia część: duże stare pliki, drugi dysk i chmura.
+
+- „Stare pliki”: duże pliki, których dawno nikt nie ruszał. Program mówi, czy liczy datę otwarcia, czy zmiany, bo Windows nie zawsze zapisuje
+  otwarcie. Bez plików Windowsa, programów, gier i kodu.
+- „Przenieś na inny dysk”: kopia jest porównana z oryginałem bajt po bajcie, a oryginał idzie do kwarantanny. Można pracować dalej
+  i przerwać w każdej chwili.
+- „Zostaw tylko w chmurze”: zwalnia miejsce po plikach, które chmura już ma. Plik, którego jeszcze nie wysłano, zostaje na dysku.
+- „Do zrobienia” zbiera wszystko: miejsce, dyski, start Windowsa, nieużywane programy, czyszczenie i stare pliki.
+- Te same rzeczy nazywają się wszędzie tak samo, a „nie wiadomo” zastępuje puste miejsca i kreski.
+- Od tej wersji starszy program na drugim koncie nie cofa nowszego pomocnika. Gdy używasz programu na kilku kontach, zaktualizuj go na każdym.
+- Ustawienie zmienione tuż przed zamknięciem programu nie ginie.
+- Instalator uruchomiony ręcznie pyta, zanim zakończy otwarty program. Dotąd zamykał go po 15 sekundach, także w trakcie skanu.
+
 ## 0.6.0
 
 Znajdź i porównaj: szukanie, duplikaty i wszystkie dyski razem.

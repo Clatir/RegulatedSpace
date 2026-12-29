@@ -306,5 +306,5 @@ export function createProgramsData(env) {
     }
   }
 
-  return { agent, service, lying: () => bin.size }
+  return { agent, service, lying: () => bin.size, holds: (path) => [...bin.values()].some((i) => i.path === path) }
 }

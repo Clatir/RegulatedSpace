@@ -138,7 +138,7 @@ describe('uszkodzone rekordy', () => {
     raw.change(record('\\folder\\fragmenty'), (b) => { const a = raw.find(b, ATTR.data)!; Buffer.from([0x41, 2, 0xff, 0xff, 0xff, 0x7f, 0]).copy(b, a.at + b.readUInt16LE(a.at + 0x20)) })
     raw.close()
     const scan = disk.scan()
-    const entry = (name: string): string => `Wpis nr ${record(`\\folder\\${name}`)} w tablicy plików`
+    const entry = (name: string): string => `Wpis nr ${record(`\\folder\\${name}`)} w spisie plików`
     expect(lost(scan)).toEqual([
       ['T:\\$MFT', `${entry('znacznik')} jest uszkodzony: brakuje znacznika FILE.`],
       ['T:\\folder\\zapis', `${entry('zapis')} jest uszkodzony: zapis nie został dokończony.`],
@@ -187,7 +187,7 @@ describe('uszkodzone rekordy', () => {
       const part = raw.list(raw.record(main)).filter((e) => e.type === ATTR.data && e.record !== main).at(-1)!.record
       return { disk, whole, raw, main, part }
     }
-    const place = (main: number): [string, string] => ['T:\\folder\\baza.db', `Wpis nr ${main} w tablicy plików: części tego pliku nie zgadzają się z ich spisem, rozmiar może być błędny.`]
+    const place = (main: number): [string, string] => ['T:\\folder\\baza.db', `Wpis nr ${main} w spisie plików: części tego pliku nie zgadzają się z ich spisem, rozmiar może być błędny.`]
 
     it.each([['w rekordzie', true], ['poza rekordem', false]])('zgubiona część, spis %s', (_, inside) => {
       const { disk, whole, raw, main, part } = split(inside)
@@ -216,7 +216,7 @@ describe('uszkodzone rekordy', () => {
       const { disk, raw, part } = split(true)
       raw.write(raw.place(part) + 1022, Buffer.from([0xff, 0xff]))
       raw.close()
-      expect(lost(disk.scan())).toEqual([['T:\\folder\\baza.db', `Wpis nr ${part} w tablicy plików jest uszkodzony: zapis nie został dokończony.`]])
+      expect(lost(disk.scan())).toEqual([['T:\\folder\\baza.db', `Wpis nr ${part} w spisie plików jest uszkodzony: zapis nie został dokończony.`]])
     })
 
     it('nieczytelny spis części', () => {
@@ -225,7 +225,7 @@ describe('uszkodzone rekordy', () => {
       const at = raw.runs(b, raw.find(b, ATTR.list)!)[0]!.lcn * raw.clusterBytes
       raw.close()
       const scan = disk.scan('--fail', `${at}-${at + 512}`)
-      expect(lost(scan)).toEqual([['T:\\folder\\baza.db', `Wpis nr ${main} w tablicy plików: nie udało się odczytać spisu części tego pliku, rozmiar może być błędny.`]])
+      expect(lost(scan)).toEqual([['T:\\folder\\baza.db', `Wpis nr ${main} w spisie plików: nie udało się odczytać spisu części tego pliku, rozmiar może być błędny.`]])
       expect(scan.total).toBe(whole.total)
     })
   })
@@ -242,7 +242,7 @@ describe('uszkodzone rekordy', () => {
     const at = raw.runs(b, raw.find(b, ATTR.reparse)!)[0]!.lcn * raw.clusterBytes
     raw.close()
     const scan = disk.scan('--fail', `${at}-${at + 512}`)
-    expect(lost(scan)).toEqual([['T:\\w chmurze', `Wpis nr ${record} w tablicy plików: nie udało się odczytać znacznika dowiązania albo pliku z chmury.`]])
+    expect(lost(scan)).toEqual([['T:\\w chmurze', `Wpis nr ${record} w spisie plików: nie udało się odczytać znacznika dowiązania albo pliku z chmury.`]])
     expect(view(scan, '\\w chmurze').flags).toEqual(['REPARSE', 'RESIDENT'])
   })
 

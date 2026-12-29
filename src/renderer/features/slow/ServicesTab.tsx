@@ -49,7 +49,7 @@ export function ServicesTab() {
             <p className="selectable text-[12px] break-all text-muted" data-testid="slow-command">
               {s.program ?? 'Nie wiadomo, który program to uruchamia.'}
             </p>
-            <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca nieznany', s.description].filter(Boolean).join(' · ')}</p>
+            <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca: nie wiadomo', s.description].filter(Boolean).join(' · ')}</p>
           </EntryBar>
         )}
         menu={(s) => rowMenu(serviceOffer(s, now, unknown), s.program, s.protected)}

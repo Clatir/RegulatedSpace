@@ -155,13 +155,13 @@ namespace RegulatedSpace
         public long CountRecords()
         {
             // NTFS_VOLUME_DATA_BUFFER: MftValidDataLength, BytesPerFileRecordSegment.
-            Ask(FSCTL_GET_NTFS_VOLUME_DATA, 0, 128, "długości tablicy plików");
+            Ask(FSCTL_GET_NTFS_VOLUME_DATA, 0, 128, "długości spisu plików");
             return BitConverter.ToInt64(answer, 56) / BitConverter.ToUInt32(answer, 48);
         }
 
         public long ReadRecord(long number, byte[] record)
         {
-            const string what = "wpisu tablicy plików";
+            const string what = "wpisu spisu plików";
             // NTFS_FILE_RECORD_OUTPUT_BUFFER: the number, the length, the record. Refused when the buffer has no room for the
             // padding of the structure.
             Put(0, number);

@@ -36,6 +36,15 @@ describe('zamykanie działającego programu', () => {
     expect(defined('RS_PS_CLOSE').text).not.toMatch(/Stop-Process|\/F\b|\.Kill\(/i)
   })
 
+  it('uruchomiony ręcznie pyta, zanim zakończy program, który został; „Nie” jest domyślne i kończy instalację', () => {
+    const body = macro('customCheckAppRunning')
+    const asked = body.slice(body.lastIndexOf('${ifNot} ${isUpdated}'), body.indexOf('rsKillProcess'))
+    // Only the first time around: „Ponów” after it is an answer already.
+    expect(asked).toMatch(/^\$\{ifNot\} \$\{isUpdated\}\s*\n\s*\$\{andIf\} \$R1 = 1/)
+    expect(asked).toMatch(/MB_YESNO[^\n]*MB_DEFBUTTON2[^\n]*\/SD IDYES IDYES rsEndApp\s*\n\s*Quit\s*\n\s*\$\{endIf\}\s*\n\s*rsEndApp:/)
+    expect(body.indexOf('rsCloseApp')).toBeLessThan(body.lastIndexOf('${ifNot} ${isUpdated}'))
+  })
+
   it('niepewne szukanie znaczy „działa”', () => {
     const find = macro('rsFindProcess')
     expect(find.slice(find.indexOf('tasklist'))).toMatch(/S!= "1"\s*\n\s*StrCpy \$\{_RETURN\} 0/)
@@ -80,6 +89,22 @@ describe('odinstalowanie a pomocnik', () => {
     expect(nsh).toContain('!define RS_HELPER_SETUP "$INSTDIR\\resources\\helper\\rs-setup.exe"')
     const runs = body.split('\n').filter((l) => /\b(Exec|ExecWait|ExecShell|ExecShellWait|nsExec::\w+)\b/.test(l)).map((l) => l.trim())
     expect(runs).toEqual(['ExecShellWait "runas" "${RS_HELPER_SETUP}" "remove" SW_SHOWNORMAL'])
+  })
+
+  it('nie uruchamia go, gdy konto ma zmienną, która wstrzykuje kod, i mówi dlaczego; szuka tych samych co pomocnik', () => {
+    expect(body).toMatch(/!insertmacro rsTrap \$R1\s+\$\{if\} \$R1 == ""\s+\$\{andIf\} \$\{FileExists\} "\$\{RS_HELPER_SETUP\}"[\s\S]*ExecShellWait/)
+    const box = body.split('\n').filter((l) => l.includes('Zmienna środowiskowa $R1'))
+    expect(box).toHaveLength(1)
+    expect(box[0]).toContain('zostaje na komputerze')
+    expect(box[0]).not.toContain('zgod')
+    const look = macro('rsTrapIn')
+    const known = /static bool Trap\([\s\S]*?\n {8}\}/.exec(readFileSync('helper/src/Common/Programs.cs', 'utf8'))![0]
+    const names = [...known.matchAll(/"([^"]+)"/g)].map((m) => m[1]!)
+    expect(names.length).toBeGreaterThan(6)
+    expect([...look.matchAll(/== "([^"]+)"/g)].map((m) => m[1]!).sort()).toEqual([...names].sort())
+    // A beginning is compared with exactly as many signs as it has.
+    for (const n of names.filter((x) => x.endsWith('_'))) expect(look).toMatch(new RegExp(`StrCpy (\\$R\\d) \\$R9 ${n.length}\\n[\\s\\S]*?\\1 == "${n}"`))
+    for (const key of ['"Environment"', '"Volatile Environment"']) expect(macro('rsTrap')).toContain(`rsTrapIn \${_RETURN} ${key}`)
   })
 
   it('odmowa zgody nie przerywa: żadnego Quit ani Abort, jest informacja', () => {

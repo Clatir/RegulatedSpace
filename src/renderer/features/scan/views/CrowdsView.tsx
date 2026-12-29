@@ -78,7 +78,7 @@ export function CrowdsView({ overview }: { overview: ScanOverview }) {
               {text}
             </span>
             {category && (
-              <span className="truncate text-[12px] text-muted" title={`Kategoria „${category.name}” na stronie „Czyszczenie”`} data-testid="row-category">
+              <span className="truncate text-[12px] text-muted" title={`Kategoria „${category.name}” na ekranie „Czyszczenie”`} data-testid="row-category">
                 opróżni „Czyszczenie”
               </span>
             )}

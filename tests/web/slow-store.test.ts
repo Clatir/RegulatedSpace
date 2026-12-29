@@ -1,9 +1,10 @@
 /** The one change under way on „Co zamula”: nothing pressed is lost, and nothing is done twice. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
-import type { Change, ProcessRow, ServiceEntry, SlowApi, StartupEntry, TaskEntry } from '@shared/slow'
+import type { Change, ProcessRow, SavedRecording, ServiceEntry, SlowApi, StartupEntry, TaskEntry } from '@shared/slow'
 import type { Starter } from '@shared/starters'
-import { change, endProcess, forceProcess, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, type Switched } from '../../src/renderer/features/slow/store'
+import { change, endProcess, forceProcess, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, watchRecorder, type Switched } from '../../src/renderer/features/slow/store'
+import { go } from '../../src/renderer/store/nav'
 import { pressToast, useToasts } from '../../src/renderer/store/toasts'
 
 const made: Outcome<Change> = { ok: true, value: { id: 'c1', at: 1, what: 'startup', target: 'run-user:A', name: 'A', summary: 'Wyłączono „A” z autostartu.', delayMinutes: null, state: 'active' } }
@@ -248,4 +249,24 @@ it('a browser that does not open its page by itself: the address is said and can
   vi.stubGlobal('window', { rs: { slow: { openAddons: () => open(true) } } })
   await openAddons('edge:Default:a', 'Edge')
   expect(useToasts.getState().toasts).toEqual([])
+})
+
+it('a recording kept while „Nagrywanie” is open needs no message over its buttons', async () => {
+  let kept: (s: SavedRecording) => void = () => undefined
+  vi.stubGlobal('window', { rs: { slow: { onRecorder: () => undefined, recorder: async () => null, recordings: async () => [], onRecording: (cb: typeof kept) => void (kept = cb) } } })
+  watchRecorder()
+  const saved: SavedRecording = { id: 'n1', at: 1, seconds: 120, moments: [] }
+  useToasts.setState({ toasts: [] })
+  go('slow')
+  useSlow.setState({ tab: 'recording' })
+  kept(saved)
+  expect(useToasts.getState().toasts).toEqual([])
+  expect(useSlow.getState().recording).toBe('n1')
+  // Anywhere else it is the only word of it.
+  useSlow.setState({ tab: 'startup' })
+  kept(saved)
+  go('todo')
+  useSlow.setState({ tab: 'recording' })
+  kept({ ...saved, id: 'n2' })
+  expect(useToasts.getState().toasts).toHaveLength(2)
 })

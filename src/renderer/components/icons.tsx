@@ -41,6 +41,12 @@ export const CleanIcon = () => (
   </Icon>
 )
 
+export const OldIcon = () => (
+  <Icon>
+    <path d="M3 1.5h6.5L13 5v9.5H3zM8 6.5v3l2 1.2" />
+  </Icon>
+)
+
 export const QuarantineIcon = () => (
   <Icon>
     <path d="M1.5 3h13v3h-13zM2.5 6v7.5h11V6M6 9h4" />

@@ -9,7 +9,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T3 | **Cztery programy C#**: `rs-agent.exe` (zwykłe konto, proces potomny okna, linie JSON), `rs-service.exe` (usługa), `rs-admin.exe` (jedna operacja z oknem zgody), `rs-setup.exe` (instalacja, aktualizacja i odinstalowanie usługi; ma w środku dwa poprzednie). Okno programu nigdy nie rozmawia z usługą bezpośrednio. |
 | T4 | **Bilet operacji**: trwałe usunięcie i zmianę usługi Windowsa usługa zapisuje jako bilet w folderze tylko dla administratora, a `rs-admin.exe` dostaje jego numer i opis (liczba plików, rozmiar). Opis w wierszu poleceń musi zgadzać się z biletem, więc szczegóły okna zgody mówią prawdę. Bilet jest jednorazowy i ważny 10 minut. |
 | T5 | **Wersja pomocnika jest osobna** (`helper/version.json`: numer i suma źródeł). Zmiana źródeł bez podbicia numeru nie przechodzi `check-code`. Dzięki temu zwykła aktualizacja programu nie pyta o zgodę Windowsa. |
-| T6 | **Wynik skanu** to jeden plik binarny z kolumnami (`docs/kontrakty.md`), zapisany przez usługę w `%ProgramData%\RegulatedSpace\scans`, tylko do odczytu dla użytkownika. Usługa nigdy nie pisze do folderu użytkownika. Program kopiuje plik do swojej historii, skompresowany. Sumy, drzewo, mapę, rodzaje i historię liczy czysty TypeScript w osobnym wątku, dzięki czemu testy działają na Linuksie. |
+| T6 | **Wynik skanu** to jeden plik binarny z kolumnami (`docs/kontrakty.md`), zapisany przez usługę w `%ProgramData%\RegulatedSpace\scans`, tylko do odczytu dla użytkownika. Usługa nigdy nie pisze do folderu użytkownika. Program kopiuje plik do swojej historii, skompresowany. Sumy, drzewo, mapę, rodzaje i historię liczy czysty TypeScript w osobnym wątku, dzięki czemu testy działają na Linuksie. Wynik ma nazwy i rozmiary plików wszystkich kont, bez treści: inaczej suma nie zgadzałaby się z Windowsem. Czyta go konto, które zainstalowało pomocnika, więc także każdy program tego konta. |
 | T7 | **Jedno równanie bilansu**: zajęte według Windowsa (rozmiar − wolne z `GetDiskFreeSpaceEx`, więc z miejscem zarezerwowanym) = pliki + wiersze specjalne + niewyjaśnione. Próg 0,1% dotyczy ostatniego składnika. |
 | T8 | **Plik z wieloma nazwami liczy się przy jednej, głównej nazwie**: najpierw nazwa spoza `\Windows\WinSxS`, potem najkrótsza pełna ścieżka, potem kolejność znaków. Pozostałe nazwy mają 0 B i odsyłacz do głównej. WinSxS pokazuje więc tylko to, co naprawdę dokłada. |
 | T9 | **Aktualizacja programu ścieżką FI**: pobrany instalator sprawdzony sumą SHA-256 startuje po zamknięciu okna. Bez strażnika i pomocnika instalacji z RD, bo program nie działa w tle (D4). |
@@ -24,7 +24,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T106 | Najmniejsze okno 960×640. |
 | T107 | Historia skanów: 4 ostatnie zostają zawsze, starsze (do 8) są rozrzedzane tam, gdzie leżą najgęściej, więc „co urosło w tym tygodniu” zawsze znajdzie skan sprzed około tygodnia. |
 | T108 | Porównanie skanów idzie po ścieżkach. Wiersze zmian sumują się do zmiany plików, a z kontami do zmiany liczby Windowsa; drobne zmiany folderu mają wspólny wiersz „reszta”. |
-| T109 | Rodzaj pliku: najpierw miejsce (Windows, gry, programy, kod), potem rozszerzenie. Każdy bajt należy do dokładnie jednego rodzaju. |
+| T109 | Rodzaj pliku: najpierw miejsce (Windows, gry, programy, kod), potem rozszerzenie. Każdy bajt należy do dokładnie jednego rodzaju. Dysk maszyny wirtualnej jest „maszyną” wszędzie poza Windowsem i Koszem; bajty samego folderu mają rodzaj jego zawartości, gdy jest jeden. |
 | T110 | **Skan przez foldery** (dyski sieciowe i wewnętrzne inne niż NTFS) działa w agencie, bo proces z podniesionymi prawami nie widzi liter sieciowych. Pyta tylko o listy folderów, więc nie otwiera plików. Numerowi pliku wierzy tylko na NTFS i tylko przy zgodnym rozmiarze. Trzy odpowiedzi „dysk zniknął” z rzędu kończą skan jednym wpisem o pominiętych folderach. |
 | T111 | **Źródło kategorii „bezpieczne”** to strona producenta programu albo Microsoftu. Wpis na forum, także forum producenta, nie wystarcza: raporty o błędach, zrzuty pamięci, dzienniki CBS, Discord, Steam, Opera i Brave są „do przejrzenia”. |
 | T112 | Kategorie ciasteczek i historii nie obejmują zapisanych haseł ani historii Firefoksa (leży w jednym pliku z zakładkami). |
@@ -55,7 +55,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T137 | Straż ścieżek oddaje uchwyt; dalsze operacje używają uchwytu, nigdy tekstu ścieżki. |
 | T138 | Plik z drugą nazwą w chronionym miejscu jest chroniony, tak samo foldery nadrzędne (`ProgramData`, `Program Files`). |
 | T139 | Bilet: właściciel SYSTEM, ta sama wersja, usuwany przed sprawdzeniem, ważny 10 minut, opis identyczny z oknem zgody. |
-| T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. |
+| T140 | Agent nie prosi o zgodę, gdy konto ma zmienne `COR_*`, `COMPLUS_*` lub podobne: wstrzykują obcy kod do programów .NET. Windows składa zmienne programu dopiero po zgodzie, więc wpisana w trakcie też do niego trafia. Druga kontrola (T512) to ostrzeżenie, nie zamknięcie drogi: obcy kod ładuje się przed pierwszą linią. Dotyczy to każdego programu .NET uruchamianego ze zgodą. |
 | T141 | Pomocnik należy do konta z sesji Windowsa; instalacja z innego konta go przejmuje. |
 | T142 | Usługa trzyma najwyżej 4 wyniki skanów i czyści je przy starcie i końcu. |
 | T143 | Dysk to numer seryjny i ścieżka. Sklonowany dysk ma ten sam numer, a nie może mieć cudzych wyników. Po zmianie litery historia zaczyna się od nowa. |
@@ -196,6 +196,13 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
 | T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
 | T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
+| T373 | „Stare pliki” wykluczają programy, gry i kod według miejsca i folderów z listy programów, nigdy według rozszerzenia: stary instalator w Pobranych to plik użytkownika. |
+| T374 | Liczby silnika ma sprawdzać druga wersja napisana z dokumentów, bez czytania silnika (`tests/unit/wyrocznia/`). Znaleziony przez nią błąd zostaje w niej jako test. |
+| T375 | Po nieudanym przeniesieniu znika tylko to, co program sam utworzył i czego nikt nie zmienił. Resztka jest pokazana i idzie do kwarantanny dopiero po kliknięciu. |
+| T376 | Na gotową kopię, którą coś trzyma, program czeka do minuty, a potem zostawia ją i mówi, gdzie leży. |
+| T377 | Przenosi się tylko rzecz, którą widział skan (numer i `seq`), i nic z folderów programów i gier. Decyduje miejsce, nie rozszerzenie. |
+| T378 | Plików maszyn wirtualnych program nie przenosi, także w środku folderu. „Stare pliki” nadal je pokazują, z powodem. |
+| T379 | Przed startem okno mówi, kto jeszcze otworzy pliki na nowym dysku i czy miejsce wygląda na synchronizowane. „Mój dysk”, „My Drive” oraz miejsca z `.tmp.driveupload`, `.tmp.drivedownload` albo `.sync` są jako źródło odmową, bo kwarantanna nie wzięłaby stamtąd oryginału. Sama nazwa podobna do chmury (np. „Dysk Google”) to ostrzeżenie, a w miejscu docelowym takie znaki to tylko ostrzeżenie. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
@@ -286,10 +293,25 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T497 | „Cofnij”, które ma uruchomić usługę wymagającą zgody, zawsze pyta Windowsa, także gdy start przywrócił już ktoś inny. Opis zgody mówi o starcie i o uruchomieniu; `rs-admin` nie robi więcej. |
 | T498 | Zatrzymanie usługi jest osobną zmianą (`what: 'stop'`). Nie blokuje zmiany startu, nie ma pomiaru i nie liczy się przy usuwaniu pomocnika. Gdy usługa ruszyła sama, zniknęła albo Windows wystartował od nowa, nie ma czego cofać. Start od nowa poznaje się po ulotnym kluczu rejestru `Session`. |
 | T499 | Polecenie zatrzymania dostaje tylko usługa, która już działa, bo usługa w .NET przyjęte w trakcie startu zapomina. |
+| T500 | Kopia robocza przenoszenia i wszystko w niej nie jest proponowane do usunięcia. Po błędzie program kasuje z niej tylko to, czego oryginał (nazwa i rodzaj) jest na swoim miejscu; gdy go nie ma albo nie wiadomo, kopia zostaje, a okno podaje jej ścieżkę. |
+| T501 | Przed kopiowaniem obowiązują te same odmowy co przy oddaniu oryginału do kwarantanny: repozytorium (także bez folderu roboczego), „Mój dysk”/„My Drive”, foldery robocze Google Drive i `.sync`. Po godzinie kopiowania byłoby za późno. |
+| T502 | `brak` albo odpowiedź bez wyniku z `q.put` nigdy nie znaczy „są dwie” ani „w kwarantannie”. Przy pustej odpowiedzi okno pyta kwarantannę; bez pewnej odpowiedzi jest „nie wiadomo”. |
+| T503 | „Zostaw tylko w chmurze” zdejmuje „Zawsze zachowuj na tym urządzeniu”, mówi o tym przed kliknięciem i podaje liczbę po nim. Wg profilu R1 (RD D72, FI D17), R7 (RD D708, FI D81), R10 (RD D695, FI D84 C7) – do przejrzenia. |
+| T504 | `cloud.free` nie rusza kodu (D37): repozytorium, folder z kodem i ich środek to odmowa, a w większym folderze zostają na dysku z powodem. O BitLockerze program nie mówi, bo bez administratora nie ma na to udokumentowanego źródła. |
 | T505 | Drugi odczyt czyta tablicę bez czekania, a potem bierze z pamięci Windowsa (`FSCTL_GET_NTFS_FILE_RECORD`) wpisy plików, które dziennik USN podaje jako zmienione od 5 minut przed tym odczytem albo nadal otwarte, z ich folderami i częściami. Zastępuje czekanie do 30 s z T385. Pełny odczyt przez pytania odpadł: 235 s, gdy tablicy nie ma w pamięci (bieg 52405141130). Wynik: niewyjaśnione 0 B w 16 próbach, drugi odczyt ok. 5 s (bieg 52407133560). |
 | T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
 | T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |
 | T508 | Ścieżkę wpisaną przez obcy program pomocnik najpierw sprowadza do pełnej postaci i otwiera tylko z litery dysku tego komputera. Inaczej usługa, działająca jako Windows, łączyłaby się z serwerem wybranym przez ten program (`//serwer/udział`, dowiązanie do sieci). |
+| T509 | `rs-setup` nie zastępuje całego, nowszego pomocnika starszym: inaczej drugie konto ze starym programem cofałoby poprawki. Ta sama wersja to naprawa, a po przerwanej aktualizacji (dwa pliki w różnych wersjach) dokończyć może każda z tych dwóch (T547). Starszy program konta, które ma pomocnika, dalej z nim rozmawia. Wersje przed 1.0.0 tej odmowy nie znają, więc na każdym koncie trzeba zaktualizować program. |
+| T510 | Z potoku nigdy nie wypada klient, który czeka na odpowiedź albo skan. Połączenie milczące 30 min jest zamykane, żeby usługa mogła się skończyć; bilet żyje 10 min, a okno łączy się samo. |
+| T511 | Folder `\RegulatedSpace` w Harmonogramie należy do Administratorów i tylko oni w nim piszą. Właściciel folderu może usunąć z niego każde zadanie, więc zastany folder jest przejmowany i sprawdzany, a gdy się nie da, pomocnik odmawia. |
+| T512 | `rs-setup` i `rs-admin` sprawdzają zmienne `COR_*` i podobne drugi raz, już po zgodzie, a deinstalator przed nią. Wartość równa zmiennej komputera się nie liczy, bo ustawia ją tylko administrator. |
+| T513 | `rs-setup` zatrzymuje usługę, zanim rusza foldery: działająca trzyma je otwarte (T524), więc nie dałoby się odłożyć folderu ze zmienionymi prawami. |
+| T514 | Gdy po oknie albo po „Przywróć” nie ma już przycisku, od którego się zaczęło, fokus przechodzi na tabelę strony, a bez niej na jej treść. |
+| T515 | Koniec przenoszenia poza „Dyskiem” i „Starymi plikami”: zwykły dymek tylko, gdy oryginał leży w kwarantannie; inaczej czerwony, z tytułem wyniku i odesłaniem na „Dysk”. |
+| T516 | „Kwarantanna” bez pomocnika pokazuje pasek pomocnika i „Nie wiadomo, …” zamiast błędu odczytu; po instalacji czyta się sama. |
+| T517 | Kroki CI napisane przez innych są wskazane pełnym SHA (z logu GitHuba), bo wersję z nazwą można podmienić, a te kroki budują i publikują instalator. Pilnuje `tests/unit/windows-tests.test.ts`. |
+| T518 | Instalator uruchomiony ręcznie pyta, zanim zakończy program, który został otwarty mimo prośby. „Nie” jest domyślne i niczego nie zmienia. Aktualizacja z programu i tryb cichy nie pytają. |
 | T519 | Zaplanowane zadanie chroni swój program, skrypt i folder startowy tylko wtedy, gdy jest włączone. |
 | T520 | O tym, czy zastany folder kwarantanny jest nasz, rozstrzyga dziennik operacji, a nie sama nazwa folderu. |
 | T521 | Prawdziwe miejsce za dowiązaniem ustalamy krok po kroku, bez pytania dysku sieciowego. |
@@ -310,6 +332,12 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |
 | T537 | Wpis pamięta, że proces usługi przyjął polecenie zatrzymania (`stopTaken`). „Cofnij” uznaje usługę za uruchomioną dopiero w innym procesie. Windows nie mówi, czy taka usługa jeszcze stanie, więc lista milczy, dopóki ona działa. |
 | T538 | Polecenie, którego nie udało się zapisać w całości, agent wysyła nowym połączeniem: usługa właśnie się skończyła i go nie widziała. Wysłane i bez odpowiedzi mogło się wykonać, więc się nie powtarza. |
+| T539 | Usługa nie idzie za dowiązaniem do sieci ani na dysk, którego nie sprawdziła: także przy wspólnym autostarcie, usługach i na dyskach bez NTFS (`RealPlace(true)`). O wpisie, za który nie zagląda, mówi „nie wiadomo” i wymaga potwierdzenia. Nie odmawia, bo wpisu z sieci nie dałoby się wyłączyć. |
 | T540 | „Rodzaje” łączą rozszerzenia, które „Szukaj” uznaje za to samo (wielkość liter, znaki), i pokazują zapis zajmujący najwięcej. Nazwa złożona z samego rozszerzenia (`.pak`) liczy się do niego. |
 | T541 | Znacznik pojedynczego pliku bierze daty od Windowsa, a nie z tablicy plików: zapis w otwartym pliku trafia do niej dopiero po zamknięciu. Pieczęcie i pliki wewnątrz folderów zostają przy tablicy. |
 | T542 | Punkty zajętości późniejsze niż jutro zostają w pliku, ale nie są pokazywane (jak T458). |
+| T543 | Polecenie, które czekało na usługę dłużej niż 115 s, nie jest już wysyłane: okno po 130 s mówi, że nie było odpowiedzi, więc nic nie może się wtedy zmienić. |
+| T544 | Program, którego pliku nie udało się odczytać, jest czytany w każdej próbce od nowa, bo plik bywa zajęty tylko przez chwilę. |
+| T545 | Przed przenoszeniem na inny dysk zaplanowane zadania liczą się tak samo jak przy oddawaniu do kwarantanny. Zwykły pomiar ich nie czyta: jest częsty, a zadań są setki. |
+| T546 | Dziennik pomocnika nigdy nie pisze przez dowiązanie, a po zmianie praw folderów usługa przestaje go pisać do ponownej instalacji: T524 trzyma foldery, nie pliki w nich. |
+| T547 | Po aktualizacji przerwanej między dwoma plikami `rs-setup` odmawia, gdy jest starszy od starszego z nich. Okno nie proponuje instalacji, która zostałaby odrzucona. |

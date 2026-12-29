@@ -27,7 +27,7 @@ export interface HelperLink {
   onGone(cb: () => void): () => void
 }
 
-const STATES: readonly string[] = ['missing', 'outdated', 'ready', 'error'] satisfies HelperInstallStatus['state'][]
+const STATES: readonly string[] = ['missing', 'outdated', 'ready', 'newer', 'error'] satisfies HelperInstallStatus['state'][]
 const textOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null)
 
 /** `window`: the handle of the program's window as a decimal text, so that Windows shows its consent in front of it. */

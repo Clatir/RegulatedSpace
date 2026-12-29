@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
-import { binTodos, cleanTodos, programTodos, scanTodos, sortTodos, takesNow, type TodoItem } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, sortTodos, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -14,6 +14,8 @@ import { useAsked } from '../scan/useAsked'
 import { openSlow } from '../slow/store'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { loadClean, useClean } from '../clean/store'
+import { LeftCopies } from '../move/LeftCopies'
+import { USUAL } from '../old/store'
 import { loadBin, useBin } from '../quarantine/store'
 import { speed, type Speed } from './speed'
 
@@ -78,6 +80,14 @@ export function TodoPage() {
     }
   })
   const overviews = asked.data?.overviews
+  // On its own: it waits for the list of programs, whose files are nobody's old files.
+  const aged = useAsked<{ disks: OldTodoInput[]; gaps: string[] }>(overviews?.length ? `todo old ${latest.join(' ')}` : null, rev, async () => {
+    const got = await Promise.allSettled(overviews!.map((o) => window.rs.scan.old(o.id, { ...USUAL, offset: 0, limit: 1 })))
+    return {
+      disks: got.flatMap((r, i) => (r.status === 'fulfilled' ? [{ volume: overviews![i]!.volume, scanId: overviews![i]!.id, total: r.value.total, bytes: r.value.alloc, date: r.value.date }] : [])),
+      gaps: got.flatMap((r) => (r.status === 'rejected' ? [errorText(r.reason)] : []))
+    }
+  })
   const helper = useApp((s) => s.helper?.helper?.state)
   // Asked on every visit: what starts with Windows may have been changed on its page.
   const [visit] = useState(() => ++visits)
@@ -89,14 +99,15 @@ export function TodoPage() {
   const noBin = useBin((s) => s.error)
   const hidden = useBin((s) => s.gaps)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
-  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : [])]) : null
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : []), ...oldTodos(aged.data?.disks ?? [])]) : null
   const items = space ? [...space, ...(fast.data?.todos ?? [])] : null
   // Without the agent nothing more is coming.
-  const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null)) || (agent !== undefined && agent !== 'running')
+  const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null) && (!overviews?.length || aged.data !== null || aged.error !== null)) || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
   const unchecked = [
     fast.error,
     ...(fast.data?.unchecked ?? []),
+    aged.data?.gaps.length ? `Nie udało się sprawdzić starych plików. ${aged.data.gaps.join(' ')}` : null,
     noPrograms && `Nie udało się sprawdzić programów. ${noPrograms}`,
     programs?.gaps.length ? `Lista programów może być niepełna. ${programs.gaps.join(' ')}` : null,
     noBin && `Nie udało się sprawdzić kwarantanny. ${noBin}`,
@@ -106,6 +117,7 @@ export function TodoPage() {
 
   return (
     <PageFrame title="Do zrobienia">
+      <LeftCopies />
       {items === null ? (
         <p className="text-muted">Czytam listę dysków i ostatnie skany…</p>
       ) : error || (agent && agent !== 'running' && agent !== 'starting') ? (

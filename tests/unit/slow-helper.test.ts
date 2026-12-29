@@ -33,8 +33,9 @@ it.skipIf(!able)('nazwa, która znika z rejestru w trakcie czytania, nie kończy
 })
 
 it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do następnej; wysłane i bez odpowiedzi się nie powtarza', () => {
-  const link = (...ends: string[]): Answer => {
-    const r = one({ of: 'pipe', ends }) as { lines: string[]; links: number; heard: string[] }
+  const link = (...ends: string[]): Answer => slowly({}, ...ends)
+  const slowly = (how: { slow?: number; patience?: number }, ...ends: string[]): Answer => {
+    const r = one({ of: 'pipe', ends, ...how }) as { lines: string[]; links: number; heard: string[] }
     return { ...r, lines: r.lines.map((l) => JSON.parse(l) as unknown) }
   }
   const broken = { re: 7, ok: false, code: 'blad', error: 'Usługa pomocnika przerwała połączenie.' }
@@ -42,6 +43,12 @@ it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do n
   expect(link('przed')).toEqual({ lines: [{ re: 7, ok: true }], links: 2, heard: ['changes.list'] })
   expect(link('przed', 'przed', 'przed')).toEqual({ lines: [broken], links: 3, heard: [] })
   expect(link('po')).toEqual({ lines: [broken], links: 1, heard: ['changes.list'] })
+  // .NET has two names for the end of a connection; the second one used to end the whole agent.
+  expect(link('odwołane')).toEqual({ lines: [{ re: 7, ok: true }], links: 2, heard: ['changes.list'] })
+  // The window has stopped waiting, so nothing may be done any more.
+  const late = { lines: [{ re: 7, ok: false, code: 'blad', error: expect.stringContaining('nie była gotowa na czas') as unknown }], links: 1, heard: [] }
+  expect(slowly({ slow: 600, patience: 200 })).toEqual(late)
+  expect(slowly({ slow: 600, patience: 1000 }, 'przed')).toEqual({ ...late, links: 2 })
 })
 
 describe.skipIf(!able)('command line of a startup entry', () => {

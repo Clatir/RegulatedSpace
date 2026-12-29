@@ -81,7 +81,7 @@ export const CATALOG: readonly CleanCategory[] = [
     back: 'Windows pobiera pliki od nowa.',
     sources: [SOURCES.update]
   }),
-  look('windows-old', 'Windows', 'Poprzedni Windows', {
+  look('windows-old', 'Windows', 'Poprzednia wersja Windowsa', {
     places: ['%SYSTEMDRIVE%\\Windows.old'],
     how: 'windows-old',
     undo: false,

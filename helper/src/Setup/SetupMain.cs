@@ -58,6 +58,7 @@ namespace RegulatedSpace
         static int Run(string[] args)
         {
             if (!Hardening.Elevated()) return ExitCode.NotElevated;
+            if (AccountTraps.Inside() != null) return ExitCode.Trapped;
             string testRoot = null, owner = null;
             string what = args.Length > 0 ? args[0] : "";
             if (what != "install" && what != "remove") return ExitCode.Arguments;
@@ -87,11 +88,21 @@ namespace RegulatedSpace
 
         // ------------------------------------------------------------ install
 
+        /// <summary>
+        /// Never over a newer helper: another account with an older program would bring back what was mended since. The same
+        /// version is a repair, and after an update cut off between the two files either of the two versions may finish.
+        /// </summary>
         static int Install(string owner, string testRoot)
         {
             Folder(Places.ProgramFiles, Names.Folder, Folders.ProgramRights, ExitCode.ProgramFolder, null);
             using (FileStream alone = Alone())
             {
+                if (ServiceControl.Look().Exists && HelperVersion.Compare(HelperVersion.Lowest(), Build.Version) > 0)
+                {
+                    alone.Dispose();
+                    DropFile(LockFile);
+                    return ExitCode.NewerInstalled;
+                }
                 Config before = Before();
                 bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
                 try

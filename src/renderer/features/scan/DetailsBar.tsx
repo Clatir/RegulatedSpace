@@ -4,6 +4,8 @@ import { counted, formatDate, shownName, formatSize } from '@shared/format'
 import { Size } from '../../components/Size'
 import { menuPoint } from '../../components/ContextMenu'
 import { useToastLift } from '../../lib/useToastLift'
+import { isCloud, moveReason } from '../move/rules'
+import { askMove } from '../move/store'
 import { useCrowdCategories } from '../clean/crowds'
 import { showCategory } from '../clean/store'
 import { useOwner } from '../programs/owners'
@@ -18,16 +20,17 @@ import { sizeOf } from './parts'
 
 const BOX = 'flex min-h-[60px] shrink-0 flex-col justify-center gap-1 border-t border-line bg-side px-5 py-1.5'
 
-function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume'] }) {
+function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: NodeRow; lastAccess: boolean; volume: ScanOverview['volume']; move?: boolean }) {
   const warning = warningFor(row)
   const blocked = blockReason(row, volume)
+  const cannotMove = move && !isCloud(row) ? moveReason(row, volume) : null
   const owner = useOwner(volume.kind === 'internal' ? row.path : '')
   const running = usePrograms((s) => s.uninstalling)
   const crowds = useDisk((s) => s.view === 'crowds')
   const category = useCrowdCategories(crowds ? scanId : null).get(row.id)
   // Several programs in one folder are told apart in the menu.
   const program = owner?.programs.length === 1 ? owner.programs[0]! : null
-  const stays = program && uninstallBlock(program, running)
+  const cannotUninstall = program && uninstallBlock(program, running)
   const length = sizeOf({ ...row, alloc: row.size })
   const facts = [
     `na dysku ${sizeOf(row)}`,
@@ -60,9 +63,15 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
           <button type="button" className="btn" onClick={() => void revealInExplorer(scanId, row.id)} data-testid="detail-reveal">
             {revealLabel(row)}
           </button>
-          <button type="button" className="btn" onClick={() => copyPath(row.path)}>
-            Kopiuj ścieżkę
-          </button>
+          {move && !isCloud(row) ? (
+            <button type="button" className="btn" disabled={cannotMove !== null} aria-describedby={cannotMove ? 'detail-stays' : undefined} onClick={() => askMove(scanId, row)} data-testid="detail-move">
+              Przenieś…
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => copyPath(row.path)}>
+              Kopiuj ścieżkę
+            </button>
+          )}
           {row.id !== 0 && (
             <button type="button" className="btn" onClick={() => void setKeep(scanId, row, !row.keep)} data-testid="detail-keep">
               {keepLabel(row)}
@@ -72,12 +81,12 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
             Usuń…
           </button>
           {category && (
-            <button type="button" className="btn" title={`Otworzy kategorię „${category.name}” na stronie „Czyszczenie”.`} onClick={() => showCategory(category.id)} data-testid="detail-clean">
+            <button type="button" className="btn" title={`Otworzy kategorię „${category.name}” na ekranie „Czyszczenie”.`} onClick={() => showCategory(category.id)} data-testid="detail-clean">
               Wyczyść…
             </button>
           )}
           {program && (
-            <button type="button" className="btn" disabled={stays !== null} title={stays ?? `Uruchomi deinstalator programu „${program.name}”.`} onClick={() => uninstallHere(program)} data-testid="detail-uninstall">
+            <button type="button" className="btn" disabled={cannotUninstall !== null} title={cannotUninstall ?? `Uruchomi deinstalator programu „${program.name}”.`} onClick={() => uninstallHere(program)} data-testid="detail-uninstall">
               Odinstaluj
             </button>
           )}
@@ -91,6 +100,11 @@ function Node({ scanId, row, lastAccess, volume }: { scanId: string; row: NodeRo
             Więcej
           </button>
         </div>
+        {cannotMove && (
+          <div id="detail-stays" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-stays">
+            Nie można przenieść. {cannotMove}
+          </div>
+        )}
         {blocked && (
           <div id="detail-block" className="text-right text-[12px] leading-snug text-muted" data-testid="detail-block">
             Nie można usunąć. {blocked}
@@ -128,7 +142,11 @@ function Marked({ rows, volume }: { rows: NodeRow[]; volume: ScanOverview['volum
   )
 }
 
-export function DetailsBar({ overview }: { overview: ScanOverview }) {
+/**
+ * `move`: „Przenieś…” stands where most pages offer the path, which is in the menu too.
+ * `several`: the list above can have several rows marked.
+ */
+export function DetailsBar({ overview, move, several }: { overview: ScanOverview; move?: boolean; several?: boolean }) {
   const marked = useDisk((s) => s.marked)
   const selected = useDisk((s) => s.selected)
   const rev = useDisk((s) => s.rev)
@@ -138,11 +156,11 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
   const bar = useToastLift<HTMLElement>()
 
   // One line at the smallest window: a taller bar takes a row from the table.
-  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć ścieżkę i działania. Kilka naraz: Ctrl albo Shift w folderach.</p>
+  let body = <p className="text-muted">Zaznacz pozycję, żeby zobaczyć ścieżkę i działania.{several && ' Kilka naraz: Ctrl albo Shift.'}</p>
   if (marked.length > 0) {
     body = <Marked rows={marked} volume={overview.volume} />
   } else if (node !== null) {
-    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} volume={overview.volume} />
+    if (row.data) body = <Node scanId={overview.id} row={row.data} lastAccess={overview.lastAccessOn === true} volume={overview.volume} move={move} />
     else body = <p className={row.error ? 'text-danger' : 'text-muted'}>{row.error ?? 'Wczytuję…'}</p>
   } else if (selected && 'special' in selected) {
     const special = overview.special.find((s) => s.id === selected.special)
@@ -170,7 +188,7 @@ export function DetailsBar({ overview }: { overview: ScanOverview }) {
     body = (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="min-w-[320px] flex-1">
-          <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all">{selected.gone}</div>
+          <div className="selectable max-h-[4.5em] overflow-y-auto font-medium break-all">{shownName(selected.gone)}</div>
           <div className="text-[12px] text-muted">W nowszym skanie tego miejsca już nie ma.</div>
         </div>
         <button type="button" className="btn" onClick={() => copyPath(selected.gone)}>

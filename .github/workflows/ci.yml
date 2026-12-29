@@ -34,7 +34,7 @@ jobs:
     outputs:
       tested: ${{ steps.find.outputs.tested }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: github.event_name == 'push'
         with:
           persist-credentials: false
@@ -69,11 +69,11 @@ jobs:
         # 22.12.0 = the exact minimum (package.json „engines”), 24 = the pinned one.
         node: ['22.12.0', '24']
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -109,10 +109,10 @@ jobs:
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
       # The same sources the Windows build compiles with csc.exe: C# 5 only, and only the API of 4.7.2.
@@ -127,13 +127,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Czy są testy
         id: testy
         run: bash scripts/ci-jest.sh 'Parser na obrazach NTFS' 'tests/ntfs/**/*.test.ts'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         if: steps.testy.outputs.jest == 'true'
         with:
           node-version-file: .node-version
@@ -158,13 +158,13 @@ jobs:
       # An empty folder of settings: the development identity's data never touches a real profile.
       XDG_CONFIG_HOME: ${{ github.workspace }}/.xdg-config
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Czy są testy
         id: testy
         run: bash scripts/ci-jest.sh 'E2E (Linux)' 'tests/e2e/**/*.spec.ts'
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         if: steps.testy.outputs.jest == 'true'
         with:
           node-version-file: .node-version
@@ -183,7 +183,7 @@ jobs:
           RS_REPORT: e2e
       - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wyniki-e2e
           path: |
@@ -200,10 +200,10 @@ jobs:
     if: needs.same-tree.outputs.tested != 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22.11.0'
       - name: npm ci stops with instructions
@@ -219,11 +219,11 @@ jobs:
     outputs:
       next: ${{ steps.next.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       # An outdated system Node.js (like on a user's PC): build-windows.cmd must not depend on it.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '20.12.0'
           cache: npm
@@ -234,14 +234,14 @@ jobs:
         run: build-windows.cmd -SkipTests
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-instalator
           path: release/RegulatedSpace-Setup.exe
           if-no-files-found: error
           overwrite: true
           retention-days: 7
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
       # The next patch version built like a future release (release-next\): the update test goes N → N+1.
@@ -257,7 +257,7 @@ jobs:
           "version=$next" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: windows-nastepna-wersja
           path: release-next/RegulatedSpace-Setup.exe
@@ -272,10 +272,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: npm
@@ -295,19 +295,19 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: windows-instalator
           path: release
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: windows-nastepna-wersja
           path: release-next
@@ -342,7 +342,7 @@ jobs:
           RS_UPDATE_TO_VERSION: ${{ needs.windows-build.outputs.next }}
       - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wyniki-instalacja
           path: |
@@ -365,15 +365,15 @@ jobs:
       matrix:
         ktora: [najstarsza, ostatnia]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: windows-instalator
           path: release
@@ -394,7 +394,7 @@ jobs:
           RS_RELEASED: ${{ steps.wydana.outputs.wersja }}
       - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: wyniki-z-wydanej-${{ matrix.ktora }}
           path: wyniki/
@@ -443,7 +443,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         if: always()
         with:
           persist-credentials: false
@@ -452,7 +452,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci-verdict.mjs same-tree windows-build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: ${{ success() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         with:
           name: windows-instalator
@@ -502,7 +502,7 @@ jobs:
     if: ${{ success() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Tree of this run
@@ -511,7 +511,7 @@ jobs:
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "$GITHUB_SHA $tree" > tested-tree.txt
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: tested-tree-${{ steps.tree.outputs.tree }}
           path: tested-tree.txt

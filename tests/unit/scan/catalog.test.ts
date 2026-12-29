@@ -136,6 +136,17 @@ describe('findCategory', () => {
     expect(find(v, c).count).toBe(9)
   })
 
+  it('never offers the copy of a move that has no name of its own yet, nor a folder with one', () => {
+    const f = { alloc: MB, mtime: NOW - 400 * DAY }
+    const copy = '~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp'
+    const v = open({ tree: { Users: { Test: { Downloads: { [copy]: { film: f }, Archiwum: { a: f, [copy]: f }, stary: f } } } } })
+    const r = find(v, category({ pick: true, places: ['%USERPROFILE%\\Downloads\\*'], minAgeDays: 90 }))
+    expect(r.items.map((i) => i.path.split('\\').at(-1))).toEqual(['stary'])
+    expect(r.left).toEqual(['Archiwum', copy].map((name) => ({ path: `C:\\Users\\Test\\Downloads\\${name}`, why: 'przenoszenie' })))
+    // Below it too, when the place of the category lies in the copy.
+    expect(find(v, category({ places: [`%USERPROFILE%\\Downloads\\${copy}\\*`] }))).toMatchObject({ count: 0, left: [{ why: 'przenoszenie' }] })
+  })
+
   it('counts the age from the last opening only where Windows writes it down, and from the days that were chosen', () => {
     const c = category({ pick: true, places: ['%USERPROFILE%\\Downloads\\*'], minAgeDays: 90 })
     const tree = { Users: { Test: { Downloads: { czytany: { alloc: MB, mtime: NOW - 400 * DAY, atime: NOW - 40 * DAY } } } } }

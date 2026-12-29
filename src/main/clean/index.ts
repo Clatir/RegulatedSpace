@@ -44,6 +44,7 @@ const HELD: Record<LeftWhy, string> = {
   'nie ruszać': 'jest tam coś oznaczonego „nie ruszać”',
   chmura: 'są tam pliki z chmury',
   kod: 'jest tam folder z kodem',
+  przenoszenie: 'jest tam kopia z niedokończonego przenoszenia na inny dysk',
   nieodczytane: 'części nie udało się odczytać, więc nie wiadomo, co by zniknęło',
   dowiązanie: 'to dowiązanie do innego miejsca'
 }

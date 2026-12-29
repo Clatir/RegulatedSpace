@@ -42,6 +42,7 @@ function setup(o: { onStart?: (emit: (e: HelperEvent) => void, args: Record<stri
     settings: { get: () => settings, update: async (change) => (settings = { ...settings, ...change(settings) }) },
     shell: { showItemInFolder: (p) => opened.push(`show ${p}`), openPath: async (p) => (opened.push(`open ${p}`), '') },
     progress: (p) => progress.push(p),
+    programFolders: async () => ({ folders: [], whole: true }),
     log: () => undefined,
     ...(o.silentMs ? { silentMs: o.silentMs } : {})
   }
@@ -193,6 +194,7 @@ describe('scans of several disks at once', () => {
       settings: { get: () => ({ updates: { enabled: true }, keep: [], programs: { months: 6, keep: {} }, recording: { shortcut: 'Ctrl+Shift+F9' } }), update: async () => ({}) as Settings },
       shell: { showItemInFolder: () => undefined, openPath: async () => '' },
       progress: () => undefined,
+      programFolders: async () => ({ folders: [], whole: true }),
       log: () => undefined
     })
     /** The walk has its list and asks for the moment to write it down. */

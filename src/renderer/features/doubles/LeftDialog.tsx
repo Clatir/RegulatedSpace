@@ -10,7 +10,7 @@ export function LeftDialog({ found }: { found: DoublesFound }) {
   const { left } = found
   const lines: [string, number][] = [
     ['Mniejsze niż wybrany rozmiar albo bez miejsca na dysku', left.small],
-    ['Pliki Windowsa, programów, gier i kodu', left.owned],
+    ['Pliki Windowsa, programów, gier, kodu i niedokończonego przenoszenia', left.owned],
     ['Pliki w folderach chmury', left.cloud],
     ['Pliki w koszu i w kwarantannie', left.away]
   ]

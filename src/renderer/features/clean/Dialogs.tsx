@@ -2,12 +2,14 @@
 import { useEffect, useState } from 'react'
 import { categoryOf, programName } from '@shared/catalog'
 import type { CleanAsk, CleanReady } from '@shared/clean'
-import { counted, formatDuration, formatNumber, formatSize } from '@shared/format'
+import { counted, formatDuration, formatNumber, formatSize, plural } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
+import { ForceQuestion } from '../../components/ForceQuestion'
 import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
+import { refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, readyWords, specialWords, type Taken } from './words'
 
@@ -136,7 +138,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       )}
       {sum.back.files > 0 && (
         <p className="leading-snug" data-testid="clean-confirm-back">
-          Do kwarantanny trafi {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
+          Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
         </p>
       )}
       {byWindows.length > 0 && (
@@ -216,7 +218,7 @@ export function DoneDialog() {
       {refused.length > 0 && (
         <>
           <p className="leading-snug">Zostało na swoim miejscu:</p>
-          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: r.error, bad: r.code !== 'zgoda' }))} />
+          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: r.code !== 'zgoda' }))} />
         </>
       )}
     </Dialog>
@@ -230,33 +232,16 @@ export function ForceDialog() {
   const close = () => useClean.setState({ force: null })
   const name = programName(app.name)
   return (
-    <Dialog
-      title={`Zakończyć ${name}?`}
+    <ForceQuestion
+      name={name}
+      why={app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
+      onForce={() => {
+        close()
+        void closeApp(app, true)
+      }}
       onClose={close}
-      data-testid="clean-force"
-      actions={
-        <>
-          <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zostaw otwarty
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              close()
-              void closeApp(app, true)
-            }}
-            data-testid="clean-force-go"
-          >
-            Wymuś zamknięcie
-          </button>
-        </>
-      }
-    >
-      <p className="leading-snug">
-        {app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
-      </p>
-      <p className="leading-snug text-warn">Wymuszone zamknięcie traci wszystko, co nie jest w nim zapisane. Tego nie da się cofnąć.</p>
-    </Dialog>
+      testId="clean-force"
+      goTestId="clean-force-go"
+    />
   )
 }

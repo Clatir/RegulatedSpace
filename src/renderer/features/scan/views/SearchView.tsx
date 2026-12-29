@@ -163,7 +163,7 @@ export function SearchView({ overview, kinds }: { overview: ScanOverview; kinds:
         <Choice label="Zmieniony" value={wanted.days} options={AGES} onChange={(days) => change({ days })} testId="search-age" />
         {wanted !== NO_SEARCH && queryOf(wanted, 0) && (
           <button type="button" className="btn" onClick={() => change(NO_SEARCH)}>
-            Wyczyść
+            Wyczyść filtry
           </button>
         )}
       </div>

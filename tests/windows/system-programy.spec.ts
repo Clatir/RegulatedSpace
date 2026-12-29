@@ -8,6 +8,7 @@ import { Agent, exe, PROGRAMS, ps, REAL, ROOT, run, stopService } from './tools'
 
 const APPS = `${ROOT}\\aplikacje`
 const UNINSTALL = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+const PORTABLE = 'rs-przenosny.exe'
 let agent: Agent
 test.beforeAll(() => {
   rmSync(ROOT, { recursive: true, force: true })
@@ -21,7 +22,8 @@ test.afterAll(async () => {
   await agent?.close()
   await stopService(REAL)
   run(exe('helper', 'rs-setup'), ['remove'])
-  ps(`Remove-Item '${UNINSTALL}\\Rs*' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'HKCU:\\Software\\Valve' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'C:\\ProgramData\\Epic' -Recurse -Force -ErrorAction SilentlyContinue`)
+  ps(`Remove-Item '${UNINSTALL}\\Rs*' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'HKCU:\\Software\\Valve' -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item 'C:\\ProgramData\\Epic' -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item "$((New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path)\\${PORTABLE}" -Force -ErrorAction SilentlyContinue`)
 })
 
 const programs = async (): Promise<{ entries: ProgramEntry[]; gaps: string[]; hidden: InstalledPart[] }> => {
@@ -56,12 +58,16 @@ test('the list has the programs of Windows’ own list, and only those', async (
     Add RsPakiet @{ DisplayName = 'Pakiet'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" /uninstall' }
     Add RsCichy @{ DisplayName = 'Cichy'; UninstallString = '"${APPS}\\Edytor\\unins000.exe" --uninstall -s' }
     Add RsSzeroki @{ DisplayName = 'Szeroki folder'; InstallLocation = 'C:\\Program Files'; UninstallString = 'x' }
-    Add RsPobrane @{ DisplayName = 'Instalator w pobranych'; InstallLocation = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; UninstallString = 'x' }
+    Add RsWPobranych @{ DisplayName = 'Instalator w pobranych'; InstallLocation = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; UninstallString = 'x' }
     Add RsUkryty @{ DisplayName = 'Ukryty'; Publisher = 'Wydawca'; SystemComponent = 1; InstallLocation = '${APPS}\\Edytor' }
     Add RsCzesc @{ DisplayName = 'Poprawka'; ParentKeyName = 'RsEdytor' }
     Add RsArgus @{ DisplayName = 'Wentylatory'; Publisher = 'Argotronic UG'; UninstallString = 'x' }
     Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
-    Add RsPusty @{ Publisher = 'bez nazwy' }`)
+    Add RsPusty @{ Publisher = 'bez nazwy' }
+    # A program run straight from the downloads: its icon says where the file is, not that the whole folder is its own.
+    $downloads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
+    Copy-Item 'C:\\Windows\\System32\\where.exe' "$downloads\\${PORTABLE}"
+    Add RsPobrane @{ DisplayName = 'Przenośny'; DisplayIcon = "$downloads\\${PORTABLE}"; UninstallString = 'x' }`)
   const { entries, gaps, hidden } = await programs()
   expect(gaps).toEqual(storeGaps())
   // Not a row, but still installed: what it could be using is not left behind.
@@ -78,7 +84,9 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect(one('RsIkona')!.installedAt).toBeGreaterThan(Date.now() - 3600_000)
   expect(one('RsSzeroki')).toMatchObject({ folder: null, executables: [], installedAt: null })
   // Wherever the person keeps the downloads: what lies there is theirs, not a part of the program.
+  expect(one('RsWPobranych')).toMatchObject({ folder: null })
   expect(one('RsPobrane')).toMatchObject({ folder: null })
+  expect(one('RsPobrane')!.executables).toHaveLength(1)
   // Its warning (D22) comes along, so that it is said before the uninstaller starts.
   expect(one('RsArgus')).toMatchObject({ essential: 'w-tle', protected: { id: 'argus', warning: expect.stringContaining('wentylatorami') } })
   expect(one('RsEdytor')).toMatchObject({ protected: null })

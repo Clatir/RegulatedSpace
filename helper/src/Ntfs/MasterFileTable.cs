@@ -41,7 +41,7 @@ namespace RegulatedSpace.Ntfs
         {
             this.volume = volume;
             this.boot = boot;
-            if (!Load()) throw new NtfsException("Początek tablicy plików (MFT) jest nieczytelny. Uruchom sprawdzanie dysku w Windowsie.");
+            if (!Load()) throw new NtfsException("Początek spisu plików (MFT) jest nieczytelny. Uruchom sprawdzanie dysku w Windowsie.");
         }
 
         internal long Records;
@@ -67,7 +67,7 @@ namespace RegulatedSpace.Ntfs
             long expected = bytes / boot.RecordBytes;
             long mapped = table.Map.NextVcn * boot.ClusterBytes / boot.RecordBytes;
             long records = Math.Min(expected, mapped);
-            if (records > int.MaxValue - Column<int>.Size) throw new NtfsException("Tablica plików jest większa, niż program potrafi odczytać.");
+            if (records > int.MaxValue - Column<int>.Size) throw new NtfsException("Spis plików jest większy, niż program potrafi odczytać.");
             if (data != null && (records < Records || table.Incomplete && !data.Incomplete)) return false;
             data = table;
             Records = records;

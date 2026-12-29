@@ -99,16 +99,28 @@ namespace RegulatedSpace
             return guard.Open(path, access, share, true);
         }
 
-        /// <summary>Numbers of the thing as `Put` compares them; only the rules of the place, not of who uses it.</summary>
-        public JObj Measure(string path)
+        /// <summary>
+        /// Numbers of the thing as `Put` compares them. `leaving` = it is about to go there, so whatever `Put` would refuse for
+        /// its place, for what is in it or for who uses it is refused now; otherwise only the rules of the place count.
+        /// </summary>
+        public JObj Measure(string path, bool leaving)
         {
             using (GuardedPath g = Find(path, Attributes, Native.SHARE_ALL))
             {
-                string why = QuarantineRules.PlaceReason(g.Path, facts);
+                string why = leaving ? Stays(g, new string[0]) : QuarantineRules.PlaceReason(g.Path, facts);
                 if (why != null) throw No(why);
-                QuarantineContent c = Count(g, false);
+                if (leaving) Parents(g);
+                QuarantineContent c = Count(g, leaving);
                 return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
             }
+        }
+
+        /// <summary>Why this thing may not go there; null = it may. The scheduler is asked once, and only for this.</summary>
+        string Stays(GuardedPath g, IList<string> keep)
+        {
+            if (!tasks) QuarantineLook.Tasks(facts);
+            tasks = true;
+            return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
         }
 
         QuarantineContent Count(GuardedPath g, bool rules)
@@ -235,9 +247,7 @@ namespace RegulatedSpace
             bool passed = false;
             try
             {
-                if (!tasks) QuarantineLook.Tasks(facts);
-                tasks = true;
-                string why = QuarantineRules.Reason(seen.Path, seen.Directory, facts, keep);
+                string why = Stays(seen, keep);
                 if (why != null) throw No(why);
                 if (seen.Reference != wish.Reference) throw Changed("Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.");
                 passed = true;

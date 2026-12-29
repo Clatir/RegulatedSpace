@@ -835,6 +835,124 @@ test('znacznik nie zmienia się sam: Windows zapisuje daty folderów w tablicy p
   expect((await measure(paths[0]!))[0]!.stamp).not.toBe(first[0])
 })
 
+test('przeniesienie na inny dysk: kopiowanie nie zmienia znacznika, więc oryginał idzie do kwarantanny, a zmieniony w trakcie zostaje', async () => {
+  const dir = fresh('Na inny dysk')
+  // The test build writes below the place of the test, never into that folder itself.
+  const place = `${ROOT}\\na-inny-dysk`
+  const target = `${place}\\Cel`
+  rmSync(place, { recursive: true, force: true })
+  mkdirSync(target, { recursive: true })
+  let agent = Agent.open('helper-test')
+  try {
+    expect(await agent.ask('init')).toMatchObject({ ok: true })
+    const move = async (path: string, to: string): Promise<Line> => {
+      const from = agent.lines.length
+      const started = await agent.ask('move.start', { path, to, test: { from: DRIVE, to: place } })
+      expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+      return agent.until((l) => agent.lines.indexOf(l) >= from && ['move.done', 'move.failed', 'move.cancelled'].includes(String(l.type)), 120_000)
+    }
+    for (const name of ['Album', 'sam.bin', 'Zmieniony']) {
+      const path = `${dir}\\${name}`
+      if (name === 'sam.bin') writeFileSync(path, Buffer.alloc(3_000_000, 7))
+      else {
+        mkdirSync(`${path}\\Głębiej`, { recursive: true })
+        for (const n of ['a.txt', 'Głębiej\\b.txt']) writeFileSync(`${path}\\${n}`, n)
+        writeFileSync(`${path}\\a.txt:strumień`, 'x')
+      }
+      // The order of the window: counted, copied, given to the quarantine with the mark of the count.
+      const [before] = await measure(path)
+      expect(before!.stamp).toMatch(/^[0-9a-f]{48}$/)
+      const done = await move(path, `${target}\\${name}`)
+      expect(done).toMatchObject({ type: 'move.done', record: before!.record, seq: before!.seq })
+      expect((await measure(path))[0]!.stamp, name).toBe(before!.stamp)
+      if (name === 'Zmieniony') {
+        writeFileSync(`${path}\\Głębiej\\b.txt`, 'nowa treść')
+        expect((await putAs([exact(before!)]))[0]).toMatchObject({ code: 'zmienione' })
+        expect(readFileSync(`${path}\\Głębiej\\b.txt`, 'utf8')).toBe('nowa treść')
+      } else {
+        const [r] = await moved([exact(before!)])
+        expect(existsSync(path)).toBe(false)
+        await back(r!.id!)
+        expect(existsSync(path)).toBe(true)
+      }
+      expect(existsSync(`${target}\\${name}`)).toBe(true)
+    }
+
+    // A copy that a sudden end left behind goes away the same way, and is then forgotten.
+    const started = await agent.ask('move.start', { path: `${target}\\Album`, to: `${dir}\\Kopia`, test: { from: place, to: DRIVE, pause: 'copied' } })
+    expect(started, JSON.stringify(started)).toMatchObject({ ok: true })
+    await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 60_000)
+    agent.child.kill('SIGKILL')
+    await agent.gone()
+    agent = Agent.open('helper-test')
+    const left = async (): Promise<string[]> => ((await agent.ask('move.left')).items as { path: string }[]).map((i) => i.path)
+    const [copy, ...more] = await left()
+    expect(more).toEqual([])
+    expect(copy!.startsWith(`${dir}\\~RegulatedSpace `), copy).toBe(true)
+    const [m] = await measure(copy!)
+    const [r] = await moved([exact(m!)])
+    expect(existsSync(copy!)).toBe(false)
+    expect(await left()).toEqual([])
+    // The next tests count on an empty quarantine.
+    await back(r!.id!)
+  } finally {
+    await agent.close()
+    rmSync(place, { recursive: true, force: true })
+  }
+})
+
+test('files.measure przed przeniesieniem: folder programu znanego tylko z ikony jest odrzucany od razu, a sam pomiar dalej działa', async () => {
+  const dir = fresh('Program z ikoną')
+  mkdirSync(`${dir}\\Edytor`)
+  file(`${dir}\\Edytor\\edytor.exe`, 'MZ')
+  // For every account: the helper belongs to another one than the tests.
+  const key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RsIkonaKwarantanna'
+  ps(`New-Item '${key}' -Force | Out-Null; Set-ItemProperty '${key}' DisplayName 'Edytor z ikoną'; Set-ItemProperty '${key}' DisplayIcon '"${dir}\\Edytor\\edytor.exe",0'`)
+  try {
+    const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
+    expect(await leaving(`${dir}\\Edytor`)).toMatchObject({ code: 'odmowa', error: expect.stringContaining('„Edytor z ikoną”') })
+    expect(await leaving(dir)).toMatchObject({ code: 'odmowa' })
+    const [plain] = await measure(`${dir}\\Edytor`)
+    expect(plain!.stamp).toMatch(/^[0-9a-f]{48}$/)
+  } finally {
+    ps(`Remove-Item '${key}' -Recurse -Force`)
+  }
+  expect((await measure(`${dir}\\Edytor`))[0]!.error).toBeUndefined()
+})
+
+test('files.measure przed przeniesieniem odmawia tam, gdzie kwarantanna potem nie weźmie oryginału: repozytorium i folder w zgodzie z chmurą', async () => {
+  const dir = fresh('Przed kopiowaniem')
+  const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
+  const kinds: [string, (folder: string) => void, string][] = [
+    ['wysyłane', (f) => mkdirSync(`${f}\\.tmp.driveupload`), 'synchronizowany'],
+    ['pobierane', (f) => mkdirSync(`${f}\\.tmp.drivedownload`), 'synchronizowany'],
+    ['w zgodzie', (f) => mkdirSync(`${f}\\.sync`), 'synchronizowany'],
+    ['repozytorium', (f) => mkdirSync(`${f}\\.git`), 'repozytorium'],
+    ['gołe repozytorium', (f) => ['HEAD', 'objects', 'refs'].forEach((n) => (n === 'HEAD' ? void file(`${f}\\${n}`, 'ref: refs/heads/main') : mkdirSync(`${f}\\${n}`))), 'repozytorium']
+  ]
+  for (const [name, mark, why] of kinds) {
+    const folder = `${dir}\\${name}\\Środek`
+    mkdirSync(`${folder}\\Głębiej`, { recursive: true })
+    const film = file(`${folder}\\Głębiej\\film.txt`, 'treść')
+    expect((await leaving(film)).stamp, name).toMatch(/^[0-9a-f]{48}$/)
+    mark(folder)
+    // The file in it, the folder itself, and the folder that holds it.
+    for (const path of [film, folder, `${dir}\\${name}`]) {
+      const refused = await leaving(path)
+      expect(refused, path).toMatchObject({ code: 'odmowa', error: expect.stringContaining(why) })
+      // The same as after the copying, when it would be too late.
+      const [m] = await measure(path)
+      expect((await putAs([exact(m!)]))[0], path).toMatchObject({ code: 'odmowa', error: refused.error })
+      expect(existsSync(film)).toBe(true)
+    }
+  }
+  mkdirSync(`${dir}\\Dysk\\Mój dysk`, { recursive: true })
+  const drive = file(`${dir}\\Dysk\\Mój dysk\\film.txt`, 'treść')
+  for (const path of [drive, `${dir}\\Dysk\\Mój dysk`, `${dir}\\Dysk`]) expect(await leaving(path), path).toMatchObject({ code: 'odmowa', error: expect.stringContaining('synchronizowany') })
+  // Somebody only counts what is there: these rules are for what is to leave.
+  expect((await measure(`${dir}\\Dysk`))[0]!.stamp).toMatch(/^[0-9a-f]{48}$/)
+})
+
 test('zapis w folderze między ostatnim sprawdzeniem a zmianą nazwy: folder wraca z nową treścią', async () => {
   const dir = fresh('Ostatnia chwila')
   const folder = `${dir}\\Folder`
@@ -2147,6 +2265,7 @@ test('czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń
     task('Sprzątanie testowe', `-Execute 'powershell.exe' -Argument '-NoProfile -File "${dir}\\Skrypty\\sprzątaj.ps1"'`),
     task('Nocne testowe', `-Execute 'cmd.exe' -Argument '/c nocne.cmd' -WorkingDirectory '${dir}\\Start'`)
   ].join('\n'))
+  const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
   try {
     const from = Date.now()
     for (const [path, name] of [['Dostawca', 'Aktualizacja'], ['Dostawca\\bin', 'Aktualizacja'], ['Dostawca\\bin\\aktualizacja.exe', 'Aktualizacja'], ['Dostawca\\bin\\obok.dll', 'Aktualizacja'], ['Skrypty', 'Sprzątanie'], ['Skrypty\\sprzątaj.ps1', 'Sprzątanie'], ['Start', 'Nocne'], ['Start\\nocne.cmd', 'Nocne']] as const) {
@@ -2154,8 +2273,11 @@ test('czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń
       expect(r, path).toMatchObject({ code: 'odmowa' })
       expect(r.error, path).toMatch(new RegExp(`zadani.*„${name} testow`))
       expect(existsSync(`${dir}\\${path}`), path).toBe(true)
+      // Before a move to another disk it is said at once, not after an hour of copying.
+      expect.soft(await leaving(`${dir}\\${path}`), path).toMatchObject({ code: 'odmowa', error: r.error })
     }
     say(`zaplanowane zadania: 8 odmów w ${Date.now() - from} ms`)
+    for (const path of ['Inny', 'Dostawca\\dane']) expect((await leaving(`${dir}\\${path}`)).stamp, path).toMatch(/^[0-9a-f]{48}$/)
     // No consent of Windows is asked for it either.
     const [m] = await measure(`${dir}\\Dostawca`)
     expect(asOwner('q.allow', { items: [exact(m!)], reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/Aktualizacja testowa/) })
@@ -2771,7 +2893,7 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
   let cut = 0
   let half = 0
   let tries = 0
-  let took = 0
+  let took = Infinity
   for (let n = 0; cut < CUTS && n < MOST; n++) {
     const v = victims('Losowe', 24, 12, `adm${n}`)
     const beside = victims('Obok', 2, 2, `ob${n}`)
@@ -2780,9 +2902,13 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const t = await ticket(...ids)
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-    let lasted = 0
-    const end = new Promise<number | null>((r) => child.once('exit', (code) => { lasted = Date.now() - from; r(code) }))
-    // The first start of the program is slow, the second one is measured. Later ones may be faster still.
+    const end = new Promise<number | null>((r) =>
+      child.once('exit', (code) => {
+        // The shortest whole run counts: one that the machine held up would send most of the kills after the end.
+        if (code === 0) took = Math.min(took, Date.now() - from)
+        r(code)
+      })
+    )
     const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
       tries++
@@ -2790,9 +2916,8 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
       child.kill()
     }
     const code = await end
-    if (delay < 0) took = lasted
+    if (delay < 0) expect(code, `próba ${n}`).toBe(0)
     else if (code !== 0) cut++
-    else took = Math.min(took, lasted)
     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
     expect(textsBelow(v.dir), why).toEqual([])
     const kept = await list()

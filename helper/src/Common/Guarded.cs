@@ -27,6 +27,10 @@ namespace RegulatedSpace
         static readonly Guarded Unknown = new Guarded("nie-wiadomo", "Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera. RegulatedSpace go nie rusza.",
             None, None, None, None);
 
+        /// <summary>The service does not look for its file. Such an entry can still be switched off, but only after a word that nobody knows what it is.</summary>
+        public static readonly Guarded Afar = new Guarded("poza-zasiegiem", "Plik tego programu leży w sieci albo za dowiązaniem, za które pomocnik nie zagląda, więc nie wiadomo, czy to zabezpieczenia komputera.",
+            None, None, None, None);
+
         static readonly Guarded[] All =
         {
             new Guarded("vanguard", "Bez Vanguarda nie uruchomi się League of Legends ani Valorant, dopóki go nie włączysz i nie uruchomisz komputera ponownie.",

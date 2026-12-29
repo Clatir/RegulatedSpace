@@ -129,6 +129,15 @@ describe('ustawienia', () => {
     expect(s.get().keep).toEqual(['D:\\A', 'D:\\C'])
   })
 
+  it('koniec programu czeka na zapis ostatnich zmian, także tej, która się nie uda', async () => {
+    const s = store()
+    void s.set({ keep: ['D:\\A'] })
+    s.set({ keep: 'C:\\' } as never).catch(() => undefined)
+    void s.set({ updates: { enabled: false } })
+    await s.flush()
+    expect(onDisk()).toMatchObject({ keep: ['D:\\A'], updates: { enabled: false } })
+  })
+
   it('odrzuca zmianę o złym kształcie', async () => {
     const s = store()
     await expect(s.set({ keep: 'C:\\' } as never)).rejects.toThrow('Nieprawidłowe ustawienia')

@@ -110,6 +110,30 @@ export function cleanTodos(rows: readonly CleanRow[]): TodoItem[] {
   return [{ id: 'czyszczenie', group: 'miejsce', title: 'Bezpieczne pliki do wyczyszczenia', detail: `${counted(safe.length, 'kategoria', 'kategorie', 'kategorii')}, najwięcej: ${names.join(', ')}.`, bytes, seconds: null, page: 'clean' }]
 }
 
+export interface OldTodoInput {
+  volume: { serial: string; letter: string | null; path: string }
+  scanId: string
+  total: number
+  bytes: number
+  date: 'otwarcie' | 'zmiana'
+}
+
+/** Large files left alone for long: the page lists them, here is only how many and how much. */
+export function oldTodos(disks: readonly OldTodoInput[]): TodoItem[] {
+  return disks
+    .filter((d) => d.total > 0)
+    .map((d) => ({
+      id: `stare-${d.volume.serial}`,
+      group: 'miejsce' as const,
+      title: `Stare pliki na ${diskOf(d.volume)}`,
+      detail: `${counted(d.total, 'duży plik', 'duże pliki', 'dużych plików')} ${d.date === 'otwarcie' ? 'bez otwarcia' : 'bez zmiany'} od ponad roku.`,
+      bytes: d.bytes,
+      seconds: null,
+      page: 'old',
+      open: { scanId: d.scanId }
+    }))
+}
+
 const folderKey = (folder: string): string => folder.toLowerCase().replace(/\\+$/, '')
 
 /**

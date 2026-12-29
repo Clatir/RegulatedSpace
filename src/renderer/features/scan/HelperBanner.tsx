@@ -11,6 +11,12 @@ const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika
 const FOR_SCAN =
   'Do pełnego skanu potrzebny jest pomocnik: mała usługa Windowsa, która może przeczytać spis plików całego dysku. Bez niej skan nie zobaczyłby wszystkiego. Windows zapyta raz o zgodę na jej instalację.'
 
+/** The banner says that the helper stands in the way, so a page need not show the same as a failed read of its own. */
+export function useHelperInTheWay(): boolean {
+  const s = useApp((x) => x.helper)
+  return !!s && s.agent !== 'starting' && (s.agent !== 'running' || (!!s.helper && s.helper.state !== 'ready'))
+}
+
 /** `why`: what a page other than the disk needs the helper for; then the banner shows whatever disks there are. */
 export function HelperBanner({ why }: { why?: string }) {
   const status = useApp((s) => s.helper)

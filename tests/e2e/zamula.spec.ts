@@ -265,7 +265,9 @@ test('nagrywanie: włącz, zachowaj, przeczytaj winnego, usuń', async () => {
   await page.getByTestId('record-toggle').click()
   await expect(page.getByTestId('record-state')).toContainText('Nagrywa od')
   await page.getByTestId('record-mark').click()
-  await expect(toasts(page)).toContainText('Zachowano ostatnie 2 minuty. U granicy: dysk, najwięcej brał kopia.')
+  // On this tab the recording itself is the answer: no message covers its buttons.
+  await expect(page.getByTestId('recording-row')).toHaveCount(1)
+  await expect(toasts(page).filter({ hasText: 'Zachowano' })).toHaveCount(0)
 
   const moments = page.getByTestId('moment')
   await expect(moments.first()).toContainText('kopia')

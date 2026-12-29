@@ -239,7 +239,7 @@ namespace RegulatedSpace
         {
             RecordFacts facts;
             try { facts = asked.Volume.Facts(reference); }
-            catch (BadRecord e) { throw new Refusal(Codes.Failed, "Wpis „" + asked.Inside(below) + "” w tablicy plików jest uszkodzony (" + e.Message + "). Uruchom sprawdzanie dysku w Windowsie."); }
+            catch (BadRecord e) { throw new Refusal(Codes.Failed, "Wpis „" + asked.Inside(below) + "” w spisie plików jest uszkodzony (" + e.Message + "). Uruchom sprawdzanie dysku w Windowsie."); }
             if (facts == null) throw Changing();
             // Listing such a folder would fetch it from the cloud.
             if (facts.Directory && !QuarantineRules.Link(facts.Tag) && QuarantineRules.Cloud(facts.Attributes, facts.Tag)) throw new Refusal(Codes.Refused, QuarantineRules.SyncedWhy + " (" + asked.Inside(below) + ")");

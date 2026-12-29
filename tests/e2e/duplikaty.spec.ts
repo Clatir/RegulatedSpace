@@ -59,6 +59,8 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await page.getByTestId('disk-C').click()
   await page.getByTestId('views').getByText('Duplikaty', { exact: true }).click({ timeout: 30_000 })
   await expect(page.getByTestId('view-doubles')).toContainText('Niczego nie zaznacza ani nie usuwa sam.')
+  // Not the disk only the history remembers.
+  await expect(page.locator('label').filter({ has: page.getByTestId('doubles-others') })).toHaveText('Także na: D:')
   await page.getByTestId('doubles-others').check()
   await page.getByTestId('doubles-find').click()
   await expect(page.getByTestId('doubles-progress')).toContainText('Porównuję')

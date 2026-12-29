@@ -434,6 +434,15 @@ describe('programs', () => {
     const r = await programs({ service: () => no('brak', 'Pomocnik nie jest zainstalowany.') }).api.list()
     expect(r).toMatchObject({ ok: true, value: { rows: [{ state: 'nie-wiadomo' }], gaps: ['Bez pomocnika nie widać części śladów używania programów. Pomocnik nie jest zainstalowany.'] } })
   })
+  it('knows the folders of all of them, asks once, and says when some could not be read', async () => {
+    let asked = 0
+    const hidden = [{ name: 'Składnik', publisher: null, folder: 'D:\\Skladnik' }]
+    const t = programs({ agent: (cmd) => (cmd === 'programs.list' ? (asked++, ok({ entries: [entry({ folder: 'D:\\Gry\\Kosmos' }), entry({ id: 'b', folder: null })], hidden, blind: true, gaps: [] })) : null) })
+    expect(await t.api.folders()).toEqual({ folders: ['D:\\Gry\\Kosmos', 'D:\\Skladnik'], whole: false })
+    await t.api.folders()
+    expect(asked).toBe(1)
+    expect(await programs({ agent: () => no('blad', 'Nie działa.') }).api.folders()).toEqual({ folders: [], whole: false })
+    })
   it('gives no size from the scan of another disk that had this letter before', async () => {
     const size = async (o: Parameters<typeof programs>[0]) => ((await programs(o).api.list()) as { value: { rows: { bytes: number | null }[] } }).value.rows[0]!.bytes
     expect(await size({})).toBe(8 * MB)

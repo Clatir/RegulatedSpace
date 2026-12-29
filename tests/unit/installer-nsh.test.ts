@@ -166,7 +166,7 @@ describe('odinstalowanie a kwarantanna', () => {
     expect(net).toContain(`StrCpy $R9 $R8 1 ${start.length}\n`)
     const dir = mkdtempSync(join(tmpdir(), 'rs-bins-'))
     try {
-      await createNetBooks({ journal: join(dir, 'j.json'), bins: join(dir, file), purges: join(dir, 'p.json'), log: () => undefined }).setBins([{ share: '\\\\serwer\\dane', letter: 'Z', count: 2 }, { share: '\\\\nas\\foto', letter: 'Y', count: 1 }])
+      await createNetBooks({ journal: join(dir, 'j.json'), bins: join(dir, file), purges: join(dir, 'p.json'), moves: join(dir, 'm.json'), log: () => undefined }).setBins([{ share: '\\\\serwer\\dane', letter: 'Z', count: 2, things: ['siec-1', 'siec-2'] }, { share: '\\\\nas\\foto', letter: 'Y', count: 1 }])
       const lines = readFileSync(join(dir, file), 'utf8').split('\n').filter((l) => l.startsWith(start))
       expect(lines.map((l) => l[start.length])).toEqual(['Z', 'Y'])
     } finally {

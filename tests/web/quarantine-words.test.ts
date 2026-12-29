@@ -1,7 +1,7 @@
 /** What the page „Kwarantanna” says about time, order and the journal. */
 import { describe, expect, it } from 'vitest'
 import { QUARANTINE_DAYS, type JournalEntry, type QuarantineItem } from '@shared/quarantine'
-import { journalRoom, journalUndo, leftWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
+import { journalRoom, journalUndo, journalWhat, leftWords, returnWords, sortQuarantine, totalsOf } from '../../src/renderer/features/quarantine/words'
 
 const DAY = 24 * 60 * 60_000
 const NOW = 100 * DAY
@@ -42,6 +42,10 @@ const entry = (o: Partial<JournalEntry>): JournalEntry => ({ id: 'j', at: 0, wha
 describe('the journal', () => {
   it('writes a size only where the entry is about space', () => {
     expect(journalRoom(entry({}))).toBe('1,0\u00a0KB')
+    // Its server has a bin of its own.
+    expect(journalRoom(entry({ what: 'usuniecie', mayStay: true }))).toBe('nie wiadomo')
+    expect(journalWhat(entry({ what: 'usuniecie', of: { id: 'siec-1', movedAt: 1 } }))).toBe('Usunięcie z kwarantanny')
+    expect(journalWhat(entry({ what: 'usuniecie' }))).toBe('Usunięcie trwałe')
     expect(journalRoom(entry({ what: 'zmiana', files: 0, bytes: 0 }))).toBe('nie dotyczy')
     expect(journalRoom(entry({ what: 'odinstalowanie', files: 0, bytes: 0 }))).toBe('nie wiadomo')
   })

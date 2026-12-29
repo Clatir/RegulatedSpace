@@ -50,22 +50,58 @@ export function keptThrough(path: string, at: Pick<NetLetter, 'letter' | 'share'
   }
   return keep.find(mayBe) ?? null
 }
+/**
+ * The other way round: which place marked „nie ruszać” under a letter of a share of this computer may be this one of an ordinary
+ * disk. The whole share is looked for by its name; where Windows does not say even that, a mark of all of it stops nothing here.
+ */
+export function keptBehind(path: string, letters: readonly NetLetter[], keep: readonly string[]): string | null {
+  const mayBe = (kept: string): boolean => {
+    const at = letters.find((l) => l.letter === letterOf(kept))
+    if (!at || at.own === false || at.letter === letterOf(path)) return false
+    const [, shared, ...below] = names(at.share ?? '')
+    if (!below.length && !names(kept.slice(3)).length && !/^[a-z]\$$/.test(shared ?? '')) return !!shared && names(path).slice(1).includes(shared)
+    return keptThrough(kept, at, [path]) !== null
+  }
+  return keep.find(mayBe) ?? null
+}
+/** Whether a mark lies on a disk none of these paths is on: only then may it be the same place seen through a share. */
+export const marksElsewhere = (paths: readonly string[], keep: readonly string[]): boolean => {
+  const here = new Set(paths.map(letterOf))
+  return keep.some((k) => !here.has(letterOf(k)))
+}
 export const keptWords = (kept: string): string => `To może być to samo miejsce, które oznaczono „nie ruszać”: ${kept}.`
 
 const holds = (outer: string, inner: string): boolean => sameShare(outer, inner) || low(inner).startsWith(`${low(outer)}\\`)
 
 /**
  * The letters that show nothing of their own when disks are counted together: a share of this computer (null: its files are on an
- * ordinary disk), or a folder that another letter shows as well (that letter). `scanned`: only a letter with a scan can stand for another.
+ * ordinary disk), or a folder that another letter shows as well (that letter). `scannedAt`: when, null = never; only a letter with
+ * a scan can stand for another. The one that shows more wins, of two that show the same the one with the newer scan.
  */
-export function repeated(letters: readonly NetLetter[], scanned: (letter: string) => boolean): Map<string, string | null> {
+export function repeated(letters: readonly NetLetter[], scannedAt: (letter: string) => number | null): Map<string, string | null> {
   const out = new Map<string, string | null>()
-  letters.forEach((l, k) => {
-    if (l.own) return void out.set(l.letter, null)
-    const other = letters.find((o, n) => o !== l && !o.own && scanned(o.letter) && !!o.share && !!l.share && holds(o.share, l.share) && (!sameShare(o.share, l.share) || n < k || !scanned(l.letter)))
-    if (other) out.set(l.letter, other.letter)
-  })
+  const at = new Map(letters.map((l) => [l, scannedAt(l.letter)]))
+  const better = (a: NetLetter, b: NetLetter): boolean => (sameShare(a.share!, b.share!) ? (at.get(a) ?? -1) > (at.get(b) ?? -1) : holds(a.share!, b.share!))
+  const able = letters.filter((l) => !l.own && l.share && at.get(l) !== null)
+  for (const l of letters) {
+    if (l.own) out.set(l.letter, null)
+    if (l.own || !l.share) continue
+    const best = able.filter((o) => holds(o.share!, l.share!)).reduce<NetLetter | null>((a, b) => (!a || better(b, a) ? b : a), null)
+    if (best && best !== l) out.set(l.letter, best.letter)
+  }
   return out
+}
+
+/** Whether the files of a share of this computer are in a sum of these ordinary disks; null = Windows says only the hidden share of a whole disk by its letter. */
+export function ownCounted(share: string | null, scanned: readonly string[]): boolean | null {
+  if (!scanned.length) return false
+  const disk = /^([a-z])\$$/.exec(names(share ?? '')[1] ?? '')?.[1]
+  return disk ? scanned.includes(disk.toUpperCase()) : null
+}
+export function ownWords(share: string | null, scanned: readonly string[]): string {
+  const counted = ownCounted(share, scanned)
+  if (counted) return 'Te same pliki są policzone na jego zwykłym dysku.'
+  return counted === null ? 'Jeśli dysk, na którym ten folder leży, nie ma skanu, te pliki nie są policzone.' : 'Dysk, na którym ten folder leży, nie ma skanu, więc te pliki nie są policzone.'
 }
 
 /** Of these letters those that may show some of the same files: the server is one, or nobody can tell that it is not. */
@@ -86,4 +122,4 @@ export function mayOverlap(letters: readonly NetLetter[]): string[] {
 const listed = (letters: readonly string[]): string => `${letters.slice(0, -1).map((l) => `${l}:`).join(', ')} i ${letters.at(-1)}:`
 export const overlapWords = (letters: readonly string[]): string | null => (letters.length > 1 ? `Dyski sieciowe ${listed(letters)} mogą częściowo pokazywać te same pliki. Takie pliki są tu wtedy policzone więcej niż raz.` : null)
 /** Why this disk is not counted with the others; `other` as in `repeated`. */
-export const repeatWords = (other: string | null): string => (other ? `pokazuje te same pliki co dysk ${other}:` : 'to folder tego komputera i te same pliki są na jego zwykłym dysku')
+export const repeatWords = (other: string | null): string => (other ? `pokazuje te same pliki co dysk ${other}:` : 'to folder tego komputera')

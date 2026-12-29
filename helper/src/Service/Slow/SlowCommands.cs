@@ -23,6 +23,8 @@ namespace RegulatedSpace
             AsClient.Prepare();
             try { changes.Recover(); }
             catch (Exception e) { Log.Error("dziennik zmian: " + e); }
+            try { BootRunOrders.Recover(); }
+            catch (Exception e) { Log.Error("pomiar startu: " + e); }
         }
 
         /// <summary>`beside`: long questions; what they return works outside the client's thread, so its other commands do not wait.</summary>
@@ -36,8 +38,12 @@ namespace RegulatedSpace
             beside("service.stop", StopService);
             beside("change.undo", Undo);
             table("process.ticket", EndProcess);
-            table("system.set", SetSystem);
-            table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { changes.List(c, r); });
+            beside("system.set", SetSystem);
+            table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r)
+            {
+                Break(a);
+                changes.List(c, r);
+            });
             beside("boot.history", delegate(Client c, Dictionary<string, object> a) { return BootHistory.Fill; });
             beside("boot.delays", delegate(Client c, Dictionary<string, object> a)
             {
@@ -57,12 +63,19 @@ namespace RegulatedSpace
 #endif
                 return delegate(JObj r) { DiskHealth.Fill(r, silent); };
             });
+            table("bootrun.arm", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.Arm(c, r); });
+            table("bootrun.disarm", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.Disarm(c, r); });
+            table("bootrun.state", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.State(c, r); });
+            table("bootrun.done", delegate(Client c, Dictionary<string, object> a, JObj r) { BootRunOrders.Done(c, a); });
         }
 
         static void Break(Dictionary<string, object> args)
         {
 #if RS_TEST
             Breaks.At = Json.Str(args, "break");
+            WakeDevices.StallMs = (int)Json.Long(args, "stall", 0);
+            WakeDevices.Away = Json.Str(args, "away");
+            PowerSettings.Hidden = Json.Str(args, "hide");
 #endif
         }
 
@@ -171,7 +184,8 @@ namespace RegulatedSpace
                 // The scheduler's own name of the task decides, not the text the client has sent.
                 if (!string.Equals(t.Path, path, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka zadania.");
                 if (t.Path.StartsWith("\\Microsoft\\", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "To zadanie Windowsa. Program nigdy ich nie zmienia.");
-                foreach (KeyValuePair<ChangeRecord, string> x in changes.InForce(c, sid))
+                if (BootRunOrders.Has(t.Path)) throw new Refusal(Codes.Refused, "To zadanie zmierzy następny start Windowsa i zniknie. Anulujesz je w „Co zamula”, w zakładce „Diagnoza”.");
+                foreach (KeyValuePair<ChangeRecord, string> x in Changes.InForce(c, sid, delegate(ChangeRecord y) { return y.What == "startup"; }))
                     foreach (ChangePart p in x.Key.Parts)
                         if (p.Kind == ChangePart.Task && string.Equals(p.Key, t.Path, StringComparison.OrdinalIgnoreCase))
                             throw new Refusal(Codes.Refused, "To zadanie uruchamia program „" + x.Key.Name + "” z opóźnieniem. Zmienisz to na liście autostartu.");
@@ -374,11 +388,19 @@ namespace RegulatedSpace
             r.Set("ticketId", ticket.Id).Set("summary", ticket.Summary).Set("changeId", change.Id);
         }
 
-        void SetSystem(Client c, Dictionary<string, object> args, JObj r)
+        /// <summary>
+        /// None of Windows' own settings takes the client's rights, and some take their time: hibernation makes a file of
+        /// gigabytes, the devices answer when they like. So all of it, there and back, is done outside the client's thread.
+        /// </summary>
+        Action<JObj> SetSystem(Client c, Dictionary<string, object> args)
         {
             Break(args);
-            ChangeRecord change = SystemChanges.Set(changes, c, args);
-            r.Set("change", change.ToJson(change.State));
+            string sid = Changes.SidOf(c);
+            return delegate(JObj r)
+            {
+                ChangeRecord change = SystemChanges.Set(changes, sid, args);
+                r.Set("change", change.ToJson(change.State));
+            };
         }
 
         Action<JObj> Undo(Client c, Dictionary<string, object> args)
@@ -387,6 +409,7 @@ namespace RegulatedSpace
             string id = Json.Str(args, "changeId");
             if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer zmiany.");
             Ticket ticket;
+            if (SystemChanges.Own(Changes.WhatOf(id))) return delegate(JObj r) { Followed(changes.Undo(null, id, out ticket))(r); };
             ChangeRecord change = changes.Undo(c, id, out ticket);
             if (ticket == null) return Followed(change);
             return delegate(JObj r) { Waits(r, ticket, change); };

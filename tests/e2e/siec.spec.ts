@@ -49,9 +49,13 @@ interface Start {
   also?: { letter: string; share: string }
   /** „Nie ruszać”. */
   marked?: string[]
+  /** What RS_FAKE_NET puts into the quarantine was moved there by somebody else. */
+  foreign?: boolean
 }
+/** As the program writes down what it moved itself; the things are those of tests/fakes/net-data.mjs. */
+const OWN_MOVES = [['siec-2', 'N:\\Filmy\\urodziny.mkv', 2, 1], ['siec-1', 'N:\\Archiwum\\kopia starego laptopa.zip', 7, 19]].map(([id, path, gb, days]) => ({ id: `wpis-${id}`, at: Date.now() - Number(days) * 86_400_000, what: 'przeniesienie', summary: 'Przeniesiono do kwarantanny', path, files: 1, bytes: Number(gb) * GB, ok: true, undo: { kind: 'kwarantanna', id } }))
 
-async function start({ env = {}, history = '', before, net: about = {}, also, marked }: Start = {}) {
+async function start({ env = {}, history = '', before, net: about = {}, also, marked, foreign }: Start = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'rs-e2e-siec-'))
   const userData = join(dir, 'userData')
   mkdirSync(join(userData, 'scans'), { recursive: true })
@@ -63,6 +67,7 @@ async function start({ env = {}, history = '', before, net: about = {}, also, ma
   const net = buildScan({ tree: N, header: { ...NET_HEADER, startedAt: at, finishedAt: at + 1000 } })
   const own = buildScan({ tree: C, header: { startedAt: at, finishedAt: at + 1000, volume: volumeC } })
   if (history.includes('C')) keep('c0000000-0000-4000-8000-000000000000', own)
+  if (env.RS_FAKE_NET && !foreign) writeFileSync(join(userData, 'net-journal.json'), JSON.stringify(OWN_MOVES))
   if (marked) writeFileSync(join(userData, 'settings.json'), JSON.stringify({ updates: { enabled: false }, keep: marked }))
   if (also) keep('d0000000-0000-4000-8000-000000000000', buildScan({ tree: N, header: { ...NET_HEADER, volume: { ...inScanN, letter: also.letter, path: `${also.letter}:\\` }, startedAt: at, finishedAt: at + 1000 } }))
   if (history.includes('N')) keep('a0000000-0000-4000-8000-000000000000', net)
@@ -224,6 +229,59 @@ test('jedna kwarantanna z obu stron: dwa pytania Windowsa, „Nie” w którymko
   await page.getByTestId('purge-confirm').click()
   await expect(toasts(page).last()).toContainText('Usunięto trwale: 816 plików, 14,5 GB.')
   await expect(page.getByTestId('bin-empty')).toBeVisible()
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('rzecz, której ten komputer nie przeniósł, wraca dopiero po osobnym pytaniu z pełną ścieżką', async () => {
+  const { app, page, errors, commands } = await start({ env: { RS_FAKE_QUARANTINE: '1', RS_FAKE_NET: '1' }, foreign: true })
+  await page.getByTestId('nav-quarantine').click()
+  await expect(lying(page)).toHaveCount(5)
+  await expect(page.getByTestId('row-foreign')).toHaveCount(2)
+  await lying(page).filter({ hasText: 'urodziny.mkv' }).click()
+  await expect(page.getByTestId('bin-foreign')).toContainText('Przeniesiona na innym komputerze albo przez kogoś innego.')
+  await shot(page, 'siec-obca')
+  await page.getByTestId('row-restore').click()
+  const asks = page.getByTestId('foreign-dialog')
+  await expect(asks.getByTestId('foreign-paths')).toHaveText('N:\\Filmy\\urodziny.mkv')
+  await shot(page, 'siec-obca-pytanie')
+  await asks.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(lying(page)).toHaveCount(5)
+  expect(commands()).not.toContain('net.restore')
+
+  // Of many at once those of this computer come back, and the others still wait for an answer.
+  await page.getByTestId('bin-all').check()
+  await page.getByTestId('bin-restore').click()
+  await expect(asks.getByTestId('path-row')).toHaveCount(2)
+  await expect(lying(page)).toHaveCount(2)
+  expect(commands()).not.toContain('net.restore')
+  await shot(page, 'siec-obce-pytanie')
+  await asks.getByTestId('foreign-confirm').click()
+  await expect(page.getByTestId('bin-empty')).toBeVisible()
+  await expect(asks).toHaveCount(0)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('serwer z własnym Koszem: zdanie przed pytaniem Windowsa, w wyniku i w dzienniku', async () => {
+  const says = 'Ten serwer ma własny Kosz, więc miejsce może się nie zwolnić, dopóki go nie opróżnisz.'
+  const { app, page, errors, commands } = await start({ env: { RS_FAKE_NET: '1', RS_FAKE_NET_BIN: says } })
+  await page.getByTestId('nav-quarantine').click()
+  await page.getByTestId('bin-all').check()
+  await page.getByTestId('bin-purge').click()
+  await page.getByTestId('purge-confirm').click()
+  await expect(page.getByTestId('purge-noted')).toContainText(says)
+  expect(commands()).not.toContain('net.ticket')
+  await shot(page, 'siec-kosz-pytanie')
+  await page.getByTestId('purge-confirm').click()
+  await expect(toasts(page).last()).toContainText(`Usunięto: 2 pliki, 9,0 GB. ${says}`)
+  await page.getByRole('radio', { name: 'Dziennik' }).click()
+  const entry = page.getByTestId('journal-table').getByTestId('table-row').first()
+  await expect(entry).toContainText('Usunięcie z kwarantanny')
+  await expect(entry).toContainText('nie wiadomo')
+  await entry.click()
+  await expect(page.getByTestId('journal-may-stay')).toBeVisible()
+  await shot(page, 'siec-kosz-dziennik')
   expect(errors).toEqual([])
   await app.close()
 })
@@ -403,7 +461,7 @@ test('udział tego komputera: poza sumami, ze zdaniem dlaczego, a „nie ruszać
   await expect(page.getByTestId('own-share')).toHaveText('To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.')
   await shot(page, 'udzial-dysk')
   await page.getByTestId('all-disks').click()
-  await expect(page.getByTestId('all-twice')).toHaveText('Poza sumą i listą plików: N:, bo to folder tego komputera i te same pliki są na jego zwykłym dysku.')
+  await expect(page.getByTestId('all-twice')).toHaveText('Poza sumą i listą plików: N:, bo to folder tego komputera. Jeśli dysk, na którym ten folder leży, nie ma skanu, te pliki nie są policzone.')
   await expect(page.getByTestId('all-files-N')).toHaveCount(0)
   await shot(page, 'udzial-wszystkie')
 
@@ -424,7 +482,7 @@ test('udział tego komputera: poza sumami, ze zdaniem dlaczego, a „nie ruszać
   await expect(toasts(page).last()).toContainText('Przeniesiono do kwarantanny: „Koncert.mkv”')
 
   await page.getByTestId('nav-clean').click()
-  await expect(page.getByTestId('clean-gap').first()).toContainText('Dysk N: to folder tego komputera. Te same pliki są na jego zwykłym dysku, więc tu nie są liczone drugi raz.', { timeout: 30_000 })
+  await expect(page.getByTestId('clean-gap').first()).toContainText('Dysk N: to folder tego komputera, więc jego skan nie jest tu liczony. Jeśli dysk, na którym ten folder leży, nie ma skanu, te pliki nie są policzone.', { timeout: 30_000 })
   await shot(page, 'udzial-czyszczenie')
   await page.getByTestId('nav-todo').click()
   await expect(page.getByTestId('todo-item').first()).toBeVisible({ timeout: 30_000 })

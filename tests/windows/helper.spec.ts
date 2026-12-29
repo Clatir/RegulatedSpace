@@ -573,7 +573,7 @@ test('ktoś w kółko uruchamia usługę: aktualizacja, cofnięcie i usunięcie 
   // The new version starts and is given up all the same: both files, the service and its owner come back.
   const failed = setup('helper-test-next', 'install', '--test-root', PLACE, '--test-owner', stranger.sid, '--test-fail', 'trial')
   expect(failed.code, failed.out).toBe(18)
-  for (const f of ['rs-service', 'rs-admin']) expect(versionOf(`${TEST.programs}\\${f}.exe`), f).toBe(old)
+  for (const f of ['rs-service', 'rs-admin', 'rs-agent']) expect(versionOf(`${TEST.programs}\\${f}.exe`), f).toBe(old)
   expect(readdirSync(TEST.programs).filter((f) => f.endsWith('.old') || f.endsWith('.new'))).toEqual([])
   expect(JSON.parse(readFileSync(`${TEST.data}\\config.json`, 'utf8'))).toEqual({ owner: owner.sid, testRoot: PLACE })
   expect(psAs(stranger, `Get-ChildItem '${TEST.data}\\scans' | Out-Null; Say 'widać'`)).toMatch(/BŁĄD/)
@@ -607,7 +607,7 @@ test('aktualizacja przy działającej usłudze: nowa wersja, bez resztek', async
   // The old window reconnects by itself, and a newer helper is no reason to install an older one.
   expect(await agent.service('hello')).toMatchObject({ ok: true, version: NEXT })
   expect(await agent.ask('helper.status')).toMatchObject({ state: 'ready', installed: NEXT })
-  expect(readdirSync(TEST.programs).sort()).toEqual([expect.stringMatching(/^PresentMon-[\d.]+-x64\.exe$/), 'rs-admin.exe', 'rs-service.exe'])
+  expect(readdirSync(TEST.programs).sort()).toEqual([expect.stringMatching(/^PresentMon-[\d.]+-x64\.exe$/), 'rs-admin.exe', 'rs-agent.exe', 'rs-service.exe'])
   await agent.close()
   await next.close()
 })

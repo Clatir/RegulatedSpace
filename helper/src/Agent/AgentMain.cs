@@ -39,9 +39,9 @@ namespace RegulatedSpace
 
         public static void Send(JObj o) { SendRaw(Json.Write(o)); }
 
-        public static int Main(string[] args)
+        public static int Run(string[] args)
         {
-            Hardening.Culture();
+            if (args.Length == 1 && args[0] == Programs.TrialWord) return TrialHolder.Run();
             stdout = Console.OpenStandardOutput();
             LineReader input = new LineReader(Console.OpenStandardInput());
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)

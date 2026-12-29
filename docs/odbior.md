@@ -268,7 +268,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 ### O51 Kwarantanna na serwerze NAS (1.1.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Dysk → wybierz dysk sieciowy → „Skanuj”. Na zbędnym folderze: „Do kwarantanny”, potem w „Kwarantannie” „Przywróć”. Powtórz i wybierz „Usuń trwale”.
-- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia.
+- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia. Gdy serwer ma własny Kosz, program mówi to przed zgodą i w wyniku. Rzecz przeniesiona na innym komputerze ma dopisek, a „Przywróć” pyta i podaje pełną ścieżkę.
 - **Co oznacza błąd:** Zdanie „serwer na to nie pozwala” przy folderze, który możesz usunąć w Eksploratorze: serwer inaczej obsługuje zmianę nazwy. Zapisz nazwę serwera i zgłoś.
 
 ### O52 Przeniesienie na NAS i z powrotem (1.1.0)
@@ -279,13 +279,13 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O53 Pomiar następnego startu (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Zmierz następny start”, uruchom komputer ponownie, zaloguj się i po 6 minutach otwórz program. Potem zrób to samo przez „Zamknij” i włączenie.
-- **Oczekiwany efekt:** Widać, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor i dysk. W Harmonogramie zadań, w folderze RegulatedSpace, nie ma już zadania pomiaru.
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → „Zmierz następny start”, uruchom komputer ponownie, zaloguj się i po 6 minutach otwórz program. Potem zrób to samo przez „Zamknij” i włączenie. Na laptopie powtórz na baterii i raz wyloguj się w trakcie.
+- **Oczekiwany efekt:** Widać, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor i dysk. Pierwszy wynik ma „(pełny start)”, drugi „(szybkie uruchamianie)” i zdanie, że nie da się ich porównać. Po wylogowaniu wynik mówi, że pomiar się urwał. W Harmonogramie zadań, w folderze RegulatedSpace, nie ma już zadania pomiaru.
 - **Co oznacza błąd:** Brak wyniku albo zadanie, które zostało: kliknij „Anuluj” i zgłoś zdanie z ekranu.
 
 ### O54 Odświeżanie monitora (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Drugi raz w trakcie próby naciśnij Win+L i odblokuj po 20 s. Trzeci raz kliknij „Zostaw”, a na końcu „Cofnij”.
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Drugi raz w trakcie próby naciśnij Win+L i odblokuj po 20 s, a przy innej próbie uśpij komputer. Trzeci raz kliknij „Zostaw”, a na końcu „Cofnij”.
 - **Oczekiwany efekt:** Bez odpowiedzi poprzednie odświeżanie wraca po 15 s. „Zostaw” je zapisuje, „Cofnij” przywraca poprzednie. Drugi monitor się nie zmienia.
 - **Co oznacza błąd:** Czarny ekran dłużej niż 15 s: naciśnij Win+Ctrl+Shift+B i zgłoś.
 

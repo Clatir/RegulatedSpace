@@ -26,6 +26,11 @@ export interface QuarantineItem {
   shared?: boolean
   /** On a network disk: its address, `\\\\server\\folder`. */
   share?: string
+  /**
+   * On a network disk, said by the window: this computer has no record of moving it, so another computer did or somebody else, who
+   * could write any path there (`obca`); or the journal cannot be read or does not reach so far back.
+   */
+  foreign?: 'obca' | 'nie wiadomo'
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -97,4 +102,6 @@ export interface JournalEntry {
   undo: { kind: 'kwarantanna' | 'zmiana'; id: string } | null
   /** Of a thing of a network disk that left the quarantine: which one it was, when it had come there, and its path under the letter of the list, when that is not `path`. */
   of?: { id: string; movedAt: number; seenAs?: string }
+  /** Removed from the quarantine, but its server has a bin of its own: nobody knows whether the space came back. */
+  mayStay?: boolean
 }

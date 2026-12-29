@@ -1,5 +1,5 @@
-// The Task Scheduler of Windows, asked by the service. Tasks are named by their full path (`\Folder\Task`); the text of a
-// task's definition is what the journal keeps and compares.
+// The Task Scheduler of Windows, asked by the service and, when the helper is removed, by rs-setup. Tasks are named by their
+// full path (`\Folder\Task`); the text of a task's definition is what the journal keeps and compares.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -221,6 +221,11 @@ namespace RegulatedSpace
         public static void Remove(string path)
         {
             if (!path.StartsWith(Own + "\\", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "Program usuwa tylko własne zadania.");
+#if RS_TEST
+            // In the file: a part of the name of the one that stays; empty = all of them.
+            string stays = Places.Data + "\\zadania-zostaja";
+            if (File.Exists(stays) && path.IndexOf(File.ReadAllText(stays), StringComparison.Ordinal) >= 0) throw new COMException("Zadanie zostaje na życzenie testu.");
+#endif
             object root = Root();
             try { Call(root, "DeleteTask", path, 0); }
             catch (FileNotFoundException) { }
@@ -231,6 +236,43 @@ namespace RegulatedSpace
                 if (Convert.ToInt32(Get(Call(own, "GetTasks", 1), "Count")) == 0 && Convert.ToInt32(Get(Call(own, "GetFolders", 0), "Count")) == 0) Call(root, "DeleteFolder", Own, 0);
             }
             catch (Exception e) { Log.Warn("folder zadań: " + e.Message); }
+        }
+
+        /// <summary>null = there is no such task.</summary>
+        public static TaskRun? RunOf(string path)
+        {
+            object task = Find(path);
+            if (task == null) return null;
+            TaskRun r = new TaskRun();
+            r.State = Convert.ToInt32(Get(task, "State"));
+            r.Result = Convert.ToInt32(Get(task, "LastTaskResult"));
+            return r;
+        }
+
+        /// <summary>Ends what the task has started, when it still works, and removes the task.</summary>
+        public static void StopAndRemove(string path)
+        {
+            object task = Find(path);
+            if (task == null) return;
+            if (Convert.ToInt32(Get(task, "State")) == TaskRun.Running) Call(task, "Stop", 0);
+            Remove(path);
+        }
+
+        /// <summary>The tasks in the program's own folder whose names begin so.</summary>
+        public static List<string> Named(string prefix)
+        {
+            List<string> all = new List<string>();
+            // Windows keeps each folder of tasks on the disk too, and this is asked at every start of the service.
+            if (!Directory.Exists(Places.System32 + "\\Tasks" + Own)) return all;
+            object own = Existing(Root());
+            if (own == null) return all;
+            object tasks = Call(own, "GetTasks", WithHidden);
+            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++)
+            {
+                string name = (string)Get(Do(tasks, "Item", BindingFlags.GetProperty, i), "Name");
+                if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) all.Add(Own + "\\" + name);
+            }
+            return all;
         }
     }
 }

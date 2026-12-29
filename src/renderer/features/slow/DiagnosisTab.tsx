@@ -27,11 +27,12 @@ import {
 import { counted, formatDate, formatNumber, plural, shortPath, shownName } from '@shared/format'
 import { cx, Section } from '../../components/ui'
 import { toastError } from '../../store/toasts'
+import { BootRunSection } from './BootRunSection'
 import { Again } from './parts'
 import { load, useSlow, type Loaded, type ReadingId } from './store'
 import { showSetting, SystemSection } from './SystemSection'
 
-const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'system', 'changes'] as const satisfies readonly ReadingId[]
+const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'system', 'changes', 'bootRun'] as const satisfies readonly ReadingId[]
 
 const STATE = { uwaga: ['do sprawdzenia', 'text-warn'], norma: ['w normie', 'text-accent'], fakt: ['informacja', 'text-muted'], nieznane: ['nie wiadomo', 'text-muted'] } as const
 
@@ -67,9 +68,11 @@ const Rows = ({ children, ...rest }: { children: ReactNode; 'data-testid'?: stri
 /** The row of SystemSection that changes what this finding is about, null = none does. */
 function useHere(f: Finding): string | null {
   const plan = useSlow((s) => s.read.diagnosis.data?.savingPlan)
+  // The rows are named by their place on the list of that section, which knows each monitor by more than the number of today.
+  const display = useSlow((s) => s.read.system.data?.displays?.findIndex((d) => f.id === `ekran-${d.device}`) ?? -1)
   if (f.state !== 'uwaga') return null
   if (f.id === 'zasilanie') return plan ? 'plan' : 'mode'
-  return f.id.startsWith('ekran-') ? 'display-0' : null
+  return display < 0 ? null : `display-${display}`
 }
 
 function FindingRow({ f }: { f: Finding }) {
@@ -306,7 +309,7 @@ export function DiagnosisTab() {
       <div className="flex max-w-[860px] flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <Again ids={['boots', ...READS]} data-testid="diagnosis-again" />
-          <p className="min-w-0 flex-1 text-[12px] text-muted">Program czyta, co zmierzył Windows i sam sprzęt. Zmieniasz coś tylko w części „Ustawienia Windowsa”, a każdą zmianę cofniesz.</p>
+          <p className="min-w-0 flex-1 text-[12px] text-muted">Program czyta, co zmierzył Windows i sam sprzęt. Zmieniasz coś tylko w części „Ustawienia Windowsa”, a każdą zmianę cofniesz. Następny start zmierzy dopiero po Twoim kliknięciu.</p>
         </div>
         <Section title="Hamulce" data-testid="diagnosis-brakes">
           <Read of={facts} id="diagnosis">
@@ -314,6 +317,7 @@ export function DiagnosisTab() {
           </Read>
         </Section>
         <SystemSection />
+        <BootRunSection />
         <Section title="Start i zamykanie" data-testid="diagnosis-delays">
           <Read of={delays} id="delays">
             {(d) => <Delays {...d} />}

@@ -92,8 +92,8 @@ function RemoveWords({ asking }: { asking: number }) {
   const asked = useAsked(`changes before removal ${asking}`, 0, () => window.rs.slow.changes())
   const r = asked.data
   // A service that was only stopped starts again by itself.
-  const active = r?.ok ? r.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop').length : 0
-  const unknown = asked.error !== null || (r !== null && (!r.ok || r.value.gaps.length > 0))
+  const active = r?.ok ? r.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop' && c.what !== 'display').length : 0
+  const unknown = asked.error !== null || (r !== null && (!r.ok || r.value.gaps.some((g) => !r.value.displayGaps?.includes(g))))
   return (
     <>
       <p className="leading-snug">Bez pomocnika skan nie przeczyta spisu plików i nie zobaczy wszystkiego. Windows zapyta o zgodę na usunięcie. Pomocnika można potem zainstalować ponownie.</p>

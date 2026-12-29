@@ -23,7 +23,8 @@ const Entries: z.ZodType<JournalEntry[]> = z.array(
     bytes: z.number(),
     ok: z.boolean(),
     undo: z.object({ kind: z.enum(['kwarantanna', 'zmiana']), id: z.string() }).nullable(),
-    of: z.object({ id: z.string(), movedAt: z.number(), seenAs: z.string().optional() }).optional()
+    of: z.object({ id: z.string(), movedAt: z.number(), seenAs: z.string().optional() }).optional(),
+    mayStay: z.boolean().optional()
   })
 )
 
@@ -32,10 +33,14 @@ export interface NetBin {
   share: string
   letter: string
   count: number
+  /** Some of them (`SAMPLE`), by which the same quarantine is known when its server is connected under another name. */
+  things?: string[]
 }
-const Bins: z.ZodType<NetBin[]> = z.array(z.object({ share: z.string(), letter: z.string(), count: z.number() }))
+/** Few enough that a line stays one for the uninstaller, which reads up to 1024 letters of it. */
+export const SAMPLE = 8
+const Bins: z.ZodType<NetBin[]> = z.array(z.object({ share: z.string(), letter: z.string(), count: z.number(), things: z.array(z.string()).optional() }))
 /** One disk on a line, the letter first: the uninstaller reads this file too (resources/installer.nsh). */
-const binLines = (bins: readonly NetBin[]): string => (bins.length ? `[\n${bins.map(({ share, letter, count }) => JSON.stringify({ letter, count, share })).join(',\n')}\n]\n` : '[]\n')
+const binLines = (bins: readonly NetBin[]): string => (bins.length ? `[\n${bins.map(({ share, letter, count, things }) => JSON.stringify({ letter, count, share, things })).join(',\n')}\n]\n` : '[]\n')
 
 /** A thing whose removal for good was asked of the agent, until it is known what became of it. */
 export interface NetPurge {
@@ -46,8 +51,18 @@ export interface NetPurge {
   files: number
   bytes: number
   movedAt: number
+  /** The server has a bin of its own. */
+  mayStay?: boolean
 }
-const Purges: z.ZodType<NetPurge[]> = z.array(z.object({ id: z.string(), share: z.string(), path: z.string(), seenAs: z.string().optional(), files: z.number(), bytes: z.number(), movedAt: z.number() }))
+const Purges: z.ZodType<NetPurge[]> = z.array(z.object({ id: z.string(), share: z.string(), path: z.string(), seenAs: z.string().optional(), files: z.number(), bytes: z.number(), movedAt: z.number(), mayStay: z.boolean().optional() }))
+
+/** A thing the agent was asked to move, until it has answered: only this tells a move of this computer cut short from a thing somebody else put there. */
+export interface NetMove {
+  share: string
+  path: string
+  at: number
+}
+const Moves: z.ZodType<NetMove[]> = z.array(z.object({ share: z.string(), path: z.string(), at: z.number() }))
 
 export interface NetBooks {
   /** The newest first. */
@@ -62,12 +77,15 @@ export interface NetBooks {
   purges(): NetPurge[]
   /** false = it could not be written down. */
   setPurges(purges: NetPurge[]): Promise<boolean>
+  moves(): NetMove[]
+  setMoves(moves: NetMove[]): Promise<boolean>
 }
 
-export function createNetBooks(o: { journal: string; bins: string; purges: string; log: (level: 'warn', msg: string, e?: unknown) => void }): NetBooks {
+export function createNetBooks(o: { journal: string; bins: string; purges: string; moves: string; log: (level: 'warn', msg: string, e?: unknown) => void }): NetBooks {
   const journal = jsonFile({ file: o.journal, schema: Entries, empty: [], log: o.log })
   const bins = jsonFile({ file: o.bins, schema: Bins, empty: [], text: binLines, log: o.log })
   const purges = jsonFile({ file: o.purges, schema: Purges, empty: [], log: o.log })
+  const moves = jsonFile({ file: o.moves, schema: Moves, empty: [], log: o.log })
   /** What is not in the file yet: it goes with the next. */
   let waiting: JournalEntry[] = []
   let wroteAt = 0
@@ -119,6 +137,8 @@ export function createNetBooks(o: { journal: string; bins: string; purges: strin
     bins: () => bins.get(),
     setBins: async (next) => void (await write(bins, next, 'na których dyskach sieciowych coś leży')),
     purges: () => purges.get(),
-    setPurges: (next) => write(purges, next, 'co ma zniknąć z dysku sieciowego')
+    setPurges: (next) => write(purges, next, 'co ma zniknąć z dysku sieciowego'),
+    moves: () => moves.get(),
+    setMoves: (next) => write(moves, next, 'co ma trafić do kwarantanny dysku sieciowego')
   }
 }

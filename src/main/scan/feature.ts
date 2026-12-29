@@ -9,7 +9,7 @@ import { registerScan, type ScanDeps } from './index'
 import { startEngine } from './thread'
 import { createUsageLog } from './usage'
 
-export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => AwayPlace[], programFolders: ScanDeps['programFolders']): ScanFeature & { engine: RemoteEngine } {
+export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => AwayPlace[], programFolders: ScanDeps['programFolders'], awake: ScanDeps['awake']): ScanFeature & { engine: RemoteEngine } {
   const dir = join(d.userData, 'scans')
   const listeners = new Set<(p: ScanProgress[]) => void>()
   const thread = startEngine({ file: join(__dirname, 'scanWorker.js'), dir, keep: () => d.settings.get().keep, bin, log: (msg, e) => d.log('error', msg, e) })
@@ -24,10 +24,12 @@ export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => 
     shell,
     progress: (p) => listeners.forEach((cb) => cb(p)),
     programFolders,
+    awake,
     log: d.log
   })
+  const { written, ...api } = scan
   return {
-    ...scan,
+    ...api,
     engine: thread.engine,
     onProgress: (cb) => {
       listeners.add(cb)
@@ -36,6 +38,7 @@ export function createScan(d: FeatureDeps, link: ScanDeps['helper'], bin: () => 
     dispose: async () => {
       offSettings()
       await scan.cancel()
+      await written()
       await thread.stop()
     }
   }

@@ -169,10 +169,12 @@ export interface ScanOverview extends ScanSummary {
 
 export interface ScanProgress {
   volume: string
-  /** `saving` = the helper is done and its result is taken over. */
-  phase: ScanPhase | 'starting' | 'saving'
+  /** `saving` = the helper is done and its result is taken over; `cancelling` = called off, and the helper is not done with it yet. */
+  phase: ScanPhase | 'starting' | 'saving' | 'cancelling'
   done: number
   total: number
+  /** The new scan: on the list and open to every question, while it is still being written to the disk. */
+  ready?: string
 }
 
 /** A rectangle of the map, in the pixels asked for; `id` −1 = everything too small to draw. */
@@ -345,6 +347,8 @@ export interface RsApi {
     children(scanId: string, node: number, o: { sort: SortKey; desc: boolean; offset: number; limit: number }): Promise<Page<NodeRow>>
     /** The node and every folder above it, the root first. */
     trail(scanId: string, node: number): Promise<NodeRow[]>
+    /** The rows of these places as they are now, in the order asked. */
+    rows(scanId: string, nodes: number[]): Promise<NodeRow[]>
     map(scanId: string, node: number, w: number, h: number): Promise<MapTile[]>
     largest(scanId: string, o: { kind?: KindId; offset: number; limit: number }): Promise<Page<NodeRow>>
     crowds(scanId: string): Promise<CrowdPlace[]>

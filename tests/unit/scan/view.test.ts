@@ -313,6 +313,58 @@ describe('keep', () => {
   })
 })
 
+describe('asked again', () => {
+  /** How many names were read from the scan meanwhile: what is remembered reads only those of the rows it gives. */
+  const reads = (v: ScanView) => {
+    const { names } = v.s
+    let n = 0
+    Object.defineProperty(v.s, 'names', { get: () => (n++, names) })
+    return (ask: () => unknown): number => {
+      const before = n
+      ask()
+      return n - before
+    }
+  }
+  const files = (k: number, name: string): TestDir => Object.fromEntries(Array.from({ length: k }, (_, i) => [`${name} ${i}.mp4`, 4096 * (i + 1)]))
+
+  it('the kinds count the disk once, and the marks on their places are of now', () => {
+    const v = open({ tree: { Filmy: files(600, 'film'), 'a.zip': 4096 } })
+    const during = reads(v)
+    const first = v.kindRows()
+    v.setBin([{ path: 'C:\\Filmy', movedAt: 2_000_000, gone: false }])
+    v.setKeep(['C:\\Filmy'])
+    let again = first
+    expect(during(() => (again = v.kindRows()))).toBeLessThan(20)
+    expect(again.map((r) => [r.alloc, r.files, r.exts])).toEqual(first.map((r) => [r.alloc, r.files, r.exts]))
+    expect([first, again].map((k) => k[0]!.top.map((r) => [r.path, r.inBin, r.keep]))).toEqual([[['C:\\Filmy', false, false]], [['C:\\Filmy', true, true]]])
+    v.setBin([])
+    v.setKeep([])
+    expect(v.kindRows()).toEqual(first)
+  })
+
+  it('the clouds are looked for once', () => {
+    const v = open(disk)
+    expect(v.cloud()).toHaveLength(1)
+    expect(v.cloud()).toBe(v.cloud())
+  })
+
+  it('the pages of several large folders in turn sort each of them once', () => {
+    const v = open({ tree: { a: files(400, 'a'), b: files(400, 'b') } })
+    const [a, b] = [at(v, 'a'), at(v, 'b')]
+    const during = reads(v)
+    const page = (node: number, offset: number) => v.children(node, { sort: 'name', desc: false, offset, limit: 10 }).rows.map((r) => r.name)
+    const wanted = [0, 100, 200].map((offset) => [page(a, offset), page(b, offset)])
+    expect(during(() => expect([0, 100, 200].map((offset) => [page(a, offset), page(b, offset)])).toEqual(wanted))).toBeLessThan(400)
+    expect(wanted[1]![1]![0]).toBe('b 100.mp4')
+  })
+
+  it('orders of many folders do not pile up', () => {
+    const v = open({ tree: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`d${i}`, files(3, 'x')])) })
+    for (const r of v.children(0, all).rows) v.children(r.id, all)
+    expect((v as unknown as { sorted: Map<string, unknown> }).sorted.size).toBeLessThanOrEqual(16)
+  })
+})
+
 describe('many paths at once', () => {
   /** What one path meant before they were looked for together: every child of every folder on the way. */
   const plainly = (v: ScanView, path: string): number => {

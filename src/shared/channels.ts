@@ -29,6 +29,7 @@ export const CH = {
   scanOverview: 'rs:scan.overview',
   scanChildren: 'rs:scan.children',
   scanTrail: 'rs:scan.trail',
+  scanRows: 'rs:scan.rows',
   scanMap: 'rs:scan.map',
   scanLargest: 'rs:scan.largest',
   scanCrowds: 'rs:scan.crowds',

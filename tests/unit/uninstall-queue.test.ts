@@ -1,7 +1,8 @@
 /** The queue of uninstallers (D53): one at a time, and nothing that happens to one of them stops the rest. */
+import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
-import type { Leftover, QueueRow, UninstallResult } from '@shared/programs'
+import { isOwn, OWN_KEY, type Leftover, type ProgramEntry, type QueueRow, type UninstallResult } from '@shared/programs'
 import { createQueue } from '../../src/main/programs/queue'
 
 const left = (path: string): Leftover => ({ path, why: 'Nazywa się jak program.', bytes: 4096, files: 2, record: 7, seq: 1 })
@@ -11,21 +12,27 @@ const no = (code: string, error: string) => ({ ok: false as const, code, error }
 
 const settled = (): Promise<void> => new Promise((r) => setTimeout(r, 0))
 
-/** Uninstallers that end when the test says so. */
-function computer(ids: string[] = ['a', 'b', 'c', 'd', 'e']) {
+const POLL = 5
+const program = (id: string, source: ProgramEntry['source'] = 'windows'): ProgramEntry => ({ id, name: `Program ${id.toUpperCase()}`, publisher: null, version: null, source, installedAt: null, folder: `C:\\Programy\\${id}`, executables: [], claimedBytes: null, canUninstall: true, builtIn: false, essential: null })
+
+/** Uninstallers that end when the test says so; `games` = which of them come from a library, and from which. */
+function computer(ids: string[] = ['a', 'b', 'c', 'd', 'e'], games: Record<string, ProgramEntry['source']> = {}) {
   const listed = new Set(ids)
   const working = new Map<string, (r: Outcome<UninstallResult> | Error) => void>()
   const started: string[] = []
-  const leftovers = vi.fn(async (_id: string): Promise<Outcome<UninstallResult>> => stays(true))
-  const names = vi.fn(async (): Promise<Outcome<{ id: string; name: string }[]>> => ({ ok: true, value: [...listed].map((id) => ({ id, name: `Program ${id.toUpperCase()}` })) }))
+  const leftovers = vi.fn(async (id: string): Promise<Outcome<UninstallResult>> => (listed.has(id) ? stays(true) : gone(`C:\\Dane\\${id}`)))
+  const after = vi.fn(async (p: ProgramEntry) => ({ leftovers: [left(`${p.folder} – dane`)], gaps: [] as string[] }))
+  const names = vi.fn(async (): Promise<Outcome<ProgramEntry[]>> => ({ ok: true, value: [...listed].map((id) => program(id, games[id])) }))
   const q = createQueue({
     uninstall: (id) => {
       started.push(id)
       return new Promise((done, fail) => working.set(id, (r) => (r instanceof Error ? fail(r) : done(r))))
     },
     leftovers,
+    after,
     names,
-    log: () => undefined
+    log: () => undefined,
+    pollMs: POLL
   })
   const told: QueueRow[][] = []
   q.onQueue((rows) => told.push(rows))
@@ -38,7 +45,9 @@ function computer(ids: string[] = ['a', 'b', 'c', 'd', 'e']) {
     await settled()
   }
   const states = async (): Promise<string> => (await q.queue()).map((r) => `${r.id}:${r.state}`).join(' ')
-  return { q, told, started, working, end, states, listed, leftovers, names }
+  /** Long enough for the queue to have looked at the list again. */
+  const looked = (): Promise<void> => new Promise((r) => setTimeout(r, POLL * 6))
+  return { q, told, started, working, end, states, listed, leftovers, after, names, looked }
 }
 
 describe('kolejka odinstalowania', () => {
@@ -78,12 +87,12 @@ describe('kolejka odinstalowania', () => {
     const t = computer()
     const all = t.q.uninstallMany(['a', 'obcy', 'a', 'b', 'b'])
     await settled()
-    expect(await t.states()).toBe('a:trwa obcy:blad b:czeka')
+    expect(await t.states()).toBe('a:trwa b:czeka obcy:blad')
     await t.end('a', gone())
     await t.end('b', gone())
     await all
     expect(t.started).toEqual(['a', 'b'])
-    expect((await t.q.queue())[1]!.error).toBe('Tego programu już nie ma na liście zainstalowanych.')
+    expect((await t.q.queue())[2]!.error).toBe('Tego programu już nie ma na liście zainstalowanych.')
   })
 
   it('sami nieznani: od razu wynik', async () => {
@@ -173,26 +182,112 @@ describe('kolejka odinstalowania', () => {
     expect(t.started).not.toContain('e')
   })
 
-  it('gra z biblioteki nie zatrzymuje kolejki, a usunięta tam w tym czasie pokazuje, co zostało', async () => {
+  it('gry z bibliotek idą na końcu i po jednej: następna rusza, gdy poprzednia zniknie z listy', async () => {
+    const t = computer(['a', 'b', 'c', 'd'], { a: 'steam', c: 'ubisoft' })
+    const all = t.q.uninstallMany(['a', 'b', 'c', 'd'])
+    await settled()
+    expect(await t.states()).toBe('b:trwa d:czeka a:czeka c:czeka')
+    await t.end('b', gone())
+    await t.end('d', gone())
+    await t.end('a', stays(true))
+    await t.looked()
+    // The window of Steam is open: nothing else is started next to it.
+    expect(t.started).toEqual(['b', 'd', 'a'])
+    expect((await t.q.queue())[2]).toMatchObject({ id: 'a', source: 'steam', state: 'trwa', inLibrary: true })
+    expect(t.told.at(-1)![2]).toMatchObject({ id: 'a', inLibrary: true })
+    t.listed.delete('a')
+    await t.looked()
+    expect(t.started).toEqual(['b', 'd', 'a', 'c'])
+    await t.end('c', stays(true))
+    t.listed.delete('c')
+    const r = await all
+    expect(r).toMatchObject({ ok: true, value: [{ id: 'b' }, { id: 'd' }, { id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'c', state: 'odinstalowany' }] })
+    if (r.ok) expect(r.value.some((x) => 'inLibrary' in x)).toBe(false)
+    for (const rows of t.told.slice(0, -1)) expect(rows.filter((x) => x.state === 'trwa')).toHaveLength(1)
+  })
+
+  it('„Dalej” nie czeka na bibliotekę, a gra usunięta tam później i tak pokazuje, co zostało', async () => {
+    const t = computer(['a', 'b'], { a: 'steam', b: 'steam' })
+    const all = t.q.uninstallMany(['a', 'b'])
+    await settled()
+    // Nothing waits in a library yet: the uninstaller that works is not passed over.
+    await t.q.skipInQueue()
+    expect(await t.states()).toBe('a:trwa b:czeka')
+    await t.end('a', stays(true))
+    await t.q.skipInQueue()
+    await settled()
+    expect(await t.states()).toBe('a:biblioteka b:trwa')
+    await t.end('b', stays(true))
+    t.listed.delete('a')
+    await t.q.skipInQueue()
+    expect(await all).toMatchObject({ ok: true, value: [{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }, { id: 'b', state: 'biblioteka' }] })
+  })
+
+  it('„Zatrzymaj” przy otwartej bibliotece kończy od razu', async () => {
+    const t = computer(['a', 'b'], { a: 'steam', b: 'steam' })
+    const all = t.q.uninstallMany(['a', 'b'])
+    await settled()
+    await t.end('a', stays(true))
+    await t.q.stopQueue()
+    expect(await all).toMatchObject({ ok: true, value: [{ state: 'biblioteka' }, { state: 'pominiety' }] })
+    expect(t.started).toEqual(['a'])
+    // Stopped before the library was open, it does not begin to wait.
+    const next = t.q.uninstallMany(['a', 'b'])
+    await settled()
+    await t.q.stopQueue()
+    await t.end('a', stays(true))
+    expect(await next).toMatchObject({ ok: true, value: [{ state: 'biblioteka' }, { state: 'pominiety' }] })
+  })
+
+  it('zamknięcie programu przy otwartej bibliotece mówi o jej oknie i niczego nie zostawia w tle', async () => {
+    const t = computer(['a', 'b'], { a: 'steam', b: 'steam' })
+    const all = t.q.uninstallMany(['a', 'b'])
+    await settled()
+    await t.end('a', stays(true))
+    expect(t.q.busy()!.loss).toMatch(/^Okno biblioteki gier zostanie otwarte.*zostaną na komputerze: 1\.$/)
+    t.q.dispose()
+    await all
+    expect(t.started).toEqual(['a'])
+  })
+
+  it('deinstalator, na który nie doczekano się końca, zatrzymuje resztę i jest nazwany', async () => {
     const t = computer()
     const all = t.q.uninstallMany(['a', 'b', 'c'])
     await settled()
-    await t.end('a', stays(true))
-    await t.end('b', stays(true))
-    expect(await t.states()).toBe('a:biblioteka b:biblioteka c:trwa')
-    t.leftovers.mockImplementation(async (id) => (id === 'a' ? gone('C:\\Gra') : stays(true)))
-    await t.end('c', gone())
-    expect(await all).toMatchObject({ ok: true, value: [{ state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Gra' }] } }, { state: 'biblioteka' }, { state: 'odinstalowany' }] })
+    await t.end('a', { ok: true, value: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } })
+    const r = await all
+    expect(t.started).toEqual(['a'])
+    expect(r).toMatchObject({ ok: true, value: [{ state: 'zostal', error: expect.stringContaining('nadal działa'), result: { waited: false } }, { state: 'pominiety', error: expect.stringMatching(/„Program A” nadal działa/) }, { state: 'pominiety', error: expect.stringMatching(/„Program A” nadal działa/) }] })
+    // Off the list already, but its window is still open: the next one would open next to it all the same.
+    const more = t.q.uninstallMany(['b', 'c'])
+    await settled()
+    await t.end('b', { ok: true, value: { gone: true, launcher: false, waited: false, leftovers: [], gaps: [] } })
+    expect(await more).toMatchObject({ ok: true, value: [{ state: 'odinstalowany' }, { state: 'pominiety', error: expect.stringContaining('„Program B”') }] })
+    expect(t.started).toEqual(['a', 'b'])
   })
 
-  it('program, który zniknął razem z innym, nie jest błędem', async () => {
+  it('awaria programu pomocniczego zatrzymuje resztę, zamiast kończyć ją błędem', async () => {
+    const t = computer()
+    const all = t.q.uninstallMany(['a', 'b', 'c'])
+    await settled()
+    await t.end('a', no('agent', 'Program pomocniczy rs-agent.exe przestał działać.'))
+    expect(await all).toMatchObject({
+      ok: true,
+      value: [{ state: 'blad', error: 'Program pomocniczy rs-agent.exe przestał działać.' }, { state: 'pominiety', error: expect.stringMatching(/„Program A”.*nic się nie stało\.$/) }, { state: 'pominiety', error: expect.stringContaining('„Program A”') }]
+    })
+    expect(t.started).toEqual(['a'])
+  })
+
+  it('program, który zniknął razem z innym, nie jest błędem, a jego foldery są sprawdzone', async () => {
     const t = computer()
     const all = t.q.uninstallMany(['a', 'b'])
     await settled()
     t.listed.delete('b')
     await t.end('a', gone())
     await t.end('b', no('brak', 'Tego programu już nie ma na liście zainstalowanych.'))
-    expect(await all).toMatchObject({ ok: true, value: [{}, { state: 'odinstalowany', result: { gone: true, leftovers: [], gaps: [expect.stringContaining('Program B')] } }] })
+    expect(await all).toMatchObject({ ok: true, value: [{}, { state: 'odinstalowany', error: expect.stringContaining('zanim przyszła jego kolej'), result: { gone: true, leftovers: [{ path: 'C:\\Programy\\b – dane' }], gaps: [] } }] })
+    // As it was when the queue began: now nobody could say where it lay.
+    expect(t.after).toHaveBeenCalledExactlyOnceWith(program('b'))
     // The same answer with the program still on the list is what it says: there is no way to remove it.
     const c = t.q.uninstallMany(['c'])
     await settled()
@@ -200,16 +295,56 @@ describe('kolejka odinstalowania', () => {
     expect(await c).toMatchObject({ ok: true, value: [{ state: 'blad', error: 'Ten program nie podaje, jak go odinstalować.' }] })
   })
 
-  it('wynik czeka na okno, które się odświeżyło, dopóki ktoś go nie zamknie', async () => {
+  it('RegulatedSpace nie odinstaluje się w środku własnej kolejki', async () => {
+    const own = `hkcu:${OWN_KEY}`
+    const t = computer(['a', own])
+    expect(await t.q.uninstallMany(['a', own])).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('RegulatedSpace') })
+    expect(await t.q.uninstallMany([own.toLowerCase()])).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(t.started).toEqual([])
+    expect(await t.q.queue()).toEqual([])
+  })
+
+  it('własny wpis poznaje się po kluczu instalatora, a nie po nazwie', () => {
+    const { nsis } = createRequire(import.meta.url)('../../electron-builder.cjs') as { nsis: { guid: string } }
+    expect(OWN_KEY).toBe(nsis.guid)
+    expect([`hkcu:${nsis.guid}`, `hklm64:${nsis.guid.toLowerCase()}`, 'hkcu:RegulatedSpace', `hkcu:${nsis.guid}-inny`, `store:${nsis.guid}`].map(isOwn)).toEqual([true, true, false, false, false])
+  })
+
+  it('gra usunięta po końcu kolejki jest dopisana do jej wyniku', async () => {
+    const t = computer(['a'], { a: 'steam' })
+    const all = t.q.uninstallMany(['a'])
+    await settled()
+    await t.end('a', stays(true))
+    await t.q.skipInQueue()
+    await all
+    expect(await t.q.leftovers('a')).toMatchObject({ ok: true, value: { gone: false } })
+    expect(await t.states()).toBe('a:biblioteka')
+    t.listed.delete('a')
+    await t.q.leftovers('a')
+    expect(await t.q.queue()).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }])
+  })
+
+  it('wynik zostaje do następnej kolejki', async () => {
     const t = computer()
     const all = t.q.uninstallMany(['a'])
     await settled()
     await t.end('a', gone('C:\\Dane\\A'))
     await all
-    expect(await t.q.queue()).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\A' }] } }])
+    const kept = [{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\A' }] } }]
     await t.q.stopQueue()
-    expect(await t.q.queue()).toEqual([])
-    expect(t.told.at(-1)).toEqual([])
+    await t.q.skipInQueue()
+    expect(await t.q.queue()).toMatchObject(kept)
+    // One that could not begin takes nothing away and tells nothing.
+    const told = t.told.length
+    t.names.mockResolvedValueOnce(no('blad', 'Lista programów Windowsa nie odpowiada.'))
+    await t.q.uninstallMany(['b'])
+    expect(await t.q.queue()).toMatchObject(kept)
+    expect(t.told).toHaveLength(told)
+    const next = t.q.uninstallMany(['b'])
+    await settled()
+    expect(await t.states()).toBe('b:trwa')
+    await t.end('b', gone())
+    await next
   })
 
   it('oddaje kopie: strona nie zmieni kolejki', async () => {

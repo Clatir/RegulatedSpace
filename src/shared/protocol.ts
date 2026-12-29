@@ -8,6 +8,8 @@ export interface HelperReply {
   ok: boolean
   code?: HelperCode
   error?: string
+  /** Nobody answered: made by the window when the agent is not there, has crashed or keeps silent. What it was doing may still go on. */
+  lost?: true
   [key: string]: unknown
 }
 

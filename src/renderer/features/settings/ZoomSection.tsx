@@ -1,18 +1,20 @@
 /** The size of the interface (D52): the same steps as the keys, which the main process takes (src/main/windows/zoom.ts). */
-import { zoomStep, zoomWords } from '@shared/zoom'
+import { zoomStep, zoomWords, type UnsavedZoom } from '@shared/zoom'
 import { Field, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { useNav } from '../../store/nav'
 import { closeToast, toast, toastError } from '../../store/toasts'
 
-/** After a change by the keys: a short word on any page but the one that shows the number itself. */
+/** After a change by the keys: a short word on any page but the one that shows the number itself, and everywhere when it is not kept. */
 export function watchZoom(): void {
   let said = 0
   useApp.subscribe((now, was) => {
-    if (!now.settings || !was.settings || now.settings.zoom === was.settings.zoom || useNav.getState().page === 'settings') return
+    if (!now.settings || !was.settings || now.settings.zoom === was.settings.zoom) return
+    const unsaved = (now.settings as UnsavedZoom).zoomUnsaved
+    if (!unsaved && useNav.getState().page === 'settings') return
     // A few presses in a row leave one message, the last.
     closeToast(said)
-    said = toast(`Wielkość interfejsu: ${zoomWords(now.settings.zoom)}.${now.settings.problem === 'unreadable' ? ' Nie da się jej zapisać, więc po ponownym otwarciu wróci poprzednia.' : ''}`)
+    said = toast(`Wielkość interfejsu: ${zoomWords(now.settings.zoom)}.${unsaved ? ' Nie udało się jej zapisać, więc po ponownym otwarciu programu może wrócić poprzednia.' : ''}`)
   })
 }
 

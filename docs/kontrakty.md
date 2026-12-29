@@ -114,7 +114,7 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
-| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'newer' \| 'error'` (`newer`: inne konto ma nowszego pomocnika, `detail` mówi, co zrobić), `installed`, `bundled` (numery wersji), `detail` |
+| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'newer' \| 'error'` (`newer`: `rs-setup` tego programu by odmówił, bo pomocnik jest nowszy, a to konto nie może z niego korzystać: należy do innego konta albo nie działa; `detail` mówi, co zrobić), `installed`, `bundled` (numery wersji), `detail` |
 | `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy (`null` = nie wiadomo, bo zapisu nie da się odczytać), i `left`: odłożone foldery, które zostały na dysku. Przy zmianach zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
 | `walk.write` | `scanId` | po `scan.progress {phase: 'waiting'}`: agent ma całą listę i zapisuje ją dopiero na to polecenie, gdy okno nie skanuje dysku z Windowsem |

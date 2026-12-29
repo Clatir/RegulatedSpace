@@ -129,10 +129,12 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis>
       const done = await agreed(r)
       if (!done.ok) return said(done, 'Nie udało się zatrzymać usługi.')
       if (r === done) return { ok: true, value: { running: r.running === true, trouble: typeof r.trouble === 'string' ? r.trouble : null, changeId: (r.change as Change | null)?.id ?? null } }
-      // After a consent only the list knows what became of it.
-      const now = await listed<ServiceEntry>('services.list', 'Nie udało się sprawdzić, czy usługa nadal działa.')
-      const still = now.ok && now.value.entries.some((s) => s.id === id && s.running)
-      return now.ok ? { ok: true, value: { running: still, trouble: still ? 'Windows nie zatrzymał tej usługi.' : null, changeId: still ? null : String(r.changeId) } } : now
+      // After a consent only the entry knows what became of it.
+      const all = await changes()
+      if (!all.ok) return { ok: false, error: `Usługa już nie działa, ale nie udało się odczytać listy zmian. ${all.error} Gdy lista da się odczytać, zobacz w zakładce „Zmiany”, czy jest co cofnąć.` }
+      const made = all.value.entries.find((c) => c.id === r.changeId)
+      const active = made?.state === 'active', trouble = made?.trouble ?? null
+      return { ok: true, value: { running: active && trouble !== null, trouble, changeId: active ? made.id : null } }
     },
     setAddon: (id) => change('addon.set', { target: id, enabled: false }),
     openAddons: async (id) => {

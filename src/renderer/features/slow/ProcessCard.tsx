@@ -1,7 +1,7 @@
 /** One process: what it is, what starts it, and what can be done with it; the same in „Na żywo” and beside a recording. */
 import { useEffect, useMemo, useState } from 'react'
 import { counted } from '@shared/format'
-import type { ProcessRow } from '@shared/slow'
+import type { ProcessRow, Protected } from '@shared/slow'
 import { startersOf, type Starter } from '@shared/starters'
 import { Dialog } from '../../components/Dialog'
 import { ForceQuestion } from '../../components/ForceQuestion'
@@ -42,6 +42,8 @@ export interface Subject {
   program: string | null
   publisher: string | null
   service: string | null
+  /** Of the file, so known also after it ended. */
+  guarded: Protected | null
   /** Null = it is not there, or nobody knows whether it is. */
   running: ProcessRow | null
   /** Why `running` is null, when that is not simply because it ended. */
@@ -50,7 +52,7 @@ export interface Subject {
   guess?: boolean
 }
 
-export const subjectOf = (row: ProcessRow, running: boolean): Subject => ({ name: row.name, program: row.program, publisher: row.publisher, service: row.service, running: running ? row : null })
+export const subjectOf = (row: ProcessRow, running: boolean): Subject => ({ name: row.name, program: row.program, publisher: row.publisher, service: row.service, guarded: row.protected, running: running ? row : null })
 
 /** What can be done with a process, for its bar and for its menu. */
 export function useProcessOffer(of: Subject): { offer: Offer; words: string } {
@@ -58,13 +60,13 @@ export function useProcessOffer(of: Subject): { offer: Offer; words: string } {
   const closing = useSlow((s) => s.closing)
   const { starters, words, whole } = useStarters(of.program, of.service)
   const offer = processOffer(of, closing, of.gone)
-  // The process of a service is switched off as that service, on its own tab.
-  const start = of.service || of.guess ? null : startersAction(starters, now, () => useSlow.setState({ starters: { name: of.name, starters, whole } }))
+  // The process of a service is switched off as that service, on its own tab; what may be security is left as it is.
+  const start = of.service || of.guess || of.guarded?.id === 'nie-wiadomo' ? null : startersAction(starters, now, () => useSlow.setState({ starters: { name: of.name, starters, whole } }))
   return { offer: { ...offer, actions: [...offer.actions, ...(start ? [start] : [])] }, words }
 }
 
 export function useProcessMenu(of: Subject): MenuEntry[] {
-  return rowMenu(useProcessOffer(of).offer, of.program)
+  return rowMenu(useProcessOffer(of).offer, of.program, of.guarded)
 }
 
 export function ProcessCard({ of }: { of: Subject }) {
@@ -73,7 +75,7 @@ export function ProcessCard({ of }: { of: Subject }) {
   const service = services?.entries.find((s) => s.id === of.service)
   const facts = [of.publisher ?? 'wydawca: nie wiadomo', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
   return (
-    <EntryBar offer={offer} program={of.guess ? null : of.program} guarded={of.running?.protected}>
+    <EntryBar offer={offer} program={of.guess ? null : of.program} guarded={of.guarded}>
       <p className="selectable font-medium break-all" data-testid="slow-name">
         {of.name}
       </p>

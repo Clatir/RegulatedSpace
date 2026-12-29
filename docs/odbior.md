@@ -257,3 +257,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Zaktualizuj program i pomocnika na jednym koncie. Na drugim otwórz starszą wersję (co najmniej 1.0.0) → Ustawienia → Pomocnik.
 - **Oczekiwany efekt:** „Na tym komputerze jest już nowszy pomocnik … Zaktualizuj program na tym koncie”, bez przycisku instalacji. Pierwsze konto działa jak przedtem.
 - **Co oznacza błąd:** Jest przycisk albo pierwsze konto traci pomocnika: zgłoś.
+
+### O50 Gra z Game Pass i „Zabezpieczenia Windows” (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom grę z Game Pass → „Co zamula” → „Na żywo” → zaznacz jej proces. Potem otwórz okno „Zabezpieczenia Windows” i zaznacz jego proces.
+- **Oczekiwany efekt:** Przy grze „Zakończ” jest czynne, bez zdania o nieodczytanym pliku. Przy zabezpieczeniach jest odmowa.
+- **Co oznacza błąd:** Gry nie da się zakończyć albo zabezpieczenia można: zgłoś.

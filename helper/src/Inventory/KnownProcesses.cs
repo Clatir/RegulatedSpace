@@ -16,6 +16,8 @@ namespace RegulatedSpace
         /// without, and a file nobody could read may be free the next time.
         /// </summary>
         public bool Early;
+        /// <summary>Whether this account has the right to end it; null = the answer did not hang on it.</summary>
+        public bool? Allowed;
         public string Program, Title, Service;
         public Maker Maker;
         public Guarded Guard;
@@ -49,10 +51,13 @@ namespace RegulatedSpace
             lock (Gate)
             {
                 List<long> gone = new List<long>();
+                Dictionary<long, KnownProcess> early = new Dictionary<long, KnownProcess>();
                 foreach (KeyValuePair<long, KnownProcess> k in Known)
                 {
                     ProcessState p;
-                    if (!all.TryGetValue(k.Key, out p) || p.Created != k.Value.Born || k.Value.Early) gone.Add(k.Key);
+                    bool there = all.TryGetValue(k.Key, out p) && p.Created == k.Value.Born;
+                    if (there && k.Value.Early) early[k.Key] = k.Value;
+                    if (!there || k.Value.Early) gone.Add(k.Key);
                 }
                 foreach (long pid in gone) Known.Remove(pid);
                 if (Known.Count < all.Count)
@@ -65,7 +70,9 @@ namespace RegulatedSpace
                     foreach (ProcessState p in all.Values)
                     {
                         if (Known.ContainsKey(p.Pid)) continue;
-                        KnownProcess k = Look(p, services, files, window);
+                        KnownProcess before;
+                        early.TryGetValue(p.Pid, out before);
+                        KnownProcess k = Look(p, services, files, window, before);
                         Known[p.Pid] = k;
                         if (k.Program != null) files[k.Program] = k;
                     }
@@ -77,7 +84,7 @@ namespace RegulatedSpace
         /// <summary>One process as it is now, for a command about it.</summary>
         public static KnownProcess Fresh(ProcessState p, Dictionary<long, ProcessState> all)
         {
-            return Look(p, ServiceTable.All(), new Dictionary<string, KnownProcess>(), Window(all));
+            return Look(p, ServiceTable.All(), new Dictionary<string, KnownProcess>(), Window(all), null);
         }
 
         /// <summary>The program that started this one and reads its answers; 0 = it is gone.</summary>
@@ -87,11 +94,13 @@ namespace RegulatedSpace
             return all.TryGetValue(Native.GetCurrentProcessId(), out me) && all.TryGetValue(me.Parent, out above) && above.Created <= me.Created ? above.Pid : 0;
         }
 
-        static KnownProcess Look(ProcessState p, List<ServiceNow> services, Dictionary<string, KnownProcess> files, long window)
+        /// <summary>`before`: the same process, looked at too early.</summary>
+        static KnownProcess Look(ProcessState p, List<ServiceNow> services, Dictionary<string, KnownProcess> files, long window, KnownProcess before)
         {
             KnownProcess k = new KnownProcess(), same = null;
             k.Born = p.Created;
             k.Early = DateTime.UtcNow.ToFileTimeUtc() - p.Created < EarlyTime;
+            string package = null;
             bool denied, critical = false, shielded = false;
             using (HeldProcess h = p.Pid == 4 ? null : HeldProcess.ToLook(p.Pid, out denied))
             {
@@ -99,6 +108,7 @@ namespace RegulatedSpace
                 if (h != null && h.Born == p.Created)
                 {
                     k.Program = h.Program;
+                    package = h.Package;
                     critical = h.Critical;
                     shielded = h.Shielded;
                 }
@@ -107,8 +117,6 @@ namespace RegulatedSpace
             if (k.Program != null) files.TryGetValue(k.Program, out same);
             k.Title = same != null ? same.Title : ProgramFile.Title(k.Program);
             k.Maker = same != null ? same.Maker : ProgramFile.MakerOf(k.Program);
-            k.Guard = Guarded.Find(null, k.Program ?? p.Name, null, k.Maker);
-            if (k.Maker == Maker.Unread) k.Early = true;
 
             ProcessFacts f = new ProcessFacts();
             f.Pid = p.Pid;
@@ -119,18 +127,24 @@ namespace RegulatedSpace
             f.Ours = p.Pid == Native.GetCurrentProcessId() || p.Pid == window;
             f.Critical = critical;
             f.Shielded = shielded;
-            f.Guard = k.Guard;
+            ProcessLook.Whose(f, k.Maker, package);
+            k.Guard = f.Guard;
             f.Allowed = true;
+            f.JudgedAgain = true;
             List<ServiceNow> own = services.FindAll(delegate(ServiceNow s) { return s.Pid == p.Pid; });
             foreach (ServiceNow s in own) f.Services.Add(s.Name);
             if (own.Count == 1 && !own[0].Copy && !string.Equals(p.Name, "svchost.exe", StringComparison.OrdinalIgnoreCase)) k.Service = "service:" + own[0].Key;
             k.Answer = ProcessRules.Judge(f);
-            // The right to end it is asked for only where the answer hangs on it: programs that guard themselves count such questions.
-            if (k.Answer.Endable == ProcessAnswer.Yes && !MayEnd(p))
+            // The right to end it is asked for only where the answer hangs on it, and once: programs that guard themselves count such questions.
+            if (k.Answer.Endable == ProcessAnswer.Yes || k.Answer.Code == Codes.Busy)
             {
-                f.Allowed = false;
+                k.Allowed = before != null && before.Allowed != null ? before.Allowed : MayEnd(p);
+                f.Allowed = k.Allowed.Value;
                 k.Answer = ProcessRules.Judge(f);
+                // Then it is for the service to read that file, and to say what it is.
+                if (!f.Allowed && k.Guard != null && k.Guard.IsUnknown) k.Guard = null;
             }
+            if (k.Guard != null && k.Guard.IsUnknown) k.Early = true;
             return k;
         }
 
@@ -155,7 +169,7 @@ namespace RegulatedSpace
                     i.Name = b;
                     uint status = NtQuerySystemInformation(SystemProcessIdInformation, ref i, Marshal.SizeOf(typeof(ImageOf)), IntPtr.Zero);
                     if (status == LengthMismatch && room < 32768) { room *= 4; continue; }
-                    return status != 0 || i.Length == 0 ? null : WithLetter(Marshal.PtrToStringUni(b, i.Length / 2));
+                    return status != 0 || i.Length == 0 ? null : ProgramFile.Long(WithLetter(Marshal.PtrToStringUni(b, i.Length / 2)));
                 }
                 finally { Marshal.FreeHGlobal(b); }
             }
@@ -163,6 +177,14 @@ namespace RegulatedSpace
 
         static string WithLetter(string path)
         {
+            const string Network = "\\Device\\Mup\\";
+            if (path.StartsWith(Network, StringComparison.OrdinalIgnoreCase))
+            {
+                string there = path.Substring(Network.Length);
+                // „;LanmanRedirector\;Z:…\server\share” when it was reached through a letter.
+                while (there.StartsWith(";", StringComparison.Ordinal) && there.IndexOf('\\') > 0) there = there.Substring(there.IndexOf('\\') + 1);
+                return "\\\\" + there;
+            }
             uint letters = Native.GetLogicalDrives();
             for (int i = 0; i < 26; i++)
             {

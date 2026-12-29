@@ -273,9 +273,8 @@ export function stopService(s: ServiceEntry): void {
     (ack) => window.rs.slow.stopService(s.id, ack),
     ({ running, trouble, changeId }) => {
       if (running) return toastError(trouble ?? `Usługa „${s.name}” nadal działa.`)
-      const text = [`Zatrzymano usługę „${s.name}”. Jej start się nie zmienił.`, trouble].filter(Boolean).join(' ')
-      if (changeId === null) toast(text)
-      else toastUndo(text, () => undoChange(changeId))
+      if (changeId === null) toast(trouble ?? `Usługa „${s.name}” już nie działała.`)
+      else toastUndo([`Zatrzymano usługę „${s.name}”. Jej start się nie zmienił.`, trouble].filter(Boolean).join(' '), () => undoChange(changeId))
     }
   )
 }

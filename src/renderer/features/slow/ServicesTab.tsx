@@ -52,7 +52,7 @@ export function ServicesTab() {
             <p className="text-[12px] text-muted">{[s.publisher ?? 'wydawca: nie wiadomo', s.description].filter(Boolean).join(' · ')}</p>
           </EntryBar>
         )}
-        menu={(s) => rowMenu(serviceOffer(s, now, unknown), s.program)}
+        menu={(s) => rowMenu(serviceOffer(s, now, unknown), s.program, s.protected)}
       />
     </>
   )

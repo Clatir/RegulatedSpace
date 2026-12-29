@@ -146,6 +146,17 @@ function lock(name: string): void {
   expect(run('sc.exe', ['sdset', name, rights.replace('D:', 'D:(D;;DC;;;BA)')])).toMatchObject({ code: 0 })
 }
 
+/** raw.exe holding something until letGo, already at it. */
+async function holding(...args: string[]): Promise<ChildProcess> {
+  const p = spawn(RAW, args, { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((go) => p.stdout!.once('data', go))
+  return p
+}
+async function letGo(p: ChildProcess): Promise<void> {
+  p.kill()
+  await new Promise((go) => p.once('exit', go))
+}
+
 test('zmiana usługi, której nie ma: ani odmowa Windowsa, ani przerwanie nie zostawia zdania, że usługa nadal działa', async () => {
   const id = await make(PLAIN)
   await begin(PLAIN)
@@ -228,11 +239,13 @@ test('przerwane „Cofnij” za zgodą Windowsa: to samo zdanie, a reszta znowu 
   expect(now(GUARD)).toEqual(GONE)
 
   // rs-admin put the start back and was gone before it started the service.
+  await ticket('change.undo', { changeId: t.changeId }, `Cofnij zmianę usługi ${WORDS}: start automatyczny i uruchomienie teraz`)
   await stopService(TEST)
   const file = `${TEST.data}\\journal\\changes\\${t.changeId}.json`
   const { signature, ...entry } = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
   expect(signature).toBeTruthy()
-  const body = JSON.stringify({ ...entry, state: 'undoing', startDue: true, touchedAt: Date.now() - 120_000 }).slice(0, -1)
+  expect(entry).toMatchObject({ state: 'active', startDue: true })
+  const body = JSON.stringify({ ...entry, state: 'undoing' }).slice(0, -1)
   const key = Buffer.from(raw('get', 'HKLM', `${HELPER_KEY}\\Signature`, 'Key').slice(2), 'hex')
   writeFileSync(file, `${body},"signature":"${createHmac('sha256', key).update(`changes\n${body}`).digest('hex')}"}\n`)
   giveBack(GUARD)
@@ -351,7 +364,7 @@ test('samo zatrzymanie usługi jest na liście zmian: „Cofnij” uruchamia ją
   const id = await make(PLAIN)
   await begin(PLAIN)
   const before = dump(PLAIN), a = await stopped(id)
-  expect(a.summary).toContain(`„RS usługa ${PLAIN}”`)
+  expect(a.summary).toBe(`Zatrzymanie usługi „RS usługa ${PLAIN}” (${PLAIN}). Jej start się nie zmienił.`)
   says(await told(a.id), 'active', null)
   expect(now(PLAIN)).toEqual(STANDS)
   // Not running, so there is nothing to stop and nothing to write down.
@@ -402,6 +415,22 @@ test('samo zatrzymanie usługi jest na liście zmian: „Cofnij” uruchamia ją
   expect(await changes()).toHaveLength(all)
 })
 
+test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, bo usługa może jeszcze stanąć', async () => {
+  // How long Windows waits for an answer is a setting of the computer: 30 seconds unless it says otherwise, and CI does.
+  const set = /^4:(..)(..)(..)(..)$/.exec(raw('get', 'HKLM', 'SYSTEM\\CurrentControlSet\\Control', 'ServicesPipeTimeout'))
+  const waits = set ? parseInt(set.slice(1).reverse().join(''), 16) : 30_000
+  const id = await make(HANGS, `deaf ${waits + 15_000}`)
+  await begin(HANGS)
+  const r = (await agent.ask('svc', { call: { cmd: 'service.stop', target: id } }, waits + 60_000)) as Did
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('nie odpowiada') as unknown, change: { what: 'stop', target: id } })
+  says(r.change, 'active', 'nie odpowiada')
+  expect((await untilState(named(HANGS), 1)).state).toBe(1)
+  says(await told(r.change!.id), 'active', null)
+  says(await done('change.undo', { changeId: r.change!.id }), 'undone', null)
+  expect(now(HANGS)).toEqual(ON)
+  run('taskkill.exe', ['/f', '/pid', String(service(named(HANGS)).pid)])
+})
+
 test('zatrzymanie usługi, która wymaga zgody: wpis jest dopiero po zgodzie, a „Cofnij” pyta znowu', async () => {
   const id = await make(GUARD)
   await begin(GUARD)
@@ -421,31 +450,51 @@ test('zatrzymanie usługi, która wymaga zgody: wpis jest dopiero po zgodzie, a 
 
 test('dwie zmiany naraz, z usługi i za zgodą: druga czeka na swoją kolej, a gdy się nie doczeka, mówi to i niczego nie rusza', async () => {
   // Another program is in the middle of a change: it has the file both of them take first.
-  const holding = async (ms: number): Promise<ChildProcess> => {
-    const p = spawn(RAW, ['hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'alone'], { stdio: ['ignore', 'pipe', 'inherit'] })
-    await new Promise((go) => p.stdout!.once('data', go))
-    return p
-  }
+  const lockFile = (ms: number): Promise<ChildProcess> => holding('hold', `${TEST.data}\\journal\\changes.lock`, String(ms), 'alone')
   const id = await make(PLAIN), guarded = await make(GUARD)
   await begin(PLAIN)
   await begin(GUARD)
-  await holding(3000)
+  await lockFile(3000)
   const from = Date.now(), c = await done('service.set', { target: id, ...OFF })
   expect(Date.now() - from).toBeGreaterThan(1000)
   says(await done('change.undo', { changeId: c.id }), 'undone', null)
 
   const t = await ticket('service.set', { target: guarded, ...OFF, ack: true }, CONSENT_OFF)
-  const holder = await holding(60_000)
+  const holder = await lockFile(60_000)
   try {
     await refused('service.set', { target: id, ...OFF }, 'zajete', 'Trwa inna zmiana')
     expect(await consent(t)).toMatchObject({ ok: false, code: 'zajete', error: expect.stringContaining('Nic nie zostało zmienione') as unknown })
   } finally {
-    holder.kill()
-    await new Promise((go) => holder.once('exit', go))
+    await letGo(holder)
   }
   expect([now(PLAIN), now(GUARD)]).toEqual([ON, ON])
   says(await newest(), 'undone', null)
 })
+
+for (const [what, cmd, args, summary] of [['zmianę usługi', 'service.set', { start: 'manual' }, `Zmień usługę ${WORDS}: start ręczny`], ['zatrzymanie usługi', 'service.stop', {}, `Zatrzymaj usługę ${WORDS}`]] as const)
+  test(`zgoda na ${what}, która czeka na plik trzymany przez obcy program, nie wstrzymuje innych zmian`, async () => {
+    const id = await make(PLAIN), guarded = await make(GUARD)
+    await begin(PLAIN)
+    if (cmd === 'service.stop') await begin(GUARD)
+    const t = await ticket(cmd, { target: guarded, ...args, ack: true }, summary)
+    // Whoever opens the file of the service waits until this program is gone.
+    const holder = await holding('oplock', GUARDED), waits = consent(t)
+    try {
+      await expect(() => expect(readFileSync(`${TEST.data}\\log\\admin.log`, 'utf8')).toContain(String(t.ticketId))).toPass({ timeout: 20_000, intervals: [100] })
+      await sleep(1000)
+      const from = Date.now(), c = await done('service.set', { target: id, ...OFF })
+      says(await done('change.undo', { changeId: c.id }), 'undone', null)
+      expect(Date.now() - from).toBeLessThan(10_000)
+      // It has really been waiting all the time.
+      expect(await told(t.changeId)).toBeUndefined()
+    } finally {
+      await letGo(holder)
+    }
+    expect(await waits).toMatchObject({ ok: true })
+    says(await told(t.changeId), 'active', null)
+    expect(await consent(await ask('change.undo', { changeId: t.changeId }))).toMatchObject({ ok: true })
+    says(await told(t.changeId), 'undone', null)
+  })
 
 test('usunięcie pomocnika: zatrzymana usługa nie jest zmianą, która zostaje', async () => {
   const id = await make(PLAIN)

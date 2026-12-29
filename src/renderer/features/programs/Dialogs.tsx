@@ -4,6 +4,7 @@ import { builtInNote } from '@shared/builtin'
 import { counted, formatSize, shownName } from '@shared/format'
 import { KEEP_REASONS, type KeepReason, type Leftover, type ProgramRow } from '@shared/programs'
 import type { PutResult } from '@shared/quarantine'
+import type { Protected } from '@shared/slow'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
@@ -17,9 +18,13 @@ import { ESSENTIAL_WORDS, SOURCE_LABEL } from './words'
 
 export const BUILT_IN_WORDS = 'Jest wbudowany w Windowsa. Po odinstalowaniu można go w każdej chwili pobrać ponownie ze Sklepu Microsoft.'
 
-export function UninstallDialog({ program, onClose }: { program: ProgramRow; onClose: () => void }) {
+/** Its file could not be read: the helper leaves it alone, and only its own uninstaller may take it away. */
+export const UNREAD_WORDS = 'Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera. Jeśli tak, po odinstalowaniu wirusy mogą działać niezauważone.'
+
+export function UninstallDialog({ program, guard, onClose }: { program: ProgramRow; guard?: Protected | null; onClose: () => void }) {
   // Only Steam is asked to do it itself; the others have an ordinary uninstaller.
   const library = program.source === 'steam'
+  const warnings = program.protected ? [program.protected.warning] : [guard?.id === 'nie-wiadomo' ? UNREAD_WORDS : guard?.warning, program.essential && ESSENTIAL_WORDS[program.essential]].filter(Boolean)
   return (
     <Dialog
       title={`Odinstalować „${program.name}”?`}
@@ -51,9 +56,9 @@ export function UninstallDialog({ program, onClose }: { program: ProgramRow; onC
           : 'Uruchomi się własny deinstalator programu. Może zadać swoje pytania. Potem RegulatedSpace pokaże foldery, które po nim zostały.'}
       </p>
       {program.builtIn && <p className="leading-snug">{BUILT_IN_WORDS}</p>}
-      {(program.protected || program.essential) && (
+      {warnings.length > 0 && (
         <p className="leading-snug text-warn" data-testid="uninstall-warning">
-          {program.protected?.warning ?? ESSENTIAL_WORDS[program.essential!]}
+          {warnings.join(' ')}
         </p>
       )}
       <p className="num text-muted">Rozmiar na dysku: {formatSize(program.bytes)}</p>
@@ -63,8 +68,8 @@ export function UninstallDialog({ program, onClose }: { program: ProgramRow; onC
 
 /** The same question for a program pointed at on another page. */
 export function UninstallAsked() {
-  const program = usePrograms((s) => s.asking)
-  return program ? <UninstallDialog program={program} onClose={() => usePrograms.setState({ asking: null })} /> : null
+  const asking = usePrograms((s) => s.asking)
+  return asking ? <UninstallDialog {...asking} onClose={() => usePrograms.setState({ asking: null })} /> : null
 }
 
 /** The line of the uninstaller that works now. */

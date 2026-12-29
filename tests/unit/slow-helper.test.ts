@@ -900,6 +900,27 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
     for (const later of ['gone', 'restart']) expect([later, follow({ ...only, then: ['undo', 'follow', later, 'look'] })]).toMatchObject([later, { due: false, listed: null }])
   })
 
+  it('a service that has taken the order and says nothing may still stop after „Cofnij”: then it is started again, or the list says it stands', () => {
+    const yet = expect.stringContaining('Usługa jeszcze nie działa.') as unknown
+    for (const kind of ['service', 'stop']) {
+      const deaf = { kind, stop: [['deaf']] }
+      // It comes back while „Cofnij” is at it, or was in the middle of the order when „Cofnij” came.
+      for (const q of [{ ...deaf, then: ['undo', 'follow'] }, { kind, stop: [['undo', 'deaf']] }])
+        expect([kind, follow({ ...q, start: [['down'], ['up']] })]).toMatchObject([kind, { did: ['stop', 'start'], pid: 200, state: 'undone', due: false, listed: null }])
+      // Later. As long as it runs there is nothing to say, and nothing at all if it never stops.
+      for (const then of [['undo'], ['undo', 'follow']]) {
+        expect([kind, follow({ ...deaf, then: [...then, 'look'] })]).toMatchObject([kind, { pid: 100, state: 'undone', listed: null }])
+        expect([kind, follow({ ...deaf, then: [...then, 'look', 'down', 'look'] })]).toMatchObject([kind, { pid: 0, state: 'undone', due: true, listed: yet }])
+        // Another process has never heard of the order.
+        expect([kind, follow({ ...deaf, then: [...then, 'up', 'look', 'down', 'look'] })]).toMatchObject([kind, { state: 'undone', due: false, listed: null }])
+      }
+    }
+    // One that did not take the order goes on as if nobody had asked: „Cofnij” waits for nothing, and a later stop is not ours.
+    expect(follow({ stop: [[]], then: ['undo', 'follow', 'look', 'down', 'look'] })).toMatchObject({ did: ['stop'], state: 'undone', due: false, listed: null })
+    // The one that runs after the order is another one already.
+    expect(follow({ stop: [['deaf', 'up']], then: ['undo', 'follow'] })).toMatchObject({ did: ['stop'], pid: 200, due: false, listed: null })
+  })
+
   it('one only stopped: „Cofnij” starts it, and when there is nothing to undo the list says why', () => {
     const only = { kind: 'stop', stop: [['order', 'down']] }
     expect(follow(only)).toMatchObject({ answer: 'active', said: null, state: 'active', listed: null, dropped: false })

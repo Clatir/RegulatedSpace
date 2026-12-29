@@ -415,20 +415,23 @@ test('samo zatrzymanie usługi jest na liście zmian: „Cofnij” uruchamia ją
   expect(await changes()).toHaveLength(all)
 })
 
-test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, bo usługa i tak staje', async () => {
+test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, a „Cofnij” czeka, aż stanie, i uruchamia ją znowu', async () => {
   // How long Windows waits for an answer is a setting of the computer: 30 seconds unless it says otherwise, and CI does.
   const set = /^4:(..)(..)(..)(..)$/.exec(raw('get', 'HKLM', 'SYSTEM\\CurrentControlSet\\Control', 'ServicesPipeTimeout'))
   const waits = set ? parseInt(set.slice(1).reverse().join(''), 16) : 30_000
-  const id = await make(HANGS, `deaf ${waits + 15_000}`)
+  const id = await make(HANGS, `deaf ${waits + 5000} 15000`)
   await begin(HANGS)
+  const { pid } = service(named(HANGS))
   const r = (await agent.ask('svc', { call: { cmd: 'service.stop', target: id } }, waits + 60_000)) as Did
-  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { what: 'stop', target: id, state: 'active' } })
-  // Windows has given up on it, and says so only when the program is back: by then it may have stopped already.
-  expect(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8')).toMatch(new RegExp(`${r.change!.id}, service:${HANGS}: .*nie odpowiada`))
-  expect((await untilState(named(HANGS), 1)).state).toBe(1)
-  says(await told(r.change!.id), 'active', null)
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('nie odpowiada') as unknown, change: { what: 'stop', target: id } })
+  says(r.change, 'active', 'nie odpowiada')
+  // For Windows it runs, but it still has the order.
+  expect(service(named(HANGS))).toMatchObject({ state: 4, pid })
   says(await done('change.undo', { changeId: r.change!.id }), 'undone', null)
+  await sleep(20_000)
   expect(now(HANGS)).toEqual(ON)
+  expect(service(named(HANGS)).pid).not.toBe(pid)
+  says(await told(r.change!.id), 'undone', null)
   run('taskkill.exe', ['/f', '/pid', String(service(named(HANGS)).pid)])
 })
 

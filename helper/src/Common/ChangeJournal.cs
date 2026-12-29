@@ -49,7 +49,7 @@ namespace RegulatedSpace
             JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
                 .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
                 .Set("written", r.Written).Set("program", r.Program).Set("consent", r.Consent).Set("ticket", r.Ticket)
-                .Set("stopNow", r.StopNow).Set("stopPid", r.StopPid).Set("stopWhy", r.StopWhy).Set("startDue", r.StartDue).Set("startWhy", r.StartWhy).Set("run", r.Run).Set("parts", parts);
+                .Set("stopNow", r.StopNow).Set("stopPid", r.StopPid).Set("stopWhy", r.StopWhy).Set("stopTaken", r.StopTaken).Set("startDue", r.StartDue).Set("startWhy", r.StartWhy).Set("run", r.Run).Set("parts", parts);
             Write(r.Id, Signature.Seal(Paper, o));
         }
 
@@ -138,6 +138,7 @@ namespace RegulatedSpace
             r.StopNow = Json.Bool(o, "stopNow", false);
             r.StopPid = Json.Long(o, "stopPid", 0);
             r.StopWhy = Json.Str(o, "stopWhy");
+            r.StopTaken = Json.Bool(o, "stopTaken", false);
             r.StartDue = Json.Bool(o, "startDue", false);
             r.StartWhy = Json.Str(o, "startWhy");
             r.Run = Json.Str(o, "run");

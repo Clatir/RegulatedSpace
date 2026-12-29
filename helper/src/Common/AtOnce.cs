@@ -29,7 +29,10 @@ namespace RegulatedSpace
             {
                 Thread t = new Thread(go);
                 t.IsBackground = true;
-                t.Start();
+                // Short of memory Windows starts no more of them. Those there are do all of it, and none is left at work after this.
+                try { t.Start(); }
+                catch (OutOfMemoryException) { break; }
+                catch (ThreadStartException) { break; }
                 threads.Add(t);
             }
             go();

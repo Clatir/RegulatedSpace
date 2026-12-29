@@ -398,8 +398,14 @@ program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 
 **Porządek po przerwanej operacji**: usługa przegląda wszystkie wpisy (uprawnienia, brakujące wpisy dziennika, resztki) po starcie, przy
 pierwszej stronie `q.list`, przed `q.allowBack` i `q.ticket`, gdy blokadę `quarantine.lock` trzymał ostatnio inny program (w pliku jest znak
-tego, kto ją miał) i gdy jej własna praca się nie skończyła. Poza tym najwyżej raz na minutę: `q.put`, `q.restore` i `journal.list` nie
+tego, kto ją miał) i gdy jej własna praca się nie skończyła albo przerwał ją błąd dysku. Poza tym najwyżej raz na minutę: `q.put`, `q.restore` i `journal.list` nie
 robią tego w każdej części. `q.restore` sprawdza wtedy uprawnienia tylko tych wpisów, o które proszono.
+
+**Kilka rzeczy naraz**: `q.put`, `q.restore` i `rs-admin purge` od 8 rzeczy pracują nad ośmioma naraz; `results` zostaje w kolejności
+listy. Same i po kolei idą: plik z kilkoma nazwami, folder z ponad 1000 plików, rzecz leżąca w innej z tej listy, ta sama ścieżka drugi
+raz, ścieżka dłuższa niż 500 znaków i powrót do folderu, którego nie ma. Kolejność zapisów jednej rzeczy się nie zmienia, z jednym
+wyjątkiem: `rs-admin purge` usuwa wpisy (`meta.json` i znaki) dopiero, gdy wiersze dziennika o wszystkich rzeczach z biletu są na dysku.
+Na zapis `purge.json` czeka tylko przy folderze (T617).
 
 **Strony `q.list`**: odpowiedź ma tyle pozycji, ile mieści się w jednej linii protokołu; `total` = ile jest ich razem. Kolejność jest stała: od
 ostatnio przeniesionej, przy tej samej chwili po `id`. Kwarantannę czyta tylko pierwsza strona; następne są z tego samego odczytu, dopóki

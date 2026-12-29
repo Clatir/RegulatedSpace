@@ -132,7 +132,6 @@ test('how long it takes: many small files are counted, moved, listed and brought
   const from = performance.now()
   expect(run(exe('helper', 'rs-admin'), ['purge', '--ticket', String(t.r.ticketId), '--files', String(t.r.files), '--bytes', String(t.r.bytes)]).code).toBe(0)
   say(`czas: q.ticket i trwałe usunięcie 200 plików: ${shown([t.ms, performance.now() - from])} ms`)
-  for (const line of readFileSync(`${REAL.data}\\log\\admin.log`, 'utf8').split('\n').filter((l) => l.includes('czasy'))) say(line)
 })
 
 test('how long it takes: one folder with many files', async () => {

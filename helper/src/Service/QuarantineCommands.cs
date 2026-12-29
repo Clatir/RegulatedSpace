@@ -20,9 +20,11 @@ namespace RegulatedSpace
         readonly object once = new object();
         bool ready;
 
-        // These two are read and written only under QuarantineLock, which another thread of this service cannot take either.
+        // These are read and written only under QuarantineLock, which another thread of this service cannot take either.
         /// <summary>Runs since the last time every entry was gone through; stopped = something may have been left unfinished since.</summary>
         readonly Stopwatch whole = new Stopwatch();
+        /// <summary>A step failed in a way nobody foresaw, so it may have left something half done.</summary>
+        volatile bool broken;
         /// <summary>Grows with everything that may change what the list says.</summary>
         long changes;
         /// <summary>The list that has more pages than were asked for so far; null = none.</summary>
@@ -77,6 +79,7 @@ namespace RegulatedSpace
             if (!anew && Fresh(held)) return;
             changes++;
             whole.Reset();
+            broken = false;
             QuarantineReconcile.Run(stores);
             whole.Start();
         }
@@ -84,7 +87,7 @@ namespace RegulatedSpace
         bool Fresh(QuarantineLock held)
         {
             if (held.AfterOther) whole.Reset();
-            return whole.IsRunning && whole.ElapsedMilliseconds < FreshMs && !QuarantineJournal.Owed;
+            return !broken && whole.IsRunning && whole.ElapsedMilliseconds < FreshMs && !QuarantineJournal.Owed;
         }
 
         void Alone(Work work) { Alone(null, work); }
@@ -182,6 +185,23 @@ namespace RegulatedSpace
             catch (IOException e) { Failed(result, e); }
             catch (BadRecord e) { Failed(result, e); }
             return result;
+        }
+
+        /// <summary>The same for a thing that is on its way: only a refusal says that nothing of it is left half done.</summary>
+        void Step(JObj result, Action work)
+        {
+            bool sure = false;
+            Each(result, delegate()
+            {
+                try { work(); }
+                catch (Refusal)
+                {
+                    sure = true;
+                    throw;
+                }
+                sure = true;
+            });
+            if (!sure) broken = true;
         }
 
         /// <summary>
@@ -312,7 +332,7 @@ namespace RegulatedSpace
                             JObj one = (JObj)results[i];
                             crew.Do(w.Path, crew.Mover.Apart(w), delegate(QuarantineMover mover)
                             {
-                                Each(one, delegate()
+                                Step(one, delegate()
                                 {
                                     bool shared;
                                     string id = mover.Put(w, order.Reason, order.Keep, who, out shared);
@@ -661,7 +681,7 @@ namespace RegulatedSpace
                         string from = crew.Mover.ApartBack(s, back.Id);
                         crew.Do(from, from != null, delegate(QuarantineMover mover)
                         {
-                            Each(one, delegate()
+                            Step(one, delegate()
                             {
                                 if (System.Threading.Thread.VolatileRead(ref text) > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
                                 if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");

@@ -44,10 +44,11 @@ namespace RegulatedSpace
         /// <summary>null = somebody else holds it for longer than this.</summary>
         public static QuarantineLock Take(int waitMs)
         {
-            const int step = 100, sharingViolation = unchecked((int)0x80070020);
+            // Without a buffer: a mark that could not be written would wait in it, and fail once more when the lock is given back.
+            const int step = 100, unbuffered = 1, sharingViolation = unchecked((int)0x80070020);
             for (int waited = 0; ; waited += step)
             {
-                try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+                try { return new QuarantineLock(new FileStream(Places.Journal + "\\quarantine.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, unbuffered)); }
                 catch (IOException e) { if (System.Runtime.InteropServices.Marshal.GetHRForException(e) != sharingViolation) throw; }
                 if (waited >= waitMs) return null;
                 Thread.Sleep(step);
@@ -145,10 +146,16 @@ namespace RegulatedSpace
             return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs); });
         }
 
-        /// <summary>All the lines so far are on the disk after this.</summary>
-        public static void Save()
+        /// <summary>The same for a thing that is gone for good, all of it: its entry has to stay until `Save`.</summary>
+        public static bool TryAddPurged(string item, string path, long files, long bytes)
         {
-            Tried(delegate()
+            return Tried(delegate() { Add(Purged, item, path, files, bytes, true, Tickets.NowMs()); });
+        }
+
+        /// <summary>All the lines so far are on the disk after this; false = they may not be.</summary>
+        public static bool Save()
+        {
+            return Tried(delegate()
             {
                 long all;
                 lock (Gate) all = added;

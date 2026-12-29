@@ -9,6 +9,11 @@ namespace RegulatedSpace
     {
         /// <summary>With fewer than these it is not worth the threads.</summary>
         public const int Few = 8;
+        /// <summary>
+        /// A path with more letters goes alone. Whoever asks may have made it up, and to keep every folder above one of a hundred
+        /// thousand names would take all the memory there is.
+        /// </summary>
+        const int LongPath = 500;
 
         /// <summary>For the things that go one after another, and for looking at a thing before it is known which kind it is.</summary>
         public readonly QuarantineMover Mover;
@@ -32,6 +37,7 @@ namespace RegulatedSpace
         /// </summary>
         public void Do(string path, bool apart, Action<QuarantineMover> work)
         {
+            apart = apart && path.Length <= LongPath;
             if (!apart || Meets(path)) Finish();
             if (!apart)
             {

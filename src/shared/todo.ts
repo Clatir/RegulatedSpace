@@ -44,8 +44,12 @@ const diskOf = (v: { letter: string | null; path: string }): string => (v.letter
 
 /** The network letters whose files another disk shows as well: what is on them would be listed, and summed up, twice. */
 export const seenElsewhere = (volumes: readonly VolumeInfo[], scans: readonly ScanSummary[]): Map<string, string | null> => {
-  const scanned = new Set(scans.map((s) => diskKey(s.volume)))
-  return repeated(netLetters({ ok: true, volumes })!, (letter) => volumes.some((v) => v.letter === letter && scanned.has(diskKey(v))))
+  const newest = new Map<string, number>()
+  for (const s of scans) newest.set(diskKey(s.volume), Math.max(s.finishedAt, newest.get(diskKey(s.volume)) ?? 0))
+  return repeated(netLetters({ ok: true, volumes })!, (letter) => {
+    const v = volumes.find((x) => x.letter === letter)
+    return (v && newest.get(diskKey(v))) ?? null
+  })
 }
 
 export interface ScanTodoInput {

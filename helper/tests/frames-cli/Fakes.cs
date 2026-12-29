@@ -15,7 +15,6 @@ namespace RegulatedSpace
         public static void Warn(string text) { Info(text); }
         public static void Error(string text) { Info(text); }
     }
-    public static class Names { public const string FramesSession = "proba"; }
     public static class Places { public const string PresentMon = "PresentMon.exe"; }
     public static class Native { public static bool ProcessIdToSessionId(uint pid, out uint session) { session = 1; return true; } }
     public static class PresentMonFile { public static FileStream Hold(string path) { return new FileStream("/dev/null", FileMode.Open, FileAccess.Read); } }

@@ -249,6 +249,8 @@ export interface RecordingFrames {
 export interface Listed<T> {
   entries: T[]
   gaps: string[]
+  /** Those of `gaps` that are about the changes of a monitor: this program keeps them itself, so the helper has nothing to do with them. */
+  displayGaps?: string[]
   /** Why nobody knows which entries this program changed; absent = `changeId` can be believed. */
   changesUnknown?: string
 }

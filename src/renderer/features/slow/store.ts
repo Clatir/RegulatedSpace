@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '@shared/diagnosis'
 import type { AddonEntry, BootRow, Change, Listed, ProcessRow, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
+import type { BootRunState } from '@shared/bootRun'
 import { errorText } from '../../lib/errors'
 import type { Starter } from '@shared/starters'
 import { displayTarget, type RefreshTrial, type SystemSettings, type SystemWish } from '@shared/system'
@@ -39,6 +40,7 @@ interface Readings {
   troubles: Troubles
   disks: DiskTrend[]
   changes: Listed<Change>
+  bootRun: BootRunState
   system: SystemSettings
 }
 export type ReadingId = keyof Readings
@@ -127,7 +129,7 @@ const unread = { data: null, error: null }
 
 export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
-  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread, system: unread },
+  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread, system: unread, bootRun: unread },
   selected: {},
   search: {},
   scroll: {},
@@ -185,7 +187,8 @@ const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   troubles: () => window.rs.slow.troubles(),
   disks: () => window.rs.slow.disks(),
   changes: () => window.rs.slow.changes(),
-  system: () => window.rs.slow.system()
+  system: () => window.rs.slow.system(),
+  bootRun: () => window.rs.slow.bootRun()
 }
 
 const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read: { ...s.read, [id]: value } }))
@@ -498,7 +501,8 @@ export async function endTrial(keep: boolean): Promise<void> {
   await inTurn(async () => {
     try {
       const r = await (keep ? window.rs.slow.keepRefresh() : window.rs.slow.dropRefresh())
-      if (!r.ok) said(r)
+      // Somebody else has changed the picture meanwhile: nothing went wrong, and nothing has come back.
+      if (!r.ok) void (r.code === 'zmienione' ? toast(r.error) : said(r))
       else if (r.value) madeOf(r.value)
       else toast(`Wróciło poprzednie odświeżanie: ${trial.before}\u00a0Hz.`)
     } finally {

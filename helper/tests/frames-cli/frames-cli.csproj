@@ -22,6 +22,7 @@
     <Compile Include="../../src/Inventory/FrameTrack.cs" />
     <Compile Include="../../src/Inventory/FrameReader.cs" />
     <Compile Include="../../src/Common/Codes.cs" />
+    <Compile Include="../../src/Common/Names.cs" />
     <Compile Include="../../src/Common/QuarantineExit.cs" />
     <Compile Include="../../src/Common/Json.cs" />
     <Compile Include="../../src/Common/Lines.cs" />

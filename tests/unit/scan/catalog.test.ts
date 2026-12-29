@@ -154,6 +154,18 @@ describe('findCategory', () => {
     expect(find(v, category({ places: [`%USERPROFILE%\\Downloads\\${copy}\\*`] }))).toMatchObject({ count: 0, left: [{ why: 'przenoszenie' }] })
   })
 
+  it('never offers a folder that holds the quarantine of a share, nor what lies in it', () => {
+    const f = { alloc: MB, mtime: NOW - 400 * DAY }
+    const v = open({ tree: { Users: { Test: { Downloads: { Wspolny: { a: f, '$RegulatedSpace.Quarantine.siec': { '{1}': { item: f } } }, stary: f } } } } })
+    const r = find(v, category({ pick: true, places: ['%USERPROFILE%\\Downloads\\*'], minAgeDays: 90 }))
+    expect(r.items.map((i) => i.path.split('\\').at(-1))).toEqual(['stary'])
+    expect(r.left).toEqual([{ path: 'C:\\Users\\Test\\Downloads\\Wspolny', why: 'kwarantanna' }])
+    expect(find(v, category({ places: ['%USERPROFILE%\\Downloads\\Wspolny\\*\\*'] }))).toMatchObject({ count: 0, left: [{ why: 'kwarantanna' }] })
+    // An empty one holds nothing back: otherwise the folder could never go.
+    const empty = open({ tree: { Users: { Test: { Downloads: { Wspolny: { a: f, '$RegulatedSpace.Quarantine.siec': {} } } } } } })
+    expect(find(empty, category({ pick: true, places: ['%USERPROFILE%\\Downloads\\*'], minAgeDays: 90 }))).toMatchObject({ count: 1, left: [] })
+  })
+
   it('counts the age from the last opening only where Windows writes it down, and from the days that were chosen', () => {
     const c = category({ pick: true, places: ['%USERPROFILE%\\Downloads\\*'], minAgeDays: 90 })
     const tree = { Users: { Test: { Downloads: { czytany: { alloc: MB, mtime: NOW - 400 * DAY, atime: NOW - 40 * DAY } } } } }

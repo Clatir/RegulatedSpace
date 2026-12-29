@@ -9,7 +9,7 @@ import type { HelperEvent, HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult, QuarantineItem } from '@shared/quarantine'
 import { createRelocate } from '../../src/main/relocate'
 import { ScanEngine } from '../../src/main/scan/engine'
-import { buildScan } from '../helpers/rsscan'
+import { buildScan, type TestDir } from '../helpers/rsscan'
 
 const MB = 1024 * 1024
 const S = '11111111-2222-3333-4444-555555555555'
@@ -18,9 +18,9 @@ beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-move-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; exfat?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; volumes?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
+function setup(o: { end?: (id: string) => HelperEvent; start?: HelperReply; put?: () => { ok: false; code?: string; error: string } | Omit<PutResult, 'path'> | null; bin?: Partial<QuarantineItem>[] | null; gaps?: string[]; programs?: string[]; blind?: boolean; left?: HelperReply; network?: boolean; tree?: TestDir; serverLinks?: 'unknown'; exfat?: boolean; netGaps?: string[]; keep?: string[]; problem?: Settings['problem']; measured?: HelperReply; volumes?: HelperReply; free?: HelperReply; silent?: boolean; results?: PutResult[] } = {}) {
   const file = join(dir, 'x.rss')
-  writeFileSync(file, buildScan({ tree: { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB }, ...(o.network && { header: { volume: { kind: 'network', letter: 'Z', path: 'Z:\\', fs: 'ext4' } } }) }))
+  writeFileSync(file, buildScan({ tree: o.tree ?? { filmy: { 'film.mp4': 5 * MB }, 'inny.iso': 3 * MB }, ...(o.network && { header: { ...(o.serverLinks && { serverLinks: o.serverLinks }), volume: { kind: 'network', letter: 'Z', path: 'Z:\\', fs: 'ext4' } } }) }))
   const engine = new ScanEngine(join(dir, 'scans'))
   engine.keep(o.keep ?? [])
   engine.take(S, file)
@@ -136,6 +136,41 @@ describe('przenoszenie na inny dysk', () => {
     const other = setup({ network: true, keep: ['C:\\Dane\\filmy'], volumes: own(false) })
     other.relocate.trust('D:\\Archiwum')
     expect(await other.relocate.move(S, other.node('Z:\\filmy'), 'D:\\Archiwum')).toMatchObject({ ok: true })
+  })
+  it('„nie ruszać” pod literą udziału tego komputera chroni to samo miejsce na zwykłym dysku', async () => {
+    const marked = async (own: boolean | null, path = 'Z:\\filmy') => {
+      const t = setup({ keep: [path], volumes: { re: 1, ok: true, volumes: [{ letter: 'Z', path: 'Z:\\', kind: 'network', share: '\\\\komputer\\dane', own }] } })
+      t.relocate.trust('D:\\Archiwum')
+      return { moved: await t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum'), freed: await t.relocate.free(S, t.node(FILMY)) }
+    }
+    const no = { ok: false, code: 'odmowa', error: 'To może być to samo miejsce, które oznaczono „nie ruszać”: Z:\\filmy.' }
+    expect(await marked(true)).toEqual({ moved: no, freed: no })
+    expect(await marked(false)).toMatchObject({ moved: { ok: true }, freed: { ok: true } })
+    expect(await marked(true, 'Z:\\muzyka')).toMatchObject({ moved: { ok: true }, freed: { ok: true } })
+  })
+  it('lista dysków, która nie przyszła, zatrzymuje tylko to, co może być oznaczonym miejscem', async () => {
+    const moved = async (keep: string) => {
+      const t = setup({ keep: [keep], volumes: { re: 1, ok: false, error: 'Brak odpowiedzi.' } })
+      t.relocate.trust('D:\\Archiwum')
+      return t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum')
+    }
+    expect(await moved('Z:\\muzyka')).toMatchObject({ ok: true })
+    expect(await moved('Z:\\filmy')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('Z:\\filmy') })
+  })
+  it('gdy Windows podaje folder udziału, liczy się miejsce, a nie podobna nazwa', async () => {
+    const moved = async (ownFolder: string) => {
+      const t = setup({ network: true, keep: ['C:\\Dane\\filmy'], volumes: { re: 1, ok: true, volumes: [{ letter: 'Z', path: 'Z:\\', kind: 'network', share: '\\\\komputer\\dane', own: true, ownFolder }] } })
+      t.relocate.trust('D:\\Archiwum')
+      return t.relocate.move(S, t.node('Z:\\filmy'), 'D:\\Archiwum')
+    }
+    expect(await moved('C:\\Dane')).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await moved('E:\\Dane')).toMatchObject({ ok: true })
+  })
+  it('folder, w którym leży kwarantanna udziału, zostaje na miejscu', async () => {
+    const t = setup({ tree: { filmy: { 'film.mp4': 5 * MB, '$RegulatedSpace.Quarantine.siec': { '{1}': { item: MB } } } } })
+    t.relocate.trust('D:\\Archiwum')
+    expect(await t.relocate.move(S, t.node(FILMY), 'D:\\Archiwum')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('W środku leży kwarantanna tego programu.') })
+    expect(t.calls).toEqual([])
   })
   it('o rzeczy bez numerów z dysku tego komputera (exFAT) mówią braki tego komputera, nie sieci', async () => {
     const zero: HelperReply = { re: 1, ok: true, items: [{ path: 'C:\\filmy', record: 0, seq: 0, bytes: 5 * MB, files: 1, stamp: 's1' }] }
@@ -254,6 +289,11 @@ describe('przenoszenie na inny dysk', () => {
     t.relocate.trust('D:\\Archiwum')
     expect(await t.relocate.check(S, t.node(FILMY), 'D:\\Archiwum')).toEqual({ ok: true, value: [expect.stringContaining('inne konta')] })
     expect(t.calls.map((c) => c.slice(0, 2))).toEqual([['move.check', { path: FILMY, to: 'D:\\Archiwum\\filmy' }]])
+    // The server does not say where its folders lie; of a single file there is nothing to say.
+    const links = setup({ network: true, serverLinks: 'unknown' })
+    links.relocate.trust('D:\\')
+    expect(await links.relocate.check(S, links.node('Z:\\filmy'), 'D:\\')).toEqual({ ok: true, value: ['Nie wiadomo, czy są tu skróty serwera do innych miejsc.', expect.stringContaining('inne konta')] })
+    expect(await links.relocate.check(S, links.node('Z:\\inny.iso'), 'D:\\')).toEqual({ ok: true, value: [expect.stringContaining('inne konta')] })
     // A list with a hole in it: whether this is a game, nobody knows.
     const blind = setup({ blind: true })
     blind.relocate.trust('D:\\')

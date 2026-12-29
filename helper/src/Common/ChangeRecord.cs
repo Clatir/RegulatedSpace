@@ -1,5 +1,6 @@
 // One change as the journal keeps it (ChangeJournal). What is meant is written down before anything is done, and what came of
 // it afterwards; the sentences for the user are made of both and of what the system shows (ServiceFollow).
+using System;
 using System.Collections.Generic;
 
 namespace RegulatedSpace
@@ -36,10 +37,19 @@ namespace RegulatedSpace
         public string Key;
         public string Name;
         public string Before, After;
+        /// <summary>Of a second change of one of Windows' own settings: what the first one had left there, for as long as this one is on its way.</summary>
+        public string From;
+        /// <summary>
+        /// On the way back of hibernation, which takes more than one step: what the last of them has left there. Whatever else is
+        /// found after a break may be somebody's own choice, and then only „Cofnij” goes on.
+        /// </summary>
+        public string Left;
         /// <summary>Of a service: it was running before the change, so „Cofnij” starts it.</summary>
         public bool Running;
         /// <summary>Not kept: what Parts.Compare has found there.</summary>
         public string Found;
+        /// <summary>Not kept: whether a device may wake the computer, when all of them were asked together (WakeLook); null = asked anew.</summary>
+        public Func<string, bool> Armed;
 
         public bool OfUser { get { return Kind == Value && Place != RawKey.Machine; } }
     }
@@ -47,6 +57,8 @@ namespace RegulatedSpace
     public sealed class ChangeRecord
     {
         public string Id, Account, What, Target, Name, Summary, State;
+        /// <summary>The change of the same thing this one was made on top of; it is over once this one has got through. null again from then on.</summary>
+        public string Over;
         /// <summary>What the system showed the last time somebody asked about a change in force, when it was something else; null = still in force.</summary>
         public string Seen;
         /// <summary>Of a delayed start: the command of the entry as it was written, and the file its task opens.</summary>
@@ -80,6 +92,8 @@ namespace RegulatedSpace
         public string Trouble;
         /// <summary>Not kept: only the task is left of a delay, because the program was switched on again elsewhere.</summary>
         public bool OnlyTask;
+        /// <summary>Not kept: „Cofnij” was broken off between two of its steps, and does the rest when it is asked once more.</summary>
+        public bool Half;
         /// <summary>Not kept: nothing came of it, so the journal has no such entry.</summary>
         public bool Dropped;
 

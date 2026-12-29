@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import type { ScanOverview, ScanSummary } from '@shared/api'
 import { counted, formatDateTime, formatDuration, formatNumber, formatSize, formatSizeChange, shortPath } from '@shared/format'
+import { LINKS_UNKNOWN } from '@shared/net'
 import { Dialog } from '../../components/Dialog'
 import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
@@ -211,6 +212,11 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
       {own && (
         <p className="text-[12px] leading-snug text-warn" data-testid="own-share">
           To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.
+        </p>
+      )}
+      {volume.serverLinks && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="server-links">
+          {LINKS_UNKNOWN} Jeśli są, te same pliki mogą być policzone więcej niż raz.
         </p>
       )}
       {overview.unsaved && (

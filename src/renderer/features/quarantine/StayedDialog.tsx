@@ -5,8 +5,10 @@ import { useBin } from './store'
 
 export function StayedDialog() {
   const stayed = useBin((s) => s.stayed)
+  const asked = useBin((s) => s.asks.length > 0)
   const close = () => useBin.setState({ stayed: [] })
-  if (!stayed.length) return null
+  // One window at a time: the question about the rest comes first.
+  if (!stayed.length || asked) return null
   const lying = stayed.filter((r) => !r.gone)
   const gone = stayed.filter((r) => r.gone)
   return (

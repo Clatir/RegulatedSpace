@@ -159,7 +159,7 @@ namespace RegulatedSpace
         }
 
         /// <summary>The file of a process this account may not open. Windows tells it by the name of its disk, not by the letter.</summary>
-        static string ImageName(long pid)
+        public static string ImageName(long pid)
         {
             int room = 1024;
             while (true)

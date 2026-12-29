@@ -18,7 +18,7 @@ export interface RunningApp {
 }
 
 /** Why a place of a category is left alone. */
-export type LeftWhy = 'nie ruszać' | 'chmura' | 'kod' | 'przenoszenie' | 'nieodczytane' | 'dowiązanie'
+export type LeftWhy = 'nie ruszać' | 'chmura' | 'kod' | 'przenoszenie' | 'kwarantanna' | 'nieodczytane' | 'dowiązanie'
 
 export interface CleanLeft {
   path: string
@@ -112,6 +112,8 @@ export interface CleanReady {
   places: number
   /** How many of `places` lie on a network disk: Windows asks about them apart. Missing = none. */
   net?: number
+  /** What there is to know of those places before they go (`NetMeasured`). */
+  note?: string
   disks: string[]
   /** Where it lies, the largest first: the thing itself, or the folder when several things in it go. */
   where: CleanWhere[]

@@ -6,8 +6,9 @@ import type { Outcome, Settings } from '@shared/api'
 import { STOPPED, type BinContent } from '@shared/bin'
 import { MOVE_CODES, PROGRAM_WHY, type CloudFreed, type FilesApi, type LeftCopy, type MoveDone, type MoveEvent, type Relocated, type Relocation } from '@shared/files'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
+import { LINKS_UNKNOWN } from '@shared/net'
 import type { PutItem, PutResult } from '@shared/quarantine'
-import { keptThrough, keptWords, letterOf, netLetters } from '@shared/shares'
+import { keptElsewhere, keptWords, letterOf, marksElsewhere, netLetters, unsaid } from '@shared/shares'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
 import type { RemoteEngine, ScanItem } from '../scan/engine'
@@ -98,17 +99,19 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return s.keep.some((k) => within(k, path)) ? { ok: false, code: 'odmowa', error: 'W środku jest coś oznaczonego „nie ruszać”.' } : null
   }
 
-  /** On a share of this computer: the same place on its ordinary disk may be one of „nie ruszać”. */
-  const keptBehind = async (path: string): Promise<Outcome<never> | null> => {
+  /** A share of this computer and its ordinary disk show the same place: „nie ruszać” under one of the two paths counts for the other. */
+  const keptOtherwise = async ({ path, network }: ScanItem): Promise<Outcome<never> | null> => {
     const { keep } = d.settings()
-    if (!keep.length) return null
-    const letter = letterOf(path)
-    const at = netLetters(await d.link.agent('volumes'))?.find((l) => l.letter === letter) ?? { letter, share: null, own: null }
-    const kept = keptThrough(path, at, keep)
+    if (!keep.length || (!network && !marksElsewhere([path], keep))) return null
+    const said = netLetters(await d.link.agent('volumes'))
+    const mine = letterOf(path)
+    // Of a letter nobody could say anything about the names of the folders have to do.
+    const letters = [...(said ?? keep.map((k) => unsaid(letterOf(k)))), ...(network && !said?.some((l) => l.letter === mine) ? [unsaid(mine)] : [])]
+    const kept = keptElsewhere(path, letters, keep)
     return kept ? { ok: false, code: 'odmowa', error: keptWords(kept) } : null
   }
 
-  const barred = async (item: ScanItem): Promise<Outcome<never> | null> => refusal(item.path, item.keep) ?? (item.network ? await keptBehind(item.path) : null)
+  const barred = async (item: ScanItem): Promise<Outcome<never> | null> => refusal(item.path, item.keep) ?? (item.barred ? { ok: false, code: 'odmowa', error: item.barred } : await keptOtherwise(item))
 
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
@@ -232,7 +235,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
       if (!a.ok) return a
       const r = await d.link.agent('move.check', { path: a.value.item.path, to: a.value.to })
       if (!r.ok || !Array.isArray(r.notes)) return said(r, 'Nie udało się sprawdzić nowego miejsca.')
-      return { ok: true, value: [...(a.value.sure ? [] : [UNSURE]), ...(r.notes as string[])] }
+      return { ok: true, value: [...(a.value.sure ? [] : [UNSURE]), ...(a.value.item.linksUnknown ? [LINKS_UNKNOWN] : []), ...(r.notes as string[])] }
     },
     stop,
     left: async () => {

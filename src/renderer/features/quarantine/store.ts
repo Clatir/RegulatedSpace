@@ -3,11 +3,12 @@
  * It is read from the service, never guessed: null = not read yet, an error = nobody knows what is there.
  */
 import { create } from 'zustand'
-import { STOPPED, type BinProgress, type BinTotals } from '@shared/bin'
+import { STOPPED, type BinProgress, type RemovedTotals } from '@shared/bin'
 import { counted, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
+import { goneWord } from './words'
 import { useApp } from '../../store/app'
 import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
@@ -20,17 +21,21 @@ export interface BinState {
   progress: BinProgress | null
   /** What did not come back, until it is read; `gone` = it was not in the quarantine any more. */
   stayed: { path: string; error: string; gone: boolean }[]
+  /** What was asked to come back and this computer did not move there: each needs an answer of its own. */
+  asks: QuarantineItem[]
   /** Grows with every change of the content, so that the journal is read again. */
   changes: number
   tab: 'content' | 'journal'
 }
 
-export const useBin = create<BinState>(() => ({ items: null, error: null, gaps: [], progress: null, stayed: [], changes: 0, tab: 'content' }))
+export const useBin = create<BinState>(() => ({ items: null, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content' }))
 
+type Listed = Pick<BinState, 'items' | 'error' | 'gaps'>
 let round = 0
-export async function reloadBin(): Promise<void> {
+/** Gives what was read also when a newer reading has the word on the page. */
+export async function reloadBin(): Promise<Listed> {
   const mine = ++round
-  let next: Pick<BinState, 'items' | 'error' | 'gaps'>
+  let next: Listed
   try {
     const r = await window.rs.bin.list()
     next = r.ok ? { ...r.value, error: null } : { items: null, gaps: [], error: r.error }
@@ -38,6 +43,7 @@ export async function reloadBin(): Promise<void> {
     next = { items: null, gaps: [], error: errorText(e) }
   }
   if (mine === round) useBin.setState(next)
+  return next
 }
 
 let started = false
@@ -80,26 +86,56 @@ const PATIENCE = 60 * 60_000
 
 let turn: Promise<void> = Promise.resolve()
 let restoring = 0
-/** From a button of the page: a second click of the same hand is no second wish. */
+/**
+ * From a button of the page: a second click of the same hand is no second wish. What this computer did not move is asked about
+ * apart, and on a share the page may be older than what others wrote there since, so whose it is gets read again first.
+ */
 export async function restore(ids: string[]): Promise<void> {
-  if (restoring === 0) await restoreInTurn(ids)
+  if (restoring !== 0) return
+  const want = new Set(ids)
+  const far = ids.filter(onNetwork)
+  if (far.length) {
+    restoring++
+    const { items, error } = await reloadBin()
+    restoring--
+    const now = new Map((items ?? []).map((i) => [i.id, i]))
+    const asks = far.flatMap((id) => (now.get(id)?.foreign ? [now.get(id)!] : []))
+    const unseen = far.filter((id) => !now.has(id))
+    for (const id of [...asks.map((i) => i.id), ...unseen]) want.delete(id)
+    if (asks.length) useBin.setState({ asks })
+    if (unseen.length) toastError(`Z dysku sieciowego nie wróciło: ${positions(unseen.length)}. ${error ?? 'Nie widać ich teraz w kwarantannie, więc nie wiadomo, dokąd by trafiły.'}`)
+    if (want.size) await restoreInTurn([...want], undefined, new Map(far.flatMap((id) => (now.has(id) ? [[id, now.get(id)!.path] as const] : []))))
+  } else if (want.size) await restoreInTurn([...want])
 }
-/** „Cofnij” of a message is gone once pressed, so it waits for its turn and is never dropped. */
-export function restoreInTurn(ids: string[], paths: ReadonlyMap<string, string> = new Map()): Promise<void> {
+/** After „Przywróć” in the question: only what still says the same place, for the one who laid it there may change that too. */
+export async function restoreForeign(shown: readonly QuarantineItem[]): Promise<void> {
+  const { items, error } = await reloadBin()
+  const now = new Map((items ?? []).map((i) => [i.id, i]))
+  const asked = new Set(shown.map((i) => i.id))
+  useBin.setState((s) => ({ asks: s.asks.filter((i) => !asked.has(i.id)) }))
+  const same = shown.filter((i) => now.get(i.id)?.path === i.path)
+  const other = shown.filter((i) => !same.includes(i))
+  if (error) return void toastError(`Nic nie wróciło, bo nie udało się odczytać kwarantanny. ${error}`)
+  if (other.length) toastError(`Nie przywrócono, bo od pytania coś się w kwarantannie zmieniło: ${other.slice(0, 3).map((i) => i.path).join(', ')}${other.length > 3 ? ` i ${other.length - 3} więcej` : ''}. Sprawdź listę jeszcze raz.`)
+  if (same.length) await restoreInTurn(same.map((i) => i.id), undefined, new Map(same.map((i) => [i.id, i.path])))
+}
+/** „Cofnij” of a message is gone once pressed, so it waits for its turn and is never dropped. `paths`: what was moved, for a message with „Cofnij” once more; `seen`: where the person was told that things of network disks go. */
+export function restoreInTurn(ids: string[], paths: ReadonlyMap<string, string> = new Map(), seen: ReadonlyMap<string, string> = paths): Promise<void> {
   restoring++
-  turn = turn.then(() => bringBack(ids, paths)).finally(() => void restoring--)
+  turn = turn.then(() => bringBack(ids, paths, seen)).finally(() => void restoring--)
   return turn
 }
 
-async function bringBack(ids: string[], paths: ReadonlyMap<string, string>): Promise<void> {
+async function bringBack(ids: string[], paths: ReadonlyMap<string, string>, seen: ReadonlyMap<string, string>): Promise<void> {
   listenToBin()
+  const expect = ids.map((id) => (onNetwork(id) ? (seen.get(id) ?? null) : null))
   const before = new Map([...paths, ...(useBin.getState().items ?? []).map((i) => [i.id, i.path] as const)])
   try {
-    let r = await window.rs.bin.restore(ids)
+    let r = await window.rs.bin.restore(ids, expect)
     // Something else is at work there: it is waited for, not told about.
     for (const until = Date.now() + PATIENCE; !r.ok && r.code === 'zajete' && Date.now() < until; ) {
       await quiet()
-      r = await window.rs.bin.restore(ids)
+      r = await window.rs.bin.restore(ids, expect)
     }
     if (!r.ok) {
       const error = r.error
@@ -144,5 +180,7 @@ export function apartFromStopped(refused: readonly PutResult[]): PutResult[] {
 }
 
 /** `places`: how many things, for when there was no file in them. */
-export const removedWords = (t: BinTotals & { places?: number }, shared = false): string =>
-  t.places && !t.files && !t.bytes ? `Usunięto trwale: ${counted(t.places, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`
+export const removedWords = (t: RemovedTotals & { places?: number }, shared = false): string => {
+  const removed = goneWord(t.note)
+  return t.places && !t.files && !t.bytes ? `${removed}: ${counted(t.places, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : `${removed}: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}${t.note ? ` ${t.note}` : ''}`
+}

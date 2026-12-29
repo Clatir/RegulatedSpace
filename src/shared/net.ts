@@ -1,6 +1,6 @@
 /**
  * The quarantine of network disks (docs/kontrakty.md 6). The service has no account on another computer, so the agent
- * keeps it with the rights of the user: `X:\$RegulatedSpace.Quarantine\<guid>\` on the share itself, nothing is copied.
+ * keeps it with the rights of the user: `X:\$RegulatedSpace.Quarantine.siec\<guid>\` on the share itself, nothing is copied.
  */
 import type { PutItem, PutResult, QuarantineItem, RestoreResult } from './quarantine'
 
@@ -42,6 +42,13 @@ export interface NetPutReply {
   results: PutResult[]
 }
 
+/** The word of the agent about such a server (`UnsureNote` in NetPurge.cs), also where a scan has found it out. */
+export const LINKS_UNKNOWN = 'Nie wiadomo, czy są tu skróty serwera do innych miejsc.'
+/** Of a place on a network disk in `files.measure`: said when its server does not tell where its folders really lie. */
+export interface NetMeasured {
+  note?: string
+}
+
 /** `net.weigh {ids}`: what a removal for good would take, read from the share now. */
 export interface NetWeighed {
   files: number
@@ -51,10 +58,12 @@ export interface NetWeighed {
   morePaths?: number
   /** Digest of what lies there: the consent is for exactly this and for nothing that came later. */
   proof: string
+  /** What the person should know before the answer: the server has a bin of its own, so the space may not come back. */
+  note?: string
 }
 
 /** `net.ticket` of the service, for the consent of Windows. */
-export interface NetTicketAsk extends NetWeighed {
+export interface NetTicketAsk extends Omit<NetWeighed, 'note'> {
   count: number
 }
 
@@ -63,9 +72,15 @@ export interface NetPurged {
   files: number
   bytes: number
   results: { id: string; code?: string; error?: string }[]
+  /** As in `NetWeighed`, of what did go. */
+  note?: string
 }
 
-/** `net.restore {ids}` */
+/** `net.restore`. `expect`: where the person was told each of `ids` goes, compared below the letter of the disk; null = not compared. Another place by now: `zmienione`, and the thing stays. */
+export interface NetRestore {
+  ids: string[]
+  expect?: (string | null)[]
+}
 export interface NetRestoreReply {
   results: RestoreResult[]
 }

@@ -346,10 +346,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T550 | Wiele rzeczy z jednego folderu to w Czyszczeniu jedna linia z folderem i liczbą, tak samo w wierszu kategorii i w oknie pytania. |
 | T551 | Przy wyłączonych animacjach Windowsa przejścia są wyłączone całkiem, nie skrócone do 1 ms: skrócone zmieniały też wysokość listy klatkę później i przewinięcie było ucinane. Miejsce na liście i zaznaczenie znikają wtedy, gdy na ekran wchodzi inny skan, a nie z każdą odpowiedzią na „Skanuj”. |
 | T568 | Kwarantanna z rzeczami lokalnymi i sieciowymi naraz: najpierw pytanie o sieć, bo ta zgoda sama niczego nie usuwa. „Nie” w którymkolwiek z dwóch okien Windowsa zostawia wszystko. Gdy usuwanie lokalne trwało dłużej niż 9 minut, program waży rzeczy sieciowe od nowa i pyta jeszcze raz. |
-| T569 | Dziennik rzeczy sieciowych prowadzi okno i uzgadnia go z tym, co leży na dysku; usługa nie ma dostępu do cudzego komputera. Wpisy łączy `id`, nie ścieżka, a zamiar usunięcia jest zapisany przed usuwaniem (`net-purges.json`). |
-| T570 | `net-bins.json` pamięta udział (nie literę), dopóki ten nie odpowie, że jest pusty. Deinstalator czyta plik i nie pyta sieci. |
-| T571 | Gdy w parze duplikatów jest dysk sieciowy, o tym, czy to jeden plik, decyduje `mark` z uchwytu: czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar. Bez niego „nie wiadomo” i nic do zaznaczenia. |
-| T572 | Udział tego komputera i druga litera tego samego udziału nie wchodzą do sum. Dwa udziały jednego serwera wchodzą, ze zdaniem, że mogą się pokrywać. |
+| T569 | Dziennik rzeczy sieciowych prowadzi okno i uzgadnia go z tym, co leży na dysku; usługa nie ma dostępu do cudzego komputera. Wpisy łączy `id`, nie ścieżka, a zamiar usunięcia jest zapisany przed usuwaniem (`net-purges.json`). Własna rzecz to wpis w dzienniku tego komputera albo zamiar zapisany przed przeniesieniem (`net-moves.json`): napis `owner` na udziale może podrobić każdy, kto tam pisze, więc obca rzecz wraca dopiero po osobnym pytaniu z pełną ścieżką. Zamiar znika dopiero, gdy wpis jest w pliku; rzecz starsza niż najstarszy wpis = „nie wiadomo, kto”. |
+| T570 | `net-bins.json` pamięta udział (nie literę), dopóki ten nie odpowie, że jest pusty. Deinstalator czyta plik i nie pyta sieci. Drugą nazwę tego samego serwera poznajemy po `id` rzeczy. |
+| T571 | Gdy w parze duplikatów jest dysk sieciowy, o tym, czy to jeden plik, decyduje `mark` z uchwytu: czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar. Bez niego, albo gdy czas zmiany równa się czasowi zapisu (exFAT, część serwerów), „nie wiadomo” i nic do zaznaczenia. Tak samo dwa udziały jednego serwera bez pewnego znaku. Znany folder własnego udziału (`ownFolder`) rozstrzyga po ścieżce. |
+| T572 | Udział tego komputera i druga litera tego samego udziału nie wchodzą do sum; z dwóch liter liczy się nowszy skan. Gdy znany jest `ownFolder`, zdanie mówi, czy dysk z tym folderem jest policzony. Dwa udziały jednego serwera wchodzą, ze zdaniem, że mogą się pokrywać. |
 | T573 | Miejsca Windowsa na udziale są chronione tylko wtedy, gdy jest na nim `Windows\System32`. Kosze i migawki serwera są zablokowane na każdej głębokości. |
 | T574 | Na dysku sieciowym program nie zgaduje, do którego programu należy folder z danymi. |
 | T575 | Dysk sieciowy bez skanu jest w „Do zrobienia”, a czyszczenie mówi, którego skanu brakuje. |
@@ -357,10 +357,17 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T577 | Hibernację zapamiętujemy jako rodzaj i rozmiar pliku. Gdy Windows ich nie poda, nie wolno jej wyłączyć, bo „Cofnij” nie wróciłoby do tego samego. |
 | T578 | Usługa ma dodatkowo `SeCreatePagefilePrivilege`: bez niego Windows nie włączy ani nie wyłączy hibernacji. |
 | T579 | Urządzenia budzące rozróżniamy po numerze przez WMI `MSPower_DeviceWakeEnable`, bo `powercfg` zna tylko nazwy, a dwie myszy mogą mieć tę samą. |
-| T580 | Próba odświeżania używa `CDS_FULLSCREEN`, więc Windows cofa ją także po zabiciu agenta. |
-| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga zmiana cofa pierwszą, a „Cofnij” prowadzi zawsze do stanu sprzed programu. |
+| T580 | Próba odświeżania używa `CDS_FULLSCREEN` w osobnym krótkim procesie `rs-agent.exe display-trial`: jego koniec przywraca obraz także przy zablokowanym ekranie, gdy Windows odrzuca zwykłą zmianę. Czego to nie przywróci, agent ponawia co sekundę bez limitu. |
+| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga idzie wprost i przejmuje stan sprzed pierwszej, więc „Cofnij” prowadzi zawsze do stanu sprzed programu. Nieudana druga zostawia pierwszą w mocy. |
 | T582 | Wpis o monitorze powstaje przed `display.keep`; wpis przerwany w połowie rozlicza to, co monitor naprawdę pokazuje. |
 | T583 | Maszyna testowa nie ma drugiej częstotliwości ani urządzeń budzących: build testowy zastępuje je zmianą wielkości obrazu i podobnym przełącznikiem urządzeń. Prawdziwe sprawdza odbiór. |
+| T584 | Zadanie pomiaru uruchamia agenta z folderu pomocnika w Program Files: kopię obok okna może podmienić każdy program tego konta. |
+| T585 | Do wersji pomocnika liczą się tylko pliki, których używa pomiar (`installed` w `scripts/helper-programs.mjs`), a listy pilnuje test. Inaczej każda zmiana nagrywania wymagałaby ponownej instalacji. |
+| T586 | Zadanie bez zamówienia jest usuwane przy starcie usługi, zamówieniu i „Anuluj”. Zadanie, którego Windows nie oddał, blokuje następne zamówienie i okno to mówi. |
+| T587 | Czas pomiaru liczy stoper. Zegar przestawiony o ponad 2 s odbiera wynikowi chwilę zalogowania: „nie wiadomo” i czas od pierwszego odczytu. |
+| T588 | Milczący dysk nie jest spokojny; po 5 odczytach z rzędu pomiar przestaje na niego czekać i to mówi. |
+| T589 | Porównywalne są tylko wyniki bez braków i po tym samym rodzaju startu. |
+| T590 | Przerwa między odczytami ponad 10 s (uśpienie) kończy pomiar z powodem. |
 | T592 | Skróty wielkości rozpoznaje proces główny po znaku, nie po klawiszu; Ctrl+Alt (AltGr) jest pomijany, więc polskie znaki przechodzą. |
 | T593 | Przytrzymany klawisz to jeden krok. |
 | T594 | Zwykłe „Odinstaluj” i kolejka mają jedną bramkę: nigdy dwa deinstalatory naraz. |

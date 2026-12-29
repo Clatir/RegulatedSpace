@@ -7,6 +7,7 @@ import type { Outcome, ScanSummary } from '@shared/api'
 import { STOPPED, type AwayPlace } from '@shared/bin'
 import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
 import type { PutItem } from '@shared/quarantine'
+import { behind, letterOf, netLetters, type NetLetter } from '@shared/shares'
 import type { DoubleCandidate } from '@scan/doubles'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
@@ -59,6 +60,59 @@ interface Measured extends PutItem {
 
 class Stopped extends Error {}
 
+/** What is known of one way to a file. `at`: its letter, when that is a network one; `mark` as in `Digest`. */
+interface Way {
+  path: string
+  far: boolean
+  at?: NetLetter
+  mark?: string
+}
+const wayOf = (path: string, far: boolean, letters: readonly NetLetter[], mark?: string): Way => ({ path, far, mark, at: far ? letters.find((l) => l.letter === letterOf(path)) : undefined })
+/** The full address of a file on a network disk; null = Windows does not say it. */
+const addressOf = (w: Way): string | null => (w.at?.share ? `${w.at.share.replace(/\\+$/, '')}${w.path.slice(2)}`.toLowerCase() : null)
+/**
+ * A disk without a time of the last change of its own (FAT, exFAT, some servers) gives that of the last writing: a copy that kept
+ * the dates has the same mark then. The mark is "<change> <created> <written> <size>".
+ */
+const vague = (mark: string): boolean => {
+  const [change, , written, size] = mark.split(' ')
+  return size !== undefined && change === written
+}
+/** Where the file lies on an ordinary disk of this computer; null = on another computer, or not known. */
+const placeOf = (w: Way): string | null => (w.far ? behind(w.path, w.at) : w.path)?.toLowerCase() ?? null
+/**
+ * Whether a way through a share of this computer and one through an ordinary disk end alike, so that with the same dates it is one
+ * file and not a copy. Only for a share whose folder is not known; it may have another name than the share.
+ */
+const endAlike = (a: Way, b: Way): boolean => {
+  const way = (w: Way): string[] => {
+    const all = (addressOf(w) ?? w.path.toLowerCase()).split('\\').filter(Boolean)
+    return all.slice(w.far && all.length > 3 ? 2 : 1)
+  }
+  const [p, q] = [way(a), way(b)]
+  const [short, long] = p.length < q.length ? [p, q] : [q, p]
+  return short.every((n, k) => n === long[long.length - short.length + k])
+}
+/**
+ * One file or two, of two with the same content of which at least one is on a network disk. A disk of another computer and one of
+ * this computer never hold one file, unless the marks say that the other computer is this one under another name.
+ */
+function sameFile(a: Way, b: Way): 'tak' | 'nie' | 'nie wiadomo' {
+  const [x, y] = [addressOf(a), addressOf(b)]
+  if (a.far && b.far && x !== null && x === y) return 'tak'
+  const [p, q] = [placeOf(a), placeOf(b)]
+  if (p !== null && p === q) return 'tak'
+  if (a.mark && b.mark) {
+    if (a.mark !== b.mark) return 'nie'
+    if (!vague(a.mark)) return 'tak'
+  }
+  // Two shares of one server may be one folder or two with the same names in them, and a folder of this computer may be reached through a link: nothing here tells which.
+  if ((a.far && b.far) || (p !== null && q !== null)) return 'nie wiadomo'
+  const own = (a.at ?? b.at)?.own
+  if (own === false) return 'nie'
+  return a.mark && b.mark && own && endAlike(a, b) ? 'tak' : 'nie wiadomo'
+}
+
 export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | null; dispose(): void } {
   const watchers = new Set<(p: DoublesProgress | null) => void>()
   let now: DoublesProgress | null = null
@@ -107,33 +161,44 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
 
   /**
    * Files with the same content, each once. A network letter may show a folder that another letter or an ordinary disk shows
-   * too, and the numbers of files say nothing there: only the mark tells one file from its copy. The way through an ordinary
-   * disk comes first, so it is the one on the list.
+   * too, and the numbers of files say nothing there: only the address and the mark tell one file from its copy (`sameFile`). The
+   * way through an ordinary disk comes first, so it is the one on the list.
    */
-  const apart = (same: DoubleCandidate[], { network, marks, seals }: { network: ReadonlySet<string>; marks: ReadonlyMap<DoubleCandidate, string>; seals: ReadonlyMap<DoubleCandidate, PutItem> }, unknown: (c: DoubleCandidate, other: DoubleCandidate) => void): Sealed[] => {
+  const apart = (same: DoubleCandidate[], { network, letters, marks, seals }: { network: ReadonlySet<string>; letters: readonly NetLetter[]; marks: ReadonlyMap<DoubleCandidate, string>; seals: ReadonlyMap<DoubleCandidate, PutItem> }, unknown: (c: DoubleCandidate, other: string, dated: boolean) => void): Sealed[] => {
     const rank = (c: DoubleCandidate): number => (network.has(c.scanId) ? (marks.has(c) ? 1 : 2) : 0)
     const files: Sealed[] = []
     const names = new Set<string>()
-    const known = new Set<string>()
-    let dumb: DoubleCandidate | null = null
+    /** On the network and on the disks of this computer. */
+    const places = new Set<string>()
+    /** Those kept, by their marks; and the first of each disk and of those without a mark: with thousands of files not every pair is looked at. */
+    const marked = new Map<string, Way[]>()
+    const first = new Map<string, Way>()
     for (const c of [...same].sort((a, b) => rank(a) - rank(b))) {
       const item = seals.get(c)!
       const mark = marks.get(c)
-      if (network.has(c.scanId)) {
-        const other = mark ? dumb : files[0]?.c
-        if (other) {
-          unknown(c, other)
+      const way = wayOf(c.row.path, network.has(c.scanId), letters, mark)
+      const here = [way.far ? addressOf(way) : null, placeOf(way)].filter((x) => x !== null)
+      const met = here.some((x) => places.has(x))
+      for (const x of here) places.add(x)
+      if (way.far) {
+        if (met) continue
+        const near = [...((mark && marked.get(mark)) || []), ...[...first].flatMap(([key, w]) => (!mark || key.endsWith('niemy') ? [w] : []))]
+        const said = near.map((other) => ({ other, is: sameFile(way, other) }))
+        if (said.some((s) => s.is === 'tak')) continue
+        const doubt = said.find((s) => s.is === 'nie wiadomo')
+        if (doubt) {
+          unknown(c, doubt.other.path, !!mark && !!doubt.other.mark)
           continue
         }
-        if (mark && known.has(mark)) continue
       } else {
-        // A second name given to a file after the scan: the same file, not a double.
-        const name = `${c.row.path.slice(0, 2).toLowerCase()} ${item.record} ${item.seq}`
+        // A second name given to a file after the scan: the same file, not a double. A disk without numbers of files (exFAT) has no second names.
+        const name = item.record || item.seq ? `${c.row.path.slice(0, 2)} ${item.record} ${item.seq}`.toLowerCase() : c.row.path.toLowerCase()
         if (names.has(name)) continue
         names.add(name)
       }
-      if (mark) known.add(mark)
-      else dumb ??= c
+      if (mark) marked.set(mark, [...(marked.get(mark) ?? []), way])
+      const key = `${way.far ? c.row.path[0] : ''} ${mark ? '' : 'niemy'}`
+      if (!first.has(key)) first.set(key, way)
       files.push({ c, item })
     }
     return files
@@ -146,6 +211,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     }
     tell({ phase: 'lista', done: 0, total: 0 })
     const programs = await d.programs()
+    const letters = network.size ? (netLetters(await d.link.agent('volumes')) ?? []) : []
     goOn()
     const { files: all, left } = await d.engine.doubles(scanIds, minBytes, programs)
     goOn()
@@ -213,7 +279,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const ready = maybe.filter((c) => seals.has(c))
     const groups = (await alike(ready, 'tresc')).map((g) => ({
       size: g[0]!.row.size,
-      files: apart(g, { network, marks, seals }, (c, other) => unread.push({ path: c.row.path, error: `Nie wiadomo, czy to nie ten sam plik co ${other.row.path}. Dysk nie podaje, kiedy plik ostatnio się zmienił.` }))
+      files: apart(g, { network, letters, marks, seals }, (c, other, dated) => unread.push({ path: c.row.path, error: `Nie wiadomo, czy to nie ten sam plik co ${other}. ${dated ? 'Mają te same daty, a ich dysk nie podaje niczego, co by je rozróżniło.' : 'Dysk nie podaje, kiedy plik ostatnio się zmienił.'}` }))
     }))
     return { groups: groups.filter((g) => g.files.length > 1), compared: all.length - unread.length, left, unread, whole: programs.whole }
   }
@@ -281,6 +347,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   const others = async <T extends { go: DoubleFile[]; stay: DoubleFile[] }>(groups: T[]): Promise<Outcome<T[]>> => {
     const asked = groups.filter((g) => [...g.go, ...g.stay].some((f) => far.has(f.id))).flatMap((g) => [...g.go, ...g.stay])
     const now = new Map<string, Digest>()
+    const letters = asked.length ? (netLetters(await d.link.agent('volumes')) ?? []) : []
     for (let at = 0; at < asked.length; at += PART) {
       const part = asked.slice(at, at + PART)
       const r = await d.link.agent('files.digest', { runId: `przeniesienie-${Date.now()}`, paths: part.map((f) => f.path), whole: false }, waitFor(part.length * 2 * END))
@@ -288,16 +355,19 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       for (const i of r.items as Digest[]) now.set(i.path, i)
     }
     const NOTHING = 'Nic nie zostało przeniesione. Poszukaj jeszcze raz.'
-    const mark = (f: DoubleFile): string | undefined => now.get(f.path)?.mark
-    const sure = (f: DoubleFile, stays: DoubleFile): boolean => (!far.has(f.id) && !far.has(stays.id)) || (!!mark(f) && !!mark(stays) && mark(f) !== mark(stays))
+    const is = (f: DoubleFile, stays: DoubleFile): ReturnType<typeof sameFile> => {
+      if (!far.has(f.id) && !far.has(stays.id)) return 'nie'
+      const [a, b] = [now.get(f.path), now.get(stays.path)]
+      return !a?.digest || !b?.digest ? 'nie wiadomo' : sameFile(wayOf(f.path, far.has(f.id), letters, a.mark), wayOf(stays.path, far.has(stays.id), letters, b.mark))
+    }
     const out: T[] = []
     for (const g of groups) {
-      const stay = g.stay.filter((s) => g.go.every((f) => sure(f, s)))
+      const stay = g.stay.filter((s) => g.go.every((f) => is(f, s) === 'nie'))
       if (!stay.length) {
         const s = g.stay[0]!
-        const f = g.go.find((x) => !sure(x, s))!
+        const f = g.go.find((x) => is(x, s) !== 'nie')!
         const bad = [f, s].map((x) => now.get(x.path)).find((i) => i?.error)
-        return { ok: false, code: 'odmowa', error: bad ? `${bad.path}: ${bad.error} ${NOTHING}` : mark(f) && mark(s) ? `${f.path} i ${s.path} to ten sam plik, widziany dwiema drogami. ${NOTHING}` : `Nie wiadomo, czy ${f.path} i ${s.path} to nie ten sam plik. ${NOTHING}` }
+        return { ok: false, code: 'odmowa', error: bad ? `${bad.path}: ${bad.error} ${NOTHING}` : is(f, s) === 'tak' ? `${f.path} i ${s.path} to ten sam plik, widziany dwiema drogami. ${NOTHING}` : `Nie wiadomo, czy ${f.path} i ${s.path} to nie ten sam plik. ${NOTHING}` }
       }
       out.push({ ...g, stay })
     }

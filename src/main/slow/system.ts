@@ -4,12 +4,13 @@
  * here: first the entry, then the change, and what was broken off in between is settled by what the monitor shows.
  */
 import { randomUUID } from 'node:crypto'
+import { basename } from 'node:path'
 import { z } from 'zod'
 import type { Outcome } from '@shared/api'
 import { shownName } from '@shared/format'
 import type { HelperReply } from '@shared/protocol'
 import type { Change, Listed, SlowApi } from '@shared/slow'
-import { DISPLAY_CHANGE, displayTarget, type RefreshDisplay, type RefreshTrial, type SystemSettings } from '@shared/system'
+import { DISPLAY_CHANGE, displayTarget, stillRate, type RefreshDisplay, type RefreshTrial, type SystemSettings } from '@shared/system'
 import type { HelperLink } from '../helper'
 import { jsonFile } from '../jsonFile'
 
@@ -48,18 +49,19 @@ const shown = (e: Entry): Change => ({ id: e.id, at: e.at, what: 'display', targ
 
 /**
  * The entry `id` has become true. An older change of the same monitor gives it the rate from before this program, so that
- * „Cofnij” leads there; when that is the very rate chosen now, the older one is simply taken back.
+ * „Cofnij” leads there; when that is the very rate chosen now (`chosen`: as it was named on the list), the older one is simply
+ * taken back.
  */
-export function settled({ entries }: Journal, id: string): Journal {
+export function settled({ entries }: Journal, id: string, chosen?: number): Journal {
   const made = entries.find((e) => e.id === id)!
   const older = entries.find((e) => e !== made && e.display === made.display && e.state === 'active')
-  const mine = older?.after === made.before
+  const mine = older !== undefined && stillRate(made.before, older.after, older.before)
   const before = mine ? older!.before : made.before
   return {
     entries: entries.flatMap((e) => {
       if (e === older) return [{ ...e, state: mine ? ('undone' as const) : ('changed-elsewhere' as const) }]
       if (e !== made) return [e]
-      return before === made.after ? [] : [{ ...e, before, state: 'active' as const }]
+      return before === (chosen ?? made.after) ? [] : [{ ...e, before, state: 'active' as const }]
     })
   }
 }
@@ -67,7 +69,7 @@ export function settled({ entries }: Journal, id: string): Journal {
 export function createSystem(d: SystemDeps): SystemApi {
   const journal = jsonFile<Journal>({ file: d.file, schema: Journal, empty: { entries: [] }, log: d.log })
   /** The trial under way; `undoes`: the change it takes back. */
-  let trial: (RefreshTrial & { undoes: string | null }) | null = null
+  let trial: (RefreshTrial & { undoes: string | null; chosen: number }) | null = null
   const names = new Map<string, string | null>()
 
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
@@ -95,7 +97,7 @@ export function createSystem(d: SystemDeps): SystemApi {
     if (!now.has(e.display)) return { ...c, trouble: `Ten monitor nie jest teraz podłączony do tego samego gniazda, ${unsure}` }
     const hz = now.get(e.display)
     if (hz === null) return { ...c, trouble: `Windows nie podał odświeżania tego monitora, ${unsure}` }
-    return hz === e.after ? c : { ...c, state: 'changed-elsewhere' }
+    return stillRate(hz!, e.after, e.before) ? c : { ...c, state: 'changed-elsewhere' }
   }
 
   /** What the end of the program broke off. A monitor nobody can ask now is left for the next time. */
@@ -104,8 +106,8 @@ export function createSystem(d: SystemDeps): SystemApi {
       if ((e.state !== 'pending' && e.state !== 'undoing') || (trial !== null && trial.display === e.display)) continue
       const hz = now?.get(e.display)
       if (hz === undefined || hz === null) continue
-      if (e.state === 'undoing') await put(e.id, hz === e.before ? 'undone' : 'active')
-      else await journal.change((j) => (hz === e.after ? settled(j, e.id) : { entries: j.entries.filter((x) => x.id !== e.id) }))
+      if (e.state === 'undoing') await put(e.id, stillRate(hz, e.before, e.after) ? 'undone' : 'active')
+      else await journal.change((j) => (stillRate(hz, e.after, e.before) ? settled(j, e.id) : { entries: j.entries.filter((x) => x.id !== e.id) }))
     }
   }
 
@@ -121,10 +123,17 @@ export function createSystem(d: SystemDeps): SystemApi {
     return journal.get().entries.map((e) => stateOf(e, now))
   }
 
-  const start = (r: HelperReply, undoes: string | null, or: string): Outcome<RefreshTrial> => {
+  /** Changes of a monitor there may be, and the list cannot show. */
+  const missing = (): string | null => {
+    if (!journal.ready()) return `Zmian odświeżania monitora teraz nie widać: inny program trzyma plik ${basename(d.file)}. Odśwież listę za chwilę.`
+    const copy = journal.damaged()
+    return copy && `Zmian odświeżania monitora sprzed teraz nie widać: plik z nimi był uszkodzony i program zaczął nowy. Uszkodzony leży w ${copy}.`
+  }
+
+  const start = (r: HelperReply, chosen: number, undoes: string | null, or: string): Outcome<RefreshTrial> => {
     if (!r.ok) return said(r, or)
     const value: RefreshTrial = { display: String(r.display), hz: Number(r.hz), before: Number(r.before), until: Number(r.until) }
-    trial = { ...value, undoes }
+    trial = { ...value, undoes, chosen }
     return { ok: true, value }
   }
 
@@ -144,11 +153,11 @@ export function createSystem(d: SystemDeps): SystemApi {
     },
     tryRefresh: async (display, hz) => {
       if (!names.has(display)) await displays()
-      return start(await d.link.agent('display.try', { display, hz }), null, 'Nie udało się zmienić odświeżania monitora.')
+      return start(await d.link.agent('display.try', { display, hz }), hz, null, 'Nie udało się zmienić odświeżania monitora.')
     },
     keepRefresh: async () => {
       if (!trial) return { ok: false, code: 'brak', error: 'Nie trwa próba żadnego odświeżania.' }
-      const { undoes, display, before, hz } = trial
+      const { undoes, display, before, hz, chosen } = trial
       const id = undoes ?? `${DISPLAY_CHANGE}${randomUUID()}`
       try {
         if (undoes) await put(id, 'undoing')
@@ -160,6 +169,8 @@ export function createSystem(d: SystemDeps): SystemApi {
       }
       const r = await d.link.agent('display.keep')
       trial = null
+      // Only a refusal says that nothing was kept. Without an answer the entry stands, and the monitor will say what came of it.
+      if (!r.ok && r.re === 0) return { ...said(r, ''), error: `${r.error ?? 'Program pomocniczy nie odpowiedział.'} Nie wiadomo, czy nowe odświeżanie zostało. Stan pokaże zakładka „Zmiany”.` }
       try {
         if (!r.ok) {
           if (undoes) await put(id, 'active')
@@ -168,7 +179,7 @@ export function createSystem(d: SystemDeps): SystemApi {
         }
         const older = journal.get().entries.find((e) => e.id !== id && e.display === display && e.state === 'active')
         if (undoes) await put(id, 'undone')
-        else await journal.change((j) => settled(j, id))
+        else await journal.change((j) => settled(j, id, chosen))
         const now = journal.get().entries
         // Gone from the journal: the rate from before the older change was chosen, so that one is taken back.
         return { ok: true, value: shown(now.find((e) => e.id === id) ?? now.find((e) => e.id === older!.id)!) }
@@ -181,16 +192,17 @@ export function createSystem(d: SystemDeps): SystemApi {
     dropRefresh: drop,
     changes: async () => {
       const [r, mine] = await Promise.all([d.service.changes(), own()])
-      if (!r.ok && !mine.length) return r
+      const gap = missing()
+      if (!r.ok && !mine.length && !gap) return r
       const other: Listed<Change> = r.ok ? r.value : { entries: [], gaps: [`Pozostałych zmian teraz nie widać. ${r.error}`] }
-      return { ok: true, value: { ...other, entries: [...other.entries, ...mine].sort((a, b) => b.at - a.at) } }
+      return { ok: true, value: { entries: [...other.entries, ...mine].sort((a, b) => b.at - a.at), gaps: [...other.gaps, ...(gap ? [gap] : [])], ...(gap && { displayGaps: [gap] }) } }
     },
     undo: async (id) => {
       if (!id.startsWith(DISPLAY_CHANGE)) return d.service.undo(id)
       const e = journal.get().entries.find((x) => x.id === id)
       if (!e) return { ok: false, code: 'brak', error: 'Nie ma takiej zmiany.' }
       if (e.state === 'undone') return { ok: false, code: 'brak', error: 'Ta zmiana jest już cofnięta.' }
-      const r = start(await d.link.agent('display.set', { display: e.display, hz: e.before, from: e.after }), id, 'Nie udało się cofnąć zmiany.')
+      const r = start(await d.link.agent('display.set', { display: e.display, hz: e.before, from: e.after }), e.before, id, 'Nie udało się cofnąć zmiany.')
       return r.ok ? { ok: true, value: { trouble: null, trial: r.value } } : r
     }
   }

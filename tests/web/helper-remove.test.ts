@@ -11,6 +11,7 @@ const world = globalThis as unknown as Record<string, unknown>
 world.IS_REACT_ACT_ENVIRONMENT = true
 const STATE = { agent: 'running', helper: { state: 'error', installed: '1.1.0', bundled: '1.1.0' }, note: null }
 let bin: () => Promise<unknown>
+let changes: () => Promise<unknown>
 let removed: number
 let root: Root
 let host: HTMLElement
@@ -27,9 +28,10 @@ const ask = async (answer: typeof bin): Promise<void> => {
 
 beforeEach(() => {
   removed = 0
+  changes = async () => ({ ok: true, value: { entries: [], gaps: [] } })
   world.rs = {
     bin: { list: () => bin() },
-    slow: { changes: async () => ({ ok: true, value: { entries: [], gaps: [] } }) },
+    slow: { changes: () => changes() },
     helper: { remove: async () => (removed++, { ok: true, value: { activeChanges: 0, left: [] } }), status: async () => STATE }
   }
   useApp.setState({ helper: STATE as never })
@@ -67,4 +69,23 @@ it('things that lie on a disk of this computer, and a part of it that could not 
   await ask(content({ gaps: ['Dysk D: jest zablokowany.'] }))
   expect(words('helper-remove-full')).toContain('Części kwarantanny nie da się teraz odczytać.')
   expect(at('helper-remove-unread')).toBeNull()
+})
+
+it('the changes of a monitor are not the helper’s, also when they cannot be read', async () => {
+  const change = (what: string) => ({ id: what, at: 1, what, target: what, name: what, summary: '', delayMinutes: null, state: 'active' })
+  const lost = 'Zmian odświeżania monitora teraz nie widać: inny program trzyma plik display-changes.json. Odśwież listę za chwilę.'
+  changes = async () => ({ ok: true, value: { entries: [change('display')], gaps: [lost], displayGaps: [lost] } })
+  await ask(content({}))
+  expect(at('helper-remove-changes')).toBeNull()
+
+  await act(async () => root.render(null))
+  changes = async () => ({ ok: true, value: { entries: [change('display'), change('power')], gaps: [lost], displayGaps: [lost] } })
+  await ask(content({}))
+  expect(words('helper-remove-changes')).toMatch(/^Zostaje w mocy 1 zmiana/)
+  expect(words('helper-remove-changes')).not.toContain('Nie wiadomo')
+
+  await act(async () => root.render(null))
+  changes = async () => ({ ok: true, value: { entries: [], gaps: ['Nie da się odczytać 1 wpisu dziennika zmian.', lost], displayGaps: [lost] } })
+  await ask(content({}))
+  expect(words('helper-remove-changes')).toContain('Nie wiadomo, czy wszystkie zmiany')
 })

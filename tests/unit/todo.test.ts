@@ -47,6 +47,8 @@ describe('scanTodos', () => {
     expect(todo([y, z], [full(y), full(z)]).map((r) => r.id)).toEqual(['malo-y:\\', 'miejsce-C:\\Kopie'])
     // Until one of them is scanned both can be.
     expect(todo([y, z], [])).toHaveLength(2)
+    // The one with the newer scan speaks for both.
+    expect(todo([y, z], [{ ...full(y), finishedAt: 90 * DAY }, full(z)]).map((r) => r.id)).toEqual(['malo-z:\\', 'miejsce-C:\\Kopie'])
     expect(todo([y, z], [full(z)]).map((r) => r.id)).toEqual(['malo-z:\\', 'miejsce-C:\\Kopie'])
   })
   it('lists places from the largest, without those marked „nie ruszać”', () => {

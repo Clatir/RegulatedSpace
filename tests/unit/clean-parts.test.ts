@@ -150,7 +150,7 @@ function setup(o: Options = {}) {
     })
   }
   const settings = o.settings ?? (() => ({ keep: [] }))
-  const bin = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), purges: join(dir, 'net-purges.json'), log: () => undefined }), engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
+  const bin = createBin({ link: { service, consent, agent: async () => ok({ items: [], total: 0, version: 1, gaps: [] }) }, books: createNetBooks({ journal: join(dir, 'net-journal.json'), bins: join(dir, 'net-bins.json'), purges: join(dir, 'net-purges.json'), moves: join(dir, 'net-moves.json'), log: () => undefined }), engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
   const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
@@ -218,6 +218,9 @@ describe('the list', () => {
     expect(await t.measure('shaders-steam')).toMatchObject([{ bytes: 6 * MB, net: 1, disks: ['N:'] }])
     expect(await t.measure('temp')).toMatchObject([{ bytes: 5 * MB }])
     expect((await t.measure('temp'))[0]).not.toHaveProperty('net')
+    // What the agent says of a place there is told once, however many of them it says it of.
+    const said = setup({ disks: [usual, net], volumes: [{ letter: 'C' }, { letter: 'N', kind: 'network', fs: 'ext4' }], disk: (path) => (path.startsWith('N:') ? { record: 0, seq: 0, note: 'Nie wiadomo, czy są tu skróty.' } : undefined) })
+    expect((await said.measure('shaders-steam', 'temp')).map((r) => r.note)).toEqual(['Nie wiadomo, czy są tu skróty.', undefined])
   })
 
   describe('one place seen under several letters', () => {
@@ -239,11 +242,21 @@ describe('the list', () => {
     })
     it('a share of this computer is left out: its files are on an ordinary disk', async () => {
       const r = await see([shaders('Z', 6)], [net('Z', '\\\\komputer\\dane', true)])
-      expect(r).toMatchObject({ bytes: 0, disks: ['C:'], partial: null, gaps: ['Dysk Z: to folder tego komputera. Te same pliki są na jego zwykłym dysku, więc tu nie są liczone drugi raz.'] })
+      expect(r).toMatchObject({ bytes: 0, disks: ['C:'], partial: null, gaps: ['Dysk Z: to folder tego komputera, więc jego skan nie jest tu liczony. Jeśli dysk, na którym ten folder leży, nie ma skanu, te pliki nie są policzone.'] })
       expect(await r.crowds.row('recycle-bin')).toMatchObject({ partial: null })
       expect(await r.crowds.clean.crowds('11111111-2222-3333-4444-555555555555')).toEqual([])
       // Not scanned is no gap either.
       expect(await see([], [net('Z', '\\\\komputer\\dane', true)])).toMatchObject({ disks: ['C:'], partial: null })
+      // Of the hidden share of a whole disk Windows says which one that is.
+      const hidden = async (share: string) => (await see([shaders('Z', 6)], [{ letter: 'D' }, net('Z', share, true)])).gaps
+      expect(await hidden('\\\\komputer\\C$')).toEqual(['Dysk Z: to folder tego komputera, więc jego skan nie jest tu liczony. Te same pliki są policzone na jego zwykłym dysku.'])
+      expect(await hidden('\\\\komputer\\D$\\Filmy')).toEqual(['Dysk Z: to folder tego komputera, więc jego skan nie jest tu liczony. Dysk, na którym ten folder leży, nie ma skanu, więc te pliki nie są policzone.'])
+    })
+    it('of two letters of one share the newer scan is counted', async () => {
+      const at = (d: Disk, days: number): Disk => ({ ...d, at: NOW - days * DAY * 1000 })
+      const volumes = [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\dane')]
+      expect(await see([at(shaders('Y', 6), 90), at(shaders('Z', 8), 2)], volumes)).toMatchObject({ bytes: 8, disks: ['C:', 'Z:'] })
+      expect(await see([at(shaders('Y', 6), 2), at(shaders('Z', 8), 90)], volumes)).toMatchObject({ bytes: 6, disks: ['C:', 'Y:'] })
     })
   })
 

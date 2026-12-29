@@ -2,11 +2,9 @@
  * Folders crowded with small files: caches, thumbnails, queues, whose thousands of files nobody can look through one by one.
  * Each is one place, never inside another, so their sums can be added up.
  */
-import { quarantineFolder } from '@shared/quarantine'
 import { F } from '@shared/scanFormat'
-import { fold } from './tree'
-import { isDir, nameOf, type Scan } from './scan'
-import { childrenOf, type Tree } from './tree'
+import { isDir, isQuarantine, nameOf, quarantineHolders, type Scan } from './scan'
+import { childrenOf, fold, type Tree } from './tree'
 
 export const CROWD_FILES = 1000
 /** The average of the folder, so that a few larger files do not hide a crowd. */
@@ -43,16 +41,16 @@ export function madeUp(name: string): boolean {
   return CHROME.test(bare) && (bare.startsWith('f_') || (HEX.test(tail) && tail.length >= 12))
 }
 
-/** `moving`: copies of moves that are not over. No place may hold one: with it could go the only one that is left. */
+/** `moving`: copies of moves that are not over. No place may hold one: with it could go the only one that is left. Nor a quarantine. */
 export function findCrowds(s: Scan, t: Tree, moving: ReadonlySet<number>): Crowd[] {
   const found: number[] = []
-  const holds = new Set<number>()
+  const holds = quarantineHolders(s)
   for (const m of moving) for (let up = s.parent[m]!; up >= 0; up = s.parent[up]!) holds.add(up)
   const here = filesHere(s, t)
   const small = (i: number): boolean => t.alloc[i]! < here[i]! * CROWD_AVERAGE
   const visit = (i: number, path: string | null): void => {
     // The quarantine has a page of its own, and nothing in it can be removed from here.
-    const kids = Array.from(childrenOf(t, i)).filter((c) => isDir(s, c) && here[c]! >= CROWD_FILES && !moving.has(c) && !(i === 0 && quarantineFolder(nameOf(s, c))))
+    const kids = Array.from(childrenOf(t, i)).filter((c) => isDir(s, c) && here[c]! >= CROWD_FILES && !moving.has(c) && !isQuarantine(s, c))
     const shelf = path !== null && SHELF.some((r) => r.test(path))
     const held = kids.reduce((sum, c) => sum + here[c]!, 0)
     if (!shelf && !holds.has(i) && small(i) && (kids.length > APART || held < MOST * here[i]!)) return void found.push(i)

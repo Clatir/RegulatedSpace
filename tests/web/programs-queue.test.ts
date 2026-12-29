@@ -70,6 +70,7 @@ afterEach(async () => {
   act(() => root.unmount())
   removeEscape()
   // `keepFocus` still watches the page: it has to see it go before the document does.
+  document.body.innerHTML = ''
   await settle()
 })
 

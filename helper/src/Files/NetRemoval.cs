@@ -367,7 +367,7 @@ namespace RegulatedSpace.Files
             bool folder = e.Inside != null;
             if (e.Linked || !Last.Sure) { Stays(Elsewhere(Shown(path), "")); return; }
             // Of an empty one nothing is entered.
-            if (folder && aside != null && aside.Length == 0 && !Own(e, path)) return;
+            if (folder && aside != null && open.Count > 0 && e.Inside.Count > 0 && !Own(e, path)) return;
             NetHold hold = !folder ? NetHold.Loose : e.Inside.Exists(delegate(NetEntry i) { return i.Twins != null || aside != null && i.Inside != null; }) ? NetHold.Place : NetHold.Folder;
             INetOpen h = Open(path, hold, e.Facts.Attributes);
             if (h == null) return;

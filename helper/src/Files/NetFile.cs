@@ -286,8 +286,8 @@ namespace RegulatedSpace.Files
             status = NtFile.Delete(h);
             NetAsk.Beat();
             // Also when it goes: under a link of the server, or another name, lies a file that stays.
-            if (status >= 0) return 0;
             if ((attributes & ReadOnly) != 0) Plain(h, attributes);
+            if (status >= 0) return 0;
             return NtFile.Error(status, "usuwanie").NativeErrorCode;
         }
 

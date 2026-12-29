@@ -97,7 +97,7 @@ namespace RegulatedSpace.Files
             if (v == null) throw new NetGone("dysk " + Shown + " nie odpowiada");
             fs = v.Fs;
             NetAsk.Beat();
-            marks = false;
+            marks = Volumes.MarksLinks(Place.Root);
             // Only for a test: there is no other server than Windows there.
             try { QuarantinePoints.Asked("net.disk.marks"); }
             catch (IOException) { marks = false; }

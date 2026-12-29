@@ -19,23 +19,43 @@ namespace RegulatedSpace.Files
 
         public NetReader(MoveAsk ask) { this.ask = ask; }
 
+        /// <summary>The date of its last opening stays, where this account may see to that.</summary>
+        public static FolderPlace Listed(MoveAsk ask, Func<uint, SafeFileHandle> open, List<FolderEntry> into)
+        {
+            const uint list = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES;
+            SafeFileHandle h;
+            bool dated = true;
+            try { h = open(list | Native.FILE_WRITE_ATTRIBUTES); }
+            catch (DiskProblem p)
+            {
+                if (p.Error != DiskProblem.AccessDenied) throw;
+                dated = false;
+                h = open(list);
+            }
+            try
+            {
+                if (dated) ask.KeepAccessed(h);
+                FolderPlace place = new FolderPlace();
+                into.AddRange(ask.Ask(delegate { return FileApi.Entries(h, out place); }));
+                return place;
+            }
+            finally { ask.Close(h); }
+        }
+
         public FolderPlace Read(string path, List<FolderEntry> into)
         {
             const uint openReparsePoint = 0x200000;
             try
             {
-                return ask.Ask(delegate
+                return Listed(ask, delegate(uint access)
                 {
-                    SafeFileHandle h = Native.CreateFile(NetPlace.Exactly(path), Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS | openReparsePoint, IntPtr.Zero);
-                    if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
-                    try
+                    return ask.Ask(delegate
                     {
-                        FolderPlace place;
-                        into.AddRange(FileApi.Entries(h, out place));
-                        return place;
-                    }
-                    finally { ask.Close(h); }
-                });
+                        SafeFileHandle h = Native.CreateFile(NetPlace.Exactly(path), access, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS | openReparsePoint, IntPtr.Zero);
+                        if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+                        return h;
+                    });
+                }, into);
             }
             catch (DiskProblem p)
             {
@@ -210,20 +230,22 @@ namespace RegulatedSpace.Files
         /// <summary>The list of a folder on the way; one that does not open for this says nothing.</summary>
         FolderPlace PlaceOf(int i, out List<FolderEntry> all)
         {
-            SafeFileHandle h = null;
-            FolderPlace place = new FolderPlace();
             all = new List<FolderEntry>();
-            int status = Ask.Open(delegate { return NtFile.Open(way[i], "", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
-            if (status < 0)
+            try
             {
-                DiskProblem p = Ask.Refused(status);
-                if (p.Lost) throw p;
-                return place;
+                return NetReader.Listed(Ask, delegate(uint access)
+                {
+                    SafeFileHandle h = null;
+                    int status = Ask.Open(delegate { return NtFile.Open(way[i], "", access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+                    if (status < 0) throw Ask.Refused(status);
+                    return h;
+                }, all);
             }
-            try { all = Ask.Ask(delegate { return FileApi.Entries(h, out place); }); }
-            catch (DiskProblem p) { if (p.Lost) throw; }
-            finally { Ask.Close(h); }
-            return place;
+            catch (DiskProblem p)
+            {
+                if (p.Lost) throw;
+                return new FolderPlace();
+            }
         }
 
         /// <summary>

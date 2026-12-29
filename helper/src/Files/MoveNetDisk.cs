@@ -171,8 +171,10 @@ namespace RegulatedSpace.Files
                     }
                     one = closings.Dequeue();
                 }
+                Stopwatch taken = Stopwatch.StartNew();
                 one.Handle.Dispose();
                 one.Done.Set();
+                Slow("zamykanie obok", taken);
             }
         }
 

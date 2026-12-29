@@ -257,13 +257,15 @@ namespace RegulatedSpace.MoveCli
             int whole = dry.Operations, moment = random.Next(whole);
 
             string before = Picture(top, true), expected = Picture(top, false);
-            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny", "zabrany oryginał", "oryginał bez odpowiedzi" }[random.Next(21)];
+            string fault = new[] { "nic", "zabicie", "błąd dysku", "dysk zniknął", "brak miejsca", "zmiana oryginału", "uszkodzona kopia", "anulowanie", "zajęta nazwa", "otwarty plik", "obcy plik w kopii", "zmieniony plik w kopii", "ciasny dysk", "bez kompresji", "brak daty", "anulowanie przy opornym dysku", "kopia otwarta przez chwilę", "kopia otwarta", "plik maszyny", "zabrany oryginał", "oryginał bez odpowiedzi", "anulowanie tuż przed nazwą" }[random.Next(22)];
             string at = "";
             // What of the copy is not this program's to remove, or cannot be removed.
             Made stays = null;
+            bool cancel = false;
             mover.At = delegate(string point)
             {
                 at = point;
+                if (point == "ready" && fault == "anulowanie tuż przed nazwą") cancel = true;
                 if (point != "copied") return;
                 Made half = target.Root.Inside[temporary];
                 if (fault == "uszkodzona kopia") Damage(half);
@@ -276,7 +278,6 @@ namespace RegulatedSpace.MoveCli
             int pauses = 0;
             mover.Pause = delegate { pauses++; };
             string changedAt = null;
-            bool cancel = false;
             mover.Cancelled = delegate { return cancel; };
             switch (fault)
             {
@@ -336,6 +337,7 @@ namespace RegulatedSpace.MoveCli
                 if (fault == "uszkodzona kopia" && damaged) return "uszkodzenie niewykryte";
                 if (fault == "plik maszyny" && top.Folder) return "przeniesiony dysk maszyny";
                 if (fault == "obcy plik w kopii" && top.Folder) return "obcy plik niewykryty";
+                if (fault == "anulowanie tuż przed nazwą") return "kopia dostała nazwę mimo anulowania";
                 return mover.Left != null ? "wynik i resztka naraz" : null;
             }
             if ((fault == "ciasny dysk" || fault == "bez kompresji" || fault == "brak daty" || fault == "plik maszyny") && w.NextId != 5000) return "odmowa dopiero po zapisie";

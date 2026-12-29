@@ -23,7 +23,7 @@ describe('moving to another disk', () => {
     expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^anulowanie/)
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
     // Every way of failing really happened, and a way without trouble ends with a copy.
-    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
+    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'anulowanie tuż przed nazwą → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
       'anulowanie przy opornym dysku → anulowane', 'kopia otwarta przez chwilę → przeniesione', 'kopia otwarta → uzywane'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(50)
   })

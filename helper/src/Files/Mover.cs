@@ -394,6 +394,8 @@ namespace RegulatedSpace.Files
                 Going();
                 At("ready");
                 Real(null, copy);
+                // The last moment for it: from here on the copy has its name.
+                Going();
                 Name();
                 under = name;
                 // A new name marks a file as not archived; the original's mark comes back.

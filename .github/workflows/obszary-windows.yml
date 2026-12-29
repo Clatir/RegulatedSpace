@@ -34,7 +34,8 @@ jobs:
           - { obszar: system-diagnoza, nazwa: Diagnoza }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 1/2, czesc: 1/2, wynik: system-przenoszenie-1 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 2/2, czesc: 2/2, wynik: system-przenoszenie-2 }
           - { obszar: siec, nazwa: Dyski sieciowe }
           - { obszar: system-ustawienia, nazwa: Ustawienia Windowsa }
           - { obszar: klatki, nazwa: Klatki gier }

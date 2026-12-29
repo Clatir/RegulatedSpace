@@ -53,7 +53,15 @@ const same = (is: string, was: string, what: string): void => {
   }
   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
 }
-const untouched = (path: string, before: string, what: string): void => same(closed(exact(path)), closed(before), `${what}: oryginał się zmienił`)
+/**
+ * Windows itself asks a server for the name of each file whose data are read, and that lists the folder: any program that
+ * reads a file over the network changes the date of the last opening of its folder (the first test shows it).
+ */
+const listed = (text: string): string => text.replace(/^(?!.* \| plik nr ).*$/gm, (folder) => folder.replace(/ \| otw \d+/, ''))
+const untouched = (path: string, before: string, what: string): void => {
+  const plain = (text: string): string => (path.startsWith(NEAR) ? listed(closed(text)) : closed(text))
+  same(plain(exact(path)), plain(before), `${what}: oryginał się zmienił`)
+}
 const tree = (path: string, megabytes: number): string => {
   if (!existsSync(path)) {
     const made = proba('tree', path, String(megabytes), 'siec')
@@ -200,7 +208,19 @@ const wipe = (path: string): void => {
 
 // ------------------------------------------------------------------ the tests
 
+/** Whether a program that is not ours, reading one file there, changes the date of the last opening of its folder. */
+const readByOthers = (path: string): boolean => {
+  const opened = (): string | undefined => / otw (\d+)/.exec(exact(`${NEAR}\\Czytany`).split('\n')[0]!)?.[1]
+  const before = opened()
+  ps(`$f = [IO.File]::Open('${path}', 'Open', 'Read', 'ReadWrite'); [void]$f.Read((New-Object byte[] 4096), 0, 4096); $f.Close()`)
+  return opened() !== before
+}
+
 test('network: to a server, from it and between two the copy is the same, and the original is as it was', async () => {
+  mkdirSync(`${NEAR}\\Czytany`, { recursive: true })
+  writeFileSync(`${NEAR}\\Czytany\\plik.bin`, Buffer.alloc(100_000, 5))
+  ps(`(Get-Item '${NEAR}\\Czytany').LastAccessTime = '2016-05-05'`)
+  console.log('odczyt pliku przez inny program zmienia datę otwarcia folderu: tutaj', readByOthers(`${NEAR}\\Czytany\\plik.bin`), 'przez sieć', readByOthers('N:\\Czytany\\plik.bin'))
   const [mine, theirs] = [tree(`${HERE}\\Wszystko`, 40), tree(`${NEAR}\\Wszystko`, 40)]
   await fresh()
   for (const [what, path, to, original, copy] of [
@@ -210,14 +230,14 @@ test('network: to a server, from it and between two the copy is the same, and th
     ['między serwerami', 'N:\\Wszystko', 'O:\\Między', theirs, `${FAR}\\Między`]
   ] as const)
     await test.step(what, async () => {
-      const before = exact(original)
+      const [before, wanted] = [exact(original), picture(original, copy.startsWith(FAR))]
       const from = Date.now()
       const at = agent.lines.length
       const end = await move(path, to)
       console.log(`${what}: ${Date.now() - from} ms`, JSON.stringify(end))
       // The window takes the original to the quarantine by this path, with the numbers it had from files.measure.
       expect(end).toMatchObject({ type: 'move.done', path, to, shared: false, ...(path.startsWith('N:') && { record: 0, seq: 0 }) })
-      same(picture(copy, copy.startsWith(FAR)), picture(original, copy.startsWith(FAR)), `${what}: kopia różni się od oryginału`)
+      same(picture(copy, copy.startsWith(FAR)), wanted, `${what}: kopia różni się od oryginału`)
       untouched(original, before, what)
       for (const d of [FAR, LOCAL, NEAR]) expect(leftovers(d), d).toEqual([])
       expect(new Set(agent.lines.slice(at).filter((l) => l.type === 'move.progress').map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
@@ -468,7 +488,7 @@ test('network: called off in every phase leaves nothing of the copy', async () =
     }
     // Too late: the copy has its name and the move is over.
     expect(await move(path, to, { at: 'named', then: (moveId) => agent.ask('move.cancel', { moveId }) })).toMatchObject({ type: 'move.done' })
-    same(picture(`${folder}\\Przerwane`, folder === FAR), picture(original, folder === FAR), 'kopia mimo przerwania')
+    same(listed(picture(`${folder}\\Przerwane`, folder === FAR)), listed(picture(original, folder === FAR)), 'kopia mimo przerwania')
     untouched(original, before, 'przerwanie na końcu')
     wipe(`${folder}\\Przerwane`)
   }
@@ -545,7 +565,7 @@ test('network: a share that goes away at any moment leaves the original whole, a
       if (r.type === 'move.done') {
         // Everything had been read and compared by then.
         expect(at).toBe('ready')
-        same(picture(`${LOCAL}\\Zerwane`, false), picture(theirs, false), 'kopia')
+        same(listed(picture(`${LOCAL}\\Zerwane`, false)), listed(picture(theirs, false)), 'kopia')
       } else {
         expect(r).toMatchObject({ type: 'move.failed', code: 'blad' })
         // Nobody could see whether the original is still there, and that is what it says.

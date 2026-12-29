@@ -44,6 +44,15 @@ namespace RegulatedSpace
     public static class QuarantineRules
     {
         public const string FolderName = "$RegulatedSpace.Quarantine";
+        /// <summary>
+        /// The one the agent keeps on a share. That can be a whole disk of this very computer, where the service would take a
+        /// folder with the name of its own for one that somebody else has planted.
+        /// </summary>
+        public const string NetFolderName = FolderName + ".siec";
+        public const string OursWhy = "To kwarantanna programu RegulatedSpace.";
+
+        /// <summary>Any quarantine of this program, also one set aside.</summary>
+        public static bool Ours(string name) { return name.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase); }
 
         /// <summary>Names in the root of any disk, with everything below them. Whatever starts with „$” belongs to the system too.</summary>
         static readonly string[] System_ =
@@ -169,7 +178,7 @@ namespace RegulatedSpace
             bool cleaned = WindowsPlaces.Allowed(path, f.Windows, f.ProgramData);
             if (!cleaned && (parts[0].StartsWith("$", StringComparison.Ordinal) || Listed(parts[0], System_))) return "To plik systemu albo rozruchu Windowsa („" + parts[0] + "”). Program nigdy go nie rusza.";
             if (!cleaned && Touches(path, f.Windows)) return "To folder Windowsa. Program nigdy go nie rusza.";
-            foreach (string p in parts) if (p.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase)) return "To kwarantanna programu RegulatedSpace.";
+            foreach (string p in parts) if (Ours(p)) return OursWhy;
             foreach (string o in f.Own) if (Touches(path, o)) return "W tym miejscu leżą pliki programu RegulatedSpace.";
             foreach (string w in Whole(path.Substring(0, 2), f)) if (Within(w, path)) return "Folder „" + path + "” jest potrzebny Windowsowi i programom w całości. Wybierz coś w środku.";
             if (!cleaned && Within(path, f.ProgramData + "\\Microsoft") || Within(path, f.ProgramData + "\\Package Cache")) return "To dane Windowsa i instalatorów w ProgramData. Program nigdy ich nie rusza.";
@@ -295,7 +304,7 @@ namespace RegulatedSpace
             foreach (char c in name)
                 if (c < 32 || c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
                     return "W środku jest plik o nazwie, której Windows nie umie otworzyć, więc nie dałoby się go potem usunąć.";
-            if (name.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase)) return "To kwarantanna programu RegulatedSpace.";
+            if (Ours(name)) return OursWhy;
             if (Listed(name, Repository)) return RepositoryWhy;
             if (Listed(name, SyncMarks) || (directory && Listed(name, GoogleNames))) return SyncedWhy;
             if (Cloud(attributes, tag)) return CloudWhy;

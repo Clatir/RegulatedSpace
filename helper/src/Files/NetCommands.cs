@@ -292,6 +292,13 @@ namespace RegulatedSpace.Files
             r.Set("results", new List<object>(results));
         }
 
+        /// <summary>As WalkScan.Seconds writes a date into the scan: 0 = the server told none that makes sense.</summary>
+        static long Seconds(long fileTime)
+        {
+            long s = (fileTime - UnixEpoch) / 10000000;
+            return s <= 0 || s > uint.MaxValue ? 0 : s;
+        }
+
         static Refusal Changed(string why) { return new Refusal(Codes.Changed, why); }
 
         static void PutOne(NetDisk disk, string rest, Wish w, string reason, string me, JObj one, Turn turn)
@@ -308,7 +315,7 @@ namespace RegulatedSpace.Files
                     if (!t.Directory && w.Stamp == null)
                     {
                         if (w.Written < 0) throw new Refusal(Codes.Argument, "Brak daty pliku na liście „items”.");
-                        if ((t.Top.Modified - UnixEpoch) / 10000000 != w.Written / 1000) throw Changed("Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.");
+                        if (Seconds(t.Top.Modified) != w.Written / 1000) throw Changed("Pod tą nazwą jest teraz inny plik niż podczas skanu. Zeskanuj dysk jeszcze raz.");
                     }
                     NetContent c = t.Count(true);
                     bool shared = !t.Directory && info.NumberOfLinks > 1;
@@ -429,8 +436,15 @@ namespace RegulatedSpace.Files
                             way.Unmake();
                             throw Refused(error, disk.Place.Root + meta.Rel, folder);
                         }
-                        turn.Is(new JObj().Set("id", Prefix + id).Set("path", back));
-                        one.Set("path", back);
+                        // The path may begin with another letter than the one it left by, so the window cannot tell from it.
+                        bool renamed = back != way.Folder + "\\" + meta.Name;
+                        JObj returned = new JObj().Set("id", Prefix + id);
+                        foreach (JObj o in new[] { returned, one })
+                        {
+                            o.Set("path", back);
+                            if (renamed) o.Set("renamed", true);
+                        }
+                        turn.Is(returned);
                         QuarantinePoints.At("net.back.moved");
                     }
                 }

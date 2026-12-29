@@ -46,19 +46,25 @@ namespace RegulatedSpace.Files
                 if (NetAsk.Run(NetAsk.PatienceMs, delegate()
                 {
                     using (NetWay store = NetStore.Need(disk))
-                        foreach (int i in which)
+                    {
+                        disk.Ask();
+                        NetAsk.Beside(NetList.Threads, which.Count, delegate(int at)
+                        {
+                            int i = which[at];
                             using (NetHeld e = NetStore.Mine(disk, store, ids[i], me))
                             {
-                                int n = i;
                                 NetContent c = Count(disk, e);
                                 NetAsk.Say(delegate()
                                 {
-                                    w.Files += c.Files;
-                                    w.Bytes += c.Bytes;
-                                    w.Paths[n] = disk.Place.Root + e.Meta.Rel;
-                                    w.Stamps[n] = c.Stamp;
+                                    // Of a whole thing those of the list: a server may since have found it a smaller place, and the window compares.
+                                    w.Files += e.Purging ? c.Files : e.Meta.Files;
+                                    w.Bytes += e.Purging ? c.Bytes : e.Meta.Bytes;
+                                    w.Paths[i] = disk.Place.Root + e.Meta.Rel;
+                                    w.Stamps[i] = c.Stamp;
                                 });
                             }
+                        });
+                    }
                 })) continue;
                 throw new Refusal(Codes.Failed, "Dysk sieciowy " + disk.Shown + " przestał odpowiadać, więc nie wiadomo, co by zniknęło. Nic nie zostało usunięte.");
             }
@@ -104,12 +110,24 @@ namespace RegulatedSpace.Files
             NetCommands.Alone(delegate()
             {
                 string me = NetCommands.Account();
-                Weight w = Weigh(ids, me);
-                QuarantinePoints.At("net.purge.weighed");
-                NetService.Ask(new JObj().Set("cmd", "net.consent").Set("ticketId", ticket).Set("proof", Proof(w)));
-                QuarantinePoints.At("net.purge.allowed");
                 JObj[] results = new JObj[ids.Count];
                 NetStore.Gone gone = new NetStore.Gone();
+                Weight w;
+                try
+                {
+                    w = Weigh(ids, me);
+                    QuarantinePoints.At("net.purge.weighed");
+                    NetService.Ask(new JObj().Set("cmd", "net.consent").Set("ticketId", ticket).Set("proof", Proof(w)));
+                    QuarantinePoints.At("net.purge.allowed");
+                }
+                catch (Refusal e)
+                {
+                    // Without a result for each the window would take it for an answer that got lost after everything was gone.
+                    if (e.Code != Codes.Failed) throw;
+                    for (int i = 0; i < results.Length; i++) results[i] = new JObj().Set("id", NetCommands.Prefix + ids[i]).Set("code", e.Code).Set("error", e.Message);
+                    r.Set("files", 0).Set("bytes", 0).Set("results", new List<object>(results));
+                    return;
+                }
                 foreach (List<int> which in NetCommands.ByDisk(w.Disks))
                     NetCommands.OneByOne(results, which, delegate(int i) { return new JObj().Set("id", NetCommands.Prefix + ids[i]); }, delegate(int i, JObj one, NetCommands.Turn turn)
                     {

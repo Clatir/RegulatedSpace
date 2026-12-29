@@ -40,7 +40,7 @@ describe('moving to another disk', () => {
       ['C:\\Users\\Test\\AppData\\Local\\Gra\\zapis', 'dane programów'], ['C:\\Users\\Test\\AppData', 'dane programów'], ['C:\\Users\\Test\\NTUSER.DAT', 'nie zalogujesz'], ['C:\\Users\\Test\\Desktop', 'Windows i programy oczekują'],
       ['E:\\Moje', 'Windows i programy oczekują'], ['C:\\Users\\Test\\OneDrive\\plik', 'synchronizowany'], ['C:\\Users\\Test\\OneDrive', 'synchronizowany'], ['E:\\Gry\\Tetris\\dane', '„Tetris”'],
       ['E:\\Serwer\\bin', '„Serwer”'], ['E:\\Serwer', '„Serwer”'], ['E:\\Narzedzia', 'edytor.exe'], ['E:\\$RECYCLE.BIN\\x', 'systemowy'],
-      ['E:\\Mój dysk\\film.mkv', 'synchronizowany'], ['C:\\Users\\Test\\my drive', 'synchronizowany']
+      ['E:\\foto\\$RegulatedSpace.Quarantine.siec\\0\\item', 'kwarantanna'], ['E:\\Mój dysk\\film.mkv', 'synchronizowany'], ['C:\\Users\\Test\\my drive', 'synchronizowany']
     ]
     const said = rules('S', others.map(([p]) => p))
     others.forEach(([p, why], i) => expect(said[i], p).toContain(why))
@@ -48,12 +48,12 @@ describe('moving to another disk', () => {
 
   it('puts nothing into the places of Windows, programs and clouds', () => {
     expect(rules('T', ['D:\\', 'D:\\Archiwum', 'C:\\Users\\Test\\Desktop', 'C:\\Users\\Test'])).toEqual(['ok', 'ok', 'ok', 'ok'])
-    for (const p of ['C:\\Windows', 'C:\\Program Files\\Cos', 'C:\\ProgramData', 'C:\\Users\\Obcy', 'C:\\Users\\Test\\AppData\\Local', 'C:\\Users\\Test\\OneDrive\\Zdjęcia']) expect(rules('T', [p])[0], p).toContain('Wybierz inne miejsce docelowe.')
+    for (const p of ['C:\\Windows', 'C:\\Program Files\\Cos', 'C:\\ProgramData', 'C:\\Users\\Obcy', 'C:\\Users\\Test\\AppData\\Local', 'C:\\Users\\Test\\OneDrive\\Zdjęcia', 'E:\\foto\\$RegulatedSpace.Quarantine.siec']) expect(rules('T', [p])[0], p).toContain('Wybierz inne miejsce docelowe.')
   })
 
   it('knows a repository, code, a cloud, a link and names nobody can open', () => {
     expect(rules('I', ['zwykły plik.txt', 'CON', 'koniec.', '👨 zdjęcia'])).toEqual(['ok', 'ok', 'ok', 'ok'])
-    for (const [n, why] of [['.git', 'repozytorium'], ['.SVN', 'repozytorium'], ['node_modules', 'z kodem'], ['.dropbox', 'synchronizowany'], ['a\\b', 'nie umie otworzyć'], ['POŁOWA', 'nie umie otworzyć']] as const) expect(rules('I', [n])[0], n).toContain(why)
+    for (const [n, why] of [['.git', 'repozytorium'], ['.SVN', 'repozytorium'], ['node_modules', 'z kodem'], ['$RegulatedSpace.Quarantine.siec', 'kwarantanna'], ['.dropbox', 'synchronizowany'], ['a\\b', 'nie umie otworzyć'], ['POŁOWA', 'nie umie otworzyć']] as const) expect(rules('I', [n])[0], n).toContain(why)
     expect(rules('K', ['20 0', '2820 0', '10 0'])).toEqual(['ok', 'ok', 'ok'])
     for (const [k, why] of [['400420 9000601a', 'z chmury'], ['420 9000001a', 'z chmury'], ['80020 0', 'z chmury'], ['1020 0', 'z chmury'], ['410 a0000003', 'dowiązanie'], ['420 a000000c', 'dowiązanie'], ['420 80000017', 'szczególnego rodzaju'], ['4020 0', 'zaszyfrowane']] as const)
       expect(rules('K', [k])[0], k).toContain(why)

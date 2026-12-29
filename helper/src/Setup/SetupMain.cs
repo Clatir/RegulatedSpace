@@ -360,8 +360,8 @@ namespace RegulatedSpace
         static int Remove()
         {
             // Without the helper nobody could put these files back, and only their own folders would say where they belong.
-            string kept = InQuarantine();
-            if (kept != null) throw new Stop(ExitCode.Quarantine, kept);
+            Stop kept = InQuarantine();
+            if (kept != null) throw kept;
             QuarantinePoints.Begin();
             QuarantinePoints.At("kept.none");
             bool clean, keep = false;
@@ -379,7 +379,7 @@ namespace RegulatedSpace
                 }
                 finally { if (!empty) ServiceSetup.Allow(); }
                 if (!ended) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
-                if (!empty) throw new Stop(ExitCode.Quarantine, kept);
+                if (!empty) throw kept;
                 ServiceSetup.Remove();
                 string place;
                 if (QuarantinePlace(out place)) QuarantineReconcile.Leave(place);
@@ -406,10 +406,14 @@ namespace RegulatedSpace
         }
 
         /// <summary>null = nothing lies in the quarantine; a test build asks only about the place of the test.</summary>
-        static string InQuarantine()
+        static Stop InQuarantine()
         {
-            string place;
-            return QuarantinePlace(out place) ? QuarantineStore.Kept(place) : null;
+            string place, kept;
+            if (!QuarantinePlace(out place)) return null;
+            kept = QuarantineStore.Kept(place);
+            if (kept != null) return new Stop(ExitCode.Quarantine, kept);
+            kept = NetKept.Of(place);
+            return kept == null ? null : new Stop(QuarantineExit.OnShare, kept);
         }
 
         /// <summary>null = whole disks; false = a test build that does not know the place of its test.</summary>

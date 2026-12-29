@@ -1,4 +1,4 @@
-// The quarantine on a network disk (docs/kontrakty.md 10): `$RegulatedSpace.Quarantine\<guid>\item` with `meta.json` beside
+// The quarantine on a network disk (docs/kontrakty.md 10): `$RegulatedSpace.Quarantine.siec\<guid>\item` with `meta.json` beside
 // it, on the share itself. A thing gets there and back by a change of its name alone, nothing is ever copied. What the
 // folders hold says everything, so a cut-off at any moment is read the same way: with „item” the thing is in the quarantine,
 // a description alone is a move that did not happen, or one that is over.
@@ -121,7 +121,7 @@ namespace RegulatedSpace.Files
         {
             owner = description.Owner;
             root = new NetWay(disk.Place, "", false);
-            store = root.Folder + "\\" + NetStore.FolderName;
+            store = root.Folder + "\\" + NetKept.FolderName;
             Folder = store + "\\" + id;
             Item = Folder + "\\" + NetMeta.Item;
             bool passed = false;
@@ -172,15 +172,13 @@ namespace RegulatedSpace.Files
 
     static class NetStore
     {
-        /// <summary>The prefix of the program's own folder is the same as on a disk of this computer (QuarantineStore).</summary>
-        public const string FolderName = QuarantineRules.FolderName + (Names.Test ? " Test" : "");
         /// <summary>A description without a thing may be a move that is under way on another computer, whose clock is a little off.</summary>
         const long LeftMs = Names.Test ? 0 : 10 * 60 * 1000;
 
         /// <summary>The way to the quarantine of this disk; null = there is none.</summary>
         public static NetWay Open(NetDisk disk)
         {
-            try { return new NetWay(disk.Place, FolderName, false); }
+            try { return new NetWay(disk.Place, NetKept.FolderName, false); }
             catch (Refusal e) { if (e.Code == Codes.Missing) return null; throw; }
         }
 

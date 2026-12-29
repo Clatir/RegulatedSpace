@@ -13,6 +13,8 @@ namespace RegulatedSpace
         public const int OtherContent = 50;
         public const int PartlyRemoved = 51;
         public const int Busy = 52;
+        /// <summary>The quarantine of a share that is a disk of this computer (NetKept).</summary>
+        public const int OnShare = 53;
 
         /// <summary>null = not one of these.</summary>
         public static string Text(int code)
@@ -21,6 +23,7 @@ namespace RegulatedSpace
             {
                 case OtherContent: return "Zawartość kwarantanny zmieniła się od przygotowania operacji. Nic nie zostało usunięte. Zacznij jeszcze raz.";
                 case PartlyRemoved: return "Części rzeczy nie udało się usunąć i nadal leżą w kwarantannie. Możesz je przywrócić albo usunąć jeszcze raz.";
+                case OnShare: return "Na dysku tego komputera, udostępnionym w sieci, leży kwarantanna, a w niej Twoje rzeczy (folder „" + QuarantineRules.NetFolderName + "”). Pomocnik zostaje: najpierw przywróć je albo usuń trwale na ekranie „Kwarantanna”. Jeśli ich tam nie widzisz, podłącz ten dysk w Windowsie jako dysk sieciowy.";
                 case Busy: return "Trwa inna operacja na kwarantannie. Nic nie zostało usunięte. Spróbuj za chwilę.";
                 default: return null;
             }
@@ -33,6 +36,7 @@ namespace RegulatedSpace
                 case OtherContent: return Codes.Changed;
                 case PartlyRemoved: return Partly;
                 case Busy: return Codes.Busy;
+                case OnShare: return Codes.Refused;
                 default: return null;
             }
         }

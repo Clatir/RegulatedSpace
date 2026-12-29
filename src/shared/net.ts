@@ -8,11 +8,16 @@ import type { PutItem, PutResult, RestoreResult } from './quarantine'
 export const NET_ID = 'siec-'
 export const onNetwork = (id: string): boolean => id.startsWith(NET_ID)
 
+/** Bins of Windows, Synology, QNAP, Samba and macOS, then snapshots, thumbnails and notes. The same list as in helper/src/Common/NetRules.cs, which refuses them. */
+export const SERVER_BINS = ['$recycle.bin', '#recycle', '@recycle', '.recycle', '.trashes', 'network trash folder']
+export const SERVER_DATA = ['system volume information', '#snapshot', '.snapshot', '.snapshots', '~snapshot', '@recently-snapshot', '.zfs', '@eadir', '@tmp', '@sharebin', 'lost+found', 'temporary items']
+const OF_SERVER = new Map<string, 'kosz' | 'dane'>([...SERVER_BINS.map((n) => [n, 'kosz'] as const), ...SERVER_DATA.map((n) => [n, 'dane'] as const)])
+
 /** What the server of a network disk keeps for itself, in the root or in any folder: its bin, or its copies and notes. The agent refuses it. */
 export const serverFolder = (name: string): 'kosz' | 'dane' | null => {
   const low = name.toLowerCase()
-  if (low === '$recycle.bin' || low === '#recycle') return 'kosz'
-  return low === '#snapshot' || low === '.snapshot' || low === '@eadir' || low === 'system volume information' ? 'dane' : null
+  // The number of the user follows.
+  return OF_SERVER.get(low) ?? (low.startsWith('.trash-') ? 'kosz' : null)
 }
 /** The same of a whole path, in words. */
 export function serverWords(path: string): string | null {

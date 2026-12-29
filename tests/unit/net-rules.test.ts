@@ -1,5 +1,7 @@
 /** What a network disk never gives to the quarantine, and what lies beside a thing there (helper/src/Common/NetRules.cs, NetMeta.cs). */
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { SERVER_BINS, SERVER_DATA, serverWords } from '../../src/shared/net'
 import { able, Tool } from './quarantine-tool'
 
 let tool: Tool
@@ -21,12 +23,21 @@ describe.skipIf(!able)('the rules of a network disk', () => {
   it('keeps the root, the quarantine and what belongs to the system in the root of any disk', () => {
     expect(why('N:\\')).toMatch(/korzenia dysku/)
     expect(why('\\\\serwer\\dane')).toMatch(/korzenia dysku/)
-    for (const path of ['N:\\System Volume Information', 'N:\\$Recycle.Bin\\x', 'N:\\$RegulatedSpace.Quarantine', 'P:\\$RECYCLE.BIN', 'P:\\System Volume Information\\x']) expect(why(path), path).toMatch(/systemu|rozruchu/)
-    expect(why('N:\\projekty\\$RegulatedSpace.Quarantine\\x')).toMatch(/kwarantanna/i)
+    for (const path of ['N:\\Recovery\\x', 'P:\\Boot', 'N:\\$RegulatedSpace.Quarantine', 'N:\\$RegulatedSpace.Quarantine.siec\\x']) expect(why(path), path).toMatch(/systemu|rozruchu/)
+    // The one of the server's own disk, and the one of its shares.
+    for (const name of ['$RegulatedSpace.Quarantine', '$RegulatedSpace.Quarantine.siec', '$RegulatedSpace.Quarantine.siec Test']) expect(why(`N:\\projekty\\${name}\\x`), name).toMatch(/kwarantanna/i)
   })
 
   it('keeps the bins and snapshots a server leads by itself, at any depth', () => {
-    for (const path of ['N:\\#recycle', 'N:\\#recycle\\stary.txt', 'N:\\Filmy\\@eaDir\\a', 'N:\\x\\.snapshot\\y', 'N:\\#snapshot', 'N:\\.zfs\\snapshot', 'N:\\@Recycle', 'N:\\.Trash-1000\\files', 'N:\\lost+found']) expect(why(path), path).toMatch(/serwer prowadzi sam/)
+    const listed = /ServerBins = \{(.*?)\};[\s\S]*?ServerData =\s*\{([\s\S]*?)\};/.exec(readFileSync('helper/src/Common/NetRules.cs', 'utf8'))!.slice(1, 3)
+    const names = listed.map((t) => [...t.matchAll(/"([^"]+)"/g)].map((m) => m[1]!.toLowerCase()).sort())
+    // One list in two languages: the window says why before the agent refuses.
+    expect(names).toEqual([[...SERVER_BINS].sort(), [...SERVER_DATA].sort()])
+    for (const name of [...names.flat(), '.Trash-1000', '#RECYCLE'])
+      for (const path of [`N:\\${name}`, `N:\\Filmy\\${name}\\a`]) {
+        expect(why(path), path).toBe(serverWords(path))
+        expect(why(path), path).toMatch(/serwera, który udostępnia/)
+      }
     expect(why('N:\\recycle\\x')).toBeNull()
   })
 
@@ -94,7 +105,7 @@ describe.skipIf(!able)('the rules of a network disk', () => {
   it('asks less of a thing that comes back', () => {
     expect(why('N:\\Dropbox\\x', { back: true })).toBeNull()
     expect(why('W:\\Windows\\x', { back: true, root: WINDOWS })).toMatch(/Windowsa/)
-    expect(why('N:\\#recycle\\x', { back: true })).toMatch(/serwer prowadzi sam/)
+    expect(why('N:\\#recycle\\x', { back: true })).toMatch(/Kosz serwera/)
   })
 
   it('knows a repository and a folder in step with others by what lies in it', () => {

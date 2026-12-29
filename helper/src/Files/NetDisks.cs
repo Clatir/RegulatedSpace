@@ -47,7 +47,8 @@ namespace RegulatedSpace.Files
         public string Address { get { return Place.Address.Length == 0 ? Shown : Place.Address; } }
         public NetRules Rules { get { return rules ?? (rules = rulesOf(this)); } }
 
-        void Ask()
+        /// <summary>What the disk is; before many threads ask about it at once.</summary>
+        public void Ask()
         {
             if (reader != null) return;
             NetAsk.Beat();

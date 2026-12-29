@@ -33,10 +33,11 @@ namespace RegulatedSpace
 
     public sealed class NetRules
     {
-        /// <summary>Folders servers keep for themselves beside the files: bins, snapshots, thumbnails. They lie at any depth.</summary>
-        static readonly string[] ServerNames =
+        /// <summary>Folders servers keep for themselves beside the files, at any depth: bins, then snapshots, thumbnails and notes. The same list as in src/shared/net.ts.</summary>
+        static readonly string[] ServerBins = { "$Recycle.Bin", "#recycle", "@Recycle", ".recycle", ".Trashes", "Network Trash Folder" };
+        static readonly string[] ServerData =
         {
-            "#recycle", "#snapshot", "@eaDir", "@Recycle", "@Recently-Snapshot", "@tmp", "@sharebin", ".snapshot", ".snapshots", "~snapshot", ".zfs", ".recycle", ".Trashes", "lost+found", "Network Trash Folder", "Temporary Items"
+            "System Volume Information", "#snapshot", ".snapshot", ".snapshots", "~snapshot", "@Recently-Snapshot", ".zfs", "@eaDir", "@tmp", "@sharebin", "lost+found", "Temporary Items"
         };
 
         /// <summary>No name can have this character, so nothing lies below.</summary>
@@ -126,17 +127,23 @@ namespace RegulatedSpace
             return why == null ? null : why.Replace(start + "\\", disk.Root);
         }
 
-        public static bool OfServer(string name)
+        static bool One(string[] names, string name)
+        {
+            return Array.Exists(names, delegate(string s) { return string.Equals(name, s, StringComparison.OrdinalIgnoreCase); });
+        }
+
+        static bool Bin(string name)
         {
             // The number of the user follows.
-            return name.StartsWith(".Trash-", StringComparison.OrdinalIgnoreCase) || Array.Exists(ServerNames, delegate(string s) { return string.Equals(name, s, StringComparison.OrdinalIgnoreCase); });
+            return name.StartsWith(".Trash-", StringComparison.OrdinalIgnoreCase) || One(ServerBins, name);
         }
+
+        public static bool OfServer(string name) { return Bin(name) || One(ServerData, name); }
 
         static string Server(string rest)
         {
-            foreach (string part in rest.Split('\\'))
-                if (OfServer(part)) return "To folder, który serwer prowadzi sam: kosz, migawki albo miniatury („" + part + "”). Program nigdy go nie rusza.";
-            return null;
+            string name = Array.Find(rest.Split('\\'), OfServer);
+            return name == null ? null : Bin(name) ? "To Kosz serwera, który udostępnia ten dysk. Opróżnia się go na tamtym komputerze." : "To kopie albo dane serwera, który udostępnia ten dysk. Zarządza nimi on sam.";
         }
 
         /// <summary>Places where nothing is put and nothing is taken from, so also not back from the quarantine; null = nothing against it.</summary>

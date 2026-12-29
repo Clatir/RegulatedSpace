@@ -88,7 +88,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
   const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()], () => folders())
   const awake = createAwake(powerSaveBlocker)
-  const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
+  const { moved: content, onStop, noErase, eraseMoved, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const gone = async (paths: string[]): Promise<void> => {
     const now = await helper.link.agent('volumes')
@@ -114,6 +114,8 @@ export function createFeatures(deps: FeatureDeps): Features {
     engine,
     put: bin.putMeasured,
     restore: bin.restore,
+    noErase,
+    eraseMoved,
     onStop,
     settings: () => deps.settings.get(),
     removed: gone,
@@ -123,7 +125,7 @@ export function createFeatures(deps: FeatureDeps): Features {
     log: deps.log
   })
   const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
-  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
+  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, noErase, eraseMoved, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
   const slow = createSlow(deps, helper.link)
   const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean, files }) })
   return { helper, updates, scan, slow, bin, doubles, programs, clean, files }

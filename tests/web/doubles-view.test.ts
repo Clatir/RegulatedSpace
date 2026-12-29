@@ -119,7 +119,7 @@ describe('what is chosen among duplicates', () => {
     await openPage()
     await act(async () => choose([1], true))
     await click(at('doubles-take'))
-    expect(at('doubles-dialog')!.textContent).toMatch(/Przenieść 1\sduplikat\?/)
+    expect(at('doubles-dialog')!.textContent).toMatch(/Usunąć 1\sduplikat\?/)
     views.push(scanOf('C', { a: { x: 5 } }, 'internal', 'C2', 100))
     await act(async () => reloadScans())
     await settle(60)
@@ -134,7 +134,7 @@ describe('what is chosen among duplicates', () => {
     for (const scanned of [false, true]) {
       last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
       let finish: () => void = () => undefined
-      ;(window.rs.doubles as { take: unknown }).take = () => new Promise((r) => (finish = () => r({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1' }], lost: [{ path: 'C:\\b', why }] } })))
+      ;(window.rs.doubles as { take: unknown }).take = () => new Promise((r) => (finish = () => r({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1' }], lost: [{ path: 'C:\\b', why }], removed: null, notRemoved: null } })))
       await openPage()
       await act(async () => choose([2], true))
       await click(at('doubles-take'))

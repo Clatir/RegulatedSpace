@@ -113,6 +113,7 @@ const api: RsApi = {
     restore: call(CH.binRestore),
     purge: call(CH.binPurge),
     erase: call(CH.binErase),
+    eraseMeasured: call(CH.binEraseMeasured),
     onProgress: listen(CH.binProgress),
     stop: call(CH.binStop),
     journal: call(CH.binJournal)

@@ -12,6 +12,6 @@ export function registerDoubles(d: { handle: Handle; send: (channel: Channel, pa
   d.handle(CH.doublesStop, z.tuple([]), () => doubles.stop())
   d.handle(CH.doublesProgress, z.tuple([]), () => doubles.progress())
   d.handle(CH.doublesLast, z.tuple([]), () => doubles.last())
-  d.handle(CH.doublesTake, z.tuple([Whole, z.array(Whole).min(1).max(100_000)]), (run, ids) => doubles.take(run, ids))
+  d.handle(CH.doublesTake, z.tuple([Whole, z.array(Whole).min(1).max(100_000), z.boolean()]), (run, ids, forGood) => doubles.take(run, ids, forGood))
   doubles.onProgress((p) => d.send(CH.doublesProgressChanged, p))
 }

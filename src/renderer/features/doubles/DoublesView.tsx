@@ -234,7 +234,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
             Odznacz
           </button>
           <button type="button" className="btn btn-accent" onClick={() => useDoubles.setState({ asking: { run: shown!.run, files: sum.files, bytes: sum.bytes, disk } })} data-testid="doubles-take">
-            Do kwarantanny…
+            Usuń zaznaczone…
           </button>
         </div>
       )}

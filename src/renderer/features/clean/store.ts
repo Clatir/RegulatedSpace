@@ -108,11 +108,11 @@ export async function measureClean(asks: CleanAsk[]): Promise<CleanReady[] | str
 }
 
 /** The numbers go along: when one is no longer true, nothing moves. */
-export async function runClean(seen: CleanSeen[]): Promise<string | null> {
+export async function runClean(seen: CleanSeen[], forGood = false): Promise<string | null> {
   if (useClean.getState().running) return null
   set({ running: true })
   try {
-    const r = await window.rs.clean.run(seen)
+    const r = await window.rs.clean.run(seen, forGood)
     if (!r.ok) return r.error
     set({ finished: r.value, ticked: new Set(), picked: new Map(), led: null })
     // What Windows removed for good is marked in the rows of the disk page too.

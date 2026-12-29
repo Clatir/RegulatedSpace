@@ -93,6 +93,19 @@ test('duplikaty: ta sama treść, jeden zawsze zostaje, kopia na innym dysku nie
   await page.getByTestId('nav-quarantine').click()
   await expect(page.getByTestId('bin-table')).toContainText('Wakacje (1).mp4')
 
+  // „Usuń trwale” goes past the quarantine, after a consent; the file that stays is still there.
+  await page.getByTestId('nav-disk').click()
+  await row('Koncert.mp4', 'Kopia zapasowa').getByRole('checkbox').check()
+  await page.getByTestId('doubles-take').click()
+  await expect(page.getByTestId('doubles-erase')).toHaveText(/^Usuń trwale: 3,0\sGB$/)
+  await page.getByTestId('doubles-erase').click()
+  await expect(page.getByTestId('doubles-dialog')).toHaveCount(0)
+  await expect(page.getByTestId('toast').last()).toContainText(/Usunięto trwale: 1\splik, 3,0\sGB\./)
+  await expect(page.getByTestId('doubles-sum')).not.toContainText('do odzyskania 3,0')
+  await page.getByTestId('nav-quarantine').click()
+  await expect(page.getByTestId('bin-table')).toContainText('Wakacje (1).mp4')
+  await expect(page.getByTestId('bin-table')).not.toContainText('Koncert.mp4')
+
   // „Wszystkie dyski”: the same sums as on each disk, and a file leads to its own disk.
   await page.getByTestId('nav-disk').click()
   const onC = await page.getByTestId('sum-files').innerText()

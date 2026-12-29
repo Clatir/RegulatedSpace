@@ -87,6 +87,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 ### O12 Trwałe usunięcie (0.3.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Tę samą kopię przenieś do kwarantanny i wybierz „Usuń trwale”. Raz odpowiedz „Nie” w oknie Windowsa, raz „Tak”.
+  Od 1.0.0 ten sam przycisk jest w Duplikatach, Czyszczeniu i przy folderach po odinstalowanym programie: sprawdź go na kopii pliku w Duplikatach.
 - **Oczekiwany efekt:** Okno zgody pokazuje tę samą liczbę plików i GB co przycisk. „Nie” niczego nie zmienia. Po „Tak” rośnie wolne miejsce.
 - **Co oznacza błąd:** Usunięcie bez okna zgody albo z inną liczbą: przerwij i zgłoś, to błąd blokujący.
 

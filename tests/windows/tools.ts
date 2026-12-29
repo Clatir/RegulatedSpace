@@ -225,9 +225,21 @@ export async function untilState(names: Names, state: number, ms = 30_000): Prom
 
 export async function startService(names: Names): Promise<Service> {
   await untilState(names, 1, 1000)
-  const s = service(names)
-  if (s.state !== 4) run('sc.exe', ['start', names.service])
+  // Without clients the service ends by itself, and Windows refuses to start one that is just ending: that is asked again.
+  for (let again = 0; again < 60 && service(names).state !== 4 && run('sc.exe', ['start', names.service]).code !== 0; again++) await sleep(250)
   return untilState(names, 4)
+}
+
+/** A client of the running service: with one it does not end by itself, which it may do between any two other steps. */
+export async function holdService(names: Names): Promise<Pipe> {
+  for (const end = Date.now() + 60_000; ; await sleep(250)) {
+    await startService(names)
+    try {
+      return await Pipe.open(names)
+    } catch (e) {
+      if (Date.now() > end) throw e
+    }
+  }
 }
 
 export async function stopService(names: Names): Promise<void> {

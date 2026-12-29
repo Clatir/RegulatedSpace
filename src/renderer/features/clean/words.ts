@@ -101,8 +101,9 @@ const things = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji'
 
 /** What was thrown away already goes with the bin, also when elsewhere it would stay. */
 export const specialWords = (n: number): string | null => (n ? `W Koszu ${plural(n, 'jest', 'są', 'jest')} też ${things(n)} z kodem albo z plikami z chmury. ${plural(n, 'Zniknie', 'Znikną', 'Zniknie')} razem z resztą.` : null)
-/** What Windows removes for good, with the disk it is on. */
-export const goneWords = (r: { name: string; disks: readonly string[] }): string => (r.disks.length ? `${r.name} (${r.disks.length > 1 ? 'dyski' : 'dysk'} ${r.disks.join(', ')})` : r.name)
+/** What Windows removes for good: from where, how many files and how much. */
+export const goneWords = (r: { name: string; where: readonly string[]; files: number; bytes: number | null }): string =>
+  `${r.name}${r.where.length ? ` (${r.where.join(', ')})` : ''}: ${r.bytes === null ? 'ile plików, nie wiadomo' : `${files(r.files)}, ${formatSize(r.bytes)}`}`
 /** Why a category in the question goes only in part or not at all. */
 export const readyWords = (r: CleanReady): string | null => r.skipped ?? (r.waiting ? `Część pominięta teraz: ${r.waiting}` : null)
 
@@ -112,7 +113,7 @@ export const apart = (all: readonly PutResult[]): [PutResult[], PutResult[]] => 
 export function doneWords(d: CleanDone): string {
   const [lying, left] = apart(d.refused)
   const won = d.freed ? `Wolnego miejsca jest więcej o ${formatSize(d.freed)}.` : null
-  const moved = d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
+  const moved = d.removed.files ? `Usunięto trwale: ${files(d.removed.files)}, ${formatSize(d.removed.bytes)}.` : d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
   const stayed = left.length ? `Zostało na miejscu: ${counted(left.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const check = lying.length ? `W kwarantannie do sprawdzenia: ${counted(lying.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const own = d.going || d.skipped

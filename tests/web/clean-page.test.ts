@@ -15,7 +15,7 @@ import { useBin } from '../../src/renderer/features/quarantine/store'
 const WHY = 'Ile się zwolni, wiadomo dopiero po sprzątaniu.'
 const row = (id: string, o: Partial<CleanRow> = {}): CleanRow => ({ category: categoryOf(id)!, bytes: 0, files: 0, places: 0, held: { bytes: 0, files: 0, places: 0 }, disks: ['C:'], partial: null, tooNew: 0, date: 'zmiana', special: 0, left: [], leftCount: 0, why: null, running: [], ...o })
 const list: CleanList = { rows: CATALOG.map((c) => (c.id === 'component-store' ? row(c.id, { bytes: null, why: WHY }) : row(c.id))), scannedAt: 1, gaps: [] }
-const ready: CleanReady = { id: 'temp', bytes: 5, files: 1, places: 1, disks: ['C:'], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null }
+const ready: CleanReady = { id: 'temp', bytes: 5, files: 1, places: 1, disks: ['C:'], where: [{ path: 'C:\\Users\\Test\\AppData\\Local\\Temp\\a', places: 1, bytes: 5 }], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null }
 
 let root: Root
 let host: HTMLElement

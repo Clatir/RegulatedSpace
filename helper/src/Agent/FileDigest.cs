@@ -22,6 +22,8 @@ namespace RegulatedSpace
         /// <summary>OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS.</summary>
         const uint NotHere = 0x1000 | 0x40000 | 0x400000;
         const int ErrorFileNotFound = 2, ErrorPathNotFound = 3, ErrorAccessDenied = 5, ErrorSharing = 32, ErrorLock = 33;
+        const int FileBasicInfo = 0;
+        const uint AsOpened = 8;
 
         static readonly object Gate = new object();
         static readonly List<string> Stopped = new List<string>();
@@ -99,7 +101,7 @@ namespace RegulatedSpace
                 if (!Native.GetFileInformationByHandle(h, out info)) throw new Win32Exception(Marshal.GetLastWin32Error());
                 if ((info.FileAttributes & Native.ATTR_DIRECTORY) != 0) throw new Refusal(Codes.Argument, "To folder, nie plik.");
                 if ((info.FileAttributes & NotHere) != 0) throw new Refusal(Codes.Refused, "Treść tego pliku jest tylko w chmurze.");
-                if (!string.Equals(FinalPath(h), path, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "Ta ścieżka prowadzi teraz w inne miejsce.");
+                if (!Leads(h, path)) throw new Refusal(Codes.Refused, "Ta ścieżka prowadzi teraz w inne miejsce.");
                 using (FileStream s = new FileStream(h, FileAccess.Read, 1))
                 using (SHA256 sha = SHA256.Create())
                 {
@@ -117,6 +119,8 @@ namespace RegulatedSpace
                     StringBuilder hex = new StringBuilder(64);
                     foreach (byte b in sha.Hash) hex.Append(b.ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
                     item.Set("size", size).Set("digest", hex.ToString());
+                    string mark = Mark(h, size);
+                    if (mark != null) item.Set("mark", mark);
                 }
             }
         }
@@ -133,10 +137,34 @@ namespace RegulatedSpace
             }
         }
 
+        /// <summary>
+        /// Which file this is, whatever way leads to it: a share and the folder behind it show the same four numbers. The last change of
+        /// a file is noted by its disk and no copy takes it over. null = the disk does not note it, so nobody can tell.
+        /// </summary>
+        static string Mark(SafeFileHandle h, long size)
+        {
+            byte[] b = new byte[40];
+            if (!Native.GetFileInformationByHandleEx(h, FileBasicInfo, b, b.Length)) return null;
+            long created = BitConverter.ToInt64(b, 0), written = BitConverter.ToInt64(b, 16), changed = BitConverter.ToInt64(b, 24);
+            return changed <= 0 ? null : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1} {2} {3}", changed, created, written, size);
+        }
+
+        /// <summary>The path of the open file is the one asked for, so no link stands in the way. Of a network letter Windows gives the
+        /// address of the server instead, and what follows the letter has to stand at its end.</summary>
+        static bool Leads(SafeFileHandle h, string path)
+        {
+            const string unc = "UNC\\";
+            string full = FinalPath(h);
+            return string.Equals(full, path, StringComparison.OrdinalIgnoreCase)
+                || (full.StartsWith(unc, StringComparison.OrdinalIgnoreCase) && Native.GetDriveType(path.Substring(0, 3)) == Native.DRIVE_REMOTE && full.EndsWith(path.Substring(2), StringComparison.OrdinalIgnoreCase));
+        }
+
         static string FinalPath(SafeFileHandle h)
         {
             StringBuilder sb = new StringBuilder(33000);
             uint n = Native.GetFinalPathNameByHandle(h, sb, (uint)sb.Capacity, 0);
+            // A server may not let the names of the folders on the way be read.
+            if (n == 0) n = Native.GetFinalPathNameByHandle(h, sb, (uint)sb.Capacity, AsOpened);
             if (n == 0 || n >= sb.Capacity) throw new Refusal(Codes.Failed, "Nie udało się potwierdzić ścieżki otwartego pliku.");
             string full = sb.ToString();
             return full.StartsWith("\\\\?\\", StringComparison.Ordinal) ? full.Substring(4) : full;

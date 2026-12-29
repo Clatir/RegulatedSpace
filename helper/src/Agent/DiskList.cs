@@ -2,6 +2,7 @@
 // ordinary account sees the latter.
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
@@ -27,6 +28,7 @@ namespace RegulatedSpace
         public static void Fill(JObj r)
         {
             List<Asked> asked = new List<Asked>();
+            OwnServer own = Own();
             uint mask = Native.GetLogicalDrives();
             for (int i = 0; i < 26; i++)
             {
@@ -36,7 +38,7 @@ namespace RegulatedSpace
                 int type = Native.GetDriveType(a.Letter + ":\\");
                 if (type != Native.DRIVE_FIXED && type != Native.DRIVE_REMOTE) continue;
                 a.Network = type == Native.DRIVE_REMOTE;
-                a.Thread = new Thread(delegate() { Ask(a); });
+                a.Thread = new Thread(delegate() { Ask(a, own); });
                 a.Thread.IsBackground = true;
                 a.Thread.Start();
                 asked.Add(a);
@@ -51,31 +53,89 @@ namespace RegulatedSpace
                     bool ended = a.Thread.Join((int)Math.Max(0, (from.AddMilliseconds(network ? NetworkMs : DiskMs) - DateTime.UtcNow).TotalMilliseconds));
                     if (ended && a.NotOurs) continue;
                     if (ended && a.Row != null) volumes.Add(a.Row);
-                    else silent.Add(Silent(a.Letter + ":\\", network ? "Dysk sieciowy nie odpowiada." : "Dysk nie odpowiada albo jest zablokowany."));
+                    else silent.Add(Address(Silent(a.Letter + ":\\", network ? "Dysk sieciowy nie odpowiada." : "Dysk nie odpowiada albo jest zablokowany."), a, own));
                 }
             r.Set("volumes", volumes);
             // Beside the contract: a disk left out has to be seen somewhere.
             r.Set("silent", silent);
         }
 
-        static void Ask(Asked a)
+        static void Ask(Asked a, OwnServer own)
         {
             try
             {
                 if (!a.Network && (!Volumes.RealDisk(Volumes.Device(a.Letter)) || Volumes.Pluggable(a.Letter))) { a.NotOurs = true; return; }
                 VolumeFacts v = Volumes.Read(a.Letter + ":\\");
-                if (v != null) a.Row = Row(a.Letter, v, a.Network, a.Network && v.Label.Length == 0 ? Remote(a.Letter) : v.Label);
+                if (v != null) a.Row = Address(Row(a.Letter, v, a.Network, a.Network && v.Label.Length == 0 ? Remote(a.Letter) : v.Label), a, own);
             }
             catch (Exception e) { Log.Warn("dysk " + a.Letter + ": " + e.Message); }
         }
 
         static JObj Silent(string path, string why) { return new JObj().Set("path", path).Set("detail", why); }
 
+        /// <summary>What the letter is connected to, as Windows keeps it: the server is not asked. "" = it does not say.</summary>
         static string Remote(string letter)
         {
             StringBuilder sb = new StringBuilder(1024);
             int size = sb.Capacity;
-            return Native.WNetGetConnection(letter + ":", sb, ref size) == 0 ? sb.ToString() : "";
+            if (Native.WNetGetConnection(letter + ":", sb, ref size) == 0 && sb.Length > 2) return sb.ToString().TrimEnd('\\');
+            // `subst N: \\server\folder` is no connection of its own.
+            const string unc = "\\??\\UNC\\";
+            string device = Volumes.Device(letter);
+            return device != null && device.StartsWith(unc, StringComparison.OrdinalIgnoreCase) ? "\\\\" + device.Substring(unc.Length).TrimEnd('\\') : "";
+        }
+
+        /// <summary>DnsHostname, DnsDomain, DnsFullyQualified of COMPUTER_NAME_FORMAT.</summary>
+        const int HostName = 1, DomainName = 2, FullName = 3;
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool GetComputerNameEx(int which, StringBuilder name, ref uint size);
+        [DllImport("iphlpapi.dll")]
+        static extern int GetUnicastIpAddressTable(ushort family, out IntPtr table);
+        [DllImport("iphlpapi.dll")]
+        static extern void FreeMibTable(IntPtr table);
+
+        static string Name(int which)
+        {
+            StringBuilder sb = new StringBuilder(1024);
+            uint size = (uint)sb.Capacity;
+            return GetComputerNameEx(which, sb, ref size) ? sb.ToString() : "";
+        }
+
+        static OwnServer Own()
+        {
+            return new OwnServer(new[] { Environment.MachineName, Name(HostName), Name(FullName) }, Name(DomainName), Addresses());
+        }
+
+        /// <summary>The addresses of the network cards of this computer, from Windows' own table; null = it does not give them.</summary>
+        static List<byte[]> Addresses()
+        {
+            const int row = 80, first = 8, v4 = 2, v6 = 23;
+            IntPtr table;
+            if (GetUnicastIpAddressTable(0, out table) != 0) return null;
+            try
+            {
+                List<byte[]> all = new List<byte[]>();
+                int count = Marshal.ReadInt32(table);
+                for (int i = 0; i < count; i++)
+                {
+                    IntPtr at = IntPtr.Add(table, first + i * row);
+                    short family = Marshal.ReadInt16(at);
+                    if (family != v4 && family != v6) continue;
+                    byte[] b = new byte[family == v4 ? 4 : 16];
+                    Marshal.Copy(IntPtr.Add(at, family == v4 ? 4 : 8), b, 0, b.Length);
+                    all.Add(b);
+                }
+                return all;
+            }
+            finally { FreeMibTable(table); }
+        }
+
+        static JObj Address(JObj row, Asked a, OwnServer own)
+        {
+            if (!a.Network) return row;
+            string share = Remote(a.Letter);
+            return row.Set("share", share.Length == 0 ? null : share).Set("own", own.Is(share));
         }
 
         static JObj Row(string letter, VolumeFacts v, bool network, string label)

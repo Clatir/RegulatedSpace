@@ -8,7 +8,7 @@ import { cx } from '../../components/ui'
 import { VirtualTable } from '../../components/VirtualTable'
 import { diskKey, diskName } from './disks'
 import { RemoveScanDialog } from './RemoveScanDialog'
-import { chooseScan, showInFolders } from './store'
+import { chooseScan, showInFolders, useDisk } from './store'
 import { skipWords } from './words'
 
 const TERMS = {
@@ -173,6 +173,8 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
   const [dialog, setDialog] = useState<'skipped' | 'remove' | 'terms' | 'held' | null>(null)
   const { balance, volume, skipped, held } = overview
   const network = volume.kind === 'network'
+  // Whose share it is may change, so it is asked of the disk that is here now.
+  const own = useDisk((s) => s.volumes?.some((v) => v.own && diskKey(v) === diskKey(volume)) ?? false)
   return (
     <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5 short:gap-0.5 short:pt-1.5" aria-label="Podsumowanie skanu" data-testid="summary">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
@@ -205,6 +207,11 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
             <li key={r}>{r}</li>
           ))}
         </ul>
+      )}
+      {own && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="own-share">
+          To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.
+        </p>
       )}
       {overview.unsaved && (
         <p className="text-[12px] leading-snug text-warn" data-testid="scan-unsaved">

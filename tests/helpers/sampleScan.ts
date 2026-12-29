@@ -31,6 +31,8 @@ export interface Sample {
   bytes: Uint8Array
   /** What Windows would list for this disk at the time of the scan. */
   volume: VolumeInfo
+  /** ms UTC */
+  finishedAt: number
 }
 
 export function sampleScan(o: SampleOptions): Sample {
@@ -275,7 +277,7 @@ export function sampleScan(o: SampleOptions): Sample {
       windows: { usedBefore: used - (o.newer ? 0 : clusters(12 * MB)), usedAfter: used, freeAfter: total - used }
     }
   })
-  return { bytes, volume }
+  return { bytes, volume, finishedAt }
 }
 
 /** What the files of the tree take; a file with more than one name once. */

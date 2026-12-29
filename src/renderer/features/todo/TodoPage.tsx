@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
-import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, sortTodos, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, sortTodos, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -43,7 +43,7 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
             <span className="num block text-[15px] font-semibold" data-testid="todo-amount">
               {amount}
             </span>
-            <span className="block text-[11px] text-muted">{item.bytes === null ? 'ostatni start' : takesNow(item) ? 'zajmuje teraz' : 'według skanu'}</span>
+            <span className="block text-[11px] text-muted">{item.bytes === null ? 'ostatni start' : takesNow(item) ? 'zajmuje teraz' : scanWords(item)}</span>
           </span>
         )}
         <span aria-hidden="true" className="shrink-0 text-muted">
@@ -71,7 +71,8 @@ export function TodoPage() {
   const problem = useApp((s) => s.settings?.problem)
 
   const ready = volumes !== null && scans !== null
-  const latest = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [d.last.id] : [])) : []
+  const disks = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [{ letter: d.volume.letter, last: d.last }] : [])) : []
+  const latest = disks.map((d) => d.last.id)
   const asked = useAsked<{ overviews: ScanOverview[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
     const got = await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))
     return {
@@ -84,7 +85,7 @@ export function TodoPage() {
   const aged = useAsked<{ disks: OldTodoInput[]; gaps: string[] }>(overviews?.length ? `todo old ${latest.join(' ')}` : null, rev, async () => {
     const got = await Promise.allSettled(overviews!.map((o) => window.rs.scan.old(o.id, { ...USUAL, offset: 0, limit: 1 })))
     return {
-      disks: got.flatMap((r, i) => (r.status === 'fulfilled' ? [{ volume: overviews![i]!.volume, scanId: overviews![i]!.id, total: r.value.total, bytes: r.value.alloc, date: r.value.date }] : [])),
+      disks: got.flatMap((r, i) => (r.status === 'fulfilled' ? [{ volume: overviews![i]!.volume, scanId: overviews![i]!.id, scannedAt: overviews![i]!.finishedAt, total: r.value.total, bytes: r.value.alloc, date: r.value.date }] : [])),
       gaps: got.flatMap((r) => (r.status === 'rejected' ? [errorText(r.reason)] : []))
     }
   })
@@ -99,7 +100,7 @@ export function TodoPage() {
   const noBin = useBin((s) => s.error)
   const hidden = useBin((s) => s.gaps)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
-  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : []), ...oldTodos(aged.data?.disks ?? [])]) : null
+  const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows, new Map(disks.map((d) => [`${d.letter}:`, d.last.finishedAt]))) : []), ...oldTodos(aged.data?.disks ?? [])]) : null
   const items = space ? [...space, ...(fast.data?.todos ?? [])] : null
   // Without the agent nothing more is coming.
   const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null) && (!overviews?.length || aged.data !== null || aged.error !== null)) || (agent !== undefined && agent !== 'running')

@@ -47,6 +47,52 @@ describe('wiersz kategorii', () => {
   })
 })
 
+describe('gdzie to leży', () => {
+  const place = (path: string, bytes: number) => ({ scanId: 's', node: 1, path, dir: false, bytes, files: 1, used: null })
+  const PLACES: Record<string, unknown> = {
+    'windows-old': { ok: true, value: [place('C:\\Windows.old', 9)] },
+    temp: { ok: true, value: [place('C:\\Windows\\Temp\\a.tmp', 1), place('C:\\Windows\\Temp\\b.tmp', 7), place('C:\\Windows\\Temp\\c.tmp', 2)] },
+    'chrome-cache': { ok: false, error: 'Lista dysków nie odpowiada.' }
+  }
+  it('ścieżka stoi pod nazwą bez otwierania szczegółów, a przy kilku pierwsza z listy i ile jest dalszych', async () => {
+    const asked: string[] = []
+    let open = 0
+    Object.assign(window.rs.clean, {
+      places: async (id: string) => {
+        asked.push(id)
+        expect(++open).toBe(1)
+        await new Promise((r) => setTimeout(r, 1))
+        open--
+        return PLACES[id]
+      }
+    })
+    const rows = Object.keys(PLACES).map((id, i) => row(id, { bytes: 10 + i, places: id === 'temp' ? 3 : 1 }))
+    const data = { rows: [...rows, row('recycle-bin')], scannedAt: 2, gaps: [] }
+    Object.assign(window.rs.clean, { list: async () => ({ ok: true, value: data }) })
+    useClean.setState({ data })
+    await render(h(CleanPage))
+    await act(async () => void (await new Promise((r) => setTimeout(r, 30))))
+    expect(document.querySelector('[data-testid^="clean-details-"]')).toBeNull()
+    expect(text('clean-windows-old-where')).toBe('C:\\Windows.old')
+    expect(text('clean-temp-where')).toBe('C:\\Windows\\Temp\\b.tmp i jeszcze 2\u00a0miejsca')
+    expect(text('clean-chrome-cache-where')).toBe('Nie udało się odczytać, gdzie to leży. Lista dysków nie odpowiada.')
+    // Nothing is there, so there is nothing to ask about.
+    expect([...asked].sort()).toEqual(Object.keys(PLACES).sort())
+  })
+})
+
+describe('„Nie ruszać”', () => {
+  it('jest grupą jak inne: co i dlaczego, bez pól wyboru', async () => {
+    await render(h(CleanPage))
+    const shelf = document.querySelector('[data-testid="shelf-nie-ruszac"]')!
+    expect(shelf.querySelector('h2')!.textContent).toBe('Nie ruszać')
+    expect(shelf.querySelectorAll('input, button')).toHaveLength(0)
+    const all = Array.from(shelf.querySelectorAll('li'), (li) => li.textContent!)
+    for (const what of ['Repozytoria i foldery z kodem', 'Pliki z chmury', 'oznaczysz „nie ruszać”', 'Pamięci podręczne narzędzi programisty', 'WinSxS', 'Prefetch']) expect(all.filter((t) => t.includes(what)), what).toHaveLength(1)
+    expect(shelf.textContent).toContain('Tylko Kosz znika w całości')
+  })
+})
+
 describe('zamykanie programu', () => {
   const app = (o: Partial<RunningApp>): RunningApp => ({ pid: 1, born: '1', name: 'chrome', title: null, windows: 1, guarded: false, ...o })
   it('okno bez tytułu też najpierw dostaje prośbę, a pytanie o wymuszenie nie mówi, że okna nie ma', async () => {

@@ -3,7 +3,7 @@ import type { NodeRow, ScanOverview, VolumeInfo } from '@shared/api'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
 import type { QuarantineItem } from '@shared/quarantine'
 import type { CleanRow } from '@shared/clean'
-import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, sortTodos, unusedTotal } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, sortTodos, unusedTotal } from '@shared/todo'
 
 const GB = 1024 ** 3
 const DAY = 24 * 60 * 60_000
@@ -135,16 +135,16 @@ describe('cleanTodos', () => {
   })
   it('counts only what its maker calls safe, and names the largest', () => {
     const rows = [row('mała', GB), row('duża', 3 * GB), row('do przejrzenia', 50 * GB, { group: 'do-przejrzenia' }), row('konta', 9 * GB, { sensitive: true }), row('nieznana', null)]
-    expect(cleanTodos(rows)).toMatchObject([{ bytes: 4 * GB, page: 'clean', group: 'miejsce', detail: '2\u00a0kategorie, najwięcej: duża, mała.' }])
+    expect(cleanTodos(rows, new Map())).toMatchObject([{ bytes: 4 * GB, page: 'clean', group: 'miejsce', detail: '2\u00a0kategorie, najwięcej: duża, mała.' }])
   })
   it('says nothing about a little', () => {
-    expect(cleanTodos([row('mała', 100 * 1024 * 1024)])).toEqual([])
-    expect(cleanTodos([])).toEqual([])
+    expect(cleanTodos([row('mała', 100 * 1024 * 1024)], new Map())).toEqual([])
+    expect(cleanTodos([], new Map())).toEqual([])
   })
 })
 
 describe('oldTodos', () => {
-  const disk = (letter: string, total: number, bytes: number, date: 'otwarcie' | 'zmiana' = 'zmiana') => ({ volume: volume({ letter, path: `${letter}:\\`, serial: letter }), scanId: `s-${letter}`, total, bytes, date })
+  const disk = (letter: string, total: number, bytes: number, date: 'otwarcie' | 'zmiana' = 'zmiana') => ({ volume: volume({ letter, path: `${letter}:\\`, serial: letter }), scanId: `s-${letter}`, scannedAt: 100 * DAY, total, bytes, date })
   it('one entry for a disk, with the date it was judged by, and it opens that very scan', () => {
     expect(oldTodos([disk('C', 3, 40 * GB), disk('D', 0, 0), disk('E', 1, GB, 'otwarcie')])).toMatchObject([
       { id: 'stare-C', title: 'Stare pliki na dysku C:', detail: '3\u00a0duże pliki bez zmiany od ponad roku.', bytes: 40 * GB, page: 'old', open: { scanId: 's-C' } },
@@ -186,5 +186,31 @@ describe('programTodos', () => {
 describe('scanTodos and the quarantine', () => {
   it('leaves out a place already moved there', () => {
     expect(todo([volume()], [scan({ places: [{ ...place('Windows.old', 9 * GB), inBin: true }] })])).toEqual([])
+  })
+})
+
+describe('the date of the scan behind a number (D8)', () => {
+  const at = (day: number): number => new Date(2026, 11, day, 12).getTime()
+  it('a place and old files have the date of their own scan', () => {
+    const c = scan({ finishedAt: at(28), places: [place('Windows.old', 9 * GB)] })
+    const d = scan({ id: 's2', volume: volume({ letter: 'D', path: 'D:\\', serial: 'd' }), finishedAt: at(20), places: [{ ...place('Gry', 5 * GB), path: 'D:\\Gry' }] })
+    expect(todo([volume(), volume({ letter: 'D', path: 'D:\\', serial: 'd' })], [c, d], at(29)).map((t) => scanWords(t))).toEqual(['według skanu z 28.12.2026', 'według skanu z 20.12.2026'])
+    expect(oldTodos([{ volume: volume(), scanId: 's1', scannedAt: at(28), total: 1, bytes: GB, date: 'zmiana' }]).map((t) => scanWords(t))).toEqual(['według skanu z 28.12.2026'])
+  })
+  it('programs have the dates of the scans their sizes come from, and no other', () => {
+    const measured = (name: string, day: number, o: Partial<ProgramRow> = {}): ProgramRow => program(name, { scan: { id: name, node: 1, at: at(day) }, ...o })
+    expect(programTodos(list([measured('A', 28), measured('B', 1, { state: 'uzywany' })])).map((t) => scanWords(t))).toEqual(['według skanu z 28.12.2026'])
+    expect(programTodos(list([measured('A', 28), measured('B', 20)])).map((t) => scanWords(t))).toEqual(['według skanów od 20.12.2026 do 28.12.2026'])
+  })
+  it('cleaning has the scan of the disks it counted, not of another one', () => {
+    const row = (disks: string[]): CleanRow => ({ category: { id: 'temp', name: 'temp', group: 'bezpieczne' }, bytes: GB, disks }) as CleanRow
+    const dates = new Map([['C:', at(28)], ['D:', at(20)]])
+    expect(cleanTodos([row(['C:'])], dates).map((t) => scanWords(t))).toEqual(['według skanu z 28.12.2026'])
+    expect(cleanTodos([row(['C:', 'D:'])], dates).map((t) => scanWords(t))).toEqual(['według skanów od 20.12.2026 do 28.12.2026'])
+  })
+  it('two scans of one day are one date, and an unknown date is not made up', () => {
+    const item = programTodos(list([program('A')]))[0]!
+    expect(scanWords({ ...item, scannedAt: [at(28), at(28) + 1000] })).toBe('według skanu z 28.12.2026')
+    expect(scanWords({ ...item, scannedAt: [] })).toBe('według skanu')
   })
 })

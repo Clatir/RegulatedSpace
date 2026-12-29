@@ -299,6 +299,37 @@ test('„Małe pliki”: skupiska z programem, z którego pochodzą, i usunięci
   await app.close()
 })
 
+test('wbudowane osobno: tylko te, które da się odinstalować, i jak wrócić do nich', async () => {
+  const { app, page, errors } = await openPrograms(computer())
+  await page.getByTestId('programs-filter').getByText('Wbudowane (1)', { exact: true }).click()
+  await expect(table(page).getByTestId('table-row')).toHaveCount(1)
+  await expect(row(page, 'Wiadomości')).toContainText('wbudowany w Windowsa')
+  await expect(page.getByTestId('programs-builtin')).toContainText('pobrać z powrotem ze Sklepu Microsoft')
+  // Every filter in one line with the search, in the smallest window and with the numbers of a real computer.
+  expect(
+    await page.getByTestId('programs-filter').evaluate((el) => {
+      const texts = Array.from(el.children, (c) => [c, c.innerHTML] as const)
+      for (const [c] of texts) c.innerHTML = c.innerHTML.replace(/\d+/, '88').replace(/^(Nie wiadomo|Wszystkie) \(88/, '$1 (288')
+      const middles = [el.previousElementSibling!, ...el.children].map((c) => c.getBoundingClientRect()).map((r) => Math.round((r.top + r.bottom) / 2))
+      for (const [c, was] of texts) c.innerHTML = was
+      return Math.max(...middles) - Math.min(...middles)
+    })
+  ).toBeLessThan(3)
+  expect(await sideways(page)).toEqual([])
+  await shot(page, 'programy-wbudowane')
+
+  // With the last one gone the filter goes too, and the list is whole.
+  await row(page, 'Wiadomości').click()
+  await page.getByTestId('program-uninstall').click()
+  await page.getByTestId('uninstall-confirm').click()
+  await page.getByTestId('finished-dialog').getByRole('button', { name: 'Zamknij' }).click()
+  await expect(page.getByTestId('programs-filter')).not.toContainText('Wbudowane')
+  await expect(page.getByTestId('programs-filter').getByRole('radio', { name: /^Wszystkie/ })).toBeChecked()
+  await expect(row(page, 'Pakiet Biurowy')).toBeVisible()
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('gry osobno, a lista zapisuje się do pliku, który wybrał właściciel', async () => {
   const { app, page, errors } = await openPrograms(computer())
   await scanFirst(page)

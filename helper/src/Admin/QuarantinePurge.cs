@@ -19,6 +19,15 @@ namespace RegulatedSpace
             public HashSet<long> Allowed;
         }
 
+        // Tymczasowy pomiar: do usunięcia.
+        static readonly long[] spent = new long[6];
+        static long Lap(int what, long from)
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            System.Threading.Interlocked.Add(ref spent[what], now - from);
+            return now;
+        }
+
         /// <summary>rs-admin purge --ticket … --files … --bytes …</summary>
         public static int Run(string[] args)
         {
@@ -49,6 +58,7 @@ namespace RegulatedSpace
         static int Purge(Ticket t)
         {
             QuarantinePoints.Begin();
+            long start = System.Diagnostics.Stopwatch.GetTimestamp(), at = start;
             // Folders whose rights leave administrators out are in the quarantine as well.
             if (!Hardening.Privilege("SeBackupPrivilege") || !Hardening.Privilege("SeRestorePrivilege")) Log.Warn("brak uprawnień do kopii i przywracania");
             string testRoot = Config.Load().TestRoot;
@@ -66,9 +76,11 @@ namespace RegulatedSpace
                     stores[x.Letter] = s;
                 }
                 if (!Agrees(t, things, stores)) return QuarantineExit.OtherContent;
+                long counted = Lap(5, at);
                 // Several at a time: each waits for the disk before its first file goes and before its entry does.
                 if (things.Count < Few) foreach (Thing x in things) Remove(stores[x.Letter], x);
                 else AtOnce.Each(things.Count, delegate(int i) { Remove(stores[things[i].Letter], things[i]); });
+                Log.Info("czasy usuwania: od startu programu " + (DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds.ToString("0") + ", razem " + Ms(Lap(5, at) - start) + ", liczenie " + Ms(counted - start) + ", w watkach: otwarcie " + Ms(spent[0]) + ", znak " + Ms(spent[1]) + ", plik " + Ms(spent[2]) + ", dziennik " + Ms(spent[3]) + ", wpis " + Ms(spent[4]));
                 bool all = things.TrueForAll(delegate(Thing x) { return x.Stayed == null; });
                 Result(t, things);
                 QuarantineStore.Tidy(new List<QuarantineStore>(stores.Values));
@@ -81,6 +93,8 @@ namespace RegulatedSpace
             }
             finally { foreach (QuarantineStore s in stores.Values) s.Dispose(); }
         }
+
+        static string Ms(long ticks) { return (ticks * 1000 / System.Diagnostics.Stopwatch.Frequency).ToString(System.Globalization.CultureInfo.InvariantCulture); }
 
         static List<Thing> ThingsOf(Ticket t)
         {
@@ -140,18 +154,24 @@ namespace RegulatedSpace
         /// <summary>`x.Stayed` says afterwards why something is still there; null = nothing is.</summary>
         static void Remove(QuarantineStore s, Thing x)
         {
+            long at = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 using (QuarantineEntry e = s.Open(x.Id))
                 {
+                    at = Lap(0, at);
                     if (e == null || !e.Kept) { x.Stayed = "wpis zniknął"; return; }
                     QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
                     if (e.State != QuarantineState.PartlyPurged) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, new JObj().Set("at", Tickets.NowMs()));
                     QuarantinePoints.At("purge.marked");
+                    at = Lap(1, at);
                     x.Stayed = QuarantineContent.Remove(e.Folder, QuarantineMeta.Item, e.Item, x.Allowed);
+                    at = Lap(2, at);
                     bool written = QuarantineJournal.TryAdd(QuarantineJournal.Purged, x.Id, x.Path, x.Files, x.Bytes, x.Stayed == null, Tickets.NowMs());
                     QuarantinePoints.At("purge.journal");
+                    at = Lap(3, at);
                     if (x.Stayed == null && written) s.Clear(e);
+                    at = Lap(4, at);
                 }
             }
             catch (Win32Exception e) { x.Stayed = e.Message; }

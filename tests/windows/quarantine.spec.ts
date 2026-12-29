@@ -2853,6 +2853,39 @@ test('po przerwanym rs-admin następne przenoszenie najpierw sprząta, choć prz
   await back(b!.id!)
 })
 
+test('po błędzie dysku w połowie jednej rzeczy następne polecenie najpierw ją kończy, choć przed chwilą wszystko było przejrzane', async () => {
+  const dir = fresh('Po bledzie')
+  // This puts everything in order, so for the next minute there would be no reason to do it again.
+  await back((await put(file(`${dir}\\zerowy.txt`, '0')))[0]!.id!)
+  const items = (await measure(file(`${dir}\\a.txt`, 'a'))).map(exact)
+  writeFileSync(POINT, JSON.stringify({ fail: 'put.moved', passes: 0 }))
+  const [a] = await putAs(items)
+  rmSync(POINT)
+  expect(a!.error).toMatch(/odczyt przerwany przez test/)
+  expect(existsSync(`${dir}\\a.txt`)).toBe(false)
+  const [b] = await put(file(`${dir}\\b.txt`, 'b'))
+  const lines = (await journal(50)).filter((e) => e.path?.startsWith(dir) && e.what === 'przeniesienie').map((e) => e.path)
+  expect(lines.filter((p) => p === `${dir}\\a.txt`)).toHaveLength(1)
+  const kept = await list()
+  expect(kept.map((i) => i.path).sort()).toEqual([`${dir}\\a.txt`, `${dir}\\b.txt`])
+  await back(...kept.map((i) => i.id))
+  expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+  expect(kept.map((i) => i.id)).toContain(b!.id)
+})
+
+test('zmyślona bardzo długa ścieżka: odmowa od razu, a usługa nie bierze na nią pamięci', async () => {
+  const dir = fresh('Dluga')
+  // With the number of a true file: that is all the service looks at before it checks the path itself.
+  const [m] = await measure(file(`${dir}\\a.txt`, 'a'))
+  const peak = (): number => Number(ps(`(Get-Process -Id ${service(TEST).pid}).PeakWorkingSet64`))
+  const before = peak()
+  // Every folder above it, one after another, would be a gigabyte of text.
+  const [r] = await putAs([{ ...exact(m!), path: `T:${'\\a'.repeat(20_000)}` }])
+  expect(r).toMatchObject({ code: 'odmowa', error: 'Ścieżka jest za długa.' })
+  expect(peak() - before).toBeLessThan(200 * 1024 * 1024)
+  expect(readFileSync(`${dir}\\a.txt`, 'utf8')).toBe('a')
+})
+
 test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz', async () => {
   test.setTimeout(20 * 60_000)
   let points = 0

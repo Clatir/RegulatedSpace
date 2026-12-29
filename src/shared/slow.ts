@@ -109,6 +109,8 @@ export interface ProcessRow extends ProcessRef {
   program: string | null
   publisher: string | null
   protected: Protected | null
+  /** Nobody here could read its file, so it is not known whether it is security, also where `protected` is null: with `zgoda` the service reads it and decides. */
+  unread: boolean
   /** How many windows it shows; without one it cannot be asked to close, only ended. */
   windows: number
   /** `tak` with the account's own rights, `zgoda` with Windows' consent window, `nie` never. */

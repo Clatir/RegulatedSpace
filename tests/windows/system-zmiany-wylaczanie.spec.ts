@@ -81,6 +81,12 @@ async function held(file: string, then: () => Promise<void>, how: 'sam' | 'pisze
   }
 }
 const UNKNOWN = 'nie wiadomo, czy to zabezpieczenia'
+/** The same file by the names Windows keeps for old programs: „…\\TAILSC~1\\rs.exe”. */
+function shortOf(file: string): string {
+  const short = ps(`(New-Object -ComObject Scripting.FileSystemObject).GetFile('${file}').ShortPath`).trim()
+  expect(short).toMatch(/\\TAILSC~\d\\/i)
+  return short
+}
 
 // ------------------------------------------------------------------ services
 
@@ -418,6 +424,32 @@ test('autostart i zadania: nieodczytany wydawca wstrzymuje zmianę, a brak pliku
   }
 })
 
+test('krótka nazwa pliku w usłudze, autostarcie i zadaniu to nadal program chroniony', async () => {
+  await dropServices()
+  const RUN = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', target = 'run-user:RS krótka', t = `task:${TASKS}\\krotka`
+  const short = shortOf(GUARDED), cmd = 'C:\\Windows\\System32\\cmd.exe', guarded = { protected: { id: 'tailscale' } }
+  const id = makeService('RsWylA', short, 'demand')
+  try {
+    expect.soft(await listed(id)).toMatchObject({ program: GUARDED, ...guarded })
+    // By itself, and through another program.
+    for (const [program, args] of [[short, ''], [cmd, `/c ${short} wait`]] as const) {
+      raw('set', 'HKCU', RUN, 'RS krótka', `1:${Buffer.from(`"${program}" ${args}\0`, 'utf16le').toString('hex')}`)
+      ps(`Register-ScheduledTask -TaskPath '${TASKS}\\' -TaskName 'krotka' -Action (New-ScheduledTaskAction -Execute '${program}'${args && ` -Argument '${args}'`}) -Force | Out-Null`)
+      const file = args ? cmd : GUARDED
+      expect.soft(((await agent.ask('startup.list')).entries as StartupEntry[]).find((e) => e.id === target), args).toMatchObject({ program: file, ...guarded })
+      expect.soft(((await agent.ask('tasks.list')).entries as TaskEntry[]).find((e) => e.id === t), args).toMatchObject({ program: file, ...guarded })
+      // The service reads all of it again.
+      expect.soft(await ask('startup.set', { target, state: 'off' }), args).toMatchObject({ ok: false, code: 'ostrzezenie' })
+      expect.soft(await ask('task.set', { target: t, enabled: false }), args).toMatchObject({ ok: false, code: 'ostrzezenie' })
+    }
+    expect.soft(await ask('service.set', { target: id, start: 'disabled', stopNow: true })).toMatchObject({ ok: false, code: 'ostrzezenie' })
+  } finally {
+    raw('set', 'HKCU', RUN, 'RS krótka', '-')
+    raw('tasks-drop', TASKS)
+    await dropServices()
+  }
+})
+
 // ------------------------------------------------------------------ processes
 
 const rows = async (): Promise<ProcessRow[]> => {
@@ -510,10 +542,10 @@ test('program z listy chronionej: tylko prośba po ostrzeżeniu; zabezpieczeń n
   const { pid } = spawn(PROGRAM, ['wait'], { stdio: 'ignore' })
   await held(PROGRAM, async () => {
     const theirs = await rowOf((r) => r.pid === pid)
-    expect(theirs).toMatchObject({ endable: 'nie', why: expect.stringContaining(UNKNOWN) as unknown, publisher: null, protected: { id: 'nie-wiadomo' } })
+    expect(theirs).toMatchObject({ endable: 'nie', why: expect.stringContaining(UNKNOWN) as unknown, publisher: null, protected: { id: 'nie-wiadomo' }, unread: true })
     await never(theirs, 'zajete', UNKNOWN)
   })
-  expect(await rowOf((r) => r.pid === pid)).toMatchObject({ endable: 'tak', why: null, protected: null })
+  expect(await rowOf((r) => r.pid === pid)).toMatchObject({ endable: 'tak', why: null, protected: null, unread: false })
   dropPrograms()
 })
 
@@ -590,10 +622,11 @@ test('program, którego pliku to konto nie odczyta: Windows zapyta o zgodę, a o
     const [a, b, c] = [await rowOf((r) => r.program === plain), await rowOf((r) => r.program === security), await rowOf((r) => r.program === part)]
     // Who can read them knows at once.
     expect.soft(b).toMatchObject({ endable: 'nie', protected: { id: 'zabezpieczenia' } })
-    expect.soft(c).toMatchObject({ endable: 'nie', why: expect.stringContaining('działa w tle') as unknown, protected: null })
+    expect.soft(c).toMatchObject({ endable: 'nie', why: expect.stringContaining('działa w tle') as unknown, protected: null, unread: false })
 
-    const [sample, kill, ...tickets] = agentAs(owner, 'helper-test', [{ send: { cmd: 'processes.sample', ms: 500 } }, { send: { cmd: 'process.kill', ...at(a) } }, ...[a, b, c].map((r) => svc('process.ticket', at(r)))]).answers as [Line, Line, Line, Line, Line]
-    for (const program of [plain, security, part]) expect.soft((sample.rows as ProcessRow[]).find((r) => r.program === program), program).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, publisher: null, protected: null })
+    const [sample, close, kill, ...tickets] = agentAs(owner, 'helper-test', [{ send: { cmd: 'processes.sample', ms: 500 } }, { send: { cmd: 'process.close', ...at(a), ack: true } }, { send: { cmd: 'process.kill', ...at(a) } }, ...[a, b, c].map((r) => svc('process.ticket', at(r)))]).answers as [Line, Line, Line, Line, Line, Line]
+    for (const program of [plain, security, part]) expect.soft((sample.rows as ProcessRow[]).find((r) => r.program === program), program).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, publisher: null, protected: null, unread: true })
+    no(close, 'zajete', UNKNOWN)
     no(kill, 'uprawnienia', 'zgoda Windowsa')
     expect(tickets[0], JSON.stringify(tickets[0])).toMatchObject({ ok: true, summary: expect.stringContaining(plain) as unknown })
     no(tickets[1]!, 'odmowa', 'zabezpieczeń')
@@ -622,9 +655,7 @@ test('program z sieci na innym koncie: lista i usługa mówią to samo', async (
 
 test('program uruchomiony krótką nazwą swojego pliku jest tym samym programem', async () => {
   dropPrograms()
-  const short = ps(`(New-Object -ComObject Scripting.FileSystemObject).GetFile('${GUARDED}').ShortPath`).trim()
-  expect(short).toMatch(/\\TAILSC~\d\\/i)
-  const { pid } = spawn(short, ['wait'], { stdio: 'ignore' })
+  const { pid } = spawn(shortOf(GUARDED), ['wait'], { stdio: 'ignore' })
   const row = await rowOf((r) => r.pid === pid)
   expect(row).toMatchObject({ program: GUARDED, endable: 'nie', protected: { id: 'tailscale' } })
   await refused('process.ticket', at(row), 'odmowa', 'poprosić o zamknięcie')

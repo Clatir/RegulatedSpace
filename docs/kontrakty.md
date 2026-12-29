@@ -603,4 +603,5 @@ nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest
 `programs.uninstallMany(ids)`: deinstalatory po kolei, każdy zwykłą drogą `programs.uninstall`; błąd albo rezygnacja przy jednym nie zatrzymuje reszty. `stopQueue` zostawia to, co już działa, człowiekowi i pomija resztę.
 Kolejkę prowadzi proces główny, więc przeżywa zmianę ekranu, a zamknięcie programu ostrzega. Działa jeden deinstalator naraz, także razem ze zwykłym „Odinstaluj”. Gdy nie doczekał się końca albo zginął
 agent, reszta jest pominięta z powodem. Gry z bibliotek idą na końcu i po jednej: kolejka czeka, aż gra zniknie z listy, albo na `skipInQueue` („Dalej”). RegulatedSpace nie wchodzi do kolejki. Wynik zostaje do
-następnej kolejki. `Settings.zoom`: 0,8–2 (`ZOOMS`), Ctrl+Plus, Ctrl+Minus, Ctrl+0 i wybór w Ustawieniach.
+następnej kolejki (`queue()` oddaje też ostatni). `programs.uninstall` agenta przyjmuje `waitMs` (najwyżej godzina, bez czasu snu) i oddaje `waited`; `HelperReply.lost` = odpowiedź wytworzyło okno, bo agent nie
+odpowiedział, a „Programy” oddają wtedy kod `agent`. `QueueRow` ma `source` i `inLibrary`. `Settings.zoom`: 0,8–2 (`ZOOMS`), Ctrl+Plus, Ctrl+Minus, Ctrl+0 i wybór w Ustawieniach.

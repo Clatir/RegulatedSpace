@@ -366,3 +366,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T596 | Program z ostrzeżeniem (D22) nie wchodzi do zaznaczenia zakresem, tylko pojedynczym kliknięciem; pasek mówi, ile pominięto. |
 | T597 | Przy szerokości do 760 px menu pokazuje same ikony, a przy wysokości do 460 px przewija się tylko treść okna. |
 | T598 | Tabela zostawia nazwie 140 px i przewija się w bok, gdy reszta kolumn się nie mieści. |
+| T599 | Kolejka odinstalowania staje, gdy poprzedni deinstalator może jeszcze działać (koniec godziny czekania, bez liczenia snu, albo brak agenta). Gry z bibliotek idą na końcu, po jednej. |

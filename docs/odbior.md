@@ -315,6 +315,6 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O59 Kilka programów naraz (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Programy” → zaznacz trzy zbędne, w tym jedną grę ze Steama → „Odinstaluj zaznaczone”. W deinstalatorze drugiego kliknij „Anuluj”.
-- **Oczekiwany efekt:** Otwarty jest zawsze tylko jeden deinstalator, gra idzie na końcu. Jedno okno pokazuje wynik każdego programu i foldery, które po nich zostały.
+- **Jak sprawdzić:** „Programy” → zaznacz cztery zbędne, w tym dwie gry ze Steama → „Odinstaluj zaznaczone”. W deinstalatorze drugiego programu kliknij „Anuluj”. Na laptopie zostaw raz otwarty deinstalator i uśpij komputer na ponad godzinę.
+- **Oczekiwany efekt:** Otwarty jest zawsze tylko jeden deinstalator, także po uśpieniu. Gry idą na końcu, a okno drugiej otwiera się dopiero po usunięciu pierwszej albo po „Dalej”. Jedno okno pokazuje wynik każdego programu i foldery, które po nich zostały.
 - **Co oznacza błąd:** Dwa deinstalatory naraz albo wynik niezgodny z listą programów w Windowsie: zgłoś, przy którym programie.

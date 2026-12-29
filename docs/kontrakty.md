@@ -545,7 +545,7 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 - **Czyje**: na liście jest tylko to, co przeniosło to konto (`owner`). Cudze i nieczytelne to zdanie w `gaps` z folderem, w którym leżą; niczego w nich nie ruszamy.
   Zastany folder o tej nazwie, który jest dowiązaniem, nie jest używany. Dwie litery do tego samego udziału to jedna kwarantanna, liczona raz. Nazwa jest inna niż w rozdz. 6, bo udział może być dyskiem
   tego komputera, a wtedy usługa i agent miałyby jeden folder.
-- **Czyj to serwer**: `volumes` podaje `share` i `own` (serwerem jest ten komputer; nie wiadomo = `null`). Udział tego komputera nie wchodzi do sum „wszystkie dyski”, „Do zrobienia” ani czyszczenia: te same
+- **Czyj to serwer**: `volumes` podaje `share` i `own` (serwerem jest ten komputer; nie wiadomo = `null`) i `ownFolder` (folder tego udziału na tym komputerze, `null` = nie wiadomo), dzięki któremu „nie ruszać” działa w obie strony. Udział tego komputera nie wchodzi do sum „wszystkie dyski”, „Do zrobienia” ani czyszczenia: te same
   pliki są już na zwykłym dysku. Ten sam plik widziany dwiema drogami poznaje `mark` z `files.digest` (czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar): równy = nie duplikat, brak = „nie wiadomo”.
 - **Ten sam plik**: numery rekordów w sieci nic nie znaczą (`record` i `seq` = 0). Zgadzać się muszą ścieżka, liczba plików, rozmiar i, dla pojedynczego pliku, `mtime` (do
   pełnej sekundy); ze `stamp` z `files.measure` także każda nazwa, rozmiar, data i atrybut w środku. Inaczej `zmienione` i nic się nie rusza.
@@ -558,11 +558,11 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 | --- | --- | --- |
 | `net.put {items, reason, keep}` | agent | `results: PutResult[]`, `id` = `siec-<guid>` |
 | `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list` i `gapsOf: {share, text, others?}[]` (`others` = cudze rzeczy: nie przeszkadzają domknąć usuwania); pyta wszystkie podłączone dyski sieciowe naraz |
-| `net.restore {ids}` | agent | `results: RestoreResult[]`; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` i `renamed` |
+| `net.restore {ids, expect?}` | agent | `results: RestoreResult[]`; `expect` = ścieżki z pytania w tej samej kolejności (`null` = bez sprawdzania), inny cel w `meta.json` = `zmienione` i nic się nie rusza; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` i `renamed` |
 | `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz, `proof` i `note` (serwer ma własny Kosz, więc miejsce może się nie zwolnić); okno mówi to przed zgodą |
 | `net.ticket {count, files, bytes, paths, morePaths?, proof}` | usługa | `ticketId`, `summary`; `admin.run` pokazuje okno zgody (D24), `rs-admin.exe` niczego nie usuwa, tylko zapisuje podpisaną zgodę |
 | `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>`. Też z `note` (usunięte z zastrzeżeniem = `ok` i `note`); kod `uwaga` = jeszcze nic nie usunięto |
-| `files.measure` | agent | przyjmuje też ścieżki sieciowe: `record` i `seq` = 0, reszta bez zmian |
+| `files.measure` | agent | przyjmuje też ścieżki sieciowe: `record` i `seq` = 0, `note`, gdy nie wiadomo, czy są tu skróty serwera; reszta bez zmian |
 
 - **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo. Zamiar jest zapisany przed `net.put` (`net-moves.json`). Rzecz bez wpisu
   i zamiaru ma `QuarantineItem.foreign`: przeniósł ją inny komputer albo ktoś inny i „Przywróć” pyta osobno, z pełną ścieżką. `JournalEntry.mayStay` = pliki mogą leżeć w Koszu serwera.
@@ -594,7 +594,7 @@ Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootru
 logowaniu **tego konta**, bez podniesienia, które uruchamia `rs-agent.exe` z folderu pomocnika w trybie pomiaru. Pomiar trwa do spokoju (procesor i dyski poniżej 10% przez 30 s), najdłużej 5 minut, i zapisuje
 wynik w folderze danych użytkownika. Potem zadanie znika: usuwa je usługa po sygnale agenta, a gdy sygnału nie było, przy swoim najbliższym starcie; ma też datę końca. Jedno uzbrojenie = najwyżej jeden pomiar.
 W wyniku `at`, `startedAt` i `firstMs` mogą być `null`; kolejność wyznacza `savedAt`.
-Kody instalatora 28 i 29: pomocnik odinstalowany, ale zadanie zostało. Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
+Kody instalatora 28, 29 i 45: pomocnik odinstalowany, ale zadanie zostało (44: pliki zostały, a zmian nie da się policzyć); deinstalator programu czyta to z `HKLM\SOFTWARE\RegulatedSpace`, wartość `TaskLeft`. Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
 
 ### Klatki gry (D55)
 `PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed

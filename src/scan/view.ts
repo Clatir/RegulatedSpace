@@ -162,7 +162,7 @@ export class ScanView {
     const { header } = this.s
     return {
       id: this.id,
-      volume: header.volume,
+      volume: header.serverLinks ? { ...header.volume, serverLinks: header.serverLinks } : header.volume,
       startedAt: header.startedAt,
       finishedAt: header.finishedAt,
       files: this.t.files[0]!,

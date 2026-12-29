@@ -32,7 +32,10 @@ namespace RegulatedSpace.Walk
     {
         public ulong Id, IdHigh, Up, UpHigh;
 
-        static bool Told(ulong id, ulong high) { return id != ulong.MaxValue && (id != 0 || high != 0); }
+        public static bool Told(ulong id, ulong high) { return id != ulong.MaxValue && (id != 0 || high != 0); }
+
+        /// <summary>The same number of the folder itself.</summary>
+        public bool Same(FolderPlace other) { return Id == other.Id && IdHigh == other.IdHigh; }
 
         /// <summary>null = the server does not tell the numbers.</summary>
         public bool? In(FolderPlace parent)
@@ -198,7 +201,7 @@ namespace RegulatedSpace.Walk
                     {
                         // Everything else has been read, so nobody will say more about this server.
                         Doubt d = doubts.Pop();
-                        if (trusted) Linked(d.At.Node);
+                        if (trusted) Linked(d.At.Node, d.At.Path, Elsewhere);
                         else Enter(d.At, d.Entries, d.Own, false);
                         Monitor.PulseAll(gate);
                         continue;
@@ -253,13 +256,17 @@ namespace RegulatedSpace.Walk
             }
             // The disks of this computer mark every link, and so does a server with the links it wants the client to follow.
             bool asked = facts.Kind == "network" && at.Node != 0 && !Marked(at.Node);
-            bool? inside = asked ? own.In(at.From) : true;
+            bool? inside = true;
+            // What is in it has been read; when it cannot be asked again, nobody knows only where it lies.
+            if (asked)
+                try { inside = ServerLinks.Inside(reader, at.Path, own, at.From); }
+                catch (FolderException) { inside = null; }
             bool? honest = inside == false ? ServerLinks.Honest(reader, at.Path, entries, own) : null;
             lock (gate)
             {
                 offlineInARow = 0;
                 if (honest == true || asked && inside == true && parent[at.Node] != 0) trusted = true;
-                if (honest == true) Linked(at.Node);
+                if (honest == true) Linked(at.Node, at.Path, Elsewhere);
                 else if (inside == false && honest == null) doubts.Push(new Doubt { At = at, Own = own, Entries = new List<FolderEntry>(entries) });
                 else Enter(at, entries, own, inside == true);
                 Monitor.PulseAll(gate);
@@ -268,8 +275,14 @@ namespace RegulatedSpace.Walk
 
         bool Marked(int node) { lock (gate) return (flags[node] & Reparse) != 0; }
 
-        /// <summary>What is behind it has a place of its own, and is counted there if that is on this disk.</summary>
-        void Linked(int node) { flags[node] |= Reparse | Surrogate; }
+        const string Elsewhere = "skrót na serwerze: prowadzi do innego miejsca";
+
+        /// <summary>What is behind it has a place of its own, and is counted there if that is on this disk. Its server calls it a folder like any other, so it is told that nobody went in.</summary>
+        void Linked(int node, string path, string why)
+        {
+            flags[node] |= Reparse | Surrogate;
+            Skip(path, "link", why);
+        }
 
         void Enter(Place at, List<FolderEntry> entries, FolderPlace own, bool sure)
         {
@@ -286,7 +299,8 @@ namespace RegulatedSpace.Walk
                 }
                 int node = Add(e, at.Node);
                 if ((e.Attributes & 0x10) == 0 || (flags[node] & Surrogate) != 0) continue;
-                if (LeadsBack(node) || twice != null && twice.Contains(i)) Linked(node);
+                if (LeadsBack(node)) Linked(node, path + "\\", Elsewhere);
+                else if (twice != null && twice.Contains(i)) Linked(node, path + "\\", "skrót na serwerze: druga nazwa folderu obok, który jest policzony");
                 else waiting.Push(new Place { Node = node, Path = path + "\\", From = own });
             }
         }

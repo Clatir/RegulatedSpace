@@ -239,7 +239,7 @@ namespace RegulatedSpace.Files
             {
                 int n = i;
                 if (NetLetters.PlaceOf(paths[i]) == null) { local.Add(paths[i]); localAt.Add(i); continue; }
-                JObj no = Each(new JObj().Set("path", paths[i]), delegate() { disks[n] = all.Find(paths[n], leaving, out rests[n]); });
+                JObj no = Each(new JObj().Set("path", paths[i]), delegate() { disks[n] = all.Find(paths[n], leaving, out rests[n]); if (leaving) disks[n].Coming.Add(rests[n]); });
                 if (disks[i] == null) items[i] = no;
             }
             foreach (List<int> which in ByDisk(disks))
@@ -281,7 +281,7 @@ namespace RegulatedSpace.Files
                 for (int i = 0; i < wishes.Count; i++)
                 {
                     int n = i;
-                    JObj no = Each(new JObj().Set("path", wishes[i].Path), delegate() { disks[n] = all.Find(wishes[n].Path, true, out rests[n]); });
+                    JObj no = Each(new JObj().Set("path", wishes[i].Path), delegate() { disks[n] = all.Find(wishes[n].Path, true, out rests[n]); disks[n].Coming.Add(rests[n]); });
                     if (disks[i] == null) results[i] = no;
                 }
                 foreach (List<int> which in ByDisk(disks))

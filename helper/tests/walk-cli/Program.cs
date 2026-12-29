@@ -2,15 +2,16 @@
 //   D|path[|id[|created]]   an empty folder     E|path|reason|times   listing it fails, `times` times (0 = always)
 //   L|path|target|id        a folder that shows what the target holds: a link the server follows by itself
 //   F|path|alloc|size|attributes(hex)|tag(hex)|id[|upper half of a 128-bit id]
+//   R|n                after every n lists the server gives all folders and files new numbers, but not to what somebody has open
 //   U|real, U|root, U|self   what the server says in `..`: where the folder lies, always the root (1), the folder itself; without a line: 0
 //   B|path|base64            the list of a folder as a server has sent it, in place of all of the above
 //   P|path             the numbers the list of a folder tells of itself and of the one it lies in, on stdout: id|up|how many names
 //   V|path             the first folder on this way that is a link the server follows, on stdout; „-” = there is none
 //   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content|link|unsure, or code|sentence
 //   K              „yes” to the removal of a link, and nothing happens, as Samba does with `wide links`
-//   X|path[|W|target]   removes it for good, on stdout: what went and what stayed, files|bytes|things|sentence, or code|sentence of a
-//                    refusal; then the files left on the disk. `W` = when it has been counted, the folder at the first path under
-//                    it becomes a link to the target
+//   X|path[|when|target]   removes it for good, on stdout: what went and what stayed, files|bytes|things|sentence, or code|sentence of a
+//                    refusal; then the files left on the disk. When it has been counted (`W`) or the first file in it is about to be
+//                    opened (`O`), the first folder in it becomes a link to the target
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,14 +32,33 @@ namespace RegulatedSpace.WalkCli
         public readonly Dictionary<string, byte[]> Raw = new Dictionary<string, byte[]>();
         public string Up;
 
+        /// <summary>How many lists between new numbers; 0 = they last.</summary>
+        public int Lasts;
+        int lists;
+
+        /// <summary>The number at this moment; `path` of a folder ends with a backslash.</summary>
+        ulong Current(string path, ulong id)
+        {
+            Opened o = Now.Find(delegate(Opened x) { return x.Real == path; });
+            return id <= 1 || Lasts == 0 ? id : id + 1000000 * (ulong)(o == null ? lists / Lasts : o.Since);
+        }
+        public int Turn { get { return Lasts == 0 ? 0 : lists / Lasts; } }
+
+        public ulong IdOf(string path)
+        {
+            ulong id;
+            Ids.TryGetValue(path, out id);
+            return Current(path, id);
+        }
+
         FolderPlace PlaceOf(string path)
         {
             FolderPlace p = new FolderPlace();
             if (Up == null) return p;
-            Ids.TryGetValue(path, out p.Id);
+            p.Id = IdOf(path);
             if (Up == "self") p.Up = p.Id;
             else if (Up == "root" || path.Length == 3) p.Up = 1;
-            else Ids.TryGetValue(path.Substring(0, path.LastIndexOf('\\', path.Length - 2) + 1), out p.Up);
+            else p.Up = IdOf(path.Substring(0, path.LastIndexOf('\\', path.Length - 2) + 1));
             return p;
         }
 
@@ -57,7 +77,7 @@ namespace RegulatedSpace.WalkCli
 
         // ------------------------------------------------------------ removing
 
-        string Real(string path)
+        public string Real(string path)
         {
             int cut = path.LastIndexOf('\\') + 1;
             return Follow(path.Substring(0, cut)) + path.Substring(cut);
@@ -103,6 +123,7 @@ namespace RegulatedSpace.WalkCli
             Keys(Links, from + "\\", to + "\\");
             Keys(Folders, from + "\\", to + "\\");
             Keys(Ids, from + "\\", to + "\\");
+            foreach (Opened o in Now) if ((o.Real + "\\").StartsWith(from + "\\", StringComparison.Ordinal)) o.Real = to + o.Real.Substring(from.Length);
         }
 
         public void Swap(string path, string target)
@@ -116,15 +137,17 @@ namespace RegulatedSpace.WalkCli
 
         public bool KeepsLinks;
         public readonly List<Opened> Now = new List<Opened>();
+        public Action<string> Opening;
 
         public INetOpen Open(string path, NetHold hold, uint attributes, out int error)
         {
+            if (Opening != null) Opening(path);
             FolderEntry? e = Listed(path);
             error = e == null ? 2 : 0;
             if (e == null) return null;
             Opened o = new Opened(this, path, (e.Value.Attributes & 0x10) != 0, hold);
             // Held without leave to remove it, under whatever name.
-            if (o.Real != null && Now.Exists(delegate(Opened other) { return other.Real == o.Real && other.Hold != NetHold.Loose; })) { error = 32; return null; }
+            if (o.Folder && Now.Exists(delegate(Opened other) { return other.Real == o.Real && other.Hold != NetHold.Loose; })) { error = 32; return null; }
             Now.Add(o);
             return o;
         }
@@ -167,7 +190,15 @@ namespace RegulatedSpace.WalkCli
                 if (!Folders.TryGetValue(path, out list)) throw new FolderException("changed", "nie ma");
                 // As Samba does: a link that leads nowhere is not shown.
                 foreach (FolderEntry e in list) if (!Links.ContainsKey(asked + e.Name + "\\") || Folders.ContainsKey(Follow(asked + e.Name + "\\"))) into.Add(e);
-                return PlaceOf(path);
+                for (int i = 0; i < into.Count; i++)
+                {
+                    FolderEntry e = into[i];
+                    e.FileId = Current((e.Attributes & 0x10) != 0 ? Follow(path + e.Name + "\\") : path + e.Name, e.FileId);
+                    into[i] = e;
+                }
+                FolderPlace at = PlaceOf(path);
+                lists++;
+                return at;
             }
         }
     }
@@ -178,26 +209,39 @@ namespace RegulatedSpace.WalkCli
         readonly Made made;
         readonly bool folder;
         string path;
-        public readonly string Real;
+        /// <summary>Where it lies, also when its path has meanwhile been led elsewhere; of a folder with a backslash at the end.</summary>
+        public string Real;
         public readonly NetHold Hold;
+        /// <summary>The turn of the numbers when it was opened: it keeps its own.</summary>
+        public readonly int Since;
+        public bool Folder { get { return folder; } }
 
         public Opened(Made made, string path, bool folder, NetHold hold)
         {
             this.made = made;
             this.path = path;
             this.folder = folder;
-            Real = folder ? made.Follow(path + "\\") : null;
+            Real = folder ? made.Follow(path + "\\") : made.Real(path);
             Hold = hold;
+            Since = made.Turn;
         }
 
-        FolderEntry Facts { get { return made.Listed(path).Value; } }
+        FolderEntry Facts { get { return made.Listed(folder ? path : Real).Value; } }
         public bool Same(FolderEntry e) { return (Facts.Attributes & 0x410) == (e.Attributes & 0x410) && (folder || Facts.Size == e.Size && Facts.Modified == e.Modified); }
-        public FolderPlace Place() { return made.Read(path + "\\", new List<FolderEntry>()); }
+        public bool? Is(FolderEntry e)
+        {
+            if (e.FileId == 0) return null;
+            return (folder ? made.IdOf(Real) : Facts.FileId) == e.FileId;
+        }
+        public FolderPlace Place() { return made.Read(Real, new List<FolderEntry>()); }
+        public void List(List<FolderEntry> into) { made.Read(Real, into); }
 
         public int Remove(uint attributes)
         {
-            if (folder && made.Folders[made.Follow(path + "\\")].Count > 0) return 145;
-            if (!made.KeepsLinks || !made.Links.ContainsKey(path + "\\")) made.Take(path);
+            if (folder && made.Folders[Real].Count > 0) return 145;
+            // A link goes itself; what else is open goes from where it lies by now.
+            bool link = folder && made.Links.ContainsKey(path + "\\");
+            if (!made.KeepsLinks || !link) made.Take(link ? path : Real.TrimEnd('\\'));
             return 0;
         }
 
@@ -237,6 +281,7 @@ namespace RegulatedSpace.WalkCli
                 if (p[0] == "N" || p[0] == "P" || p[0] == "X" || p[0] == "V") { asked.Add(p); continue; }
                 if (p[0] == "U") { made.Up = p[1]; continue; }
                 if (p[0] == "K") { made.KeepsLinks = true; continue; }
+                if (p[0] == "R") { made.Lasts = int.Parse(p[1], CultureInfo.InvariantCulture); continue; }
                 if (p[0] == "B") { made.Raw[root + p[1]] = Convert.FromBase64String(p[2]); continue; }
                 int cut = p[1].LastIndexOf('\\');
                 FolderEntry e = new FolderEntry();
@@ -314,7 +359,7 @@ namespace RegulatedSpace.WalkCli
                 folder += name + "\\";
                 list = new List<FolderEntry>();
                 FolderPlace place = made.Read(folder, list);
-                if (ServerLinks.Leads(made, e, folder, list, place, from, delegate() { return ServerLinks.Trusted(made, "N:\\"); })) return name;
+                if (ServerLinks.Leads(made, e, folder, list, place, ServerLinks.Inside(made, folder, place, from), delegate() { return ServerLinks.Trusted(made, "N:\\"); })) return name;
                 from = place;
             }
             return "-";
@@ -340,9 +385,22 @@ namespace RegulatedSpace.WalkCli
                 bool proven;
                 NetContent c = Count(made, fs, q[1], false, out from, out proven);
                 NetRemoval.Check(c, q[1].Substring(q[1].LastIndexOf('\\') + 1), proven, false);
-                if (q.Length > 2) made.Swap("N:\\" + q[1] + "\\" + c.Top.Inside.Find(delegate(NetEntry e) { return e.Directory; }).Facts.Name, "N:\\" + q[3] + "\\");
+                if (q.Length > 2)
+                {
+                    string first = "N:\\" + q[1] + "\\" + c.Top.Inside.Find(delegate(NetEntry e) { return e.Directory; }).Facts.Name, target = "N:\\" + q[3] + "\\";
+                    if (q[2] == "W") made.Swap(first, target);
+                    else made.Opening = delegate(string path)
+                    {
+                        if (!path.StartsWith(first + "\\", StringComparison.Ordinal)) return;
+                        made.Opening = null;
+                        made.Swap(first, target);
+                    };
+                }
                 NetRemoval.Gone gone = new NetRemoval.Gone();
-                Refusal stayed = NetRemoval.Remove(made, c.Top, "N:\\" + q[1], from, gone);
+                string where = "N:\\" + q[1];
+                int error;
+                Refusal stayed;
+                using (INetOpen under = made.Open(where.Substring(0, where.LastIndexOf('\\')), NetHold.Place, 0, out error)) stayed = NetRemoval.Remove(made, c.Top, where, under, gone);
                 Console.WriteLine(gone.Files + "|" + gone.Bytes + "|" + gone.Things + "|" + (stayed == null ? "" : stayed.Message));
             }
             catch (Refusal e) { Console.WriteLine(e.Code + "|" + e.Message); }

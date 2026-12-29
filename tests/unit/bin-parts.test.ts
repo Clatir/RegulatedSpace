@@ -534,6 +534,16 @@ describe('programs', () => {
     rmSync(path, { recursive: true })
     expect(await found()).toEqual([])
   })
+  it('says of a folder left behind what is not known about it', async () => {
+    const data = join(dir, 'dane')
+    const path = `${data}\\Edytor`
+    for (const p of [join(data, 'Edytor'), path]) mkdirSync(p, { recursive: true })
+    const t: ReturnType<typeof programs> = programs({
+      dataFolders: [data],
+      agent: (cmd) => (cmd === 'programs.list' ? ok({ entries: t.gone() ? [] : [entry({ folder: 'C:\\Programy\\Edytor' })], gaps: [] }) : cmd === 'files.measure' ? ok({ items: [{ path, dir: true, record: 0, seq: 0, bytes: 1, files: 1, note: 'Nie wiadomo, czy są tu skróty.' }] }) : null)
+    })
+    expect(await t.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { leftovers: [{ path }], gaps: [`${path}: Nie wiadomo, czy są tu skróty.`] } })
+  })
   it('tells a lost agent from an uninstaller that failed', async () => {
     const lost = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Program pomocniczy rs-agent.exe przestał działać.', { lost: true }) : null) })
     expect(await lost.api.uninstall('hklm64:A')).toMatchObject({ ok: false, code: 'agent', error: 'Program pomocniczy rs-agent.exe przestał działać. Nie wiadomo, czy deinstalator programu „Edytor” się skończył. Jego okno może być nadal otwarte.' })
@@ -640,7 +650,7 @@ describe('several steps as one operation', () => {
     const r = await t.b.together(async (steps) => {
       await steps.put([thing('C:\\x'), thing('C:\\y')], 'Czyszczenie')
       await t.b.stop()
-      expect(await steps.restore(['q1'], false)).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\x' }] })
+      expect(await steps.restore(['q1'], [], false)).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\x' }] })
       return steps.eraseMoved([{ path: 'C:\\y', id: 'q2' }])
     })
     expect(r).toMatchObject({ ok: false, code: 'przerwane' })

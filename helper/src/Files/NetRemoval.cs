@@ -10,10 +10,14 @@ namespace RegulatedSpace.Files
     /// <summary>One file or folder of a server, opened to be removed.</summary>
     public interface INetOpen : IDisposable
     {
-        /// <summary>It is what its folder listed.</summary>
+        /// <summary>It looks like what its folder listed: the kind, and of a file the size and the date.</summary>
         bool Same(FolderEntry listed);
+        /// <summary>It has the number its folder listed; null = the server does not tell.</summary>
+        bool? Is(FolderEntry listed);
         /// <summary>Of a folder: where it lies, by its own list.</summary>
         FolderPlace Place();
+        /// <summary>Of a folder: what is in it now, whatever its path leads to by now.</summary>
+        void List(List<FolderEntry> into);
         /// <summary>0 = done, otherwise the error of Windows. A folder goes only when it is empty.</summary>
         int Remove(uint attributes);
         int Rename(string to);
@@ -41,6 +45,8 @@ namespace RegulatedSpace.Files
     public sealed class NetRemoval
     {
         const int NotFound = 2, PathNotFound = 3, NotEmpty = 145;
+        /// <summary>So many times one folder is listed anew for numbers that have changed.</summary>
+        const int MostLists = 50;
 
         /// <summary>What has gone so far, told also when the server falls silent.</summary>
         public sealed class Gone
@@ -56,20 +62,41 @@ namespace RegulatedSpace.Files
             public FolderPlace Place;
             public NetHold Hold;
             public int Next;
+            /// <summary>It has said that it lies in the one above it, and so has that one.</summary>
+            public bool Sure;
+            /// <summary>What is open has here the same number as in a list, so the two can be compared.</summary>
+            public bool Numbered;
+            public int Lists;
         }
 
         readonly INetHands hands;
-        readonly FolderPlace from;
+        /// <summary>The one the thing lies in.</summary>
+        readonly Folder under;
         readonly Gone gone;
         readonly List<Folder> open = new List<Folder>();
         /// <summary>What stayed first, and why.</summary>
         Refusal stayed;
 
-        NetRemoval(INetHands hands, FolderPlace from, Gone gone)
+        NetRemoval(INetHands hands, NetEntry top, INetOpen from, Gone gone)
         {
             this.hands = hands;
-            this.from = from;
             this.gone = gone;
+            under = new Folder();
+            under.Entry = new NetEntry();
+            under.Entry.Inside = new List<NetEntry> { top };
+            under.Handle = from;
+            under.Sure = true;
+            Know(under, from.Place(), top.Facts.WideId);
+        }
+
+        static void Know(Folder f, FolderPlace place, bool wide)
+        {
+            f.Place = place;
+            FolderEntry own = new FolderEntry();
+            own.FileId = place.Id;
+            own.FileIdHigh = place.IdHigh;
+            own.WideId = wide;
+            f.Numbered = f.Handle.Is(own) == true;
         }
 
         // ------------------------------------------------------------ whether at all
@@ -98,11 +125,11 @@ namespace RegulatedSpace.Files
         /// <summary>
         /// Removes `top` with everything below it, but only what was weighed: what came or changed later stays, and so do the
         /// folders around it. What cannot be removed is left and the rest goes on. The refusal says what stayed first and why;
-        /// null = everything is gone. `from` = the folder it lies in.
+        /// null = everything is gone. `from` = the folder it lies in, held by the caller.
         /// </summary>
-        public static Refusal Remove(INetHands hands, NetEntry top, string path, FolderPlace from, Gone gone)
+        public static Refusal Remove(INetHands hands, NetEntry top, string path, INetOpen from, Gone gone)
         {
-            NetRemoval r = new NetRemoval(hands, from, gone);
+            NetRemoval r = new NetRemoval(hands, top, from, gone);
             try { r.All(top, path); }
             finally { foreach (Folder f in r.open) f.Handle.Dispose(); }
             return r.stayed;
@@ -126,9 +153,73 @@ namespace RegulatedSpace.Files
                 f.Handle.Dispose();
                 if (f.Entry.Twins != null) { DropTwins(f.Entry, f.Path.Substring(0, f.Path.LastIndexOf('\\') + 1)); continue; }
                 INetOpen h = Open(f.Path, NetHold.Loose, f.Entry.Facts.Attributes);
-                if (h != null) Drop(f.Entry, h, f.Path, open.Count == 0 ? f.Path : null);
+                if (h == null) continue;
+                if (Listed(f.Entry, h)) Drop(f.Entry, h, f.Path, open.Count == 0 ? f.Path : null);
+                else using (h) Stays(Later(f.Path));
             }
         }
+
+        static Refusal Later(string path) { return new Refusal(Codes.Changed, "Ta rzecz zmieniła się po ważeniu („" + Shown(path) + "”)."); }
+
+        // ------------------------------------------------------------ whether it is still the same one
+
+        Folder Last { get { return open.Count == 0 ? under : open[open.Count - 1]; } }
+
+        /// <summary>
+        /// Asks the last folder on the pile for its list once more, by its handle, and takes the numbers from it: a disk without
+        /// lasting numbers gives a file another one whenever the server has forgotten it, but not while it is open. A folder whose
+        /// path has been led elsewhere still lists its own files. False = that was asked often enough.
+        /// </summary>
+        bool Again()
+        {
+            Folder f = Last;
+            if (f.Lists++ == MostLists) return false;
+            List<FolderEntry> list = new List<FolderEntry>();
+            f.Handle.List(list);
+            Dictionary<string, FolderEntry> now = new Dictionary<string, FolderEntry>();
+            foreach (FolderEntry e in list) now[e.Name] = e;
+            foreach (NetEntry o in f.Entry.Inside)
+            {
+                FolderEntry e;
+                if (!now.TryGetValue(o.Facts.Name, out e)) continue;
+                o.Facts.FileId = e.FileId;
+                o.Facts.FileIdHigh = e.FileIdHigh;
+            }
+            return true;
+        }
+
+        /// <summary>What was opened by its path is what the last folder on the pile lists under this name.</summary>
+        bool Listed(NetEntry e, INetOpen h)
+        {
+            return !Last.Numbered || h.Is(e.Facts) != false || Again() && h.Is(e.Facts) != false;
+        }
+
+        /// <summary>The same for a folder, which says its number itself.</summary>
+        bool Listed(NetEntry e, FolderPlace place)
+        {
+            FolderPlace listed = e.Place;
+            if (place.Same(listed) || !FolderPlace.Told(place.Id, place.IdHigh)) return true;
+            for (int i = 0; ; i++)
+            {
+                listed.Id = e.Facts.FileId;
+                listed.IdHigh = e.Facts.FileIdHigh;
+                if (place.Same(listed)) return true;
+                if (i == 1 || !Again()) return false;
+            }
+        }
+
+        /// <summary>It lies in the last folder on the pile. Both are held, so what they say now they say for good.</summary>
+        bool Inside(INetOpen h, ref FolderPlace place)
+        {
+            if (place.In(Last.Place) == false)
+            {
+                Last.Place = Last.Handle.Place();
+                place = h.Place();
+            }
+            return place.In(Last.Place) == true;
+        }
+
+        // ------------------------------------------------------------ one after another
 
         static string Shown(string path)
         {
@@ -181,45 +272,35 @@ namespace RegulatedSpace.Files
             QuarantinePoints.At("net.purge.deleted");
         }
 
-        /// <summary>Every folder from the entry of the quarantine down to here has said that it lies in the one before.</summary>
-        bool Chained()
-        {
-            FolderPlace above = from;
-            foreach (Folder f in open)
-            {
-                if (f.Place.In(above) != true) return false;
-                above = f.Place;
-            }
-            return true;
-        }
-
         /// <summary>Removes a file or a marked link; a folder is left open on the pile, for what has to go first.</summary>
         void Enter(NetEntry e, string path)
         {
             bool folder = e.Inside != null;
-            if (e.Linked || !Chained()) { Stays(Elsewhere(Shown(path), "")); return; }
+            if (e.Linked || !Last.Sure) { Stays(Elsewhere(Shown(path), "")); return; }
             NetHold hold = !folder ? NetHold.Loose : e.Inside.Exists(delegate(NetEntry i) { return i.Twins != null; }) ? NetHold.Place : NetHold.Folder;
             INetOpen h = Open(path, hold, e.Facts.Attributes);
             if (h == null) return;
             bool kept = false;
             try
             {
-                if (!h.Same(e.Facts)) { Stays(new Refusal(Codes.Changed, "Ta rzecz zmieniła się po ważeniu („" + Shown(path) + "”).")); return; }
+                if (!h.Same(e.Facts) || !folder && !Listed(e, h)) { Stays(Later(path)); return; }
                 if (!folder)
                 {
                     kept = true;
                     Drop(e, h, path, open.Count == 0 ? path : null);
                     return;
                 }
-                FolderPlace place = h.Place(), above = open.Count == 0 ? from : open[open.Count - 1].Place;
+                FolderPlace place = h.Place();
+                bool sure = Inside(h, ref place);
                 // An empty one takes nothing with it, wherever it is.
-                if (e.Inside.Count > 0 && (place.In(above) != true || place.Id != e.Place.Id || place.IdHigh != e.Place.IdHigh)) { Stays(Elsewhere(Shown(path), "")); return; }
+                if (e.Inside.Count > 0 && (!sure || !Listed(e, place))) { Stays(Elsewhere(Shown(path), "")); return; }
                 Folder f = new Folder();
                 f.Entry = e;
                 f.Path = path;
                 f.Handle = h;
-                f.Place = place;
                 f.Hold = hold;
+                f.Sure = sure;
+                Know(f, place, e.Facts.WideId);
                 open.Add(f);
                 kept = true;
             }
@@ -240,7 +321,7 @@ namespace RegulatedSpace.Files
                 NetEntry e = names[0];
                 string path = folder + e.Facts.Name, aside = folder + Guid.NewGuid().ToString("N");
                 INetOpen h = Open(path, NetHold.Loose, 0);
-                if (h == null) { Stays(new Refusal(Codes.Changed, "Ta rzecz zmieniła się po ważeniu („" + Shown(path) + "”).")); return; }
+                if (h == null) { Stays(Later(path)); return; }
                 names.RemoveAt(0);
                 using (h)
                 {

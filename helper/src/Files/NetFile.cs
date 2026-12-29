@@ -295,7 +295,9 @@ namespace RegulatedSpace.Files
             }
 
             public bool Same(FolderEntry listed) { return NetFile.Same(Info(handle, path), listed); }
+            public bool? Is(FolderEntry listed) { return disk.Is(handle, listed); }
             public FolderPlace Place() { return disk.PlaceOf(handle, path); }
+            public void List(List<FolderEntry> into) { disk.List(handle, path, into); }
             public int Remove(uint attributes) { return NetFile.Remove(handle, attributes); }
             public int Rename(string to) { return NetFile.Rename(handle, to); }
             public void Dispose() { handle.Dispose(); }
@@ -328,6 +330,9 @@ namespace RegulatedSpace.Files
 
         /// <summary>For NetRemoval.</summary>
         public static INetHands Hands(NetDisk disk) { return new Hands_(disk); }
+
+        /// <summary>The same view of a folder that is held already; it stays the holder's to close.</summary>
+        public static INetOpen Held(NetDisk disk, SafeFileHandle folder, string path) { return new Opened(disk, folder, path); }
 
         // ------------------------------------------------------------ small files
 

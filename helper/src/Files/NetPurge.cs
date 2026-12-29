@@ -213,7 +213,7 @@ namespace RegulatedSpace.Files
                 QuarantinePoints.At("net.purge.begun");
                 turn.Is(new JObj().Set("id", NetCommands.Prefix + id).Set("code", QuarantineExit.Partly).Set("error", Left));
                 long before = gone.Things;
-                Refusal stayed = NetRemoval.Remove(NetFile.Hands(disk), c.Top, e.Folder + "\\" + NetMeta.Item, e.Place, gone);
+                Refusal stayed = NetRemoval.Remove(NetFile.Hands(disk), c.Top, e.Folder + "\\" + NetMeta.Item, e.Open(disk), gone);
                 if (stayed == null)
                 {
                     turn.Is(new JObj().Set("id", NetCommands.Prefix + id));

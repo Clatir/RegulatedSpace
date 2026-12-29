@@ -56,7 +56,7 @@ export interface BinProgress {
 
 /** The code of what „Przerwij” left alone. */
 export const STOPPED = 'przerwane'
-/** The code of a removal that has something to say before Windows asks (`error`): the same removal asked for again goes on. */
+/** The code of a removal that has something to say before Windows asks (`error`): asked for again with it as the `note`, the removal goes on. */
 export const NOTED = 'uwaga'
 
 export interface BinApi {
@@ -67,9 +67,10 @@ export interface BinApi {
   put(scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>>
   /** Moves folders the program itself has just measured (what an uninstalled program left). */
   putMeasured(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
-  restore(ids: string[]): Promise<Outcome<RestoreResult[]>>
-  /** Removes for good, after Windows' consent; `seen` is what the button said, anything else is refused. */
-  purge(ids: string[], seen: BinTotals): Promise<Outcome<RemovedTotals>>
+  /** `expect`: the places the person was shown, in the order of the ids: a thing of a network disk that would go elsewhere by now stays (`zmienione`). null = not said. */
+  restore(ids: string[], expect?: readonly (string | null)[]): Promise<Outcome<RestoreResult[]>>
+  /** Removes for good, after Windows' consent; `seen` is what the window said, with the `note` of an answer `uwaga`: anything else is refused. */
+  purge(ids: string[], seen: RemovedTotals): Promise<Outcome<RemovedTotals>>
   /** „Usuń trwale” without a stay in the quarantine; without the consent everything goes back. */
   erase(scanId: string, nodes: number[], seen: BinTotals): Promise<Erasure>
   /** The same for folders the program itself has just measured. */

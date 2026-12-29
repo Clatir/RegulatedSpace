@@ -12,7 +12,7 @@ namespace RegulatedSpace.Files
     /// <summary>One network disk during one command. Everything here asks the server, so only inside NetAsk.</summary>
     sealed class NetDisk
     {
-        sealed class Reader : IFolderReader
+        sealed class Reader : IFolderReader, IPlaceReader
         {
             readonly FolderReader inner;
 
@@ -30,12 +30,35 @@ namespace RegulatedSpace.Files
                 return place;
             }
 
+            public FolderPlace Place(string path)
+            {
+                NetAsk.Beat();
+                FolderPlace place = inner.Place(path);
+                NetAsk.Beat();
+                return place;
+            }
+
             public FolderPlace PlaceOf(SafeFileHandle folder)
             {
                 NetAsk.Beat();
                 FolderPlace place = inner.PlaceOf(folder);
                 NetAsk.Beat();
                 return place;
+            }
+
+            public bool? Is(SafeFileHandle h, FolderEntry listed)
+            {
+                NetAsk.Beat();
+                bool? same = inner.Is(h, listed);
+                NetAsk.Beat();
+                return same;
+            }
+
+            public void List(SafeFileHandle folder, List<FolderEntry> into)
+            {
+                NetAsk.Beat();
+                inner.List(folder, into);
+                NetAsk.Beat();
             }
         }
 
@@ -97,6 +120,28 @@ namespace RegulatedSpace.Files
             catch (FolderException e) { throw NetContent.Problem(e, shown); }
         }
 
+        /// <summary>The list of a folder that is held: also of one whose path somebody has meanwhile led elsewhere.</summary>
+        public void List(SafeFileHandle folder, string shown, List<FolderEntry> into)
+        {
+            Ask();
+            try { reader.List(folder, into); }
+            catch (FolderException e) { throw NetContent.Problem(e, shown); }
+        }
+
+        public bool? Is(SafeFileHandle h, FolderEntry listed)
+        {
+            Ask();
+            return reader.Is(h, listed);
+        }
+
+        /// <summary>ServerLinks.Inside. `held` = what the folder at `path` says itself, `from` = the one it was found in.</summary>
+        public bool? Inside(string path, FolderPlace held, FolderPlace from)
+        {
+            Ask();
+            try { return ServerLinks.Inside(reader, path + "\\", held, from); }
+            catch (FolderException e) { throw NetContent.Problem(e, path); }
+        }
+
         /// <summary>Whether this server tells the truth about where its folders lie.</summary>
         bool Trusted()
         {
@@ -113,7 +158,7 @@ namespace RegulatedSpace.Files
         public bool Linked(FolderEntry facts, string path, FolderPlace held, FolderPlace from)
         {
             // Asked for its list only when there is a doubt.
-            return held.In(from) == false && ServerLinks.Leads(reader, facts, path + "\\", List(path, path), held, from, Trusted);
+            return Inside(path, held, from) == false && ServerLinks.Leads(reader, facts, path + "\\", List(path, path), held, false, Trusted);
         }
 
         /// <summary>
@@ -177,6 +222,15 @@ namespace RegulatedSpace.Files
             return above[folder] = why;
         }
 
+        /// <summary>As many as the service takes at once (QuarantineCommands), and as much text.</summary>
+        const int MostAsked = 200, MostText = 400 * 1024;
+
+        /// <summary>What the command is about, in its order: the service is then asked about many things at once, because each question takes it a while.</summary>
+        public readonly List<string> Coming = new List<string>();
+        int came;
+        readonly Dictionary<string, string> ownSaid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Refusal ownFailed;
+
         /// <summary>
         /// On a share of this computer the thing has an ordinary path too, and there the service knows more: what is installed, what
         /// lies above the share, whose folders these are. null = nothing against it, or it is another computer's.
@@ -185,22 +239,35 @@ namespace RegulatedSpace.Files
         {
             if (own == null) own = DiskList.OwnFolder(Place, DiskList.Own()) ?? "";
             if (own.Length == 0) return null;
-            Dictionary<string, object> said = null;
-            Refusal failed = null;
+            string why;
+            if (ownSaid.TryGetValue(rest, out why)) return why;
+            if (ownFailed != null) throw ownFailed;
+            List<string> asked = new List<string> { rest };
+            for (int text = 3 * rest.Length; came < Coming.Count && asked.Count < MostAsked && text < MostText; came++)
+            {
+                string next = Coming[came];
+                if (string.Equals(next, rest, StringComparison.OrdinalIgnoreCase)) continue;
+                asked.Add(next);
+                text += 3 * next.Length;
+            }
+            List<object> items = null;
             Thread asking = new Thread(delegate()
             {
-                try { said = NetService.Ask(new JObj().Set("cmd", "files.measure").Set("paths", new List<object> { own.TrimEnd('\\') + "\\" + rest }).Set("leaving", true)); }
-                catch (Exception e) { failed = e as Refusal ?? new Refusal(Codes.Failed, "Usługa pomocnika nie odpowiedziała: " + e.Message); }
+                try { items = NetService.Ask(new JObj().Set("cmd", "files.measure").Set("paths", asked.ConvertAll<object>(delegate(string r) { return own.TrimEnd('\\') + "\\" + r; })).Set("leaving", true).Set("rulesOnly", true))["items"] as List<object>; }
+                catch (Exception e) { ownFailed = e as Refusal ?? new Refusal(Codes.Failed, "Usługa pomocnika nie odpowiedziała: " + e.Message); }
             });
             asking.IsBackground = true;
             asking.Start();
             // It is this computer that works meanwhile, so the server is not silent.
-            while (!asking.Join(500)) NetAsk.Beat();
-            if (failed != null) throw failed;
-            List<object> items = said["items"] as List<object>;
-            Dictionary<string, object> one = items == null || items.Count != 1 ? null : items[0] as Dictionary<string, object>;
-            if (one == null) throw new Refusal(Codes.Failed, "Usługa pomocnika odpowiedziała niezrozumiale.");
-            return Json.Str(one, "code") == Codes.Refused ? Json.Str(one, "error") : null;
+            while (!asking.Join(20)) NetAsk.Beat();
+            if (ownFailed == null && (items == null || items.Count != asked.Count)) ownFailed = new Refusal(Codes.Failed, "Usługa pomocnika odpowiedziała niezrozumiale.");
+            if (ownFailed != null) throw ownFailed;
+            for (int i = 0; i < asked.Count; i++)
+            {
+                Dictionary<string, object> one = items[i] as Dictionary<string, object>;
+                ownSaid[asked[i]] = one != null && Json.Str(one, "code") == Codes.Refused ? Json.Str(one, "error") : null;
+            }
+            return ownSaid[rest];
         }
     }
 

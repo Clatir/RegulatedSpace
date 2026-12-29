@@ -218,6 +218,9 @@ describe('the list', () => {
     expect(await t.measure('shaders-steam')).toMatchObject([{ bytes: 6 * MB, net: 1, disks: ['N:'] }])
     expect(await t.measure('temp')).toMatchObject([{ bytes: 5 * MB }])
     expect((await t.measure('temp'))[0]).not.toHaveProperty('net')
+    // What the agent says of a place there is told once, however many of them it says it of.
+    const said = setup({ disks: [usual, net], volumes: [{ letter: 'C' }, { letter: 'N', kind: 'network', fs: 'ext4' }], disk: (path) => (path.startsWith('N:') ? { record: 0, seq: 0, note: 'Nie wiadomo, czy są tu skróty.' } : undefined) })
+    expect((await said.measure('shaders-steam', 'temp')).map((r) => r.note)).toEqual(['Nie wiadomo, czy są tu skróty.', undefined])
   })
 
   describe('one place seen under several letters', () => {

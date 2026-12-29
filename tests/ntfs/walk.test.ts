@@ -95,7 +95,8 @@ describe('walk of folders', () => {
     const film = 'film'
     const inside = walk(['D|a|5', 'D|a\\b|6', file(`a\\b\\${film}`, 1 << 30, { id: 7 }), 'L|a\\b\\w górę|a|5', 'L|a\\b\\w miejscu|a\\b|6'], 'inny')
     expect(inside.s.n).toBe(6)
-    expect(inside.s.header.skipped).toEqual([])
+    // Nobody went in, so each is told with its reason.
+    expect(inside.s.header.skipped.map((x) => `${x.path} ${x.reason}`).sort()).toEqual(['N:\\a\\b\\w górę\\ link', 'N:\\a\\b\\w miejscu\\ link'])
     expect(inside.summary().balance.files).toBe(1 << 30)
     expect(inside.s.flags[find(inside, 'w górę')]! & F.SURROGATE).toBeTruthy()
     // The number of the root itself is not known, so one of these links is entered, and the others are the same folder again.
@@ -174,6 +175,26 @@ describe('links a server follows by itself (helper/src/Walk/ServerLinks.cs)', ()
   })
 })
 
+describe('a server on a disk without lasting numbers, as a NAS with exFAT', () => {
+  const tree = Array.from({ length: 30 }, (_, i) => [`D|f${i}|${10 * i + 10}`, `D|f${i}\\g|${10 * i + 11}`, `D|f${i}\\g\\h|${10 * i + 12}`, file(`f${i}\\g\\h\\x`, 4096, { id: 10 * i + 13 })]).flat()
+
+  it.each([1, 2, 7, 40, 500])('is scanned whole when its folders get new numbers after every %i lists', (n) => {
+    const v = walk(['U|real', `R|${n}`, ...tree])
+    expect(v.summary()).toMatchObject({ files: 30, folders: 90, balance: { files: 30 * 4096 } })
+    expect(v.s.header.skipped).toEqual([])
+    expect(counted(['U|real', `R|${n}`, ...tree], ['f3\\g'])[0]).toMatchObject({ files: 1, link: '-' })
+  })
+
+  it('still shows its links, and names each of them', () => {
+    const v = walk(['U|real', 'R|40', ...tree, 'L|f1\\skrot|f2\\g|21', 'L|f3\\obok|f3\\g|41'])
+    expect(v.summary().files).toBe(30)
+    expect(v.s.header.skipped.map((s) => [s.path, s.reason]).sort()).toEqual([
+      ['N:\\f1\\skrot\\', 'link'],
+      ['N:\\f3\\obok\\', 'link']
+    ])
+  })
+})
+
 describe('removing for good from a server (helper/src/Files/NetRemoval.cs)', () => {
   const Q = 'q\\1\\item'
   /** A guard outside of the thing: whatever happens, it stays. */
@@ -219,6 +240,23 @@ describe('removing for good from a server (helper/src/Files/NetRemoval.cs)', () 
     const [said, left] = remove(base(), `X|${Q}|W|poza`)
     expect(said).toBe('1|4096|1|„p” to na serwerze dowiązanie do innego miejsca. Usuwanie stąd skasowałoby pliki, które tam leżą.')
     expect(left).toContain(SAFE)
+  })
+
+  it('stops at a folder that became a link after it was opened, though the files behind it look the same', () => {
+    const lines = base(file(`${Q}\\p\\c`, 4096, { id: 33 }), file('poza\\c', 4096, { id: 31 }))
+    expect(remove(lines)[0]).toBe('3|12288|5|')
+    const [said, left] = remove(lines, `X|${Q}|O|poza`)
+    // The other files here have no numbers, so nothing more can be asked of them.
+    expect(said).toContain('Ta rzecz zmieniła się po ważeniu („p\\c”).')
+    expect(left.split(',')).toContain('poza\\c')
+  })
+
+  it.each([1, 3, 8, 30])('takes everything also when the server gives new numbers after every %i lists', (n) => {
+    const lines = base(`R|${n}`, ...[1, 2, 3, 4, 5, 6].flatMap((i) => [`D|${Q}\\p\\${i}|${40 + i}`, file(`${Q}\\p\\${i}\\x`, 4096, { id: 50 + i }), file(`${Q}\\p\\${i}\\y`, 4096, { id: 60 + i })]))
+    const [said, left] = remove(lines)
+    // Too often for anybody to tell where a folder lies: then nothing goes.
+    if (n === 1) expect(said).toMatch(/^odmowa\|Serwer nie mówi, gdzie naprawdę leży folder|^odmowa\|Ten serwer nie podaje/)
+    else expect([said, left]).toEqual(['14|57344|22|', SAFE])
   })
 
   it.each([['U|root'], ['U|self'], ['']])('touches nothing on a server whose numbers prove nothing (%s)', (line) => {

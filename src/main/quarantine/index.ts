@@ -9,7 +9,7 @@ import { counted, formatNumber, formatSize } from '@shared/format'
 import { onNetwork, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { JournalEntry, PurgeTicket, PutItem, PutResult, QuarantineItem, RestoreResult } from '@shared/quarantine'
-import { keptBehind, keptThrough, keptWords, letterOf, marksElsewhere, type NetLetter } from '@shared/shares'
+import { keptElsewhere, keptWords, letterOf, marksElsewhere, unsaid, type NetLetter } from '@shared/shares'
 import type { Busy } from '../features'
 import type { RemoteEngine } from '../scan/engine'
 import { createNet } from './net'
@@ -61,10 +61,13 @@ export interface BinDeps {
 
 const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals>((a, i) => ({ files: a.files + i.files, bytes: a.bytes + i.bytes }), { files: 0, bytes: 0 })
 
+/** Where each of the things should go back to, in the order of their ids; null or missing = wherever its entry says. */
+type Expected = readonly (string | null)[]
+
 export interface BinSteps {
   put(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
   /** Also after „Przerwij”: what has to come back comes back. */
-  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
+  restore(ids: string[], expect?: Expected, ask?: boolean): Promise<Outcome<RestoreResult[]>>
   /** The second half of „Usuń trwale”: one consent for all that `put` has moved, and without it everything goes back. */
   eraseMoved(moved: readonly PutResult[]): Promise<Outcome<Erased>>
 }
@@ -73,7 +76,7 @@ export interface Bin extends BinApi {
   moved(): AwayPlace[]
   /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
   putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
-  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
+  restore(ids: string[], expect?: Expected, ask?: boolean): Promise<Outcome<RestoreResult[]>>
   /** Why so many things may not be removed for good now; null = they may. Asked before anything moves. */
   noErase(count: number): Fail | null
   /** Several steps as one operation: nothing else comes in between, and „Przerwij” is one for all of them. */
@@ -321,12 +324,14 @@ export function createBin(d: BinDeps): Bin {
     const inDoubt = marksElsewhere(items.map((i) => i.path), keep) ? items : items.filter(numberless)
     const letters = inDoubt.length ? await net.letters() : []
     const at = (i: PutItem): NetLetter | undefined => letters?.find((l) => l.letter === letterOf(i.path))
-    const stayed: PutResult[] = letters ? [] : inDoubt.map((i) => ({ path: i.path, code: 'blad', error: 'Nie udało się sprawdzić, na jakim dysku to leży. Zostaje na swoim miejscu.' }))
+    // Things of this computer do not wait for an answer about the network: what was last known of its letters, or their names alone, says enough.
+    const known = letters ?? net.lastLetters() ?? keep.map((k) => unsaid(letterOf(k)))
+    const stayed: PutResult[] = letters ? [] : inDoubt.filter(numberless).map((i) => ({ path: i.path, code: 'blad', error: 'Nie udało się sprawdzić, na jakim dysku to leży. Zostaje na swoim miejscu.' }))
     if (stayed.length && stayed.length === items.length) return { ok: false, code: 'blad', error: 'Nie udało się sprawdzić, które dyski są teraz podłączone. Nic nie zostało przeniesione.' }
     const parts = split(letters ? items : items.filter((i) => !numberless(i)), (i) => (at(i) ? 'far' : 'near'))
     for (const side of SIDES)
       parts[side] = parts[side].filter((i) => {
-        const kept = side === 'far' ? keptThrough(i.path, at(i)!, keep) : keptBehind(i.path, letters ?? [], keep)
+        const kept = keptElsewhere(i.path, known, keep)
         if (kept) stayed.push({ path: i.path, code: 'odmowa', error: `${keptWords(kept)} Zostaje na swoim miejscu.` })
         return !kept
       })
@@ -388,12 +393,13 @@ export function createBin(d: BinDeps): Bin {
   }
 
   /** `ask`: after a refused removal nobody is asked a second time, so what needs a consent to go back stays in the quarantine. */
-  const restore = async (ids: string[], ask = true): Promise<Outcome<RestoreResult[]>> => {
+  const restore = async (ids: string[], expect: Expected = [], ask = true): Promise<Outcome<RestoreResult[]>> => {
     const parts = split(ids, sideOf)
+    const seen = new Map(ids.map((id, k) => [id, expect[k] ?? null]))
     try {
       const all = await inParts<string, RestoreResult>(parts, {
         what: 'przywrocenie',
-        ask: (side, part) => (side === 'far' ? net.restore(part) : d.link.service('q.restore', { ids: part })),
+        ask: (side, part) => (side === 'far' ? net.restore(part, part.map((id) => seen.get(id)!)) : d.link.service('q.restore', { ids: part })),
         stay: (id, code, error) => ({ id, code, error }),
         or: 'Nie udało się przywrócić.'
       })
@@ -422,14 +428,12 @@ export function createBin(d: BinDeps): Bin {
   let gone: ReadonlySet<string> = new Set()
   /** What was said of the server in it, for the word about the end. */
   let note: string | undefined
-  /** The removal whose `note` was told and not yet answered. */
-  let toldNote: string | null = null
   /**
    * One removal, though Windows asks once about this computer and once about the network. The network goes first: its „Tak” is
    * only written down, so until both are said nothing has left, and a „Nie” to either leaves everything. `first`: what there is to
-   * know of the server is said before any question; without it only while Windows asks.
+   * know of the server has to be in `seen` before any question; without it it is said while Windows asks.
    */
-  const purge = async (ids: string[], seen: BinTotals, first = false): Promise<Outcome<RemovedTotals>> => {
+  const purge = async (ids: string[], seen: RemovedTotals, first = false): Promise<Outcome<RemovedTotals>> => {
     const parts = split(ids, sideOf)
     gone = new Set()
     note = undefined
@@ -451,15 +455,8 @@ export function createBin(d: BinDeps): Bin {
       note = far.note
     }
     const sum = sumOf([near, far].filter((x) => x !== null))
-    if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' }
-    if (first && note !== undefined) {
-      const same = [note, ...ids].join('\n')
-      if (toldNote !== same) {
-        toldNote = same
-        return { ok: false, code: NOTED, error: note }
-      }
-      toldNote = null
-    }
+    if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: `Zawartość kwarantanny zmieniła się od otwarcia tego okna: teraz to ${counted(sum.files, 'plik', 'pliki', 'plików')}, ${formatSize(sum.bytes)}. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.` }
+    if (first && note !== undefined && note !== seen.note) return { ok: false, code: NOTED, error: note }
     const asked = Date.now()
     let ticket = far && (await net.ticket(parts.far.length, far))
     if (ticket && !ticket.ok) return ticket
@@ -598,7 +595,8 @@ export function createBin(d: BinDeps): Bin {
     }
     // Nothing was removed: everything goes back to where it was, whatever „Przerwij” said about the way there.
     stopping = false
-    return { ...done, error: `${done.error} ${backWords(await restore(ids, false), new Map(moved.map((m) => [m.id!, m.path])))}` }
+    const from = new Map(moved.flatMap((m) => (m.id ? [[m.id, m.path] as const] : [])))
+    return { ...done, error: `${done.error} ${backWords(await restore(ids, ids.map((id) => from.get(id)!), false), from)}` }
   }
 
   const NO_NEAR = 'Brakuje wpisów o dyskach tego komputera i o zmianach w systemie.'
@@ -638,12 +636,12 @@ export function createBin(d: BinDeps): Bin {
   }
   const steps: BinSteps = {
     put: (items, reason, ask) => step(() => move(items, reason, ask)),
-    restore: (ids, ask) =>
+    restore: (ids, expect, ask) =>
       step(async () => {
         const was = stopping
         stopping = false
         try {
-          return await restore(ids, ask)
+          return await restore(ids, expect, ask)
         } finally {
           stopping ||= was
         }
@@ -672,7 +670,7 @@ export function createBin(d: BinDeps): Bin {
     },
     put: (scanId, nodes) => alone(() => put(scanId, nodes)),
     putMeasured: (items, reason, ask) => alone(() => move(items, reason, ask)),
-    restore: (ids, ask) => alone(() => restore(ids, ask)),
+    restore: (ids, expect, ask) => alone(() => restore(ids, expect, ask)),
     purge: (ids, seen) => alone(() => purge(ids, seen, true)),
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     eraseMeasured: (items, reason) => alone(() => eraseMeasured(items, reason)),

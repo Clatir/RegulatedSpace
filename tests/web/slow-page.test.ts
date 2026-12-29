@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppState } from '../../src/renderer/store/app'
 import type { ProgramRow } from '@shared/programs'
 import type { Moment } from '@shared/recording'
-import type { ProcessRow, ServiceEntry, StartupEntry, TaskEntry } from '@shared/slow'
+import type { Change, ProcessRow, ServiceEntry, StartupEntry, TaskEntry } from '@shared/slow'
 import { UninstallAsked } from '../../src/renderer/features/programs/Dialogs'
 import { uninstallHere, usePrograms } from '../../src/renderer/features/programs/store'
 import { Culprits } from '../../src/renderer/features/slow/Culprits'
@@ -28,7 +28,7 @@ const program = (o: Partial<ProgramRow> = {}): ProgramRow => ({ id: 'win:Gra', n
 const onedrive = { id: 'onedrive', warning: 'OneDrive przestanie synchronizować pliki.' } as const
 
 let rows: ProcessRow[]
-let lists: { startup: StartupEntry[]; tasks: TaskEntry[]; services: ServiceEntry[]; gaps: string[] }
+let lists: { startup: StartupEntry[]; tasks: TaskEntry[]; services: ServiceEntry[]; changes: Change[]; gaps: string[] }
 const calls = { close: vi.fn(), kill: vi.fn(), undo: vi.fn(), setStartup: vi.fn(), setService: vi.fn(), uninstall: vi.fn() }
 let root: Root
 let removeEscape: () => void
@@ -38,7 +38,7 @@ const programs = (...all: ProgramRow[]) => usePrograms.setState({ uninstalling: 
 
 beforeEach(() => {
   rows = [process()]
-  lists = { startup: [], tasks: [], services: [], gaps: [] }
+  lists = { startup: [], tasks: [], services: [], changes: [], gaps: [] }
   for (const c of Object.values(calls)) c.mockReset()
   calls.close.mockResolvedValue({ ok: true, value: { closed: false } })
   calls.uninstall.mockReturnValue(new Promise(() => undefined))
@@ -50,7 +50,7 @@ beforeEach(() => {
     startup: list(() => lists.startup, () => lists.gaps),
     tasks: list(() => lists.tasks),
     services: list(() => lists.services),
-    changes: list(() => []),
+    changes: list(() => lists.changes),
     addons: list(() => []),
     boots: no,
     facts: no,
@@ -136,6 +136,22 @@ describe('a process that ends while it is on view', () => {
     rows = [process({ born: '2', name: 'Inny', program: 'C:\\Inny\\inny.exe' })]
     await until(() => expect(at('slow-why')?.textContent).toBe('Ten proces już nie działa.'))
     expect(at('slow-bar')!.querySelector('[data-testid="slow-name"]')!.textContent).toBe('Gra')
+  })
+})
+
+describe('the changes', () => {
+  it('a service „Cofnij” could not start has „Uruchom”, which does the rest of it; nothing else that was undone has a button', async () => {
+    const change = (id: string, o: Partial<Change>): Change => ({ id, at: 1, what: 'service', target: 'service:pomoc', name: 'Pomoc', summary: `Zmiana ${id}.`, delayMinutes: null, state: 'undone', ...o })
+    const trouble = 'Usługa jeszcze nie działa.'
+    lists.changes = [change('a', { trouble }), change('b', { what: 'stop', trouble }), change('c', {}), change('d', { what: 'startup', trouble: 'Nie da się odczytać.' }), change('e', { what: 'stop', state: 'changed-elsewhere', trouble: 'Nie ma czego cofać.' }), change('f', { what: 'stop', state: 'active' })]
+    calls.undo.mockResolvedValue({ ok: true, value: { trouble: null } })
+    useSlow.setState({ tab: 'changes' })
+    await render(h(SlowPage))
+    await until(() => expect(all('change')).toHaveLength(6))
+    expect(all('change').map((c) => [...c.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')))).toEqual([['Uruchom: Pomoc'], ['Uruchom: Pomoc'], [], [], [], ['Cofnij: Zmiana f.']])
+    await click('change-start')
+    await until(() => expect(calls.undo.mock.calls).toEqual([['a']]))
+    await until(() => expect(useSlow.getState().busy).toBe(false))
   })
 })
 

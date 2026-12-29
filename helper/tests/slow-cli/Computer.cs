@@ -25,6 +25,7 @@ namespace RegulatedSpace
         public const int StartOff = 4;
         public static string Now(string key) { return Computer.SwitchedOff ? "4" : "2"; }
         public static int Start(string settings) { return int.Parse(settings); }
+        public static bool Same(string a, string b) { return a != null && a == b; }
     }
 
     public static class ChangeJournal
@@ -41,7 +42,7 @@ namespace RegulatedSpace
             ChangeRecord c = new ChangeRecord();
             c.Id = r.Id; c.Target = r.Target; c.State = r.State; c.StopNow = r.StopNow; c.StopPid = r.StopPid; c.StopWhy = r.StopWhy;
             c.StartDue = r.StartDue; c.StartWhy = r.StartWhy; c.Run = r.Run; c.Ticket = r.Ticket;
-            foreach (ChangePart p in r.Parts) { ChangePart x = new ChangePart(); x.Kind = p.Kind; x.Key = p.Key; x.Running = p.Running; c.Parts.Add(x); }
+            foreach (ChangePart p in r.Parts) { ChangePart x = new ChangePart(); x.Kind = p.Kind; x.Key = p.Key; x.Before = p.Before; x.Running = p.Running; c.Parts.Add(x); }
             return c;
         }
 
@@ -104,6 +105,7 @@ namespace RegulatedSpace
                 case "down": Pid = 0; Stopping = false; break;
                 case "up": Pid = 200; Stopping = false; break;
                 case "gone": Pid = -1; break;
+                case "off": SwitchedOff = true; break;
                 case "restart": WindowsRun.Id = "potem"; Pid = 0; break;
                 case "undo":
                     ChangeRecord r = ChangeJournal.Load("z");
@@ -143,6 +145,7 @@ namespace RegulatedSpace
             ChangePart p = new ChangePart();
             p.Kind = Json.Str(q, "kind") ?? ChangePart.Service;
             p.Key = "X";
+            p.Before = p.Kind == ChangePart.Stop ? null : ServiceSettings.Now(p.Key);
             r.Parts.Add(p);
             // An older change of the same service, undone but not started again.
             ChangeRecord old = new ChangeRecord();

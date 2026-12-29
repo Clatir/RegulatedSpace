@@ -241,7 +241,10 @@ export function createSlowData(env = process.env, event = () => undefined) {
   }
 
   const commands = {
-    'changes.list': () => ({ ok: true, entries: changes.map((c) => ({ ...c, ...(env.RS_FAKE_TROUBLE && c.state === 'active' ? { trouble: env.RS_FAKE_TROUBLE } : {}) })), gaps: env.RS_FAKE_CHANGES_GAP ? [env.RS_FAKE_CHANGES_GAP] : [] }),
+    'changes.list': ({ wakeReading }) => {
+      const waits = changes.some((c) => c.what === 'wake' && c.state === 'active') && system.looking(wakeReading)
+      return { ok: true, ...(waits && { wakeReading: waits }), entries: changes.map((c) => ({ ...c, ...(env.RS_FAKE_TROUBLE && c.state === 'active' ? { trouble: env.RS_FAKE_TROUBLE } : {}), ...(waits && c.what === 'wake' && c.state === 'active' ? { reading: true, trouble: 'Windows jeszcze szuka urządzeń, które mogą obudzić komputer. Za chwilę będzie wiadomo, czy ta zmiana jest w mocy.' } : {}) })), gaps: env.RS_FAKE_CHANGES_GAP ? [env.RS_FAKE_CHANGES_GAP] : [] }
+    },
     'boot.history': () => ({ ok: true, rows: boots }),
     'startup.impact': () => ({ ok: true, rows: impact }),
     'disks.health': () => ({ ok: true, rows: health }),

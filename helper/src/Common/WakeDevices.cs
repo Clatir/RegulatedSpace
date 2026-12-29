@@ -205,23 +205,27 @@ namespace RegulatedSpace
     {
         readonly List<WakeDevice> all;
         readonly Exception trouble;
-        /// <summary>Windows has not finished looking.</summary>
-        public bool Reading;
+        /// <summary>Windows has not finished looking: the number of that question. 0 = it has.</summary>
+        public long Reading;
 
         public WakeLook(List<WakeDevice> all) { this.all = all; }
         WakeLook(Exception trouble) { this.trouble = trouble; }
 
         public static WakeLook Now(int ms) { return Of(delegate { return WakeDevices.All(ms); }); }
 
-        /// <summary>For a list, whose other rows wait with it: when Windows is still looking, it says so and is asked again soon.</summary>
-        public static WakeLook Soon(int ms)
+        /// <summary>
+        /// For a list, whose other rows wait with it: when Windows is still looking, it says so and is asked again soon, with the
+        /// `number` of that question (as WakeDevices.Ask).
+        /// </summary>
+        public static WakeLook Soon(int ms, long number)
         {
-            bool reading = false;
+            long reading = 0;
             WakeLook look = Of(delegate
             {
-                List<WakeDevice> all = WakeDevices.Of(WakeDevices.Ask(0), ms);
-                reading = all == null;
-                if (reading) throw new Refusal(Codes.Failed, "Windows jeszcze szuka urządzeń, które mogą obudzić komputer. Za chwilę będzie wiadomo, czy ta zmiana jest w mocy.");
+                OneByOne<List<WakeDevice>>.Question q = WakeDevices.Ask(number);
+                List<WakeDevice> all = WakeDevices.Of(q, ms);
+                if (all == null) reading = q.Number;
+                if (reading > 0) throw new Refusal(Codes.Failed, "Windows jeszcze szuka urządzeń, które mogą obudzić komputer. Za chwilę będzie wiadomo, czy ta zmiana jest w mocy.");
                 return all;
             });
             look.Reading = reading;

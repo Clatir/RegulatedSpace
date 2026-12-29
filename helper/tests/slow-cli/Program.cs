@@ -50,12 +50,18 @@ namespace RegulatedSpace.SlowCli
             OneByOne<string>.Question first = line.Read(work("first"));
             begun.WaitOne();
             r.Set("early", line.Wait(first, 30).ToString());
-            OneByOne<string>.Question second = line.Read(work("second")), third = line.Read(work("third")), change = line.Do(work("change")), last = line.Do(work("change after all"));
-            r.Set("shared", ReferenceEquals(second, third)).Set("same", ReferenceEquals(first, line.Read(work("again"), first.Number))).Set("withdrawn", line.Withdraw(change));
+            OneByOne<string>.Question second = line.Read(work("second")), third = line.Read(work("third"));
+            r.Set("shared", ReferenceEquals(second, third)).Set("same", ReferenceEquals(first, line.Read(work("again"), first.Number)));
+            OneByOne<string>.Question change = line.Do(work("change")), last = line.Do(work("change after all"));
+            r.Set("withdrawn", line.Withdraw(change));
+            // From now on neither will do: both look before the change.
+            OneByOne<string>.Question since = line.Read(work("since"), first.Number);
+            r.Set("behindChange", ReferenceEquals(since, line.Read(work("again"))));
             go.Set();
             r.Set("late", line.Wait(first, 1000).ToString()).Set("found", first.Found).Set("next", line.Wait(second, 1000).ToString()).Set("fresh", second.Found);
+            r.Set("last", line.Wait(last, 1000).ToString()).Set("lateWithdrawn", line.Withdraw(last)).Set("since", line.Wait(since, 1000).ToString());
             // Whoever comes back for the first one gets the newest that is there, without a new question.
-            r.Set("back", line.Read(work("again"), first.Number).Found).Set("last", line.Wait(last, 1000).ToString()).Set("lateWithdrawn", line.Withdraw(last));
+            r.Set("back", line.Read(work("again"), first.Number).Found);
             r.Set("ran", new List<object>(ran)).Set("threads", (long)threads.Count);
             OneByOne<string>.Question broken = line.Read(work("broken"));
             r.Set("broken", line.Wait(broken, 1000).ToString()).Set("trouble", broken.Trouble.Message);
@@ -70,6 +76,9 @@ namespace RegulatedSpace.SlowCli
             OneByOne<string>.Question after = deaf.Read(work("fine"));
             Thread.Sleep(50);
             r.Set("after", deaf.Wait(after, 1000).ToString());
+            Thread.Sleep(120);
+            OneByOne<string>.Question old = deaf.Read(work("new"), after.Number);
+            r.Set("old", deaf.Wait(old, 1000).ToString() + " " + old.Found);
         }
 
         static byte[] Hex(string s)

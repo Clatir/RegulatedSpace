@@ -963,27 +963,30 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
   })
 })
 
-it.skipIf(!able)('questions to a slow Windows: one at a time on one thread, those who come meanwhile share the next, and a change nobody waits for is never made', () => {
+it.skipIf(!able)('questions to a slow Windows: one at a time on one thread, those who come meanwhile share the next, a change nobody waits for is never made, and a number gives no answer from before a change', () => {
   expect(one({ of: 'one by one' })).toEqual({
     early: 'Reading',
     shared: true,
     same: true,
     withdrawn: true,
+    behindChange: true,
     late: 'Here',
     found: 'first',
     next: 'Here',
     fresh: 'second',
-    back: 'second',
+    since: 'Here',
+    back: 'since',
     last: 'Here',
     lateWithdrawn: false,
-    ran: ['first', 'second', 'change after all'],
+    ran: ['first', 'second', 'change after all', 'since'],
     threads: 1,
     broken: 'Here',
     trouble: 'WMI',
     silent: 'Silent',
     behind: 'Silent',
     quick: true,
-    after: 'Here'
+    after: 'Here',
+    old: 'Here new'
   })
 })
 

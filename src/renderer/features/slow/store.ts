@@ -197,11 +197,20 @@ const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read:
 const asked: Partial<Record<ReadingId, number>> = {}
 
 const AGAIN_MS = 2000
+/** The readings on view, each with how many parts of the window show it. */
+const viewers: Partial<Record<ReadingId, number>> = {}
+
+/** While these are on view, what Windows was still looking for is asked for again; a tab that is left asks no more. For useEffect. */
+export function watched(...ids: ReadingId[]): () => void {
+  for (const id of ids) viewers[id] = (viewers[id] ?? 0) + 1
+  return () => ids.forEach((id) => viewers[id]!--)
+}
 
 /** What Windows was still looking for: nobody waits for it, and it comes by itself unless the same was asked anew since. */
 function later(id: ReadingId, mine: number, value: Readings[ReadingId]): void {
-  if (id === 'system' && (value as SystemSettings).wakeReading) void devices(mine, value as SystemSettings)
-  if (id === 'changes' && (value as Listed<Change>).entries.some((c) => c.reading)) setTimeout(() => asked.changes === mine && void load('changes'), AGAIN_MS)
+  if (id === 'system' && viewers.system && (value as SystemSettings).wakeReading) void devices(mine, value as SystemSettings)
+  const { wakeReading } = value as Listed<Change>
+  if (id === 'changes' && wakeReading) setTimeout(() => asked.changes === mine && viewers.changes && void read('changes', () => window.rs.slow.changes(wakeReading)), AGAIN_MS)
 }
 
 async function devices(mine: number, seen: SystemSettings): Promise<void> {
@@ -213,20 +222,20 @@ async function devices(mine: number, seen: SystemSettings): Promise<void> {
   later('system', mine, data)
 }
 
+async function read(id: ReadingId, question: () => Promise<Outcome<Readings[ReadingId]>> = ASK[id]): Promise<void> {
+  const mine = (asked[id] = (asked[id] ?? 0) + 1)
+  try {
+    const r = await question()
+    if (asked[id] !== mine) return
+    put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
+    if (r.ok) later(id, mine, r.value)
+  } catch (e) {
+    if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
+  }
+}
+
 export async function load(...ids: ReadingId[]): Promise<void> {
-  await Promise.all(
-    ids.map(async (id) => {
-      const mine = (asked[id] = (asked[id] ?? 0) + 1)
-      try {
-        const r = await ASK[id]()
-        if (asked[id] !== mine) return
-        put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
-        if (r.ok) later(id, mine, r.value)
-      } catch (e) {
-        if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
-      }
-    })
-  )
+  await Promise.all(ids.map((id) => read(id)))
 }
 
 /** „Na żywo” with only the processes of this name. */

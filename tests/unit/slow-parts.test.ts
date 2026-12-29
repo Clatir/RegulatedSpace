@@ -55,6 +55,14 @@ describe('lists', () => {
     expect(r.ok && r.value.entries.map((e) => e.changeTrouble)).toEqual(['Nie ma już pliku.', undefined])
   })
 
+  it('the devices Windows is still looking for: the list gives the number of that question, and is asked with it', async () => {
+    const { s, asked } = api({ 'changes.list': (a) => reply({ entries: [change('c1', 'wake:X', { what: 'wake' })], gaps: [], ...(!a.wakeReading && { wakeReading: 6 }) }) })
+    expect(await s.changes()).toMatchObject({ ok: true, value: { wakeReading: 6 } })
+    const r = await s.changes(6)
+    expect(r.ok && r.value).not.toHaveProperty('wakeReading')
+    expect(asked).toEqual([['changes.list', undefined], ['changes.list', { wakeReading: 6 }]])
+  })
+
   it('a service that was only stopped has nothing to undo at its row, and is not measured with the starts of Windows', async () => {
     const boot = (at: number, ms: number) => ({ at, ms, mainMs: null, kind: 'pelny' })
     const { s } = api({

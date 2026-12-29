@@ -3,7 +3,9 @@
  * now, what the choice does, the change, its „Cofnij”, and a refresh rate that comes back when nobody answers.
  * RS_SHOTS=<folder> keeps pictures of both window sizes.
  */
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, type Locator, type Page } from '@playwright/test'
 import { PLANS } from '../fakes/system-data.mjs'
 import { launch, test, type Launched } from './app'
@@ -135,6 +137,33 @@ test('budzenie: gdy Windows długo szuka urządzeń, reszta już jest, a one doc
   await shot(run, 'ustawienia-budzenie-odczyt')
   await expect(now(page, 'wake')).toHaveText('Teraz: 3 z 4')
   await expect(page.getByTestId('wake-off').first()).toBeEnabled()
+})
+
+test('budzenie: „Zmiany” same się ustalają, choć każde pytanie trwa dłużej niż lista, a po wyjściu z zakładki okno nie pyta', async () => {
+  const log = join(mkdtempSync(join(tmpdir(), 'rs-e2e-log-')), 'agent.log')
+  const run = await diagnosis({ RS_FAKE_WAKE_LIST: '2', RS_FAKE_LOG: log })
+  const { page } = run
+  const asked = (): number => readFileSync(log, 'utf8').split('\n').filter((l) => l === 'changes.list').length
+  await page.getByTestId('wake-off').first().click()
+  await expect(message(page, 'nie budzi już komputera')).toBeVisible()
+  await tab(page, 'Zmiany')
+  const trouble = page.getByTestId('change-trouble')
+  await expect(trouble).toContainText('Windows jeszcze szuka urządzeń')
+  await shot(run, 'zmiany-budzenie-odczyt')
+  await expect(trouble).toHaveCount(0, { timeout: 15_000 })
+  // Settled: no more questions.
+  const settled = asked()
+  await page.waitForTimeout(3000)
+  expect(asked()).toBe(settled)
+
+  await tab(page, 'Autostart')
+  await tab(page, 'Zmiany')
+  await expect(trouble).toContainText('Windows jeszcze szuka urządzeń')
+  await tab(page, 'Dodatki')
+  await page.waitForTimeout(500)
+  const left = asked()
+  await page.waitForTimeout(5000)
+  expect(asked()).toBe(left)
 })
 
 test('budzenie: Windows nie odpowiada wcale: dopiero wtedy „nie wiadomo” i zdanie', async () => {

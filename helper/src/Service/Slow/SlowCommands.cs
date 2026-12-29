@@ -42,7 +42,7 @@ namespace RegulatedSpace
             table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r)
             {
                 Break(a);
-                changes.List(c, r);
+                changes.List(c, r, Json.Long(a, "wakeReading", 0));
             });
             beside("boot.history", delegate(Client c, Dictionary<string, object> a) { return BootHistory.Fill; });
             beside("boot.delays", delegate(Client c, Dictionary<string, object> a)

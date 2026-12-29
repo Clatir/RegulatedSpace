@@ -253,6 +253,8 @@ export interface Listed<T> {
   gaps: string[]
   /** Those of `gaps` that are about the changes of a monitor: this program keeps them itself, so the helper has nothing to do with them. */
   displayGaps?: string[]
+  /** Some changes are `reading`: `changes` with this number asks for the end of that very question, instead of a new one. */
+  wakeReading?: number
   /** Why nobody knows which entries this program changed; absent = `changeId` can be believed. */
   changesUnknown?: string
 }
@@ -345,7 +347,7 @@ export interface SlowApi {
    */
   undo(changeId: string): Promise<Outcome<{ trouble: string | null; trial?: RefreshTrial }>>
   /** Newest first. */
-  changes(): Promise<Outcome<Listed<Change>>>
+  changes(wakeReading?: number): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>
   /** Windows' own settings that can be changed from here. */
   system(wakeReading?: number): Promise<Outcome<SystemSettings>>

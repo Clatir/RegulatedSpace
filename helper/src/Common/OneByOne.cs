@@ -25,6 +25,7 @@ namespace RegulatedSpace
             public Exception Trouble;
             internal Func<T> Work;
             internal bool Shared, Over;
+            /// <summary>Its beginning, and once it is over, its end.</summary>
             internal Stopwatch Since;
         }
 
@@ -32,26 +33,30 @@ namespace RegulatedSpace
         readonly long most;
         readonly List<Question> line = new List<Question>();
         Question now, last;
-        long numbers;
+        long numbers, changed;
 
         /// <summary>`most`: ms after which the one under way counts as silent.</summary>
         public OneByOne(long most) { this.most = most; }
 
         /// <summary>
-        /// What there is from now on. One that has already begun may have looked before a change, so it will not do; but all who
-        /// come while it lasts share the next one.
+        /// What there is from now on. One that has already begun may have looked before a change, so it will not do, nor one that
+        /// stands before a change in the line; but all who come while it lasts share the next one.
         /// </summary>
         public Question Read(Func<T> work)
         {
-            lock (gate) return line.Find(delegate(Question q) { return q.Shared; }) ?? Put(work, true);
+            lock (gate) return line.Find(delegate(Question q) { return q.Shared && q.Number > changed; }) ?? Put(work, true);
         }
 
-        /// <summary>The answer to that very question (Number), or to a later one.</summary>
+        /// <summary>
+        /// The answer to that very question (Number), or to a later one. Not one from before a change, nor one that has lain for
+        /// longer than `most`: the computer may have slept in between.
+        /// </summary>
         public Question Read(Func<T> work, long number)
         {
             lock (gate)
             {
-                if (last != null && last.Number >= number) return last;
+                number = Math.Max(number, changed);
+                if (last != null && last.Number >= number && last.Since.ElapsedMilliseconds < most) return last;
                 if (now != null && now.Shared && now.Number >= number) return now;
                 return Read(work);
             }
@@ -60,7 +65,12 @@ namespace RegulatedSpace
         /// <summary>A change: nobody else's question will do for it.</summary>
         public Question Do(Func<T> work)
         {
-            lock (gate) return Put(work, false);
+            lock (gate)
+            {
+                Question q = Put(work, false);
+                changed = q.Number;
+                return q;
+            }
         }
 
         Question Put(Func<T> work, bool shared)
@@ -104,6 +114,7 @@ namespace RegulatedSpace
                     q.Found = found;
                     q.Trouble = trouble;
                     q.Over = true;
+                    q.Since = Stopwatch.StartNew();
                     if (q.Shared) last = q;
                     Next();
                     Monitor.PulseAll(gate);

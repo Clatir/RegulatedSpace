@@ -27,6 +27,7 @@ const SystemWish = z.discriminatedUnion('what', [
 export function registerSlow(d: SlowDeps): void {
   const s = d.slow
   const none = z.tuple([])
+  const reading = z.tuple([z.number().int().positive().optional()])
   d.handle(CH.slowStartup, none, () => s.startup())
   d.handle(CH.slowTasks, none, () => s.tasks())
   d.handle(CH.slowServices, none, () => s.services())
@@ -50,9 +51,9 @@ export function registerSlow(d: SlowDeps): void {
   d.handle(CH.slowCloseProcess, z.tuple([Process, z.boolean()]), (p, ack) => s.closeProcess(p, ack))
   d.handle(CH.slowKillProcess, z.tuple([Process]), (p) => s.killProcess(p))
   d.handle(CH.slowUndo, z.tuple([ChangeId]), (id) => s.undo(id))
-  d.handle(CH.slowChanges, none, () => s.changes())
+  d.handle(CH.slowChanges, reading, (wakeReading) => s.changes(wakeReading))
   d.handle(CH.slowEffect, z.tuple([ChangeId]), (id) => s.effect(id))
-  d.handle(CH.slowSystem, z.tuple([z.number().int().positive().optional()]), (wakeReading) => s.system(wakeReading))
+  d.handle(CH.slowSystem, reading, (wakeReading) => s.system(wakeReading))
   d.handle(CH.slowSetSystem, z.tuple([SystemWish]), (wish) => s.setSystem(wish))
   d.handle(CH.slowTryRefresh, z.tuple([EntryId, z.number().int().min(1).max(2000)]), (display, hz) => s.tryRefresh(display, hz))
   d.handle(CH.slowKeepRefresh, none, () => s.keepRefresh())

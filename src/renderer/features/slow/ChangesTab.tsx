@@ -5,7 +5,7 @@ import type { Change } from '@shared/slow'
 import { cx } from '../../components/ui'
 import { useAsked } from '../scan/useAsked'
 import { Gaps, Waiting, useChangeBlock } from './parts'
-import { load, undoChange, useSlow } from './store'
+import { load, undoChange, useSlow, watched } from './store'
 import { ADDON_WHEN, effectWords } from './words'
 
 const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa', stop: 'Zatrzymana usługa', addon: 'Dodatek', power: 'Zasilanie', hibernation: 'Hibernacja', wake: 'Budzenie komputera', display: 'Monitor' } as const
@@ -73,7 +73,10 @@ function Card({ change, which }: { change: Change; which: string | null }) {
 
 export function ChangesTab() {
   const read = useSlow((s) => s.read.changes)
-  useEffect(() => void load('changes'), [])
+  useEffect(() => {
+    void load('changes')
+    return watched('changes')
+  }, [])
   if (!read.data) return <Waiting of={read} id="changes" />
   const { entries, gaps } = read.data
   if (!entries.length && !gaps.length) return <p className="px-5 py-4 text-muted">RegulatedSpace niczego jeszcze nie zmienił.</p>

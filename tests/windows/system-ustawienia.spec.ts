@@ -473,8 +473,8 @@ test('osiem „Cofnij” jednego konta przy wolnym Windowsie: cztery czekają, a
   no(theirs, 'brak', 'Nie ma takiej zmiany')
   const said = await Promise.all(all)
   expect(said.filter((r) => r.ok), JSON.stringify(said)).toHaveLength(1)
-  expect(said.filter((r) => r.code === 'zajety')).toHaveLength(4)
-  for (const r of said.filter((x) => !x.ok && x.code !== 'zajety')) no(r, 'brak', 'już cofnięta')
+  expect(said.filter((r) => r.code === 'zajete')).toHaveLength(4)
+  for (const r of said.filter((x) => !x.ok && x.code !== 'zajete')) no(r, 'brak', 'już cofnięta')
   expect(switches()).toEqual(before)
 })
 

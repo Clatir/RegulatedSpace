@@ -125,7 +125,7 @@ namespace RegulatedSpace
             }
             using (SafeFileHandle root = PathGuard.OpenRoot(g.Volume))
             using (SafeFileHandle folder = g.Directory ? Again(root, g) : null)
-                return QuarantineContent.Count(folder, g.Reference, g.Path.Substring(2), -1, volume, check, 0);
+                return QuarantineContent.Count(folder ?? g.Handle, g.Reference, g.Path.Substring(2), -1, volume, check, 0, true);
         }
 
         /// <summary>The same folder opened to be read: its rights may leave Windows out, so this is a handle of its own.</summary>

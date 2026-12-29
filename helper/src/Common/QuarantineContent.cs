@@ -57,13 +57,14 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// `folder`: opened, when it is a folder that is listed. A new thing in a folder changes its dates at once, but Windows
-        /// writes them to the file table some time later, even after our own first look, so they are taken from Windows itself.
+        /// `open`: the thing opened, when it is a folder that is listed or a file whose dates are asked for (`Count`). A change
+        /// gives new dates at once, but Windows writes them to the file table some time later, even after our own first look, so
+        /// they are taken from Windows itself.
         /// </summary>
-        byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle folder)
+        byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle open)
         {
             long written = f.Written, changed = f.Changed;
-            if (folder != null) Dates(folder, out written, out changed);
+            if (open != null) Dates(open, out written, out changed);
             NewestDate = Math.Max(NewestDate, Math.Max(f.Created, written));
             return Joined(path, reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length);
         }
@@ -86,11 +87,11 @@ namespace RegulatedSpace
             return b;
         }
 
-        static void Dates(SafeFileHandle folder, out long written, out long changed)
+        static void Dates(SafeFileHandle open, out long written, out long changed)
         {
             long[] times = new long[4];
             uint attributes;
-            QuarantineFile.Basic(folder, times, out attributes);
+            QuarantineFile.Basic(open, times, out attributes);
             written = times[2];
             changed = times[3];
         }
@@ -199,8 +200,12 @@ namespace RegulatedSpace
             public string Inside(string below) { return Path.Substring(Path.LastIndexOf('\\') + 1) + below; }
         }
 
-        /// <summary>`except`: the number of a file that is left out of `Rest`; 0 = none.</summary>
-        public static QuarantineContent Count(SafeFileHandle top, long reference, string path, long parent, QuarantineVolume volume, Func<FolderItem, RecordFacts, string> check, long except)
+        /// <summary>
+        /// `except`: the number of a file that is left out of `Rest`; 0 = none. `dated`: a counted file has the dates of `top` as
+        /// well, and not those of the file table. A seal is made without it, as the versions before made theirs. Files inside a
+        /// folder have those of the table: to open each would take longer than to count them.
+        /// </summary>
+        public static QuarantineContent Count(SafeFileHandle top, long reference, string path, long parent, QuarantineVolume volume, Func<FolderItem, RecordFacts, string> check, long except, bool dated)
         {
             QuarantineContent c = new QuarantineContent();
             c.except = except;
@@ -213,7 +218,7 @@ namespace RegulatedSpace
             c.Add(asked, facts, reference, "");
             bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
             c.Last = facts.Usn;
-            c.top = Mark(c.Trace(facts, reference, "", walk ? top : null));
+            c.top = Mark(c.Trace(facts, reference, "", walk || dated ? top : null));
             c.kept = Mark(Lasting(facts, reference, walk ? top : null));
             using (c.below)
             using (c.rest)

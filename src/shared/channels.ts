@@ -120,6 +120,7 @@ export const CH = {
   programsLeftovers: 'rs:programs.leftovers',
   programsUninstallMany: 'rs:programs.uninstallMany',
   programsStopQueue: 'rs:programs.stopQueue',
+  programsSkipInQueue: 'rs:programs.skipInQueue',
   programsQueue: 'rs:programs.queue',
   programsQueueChanged: 'rs:programs.queue.changed'
 } as const

@@ -26,6 +26,16 @@ export interface ProgramEntry {
   protected?: Protected | null
 }
 
+/** The key of RegulatedSpace's own entry on Windows' list: `nsis.guid` of electron-builder.cjs. */
+export const OWN_KEY = '6E75BA91-33EF-4354-9C84-99104F99902B'
+/** This very program: its uninstaller closes it, and a queue with it. */
+export const isOwn = (id: string): boolean => /^hk(?:cu|lm\d\d):(.*)$/i.exec(id)?.[1]!.toUpperCase() === OWN_KEY
+
+/** From a library of games. A game installed on its own is on Windows' list like any program, and nothing there says it is one. */
+export const isGame = (p: Pick<ProgramEntry, 'source'>): boolean => p.source !== 'windows' && p.source !== 'store'
+/** The order of a queue: as chosen, but the games last, since each may wait for the person in the window of its library. */
+export const queueOrder = <T extends Pick<ProgramEntry, 'source'>>(rows: readonly T[]): T[] => [...rows.filter((r) => !isGame(r)), ...rows.filter(isGame)]
+
 /** Installed, but without a row on Windows' own list. */
 export type InstalledPart = Pick<ProgramEntry, 'name' | 'publisher' | 'folder'>
 
@@ -89,17 +99,24 @@ export interface UninstallResult {
   gone: boolean
   /** The rest happens in the window of a library of games. */
   launcher: boolean
+  /** false = the uninstaller still works, only the waiting for it is over. */
+  waited?: boolean
   leftovers: Leftover[]
   /** Folders that could not be measured. */
   gaps: string[]
 }
 
-/** One program of the queue; they go one after another, in the order they were chosen. */
+/** One program of the queue; they go one after another, in the order of `queueOrder`. */
 export interface QueueRow {
   id: string
   name: string
-  /** `zostal` = its uninstaller ended and the program is still there; `pominiety` = the queue was stopped before it. */
+  /** Missing for a program that is not on the list. */
+  source?: ProgramEntry['source']
+  /** `zostal` = the program is still there after its uninstaller; `biblioteka` = nobody waited for its library to the end; `pominiety` = the queue was stopped before it. */
   state: 'czeka' | 'trwa' | 'odinstalowany' | 'zostal' | 'biblioteka' | 'blad' | 'pominiety'
+  /** `trwa`: the window of its library is open, and the queue waits for the game to leave the list or for `skipInQueue`. */
+  inLibrary?: true
+  /** A full sentence: what went wrong, or why it was passed over. */
   error?: string
   /** What it left, once it is gone. */
   result?: UninstallResult
@@ -113,11 +130,13 @@ export interface ProgramsApi {
   uninstall(id: string): Promise<Outcome<UninstallResult>>
   /** What a game left whose removal was finished in the window of its library: asked once it is off the list. */
   leftovers(id: string): Promise<Outcome<UninstallResult>>
-  /** Their own uninstallers, one after another; resolves when the last one has ended. One that fails or is given up does not stop the rest. */
+  /** Their own uninstallers, one after another; resolves when the last one has ended. One that fails or is given up does not stop the rest; one that may still be working does. */
   uninstallMany(ids: string[]): Promise<Outcome<QueueRow[]>>
   /** The one that works now is left to the person; the rest stays. */
   stopQueue(): Promise<void>
-  /** Empty = no queue. */
+  /** On to the next one without waiting for the library of games; nothing while an uninstaller works. */
+  skipInQueue(): Promise<void>
+  /** Also the last one that ended, until the next begins. Empty = there was none. */
   queue(): Promise<QueueRow[]>
   onQueue(cb: (rows: QueueRow[]) => void): () => void
 }

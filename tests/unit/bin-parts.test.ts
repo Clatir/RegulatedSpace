@@ -22,7 +22,7 @@ let dir = ''
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'rs-bin-'))))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const ok = (o: Record<string, unknown> = {}): HelperReply => ({ re: 1, ok: true, ...o })
-const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, ok: false, code, error })
+const no = (code: HelperReply['code'], error: string, o: { lost?: true } = {}): HelperReply => ({ re: 1, ok: false, code, error, ...o })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
 function bin(o: { cannot?: string; warning?: string; closed?: string[]; covers?: number; allowBack?: () => HelperReply; back?: (path: string) => string; allow?: () => HelperReply; journal?: JournalEntry[]; gaps?: string[]; onPage?: (offset: number, touch: () => void) => void; consent?: () => HelperReply; put?: (path: string) => { id?: string; code?: string; error?: string } | null; list?: () => HelperReply | null; keep?: string[]; problem?: Settings['problem'] } = {}) {
@@ -509,6 +509,31 @@ describe('programs', () => {
     expect(await hole.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, leftovers: [], gaps: ['Lista programów jest niepełna, więc nie wiadomo, do kogo należą pozostałe foldery. Jedna z gier ma nieczytelny opis.'] } })
     const blind = programs({ agent: (cmd) => (cmd === 'files.measure' ? no('blad', 'Dysk nie odpowiada.') : null) })
     expect(await blind.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, leftovers: [] } })
+  })
+  it('says that the uninstaller still works when the waiting for it is over', async () => {
+    let there = true
+    const t = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: false, waited: false }) : cmd === 'programs.list' ? ok({ entries: there ? [entry({})] : [], gaps: [] }) : null) })
+    expect(await t.api.uninstall('hklm64:A')).toEqual({ ok: true, value: { gone: false, launcher: false, waited: false, leftovers: [], gaps: [] } })
+    // It may still finish: what it left is looked for then.
+    there = false
+    expect(await t.api.leftovers('hklm64:A')).toMatchObject({ ok: true, value: { gone: true } })
+    const last: ReturnType<typeof programs> = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: true, launcher: false, waited: false }) : null) })
+    expect(await last.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, waited: false, gaps: [expect.stringContaining('nadal działa')] } })
+  })
+  it('tells a lost agent from an uninstaller that failed', async () => {
+    const lost = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Program pomocniczy rs-agent.exe przestał działać.', { lost: true }) : null) })
+    expect(await lost.api.uninstall('hklm64:A')).toMatchObject({ ok: false, code: 'agent', error: 'Program pomocniczy rs-agent.exe przestał działać. Nie wiadomo, czy deinstalator programu „Edytor” się skończył. Jego okno może być nadal otwarte.' })
+    const failed = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Nie da się uruchomić pliku.') : null) })
+    expect(await failed.api.uninstall('hklm64:A')).toEqual({ ok: false, code: 'blad', error: 'Nie da się uruchomić pliku.' })
+  })
+  it('takes the uninstaller of a game that left it listed for one that opened its library', async () => {
+    const launcher = async (source: ProgramEntry['source']) => {
+      const t = programs({ entries: [entry({ source })], agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: false, launcher: false, waited: true }) : null) })
+      const r = await t.api.uninstall('hklm64:A')
+      return [r.ok && r.value.launcher, (await t.api.leftovers('hklm64:A')).ok]
+    }
+    for (const source of ['ubisoft', 'riot', 'ea', 'gog'] as const) expect(await launcher(source), source).toEqual([true, true])
+    for (const source of ['windows', 'store'] as const) expect(await launcher(source), source).toEqual([false, false])
   })
 })
 

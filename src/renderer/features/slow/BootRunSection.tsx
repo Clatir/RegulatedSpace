@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react'
 import type { BootRun, BootRunState } from '@shared/bootRun'
-import { bootGroups, calmWords, groupWords, previousWords, signInWords, type BootGroup } from '@shared/bootRunView'
+import { bootGroups, calmWords, groupWords, previousWords, sawWords, signInWords, type BootGroup } from '@shared/bootRunView'
 import { secondsWords } from '@shared/diagnosis'
 import { formatDateTime, formatDuration, formatNumber, formatSize, shortPath, shownName } from '@shared/format'
 import type { ProcessRow } from '@shared/slow'
@@ -35,7 +35,7 @@ export function BootRunSection() {
       {read.data ? (
         <>
           <Order state={read.data} />
-          {read.data.last && <Result key={read.data.last.at} run={read.data.last} previous={read.data.previous} />}
+          {read.data.last && <Result key={read.data.last.savedAt} run={read.data.last} previous={read.data.previous} />}
         </>
       ) : read.error ? (
         <div className="flex flex-col items-start gap-2" role="alert">
@@ -98,19 +98,21 @@ function Order({ state }: { state: BootRunState }) {
             {state.trouble}
           </p>
           <button type="button" className="btn" disabled={off} onClick={() => void arm(false)} data-testid="boot-run-close">
-            Zamknij
+            {state.left ? 'Spróbuj usunąć' : 'Zamknij'}
           </button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 basis-[320px] text-[12px] leading-snug text-muted">
-          Program zmierzy jeden start: co po zalogowaniu zajmuje procesor i dysk, aż komputer się uspokoi, najdłużej 5&nbsp;minut. Potem pomiar sam się usunie i nic nie zostanie w tle.
-        </p>
-        <button type="button" className={state.last ? 'btn' : 'btn btn-accent'} disabled={off} onClick={() => void arm(true)} data-testid="boot-run-arm">
-          {state.last ? 'Zmierz następny start jeszcze raz' : 'Zmierz następny start'}
-        </button>
-        {block && <Why>{block}</Why>}
-      </div>
+      {!state.left && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1 basis-[320px] text-[12px] leading-snug text-muted">
+            Program zmierzy jeden start: co po zalogowaniu zajmuje procesor i dysk, aż komputer się uspokoi, najdłużej 5&nbsp;minut. Potem pomiar sam się usunie i nic nie zostanie w tle.
+          </p>
+          <button type="button" className={state.last ? 'btn' : 'btn btn-accent'} disabled={off} onClick={() => void arm(true)} data-testid="boot-run-arm">
+            {state.last ? 'Zmierz następny start jeszcze raz' : 'Zmierz następny start'}
+          </button>
+          {block && <Why>{block}</Why>}
+        </div>
+      )}
     </>
   )
 }
@@ -125,10 +127,10 @@ function Result({ run, previous }: { run: BootRun; previous: BootRun | null }) {
         <p className="text-[12px] text-muted">{signInWords(run)}</p>
         {previous && (
           <p className="text-[12px] text-muted" data-testid="boot-run-previous">
-            {previousWords(previous)}
+            {previousWords(previous, run)}
           </p>
         )}
-        <p className="text-[12px] text-muted">Spokój to 30&nbsp;sekund, w których procesor i dyski są zajęte w mniej niż 10%.</p>
+        <p className="text-[12px] text-muted">Spokój to 30&nbsp;sekund, w których procesor i dyski są zajęte średnio w mniej niż 10%. Programów, które ruszają dopiero po nim, także opóźnionych przez RegulatedSpace, pomiar nie widzi.</p>
       </div>
       {run.gaps.map((g) => (
         <p key={g} className="text-[12px] leading-snug text-warn">
@@ -149,7 +151,7 @@ function Programs({ run }: { run: BootRun }) {
   useStarterLists()
   const ended = useSlow((s) => s.ended)
   const [visit] = useState(() => ++visits)
-  const asked = useAsked(`boot-run ${run.at} ${visit}`, ended, () => window.rs.slow.processes(500))
+  const asked = useAsked(`boot-run ${run.savedAt} ${visit}`, ended, () => window.rs.slow.processes(500))
   const [by, setBy] = useState<'cpu' | 'disk'>('cpu')
   const [all, setAll] = useState(false)
   const [menu, setMenu] = useState<{ group: BootGroup; at: Point } | null>(null)
@@ -186,7 +188,7 @@ function Programs({ run }: { run: BootRun }) {
             <span className="min-w-0 flex-1">
               <span className="block break-words">{shownName(g.name)}</span>
               <span className="block text-[12px] break-all text-muted">{shortPath(belowProcess(g))}</span>
-              <span className="block text-[12px] text-muted">{groupWords(g)}</span>
+              <span className="block text-[12px] text-muted">{groupWords(g, run)}</span>
             </span>
             <span className="num w-[96px] shrink-0 text-right">
               <span className="sr-only">Czas procesora: </span>
@@ -207,8 +209,8 @@ function Programs({ run }: { run: BootRun }) {
           {all ? 'Pokaż tylko pierwsze' : `Pokaż wszystkie (${formatNumber(groups.length)})`}
         </button>
       )}
-      <p className="pt-2 text-[12px] leading-snug text-muted">
-        Czas procesora sumuje wszystkie rdzenie, więc bywa dłuższy niż sam pomiar. Odczyty to wszystko, co program wczytał, także z pamięci podręcznej Windowsa. Programu, który działał krócej niż sekundę, może tu nie być.
+      <p className="pt-2 text-[12px] leading-snug text-muted" data-testid="boot-run-saw">
+        {sawWords(run)} Programu, który działał krócej niż sekundę, też może nie być. Czas procesora sumuje wszystkie rdzenie, więc bywa dłuższy niż sam pomiar. Odczyty to zwykłe odczyty plików, także z pamięci podręcznej Windowsa, bez wczytywania samych programów do pamięci.
       </p>
       {menu && <GroupMenu group={menu.group} rows={r?.ok ? r.value.rows : []} unknown={unknown} at={menu.at} onClose={() => setMenu(null)} />}
     </section>

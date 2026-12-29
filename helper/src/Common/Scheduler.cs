@@ -221,6 +221,9 @@ namespace RegulatedSpace
         public static void Remove(string path)
         {
             if (!path.StartsWith(Own + "\\", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "Program usuwa tylko własne zadania.");
+#if RS_TEST
+            if (File.Exists(Places.Data + "\\zadania-zostaja")) throw new COMException("Zadanie zostaje na życzenie testu.");
+#endif
             object root = Root();
             try { Call(root, "DeleteTask", path, 0); }
             catch (FileNotFoundException) { }
@@ -253,15 +256,21 @@ namespace RegulatedSpace
             Remove(path);
         }
 
-        /// <summary>The same for every task of the program whose name begins so.</summary>
-        public static void StopAndRemoveAll(string prefix)
+        /// <summary>The tasks in the program's own folder whose names begin so.</summary>
+        public static List<string> Named(string prefix)
         {
+            List<string> all = new List<string>();
+            // Windows keeps each folder of tasks on the disk too, and this is asked at every start of the service.
+            if (!Directory.Exists(Places.System32 + "\\Tasks" + Own)) return all;
             object own = Existing(Root());
-            if (own == null) return;
+            if (own == null) return all;
             object tasks = Call(own, "GetTasks", WithHidden);
-            List<string> names = new List<string>();
-            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++) names.Add((string)Get(Do(tasks, "Item", BindingFlags.GetProperty, i), "Name"));
-            foreach (string name in names) if (name.StartsWith(prefix, StringComparison.Ordinal)) StopAndRemove(Own + "\\" + name);
+            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++)
+            {
+                string name = (string)Get(Do(tasks, "Item", BindingFlags.GetProperty, i), "Name");
+                if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) all.Add(Own + "\\" + name);
+            }
+            return all;
         }
     }
 }

@@ -21,9 +21,11 @@ export interface BootRunDeps {
 const amount = z.number().nonnegative()
 const Result: z.ZodType<BootRun> = z.object({
   format: z.literal(1),
-  at: amount,
+  savedAt: amount,
+  at: amount.nullable(),
   startedAt: amount.nullable(),
-  firstMs: amount,
+  startKind: z.enum(['pelny', 'szybki']).nullable(),
+  firstMs: amount.nullable(),
   calmMs: amount.nullable(),
   lengthMs: amount,
   cores: z.number().int().positive(),
@@ -45,7 +47,7 @@ const Result: z.ZodType<BootRun> = z.object({
   ),
   gaps: z.array(z.string())
 })
-const Said = z.object({ armed: z.boolean(), armedAt: amount.nullable(), running: z.boolean(), trouble: z.string().nullable() })
+const Said = z.object({ armed: z.boolean(), armedAt: amount.nullable(), running: z.boolean(), trouble: z.string().nullable(), left: z.boolean() })
 type Said = z.output<typeof Said>
 
 const DONE = /^[0-9a-f]{32}\.json$/
@@ -80,7 +82,7 @@ export function createBootRun(d: BootRunDeps): BootRunApi {
         broken.push(file)
       }
     }
-    runs.sort((a, b) => b.run.at - a.run.at)
+    runs.sort((a, b) => b.run.savedAt - a.run.savedAt)
     await drop(runs.slice(KEPT).map((r) => r.file))
     return { runs: runs.slice(0, KEPT).map((r) => r.run), broken, begun: all.filter((f) => BEGUN.test(f)) }
   }
@@ -97,9 +99,10 @@ export function createBootRun(d: BootRunDeps): BootRunApi {
 
   const state = async (said: Outcome<Said>, tidy: boolean): Promise<BootRunState> => {
     let found = await results()
-    const now = said.ok ? said.value : { armed: false, armedAt: null, running: false, trouble: null }
-    // One that has begun is left alone while it may still be written to; nobody else ever finishes it.
-    if (said.ok && !now.armed && !now.running) {
+    const now = said.ok ? said.value : { armed: false, armedAt: null, running: false, trouble: null, left: false }
+    // One that has begun is left alone while it may still be written to; nobody else ever finishes it. While its task is
+    // there, this file is also what keeps the next sign-in from being measured.
+    if (said.ok && !now.armed && !now.running && !now.left) {
       for (const file of found.begun) {
         // The agent leaves here what broke it; one that was cut off left nothing, or the first part of a result.
         const why = await readFile(join(d.dir, file), 'utf8').catch(() => '')

@@ -1,6 +1,7 @@
 /** The first minutes after the sign-in: the processor and the disk, each on a panel of its own over one axis of time. */
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { BootRun } from '@shared/bootRun'
+import { sinceWords } from '@shared/bootRunView'
 import { formatDuration, formatNumber } from '@shared/format'
 import { linePath, sampleAt } from './chart'
 
@@ -37,14 +38,15 @@ export function BootRunChart({ run }: { run: BootRun }) {
     // A disk nobody could read has no line rather than a flat zero.
     ...(points.some((p) => p.disk !== null) ? [{ id: 'disk', name: 'Najbardziej zajęty dysk', values: points.map((p) => p.disk) }] : [])
   ]
-  const first = run.firstMs <= FROM_SIGN_IN_MS ? 0 : run.firstMs
+  const start = run.firstMs ?? 0
+  const first = start <= FROM_SIGN_IN_MS ? 0 : start
   const span = Math.max(1, run.lengthMs - first)
   const x = (t: number) => ((t - first) / span) * width
   const top = (i: number) => i * (LABEL + PANEL + GAP)
   const height = top(panels.length) - GAP + AXIS
   const move = (index: number) => setAt(Math.max(0, Math.min(points.length - 1, index)))
   const chosen = at === null ? null : (points[at] ?? null)
-  const when = (t: number) => `${formatDuration(t)} po zalogowaniu`
+  const when = (t: number) => `${formatDuration(t)} ${sinceWords(run)}`
 
   return (
     <div
@@ -52,7 +54,7 @@ export function BootRunChart({ run }: { run: BootRun }) {
       className="relative outline-none focus-visible:outline-2 focus-visible:outline-accent"
       tabIndex={0}
       role="group"
-      aria-label={`Procesor i dysk po zalogowaniu. Strzałki w lewo i w prawo przesuwają wskaźnik czasu.${chosen ? ` ${when(chosen.t)}: ${panels.map((p) => `${p.name} ${percent(p.values[at!] ?? null)}`).join(', ')}.` : ''}`}
+      aria-label={`Procesor i dysk ${sinceWords(run)}. Strzałki w lewo i w prawo przesuwają wskaźnik czasu.${chosen ? ` ${when(chosen.t)}: ${panels.map((p) => `${p.name} ${percent(p.values[at!] ?? null)}`).join(', ')}.` : ''}`}
       onPointerMove={(e) => {
         const left = e.currentTarget.getBoundingClientRect().left
         move(sampleAt(points, first + ((e.clientX - left) / width) * span))
@@ -95,7 +97,7 @@ export function BootRunChart({ run }: { run: BootRun }) {
         )}
         {ticks(first, run.lengthMs).map((t) => (
           <text key={t} x={Math.min(width, Math.max(0, x(t)))} y={height - 3} fontSize={11} fill="var(--color-muted)" textAnchor={x(t) < 40 ? 'start' : x(t) > width - 30 ? 'end' : 'middle'}>
-            {t === 0 ? 'zalogowanie' : formatDuration(t)}
+            {t === 0 ? (run.at === null ? 'pierwszy odczyt' : 'zalogowanie') : formatDuration(t)}
           </text>
         ))}
         {chosen && <line x1={x(chosen.t)} x2={x(chosen.t)} y1={0} y2={height - AXIS} stroke="var(--color-fg)" opacity={0.5} />}

@@ -1,6 +1,7 @@
 // The measurements of the next start that were asked for (docs/kontrakty.md 10, D51): one at most for an account, always for
 // the account of the client itself, never one named by it. Each is a small file beside the settings of the service, so that a
-// measurement nobody reported on is settled by the next start of the service.
+// measurement nobody reported on is settled by the next start of the service. A task none of these files knows of is removed:
+// it would measure at a sign-in nobody asked about, and nothing would take it away for 30 days.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,7 +13,8 @@ namespace RegulatedSpace
     {
         const long ValidMs = 30L * 24 * 3600 * 1000;
         const string File1 = "pomiar-startu-", File2 = ".json";
-        const string Left = "Pomiar startu jest skończony, ale jego zadania nie udało się usunąć z Harmonogramu zadań Windowsa. Program spróbuje jeszcze raz przy następnym otwarciu.";
+        const string Left = "Zadania po poprzednim pomiarze startu nie udało się usunąć z Harmonogramu zadań Windowsa, więc następnego nie można jeszcze zamówić.";
+        const string Stuck = "Zadania pomiaru startu nie udało się usunąć z Harmonogramu zadań Windowsa. Spróbuj jeszcze raz.";
         static readonly object Gate = new object();
 
         sealed class Order
@@ -23,9 +25,13 @@ namespace RegulatedSpace
             public long ArmedAt;
             public string Trouble;
             public bool Runs;
+            /// <summary>It is over, but Windows did not let go of its task.</summary>
+            public bool Left;
+            /// <summary>The file is there and says nothing, so nobody knows which task is its own.</summary>
+            public bool Damaged;
 
             public string Task { get { return Scheduler.Own + "\\" + BootRunTask.NameFor(Id); } }
-            public string File { get { return Places.Data + "\\" + File1 + Sid + File2; } }
+            public string File { get { return Path.Combine(Places.Data, File1 + Sid + File2); } }
         }
 
         public static void Arm(Client c, JObj r)
@@ -34,10 +40,12 @@ namespace RegulatedSpace
             lock (Gate)
             {
                 Order o = Settle(sid);
-                if (o != null && o.Id != null && o.Runs) throw new Refusal(Codes.Busy, "Pomiar startu właśnie trwa. Następny zamówisz, gdy się skończy.");
-                // Asked for twice it is still one measurement.
+                if (o != null && o.Runs) throw new Refusal(Codes.Busy, "Pomiar startu właśnie trwa. Następny zamówisz, gdy się skończy.");
+                // Asked for twice it is still one measurement; and none begins beside a task of another.
+                if (o != null && o.Left) throw new Refusal(Codes.Failed, Left);
                 if (o == null || o.Id == null)
                 {
+                    if (!Sweep()) throw new Refusal(Codes.Failed, Left);
                     if (!System.IO.File.Exists(Places.AgentExe)) throw new Refusal(Codes.Failed, "W folderze pomocnika nie ma programu, który mierzy start. Zainstaluj pomocnika jeszcze raz w Ustawieniach.");
                     o = new Order();
                     o.Sid = sid;
@@ -63,11 +71,15 @@ namespace RegulatedSpace
             lock (Gate)
             {
                 Order o = Load(sid);
-                if (o != null)
+                if (o != null && o.Id != null)
                 {
-                    if (o.Id != null) Scheduler.StopAndRemove(o.Task);
+                    if (!Gone(o.Task)) throw new Refusal(Codes.Failed, Stuck);
                     Forget(o);
+                    o = null;
                 }
+                // Only then the damaged file: without it nobody would know that something is left.
+                if (!Sweep()) throw new Refusal(Codes.Failed, Stuck);
+                if (o != null) Forget(o);
                 Fill(r, null);
             }
         }
@@ -95,13 +107,73 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>At the start of the service: what ended without a word. Without a file the scheduler is not even asked.</summary>
+        /// <summary>At the start of the service: what ended without a word, and what nobody remembers asking for.</summary>
         public static void Recover()
         {
+            lock (Gate)
+            {
+                foreach (string sid in Asked())
+                {
+                    try { Settle(sid); }
+                    // One that cannot be settled now is no reason to leave the others.
+                    catch (Exception e) { Log.Error("pomiar startu: " + e.Message); }
+                }
+                Sweep();
+            }
+        }
+
+        /// <summary>The accounts that have a file here.</summary>
+        static List<string> Asked()
+        {
+            List<string> all = new List<string>();
             foreach (string f in Directory.GetFiles(Places.Data, File1 + "*" + File2))
             {
                 string sid = Folders.PersonSid(Path.GetFileNameWithoutExtension(f).Substring(File1.Length));
-                if (sid != null) lock (Gate) Settle(sid);
+                if (sid != null) all.Add(sid);
+            }
+            return all;
+        }
+
+        /// <summary>
+        /// Removes the tasks of measurements no file knows of: the file was damaged, or the whole folder was put aside by an
+        /// installation. false = Windows did not let go of one.
+        /// </summary>
+        static bool Sweep()
+        {
+            try
+            {
+                List<string> found = Scheduler.Named(BootRunTask.Prefix);
+                if (found.Count == 0) return true;
+                Dictionary<string, bool> known = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                foreach (string sid in Asked())
+                {
+                    Order o = Load(sid);
+                    if (o != null && o.Id != null) known[o.Task] = true;
+                }
+                bool all = true;
+                foreach (string task in found)
+                {
+                    if (known.ContainsKey(task)) continue;
+                    Log.Warn("zadanie pomiaru startu, którego nikt nie zamawiał: " + task);
+                    all = Gone(task) && all;
+                }
+                return all;
+            }
+            catch (Exception e)
+            {
+                Log.Error("zadania pomiaru startu: " + e.Message);
+                return false;
+            }
+        }
+
+        /// <summary>false = Windows did not let go of it.</summary>
+        static bool Gone(string task)
+        {
+            try { Scheduler.StopAndRemove(task); return true; }
+            catch (Exception e)
+            {
+                Log.Error("zadanie pomiaru startu: " + e.Message);
+                return false;
             }
         }
 
@@ -112,23 +184,26 @@ namespace RegulatedSpace
         static Order Settle(string sid)
         {
             Order o = Load(sid);
-            if (o == null || o.Id == null) return o;
+            if (o == null) return null;
+            if (o.Damaged) return Sweep() ? Close(o, BootRunFate.Unreadable) : Stays(o);
+            if (o.Id == null) return o;
             string task = o.Task, trouble;
             TaskRun? run = Scheduler.RunOf(task);
             BootRunStep step = BootRunFate.Of(run == null ? null : (int?)run.Value.State, run == null ? null : (int?)run.Value.Result, Tickets.NowMs() > o.ArmedAt + ValidMs, out trouble);
             o.Runs = step == BootRunStep.Runs;
             if (step != BootRunStep.Over) return o;
-            try { Scheduler.StopAndRemove(task); }
-            catch (Exception e)
-            {
-                // The file stays as it was, so the next look tries again.
-                Log.Error("zadanie pomiaru startu: " + e.Message);
-                o.Id = null;
-                o.Trouble = Left;
-                return o;
-            }
+            if (!Gone(task)) return Stays(o);
             Log.Info("pomiar startu rozliczony: " + (trouble ?? "wynik jest"));
             return Close(o, trouble);
+        }
+
+        /// <summary>The file stays as it was, so the next look tries again.</summary>
+        static Order Stays(Order o)
+        {
+            o.Left = true;
+            o.Runs = false;
+            o.Trouble = Left;
+            return o;
         }
 
         static Order Close(Order o, string trouble)
@@ -142,8 +217,8 @@ namespace RegulatedSpace
 
         static void Fill(JObj r, Order o)
         {
-            bool waits = o != null && o.Id != null;
-            r.Set("armed", waits && !o.Runs).Set("armedAt", waits ? (object)o.ArmedAt : null).Set("running", waits && o.Runs).Set("trouble", o == null ? null : o.Trouble);
+            bool waits = o != null && o.Id != null && !o.Left;
+            r.Set("armed", waits && !o.Runs).Set("armedAt", waits ? (object)o.ArmedAt : null).Set("running", waits && o.Runs).Set("trouble", o == null ? null : o.Trouble).Set("left", o != null && o.Left);
         }
 
         static DateTime Utc(long ms) { return new DateTime(621355968000000000L + ms * 10000, DateTimeKind.Utc); }
@@ -152,13 +227,15 @@ namespace RegulatedSpace
         {
             Order o = new Order();
             o.Sid = sid;
-            Dictionary<string, object> saved;
+            Dictionary<string, object> saved = null;
             try { saved = Json.ParseObject(System.IO.File.ReadAllText(o.File, new UTF8Encoding(false, true))); }
             catch (FileNotFoundException) { return null; }
-            // Only administrators write here, so it is a broken disk at most. Its task ends on its last day by itself.
-            catch (FormatException e) { Log.Error("pomiar startu: " + e.Message); return null; }
-            o.Id = Json.Str(saved, "id");
-            if (o.Id != null && !Tickets.ValidId(o.Id)) return null;
+            // Only administrators write here, so it is a broken disk at most.
+            catch (FormatException e) { Log.Error("pomiar startu: " + e.Message); }
+            catch (DecoderFallbackException e) { Log.Error("pomiar startu: " + e.Message); }
+            o.Id = saved == null ? null : Json.Str(saved, "id");
+            o.Damaged = saved == null || (o.Id == null ? Json.Str(saved, "trouble") == null : !Tickets.ValidId(o.Id));
+            if (o.Damaged) { o.Id = null; return o; }
             o.ArmedAt = Json.Long(saved, "armedAt", 0);
             o.Trouble = Json.Str(saved, "trouble");
             return o;

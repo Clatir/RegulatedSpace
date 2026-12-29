@@ -17,6 +17,9 @@ namespace RegulatedSpace
         /// <summary>A reading a second costs a fraction of a percent of the processor.</summary>
         const int StepMs = 1000;
         const int ConnectMs = 30000, AnswerMs = 15000;
+#if RS_TEST
+        static bool allIsQuiet;
+#endif
 
         [StructLayout(LayoutKind.Sequential)]
         struct LSA_UNICODE_STRING
@@ -69,6 +72,9 @@ namespace RegulatedSpace
                 if (folder.Length == 0) return BootRunTask.NoPlace;
                 folder += "\\" + Names.Folder + "\\boot-run";
                 Directory.CreateDirectory(folder);
+#if RS_TEST
+                allIsQuiet = File.Exists(folder + "\\cisza");
+#endif
                 file = folder + "\\" + id + ".json";
                 part = file + ".part";
                 if (File.Exists(file)) return BootRunTask.Saved;
@@ -106,60 +112,60 @@ namespace RegulatedSpace
         static JObj Watch()
         {
             List<object> gaps = new List<object>();
-            List<Recorder.Drive> drives = new List<Recorder.Drive>();
+            List<DiskMeter.Drive> drives = new List<DiskMeter.Drive>();
             try
             {
-                Recorder.Open(drives);
-                long began = DateTime.UtcNow.ToFileTimeUtc();
+                int dumb = DiskMeter.Open(drives);
+                long signIn = SignIn() ?? 0, began = DateTime.UtcNow.ToFileTimeUtc();
                 Stopwatch clock = Stopwatch.StartNew();
-                long signIn = SignIn() ?? 0;
-                if (signIn <= 0 || signIn > began)
-                {
-                    signIn = began;
-                    gaps.Add("Windows nie podał, kiedy było zalogowanie, więc czas liczy się od początku pomiaru.");
-                }
-                // The clock of Windows is often set right in the first minutes, so it is asked only once.
-                long firstMs = (began - signIn) / 10000;
-                BootRunWatch w = new BootRunWatch(signIn, firstMs);
+                BootRunWatch w = new BootRunWatch(signIn, began, drives.Count);
+#if RS_TEST
+                if (allIsQuiet) w.AllIsQuiet();
+#endif
+                if (!w.KnowsSignIn) gaps.Add("Windows nie podał, kiedy było zalogowanie, więc czas liczy się od pierwszego odczytu.");
                 CpuTimes cpu = CpuTimes.Read();
-                foreach (Recorder.Drive d in drives) d.Before = Recorder.Performance(d.Handle);
-                See(w, ProcessTable.Read());
-                long last = clock.ElapsedMilliseconds, awake = Recorder.Awake();
+                foreach (DiskMeter.Drive d in drives) d.Before = DiskMeter.Performance(d.Handle);
+                See(w, ProcessTable.Read(), 0);
+                long last = 0, awake = CpuTimes.Awake() - clock.ElapsedMilliseconds;
                 while (w.Calm == null && last < BootRunTask.MostMs)
                 {
                     Thread.Sleep(StepMs);
-                    long now = clock.ElapsedMilliseconds, awakeNow = Recorder.Awake();
-                    if (now - last - (awakeNow - awake) > Recorder.SleptMs)
-                    {
-                        gaps.Add("Komputer zasnął w trakcie pomiaru, więc pomiar skończył się wcześniej.");
-                        break;
-                    }
+                    long now = clock.ElapsedMilliseconds, awakeNow = CpuTimes.Awake();
+                    string broken = BootRunWatch.Broken(now - last, awakeNow - awake);
+                    if (broken != null) { gaps.Add(broken); break; }
                     CpuTimes cpuNow = CpuTimes.Read();
-                    double? disk = null;
-                    foreach (Recorder.Drive d in drives)
+                    double?[] busy = new double?[drives.Count];
+                    for (int i = 0; i < busy.Length; i++)
                     {
-                        byte[] before = d.Before, after = Recorder.Performance(d.Handle);
-                        d.Before = after;
-                        if (before != null && after != null) disk = Math.Max(disk ?? 0, Recorder.Busy(before, after));
+                        byte[] before = drives[i].Before, after = DiskMeter.Performance(drives[i].Handle);
+                        if (after == null) continue;
+                        // After a silent reading the next one tells of the whole time since the last answer.
+                        drives[i].Before = after;
+                        if (before != null) busy[i] = DiskMeter.Busy(before, after);
                     }
-                    See(w, ProcessTable.Read());
-                    w.Load(firstMs + now, CpuTimes.Busy(cpu, cpuNow), disk);
+                    See(w, ProcessTable.Read(), now);
+                    w.Load(now, CpuTimes.Busy(cpu, cpuNow), busy);
                     cpu = cpuNow;
                     last = now;
                     awake = awakeNow;
                 }
-                if (!w.SawDisk) gaps.Add("Windows nie podał, jak zajęte były dyski, więc spokój oznacza tu tylko spokojny procesor.");
+                // Windows often sets its clock right in the first minutes, and nobody knows then by which one the sign-in was written down.
+                if (w.KnowsSignIn && BootRunWatch.ClockSet(began, DateTime.UtcNow.ToFileTimeUtc(), clock.ElapsedMilliseconds))
+                {
+                    w.ForgetSignIn();
+                    gaps.Add("W trakcie pomiaru przestawiono zegar Windowsa, więc nie wiadomo, kiedy było zalogowanie. Czas liczy się od pierwszego odczytu.");
+                }
+                w.DiskGaps(gaps, dumb);
                 List<object> rows = Rows(w);
-                long at = (signIn - 116444736000000000L) / 10000;
-                return w.Result(at, BootRunWatch.StartBefore(at, EventLogs.Questions()), firstMs, Environment.ProcessorCount, rows, gaps);
+                return w.Result(Tickets.NowMs(), w.Start(EventLogs.Questions()), Environment.ProcessorCount, rows, gaps);
             }
-            finally { foreach (Recorder.Drive d in drives) d.Dispose(); }
+            finally { foreach (DiskMeter.Drive d in drives) d.Dispose(); }
         }
 
         /// <summary>The file of a process is asked for at once: after its end nobody knows it.</summary>
-        static void See(BootRunWatch w, Dictionary<long, ProcessState> now)
+        static void See(BootRunWatch w, Dictionary<long, ProcessState> now, long t)
         {
-            foreach (BootProcess p in w.Processes(now)) if (p.Last.Pid != 4) p.Program = KnownProcesses.ImageName(p.Last.Pid);
+            foreach (BootProcess p in w.Processes(now, t)) if (p.Last.Pid != 4) p.Program = KnownProcesses.ImageName(p.Last.Pid);
         }
 
         /// <summary>Names, and what the hosts of services were running: only after the measurement, as it reads the files of the programs.</summary>
@@ -175,7 +181,7 @@ namespace RegulatedSpace
                 bool host = string.Equals(p.Last.Name, "svchost.exe", StringComparison.OrdinalIgnoreCase);
                 if (!host) own = new List<string>();
                 else if (services != null && !p.Ended) services.TryGetValue(p.Last.Pid, out own);
-                rows.Add(BootRunWatch.Row(p, p.Last.Pid == 4 ? "System" : ProgramFile.Title(p.Program) ?? Recorder.ShownName(p.Last), own));
+                rows.Add(w.Row(p, p.Last.Pid == 4 ? "System" : ProgramFile.Title(p.Program) ?? ProcessTable.ShownName(p.Last), own));
             }
             return rows;
         }

@@ -39,10 +39,8 @@ namespace RegulatedSpace
 
         public static void Send(JObj o) { SendRaw(Json.Write(o)); }
 
-        public static int Main(string[] args)
+        public static int Run()
         {
-            Hardening.Culture();
-            if (args.Length > 0 && args[0] == BootRunTask.Argument) return BootRun.Run(args);
             stdout = Console.OpenStandardOutput();
             LineReader input = new LineReader(Console.OpenStandardInput());
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)

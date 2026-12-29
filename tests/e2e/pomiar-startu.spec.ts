@@ -70,7 +70,8 @@ test('po zalogowaniu widać, kiedy komputer się uspokoił i co go zajmowało, a
   const run = await diagnosis(userData, { RS_FAKE_SIGNIN: 'tak', RS_FAKE_PROGRAMS: 'zamula' })
   const { page, app } = run
   expect(await plain(page.getByTestId('boot-run-calm'))).toBe('Komputer uspokoił się 1 min 14 s po zalogowaniu.')
-  expect(await plain(page.getByTestId('boot-run-result'))).toMatch(/Zalogowanie: .+ Windows zaczął startować 21 s wcześniej\./)
+  expect((await plain(page.getByTestId('boot-run-result'))).replace(/\s+/g, ' ')).toMatch(/Zalogowanie: .+ Windows zaczął startować 21 s wcześniej \(pełny start\)\. Spokój to 30 sekund, w których procesor i dyski są zajęte średnio w mniej niż 10%\. Programów, które ruszają dopiero po nim, także opóźnionych przez RegulatedSpace, pomiar nie widzi\./)
+  expect(await plain(page.getByTestId('boot-run-saw'))).toMatch(/^Pierwszy odczyt był 3 s po zalogowaniu\. .+ bez wczytywania samych programów do pamięci\.$/)
   await expect(page.getByTestId('boot-run-previous')).toHaveCount(0)
   await expect(page.getByTestId('boot-run-arm')).toHaveText('Zmierz następny start jeszcze raz')
 
@@ -121,7 +122,7 @@ test('po zalogowaniu widać, kiedy komputer się uspokoił i co go zajmowało, a
 
   const second = await diagnosis(userData, { RS_FAKE_SIGNIN: 'tak', RS_FAKE_CALM: '0' })
   expect(await plain(second.page.getByTestId('boot-run-calm'))).toBe('Komputer nie uspokoił się w 5 minut.')
-  expect(await plain(second.page.getByTestId('boot-run-previous'))).toMatch(/^Poprzedni pomiar \(.+\): spokój 1 min 14 s po zalogowaniu\.$/)
+  expect(await plain(second.page.getByTestId('boot-run-previous'))).toMatch(/^Poprzedni pomiar \(.+\): komputer uspokoił się 1 min 14 s po zalogowaniu\.$/)
   await expect(second.page.getByTestId('boot-run-chart').locator('[data-calm]')).toHaveCount(0)
   await shot(second, 'pomiar-bez-spokoju')
   await second.page.getByTestId('boot-run-arm').click()
@@ -130,7 +131,7 @@ test('po zalogowaniu widać, kiedy komputer się uspokoił i co go zajmowało, a
 
   // Two stay.
   const third = await diagnosis(userData, { RS_FAKE_SIGNIN: 'tak' })
-  await expect(third.page.getByTestId('boot-run-previous')).toContainText('bez spokoju w 5 minut')
+  await expect(third.page.getByTestId('boot-run-previous')).toContainText('nie uspokoił się w 5\u00a0minut')
   expect(readdirSync(join(userData, 'boot-run'))).toHaveLength(2)
   await third.app.close()
 })
@@ -155,6 +156,41 @@ test('pomiar w toku kończy się na oczach, a przerwany mówi, dlaczego nie ma w
   await expect(cut.page.getByTestId('boot-run-arm')).toBeVisible()
   expect(existsSync(join(other, 'boot-run'))).toBe(false)
   await cut.app.close()
+})
+
+test('przestawiony zegar: czas od pierwszego odczytu, a z poprzednim wynikiem nie da się porównać', async () => {
+  const userData = newUserData()
+  await armed(userData)
+  const run = await diagnosis(userData, { RS_FAKE_SIGNIN: 'tak' })
+  await run.page.getByTestId('boot-run-arm').click()
+  await expect(run.page.getByTestId('boot-run-armed')).toBeVisible()
+  await run.app.close()
+
+  const { page, app } = await diagnosis(userData, { RS_FAKE_SIGNIN: 'tak', RS_FAKE_CLOCK: '1' })
+  expect(await plain(page.getByTestId('boot-run-calm'))).toBe('Komputer uspokoił się 1 min 11 s po pierwszym odczycie.')
+  await expect(page.getByTestId('boot-run-result')).toContainText('przestawiono zegar Windowsa')
+  await expect(page.getByTestId('boot-run-previous')).toContainText('Tych wyników nie da się porównać: w jednym z nich czegoś brakuje.')
+  await expect(page.getByTestId('boot-run-chart')).toContainText('pierwszy odczyt')
+  await expect(page.getByTestId('boot-run-programs')).not.toContainText('zalogowani')
+  await expect(page.getByTestId('boot-run-program').nth(2)).toContainText('działał już przy pierwszym odczycie')
+  await shot({ page, app } as Launched, 'pomiar-zegar')
+  await app.close()
+})
+
+test('zadanie, którego Windows nie oddał: następnego nie da się zamówić, a usunąć można spróbować jeszcze raz', async () => {
+  const userData = newUserData()
+  await armed(userData)
+  const run = await diagnosis(userData, { RS_FAKE_SIGNIN: 'zostaje' })
+  const { page } = run
+  await expect(page.getByTestId('boot-run-trouble')).toContainText('nie udało się usunąć z Harmonogramu')
+  await expect(page.getByTestId('boot-run-arm')).toHaveCount(0)
+  await shot(run, 'pomiar-zostaje')
+  await page.getByTestId('boot-run-close').click()
+  await expect(page.getByTestId('toast')).toContainText('Spróbuj jeszcze raz.')
+  await page.getByTestId('boot-run-close').click()
+  await expect(page.getByTestId('boot-run-trouble')).toHaveCount(0)
+  await expect(page.getByTestId('boot-run-arm')).toBeVisible()
+  await run.app.close()
 })
 
 test('bez pomocnika nie ma czego zamówić, a strona mówi, dlaczego', async () => {

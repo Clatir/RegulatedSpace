@@ -100,6 +100,15 @@ namespace RegulatedSpace.SlowCli
                 case "boot-watch":
                     BootWatch(q, r);
                     break;
+                case "boot-clock":
+                    r.Set("set", BootRunWatch.ClockSet(0, Json.Long(q, "clockMs", 0) * 10000, Json.Long(q, "passedMs", 0)));
+                    break;
+                case "boot-broken":
+                    r.Set("why", BootRunWatch.Broken(Json.Long(q, "passedMs", 0), Json.Long(q, "awakeMs", 0)));
+                    break;
+                case "boot-orders":
+                    BootOrders(q, r);
+                    break;
                 case "smart":
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
@@ -241,37 +250,77 @@ namespace RegulatedSpace.SlowCli
         /// <summary>`steps`: { t, cpu, disk, processes: [[pid, born ms after the sign-in, cpu ms, read, written, memory]] }; the first is the reading before any load.</summary>
         static void BootWatch(Dictionary<string, object> q, JObj r)
         {
-            const long SignIn = 134000000000000000;
-            List<object> steps = (List<object>)q["steps"], fresh = new List<object>();
-            BootRunWatch w = null;
-            foreach (object o in steps)
+            long signIn = Json.Has(q, "signIn") ? Json.Long(q, "signIn", 0) * 10000 + 116444736000000000 : 134000000000000000;
+            long from = signIn, firstMs = Json.Long(q, "firstMs", 0);
+            if (Json.Bool(q, "unknown", false)) signIn = 0;
+            List<object> fresh = new List<object>(), gaps = new List<object>();
+            int disks = (int)Json.Long(q, "disks", 1);
+            BootRunWatch w = new BootRunWatch(signIn, from + firstMs * 10000, disks);
+            foreach (object o in (List<object>)q["steps"])
             {
                 Dictionary<string, object> step = (Dictionary<string, object>)o;
                 long t = Json.Long(step, "t", 0);
-                bool first = w == null;
-                if (first) w = new BootRunWatch(SignIn, t);
                 if (Json.Has(step, "processes"))
                 {
                     Dictionary<long, ProcessState> now = new Dictionary<long, ProcessState>();
                     foreach (object row in (List<object>)step["processes"])
                     {
                         long[] n = ((List<object>)row).ConvertAll(delegate(object v) { return Convert.ToInt64(v, CultureInfo.InvariantCulture); }).ToArray();
-                        now[n[0]] = new ProcessState { Pid = n[0], Created = SignIn + n[1] * 10000, CpuTicks = n[2] * 10000, ReadBytes = n[3], WriteBytes = n[4], PrivateBytes = n[5], Name = "p" + n[0] + ".exe" };
+                        now[n[0]] = new ProcessState { Pid = n[0], Created = from + n[1] * 10000, CpuTicks = n[2] * 10000, ReadBytes = n[3], WriteBytes = n[4], PrivateBytes = n[5], Name = "p" + n[0] + ".exe" };
                     }
-                    foreach (BootProcess p in w.Processes(now)) fresh.Add(p.Last.Pid);
+                    foreach (BootProcess p in w.Processes(now, t)) fresh.Add(p.Last.Pid);
                 }
-                if (!first) w.Load(t, Json.Long(step, "cpu", 0), Json.Has(step, "disk") ? (double?)Json.Long(step, "disk", 0) : null);
+                if (t == 0) continue;
+                double?[] busy = new double?[disks];
+                for (int i = 0; i < disks; i++) busy[i] = Double(((List<object>)step["disks"])[i]);
+                w.Load(t, Json.Long(step, "cpu", 0), busy);
             }
+            if (Json.Bool(q, "forget", false)) w.ForgetSignIn();
+            w.DiskGaps(gaps, (int)Json.Long(q, "dumb", 0));
             List<object> rows = new List<object>();
-            foreach (BootProcess p in w.Most()) rows.Add(BootRunWatch.Row(p, p.Last.Name, new List<string>()));
+            foreach (BootProcess p in w.Most()) rows.Add(w.Row(p, p.Last.Name, new List<string>()));
             List<LogEvent> starts = new List<LogEvent>();
             if (q.ContainsKey("log")) foreach (object x in (List<object>)q["log"]) starts.Add(LogEvent.Read((string)x));
-            long? started = BootRunWatch.StartBefore(Json.Long(q, "signIn", 0), delegate(string log, string query, int most, Action<LogEvent> take)
+            BootStart start = w.Start(delegate(string log, string query, int most, Action<LogEvent> take)
             {
                 foreach (LogEvent e in starts) take(e);
                 return new LogRead();
             });
-            r.Set("fresh", fresh).Set("sawDisk", w.SawDisk).Set("result", w.Result(5, started, Json.Long((Dictionary<string, object>)steps[0], "t", 0), 8, rows, new List<object>()));
+            r.Set("fresh", fresh).Set("result", w.Result(5, start, 8, rows, gaps));
+        }
+
+        static double? Double(object v) { return v == null ? null : (double?)Convert.ToDouble(v, CultureInfo.InvariantCulture); }
+
+        /// <summary>One thing after another with the orders of the measurement; the answer: what each of them said and which tasks were left.</summary>
+        static void BootOrders(Dictionary<string, object> q, JObj r)
+        {
+            Places.Data = Json.Str(q, "folder");
+            Scheduler.Tasks.Clear();
+            Scheduler.Holds = false;
+            List<object> said = new List<object>();
+            foreach (object o in (List<object>)q["steps"])
+            {
+                string step = (string)o;
+                JObj one = new JObj();
+                string file = Path.Combine(Places.Data, "pomiar-startu-" + Changes.SidOf(null) + ".json");
+                try
+                {
+                    if (step == "arm") BootRunOrders.Arm(null, one);
+                    else if (step == "disarm") BootRunOrders.Disarm(null, one);
+                    else if (step == "state") BootRunOrders.State(null, one);
+                    else if (step == "recover") BootRunOrders.Recover();
+                    else if (step == "hold") Scheduler.Holds = true;
+                    else if (step == "let go") Scheduler.Holds = false;
+                    else if (step == "cut off") foreach (string task in new List<string>(Scheduler.Tasks.Keys)) Scheduler.Put(task, 3, 0x40010004);
+                    else if (step == "zeros") File.WriteAllBytes(file, new byte[120]);
+                    else if (step == "bytes") File.WriteAllBytes(file, new byte[] { 0xff, 0xfe, 0x80 });
+                    else if (step == "no file") File.Delete(file);
+                    else throw new FormatException(step);
+                }
+                catch (Refusal e) { one.Set("refused", e.Message); }
+                said.Add(one.Set("step", step).Set("tasks", Scheduler.Tasks.Count));
+            }
+            r.Set("said", said);
         }
 
         static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)); }

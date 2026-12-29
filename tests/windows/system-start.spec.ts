@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
 import type { BootRun } from '../../src/shared/bootRun'
 import { Agent, agentAs, exe, makeAccount, PLACE, prepare, ps, psAs, ROOT, run, service, sleep, startService, stopService, TEST, versionOf, type Account, type Line, type Ran } from './tools'
@@ -12,7 +12,9 @@ import { Agent, agentAs, exe, makeAccount, PLACE, prepare, ps, psAs, ROOT, run, 
 const RESULTS = `${process.env.APPDATA}\\RegulatedSpace Test\\boot-run`
 const TASKS = 'C:\\Windows\\System32\\Tasks\\RegulatedSpace Test'
 const PROGRAM = `${TEST.programs}\\rs-agent.exe`
-const NONE = { armed: false, armedAt: null, running: false, trouble: null }
+const NONE = { armed: false, armedAt: null, running: false, trouble: null, left: false }
+/** With this file the test build cannot remove a task, as when Windows says no. */
+const HOLDS = `${TEST.data}\\zadania-zostaja`
 
 let agent: Agent, owner: Account, me: string
 const setup = (build: string, ...args: string[]): Ran => run(exe(build, 'rs-setup'), args)
@@ -38,6 +40,8 @@ async function until<T>(what: string, look: () => T | Promise<T>, ok: (v: T) => 
     if (Date.now() > end) throw new Error(`${what}: ${JSON.stringify(v)}`)
   }
 }
+/** A result with a sign-in that is known, as everywhere but in the test of the clock. */
+const resultOf = (file: string) => JSON.parse(readFileSync(`${RESULTS}\\${file}`, 'utf8')) as BootRun & { at: number; firstMs: number }
 /** Armed and started, with its mark on the disk already. */
 async function begun(): Promise<void> {
   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
@@ -52,6 +56,8 @@ test.beforeAll(async () => {
   prepare()
   owner = makeAccount('rs-wlasciciel')
   me = /S-1-5-21-[\d-]+/.exec(run('whoami.exe', ['/user']).out)![0]
+  // Left by a failed test: an older setup does not replace a newer helper.
+  if (service(TEST).exists) setup('helper-test-next', 'remove')
   const r = install()
   expect(r.code, r.out).toBe(0)
   await startService(TEST)
@@ -59,6 +65,7 @@ test.beforeAll(async () => {
 })
 test.afterAll(() => agent?.close())
 test.beforeEach(async () => {
+  rmSync(HOLDS, { force: true })
   expect(await ask('disarm')).toMatchObject({ ok: true, ...NONE })
   for (const pid of measuring()) run('taskkill.exe', ['/F', '/PID', String(pid)])
   rmSync(RESULTS, { recursive: true, force: true })
@@ -123,7 +130,7 @@ test('pomiar startu: uruchomione zadanie zapisuje wynik i znika', async () => {
   // Works for a few seconds, reads a file and ends long before the measurement does.
   const busy = spawn('powershell.exe', ['-NoProfile', '-Command', `$e = (Get-Date).AddSeconds(5); while ((Get-Date) -lt $e) { [IO.File]::ReadAllBytes('${process.execPath}').Length | Out-Null }`], { stdio: 'ignore' })
   const [file] = await until('brak wyniku', () => results(), (f) => f.length === 1)
-  const r = JSON.parse(readFileSync(`${RESULTS}\\${file}`, 'utf8')) as BootRun
+  const r = resultOf(file!)
   console.log(JSON.stringify({ ...r, points: r.points.slice(0, 5), rows: r.rows.slice(0, 12) }))
   await until('zadanie zostało', () => existsSync(TASKS), (there) => !there)
   await until('agent został', measuring, (p) => p.length === 0)
@@ -138,9 +145,17 @@ test('pomiar startu: uruchomione zadanie zapisuje wynik i znika', async () => {
   expect(r.points.length).toBeGreaterThan(14)
   for (const p of r.points) for (const v of [p.cpu, p.disk!]) expect(v >= 0 && v <= 100, JSON.stringify(p)).toBe(true)
   // The sign-in and the start of Windows, as Windows itself has them.
-  const session = Number(ps(`$u = '${me}'; $l = Get-CimInstance Win32_LogonSession | Where-Object { $_.LogonType -in 2, 10, 11 } | Sort-Object StartTime; ($l | % { [DateTimeOffset]::new($_.StartTime).ToUnixTimeMilliseconds() }) -join ' '`).split(' ')[0])
+  const sessions = ps(
+    `$mine = Get-CimInstance Win32_LoggedOnUser | Where-Object { $_.Antecedent.Name -eq $env:USERNAME } | % { $_.Dependent.LogonId }; (Get-CimInstance Win32_LogonSession | Where-Object { $_.LogonId -in $mine -and $_.LogonType -in 2, 10, 11 } | % { [DateTimeOffset]::new($_.StartTime).ToUnixTimeMilliseconds() }) -join ' '`
+  )
+    .split(' ')
+    .filter(Boolean)
+    .map(Number)
   const started = Number(ps(`[DateTimeOffset]::new((Get-CimInstance Win32_OperatingSystem).LastBootUpTime).ToUnixTimeMilliseconds()`))
-  console.log(JSON.stringify({ at: r.at, session, startedAt: r.startedAt, started }))
+  console.log(JSON.stringify({ at: r.at, sessions, startedAt: r.startedAt, startKind: r.startKind, started }))
+  expect(Math.min(...sessions.map((at) => Math.abs(at - r.at))), 'zalogowanie tego konta według Windowsa').toBeLessThan(2000)
+  expect(Math.abs(Date.now() - r.savedAt)).toBeLessThan(120_000)
+  expect(r.startKind).toBe('pelny')
   expect(r.at + r.firstMs).toBeGreaterThan(Date.now() - 120_000)
   expect(r.at).toBeGreaterThan(started - 5000)
   expect(Math.abs(r.startedAt! - started)).toBeLessThan(60_000)
@@ -153,8 +168,9 @@ test('pomiar startu: uruchomione zadanie zapisuje wynik i znika', async () => {
   expect(r.rows.map((x) => x.cpuMs)).toEqual(r.rows.map((x) => x.cpuMs).sort((a, b) => b - a))
   // What the measurement itself takes: less than 2% of the processor.
   const self = r.rows.find((x) => x.program?.toLowerCase() === PROGRAM.toLowerCase())
-  console.log(`sam pomiar: ${self?.cpuMs} ms procesora, ${self?.memory} B pamięci`)
-  expect((self?.cpuMs ?? 0) / (r.lengthMs - r.firstMs) / r.cores).toBeLessThan(0.02)
+  expect(self, 'wiersz samego pomiaru').toBeDefined()
+  console.log(`sam pomiar: ${self!.cpuMs} ms procesora, ${self!.memory} B pamięci`)
+  expect(self!.cpuMs / (r.lengthMs - r.firstMs) / r.cores).toBeLessThan(0.02)
 
   // Its number is spent: nobody measures by it a second time.
   const again = run(PROGRAM, ['boot-run', file!.replace('.json', '')])
@@ -211,6 +227,102 @@ test('pomiar startu: „Anuluj” w trakcie kończy pomiar i usuwa zadanie', asy
   await until('agent został', measuring, (p) => p.length === 0)
   expect(results()).toEqual([])
   expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
+})
+
+test('pomiar startu: spokojny komputer kończy pomiar przed czasem', async () => {
+  // Machines of CI are never calm: with this file the test build takes any load for calm, and ten seconds for enough.
+  mkdirSync(RESULTS, { recursive: true })
+  writeFileSync(`${RESULTS}\\cisza`, '')
+  await begun()
+  const [file] = await until('brak wyniku', () => results(), (f) => f.length === 1)
+  const r = resultOf(file!)
+  expect(r).toMatchObject({ calmMs: r.firstMs, gaps: [] })
+  expect(r.lengthMs - r.firstMs).toBeGreaterThanOrEqual(10_000)
+  expect(r.lengthMs - r.firstMs).toBeLessThan(18_000)
+  await until('zadanie zostało', () => existsSync(TASKS), (there) => !there)
+  expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
+})
+
+test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
+  await begun()
+  const clock = (): number => Date.now() - performance.now()
+  const before = clock()
+  ps(`Set-Date -Adjust '00:00:10' | Out-Null`)
+  let moved = 0
+  try {
+    await until('brak wyniku', () => results(), (f) => f.length === 1)
+    moved = clock() - before
+  } finally {
+    if (clock() - before > 5000) ps(`Set-Date -Adjust '-00:00:10' | Out-Null`)
+  }
+  expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
+  const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
+  expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('przestawiono zegar')] })
+  expect(r.points[0]!.t).toBeLessThan(5000)
+  expect(r.lengthMs).toBeGreaterThanOrEqual(20_000)
+  expect(r.rows.length).toBeGreaterThan(5)
+  for (const x of r.rows) expect(x.startedMs === null || (x.startedMs > 0 && x.startedMs <= r.lengthMs), JSON.stringify(x)).toBe(true)
+})
+
+test('pomiar startu: gdy Windows nie uruchomił programu, mówi to z kodem', async () => {
+  expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
+  renameSync(PROGRAM, `${PROGRAM}.na-bok`)
+  try {
+    ps(`Start-ScheduledTask -TaskPath '\\RegulatedSpace Test\\' -TaskName '${tasks()[0]!.name}' -ErrorAction SilentlyContinue`)
+    const said = await until('nic nie powiedział', () => ask('state'), (r) => r.trouble !== null)
+    expect(said).toMatchObject({ armed: false, running: false, left: false, trouble: expect.stringContaining('Windows nie uruchomił programu, który mierzy start (0x80070002)') as unknown })
+  } finally {
+    renameSync(`${PROGRAM}.na-bok`, PROGRAM)
+  }
+  expect(existsSync(TASKS)).toBe(false)
+})
+
+test('pomiar startu: zadania, którego Windows nie oddaje, nikt nie gubi, także po odinstalowaniu pomocnika', async () => {
+  await begun()
+  for (const pid of measuring()) run('taskkill.exe', ['/F', '/PID', String(pid)])
+  writeFileSync(HOLDS, '')
+  const left = await until('pomiar dalej trwa', () => ask('state'), (r) => r.running === false)
+  expect(left).toMatchObject({ ok: true, armed: false, left: true, trouble: expect.stringContaining('nie udało się usunąć') as unknown })
+  expect(await ask('arm')).toMatchObject({ ok: false, code: 'blad' })
+  expect(await ask('disarm')).toMatchObject({ ok: false, code: 'blad' })
+  expect(tasks()).toHaveLength(1)
+  rmSync(HOLDS)
+  expect(await ask('state')).toMatchObject({ ok: true, left: false, trouble: expect.stringContaining('urwał się przed końcem') as unknown })
+  expect(existsSync(TASKS)).toBe(false)
+
+  expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
+  writeFileSync(HOLDS, '')
+  const removed = setup('helper-test', 'remove')
+  // The exit code the window turns into a sentence: gone, but its task is still in the scheduler.
+  expect(removed.code, removed.out).toBe(28)
+  expect(service(TEST).exists).toBe(false)
+  expect(existsSync(TEST.data)).toBe(false)
+  expect(tasks()).toHaveLength(1)
+  // Nobody remembers this one any more, and the next helper removes it as soon as it runs.
+  expect(install().code).toBe(0)
+  await startService(TEST)
+  await until('zadanie zostało', () => existsSync(TASKS), (there) => !there)
+  expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
+})
+
+test('pomiar startu: zamówiony przed aktualizacją pomocnika mierzy już nowa wersja', async () => {
+  expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
+  const updated = install('helper-test-next')
+  expect(updated.code, updated.out).toBe(0)
+  const next = Agent.open('helper-test-next')
+  try {
+    expect(versionOf(PROGRAM)).toBe('9.9.9')
+    expect(await next.service('bootrun.state')).toMatchObject({ ok: true, armed: true })
+    signIn()
+    const [file] = await until('brak wyniku', () => results(), (f) => f.length === 1)
+    expect(resultOf(file!)).toMatchObject({ format: 1, gaps: [] })
+    await until('zadanie zostało', () => existsSync(TASKS), (there) => !there)
+    expect(await next.service('bootrun.state')).toMatchObject({ ok: true, ...NONE })
+  } finally {
+    await next.close()
+    setup('helper-test-next', 'remove')
+    expect(install().code).toBe(0)
+  }
 })
 
 test('pomiar startu: aktualizacja pomocnika go nie przerywa, a odinstalowanie zabiera zadanie', async () => {

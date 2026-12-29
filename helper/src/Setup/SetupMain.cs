@@ -378,7 +378,7 @@ namespace RegulatedSpace
             if (kept != null) throw new Stop(ExitCode.Quarantine, kept);
             QuarantinePoints.Begin();
             QuarantinePoints.At("kept.none");
-            bool clean, keep = false;
+            bool clean, keep = false, task = false;
             int changes = 0;
             using (FileStream alone = Folders.DistrustAt(Places.Programs) == null ? Alone() : null)
             {
@@ -396,8 +396,12 @@ namespace RegulatedSpace
                 if (!empty) throw new Stop(ExitCode.Quarantine, kept);
                 ServiceSetup.Remove();
                 // A measurement of a start that was asked for has nobody to report to any more, and the program it runs goes too.
-                try { Scheduler.StopAndRemoveAll(BootRunTask.Prefix); }
-                catch (Exception e) { Log.Warn("zadanie pomiaru startu: " + e.Message); }
+                try { foreach (string path in Scheduler.Named(BootRunTask.Prefix)) Scheduler.StopAndRemove(path); }
+                catch (Exception e)
+                {
+                    Log.Warn("zadanie pomiaru startu: " + e.Message);
+                    task = true;
+                }
                 string place;
                 if (QuarantinePlace(out place)) QuarantineReconcile.Leave(place);
                 clean = QuarantineJournal.Forget();
@@ -418,6 +422,7 @@ namespace RegulatedSpace
                 else Signature.Forget();
             }
             clean = Drop(Places.Programs, null) && clean;
+            if (task) return keep ? ExitCode.TaskLeftKept : ExitCode.TaskLeft;
             if (!clean) return keep ? ExitCode.LeftoversKept : ExitCode.Leftovers;
             return changes < 0 ? ExitCode.KeptUnknown : keep ? ExitCode.WithKept(changes) : ExitCode.Ok;
         }

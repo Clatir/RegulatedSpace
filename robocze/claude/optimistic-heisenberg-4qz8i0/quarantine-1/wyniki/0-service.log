@@ -1,1 +1,2 @@
-2026-12-29T14:31:47.136Z INFO start 1.1.2, proces 9092
+2026-12-29T14:51:46.933Z INFO start 1.1.2, proces 9296
+2026-12-29T14:51:50.249Z ERROR kwarantanna: System.IO.IOException: odczyt przerwany przez test  |    at RegulatedSpace.QuarantinePoints.At(String point)  |    at RegulatedSpace.QuarantineMover.Move(GuardedPath g, QuarantineMeta m, QuarantineContent content, Coming c)  |    at RegulatedSpace.QuarantineMover.Put(QuarantineWish wish, String reason, IList`1 keep, QuarantineAccess who, Boolean& shared)  |    at RegulatedSpace.QuarantineCommands.<>c__DisplayClass21.<>c__DisplayClass23.<>c__DisplayClass25.<Put>b__1f()  |    at RegulatedSpace.QuarantineCommands.Each(JObj result, Action work)

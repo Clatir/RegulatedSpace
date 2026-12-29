@@ -567,7 +567,7 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 - **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo. Zamiar jest zapisany przed `net.put` (`net-moves.json`). Rzecz bez wpisu
   i zamiaru ma `QuarantineItem.foreign`: przeniósł ją inny komputer albo ktoś inny i „Przywróć” pyta osobno, z pełną ścieżką. `JournalEntry.mayStay` = pliki mogą leżeć w Koszu serwera.
 - **Przenoszenie**: `move.check` i `move.start` przyjmują dysk sieciowy jako źródło i jako cel (cel także `\\serwer\folder`). Porównanie bajt po bajcie zostaje. Czego serwer nie przyjmie
-  (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
+  (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Folder z serwera ma też uprzedzenie o dacie ostatniego otwarcia. Gdy serwer milknie, odpowiedź przychodzi po limicie, a przy nadawaniu nazwy mówi „nie wiadomo” i podaje obie nazwy. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
 - **Reszta okna**: duplikaty, stare pliki, małe pliki, „co przybyło”, wykres zajętości, czyszczenie (miejsca `%DRIVE%`), „Do zrobienia” i „Odinstaluj” z dysku działają dla dysku sieciowego tak samo.
   Nie dotyczą go i ekran mówi dlaczego: Kosz (Windows go tam nie ma), zdrowie dysku, „Trzyma Windows”, „Tylko w chmurze” i próg 0,1%.
 - **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`, `things`: do 8 `id`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.

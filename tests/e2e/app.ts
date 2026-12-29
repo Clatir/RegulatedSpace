@@ -81,6 +81,8 @@ export async function launch(opts: { userData?: string; env?: Record<string, str
   const userData = opts.userData ?? newUserData()
   const app = await electron.launch({ ...(EXECUTABLE ? { executablePath: EXECUTABLE } : {}), args: appArgs(), env: environment(userData, opts.env ?? {}) })
   const page = await app.firstWindow()
+  // A click that cannot happen names its element after this long, and not at the end of the test with no word of the step.
+  page.setDefaultTimeout(20_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {

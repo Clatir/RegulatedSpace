@@ -245,15 +245,18 @@ test('pomiar startu: spokojny komputer kończy pomiar przed czasem', async () =>
 
 test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
   await begun()
-  const clock = (): number => Date.now() - performance.now()
+  // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
+  const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
   const before = clock()
-  ps(`Set-Date -Adjust '00:00:10' | Out-Null`)
+  ps(`Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null`)
   let moved = 0
   try {
     await until('brak wyniku', () => results(), (f) => f.length === 1)
     moved = clock() - before
+    console.log(`zegar przestawiony o ${moved} ms`)
   } finally {
-    if (clock() - before > 5000) ps(`Set-Date -Adjust '-00:00:10' | Out-Null`)
+    const off = clock() - before
+    if (Math.abs(off) > 1000) ps(`Set-Date -Adjust ([TimeSpan]::FromMilliseconds(${-off})) | Out-Null`)
   }
   expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
   const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
@@ -291,13 +294,17 @@ test('pomiar startu: zadania, którego Windows nie oddaje, nikt nie gubi, także
   expect(existsSync(TASKS)).toBe(false)
 
   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
-  writeFileSync(HOLDS, '')
+  // The one Windows holds comes first; the other, as of another account, goes all the same.
+  const { name } = tasks()[0]!
+  ps(`$t = Get-ScheduledTask -TaskPath '\\RegulatedSpace Test\\' -TaskName '${name}'; Register-ScheduledTask -TaskPath $t.TaskPath -TaskName 'Pomiar startu (zzzzzzzz)' -Xml ($t | Export-ScheduledTask) | Out-Null`)
+  expect(tasks()).toHaveLength(2)
+  writeFileSync(HOLDS, name)
   const removed = setup('helper-test', 'remove')
   // The exit code the window turns into a sentence: gone, but its task is still in the scheduler.
   expect(removed.code, removed.out).toBe(28)
   expect(service(TEST).exists).toBe(false)
   expect(existsSync(TEST.data)).toBe(false)
-  expect(tasks()).toHaveLength(1)
+  expect(tasks().map((t) => t.name)).toEqual([name])
   // Nobody remembers this one any more, and the next helper removes it as soon as it runs.
   expect(install().code).toBe(0)
   await startService(TEST)

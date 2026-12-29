@@ -396,12 +396,7 @@ namespace RegulatedSpace
                 if (!empty) throw new Stop(ExitCode.Quarantine, kept);
                 ServiceSetup.Remove();
                 // A measurement of a start that was asked for has nobody to report to any more, and the program it runs goes too.
-                try { foreach (string path in Scheduler.Named(BootRunTask.Prefix)) Scheduler.StopAndRemove(path); }
-                catch (Exception e)
-                {
-                    Log.Warn("zadanie pomiaru startu: " + e.Message);
-                    task = true;
-                }
+                task = !DropTasks();
                 string place;
                 if (QuarantinePlace(out place)) QuarantineReconcile.Leave(place);
                 clean = QuarantineJournal.Forget();
@@ -425,6 +420,30 @@ namespace RegulatedSpace
             if (task) return keep ? ExitCode.TaskLeftKept : ExitCode.TaskLeft;
             if (!clean) return keep ? ExitCode.LeftoversKept : ExitCode.Leftovers;
             return changes < 0 ? ExitCode.KeptUnknown : keep ? ExitCode.WithKept(changes) : ExitCode.Ok;
+        }
+
+        /// <summary>false = at least one is left. One that Windows holds is no reason to leave those of other accounts.</summary>
+        static bool DropTasks()
+        {
+            bool all = true;
+            try
+            {
+                foreach (string path in Scheduler.Named(BootRunTask.Prefix))
+                {
+                    try { Scheduler.StopAndRemove(path); }
+                    catch (Exception e)
+                    {
+                        Log.Warn("zadanie pomiaru startu: " + e.Message);
+                        all = false;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("zadania pomiaru startu: " + e.Message);
+                all = false;
+            }
+            return all;
         }
 
         /// <summary>null = nothing lies in the quarantine; a test build asks only about the place of the test.</summary>

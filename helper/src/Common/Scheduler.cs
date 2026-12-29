@@ -222,7 +222,9 @@ namespace RegulatedSpace
         {
             if (!path.StartsWith(Own + "\\", StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "Program usuwa tylko własne zadania.");
 #if RS_TEST
-            if (File.Exists(Places.Data + "\\zadania-zostaja")) throw new COMException("Zadanie zostaje na życzenie testu.");
+            // In the file: a part of the name of the one that stays; empty = all of them.
+            string stays = Places.Data + "\\zadania-zostaja";
+            if (File.Exists(stays) && path.IndexOf(File.ReadAllText(stays), StringComparison.Ordinal) >= 0) throw new COMException("Zadanie zostaje na życzenie testu.");
 #endif
             object root = Root();
             try { Call(root, "DeleteTask", path, 0); }

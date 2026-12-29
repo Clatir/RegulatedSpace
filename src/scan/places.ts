@@ -25,7 +25,7 @@ const NOTES: Record<string, string> = {
 
 /** What Windows keeps for itself, by its place on the disk or its account. */
 const HELD: { path?: string; account?: AccountId; name: string; what: string; how: string }[] = [
-  { path: 'hiberfil.sys', name: 'Hibernacja i szybkie uruchamianie', what: 'Windows zapisuje tu stan komputera, żeby szybciej wstać.', how: 'Plik znika po wyłączeniu hibernacji: „powercfg /h off” w Terminalu uruchomionym jako administrator. Komputer startuje potem wolniej i nie da się go zahibernować.' },
+  { path: 'hiberfil.sys', name: 'Hibernacja i szybkie uruchamianie', what: 'Windows zapisuje tu stan komputera, żeby szybciej wstać.', how: 'Plik znika po wyłączeniu hibernacji: „Co zamula” → „Diagnoza” → „Hibernacja”. Komputer startuje potem wolniej i nie da się go zahibernować.' },
   { path: 'pagefile.sys', name: 'Pamięć zapasowa', what: 'Przedłużenie pamięci RAM na dysku.', how: 'Zostaw. Windows sam dobiera rozmiar, a bez tego pliku programy przestają działać, gdy zabraknie pamięci.' },
   { path: 'swapfile.sys', name: 'Pamięć zapasowa aplikacji ze Sklepu', what: 'To samo dla aplikacji ze Sklepu Windows.', how: 'Zostaw. Windows sam dobiera rozmiar.' },
   { path: 'System Volume Information', name: 'Punkty przywracania i dane systemu', what: 'Kopie plików systemu do cofania zmian, a także spis wyszukiwarki i inne dane dysku.', how: 'Ile wolno zająć punktom, ustawisz w Windowsie: Start → „Utwórz punkt przywracania” → Konfiguruj.' },

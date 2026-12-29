@@ -1,0 +1,48 @@
+// The eyes of tests/windows/system-ustawienia.spec.ts, built there with csc.exe: the picture of the first monitor as Windows has
+// it now and as it has saved it, without the helper's own code. With two numbers it sets the size, as somebody else would. C# 5.
+using System;
+using System.Runtime.InteropServices;
+
+static class Screen
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Mode
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+        public ushort Spec, Driver, Size, Extra;
+        public uint Fields;
+        public int X, Y;
+        public uint Turn, Fixed;
+        public short Color, Duplex, YRes, Option, Collate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form;
+        public ushort Pixels;
+        public uint Bits, Width, Height, Flags, Hz, A, B, C, D, E, F, G, H;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettingsEx(string device, uint number, ref Mode mode, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string device, ref Mode mode, IntPtr window, uint flags, IntPtr param);
+
+    static Mode Read(uint which)
+    {
+        Mode m = new Mode();
+        m.Size = (ushort)Marshal.SizeOf(typeof(Mode));
+        if (!EnumDisplaySettingsEx(null, which, ref m, 0)) throw new InvalidOperationException("nie ma monitora");
+        return m;
+    }
+
+    static string Say(Mode m) { return m.Width + "x" + m.Height + "x" + m.Bits + "@" + m.Hz + " " + m.X + "," + m.Y + " " + m.Turn; }
+
+    static int Main(string[] args)
+    {
+        if (args.Length == 2)
+        {
+            Mode m = Read(0xFFFFFFFF);
+            m.Width = uint.Parse(args[0]);
+            m.Height = uint.Parse(args[1]);
+            return ChangeDisplaySettingsEx(null, ref m, IntPtr.Zero, 0, IntPtr.Zero);
+        }
+        Console.WriteLine(Say(Read(0xFFFFFFFF)));
+        Console.WriteLine(Say(Read(0xFFFFFFFE)));
+        return 0;
+    }
+}

@@ -209,7 +209,7 @@ function Nothing({ data }: { data: ProgramsList }) {
 }
 
 function List({ data }: { data: ProgramsList }) {
-  const filter = usePrograms((s) => s.filter)
+  const chosen = usePrograms((s) => s.filter)
   const query = usePrograms((s) => s.query)
   const sort = usePrograms((s) => s.sort)
   const selected = usePrograms((s) => s.selected)
@@ -217,10 +217,13 @@ function List({ data }: { data: ProgramsList }) {
   const [asked, setAsked] = useState<Asked | null>(null)
   const [menu, setMenu] = useState<{ at: Point; row: ProgramRow } | null>(null)
   const bar = useToastLift<HTMLElement>()
+  const count = (f: ProgramFilter) => filterPrograms(data.rows, f, '').length
+  const builtIn = count('wbudowane')
+  // The last of them has just been uninstalled, and its button is gone with it.
+  const filter = chosen === 'wbudowane' && !builtIn ? 'wszystkie' : chosen
   const rows = useMemo(() => sortPrograms(filterPrograms(data.rows, filter, query), sort), [data, filter, query, sort])
   const at = rows.findIndex((r) => r.id === selected)
   const row = rows[at]
-  const count = (f: ProgramFilter) => filterPrograms(data.rows, f, '').length
   const games = count('gry')
   const unused = unusedTotal(filter === 'gry' ? filterPrograms(data.rows, 'gry', '') : data.rows)
 
@@ -239,7 +242,7 @@ function List({ data }: { data: ProgramsList }) {
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-5 py-1.5">
         <input
           type="search"
-          className="input w-[200px]"
+          className="input max-w-[200px] min-w-[140px] flex-1"
           placeholder="Szukaj programu"
           aria-label="Szukaj po nazwie albo wydawcy"
           value={query}
@@ -253,6 +256,7 @@ function List({ data }: { data: ProgramsList }) {
             { value: 'nieuzywane', label: `Nieużywane (${count('nieuzywane')})` },
             { value: 'nie-wiadomo', label: `Nie wiadomo (${count('nie-wiadomo')})` },
             ...(games || filter === 'gry' ? [{ value: 'gry' as const, label: `Gry (${games})` }] : []),
+            ...(builtIn ? [{ value: 'wbudowane' as const, label: `Wbudowane (${builtIn})` }] : []),
             { value: 'wszystkie', label: `Wszystkie (${data.rows.length})` }
           ]}
           onChange={(f: ProgramFilter) => usePrograms.setState({ filter: f })}
@@ -270,6 +274,7 @@ function List({ data }: { data: ProgramsList }) {
         )}
       </div>
       <div className="shrink-0 border-b border-line px-5 py-1">
+        {filter === 'wbudowane' && <p data-testid="programs-builtin">Te aplikacje są wbudowane w Windowsa: można je odinstalować i pobrać z powrotem ze Sklepu Microsoft.</p>}
         <p className="num" data-testid="unused-total">
           {unused.count
             ? `Nieużywane: ${counted(unused.count, 'program', 'programy', 'programów')}${unused.bytes === null ? '. Ile zajmują na dysku, nie wiadomo.' : `, na dysku ${formatSize(unused.bytes)}.${unused.unknown ? ` Rozmiaru ${unused.unknown} z nich nie wiadomo.` : ''}`}`

@@ -43,6 +43,11 @@ describe('filterPrograms', () => {
     const games = [...rows, row('Szlak', { source: 'steam', state: 'nieuzywany' }), row('Turniej', { source: 'xbox' }), row('Wiadomości', { source: 'store' })]
     expect(names(filterPrograms(games, 'gry', ''))).toEqual(['Szlak', 'Turniej'])
   })
+  it('„Wbudowane” are those that come with Windows and can be uninstalled from here', () => {
+    const apps = [...rows, row('Wiadomości', { source: 'store', builtIn: true }), row('Pogoda', { source: 'store', builtIn: true, canUninstall: false }), row('Notatki', { source: 'store' })]
+    expect(names(filterPrograms(apps, 'wbudowane', ''))).toEqual(['Wiadomości'])
+    expect(filterPrograms(rows, 'wbudowane', '')).toEqual([])
+  })
   it('names the disk only when the folder says it', () => {
     expect([{ folder: 'd:\\Gry\\X' }, { folder: '\\\\serwer\\x' }, { folder: null }].map(diskOf)).toEqual(['D:', null, null])
   })

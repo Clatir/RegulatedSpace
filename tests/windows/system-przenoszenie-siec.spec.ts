@@ -60,7 +60,8 @@ const same = (is: string, was: string, what: string): void => {
 }
 /**
  * The date of the last opening of a folder on a server: the agent asks the server to leave it alone, as on a disk of this
- * computer, and still some folders get a new one, not always the same ones. Why is not known, so it is not promised either.
+ * computer, and still some folders get a new one, not always the same ones. Why is not known, so move.check says that it may
+ * change, and the first test looks for that sentence.
  */
 const listed = (text: string): string => text.replace(/^(?!.* \| plik nr ).*$/gm, (folder) => folder.replace(/ \| otw \d+/, ''))
 const untouched = (path: string, before: string, what: string): void => {
@@ -225,6 +226,102 @@ const wipe = (path: string): void => {
 
 // ------------------------------------------------------------------ the tests
 
+// The area is cut in parts by the order of the tests (obszary-windows.yml), so the longest one stands first.
+test('network: a server that stops answering does not hang anything', async () => {
+  test.setTimeout(7 * MINUTE)
+  const mine = tree(`${HERE}\\Mały`, 8)
+  const before = exact(mine)
+  const between = new Between()
+  await between.open()
+  await letter('X:', '\\\\127.0.0.1\\rs-far', `/tcpport:${PORT}`)
+  await fresh()
+  const quiet = async (at: Pause['at'], then?: (moveId: string) => unknown): Promise<[Line, number]> => {
+    let from = 0
+    const r = await move(mine, 'X:\\Cisza', {
+      at,
+      then: (moveId) => {
+        between.freeze()
+        from = Date.now()
+        if (then) setTimeout(() => void then(moveId), 3000)
+      }
+    })
+    const took = Date.now() - from
+    console.log(`cisza (${at}${then ? ', z przerwaniem' : ''}): ${took} ms`, JSON.stringify(r))
+    untouched(mine, before, `cisza: ${at}`)
+    return [r, took]
+  }
+  /** What is there once the server answers again, and that the program knows it. */
+  const after = async (r: Line, at: string): Promise<void> => {
+    between.thaw()
+    let shown: string[] = []
+    for (let i = 0; i < 40; i++) {
+      shown = await left()
+      if (shown.length === leftovers(FAR).length) break
+      await sleep(1000)
+    }
+    expect(shown, at).toEqual(leftovers(FAR).map((n) => `X:\\${n}`))
+    if (existsSync(`${FAR}\\Cisza`)) same(picture(`${FAR}\\Cisza`, true), picture(mine, true), `${at}: kopia pod nazwą`)
+    for (const n of [...leftovers(FAR), 'Cisza']) {
+      if (existsSync(`${FAR}\\${n}`) && r.type !== 'move.done') expect(String(r.error), at).toContain(`X:\\${n}`)
+      wipe(`${FAR}\\${n}`)
+    }
+  }
+  try {
+    for (const at of ['checked', 'copied', 'ready'] as const)
+      await test.step(at, async () => {
+        const [r, took] = await quiet(at)
+        expect(r).toMatchObject({ type: 'move.failed', code: 'blad', error: expect.stringContaining(PLACE) })
+        expect(took).toBeLessThan(1.5 * MINUTE)
+        if (at === 'checked') {
+          // The server is still silent and the files on it are only now being closed: the answer has not waited for that, and
+          // the next move does not either. The log says how long each closing takes.
+          const small = `${HERE}\\obok ciszy.txt`
+          writeFileSync(small, 'x')
+          expect(await move(small, `${LOCAL}\\obok ciszy.txt`)).toMatchObject({ type: 'move.done' })
+          rmSync(`${LOCAL}\\obok ciszy.txt`)
+          await sleep(1.25 * MINUTE)
+        }
+        await after(r, at)
+      })
+    await test.step('przerwane w ciszy', async () => {
+      const [r, took] = await quiet('copied', (moveId) => agent.ask('move.cancel', { moveId }))
+      expect(r).toMatchObject({ type: 'move.cancelled' })
+      // Called off three seconds after the server went silent; the opening that waits for it cannot be, and is left behind.
+      expect(took).toBeLessThan(15_000)
+      await after(r, 'przerwane')
+    })
+    await test.step('okno dostaje odpowiedź, zanim przestanie czekać, a inne przenoszenie rusza od razu', async () => {
+      // One copy that stayed there, so that move.left has something to ask the silent server about.
+      const r = await move(mine, 'X:\\Cisza', { at: 'copied', then: () => between.close() })
+      expect(r).toMatchObject({ type: 'move.failed' })
+      const deaf = createServer(() => undefined)
+      await new Promise<void>((ok) => void deaf.listen(PORT, ok))
+      const small = `${HERE}\\mały plik.txt`
+      writeFileSync(small, 'x')
+      const from = Date.now()
+      const asked = Promise.all([check(small, 'X:\\mały plik.txt'), left()])
+      await sleep(500)
+      expect(await move(small, `${LOCAL}\\mały plik.txt`)).toMatchObject({ type: 'move.done' })
+      const free = Date.now() - from
+      const [no, none] = await asked
+      console.log(`przenoszenie obok: ${free} ms, odpowiedzi: ${Date.now() - from} ms`, JSON.stringify(no))
+      // src/main/helper/client.ts gives move.check 30 seconds.
+      expect(Date.now() - from).toBeLessThan(30_000)
+      expect(free).toBeLessThan(5000)
+      expect(no).toMatchObject({ ok: false, code: 'blad', error: expect.stringContaining('Dysk X: nie odpowiada.') })
+      expect(none).toEqual([])
+      rmSync(`${LOCAL}\\mały plik.txt`)
+      deaf.close()
+    })
+  } finally {
+    between.close()
+    await use('X:', '/delete', '/y').catch(() => undefined)
+    for (const n of leftovers(FAR)) wipe(`${FAR}\\${n}`)
+  }
+  // The copy is gone and its share answers by its address, without the letter: the program forgets it.
+  expect(await left()).toEqual([])
+})
+
 test('network: to a server, from it and between two the copy is the same, and the original is as it was', async () => {
   const [mine, theirs] = [tree(`${HERE}\\Wszystko`, 40), tree(`${NEAR}\\Wszystko`, 40)]
   await fresh()
@@ -236,14 +333,18 @@ test('network: to a server, from it and between two the copy is the same, and th
   ] as const)
     await test.step(what, async () => {
       const [before, wanted] = [exact(original), picture(original, copy.startsWith(FAR))]
+      const said = (await notes(path, to)).some((n) => n.includes('Data ostatniego otwarcia folderów'))
+      expect(said, 'uprzedzenie o dacie otwarcia').toBe(original === theirs)
       const from = Date.now()
       const at = agent.lines.length
       const end = await move(path, to)
       console.log(`${what}: ${Date.now() - from} ms`, JSON.stringify(end))
       // The window takes the original to the quarantine by this path, with the numbers it had from files.measure.
       expect(end).toMatchObject({ type: 'move.done', path, to, shared: false, ...(path.startsWith('N:') && { record: 0, seq: 0 }) })
-      const dated = original === theirs ? listed : (text: string): string => text
-      same(dated(picture(copy, copy.startsWith(FAR))), dated(wanted), `${what}: kopia różni się od oryginału`)
+      const dated = said ? listed : (text: string): string => text
+      const is = picture(copy, copy.startsWith(FAR))
+      same(dated(is), dated(wanted), `${what}: kopia różni się od oryginału`)
+      if (said) console.log('data otwarcia samego folderu w kopii jak w oryginale:', is.split('\n')[0] === wanted.split('\n')[0])
       untouched(original, before, what)
       for (const d of [FAR, LOCAL, NEAR]) expect(leftovers(d), d).toEqual([])
       expect(new Set(agent.lines.slice(at).filter((l) => l.type === 'move.progress').map((l) => l.phase))).toEqual(new Set(['check', 'copy', 'compare']))
@@ -275,7 +376,7 @@ test('network: before the start the window hears what the server decides, and th
   console.log(`${Date.now() - from} ms`, far)
   expect(far).toContainEqual(expect.stringContaining('decyduje serwer'))
   expect(far.join(' '), 'serwer Windowsa przechowuje strumienie, daty i oznaczenia').not.toMatch(/strumieni|daty|oznaczeń/)
-  expect(await notes('N:\\Mały', `${LOCAL}\\Mały`)).toEqual([expect.stringContaining('prawa dostępu nowego folderu')])
+  expect(await notes('N:\\Mały', `${LOCAL}\\Mały`)).toEqual([expect.stringContaining('Data ostatniego otwarcia folderów'), expect.stringContaining('prawa dostępu nowego folderu')])
   for (const d of [FAR, LOCAL, NEAR]) expect(leftovers(d), d).toEqual([])
   for (const [path, to, code, why] of [
     [`${HERE}\\Mały`, 'O:\\nie ma\\x', 'brak', 'Nie ma takiego'],
@@ -585,100 +686,6 @@ test('network: when the original goes away with its share, the copy that may be 
       expect(await left()).toEqual(stayed.map((n) => `${LOCAL}\\${n}`))
       for (const n of [...stayed, 'Zerwane']) wipe(`${LOCAL}\\${n}`)
     })
-})
-
-test('network: a server that stops answering does not hang anything', async () => {
-  test.setTimeout(7 * MINUTE)
-  const mine = tree(`${HERE}\\Mały`, 8)
-  const before = exact(mine)
-  const between = new Between()
-  await between.open()
-  await letter('X:', '\\\\127.0.0.1\\rs-far', `/tcpport:${PORT}`)
-  await fresh()
-  const quiet = async (at: Pause['at'], then?: (moveId: string) => unknown): Promise<[Line, number]> => {
-    let from = 0
-    const r = await move(mine, 'X:\\Cisza', {
-      at,
-      then: (moveId) => {
-        between.freeze()
-        from = Date.now()
-        if (then) setTimeout(() => void then(moveId), 3000)
-      }
-    })
-    const took = Date.now() - from
-    console.log(`cisza (${at}${then ? ', z przerwaniem' : ''}): ${took} ms`, JSON.stringify(r))
-    untouched(mine, before, `cisza: ${at}`)
-    return [r, took]
-  }
-  /** What is there once the server answers again, and that the program knows it. */
-  const after = async (r: Line, at: string): Promise<void> => {
-    between.thaw()
-    let shown: string[] = []
-    for (let i = 0; i < 40; i++) {
-      shown = await left()
-      if (shown.length === leftovers(FAR).length) break
-      await sleep(1000)
-    }
-    expect(shown, at).toEqual(leftovers(FAR).map((n) => `X:\\${n}`))
-    if (existsSync(`${FAR}\\Cisza`)) same(picture(`${FAR}\\Cisza`, true), picture(mine, true), `${at}: kopia pod nazwą`)
-    for (const n of [...leftovers(FAR), 'Cisza']) {
-      if (existsSync(`${FAR}\\${n}`) && r.type !== 'move.done') expect(String(r.error), at).toContain(`X:\\${n}`)
-      wipe(`${FAR}\\${n}`)
-    }
-  }
-  try {
-    for (const at of ['checked', 'copied', 'ready'] as const)
-      await test.step(at, async () => {
-        const [r, took] = await quiet(at)
-        expect(r).toMatchObject({ type: 'move.failed', code: 'blad', error: expect.stringContaining(PLACE) })
-        expect(took).toBeLessThan(1.5 * MINUTE)
-        if (at === 'checked') {
-          // The server is still silent and the files on it are only now being closed: the answer has not waited for that, and
-          // the next move does not either. The log says how long each closing takes.
-          const small = `${HERE}\\obok ciszy.txt`
-          writeFileSync(small, 'x')
-          expect(await move(small, `${LOCAL}\\obok ciszy.txt`)).toMatchObject({ type: 'move.done' })
-          rmSync(`${LOCAL}\\obok ciszy.txt`)
-          await sleep(1.25 * MINUTE)
-        }
-        await after(r, at)
-      })
-    await test.step('przerwane w ciszy', async () => {
-      const [r, took] = await quiet('copied', (moveId) => agent.ask('move.cancel', { moveId }))
-      expect(r).toMatchObject({ type: 'move.cancelled' })
-      expect(took).toBeLessThan(1.5 * MINUTE)
-      await after(r, 'przerwane')
-    })
-    await test.step('okno dostaje odpowiedź, zanim przestanie czekać, a inne przenoszenie rusza od razu', async () => {
-      // One copy that stayed there, so that move.left has something to ask the silent server about.
-      const r = await move(mine, 'X:\\Cisza', { at: 'copied', then: () => between.close() })
-      expect(r).toMatchObject({ type: 'move.failed' })
-      const deaf = createServer(() => undefined)
-      await new Promise<void>((ok) => void deaf.listen(PORT, ok))
-      const small = `${HERE}\\mały plik.txt`
-      writeFileSync(small, 'x')
-      const from = Date.now()
-      const asked = Promise.all([check(small, 'X:\\mały plik.txt'), left()])
-      await sleep(500)
-      expect(await move(small, `${LOCAL}\\mały plik.txt`)).toMatchObject({ type: 'move.done' })
-      const free = Date.now() - from
-      const [no, none] = await asked
-      console.log(`przenoszenie obok: ${free} ms, odpowiedzi: ${Date.now() - from} ms`, JSON.stringify(no))
-      // src/main/helper/client.ts gives move.check 30 seconds.
-      expect(Date.now() - from).toBeLessThan(30_000)
-      expect(free).toBeLessThan(5000)
-      expect(no).toMatchObject({ ok: false, code: 'blad', error: expect.stringContaining('Dysk X: nie odpowiada.') })
-      expect(none).toEqual([])
-      rmSync(`${LOCAL}\\mały plik.txt`)
-      deaf.close()
-    })
-  } finally {
-    between.close()
-    await use('X:', '/delete', '/y').catch(() => undefined)
-    for (const n of leftovers(FAR)) wipe(`${FAR}\\${n}`)
-  }
-  // The copy is gone and its share answers by its address, without the letter: the program forgets it.
-  expect(await left()).toEqual([])
 })
 
 test('network: the program ended at any moment leaves the original whole and nothing it does not know of', async () => {

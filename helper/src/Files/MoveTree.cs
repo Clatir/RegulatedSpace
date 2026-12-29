@@ -31,8 +31,15 @@ namespace RegulatedSpace.Files
         /// <summary>Nothing happened to it since. The date of the last reading does not count.</summary>
         public bool SameAs(ItemFacts o) { return Reference == o.Reference && SameButNumber(o); }
 
-        /// <summary>For a server, which may give a file a new number at any time. Whatever is done to it shows in its dates.</summary>
-        public bool SameButNumber(ItemFacts o)
+        /// <summary>
+        /// The same on a server. A disk with FAT or exFAT has no numbers of files, so the server makes them up and may give a file
+        /// a new one at any time; its dates are then all rounded, that of the last change too. Any other new number is another file.
+        /// </summary>
+        public bool SameOnServer(ItemFacts o) { return (Reference == o.Reference || Rounded) && SameButNumber(o); }
+
+        bool Rounded { get { return Created % MoveNet.TenMilliseconds == 0 && Written % MoveNet.TenMilliseconds == 0 && Changed % MoveNet.TenMilliseconds == 0; } }
+
+        bool SameButNumber(ItemFacts o)
         {
             return Folder == o.Folder && Attributes == o.Attributes && Tag == o.Tag && Created == o.Created && Written == o.Written && Changed == o.Changed && Usn == o.Usn && Links == o.Links;
         }

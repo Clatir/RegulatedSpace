@@ -8,8 +8,9 @@
 // older server may answer from its memory, and nobody can tell from here.
 //
 // Tried on a real Windows: after a break in the connection every open file is dead for good (59), also once the server is
-// back. Data that get no answer end after a minute (59 or 121) and cannot be called off sooner; an opening and a new name
-// wait without end and can be.
+// back. While the server is silent nothing can be called off for about a minute, an opening and a new name included; after
+// that data end by themselves (59 or 121) and the others wait on until they are called off. So another thread asks, and it
+// is left behind when its time is up.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -27,7 +28,7 @@ namespace RegulatedSpace.Files
     /// </summary>
     sealed class MoveAsk : DiskAsk, IDisposable
     {
-        const int TickMs = 500, AfterStopMs = 3000;
+        const int TickMs = 500, AfterStopMs = 3000, GraceMs = 2000;
         /// <summary>A disk that has to wake up may take long, and one with much to write longer. Quick: while the window waits.</summary>
         public const int Patient = 120000, Flushing = 600000, Quick = 10000;
 
@@ -107,19 +108,115 @@ namespace RegulatedSpace.Files
                 patience = (int)Math.Min(patience, all - since.ElapsedMilliseconds);
                 if (patience <= 0) throw Problem(timedOut);
             }
-            Question q = new Question(patience);
-#if RS_TEST
-            object wait = waits.Begin(what.Method.Name, what.Target, patience);
-#endif
-            lock (asked) asked.Add(q);
-            try { return what(); }
-            finally
+            T answer = default(T);
+            Exception failed = null;
+            Asker by;
+            lock (free) by = free.Count > 0 ? free.Pop() : null;
+            if (by == null) by = new Asker();
+            bool came = by.Do(delegate
             {
-                lock (asked) asked.Remove(q);
-                q.End();
+                Question q = new Question(patience);
 #if RS_TEST
-                waits.End(wait);
+                object wait = waits.Begin(what.Method.Name, what.Target, patience);
 #endif
+                lock (asked) asked.Add(q);
+                try { answer = what(); }
+                catch (Exception e) { failed = e; }
+                finally
+                {
+                    lock (asked) asked.Remove(q);
+                    q.End();
+#if RS_TEST
+                    waits.End(wait);
+#endif
+                }
+            }, delegate(long waited) { return waited > (stop() ? Math.Min(patience, AfterStopMs) : patience) + GraceMs; }, delegate
+            {
+                IDisposable late = answer as IDisposable;
+                if (late != null) late.Dispose();
+            });
+            if (!came)
+            {
+                Abandoned = true;
+                dead = timedOut;
+                throw Problem(timedOut);
+            }
+            lock (free) free.Push(by);
+            if (failed != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
+            return answer;
+        }
+
+        /// <summary>A call was left to itself: it may still use the memory it was given.</summary>
+        public volatile bool Abandoned;
+
+        readonly Stack<Asker> free = new Stack<Asker>();
+
+        /// <summary>
+        /// A thread that asks for another one. Some calls to a silent server cannot be called off, an opening among them; then
+        /// the user gets the answer and this thread waits on alone, for as long as Windows keeps it.
+        /// </summary>
+        sealed class Asker
+        {
+            readonly object gate = new object();
+            Action job, late;
+            bool started, over;
+
+            /// <summary>False = `enough` had enough of waiting. `after` is then done here, once the call has come back.</summary>
+            public bool Do(Action what, Func<long, bool> enough, Action after)
+            {
+                Stopwatch since = Stopwatch.StartNew();
+                lock (gate)
+                {
+                    job = what;
+                    if (!started)
+                    {
+                        started = true;
+                        Thread t = new Thread(Work);
+                        t.IsBackground = true;
+                        t.Start();
+                    }
+                    else Monitor.PulseAll(gate);
+                    while (job != null)
+                    {
+                        if (Monitor.Wait(gate, TickMs) || !enough(since.ElapsedMilliseconds)) continue;
+                        late = after;
+                        over = true;
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            public void End()
+            {
+                lock (gate)
+                {
+                    over = true;
+                    Monitor.PulseAll(gate);
+                }
+            }
+
+            void Work()
+            {
+                for (; ; )
+                {
+                    Action now;
+                    lock (gate)
+                    {
+                        while (job == null && !over) Monitor.Wait(gate);
+                        if (job == null) return;
+                        now = job;
+                    }
+                    now();
+                    lock (gate)
+                    {
+                        job = null;
+                        Monitor.PulseAll(gate);
+                        if (late == null) continue;
+                    }
+                    late();
+                    return;
+                }
             }
         }
 
@@ -238,6 +335,7 @@ namespace RegulatedSpace.Files
         public void Dispose()
         {
             timer.Dispose();
+            lock (free) while (free.Count > 0) free.Pop().End();
             lock (closings)
             {
                 over = true;
@@ -473,7 +571,7 @@ namespace RegulatedSpace.Files
         {
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | (use == Use.Remove ? Native.DELETE : limits.Extra ? FileApi.FILE_READ_EA : 0);
-            int status = ask.Open(delegate { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); }, NtFile.STATUS_SHARING_VIOLATION);
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name.Name, access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             if (status < 0) throw ask.Refused(status);
             bool same = false;
             try
@@ -497,7 +595,7 @@ namespace RegulatedSpace.Files
             reference = 0;
             SafeFileHandle h = null;
             uint access = Native.FILE_READ_DATA | Native.FILE_WRITE_DATA | FileApi.FILE_APPEND_DATA | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES | Native.DELETE | (limits.Extra ? FileApi.FILE_READ_EA | FileApi.FILE_WRITE_EA : 0);
-            int status = ask.Open(delegate { return NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out h); });
+            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(Of(folder), name, access, NtFile.FILE_CREATE, isFolder ? NtFile.FILE_DIRECTORY_FILE : NtFile.FILE_NON_DIRECTORY_FILE, Native.SHARE_ALL, null, out o); });
             if (status < 0) throw ask.Refused(status);
             bool ready = false;
             try
@@ -547,7 +645,7 @@ namespace RegulatedSpace.Files
                         {
                             SafeFileHandle h = null;
                             string path = end.Place.Rest.Length == 0 ? name : end.Place.Rest + "\\" + name;
-                            int status = ask.Open(delegate { return NtFile.Open(root, path, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+                            int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(root, path, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); });
                             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND) continue;
                             if (status < 0) throw ask.Refused(status);
                             try { if (Same(h, top)) return name; }

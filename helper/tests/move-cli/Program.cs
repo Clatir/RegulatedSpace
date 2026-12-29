@@ -428,7 +428,7 @@ namespace RegulatedSpace.MoveCli
 
             bool stream = !l.Streams && all.Any(m => m.Data.Any(d => d.Key != "" && d.Key != "Zone.Identifier" && d.Value.Bytes.Length > 0)), extra = !l.Extra && all.Any(m => m.Extra != null);
             string fault = new[] { "nic", "zerwane", "zerwane źródło", "cisza przy nazwie", "cisza przy tworzeniu", "przerwane w ciszy", "zła nazwa", "to samo miejsce", "dwie wielkości liter", "fałszywa druga nazwa",
-                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi", "serwer zmienia numery" }[random.Next(19)];
+                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi", "serwer zmienia numery", "nowy numer na dokładnym dysku" }[random.Next(20)];
             // A tree the server cannot take is a trial of that alone.
             if (stream || extra) fault = stream ? "strumienie" : "atrybuty rozszerzone";
             World dry = new World { NextId = 5000 };
@@ -468,7 +468,10 @@ namespace RegulatedSpace.MoveCli
                 case "zmiana oryginału": w.ActAt = moment; w.Act = delegate { changedAt = at; Disturb(w, top); }; break;
                 case "zmyślone dziury": w.FalseHoles = remote; foreach (Made m in all) foreach (MadeData d in m.Data.Values) d.Sparse = true; break;
                 // Such a disk knows no second names.
-                case "serwer zmienia numery": w.Renumbers = remote && all.All(m => m.Links == 1); break;
+                case "serwer zmienia numery": case "nowy numer na dokładnym dysku":
+                    w.Renumbers = remote && all.All(m => m.Links == 1);
+                    if (fault == "serwer zmienia numery") Round(all);
+                    break;
                 case "kopia tylko tutaj": if (l.Remote) w.AsideAt = random.Next(2) == 0 ? 0 : moment; break;
                 case "stara kopia oryginału": if (remote) w.AsideFromAt = random.Next(2) == 0 ? 0 : moment; break;
                 case "za długi plik": case "za długi plik bez zapowiedzi": if (l.Remote) { target.Longest = 60; target.TellsLongest = fault == "za długi plik"; } break;
@@ -524,6 +527,7 @@ namespace RegulatedSpace.MoveCli
                 case "nic": return code == "przeniesione" ? null : bad("bez powodu");
                 case "uszkodzona kopia": return code == (damaged ? "blad" : "przeniesione") ? null : bad("uszkodzenie niewykryte");
                 case "zmyślone dziury": case "serwer zmienia numery": return code == "przeniesione" ? null : bad("bez powodu");
+                case "nowy numer na dokładnym dysku": return code == (w.Renumbers ? "zmienione" : "przeniesione") ? null : bad("inny plik wzięty za oryginał");
                 case "obcy plik w kopii":
                     if (stays == null) return null;
                     if (code == "przeniesione") return bad("obcy plik niewykryty");
@@ -565,6 +569,9 @@ namespace RegulatedSpace.MoveCli
             return null;
         }
 
+        /// <summary>As a disk without numbers of files keeps them (exFAT).</summary>
+        static void Round(List<Made> all) { foreach (Made m in all) { m.Created *= 100000; m.Written *= 100000; m.Changed *= 100000; } }
+
         /// <summary>A long file with little in it comes from a server: the copy may take no more room than what is really there.</summary>
         string Holes()
         {
@@ -605,6 +612,7 @@ namespace RegulatedSpace.MoveCli
             MadeShare share = new MadeShare(root, (Numbers)random.Next(4), random.Next());
             w.NoNumbers = share.Kind == Numbers.None;
             w.Renumbers = share.Kind == Numbers.Changing && All(top, new List<Made>()).All(m => m.Links == 1);
+            if (w.Renumbers) Round(All(root, new List<Made>()).Distinct().ToList());
             List<Made> folders = All(top, new List<Made>()).Where(m => m.Folder).ToList();
             Made at = folders[random.Next(folders.Count)];
             string what = new[] { "nic", "w górę", "obok siebie", "gdzie indziej", "sama rzecz" }[random.Next(5)];

@@ -138,7 +138,7 @@ namespace RegulatedSpace.Files
                 {
                     name += parts[i];
                     SafeFileHandle h = null;
-                    int status = ask.Open(delegate { return NtFile.Open(e.Handle, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+                    int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(e.Handle, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); });
                     // A folder above that says nothing about itself does not close what is in it.
                     if (status == NtFile.STATUS_ACCESS_DENIED && i + 1 < parts.Length)
                     {
@@ -240,7 +240,7 @@ namespace RegulatedSpace.Files
                 return NetReader.Listed(Ask, delegate(uint access)
                 {
                     SafeFileHandle h = null;
-                    int status = Ask.Open(delegate { return NtFile.Open(way[i], "", access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+                    int status = Ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(way[i], "", access, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); });
                     if (status < 0) throw Ask.Refused(status);
                     return h;
                 }, false, all);
@@ -302,7 +302,7 @@ namespace RegulatedSpace.Files
         {
             const int writeProtected = 19;
             SafeFileHandle h = null;
-            int status = Ask.Open(delegate { return NtFile.Open(folder, name, access | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+            int status = Ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(folder, name, access | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); });
             if (h != null) Ask.Close(h);
             if (status >= 0) return false;
             DiskProblem p = Ask.Refused(status);
@@ -314,7 +314,7 @@ namespace RegulatedSpace.Files
         public bool Exists(SafeFileHandle folder, string name)
         {
             SafeFileHandle h = null;
-            int status = Ask.Open(delegate { return NtFile.Open(folder, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+            int status = Ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(folder, name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out o); });
             if (h != null) Ask.Close(h);
             if (status >= 0) return true;
             if (status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND || status == NtFile.STATUS_NOT_A_DIRECTORY || status == NtFile.STATUS_OBJECT_NAME_INVALID) return false;
@@ -590,9 +590,17 @@ namespace RegulatedSpace.Files
                 string name = path.Substring(path.LastIndexOf('\\') + 1);
                 if (name.Length != Name.Length || !Guid.TryParseExact(name.Substring(Start.Length, name.Length - Start.Length - End.Length), "N", out ours)) continue;
                 SafeFileHandle h = null;
-                int status = ask.Open(delegate { return NtFile.Open(end.Handle, name, Native.DELETE | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | Options, 0, null, out h); });
+                int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(end.Handle, name, Native.DELETE | Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, NtFile.FILE_DIRECTORY_FILE | Options, 0, null, out o); });
                 if (status < 0) continue;
-                try { ask.Open(delegate { return NtFile.Delete(h); }); }
+                try
+                {
+                    FolderPlace place;
+                    uint tag;
+                    bool empty = ask.Ask(delegate { return (FileApi.Attributes(h, out tag) & ItemFacts.Reparse) == 0 && FileApi.Entries(h, false, out place).Count == 0; });
+                    // Windows and Samba refuse this for a folder with anything in it, so also for what came a moment later.
+                    if (empty) ask.Open(delegate { return NtFile.Delete(h); });
+                }
+                catch (DiskProblem p) { if (p.Lost) throw; }
                 finally { ask.Close(h); }
             }
         }
@@ -698,7 +706,7 @@ namespace RegulatedSpace.Files
             if (doubt)
             {
                 SafeFileHandle h = null;
-                int status = ask.Open(delegate { return NtFile.Open(folder, name, Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose, Native.SHARE_ALL, null, out h); });
+                int status = ask.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(folder, name, Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose, Native.SHARE_ALL, null, out o); });
                 if (h != null) ask.Close(h);
                 if (status < 0)
                 {

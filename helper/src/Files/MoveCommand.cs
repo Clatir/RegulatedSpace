@@ -189,6 +189,7 @@ namespace RegulatedSpace.Files
             public void Dispose()
             {
                 if (Journal != null) Journal.Dispose();
+                if (Memory != null && ((AskTo != null && AskTo.Abandoned) || (AskFrom != null && AskFrom.Abandoned))) Memory.Leave();
                 if (Memory != null) Memory.Dispose();
                 if (Tried != null) Tried.Dispose();
                 // Those on a network disk belong to NetTo and NetFrom.
@@ -273,6 +274,7 @@ namespace RegulatedSpace.Files
                 MoveRules.CloudNote(v.From.Path, false, false),
                 MoveRules.CloudNote(v.To, (v.NetTo != null ? v.NetTo.Mark(MoveRules.HintMarks, true) : HomePlaces.MarkAbove(v.To, MoveRules.HintMarks)) != null, true),
                 v.MaybeLinks ? MoveNet.MaybeLinks : null,
+                v.NetFrom != null && v.Top.Folder ? MoveNet.Opened : null,
                 v.NetTo != null ? null : v.NetFrom != null ? MoveNet.RightsOfFolder : OwnersNote(v, account)
             }) if (note != null) notes.Add(note);
             if (v.NetTo != null)
@@ -475,6 +477,7 @@ namespace RegulatedSpace.Files
                 IMoveTarget target = v.NetTo == null ? (IMoveTarget)new DiskTarget(v.Folder.Handle, v.Folder.Volume, account) : new NetTarget(v.NetTo, v.Tried);
                 v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
+                if (v.NetFrom != null) v.Mover.Accessed = v.NetFrom.Thing.Accessed;
                 foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };

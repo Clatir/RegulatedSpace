@@ -63,6 +63,33 @@ namespace RegulatedSpace.Files
             }
         }
 
+        public delegate int Opening(out SafeFileHandle h);
+
+        /// <summary>What is open here is closed also when nobody waits for it any more (MoveAsk.Call).</summary>
+        sealed class Opened : IDisposable
+        {
+            public SafeFileHandle Handle;
+            public void Dispose() { if (Handle != null) Handle.Dispose(); }
+        }
+
+        public int Open(out SafeFileHandle h, Opening open, params int[] passing)
+        {
+            Opened o = null;
+            for (int i = 0; ; i++)
+            {
+                int status = 0;
+                o = Call(delegate
+                {
+                    Opened now = new Opened();
+                    status = open(out now.Handle);
+                    return now;
+                });
+                h = o.Handle;
+                if (status >= 0 || i == 20 || Array.IndexOf(passing, status) < 0) return status;
+                Thread.Sleep(100);
+            }
+        }
+
         /// <summary>The date of the last reading stays as it is, whatever is read through this handle.</summary>
         public virtual void KeepAccessed(SafeFileHandle h)
         {
@@ -127,10 +154,10 @@ namespace RegulatedSpace.Files
         SafeFileHandle Stream(string name, uint access, uint share, uint options)
         {
             SafeFileHandle h = null;
-            int status = disk.Open(delegate
+            int status = disk.Open(out h, delegate(out SafeFileHandle o)
             {
                 return NtFile.Open(Handle, name.Length == 0 ? "" : ":" + name + ":$DATA", access, disk.Copy && name.Length > 0 && (access & Native.FILE_WRITE_DATA) != 0 ? NtFile.FILE_CREATE : NtFile.FILE_OPEN,
-                    options | NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_NO_RECALL, share, null, out h);
+                    options | NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_NO_RECALL, share, null, out o);
             }, NtFile.STATUS_SHARING_VIOLATION);
             if (status < 0) throw NtFile.Error(status, "strumień");
             return h;
@@ -261,11 +288,11 @@ namespace RegulatedSpace.Files
             string text = folder == null ? "" : name.Name;
             uint options = NtFile.FILE_OPEN_REPARSE_POINT | NtFile.FILE_OPEN_FOR_BACKUP_INTENT | NtFile.FILE_OPEN_NO_RECALL;
             bool dated = true;
-            int status = disk.Open(delegate { return NtFile.Open(root, text, access | Native.FILE_WRITE_ATTRIBUTES, NtFile.FILE_OPEN, options, share, null, out h); }, NtFile.STATUS_SHARING_VIOLATION);
+            int status = disk.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(root, text, access | Native.FILE_WRITE_ATTRIBUTES, NtFile.FILE_OPEN, options, share, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             if (status == NtFile.STATUS_ACCESS_DENIED)
             {
                 dated = false;
-                status = disk.Open(delegate { return NtFile.Open(root, text, access, NtFile.FILE_OPEN, options, share, null, out h); }, NtFile.STATUS_SHARING_VIOLATION);
+                status = disk.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(root, text, access, NtFile.FILE_OPEN, options, share, null, out o); }, NtFile.STATUS_SHARING_VIOLATION);
             }
             if (status == NtFile.STATUS_SHARING_VIOLATION) throw new DiskProblem(false, DiskProblem.SharingViolation, UsedBy(root, text, options));
             if (status < 0) throw disk.Refused(status);
@@ -288,7 +315,7 @@ namespace RegulatedSpace.Files
             {
                 // By its path: the handle that is open follows a thing that somebody has moved, also into the bin.
                 if (folder == null) fresh = disk.Ask(root);
-                int status = disk.Open(delegate { return NtFile.Open(fresh ?? ((DiskItem)folder).Handle, folder == null ? below : name.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h); });
+                int status = disk.Open(out h, delegate(out SafeFileHandle o) { return NtFile.Open(fresh ?? ((DiskItem)folder).Handle, folder == null ? below : name.Name, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out o); });
                 if (status == NtFile.STATUS_NOT_A_DIRECTORY || status == deletePending) throw disk.Problem(DiskProblem.FileNotFound);
                 if (status < 0) throw disk.Refused(status);
                 DiskItem item = Item(h, false);
@@ -304,7 +331,7 @@ namespace RegulatedSpace.Files
                 finally { if (!same) item.Dispose(); }
             }
             catch (Refusal e) { throw new DiskProblem(false, 0, e.Message); }
-            finally { if (fresh != null) fresh.Dispose(); }
+            finally { if (fresh != null) disk.Close(fresh); }
         }
 
         /// <summary>„Używa go teraz: …” or nothing.</summary>
@@ -455,6 +482,9 @@ namespace RegulatedSpace.Files
         }
 
         public bool Same(Block a, Block b, int count) { return FileApi.Same(a, b, count); }
+
+        /// <summary>Windows may still be writing into it for a server that has not answered: it stays until the program ends.</summary>
+        public void Leave() { all.Clear(); }
 
         public void Dispose()
         {

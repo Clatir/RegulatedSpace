@@ -15,6 +15,7 @@ namespace RegulatedSpace.NtfsCli
         internal long FailFrom = -1;
         internal long FailTo = -1;
         private readonly List<Change> changes = new List<Change>();
+        private readonly Stopwatch open = Stopwatch.StartNew();
 
         private sealed class Change
         {
@@ -22,6 +23,8 @@ namespace RegulatedSpace.NtfsCli
             internal byte[] Bytes;
             internal long From = 1;
             internal long To = 1;
+            /// <summary>Shown so long after the opening, however many times it is read; 0 = the reads count.</summary>
+            internal long Ms;
             internal long Reads;
         }
 
@@ -50,12 +53,13 @@ namespace RegulatedSpace.NtfsCli
         }
 
         /// <summary>A disk that changes under the scan: `place:bytes`, the first read of this place gets these bytes, later ones what
-        /// the image holds. `2-3@place:bytes`: the second and the third read.</summary>
+        /// the image holds. `2-3@place:bytes`: the second and the third read. `700ms@place:bytes`: every read of the first 700 ms.</summary>
         internal void Show(string text)
         {
             Change change = new Change();
             string[] parts = text.Split('@');
-            if (parts.Length == 2)
+            if (parts.Length == 2 && parts[0].EndsWith("ms", StringComparison.Ordinal)) change.Ms = long.Parse(parts[0].Substring(0, parts[0].Length - 2), CultureInfo.InvariantCulture);
+            else if (parts.Length == 2)
             {
                 string[] reads = parts[0].Split('-');
                 change.From = long.Parse(reads[0], CultureInfo.InvariantCulture);
@@ -68,14 +72,14 @@ namespace RegulatedSpace.NtfsCli
             changes.Add(change);
         }
 
-        public void Read(long offset, byte[] buffer, int index, int count)
+        public virtual void Read(long offset, byte[] buffer, int index, int count)
         {
             ReadFile(offset, buffer, index, count);
             foreach (Change change in changes)
             {
                 if (change.At < offset || change.At + change.Bytes.Length > offset + count) continue;
                 change.Reads++;
-                if (change.Reads < change.From || change.Reads > change.To) continue;
+                if (change.Ms > 0 ? open.ElapsedMilliseconds > change.Ms : change.Reads < change.From || change.Reads > change.To) continue;
                 Buffer.BlockCopy(change.Bytes, 0, buffer, index + (int)(change.At - offset), change.Bytes.Length);
             }
         }
@@ -144,8 +148,20 @@ namespace RegulatedSpace.NtfsCli
 
         private static int Data(byte[] b)
         {
+            return Find(b, 0x80);
+        }
+
+        /// <summary>A file of NTFS itself: it lies in $Extend.</summary>
+        internal static bool IsOwn(byte[] b)
+        {
+            int name = Find(b, 0x30);
+            return name >= 0 && (BitConverter.ToInt64(b, name + BitConverter.ToUInt16(b, name + 0x14)) & 0xFFFFFFFFFFFF) == 11;
+        }
+
+        private static int Find(byte[] b, uint type)
+        {
             int at = BitConverter.ToUInt16(b, 0x14);
-            while (BitConverter.ToUInt32(b, at) != 0x80 || b[at + 9] != 0)
+            while (BitConverter.ToUInt32(b, at) != type || b[at + 9] != 0)
             {
                 if (BitConverter.ToUInt32(b, at) == 0xFFFFFFFF) return -1;
                 at += BitConverter.ToInt32(b, at + 4);
@@ -221,19 +237,26 @@ namespace RegulatedSpace.NtfsCli
     }
 
     /// <summary>A disk that is behind Windows: the reads show the first image, the questions are answered from the second one, the way
-    /// NTFS answers them.</summary>
+    /// NTFS answers them. A third image: what Windows says from the third question about the changes on.</summary>
     internal sealed class LiveSource : FileSource, ILiveVolume
     {
         private readonly TableOf old;
-        private readonly TableOf now;
+        private readonly TableOf later;
+        private TableOf now;
         private long answers;
+        private int journals;
+        private bool grown;
+        /// <summary>The changes are four minutes old, and the disk still does not have them.</summary>
+        private readonly long changedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 4 * 60 * 1000;
         internal long Questions;
+        internal long Reads;
 
-        internal LiveSource(string path, string live, long answers) : base(path, 512)
+        internal LiveSource(string path, string live, string then, long answers) : base(path, 512)
         {
             this.answers = answers;
             old = new TableOf(path);
             now = new TableOf(live);
+            later = then == null ? null : new TableOf(then);
         }
 
         private void Asked()
@@ -242,11 +265,22 @@ namespace RegulatedSpace.NtfsCli
             if (--answers < 0) throw new IOException("Windows odmawia (z testu)");
         }
 
+        public override void Read(long offset, byte[] buffer, int index, int count)
+        {
+            Reads++;
+            grown = false;
+            base.Read(offset, buffer, index, count);
+        }
+
         /// <summary>As the journal has them: the first record of every changed file, never its parts, and nothing of NTFS's own.</summary>
-        public ICollection<long> Changed(long sinceMs)
+        public ICollection<long> Changed(long sinceMs, Action check)
         {
             Asked();
+            check();
+            grown = true;
+            if (++journals == 3 && later != null) now = later;
             HashSet<long> files = new HashSet<long>();
+            if (changedAt < sinceMs) return files;
             for (long number = 24; number < Math.Max(old.Records, now.Records); number++)
             {
                 byte[] before = number < old.Records ? old.Record(number) : new byte[now.Size];
@@ -256,17 +290,18 @@ namespace RegulatedSpace.NtfsCli
                 {
                     if (!TableOf.InUse(b)) continue;
                     long file = BitConverter.ToInt64(b, 0x20) & 0xFFFFFFFFFFFF;
-                    if (file == 0) files.Add(number);
+                    if (file == 0 && !TableOf.IsOwn(b)) files.Add(number);
                     else if (file >= 24) files.Add(file);
                 }
             }
             return files;
         }
 
+        /// <summary>The table gets longer at the last moment: just before it is asked about the changes.</summary>
         public long CountRecords()
         {
             Asked();
-            return now.Records;
+            return grown ? now.Records : old.Records;
         }
 
         public long ReadRecord(long number, byte[] buffer)
@@ -292,6 +327,7 @@ namespace RegulatedSpace.NtfsCli
         {
             old.Dispose();
             now.Dispose();
+            if (later != null) later.Dispose();
             base.Dispose();
         }
     }

@@ -68,6 +68,7 @@ namespace RegulatedSpace
         public const int ServiceFolder = 40;
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
+        public const int NoSpace = 43;
 
         /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
         public const int Kept = 1000;
@@ -112,6 +113,7 @@ namespace RegulatedSpace
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
                 case ServicePipe: return "Inny program zajął połączenie pomocnika. Uruchom komputer ponownie; jeśli to się powtórzy, sprawdź komputer antywirusem.";
+                case NoSpace: return "Na dysku z Windowsem nie ma ani trochę miejsca, więc pomocnik nie może ruszyć. Zwolnij kilka megabajtów i spróbuj jeszcze raz.";
                 default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }

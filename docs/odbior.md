@@ -119,3 +119,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Dysk” → „Skanuj kilka dysków…” → zaznacz C: i drugi dysk (na innym urządzeniu) → „Skanuj 2 dyski”.
 - **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
 - **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.
+
+### O47 Skan dysku, na którym właśnie coś się dzieje (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom skan C: w trakcie pobierania gry albo dużej aktualizacji, a potem skan dysku talerzowego, jeśli go masz.
+- **Oczekiwany efekt:** Skan jest „pełny”, „Niewyjaśnione” najwyżej 0,1%. Może trwać dłużej, bo czyta dysk drugi raz.
+- **Co oznacza błąd:** „Niewyjaśnione” powyżej 0,1% mimo spokojnego dysku przy powtórzeniu albo skan dłuższy niż kilka minut na dysku talerzowym: zgłoś czas i rozmiar dysku.

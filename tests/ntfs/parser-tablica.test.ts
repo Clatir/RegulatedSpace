@@ -1,9 +1,10 @@
 /** The file table itself: in many pieces, unreadable in places, changing while it is read. */
-import { appendFileSync, copyFileSync, linkSync, mkdirSync, renameSync, statSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, linkSync, mkdirSync, renameSync, rmSync, statSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { view, type Scan } from './czytnik'
+import { randomWork, seeded } from './losowe'
 import { ATTR, buildCli, cli, compare, Disk, Image, makeHoles, MIB, type ImageOptions } from './parser-obrazy'
 
 const images: Image[] = []
@@ -230,15 +231,41 @@ describe('dysk zmienia się w trakcie skanu', () => {
     raw.close()
   })
 
+  it('drugi odczyt samego dysku czeka, aż mapa zgodzi się z Windowsem, a nie tylko pierwsze sekundy', () => {
+    const { disk, raw } = setup()
+    disk.mounted((root) => writeFileSync(join(root, 'skasowany w trakcie'), randomBytes(MIB)))
+    const { record } = view(disk.scan(), '\\skasowany w trakcie')
+    const b = raw.record(record)
+    const run = raw.runs(b, raw.find(b, ATTR.data)!)[0]!
+    const bitmap = raw.record(6)
+    const bits = raw.runs(bitmap, raw.find(bitmap, ATTR.data)!)[0]!.lcn * raw.clusterBytes + (run.lcn >> 3)
+    const late = (place: number, bytes: Buffer): string => `700ms@${place}:${bytes.toString('hex')}`
+    // Windows has already forgotten the file; the table and the map on the disk are written down only later.
+    const seen = [late(raw.place(record), raw.packed(b)), late(bits, raw.read(bits, run.length >> 3))].join(',')
+    disk.mounted((root) => unlinkSync(join(root, 'skasowany w trakcie')))
+    const whole = disk.scan()
+    const again = disk.scan('--first', seen, '--used', String(whole.total), '--free', '0', '--reserved', '0', '--settle', '200')
+    expect(again.byPath.has('\\skasowany w trakcie')).toBe(false)
+    same(again, whole)
+    raw.close()
+  })
+
   describe('Windows wie więcej, niż zdążył zapisać na dysku', () => {
     /** The disk stays as it was before the work; what Windows says about itself is in the second file. */
-    const behind = (disk: Image, work: (root: string) => void): { live: string; now: Scan; ask: (...more: string[]) => Scan } => {
+    const behind = (disk: Image, work: (root: string) => void, mount?: string): { live: string; now: Scan; ask: (...more: string[]) => Scan; count: (...more: string[]) => Asked } => {
       const live = join(disk.folder, 'teraz.img')
       copyFileSync(disk.file, live)
-      disk.mounted(work, undefined, live)
+      disk.mounted(work, mount, live)
       const now = disk.scanFile(live)
-      return { live, now, ask: (...more) => disk.scan('--used', String(now.total), '--free', '0', '--reserved', '0', '--settle', '50', '--live', live, ...more) }
+      const options = ['--used', String(now.total), '--free', '0', '--reserved', '0', '--settle', '50', '--live', live]
+      const count = (...more: string[]): Asked => {
+        const { status, out, err } = cli('scan', disk.file, join(disk.folder, 'w'), ...options, ...more)
+        const [reads, questions] = (/odczyty (\d+), pytania (\d+)$/m.exec(out) ?? []).slice(1).map(Number)
+        return { status, err, reads: reads ?? -1, questions: questions ?? -1 }
+      }
+      return { live, now, ask: (...more) => disk.scan(...options, ...more), count }
     }
+    interface Asked { status: number | null; err: string; reads: number; questions: number }
     const sizes = (s: Scan): string[] => s.paths.map((path, i) => `${path} ${s.alloc[i]} ${s.size[i]}`).sort()
     const change = (root: string): void => {
       unlinkSync(join(root, 'skasowany'))
@@ -282,16 +309,130 @@ describe('dysk zmienia się w trakcie skanu', () => {
       for (const answers of ['0', '100']) expect(sizes(ask('--answers', answers))).toEqual(sizes(old))
     })
 
-    it('gdy suma się zgadza albo wpis na dysku jest uszkodzony, Windows nie jest pytany', () => {
+    it('odmowa jest znana, zanim cała tablica zostanie na darmo przeczytana drugi raz', () => {
+      const { count } = behind(started(), change)
+      const [first, later] = ['0', '1'].map((answers) => count('--answers', answers).reads)
+      expect(first).toBeLessThan(later!)
+    })
+
+    it('usunięty folder z tysiącami plików to kilka pytań, a nie tysiące', () => {
       const disk = started()
-      const { live, now } = behind(disk, change)
-      const asked = (used: number): string => cli('scan', disk.file, join(disk.folder, 'w'), '--used', String(used), '--free', '0', '--reserved', '0', '--settle', '50', '--live', live).out
-      expect(asked(now.total)).toMatch(/pytania [1-9]\d*$/m)
-      expect(asked(disk.scan().total)).toMatch(/pytania 0$/m)
+      disk.mounted((root) => { mkdirSync(join(root, 'dużo')); for (let i = 0; i < 3000; i++) writeFileSync(join(root, 'dużo', `${i}`), '') })
+      const { now, ask, count } = behind(disk, (root) => { rmSync(join(root, 'dużo'), { recursive: true }); unlinkSync(join(root, 'skasowany')) })
+      expect(sizes(ask())).toEqual(sizes(now))
+      expect(count().questions).toBeLessThan(200)
+    })
+
+    it('własne pliki NTFS z folderu $Extend, których nie ma w dzienniku, też są takie jak teraz', () => {
+      // Every link has its entry in $Extend\$Reparse.
+      const { now, ask } = behind(started(), (root) => {
+        writeFileSync(join(root, 'nowy'), randomBytes(MIB))
+        for (let i = 0; i < 300; i++) symlinkSync('cel', join(root, `link ${i}`))
+      }, 'streams_interface=windows,special_files=wsl')
+      const asked = ask()
+      expect(asked.header.accounts).toEqual(now.header.accounts)
+      same(asked, now)
+    })
+
+    it('to, co zmieniło się podczas czekania na niezgodny plik, też jest w wyniku', () => {
+      const disk = image({ cluster: 1024, bytes: 24 * MIB })
+      disk.mounted((root) => { makeHoles(root, 1024); writeFileSync(join(root, 'A'), randomBytes(1_200_000)); writeFileSync(join(root, 'znika'), randomBytes(9000)) })
+      // The list of its parts is not on the disk yet, so the scan waits and looks again.
+      const { live, ask } = behind(disk, (root) => appendFileSync(join(root, 'A'), randomBytes(1_300_000)))
+      const then = join(disk.folder, 'potem.img')
+      copyFileSync(live, then)
+      disk.mounted((root) => { unlinkSync(join(root, 'znika')); writeFileSync(join(root, 'nowy'), randomBytes(5000)) }, undefined, then)
+      const asked = ask('--then', then)
+      const others = (s: Scan): string[] => sizes(s).filter((line) => !line.startsWith('\\A '))
+      expect(others(asked)).toEqual(others(disk.scanFile(then)))
+    })
+
+    it('dziura w tablicy z przerwanego odczytu nie zostaje w wyniku następnego', () => {
+      const disk = brokenTable()
+      const { count, ask } = behind(disk, (root) => unlinkSync(join(root, 'f1')))
       const raw = new Disk(disk.file)
-      raw.write(raw.place(view(now, '\\folder\\plik 9').record), Buffer.from('BAAD'))
+      const part = raw.list(raw.record(0)).filter((e) => e.type === ATTR.data && e.record !== 0).map((e) => e.record)[0]!
+      // The second reading cannot follow the table to its end: its map, read twice, is caught in the middle of a write.
+      const gap = [4, 6].map((n) => `${n}-${n}@${at(raw, part, 510, 'aa55')}`).join(',')
       raw.close()
-      expect(asked(now.total)).toMatch(/pytania 0$/m)
+      const far = ['--used', String(64 * MIB)]
+      expect(ask('--first', gap, ...far).header.skipped).toEqual([expect.objectContaining({ detail: expect.stringContaining('Brakuje części tablicy plików') })])
+      const { questions } = count('--first', gap, ...far)
+      // The last question is refused, when the gap is already known.
+      same(ask('--first', gap, ...far, '--answers', String(questions - 1)), disk.scan())
+    })
+
+    it('plik z nieczytelnym spisem, o którym dziennik milczy, nie znika z listy pominiętych', () => {
+      const { disk, raw } = setup()
+      const { record } = view(disk.scan(), '\\wiele nazw')
+      for (const other of new Set(raw.list(raw.record(record)).map((e) => e.record))) {
+        if (other !== record) raw.change(other, (b) => b.writeUInt16LE(b.readUInt16LE(0x16) & ~1, 0x16))
+      }
+      raw.change(record, (b) => { for (const place of [0x30, 0x38]) b.writeBigInt64LE(BigInt(2 * MIB), raw.find(b, ATTR.list)!.at + place) })
+      raw.close()
+      const live = join(disk.folder, 'teraz.img')
+      copyFileSync(disk.file, live)
+      const asked = disk.scan('--used', String(64 * MIB), '--free', '0', '--reserved', '0', '--settle', '50', '--live', live)
+      expect(asked.header.skipped).toEqual([expect.objectContaining({ detail: expect.stringContaining('nie udało się odczytać spisu części') })])
+    })
+
+    it('„Przerwij” w trakcie pytań kończy skan, a nie tylko pytania', () => {
+      const { count } = behind(started(), change)
+      let last = 0
+      for (let question = 0; ; question += 5) {
+        const { status, err } = count('--cancel', String(question))
+        if (status === 0) break
+        expect({ status, err }).toEqual({ status: 4, err: 'Przerwano\n' })
+        last = question
+      }
+      expect(last).toBeGreaterThan(20)
+    })
+
+    it('losowe zmiany (stałe ziarno): plik jest taki jak teraz albo ma miejsce i powód', () => {
+      for (const seed of [177, 201]) {
+        const disk = image({ cluster: 1024, bytes: 24 * MIB })
+        const random = seeded(seed)
+        disk.mounted((root) => { if (random() < 0.7) makeHoles(root, 1024); randomWork(root, random, 40, 'a') })
+        const { now, ask } = behind(disk, (root) => randomWork(root, random, 5 + Math.floor(random() * 40), 'b'))
+        const asked = ask('--used', String(now.total + 64 * MIB))
+        const told = new Set(asked.header.skipped.map((s) => view(asked, s.path.slice(2)).record))
+        const rest = (s: Scan): string[] => s.paths.flatMap((path, i) => told.has(s.record[i]!) ? [] : [`${path} ${s.alloc[i]} ${s.size[i]}`]).sort()
+        expect(rest(asked), `ziarno ${seed}`).toEqual(rest(now))
+      }
+    })
+
+    it('gdy suma się zgadza, Windows nie jest pytany', () => {
+      const disk = started()
+      const { count } = behind(disk, change)
+      expect(count().questions).toBeGreaterThan(1)
+      expect(count('--used', String(disk.scan().total)).questions).toBe(0)
+    })
+
+    describe('NTFS zapytany o uszkodzony wpis oznacza dysk do naprawy, więc skan o nic wtedy nie pyta', () => {
+      const damages: [string, (raw: Disk, b: Buffer) => void][] = [
+        ['bez znacznika', (_, b) => { b.write('BAAD') }],
+        ['z atrybutem poza rekordem', (raw, b) => { b.writeUInt32LE(0x7ff8, raw.find(b, ATTR.data)!.at + 4) }],
+        ['z niemożliwą listą fragmentów', (raw, b) => { const { at: place } = raw.find(b, ATTR.data)!; b[place + b.readUInt16LE(place + 0x20)] = 0xff }]
+      ]
+      it.each(damages)('wpis %s', (_, damage) => {
+        const disk = started()
+        const { now, count, ask } = behind(disk, change)
+        const raw = new Disk(disk.file)
+        const { record } = view(now, '\\folder\\plik 9')
+        const b = raw.record(record)
+        damage(raw, b)
+        const bad = raw.packed(b)
+        const place = raw.place(record)
+        // Only the second reading sees it: Windows is asked about its journal, and about no record.
+        const late = ['--first', `2-99@${place}:${bad.toString('hex')}`]
+        expect(count(...late).questions).toBe(1)
+        expect(ask(...late).header.skipped).toEqual([expect.objectContaining({ detail: expect.stringContaining(`Wpis nr ${record} `) })])
+        // Caught once in the middle of a write is no damage.
+        expect(count('--first', `2-2@${place}:${bad.toString('hex')}`).questions).toBeGreaterThan(20)
+        raw.write(place, bad)
+        raw.close()
+        expect(count().questions).toBe(0)
+      })
     })
 
     describe('pofragmentowany plik ma części w innych wpisach, a dziennik podaje tylko główny', () => {
@@ -322,6 +463,28 @@ describe('dysk zmienia się w trakcie skanu', () => {
         expect(parts[1]).toBeLessThan(parts[0]!)
         expect(sizes(asked)).toEqual(sizes(now))
         same(asked, now)
+      })
+
+      it('stary spis z dysku tak samo długi jak nowy: brak nowej części ma miejsce i powód, a nie po cichu zły rozmiar', () => {
+        const disk = image({ cluster: 1024, bytes: 24 * MIB })
+        disk.mounted((root) => {
+          makeHoles(root, 1024)
+          writeFileSync(join(root, 'A'), randomBytes(300_000))
+          for (let i = 0; i < 14; i++) linkSync(join(root, 'A'), join(root, `nazwa ${i}`))
+        })
+        const { record } = view(disk.scan(), '\\A')
+        // One name less and one part more.
+        const { live, now, ask } = behind(disk, (root) => { unlinkSync(join(root, 'nazwa 0')); appendFileSync(join(root, 'A'), randomBytes(300_000)) })
+        const [before, after] = [disk.file, live].map((file) => {
+          const raw = new Disk(file)
+          const list = raw.list(raw.record(record))
+          raw.close()
+          return { entries: list.length, parts: new Set(list.map((e) => e.record)).size }
+        })
+        expect(after).toEqual({ entries: before!.entries, parts: before!.parts + 1 })
+        const asked = ask()
+        expect(view(asked, '\\A').alloc).toBeLessThan(view(now, '\\A').alloc)
+        expect(asked.header.skipped).toEqual([expect.objectContaining({ path: 'T:\\A', reason: 'damaged', detail: expect.stringContaining('rozmiar może być błędny') })])
       })
 
       it('dłuższy, a spis jego części na dysku jest jeszcze stary: ma miejsce i powód, a nie po cichu zły rozmiar', () => {

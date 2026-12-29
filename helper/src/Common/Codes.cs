@@ -71,6 +71,7 @@ namespace RegulatedSpace
         public const int ServiceFolder = 40;
         public const int ServiceConfig = 41;
         public const int ServicePipe = 42;
+        public const int NoSpace = 43;
 
         public const int OtherAccount = 60;
         public const int BinChanged = 61;
@@ -86,6 +87,7 @@ namespace RegulatedSpace
         public const int ProcessGone = 70;
         public const int ProcessRefused = 71;
         public const int ProcessLeft = 72;
+        public const int ChangeBusy = 73;
         /// <summary>„Windows.old” lies also on another disk: this + the number of its letter, because the window has to name it.</summary>
         const int OldWindowsAlso = 100;
         /// <summary>The helper is gone and its journal stays: Kept + the number of changes in force.</summary>
@@ -135,6 +137,7 @@ namespace RegulatedSpace
                 case ServiceRuns: return "Usługa nadal działa: nie zatrzymała się w 30 sekund albo jej program na to nie pozwala.";
                 case ProcessGone: return "Ten proces już się zakończył.";
                 case ProcessRefused: return "Tego procesu program nie kończy. Nic się nie zmieniło.";
+                case ChangeBusy: return "Trwa inna zmiana. Nic nie zostało zmienione. Spróbuj za chwilę.";
                 case ProcessLeft: return "Windows nie zakończył tego procesu.";
                 case ServiceFolder: return "Folder pomocnika w ProgramData ma zmienione uprawnienia. Zainstaluj pomocnika jeszcze raz.";
                 case ServiceConfig: return "Ustawienia pomocnika są nieczytelne. Zainstaluj pomocnika jeszcze raz.";
@@ -149,6 +152,7 @@ namespace RegulatedSpace
                 case NothingToClean: return "Na dysku z Windowsem nie ma już poprzedniego Windowsa.";
                 case OldWindowsNew: return "Folder „Windows.old” powstał dopiero po skanie, więc na ekranie był inny. Nic nie zostało usunięte. Przeskanuj dysk jeszcze raz.";
                 case SelectionLeft: return "Po przerwanym sprzątaniu został w Windowsie jego wybór i nie dał się usunąć. Nic nie zostało usunięte. Uruchom komputer ponownie i spróbuj jeszcze raz.";
+                case NoSpace: return "Na dysku z Windowsem nie ma ani trochę miejsca, więc pomocnik nie może ruszyć. Zwolnij kilka megabajtów i spróbuj jeszcze raz.";
                 default: return QuarantineExit.Text(code) ?? "Program pomocnika zakończył się błędem (kod " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
             }
         }
@@ -176,6 +180,7 @@ namespace RegulatedSpace
                 case Quarantine: return Codes.Refused;
                 case Arguments: return Codes.Argument;
                 case ToolBusy:
+                case ChangeBusy:
                 case AlreadyRunning: return Codes.Busy;
                 case StillWorking: return Codes.Working;
                 default: return QuarantineExit.ProtocolCode(code) ?? Codes.Failed;

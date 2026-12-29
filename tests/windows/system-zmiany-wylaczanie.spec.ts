@@ -264,7 +264,7 @@ test('usługa z listy chronionej: jeden bilet na start razem z zatrzymaniem i je
   expect([startOf('RsWylStraz'), runs('RsWylStraz')]).toEqual(['AUTO_START', true])
 
   const stop = await ticket('service.stop', { target: id, ack: true }, 'Zatrzymaj usługę RS usługa RsWylStraz (RsWylStraz)')
-  expect(stop).not.toHaveProperty('changeId')
+  expect(await told(String(stop.changeId))).toBeUndefined()
   expect(runs('RsWylStraz')).toBe(true)
   expect(await consent(stop)).toMatchObject({ ok: true })
   expect([startOf('RsWylStraz'), runs('RsWylStraz')]).toEqual(['AUTO_START', false])

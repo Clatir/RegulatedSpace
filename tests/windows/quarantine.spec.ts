@@ -313,8 +313,8 @@ function log(how: 'createjournal' | 'deletejournal'): void {
   if (r.code !== 0) throw new Error(r.out)
 }
 /** Works beside a command another account waits for: `work` (PowerShell of an administrator) as soon as the service stands at `point`. */
-function meanwhile(point: string, work: string, ms = 8000): () => Promise<void> {
-  writeFileSync(POINT, JSON.stringify({ pause: point, ms }))
+function meanwhile(point: string, work: string, ms = 8000, more: object = {}): () => Promise<void> {
+  writeFileSync(POINT, JSON.stringify({ pause: point, ms, ...more }))
   const helper = spawn('powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; for ($i = 0; $i -lt 1200 -and -not (Test-Path -LiteralPath '${POINT}.here'); $i++) { Start-Sleep -Milliseconds 100 }; if ($i -eq 1200) { throw 'usługa nie stanęła' }; $item = @(Get-ChildItem -LiteralPath '${HOLD}' -Force)[0].FullName + '\\item'; ${work}; 'zrobione'`], { stdio: ['ignore', 'pipe', 'inherit'] })
   let said = ''
   helper.stdout!.on('data', (b) => (said += String(b)))
@@ -1408,7 +1408,7 @@ test('foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a p
   const dir = fresh('Podmiana folderu')
   const [moved] = await put(file(`${dir}\\a.txt`))
   const id = moved!.id!
-  for (const f of ['scans', 'tickets', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
+  for (const f of ['scans', 'tickets', 'journal\\changes', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
     expect(() => renameSync(f, `${f}-obok`), f).toThrow(/EPERM|EBUSY|EACCES/)
     expect(existsSync(f), f).toBe(true)
   }
@@ -1722,6 +1722,156 @@ test('dwie nazwy jednego pliku, wzięte za jedną zgodą, wracają obie: razem, 
   for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
 })
 
+/** Writes `now` over the description of an entry; for `meanwhile`. */
+const described = (id: string, now: string): string => {
+  const copy = `${ROOT}\\opis-${id}.json`
+  writeFileSync(copy, now)
+  return `[IO.File]::WriteAllBytes('${HOLD}\\${id}\\meta.json', [IO.File]::ReadAllBytes('${copy}'))`
+}
+const descriptionOf = (id: string): string => readFileSync(`${HOLD}\\${id}\\meta.json`, 'utf8')
+
+test('nietknięty plik wraca za zgodą, także ten bez znacznika archiwum, który Windows dopisuje przy zmianie nazwy', async () => {
+  const dir = programFiles('Archiwum')
+  const paths = [file(`${dir}\\ze znacznikiem.dll`), file(`${dir}\\bez znacznika.dll`)]
+  ps(`attrib -A '${paths[1]}'`)
+  const before = paths.map(snap)
+  for (const [i, id] of (await taken(...paths)).entries()) expect.soft(returned(id)).toEqual({ id, path: paths[i] })
+  expect(paths.map(snap)).toEqual(before)
+})
+
+test('opis jednej nazwy pliku zmieniony, gdy przenosi się druga, nie dostaje pieczęci', async () => {
+  const dir = programFiles('Cudzy opis')
+  for (const point of ['put.moved', 'restore.moved']) {
+    const names = [`${dir}\\pierwsza.dll`, `${dir}\\druga.dll`] as const
+    linkSync(file(names[0], 9000), names[1])
+    const [first] = (await taken(names[0])) as [string]
+    const other = descriptionOf(first).replace('pierwsza.dll', 'podmieniona.dll')
+    expect(other).toContain('podmieniona.dll')
+    let done = async (): Promise<void> => {}
+    if (point === 'put.moved') done = meanwhile(point, described(first, other))
+    const [r] = await takenAs([names[1]])
+    expect(r!.error).toBeUndefined()
+    const second = r!.id!
+    if (point === 'put.moved') await done()
+    const t = asOwner('q.allowBack', { ids: [second] }) as Back
+    expect(consent(t)).toBe(0)
+    if (point === 'restore.moved') done = meanwhile(point, described(first, other))
+    expect(asOwner('q.restore', { ticketId: t.ticketId }).results).toEqual([{ id: second, path: names[1] }])
+    if (point === 'restore.moved') await done()
+    expect.soft(returned(first), point).toEqual({ id: first, code: 'odmowa', error: `${dir}\\podmieniona.dll: ${TOUCHED}` })
+    expect.soft(readdirSync(dir), point).toEqual(['druga.dll'])
+    for (const n of readdirSync(dir)) rmSync(`${dir}\\${n}`)
+    for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+  }
+})
+
+test('opis podmieniony między ustaleniem drogi powrotnej a sprawdzeniem pieczęci: zgoda nie pokazuje innej ścieżki niż ta, którą rzecz wraca', async () => {
+  const dir = programFiles('Inna droga')
+  const path = file(`${dir}\\prawdziwa.dll`)
+  const [id] = (await taken(path)) as [string]
+  const genuine = descriptionOf(id)
+  const other = genuine.replace('prawdziwa.dll', 'podmieniona.dll')
+  expect(other).not.toBe(genuine)
+  for (const [what, before, after] of [['cudzy opis, potem prawdziwy', other, genuine], ['prawdziwy opis, potem cudzy', genuine, other]] as const) {
+    writeFileSync(`${HOLD}\\${id}\\meta.json`, before)
+    const done = meanwhile('back.way', described(id, after))
+    const t = asOwner('q.allowBack', { ids: [id] }) as Back
+    await done()
+    let r: { code?: string } = t
+    if (t.ok) {
+      expect.soft(t.summary, what).toContain(path)
+      expect(consent(t)).toBe(0)
+      r = (asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[])[0]!
+    }
+    expect.soft(r.code, `${what}: ${JSON.stringify(r)}`).toBe('odmowa')
+    expect.soft(readdirSync(dir), what).toEqual([])
+    if (!held().includes(id)) return
+  }
+  // The thing itself was never touched, so with its own description it goes back.
+  writeFileSync(`${HOLD}\\${id}\\meta.json`, genuine)
+  expect(returned(id)).toEqual({ id, path })
+})
+
+test('gdy rzeczy nie da się policzyć po powrocie, program próbuje jeszcze raz, a potem nie mówi, że ktoś miał do niej dostęp', async () => {
+  const dir = programFiles('Bez liczenia')
+  const path = file(`${dir}\\a.dll`)
+  for (const times of [1, 1000]) {
+    const [id] = (await taken(path)) as [string]
+    const t = asOwner('q.allowBack', { ids: [id] }) as Back
+    expect(consent(t)).toBe(0)
+    writeFileSync(POINT, JSON.stringify({ fail: 'restore.count', passes: 0, times }))
+    const [r] = asOwner('q.restore', { ticketId: t.ticketId }).results as RestoreResult[]
+    rmSync(POINT)
+    if (times === 1) {
+      expect.soft(r).toEqual({ id, path })
+      if (r!.error) for (const x of held()) rmSync(`${HOLD}\\${x}`, { recursive: true })
+      if (!existsSync(path)) file(path)
+      continue
+    }
+    expect.soft(r).toEqual({ id, code: 'odmowa', error: expect.stringMatching(/odczyt przerwany przez test.*wróciła do kwarantanny/) })
+    expect.soft(existsSync(path)).toBe(false)
+    expect.soft(returned(id)).toEqual({ id, code: 'odmowa', error: `${path}: Przy poprzednim przywracaniu nie udało się sprawdzić, czy to nadal ta sama rzecz,${NOT_BACK}` })
+    expect(purge(await ticket(id))).toBe(0)
+  }
+})
+
+test('rzecz cofnięta zaraz po przeniesieniu wraca na swoje miejsce, choćby ktoś zmienił jej opis na dysku', async () => {
+  const dir = programFiles('Cofnięta')
+  const path = `${dir}\\Folder`
+  mkdirSync(path)
+  file(`${path}\\a.dll`)
+  // An administrator: everything is their own, so a change in the quarantine still lets it go back.
+  const [m] = await measure(path)
+  const done = meanwhile('put.count', `$f = (Split-Path $item) + '\\meta.json'; [IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace('Folder"', 'Obcy"')); [IO.File]::WriteAllText("$item\\a.dll", 'nowe')`)
+  const [r] = await putAs([exact(m!)])
+  await done()
+  expect.soft(r).toEqual({ path, code: 'zmienione', error: expect.stringContaining(`wszystko wróciło na miejsce: ${path}`) })
+  expect.soft(readdirSync(dir)).toEqual(['Folder'])
+  expect.soft(held()).toEqual([])
+})
+
+test('rzecz administratora cofana zaraz po przeniesieniu: antywirus jej nie zatrzymuje, a ruszona po policzeniu nie wraca', async () => {
+  const dir = programFiles('Cofana')
+  // Without a seal it has to go back, and that is where these are looked at.
+  const unsealed = { fail: 'seal.write', passes: 0 }
+  const scanned = file(`${dir}\\skanowana.dll`)
+  let done = meanwhile('put.count', `$h = $null; try { $h = [IO.File]::Open($item, 'Open', 'Read', 'ReadWrite, Delete') } catch { }; Start-Sleep 8; if ($h) { $h.Dispose() }`, 3000, unsealed)
+  const [first] = await takenAs([scanned])
+  await done()
+  expect.soft(first).toEqual({ path: scanned, code: 'blad', error: expect.stringMatching(/odczyt przerwany przez test.*wszystko wróciło na miejsce/) })
+  expect.soft(existsSync(scanned)).toBe(true)
+  for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+
+  const folder = `${dir}\\Program`
+  mkdirSync(folder)
+  file(`${folder}\\w.dll`)
+  for (const [path, touched] of [[file(`${dir}\\ruszona.dll`), '$item'], [folder, '"$item\\w.dll"']] as const) {
+    done = meanwhile('put.journal', `icacls ${touched} /grant '*${owner.sid}:F' | Out-Null`, 8000, unsealed)
+    const [r] = await takenAs([path])
+    await done()
+    expect.soft(r, path).toMatchObject({ path, code: 'zmienione', id: expect.any(String), error: expect.stringContaining('Ktoś miał dostęp') })
+    expect.soft(r!.error, path).not.toContain('można ją stamtąd przywrócić')
+    expect.soft(existsSync(path), path).toBe(false)
+    if (r!.id) expect.soft(returned(r!.id), path).toMatchObject({ code: 'odmowa' })
+    for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+  }
+
+  // Its place leads elsewhere now, so it stays, and without a seal for good.
+  const place = `${dir}\\Miejsce`
+  mkdirSync(place)
+  const path = file(`${place}\\a.dll`)
+  const target = fresh('Cel')
+  done = meanwhile('put.journal', `Rename-Item -LiteralPath '${place}' 'Miejsce inne'; New-Item -ItemType Junction -Path '${place}' -Target '${target}' | Out-Null`, 8000, unsealed)
+  const [stays] = await takenAs([path])
+  await done()
+  rmSync(place)
+  renameSync(`${place} inne`, place)
+  expect.soft(stays).toMatchObject({ path, code: 'zmienione', id: expect.any(String), error: expect.stringContaining('nie wstawi jej w miejsce administratora') })
+  expect.soft(stays!.error).not.toContain('można ją stamtąd przywrócić')
+  expect.soft(returned(stays!.id!)).toMatchObject({ code: 'odmowa' })
+  expect(purge(await ticket(stays!.id!))).toBe(0)
+})
+
 test('plik, którego druga nazwa została poza kwarantanną: pytanie mówi o tym od razu, a odmowa powrotu nie zwala na kwarantannę', async () => {
   const dir = programFiles('Druga nazwa')
   const names = ['Zostaje', 'Znika', 'Zmieniona'].map((n) => {
@@ -1842,7 +1992,7 @@ test('antywirus, który trzyma rzecz dłużej niż sekundę po przeniesieniu, ni
   file(`${app}\\w.dll`)
   for (const path of [file(`${dir}\\sam.dll`), app]) {
     const look = `$h = $null; for ($i = 0; $i -lt 600 -and -not $h; $i++) { try { $h = [IO.File]::Open($(if (Test-Path -LiteralPath "$item\\w.dll") { "$item\\w.dll" } else { $item }), 'Open', 'Read', 'ReadWrite, Delete') } catch { Start-Sleep -Milliseconds 20 } }; if (-not $h) { throw 'nie otwarty' }; Start-Sleep 2; $h.Dispose()`
-    const done = meanwhile('put.count', look, 300)
+    const done = meanwhile('put.moved', look, 300)
     const [r] = await takenAs([path])
     await done()
     expect(r!.error).toBeUndefined()

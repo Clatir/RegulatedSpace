@@ -804,3 +804,66 @@ describe.skipIf(!able)('the library of an add-on of .NET', () => {
     for (const uri of [null, '', 'C:\\a.dll', 'file://server/share/a.dll', 'file:////server/share/a.dll', 'http://x/a.dll', 'file:///C:', 'file:///a/b.dll']) expect([uri, path(uri)]).toEqual([uri, null])
   })
 })
+
+/** helper/src/Common/ServiceFollow.cs on a made-up service (100 = its process before, 200 = started again): tests/slow-cli/Computer.cs. */
+describe.skipIf(!able)('what a change of a service still has to do with the service', () => {
+  const follow = (q: Record<string, unknown>): Answer => one({ of: 'follow', ...q })
+  const STILL = 'Usługa nadal działa. Zatrzyma się najpóźniej przy wyłączeniu komputera.'
+
+  it('„Cofnij” in the middle of a stop: not stopped any more, or started again, and never a sentence that is not true', () => {
+    // Before the order: the same process goes on.
+    expect(follow({ stop: [['undo'], ['order', 'down']] })).toMatchObject({ did: ['stop'], pid: 100, answer: 'undone', said: null, state: 'undone', listed: null })
+    // „Cofnij” saw it running, and only then the order came.
+    expect(follow({ stop: [['undo', 'order', 'down']], start: [['up']] })).toMatchObject({ did: ['stop', 'start'], pid: 200, answer: 'undone', said: null, state: 'undone', listed: null, due: false })
+    // The order was there first, and it is still stopping.
+    expect(follow({ stop: [['order'], ['undo'], ['down']], start: [['down'], ['up']] })).toMatchObject({ did: ['stop', 'start'], pid: 200, answer: 'undone', said: null, state: 'undone', listed: null })
+    // And when it does not start again, both say so.
+    expect(follow({ stop: [['order'], ['undo']], start: [['down']] })).toMatchObject({ pid: 0, said: 'Start usługi jest przywrócony. Nie ruszyła.', listed: 'Start usługi jest przywrócony. Nie ruszyła.', due: true })
+  })
+
+  it('an older „Cofnij” does not start the service against the new change', () => {
+    expect(follow({ stop: [['order', 'down']] })).toMatchObject({ older: false, did: ['stop'], pid: 0 })
+  })
+
+  it('what came of it is written into the entry as it is by then, not over it', () => {
+    expect(follow({ stop: [['admin', 'order', 'down']] })).toMatchObject({ state: 'active', listed: null, ticket: 'nowy' })
+  })
+
+  it('a stop that did not work is said as long as the same process runs', () => {
+    expect(follow({ stop: [['order']] })).toMatchObject({ said: 'Nadal działa. Zmiana jej startu jest zapisana.', listed: 'Nadal działa. Zmiana jej startu jest zapisana.' })
+    expect(follow({ stop: [['order']], then: ['down'] })).toMatchObject({ state: 'active', listed: null })
+    expect(follow({ stop: [['order']], then: ['down', 'up'] })).toMatchObject({ state: 'active', listed: null })
+    // Broken off right after the change itself.
+    expect(follow({ run: false })).toMatchObject({ state: 'active', listed: STILL })
+    expect(follow({ run: false, then: ['down'] })).toMatchObject({ listed: null })
+    // One that is not to be stopped, or did not run, has nothing to say.
+    expect(follow({ stopNow: false })).toMatchObject({ did: [], listed: null })
+    expect(follow({ pid: 0 })).toMatchObject({ did: [], listed: null })
+    // Never made, although it was meant to be.
+    expect(follow({ run: false, state: 'undone' })).toMatchObject({ listed: null })
+  })
+
+  it('a „Cofnij” broken off says the service does not run yet, until it does', () => {
+    const before = { stop: [['order', 'down']] }
+    const yet = expect.stringMatching(/^Start usługi jest przywrócony\. Usługa jeszcze nie działa\./) as unknown
+    expect(follow({ ...before, then: ['undo'] })).toMatchObject({ state: 'undone', due: true, listed: yet })
+    expect(follow({ ...before, then: ['undo', 'look'] })).toMatchObject({ due: true, listed: yet })
+    expect(follow({ ...before, start: [['up']], then: ['undo', 'follow'] })).toMatchObject({ did: ['stop', 'start'], due: false, listed: null })
+    // Somebody else has started it, so a later stop is not ours.
+    expect(follow({ ...before, then: ['undo', 'up', 'look', 'down'] })).toMatchObject({ due: false, listed: null })
+    expect(follow({ pid: 0, then: ['undo'] })).toMatchObject({ state: 'undone', due: false, listed: null })
+  })
+
+  it('one only stopped: „Cofnij” starts it, and when there is nothing to undo the list says why', () => {
+    const only = { kind: 'stop', stop: [['order', 'down']] }
+    expect(follow(only)).toMatchObject({ answer: 'active', said: null, state: 'active', listed: null, dropped: false })
+    expect(follow({ ...only, start: [['up']], then: ['look', 'undo', 'follow'] })).toMatchObject({ pid: 200, state: 'undone', listed: null })
+    expect(follow({ ...only, then: ['up', 'look', 'down', 'look'] })).toMatchObject({ state: 'changed-elsewhere', listed: 'Usługa znowu działa, więc nie ma czego cofać.' })
+    expect(follow({ ...only, then: ['restart', 'look'] })).toMatchObject({ state: 'changed-elsewhere', listed: 'Od tego czasu komputer uruchomiono ponownie i usługa rusza według swoich ustawień, więc nie ma czego cofać.' })
+    expect(follow({ ...only, then: ['gone', 'look'] })).toMatchObject({ state: 'changed-elsewhere', listed: 'Tej usługi już nie ma, więc nie ma czego cofać.' })
+    // It has taken the order and hangs: the same process is not a new start.
+    expect(follow({ kind: 'stop', stop: [['order']], then: ['look'] })).toMatchObject({ dropped: false, state: 'active', listed: 'Nadal działa.' })
+    // Refused: nothing has happened, so there is no entry.
+    expect(follow({ kind: 'stop', stop: [[]] })).toMatchObject({ dropped: true, state: null, said: 'Nadal działa.' })
+  })
+})

@@ -39,6 +39,11 @@ zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśni
 
 Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie są węzłami drzewa.
 
+**Drugi odczyt:** gdy suma jest dalej niż 0,05% od liczby Windowsa, skan czyta tablicę drugi, ostatni raz i poprawia ją wpisami z pamięci
+Windowsa dla plików zmienionych niedawno (T505). `bitmapUsed` jest wtedy bieżącą mapą od Windowsa, a nie z dysku. Bez dziennika zmian
+drugi odczyt jest z samego dysku i czeka, aż mapa dysku dogoni liczbę Windowsa (T506, T528). O dysk z uszkodzonym wpisem Windows nie jest
+pytany (T527).
+
 ## 2. Plik wyniku skanu `RSSCAN01`
 
 Little-endian. Każdy blok po nagłówku dopełniony zerami do wielokrotności 8 bajtów.
@@ -192,7 +197,7 @@ nigdy zgadnięta wartość.
 | `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
-| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione` |
 | `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa (wpis lub plik zmieniony, zadanie usunięte, przełącznik zmieniony gdzie indziej; wtedy „Cofnij” działa); kłopot jednej zmiany nie blokuje innych. Pliku programu na dysku sieciowym nie sprawdza i nic o nim nie mówi. `gaps` mówi też o dzienniku jeszcze nieprzejętym |
 
 `target` = `id` wpisu z listy. Argument nigdy nie nazywa się `id` ani `cmd`: to nazwy protokołu i agent je nadpisuje (typ `CommandArgs`).
@@ -253,9 +258,11 @@ Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go n
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
 | `service.set` | dochodzi `start: 'disabled'` i `stopNow: boolean` | `disabled` tylko dla usług programów. `stopNow`: po zapisie zatrzymuje, do 30 s. Nie dało się zatrzymać = zmiana zostaje, a odpowiedź ma `trouble` ze zdaniem i nazwami usług, które od niej zależą (tych nie zatrzymuje). `change.undo` przywraca start, a usługę, która wtedy działała, uruchamia |
-| `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu i bez wpisu w `journal\changes`. Odpowiedź: `running: boolean`, `trouble` |
+| `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu. Wpis w `journal\changes` (`what: 'stop'`), a `change.undo` uruchamia usługę. Odpowiedź: `running: boolean`, `trouble`, `change: Change \| null` (`null`: nie działała albo nie przyjęła polecenia). Za zgodą: `ticketId`, `summary`, `changeId`; wpis widać na liście dopiero po zgodzie. Gdy nie ma czego cofać, wpis ma `changed-elsewhere` ze zdaniem w `trouble`, a `change.undo` odpowiada `zmienione` |
 
-Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa wyłączona nadal działa albo że cofnięta nie ruszyła.
+Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa nadal działa, że cofnięta jeszcze nie ruszyła albo
+dlaczego nie ma czego cofać. Zmiana (także `rs-admin run`), która nie doczekała się swojej kolejki w 15 s, odpowiada `zajete`.
+W oknie `Change.what` ma `'stop'`, a `stopService` zwraca także `changeId: string | null`.
 
 Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
 z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.

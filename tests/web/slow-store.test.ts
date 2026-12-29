@@ -76,7 +76,7 @@ it('what is not as before after „Cofnij” is said', async () => {
 })
 
 it('a service is stopped without a warning only when it is not protected, and with `ack` only after the yes', async () => {
-  const stop = vi.fn(async () => ({ ok: true, value: { running: false, trouble: null } }))
+  const stop = vi.fn(async () => ({ ok: true, value: { running: false, trouble: null, changeId: 'c4' } }))
   const list = async () => ({ ok: true, value: { entries: [], gaps: [] } })
   vi.stubGlobal('window', { rs: { slow: { stopService: stop, changes: list, startup: list, tasks: list, services: list } } })
   const service = (o: Partial<ServiceEntry>) => ({ id: 'service:a', name: 'A', protected: null, ...o }) as ServiceEntry
@@ -90,6 +90,14 @@ it('a service is stopped without a warning only when it is not protected, and wi
   useSlow.getState().warn!.go()
   await idle()
   expect(stop.mock.calls[1]).toEqual(['service:a', true])
+  // „Cofnij” starts it again.
+  const said = useToasts.getState().toasts.at(-1)!
+  expect(said).toMatchObject({ text: 'Zatrzymano usługę „A”. Jej start się nie zmienił.', action: { label: 'Cofnij' } })
+  const undo = vi.fn(async () => ({ ok: true, value: { trouble: null } }))
+  Object.assign(window.rs.slow, { undo })
+  pressToast(said.id)
+  await vi.waitFor(() => expect(undo).toHaveBeenCalledExactlyOnceWith('c4'))
+  await idle()
 })
 
 it('„Pokaż wszystkie” of one tab leaves the filters of the others', () => {

@@ -19,8 +19,9 @@ namespace RegulatedSpace.Ntfs
     {
         /// <summary>Numbers of the files changed since the time, of their folders, and of the files that are still open for a change
         /// begun earlier: those change without another word. A file with parts in other records comes with its first record only.
-        /// Throws when nobody can say that these are all.</summary>
-        ICollection<long> Changed(long sinceMs);
+        /// Throws when the journal does not say it all; a change that began before the journal does is not known.</summary>
+        /// <param name="check">Called often; throws when the scan was cancelled.</param>
+        ICollection<long> Changed(long sinceMs, Action check);
         /// <summary>How many records the file table has.</summary>
         long CountRecords();
         /// <summary>Gives the record with this number or, when that one is not in use, the nearest lower one that is, and returns its

@@ -19,7 +19,7 @@ namespace RegulatedSpace
                     if (mode == null) throw new Refusal(Codes.Refused, "Ten Windows nie ma trybu zasilania, który program umie zmienić.");
                     return mode;
                 case ChangePart.Hibernation: return Hibernation.Now();
-                default: return (p.Armed ?? WakeLook.Now().Armed)(p.Key) ? Yes : No;
+                default: return (p.Armed ?? WakeLook.Now(WakeDevices.InTurnMs).Armed)(p.Key) ? Yes : No;
             }
         }
 

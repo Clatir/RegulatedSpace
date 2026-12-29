@@ -49,6 +49,8 @@ export interface SystemSettings {
    */
   hibernation: { on: boolean; possible: boolean; fileBytes: number | null; fastStart: boolean | null; file: 'pelny' | 'maly' | null } | null
   wake: WakeDevice[] | null
+  /** Windows is still looking for the devices, which takes it long after its start: `system` with this number waits for them. */
+  wakeReading: number | null
   gaps: string[]
 }
 

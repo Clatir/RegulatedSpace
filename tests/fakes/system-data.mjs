@@ -9,6 +9,7 @@
 //   RS_FAKE_TRIAL_END=nie|obcy   the old rate does not come back yet; somebody else has changed the picture meanwhile
 //   RS_FAKE_SCREENS=2            the second monitor could be faster too, and „Diagnoza” sees both
 //   RS_FAKE_SOURCE=zmiana        the laptop is plugged in just before a mode is chosen
+//   RS_FAKE_WAKE=<ms>|cisza      Windows looks for the devices that long, and the rest does not wait; it never answers
 //   RS_FAKE_LAPTOP, RS_FAKE_QUIET as in diagnosis-data.mjs
 const GB = 1024 ** 3
 
@@ -72,6 +73,7 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
     }
   }
 
+  let looked = false
   const TRIAL_MS = Number(env.RS_FAKE_TRIAL_MS) || 15_000
   let trial = null
   const back = () => {
@@ -97,19 +99,24 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
     agent(m) {
       switch (m.cmd) {
         case 'system.settings': {
-          if (env.RS_FAKE_SYSTEM === 'brak') return { ok: true, plans: null, mode: null, displays: null, hibernation: null, wake: null, gaps: ['Nie udało się odczytać planów zasilania.', 'Nie udało się odczytać trybu zasilania.', 'Nie udało się odczytać ustawień monitora.', 'Nie udało się odczytać, czy hibernacja jest włączona.', 'Nie udało się odczytać, które urządzenia mogą obudzić komputer.'] }
+          if (env.RS_FAKE_SYSTEM === 'brak') return { ok: true, plans: null, mode: null, displays: null, hibernation: null, wake: null, wakeReading: null, gaps: ['Nie udało się odczytać planów zasilania.', 'Nie udało się odczytać trybu zasilania.', 'Nie udało się odczytać ustawień monitora.', 'Nie udało się odczytać, czy hibernacja jest włączona.', 'Nie udało się odczytać, które urządzenia mogą obudzić komputer.'] }
           if (m.only === 'displays') return { ok: true, displays: screens, gaps: [] }
           const works = plan === PLANS.balanced
           const plans = Object.entries(NAMES).filter(([id]) => env.RS_FAKE_POWER !== 'jeden' || id === plan)
-          return {
+          const slow = env.RS_FAKE_WAKE && !looked
+          const settings = () => ({
             ok: true,
             plans: plans.map(([id, name]) => ({ id, name, active: id === plan })),
             mode: { now: works ? mode[source] : null, choices: works ? Object.keys(MODES) : [], source: laptop ? source : null, other: laptop && works ? mode[source === 'prad' ? 'bateria' : 'prad'] : null },
             displays: screens,
             hibernation,
-            wake: env.RS_FAKE_POWER === 'serwer' ? [] : wake,
+            wake: slow && !looked ? null : env.RS_FAKE_POWER === 'serwer' ? [] : wake,
+            wakeReading: slow && !looked ? 1 : null,
             gaps: []
-          }
+          })
+          if (!slow || !m.wakeReading) return settings()
+          if (env.RS_FAKE_WAKE === 'cisza') return { delay: 1500, reply: () => ({ ...settings(), wakeReading: null, gaps: ['Nie udało się odczytać, które urządzenia mogą obudzić komputer.'] }) }
+          return { delay: Number(env.RS_FAKE_WAKE), reply: () => ((looked = true), settings()) }
         }
         case 'display.try':
           return attempt(m)

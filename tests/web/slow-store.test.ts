@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
 import type { Change, ProcessRow, SavedRecording, ServiceEntry, SlowApi, StartupEntry, TaskEntry } from '@shared/slow'
 import type { Starter } from '@shared/starters'
-import { change, endProcess, forceProcess, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, watchRecorder, type Switched } from '../../src/renderer/features/slow/store'
+import type { SystemSettings } from '@shared/system'
+import { change, endProcess, forceProcess, load, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, watchRecorder, type Switched } from '../../src/renderer/features/slow/store'
 import { go } from '../../src/renderer/store/nav'
 import { pressToast, useToasts } from '../../src/renderer/store/toasts'
 
@@ -269,4 +270,59 @@ it('a recording kept while „Nagrywanie” is open needs no message over its bu
   useSlow.setState({ tab: 'recording' })
   kept({ ...saved, id: 'n2' })
   expect(useToasts.getState().toasts).toHaveLength(2)
+})
+
+describe('what Windows is still looking for', () => {
+  const settings = (o: Partial<SystemSettings>): Outcome<SystemSettings> => ({ ok: true, value: { plans: [], mode: null, displays: [], hibernation: null, wake: null, wakeReading: null, gaps: [], ...o } })
+  const wake = (armed: boolean) => [{ id: 'X', name: 'Mysz', model: null, armed }]
+  const seen = () => useSlow.getState().read.system.data
+  const stub = (system: (n?: number) => Promise<unknown>, changes?: () => Promise<unknown>): void => void vi.stubGlobal('window', { rs: { slow: { system, changes } } })
+
+  it('the devices come after the rest, with the number of that question, and nobody waits for them', async () => {
+    const asked: unknown[] = []
+    let found: (r: unknown) => void = () => undefined
+    stub(async (n) => {
+      asked.push(n)
+      if (!n) return settings({ wakeReading: 4 })
+      if (n === 4) return settings({ wakeReading: 5 })
+      return new Promise((r) => (found = r))
+    })
+    await load('system')
+    expect(seen()).toMatchObject({ plans: [], wake: null, gaps: [] })
+    await vi.waitFor(() => expect(asked).toEqual([undefined, 4, 5]))
+    found(settings({ wake: wake(true) }))
+    await vi.waitFor(() => expect(seen()).toMatchObject({ wake: wake(true), wakeReading: null }))
+    expect(asked).toHaveLength(3)
+  })
+
+  it('an answer from before a newer question is dropped, and a failure keeps the rest on view', async () => {
+    let old: (r: unknown) => void = () => undefined
+    stub(async (n) => (n ? new Promise((r) => (old = r)) : settings({ wakeReading: 1 })))
+    await load('system')
+    stub(async () => settings({ wake: wake(false) }))
+    await load('system')
+    old(settings({ wake: wake(true) }))
+    await new Promise((r) => setTimeout(r, 5))
+    expect(seen()).toMatchObject({ wake: wake(false) })
+
+    stub(async (n) => (n ? { ok: false, error: 'Program pomocniczy nie odpowiedział na czas.' } : settings({ wakeReading: 2 })))
+    await load('system')
+    await vi.waitFor(() => expect(seen()).toMatchObject({ plans: [], wakeReading: null, gaps: ['Nie udało się odczytać, które urządzenia mogą obudzić komputer. Program pomocniczy nie odpowiedział na czas.'] }))
+  })
+
+  it('a list of changes that does not know yet is read again by itself, until it does', async () => {
+    vi.useFakeTimers()
+    try {
+      const c = { ...(made.ok ? made.value : null)!, what: 'wake' }
+      let times = 0
+      stub(async () => settings({}), async () => ({ ok: true, value: { entries: [++times < 3 ? { ...c, trouble: 'Windows jeszcze szuka.', reading: true } : c], gaps: [] } }))
+      await load('changes')
+      expect(times).toBe(1)
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(times).toBe(3)
+      expect(useSlow.getState().read.changes.data!.entries[0]).not.toHaveProperty('trouble')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

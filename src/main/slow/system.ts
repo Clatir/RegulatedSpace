@@ -144,12 +144,12 @@ export function createSystem(d: SystemDeps): SystemApi {
   }
 
   return {
-    system: async () => {
-      const r = await d.link.agent('system.settings')
+    system: async (reading) => {
+      const r = await d.link.agent('system.settings', reading ? { wakeReading: reading } : {})
       if (!r.ok) return said(r, 'Nie udało się odczytać ustawień Windowsa.')
-      const { plans, mode, displays, hibernation, wake, gaps } = r as unknown as SystemSettings
+      const { plans, mode, displays, hibernation, wake, wakeReading, gaps } = r as unknown as SystemSettings
       for (const x of displays ?? []) names.set(x.id, x.name)
-      return { ok: true, value: { plans, mode, displays, hibernation, wake, gaps } }
+      return { ok: true, value: { plans, mode, displays, hibernation, wake, wakeReading, gaps } }
     },
     tryRefresh: async (display, hz) => {
       if (!names.has(display)) await displays()

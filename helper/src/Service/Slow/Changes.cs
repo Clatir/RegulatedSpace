@@ -247,12 +247,16 @@ namespace RegulatedSpace
             catch (Exception e) { Log.Warn("zmiana " + r.Id + ": " + e.Message); }
         }
 
+        /// <summary>For the devices; the client waits for the whole list.</summary>
+        const int ListMs = 1000;
+
         public void List(Client c, JObj r)
         {
             List<object> entries = new List<object>(), gaps = new List<object>();
             List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
             bool wakes = false;
+            WakeLook look = null;
             using (ChangeJournal.Alone())
                 seen = Seen(c, SidOf(c), delegate(ChangeRecord x)
                 {
@@ -262,7 +266,7 @@ namespace RegulatedSpace
             if (wakes)
             {
                 // The devices may be slow to answer: they are asked once for all, and nobody else's change waits for it.
-                WakeLook look = WakeLook.Now();
+                look = WakeLook.Soon(ListMs);
                 using (ChangeJournal.Alone()) seen.AddRange(Seen(c, null, By(look.Armed, delegate(ChangeRecord x) { return x.What == "wake"; }), out unreadable));
                 seen.Sort(delegate(KeyValuePair<ChangeRecord, string> a, KeyValuePair<ChangeRecord, string> b) { return b.Key.At.CompareTo(a.Key.At); });
             }
@@ -270,7 +274,9 @@ namespace RegulatedSpace
             {
                 if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
                 x.Key.Trouble = x.Key.Trouble ?? ServiceFollow.NoteNow(x.Key, x.Value);
-                entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
+                JObj entry = x.Key.ToJson(x.Value ?? Known(x.Key));
+                if (x.Value == null && x.Key.What == "wake" && look.Reading) entry.Set("reading", true);
+                entries.Add(entry);
             }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
             foreach (string j in SetupNotes.Journals()) gaps.Add(ServiceText.NotTaken(Places.ProgramData + "\\" + j.Split('\\')[0]));
@@ -430,7 +436,7 @@ namespace RegulatedSpace
         {
             ticket = null;
             // As in List: before its turn.
-            Func<string, bool> armed = WhatOf(id) == "wake" ? WakeLook.Now().Armed : (Func<string, bool>)null;
+            Func<string, bool> armed = WhatOf(id) == "wake" ? WakeLook.Now(WakeDevices.PatienceMs).Armed : (Func<string, bool>)null;
             using (ChangeJournal.Alone())
             {
                 string sid = c == null ? null : SidOf(c);

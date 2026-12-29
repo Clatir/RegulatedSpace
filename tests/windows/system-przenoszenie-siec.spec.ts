@@ -732,6 +732,49 @@ test('network: when the original goes away with its share, the copy that may be 
     })
 })
 
+test('network: pomiar sprzątania folderu próby', async () => {
+  test.setTimeout(9 * MINUTE)
+  const mine = tree(`${HERE}\\Pomiar`, 8)
+  const start = Date.now()
+  const open = (): string => ps(`Get-SmbOpenFile | Where-Object { $_.Path -like '*proba*' } | ForEach-Object { $_.ShareRelativePath }`).trim().replace(/\s+/g, ' ')
+  const inside = (n: string): string => { try { return readdirSync(`${FAR}\\${n}`).join() } catch (e) { return String(e).slice(0, 80) } }
+  let trials = 0
+  for (let i = 0; i < 80 && Date.now() - start < 7 * MINUTE; i++) {
+    const killed = Agent.open('helper-test')
+    await killed.ask('init')
+    killed.raw(`${JSON.stringify({ cmd: 'move.start', id: 99, path: mine, to: 'O:\\Pomiar', test: limits(mine, 'O:\\Pomiar') })}\n`)
+    const wait = 40 + (i * 37) % 420
+    await sleep(wait)
+    killed.child.kill('SIGKILL')
+    await killed.gone()
+    const at = Date.now()
+    await sleep(500)
+    const trial = leftovers(FAR).filter((n) => TRIAL.test(n))
+    if (trial.length) {
+      trials++
+      const say: string[] = [`${i}: po ${wait} ms, w środku „${inside(trial[0]!)}”`]
+      // Every second time what the server has open, because the question itself takes long.
+      if (i % 2) say.push(`+${Date.now() - at} otwarte „${open()}” +${Date.now() - at}`)
+      await fresh()
+      await left()
+      for (let n = 0; n < 12; n++) {
+        const seenBefore = readdirSync('O:\\').filter((x) => TRIAL.test(x)).length
+        const from = Date.now() - at
+        const r = await check(mine, 'O:\\Sprzątanie')
+        const still = leftovers(FAR)
+        say.push(`pytanie ${n} +${from}..${Date.now() - at}: ok=${String(r.ok)} ${r.ok ? '' : JSON.stringify(r).slice(0, 200)} przez sieć widać ${seenBefore}, zostało ${still.length}`)
+        if (!still.length) break
+        say.push(`w środku „${inside(still[0]!)}”, otwarte „${open()}”`)
+        await sleep(500)
+      }
+      await agent.close()
+      console.log(say.join(' | '))
+    }
+    for (const n of [...leftovers(FAR), 'Pomiar']) wipe(`${FAR}\\${n}`)
+  }
+  console.log(`folderów próby: ${trials}`)
+})
+
 test('network: the program ended at any moment leaves the original whole and nothing it does not know of', async () => {
   test.setTimeout(6 * MINUTE)
   const mine = tree(`${HERE}\\Zabijany`, 48)

@@ -23,7 +23,9 @@ function RemoveDialog({ onClose, onRemove }: { onClose: () => void; onRemove: ()
   const bin = useAsked(`quarantine before removal ${asking}`, 0, () => window.rs.bin.list())
   const lying = bin.data?.ok ? bin.data.value : null
   const items = lying?.items.filter((i) => !onNetwork(i.id)) ?? []
-  const gaps = lying?.gaps.filter((g) => !lying.netGaps?.includes(g)) ?? []
+  // A service that does not answer may be the very reason to remove it, and the installer asks the disks themselves.
+  const unread = bin.error ?? (bin.data && !bin.data.ok ? bin.data.error : (lying?.unread ?? null))
+  const gaps = unread === null ? (lying?.gaps.filter((g) => !lying.netGaps?.includes(g)) ?? []) : []
   const full = items.length > 0 || gaps.length > 0
   const asked = bin.data !== null || bin.error !== null
   return (
@@ -56,6 +58,11 @@ function RemoveDialog({ onClose, onRemove }: { onClose: () => void; onRemove: ()
         </p>
       ) : (
         <RemoveWords asking={asking} />
+      )}
+      {unread !== null && (
+        <p className="leading-snug text-warn" data-testid="helper-remove-unread">
+          Nie udało się sprawdzić, czy coś leży w kwarantannie na dyskach tego komputera. {unread} Instalator sprawdzi to jeszcze raz i zostawi pomocnika, jeśli coś tam leży.
+        </p>
       )}
       {lying && <OnNetwork bin={lying} />}
     </Dialog>

@@ -34,8 +34,10 @@ namespace RegulatedSpace
         static long startedAt, memoryTotal;
         static System.Diagnostics.Stopwatch clock;
         static string gpuName, broken;
+        /// <summary>null = the frames of games are switched off.</summary>
+        static FrameReader frames;
 
-        public static void Start(JObj r)
+        public static void Start(JObj r, bool withFrames)
         {
             lock (Gate)
             {
@@ -48,6 +50,7 @@ namespace RegulatedSpace
                 ProcessTable.Memory(out memoryTotal, out used);
                 startedAt = (DateTime.UtcNow.Ticks - 621355968000000000) / 10000;
                 clock = System.Diagnostics.Stopwatch.StartNew();
+                frames = withFrames ? new FrameReader(System.Diagnostics.Stopwatch.GetTimestamp()) : null;
                 thread = new Thread(Run);
                 thread.IsBackground = true;
                 // The recorder has to notice a stalled computer, so it goes before the programs it watches.
@@ -60,11 +63,15 @@ namespace RegulatedSpace
         public static void Stop()
         {
             Thread t;
+            FrameReader f;
             lock (Gate)
             {
                 t = thread;
+                f = frames;
+                frames = null;
                 stop = true;
             }
+            if (f != null) f.Stop();
             if (t != null) t.Join(5000);
             lock (Gate)
             {
@@ -80,34 +87,46 @@ namespace RegulatedSpace
             if (string.IsNullOrEmpty(file) || !Path.IsPathRooted(file)) throw new Refusal(Codes.Argument, "Brak miejsca na nagranie.");
             JObj recording;
             List<ProcessState> named = new List<ProcessState>();
+            FrameReader f;
+            long marked;
+            lock (Gate)
+            {
+                f = frames;
+                marked = clock == null ? 0 : clock.ElapsedMilliseconds;
+            }
+            // The frames come a moment after they were shown, and the ones just before the shortcut are those it was pressed for.
+            if (f != null) f.CatchUp(marked);
             lock (Gate)
             {
                 if (broken != null) throw new Refusal(Codes.Failed, "Nagrywanie przerwał błąd: " + broken);
                 if (thread == null) throw new Refusal(Codes.Missing, "Nagrywanie nie trwa.");
-                long marked = clock.ElapsedMilliseconds;
                 List<object> samples = new List<object>();
                 Dictionary<long, bool> used = new Dictionary<long, bool>();
                 foreach (Sample s in Ring)
                 {
+                    if (s.T > marked + StepMs) break;
                     foreach (long pid in s.Pids) used[pid] = true;
                     samples.Add(new JObj().Set("t", s.T).Set("late", s.Late).Set("cpu", s.Cpu).Set("interrupts", s.Interrupts).Set("memoryUsed", s.MemoryUsed)
                         .Set("hardFaults", s.HardFaults).Set("disks", s.Disks).Set("gpuBusy", s.Gpu < 0 ? null : (object)s.Gpu).Set("gpuMemoryUsed", s.GpuMemory < 0 ? null : (object)s.GpuMemory).Set("top", s.Top));
                 }
+                List<object> shown = f == null || samples.Count == 0 ? new List<object>() : f.Rows(Ring.Peek().T - StepMs, marked + StepMs, used);
                 JObj names = new JObj();
                 foreach (long pid in used.Keys)
                 {
+                    if (!Seen.ContainsKey(pid)) continue;
                     named.Add(Seen[pid]);
                     names.Set(Number(pid), ProcessTable.ShownName(Seen[pid]));
                 }
                 recording = new JObj().Set("format", 1).Set("startedAt", startedAt).Set("markedAt", marked).Set("memoryTotal", memoryTotal)
                     .Set("cores", Environment.ProcessorCount).Set("gpu", gpuName).Set("processes", names).Set("samples", samples);
+                if (f != null) recording.Set("frames", new JObj().Set("rows", shown).Set("why", f.Why));
             }
             // Outside the lock: the readings do not wait for it.
             recording.Set("origins", Origins(named));
-            using (FileStream f = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (FileStream to = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 byte[] b = new UTF8Encoding(false).GetBytes(Json.Write(recording));
-                f.Write(b, 0, b.Length);
+                to.Write(b, 0, b.Length);
             }
             r.Set("file", file);
         }
@@ -194,6 +213,8 @@ namespace RegulatedSpace
                     lock (Gate)
                     {
                         foreach (long pid in s.Pids) Seen[pid] = after[pid];
+                        ProcessState front;
+                        if (frames != null && after.TryGetValue(frames.Front, out front)) Seen[front.Pid] = front;
                         Ring.Enqueue(s);
                         while (Ring.Count > 0 && now - Ring.Peek().T > KeepMs) Ring.Dequeue();
                     }
@@ -205,11 +226,15 @@ namespace RegulatedSpace
             catch (Exception e)
             {
                 // The agent itself has to stay alive.
+                FrameReader f;
                 lock (Gate)
                 {
                     broken = e.Message;
                     thread = null;
+                    f = frames;
+                    frames = null;
                 }
+                if (f != null) f.Stop();
                 if (Failed != null) Failed(e.Message);
             }
             finally

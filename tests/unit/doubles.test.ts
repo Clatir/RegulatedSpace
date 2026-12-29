@@ -8,7 +8,8 @@ import { createDoubles } from '../../src/main/doubles'
 const MB = 1024 * 1024
 
 interface Disk {
-  [path: string]: { text: string; size?: number; stamp?: string; record?: number; seq?: number; error?: string; otherNames?: number }
+  /** `mark`: what the disk says about the file itself, null = it does not say; none = every path is a file of its own. */
+  [path: string]: { text: string; mark?: string | null; size?: number; stamp?: string; record?: number; seq?: number; error?: string; otherNames?: number }
 }
 
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
@@ -31,7 +32,7 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
           const f = disk[path]
           if (!f) return { path, code: 'brak', error: 'Tego pliku już nie ma.' }
           if (f.error) return { path, code: 'blad', error: f.error }
-          return { path, size: f.size ?? 5 * MB, digest: args.whole ? f.text : f.text[0] }
+          return { path, size: f.size ?? 5 * MB, digest: args.whole ? f.text : f.text[0], ...(f.mark !== null && { mark: f.mark ?? `plik ${path}` }) }
         })
       }
     if (cmd === 'files.measure')
@@ -101,7 +102,7 @@ describe('duplicates by content', () => {
   describe('on a network disk', () => {
     const net = (letter: string, serial = '') => ({ letter, serial, kind: 'network' as const })
     const same = { text: 'xyz', record: 0 }
-    const run = async (disk: Disk, volumes: ReturnType<typeof net>[]) => {
+    const run = async (disk: Disk, volumes: { letter: string; serial: string; kind: 'internal' | 'network' }[]) => {
       const w = world(Object.fromEntries(Object.entries(disk).map(([path, f]) => [path, { ...f, seq: 0 }])), { volumes })
       const r = await w.doubles.find({ scanIds: volumes.map((v) => v.letter), minBytes: MB })
       if (!r.ok) throw new Error(r.error)
@@ -115,15 +116,67 @@ describe('duplicates by content', () => {
       // Both numbers are 0: the quarantine knows by it that the agent keeps the thing.
       expect(w.put).toMatchObject([[{ path: 'Z:\\b', record: 0, seq: 0, stamp: 'pieczec' }]])
     })
-    it('one file seen under two letters is no double of itself: nobody can tell, so it is said and not offered', async () => {
-      for (const serial of ['', 'AAAA-1111']) {
-        const { r } = await run({ 'Y:\\a': same, 'Z:\\Filmy\\a': same, 'Z:\\inny': same }, [net('Y', serial), net('Z', serial)])
-        expect(r.groups.map(paths), serial).toEqual([['Y:\\a', 'Z:\\inny']])
-        expect(r.unread, serial).toEqual([{ path: 'Z:\\Filmy\\a', error: 'Nie wiadomo, czy to nie ten sam plik co Y:\\a, widziany pod drugą literą.' }])
+    const local = (letter: string) => ({ letter, serial: 'CCCC-3333', kind: 'internal' as const })
+    it('a file of this computer seen also through its own share is one file, whatever the letters, the paths and the dates say', async () => {
+      const { r } = await run({ 'Y:\\Zdjęcia\\a.jpg': { ...same, mark: 'm' }, 'C:\\Dane\\Zdjęcia\\a.jpg': { ...same, record: 7, mark: 'm' } }, [net('Y'), local('C')])
+      expect(r).toMatchObject({ groups: [], unread: [], unreadTotal: 0 })
+      // With a real double beside it the way through the ordinary disk is the one on the list.
+      const { r: two } = await run({ 'Y:\\a.jpg': { ...same, mark: 'm' }, 'C:\\Dane\\a.jpg': { ...same, record: 7, mark: 'm' }, 'C:\\kopia.jpg': { ...same, record: 8, mark: 'n' } }, [net('Y'), local('C')])
+      expect(two.groups.map(paths)).toEqual([['C:\\Dane\\a.jpg', 'C:\\kopia.jpg']])
+    })
+    it('two letters for shares that overlap show one file under two paths, and it is no double of itself', async () => {
+      for (const serials of [['', ''], ['AAAA-1111', 'AAAA-1111'], ['AAAA-1111', 'BBBB-2222']] as const) {
+        const { r } = await run({ 'Y:\\a': { ...same, mark: 'm' }, 'Z:\\Filmy\\a': { ...same, mark: 'm' }, 'Z:\\inny': same }, [net('Y', serials[0]), net('Z', serials[1])])
+        expect(r.groups.map(paths), serials.join()).toEqual([['Y:\\a', 'Z:\\inny']])
+        expect(r.unread).toEqual([])
       }
-      // Two disks of servers with numbers of their own are two disks.
-      const { r } = await run({ 'Y:\\a': same, 'Z:\\a': same }, [net('Y', 'AAAA-1111'), net('Z', 'BBBB-2222')])
-      expect(r.groups.map(paths)).toEqual([['Y:\\a', 'Z:\\a']])
+    })
+    it('an ordinary copy under the same path on another disk is a double', async () => {
+      const { r } = await run({ 'D:\\Zdjęcia\\a': { ...same, record: 9, mark: 'm' }, 'Z:\\Zdjęcia\\a': { ...same, mark: 'n' }, 'Y:\\Zdjęcia\\a': { ...same, mark: 'o' } }, [local('D'), net('Y'), net('Z')])
+      expect(r.groups.map(paths)).toEqual([['D:\\Zdjęcia\\a', 'Y:\\Zdjęcia\\a', 'Z:\\Zdjęcia\\a']])
+    })
+    it('when the disk does not say which file it is, that is said and nothing is offered', async () => {
+      const { r } = await run({ 'D:\\a': { ...same, record: 9 }, 'D:\\b': { ...same, record: 10 }, 'Z:\\a': { ...same, mark: null }, 'Z:\\b': { ...same, mark: null } }, [local('D'), net('Z')])
+      // The two of the ordinary disk are known by their numbers.
+      expect(r.groups.map(paths)).toEqual([['D:\\a', 'D:\\b']])
+      expect(r.unread).toEqual(['Z:\\a', 'Z:\\b'].map((path) => ({ path, error: 'Nie wiadomo, czy to nie ten sam plik co D:\\a. Dysk nie podaje, kiedy plik ostatnio się zmienił.' })))
+      const { r: none } = await run({ 'Y:\\a': { ...same, mark: null }, 'Z:\\a': same }, [net('Y'), net('Z')])
+      expect(none).toMatchObject({ groups: [], unreadTotal: 1 })
+    })
+    it('is asked once more just before the move: what turned out to be one file, or does not say, stays', async () => {
+      const disk = (): Disk => ({ 'C:\\a': { ...same, record: 9 }, 'Z:\\a': same })
+      const go = async (spoil: (d: Disk) => void) => {
+        const { w, r } = await run(disk(), [local('C'), net('Z')])
+        const id = r.groups[0]!.files.find((f) => f.path === 'Z:\\a')!.id
+        spoil(w.disk)
+        return { put: w.put, answer: await w.doubles.take(r.run, [id], false), order: w.calls.map((c) => c.cmd) }
+      }
+      const same2 = await go((d) => void (d['C:\\a']!.mark = d['Z:\\a']!.mark = 'jeden'))
+      expect(same2.answer).toEqual({ ok: false, code: 'odmowa', error: 'Z:\\a i C:\\a to ten sam plik, widziany dwiema drogami. Nic nie zostało przeniesione. Poszukaj jeszcze raz.' })
+      const dumb = await go((d) => void (d['Z:\\a']!.mark = null))
+      expect(dumb.answer).toMatchObject({ ok: false, code: 'odmowa', error: 'Nie wiadomo, czy Z:\\a i C:\\a to nie ten sam plik. Nic nie zostało przeniesione. Poszukaj jeszcze raz.' })
+      expect([...same2.put, ...dumb.put]).toEqual([])
+      const fine = await go(() => undefined)
+      expect(fine.answer).toMatchObject({ ok: true })
+      expect(fine.order.at(-2)).toBe('files.digest')
+    })
+    it('one that stays and surely is another file is enough', async () => {
+      const { w, r } = await run({ 'C:\\a': { ...same, record: 9 }, 'C:\\b': { ...same, record: 10 }, 'Z:\\a': same }, [local('C'), net('Z')])
+      const id = r.groups[0]!.files.find((f) => f.path === 'Z:\\a')!.id
+      w.disk['C:\\a']!.mark = w.disk['Z:\\a']!.mark = 'jeden'
+      expect(await w.doubles.take(r.run, [id], false)).toMatchObject({ ok: true })
+      // Without that one nothing says that a copy is left.
+      const again = await run({ 'C:\\a': { ...same, record: 9 }, 'C:\\b': { ...same, record: 10 }, 'Z:\\a': same }, [local('C'), net('Z')])
+      again.w.disk['C:\\a']!.mark = again.w.disk['Z:\\a']!.mark = 'jeden'
+      delete again.w.disk['C:\\b']
+      expect(await again.w.doubles.take(again.r.run, [again.r.groups[0]!.files.find((f) => f.path === 'Z:\\a')!.id], false)).toMatchObject({ ok: false })
+      expect(again.w.put).toEqual([])
+    })
+    it('files of this computer alone are not asked about once more', async () => {
+      const { w, r } = await run({ 'C:\\a': { ...same, record: 9 }, 'C:\\b': { ...same, record: 10 } }, [local('C')])
+      const before = w.calls.filter((c) => c.cmd === 'files.digest').length
+      expect(await w.doubles.take(r.run, [r.groups[0]!.files[0]!.id], false)).toMatchObject({ ok: true })
+      expect(w.calls.filter((c) => c.cmd === 'files.digest')).toHaveLength(before)
     })
   })
 

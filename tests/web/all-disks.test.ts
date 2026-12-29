@@ -112,6 +112,48 @@ describe('the sum over all disks', () => {
     expect(at('all-away')).toBeNull()
   })
 
+  describe('what is seen under several letters', () => {
+    const net = (letter: string, share: string, own = false): VolumeInfo => ({ ...now(letter, ''), kind: 'network', fs: 'ext4', method: 'walk', drives: [], share, own })
+    const putNet = (letter: string, tree: TestDir, day: number): void => void views.push(new ScanView(`${letter} ${day}`, buildScan({ tree, header: { source: 'walk', volume: { ...disk(letter, ''), kind: 'network' }, startedAt: day * DAY, finishedAt: day * DAY } })))
+    it('a share of this computer stays out of the sum and of the list of files, and it is said why', async () => {
+      put('C', 'A', { 'film.mkv': 3 * GB }, 20)
+      putNet('Z', { 'film.mkv': 3 * GB }, 30)
+      volumes = { ok: true, value: [now('C', 'A'), net('Z', '\\\\komputer\\dane', true)] }
+      await show()
+      await press(at('all-disks'))
+      expect(totals()).toEqual(['3,0 GB', '3,0 GB'])
+      expect(at('all-files-Z')).toBeNull()
+      expect(plain(at('all-largest')).match(/film\.mkv/g)).toHaveLength(1)
+      expect(plain(at('all-twice'))).toBe('Poza sumą i listą plików: Z:, bo to folder tego komputera i te same pliki są na jego zwykłym dysku.')
+      // Its own result is one click away, and says the same.
+      await press(at('all-twice')!.querySelector('button'))
+      expect(at('view-all')).toBeNull()
+      expect(plain(at('own-share'))).toBe('To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.')
+      expect(plain(at('disk-Z'))).toContain('Folder tego komputera')
+    })
+    it('one share under two letters counts once', async () => {
+      put('C', 'A', { a: 3 * GB }, 20)
+      putNet('Y', { b: 4 * GB }, 30)
+      putNet('Z', { b: 4 * GB }, 31)
+      volumes = { ok: true, value: [now('C', 'A'), net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\dane')] }
+      await show()
+      await press(at('all-disks'))
+      expect(totals()).toEqual(['7,0 GB', '7,0 GB'])
+      expect(plain(at('all-twice'))).toBe('Poza sumą i listą plików: Z:, bo pokazuje te same pliki co dysk Y:.')
+      expect(at('all-overlap')).toBeNull()
+      expect(at('own-share')).toBeNull()
+    })
+    it('two shares of one server add up, with a word that they may overlap', async () => {
+      putNet('Y', { a: 3 * GB }, 30)
+      putNet('Z', { b: 4 * GB }, 31)
+      volumes = { ok: true, value: [net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\foto')] }
+      await show()
+      await press(at('all-disks'))
+      expect(totals()).toEqual(['7,0 GB', '7,0 GB'])
+      expect(plain(at('all-overlap'))).toBe('Dyski sieciowe Y: i Z: mogą częściowo pokazywać te same pliki. Takie pliki są tu wtedy policzone więcej niż raz.')
+    })
+  })
+
   it('a disk with nothing of a kind says 0 B: that is known, not missing', async () => {
     put('C', 'A', { a: 3 * GB }, 21)
     put('E', 'B', { b: 4 * GB }, 51)

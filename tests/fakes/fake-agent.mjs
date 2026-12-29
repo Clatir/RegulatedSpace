@@ -55,7 +55,7 @@ const disk = (letter, label, total, free, system) => ({
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
-const slow = createSlowData(env)
+const slow = createSlowData(env, (o) => out(o))
 const boot = createBootData(env)
 const programs = createProgramsData(env)
 const clean = createCleanData(env)
@@ -185,7 +185,7 @@ input.on('line', (line) => {
       process.exit(0)
       return
     case 'volumes':
-      return ok(id, { volumes, silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
+      return ok(id, { volumes: volumes.map(net.disk), silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
     case 'helper.status':
       return ok(id, helperStatus())
     case 'helper.install':

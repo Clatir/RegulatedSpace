@@ -469,8 +469,9 @@ export function watchRecorder(): void {
     // On its own tab the recording is already on view, and the message would cover its buttons.
     if (useNav.getState().page === 'slow' && useSlow.getState().tab === 'recording') return
     const first = saved.moments[0]
+    const stutters = saved.stutters ? `Zacięć gry: ${saved.stutters}. ` : ''
     const found = first ? `U granicy: ${CAUSE[first.cause]}${first.culprits[0] ? `, najwięcej brał ${first.culprits[0].name}` : ''}` : 'Nic nie było u granicy'
-    toast(`Zachowano ${spanWords(saved.seconds)}. ${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
+    toast(`Zachowano ${spanWords(saved.seconds)}. ${stutters}${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
   })
 }
 

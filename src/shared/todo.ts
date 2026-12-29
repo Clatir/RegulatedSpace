@@ -5,6 +5,7 @@ import { counted, formatDate, formatSize, plural } from './format'
 import type { ProgramRow, ProgramsList } from './programs'
 import { QUARANTINE_DAYS, type QuarantineItem } from './quarantine'
 import { diskKey } from './scanFormat'
+import { netLetters, repeated } from './shares'
 
 export interface TodoItem {
   id: string
@@ -41,6 +42,12 @@ export const LOW_FREE_SHARE = 0.1
 const diskName = (v: { letter: string | null; path: string }): string => (v.letter ? `dysk ${v.letter}:` : v.path)
 const diskOf = (v: { letter: string | null; path: string }): string => (v.letter ? `dysku ${v.letter}:` : v.path)
 
+/** The network letters whose files another disk shows as well: what is on them would be listed, and summed up, twice. */
+export const seenElsewhere = (volumes: readonly VolumeInfo[], scans: readonly ScanSummary[]): Map<string, string | null> => {
+  const scanned = new Set(scans.map((s) => diskKey(s.volume)))
+  return repeated(netLetters({ ok: true, volumes })!, (letter) => volumes.some((v) => v.letter === letter && scanned.has(diskKey(v))))
+}
+
 export interface ScanTodoInput {
   volumes: VolumeInfo[]
   scans: ScanSummary[]
@@ -66,7 +73,9 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
       seconds: null,
       page: 'settings'
     })
+  const twice = seenElsewhere(o.volumes, o.scans)
   for (const v of o.volumes) {
+    if (v.letter && twice.has(v.letter)) continue
     // A copy of a disk has the same serial number, and it is another disk.
     const key = diskKey(v)
     const last = o.scans.filter((s) => diskKey(s.volume) === key).sort((a, b) => b.finishedAt - a.finishedAt)[0]

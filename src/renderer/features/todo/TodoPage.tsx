@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
-import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, sortTodos, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
+import { binTodos, cleanTodos, oldTodos, programTodos, scanTodos, scanWords, seenElsewhere, sortTodos, takesNow, type OldTodoInput, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -71,7 +71,8 @@ export function TodoPage() {
   const problem = useApp((s) => s.settings?.problem)
 
   const ready = volumes !== null && scans !== null
-  const disks = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last ? [{ letter: d.volume.letter, last: d.last }] : [])) : []
+  const twice = ready ? seenElsewhere(volumes, scans) : null
+  const disks = ready ? diskList(volumes, scans).flatMap((d) => (d.volume && d.last && !(d.volume.letter && twice!.has(d.volume.letter)) ? [{ letter: d.volume.letter, last: d.last }] : [])) : []
   const latest = disks.map((d) => d.last.id)
   const asked = useAsked<{ overviews: ScanOverview[]; unopened: { id: string; error: string }[] }>(ready ? `todo ${latest.join(' ')}` : null, rev, async () => {
     const got = await Promise.allSettled(latest.map((id) => window.rs.scan.overview(id)))

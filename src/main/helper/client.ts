@@ -32,7 +32,21 @@ export const restartDelay = (crashes: number): number => Math.min(AGENT_RESTART_
 export const agentUnavailable = (crashTimes: readonly number[], now: number): boolean => crashTimes.filter((t) => now - t < AGENT_CRASH_WINDOW_MS).length >= AGENT_CRASH_LIMIT
 
 /** An answer made here, when none can come from the agent. */
-export const noReply = (error: string): HelperReply => ({ re: 0, ok: false, code: 'blad', error })
+export const noReply = (error: string): HelperReply => ({ re: 0, ok: false, code: 'blad', error, lost: true })
+
+const STEP_MS = 60_000
+/**
+ * `over` after `ms` of the computer being awake: a timer that comes due during a sleep fires on waking, so the wait is made of
+ * short ones and a sleep costs one of them, not the whole. Returns what calls it off.
+ */
+export function afterAwake(ms: number, over: () => void): () => void {
+  let timer: NodeJS.Timeout
+  const wait = (left: number): void => {
+    timer = setTimeout(() => (left > STEP_MS ? wait(left - STEP_MS) : over()), Math.min(left, STEP_MS))
+  }
+  wait(ms)
+  return () => clearTimeout(timer)
+}
 
 export interface AgentDeps {
   program: string
@@ -63,7 +77,7 @@ class Listeners<A extends unknown[]> {
 
 export class AgentClient {
   private child: ChildProcess | null = null
-  private readonly pending = new Map<number, { settle: (r: HelperReply) => void; timer: NodeJS.Timeout }>()
+  private readonly pending = new Map<number, { settle: (r: HelperReply) => void; off: () => void }>()
   private nextId = 1
   private crashTimes: number[] = []
   private crashesInRow = 0
@@ -183,7 +197,7 @@ export class AgentClient {
       const p = this.pending.get(m.re)
       if (!p) return
       this.pending.delete(m.re)
-      clearTimeout(p.timer)
+      p.off()
       p.settle(m as unknown as HelperReply)
       return
     }
@@ -199,7 +213,7 @@ export class AgentClient {
     const waiting = [...this.pending.values()]
     this.pending.clear()
     for (const p of waiting) {
-      clearTimeout(p.timer)
+      p.off()
       p.settle(noReply('Program pomocniczy rs-agent.exe przestał działać.'))
     }
     if (this.stopped) this.setStatus('unavailable')
@@ -230,12 +244,12 @@ export class AgentClient {
     if (!stdin || stdin.destroyed) return Promise.resolve(noReply(this.state.note ?? 'Program pomocniczy rs-agent.exe nie działa.'))
     const id = this.nextId++
     return new Promise((settle) => {
-      const timer = setTimeout(() => {
+      const off = afterAwake(timeoutMs, () => {
         this.pending.delete(id)
         this.d.log('warn', `rs-agent nie odpowiedział na ${cmd} w ${timeoutMs} ms`)
         settle(noReply('Program pomocniczy nie odpowiedział na czas.'))
-      }, timeoutMs)
-      this.pending.set(id, { settle, timer })
+      })
+      this.pending.set(id, { settle, off })
       stdin.write(`${JSON.stringify({ ...args, cmd, id })}\n`)
     })
   }

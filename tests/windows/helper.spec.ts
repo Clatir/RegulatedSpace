@@ -118,7 +118,7 @@ test('usługa: ścieżka w cudzysłowie, start na żądanie, prawa tylko dla wł
   expect(psAs(owner, `sc.exe delete ${TEST.service} | Out-Null; Say $LASTEXITCODE`)).toBe('5')
   expect(run('sc.exe', ['qc', TEST.service]).out).toBe(c)
   const privileges = run('sc.exe', ['qprivs', TEST.service]).out
-  expect(privileges.match(/Se\w+Privilege/g)?.sort()).toEqual(['SeBackupPrivilege', 'SeChangeNotifyPrivilege', 'SeCreatePagefilePrivilege', 'SeImpersonatePrivilege', 'SeRestorePrivilege'])
+  expect(privileges.match(/Se\w+Privilege/g)?.sort()).toEqual(['SeAssignPrimaryTokenPrivilege', 'SeBackupPrivilege', 'SeChangeNotifyPrivilege', 'SeCreatePagefilePrivilege', 'SeImpersonatePrivilege', 'SeIncreaseQuotaPrivilege', 'SeRestorePrivilege', 'SeTcbPrivilege'])
 })
 
 test('zwykłe konto właściciela: agent uruchamia usługę, skanuje dysk i oddaje wynik', async () => {
@@ -607,7 +607,7 @@ test('aktualizacja przy działającej usłudze: nowa wersja, bez resztek', async
   // The old window reconnects by itself, and a newer helper is no reason to install an older one.
   expect(await agent.service('hello')).toMatchObject({ ok: true, version: NEXT })
   expect(await agent.ask('helper.status')).toMatchObject({ state: 'ready', installed: NEXT })
-  expect(readdirSync(TEST.programs).sort()).toEqual(['rs-admin.exe', 'rs-agent.exe', 'rs-service.exe'])
+  expect(readdirSync(TEST.programs).sort()).toEqual([expect.stringMatching(/^PresentMon-[\d.]+-x64\.exe$/), 'rs-admin.exe', 'rs-agent.exe', 'rs-service.exe'])
   await agent.close()
   await next.close()
 })

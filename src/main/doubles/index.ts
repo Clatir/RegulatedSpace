@@ -49,6 +49,8 @@ interface Digest {
   path: string
   size?: number
   digest?: string
+  /** The same for one file whatever way leads to it, another for every copy; missing = its disk does not say. */
+  mark?: string
   error?: string
 }
 interface Measured extends PutItem {
@@ -67,6 +69,8 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   let found: DoublesFound | null = null
   let foundAt = 0
   let sealed = new Map<number, PutItem>()
+  /** Those of the found files that lie on a network disk. */
+  let far = new Set<number>()
 
   const tell = (p: DoublesProgress | null): void => {
     now = p
@@ -102,19 +106,41 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
   }
 
   /**
-   * Whether two files on network disks may be one: a second letter for the same folder, or for one inside it. The numbers of
-   * files say nothing there, and the number of a disk is often missing.
+   * Files with the same content, each once. A network letter may show a folder that another letter or an ordinary disk shows
+   * too, and the numbers of files say nothing there: only the mark tells one file from its copy. The way through an ordinary
+   * disk comes first, so it is the one on the list.
    */
-  const maybeOne = (a: DoubleCandidate, b: DoubleCandidate, serials: ReadonlyMap<string, string>): boolean => {
-    const [x, y] = [a, b].map((c) => c.row.path.toLowerCase()) as [string, string]
-    if (x[0] === y[0] || a.row.mtime !== b.row.mtime) return false
-    const [m, n] = [serials.get(a.scanId), serials.get(b.scanId)]
-    if (m && n && m !== n) return false
-    return x.endsWith(y.slice(2)) || y.endsWith(x.slice(2))
+  const apart = (same: DoubleCandidate[], { network, marks, seals }: { network: ReadonlySet<string>; marks: ReadonlyMap<DoubleCandidate, string>; seals: ReadonlyMap<DoubleCandidate, PutItem> }, unknown: (c: DoubleCandidate, other: DoubleCandidate) => void): Sealed[] => {
+    const rank = (c: DoubleCandidate): number => (network.has(c.scanId) ? (marks.has(c) ? 1 : 2) : 0)
+    const files: Sealed[] = []
+    const names = new Set<string>()
+    const known = new Set<string>()
+    let dumb: DoubleCandidate | null = null
+    for (const c of [...same].sort((a, b) => rank(a) - rank(b))) {
+      const item = seals.get(c)!
+      const mark = marks.get(c)
+      if (network.has(c.scanId)) {
+        const other = mark ? dumb : files[0]?.c
+        if (other) {
+          unknown(c, other)
+          continue
+        }
+        if (mark && known.has(mark)) continue
+      } else {
+        // A second name given to a file after the scan: the same file, not a double.
+        const name = `${c.row.path.slice(0, 2).toLowerCase()} ${item.record} ${item.seq}`
+        if (names.has(name)) continue
+        names.add(name)
+      }
+      if (mark) known.add(mark)
+      else dumb ??= c
+      files.push({ c, item })
+    }
+    return files
   }
 
-  /** `serials`: of the network disks among the scans, by the scan. */
-  const search = async (runId: string, scanIds: string[], minBytes: number, serials: ReadonlyMap<string, string>): Promise<{ groups: { size: number; files: Sealed[] }[]; compared: number; left: LeftOut; unread: { path: string; error: string }[]; whole: boolean }> => {
+  /** `network`: those of the scans that are of network disks. */
+  const search = async (runId: string, scanIds: string[], minBytes: number, network: ReadonlySet<string>): Promise<{ groups: { size: number; files: Sealed[] }[]; compared: number; left: LeftOut; unread: { path: string; error: string }[]; whole: boolean }> => {
     const goOn = (): void => {
       if (stopping) throw new Stopped()
     }
@@ -124,6 +150,7 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const { files: all, left } = await d.engine.doubles(scanIds, minBytes, programs)
     goOn()
     const unread: { path: string; error: string }[] = []
+    const marks = new Map<DoubleCandidate, string>()
 
     /** Files grouped by length and digest; a group of one is dropped. */
     const alike = async (list: DoubleCandidate[], phase: 'poczatek' | 'tresc'): Promise<DoubleCandidate[][]> => {
@@ -153,6 +180,8 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
             // Another length than in the scan: another file by now.
             else if (i.size !== c.row.size) unread.push({ path: c.row.path, error: 'Zmienił się od skanu.' })
             else {
+              if (i.mark) marks.set(c, i.mark)
+              else marks.delete(c)
               const key = `${i.size} ${i.digest}`
               const g = groups.get(key)
               if (g) g.push(c)
@@ -182,17 +211,10 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     }
     goOn()
     const ready = maybe.filter((c) => seals.has(c))
-    const groups = (await alike(ready, 'tresc')).map((g) => {
-      const one = new Map<string, Sealed>()
-      for (const c of g) {
-        const item = seals.get(c)!
-        const twin = serials.has(c.scanId) ? [...one.values()].find((o) => serials.has(o.c.scanId) && maybeOne(o.c, c, serials)) : undefined
-        if (twin) unread.push({ path: c.row.path, error: `Nie wiadomo, czy to nie ten sam plik co ${twin.c.row.path}, widziany pod drugą literą.` })
-        // A second name given to a file after the scan: the same file, not a double.
-        else one.set(serials.has(c.scanId) ? c.row.path.toLowerCase() : `${c.row.path.slice(0, 2).toLowerCase()} ${item.record} ${item.seq}`, { c, item })
-      }
-      return { size: g[0]!.row.size, files: [...one.values()] }
-    })
+    const groups = (await alike(ready, 'tresc')).map((g) => ({
+      size: g[0]!.row.size,
+      files: apart(g, { network, marks, seals }, (c, other) => unread.push({ path: c.row.path, error: `Nie wiadomo, czy to nie ten sam plik co ${other.row.path}. Dysk nie podaje, kiedy plik ostatnio się zmienił.` }))
+    }))
     return { groups: groups.filter((g) => g.files.length > 1), compared: all.length - unread.length, left, unread, whole: programs.whole }
   }
 
@@ -204,8 +226,10 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const since = Date.now()
     try {
       const scans = (await d.engine.list()).filter((s) => scanIds.includes(s.id))
-      const r = await search(searching, scans.map((s) => s.id), minBytes, new Map(scans.flatMap((s) => (s.volume.kind === 'network' ? [[s.id, s.volume.serial]] : []))))
+      const network = new Set(scans.flatMap((s) => (s.volume.kind === 'network' ? [s.id] : [])))
+      const r = await search(searching, scans.map((s) => s.id), minBytes, network)
       const seals = new Map<number, PutItem>()
+      const onNetwork = new Set<number>()
       let id = 0
       const groups = r.groups
         .map((g): DoubleGroup => ({
@@ -213,12 +237,14 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
           size: g.size,
           files: g.files.map(({ c, item }): DoubleFile => {
             seals.set(++id, item)
+            if (network.has(c.scanId)) onNetwork.add(id)
             return { id, scanId: c.scanId, node: c.row.id, path: c.row.path, alloc: c.row.alloc, mtime: c.row.mtime, ctime: c.ctime, kind: c.row.kind, keep: c.row.keep, byHand: c.byHand, shared: c.row.otherNames > 0, away: false }
           })
         }))
         .sort((a, b) => gainOf(b) - gainOf(a))
         .map((g, k) => ({ ...g, id: k + 1 }))
       sealed = seals
+      far = onNetwork
       foundAt = since
       found = { run, groups, compared: r.compared, left: r.left, unread: r.unread.slice(0, UNREAD_SHOWN), unreadTotal: r.unread.length, programsKnown: r.whole, scans: scans.map((s) => ({ id: s.id, path: s.volume.path, finishedAt: s.finishedAt })) }
       return { ok: true, value: found }
@@ -251,6 +277,33 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     return { ok: true, value: same }
   }
 
+  /** Of each group the files that stay and surely are not one of those that go, asked of the disks themselves just before the move. */
+  const others = async <T extends { go: DoubleFile[]; stay: DoubleFile[] }>(groups: T[]): Promise<Outcome<T[]>> => {
+    const asked = groups.filter((g) => [...g.go, ...g.stay].some((f) => far.has(f.id))).flatMap((g) => [...g.go, ...g.stay])
+    const now = new Map<string, Digest>()
+    for (let at = 0; at < asked.length; at += PART) {
+      const part = asked.slice(at, at + PART)
+      const r = await d.link.agent('files.digest', { runId: `przeniesienie-${Date.now()}`, paths: part.map((f) => f.path), whole: false }, waitFor(part.length * 2 * END))
+      if (!r.ok || !Array.isArray(r.items)) return { ok: false, ...(r.code && { code: r.code }), error: `${r.error ?? 'Program pomocniczy nie odczytał plików.'} Nic nie zostało przeniesione.` }
+      for (const i of r.items as Digest[]) now.set(i.path, i)
+    }
+    const NOTHING = 'Nic nie zostało przeniesione. Poszukaj jeszcze raz.'
+    const mark = (f: DoubleFile): string | undefined => now.get(f.path)?.mark
+    const sure = (f: DoubleFile, stays: DoubleFile): boolean => (!far.has(f.id) && !far.has(stays.id)) || (!!mark(f) && !!mark(stays) && mark(f) !== mark(stays))
+    const out: T[] = []
+    for (const g of groups) {
+      const stay = g.stay.filter((s) => g.go.every((f) => sure(f, s)))
+      if (!stay.length) {
+        const s = g.stay[0]!
+        const f = g.go.find((x) => !sure(x, s))!
+        const bad = [f, s].map((x) => now.get(x.path)).find((i) => i?.error)
+        return { ok: false, code: 'odmowa', error: bad ? `${bad.path}: ${bad.error} ${NOTHING}` : mark(f) && mark(s) ? `${f.path} i ${s.path} to ten sam plik, widziany dwiema drogami. ${NOTHING}` : `Nie wiadomo, czy ${f.path} i ${s.path} to nie ten sam plik. ${NOTHING}` }
+      }
+      out.push({ ...g, stay })
+    }
+    return { ok: true, value: out }
+  }
+
   const take = async (run: number, ids: number[], forGood: boolean, bin: BinSteps): Promise<Outcome<DoublesTaken>> => {
     const no = forGood ? d.noErase(ids.length) : null
     if (no) return no
@@ -267,11 +320,13 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     if (!before.ok) return before
     const missing = groups.find((g) => !g.stay.some((f) => before.value.has(f.id)))
     if (missing) return { ok: false, code: 'zmienione', error: `${missing.stay[0]!.path}: plik, który miał zostać, zmienił się albo zniknął. Nic nie zostało przeniesione. Poszukaj jeszcze raz.` }
+    const kept = await others(groups.map((g) => ({ ...g, stay: g.stay.filter((f) => before.value.has(f.id)) })))
+    if (!kept.ok) return kept
     const put = await bin.put(groups.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
     if (!put.ok) return put
     // Moving many files takes minutes, and nothing holds the one that stays.
     const moved = new Set(put.value.filter((r) => r.id && !r.error).map((r) => r.path))
-    const touched = groups.map((g) => ({ stay: g.stay.filter((f) => before.value.has(f.id)), gone: g.go.filter((f) => moved.has(f.path)) })).filter((g) => g.gone.length)
+    const touched = kept.value.map((g) => ({ stay: g.stay, gone: g.go.filter((f) => moved.has(f.path)) })).filter((g) => g.gone.length)
     const after = await unchanged(touched.flatMap((g) => g.stay)).catch((e: unknown): Outcome<Set<number>> => {
       d.log('error', 'pliki, które zostają, nie zostały sprawdzone po przeniesieniu', e)
       return { ok: false, error: String(e) }

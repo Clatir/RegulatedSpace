@@ -4,7 +4,7 @@
  */
 import type { Input } from 'electron'
 import type { Settings } from '@shared/api'
-import { zoomStep } from '@shared/zoom'
+import { zoomStep, type UnsavedZoom } from '@shared/zoom'
 
 /** What is used of Electron's `webContents`. */
 export interface ZoomContents {
@@ -15,9 +15,9 @@ export interface ZoomContents {
 }
 
 export interface ZoomDeps {
-  settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings>; onChange(cb: (s: Settings) => void): unknown }
+  settings: { get(): Settings; update(change: (now: Settings) => Partial<Settings>): Promise<Settings>; hold(part: Partial<Settings>): void; onChange(cb: (s: Settings) => void): unknown }
   /** Tells the page about a size that could not be kept. */
-  tell: (settings: Settings) => void
+  tell: (settings: Settings & UnsavedZoom) => void
   log: (message: string, detail?: unknown) => void
 }
 
@@ -56,7 +56,9 @@ export function createZoom(d: ZoomDeps): Zoom {
     } catch (e) {
       d.log('nie udało się zapisać wielkości interfejsu', e)
       apply(zoomStep(now, by))
-      d.tell({ ...d.settings.get(), zoom: now })
+      // Without this the next change of anything else would bring the size from the file back.
+      d.settings.hold({ zoom: now })
+      d.tell({ ...d.settings.get(), zoomUnsaved: true })
     }
   }
   return {

@@ -26,6 +26,8 @@ export function useScanBlock(): (entry: DiskEntry) => string | null {
   }
 }
 
+const OWN = 'Folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku.'
+
 interface CardProps {
   entry: DiskEntry
   chosen: boolean
@@ -41,7 +43,7 @@ function Chip({ entry, chosen, block, known }: CardProps) {
   return (
     <div
       className={cx('flex min-w-0 items-center rounded-lg border', chosen ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover')}
-      title={info.kind === 'network' ? 'Dysk sieciowy: widać tylko to, do czego konto ma dostęp.' : undefined}
+      title={volume?.own ? OWN : info.kind === 'network' ? 'Dysk sieciowy: widać tylko to, do czego konto ma dostęp.' : undefined}
       data-testid={`disk-${info.letter ?? 'net'}`}
     >
       <button type="button" aria-pressed={chosen} className="flex min-w-0 items-baseline gap-2 px-3 py-1 text-left" onClick={() => chooseDisk(entry.key)}>
@@ -66,7 +68,7 @@ function Card({ entry, chosen, block, known }: CardProps) {
     <div
       className={cx('flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-1.5', chosen ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:bg-hover')}
       onClick={() => chooseDisk(entry.key)}
-      title={network ? 'Dysk sieciowy: widać tylko to, do czego konto ma dostęp.' : undefined}
+      title={volume?.own ? OWN : network ? 'Dysk sieciowy: widać tylko to, do czego konto ma dostęp.' : undefined}
       data-testid={`disk-${info.letter ?? 'net'}`}
     >
       <div className="flex items-center gap-2">
@@ -104,7 +106,7 @@ function Card({ entry, chosen, block, known }: CardProps) {
         <div className="text-[12px] text-warn">{known ? 'Teraz niepodłączony' : 'Nie wiadomo, czy jest podłączony'}</div>
       )}
       <div className="num text-[12px] text-muted">{last ? `Ostatni skan: ${formatDateTime(last.finishedAt)}` : 'Jeszcze nie skanowany'}</div>
-      {network && <div className="text-[11.5px] leading-snug text-muted">Widać tylko to, do czego masz dostęp.</div>}
+      {network && <div className="text-[11.5px] leading-snug text-muted">{volume?.own ? 'Folder tego komputera, udostępniony w sieci.' : 'Widać tylko to, do czego masz dostęp.'}</div>}
     </div>
   )
 }

@@ -51,6 +51,7 @@ namespace RegulatedSpace
             };
             link = new ServiceLink(delegate() { return PipeLink.Connect(ConnectMs); }, SendRaw);
             Recorder.Failed = delegate(string why) { Send(new JObj().Set("type", "rec.failed").Set("error", why)); };
+            FrameReader.Changed = delegate(bool on, string why) { Send(new JObj().Set("type", "rec.frames").Set("on", on).Set("why", why)); };
             using (Timer alive = new Timer(delegate { Send(new JObj().Set("type", "alive")); }, null, AliveMs, AliveMs))
             {
                 while (true)
@@ -149,7 +150,7 @@ namespace RegulatedSpace
                     Later(id, ProgramList.Fill);
                     break;
                 case "programs.uninstall":
-                    Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program")); });
+                    Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program"), Json.Long(m, "waitMs", long.MaxValue)); });
                     break;
                 case "bin.check":
                     Later(id, delegate(JObj r)
@@ -180,7 +181,7 @@ namespace RegulatedSpace
                     Later(id, UserUsage.Fill);
                     break;
                 case "rec.start":
-                    Later(id, Recorder.Start);
+                    Later(id, delegate(JObj r) { Recorder.Start(r, Json.Bool(m, "frames", false)); });
                     break;
                 case "rec.mark":
                     Later(id, delegate(JObj r) { Recorder.Mark(r, Json.Str(m, "out")); });

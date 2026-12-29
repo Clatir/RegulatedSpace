@@ -234,13 +234,33 @@ test('an uninstaller is waited for to its end, and only an entry that is gone co
   const first = both.find((r) => r.ok)!
   // Whichever came first; the other one is asked for again.
   const usun = both[0]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' })
-  expect(usun).toMatchObject({ ok: true, gone: true, launcher: false })
+  expect(usun).toMatchObject({ ok: true, gone: true, launcher: false, waited: true })
   expect(Date.now() - from).toBeGreaterThan(4000)
-  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false })
+  expect(both[1]!.ok ? first : await agent.ask('programs.uninstall', { program: 'hkcu:RsAnuluj' })).toMatchObject({ ok: true, gone: false, waited: true })
   expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsUsun' })).toMatchObject({ ok: false, code: 'brak' })
   expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsBezPliku' })).toMatchObject({ ok: false, code: 'brak' })
   // What the program left stays until it is chosen by hand.
   expect(existsSync(`${dir}\\unins000.exe`)).toBe(true)
+})
+
+test('an uninstaller that works longer than the waiting is said to be still working', async () => {
+  const dir = `${APPS}\\Powolny`
+  mkdirSync(dir, { recursive: true })
+  ps(`
+    Add-Type -OutputType WindowsApplication -OutputAssembly '${dir}\\unins000.exe' -TypeDefinition '
+      using System.Threading; using Microsoft.Win32;
+      static class P { static void Main() {
+        Thread.Sleep(12000);
+        Registry.CurrentUser.DeleteSubKeyTree("Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\RsPowolny");
+      } }'
+    New-Item '${UNINSTALL}\\RsPowolny' -Force | Out-Null
+    Set-ItemProperty '${UNINSTALL}\\RsPowolny' DisplayName 'RsPowolny'
+    Set-ItemProperty '${UNINSTALL}\\RsPowolny' UninstallString '"${dir}\\unins000.exe"'`)
+  const from = Date.now()
+  expect(await agent.ask('programs.uninstall', { program: 'hkcu:RsPowolny', waitMs: 2000 })).toMatchObject({ ok: true, gone: false, launcher: false, waited: false })
+  expect(Date.now() - from).toBeLessThan(10_000)
+  // It was left alone: it finishes by itself.
+  await expect.poll(async () => ((await agent.ask('programs.list')).entries as { id: string }[]).some((e) => e.id === 'hkcu:RsPowolny'), { timeout: 30_000 }).toBe(false)
 })
 
 test('the service reads the starts Windows wrote down, and says how far they reach', async () => {

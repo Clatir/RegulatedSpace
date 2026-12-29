@@ -221,7 +221,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 
   /** The places as they are on the disk at this moment: a scan may be a hundred days old. */
-  const onDisk = async (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, days: number, only: string[] | undefined, going: () => boolean): Promise<Prepared> => {
+  const onDisk = async (c: CleanCategory, found: CleanDisk[], apps: RunningApp[] | null, days: number, only: string[] | undefined, network: readonly string[], going: () => boolean): Promise<Prepared> => {
     const ready = nothingOf(c.id)
     const items: Item[] = []
     const drop = (path: string, why: string): void => {
@@ -275,7 +275,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     ready.files = items.reduce((a, i) => a + i.files, 0)
     ready.bytes = items.reduce((a, i) => a + i.bytes, 0)
     ready.disks = [...new Set(items.map((i) => i.path.slice(0, 2)))].sort()
-    const net = items.filter((i) => i.record === 0 && i.seq === 0).length
+    const net = items.filter((i) => network.includes(i.path.slice(0, 2).toUpperCase())).length
     if (net) ready.net = net
     if (c.pick) {
       const ticked = new Set(named.map((i) => i.path))
@@ -325,7 +325,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const out: Prepared[] = []
     for (const { category, only } of chosen) {
       if (mine !== round) break
-      out.push(category.how === 'kwarantanna' ? await onDisk(category, found, apps, days, only, () => mine === round) : await forWindows(category, found.map((x) => ({ ...x, found: x.found.filter((f) => f.id === category.id) })), apps))
+      out.push(category.how === 'kwarantanna' ? await onDisk(category, found, apps, days, only, now.network, () => mine === round) : await forWindows(category, found.map((x) => ({ ...x, found: x.found.filter((f) => f.id === category.id) })), apps))
     }
     if (mine !== round) return { ok: false, code: STOPPED, error: 'Przerwano.' }
     prepared = out

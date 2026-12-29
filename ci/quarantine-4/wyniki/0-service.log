@@ -1,91 +1,93 @@
-2026-12-29T05:47:55.147Z INFO start 1.1.0, proces 6816
-2026-12-29T05:47:56.906Z INFO start 1.1.0, proces 8128
-2026-12-29T05:47:57.761Z INFO start 1.1.0, proces 5168
-2026-12-29T05:47:58.610Z INFO start 1.1.0, proces 680
-2026-12-29T05:47:59.468Z INFO start 1.1.0, proces 6780
-2026-12-29T05:48:00.328Z INFO start 1.1.0, proces 1328
-2026-12-29T05:48:01.175Z INFO start 1.1.0, proces 7508
-2026-12-29T05:48:01.221Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 17d13bf6b280432ea0bb378c9829b20e
-2026-12-29T05:48:01.227Z WARN wpis kwarantanny 17d13bf6b280432ea0bb378c9829b20e: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2026-12-29T05:48:02.108Z INFO start 1.1.0, proces 4736
-2026-12-29T05:48:02.153Z INFO dziennik uzupełniony po przerwaniu: przeniesienie b2f4ad31213e4dd1a1ca7c1eb05c5b0f
-2026-12-29T05:48:02.159Z WARN wpis kwarantanny b2f4ad31213e4dd1a1ca7c1eb05c5b0f: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2026-12-29T05:48:03.021Z INFO start 1.1.0, proces 9148
-2026-12-29T05:48:03.069Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 88546227bb9c476090358ec76aa9026a
-2026-12-29T05:48:03.074Z WARN wpis kwarantanny 88546227bb9c476090358ec76aa9026a: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2026-12-29T05:48:03.959Z INFO start 1.1.0, proces 1456
-2026-12-29T05:48:06.558Z INFO start 1.1.0, proces 8252
-2026-12-29T05:48:07.559Z INFO start 1.1.0, proces 6652
-2026-12-29T05:48:08.568Z INFO start 1.1.0, proces 8812
-2026-12-29T05:48:08.616Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 1e3938bf16f244a8aa158932b10a42a7
-2026-12-29T05:48:09.514Z INFO start 1.1.0, proces 6784
-2026-12-29T05:48:10.466Z INFO start 1.1.0, proces 2308
-2026-12-29T05:48:11.424Z INFO start 1.1.0, proces 2748
-2026-12-29T05:48:12.395Z INFO start 1.1.0, proces 6548
-2026-12-29T05:48:13.356Z INFO start 1.1.0, proces 856
-2026-12-29T05:48:21.225Z INFO dziennik uzupełniony po przerwaniu: usuniecie a7efe947d28b4572b481feb514103a44
-2026-12-29T05:48:30.344Z INFO dziennik uzupełniony po przerwaniu: usuniecie a76bff0328fe421ca5d6238c2fd30be5
-2026-12-29T05:48:42.196Z INFO start 1.1.0, proces 9088
-2026-12-29T05:48:42.242Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 0a306dd5bb134cbdacb2f3328cbe2baf
-2026-12-29T05:48:42.251Z WARN wpis kwarantanny 0a306dd5bb134cbdacb2f3328cbe2baf: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
-2026-12-29T05:48:44.300Z INFO start 1.1.0, proces 7656
-2026-12-29T05:48:45.598Z INFO start 1.1.0, proces 7920
-2026-12-29T05:48:47.528Z INFO start 1.1.0, proces 5432
-2026-12-29T05:48:49.676Z INFO start 1.1.0, proces 7596
-2026-12-29T05:48:52.042Z INFO start 1.1.0, proces 2800
-2026-12-29T05:48:53.266Z INFO start 1.1.0, proces 7316
-2026-12-29T05:48:55.267Z INFO start 1.1.0, proces 4556
-2026-12-29T05:48:56.481Z INFO start 1.1.0, proces 4956
-2026-12-29T05:48:58.543Z INFO start 1.1.0, proces 4924
-2026-12-29T05:49:00.087Z INFO start 1.1.0, proces 5360
-2026-12-29T05:49:00.139Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 72e2c00f15c34a0da9d7a7d37e45bd97
-2026-12-29T05:49:02.103Z INFO start 1.1.0, proces 1604
-2026-12-29T05:49:03.553Z INFO start 1.1.0, proces 1852
-2026-12-29T05:49:05.786Z INFO start 1.1.0, proces 4996
-2026-12-29T05:49:06.749Z INFO start 1.1.0, proces 3708
-2026-12-29T05:49:08.812Z INFO start 1.1.0, proces 5060
-2026-12-29T05:49:10.841Z INFO start 1.1.0, proces 8404
-2026-12-29T05:49:13.379Z INFO start 1.1.0, proces 6756
-2026-12-29T05:49:14.551Z INFO start 1.1.0, proces 8236
-2026-12-29T05:49:16.429Z INFO start 1.1.0, proces 1880
-2026-12-29T05:49:18.323Z INFO start 1.1.0, proces 8576
-2026-12-29T05:49:20.558Z INFO start 1.1.0, proces 7468
-2026-12-29T05:49:22.596Z INFO start 1.1.0, proces 5468
-2026-12-29T05:49:25.050Z INFO start 1.1.0, proces 7720
-2026-12-29T05:49:26.362Z INFO start 1.1.0, proces 8840
-2026-12-29T05:49:28.570Z INFO start 1.1.0, proces 5600
-2026-12-29T05:49:29.550Z INFO start 1.1.0, proces 2908
-2026-12-29T05:49:31.774Z INFO start 1.1.0, proces 2324
-2026-12-29T05:49:32.977Z INFO start 1.1.0, proces 6556
-2026-12-29T05:49:35.155Z INFO start 1.1.0, proces 5700
-2026-12-29T05:49:36.605Z INFO start 1.1.0, proces 1460
-2026-12-29T05:49:36.660Z INFO dziennik uzupełniony po przerwaniu: przeniesienie c34f5d61d4444331ac77e82e298297d3
-2026-12-29T05:49:38.874Z INFO start 1.1.0, proces 3032
-2026-12-29T05:49:40.882Z INFO start 1.1.0, proces 6628
-2026-12-29T05:49:40.944Z INFO dziennik uzupełniony po przerwaniu: przeniesienie cf1889895fd1447a95893c58dfdac134
-2026-12-29T05:49:43.421Z INFO start 1.1.0, proces 7120
-2026-12-29T05:49:44.709Z INFO start 1.1.0, proces 4116
-2026-12-29T05:49:46.789Z INFO start 1.1.0, proces 5728
-2026-12-29T05:49:48.507Z INFO start 1.1.0, proces 5576
-2026-12-29T05:49:48.566Z INFO dziennik uzupełniony po przerwaniu: przeniesienie b6e362340c7340698821d64b592ce8a3
-2026-12-29T05:49:50.663Z INFO start 1.1.0, proces 5144
-2026-12-29T05:49:52.397Z INFO start 1.1.0, proces 7984
-2026-12-29T05:49:54.594Z INFO start 1.1.0, proces 1704
-2026-12-29T05:49:55.828Z INFO start 1.1.0, proces 1536
-2026-12-29T05:49:57.951Z INFO start 1.1.0, proces 2216
-2026-12-29T05:49:58.009Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 59537ef02d654f4b8d413bb5c3c3ad8b
-2026-12-29T05:49:59.952Z INFO start 1.1.0, proces 6940
-2026-12-29T05:50:02.449Z INFO start 1.1.0, proces 5116
-2026-12-29T05:50:04.425Z INFO start 1.1.0, proces 8740
-2026-12-29T05:50:06.950Z INFO start 1.1.0, proces 8232
-2026-12-29T05:50:08.270Z INFO start 1.1.0, proces 4588
-2026-12-29T05:50:10.522Z INFO start 1.1.0, proces 3144
-2026-12-29T05:50:11.592Z INFO start 1.1.0, proces 1452
-2026-12-29T05:50:13.513Z INFO start 1.1.0, proces 2544
-2026-12-29T05:51:07.050Z INFO dziennik uzupełniony po przerwaniu: usuniecie b72c74374d1144fdb024931eb5636e96
-2026-12-29T05:51:39.551Z INFO zatrzymanie na polecenie Windowsa
-2026-12-29T05:51:40.002Z INFO start 1.1.0, proces 8200
-2026-12-29T05:51:43.442Z INFO zatrzymanie na polecenie Windowsa
-2026-12-29T05:51:43.886Z INFO start 1.1.0, proces 5796
-2026-12-29T05:51:50.548Z INFO zatrzymanie na polecenie Windowsa
-2026-12-29T05:51:50.990Z INFO start 1.1.0, proces 3052
+2026-12-29T06:20:39.569Z INFO start 1.1.0, proces 3828
+2026-12-29T06:20:41.167Z INFO start 1.1.0, proces 1844
+2026-12-29T06:20:41.879Z INFO start 1.1.0, proces 8264
+2026-12-29T06:20:42.586Z INFO start 1.1.0, proces 9436
+2026-12-29T06:20:43.296Z INFO start 1.1.0, proces 6428
+2026-12-29T06:20:44.007Z INFO start 1.1.0, proces 1824
+2026-12-29T06:20:44.723Z INFO start 1.1.0, proces 7116
+2026-12-29T06:20:44.759Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 8675c3e8bdf74942b70e78e3a1ed41ce
+2026-12-29T06:20:44.764Z WARN wpis kwarantanny 8675c3e8bdf74942b70e78e3a1ed41ce: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T06:20:45.487Z INFO start 1.1.0, proces 8220
+2026-12-29T06:20:45.522Z INFO dziennik uzupełniony po przerwaniu: przeniesienie fb2844a7b5034bcfbee3bb0985b6f02d
+2026-12-29T06:20:45.528Z WARN wpis kwarantanny fb2844a7b5034bcfbee3bb0985b6f02d: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T06:20:46.248Z INFO start 1.1.0, proces 5464
+2026-12-29T06:20:46.284Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 2581d4372e5846e4be629e328dda2278
+2026-12-29T06:20:46.288Z WARN wpis kwarantanny 2581d4372e5846e4be629e328dda2278: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T06:20:47.029Z INFO start 1.1.0, proces 6752
+2026-12-29T06:20:49.286Z INFO start 1.1.0, proces 7880
+2026-12-29T06:20:50.112Z INFO start 1.1.0, proces 2216
+2026-12-29T06:20:50.945Z INFO start 1.1.0, proces 7728
+2026-12-29T06:20:50.983Z INFO dziennik uzupełniony po przerwaniu: przywrocenie 8c14e386d6f5411fba9a53c91b94f1b7
+2026-12-29T06:20:51.727Z INFO start 1.1.0, proces 3228
+2026-12-29T06:20:52.519Z INFO start 1.1.0, proces 6872
+2026-12-29T06:20:53.311Z INFO start 1.1.0, proces 3268
+2026-12-29T06:20:54.108Z INFO start 1.1.0, proces 9872
+2026-12-29T06:20:54.893Z INFO start 1.1.0, proces 10176
+2026-12-29T06:21:01.744Z INFO dziennik uzupełniony po przerwaniu: usuniecie 8b261591f52143a09c893a7c1885d6d4
+2026-12-29T06:21:09.601Z INFO dziennik uzupełniony po przerwaniu: usuniecie 0cc49d0caffa4b279652813fe6f55182
+2026-12-29T06:21:21.440Z INFO start 1.1.0, proces 3168
+2026-12-29T06:21:21.480Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 4f2f914f584441e680bb1f59e617ea42
+2026-12-29T06:21:23.443Z INFO start 1.1.0, proces 8340
+2026-12-29T06:21:25.895Z INFO start 1.1.0, proces 9920
+2026-12-29T06:21:28.795Z INFO start 1.1.0, proces 1544
+2026-12-29T06:21:31.455Z INFO start 1.1.0, proces 8620
+2026-12-29T06:21:33.369Z INFO start 1.1.0, proces 4460
+2026-12-29T06:21:34.776Z INFO start 1.1.0, proces 2004
+2026-12-29T06:21:36.493Z INFO start 1.1.0, proces 9228
+2026-12-29T06:21:38.197Z INFO start 1.1.0, proces 7636
+2026-12-29T06:21:40.399Z INFO start 1.1.0, proces 1276
+2026-12-29T06:21:42.137Z INFO start 1.1.0, proces 5836
+2026-12-29T06:21:42.181Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 7bdee0928eac405d80635bc90e22a68a
+2026-12-29T06:21:42.185Z WARN wpis kwarantanny 7bdee0928eac405d80635bc90e22a68a: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T06:21:44.237Z INFO start 1.1.0, proces 5900
+2026-12-29T06:21:46.028Z INFO start 1.1.0, proces 8180
+2026-12-29T06:21:48.341Z INFO start 1.1.0, proces 9148
+2026-12-29T06:21:50.180Z INFO start 1.1.0, proces 9524
+2026-12-29T06:21:50.224Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 2ed2da6119c54538bc68de6af1b9bd14
+2026-12-29T06:21:51.886Z INFO start 1.1.0, proces 2664
+2026-12-29T06:21:53.575Z INFO start 1.1.0, proces 2004
+2026-12-29T06:21:55.460Z INFO start 1.1.0, proces 5032
+2026-12-29T06:21:57.003Z INFO start 1.1.0, proces 9252
+2026-12-29T06:21:59.021Z INFO start 1.1.0, proces 1232
+2026-12-29T06:21:59.992Z INFO start 1.1.0, proces 7088
+2026-12-29T06:22:01.543Z INFO start 1.1.0, proces 10200
+2026-12-29T06:22:03.270Z INFO start 1.1.0, proces 860
+2026-12-29T06:22:05.231Z INFO start 1.1.0, proces 3384
+2026-12-29T06:22:06.741Z INFO start 1.1.0, proces 3348
+2026-12-29T06:22:08.876Z INFO start 1.1.0, proces 7164
+2026-12-29T06:22:09.724Z INFO start 1.1.0, proces 9740
+2026-12-29T06:22:11.358Z INFO start 1.1.0, proces 3092
+2026-12-29T06:22:12.655Z INFO start 1.1.0, proces 8868
+2026-12-29T06:22:12.699Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 0dae8bc6c3984b979a09ac12f67283fd
+2026-12-29T06:22:14.327Z INFO start 1.1.0, proces 7696
+2026-12-29T06:22:15.854Z INFO start 1.1.0, proces 5456
+2026-12-29T06:22:17.542Z INFO start 1.1.0, proces 9584
+2026-12-29T06:22:19.005Z INFO start 1.1.0, proces 5812
+2026-12-29T06:22:20.820Z INFO start 1.1.0, proces 3024
+2026-12-29T06:22:21.833Z INFO start 1.1.0, proces 632
+2026-12-29T06:22:23.669Z INFO start 1.1.0, proces 2188
+2026-12-29T06:22:25.161Z INFO start 1.1.0, proces 6516
+2026-12-29T06:22:25.211Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 61b5214dd53c4313b9845f00645e2d44
+2026-12-29T06:22:26.962Z INFO start 1.1.0, proces 5448
+2026-12-29T06:22:28.279Z INFO start 1.1.0, proces 1272
+2026-12-29T06:22:29.878Z INFO start 1.1.0, proces 800
+2026-12-29T06:22:31.011Z INFO start 1.1.0, proces 1408
+2026-12-29T06:22:32.540Z INFO start 1.1.0, proces 8812
+2026-12-29T06:22:34.231Z INFO start 1.1.0, proces 7588
+2026-12-29T06:22:34.285Z INFO dziennik uzupełniony po przerwaniu: przeniesienie bd8940c72ef348f3ac4f353468ef804b
+2026-12-29T06:22:36.216Z INFO start 1.1.0, proces 5060
+2026-12-29T06:22:37.320Z INFO start 1.1.0, proces 2524
+2026-12-29T06:22:39.023Z INFO start 1.1.0, proces 6020
+2026-12-29T06:22:40.245Z INFO start 1.1.0, proces 7036
+2026-12-29T06:22:42.031Z INFO start 1.1.0, proces 2612
+2026-12-29T06:22:43.031Z INFO start 1.1.0, proces 1792
+2026-12-29T06:22:44.539Z INFO start 1.1.0, proces 9440
+2026-12-29T06:22:46.030Z INFO start 1.1.0, proces 2124
+2026-12-29T06:22:46.082Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 396af63320f344f58673c38beb70604b
+2026-12-29T06:22:47.975Z INFO start 1.1.0, proces 6756
+2026-12-29T06:24:09.078Z INFO zatrzymanie na polecenie Windowsa
+2026-12-29T06:24:12.282Z INFO start 1.1.0, proces 4940
+2026-12-29T06:24:15.617Z INFO zatrzymanie na polecenie Windowsa
+2026-12-29T06:24:17.777Z INFO start 1.1.0, proces 4648
+2026-12-29T06:24:24.295Z INFO zatrzymanie na polecenie Windowsa
+2026-12-29T06:24:24.673Z INFO start 1.1.0, proces 4444

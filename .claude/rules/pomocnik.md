@@ -16,3 +16,5 @@ paths:
 - Windows liczy bajty zapisu dopiero po zakończeniu wywołania: jeden zapis 300 MB może nie być widoczny w próbce 2 s.
 - Maszyna CI to Windows Server i różni się od Windowsa 11: na serwerze nie ma Prefetch, a Sklep ma mało aplikacji.
 - Każda zmiana źródeł zmienia sumę: przed PR podnieś `helper/version.json` i wpisz wynik `node scripts/check-code.mjs --helper-sum`.
+- Szybkość: polecenie wołane partiami nie robi od nowa rzeczy o stałym koszcie (lista programów, usług, procesów, przegląd całej kwarantanny). `QuarantineLook.Uses` tylko przed przeniesieniem, przegląd raz na minutę (`InOrder`, T612).
+- Wiele rzeczy naraz tylko przez `QuarantineCrew` albo `AtOnce`: praca nie dotyka niczego wspólnego bez blokady, a błąd jednej rzeczy to jej wynik.

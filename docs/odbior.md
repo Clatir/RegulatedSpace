@@ -330,3 +330,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Co zamula” → „Usługi” → „Windowsa” → „Menedżer pobranych map” (albo inna, której nie potrzebujesz) → „Tylko na żądanie”. W oknie zgody kliknij najpierw „Nie”, potem powtórz i kliknij „Tak”. Uruchom komputer ponownie, a na końcu wybierz „Cofnij”.
 - **Oczekiwany efekt:** Po „Nie” nic się nie zmienia. Po „Tak” kolumna „Rusza” mówi „na żądanie”, a po ponownym starcie usługa stoi, chyba że coś jej potrzebowało. „Cofnij” też pyta o zgodę, oddaje poprzedni start i uruchamia usługę, jeśli przed zmianą działała.
 - **Co oznacza błąd:** Usługa znów rusza sama bez „Cofnij”: Windows albo aktualizacja przestawiły ją z powrotem. Napisz, która to usługa. Maszyna testowa zmienia i cofa prawdziwe usługi, ale nie uruchamia się ponownie.
+
+### O62 Czas czyszczenia (1.1.2)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Czyszczenie” → pliki tymczasowe (najlepiej kilka tysięcy plików) → „Wyczyść…”. Zmierz, ile trwa okno „Sprawdzam na dysku, ile tego jest teraz…”, a ile samo przenoszenie do kwarantanny. Potem otwórz „Kwarantannę” i przywróć jedną rzecz.
+- **Oczekiwany efekt:** Sprawdzanie trwa sekundy, nie minuty, także przy dziesiątkach tysięcy plików. Przenoszenie pokazuje postęp i daje się przerwać; trwa dłużej niż sprawdzanie, bo przy każdym pliku program czeka, aż dysk potwierdzi zapis.
+- **Co oznacza błąd:** Okno nadal stoi minutami: napisz, ile plików miała kategoria i który to dysk. Czas zmierzyła tylko maszyna testowa, z małą liczbą programów.

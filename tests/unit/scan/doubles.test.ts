@@ -53,6 +53,12 @@ describe('files that may have a double', () => {
     expect(comparable(v, MB, none).left.away).toBe(6)
   })
 
+  it('what waits in the quarantine of a share deeper on the disk is no copy that stays', () => {
+    const v = open({ kopia: { 'a.mkv': 5 * MB }, Wspolny: { '$RegulatedSpace.Quarantine.siec': { '{1}': { item: 5 * MB, 'meta.json': 1000 } } } })
+    expect(names(v)).toEqual(['a.mkv'])
+    expect(comparable(v, 1, none).left.away).toBe(2)
+  })
+
   it('counts lengths over all disks together', () => {
     const a = open({ a: { x: 2 * MB, y: 3 * MB } })
     const b = open({ b: { z: 2 * MB, w: 4 * MB } }, 't')

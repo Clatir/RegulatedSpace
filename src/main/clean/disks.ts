@@ -3,7 +3,7 @@ import type { ScanSummary, SilentVolume, VolumeInfo } from '@shared/api'
 import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { HelperReply } from '@shared/protocol'
 import { diskKey, type ScanVolume } from '@shared/scanFormat'
-import { mayOverlap, netLetters, overlapWords, repeated } from '@shared/shares'
+import { mayOverlap, netLetters, overlapWords, ownWords, repeated } from '@shared/shares'
 
 export interface DisksNow {
   /** The newest scan of each disk that is here, by its serial number. */
@@ -23,8 +23,8 @@ const nameOf = (v: { path: string }): string => v.path.slice(0, 2).toUpperCase()
 /** The disks whose files another disk of the cleaning shows as well, each with that one (`repeated`). */
 function twiceNow(all: readonly ScanSummary[], reply: HelperReply): Map<string, string | null> {
   const here = Array.isArray(reply.volumes) ? (reply.volumes as VolumeInfo[]) : []
-  const scanned = new Set(here.filter((v) => all.some((s) => diskKey(s.volume) === diskKey(v))).map(nameOf))
-  const twice = repeated((netLetters(reply) ?? []).filter((l) => !l.silent), (letter) => scanned.has(`${letter}:`))
+  const scannedAt = new Map(here.map((v) => [nameOf(v), all.filter((s) => diskKey(s.volume) === diskKey(v)).reduce<number | null>((a, s) => Math.max(a ?? 0, s.finishedAt), null)]))
+  const twice = repeated((netLetters(reply) ?? []).filter((l) => !l.silent), (letter) => scannedAt.get(`${letter}:`) ?? null)
   return new Map([...twice].map(([letter, other]) => [`${letter}:`, other && `${other}:`]))
 }
 
@@ -37,10 +37,12 @@ export function disksNow(all: readonly ScanSummary[], reply: HelperReply): Disks
   const scans = all.filter((s) => ours(s.volume))
   const far = new Set(scans.filter((s) => s.volume.kind === 'network').map((s) => nameOf(s.volume)))
   const newest = new Map(volumes.map((v) => [nameOf(v), scans.find((s) => diskKey(s.volume) === diskKey(v))?.id]))
+  const ordinary = volumes.flatMap((v) => (v.kind !== 'network' && v.letter && newest.get(nameOf(v)) ? [v.letter.toUpperCase()] : []))
+  const shareOf = (disk: string): string | null => netLetters(reply)?.find((l) => `${l.letter}:` === disk)?.share ?? null
   const gaps = [...new Set(scans.map((s) => nameOf(s.volume)))].flatMap((disk) => {
     if (newest.get(disk)) return []
     const other = twice.get(disk)
-    if (other !== undefined) return [other ? `Dysk ${disk} pokazuje te same pliki co dysk ${other}, więc jego skan nie jest tu liczony drugi raz.` : `Dysk ${disk} to folder tego komputera. Te same pliki są na jego zwykłym dysku, więc tu nie są liczone drugi raz.`]
+    if (other !== undefined) return [other ? `Dysk ${disk} pokazuje te same pliki co dysk ${other}, więc jego skan nie jest tu liczony drugi raz.` : `Dysk ${disk} to folder tego komputera, więc jego skan nie jest tu liczony. ${ownWords(shareOf(disk), ordinary)}`]
     const quiet = silent.find((v) => nameOf(v) === disk)
     if (quiet) return [`Dysk ${disk} teraz nie odpowiada, więc jego skan nie jest tu liczony. ${quiet.detail}`]
     if (newest.has(disk)) return [`Pod literą ${disk} jest teraz inny dysk niż podczas skanu, więc tamten skan nie jest tu liczony.`]

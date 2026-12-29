@@ -18,6 +18,12 @@ import { diskKey } from '@shared/scanFormat'
 import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
 
+/** Why a place cannot go, by `ScanView.quarantine`. */
+const HOLDS = {
+  część: 'To część kwarantanny tego programu. Zajmiesz się nią na ekranie „Kwarantanna”.',
+  'w środku': 'W środku leży kwarantanna tego programu. Najpierw opróżnij ją na ekranie „Kwarantanna”, także na komputerach, które używają tego folderu, a potem zeskanuj dysk jeszcze raz.'
+}
+
 export interface ScanItem {
   node: number
   path: string
@@ -33,6 +39,8 @@ export interface ScanItem {
   keep: boolean
   inBin: boolean
   gone: boolean
+  /** Why it cannot go: a quarantine lies in it, or it is a part of one. null = neither. */
+  barred: string | null
 }
 
 /** What the categories found in the newest scan of one disk. */
@@ -255,7 +263,7 @@ export class ScanEngine {
     const far = v.s.header.volume.kind === 'network'
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
-      return { node: n, path: r.path, network: far, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone }
+      return { node: n, path: r.path, network: far, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone, barred: ((q) => q && HOLDS[q])(v.quarantine(n)) }
     })
   }
 

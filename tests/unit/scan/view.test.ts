@@ -123,6 +123,18 @@ describe('the program’s own quarantine', () => {
     ])
     expect(v.kindRows()[0]!.top.map((r) => r.path)).toEqual(['C:\\$RegulatedSpace.Quarantine', 'C:\\$RegulatedSpace.Quarantine.obcy-1'])
   })
+  it('is known at any depth: that of a share lies in the folder which is shared', () => {
+    const deep = open({ tree: { Wspolny: { '$RegulatedSpace.Quarantine.siec': { '{1}': { item: 5 * MB, 'meta.json': 4096 }, '{2}': { item: { 'film.mkv': 7 * MB, steamapps: { 'gra.pak': 2 * MB } } } }, 'film.mkv': MB } } })
+    expect(deep.kindRows().map((r) => [r.name, Math.round(r.alloc / MB)])).toEqual([
+      ['Kwarantanna', 14],
+      ['Filmy i nagrania', 1]
+    ])
+    expect(deep.kindRows()[0]!.top.map((r) => r.path)).toEqual(['C:\\Wspolny\\$RegulatedSpace.Quarantine.siec'])
+    const note = (path: string): string | null => deep.row(at(deep, path)).note
+    expect(note('Wspolny\\$RegulatedSpace.Quarantine.siec')).toContain('Kwarantanna tego programu')
+    expect(note('Wspolny\\$RegulatedSpace.Quarantine.siec\\{2}\\item\\film.mkv')).toContain('Część kwarantanny')
+    expect(note('Wspolny\\film.mkv')).toBeNull()
+  })
   it('says what a thing with a name like „item” is', () => {
     const [first] = v.largest({ offset: 0, limit: 1 }).rows
     expect(first).toMatchObject({ name: 'item', kind: 'kwarantanna' })

@@ -9,7 +9,7 @@ import { buildKinds, extOf, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
 import { layoutMap } from './map'
 import { outsideOf } from './outside'
 import { buildNotes, heldPlaces, quarantineNote, worthPlaces } from './places'
-import { isDir, nameOf, namesOf, openScan, pathOf, type Scan } from './scan'
+import { isDir, nameOf, namesOf, openScan, pathOf, quarantineHolders, quarantineOf, type Scan } from './scan'
 import { findIn, plainText, type Found } from './search'
 import { largestOf } from './top'
 import { buildTree, childrenOf, findPath, type Tree } from './tree'
@@ -82,6 +82,14 @@ export class ScanView {
 
   isKept(i: number): boolean {
     return this.under(this.keepRoots, i)
+  }
+
+  private holders: Set<number> | null = null
+  /** A folder of this program's quarantine or something in one, or a folder with one inside; null = neither. */
+  quarantine(i: number): 'część' | 'w środku' | null {
+    if (quarantineOf(this.s, i) > 0) return 'część'
+    this.holders ??= quarantineHolders(this.s)
+    return this.holders.has(i) ? 'w środku' : null
   }
 
   /** What went to the quarantine after this scan; an older move says nothing about a file that is there again. */

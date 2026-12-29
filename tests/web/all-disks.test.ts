@@ -124,17 +124,29 @@ describe('the sum over all disks', () => {
       expect(totals()).toEqual(['3,0 GB', '3,0 GB'])
       expect(at('all-files-Z')).toBeNull()
       expect(plain(at('all-largest')).match(/film\.mkv/g)).toHaveLength(1)
-      expect(plain(at('all-twice'))).toBe('Poza sumą i listą plików: Z:, bo to folder tego komputera i te same pliki są na jego zwykłym dysku.')
+      expect(plain(at('all-twice'))).toBe('Poza sumą i listą plików: Z:, bo to folder tego komputera. Jeśli dysk, na którym ten folder leży, nie ma skanu, te pliki nie są policzone.')
       // Its own result is one click away, and says the same.
       await press(at('all-twice')!.querySelector('button'))
       expect(at('view-all')).toBeNull()
       expect(plain(at('own-share'))).toBe('To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.')
       expect(plain(at('disk-Z'))).toContain('Folder tego komputera')
     })
-    it('one share under two letters counts once', async () => {
+    it('a share of a disk without a scan is not counted anywhere, and that is said', async () => {
       put('C', 'A', { a: 3 * GB }, 20)
-      putNet('Y', { b: 4 * GB }, 30)
-      putNet('Z', { b: 4 * GB }, 31)
+      putNet('Z', { b: 4 * GB }, 30)
+      const said = async (share: string): Promise<string> => {
+        volumes = { ok: true, value: [now('C', 'A'), now('D', 'B'), net('Z', share, true)] }
+        await show()
+        if (!at('view-all')) await press(at('all-disks'))
+        return plain(at('all-twice'))
+      }
+      expect(await said('\\\\komputer\\d$')).toBe('Poza sumą i listą plików: Z:, bo to folder tego komputera. Dysk, na którym ten folder leży, nie ma skanu, więc te pliki nie są policzone.')
+      expect(await said('\\\\komputer\\c$')).toBe('Poza sumą i listą plików: Z:, bo to folder tego komputera. Te same pliki są policzone na jego zwykłym dysku.')
+    })
+    it('one share under two letters counts once, by the newer scan', async () => {
+      put('C', 'A', { a: 3 * GB }, 20)
+      putNet('Y', { b: 4 * GB }, 31)
+      putNet('Z', { b: 9 * GB }, 30)
       volumes = { ok: true, value: [now('C', 'A'), net('Y', '\\\\serwer\\dane'), net('Z', '\\\\serwer\\dane')] }
       await show()
       await press(at('all-disks'))

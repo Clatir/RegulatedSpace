@@ -264,8 +264,9 @@ namespace RegulatedSpace.Files
                 if (!Facts[i].Folder) break;
                 FolderPlace own = PlaceOf(i, out all);
                 bool last = i == way.Count - 1;
-                string link = i == 0 ? null : Links.Find(path, from, i == 1, own, last ? all : new List<FolderEntry>());
-                if (link != null) return !last ? "Na tej ścieżce jest dowiązanie do innego miejsca." : MoveRules.Link + (link.Length == 0 ? "" : " (" + path.Substring(path.LastIndexOf('\\') + 1) + link + ")");
+                if (i > 0 && !last && Links.Leads(path, from, i == 1, own, all)) return "Na tej ścieżce jest dowiązanie do innego miejsca.";
+                string link = i > 0 && last ? Links.Find(path, from, i == 1, own, all) : null;
+                if (link != null) return MoveRules.Link + (link.Length == 0 ? "" : " (" + names[i] + link + ")");
                 if (last) unsure = i > 0 && Links.Unsure(path, own, all);
                 from = own;
             }

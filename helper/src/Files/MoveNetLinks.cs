@@ -31,14 +31,20 @@ namespace RegulatedSpace.Files
         }
 
         /// <summary>
-        /// Where in this folder such a link is: "" = the folder itself, „\name” = one in it; null = none is seen. `above` = the
-        /// folder it was found in; `inRoot`: that one is the root of the disk, which proves nothing (ServerLinks.Trusted).
+        /// This folder is such a link. `above` = the folder it was found in; `inRoot`: that one is the root of the disk, which
+        /// proves nothing (ServerLinks.Trusted).
         /// </summary>
-        public string Find(string path, FolderPlace above, bool inRoot, FolderPlace own, List<FolderEntry> list)
+        public bool Leads(string path, FolderPlace above, bool inRoot, FolderPlace own, List<FolderEntry> list)
         {
             bool? inside = own.In(above);
             if (inside == true && !inRoot) trusted = true;
-            if (inside == false && (ServerLinks.Honest(reader, path + "\\", list, own) ?? Trusted())) return "";
+            return inside == false && (ServerLinks.Honest(reader, path + "\\", list, own) ?? Trusted());
+        }
+
+        /// <summary>Where in this folder such a link is: "" = the folder itself, „\name” = one in it; null = none is seen.</summary>
+        public string Find(string path, FolderPlace above, bool inRoot, FolderPlace own, List<FolderEntry> list)
+        {
+            if (Leads(path, above, inRoot, own, list)) return "";
             foreach (int i in ServerLinks.Twice(list)) return "\\" + list[i].Name;
             return null;
         }

@@ -40,7 +40,7 @@ namespace RegulatedSpace
         {
             if (r == null) return null;
             ChangeRecord c = new ChangeRecord();
-            c.Id = r.Id; c.Target = r.Target; c.State = r.State; c.StopNow = r.StopNow; c.StopPid = r.StopPid; c.StopWhy = r.StopWhy;
+            c.Id = r.Id; c.Target = r.Target; c.State = r.State; c.StopNow = r.StopNow; c.StopPid = r.StopPid; c.StopWhy = r.StopWhy; c.StopTaken = r.StopTaken;
             c.StartDue = r.StartDue; c.StartWhy = r.StartWhy; c.Run = r.Run; c.Ticket = r.Ticket;
             foreach (ChangePart p in r.Parts) { ChangePart x = new ChangePart(); x.Kind = p.Kind; x.Key = p.Key; x.Before = p.Before; x.Running = p.Running; c.Parts.Add(x); }
             return c;
@@ -78,12 +78,13 @@ namespace RegulatedSpace
             return !wanted() ? NotWanted : Computer.Pid == 0 ? null : "Nadal działa.";
         }
 
-        public static string Start(string key, Func<bool> wanted)
+        public static string Start(string key, Func<bool> wanted, long told)
         {
             Computer.Did.Add("start");
             foreach (List<object> round in Computer.StartRounds)
             {
                 if (!wanted()) return NotWanted;
+                if (Runs(key) && Computer.Pid != told) return null;
                 foreach (object e in round) Computer.Happens((string)e);
             }
             return !wanted() ? NotWanted : Computer.Pid != 0 ? null : "Nie ruszyła.";
@@ -102,6 +103,8 @@ namespace RegulatedSpace
             switch (what)
             {
                 case "order": Stopping = true; return true;
+                // Taken, but the program says nothing (1053): for Windows it runs as before.
+                case "deaf": return true;
                 case "down": Pid = 0; Stopping = false; break;
                 case "up": Pid = 200; Stopping = false; break;
                 case "gone": Pid = -1; break;

@@ -2,6 +2,8 @@
 import { useEffect } from 'react'
 import { EmptyState, PageFrame } from '../../components/ui'
 import { diskList, diskName } from './disks'
+import { DoublesDialog } from '../doubles/DoublesDialog'
+import { useDoubles } from '../doubles/store'
 import { Uninstalling } from '../programs/Dialogs'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { AllDisks, AllDisksButton, useNewest } from './AllDisks'
@@ -45,6 +47,7 @@ export function DiskPage() {
   }, [])
   const scan = useDisk(currentScan)
   const view = useDisk((s) => s.view)
+  const doubles = useDoubles((s) => s.asking)
   const newest = useNewest()
   const all = useDisk((s) => s.all) && newest !== null
   return (
@@ -63,6 +66,8 @@ export function DiskPage() {
         {all ? <AllDisks {...newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       <PlaceWindows scan={scan} view={view} />
+      {/* Not in its view: a scan that ends in the middle takes the view away for a moment, and the answer would have nowhere to go. */}
+      {doubles && <DoublesDialog key={doubles.run} asked={doubles} />}
     </PageFrame>
   )
 }

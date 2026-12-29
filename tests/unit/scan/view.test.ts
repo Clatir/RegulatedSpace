@@ -232,8 +232,9 @@ describe('endings of names within a kind', () => {
     ])
     const other = open({ tree: { README: MB, '.profile': MB, 'dane.': MB, 'a.bardzo-dlugie-zakonczenie': MB, 'plik.qqq': 2 * MB } }).kindRows().find((r) => r.kind === 'inne')!
     expect(other.exts).toEqual([
-      { ext: '', alloc: 4 * MB, files: 4 },
-      { ext: 'qqq', alloc: 2 * MB, files: 1 }
+      { ext: '', alloc: 3 * MB, files: 3 },
+      { ext: 'qqq', alloc: 2 * MB, files: 1 },
+      { ext: 'profile', alloc: MB, files: 1 }
     ])
   })
   it('what it says is what „Szukaj” finds for it', () => {

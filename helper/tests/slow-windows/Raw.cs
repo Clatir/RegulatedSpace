@@ -61,8 +61,8 @@ static class Raw
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr RegisterServiceCtrlHandlerEx(string name, Ordered handler, IntPtr context);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceStatus(IntPtr service, int[] status);
 
-    /// <summary>Stops when it is told to, but says so only after so many milliseconds.</summary>
-    static void Deaf(int ms)
+    /// <summary>Answers the order to stop only after so many milliseconds, and stops so many later: until then it runs for Windows.</summary>
+    static void Deaf(int ms, int later)
     {
         const int own = 0x10, stopped = 1, running = 4, stop = 1;
         ManualResetEvent done = new ManualResetEvent(false);
@@ -71,8 +71,12 @@ static class Raw
         {
             if (order != stop) return 0;
             Thread.Sleep(ms);
-            SetServiceStatus(service, new[] { own, stopped, 0, 0, 0, 0, 0 });
-            done.Set();
+            new Thread(delegate()
+            {
+                Thread.Sleep(later);
+                SetServiceStatus(service, new[] { own, stopped, 0, 0, 0, 0, 0 });
+                done.Set();
+            }).Start();
             return 0;
         };
         Started started = delegate(int count, IntPtr names)
@@ -242,7 +246,7 @@ static class Raw
                 ServiceBase.Run(new Quiet { StopMs = int.Parse(a[1]) });
                 return 0;
             case "deaf":
-                Deaf(int.Parse(a[1]));
+                Deaf(int.Parse(a[1]), int.Parse(a[2]));
                 return 0;
             case "wait":
                 System.Threading.Thread.Sleep(600000);
@@ -329,7 +333,8 @@ static class Raw
             case "hold":
                 // Nobody can replace or remove the file meanwhile; „sam”: nor read it. The lock too, because rs-setup has been
                 // seen to open and read a file that was only not shared. „pisze”: it is open for writing, and others may read it.
-                bool alone = a.Length > 3 && a[3] == "sam", writes = a.Length > 3 && !alone;
+                bool alone = a.Length > 3 && a[3] == "sam", writes = a.Length > 3 && a[3] == "pisze";
+                if (a.Length > 3 && !alone && !writes) throw new ArgumentException("hold: " + a[3]);
                 using (FileStream held = new FileStream(a[1], FileMode.Open, writes ? FileAccess.ReadWrite : FileAccess.Read, alone ? FileShare.None : writes ? FileShare.Read : FileShare.ReadWrite))
                 {
                     if (alone) held.Lock(0, long.MaxValue);

@@ -105,7 +105,7 @@ namespace RegulatedSpace
             if (o.ContainsKey("doubt")) return "Przy poprzednim przywracaniu nie udało się sprawdzić, czy to nadal ta sama rzecz," + End;
             if (log == null || log != Json.Str(o, "log")) return "Windows na jakiś czas przestał zapisywać zmiany w plikach na tym dysku i nie wiadomo, czy ktoś nie ruszył tej rzeczy," + End;
             bool described = Json.Str(o, "meta") == e.MetaHash;
-            if (described && stamp == now.Stamp)
+            if (described && stamp == now.Seal)
             {
                 e.Seal = o;
                 return null;

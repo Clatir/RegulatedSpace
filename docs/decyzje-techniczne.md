@@ -289,7 +289,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T492 | „Wszystkie dyski” sumują tylko dyski obecne. Przycisk jest, gdy skan ma co najmniej jeden obecny dysk, a wszystkich razem jest co najmniej dwa. |
 | T493 | Plik z wieloma nazwami liczy się przy głównej nazwie. „Szukaj” mówi to przy pozostałych. |
 | T495 | Wpis zmiany usługi mówi przed zmianą, który proces ma się skończyć i czy „Cofnij” ma jeszcze uruchomić usługę. Zdanie dla człowieka powstaje przy czytaniu listy, więc po przerwaniu w dowolnym miejscu jest prawdziwe. |
-| T496 | Usługa pomocnika i `rs-admin` zmieniają dziennik po kolei, pod blokadą `journal\changes.lock`. Na zatrzymanie i start usługi czekają bez niej, a przed każdym krokiem czytają wpis na nowo. Wpis w połowie znaleziony pod blokadą jest przerwany. |
+| T496 | Usługa pomocnika i `rs-admin` zmieniają dziennik po kolei, pod blokadą `journal\changes.lock`. Na zatrzymanie i start usługi czekają bez niej, a przed każdym krokiem czytają wpis na nowo. Wpis w połowie znaleziony pod blokadą jest przerwany. Plik usługi `rs-admin` też otwiera przed blokadą, a pod nią powtarza odczyt wpisu i porównanie startu. |
 | T497 | „Cofnij”, które ma uruchomić usługę wymagającą zgody, zawsze pyta Windowsa, także gdy start przywrócił już ktoś inny. Opis zgody mówi o starcie i o uruchomieniu; `rs-admin` nie robi więcej. |
 | T498 | Zatrzymanie usługi jest osobną zmianą (`what: 'stop'`). Nie blokuje zmiany startu, nie ma pomiaru i nie liczy się przy usuwaniu pomocnika. Gdy usługa ruszyła sama, zniknęła albo Windows wystartował od nowa, nie ma czego cofać. Start od nowa poznaje się po ulotnym kluczu rejestru `Session`. |
 | T499 | Polecenie zatrzymania dostaje tylko usługa, która już działa, bo usługa w .NET przyjęte w trakcie startu zapomina. |
@@ -328,6 +328,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T532 | Program otwarty przez inny program do zapisu zostaje „nie wiadomo”, bo Windows nie podaje wtedy jego wersji; plik bez `MZ` nie ma wydawcy. |
 | T533 | Przy „nie wiadomo” okno zostawia tylko deinstalator samego programu, zawsze z pytaniem. |
 | T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |
+| T537 | Wpis pamięta, że proces usługi przyjął polecenie zatrzymania (`stopTaken`). „Cofnij” uznaje usługę za uruchomioną dopiero w innym procesie. Windows nie mówi, czy taka usługa jeszcze stanie, więc lista milczy, dopóki ona działa. |
+| T540 | „Rodzaje” łączą rozszerzenia, które „Szukaj” uznaje za to samo (wielkość liter, znaki), i pokazują zapis zajmujący najwięcej. Nazwa złożona z samego rozszerzenia (`.pak`) liczy się do niego. |
+| T541 | Znacznik pojedynczego pliku bierze daty od Windowsa, a nie z tablicy plików: zapis w otwartym pliku trafia do niej dopiero po zamknięciu. Pieczęcie i pliki wewnątrz folderów zostają przy tablicy. |
+| T542 | Punkty zajętości późniejsze niż jutro zostają w pliku, ale nie są pokazywane (jak T458). |
 | T545 | Przed przenoszeniem na inny dysk zaplanowane zadania liczą się tak samo jak przy oddawaniu do kwarantanny. Zwykły pomiar ich nie czyta: jest częsty, a zadań są setki. |
 | T546 | Dziennik pomocnika nigdy nie pisze przez dowiązanie, a po zmianie praw folderów usługa przestaje go pisać do ponownej instalacji: T524 trzyma foldery, nie pliki w nich. |
 | T547 | Po aktualizacji przerwanej między dwoma plikami `rs-setup` odmawia, gdy jest starszy od starszego z nich. Okno nie proponuje instalacji, która zostałaby odrzucona. |

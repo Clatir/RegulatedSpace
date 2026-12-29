@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -63,5 +63,23 @@ describe('how full the disk was', () => {
     const at = log.of(diskKey(disk(0))).map((p) => p.at)
     expect(at).toEqual([...at].sort((a, b) => a - b))
     expect(Math.min(...at)).toBe(noon)
+  })
+
+  it('a point from the future waits in the file: it is not shown and does not make every look at the disks a write', async () => {
+    now = noon + 400 * DAY
+    await open().note([disk(90)])
+    now = noon
+    const log = open()
+    await log.note([disk(10)])
+    const used = (): number[] => log.of(diskKey(disk(0))).map((p) => p.used)
+    expect(used()).toEqual([10])
+    const text = readFileSync(join(dir, 'zajetosc.json'), 'utf8')
+    now += 60_000
+    await log.note([disk(10)])
+    expect(readFileSync(join(dir, 'zajetosc.json'), 'utf8')).toBe(text)
+    await log.note([disk(11)])
+    expect(used()).toEqual([11])
+    now = noon + 401 * DAY
+    expect(used()).toEqual([11, 90])
   })
 })

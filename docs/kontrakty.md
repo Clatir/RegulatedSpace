@@ -157,7 +157,7 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
 **Szukanie i zestawienia (0.6.0)**, wszystko z wyniku skanu, bez czytania dysku:
 - `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, found, links, bytes}` (`links`: dalsze nazwy plików policzonych już raz). Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
   dokładna fraza; `*` i `?` dotyczą całej nazwy; `\` w słowie szuka w ścieżce. Suma liczy folder i to, co w nim, raz, a plik z wieloma nazwami raz.
-- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej.
+- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej; równe dla „Szukaj” są jednym.
 - `scan.across(ids)` → `AcrossDisks`: rodzaje na każdym dysku i 200 największych plików ze wszystkich. Udziałów w sumie dysków nie podajemy.
 - `ScanOverview.held` („Trzyma Windows”): hibernacja, pamięć zapasowa, punkty przywracania, aktualizacje i miejsce zarezerwowane, z liczbą taką jak
   w „Folderach” i zdaniem, gdzie to zmienić. Tylko do obejrzenia.
@@ -200,8 +200,8 @@ nigdy zgadnięta wartość.
 | `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Folder należy do Administratorów, Użytkownicy tylko czytają (T511). Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
-| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione` |
-| `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa (wpis lub plik zmieniony, zadanie usunięte, przełącznik zmieniony gdzie indziej; wtedy „Cofnij” działa); kłopot jednej zmiany nie blokuje innych. Pliku programu na dysku sieciowym nie sprawdza i nic o nim nie mówi. `gaps` mówi też o dzienniku jeszcze nieprzejętym |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione`. Gdy działa jeszcze proces, który przyjął polecenie zatrzymania, czeka do 30 s na jego koniec i uruchamia usługę znowu |
+| `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa (wpis lub plik zmieniony, zadanie usunięte, przełącznik zmieniony gdzie indziej; wtedy „Cofnij” działa); kłopot jednej zmiany nie blokuje innych. Pliku programu na dysku sieciowym nie sprawdza i nic o nim nie mówi. `gaps` mówi też o dzienniku jeszcze nieprzejętym. Przy cofniętej usłudze `trouble` mówi, że jeszcze nie działa; znika, gdy usługa ruszy albo zniknie, ktoś zmieni jej start (nie dotyczy `stop`) albo Windows wystartuje od nowa |
 
 `target` = `id` wpisu z listy. Argument nigdy nie nazywa się `id` ani `cmd`: to nazwy protokołu i agent je nadpisuje (typ `CommandArgs`).
 
@@ -261,7 +261,7 @@ Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go n
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
 | `service.set` | dochodzi `start: 'disabled'` i `stopNow: boolean` | `disabled` tylko dla usług programów. `stopNow`: po zapisie zatrzymuje, do 30 s. Nie dało się zatrzymać = zmiana zostaje, a odpowiedź ma `trouble` ze zdaniem i nazwami usług, które od niej zależą (tych nie zatrzymuje). `change.undo` przywraca start, a usługę, która wtedy działała, uruchamia |
-| `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu. Wpis w `journal\changes` (`what: 'stop'`), a `change.undo` uruchamia usługę. Odpowiedź: `running: boolean`, `trouble`, `change: Change \| null` (`null`: nie działała albo nie przyjęła polecenia). Za zgodą: `ticketId`, `summary`, `changeId`; wpis widać na liście dopiero po zgodzie. Gdy nie ma czego cofać, wpis ma `changed-elsewhere` ze zdaniem w `trouble`, a `change.undo` odpowiada `zmienione` |
+| `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu. Wpis w `journal\changes` (`what: 'stop'`), a `change.undo` uruchamia usługę. Odpowiedź: `running: boolean`, `trouble`, `change: Change \| null` (`null`: nie działała albo nie przyjęła polecenia). Za zgodą: `ticketId`, `summary`, `changeId`; wpis widać na liście dopiero po zgodzie. Gdy nie ma czego cofać, wpis ma `changed-elsewhere` ze zdaniem w `trouble`, a `change.undo` odpowiada `zmienione`. Wpis zostaje też wtedy, gdy usługa przyjęła polecenie, ale nadal działa. Po zgodzie okno czyta wpis `changeId` z `changes.list`; brak wpisu = usługa już nie działała |
 
 Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa nadal działa, że cofnięta jeszcze nie ruszyła albo
 dlaczego nie ma czego cofać. Zmiana (także `rs-admin run`), która nie doczekała się swojej kolejki w 15 s, odpowiada `zajete`.
@@ -385,6 +385,8 @@ rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znaczn
 tamtej chwili nic się nie zmieniło; inaczej `zmienione` i nic się nie rusza. Sprawdza go po zajęciu rzeczy, a folder drugi raz po zmianie
 nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży. Przy rzeczy
 za zgodą usługa porównuje stan sprzed i po przeniesieniu także bez `stamp`.
+Daty pojedynczego pliku i folderów podaje Windows, a plików wewnątrz folderu tablica plików. Zapis w pliku wewnątrz folderu, który program
+wciąż trzyma otwarty, może więc zmienić znacznik dopiero po jego zamknięciu.
 „Przenieś na inny dysk” pobiera znacznik **przed** kopiowaniem. Nie wykryje zapisu przez plik zmapowany w pamięci, którego
 program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 

@@ -1299,7 +1299,7 @@ test('prawa dołożone do folderu danych („Kontynuuj” w Eksploratorze): zmia
     await stopService(TEST)
     rmSync(second, { force: true })
     linkSync(`${JOURNAL}\\${c.id}.json`, second)
-    const holder = await holding('hold', second, '600000', 'alone')
+    const holder = await holding('hold', second, '600000', 'sam')
     expect(() => readFileSync(`${JOURNAL}\\${c.id}.json`), 'trzymany pod drugą nazwą').toThrow(/EBUSY/)
     grant(TEST.data)
     const gone = await agent.ask('helper.remove', {}, 180_000), [old, ...more] = aside(TEST)

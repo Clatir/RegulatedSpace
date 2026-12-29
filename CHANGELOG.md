@@ -19,7 +19,8 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
 
 Znajdź i porównaj: szukanie, duplikaty i wszystkie dyski razem.
 
-- „Szukaj” w wyniku skanu: po nazwie, ścieżce, rodzaju, rozmiarze i dacie, z sumą tego, co pasuje.
+- „Szukaj” w wyniku skanu: po nazwie, ścieżce, rodzaju, rozmiarze i dacie, z sumą tego, co pasuje. Znajduje też nazwy z polskimi znakami
+  zapisanymi osobno, np. z Maca.
 - „Duplikaty”: pliki o tej samej treści. W każdej grupie jeden zawsze zostaje, a reszta idzie do kwarantanny.
   Dokumenty, zdjęcia i pliki obok programów zaznaczasz sam, nigdy hurtem.
 - „Wszystkie dyski”: rodzaje na każdym dysku obok siebie i największe pliki ze wszystkich.

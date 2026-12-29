@@ -10,7 +10,7 @@ import { layoutMap } from './map'
 import { outsideOf } from './outside'
 import { buildNotes, heldPlaces, quarantineNote, worthPlaces } from './places'
 import { isDir, nameOf, namesOf, openScan, pathOf, type Scan } from './scan'
-import { findIn, type Found } from './search'
+import { findIn, plainText, type Found } from './search'
 import { largestOf } from './top'
 import { buildTree, childrenOf, findPath, type Tree } from './tree'
 
@@ -18,6 +18,26 @@ import { buildTree, childrenOf, findPath, type Tree } from './tree'
 export const LARGEST_LIMIT = 5000
 const TOP_PER_KIND = 6
 const EXTS_PER_KIND = 8
+
+type Ending = KindRow['exts'][number]
+/** „.pak” is a name that is all ending: `*.pak` finds it with the others. As long as `extOf` lets one be. */
+function wholeEnding(s: Scan, i: number): string {
+  const name = s.nameLen[i]! < 12 ? nameOf(s, i) : ''
+  return name.startsWith('.') && !name.endsWith('.') ? name.slice(1).toLowerCase() : ''
+}
+/** The largest first. Endings that „Szukaj” finds together are one, written as most of their bytes have it. */
+function sameEndings(all: Ending[]): Ending[] {
+  const largest = (list: Ending[]): Ending[] => list.sort((a, b) => b.alloc - a.alloc || (a.ext < b.ext ? -1 : 1))
+  const one = new Map<string, Ending>()
+  for (const e of largest(all)) {
+    const same = one.get(plainText(e.ext))
+    if (same) {
+      same.alloc += e.alloc
+      same.files += e.files
+    } else one.set(plainText(e.ext), e)
+  }
+  return largest([...one.values()])
+}
 
 const names = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' })
 
@@ -224,7 +244,7 @@ export class ScanView {
       alloc[kind[i]!]! += s.alloc[i]!
       if (s.flags[i]! & (F.DIR | F.LINK)) continue
       files[kind[i]!]!++
-      const ext = extOf(s, i)
+      const ext = extOf(s, i) || wholeEnding(s, i)
       const known = exts[kind[i]!]!.get(ext)
       if (known) {
         known.alloc += s.alloc[i]!
@@ -238,7 +258,7 @@ export class ScanView {
       files: files[k]!,
       // Whole folders of one kind, or single files where the folder around them is mixed.
       top: largestOf(t.alloc, (i) => pure[i] === k && t.alloc[i]! > 0 && (i === 0 || pure[s.parent[i]!] === MIXED), TOP_PER_KIND).map((i) => this.row(i)),
-      exts: [...exts[k]!.values()].filter((e) => e.alloc > 0).sort((a, b) => b.alloc - a.alloc || (a.ext < b.ext ? -1 : 1)).slice(0, EXTS_PER_KIND)
+      exts: sameEndings([...exts[k]!.values()]).filter((e) => e.alloc > 0).slice(0, EXTS_PER_KIND)
     }))
       .filter((r) => r.alloc > 0 || r.files > 0)
       .sort((a, b) => b.alloc - a.alloc)

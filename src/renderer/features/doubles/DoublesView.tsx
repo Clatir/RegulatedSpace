@@ -8,7 +8,6 @@ import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { diskKey, diskList, diskName } from '../scan/disks'
 import { folderOf } from '../scan/parts'
 import { revealInExplorer, useDisk } from '../scan/store'
-import { DoublesDialog } from './DoublesDialog'
 import { LeftDialog } from './LeftDialog'
 import { chooseCopies, chosenSum, locked, open, STAY_NAME, type Stay } from './model'
 import { choose, findDoubles, listenToDoubles, MB, useDoubles } from './store'
@@ -28,7 +27,13 @@ const WORDS: Record<DoublesProgress['phase'], string> = {
 }
 /** The quarantine works on the disks of this computer that keep files the way Windows does. */
 const can = (v: ScanSummary['volume']): boolean => v.kind !== 'network' && v.fs === 'NTFS'
-const emptyWords = (f: DoublesFound): string =>
+const emptyWords = (f: DoublesFound, disk: string): string => {
+  const away = [...new Set(open(f.groups).flatMap(present).map((x) => x.path.slice(0, 2)))].sort()
+  if (!away.length) return noneWords(f)
+  const here = f.unreadTotal === 0 ? `Na dysku ${disk} nie ma duplikatów.` : `Wśród porównanych plików z dysku ${disk} nie ma duplikatów. O reszcie nie wiadomo.`
+  return `${here} Takie same pliki są na: ${away.join(', ')}. Zobaczysz je po wybraniu ${away.length > 1 ? 'jednego z tych dysków' : 'tego dysku'}.`
+}
+const noneWords = (f: DoublesFound): string =>
   f.unreadTotal === 0
     ? f.compared === 0
       ? 'Nie ma duplikatów: żadne dwa pliki nie mają tej samej długości.'
@@ -68,13 +73,13 @@ function Progress({ progress }: { progress: DoublesProgress | null }) {
 }
 
 export function DoublesView({ overview, scans }: { overview: ScanOverview; scans: ScanSummary[] }) {
-  const { found, progress, searching, error, chosen, minBytes, others, asking, leftOpen } = useDoubles()
+  const { found, progress, searching, error, chosen, minBytes, others, leftOpen } = useDoubles()
+  const volumes = useDisk((s) => s.volumes)
   const [cursor, setCursor] = useState(-1)
   const [stay, setStay] = useState<Stay>('starszy')
   useEffect(listenToDoubles, [])
 
   const mine = diskKey(overview.volume)
-  const volumes = useDisk((s) => s.volumes)
   // The files are read, so only a disk that is here can be asked about.
   const elsewhere = diskList(volumes ?? [], scans).flatMap((d) => (d.volume && d.last && d.key !== mine && can(d.last.volume) ? [d.last] : []))
   // An answer about other disks only says nothing about this one.
@@ -197,7 +202,7 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
       {!shown ? (
         !searching && <EmptyState why="Program przeczyta pliki o tej samej długości i pokaże te, które mają identyczną treść. Pomija Windowsa, programy, gry i kod. Niczego nie zaznacza ani nie usuwa sam." />
       ) : groups.length === 0 ? (
-        !searching && <EmptyState why={emptyWords(shown)} />
+        !searching && <EmptyState why={emptyWords(shown, diskName(overview.volume))} data-testid="doubles-empty" />
       ) : (
         <VirtualTable
           label="Duplikaty"
@@ -233,7 +238,6 @@ export function DoublesView({ overview, scans }: { overview: ScanOverview; scans
           </button>
         </div>
       )}
-      {asking && <DoublesDialog key={asking.run} asked={asking} />}
       {leftOpen && shown && <LeftDialog found={shown} />}
     </>
   )

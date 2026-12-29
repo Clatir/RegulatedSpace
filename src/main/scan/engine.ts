@@ -9,7 +9,7 @@ import { CATALOG } from '@shared/catalog'
 import type { Places } from '@shared/catalog/types'
 import type { CrowdCategory } from '@shared/clean'
 import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
-import { findPath, fold } from '@scan/tree'
+import { findPaths, fold } from '@scan/tree'
 import { candidates, comparable, sameLength, type DoubleCandidate } from '@scan/doubles'
 import type { ProgramFolders } from '@scan/owned'
 import type { LeftOut } from '@shared/doubles'
@@ -298,8 +298,9 @@ export class ScanEngine {
       const newest = scans.find((s) => s.volume.path === root)
       if (!mine.length || !newest) continue
       const v = this.view(newest.id)
-      for (const i of mine) {
-        const node = findPath(v.s, v.t, paths[i]!)
+      const nodes = findPaths(v.s, v.t, mine.map((i) => paths[i]!))
+      for (const [k, i] of mine.entries()) {
+        const node = nodes[k]!
         if (node > 0) out[i] = { scanId: newest.id, node, at: newest.finishedAt, bytes: v.t.alloc[node]!, files: v.t.files[node]! }
       }
     }

@@ -4,7 +4,7 @@
  */
 import type { KindId } from '@shared/api'
 import { KINDS } from './kinds'
-import { findPath } from './tree'
+import { findPaths } from './tree'
 import type { ScanView } from './view'
 
 /** Where the installed programs and games are, also outside the places every Windows has. */
@@ -19,6 +19,6 @@ const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod', 'kosz', 'kwar
 /** Asked of a file by its number in the scan. */
 export function ownedPlaces(v: ScanView, programs: ProgramFolders): (i: number) => boolean {
   const owned = KINDS.map((k) => OWNED.has(k))
-  const folders = new Set(programs.folders.map((p) => findPath(v.s, v.t, p)).filter((i) => i > 0))
+  const folders = new Set(findPaths(v.s, v.t, programs.folders).filter((i) => i > 0))
   return (i) => owned[v.kinds.place[i]!] === true || v.under(folders, i) || v.isMoving(i)
 }

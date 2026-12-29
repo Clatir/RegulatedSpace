@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { F } from '@shared/scanFormat'
-import { BadScan, openScan } from '../../../src/scan/scan'
+import { BadScan, nameOf, openScan } from '../../../src/scan/scan'
+import { findPath, findPaths, fold } from '../../../src/scan/tree'
 import { ScanView } from '../../../src/scan/view'
 import { buildScan, type TestDir, type TestScan } from '../../helpers/rsscan'
 
@@ -309,6 +310,57 @@ describe('keep', () => {
     v.setKeep(['C:\\data'])
     const kept = v.children(0, { sort: 'name', desc: false, offset: 0, limit: 9 }).rows.filter((r) => r.keep)
     expect(kept.map((r) => r.name)).toEqual(['data'])
+  })
+})
+
+describe('many paths at once', () => {
+  /** What one path meant before they were looked for together: every child of every folder on the way. */
+  const plainly = (v: ScanView, path: string): number => {
+    const root = v.s.header.volume.path
+    if (!fold(`${path}\\`).startsWith(fold(root))) return -1
+    let i = 0
+    for (const part of path.slice(root.length).split('\\').filter(Boolean)) {
+      const children = [...v.t.childIds.subarray(v.t.childStart[i]!, v.t.childStart[i + 1]!)].filter((c) => v.s.nameLen[c] === part.length)
+      const next = children.find((c) => nameOf(v.s, c) === part) ?? children.find((c) => fold(nameOf(v.s, c)) === fold(part))
+      if (next === undefined) return -1
+      i = next
+    }
+    return i
+  }
+
+  it('finds the same places as one by one: letter case, half of a character, what is not there and the disk itself', () => {
+    const v = open({
+      tree: {
+        Data: { A: 1, a: 2, 'x\ud83d': 3, 'x\ude00': 4, Źródło: { 'ŁĄKA.txt': 5 } },
+        data: { b: 6, 'łąka.txt': 7 },
+        DATA: { b: 8 },
+        // Lower case of this letter is longer than the letter.
+        İ: { 'i\u0307': 9, 'ΟΔΟΣ': 10 }
+      }
+    })
+    const tops = ['Data', 'data', 'DATA', 'dAtA', 'İ', 'i\u0307', 'nie ma', '']
+    const below = ['', 'A', 'a', 'b', 'B', 'x\ud83d', 'X\ud83d', 'x\ude00', 'x\ufffd', 'źródło\\łąka.TXT', 'ŹRÓDŁO', 'ŁĄKA.TXT', 'łąka.txt', 'i\u0307', 'İ', 'οδος', 'οδοσ', 'b\\c', '\\b\\']
+    const paths = ['C:', 'C:\\', 'c:\\DATA\\B', 'D:\\Data', '', 'C:Data', ...tops.flatMap((t) => below.map((b) => `C:\\${t}\\${b}`))]
+    const want = paths.map((p) => plainly(v, p))
+    expect(new Set(want).size).toBeGreaterThan(12)
+    expect(findPaths(v.s, v.t, paths)).toEqual(want)
+    expect(paths.map((p) => findPath(v.s, v.t, p))).toEqual(want)
+  })
+
+  it('thousands from one folder cost one look at the folder, not one for each', () => {
+    const n = 4000
+    const files = Object.fromEntries(Array.from({ length: n }, (_, i) => [`tmp${String(i).padStart(6, '0')}.tmp`, 4096]))
+    const v = open({ tree: { Users: { Test: { Temp: files } } } })
+    const names = v.s.names
+    let read = 0
+    Object.defineProperty(v.s, 'names', { get: () => (read++, names) })
+    const paths = Object.keys(files).map((f) => `C:\\Users\\Test\\Temp\\${f}`)
+    v.setBin(paths.map((path) => ({ path, movedAt: 2_000_000, gone: false })))
+    expect(read).toBeLessThan(2 * n)
+    read = 0
+    v.setKeep(paths)
+    expect(read).toBeLessThan(2 * n)
+    expect([v.isInBin(v.s.n - 1), v.isKept(v.s.n - 1), v.isInBin(1)]).toEqual([true, true, false])
   })
 })
 

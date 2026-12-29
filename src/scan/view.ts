@@ -12,7 +12,7 @@ import { buildNotes, heldPlaces, quarantineNote, worthPlaces } from './places'
 import { isDir, nameOf, namesOf, openScan, pathOf, quarantineHolders, quarantineOf, type Scan } from './scan'
 import { findIn, plainText, type Found } from './search'
 import { largestOf } from './top'
-import { buildTree, childrenOf, findPath, type Tree } from './tree'
+import { buildTree, childrenOf, findPaths, type Tree } from './tree'
 
 /** How far down the list of the largest files goes. */
 export const LARGEST_LIMIT = 5000
@@ -72,7 +72,7 @@ export class ScanView {
 
   /** „Nie ruszać”: full paths from the settings; those of other disks or gone from this one are left out. */
   setKeep(paths: readonly string[]): void {
-    this.keepRoots = new Set(paths.map((p) => findPath(this.s, this.t, p)).filter((i) => i >= 0))
+    this.keepRoots = new Set(findPaths(this.s, this.t, paths).filter((i) => i >= 0))
   }
 
   /** Marked itself, not only something above it. */
@@ -96,7 +96,8 @@ export class ScanView {
   setBin(away: readonly AwayPlace[]): void {
     const { startedAt, volume } = this.s.header
     const mine = away.filter((m) => m.movedAt >= startedAt && (m.disk === undefined || m.disk === diskKey(volume)))
-    const rootsOf = (gone: boolean): Set<number> => new Set(mine.filter((m) => m.gone === gone).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
+    const at = findPaths(this.s, this.t, mine.map((m) => m.path))
+    const rootsOf = (gone: boolean): Set<number> => new Set(at.filter((i, k) => i > 0 && mine[k]!.gone === gone))
     this.binRoots = rootsOf(false)
     this.goneRoots = rootsOf(true)
   }

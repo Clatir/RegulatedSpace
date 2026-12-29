@@ -54,5 +54,6 @@
     <Compile Include="../../src/Service/Slow/BootRunFate.cs" />
     <Compile Include="../../src/Service/Slow/BootRunOrders.cs" />
     <Compile Include="../../src/Common/HibernationState.cs" />
+    <Compile Include="../../src/Inventory/RefreshRates.cs" />
   </ItemGroup>
 </Project>

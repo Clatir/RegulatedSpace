@@ -33,6 +33,12 @@ describe('the pinned file', () => {
     expect(PRESENTMON.sha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
+  it('comes with its license, and with where its parts by others are listed, of the same version', () => {
+    const text = readFileSync(resolve('src/shared/licenses/PresentMon.txt'), 'utf8')
+    expect(text).toContain('Copyright (C) 2017-2024 Intel Corporation')
+    expect(text).toContain(`https://github.com/GameTechDev/PresentMon/blob/v${PRESENTMON.version}/THIRD_PARTY.txt`)
+  })
+
   it('is downloaded once and then taken from the disk', async () => {
     let asked = 0
     const get = (url: string): Promise<Buffer> => {

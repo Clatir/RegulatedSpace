@@ -68,9 +68,11 @@ const Rows = ({ children, ...rest }: { children: ReactNode; 'data-testid'?: stri
 /** The row of SystemSection that changes what this finding is about, null = none does. */
 function useHere(f: Finding): string | null {
   const plan = useSlow((s) => s.read.diagnosis.data?.savingPlan)
+  // The rows are named by their place on the list of that section, which knows each monitor by more than the number of today.
+  const display = useSlow((s) => s.read.system.data?.displays?.findIndex((d) => f.id === `ekran-${d.device}`) ?? -1)
   if (f.state !== 'uwaga') return null
   if (f.id === 'zasilanie') return plan ? 'plan' : 'mode'
-  return f.id.startsWith('ekran-') ? 'display-0' : null
+  return display < 0 ? null : `display-${display}`
 }
 
 function FindingRow({ f }: { f: Finding }) {

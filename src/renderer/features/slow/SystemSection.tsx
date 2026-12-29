@@ -102,7 +102,7 @@ function Mode({ of, block }: { of: SystemSettings; block: string | null }) {
         </>
       ) : (
         <>
-          <Choice id="mode" label="Tryb zasilania" now={mode.now} options={mode.choices.map((value) => ({ value, label: MODE[value] }))} effect={(m) => MODE_EFFECT[m]} verb="Zmień" block={block} made={made} run={(mode) => setSystem('Tryb zasilania', { what: 'mode', mode })} />
+          <Choice id="mode" label="Tryb zasilania" now={mode.now} options={mode.choices.map((value) => ({ value, label: MODE[value] }))} effect={(m) => MODE_EFFECT[m]} verb="Zmień" block={block} made={made} run={(m) => setSystem('Tryb zasilania', { what: 'mode', mode: m, source: mode.source })} />
           {other && <Note>{other}</Note>}
         </>
       )}
@@ -176,7 +176,7 @@ function Hibernation({ of: h, block }: { of: SystemSettings['hibernation']; bloc
     })
   }
   return (
-    <Row id="hibernation" title="Hibernacja" now={h.on ? `Włączona. ${h.fileBytes === null ? 'Ile zajmuje jej plik hiberfil.sys, nie wiadomo.' : `Jej plik hiberfil.sys zajmuje ${formatSize(h.fileBytes)}.`}` : 'Wyłączona.'}>
+    <Row id="hibernation" title="Hibernacja" now={h.on ? `Włączona${h.file === 'maly' ? ' tylko do szybkiego uruchamiania' : ''}. ${h.fileBytes === null ? 'Ile zajmuje jej plik hiberfil.sys, nie wiadomo.' : `Jej plik hiberfil.sys zajmuje ${formatSize(h.fileBytes)}.`}` : 'Wyłączona.'}>
       {made ? (
         <div>
           <Undo change={made} block={block} />

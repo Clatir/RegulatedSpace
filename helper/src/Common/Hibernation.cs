@@ -22,6 +22,15 @@ namespace RegulatedSpace
         static byte[] Capabilities()
         {
             byte[] b = new byte[CapabilitiesSize];
+#if RS_TEST
+            if (HibernationStand.There)
+            {
+                b[SystemS4] = 1;
+                b[HiberFilePresent] = (byte)HibernationStand.At(0);
+                b[HiberFileType] = (byte)HibernationStand.At(1);
+                return b;
+            }
+#endif
             uint status = CallNtPowerInformation(SystemPowerCapabilities, null, 0, b, b.Length);
             if (status != 0) throw new Win32Exception("stan zasilania, błąd 0x" + status.ToString("X8"));
             return b;
@@ -32,22 +41,36 @@ namespace RegulatedSpace
 
         public static bool On() { return Capabilities()[HiberFilePresent] != 0; }
 
-        /// <summary>As HibernationState writes it. Refuses when the kind of the file is not known: then there would be no way back.</summary>
-        public static string Now()
+        /// <summary>As HibernationState writes it: „wl” alone when Windows does not say which file it has.</summary>
+        public static string Now() { return On() ? HibernationState.Text(true, Kind(), Percent()) ?? HibernationState.On : HibernationState.Off; }
+
+        /// <summary>HibernationState.Reduced or Full; anything else = not known.</summary>
+        public static int Kind()
         {
-            byte[] c = Capabilities();
-            int percent = 0, type = c[HiberFileType];
+            int kind = Capabilities()[HiberFileType];
+#if RS_TEST
+            if (HibernationStand.There) return kind;
+#endif
+            // Not every kernel fills the field in; powercfg writes the same number here.
+            return kind != 0 ? kind : Number("HiberFileType", 0);
+        }
+
+        static int Percent()
+        {
+#if RS_TEST
+            if (HibernationStand.There) return HibernationStand.At(2);
+#endif
+            return Number("HiberFileSizePercent", 0);
+        }
+
+        /// <summary>−1 = it is there and is no number.</summary>
+        static int Number(string name, int none)
+        {
             using (RegistryKey k = Registry.LocalMachine.OpenSubKey(Power))
             {
-                if (k == null) throw new IOException(Power);
-                object v = k.GetValue("HiberFileSizePercent");
-                if (v != null) percent = v is int ? (int)v : -1;
-                // Not every kernel fills the field in; powercfg writes the same number here.
-                if (type == 0) type = k.GetValue("HiberFileType") as int? ?? 0;
+                object v = k == null ? "" : k.GetValue(name);
+                return v == null ? none : v as int? ?? -1;
             }
-            string state = HibernationState.Text(c[HiberFilePresent] != 0, type, percent);
-            if (state == null) throw new Refusal(Codes.Refused, "Windows nie podał, jaki ma teraz plik hibernacji, więc po wyłączeniu nie dałoby się przywrócić dokładnie takiego samego.");
-            return state;
         }
 
         /// <summary>The file as it lies on the disk; null = there is none. Its folder is asked, because nobody may open it.</summary>
@@ -59,6 +82,9 @@ namespace RegulatedSpace
 
         static uint Reserve(bool on)
         {
+#if RS_TEST
+            if (HibernationStand.There) return HibernationStand.Put(0, on ? 1 : 0);
+#endif
             if (!Hardening.Privilege("SeCreatePagefilePrivilege")) Log.Warn("brak uprawnienia SeCreatePagefilePrivilege");
             return CallNtPowerInformation(SystemReserveHiberFile, new[] { (byte)(on ? 1 : 0) }, 1, null, 0);
         }
@@ -74,7 +100,11 @@ namespace RegulatedSpace
                 Log.Warn("hibernacja, " + step + ": 0x" + status.ToString("X8"));
                 throw new Refusal(Codes.Failed, step == "on" ? "Windows nie włączył hibernacji. Najczęstszy powód to za mało wolnego miejsca na dysku z Windowsem." : "Windows nie wyłączył hibernacji. Nic się nie zmieniło.");
             }
+#if RS_TEST
+            int code = HibernationStand.There ? HibernationStand.Step(step) : Programs.HibernationFile(step, MostSeconds);
+#else
             int code = Programs.HibernationFile(step, MostSeconds);
+#endif
             if (code != 0) throw new Refusal(Codes.Failed, "Hibernacja jest włączona, ale Windows nie przywrócił poprzedniego rodzaju jej pliku.");
         }
 
@@ -89,4 +119,37 @@ namespace RegulatedSpace
             }
         }
     }
+
+#if RS_TEST
+    /// <summary>
+    /// A virtual machine cannot hibernate. A file of four numbers in the helper's own folder stands in for what Windows says:
+    /// whether hibernation is on, the kind of its file (0 = it does not say), its percent, and 1 when it takes no other kind.
+    /// </summary>
+    static class HibernationStand
+    {
+        static string Paper { get { return Places.Data + "\\hibernacja.txt"; } }
+        public static bool There { get { return File.Exists(Paper); } }
+        static int[] Read() { return Array.ConvertAll<string, int>(File.ReadAllText(Paper).Trim().Split(' '), int.Parse); }
+        public static int At(int which) { return Read()[which]; }
+
+        public static uint Put(int which, int value)
+        {
+            int[] all = Read();
+            all[which] = value;
+            File.WriteAllText(Paper, string.Join(" ", all));
+            return 0;
+        }
+
+        /// <summary>What powercfg makes of it: a size of its own is always the full file.</summary>
+        public static int Step(string step)
+        {
+            if (At(3) != 0) return 1;
+            int percent;
+            if (step.StartsWith("size ", StringComparison.Ordinal) && int.TryParse(step.Substring(5), out percent)) Put(2, percent);
+            else Put(1, step == "type reduced" ? HibernationState.Reduced : HibernationState.Full);
+            if (At(2) != 0) Put(1, HibernationState.Full);
+            return 0;
+        }
+    }
+#endif
 }

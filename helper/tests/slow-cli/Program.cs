@@ -185,6 +185,10 @@ namespace RegulatedSpace.SlowCli
                     if (!BrowserPage.ValidProfile(Json.Str(q, "profile"))) throw new FormatException("nazwa profilu");
                     r.Set("program", page.Program).Set("address", page.Address).Set("arguments", page.Arguments(Json.Str(q, "home"), Json.Str(q, "profile")));
                     break;
+                case "rates":
+                    List<long> listed = ((List<object>)q["listed"]).ConvertAll<long>(delegate(object x) { return Convert.ToInt64(x, CultureInfo.InvariantCulture); });
+                    r.Set("still", RefreshRates.Still(Json.Long(q, "now", 0), Json.Long(q, "meant", 0), Json.Long(q, "other", 0))).Set("of", RefreshRates.Of(listed, Json.Long(q, "meant", 0)));
+                    break;
                 case "hibernation":
                     if (q.ContainsKey("file")) r.Set("text", HibernationState.Text(Json.Bool(q, "file", false), (int)Json.Long(q, "type", 0), (int)Json.Long(q, "percent", 0)));
                     else r.Set("steps", HibernationState.Steps(Json.Str(q, "now"), Json.Str(q, "wanted")).ConvertAll<object>(delegate(string x) { return x; }));

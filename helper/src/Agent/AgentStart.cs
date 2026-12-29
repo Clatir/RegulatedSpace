@@ -8,7 +8,7 @@ namespace RegulatedSpace
         public static int Main(string[] args)
         {
             Hardening.Culture();
-            return args.Length > 0 && args[0] == BootRunTask.Argument ? BootRun.Run(args) : AgentProgram.Run();
+            return args.Length > 0 && args[0] == BootRunTask.Argument ? BootRun.Run(args) : AgentProgram.Run(args);
         }
     }
 }

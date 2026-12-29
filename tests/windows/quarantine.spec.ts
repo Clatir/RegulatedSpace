@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
@@ -1548,6 +1548,39 @@ test('bez dziennika zmian na dysku rzecz administratora zostaje na miejscu, a z 
   ps(`icacls '${mine}' /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null; icacls '${mine}' /remove:g '*${owner.sid}' | Out-Null`)
   expect.soft(returned(ownId)).toEqual({ id: ownId, code: 'odmowa', error: expect.stringMatching(/Windows nie zapisywał zmian w plikach/) })
   for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+})
+
+test('zapis do pliku, który program wciąż trzyma otwarty, zmienia znacznik od razu, także bez dziennika zmian', async () => {
+  const path = file(`${fresh('Otwarte do zapisu')}\\zostaje.bin`, 65536)
+  const stamp = async (): Promise<string> => (await measure(path))[0]!.stamp!
+  const look = async (where: string): Promise<void> => {
+    const quiet = await stamp()
+    const open = openSync(raw(path), 'r+')
+    const seen = [quiet, await stamp()]
+    try {
+      // The second time too: the log of changes notes only the first of the kind until the file is closed.
+      for (const byte of [1, 2]) {
+        await new Promise((go) => setTimeout(go, 100))
+        writeSync(open, Buffer.alloc(65536, byte), 0, 65536, 0)
+        seen.push(await stamp())
+      }
+    } finally {
+      closeSync(open)
+    }
+    seen.push(await stamp())
+    say(`${where}: spokojny, otwarty, zapis, drugi zapis, zamknięty: ${seen.join(' ')}`)
+    expect.soft(seen[1], `${where}: samo otwarcie nic nie zmienia`).toBe(quiet)
+    expect.soft(seen[2], `${where}: zapis`).not.toBe(seen[1])
+    expect.soft(seen[3], `${where}: drugi zapis`).not.toBe(seen[2])
+    expect.soft(seen[4], `${where}: po zamknięciu`).not.toBe(quiet)
+  }
+  await look('z dziennikiem')
+  log('deletejournal')
+  try {
+    await look('bez dziennika')
+  } finally {
+    log('createjournal')
+  }
 })
 
 test('własna rzecz konta też ma pieczęć: wraca za zgodą, gdy jej miejsce należy już do administratora', async () => {

@@ -524,6 +524,11 @@ namespace RegulatedSpace
                 }
                 finally { parent.Dispose(); }
             }
+            catch (QuarantineLoose x)
+            {
+                Log.Warn("cofnięcie " + e.Id + ": " + why);
+                return x;
+            }
             catch (Refusal x) { stays = x.Message; }
             catch (Win32Exception x) { stays = x.Message; }
             catch (IOException x) { stays = x.Message; }
@@ -793,7 +798,7 @@ namespace RegulatedSpace
         static void TakeBack(QuarantineEntry e, SafeFileHandle item, string full)
         {
             int status = Rename(item, e.Folder, QuarantineMeta.Item);
-            if (status < 0) throw new Refusal(Codes.Changed, "Nie wiadomo, czy ta rzecz jest po przywróceniu taka sama, a Windows nie pozwolił jej zabrać z powrotem (" + NtFile.Error(status, "zmiana nazwy").Message + "). Leży w „" + full + "”: sprawdź ją albo usuń.");
+            if (status < 0) throw new QuarantineLoose(full, NtFile.Error(status, "zmiana nazwy").Message);
             QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
         }
 
@@ -952,6 +957,15 @@ namespace RegulatedSpace
         public QuarantineStranded(string id, string message) : base(Codes.Changed, message)
         {
             Id = id;
+        }
+    }
+
+    /// <summary>It is not in the quarantine any more, though it should be: nobody knows whether it is as it was.</summary>
+    public sealed class QuarantineLoose : Refusal
+    {
+        public QuarantineLoose(string path, string why)
+            : base(Codes.Changed, "Nie wiadomo, czy ta rzecz jest po przywróceniu taka sama, a Windows nie pozwolił jej zabrać z powrotem (" + why + "). Leży w „" + path + "”: sprawdź ją albo usuń.")
+        {
         }
     }
 

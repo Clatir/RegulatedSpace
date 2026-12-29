@@ -229,9 +229,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O23 Folder kopii lustrzanej Google Drive (1.0.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Włącz w Google Drive kopię lustrzaną i zacznij przenosić z niej plik na inny dysk. Nie kończ.
-- **Oczekiwany efekt:** Okno ostrzega, że miejsce wygląda na synchronizowane i plik zniknie też z chmury.
-- **Co oznacza błąd:** Nie ma ostrzeżenia: program nie rozpoznał folderu. Podaj, czy miał zmienioną nazwę.
+- **Jak sprawdzić:** Włącz w Google Drive kopię lustrzaną i wybierz „Przenieś” na pliku z niej, potem folder na innym dysku. Nie zaczynaj.
+- **Oczekiwany efekt:** Okno odmawia i mówi, że to folder synchronizowany. Przy folderze o zmienionej nazwie i bez plików roboczych Google może być tylko ostrzeżenie albo nic.
+- **Co oznacza błąd:** Przy zwykłej nazwie („Mój dysk”, „My Drive”) nie ma odmowy: program nie rozpoznał folderu. Podaj jego nazwę i czy była zmieniona.
 
 ### O24 Gra z Epic Games (1.0.0)
 - [ ] Odebrane

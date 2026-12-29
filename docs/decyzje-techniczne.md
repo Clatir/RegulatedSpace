@@ -202,7 +202,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T376 | Na gotową kopię, którą coś trzyma, program czeka do minuty, a potem zostawia ją i mówi, gdzie leży. |
 | T377 | Przenosi się tylko rzecz, którą widział skan (numer i `seq`), i nic z folderów programów i gier. Decyduje miejsce, nie rozszerzenie. |
 | T378 | Plików maszyn wirtualnych program nie przenosi, także w środku folderu. „Stare pliki” nadal je pokazują, z powodem. |
-| T379 | Przed startem okno mówi, kto jeszcze otworzy pliki na nowym dysku i czy miejsce wygląda na synchronizowane. Google Drive nie ma pewnego znaku folderu kopii lustrzanej, więc zdanie jest ostrożne, a nie odmową. |
+| T379 | Przed startem okno mówi, kto jeszcze otworzy pliki na nowym dysku i czy miejsce wygląda na synchronizowane. „Mój dysk”, „My Drive” oraz miejsca z `.tmp.driveupload`, `.tmp.drivedownload` albo `.sync` są jako źródło odmową, bo kwarantanna nie wzięłaby stamtąd oryginału. Sama nazwa podobna do chmury (np. „Dysk Google”) to ostrzeżenie, a w miejscu docelowym takie znaki to tylko ostrzeżenie. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
@@ -288,6 +288,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T491 | Pliki w koszu i w kwarantannie nie są porównywane. Mają własny wiersz w „Czego nie porównano”. |
 | T492 | „Wszystkie dyski” sumują tylko dyski obecne. Przycisk jest, gdy skan ma co najmniej jeden obecny dysk, a wszystkich razem jest co najmniej dwa. |
 | T493 | Plik z wieloma nazwami liczy się przy głównej nazwie. „Szukaj” mówi to przy pozostałych. |
+| T500 | Kopia robocza przenoszenia i wszystko w niej nie jest proponowane do usunięcia. Po błędzie program kasuje z niej tylko to, czego oryginał (nazwa i rodzaj) jest na swoim miejscu; gdy go nie ma albo nie wiadomo, kopia zostaje, a okno podaje jej ścieżkę. |
+| T501 | Przed kopiowaniem obowiązują te same odmowy co przy oddaniu oryginału do kwarantanny: repozytorium (także bez folderu roboczego), „Mój dysk”/„My Drive”, foldery robocze Google Drive i `.sync`. Po godzinie kopiowania byłoby za późno. |
+| T502 | `brak` albo odpowiedź bez wyniku z `q.put` nigdy nie znaczy „są dwie” ani „w kwarantannie”. Przy pustej odpowiedzi okno pyta kwarantannę; bez pewnej odpowiedzi jest „nie wiadomo”. |
+| T503 | „Zostaw tylko w chmurze” zdejmuje „Zawsze zachowuj na tym urządzeniu”, mówi o tym przed kliknięciem i podaje liczbę po nim. Wg profilu R1 (RD D72, FI D17), R7 (RD D708, FI D81), R10 (RD D695, FI D84 C7) – do przejrzenia. |
+| T504 | `cloud.free` nie rusza kodu (D37): repozytorium, folder z kodem i ich środek to odmowa, a w większym folderze zostają na dysku z powodem. O BitLockerze program nie mówi, bo bez administratora nie ma na to udokumentowanego źródła. |
 | T505 | Drugi odczyt czyta tablicę bez czekania, a potem bierze z pamięci Windowsa (`FSCTL_GET_NTFS_FILE_RECORD`) wpisy plików, które dziennik USN podaje jako zmienione od 5 minut przed tym odczytem albo nadal otwarte, z ich folderami i częściami. Zastępuje czekanie do 30 s z T385. Pełny odczyt przez pytania odpadł: 235 s, gdy tablicy nie ma w pamięci (bieg 52405141130). Wynik: niewyjaśnione 0 B w 16 próbach, drugi odczyt ok. 5 s (bieg 52407133560). |
 | T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
 | T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |

@@ -32,7 +32,15 @@ static class Okno
 
     const int Warp = 5, Sdk = 7, Bgra = 87, RenderTarget = 0x20, FlipDiscard = 4;
 
-    static void Say(string what) { Console.Error.WriteLine("okno: " + what); }
+    static IntPtr window;
+
+    static void Background(ThreadStart work)
+    {
+        Thread t = new Thread(work);
+        t.IsBackground = true;
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+    }
 
     [STAThread]
     static int Main(string[] args)
@@ -40,18 +48,30 @@ static class Okno
         double step = 1000.0 / int.Parse(args[0]);
         long last = int.Parse(args[1]) * 1000L, stillAt = args.Length > 3 ? int.Parse(args[2]) : -1, stillFor = args.Length > 3 ? int.Parse(args[3]) : 0;
         timeBeginPeriod(1);
-        Say("start");
-        Form f = new Form();
-        f.Text = "RegulatedSpace – klatki testowe";
-        f.ClientSize = new System.Drawing.Size(320, 200);
-        f.TopMost = true;
-        f.Show();
-        // Windows lets a program take the front only after a key of its own.
-        keybd_event(0x12, 0, 0, IntPtr.Zero);
-        SetForegroundWindow(f.Handle);
-        keybd_event(0x12, 0, 2, IntPtr.Zero);
-        Application.DoEvents();
-        Say("okno");
+        // The window has a thread of its own: taking the front may wait for another program's window, and the frames may not.
+        ManualResetEvent shown = new ManualResetEvent(false);
+        Background(delegate()
+        {
+            Form w = new Form();
+            w.Text = "RegulatedSpace – klatki testowe";
+            w.ClientSize = new System.Drawing.Size(320, 200);
+            w.StartPosition = FormStartPosition.Manual;
+            w.HandleCreated += delegate { window = w.Handle; };
+            w.Load += delegate { shown.Set(); };
+            Application.Run(w);
+        });
+        if (!shown.WaitOne(15000)) { Console.WriteLine("{\"error\":\"okno się nie pokazało\"}"); return 1; }
+        Background(delegate()
+        {
+            for (int i = 0; i < 100 && GetForegroundWindow() != window; i++)
+            {
+                // Windows lets a program take the front only after a key of its own.
+                keybd_event(0x12, 0, 0, IntPtr.Zero);
+                SetForegroundWindow(window);
+                keybd_event(0x12, 0, 2, IntPtr.Zero);
+                Thread.Sleep(100);
+            }
+        });
 
         Swap s = new Swap();
         s.Width = 320;
@@ -60,17 +80,16 @@ static class Okno
         s.SampleCount = 1;
         s.Usage = RenderTarget;
         s.Buffers = 2;
-        s.Window = f.Handle;
+        s.Window = window;
         s.Windowed = 1;
         s.Effect = FlipDiscard;
         IntPtr swap, device, context;
         int level;
-        int r = D3D11CreateDeviceAndSwapChain(IntPtr.Zero, Environment.GetEnvironmentVariable("RS_DRIVER") == "1" ? 1 : Warp, IntPtr.Zero, 0, IntPtr.Zero, 0, Sdk, ref s, out swap, out device, out level, out context);
+        int r = D3D11CreateDeviceAndSwapChain(IntPtr.Zero, Warp, IntPtr.Zero, 0, IntPtr.Zero, 0, Sdk, ref s, out swap, out device, out level, out context);
         if (r < 0) { Console.WriteLine("{\"error\":\"0x" + r.ToString("x8") + "\"}"); return 1; }
-        Say("urządzenie");
         // IDXGISwapChain::Present is the ninth method of its table.
         Present present = (Present)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(swap), 8 * IntPtr.Size), typeof(Present));
-        Console.WriteLine("{\"pid\":" + Process.GetCurrentProcess().Id + ",\"session\":" + Process.GetCurrentProcess().SessionId + ",\"front\":" + (GetForegroundWindow() == f.Handle ? "true" : "false") + "}");
+        Console.WriteLine("{\"pid\":" + Process.GetCurrentProcess().Id + ",\"session\":" + Process.GetCurrentProcess().SessionId + ",\"front\":" + (GetForegroundWindow() == window ? "true" : "false") + "}");
 
         Stopwatch time = Stopwatch.StartNew();
         double due = 0;
@@ -86,12 +105,11 @@ static class Okno
             }
             if (present(swap, 0, 0) < 0) failed++;
             count++;
-            Application.DoEvents();
             due += step;
             int wait = (int)(due - time.Elapsed.TotalMilliseconds);
             if (wait > 0) Thread.Sleep(wait);
         }
-        Console.WriteLine("{\"presents\":" + count + ",\"failed\":" + failed + ",\"ms\":" + time.ElapsedMilliseconds + ",\"front\":" + (GetForegroundWindow() == f.Handle ? "true" : "false") + "}");
+        Console.WriteLine("{\"count\":" + count + ",\"failed\":" + failed + ",\"ms\":" + time.ElapsedMilliseconds + ",\"front\":" + (GetForegroundWindow() == window ? "true" : "false") + "}");
         return 0;
     }
 }

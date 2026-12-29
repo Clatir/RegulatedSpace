@@ -19,10 +19,6 @@ test('rozpoznanie: PresentMon na tej maszynie', async () => {
   console.log(ps(`$f = Get-Item '${PM}'; "$($f.Length) bajtów, $($f.VersionInfo.FileVersion), $($f.VersionInfo.CompanyName)"; $s = Get-AuthenticodeSignature '${PM}'; "$($s.Status) $($s.SignerCertificate.Subject)"`))
   console.log(run(PM, ['--help']).out)
   console.log(run('query.exe', ['session']).out, `sesja testów: ${ps('(Get-Process -Id $PID).SessionId')}`)
-  for (const driver of ['5', '1']) {
-    const alone = run(WINDOW, ['60', '4'], { RS_DRIVER: driver }, 20_000)
-    console.log(`samo okno, sterownik ${driver}: kod ${alone.code}\n${alone.out}`)
-  }
   ps(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); New-Item -ItemType Directory -Force test-results\\ekran | Out-Null; $i.Save("$PWD\\test-results\\ekran\\ekran.png")`)
   const game = spawn(WINDOW, ['60', '40', '5000', '300'], { stdio: ['ignore', 'pipe', 'pipe'] })
   const said: string[] = []

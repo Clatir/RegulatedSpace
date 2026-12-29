@@ -68,6 +68,11 @@ namespace RegulatedSpace.QuarantineCli
                     foreach (string p in QuarantineTexts.Programs(Json.Str(q, "text"))) programs.Add(p);
                     a.Set("programs", programs);
                     break;
+                case "net":
+                    Dictionary<string, object> letters = Json.Obj(q, "letters");
+                    NetPlace n = NetPlace.Of(Json.Str(q, "path"), delegate(string letter) { return Json.Str(letters, letter); });
+                    a.Set("place", n == null ? null : new JObj().Set("share", n.Share).Set("address", n.Address).Set("root", n.Root).Set("rest", n.Rest).Set("path", n.Path).Set("unc", n.Unc).Set("exact", n.Exact));
+                    break;
                 case "records": Records(Json.Str(q, "image"), Texts(q, "table"), Texts(q, "numbers"), a); break;
                 default: throw new FormatException(of);
             }

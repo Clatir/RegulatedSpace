@@ -125,7 +125,7 @@ namespace RegulatedSpace
             }
             using (SafeFileHandle root = PathGuard.OpenRoot(g.Volume))
             using (SafeFileHandle folder = g.Directory ? Again(root, g) : null)
-                return QuarantineContent.Count(folder ?? g.Handle, g.Reference, g.Path.Substring(2), -1, volume, check, 0, true);
+                return QuarantineContent.Count(folder ?? g.Handle, g.Reference, g.Path.Substring(2), -1, volume, check, 0);
         }
 
         /// <summary>The same folder opened to be read: its rights may leave Windows out, so this is a handle of its own.</summary>
@@ -453,7 +453,7 @@ namespace RegulatedSpace
             bool reached = c.Log != null && (busy || DiskLog.Last(entry.Folder) != entry.Last || (now != null && (now.Last != last || now.Newest > last)));
             bool intact = now != null && !reached && now.Kept == content.Kept;
             bool differs = busy || (c.Same && now != null && !intact);
-            if (c.Log != null && now != null && !reached && failed == null) failed = Written(delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Stamp, c.Log); });
+            if (c.Log != null && now != null && !reached && failed == null) failed = Written(delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Seal, c.Log); });
             if (!intact) siblings.Clear();
             else if (failed == null)
             {
@@ -575,7 +575,7 @@ namespace RegulatedSpace
                 {
                     if (now.Rest != s.Rest || now.Last > last || now.Newest > last) return;
                     e.Seal = s.Seal;
-                    QuarantineSeal.Renew(e, now.Stamp);
+                    QuarantineSeal.Renew(e, now.Seal);
                 });
         }
 

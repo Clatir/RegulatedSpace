@@ -154,7 +154,7 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
 **Szukanie i zestawienia (0.6.0)**, wszystko z wyniku skanu, bez czytania dysku:
 - `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, found, links, bytes}` (`links`: dalsze nazwy plików policzonych już raz). Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
   dokładna fraza; `*` i `?` dotyczą całej nazwy; `\` w słowie szuka w ścieżce. Suma liczy folder i to, co w nim, raz, a plik z wieloma nazwami raz.
-- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej.
+- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej; równe dla „Szukaj” są jednym.
 - `scan.across(ids)` → `AcrossDisks`: rodzaje na każdym dysku i 200 największych plików ze wszystkich. Udziałów w sumie dysków nie podajemy.
 - `ScanOverview.held` („Trzyma Windows”): hibernacja, pamięć zapasowa, punkty przywracania, aktualizacje i miejsce zarezerwowane, z liczbą taką jak
   w „Folderach” i zdaniem, gdzie to zmienić. Tylko do obejrzenia.
@@ -382,6 +382,8 @@ rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znaczn
 tamtej chwili nic się nie zmieniło; inaczej `zmienione` i nic się nie rusza. Sprawdza go po zajęciu rzeczy, a folder drugi raz po zmianie
 nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży. Przy rzeczy
 za zgodą usługa porównuje stan sprzed i po przeniesieniu także bez `stamp`.
+Daty pojedynczego pliku i folderów podaje Windows, a plików wewnątrz folderu tablica plików. Zapis w pliku wewnątrz folderu, który program
+wciąż trzyma otwarty, może więc zmienić znacznik dopiero po jego zamknięciu.
 „Przenieś na inny dysk” pobiera znacznik **przed** kopiowaniem. Nie wykryje zapisu przez plik zmapowany w pamięci, którego
 program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 

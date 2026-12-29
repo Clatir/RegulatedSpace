@@ -34,7 +34,12 @@ namespace RegulatedSpace
         /// Two counts of a thing nobody changed between them have the same: made of the name, number, dates (not that of the last
         /// reading), attributes and last change of everything in it. No content is read for it.
         /// </summary>
-        public string Stamp { get { return top + inside; } }
+        public string Stamp { get { return now + inside; } }
+        /// <summary>
+        /// What a seal is made of. The same as `Stamp` but for a single file: its dates are those of the file table, as they were in
+        /// the versions before.
+        /// </summary>
+        public string Seal { get { return top + inside; } }
         /// <summary>The same without what a rename changes in the thing itself: what is the same after one, only got another name.</summary>
         public string Kept { get { return kept + inside; } }
         /// <summary>The same without the one file `Count` was told to leave out; null = none was.</summary>
@@ -45,7 +50,7 @@ namespace RegulatedSpace
         public long NewestDate;
 
         const int StampTop = 16, StampBelow = 32;
-        string top, kept, inside;
+        string now, top, kept, inside;
         long except;
         System.Security.Cryptography.SHA256 below = System.Security.Cryptography.SHA256.Create(), rest = System.Security.Cryptography.SHA256.Create();
 
@@ -57,9 +62,8 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// `open`: the thing opened, when it is a folder that is listed or a file whose dates are asked for (`Count`). A change
-        /// gives new dates at once, but Windows writes them to the file table some time later, even after our own first look, so
-        /// they are taken from Windows itself.
+        /// `open`: the thing opened, when its dates are to be those of now. A change gives new ones at once, but Windows writes them
+        /// to the file table some time later, even after our own first look, so they are taken from Windows itself.
         /// </summary>
         byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle open)
         {
@@ -201,11 +205,10 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// `except`: the number of a file that is left out of `Rest`; 0 = none. `dated`: a counted file has the dates of `top` as
-        /// well, and not those of the file table. A seal is made without it, as the versions before made theirs. Files inside a
-        /// folder have those of the table: to open each would take longer than to count them.
+        /// `except`: the number of a file that is left out of `Rest`; 0 = none. Files inside a folder have the dates of the file
+        /// table: to open each would take longer than to count them.
         /// </summary>
-        public static QuarantineContent Count(SafeFileHandle top, long reference, string path, long parent, QuarantineVolume volume, Func<FolderItem, RecordFacts, string> check, long except, bool dated)
+        public static QuarantineContent Count(SafeFileHandle top, long reference, string path, long parent, QuarantineVolume volume, Func<FolderItem, RecordFacts, string> check, long except)
         {
             QuarantineContent c = new QuarantineContent();
             c.except = except;
@@ -218,7 +221,8 @@ namespace RegulatedSpace
             c.Add(asked, facts, reference, "");
             bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
             c.Last = facts.Usn;
-            c.top = Mark(c.Trace(facts, reference, "", walk || dated ? top : null));
+            c.now = Mark(c.Trace(facts, reference, "", top));
+            c.top = walk ? c.now : Mark(c.Trace(facts, reference, "", null));
             c.kept = Mark(Lasting(facts, reference, walk ? top : null));
             using (c.below)
             using (c.rest)

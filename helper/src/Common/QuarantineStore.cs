@@ -650,7 +650,7 @@ namespace RegulatedSpace
             uint access = m.Directory ? QuarantineContent.FolderAccess : Native.FILE_READ_ATTRIBUTES;
             int status = NtFile.OpenExact(folder, name, access, NtFile.FILE_OPEN, QuarantineContent.OpenOptions, Native.SHARE_ALL, out h);
             if (status < 0) throw new Refusal(Codes.Failed, "Rzecz z kwarantanny nie dała się otworzyć (" + NtFile.Error(status, "otwarcie").Message + ").");
-            using (h) return QuarantineContent.Count(h, QuarantineContent.ReferenceOf(h), m.Path, QuarantineContent.ReferenceOf(folder) & 0xFFFFFFFFFFFFL, volume, null, except, false);
+            using (h) return QuarantineContent.Count(h, QuarantineContent.ReferenceOf(h), m.Path, QuarantineContent.ReferenceOf(folder) & 0xFFFFFFFFFFFFL, volume, null, except);
         }
 
         /// <summary>The folder as NTFS writes it, without the letter and with a backslash at its end.</summary>

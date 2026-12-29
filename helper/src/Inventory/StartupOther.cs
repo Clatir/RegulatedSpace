@@ -48,7 +48,7 @@ namespace RegulatedSpace
             using (RegistryKey k = root.OpenSubKey(key))
             {
                 if (k == null) return;
-                foreach (string name in k.GetValueNames())
+                foreach (string name in RegistryNames.Values(k))
                 {
                     string command = k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
                     if (name.Length > 0 && !string.IsNullOrWhiteSpace(command)) entries.Add(Row(source, name, command));

@@ -143,7 +143,7 @@ namespace RegulatedSpace
             using (RegistryKey games = root.OpenSubKey("SOFTWARE\\GOG.com\\Games"))
             {
                 if (games == null) return;
-                foreach (string id in games.GetSubKeyNames())
+                foreach (string id in RegistryNames.Keys(games))
                 {
                     // GOG's games are on Windows' list too: here it only learns whose they are.
                     foreach (Installed p in all) if (p.Id.EndsWith(":" + id + "_is1", StringComparison.OrdinalIgnoreCase)) p.Source = "gog";

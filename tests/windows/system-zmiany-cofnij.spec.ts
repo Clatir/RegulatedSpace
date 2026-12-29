@@ -415,15 +415,16 @@ test('samo zatrzymanie usługi jest na liście zmian: „Cofnij” uruchamia ją
   expect(await changes()).toHaveLength(all)
 })
 
-test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, bo usługa może jeszcze stanąć', async () => {
+test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, bo usługa i tak staje', async () => {
   // How long Windows waits for an answer is a setting of the computer: 30 seconds unless it says otherwise, and CI does.
   const set = /^4:(..)(..)(..)(..)$/.exec(raw('get', 'HKLM', 'SYSTEM\\CurrentControlSet\\Control', 'ServicesPipeTimeout'))
   const waits = set ? parseInt(set.slice(1).reverse().join(''), 16) : 30_000
   const id = await make(HANGS, `deaf ${waits + 15_000}`)
   await begin(HANGS)
   const r = (await agent.ask('svc', { call: { cmd: 'service.stop', target: id } }, waits + 60_000)) as Did
-  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('nie odpowiada') as unknown, change: { what: 'stop', target: id } })
-  says(r.change, 'active', 'nie odpowiada')
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, change: { what: 'stop', target: id, state: 'active' } })
+  // Windows has given up on it, and says so only when the program is back: by then it may have stopped already.
+  expect(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8')).toMatch(new RegExp(`${r.change!.id}, service:${HANGS}: .*nie odpowiada`))
   expect((await untilState(named(HANGS), 1)).state).toBe(1)
   says(await told(r.change!.id), 'active', null)
   says(await done('change.undo', { changeId: r.change!.id }), 'undone', null)

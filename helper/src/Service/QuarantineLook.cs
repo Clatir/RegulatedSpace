@@ -100,7 +100,7 @@ namespace RegulatedSpace
             using (RegistryKey k = root.OpenSubKey(path))
             {
                 if (k == null) return;
-                foreach (string name in k.GetSubKeyNames())
+                foreach (string name in RegistryNames.Keys(k))
                 {
                     try { using (RegistryKey one = k.OpenSubKey(name)) if (one != null) look(name, one); }
                     catch (SecurityException) { }
@@ -125,7 +125,7 @@ namespace RegulatedSpace
         {
             Action<RegistryKey> values = delegate(RegistryKey k)
             {
-                foreach (string name in k.GetValueNames()) names.Note(f.Synced, names.Place(Text(k, name)));
+                foreach (string name in RegistryNames.Values(k)) names.Note(f.Synced, names.Place(Text(k, name)));
             };
             Each(machine, CurrentVersion + "\\Explorer\\SyncRootManager", delegate(string name, RegistryKey k)
             {
@@ -138,7 +138,7 @@ namespace RegulatedSpace
             });
             Each(user, "Software\\SyncEngines\\Providers", delegate(string name, RegistryKey k)
             {
-                foreach (string s in k.GetSubKeyNames())
+                foreach (string s in RegistryNames.Keys(k))
                     using (RegistryKey one = k.OpenSubKey(s)) names.Note(f.Synced, names.Place(Text(one, "MountPoint")));
             });
         }

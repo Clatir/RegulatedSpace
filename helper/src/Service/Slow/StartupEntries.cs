@@ -328,7 +328,7 @@ namespace RegulatedSpace
             if (packages == null) throw None();
             using (RegistryKey all = RegistryKey.FromHandle(packages, RegistryView.Registry64))
             {
-                foreach (string full in all.GetSubKeyNames())
+                foreach (string full in RegistryNames.Keys(all))
                 {
                     // Name_Version_Architecture_Resource_Publisher → Name_Publisher
                     string[] part = full.Split('_');

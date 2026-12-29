@@ -71,7 +71,7 @@ namespace RegulatedSpace.Files
                 using (RegistryKey top = root.OpenSubKey(key))
                 {
                     if (top == null) return;
-                    foreach (string name in top.GetSubKeyNames())
+                    foreach (string name in RegistryNames.Keys(top))
                     {
                         try
                         {
@@ -116,7 +116,7 @@ namespace RegulatedSpace.Files
                 Each(machine, CurrentVersion + "\\Explorer\\SyncRootManager", delegate(string name, RegistryKey k)
                 {
                     using (RegistryKey roots = k.OpenSubKey("UserSyncRoots"))
-                        if (roots != null) foreach (string v in roots.GetValueNames()) Add(p.Synced, Full(roots.GetValue(v)));
+                        if (roots != null) foreach (string v in RegistryNames.Values(roots)) Add(p.Synced, Full(roots.GetValue(v)));
                 });
             }
             Each(Registry.CurrentUser, "Software\\Microsoft\\OneDrive\\Accounts", delegate(string name, RegistryKey k) { Add(p.Synced, Full(k.GetValue("UserFolder"))); });

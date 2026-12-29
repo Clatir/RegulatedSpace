@@ -260,7 +260,7 @@ namespace RegulatedSpace
                 using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key))
                 {
                     if (k == null) continue;
-                    foreach (string name in k.GetValueNames()) if (Trap(name)) return name;
+                    foreach (string name in RegistryNames.Values(k)) if (Trap(name)) return name;
                 }
             }
             return null;

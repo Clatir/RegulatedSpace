@@ -100,7 +100,7 @@ namespace RegulatedSpace
         static bool DropSelection(RegistryKey root)
         {
             using (RegistryKey all = root.OpenSubKey(Path.GetDirectoryName(Handler)))
-                foreach (string name in all.GetSubKeyNames())
+                foreach (string name in RegistryNames.Keys(all))
                 {
                     using (RegistryKey k = all.OpenSubKey(name)) if (k == null || k.GetValue(Value) == null) continue;
                     try { using (RegistryKey k = all.OpenSubKey(name, true)) k.DeleteValue(Value, false); }

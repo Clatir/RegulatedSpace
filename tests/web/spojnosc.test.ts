@@ -142,6 +142,23 @@ describe('okna przed przeniesieniem', () => {
   })
 })
 
+describe('serwer, który nie podaje, gdzie leżą jego foldery', () => {
+  afterEach(() => useDisk.setState({ removal: null }))
+  const asked = async (o: object, of: object = {}): Promise<string | null> => {
+    // The open question keeps what it was asked with.
+    useDisk.setState({ removal: null })
+    await show(h(RemoveDialog))
+    useDisk.setState({ removal: { scanId: 'N', volume: { ...volume, letter: 'N', path: 'N:\\', kind: 'network', ...of }, rows: [file({ path: 'N:\\Filmy', name: 'Filmy', ...o })] } as never })
+    await show(h(RemoveDialog))
+    return at('remove-links')?.textContent ?? null
+  }
+  it('pytanie o folder mówi o tym i o skutku, a przy pliku nie ma o czym', async () => {
+    expect(await asked({ dir: true }, { serverLinks: 'unknown' })).toBe('Nie wiadomo, czy są tu skróty serwera do innych miejsc. Program przeniesie taki folder do kwarantanny, ale trwałego usunięcia może odmówić, żeby nie skasować plików z innego miejsca.')
+    expect(await asked({}, { serverLinks: 'unknown' })).toBeNull()
+    expect(await asked({ dir: true })).toBeNull()
+  })
+})
+
 describe('„Usuń trwale” jest przy każdym usuwaniu', () => {
   const taken = { scanId: 'C', node: 1, path: 'C:\\Users\\Test\\a.bin', alloc: 2048, id: 1, mtime: 1, ctime: 1, kind: 'inne' as const, keep: false, byHand: null, shared: false, away: false }
   const left = { path: 'C:\\Users\\Test\\AppData\\Gra', why: 'Nazwa programu.', bytes: 2048, files: 3, record: 1, seq: 1 }

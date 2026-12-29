@@ -1,16 +1,16 @@
 /** Two letters for the same folder of a server, and a share of this very computer (src/shared/shares.ts). */
 import { describe, expect, it } from 'vitest'
 import { quarantineFolder } from '@shared/quarantine'
-import { keptBehind, mayOverlap, netLetters, overlapWords, ownCounted, repeated, type NetLetter } from '@shared/shares'
+import { behind, keptElsewhere, mayOverlap, netLetters, overlapWords, ownCounted, repeated, type NetLetter } from '@shared/shares'
 
-const at = (letter: string, share: string | null, own: boolean | null = false, silent = false): NetLetter => ({ letter, share, own, silent })
+const at = (letter: string, share: string | null, own: boolean | null = false, silent = false, folder: string | null = null): NetLetter => ({ letter, share, own, folder, silent })
 const of = (letters: NetLetter[], has: (letter: string) => boolean = () => true, when: Record<string, number> = {}) => [...repeated(letters, (l) => (has(l) ? (when[l] ?? 1) : null))]
 
 describe('netLetters', () => {
   it('takes the network disks, those that answer and those that do not', () => {
-    const volumes = [{ path: 'C:\\', kind: 'internal' }, { path: 'Z:\\', kind: 'network', share: '\\\\serwer\\dane', own: false }, { path: 'y:\\', kind: 'network' }]
+    const volumes = [{ path: 'C:\\', kind: 'internal' }, { path: 'Z:\\', kind: 'network', share: '\\\\serwer\\dane', own: false }, { path: 'y:\\', kind: 'network', share: '\\\\ten\\filmy', own: true, ownFolder: 'D:\\Filmy' }]
     const silent = [{ path: 'D:\\', detail: '' }, { path: 'X:\\', detail: '', share: null, own: null }]
-    expect(netLetters({ ok: true, volumes, silent })).toEqual([at('Z', '\\\\serwer\\dane'), at('Y', null, null), at('X', null, null, true)])
+    expect(netLetters({ ok: true, volumes, silent })).toEqual([at('Z', '\\\\serwer\\dane'), at('Y', '\\\\ten\\filmy', true, false, 'D:\\Filmy'), at('X', null, null, true)])
     expect(netLetters({ ok: false })).toBeNull()
     expect(netLetters({ ok: true })).toBeNull()
   })
@@ -46,14 +46,28 @@ describe('what counts once', () => {
 })
 
 describe('a share of this computer', () => {
-  it('is in the sum only when its own disk is, and which one that is Windows says of the hidden shares alone', () => {
-    expect(ownCounted('\\\\komputer\\d$\\Filmy', ['C', 'D'])).toBe(true)
-    expect(ownCounted('\\\\komputer\\d$', ['C'])).toBe(false)
-    expect(ownCounted('\\\\komputer\\dane', ['C'])).toBeNull()
-    expect(ownCounted('\\\\komputer\\dane', [])).toBe(false)
+  it('is in the sum only when its own disk is, as far as Windows says which one that is', () => {
+    const share = '\\\\komputer\\dane'
+    expect(ownCounted({ share: '\\\\komputer\\d$\\Filmy' }, ['C', 'D'])).toBe(true)
+    expect(ownCounted({ share: '\\\\komputer\\d$' }, ['C'])).toBe(false)
+    expect(ownCounted({ share }, ['C'])).toBeNull()
+    expect(ownCounted({ share }, [])).toBe(false)
+    expect(['C', 'D'].map((disk) => ownCounted({ share, folder: 'D:\\Filmy' }, [disk]))).toEqual([false, true])
+  })
+  it('its places have ordinary paths too, when its folder is known', () => {
+    expect(behind('Z:\\a\\b', at('Z', null, true, false, 'D:\\Filmy'))).toBe('D:\\Filmy\\a\\b')
+    expect(behind('Z:\\', at('Z', null, true, false, 'D:\\Filmy'))).toBe('D:\\Filmy')
+    expect(behind('Z:\\a', at('Z', null, true, false, 'D:\\'))).toBe('D:\\a')
+    expect(behind('Z:\\a', at('Z', null, true))).toBeNull()
+  })
+  it('of two shares of this computer a mark under one counts under the other', () => {
+    const two = [at('Y', '\\\\ten\\filmy', true, false, 'D:\\Dane\\Filmy'), at('Z', '\\\\ten\\dane', true, false, 'D:\\Dane')]
+    expect(keptElsewhere('Z:\\Filmy\\a', two, ['Y:\\a'])).toBe('Y:\\a')
+    expect(keptElsewhere('Y:\\a', two, ['Z:\\Filmy'])).toBe('Z:\\Filmy')
+    expect(keptElsewhere('Y:\\a', two, ['Z:\\Muzyka'])).toBeNull()
   })
   it('what is marked under its letter is found on the ordinary disk too', () => {
-    const kept = (path: string, keep: string, share = '\\\\komputer\\dane', own: boolean | null = true) => keptBehind(path, [at('Z', share, own)], [keep])
+    const kept = (path: string, keep: string, share = '\\\\komputer\\dane', own: boolean | null = true) => keptElsewhere(path, [at('Z', share, own)], [keep])
     // The thing itself, the folder that holds it, and what lies in it.
     for (const path of ['C:\\Dane\\Filmy', 'D:\\x\\filmy', 'C:\\Dane\\Filmy\\a.mkv']) expect(kept(path, 'Z:\\Filmy'), path).toBe('Z:\\Filmy')
     expect(kept('C:\\Dane\\Filmy', 'Z:\\Filmy\\a.mkv')).toBe('Z:\\Filmy\\a.mkv')

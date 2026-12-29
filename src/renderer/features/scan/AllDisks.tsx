@@ -40,7 +40,7 @@ export function useNewest(): NewestScans | null {
     const twice = list.flatMap(({ last: scan, volume }) => {
       if (!scan || !is(volume?.letter)) return []
       const other = elsewhere.get(volume!.letter!)!
-      return [{ scan, other, more: other ? null : ownWords(volume!.share ?? null, ordinary) }]
+      return [{ scan, other, more: other ? null : ownWords({ share: volume!.share ?? null, folder: volume!.ownFolder ?? null }, ordinary) }]
     })
     const counted = netLetters({ ok: true, volumes: list.flatMap((d) => (d.last && d.volume && !is(d.volume.letter) ? [d.volume] : [])) })!
     return here.length > 0 && here.length + away.length + twice.length > 1 ? { here, away, twice, overlap: overlapWords(mayOverlap(counted)) } : null

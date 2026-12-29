@@ -1,4 +1,4 @@
-/** What the letters of network disks stand for (`share` and `own` of `volumes`): the same files may be seen under two of them, or on an ordinary disk as well. */
+/** What the letters of network disks stand for (`share`, `own` and `ownFolder` of `volumes`): the same files may be seen under two of them, or on an ordinary disk as well. */
 import type { SilentVolume, VolumeInfo } from './protocol'
 
 export interface NetLetter {
@@ -7,6 +7,8 @@ export interface NetLetter {
   share: string | null
   /** The server is this very computer; null = not known. */
   own: boolean | null
+  /** Of a share of this computer: the folder it shows; null = not known, or it is not one. */
+  folder: string | null
   /** It does not answer now. */
   silent: boolean
 }
@@ -14,10 +16,13 @@ export interface NetLetter {
 /** The network letters in a reply to `volumes`; null = the agent did not say. */
 export function netLetters(r: { ok: boolean; volumes?: unknown; silent?: unknown }): NetLetter[] | null {
   if (!r.ok || !Array.isArray(r.volumes)) return null
-  const row = (v: Pick<SilentVolume, 'path' | 'share' | 'own'>, silent: boolean): NetLetter => ({ letter: v.path[0]!.toUpperCase(), share: v.share ?? null, own: v.own ?? null, silent })
+  const row = (v: Pick<VolumeInfo, 'path' | 'share' | 'own' | 'ownFolder'>, silent: boolean): NetLetter => ({ letter: v.path[0]!.toUpperCase(), share: v.share ?? null, own: v.own ?? null, folder: v.ownFolder ?? null, silent })
   const quiet = Array.isArray(r.silent) ? (r.silent as SilentVolume[]) : []
   return [...(r.volumes as VolumeInfo[]).filter((v) => v.kind === 'network').map((v) => row(v, false)), ...quiet.filter((v) => v.share !== undefined).map((v) => row(v, true))]
 }
+
+/** A letter of which nobody could say what it stands for. */
+export const unsaid = (letter: string): NetLetter => ({ letter, share: null, own: null, folder: null, silent: false })
 
 export const letterOf = (path: string): string => (/^[a-z]:/i.test(path) ? path[0]!.toUpperCase() : '')
 
@@ -27,42 +32,50 @@ export const sameShare = (a: string, b: string): boolean => low(a) === low(b)
 const names = (path: string): string[] => path.toLowerCase().split('\\').filter(Boolean)
 const begins = (all: readonly string[], part: readonly string[]): boolean => part.length <= all.length && part.every((n, k) => n === all[k])
 
+/** Where a place under this letter lies on an ordinary disk of this computer; null = not known, or on another computer. */
+export const behind = (path: string, at: Pick<NetLetter, 'folder'> | undefined): string | null => (at?.folder ? `${at.folder.replace(/\\+$/, '')}\\${path.slice(3)}`.replace(/\\+$/, '') : null)
+
 /**
- * Which place marked „nie ruszać” may be this very one, seen through a share of this computer; null = none. Windows does not say
- * which folder is shared, so the ends of the paths are compared, and a doubt keeps the thing. `at`: the disk of `path`.
+ * Whether `path` under the letter `at` may be this place of an ordinary disk, or one of the two may hold the other. Without the
+ * folder that is shared only the ends of the paths can be compared, and a doubt says yes.
  */
-export function keptThrough(path: string, at: Pick<NetLetter, 'letter' | 'share' | 'own'>, keep: readonly string[]): string | null {
-  if (at.own === false) return null
+function mayBe(path: string, at: NetLetter, place: string): boolean {
   const [, shared, ...below] = names(at.share ?? '')
   const inShare = [...below, ...names(path.slice(3))]
   const whole = /^([a-z])\$$/.exec(shared ?? '')?.[1]
-  const mayBe = (kept: string): boolean => {
-    // Under its own letter the agent compares it like any other path.
-    if (letterOf(kept) === at.letter) return false
-    const [disk, ...k] = names(kept)
-    if (whole) return disk === `${whole}:` && (begins(inShare, k) || begins(k, inShare))
-    if (!k.length) return true
-    // The place or a folder above it: `kept` ends where the shared folder and some of the way below it end.
-    const ends = (way: readonly string[]): boolean => way.some((_, n) => n < k.length && begins(way, k.slice(k.length - n - 1)))
-    if (ends(inShare) || (shared && ends([shared, ...inShare]))) return true
-    // Something inside the place.
-    return k.some((_, n) => begins(k.slice(n), inShare))
-  }
-  return keep.find(mayBe) ?? null
+  const [disk, ...k] = names(place)
+  if (whole) return disk === `${whole}:` && (begins(inShare, k) || begins(k, inShare))
+  if (!k.length) return true
+  // The place or a folder above it: `place` ends where the shared folder and some of the way below it end.
+  const ends = (way: readonly string[]): boolean => way.some((_, n) => n < k.length && begins(way, k.slice(k.length - n - 1)))
+  if (ends(inShare) || (shared && ends([shared, ...inShare]))) return true
+  // Something inside the place.
+  return k.some((_, n) => begins(k.slice(n), inShare))
+}
+/** The same of a mark under the letter `at` and a thing of an ordinary disk. All of a share is looked for by its name; where Windows does not say even that, such a mark stops nothing here. */
+function mayBeMarked(kept: string, at: NetLetter, path: string): boolean {
+  const [, shared, ...below] = names(at.share ?? '')
+  if (!below.length && !names(kept.slice(3)).length && !/^[a-z]\$$/.test(shared ?? '')) return !!shared && names(path).slice(1).includes(shared)
+  return mayBe(kept, at, path)
 }
 /**
- * The other way round: which place marked „nie ruszać” under a letter of a share of this computer may be this one of an ordinary
- * disk. The whole share is looked for by its name; where Windows does not say even that, a mark of all of it stops nothing here.
+ * Which place marked „nie ruszać” under another letter is this very one, holds it or lies in it, seen through a share of this
+ * computer; null = none. Where Windows does not say which folder is shared, one that may be it counts.
  */
-export function keptBehind(path: string, letters: readonly NetLetter[], keep: readonly string[]): string | null {
-  const mayBe = (kept: string): boolean => {
-    const at = letters.find((l) => l.letter === letterOf(kept))
-    if (!at || at.own === false || at.letter === letterOf(path)) return false
-    const [, shared, ...below] = names(at.share ?? '')
-    if (!below.length && !names(kept.slice(3)).length && !/^[a-z]\$$/.test(shared ?? '')) return !!shared && names(path).slice(1).includes(shared)
-    return keptThrough(kept, at, [path]) !== null
+export function keptElsewhere(path: string, letters: readonly NetLetter[], keep: readonly string[]): string | null {
+  const net = (p: string): NetLetter | undefined => letters.find((l) => l.letter === letterOf(p))
+  const at = net(path)
+  const real = at ? behind(path, at) : path
+  const is = (kept: string): boolean => {
+    const its = net(kept)
+    // Under one letter the helper compares them like any other paths.
+    if (letterOf(kept) === letterOf(path) || (!at && !its)) return false
+    const place = its ? behind(kept, its) : kept
+    if (real !== null && place !== null) return begins(names(real), names(place)) || begins(names(place), names(real))
+    if ((at ?? its)!.own === false) return false
+    return real === null ? mayBe(path, at!, place ?? kept) : mayBeMarked(kept, its!, real)
   }
-  return keep.find(mayBe) ?? null
+  return keep.find(is) ?? null
 }
 /** Whether a mark lies on a disk none of these paths is on: only then may it be the same place seen through a share. */
 export const marksElsewhere = (paths: readonly string[], keep: readonly string[]): boolean => {
@@ -92,13 +105,14 @@ export function repeated(letters: readonly NetLetter[], scannedAt: (letter: stri
   return out
 }
 
-/** Whether the files of a share of this computer are in a sum of these ordinary disks; null = Windows says only the hidden share of a whole disk by its letter. */
-export function ownCounted(share: string | null, scanned: readonly string[]): boolean | null {
+type OwnShare = Partial<Pick<NetLetter, 'share' | 'folder'>>
+/** Whether the files of a share of this computer are in a sum of these ordinary disks; null = Windows does not say on which disk they are. */
+export function ownCounted({ share, folder }: OwnShare, scanned: readonly string[]): boolean | null {
   if (!scanned.length) return false
-  const disk = /^([a-z])\$$/.exec(names(share ?? '')[1] ?? '')?.[1]
+  const disk = letterOf(folder ?? '') || /^([a-z])\$$/.exec(names(share ?? '')[1] ?? '')?.[1]
   return disk ? scanned.includes(disk.toUpperCase()) : null
 }
-export function ownWords(share: string | null, scanned: readonly string[]): string {
+export function ownWords(share: OwnShare, scanned: readonly string[]): string {
   const counted = ownCounted(share, scanned)
   if (counted) return 'Te same pliki są policzone na jego zwykłym dysku.'
   return counted === null ? 'Jeśli dysk, na którym ten folder leży, nie ma skanu, te pliki nie są policzone.' : 'Dysk, na którym ten folder leży, nie ma skanu, więc te pliki nie są policzone.'

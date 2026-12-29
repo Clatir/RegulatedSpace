@@ -41,7 +41,7 @@ export function ForeignDialog() {
       }
     >
       {other && <p className="leading-snug">Ten komputer nie ma zapisu, że {one ? 'ją tu przeniósł. Przeniesiono ją' : 'je tu przeniósł. Przeniesiono je'} na innym komputerze albo zrobił to ktoś inny, kto może pisać na tym dysku.</p>}
-      {unknown && <p className="leading-snug">Nie wiadomo, kto {one ? 'ją' : other ? 'część z nich' : 'je'} tu przeniósł: dziennika tego komputera nie da się teraz odczytać albo nie sięga on tak daleko wstecz.</p>}
+      {unknown && <p className="leading-snug">Nie wiadomo, kto {one ? 'ją' : other ? 'część z nich' : 'je'} tu przeniósł: dziennik tego komputera nic o tym nie mówi, bo jest pusty, nieczytelny albo nie sięga tak daleko wstecz.</p>}
       <p className="leading-snug">Przywróć tylko to, co rozpoznajesz. {one ? 'Trafi' : 'Trafią'} tutaj:</p>
       <PathList label="Dokąd trafi" testId="foreign-paths" shown={SHOWN} rows={items.map((i) => ({ path: i.path }))} />
       {all.length > SHOWN && <p className="leading-snug">O pozostałe ({counted(all.length - SHOWN, 'pozycja', 'pozycje', 'pozycji')}) program zapyta zaraz potem.</p>}

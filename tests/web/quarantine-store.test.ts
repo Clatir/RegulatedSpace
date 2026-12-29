@@ -5,9 +5,11 @@ import type { BinProgress } from '@shared/bin'
 type Reply = { ok: true; value: { id: string; path?: string; renamed?: true; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
 let answer: (ids: string[]) => Promise<Reply>
 let listed: unknown
+/** The second argument of each call: where the person was told that the things go. */
+let told: ((string | null)[] | undefined)[] = []
 let progress: (p: BinProgress | null) => void = () => undefined
 ;(globalThis as { window?: unknown }).window = {
-  rs: { bin: { restore: (ids: string[]) => answer(ids), list: async () => listed, onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
+  rs: { bin: { restore: (ids: string[], expect?: (string | null)[]) => (told.push(expect), answer(ids)), list: async () => listed, onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
 }
 const { pressToast, useToasts } = await import('../../src/renderer/store/toasts')
 const { removedWords, restore, restoreForeign, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
@@ -15,6 +17,7 @@ const { removedWords, restore, restoreForeign, restoreInTurn, toastMoved, useBin
 const texts = (): string[] => useToasts.getState().toasts.map((t) => t.text)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 beforeEach(() => {
+  told = []
   useToasts.setState({ toasts: [] })
   useBin.setState({ stayed: [], asks: [], items: null, progress: null })
   listed = { ok: true, value: { items: [], gaps: [] } }
@@ -58,6 +61,8 @@ describe('„Cofnij” of a move', () => {
     useBin.setState({ asks: [other] as never })
     await restoreForeign([other] as never)
     expect(asked).toEqual([['siec-1'], ['siec-2']])
+    // The place of the list just read, and the one of the question.
+    expect(told).toEqual([['Z:\\a.mkv'], ['Z:\\Wspólne\\start.exe']])
     expect(useBin.getState().asks).toEqual([])
     listed = { ok: false, error: 'Dysk nie odpowiada.' }
     await restoreForeign([other] as never)
@@ -79,6 +84,15 @@ describe('„Cofnij” of a move', () => {
     await restore(['siec-1'])
     expect(asked).toHaveLength(1)
     expect(texts().at(-1)).toBe('Z dysku sieciowego nie wróciło: 1\u00a0pozycja. Dysk nie odpowiada.')
+  })
+  it('„Cofnij” of a move says where the things were taken from, and one that would go elsewhere is named', async () => {
+    answer = async () => ({ ok: true, value: [{ id: 'q1' }, { id: 'siec-1', code: 'zmienione', error: 'Wróciłaby w inne miejsce.' }] })
+    toastMoved([{ path: 'C:\\b.txt', id: 'q1' }, { path: 'Z:\\a.mkv', id: 'siec-1' }], () => 4096)
+    pressToast(useToasts.getState().toasts[0]!.id)
+    await wait(20)
+    // The service has its own list, and nobody else writes it.
+    expect(told).toEqual([[null, 'Z:\\a.mkv']])
+    expect(texts()).toContain('Nie przywrócono Z:\\a.mkv. Wróciłaby w inne miejsce.')
   })
   it('of a server with a bin of its own nothing is said to be gone for good', () => {
     expect(removedWords({ files: 1, bytes: 4096, note: 'Serwer ma własny Kosz.' })).toBe('Usunięto: 1\u00a0plik, 4,0\u00a0KB. Serwer ma własny Kosz.')

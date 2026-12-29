@@ -44,6 +44,10 @@ namespace RegulatedSpace.Files
         [DllImport("ntdll.dll")]
         static extern int NtQueryInformationFile(SafeFileHandle file, out IO_STATUS_BLOCK io, byte[] info, int length, int infoClass);
         [DllImport("ntdll.dll")]
+        static extern int NtQueryVolumeInformationFile(SafeFileHandle file, out IO_STATUS_BLOCK io, byte[] info, int length, int infoClass);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern bool GetVolumeInformationByHandleW(SafeFileHandle file, IntPtr label, int labelSize, out uint serial, out uint maxComponent, out uint flags, IntPtr fs, int fsSize);
+        [DllImport("ntdll.dll")]
         static extern IntPtr RtlCompareMemory(IntPtr a, IntPtr b, IntPtr length);
 
         static Win32Exception Last() { return new Win32Exception(Marshal.GetLastWin32Error()); }
@@ -54,7 +58,10 @@ namespace RegulatedSpace.Files
 
         // ------------------------------------------------------------ facts
 
-        public static ItemFacts Facts(SafeFileHandle h)
+        public static ItemFacts Facts(SafeFileHandle h) { return Facts(h, true); }
+
+        /// <summary>`journal`: whether to ask for the place in the journal of the disk, which a server is asked for separately.</summary>
+        public static ItemFacts Facts(SafeFileHandle h, bool journal)
         {
             ItemFacts f = new ItemFacts();
             byte[] basic = new byte[40];
@@ -63,17 +70,32 @@ namespace RegulatedSpace.Files
             f.Accessed = BitConverter.ToInt64(basic, 8);
             f.Written = BitConverter.ToInt64(basic, 16);
             f.Changed = BitConverter.ToInt64(basic, 24);
-            f.Attributes = Folders.Attributes(h, out f.Tag);
+            f.Attributes = Attributes(h, out f.Tag);
             f.Folder = (f.Attributes & Native.ATTR_DIRECTORY) != 0;
             BY_HANDLE_FILE_INFORMATION info;
             Need(Native.GetFileInformationByHandle(h, out info));
             f.Reference = (long)info.FileIndexHigh << 32 | info.FileIndexLow;
             f.Links = (int)info.NumberOfLinks;
+            if (!journal) return f;
             byte[] usn = new byte[1024];
             int got;
             // USN_RECORD_V2.Usn. A disk without a journal has none, and the dates have to do.
             if (Native.DeviceIoControl(h, FSCTL_READ_FILE_USN_DATA, null, 0, usn, usn.Length, out got, IntPtr.Zero) && got >= 32) f.Usn = BitConverter.ToInt64(usn, 24);
             return f;
+        }
+
+        /// <summary>FAT32 and exFAT, here or on a server, know no links and refuse the question about them.</summary>
+        public static uint Attributes(SafeFileHandle h, out uint tag)
+        {
+            const int invalidParameter = 87;
+            try { return Folders.Attributes(h, out tag); }
+            catch (Win32Exception e)
+            {
+                byte[] basic = new byte[40];
+                if (e.NativeErrorCode != invalidParameter || !Native.GetFileInformationByHandleEx(h, FileBasicInfo, basic, basic.Length)) throw;
+                tag = 0;
+                return BitConverter.ToUInt32(basic, 32);
+            }
         }
 
         /// <summary>Attributes and dates; a date of 0 stays as it is, −1 = this handle no longer changes it by itself.</summary>
@@ -150,6 +172,31 @@ namespace RegulatedSpace.Files
                     at += step;
                 }
             }
+        }
+
+        /// <summary>Free for this account where this handle is, and the size of a cluster; false = the disk does not say.</summary>
+        public static bool Space(SafeFileHandle h, out long free, out int cluster)
+        {
+            const int fullSizeInformation = 7, most = 2 << 20;
+            // FILE_FS_FULL_SIZE_INFORMATION: all, free for the caller, free, sectors in a cluster, bytes in a sector.
+            byte[] b = new byte[32];
+            IO_STATUS_BLOCK io;
+            free = 0;
+            cluster = 4096;
+            if (NtQueryVolumeInformationFile(h, out io, b, b.Length, fullSizeInformation) < 0) return false;
+            long unit = (long)BitConverter.ToUInt32(b, 24) * BitConverter.ToUInt32(b, 28);
+            if (unit <= 0 || BitConverter.ToInt64(b, 0) <= 0) return false;
+            free = BitConverter.ToInt64(b, 8) * unit;
+            if (unit >= 512 && unit <= most) cluster = (int)unit;
+            return true;
+        }
+
+        /// <summary>What the disk with this handle says about itself: FILE_NAMED_STREAMS and so on, its number, the longest name.</summary>
+        public static uint DiskFlags(SafeFileHandle h, out uint serial, out uint longest)
+        {
+            uint flags;
+            Need(GetVolumeInformationByHandleW(h, IntPtr.Zero, 0, out serial, out longest, out flags, IntPtr.Zero, 0));
+            return flags;
         }
 
         // ------------------------------------------------------------ rights and extended attributes
@@ -284,10 +331,22 @@ namespace RegulatedSpace.Files
             Need(Native.SetKernelObjectSecurity(h, Dacl | (alone ? protectedDacl : unprotectedDacl), b));
         }
 
-        /// <summary>Extended attributes, without those only the kernel may set; null = there are none.</summary>
-        public static byte[] Extra(SafeFileHandle h)
+        /// <summary>What they take on the disk, those of the kernel too; 0 = there are none, or this disk knows no such thing.</summary>
+        public static int ExtraBytes(SafeFileHandle h)
         {
-            byte[] b = new byte[70 * 1024];
+            const int fileEaInformation = 7;
+            byte[] b = new byte[4];
+            IO_STATUS_BLOCK io;
+            return NtQueryInformationFile(h, out io, b, b.Length, fileEaInformation) < 0 ? 0 : BitConverter.ToInt32(b, 0);
+        }
+
+        /// <summary>Extended attributes, without those only the kernel may set; null = there are none.</summary>
+        public static byte[] Extra(SafeFileHandle h) { return Extra(h, 70 * 1024); }
+
+        /// <summary>`most`: over a network Windows refuses to ask for more than 64 KB at once.</summary>
+        public static byte[] Extra(SafeFileHandle h, int most)
+        {
+            byte[] b = new byte[most];
             IO_STATUS_BLOCK io;
             int status = NtQueryEaFile(h, out io, b, b.Length, false, IntPtr.Zero, 0, IntPtr.Zero, true);
             if (status == STATUS_NO_EAS_ON_FILE) return null;
@@ -348,7 +407,30 @@ namespace RegulatedSpace.Files
             Need(SetFileInformationByHandle(h, FileEndOfFileInfo, BitConverter.GetBytes(size), 8));
         }
 
-        /// <summary>The parts of a sparse stream that have a place on the disk.</summary>
+        /// <summary>The length and the size on disk of the stream this handle has open.</summary>
+        public static DataFacts MainData(SafeFileHandle h)
+        {
+            byte[] standard = new byte[24];
+            // FILE_STANDARD_INFO: allocated, length.
+            Need(Native.GetFileInformationByHandleEx(h, 1, standard, standard.Length));
+            DataFacts d = new DataFacts();
+            d.Alloc = BitConverter.ToInt64(standard, 0);
+            d.Size = BitConverter.ToInt64(standard, 8);
+            return d;
+        }
+
+        /// <summary>The parts of a stream that have a place on the disk.</summary>
+        public static List<Span> Parts(SafeFileHandle h)
+        {
+            long size = MainData(h).Size;
+            uint tag;
+            if ((Attributes(h, out tag) & ItemFacts.Sparse) != 0) return Allocated(h, size);
+            List<Span> all = new List<Span>();
+            all.Add(new Span(0, size));
+            return all;
+        }
+
+        /// <summary>The same of a stream known to be sparse.</summary>
         public static List<Span> Allocated(SafeFileHandle h, long size)
         {
             List<Span> all = new List<Span>();

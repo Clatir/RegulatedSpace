@@ -289,7 +289,8 @@ test('the ordinary build follows its rules on places and moves a file', async ()
     [PROGRAMS, `${DISK}x`, 'odmowa', 'Stąd działa'],
     [path, `${ROOT}\\x.txt`, 'odmowa', 'ten sam dysk'],
     [path, 'C:\\Windows\\x.txt', 'odmowa', 'Windows'],
-    [path, `\\\\localhost\\c$\\x.txt`, 'argument', 'pełną ścieżką']
+    [path, `\\\\localhost\\c$\\x.txt`, 'odmowa', 'ten sam dysk'],
+    [path, `\\\\localhost\\x.txt`, 'argument', 'pełną ścieżką']
   ] as const) {
     const r = await start(from, to)
     expect.soft(r, `${from} → ${to}`).toMatchObject({ ok: false, code })

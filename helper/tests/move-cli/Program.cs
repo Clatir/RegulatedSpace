@@ -1,5 +1,5 @@
-// tests/ntfs/przenoszenie.test.ts: `random <seed> <count>` moves made-up trees while something goes wrong; `rules` and
-// `journal` answer line by line.
+// tests/ntfs/przenoszenie.test.ts: `random <seed> <count>` moves made-up trees while something goes wrong, `server` does it
+// with a shared folder on one side or on both; `rules`, `net` and `journal` answer line by line.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,7 +15,9 @@ namespace RegulatedSpace.MoveCli
         {
             switch (args[0])
             {
-                case "random": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]));
+                case "random": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]), false);
+                case "server": return new Trial().Run(int.Parse(args[1]), int.Parse(args[2]), true);
+                case "net": return Net();
                 case "rules": return Rules();
                 case "journal": return Journal(args[1]);
                 default: return 2;
@@ -56,6 +58,55 @@ namespace RegulatedSpace.MoveCli
             return 0;
         }
 
+        /// <summary>
+        /// `S rest`, `W rest` (its disk has a Windows), `T rest`, `P rest`; `K path` = a folder of this account that lies on a
+        /// server; `D root,…,thing|root,…,folder|f:t …`: folders as number/date, and the pairs the proof is seen through;
+        /// `N what` = the notes about a server that leaves `what` out.
+        /// </summary>
+        static int Net()
+        {
+            MovePlaces p = new MovePlaces { Windows = "C:\\Windows", ProgramData = "C:\\ProgramData", Users = "C:\\Users", Profile = "C:\\Users\\Test" };
+            p.Synced.Add("N:\\Chmura");
+            p.Programs.Add(new MovePlace("N:\\Gry\\Tetris", "Tetris"));
+            p.Programs.Add(new MovePlace("N:\\", "Niedbały"));
+            Func<string, NetPlace> of = path => NetPlace.Of(path, l => l == "N" ? "\\\\serwer\\dane" : null);
+            MovePlaces net = MoveNet.OnNetwork(p, new[] { "\\\\serwer\\dane\\Dokumenty", "C:\\Users\\Test\\Desktop" }, of);
+            string line;
+            while ((line = Console.ReadLine()) != null)
+            {
+                string text = line.Substring(2), why = null;
+                switch (line[0])
+                {
+                    case 'S': why = MoveNet.SourceReason(text, false); break;
+                    case 'W': why = MoveNet.SourceReason(text, true); break;
+                    case 'T': why = MoveNet.TargetReason(text, true); break;
+                    case 'P': why = MoveNet.PathReason(text); break;
+                    case 'K': why = MoveRules.SourceReason(of(text).Unc, net); break;
+                    case 'D':
+                        string[] w = text.Split('|');
+                        string[] seen = w[2].Split(' ');
+                        why = MoveNet.SameReason(Way(w[0]), Way(w[1]), (f, t) => seen.Contains(f + ":" + t));
+                        break;
+                    case 'N':
+                        MoveLimits l = new MoveLimits { Remote = true, Unpacks = true };
+                        foreach (string s in text.Split(' '))
+                        {
+                            if (s == "strumienie") l.Streams = false;
+                            if (s == "daty") l.Written = 20000000;
+                            if (s == "utworzenie") l.Created = MoveLimits.Own;
+                            if (s == "otwarcie") l.Accessed = MoveLimits.Own;
+                            if (s == "ukryty") l.Attributes &= ~ItemFacts.Hidden;
+                        }
+                        why = string.Join(" | ", MoveNet.TargetNotes(l, text.Contains("spakowany") ? ItemFacts.Compressed : 0, !text.Contains("miejsce"), text.Contains("jeden")));
+                        break;
+                }
+                Console.WriteLine(why ?? "ok");
+            }
+            return 0;
+        }
+
+        static List<ItemFacts> Way(string text) { return text.Split(',').Select(t => new ItemFacts { Folder = !t.EndsWith("f"), Reference = long.Parse(t.Split('/')[0]), Created = long.Parse(t.Split('/')[1].TrimEnd('f')) }).ToList(); }
+
         static List<string> Accounts(string text) { return text == "?" ? null : text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList(); }
 
         /// <summary>Lines on stdin are done to the journal in the file: begin X, created X n, gone X, tear n (cut n bytes), list.</summary>
@@ -88,13 +139,13 @@ namespace RegulatedSpace.MoveCli
 
         void Saw(string what) { int n; seen.TryGetValue(what, out n); seen[what] = n + 1; }
 
-        public int Run(int seed, int count)
+        public int Run(int seed, int count, bool server)
         {
             for (int i = 0; i < count; i++)
             {
                 random = new Random(unchecked(seed * 1000003 + i));
                 string wrong;
-                try { wrong = One(); }
+                try { wrong = server ? Distant() : One(); }
                 catch (Exception e) { wrong = "wyjątek: " + e; }
                 if (wrong == null) continue;
                 Console.WriteLine("ziarno " + seed + ", próba " + i + ": " + wrong);
@@ -320,6 +371,162 @@ namespace RegulatedSpace.MoveCli
             if (target.Root.Inside.ContainsKey(temporary)) return "resztka po sprzątaniu";
             return target.Root.Inside["sąsiad"] == other ? null : "zniknął cudzy plik";
         }
+
+        // ------------------------------------------------------------ a server on one side or on both
+
+        MoveLimits Server()
+        {
+            MoveLimits l = new MoveLimits { Remote = true, Unpacks = true, Rights = false, LetterCase = false };
+            l.Streams = Chance(2);
+            l.Extra = Chance(2);
+            l.Links = Chance(2);
+            l.Sparse = Chance(2);
+            l.HidesDots = Chance(3);
+            uint never = ItemFacts.Compressed | (l.Sparse ? 0 : ItemFacts.Sparse);
+            l.Attributes = ItemFacts.Kept & ~never & ~(Chance(2) ? ItemFacts.Hidden : 0) & ~(Chance(2) ? ItemFacts.Archive : 0);
+            l.OfFolders = ItemFacts.Kept & ~never & ~(Chance(2) ? ItemFacts.ReadOnly : 0);
+            l.Created = Step();
+            l.Written = Step();
+            l.Accessed = Step();
+            return l;
+        }
+
+        long Step() { return new[] { 0, 7, MoveLimits.Own }[random.Next(3)]; }
+
+        string Distant()
+        {
+            World w = new World();
+            List<Made> files = new List<Made>();
+            Made top = Tree(w, 0, files);
+            w.NextId = 5000;
+            bool remote = Chance(2);
+            List<Made> all = All(top, new List<Made>()).Distinct().ToList();
+            foreach (Made m in all)
+            {
+                // What a real disk of the source gives: no rights from a server, and most streams are only the mark of a download.
+                if (remote) m.Rights = null;
+                if (m.Data.ContainsKey("strumień 0") && Chance(2)) { m.Data["Zone.Identifier"] = m.Data["strumień 0"]; m.Data.Remove("strumień 0"); }
+                if (Chance(2)) foreach (string n in m.Data.Keys.Where(k => k != "" && k != "Zone.Identifier").ToList()) m.Data.Remove(n);
+                if (Chance(2)) m.Extra = null;
+                if (m.Folder && Chance(4)) { Made dot = new Made { Id = ++w.NextId, Links = 1, Created = 50, Written = 60, Accessed = 70, Data = { { "", Content() } } }; m.Inside[".ukryty"] = dot; }
+            }
+            w.NextId = 5000;
+            all = All(top, new List<Made>()).Distinct().ToList();
+            MoveLimits l = !remote || Chance(2) ? Server() : new MoveLimits();
+            const string temporary = "~temp", name = "Cel";
+            Func<World, MadeTarget> disk = v => new MadeTarget(v, l) { Compresses = !l.Remote };
+            Func<World, IMoveTarget, Mover> make = (v, t) => new Mover(new MadeSource(top, v) { Remote = remote }, t, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
+
+            bool stream = !l.Streams && all.Any(m => m.Data.Any(d => d.Key != "" && d.Key != "Zone.Identifier" && d.Value.Bytes.Length > 0)), extra = !l.Extra && all.Any(m => m.Extra != null);
+            string fault = new[] { "nic", "zerwane", "zerwane źródło", "cisza przy nazwie", "cisza przy tworzeniu", "przerwane w ciszy", "zła nazwa", "to samo miejsce", "dwie wielkości liter", "fałszywa druga nazwa" }[random.Next(10)];
+            // A tree the server cannot take is a trial of that alone.
+            if (stream || extra) fault = stream ? "strumienie" : "atrybuty rozszerzone";
+            World dry = new World { NextId = 5000 };
+            int whole = 0;
+            if (!stream && !extra) { make(dry, disk(dry)).Run(); whole = dry.Operations; }
+            int moment = whole == 0 ? 0 : random.Next(whole);
+
+            MadeTarget target = disk(w);
+            Mover mover = make(w, target);
+            bool cancel = false, twins = false;
+            mover.Cancelled = delegate { return cancel; };
+            mover.Pause = delegate { };
+            List<Made> folders = all.Where(m => m.Folder).ToList();
+            Made wanted = folders.Count == 0 ? null : folders[random.Next(folders.Count)];
+            switch (fault)
+            {
+                case "zerwane": w.FailAt = moment; w.FailWith = 59; w.FailRemoving = true; break;
+                case "zerwane źródło": w.GoneAt = moment; break;
+                case "przerwane w ciszy": w.ActAt = moment; w.Act = delegate { cancel = true; }; w.FailAt = moment; w.FailWith = 1460; w.FailRemoving = true; break;
+                case "cisza przy nazwie": if (l.Remote) { target.NamesInSilence = Chance(2); target.StaysSilent = Chance(2); } break;
+                case "cisza przy tworzeniu": if (l.Remote) target.MakesInSilence = Chance(2); break;
+                case "zła nazwa": target.Refused = wanted != null && wanted.Inside.Count > 0 ? wanted.Inside.Keys.First() : name; break;
+                case "to samo miejsce": mover.Itself = (item, facts, inside) => wanted != null && facts.Reference == wanted.Id; break;
+                case "dwie wielkości liter": if (wanted != null) { wanted.LetterCase = !remote; foreach (string n in new[] { "ab", "AB" }) wanted.Inside[n] = new Made { Id = ++w.NextId, Links = 1, Created = 50, Written = 60, Accessed = 70, Data = { { "", Content() } } }; w.NextId = 5000; } break;
+                case "fałszywa druga nazwa":
+                    // Two files, one number: some servers make their numbers up.
+                    if (wanted == null || !remote) break;
+                    twins = true;
+                    foreach (string n in new[] { "bliźniak 1", "bliźniak 2" }) wanted.Inside[n] = new Made { Id = 4000, Links = 2, Created = 50, Written = 60, Accessed = 70, Data = { { "", new MadeData { Bytes = Bytes(100) } } } };
+                    break;
+            }
+            string before = Picture(top, true), code = "przeniesione", said = "";
+            MoveResult result = null;
+            try { result = mover.Run(); }
+            catch (Refusal e) { code = e.Code; said = e.Message; if (e.Message.Contains("  ")) return "zdanie: " + e.Message; }
+            catch (MoveCancelled) { code = "anulowane"; }
+            Saw(fault + " → " + code);
+
+            Func<string, string> bad = what => fault + " (" + code + ", " + said + "): " + what;
+            if (Picture(top, true) != before) return bad("oryginał się zmienił");
+            Made moved, left;
+            target.Root.Inside.TryGetValue(name, out moved);
+            target.Root.Inside.TryGetValue(temporary, out left);
+            if (code == "odmowa" && w.NextId != 5000) return bad("odmowa dopiero po zapisie");
+            if (moved != null)
+            {
+                // The new name marks a file as not archived, and a silence right after it leaves the mark there.
+                uint kept = l.Attributes;
+                if (code != "przeniesione") l.Attributes &= ~ItemFacts.Archive;
+                string differs = Differs(top, moved, name, l, new Dictionary<Made, Made>());
+                l.Attributes = kept;
+                if (differs != null) return bad("pod nową nazwą: " + differs);
+            }
+            if (code == "przeniesione")
+            {
+                if (moved == null || left != null || mover.Left != null) return bad("nie ma kopii pod nową nazwą");
+                if (remote && result.Reference != 0) return bad("numer z serwera podany jako dowód");
+                // The space comes back when every name of a file goes with it, whatever the copy could keep of them.
+                bool elsewhere = Names(top).GroupBy(m => m.Id).Any(g => g.First().Links > g.Count());
+                if (result.Shared != elsewhere) return bad("inne nazwy plików: " + result.Shared);
+                Saw(l.Links ? "drugie nazwy" : "drugie nazwy jako osobne pliki");
+            }
+            // Whatever stayed, the user is told where it is.
+            else if ((moved ?? left) != null && mover.Left != (moved != null && mover.OrNamed != name ? name : temporary)) return bad("zła ścieżka „" + mover.Left + "”");
+            switch (fault)
+            {
+                case "nic": return code == "przeniesione" ? null : bad("bez powodu");
+                case "strumienie": case "atrybuty rozszerzone": return code == "odmowa" ? null : bad("treść zginęłaby bez słowa");
+                case "zła nazwa": return code == "odmowa" ? null : bad("nazwa nie do przyjęcia");
+                case "to samo miejsce": return code == "odmowa" || wanted == null ? null : bad("kopia w samej sobie");
+                case "dwie wielkości liter": return code == "odmowa" || wanted == null || (!l.Remote && !remote) ? null : bad("dwie nazwy w jedną");
+                case "fałszywa druga nazwa": return !twins || code == (l.Links ? "blad" : "przeniesione") ? null : bad("dwa pliki wzięte za jeden");
+                case "cisza przy nazwie":
+                    if (!l.Remote) return null;
+                    if (code != "blad" || !mover.Ready || (moved ?? left) == null) return bad("gotowa kopia przepadła");
+                    if (left != null) { string differs = Differs(top, left, temporary, l, new Dictionary<Made, Made>()); if (differs != null) return bad(differs); }
+                    return (mover.OrNamed != null) == target.StaysSilent ? null : bad("nazwa: " + mover.OrNamed);
+                case "cisza przy tworzeniu": return !l.Remote || (code == "blad" && mover.Perhaps && mover.Left == temporary) ? null : bad("nie mówi, że kopia mogła powstać");
+                case "zerwane źródło": return code == "przeniesione" || (moved ?? left) == null || mover.Unsure ? null : bad("nie mówi, że nie wie o oryginale");
+                case "przerwane w ciszy": return code == "anulowane" || code == "przeniesione" ? null : bad("miało być przerwane");
+            }
+            return null;
+        }
+
+        /// <summary>Every name of every file in it: one with two names is there twice.</summary>
+        static IEnumerable<Made> Names(Made m) { return m.Folder ? m.Inside.Values.SelectMany(Names) : new[] { m }; }
+
+        /// <summary>null = the copy is as true as this server lets it be.</summary>
+        static string Differs(Made was, Made now, string name, MoveLimits l, Dictionary<Made, Made> known)
+        {
+            Made seen;
+            if (known.TryGetValue(was, out seen)) { if (l.Links) return seen == now ? null : name + ": druga nazwa to inny plik"; }
+            else known[was] = now;
+            uint kept = (was.Folder ? l.OfFolders : l.Attributes) & ~(l.HidesDots && name[0] == '.' ? ItemFacts.Hidden : 0);
+            if (was.Folder != now.Folder || (was.Attributes & kept) != (now.Attributes & kept)) return name + ": atrybuty";
+            if (!MoveLimits.Near(now.Created, was.Created, l.Created) || !MoveLimits.Near(now.Written, was.Written, l.Written) || !MoveLimits.Near(now.Accessed, was.Accessed, l.Accessed)) return name + ": daty " + string.Join(" ", new[] { was.Created, now.Created, l.Created, was.Written, now.Written, l.Written, was.Accessed, now.Accessed, l.Accessed }) + (was.Folder ? " folder" : " plik, nazw " + was.Links) + " zdalny cel: " + l.Remote;
+            if (now.Unfinished || (l.Rights && Text(was.Rights) != Text(now.Rights)) || (l.Extra && Text(was.Extra) != Text(now.Extra))) return name + ": prawa albo atrybuty rozszerzone";
+            foreach (KeyValuePair<string, MadeData> d in was.Data)
+            {
+                MadeData copy;
+                if (!now.Data.TryGetValue(d.Key, out copy)) { if (l.Streams || d.Key == "") return name + ": nie ma strumienia " + d.Key; continue; }
+                if (!copy.Bytes.SequenceEqual(d.Value.Bytes)) return name + ": inna treść";
+            }
+            if (!was.Inside.Keys.SequenceEqual(now.Inside.Keys)) return name + ": inne nazwy w środku";
+            return was.Inside.Select(c => Differs(c.Value, now.Inside[c.Key], c.Key, l, known)).FirstOrDefault(d => d != null);
+        }
+
+        static string Text(byte[] b) { return b == null ? "" : Convert.ToBase64String(b); }
 
         /// <summary>The original of what is at this path of the chosen folder is at its place.</summary>
         static bool There(MadeSource source, Made top, string path)

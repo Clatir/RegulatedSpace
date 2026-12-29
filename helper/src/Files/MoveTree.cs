@@ -67,6 +67,31 @@ namespace RegulatedSpace.Files
         public IntPtr Address;
     }
 
+    /// <summary>
+    /// What the new disk can keep of a file. A disk of this computer keeps everything; a server what it wants, so it is tried on
+    /// a file of this program before anything is copied (MoveNetPlace.cs).
+    /// </summary>
+    public sealed class MoveLimits
+    {
+        /// <summary>A shared folder of another computer: a question may have been carried out though no answer came back.</summary>
+        public bool Remote;
+        /// <summary>A server decides by its own rights who opens a file, so none are carried there.</summary>
+        public bool Rights = true;
+        public bool Streams = true, Extra = true, LetterCase = true, Links = true, Sparse = true;
+        /// <summary>A file Windows has compressed lies there whole when the disk does not compress; otherwise it is refused.</summary>
+        public bool Unpacks;
+        /// <summary>The attributes it keeps, of a file and of a folder.</summary>
+        public uint Attributes = ItemFacts.Kept, OfFolders = ItemFacts.Kept;
+        /// <summary>It calls every name that begins with a dot hidden.</summary>
+        public bool HidesDots;
+        /// <summary>How far each date may be from the one that was given, in 100 ns; Own = the server puts its own there.</summary>
+        public long Created, Written, Accessed;
+
+        public const long Own = long.MaxValue;
+
+        public static bool Near(long now, long was, long step) { return step == Own || Math.Abs(now - was) <= step; }
+    }
+
     /// <summary>What the disk answered. `Copy` = the new disk, otherwise the old one.</summary>
     public sealed class DiskProblem : Exception
     {
@@ -74,7 +99,7 @@ namespace RegulatedSpace.Files
         /// <summary>The number of the error of Windows.</summary>
         public readonly int Error;
 
-        public const int AccessDenied = 5, SharingViolation = 32, HandleDiskFull = 39, DiskFull = 112, AlreadyExists = 183, FileExists = 80, FileNotFound = 2, PathNotFound = 3;
+        public const int AccessDenied = 5, SharingViolation = 32, HandleDiskFull = 39, DiskFull = 112, AlreadyExists = 183, FileExists = 80, FileNotFound = 2, PathNotFound = 3, NetNameDeleted = 64;
 
         public DiskProblem(bool copy, int error, string detail) : base(detail)
         {
@@ -84,8 +109,14 @@ namespace RegulatedSpace.Files
 
         public bool Full { get { return Error == DiskFull || Error == HandleDiskFull; } }
         public bool Gone { get { return Error == FileNotFound || Error == PathNotFound; } }
-        /// <summary>The disk itself went away or stopped answering.</summary>
-        public bool Lost { get { return Array.IndexOf(new[] { 15, 21, 23, 27, 31, 55, 433, 483, 1006, 1117, 1167, 1392, 1393 }, Error) >= 0; } }
+        /// <summary>The disk itself went away or stopped answering, or the server did. 6 and 995: Windows gave the open file up.</summary>
+        public bool Lost { get { return Array.IndexOf(LostErrors, Error) >= 0; } }
+
+        static readonly int[] LostErrors =
+        {
+            15, 21, 23, 27, 31, 55, 433, 483, 1006, 1117, 1167, 1392, 1393,
+            6, 51, 53, 54, 58, 59, 64, 67, 70, 71, 121, 170, 240, 995, 1201, 1203, 1222, 1225, 1231, 1232, 1233, 1236, 1237, 1265, 1326, 1460, 2250, 2404
+        };
     }
 
     public interface IMoveData : IDisposable
@@ -151,6 +182,8 @@ namespace RegulatedSpace.Files
         /// DiskProblem.Gone when it is not there.
         /// </summary>
         IMoveItem Open(IMoveItem folder, Listed name, Use use);
+        /// <summary>The numbers of files tell them apart for certain, and „a” and „A” are one name. Neither is so on a server.</summary>
+        bool Sure { get; }
     }
 
     /// <summary>The disk it goes to; `folder` null = the chosen folder.</summary>
@@ -160,7 +193,10 @@ namespace RegulatedSpace.Files
         long Free();
         int ClusterBytes { get; }
         bool CanCompress { get; }
-        /// <summary>„D:”</summary>
+        MoveLimits Limits { get; }
+        /// <summary>null = it can have a file or folder with this name and these dates; otherwise a sentence for the window. Asks only when in doubt.</summary>
+        string Reason(string name, ItemFacts facts);
+        /// <summary>„D:” or „\\server\folder”</summary>
         string Disk { get; }
         /// <summary>Windows starts from it.</summary>
         bool SystemDisk { get; }
@@ -175,6 +211,8 @@ namespace RegulatedSpace.Files
         /// with AccessDenied or SharingViolation.
         /// </summary>
         void Rename(IMoveItem item, string name);
+        /// <summary>After it stopped answering in the middle of Rename: the one of the two names that is there; null = nobody can tell.</summary>
+        string Which(string before, string after);
         /// <summary>Everything written so far is on the disk itself when this returns.</summary>
         void Flush(IMoveItem item);
         /// <summary>Removes this very thing, not whatever has its name. A folder has to be empty.</summary>

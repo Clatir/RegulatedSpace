@@ -28,6 +28,57 @@ describe('moving to another disk', () => {
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(50)
   })
 
+  it('does the same with a server on one side or on both, and says what the server left out or did not answer', () => {
+    const seed = Number(process.env.RS_SEED ?? 20261229)
+    const r = spawnSync('dotnet', [program, 'server', String(seed), '4000'], { encoding: 'utf8' })
+    expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^atrybuty rozszerzone/)
+    const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
+    for (const what of ['nic → przeniesione', 'zerwane → blad', 'zerwane źródło → blad', 'cisza przy nazwie → blad', 'cisza przy tworzeniu → blad', 'przerwane w ciszy → anulowane', 'zła nazwa → odmowa', 'to samo miejsce → odmowa', 'dwie wielkości liter → odmowa', 'strumienie → odmowa', 'atrybuty rozszerzone → odmowa', 'fałszywa druga nazwa → przeniesione', 'drugie nazwy', 'drugie nazwy jako osobne pliki'])
+      expect(Number(seen[what] ?? 0), what).toBeGreaterThan(25)
+  })
+
+  const net = (texts: string[]): string[] => lines(['net'], texts)
+
+  it('takes nothing a server keeps for itself, and from a disk with Windows nothing of Windows', () => {
+    expect(net(['S Filmy\\film.mkv', 'S Windows\\kopia', 'W Users\\Test\\Filmy', 'W Zdjęcia', 'T ', 'T Kopie'])).toEqual(Array(6).fill('ok'))
+    for (const [line, why] of [
+      ['S ', 'cały dysk sieciowy'], ['S #recycle\\x', 'serwer prowadzi sam'], ['S Filmy\\@eaDir', 'serwer prowadzi sam'], ['S a\\.snapshot\\b', 'serwer prowadzi sam'], ['S $RegulatedSpace.Quarantine\\x', 'systemowy'],
+      ['S konta\\$RECYCLE.BIN\\x', 'systemowy'], ['S konta\\System Volume Information', 'systemowy'], ['W Windows\\Temp', 'Windowsa'], ['W BOOTNXT', 'Windowsa'], ['W Users', 'konta Windowsa'], ['W Users\\Test', 'konta Windowsa'],
+      ['W Users\\Test\\AppData\\Local', 'dane programów'], ['T #recycle', 'Wybierz inne miejsce docelowe.'], ['T Program Files\\x', 'Wybierz inne miejsce docelowe.']
+    ] as const) expect(net([line])[0], line).toContain(why)
+  })
+
+  it('knows the folders of this account that lie on a server, under every letter', () => {
+    expect(net(['K N:\\filmy', 'K \\\\serwer\\inne\\Dokumenty', 'K N:\\Niedbały'])).toEqual(['ok', 'ok', 'ok'])
+    for (const [line, why] of [['K N:\\Dokumenty', 'Windows i programy oczekują'], ['K \\\\SERWER\\dane\\dokumenty', 'Windows i programy oczekują'], ['K N:\\Chmura\\x', 'synchronizowany'], ['K N:\\Gry\\Tetris\\zapis', '„Tetris”']] as const) expect(net([line])[0], line).toContain(why)
+  })
+
+  it('looks for no path that means something else to Windows', () => {
+    expect(net(['P ', 'P a\\b c\\d.txt'])).toEqual(['ok', 'ok'])
+    for (const p of ['a:b', 'a\\\\b', 'a\\..\\b', 'a.\\b', 'a \\b', 'a*', 'a/b']) expect(net([`P ${p}`])[0], p).not.toBe('ok')
+  })
+
+  it('takes two ways for one place only when what it wrote there is seen from both', () => {
+    // Folders as number/date from the root down; `f:t` = seen from that one of the first way below that one of the second.
+    expect(net(['D 5/1,7/1|5/1,7/1,8/1|1:1'])[0]).toContain('do samej siebie')
+    expect(net(['D 5/1,7/1|5/1,9/1|0:0', 'D 6/1,5/1,7/1|5/1,9/1|1:0']).every((l) => l.includes('ten sam dysk'))).toBe(true)
+    // Two computers from one copy of a disk have the same numbers and dates.
+    expect(net(['D 5/1,7/1|5/1,7/1|9:9'])).toEqual(['ok'])
+    // A server without numbers leaves every pair possible, and a file holds nothing.
+    expect(net(['D 0/1,0/1|5/1,9/1|1:1'])[0]).toContain('do samej siebie')
+    expect(net(['D 5/1,7/1f|6/1,7/1|1:1'])).toEqual(['ok'])
+  })
+
+  it('says before the start what the server will not keep, each thing once', () => {
+    const said = (what: string): string[] => net([`N ${what}`])[0]!.split(' | ')
+    expect(said('nic')).toEqual([expect.stringContaining('decyduje serwer')])
+    const all = said('strumienie utworzenie otwarcie ukryty spakowany miejsce jeden')
+    for (const part of ['ten sam dysk serwera', 'pobrane z internetu', 'daty utworzenia i ostatniego otwarcia', '„ukryty”', 'więcej miejsca', 'ile ma wolnego miejsca']) expect(all.some((n) => n.includes(part)), part).toBe(true)
+    // The window shows them as a list keyed by the sentence itself.
+    expect(new Set(all).size).toBe(all.length)
+    expect(said('daty')[1]).toContain('zaokrągla')
+  })
+
   const rules = (kind: string, texts: string[]): string[] => lines(['rules'], texts.map((t) => `${kind} ${t}`))
 
   it('takes only the user’s own files', () => {

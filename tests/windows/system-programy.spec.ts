@@ -96,20 +96,25 @@ test('the list has the programs of Windows’ own list, and only those', async (
 })
 
 test('lista programów czyta się także wtedy, gdy inny program zakłada i usuwa klucze w rejestrze', async () => {
+  // Says so after one whole round: a key that could not be opened would leave nothing to go wrong.
   const busy = spawn('powershell.exe', ['-NoProfile', '-Command', `
-    $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall', $true)
-    'jest'
-    while ($true) { foreach ($i in 1..60) { $k.CreateSubKey("RsZnika$i").Close() }; foreach ($i in 1..60) { $k.DeleteSubKey("RsZnika$i") } }`])
+    $ErrorActionPreference = 'Stop'
+    $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall')
+    function Round { foreach ($i in 1..60) { $k.CreateSubKey("RsZnika$i").Close() }; foreach ($i in 1..60) { $k.DeleteSubKey("RsZnika$i") } }
+    Round; 'jest'
+    while ($true) { Round }`])
   try {
-    await new Promise((r) => busy.stdout.once('data', r))
+    const said = await Promise.race([new Promise((r) => busy.stdout.once('data', (b) => r(String(b).trim()))), new Promise((r) => busy.once('exit', () => r('koniec')))])
+    expect(said).toBe('jest')
     const failed: string[] = []
     for (let i = 0; i < 40; i++) {
       const r = await agent.ask('programs.list')
       if (!r.ok) failed.push(String(r.error))
     }
     expect(failed).toEqual([])
+    expect(busy.exitCode).toBeNull()
   } finally {
-    const gone = new Promise((r) => busy.once('exit', r))
+    const gone = busy.exitCode === null ? new Promise((r) => busy.once('exit', r)) : null
     busy.kill()
     await gone
   }

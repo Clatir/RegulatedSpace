@@ -286,4 +286,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T531 | Proces z pakietu, którego pliku nikt nie odczyta, jest zwykłym programem, chyba że nazwa pakietu pasuje do listy zabezpieczeń. Tak chroni swoje pliki Game Pass. |
 | T532 | Program otwarty przez inny program do zapisu zostaje „nie wiadomo”, bo Windows nie podaje wtedy jego wersji; plik bez `MZ` nie ma wydawcy. |
 | T533 | Przy „nie wiadomo” okno zostawia tylko deinstalator samego programu, zawsze z pytaniem. |
-| T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`), do 10 razy: .NET liczy je przed czytaniem, więc jedna, która zniknie w trakcie, kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |
+| T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |

@@ -10,13 +10,14 @@ namespace RegulatedSpace
 {
     public sealed class FrameCommands : IDisposable
     {
-        /// <summary>Nobody asked for the frames this long: whoever wanted them is gone.</summary>
-        const int SilentMs = 10000;
-        const int EndMs = 3000, LookMs = 1000, SessionMs = 2000;
+        /// <summary>
+        /// Nobody asked for the frames at so many looks in a row: whoever wanted them is gone. Looks and not time, because while the
+        /// computer sleeps or stands still nobody can ask, and nobody looks either.
+        /// </summary>
+        const int SilentLooks = 10;
+        const int EndMs = 3000, SessionMs = 2000;
         /// <summary>Some 30 s of a fast game; in one answer far less than a line of the protocol may have.</summary>
         const int Kept = 30000, MostRows = 4000;
-        const string LostSome = "Windows zgubił część zdarzeń o klatkach, więc niektórych może brakować.";
-        const string TooLate = "Komputer był tak zajęty, że część klatek przepadła.";
 
         sealed class Run
         {
@@ -25,10 +26,15 @@ namespace RegulatedSpace
             public Work Work;
             public readonly ScreenProbe Probe = new ScreenProbe();
             public readonly FrameRing Ring = new FrameRing(Kept);
-            public string Why;
-            /// <summary>No more frames will come.</summary>
+            /// <summary>No more frames will come, and why.</summary>
             public bool Ended;
-            public Stopwatch SinceTake = Stopwatch.StartNew(), SinceLook = Stopwatch.StartNew();
+            public string Why;
+            /// <summary>Looks since the last question.</summary>
+            public int Unasked;
+            /// <summary>Frames that came, of all programs and of those in this session of Windows.</summary>
+            public long All, Own;
+            public LostEvents Lost;
+            public Stopwatch SinceLost = Stopwatch.StartNew();
             /// <summary>The session of Windows each process belongs to, asked anew every now and then: a number may pass to another process.</summary>
             public readonly Dictionary<long, bool> Mine = new Dictionary<long, bool>();
             public Stopwatch SinceSessions = Stopwatch.StartNew();
@@ -54,13 +60,16 @@ namespace RegulatedSpace
         readonly Timer look;
         Run run;
 
-        public FrameCommands()
+        public FrameCommands() : this(1000) { }
+
+        /// <summary>`lookMs`: how often to look whether anybody still asks; a test does not wait ten seconds.</summary>
+        public FrameCommands(int lookMs)
         {
             // What the service that crashed has left: Windows started this one for it.
-            if (TraceSession.Close(Names.FramesSession)) Log.Warn("sesja śledzenia klatek została po poprzednim biegu – zamknięta");
             AfterCrash.Start(false);
+            if (TraceSession.Close(Names.FramesSession)) Log.Warn("sesja śledzenia klatek została po poprzednim biegu – zamknięta");
             account = FramesAccount.Take();
-            look = new Timer(delegate { Look(); }, null, LookMs, LookMs);
+            look = new Timer(delegate { Look(); }, null, lookMs, lookMs);
         }
 
         public void Start(Client client, Dictionary<string, object> args, JObj r)
@@ -75,8 +84,8 @@ namespace RegulatedSpace
                     End();
                 }
                 uint? session = client.Session;
-                if (session == null) throw new Refusal(Codes.Refused, "Windows nie potwierdził, z której sesji jest program, więc klatki nie są nagrywane.");
-                if (account == null) throw new Refusal(Codes.Failed, "Windows nie udostępnił konta, na którym działa program mierzący klatki, więc klatki nie są nagrywane.");
+                if (session == null) throw new Refusal(Codes.Refused, "Windows nie potwierdził, z której sesji jest program.");
+                if (account == null) throw new Refusal(Codes.Failed, "Windows nie udostępnił konta, na którym działa program mierzący klatki.");
                 Run next = new Run();
                 next.Owner = client;
                 next.Session = session.Value;
@@ -109,9 +118,10 @@ namespace RegulatedSpace
             catch (System.ComponentModel.Win32Exception e)
             {
                 Log.Error("PresentMon: " + e.Message);
-                throw new Refusal(Codes.Failed, "Windows nie uruchomił programu mierzącego klatki (PresentMon), więc klatki nie są nagrywane.");
+                throw new Refusal(Codes.Failed, "Windows nie uruchomił programu mierzącego klatki (PresentMon).");
             }
             r.Work = w;
+            r.Lost = new LostEvents(Stopwatch.GetTimestamp(), Stopwatch.Frequency);
             w.Reader = new Thread(delegate() { Read(r, w); });
             w.Reader.IsBackground = true;
             w.Reader.Start();
@@ -122,19 +132,23 @@ namespace RegulatedSpace
         {
             Run now = run;
             if (now == null || now.Owner != client) throw new Refusal(Codes.Missing, "Klatki gier nie są teraz nagrywane.");
-            long lost = 0;
-            if (now.SinceLook.ElapsedMilliseconds > SessionMs)
+            List<object> lost = new List<object>();
+            if (now.SinceLost.ElapsedMilliseconds > SessionMs)
             {
-                now.SinceLook = Stopwatch.StartNew();
-                lost = TraceSession.Lost(Names.FramesSession) ?? 0;
+                now.SinceLost = Stopwatch.StartNew();
+                long[] events = now.Lost.Look(Stopwatch.GetTimestamp(), TraceSession.Lost(Names.FramesSession));
+                if (events != null) lost.Add(events);
             }
             lock (gate)
             {
-                now.SinceTake = Stopwatch.StartNew();
-                long next, late;
+                now.Unasked = 0;
+                long next;
+                long[] late;
                 List<object> rows = now.Ring.From(Json.Long(args, "from", 0), MostRows, out next, out late);
-                if (now.Why == null && (lost > 0 || late > 0)) now.Why = lost > 0 ? LostSome : TooLate;
-                r.Set("rows", rows).Set("next", next).Set("why", now.Why).Set("ended", now.Ended);
+                if (late != null) lost.Add(late);
+                bool more = now.Ring.More(next);
+                // The last frames first: after „ended” nobody asks again.
+                r.Set("rows", rows).Set("next", next).Set("more", more).Set("lost", lost).Set("why", now.Why).Set("ended", now.Ended && !more);
             }
         }
 
@@ -158,7 +172,7 @@ namespace RegulatedSpace
                 bool silent, frames;
                 lock (gate)
                 {
-                    silent = run.SinceTake.ElapsedMilliseconds > SilentMs;
+                    silent = ++run.Unasked > SilentLooks;
                     frames = run.Work.Frames;
                     if (!silent && run.Ended) return;
                 }
@@ -185,7 +199,7 @@ namespace RegulatedSpace
             run = null;
             Finish(old.Work);
             AfterCrash.Start(false);
-            Log.Info("klatki: koniec");
+            Log.Info("klatki: koniec, odebrane " + old.All + ", z tej sesji Windowsa " + old.Own);
         }
 
         /// <summary>
@@ -220,7 +234,10 @@ namespace RegulatedSpace
                         lock (gate)
                         {
                             w.Frames = true;
-                            if (mine) r.Ring.Add(f);
+                            r.All++;
+                            if (!mine) continue;
+                            r.Own++;
+                            r.Ring.Add(f);
                         }
                     }
             }
@@ -232,8 +249,8 @@ namespace RegulatedSpace
                 if (w.Asked) return;
                 r.Ended = true;
                 r.Why = table.Missing != null
-                    ? "Program mierzący klatki (PresentMon) zapisuje je w nieznany sposób, więc klatki nie są nagrywane."
-                    : "Program mierzący klatki (PresentMon) przerwał pracę, więc od tej chwili klatek nie ma.";
+                    ? "Program mierzący klatki (PresentMon) zapisuje je w nieznany sposób."
+                    : "Program mierzący klatki (PresentMon) przerwał pracę.";
             }
             Log.Error("PresentMon: " + (table.Missing ?? "koniec bez polecenia, kod " + w.Program.Code) + (table.Said.Count > 0 ? "\r\n" + string.Join("\r\n", table.Said.ToArray()) : ""));
             // Nothing measures any more, also when nobody comes to say that he has read the last ones.

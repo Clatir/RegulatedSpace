@@ -1,6 +1,7 @@
 /** The lines of a recording's chart. Each measure has its own panel and its own scale: never two on one axis. */
 import { formatNumber } from '@shared/format'
-import type { Recording, RecordingFrame, RecordingSample } from '@shared/slow'
+import { gameFrames, type Still } from '@shared/game-frames'
+import type { Recording, RecordingSample } from '@shared/slow'
 
 const GB = 1024 ** 3
 
@@ -22,17 +23,17 @@ const mean = (v: number[]): number => (v.length ? v.reduce((a, b) => a + b, 0) /
 const percent = (n: number): string => `${formatNumber(Math.round(n))}%`
 
 /**
- * The longest time without a new frame that each reading met; null = no program with frames was in front. A long frame counts
- * in every reading it lasts through, so a still picture is a plateau and not a hole.
+ * The longest time without a new frame that each reading met; null = the game showed none then. A long frame counts in every
+ * reading it lasts through, so a still picture is a plateau and not a hole.
  */
-export function longestFrames(samples: readonly { t: number }[], rows: readonly RecordingFrame[]): (number | null)[] {
+export function longestFrames(samples: readonly { t: number }[], stills: readonly Still[]): (number | null)[] {
   const out: (number | null)[] = samples.map(() => null)
   if (!samples.length) return out
-  for (const [t, , ms] of rows) {
+  for (const { from, to, ms } of stills) {
     // The first reading that ends at or after the beginning of the frame, and on to the one that holds its end.
-    for (let i = firstFrom(samples, t - ms); i < samples.length; i++) {
+    for (let i = firstFrom(samples, from); i < samples.length; i++) {
       out[i] = Math.max(out[i] ?? 0, ms)
-      if (samples[i]!.t >= t) break
+      if (samples[i]!.t >= to) break
     }
   }
   return out
@@ -66,7 +67,7 @@ export function series(r: Recording): Series[] {
   ]
   // A card that could not be read has no line rather than a flat zero.
   if (r.samples.some((s) => s.gpuBusy !== null)) out.splice(3, 0, { id: 'gpu', name: 'Karta graficzna', short: 'Karta', values: r.samples.map((s) => s.gpuBusy), max: 100, write: known(percent) })
-  const frames = longestFrames(r.samples, r.frames?.rows ?? [])
+  const frames = longestFrames(r.samples, gameFrames(r)?.stills ?? [])
   if (frames.some((v) => v !== null)) {
     const longest = Math.max(...frames.map((v) => v ?? 0))
     out.unshift({
@@ -77,9 +78,28 @@ export function series(r: Recording): Series[] {
   return out
 }
 
-/** The line as an SVG path, broken where nothing was read. */
+/**
+ * Which of the last `readings` up to `index` stands for them all: a second of a game is told by its longest frame, or a stutter
+ * would fall between two rows. Any other measure is read as it is.
+ */
+export function standing(p: Series, index: number, readings: number): number {
+  if (p.id !== 'frames') return index
+  let best = index
+  for (let i = index - 1; i > index - readings && i >= 0; i--) if ((p.values[i] ?? -1) > (p.values[best] ?? -1)) best = i
+  return best
+}
+export const readingAt = (p: Series, index: number, readings: number): number | null => p.values[standing(p, index, readings)] ?? null
+
+/** How many readings make a second. */
+export function readingsInSecond(samples: readonly { t: number }[]): number {
+  const span = Math.max(1, (samples.at(-1)?.t ?? 0) - (samples[0]?.t ?? 0))
+  return Math.max(1, Math.round((1000 * (samples.length - 1)) / span))
+}
+
+/** The line as an SVG path, broken where nothing was read; a reading alone between two holes is a dot. */
 export function linePath(values: readonly (number | null)[], x: (index: number) => number, y: (value: number) => number): string {
-  return values.map((v, i) => (v === null ? '' : `${i > 0 && values[i - 1] !== null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join('')
+  const known = (i: number): boolean => (values[i] ?? null) !== null
+  return values.map((v, i) => (v === null ? '' : `${known(i - 1) ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}${known(i - 1) || known(i + 1) ? '' : 'h0'}`)).join('')
 }
 
 /** The sample nearest to `t` (ms since the start); the samples come in order. */

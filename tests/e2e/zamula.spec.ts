@@ -19,14 +19,16 @@ async function slow(env: Record<string, string> = {}): Promise<Launched> {
 const tab = (page: Page, name: string): Promise<void> => page.getByRole('radio', { name, exact: true }).click()
 const row = (page: Page, table: string, name: string): Locator => page.getByTestId(table).getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText(name, { exact: true }) })
 
-/** The lists render only the rows on view: scrolls down from the top until the row is there. */
+/**
+ * The lists render only the rows on view: scrolls down from the top until the row is there. „Na żywo” sorts itself anew with
+ * every reading, and a row may pass the view the other way: then once more from the top.
+ */
 async function find(page: Page, table: string, name: string): Promise<Locator> {
   const list = page.getByTestId(table)
   const found = row(page, table, name)
   await expect(list.getByTestId('table-row').first()).toBeVisible()
-  await list.evaluate((el) => (el.scrollTop = 0))
-  for (let i = 0; i < 20 && !(await found.isVisible()); i++) {
-    await list.evaluate((el) => (el.scrollTop += 120))
+  for (let i = 0; i < 60 && !(await found.isVisible()); i++) {
+    await list.evaluate((el, top) => (el.scrollTop = top ? 0 : el.scrollTop + 120), i % 20 === 0)
     await page.waitForTimeout(50)
   }
   await found.scrollIntoViewIfNeeded()
@@ -310,9 +312,33 @@ test('nagrywanie: włącz, zachowaj, przeczytaj winnego, usuń', async () => {
   await done(run)
 })
 
+test('obraz, który stoi w chwili skrótu, jest zacięciem, choć jego klatka nie przyszła', async () => {
+  const run = await slow({ RS_FAKE_FREEZE: '1' })
+  const { page } = run
+  await tab(page, 'Nagrywanie')
+  await page.getByTestId('record-toggle').click()
+  await page.getByTestId('record-mark').click()
+  await expect(page.getByTestId('recording-row')).toContainText('3 zacięcia')
+  await expect(page.getByTestId('stutter').first()).toContainText('Co najmniej 6,2')
+  await expect(page.getByTestId('stutter').first()).toContainText('trwało w chwili zachowania')
+  await expect(page.getByTestId('frames-summary')).not.toContainText('nie widać')
+  await expect(page.getByTestId('recording-chart-note')).toContainText('Klatki dłuższe niż 250')
+  await shot(run, 'nagranie-zamrozone', true)
+  await page.getByTestId('recording-chart-note').scrollIntoViewIfNeeded()
+  await shot(run, 'nagranie-zamrozone-wykres')
+  // One stutter of a third of a second is in the row of its second, whichever of its readings it fell on.
+  await page.getByRole('radio', { name: 'Liczby', exact: true }).click()
+  const numbers = page.getByTestId('recording-numbers')
+  await numbers.getByTestId('table-row').first().click()
+  await page.keyboard.press('End')
+  await expect(numbers).toContainText('310')
+  await page.getByTestId('record-toggle').click()
+  await done(run)
+})
+
 test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak dotąd', async () => {
-  const why = 'Klatek gier nie ma w nagraniu, bo zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
-  const run = await slow({ RS_FAKE_FRAMES: why })
+  const why = 'Klatek gier nie ma w nagraniu. Zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
+  const run = await slow({ RS_FAKE_FRAMES: why, RS_FAKE_PRESENTMON: 'brak' })
   const { page } = run
   await tab(page, 'Nagrywanie')
   await page.getByTestId('record-toggle').click()
@@ -326,6 +352,13 @@ test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak 
   await page.getByTestId('record-toggle').click()
 
   await page.getByTestId('nav-settings').click()
+  // The helper works, and the part of it that is gone comes back with the same button that mends the whole.
+  await expect(page.getByTestId('helper-state')).toContainText('(PresentMon) brakuje')
+  await page.getByTestId('helper-state').scrollIntoViewIfNeeded()
+  await shot(run, 'ustawienia-bez-presentmona')
+  await page.getByTestId('helper-repair').click()
+  await expect(page.getByTestId('helper-state')).not.toContainText('PresentMon')
+  await expect(page.getByTestId('helper-repair')).toHaveCount(0)
   const frames = page.getByTestId('frames-enabled')
   await expect(frames).toHaveAttribute('aria-checked', 'true')
   await frames.scrollIntoViewIfNeeded()

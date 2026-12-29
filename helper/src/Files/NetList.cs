@@ -10,7 +10,7 @@ namespace RegulatedSpace.Files
     static class NetList
     {
         /// <summary>As long as the list of disks waits for a network disk (DiskList).</summary>
-        const int SilentMs = 8000;
+        public const int SilentMs = 8000;
         /// <summary>Of one disk: anybody may lay thousands of folders there.</summary>
         const int MostGaps = 20;
         /// <summary>Of all disks, beside the things themselves (NetCommands.MostText).</summary>
@@ -21,6 +21,21 @@ namespace RegulatedSpace.Files
         static readonly Dictionary<string, string> Seen = new Dictionary<string, string>();
 
         public static void SeenOn(string id, NetDisk disk) { lock (Seen) Seen[id] = disk.Address; }
+
+        /// <summary>
+        /// What was counted when a thing was weighed, for the time of this agent. The description beside it can be changed by whoever
+        /// may write there, and a server can find a smaller place for the same files, so the list then says what is really there.
+        /// </summary>
+        static readonly Dictionary<string, long[]> Weighed_ = new Dictionary<string, long[]>();
+
+        public static void Weighed(string id, NetContent c)
+        {
+            lock (Weighed_)
+            {
+                if (Weighed_.Count > 20000) Weighed_.Clear();
+                Weighed_[id] = new[] { c.Files, c.Bytes };
+            }
+        }
 
         /// <summary>What one disk has said.</summary>
         sealed class Found
@@ -91,17 +106,21 @@ namespace RegulatedSpace.Files
         {
             NetMeta m = e.Meta;
             long files = m.Files, bytes = m.Bytes;
+            bool part = false;
+            long[] counted;
             if (e.Purging)
             {
-                // Part of it is gone, so what counts is what is left.
+                // Part of it may be gone, so what counts is what is left.
                 NetContent left = disk.Count(e.Thing, e.Folder + "\\" + NetMeta.Item, new FolderEntry[0], e.Place, e.Proven, false);
                 files = left.Files;
                 bytes = left.Bytes;
+                part = left.Stamp != m.Stamp && left.Content != m.Content;
             }
+            else lock (Weighed_) if (Weighed_.TryGetValue(e.Id, out counted)) { files = counted[0]; bytes = counted[1]; }
             JObj o = new JObj().Set("id", NetCommands.Prefix + e.Id).Set("path", disk.Place.Root + m.Rel).Set("dir", m.Directory).Set("bytes", bytes).Set("files", files).Set("movedAt", m.MovedAtMs)
                 .Set("expired", m.Expired(now)).Set("reason", m.Reason).Set("share", disk.Address);
             if (m.Shared) o.Set("shared", true);
-            return e.Purging ? o.Set("partial", true) : o;
+            return part ? o.Set("partial", true) : o;
         }
 
         /// <summary>What cut-offs of this account left behind: descriptions without a thing, and a quarantine with nothing in it.</summary>

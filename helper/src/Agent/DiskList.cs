@@ -95,6 +95,14 @@ namespace RegulatedSpace
             return new OwnServer(new[] { Environment.MachineName, Name(HostName), Name(FullName) }, Name(DomainName), Addresses());
         }
 
+        /// <summary>The folder of this computer that this network place shows; null = it is of another computer, or nobody knows.</summary>
+        public static string OwnFolder(NetPlace p, OwnServer own)
+        {
+            if (p == null || p.Share.Length == 0 || own.Is(p.Share) != true) return null;
+            string folder = NetLetters.FolderOf(p.Share.Substring(p.Share.LastIndexOf('\\') + 1)), below = p.Address.Substring(p.Share.Length);
+            return folder == null || below.Length == 0 ? folder : folder.TrimEnd('\\') + below;
+        }
+
         /// <summary>The addresses of the network cards of this computer, from Windows' own table; null = it does not give them.</summary>
         static List<byte[]> Addresses()
         {
@@ -126,7 +134,7 @@ namespace RegulatedSpace
         {
             if (!a.Network) return row;
             string share = Share(a.Letter);
-            return row.Set("share", share.Length == 0 ? null : share).Set("own", own.Is(share));
+            return row.Set("share", share.Length == 0 ? null : share).Set("own", own.Is(share)).Set("ownFolder", OwnFolder(NetLetters.PlaceOf(a.Letter + ":\\"), own));
         }
 
         static JObj Row(string letter, VolumeFacts v, bool network, string label)

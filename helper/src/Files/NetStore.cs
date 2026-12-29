@@ -4,6 +4,7 @@
 // a description alone is a move that did not happen, or one that is over.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using RegulatedSpace.Walk;
@@ -22,8 +23,6 @@ namespace RegulatedSpace.Files
         /// <summary>Nothing at all lies here, or nothing but the above.</summary>
         public readonly bool Empty, Plain;
         public readonly FolderEntry Thing;
-        /// <summary>When the first removal of it began, by the clock of the server (FILETIME).</summary>
-        public readonly long PurgingSince;
         /// <summary>The same number on two disks is one folder seen twice when this is the same too, and otherwise a copy.</summary>
         public readonly string Mark;
         /// <summary>Where its folder lies.</summary>
@@ -49,23 +48,28 @@ namespace RegulatedSpace.Files
                 Proven = Place.In(store.Place) == true;
                 Empty = all.Count == 0;
                 Plain = true;
-                bool described = false;
-                string key = null;
+                string described = null, key = null;
                 foreach (FolderEntry e in all)
                     switch (e.Name)
                     {
                         case NetMeta.Item: Item = true; Thing = e; break;
-                        case NetMeta.Purging: Purging = true; PurgingSince = e.Created; break;
-                        case NetMeta.File: described = true; key = Folder + "|" + e.Modified + "|" + e.Size + "|" + e.FileId; break;
+                        case NetMeta.Purging: Purging = true; break;
+                        case NetMeta.Marked:
+                        case NetMeta.File:
+                            Purging |= e.Name == NetMeta.Marked;
+                            if (described == NetMeta.File) break;
+                            described = e.Name;
+                            key = Folder + "|" + e.Modified + "|" + e.Size + "|" + e.FileId;
+                            break;
                         default:
                             if (e.Name == NetMeta.Draft(owner)) Draft = true;
                             else Plain = false;
                             break;
                     }
-                if (described)
+                if (described != null)
                 {
                     lock (Read_) if (quick) Read_.TryGetValue(key, out Meta);
-                    if (Meta == null) Meta = Description(Folder, out Why);
+                    if (Meta == null) Meta = Description(Folder, described, out Why);
                     if (Meta != null) lock (Read_)
                     {
                         if (Read_.Count > 20000) Read_.Clear();
@@ -77,12 +81,12 @@ namespace RegulatedSpace.Files
             finally { if (!passed) handle.Dispose(); }
         }
 
-        static NetMeta Description(string folder, out string why)
+        static NetMeta Description(string folder, string name, out string why)
         {
             why = null;
             try
             {
-                byte[] b = NetFile.Read(folder + "\\" + NetMeta.File, NetMeta.MostText, folder);
+                byte[] b = NetFile.Read(folder + "\\" + name, NetMeta.MostText, folder);
                 if (b != null) return NetMeta.Parse(new UTF8Encoding(false, true).GetString(b));
                 why = "brak opisu";
             }
@@ -97,7 +101,7 @@ namespace RegulatedSpace.Files
         /// </summary>
         public bool Clear(string owner)
         {
-            foreach (string name in new[] { NetMeta.Purging, NetMeta.File, NetMeta.Draft(owner) })
+            foreach (string name in new[] { NetMeta.Purging, NetMeta.Marked, NetMeta.File, NetMeta.Draft(owner) })
             {
                 int error;
                 using (SafeFileHandle h = NetFile.Try(Folder + "\\" + name, Native.DELETE | Native.FILE_READ_ATTRIBUTES | Native.FILE_WRITE_ATTRIBUTES, 0, out error))
@@ -106,9 +110,42 @@ namespace RegulatedSpace.Files
                     if (h == null || NetFile.Exists(Folder + "\\" + NetMeta.Item) != false) return false;
                     if (NetFile.Remove(h, NetFile.Info(h, Folder).FileAttributes) != 0) return false;
                 }
-                QuarantinePoints.At(name == NetMeta.Purging ? "net.clear.purge" : name == NetMeta.File ? "net.clear.meta" : "net.clear.draft");
+                QuarantinePoints.At(name == NetMeta.Purging || name == NetMeta.Marked ? "net.clear.purge" : name == NetMeta.File ? "net.clear.meta" : "net.clear.draft");
             }
             return true;
+        }
+
+        /// <summary>
+        /// Writes down that from now on some of it may be missing: an empty file, or on a server that is full another name of the
+        /// description. True = the latter.
+        /// </summary>
+        public bool Begin()
+        {
+            int error, other;
+            // Thrown only for a test: a disk that is full to the last place cannot be had there.
+            try
+            {
+                QuarantinePoints.At("net.purge.mark");
+                error = NetFile.Touch(Folder + "\\" + NetMeta.Purging);
+            }
+            catch (IOException) { error = NetFile.DiskFull; }
+            if (error == 0) return false;
+            if (FolderReader.Gone(error)) throw NetFile.Problem(error, Folder);
+            using (SafeFileHandle h = NetFile.Try(Folder + "\\" + NetMeta.File, Native.DELETE | Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, out other))
+            {
+                if (h != null) other = NetFile.Rename(h, Folder + "\\" + NetMeta.Marked);
+                if (h != null && other == 0) return true;
+            }
+            if (FolderReader.Gone(other)) throw NetFile.Problem(other, Folder);
+            throw NetFile.Full(error) ? new Refusal(Codes.Failed, "Dysk sieciowy jest pełny i serwer nie pozwala nawet zaznaczyć, że usuwanie się zaczyna, więc nic nie zostało usunięte. Zwolnij na nim trochę miejsca i spróbuj jeszcze raz.") : NetFile.Problem(error, Folder);
+        }
+
+        /// <summary>Nothing of it went after all. Left behind, the mark only makes the list count the thing each time.</summary>
+        public static void Unmark(string folder, bool renamed)
+        {
+            if (!renamed) { NetFile.RemoveFile(folder + "\\" + NetMeta.Purging); return; }
+            int error;
+            using (SafeFileHandle h = NetFile.Try(folder + "\\" + NetMeta.Marked, Native.DELETE | Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, out error)) if (h != null) NetFile.Rename(h, folder + "\\" + NetMeta.File);
         }
 
         public void Dispose() { handle.Dispose(); }

@@ -243,9 +243,40 @@ test('sieć: zajęta nazwa dostaje dopisek, brakujący folder powstaje na nowo',
   expect(await restore(file, folder)).toEqual([{ id: file, path: 'N:\\a\\b\\raport (przywrócone).txt', renamed: true }, { id: folder, path: 'N:\\a\\b\\folder.1 (przywrócone)', renamed: true }])
   expect(tree(DISK)).toMatchObject({ 'a\\b\\raport.txt': hash(Buffer.from('drugi')), 'a\\b\\raport (przywrócone).txt': hash(Buffer.from('pierwszy')), 'a\\b\\folder.1 (przywrócone)\\x': expect.any(String) })
   const [again] = (await put('N:\\a\\b\\raport.txt')) as [string]
+  const [dir] = (await put('N:\\a\\b\\folder.1')) as [string]
   rmSync(`${DISK}\\a`, { recursive: true })
+  // The folders made for a thing that did not come after all do not stay.
+  const open = openSync(`${held(dir)}\\item\\y`, 'r')
+  expect(await restore(dir)).toMatchObject([{ id: dir, code: 'uzywane' }])
+  closeSync(open)
+  expect(tree(DISK)).toEqual({})
   expect(await restore(again)).toEqual([{ id: again, path: 'N:\\a\\b\\raport.txt' }])
   expect(tree(DISK)).toEqual({ a: 'folder', 'a\\b': 'folder', 'a\\b\\raport.txt': hash(Buffer.from('drugi')) })
+})
+
+test('sieć: rzecz wraca tylko tam, dokąd miała wrócić według pytania, i nigdy przez dowiązanie', async () => {
+  lay({ 'a\\1.txt': '1', '2.txt': '2', '3.txt': '3' })
+  lay({ 'cudze\\ważne.txt': 'nie moje' }, ROOT)
+  symlinkSync(`${ROOT}\\cudze`, `${DISK}\\łącze`, 'junction')
+  const ids = (await put('N:\\a\\1.txt', 'N:\\2.txt', 'N:\\3.txt')) as [string, string, string]
+  const back = async (expect: (string | null)[], ...of: string[]): Promise<RestoreResult[]> => (await good('net.restore', { ids: of, expect })).results as RestoreResult[]
+  const rewrite = (id: string, rel: string): void => writeFileSync(`${held(id)}\\meta.json`, readFileSync(`${held(id)}\\meta.json`, 'utf8').replace(/"rel":"[^"]*"/, `"rel":${JSON.stringify(rel).replaceAll('$', '$$$$')}`))
+  // Somebody who may write there has changed the place between the question and the answer.
+  rewrite(ids[0], 'Autostart\\1.txt')
+  const whole = tree(HOLD)
+  expect(await back(['N:\\a\\1.txt', null, 'm:\\3.TXT'], ...ids)).toEqual([{ id: ids[0], code: 'zmienione', error: expect.stringContaining('N:\\Autostart\\1.txt') }, { id: ids[1], path: 'N:\\2.txt' }, { id: ids[2], path: 'N:\\3.txt' }])
+  expect(tree(`${held(ids[0])}`)).toEqual(Object.fromEntries(Object.entries(whole).flatMap(([p, w]) => (p.startsWith(`${ids[0].slice(5)}\\`) ? [[p.slice(33), w]] : []))))
+  for (const bad of [[], [null, null], [5], ['x']]) expect(await agent.ask('net.restore', { ids: [ids[0]], expect: bad })).toMatchObject({ ok: false, code: 'argument' })
+  // A place behind a link, out of the share, or none at all.
+  const before = tree(DISK)
+  for (const rel of ['łącze\\nowy.txt', 'łącze\\głębiej\\nowy.txt', '..\\nowy.txt', 'a\\..\\..\\nowy.txt', 'C:\\nowy.txt', `${FOLDER}\\nowy.txt`]) {
+    rewrite(ids[0], rel)
+    expect(await restore(ids[0]), rel).toMatchObject([{ id: ids[0], code: 'odmowa' }])
+    expect(tree(DISK), rel).toEqual(before)
+    expect(tree(`${ROOT}\\cudze`), rel).toEqual({ 'ważne.txt': expect.any(String) })
+  }
+  rewrite(ids[0], 'a\\1.txt')
+  expect(await back(['N:\\a\\1.txt'], ids[0])).toEqual([{ id: ids[0], path: 'N:\\a\\1.txt' }])
 })
 
 test('sieć: długie ścieżki, nazwy z kropką i spacją na końcu, tylko do odczytu i dowiązania w środku', async () => {
@@ -319,6 +350,12 @@ test('sieć: czego nie wolno ruszać, zostaje, a pomiar przed zabraniem odmawia 
   }
   const [mine, inside] = await measure('N:\\moje', 'N:\\moje\\ważne\\c')
   for (const keep of ['N:\\moje\\ważne', `${SHARE}\\moje`]) expect(await putAs([wish(mine!), wish(inside!)], [keep]), keep).toMatchObject([{ code: 'odmowa' }, { code: 'odmowa' }])
+  // „Nie ruszać” may name the same server otherwise, and what keeps a folder may lie higher than the letter begins.
+  expect(await putAs([wish(mine!)], [`\\\\${process.env.COMPUTERNAME}\\rs-dane\\moje\\ważne`])).toMatchObject([{ code: 'odmowa', error: expect.stringContaining('nie ruszać') }])
+  expect(await putAs([{ ...wish(mine!), files: 0 }], [`\\\\${process.env.COMPUTERNAME}\\rs-inny\\moje`, '\\\\serwer.invalid\\rs-dane\\moje'])).toMatchObject([{ code: 'zmienione' }])
+  connect('P', `${SHARE}\\kod\\src`)
+  expect((await good('files.measure', { paths: ['P:\\a.ts'], leaving: true })).items).toMatchObject([{ code: 'odmowa', error: leaving[refused.indexOf('N:\\kod\\src\\a.ts')]!.error }])
+  disconnect('P')
   expect(tree(DISK)).toEqual(before)
   expect(existsSync(HOLD)).toBe(false)
   // Outside the shares of the tests the test build does nothing at all.
@@ -491,8 +528,8 @@ test('sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a
     if (seen) expect(seen.files, `punkt ${n}`).toBe(Object.values(rest).filter((v) => v !== 'folder').length)
     if (seen && seen.files < 4) expect(seen.partial).toBe(true)
     if (left.length) {
-      // Cut off before the question, it is still good for exactly this; later it is used up, or something else lies there.
-      if (n > 1) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
+      // Both are marked, each in two steps, and weighed; until then the consent is still good for exactly this. Later it is used up.
+      if (n > 5) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
       const r = await purge(await allowed(...left.map((i) => i.id)), ...left.map((i) => i.id))
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: left.reduce((a, i) => a + i.files, 0), bytes: left.reduce((a, i) => a + i.bytes, 0) })
     }
@@ -595,6 +632,8 @@ test('sieć: rzecz zmieniona po zgodzie zostaje', async () => {
 
 test('sieć: otwarty plik zostaje po zgodzie w kwarantannie, a reszta znika', async () => {
   lay(FILM)
+  // A clock that was wrong once: the date of what stays says nothing about when the removal began.
+  utimesSync(`${DISK}\\Filmy\\urlop.mkv`, new Date('2035-01-01'), new Date('2035-01-01'))
   const [film] = (await put('N:\\Filmy')) as [string]
   const ticketId = await allowed(film)
   const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${held(film)}\\item\\urlop.mkv', 'Open', 'Read', 'Read'); 'mam'; Start-Sleep 60`], { stdio: ['ignore', 'pipe', 'inherit'] })
@@ -606,6 +645,53 @@ test('sieć: otwarty plik zostaje po zgodzie w kwarantannie, a reszta znika', as
   await sleep(500)
   expect(await purge(await allowed(film), film)).toMatchObject({ ok: true, files: 1, results: [{ id: film }] })
   expect(existsSync(HOLD)).toBe(false)
+})
+
+test('sieć: pełny dysk nie zatrzymuje usuwania, a zgoda nie przepada, zanim cokolwiek się zacznie', async () => {
+  lay({ ...FILM, 'drugi.txt': 'y' })
+  const [film, second] = (await put('N:\\Filmy', 'N:\\drugi.txt')) as [string, string]
+  const whole = tree(HOLD)
+  const ticketId = await allowed(film, second)
+  // Not even an empty file fits, and the description cannot get another name because somebody reads it.
+  const hold = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${held(second)}\\meta.json', 'Open', 'Read', 'Read'); 'mam'; Start-Sleep 60`], { stdio: ['ignore', 'pipe', 'inherit'] })
+  await new Promise((r) => hold.stdout!.once('data', r))
+  point({ fail: 'net.purge.mark', times: 9 })
+  const no = await purge(ticketId, film, second)
+  expect(no, JSON.stringify(no)).toMatchObject({ ok: true, files: 0, results: [{ code: 'blad', error: expect.stringContaining('jest pełny') }, { code: 'blad', error: expect.stringContaining('nic nie zostało usunięte') }] })
+  expect(tree(HOLD)).toEqual(whole)
+  hold.kill()
+  await sleep(500)
+  // The same consent, and the description says by its name that the removal has begun.
+  point({ fail: 'net.purge.mark', times: 9, pause: 'net.purge.begun', ms: 1500 })
+  const asked = purge(ticketId, film, second)
+  while (!existsSync(`${POINT}.here`)) await sleep(20)
+  expect(readdirSync(held(film)).sort()).toEqual(['item', 'meta-purge.json'])
+  const r = await asked
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 5, results: [{ id: film }, { id: second }] })
+  expect(r.results.filter((x) => x.code)).toEqual([])
+  expect(existsSync(HOLD)).toBe(false)
+})
+
+test('sieć: liczby w pytaniu są z dysku, a nie z opisu, a własny Kosz serwera jest powiedziany', async () => {
+  lay({ ...FILM, 'drugi.txt': 'y' })
+  const [film, second] = (await put('N:\\Filmy', 'N:\\drugi.txt')) as [string, string]
+  const [item] = (await list()).filter((i) => i.id === film)
+  const metaOf = `${held(film)}\\meta.json`
+  writeFileSync(metaOf, readFileSync(metaOf, 'utf8').replace(/"files":\d+,"bytes":\d+/, '"files":1,"bytes":4096'))
+  expect((await list()).find((i) => i.id === film)).toMatchObject({ files: 1, bytes: 4096 })
+  const w = await weigh(film)
+  expect(w).toMatchObject({ files: item!.files, bytes: item!.bytes })
+  expect(w).not.toHaveProperty('note')
+  // The window sees the difference and asks again, and by then the list says the same.
+  expect((await list()).find((i) => i.id === film)).toMatchObject({ files: item!.files, bytes: item!.bytes })
+  mkdirSync(`${DISK}\\#recycle`)
+  const said = { note: expect.stringMatching(/^Serwer dysku N: ma własny Kosz \(„#recycle”\)\./) }
+  expect(await weigh(film)).toMatchObject(said)
+  expect(await purge(await allowed(film), film)).toMatchObject({ ok: true, files: 4, ...said })
+  // A share that is a whole disk of Windows has a folder of this name, but nothing removed from another computer gets there.
+  rmSync(`${DISK}\\#recycle`, { recursive: true })
+  mkdirSync(`${DISK}\\$Recycle.Bin`)
+  expect(await weigh(second)).not.toHaveProperty('note')
 })
 
 // ------------------------------------------------------------------ S.3
@@ -765,14 +851,15 @@ test('sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno',
   expect((await page()).gaps).toEqual([])
 
   // The way breaks at the last moment before the change of the name, then before the return, then in the middle of a removal.
-  const breaks = async (at: string, cmd: string, args: Record<string, unknown>): Promise<Line> => {
+  const breaks = async (at: string, cmd: string, args: Record<string, unknown>, how: 'zerwij' | 'cisza' = 'zerwij'): Promise<Line> => {
     point({ pause: at, ms: 1500 })
     const asked = agent.ask(cmd, args, LONG)
     while (!existsSync(`${POINT}.here`)) await sleep(20)
-    await road.say('zerwij')
+    await road.say(how)
+    const from = Date.now()
     const r = await asked
     point(null)
-    say(`zerwane w ${at}: ${JSON.stringify(r)}`)
+    say(`${how} w ${at}, ${Date.now() - from} ms: ${JSON.stringify(r)}`)
     expect(r).toMatchObject({ ok: true })
     return r
   }
@@ -797,6 +884,28 @@ test('sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno',
   expect(left).toMatchObject({ partial: true, files: 3 - g.files + (g.results[1]!.code ? 0 : 1) })
   const all = (await list()).filter((i) => i.path.startsWith('F:')).map((i) => i.id)
   expect(await purge(await allowed(...all), ...all)).toMatchObject({ ok: true })
+
+  // The same with a server that only falls silent: the answer comes, and says which is which.
+  lay({ 'dużo\\1': '1', 'dużo\\2': '2', 'dużo\\3': '3', 'cały.txt': 'c' }, second)
+  const [half, untouched] = (await put('F:\\dużo', 'F:\\cały.txt')) as [string, string]
+  const ticketId = await allowed(half, untouched)
+  const from = Date.now()
+  try {
+    const s = (await breaks('net.purge.deleted', 'net.purge', { ticketId, ids: [half, untouched] }, 'cisza')) as Line & NetPurged
+    expect(Date.now() - from).toBeLessThan(90_000)
+    expect(s).toMatchObject({ files: 1, results: [{ id: half, code: 'czesciowo', error: expect.stringContaining('przestał odpowiadać') }, { id: untouched, code: 'blad' }] })
+  } finally {
+    await road.say('dalej')
+  }
+  for (const end = Date.now() + 120_000; Date.now() < end && (await page()).gaps.length; ) await sleep(2000)
+  const after = (await page()).items.filter((i) => i.path.startsWith('F:'))
+  // What the server got as the last question it may have done; nothing more, and the other thing is whole.
+  expect(after.find((i) => i.id === untouched)).toMatchObject({ files: 1 })
+  expect(after.find((i) => i.id === untouched)).not.toHaveProperty('partial')
+  expect(after.find((i) => i.id === half)).toMatchObject({ partial: true })
+  expect([1, 2]).toContain(after.find((i) => i.id === half)!.files)
+  expect(readFileSync(`${second}\\${FOLDER}\\${untouched.slice(5)}\\item`, 'utf8')).toBe('c')
+  expect(await purge(await allowed(half, untouched), half, untouched)).toMatchObject({ ok: true })
   disconnect('F')
   unshare('rs-drugi')
   road.close()
@@ -869,7 +978,7 @@ test('sieć: tysiące rzeczy naraz mieszczą się w odpowiedziach i w czasie', a
 /** The window's own side. It is no part of the tests' project (tsconfig.e2e.json), so only what is used here is described. */
 interface Main {
   createBin(d: Record<string, unknown>): BinApi & { dispose(): void }
-  createNetBooks(o: { journal: string; bins: string; purges: string; log: (level: string, text: string, e?: unknown) => void }): { entries(): JournalEntry[] }
+  createNetBooks(o: { journal: string; bins: string; purges: string; moves: string; log: (level: string, text: string, e?: unknown) => void }): { entries(): JournalEntry[] }
   ScanEngine: new (dir: string) => { take(id: string, file: string): unknown; items(id: string, nodes: number[]): unknown[]; bin(list: unknown): void; row(id: string, node: number): { files: number; alloc: number } }
 }
 // Loaded with this file: later Playwright does not know „@shared” any more.
@@ -881,7 +990,7 @@ test('sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, 
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const engine = new ScanEngine(dir)
-  const books = createNetBooks({ journal: `${dir}\\net-journal.json`, bins: `${dir}\\net-bins.json`, purges: `${dir}\\net-purges.json`, log: (_, m, e) => say(`${m} ${String(e)}`) })
+  const books = createNetBooks({ journal: `${dir}\\net-journal.json`, bins: `${dir}\\net-bins.json`, purges: `${dir}\\net-purges.json`, moves: `${dir}\\net-moves.json`, log: (_, m, e) => say(`${m} ${String(e)}`) })
   let agree = true
   const bin = createBin({
     link: {
@@ -906,7 +1015,7 @@ test('sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, 
   if (!content.ok) throw new Error(content.error)
   expect(content.value.gaps).toEqual([])
   expect(content.value.items.map((i) => i.path).sort()).toEqual(['N:\\Filmy', 'N:\\raport.txt'])
-  expect(JSON.parse(readFileSync(`${dir}\\net-bins.json`, 'utf8'))).toEqual([{ letter: 'N', count: 2, share: SHARE }])
+  expect(JSON.parse(readFileSync(`${dir}\\net-bins.json`, 'utf8'))).toMatchObject([{ letter: 'N', count: 2, share: SHARE }])
   const back = await bin.restore(content.value.items.map((i) => i.id))
   expect(back, JSON.stringify(back)).toMatchObject({ ok: true })
   expect(tree(DISK, true)).toEqual(before)
@@ -1037,6 +1146,20 @@ test('sieć: udział całego dysku tego komputera: kwarantanna usługi i ta z si
   // „Nie ruszać” and the programs of this computer are known by their ordinary paths.
   const [marked] = await measure('P:\\potem.txt')
   for (const keep of [PLACE, `${PLACE}\\potem.txt`]) expect(await putAs([wish(marked!)], [keep]), keep).toEqual([{ path: 'P:\\potem.txt', code: 'odmowa', error: expect.stringMatching(new RegExp(`nie ruszać.*${keep.replaceAll('\\', '\\\\')}$`)) }])
+  // What the share does not show, the service knows by the ordinary path: a repository above the folder that is shared.
+  const volumes = (await good('volumes')).volumes as { letter: string; own?: boolean; ownFolder?: string | null }[]
+  expect(volumes.find((v) => v.letter === 'P')).toMatchObject({ own: true, ownFolder: PLACE })
+  expect(volumes.find((v) => v.letter === 'C')).not.toHaveProperty('ownFolder')
+  lay({ 'kod\\.git\\HEAD': 'ref', 'kod\\src\\głębiej\\a.ts': 'a' }, PLACE)
+  share('rs-drugi', `${PLACE}\\kod\\src`)
+  connect('M', '\\\\localhost\\rs-drugi\\głębiej')
+  expect(((await good('volumes')).volumes as typeof volumes).find((v) => v.letter === 'M')).toMatchObject({ ownFolder: `${PLACE}\\kod\\src\\głębiej` })
+  const [code] = await measure('M:\\a.ts')
+  expect((await good('files.measure', { paths: ['M:\\a.ts'], leaving: true })).items).toMatchObject([{ code: 'odmowa', error: expect.stringContaining('repozytori') }])
+  expect(await putAs([wish(code!)])).toMatchObject([{ code: 'odmowa', error: expect.stringContaining('repozytori') }])
+  disconnect('M')
+  unshare('rs-drugi')
+  rmSync(`${PLACE}\\kod`, { recursive: true })
   // In both orders: the service comes to a disk where the other one is, and the other way round.
   const [far] = (await put('P:\\z sieci.txt')) as [string]
   const here = await local('stąd.txt')

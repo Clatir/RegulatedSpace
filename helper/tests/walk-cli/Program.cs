@@ -5,6 +5,7 @@
 //   U|real, U|root, U|self   what the server says in `..`: where the folder lies, always the root (1), the folder itself; without a line: 0
 //   B|path|base64            the list of a folder as a server has sent it, in place of all of the above
 //   P|path             the numbers the list of a folder tells of itself and of the one it lies in, on stdout: id|up|how many names
+//   V|path             the first folder on this way that is a link the server follows, on stdout; „-” = there is none
 //   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content|link|unsure, or code|sentence
 //   K              „yes” to the removal of a link, and nothing happens, as Samba does with `wide links`
 //   X|path[|W|target]   removes it for good, on stdout: what went and what stayed, files|bytes|things|sentence, or code|sentence of a
@@ -233,7 +234,7 @@ namespace RegulatedSpace.WalkCli
                     made.Times[root + p[1]] = times == 0 ? 0 : times + 1;
                     continue;
                 }
-                if (p[0] == "N" || p[0] == "P" || p[0] == "X") { asked.Add(p); continue; }
+                if (p[0] == "N" || p[0] == "P" || p[0] == "X" || p[0] == "V") { asked.Add(p); continue; }
                 if (p[0] == "U") { made.Up = p[1]; continue; }
                 if (p[0] == "K") { made.KeepsLinks = true; continue; }
                 if (p[0] == "B") { made.Raw[root + p[1]] = Convert.FromBase64String(p[2]); continue; }
@@ -271,6 +272,7 @@ namespace RegulatedSpace.WalkCli
             foreach (string[] q in asked)
             {
                 if (q[0] == "X") Removed(made, args[1], q);
+                if (q[0] == "V") Console.WriteLine(Way(made, q[1]));
                 if (q[0] != "P") continue;
                 List<FolderEntry> list = new List<FolderEntry>();
                 FolderPlace at = made.Read(root + q[1], list);
@@ -299,6 +301,23 @@ namespace RegulatedSpace.WalkCli
             }
             bool known = proven;
             return NetContent.Count(made, fs, top, "N:\\" + path, above, from, delegate() { return known || ServerLinks.Trusted(made, "N:\\"); }, check ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
+        }
+
+        static string Way(Made made, string path)
+        {
+            string folder = "N:\\";
+            List<FolderEntry> list = new List<FolderEntry>();
+            FolderPlace from = made.Read(folder, list);
+            foreach (string name in path.Split('\\'))
+            {
+                FolderEntry e = list.Find(delegate(FolderEntry x) { return x.Name == name; });
+                folder += name + "\\";
+                list = new List<FolderEntry>();
+                FolderPlace place = made.Read(folder, list);
+                if (ServerLinks.Leads(made, e, folder, list, place, from, delegate() { return ServerLinks.Trusted(made, "N:\\"); })) return name;
+                from = place;
+            }
+            return "-";
         }
 
         static string Counted(Made made, string fs, string path, bool check)

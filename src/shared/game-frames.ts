@@ -12,6 +12,8 @@ export interface Still {
   ms: number
   /** Nobody saw its end: it stood at least so long. */
   open?: true
+  /** Because something else came to the front. */
+  left?: true
 }
 
 export interface GameFrames {
@@ -20,14 +22,18 @@ export interface GameFrames {
   stills: Still[]
   /** Frames per second in a usual second. */
   rate: number
+  /** From how many to how many in most of the seconds, when that is not one pace; null = it is. */
+  rates: Span | null
   /** Other programs that were in front for a while. */
   others: number[]
   /** ms at the end of which nobody knows how the picture went; null = that is known up to the end. */
   silentMs: number | null
   /** How long before the end of the recording it left the front; null = it was there. */
   leftMs: number | null
-  /** ms in which it was in front and nothing measured. */
+  /** ms in which it was in front and nothing measured, or nothing came though it did. */
   unmeasuredMs: number
+  /** The part of it for which nobody gave a reason. */
+  blankMs: number
 }
 
 /** Fewer frames, or a shorter time, say nothing about what is usual. */
@@ -39,6 +45,10 @@ const NEAR_MS = 2
 /** From here on, a silence at the end is told. */
 export const SILENT_MS = 500
 const LEFT_MS = 1000
+/** Before the measuring begins there is nothing to miss. */
+const BEGUN_MS = 3000
+/** A second of many: as many are slower than the lower of the two as are faster than the higher, and so are most in between. */
+const PACES = { edge: 0.2, times: 1.5, seconds: 10 }
 
 type Span = readonly [from: number, to: number]
 const shared = (a: Span, b: Span): number => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]))
@@ -82,7 +92,7 @@ function stillsOf(place: readonly RecordingFrame[], spans: readonly Span[]): Sti
       while (i + 1 < spans.length && spans[i + 1]![0] <= t) i++
       const seen = spans.length ? spans[i]![1] - t : Infinity
       if (shown <= seen) out.push({ from: t, to: t + shown, ms: shown })
-      else if (seen > 0) out.push({ from: t, to: t + seen, ms: seen, open: true })
+      else if (seen > 0) out.push({ from: t, to: t + seen, ms: seen, open: true, left: true })
     } else if (shown === -1 && screen) continue
     // The first one after a hole has no time: nobody knows when it began.
     else if (gap <= between + NEAR_MS) out.push({ from: t - Math.min(between, gap), to: t, ms: Math.min(between, gap) })
@@ -90,30 +100,47 @@ function stillsOf(place: readonly RecordingFrame[], spans: readonly Span[]): Sti
   return out
 }
 
-/** Whole seconds, the middle one of them: a loading screen or a stutter does not change what the game usually does. */
-function rateOf(stills: readonly Still[]): number {
+/**
+ * Whole seconds of what was seen, one picture laid after another: when each was handed over says little, because a game may
+ * do that in pairs or unevenly while the screen shows them evenly. The middle one of the seconds in which it showed anything
+ * new, so neither a loading screen nor a long stop changes what it usually does.
+ */
+function rateOf(stills: readonly Still[]): Pick<GameFrames, 'rate' | 'rates'> {
   const counts: number[] = []
-  let start = -Infinity
-  let end = -Infinity
-  let now: number[] = []
-  const close = (): void => {
-    const whole = Math.floor((end - start) / 1000)
-    for (let i = 0; i < whole; i++) counts.push(now[i] ?? 0)
-  }
+  let time = 0
+  let frames = 0
   for (const s of stills) {
-    if (s.from > end + NEAR_MS) {
-      if (now.length) close()
-      start = s.from
-      now = []
-    }
-    end = Math.max(end, s.to)
+    time += s.ms
     if (s.open) continue
-    const second = Math.floor((s.to - start) / 1000)
-    now[second] = (now[second] ?? 0) + 1
+    const second = Math.floor(time / 1000)
+    counts[second] = (counts[second] ?? 0) + 1
+    frames++
   }
-  if (now.length) close()
-  counts.sort((a, b) => a - b)
-  return counts[counts.length >> 1] || (stills.length * 1000) / Math.max(1, timeOf(stills))
+  const ran = counts.slice(0, Math.floor(time / 1000)).filter((n) => n > 0).sort((a, b) => a - b)
+  const middle = ran[ran.length >> 1] ?? 0
+  // Less than about one a second: most of the seconds left out here are its own pace.
+  if (middle < 2) return { rate: (frames * 1000) / Math.max(1, time), rates: null }
+  const edge = Math.floor(ran.length * PACES.edge)
+  const rates: Span = [ran[edge]!, ran.at(-1 - edge)!]
+  return { rate: middle, rates: ran.length >= PACES.seconds && rates[1] > rates[0] * PACES.times ? rates : null }
+}
+
+/** Where the game was in front and no picture is known, up to the last one that is. */
+function holesIn(stills: readonly Still[], spans: readonly Span[]): Span[] {
+  const seen = [...stills].sort((a, b) => a.from - b.from)
+  const end = stills.at(-1)?.to ?? 0
+  const holes: Span[] = []
+  let i = 0
+  for (const [from, to] of spans) {
+    let at = from
+    const until = Math.min(to, end)
+    for (; i < seen.length && seen[i]!.from < until; i++) {
+      if (seen[i]!.from - at > SILENT_MS) holes.push([at, seen[i]!.from])
+      at = Math.max(at, seen[i]!.to)
+    }
+    if (until - at > SILENT_MS) holes.push([at, until])
+  }
+  return holes.filter((h) => h[1] > BEGUN_MS)
 }
 
 const made = new WeakMap<Recording, GameFrames | null>()
@@ -126,7 +153,7 @@ export function gameFrames(r: Recording): GameFrames | null {
 
 function read(r: Recording): GameFrames | null {
   if (!r.frames?.rows.length) return null
-  const { front, until = -Infinity, unmeasured = [] } = r.frames
+  const { front, until = -Infinity, unmeasured = [], lost = [] } = r.frames
   const spansOf = (pid: number): Span[] => (front ?? []).filter((f) => f[2] === pid).map(([from, to]) => [from, to])
   const atMark = front?.at(-1)?.[2]
   /** For it the end of the recording is no end. */
@@ -148,20 +175,27 @@ function read(r: Recording): GameFrames | null {
     if (!last) continue
     const hole = unmeasured.find((u) => u[1] > last.to)
     const end = Math.min(to, until, hole?.[0] ?? Infinity)
-    if (end > last.to + NEAR_MS && !last.open) stills.push({ from: last.to, to: end, ms: end - last.to, open: true })
+    // The last time in front ends with the recording; any other, because something else came.
+    if (end > last.to + NEAR_MS && !last.open) stills.push({ from: last.to, to: end, ms: end - last.to, open: true, ...(end === to && !(pid === atMark && to === spans.at(-1)![1]) && { left: true as const }) })
   }
   stills.sort((a, b) => a.to - b.to)
 
   const end = spans.at(-1)?.[1] ?? r.markedAt
-  const silent = end - stills.reduce((latest, s) => Math.max(latest, s.to), 0)
+  const silent = end - stills.reduce((latest, s) => Math.max(latest, s.to), spans.at(-1)?.[0] ?? 0)
+  const inFront = (u: Span): number => (front ? spans.reduce((s, x) => s + shared(u, x), 0) : u[1] - u[0])
+  const total = (all: readonly Span[]): number => all.reduce((sum, u) => sum + inFront(u), 0)
+  const within = (h: Span, all: readonly Span[]): boolean => all.some((u) => shared(h, u) > 0)
+  // What broke has its own time, and the moment until the first frame after it belongs to it.
+  const holes = holesIn(stills, spans).filter((h) => !within(h, unmeasured))
   const left = r.markedAt - end
   return {
     pid,
     stills,
-    rate: rateOf(stills),
+    ...rateOf(stills),
     others: all.filter((x) => x !== main).map((x) => x.pid),
     silentMs: silent > SILENT_MS ? silent : null,
     leftMs: left > LEFT_MS ? left : null,
-    unmeasuredMs: unmeasured.reduce((sum, u) => sum + (front ? spans.reduce((s, x) => s + shared(u, x), 0) : u[1] - u[0]), 0)
+    unmeasuredMs: total(unmeasured) + total(holes),
+    blankMs: total(holes.filter((h) => !within(h, lost)))
   }
 }

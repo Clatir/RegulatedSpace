@@ -265,9 +265,19 @@ describe.skipIf(!able)('the frames of the program in front', () => {
     // Another program goes on, and says nothing of this one.
     expect(track([...before, [5100, 30, 16, 16], ['heard', 5200]], { to: 5000 })).toMatchObject({ waits: true, until: 2992 })
     expect(track([...before, [5010, 10, 2018, 16], ['heard', 5200]], { to: 5000 })).toMatchObject({ waits: false, until: 5000 })
-    // One that shows no frames at all, or the desktop: nothing to wait for.
-    expect(track([...before, [5000, 0]], { to: 5000 }).waits).toBe(false)
+    // One that shows no frames at all: nothing to wait for.
     expect(track([[0, 40], [5000, 40]], { to: 5000 }).waits).toBe(false)
+  })
+
+  it('also when the desktop came to the front just before: those of the game before it are still on their way', () => {
+    const left = [[0, 10], ...steady(0, 3000), [4700, 10], [4750, 0], [5000, 0]]
+    expect(track([...left, ['heard', 5100]], { to: 5000 })).toMatchObject({ waits: true, until: 2992 })
+    // It came up to when the game left the front, or can come no more.
+    expect(track([...left, [4710, 10, 16, 16], ['heard', 5200]], { to: 5000 })).toMatchObject({ waits: false, until: 4710 })
+    expect(track([...left, ['heard', 7250]], { to: 5000 })).toMatchObject({ waits: false, until: 4750 })
+    // It left long ago, and nothing at all was in front before.
+    expect(track([[0, 10], ...steady(0, 1000), [1100, 10], [1200, 0], [5000, 0], ['heard', 4900]], { to: 5000 }).waits).toBe(false)
+    expect(track([[0, 0], [5000, 0], [2000, 10, 16, 16]], { to: 5000 }).waits).toBe(false)
   })
 
   it('what breaks is told only of the time it happened in, and never that there are none when there are', () => {

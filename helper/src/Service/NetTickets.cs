@@ -49,7 +49,14 @@ namespace RegulatedSpace
         {
             string proof = ProofOf(args), id = Json.Str(args, "ticketId");
             if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer zgody.");
-            Ticket t = QuarantineConsent.Take(id, QuarantineConsent.Net, SidOf(c));
+            Ticket t;
+            try { t = QuarantineConsent.Take(id, QuarantineConsent.Net, SidOf(c)); }
+            catch (Refusal e)
+            {
+                if (e.Code != Codes.Missing) throw;
+                // The things themselves are not what is missing.
+                throw new Refusal(Codes.Consent, "Nie ma zgody Windowsa na to usunięcie albo została już wykorzystana. Nic nie zostało usunięte. Spróbuj jeszcze raz.");
+            }
             if (Json.Str(t.Body, Proof) != proof) throw new Refusal(Codes.Changed, ExitCode.Text(QuarantineExit.OtherContent));
             return null;
         }

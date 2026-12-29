@@ -154,13 +154,15 @@ describe('the count of one thing on a network disk (helper/src/Files/NetContent.
     }
   })
 
-  it('has another mark after any change of a name, a size, a date or an attribute, and the same after a rename of the thing', () => {
+  it('has another mark after any change of a name, a size, an attribute or the date of a file, and the same after a rename of the thing', () => {
     const base = count(LINES, 'a')
     const change = (from: string, to: string): Counted => count(LINES.map((l) => l.replace(from, to)), 'a')
     expect(change('a\\y|4096|4096', 'a\\y|4096|4095').stamp).not.toBe(base.stamp)
     expect(change('a\\y|4096|4096|20', 'a\\y|4096|4096|22').stamp).not.toBe(base.stamp)
     expect(change('a\\y|', 'a\\Y|').stamp).not.toBe(base.stamp)
-    expect(change('D|a\\b|6', 'D|a\\b|6|133000000000000000').stamp).not.toBe(base.stamp)
+    expect(change('D|a\\b|6', 'D|a\\b|6|133000000000000001').stamp).not.toBe(base.stamp)
+    // NTFS writes the date of a folder into the list it stands in only when somebody opens the folder, as counting it does.
+    expect(change('D|a\\b|6', 'D|a\\b|6|0|133000000000000001').stamp).toBe(change('D|a\\b|6', 'D|a\\b|6|0|133000000000000002').stamp)
     // „Archive” comes with a rename.
     expect(change('a\\y|4096|4096|20', 'a\\y|4096|4096|80').stamp).toBe(base.stamp)
     expect(count(LINES.map((l) => l.replace(/\|a(\\|\|)/g, '|nowa$1')), 'nowa')).toEqual(base)

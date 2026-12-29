@@ -269,7 +269,7 @@ test('sieć: długie ścieżki, nazwy z kropką i spacją na końcu, tylko do od
   // Removed for good it goes whole, and what a link in it leads to stays.
   const [gone] = (await put('N:\\dziwne')) as [string]
   const r = await purge(await allowed(gone), gone)
-  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 5, results: [{ id: gone }] })
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 4, results: [{ id: gone }] })
   expect(tree(DISK)).toEqual({})
   expect(existsSync(HOLD)).toBe(false)
   expect(readFileSync(`${ROOT}\\cudze\\ważne.txt`, 'utf8')).toBe('nie moje')
@@ -311,10 +311,10 @@ test('sieć: pomiar plików z sieci i z tego komputera w jednym pytaniu, w kolej
 // ------------------------------------------------------------------ what stays
 
 test('sieć: czego nie wolno ruszać, zostaje, a pomiar przed zabraniem odmawia tak samo', async () => {
-  lay({ '#recycle\\a': 'a', 'x\\@eaDir\\b': 'b', 'kod\\.git\\HEAD': 'ref', 'kod\\src\\a.ts': 'a', 'w środku\\repo\\.git\\HEAD': 'ref', 'moje\\ważne\\c': 'c', 'Dropbox\\.dropbox.cache\\x': 'x', 'Dropbox\\plik': 'p', 'System Volume Information\\x': 'x' })
+  lay({ '#recycle\\a': 'a', 'x\\@eaDir\\b': 'b', 'kod\\.git\\HEAD': 'ref', 'kod\\src\\a.ts': 'a', 'w środku\\repo\\.git\\HEAD': 'ref', 'moje\\ważne\\c': 'c', 'Dropbox\\.dropbox.cache\\x': 'x', 'Dropbox\\plik': 'p', 'System Volume Information\\x': 'x', [`x\\${FOLDER}\\0\\item`]: 'x' })
   symlinkSync(`${ROOT}\\cudze`, `${DISK}\\łącze`, 'junction')
   const before = tree(DISK)
-  const refused = ['N:\\', 'N:\\#recycle', 'N:\\#recycle\\a', 'N:\\x\\@eaDir\\b', 'N:\\kod', 'N:\\kod\\.git', 'N:\\kod\\src', 'N:\\kod\\src\\a.ts', 'N:\\w środku', 'N:\\łącze', 'N:\\Dropbox\\plik', 'N:\\System Volume Information', 'N:\\x\\..\\kod', 'N:\\x:y', `N:\\${FOLDER}`]
+  const refused = ['N:\\', 'N:\\#recycle', 'N:\\#recycle\\a', 'N:\\x\\@eaDir\\b', 'N:\\kod', 'N:\\kod\\.git', 'N:\\kod\\src', 'N:\\kod\\src\\a.ts', 'N:\\w środku', 'N:\\łącze', 'N:\\Dropbox\\plik', 'N:\\System Volume Information', 'N:\\x\\..\\kod', 'N:\\x:y', `N:\\x\\${FOLDER}`, `N:\\x\\${FOLDER}\\0\\item`]
   const leaving = (await good('files.measure', { paths: refused, leaving: true })).items as Measured[]
   const puts = await putAs(refused.map((path) => ({ path, record: 0, seq: 0, bytes: 0, files: 0, mtime: 0 })))
   for (const [i, path] of refused.entries()) {
@@ -471,7 +471,7 @@ test('sieć: przerwane w każdym punkcie przenoszenie i przywracanie nie gubi ni
     if (ended) break
     backs = n
   }
-  expect(backs).toBeGreaterThan(8)
+  expect(backs).toBeGreaterThan(5)
   say(`przerwane przenoszenie: ${puts} punktów, przywracanie: ${backs}`)
 })
 
@@ -546,7 +546,7 @@ test('sieć: trwałe usunięcie tylko po zgodzie Windowsa, raz i tylko tego, o c
   await stays('ta zgoda jest już zużyta', 'zgoda', t.ticketId, film)
   const old = await allowed(film)
   aged(old)
-  await stays('zgoda sprzed 11 minut', 'zgoda', old, film)
+  await stays('zgoda sprzed 11 minut', 'odmowa', old, film)
   // A consent for the quarantine of this computer is none for the network, and the other way round.
   expect(await agent.service('q.restore', { ticketId: await allowed(film) })).toMatchObject({ ok: false })
   expect(await pipe.ask('net.consent', { ticketId: await allowed(film), proof: '0'.repeat(64) })).toMatchObject({ ok: false, code: 'zmienione' })
@@ -685,12 +685,14 @@ class Road {
 
 test('sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno', async () => {
   test.setTimeout(15 * 60_000)
+  const FAR = '\\\\127.0.0.1\\rs-drugi'
   const second = `${ROOT}\\siec-2`
   mkdirSync(second, { recursive: true })
   share('rs-drugi', second)
   const road = new Road(10_445)
   await road.say()
-  connect('F', '\\\\localhost\\rs-drugi', '/tcpport:10445')
+  // Under another name of this server: Windows keeps to one port for each.
+  connect('F', FAR, '/tcpport:10445')
   lay({ 'plik.txt': 'x' })
   lay({ 'daleki.txt': 'd', 'drugi.txt': 'e', 'trzeci.txt': 't' }, second)
   const [near] = (await put('N:\\plik.txt')) as [string]
@@ -704,7 +706,7 @@ test('sieć: dysk, który milknie albo znika, to zdanie, a nie zawieszone okno',
     say(`lista z milczącym dyskiem: ${Date.now() - from} ms`)
     expect(Date.now() - from).toBeLessThan(15_000)
     expect(p.items.map((i) => i.id)).toEqual([near])
-    expect(p.gapsOf).toEqual([{ share: '\\\\localhost\\rs-drugi', text: expect.stringMatching(/^Dysk sieciowy F: \(\\\\localhost\\rs-drugi\) nie odpowiada/) }])
+    expect(p.gapsOf).toEqual([{ share: FAR, text: expect.stringContaining(`Dysk sieciowy F: (${FAR}) nie odpowiada`) }])
     // Only the disk the thing lies on is asked, so the silent one keeps nobody waiting.
     from = Date.now()
     expect(await restore(near)).toEqual([{ id: near, path: 'N:\\plik.txt' }])

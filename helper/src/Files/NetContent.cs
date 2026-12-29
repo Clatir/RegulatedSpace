@@ -35,7 +35,11 @@ namespace RegulatedSpace.Files
 
         /// <summary>Files and size on disk; a file with more than one name in it once.</summary>
         public long Files, Bytes;
-        /// <summary>Of every name, size, date (not that of the last reading) and attribute in it; the name of the thing itself is left out.</summary>
+        /// <summary>
+        /// Of every name, size, date (not that of the last reading) and attribute in it; the name of the thing itself is left out.
+        /// Not of the date a folder was changed: NTFS writes that into the list the folder stands in only when somebody opens the
+        /// folder, as this count does, so the second look would find another one. What changes it shows in the names anyway.
+        /// </summary>
         public string Stamp;
         /// <summary>The same of its files alone, without what a server adds by itself (NetMeta.Content).</summary>
         public string Content;
@@ -145,7 +149,7 @@ namespace RegulatedSpace.Files
             bool dir = p.Entry.Directory;
             NewestDate = Math.Max(NewestDate, Math.Max(e.Created, e.Modified));
             // Some servers tell the size of the folder's own list, which is nobody's file.
-            all.Add(p.Below + "|" + Text(dir ? 0 : e.Size, e.Created, e.Modified, e.Attributes & ~Changing, NetEntry.TagOf(e)));
+            all.Add(p.Below + "|" + Text(dir ? 0 : e.Size, e.Created, dir ? 0 : e.Modified, e.Attributes & ~Changing, NetEntry.TagOf(e)));
             if (dir) return;
             NewestFile = Math.Max(NewestFile, Math.Max(e.Created, e.Modified));
             if (!p.OfServer) files.Add(p.Below + "|" + Text(e.Size, e.Modified));

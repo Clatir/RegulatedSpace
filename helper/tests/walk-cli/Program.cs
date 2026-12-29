@@ -84,6 +84,7 @@ namespace RegulatedSpace.WalkCli
                     made.Folders[root + p[1] + "\\"] = new List<FolderEntry>();
                     if (p.Length > 2) e.FileId = ulong.Parse(p[2], CultureInfo.InvariantCulture);
                     if (p.Length > 3) e.Created = long.Parse(p[3], CultureInfo.InvariantCulture);
+                    if (p.Length > 4) e.Modified = long.Parse(p[4], CultureInfo.InvariantCulture);
                 }
                 else if (p[0] == "L")
                 {

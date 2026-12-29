@@ -33,7 +33,7 @@ test.afterAll(async () => {
 
 test('instalacja cicha: pliki, jeden skrót w menu Start, bez drugiej kopii instalatora', async () => {
   const dir = await install()
-  for (const f of ['rs-installed', 'app.asar', 'helper/rs-agent.exe', 'helper/rs-setup.exe']) expect(existsSync(join(dir, 'resources', f)), f).toBe(true)
+  for (const f of ['rs-installed', 'app.asar', 'helper/rs-agent.exe', 'helper/rs-setup.exe', 'licencje/PresentMon.txt']) expect(existsSync(join(dir, 'resources', f)), f).toBe(true)
   // For this user only, never in Program Files.
   expect(dir.toLowerCase().startsWith(localData().toLowerCase())).toBe(true)
   expect(readdirSync(powershell("[Environment]::GetFolderPath('Programs')")).filter((n) => /Regulated/i.test(n))).toEqual([`${PRODUCT}.lnk`])

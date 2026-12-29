@@ -264,8 +264,10 @@ export function findStutters(r: Recording): FrameReport | null {
   const usual = usualAround(frames)
   const spans: (Pick<Stutter, 'from' | 'to' | 'ms' | 'usual' | 'frames'>)[] = []
   for (const { t, ms } of frames) {
+    // Looking around is the slow part, and few frames get this far.
+    if (ms < STUTTER.ms) continue
     const normal = usual(t)
-    if (ms < STUTTER.ms || ms < normal * STUTTER.times) continue
+    if (ms < normal * STUTTER.times) continue
     const last = spans.at(-1)
     if (last && t - ms - last.to <= JOIN_MS) {
       last.to = t

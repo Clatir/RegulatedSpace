@@ -146,7 +146,7 @@ test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i odda
   const { rows, last } = await frames(pipe, 75_000, (r) => r.some((x) => x[1] === pid && x[2] > 250))
   const mine = rows.filter((r) => r[1] === pid)
   const between = mine.map((r) => r[2]).sort((a, b) => a - b)
-  console.log(`${rows.length} klatek, okna ${mine.length}, mediana ${between[between.length >> 1]} ms, najdłuższa ${between.at(-1)} ms, ekran: ${[...new Set(mine.map((r) => Math.sign(r[3])))].join()}, why: ${String(last.why)}`)
+  console.log(`${rows.length} klatek, okna ${mine.length}, mediana ${between[between.length >> 1]} ms, najdłuższa ${between.at(-1)} ms, ekran: ${[...new Set(mine.map((r) => (r[3] < 0 ? r[3] : 'ms')))].join()}, why: ${String(last.why)}`)
   expect(last).toMatchObject({ why: null, ended: false })
   expect(mine.length).toBeGreaterThan(300)
   expect(between[between.length >> 1]).toBeGreaterThan(14)

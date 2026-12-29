@@ -40,6 +40,7 @@ namespace RegulatedSpace
             if (AccountTraps.Inside() != null) return ExitCode.Trapped;
             bool purge = args.Length > 0 && args[0] == QuarantinePurge.Kind;
             if (!purge && (args.Length != 5 || args[0] != "run" || args[1] != "--ticket" || args[3] != "--summary")) return ExitCode.Arguments;
+            Folders.Hold();
             string why = Folders.DistrustData();
             if (why != null) return ExitCode.NotFromService;
             Log.Init(Places.LogFolder + "\\admin.log");

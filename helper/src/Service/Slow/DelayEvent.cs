@@ -16,7 +16,7 @@ namespace RegulatedSpace
         /// <summary>The start of Windows is written down minutes later; its end only at the next start.</summary>
         const long Hour = 60L * 60 * 1000, StartWithin = 24 * Hour, OtherWithin = 365 * 24 * Hour;
 
-        const string Cut = "… (Windows zapisał tylko początek nazwy)", CutWhole = "Program, którego nazwy Windows nie zapisał w całości", Another = "Program innego konta Windowsa";
+        const string Cut = "… (Windows zapisał tylko początek nazwy)", Another = "Program innego konta Windowsa", Somebody = "Program z folderu konta, którego nie da się ustalić";
 
         /// <summary>null = not an event about one culprit (100, 200 and 300 sum up the whole).</summary>
         public static DelayEvent From(LogEvent e, OtherAccounts accounts)
@@ -34,9 +34,11 @@ namespace RegulatedSpace
             if (device != null) d.Name += " (" + device + ")";
             d.Path = e.Text("Path");
             bool cut = d.Kind == "program" && BreaksOff(d.Path);
-            if (accounts.Has(d.Path) || accounts.Has(e.Text("Name")))
+            Whose whose = accounts.Of(d.Path);
+            if (whose == Whose.Open) whose = accounts.Of(e.Text("Name"));
+            if (whose != Whose.Open)
             {
-                d.Name = cut && accounts.MayBeOwn(d.Path) ? CutWhole : Another;
+                d.Name = whose == Whose.Another ? Another : Somebody;
                 d.Path = null;
             }
             else if (cut)

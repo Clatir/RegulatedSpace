@@ -91,6 +91,8 @@ namespace RegulatedSpace
             f.Xml = (string)Get(task, "Xml");
             f.Enabled = Convert.ToBoolean(Get(task, "Enabled"));
             object actions = Get(Get(task, "Definition"), "Actions");
+            // Anybody may write an action, also one that leads through a link to a network.
+            RealPlace places = new RealPlace();
             for (int i = 1; i <= Convert.ToInt32(Get(actions, "Count")); i++)
             {
                 object a = Do(actions, "Item", BindingFlags.GetProperty, i);
@@ -99,7 +101,7 @@ namespace RegulatedSpace
                 {
                     string file = Get(a, "Path") as string ?? "", arguments = Get(a, "Arguments") as string ?? "";
                     // The path of an action may have quotes of its own and may have none despite spaces.
-                    string program = ProgramFile.Of(file.IndexOf('"') >= 0 ? file : "\"" + file + "\"");
+                    string program = ProgramFile.Of(file.IndexOf('"') >= 0 ? file : "\"" + file + "\"", places);
                     f.Actions.Add(new[] { program ?? CommandLine.Named("\"" + file.Trim('"') + "\""), arguments.Length == 0 ? file : file + " " + arguments, program });
                 }
                 else if (type == ActionCom) f.Actions.Add(new[] { null, "{COM} " + Get(a, "ClassId"), null });

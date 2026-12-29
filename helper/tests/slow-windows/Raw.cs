@@ -291,6 +291,25 @@ static class Raw
                     Thread.Sleep(int.Parse(a[2]));
                 }
                 return 0;
+            case "alias":
+                // What an app of the Store leaves in its folder WindowsApps, so that it can be started by a name
+                // (IO_REPARSE_TAG_APPEXECLINK): a file that is there and that nobody can open.
+                File.WriteAllText(a[1], "");
+                byte[] package = Encoding.Unicode.GetBytes("Rs.Test_0123456789abc\0Rs.Test_0123456789abc!App\0C:\\nie ma\\app.exe\0" + "0\0");
+                byte[] sign = new byte[12 + package.Length];
+                BitConverter.GetBytes(0x8000001Bu).CopyTo(sign, 0);
+                BitConverter.GetBytes((ushort)(4 + package.Length)).CopyTo(sign, 4);
+                BitConverter.GetBytes(3).CopyTo(sign, 8);
+                package.CopyTo(sign, 12);
+                // FILE_FLAG_OPEN_REPARSE_POINT
+                using (SafeFileHandle f = CreateFile(a[1], 0x40000000, 0, IntPtr.Zero, 3, 0x200000, IntPtr.Zero))
+                {
+                    IntPtr input = Marshal.AllocHGlobal(sign.Length), got = Marshal.AllocHGlobal(4);
+                    Marshal.Copy(sign, 0, input, sign.Length);
+                    // FSCTL_SET_REPARSE_POINT
+                    if (f.IsInvalid || !DeviceIoControl(f, 0x900A4, input, sign.Length, IntPtr.Zero, 0, got, IntPtr.Zero)) throw new Exception("nazwa aplikacji " + Marshal.GetLastWin32Error());
+                }
+                return 0;
             case "oplock":
                 // Whoever opens the file waits until this program lets go: it never does, until it is ended.
                 using (SafeFileHandle o = CreateFile(a[1], 0x80000000, 7, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero))

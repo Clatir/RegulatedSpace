@@ -36,6 +36,15 @@ describe('zamykanie działającego programu', () => {
     expect(defined('RS_PS_CLOSE').text).not.toMatch(/Stop-Process|\/F\b|\.Kill\(/i)
   })
 
+  it('uruchomiony ręcznie pyta, zanim zakończy program, który został; „Nie” jest domyślne i kończy instalację', () => {
+    const body = macro('customCheckAppRunning')
+    const asked = body.slice(body.lastIndexOf('${ifNot} ${isUpdated}'), body.indexOf('rsKillProcess'))
+    // Only the first time around: „Ponów” after it is an answer already.
+    expect(asked).toMatch(/^\$\{ifNot\} \$\{isUpdated\}\s*\n\s*\$\{andIf\} \$R1 = 1/)
+    expect(asked).toMatch(/MB_YESNO[^\n]*MB_DEFBUTTON2[^\n]*\/SD IDYES IDYES rsEndApp\s*\n\s*Quit\s*\n\s*\$\{endIf\}\s*\n\s*rsEndApp:/)
+    expect(body.indexOf('rsCloseApp')).toBeLessThan(body.lastIndexOf('${ifNot} ${isUpdated}'))
+  })
+
   it('niepewne szukanie znaczy „działa”', () => {
     const find = macro('rsFindProcess')
     expect(find.slice(find.indexOf('tasklist'))).toMatch(/S!= "1"\s*\n\s*StrCpy \$\{_RETURN\} 0/)

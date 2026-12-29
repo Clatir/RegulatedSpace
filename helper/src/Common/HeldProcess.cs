@@ -14,6 +14,8 @@ namespace RegulatedSpace
         const uint PROTECTION_LEVEL_NONE = 0xFFFFFFFE, STILL_ACTIVE = 259;
 
         [DllImport("kernel32.dll", SetLastError = true)]
+        static extern uint GetProcessId(IntPtr process);
+        [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool TerminateProcess(IntPtr process, uint code);
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool GetProcessTimes(IntPtr process, out long created, out long ended, out long kernel, out long user);
@@ -41,7 +43,13 @@ namespace RegulatedSpace
             denied = false;
             if (pid <= 0 || pid > uint.MaxValue) return null;
             IntPtr h = Native.OpenProcess(access, false, (uint)pid);
-            if (h != IntPtr.Zero) return new HeldProcess(pid, h);
+            if (h != IntPtr.Zero)
+            {
+                // Windows leaves out the two lowest bits: 4567 opens the process 4564, which nobody has then looked up by that number.
+                if (GetProcessId(h) == pid) return new HeldProcess(pid, h);
+                Native.CloseHandle(h);
+                return null;
+            }
             denied = Marshal.GetLastWin32Error() == ERROR_ACCESS_DENIED;
             return null;
         }

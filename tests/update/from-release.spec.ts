@@ -57,7 +57,9 @@ const changes = (page: Page): Promise<Change[]> =>
 test(`${RELEASED || 'wydana wersja'} → ta wersja: ustawienia, skany i zmiany zostają, a pomocnik dostaje nową wersję`, async () => {
   test.setTimeout(20 * 60_000)
   const withChanges = RELEASED !== '0.1.0'
-  powershell(`Set-ItemProperty -LiteralPath '${RUN}' -Name '${ENTRY}' -Value '"${process.execPath}" --version'`)
+  // A fresh account has no such key yet; New-Item on one that is there would empty it.
+  powershell(`if (-not (Test-Path '${RUN}')) { New-Item -Path '${RUN}' -Force | Out-Null }; Set-ItemProperty -LiteralPath '${RUN}' -Name '${ENTRY}' -Value '"${process.execPath}" --version'`)
+  expect(powershell(`(Get-ItemProperty -LiteralPath '${RUN}').'${ENTRY}'`)).toContain('--version')
   const dir = await install(OLD_SETUP, RELEASED)
   const old = await launch(dir, { RS_UPDATE_FEED: github.base })
   expect(await old.page.evaluate(() => window.rs.app.info())).toMatchObject({ version: RELEASED, installed: true })

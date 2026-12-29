@@ -69,7 +69,7 @@ nazwy u16[nameUnits]
 PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, junction, punkt montowania) · 524288 READONLY.
 
 **Pominięte** (`skipped`): `reason` = `denied` (brak dostępu) · `damaged` (rekord nieczytelny: sygnatura inna niż `FILE` przy zajętym
-rekordzie, zły fixup albo części pliku niezgodne z jego spisem; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
+rekordzie, zły fixup, części pliku niezgodne z jego spisem albo spis na dysku starszy niż wpis pliku; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
 `offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej).
 
 ## 3. Programy pomocnika (T1–T5)
@@ -176,12 +176,12 @@ nigdy zgadnięta wartość.
 | --- | --- |
 | `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
 | `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
-| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
+| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników. `only: 'delayed' \| 'manual' \| null` = usługa Windowsa z zatwierdzonej listy i jedyna zmiana, którą wolno jej zrobić |
 | `addons.list` | `entries: AddonEntry[]`: dodatki Eksploratora (menu, kolumny, podglądy spoza Windowsa). Dodatki przeglądarek czyta okno z plików profili: `src/main/slow/addons.ts` |
 | `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
 | `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
 | `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
-| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
+| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`; `origins?: {[pid]: {born, program?}}` mówi, który to był proces, starsze nagrania go nie mają) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
 
 **Odczyt przez usługę**: `boot.history` (dziennik `Diagnostics-Performance`, zdarzenie 100, z rodzajem startu ze zdarzenia 27
 `Kernel-Boot`), `startup.impact` (pliki `wdi\LogFiles\StartupInfo` konta użytkownika), `disks.health` (SMART i NVMe).
@@ -221,13 +221,17 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 Tylko odczyt: żadne z tych poleceń niczego nie zmienia (T400–T419).
 
 **Agent**
-- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`)
+- `diagnosis.read` → `displays`, `memory`, `systemDisk`, `powerMode`, `savingPlan`, `onBattery`, `bios`, `batteries`, `zones`, `cards`, `gaps` (typ `DiagnosisFacts`).
+  `savingPlan: boolean | null` = starszy plan „Oszczędzanie energii”, osobny od `powerMode`; `cards[].slowed` = karta zwolniła co najmniej o połowę bez
+  powodu, to informacja, nie usterka
 - `troubles.list` → `rows: TroubleRow[]`, `since` (ms UTC), `gaps`, `partial: {id, since}[]`: źródła, w których zadziałał limit (`wylaczenie`, `sprzet`,
-  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`)
+  `sprzet-naprawiony`, `pamiec`, `karta`, `awaria`, `zawieszenie`, `reset`, `powtorka`). Limit to 500 wpisów i 3 s na pytanie, 20 s razem; `since` to
+  najstarszy przeczytany wpis, a przy dwóch pytaniach o jednym `id` późniejsza data. Źródło ucięte bez żadnego wiersza jest w `gaps`, nie w `partial`
 - `startup.other` → `entries` (`id`, `source`, `name`, `command`, `program`, `publisher`, `gone`), `gaps`
 
 **Usługa** (bez argumentów)
-- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony dziennik); program innego konta ma nazwę „Program innego konta Windowsa” i `path: null`
+- `boot.delays` → `rows: DelayRow[]`, `gaps` (także wyłączony albo ucięty dziennik); do 300 wpisów i 3 s. Program innego konta ma nazwę „Program innego
+  konta Windowsa”, a gdy nie wiadomo czyjego: „Program z folderu konta, którego nie da się ustalić”; w obu `path: null`
 
 **Nowe pola**
 - `startup.list`: `gone`
@@ -256,10 +260,16 @@ Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że us�
 Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
 z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
 
+Usługa Windowsa (`windows: true`) to także usługa z `Program Files\Windows *` i zbudowana razem z Windowsem („WinBuild” w wersji pliku).
+
+**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno niczego
+wtedy nie proponuje, a każde polecenie zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po
+wydaniu biletu, `rs-admin.exe` odpowiada `odmowa`.
+
 **Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę |
+| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę. Pid musi być dokładnym numerem procesu, inaczej kod `brak` (T461) |
 | `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak`. Okno programu z prawami administratora: kod `uprawnienia` |
 | `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
 | `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
@@ -272,6 +282,7 @@ usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej)
 zmianą z „Cofnij” (`Change.what: 'addon'`); działa od ponownego uruchomienia Eksploratora albo logowania. Dodatki przeglądarek zmienia
 tylko przeglądarka: `addon.open {where, profile}` (agent; `profile` = nazwa folderu profilu) otwiera jej stronę dodatków; adres pochodzi z zamkniętej listy.
 Odpowiedź: `page` (czy przeglądarka sama otwiera tę stronę; Chrome pomija taki adres z wiersza poleceń) i `address` do wklejenia.
+Dodatek, którego biblioteki nie da się ustalić, ma `changeable: 'nie'`. Dodatki nie mają ostrzeżeń D22, a dodatku zabezpieczeń program nie wyłącza.
 
 **Co uruchamia program** (okno, czysta funkcja `src/shared/starters.ts`): wpisy autostartu, zadania i usługi, których `program` to ten sam plik
 (pewne) albo plik z folderu tego samego zainstalowanego programu (pokazane, niezaznaczone). „Wyłącz to, co go uruchamia” to zwykłe
@@ -288,15 +299,23 @@ Typy: `src/shared/quarantine.ts`.
 - **Prawa klienta**: `q.put {items}` przenosi tylko to, co klient sam mógłby zabrać: `DELETE` na rzeczy albo `FILE_DELETE_CHILD` na
   folderze nad nią, sprawdzone jego żetonem na otwartych uchwytach, przed zajęciem i po nim. Inaczej kod `uprawnienia` i nic się nie rusza.
 - **Zgoda na rzecz administratora**: `q.allow` → `admin.run` → `q.put {ticketId}`. `rs-admin.exe` niczego nie przenosi, zapisuje tylko
-  `tickets\<id>.allowed` (właściciel: Administratorzy, DACL chroniony). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
+  `tickets\<id>.allowed`: treść biletu podpisana kluczem pomocnika (rodzaj „zgoda”, T523). Przenosi usługa, tymi samymi regułami, dla tego samego konta.
 - **Prawo do miejsca, w które rzecz wraca**: opis wpisu mówi tylko, skąd rzecz pochodzi, i niczego nie dowodzi, bo mógł być przez chwilę
   otwarty dla innych. `q.restore {ids}` przywraca więc tylko tam, gdzie klient sam mógłby rzecz wstawić (jego żeton: dodanie pliku albo
   folderu; brakujący folder powstaje jako folder tego konta, z prawami dziedziczonymi). Inaczej kod `uprawnienia` i droga: `q.allowBack` →
-  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana ze skrótem `meta.json`, znacznikiem treści i pełną ścieżką docelową: gdy
-  którekolwiek się różni, nic nie wraca. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
-- **Pieczęć**: rzecz zabrana za zgodą dostaje w ProgramData, gdzie konto nie pisze, zapis skrótu `meta.json` i znacznika rzeczy. Powrót za
-  zgodą wymaga zgodności z tym zapisem, bo okno zgody pokazuje ścieżkę, a nie prawa ani resztę opisu. Brak albo niezgodność (np. po
-  „Kontynuuj” w Eksploratorze) = odmowa; rzecz zostaje w kwarantannie i da się ją trwale usunąć albo skopiować jako administrator.
+  `admin.run` → `q.restore {ticketId}`. Zgoda jest związana z pełną ścieżką docelową, a rzecz musi zgadzać się z pieczęcią. Na czas porównania i zmiany nazwy plik nie może być otwarty przez nikogo innego.
+- **Pieczęć**: `ProgramData\RegulatedSpace\seals\<id>.json`, podpisana (rodzaj „pieczęć”): `id`, `meta` (skrót `meta.json`), `log` (numer
+  dziennika zmian dysku), `stamp` (rzecz po przeniesieniu). Ma ją każda rzecz z dysku z dziennikiem. Przed przeniesieniem powstaje wstępna,
+  bez `log` i `stamp`; gdy taka zostanie, przeniesienie zostało przerwane albo ktoś dosięgnął rzeczy. Usługa nie rusza, gdy do `seals`
+  może pisać ktoś poza administratorem.
+- **Powrót za zgodą** wymaga zgodnej pieczęci. Osobne zdania odmowy: brak pieczęci, uszkodzona albo obca, wstępna, dziennik dysku wyłączony
+  albo założony na nowo („nie wiadomo”), plik z innymi nazwami („nie wiadomo”), ktoś miał dostęp. Rzecz zostaje w kwarantannie: można ją
+  trwale usunąć albo skopiować jako administrator. Po zmianie nazwy jest porównywana jeszcze raz i przy różnicy zabierana z powrotem.
+- **Dysk bez dziennika zmian**: rzecz z miejsca administratora zostaje na miejscu (`odmowa` już przy `q.allow`). Własna rzecz konta idzie
+  bez pieczęci, a `meta.json` ma `noLog: true`.
+- **Nieudany zapis pieczęci albo policzenie po przeniesieniu**: rzecz wraca na miejsce, kod `blad` z powodem. Rzecz administratora, której
+  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`.
+- **Kilka nazw jednego pliku**: nazwa leżąca w kwarantannie liczy się pod swoją dawną ścieżką, więc liczby są wszędzie te same.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
 - **Prawdziwe miejsce**: ścieżki programów, usług, zaplanowanych zadań i bibliotek gier są porównywane tam, dokąd naprawdę prowadzą
@@ -333,19 +352,20 @@ Typy: `src/shared/quarantine.ts`.
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `q.put` | `items: {path, record, seq, bytes, files, stamp?}[]` (≤ 2000), `reason`, `keep: string[]` | `results: {path, id?, code?, error?}[]`; każda pozycja osobno, błąd jednej nie zatrzymuje reszty. `id` razem z `error`: leży w kwarantannie, ale zmieniła się po drodze, więc okno nie usuwa jej trwale |
-| `q.allow` | jak `q.put` | `ticketId`, `paths` (których dotyczy zgoda: tyle, ile nazw mieści się w jej treści), `summary`, `files`, `bytes`. Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód” |
+| `q.allow` | jak `q.put` | `ticketId`, `paths` (całe foldery, które mieszczą się w opisie, niekoniecznie pierwsze z listy), `summary`, `files`, `bytes`, `warning?` (zdanie o plikach z innymi nazwami; okno pokazuje je przy pytaniu). Dla pozycji, które `q.put` oddał z kodem `uprawnienia`: konto samo nie mogłoby ich ruszyć. Pierwsza przeszkoda odmawia całości zdaniem „ścieżka: powód”. Powtórzona ścieżka albo rzecz leżąca w innej z listy: `argument` |
 | `q.put` | `ticketId` | `results` w kolejności z `q.allow`, po zgodzie zapisanej przez `rs-admin.exe`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
-| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu |
+| `q.list` | `offset` | `items: QuarantineItem[]` ze wszystkich dysków (tyle, ile mieści odpowiedź), `total`, `version`, `gaps`. `partial: true`: to, co zostało po przerwanym usuwaniu; `shared: true`: pliki z innymi nazwami. Takie rzeczy są liczone na nowo przy każdej liście |
 | `q.restore` | `ids` (≤ 2000) | `results: {id, path?, code?, error?}[]`, `path` = gdzie naprawdę leży. Kod `uprawnienia`: potrzebna zgoda |
-| `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (których dotyczy zgoda: tyle pierwszych, ile miejsc mieści się w jej treści), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości |
-| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą |
+| `q.allowBack` | `ids` (≤ 2000) | `ticketId`, `ids` (całe foldery, o ile odpowiedź je zmieści; reszta w następnej zgodzie), `summary`, `files`, `bytes`. Pierwsza przeszkoda odmawia całości; niezgodna pieczęć: `odmowa` |
+| `q.restore` | `ticketId` | `results` w kolejności `ids` z `q.allowBack`. Zgoda jest jednorazowa, ważna 10 minut i zużyta przed pracą. Niezgodna pieczęć także po zgodzie: `odmowa`; nazwa zajęta po zgodzie: `zmienione` |
 | `q.ticket` | `ids` (≤ 20 000) | `ticketId`, `files`, `bytes`, `paths` (do pokazania przed zgodą) i `morePaths` (ile się nie zmieściło), `summary` (opis zapisany w bilecie; okno podaje go w `admin.run` bez zmian) |
 | `journal.list` | `offset`, `limit` (≤ 500) | `entries: JournalEntry[]`, `total` |
 
 **Znacznik `stamp`** (nieobowiązkowy): skrót z tablicy plików dla każdej rzeczy w środku: nazwa, numer, daty (bez daty otwarcia), atrybuty,
 rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znacznikiem z `files.measure` przenosi tylko to, w czym od
 tamtej chwili nic się nie zmieniło; inaczej `zmienione` i nic się nie rusza. Sprawdza go po zajęciu rzeczy, a folder drugi raz po zmianie
-nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży.
+nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży. Przy rzeczy
+za zgodą usługa porównuje stan sprzed i po przeniesieniu także bez `stamp`.
 „Przenieś na inny dysk” pobiera znacznik **przed** kopiowaniem. Nie wykryje zapisu przez plik zmapowany w pamięci, którego
 program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 
@@ -382,7 +402,7 @@ Typy: `src/shared/programs.ts`.
 
 | Polecenie | Kto | Odpowiedź |
 | --- | --- | --- |
-| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno; `protected` = ostrzeżenie D22 przed deinstalatorem, `null` = zwykły program |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
 | `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |

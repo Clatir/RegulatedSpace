@@ -11,6 +11,7 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
 - „Zostaw tylko w chmurze”: zwalnia miejsce po plikach, które chmura już ma. Plik, którego jeszcze nie wysłano, zostaje na dysku.
 - „Do zrobienia” zbiera wszystko: miejsce, dyski, start Windowsa, nieużywane programy, czyszczenie i stare pliki.
 - Ustawienie zmienione tuż przed zamknięciem programu nie ginie.
+- Instalator uruchomiony ręcznie pyta, zanim zakończy otwarty program. Dotąd zamykał go po 15 sekundach, także w trakcie skanu.
 
 ## 0.6.0
 
@@ -73,8 +74,10 @@ Druga połowa pytania: czego nie używam i co mogę usunąć.
 - Trwałe usunięcie zawsze potwierdzasz w oknie Windowsa i widzisz przedtem, ile plików zniknie.
 - Dziennik wszystkiego, co przeniesiono, przywrócono, usunięto i zmieniono.
 - Skan czyta dysk drugi raz, gdy w trakcie zmieniło się na nim tyle, że suma nie zgadza się z Windowsem.
+  Pyta wtedy Windowsa o pliki zmienione przed chwilą, bo na dysku zmiany pojawiają się z opóźnieniem.
 - „Co przybyło” mówi, gdy plik z kilkoma nazwami liczy się teraz przy innej nazwie. Na dyskach ReFS taki plik liczy się raz.
 - Kopia dysku albo inny dysk pod tą samą literą nie pokazuje już cudzych wyników w „Do zrobienia”.
+- Pomocnik nie szuka już w sieci programu, który ktoś wpisał w zaplanowanym zadaniu.
 
 ## 0.2.0
 

@@ -10,7 +10,7 @@ import { useAsked } from '../scan/useAsked'
 import { StateLine } from './StateLine'
 import { helperView, removedWords, stayWords } from './texts'
 
-const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie', remove: 'Usuń pomocnika' } as const
+const BUTTON = { install: 'Zainstaluj pomocnika', update: 'Zaktualizuj pomocnika', repair: 'Zainstaluj ponownie', remove: 'Usuń pomocnika…' } as const
 
 /** The answers are kept by their subject, and this one has to be new each time. */
 let askings = 0
@@ -65,7 +65,7 @@ function RemoveWords({ asking }: { asking: number }) {
   const unknown = asked.error !== null || (r !== null && (!r.ok || r.value.gaps.length > 0))
   return (
     <>
-      <p className="leading-snug">Bez pomocnika skan nie przeczyta tablicy plików i nie zobaczy wszystkiego. Windows zapyta o zgodę na usunięcie. Pomocnika można potem zainstalować ponownie.</p>
+      <p className="leading-snug">Bez pomocnika skan nie przeczyta spisu plików i nie zobaczy wszystkiego. Windows zapyta o zgodę na usunięcie. Pomocnika można potem zainstalować ponownie.</p>
       {(active > 0 || unknown) && (
         <p className="leading-snug text-warn" data-testid="helper-remove-changes">
           {active > 0 && `${stayWords(active)} `}
@@ -102,7 +102,7 @@ export function HelperSection() {
   return (
     <Section title="Pomocnik" data-testid="settings-helper">
       <p className="leading-snug text-muted">
-        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania tablicy plików dysku, do kwarantanny i do zmian w „Co zamula”.
+        Pomocnik to mała usługa Windowsa o nazwie RegulatedSpaceHelper, która ma uprawnienia potrzebne do przeczytania spisu plików dysku, do kwarantanny i do zmian w „Co zamula”.
         Bez niego skan nie zobaczy wszystkiego, a usuwać ani zmieniać się nie da. Windows zapyta o zgodę przy instalacji, a potem przy usunięciu pomocnika, gdy nowa wersja programu zmieni jego samego, przy trwałym usuwaniu plików i przy zmianie usługi Windowsa albo chronionego programu. Uruchamia się,
         gdy program go potrzebuje, i kończy się minutę po jego zamknięciu.
       </p>

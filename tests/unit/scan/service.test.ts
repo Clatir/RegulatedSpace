@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScanProgress, Settings, VolumeInfo } from '@shared/api'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { registerScan, type ScanDeps } from '../../../src/main/scan'
@@ -198,10 +198,13 @@ describe('scans of several disks at once', () => {
       log: () => undefined
     })
     /** The walk has its list and asks for the moment to write it down. */
+    /** A disk ends only after it was started: on a busy machine a saved result may give way to the next disk late. */
+    const once = (of: string, act: () => void): void => (under.has(of) ? act() : void vi.waitFor(() => expect(under.has(of)).toBe(true), 20_000).then(act))
     const written = (of: string): void => listeners.forEach((cb) => cb({ type: 'scan.progress', scanId: under.get(of)!, phase: 'waiting', done: 0, total: 0 }))
-    return { scan, calls, taken, written, done: (of: string) => end(of, { type: 'scan.done' }), failed: (of: string) => end(of, { type: 'scan.failed', code: 'blad', error: 'Dysk nie odpowiada.' }) }
+    return { scan, calls, taken, written, done: (of: string) => once(of, () => end(of, { type: 'scan.done' })), failed: (of: string) => once(of, () => end(of, { type: 'scan.failed', code: 'blad', error: 'Dysk nie odpowiada.' })) }
   }
   const soon = (): Promise<unknown> => new Promise((r) => setTimeout(r, 15))
+  const called = (t: ReturnType<typeof several>, what: string): Promise<void> => vi.waitFor(() => expect(t.calls).toContain(what), 20_000)
   const phases = async (t: ReturnType<typeof several>) => (await t.scan.progress()).map((p) => `${p.volume} ${p.phase}`)
   const C = disk({})
   const D = disk({ letter: 'D', path: 'D:\\', serial: '2', system: false, drives: [1] })
@@ -231,8 +234,7 @@ describe('scans of several disks at once', () => {
     await all[0]
     expect(t.calls).not.toContain('scan.start E')
     t.done('D')
-    await soon()
-    expect(t.calls).toContain('scan.start E')
+    await called(t, 'scan.start E')
     t.done('E')
     expect((await Promise.all(all)).map((r) => r.ok)).toEqual([true, true, true])
   })
@@ -277,12 +279,10 @@ describe('scans of several disks at once', () => {
     expect(t.calls).toEqual(['walk.start N:\\', 'scan.start C'])
     t.done('C')
     expect((await c).ok).toBe(true)
-    await soon()
-    expect(t.calls).toContain('walk.write N:\\')
+    await called(t, 'walk.write N:\\')
     // Now it is the disk of Windows that waits.
     const again = t.scan.start('C:\\')
-    await soon()
-    expect(await phases(t)).toEqual(['N:\\ waiting', 'C:\\ waiting'])
+    await vi.waitFor(async () => expect(await phases(t)).toEqual(['N:\\ waiting', 'C:\\ waiting']), 20_000)
     t.done('N:\\')
     expect((await n).ok).toBe(true)
     await soon()
@@ -302,8 +302,7 @@ describe('scans of several disks at once', () => {
     expect(t.calls).not.toContain('scan.release D')
     t.done('C')
     await c
-    await soon()
-    expect(t.calls).toContain('scan.release D')
+    await called(t, 'scan.release D')
   })
 
   it('a disk that is refused as taken never leaves the others waiting for it', async () => {

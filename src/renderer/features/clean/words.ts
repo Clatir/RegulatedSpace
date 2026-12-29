@@ -3,7 +3,7 @@ import type { CleanDone, CleanLeft, CleanPlace, CleanReady, CleanRow, RunningApp
 import type { BinTotals } from '@shared/bin'
 import { programName } from '@shared/catalog'
 import type { CleanCategory } from '@shared/catalog/types'
-import { counted, formatDate, formatSize } from '@shared/format'
+import { counted, formatDate, formatSize, plural } from '@shared/format'
 import type { PutResult } from '@shared/quarantine'
 
 export type Shelf = 'bezpieczne' | 'do-przejrzenia' | 'osobno'
@@ -96,10 +96,10 @@ export function amountWords(c: Chosen): string {
 }
 
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
-const things = (n: number): string => counted(n, 'rzecz', 'rzeczy', 'rzeczy')
+const things = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 
 /** What was thrown away already goes with the bin, also when elsewhere it would stay. */
-export const specialWords = (n: number): string | null => (n ? `W Koszu są też ${things(n)} z kodem albo z plikami z chmury. Znikną razem z resztą.` : null)
+export const specialWords = (n: number): string | null => (n ? `W Koszu ${plural(n, 'jest', 'są', 'jest')} też ${things(n)} z kodem albo z plikami z chmury. ${plural(n, 'Zniknie', 'Znikną', 'Zniknie')} razem z resztą.` : null)
 /** What Windows removes for good, with the disk it is on. */
 export const goneWords = (r: { name: string; disks: readonly string[] }): string => (r.disks.length ? `${r.name} (${r.disks.length > 1 ? 'dyski' : 'dysk'} ${r.disks.join(', ')})` : r.name)
 /** Why a category in the question goes only in part or not at all. */

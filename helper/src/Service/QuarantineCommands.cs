@@ -207,15 +207,17 @@ namespace RegulatedSpace
         public Action Allow(Client c, Dictionary<string, object> args, JObj r)
         {
             Order order = OrderOf(args);
+            Once(order.Wishes);
             Ready();
             long files = 0, bytes = 0;
+            bool shared = false;
             List<string> paths = new List<string>();
             List<object> items = new List<object>();
             using (QuarantineMover mover = new QuarantineMover(config))
                 foreach (int i in QuarantineWords.Fit(QuarantineWords.Out, order.Wishes.ConvertAll<string>(delegate(QuarantineWish x) { return x.Path; })))
                 {
                     QuarantineWish w = order.Wishes[i];
-                    Named(w.Path + ": ", delegate() { mover.Check(w, order.Keep); });
+                    Named(w.Path + ": ", delegate() { shared |= mover.Check(w, order.Keep).Shared; });
                     files += w.Files;
                     bytes += w.Bytes;
                     paths.Add(w.Path);
@@ -226,7 +228,18 @@ namespace RegulatedSpace
             Ticket t = Tickets.Create(QuarantineConsent.Out, summary, new JObj().Set(QuarantineConsent.Client, SidOf(c)).Set("files", files).Set("bytes", bytes).Set("items", items)
                 .Set("reason", order.Reason).Set("keep", order.Keep.ConvertAll<object>(delegate(string k) { return k; })));
             r.Set("ticketId", t.Id).Set("paths", paths.ConvertAll<object>(delegate(string p) { return p; })).Set("summary", summary).Set("files", files).Set("bytes", bytes);
+            if (shared) r.Set("warning", "Są tu pliki, które mają też inne nazwy. Jeśli po przeniesieniu któraś z nich zniknie albo coś się pod nią zmieni, program nie wstawi tych plików z powrotem w miejsce administratora.");
             return null;
+        }
+
+        /// <summary>Nothing twice and nothing inside another thing of the list: the numbers of the consent would count it twice.</summary>
+        static void Once(List<QuarantineWish> wishes)
+        {
+            HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (QuarantineWish w in wishes) if (!paths.Add(w.Path)) throw new Refusal(Codes.Argument, "Na liście jest dwa razy to samo: " + w.Path);
+            foreach (QuarantineWish w in wishes)
+                for (int at = w.Path.LastIndexOf('\\'); at > 0; at = w.Path.LastIndexOf('\\', at - 1))
+                    if (paths.Contains(w.Path.Substring(0, at))) throw new Refusal(Codes.Argument, "Na liście jest i folder, i rzecz, która w nim leży: " + w.Path);
         }
 
         public Action Put(Client c, Dictionary<string, object> args, JObj r)
@@ -394,12 +407,13 @@ namespace RegulatedSpace
             QuarantineMeta m = e.Meta;
             long files = m.Files, bytes = m.Bytes;
             bool partial = e.State == QuarantineState.PartlyPurged;
-            if (partial)
+            if (partial || m.Shared)
             {
-                // Part of it is gone, so the numbers of the day it came are not true any more.
+                // Part of it is gone, or another name of a file is and the file counts here now: the numbers of the day it came are
+                // not true any more, and those of the removal would never agree with them.
                 try
                 {
-                    if (volume == null) volume = new QuarantineVolume(s.Volume);
+                    if (volume == null) volume = VolumeOf(s);
                     QuarantineContent left = QuarantineStore.Count(e, volume);
                     files = left.Files;
                     bytes = left.Bytes;
@@ -426,6 +440,14 @@ namespace RegulatedSpace
                 }
             if (found == null) throw new Refusal(Codes.Missing, "Nie ma tej rzeczy w kwarantannie.");
             return found;
+        }
+
+        /// <summary>The caller disposes it.</summary>
+        static QuarantineVolume VolumeOf(QuarantineStore s)
+        {
+            QuarantineVolume v = new QuarantineVolume(s.Volume);
+            v.Origin = s.Origin;
+            return v;
         }
 
         static List<string> SomeIds(Dictionary<string, object> args)
@@ -458,8 +480,11 @@ namespace RegulatedSpace
                         QuarantineStore s = homes[i];
                         Named(PathOf(s, id, accounts), delegate() { places.Add(mover.WayBack(s, id, taken)); });
                     }
+                    long text = 0;
                     foreach (int i in QuarantineWords.Fit(QuarantineWords.Back, places))
                     {
+                        // As much as one answer of `Restore` has room for: what was agreed to has to come back.
+                        if ((text += 3L * places[i].Length) > MostText && covered.Count > 0) break;
                         string id = ids[i];
                         QuarantineStore s = homes[i];
                         Named(PathOf(s, id, accounts), delegate()
@@ -539,7 +564,7 @@ namespace RegulatedSpace
                             if (text > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
                             QuarantineStore s = StoreOf(stores, id);
                             if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
-                            string path = mover.Restore(s, id, who, who == null ? back : null);
+                            string path = mover.Restore(s, id, who, back.Path);
                             text += 3 * path.Length;
                             one.Set("path", path);
                         }));
@@ -567,7 +592,7 @@ namespace RegulatedSpace
                     {
                         QuarantineStore s = StoreOf(stores, id);
                         QuarantineVolume volume;
-                        if (!volumes.TryGetValue(s.Volume.Letter, out volume)) volumes[s.Volume.Letter] = volume = new QuarantineVolume(s.Volume);
+                        if (!volumes.TryGetValue(s.Volume.Letter, out volume)) volumes[s.Volume.Letter] = volume = VolumeOf(s);
                         using (QuarantineEntry e = s.Open(id))
                         {
                             string path = s.Volume.Letter + ":" + e.Meta.Path;

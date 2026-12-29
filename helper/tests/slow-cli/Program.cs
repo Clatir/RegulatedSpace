@@ -1,6 +1,7 @@
 // The pure parts of the service's „Co zamula”, asked line by line (JSON in, JSON out): tests/unit/slow-helper.test.ts.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.Eventing.Reader;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -59,7 +60,8 @@ namespace RegulatedSpace.SlowCli
                     r.Set("link", link == null ? null : new JObj().Set("target", link.Target).Set("arguments", link.Arguments).Set("folder", link.Folder).Set("elevated", link.Elevated).Set("installer", link.Installer));
                     break;
                 case "guard":
-                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, Json.Str(q, "publisher"));
+                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, MakerOf(q, "unread"));
+                    if (q.ContainsKey("and")) g = Guarded.Stricter(g, Guarded.Find(null, Json.Str(q, "and"), null, MakerOf(q, "unreadToo")));
                     r.Set("guard", g == null ? null : g.Id);
                     break;
                 case "task":
@@ -91,10 +93,14 @@ namespace RegulatedSpace.SlowCli
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
                 case "delay":
-                    List<string> others = new List<string>();
-                    if (q.ContainsKey("others")) foreach (object o in (List<object>)q["others"]) others.Add((string)o);
-                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")), new OtherAccounts(Json.Str(q, "own"), Json.Str(q, "profiles") ?? "C:\\Users", others));
+                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")), Accounts(q));
                     r.Set("row", delay == null ? null : new JObj().Set("at", delay.At).Set("phase", delay.Phase).Set("kind", delay.Kind).Set("name", delay.Name).Set("path", delay.Path).Set("totalMs", delay.TotalMs).Set("extraMs", delay.ExtraMs));
+                    break;
+                case "delays":
+                    EventLogReader.Events.Clear();
+                    foreach (object x in (List<object>)q["events"]) EventLogReader.Events.Add((string)x);
+                    EventLogReader.Then = Json.Str(q, "then");
+                    BootDelays.Fill(r, Accounts(q));
                     break;
                 case "trouble":
                     r.Set("row", TroubleEvent.From(LogEvent.Read(Json.Str(q, "xml"))));
@@ -127,10 +133,10 @@ namespace RegulatedSpace.SlowCli
                     facts.Critical = Json.Bool(q, "critical", false);
                     facts.Shielded = Json.Bool(q, "shielded", false);
                     facts.Allowed = Json.Bool(q, "allowed", false);
-                    facts.Guard = Guarded.Find(null, facts.Program ?? facts.Name, null, Json.Str(q, "publisher"));
+                    facts.Guard = Guarded.Find(null, facts.Program ?? facts.Name, null, MakerOf(q, "unread"));
                     if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) facts.Services.Add((string)x);
                     ProcessAnswer a = ProcessRules.Judge(facts);
-                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable);
+                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
                     break;
                 case "uri":
                     r.Set("path", FileUri.PathOf(Json.Str(q, "uri")));
@@ -144,6 +150,15 @@ namespace RegulatedSpace.SlowCli
                 default:
                     throw new FormatException("nieznane pytanie");
             }
+        }
+
+        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), null); }
+
+        static OtherAccounts Accounts(Dictionary<string, object> q)
+        {
+            List<string> others = new List<string>();
+            if (q.ContainsKey("others")) foreach (object o in (List<object>)q["others"]) others.Add((string)o);
+            return new OtherAccounts(Json.Str(q, "own"), Json.Str(q, "profiles") ?? "C:\\Users", others);
         }
 
         /// <summary>The logs of a made-up computer, the newest event first, asked with the very queries Windows gets.</summary>
@@ -169,7 +184,9 @@ namespace RegulatedSpace.SlowCli
                 broken = 0;
                 got.Failed = fails != null && query.Contains(fails);
                 got.All = slow == null || !query.Contains(slow);
-                if (got.Failed || !got.All) return got;
+                if (got.Failed) return got;
+                // The time of a slow one ends after `after` events.
+                int end = got.All ? most : (int)Json.Long(q, "after", 0);
                 // The age of an event is the only thing plain XPath cannot ask for.
                 string plain = Regex.Replace(query, "TimeCreated\\[[^\\]]*\\]", "true()");
                 if (plain == query) throw new FormatException("pytanie bez terminu");
@@ -177,7 +194,7 @@ namespace RegulatedSpace.SlowCli
                 foreach (KeyValuePair<string, XmlDocument> e in events)
                 {
                     if (e.Key != log || e.Value.SelectSingleNode(plain) == null) continue;
-                    if (taken++ == most) { got.All = false; break; }
+                    if (taken++ == end) { got.All = false; break; }
                     LogEvent read = LogEvent.Read(e.Value.OuterXml);
                     got.Oldest = read.At;
                     take(read);

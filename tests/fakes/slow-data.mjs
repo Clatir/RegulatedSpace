@@ -9,6 +9,8 @@
 //
 // „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
 // they are asked, notatki.exe has a window that belongs to an administrator, and czat.exe can be ended only with Windows' consent.
+// As in the helper, a process is called by the description of its file, without one by the name of the file without „.exe”;
+// a recording always has the name of the file.
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import { createDiagnosisData } from './diagnosis-data.mjs'
@@ -95,6 +97,7 @@ const service = (key, name, extra = {}) => ({
   windows: false,
   changeable: 'tak',
   why: null,
+  only: null,
   ...extra
 })
 
@@ -291,7 +294,7 @@ export function createSlowData(env = process.env) {
     'process.ticket': ({ pid, born }) => {
       const p = alive(pid, born)
       if (!p) return gone()
-      return p.endable === 'zgoda' || p.name === 'notatki.exe' ? prepare(`Zakończ „${p.name}” (${p.program}).`, () => ended.add(pid)) : fail('odmowa', p.why ?? 'Tego procesu program nie kończy.')
+      return p.endable === 'zgoda' || fileOf(p) === 'notatki.exe' ? prepare(`Zakończ „${p.name}” (${p.program}).`, () => ended.add(pid)) : fail('odmowa', p.why ?? 'Tego procesu program nie kończy.')
     },
     'change.undo': ({ changeId }) => {
       const c = changes.find((x) => x.id === changeId)
@@ -309,22 +312,22 @@ export function createSlowData(env = process.env) {
   const IN_WINDOWS = { publisher: 'Microsoft Windows', endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }
   const ASKED = { endable: 'nie', why: 'To program chroniony: można go tylko poprosić o zamknięcie.' }
   const processList = [
-    ['VirtualBoxVM.exe', `${PF}\\Oracle\\VirtualBox\\VirtualBoxVM.exe`, 11.5, 4.1 * GB, 1.2 * MB, 0.6 * MB, { publisher: 'Oracle Corporation', windows: 1 }],
-    ['przegladarka.exe', `${PF}\\Przeglądarka\\przegladarka.exe`, 6.2, 1.3 * GB, 0.1 * MB, 0.4 * MB, { publisher: 'Zmyślona Przeglądarka', windows: 3 }],
-    ['kopia.exe', PROGRAMS.backup, 4.8, 210 * MB, 14 * MB, 9 * MB, { publisher: 'Zmyślona Kopia' }],
-    ['gwiazdozbior.exe', PROGRAMS.games, 2.1, 640 * MB, 0.3 * MB, 0, { publisher: 'Zmyślone Gry sp. z o.o.', windows: 1 }],
-    ['MsMpEng.exe', `${PF}\\Windows Defender\\MsMpEng.exe`, 1.9, 380 * MB, 2.4 * MB, 0.1 * MB, { publisher: 'Microsoft Corporation', protected: guarded('zabezpieczenia'), endable: 'nie', why: 'To proces usługi „Usługa antywirusowa Microsoft Defender”.', service: 'service:WinDefend' }],
-    ['czat.exe', PROGRAMS.voice, 1.2, 290 * MB, 0, 0, { publisher: 'Zmyślony Czat Inc.', windows: 1, endable: 'zgoda' }],
-    ['explorer.exe', 'C:\\Windows\\explorer.exe', 0.8, 160 * MB, 0, 0, { ...IN_WINDOWS, windows: 2 }],
-    ['dwm.exe', 'C:\\Windows\\System32\\dwm.exe', 0.7, 110 * MB, 0, 0, IN_WINDOWS],
-    ['notatki.exe', PROGRAMS.notes, 0.1, 85 * MB, 0, 0, { windows: 1 }],
-    ['SearchIndexer.exe', 'C:\\Windows\\System32\\SearchIndexer.exe', 0.6, 75 * MB, 3.1 * MB, 1.4 * MB, { ...IN_WINDOWS, why: 'To proces usługi „Windows Search”.', service: 'service:WSearch' }],
-    ['OneDrive.exe', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB, { publisher: 'Microsoft Corporation', protected: guarded('onedrive'), ...ASKED }],
+    ['VirtualBox Virtual Machine', `${PF}\\Oracle\\VirtualBox\\VirtualBoxVM.exe`, 11.5, 4.1 * GB, 1.2 * MB, 0.6 * MB, { publisher: 'Oracle Corporation', windows: 1 }],
+    ['Zmyślona Przeglądarka', `${PF}\\Przeglądarka\\przegladarka.exe`, 6.2, 1.3 * GB, 0.1 * MB, 0.4 * MB, { publisher: 'Zmyślona Przeglądarka', windows: 3 }],
+    ['Zmyślona Kopia', PROGRAMS.backup, 4.8, 210 * MB, 14 * MB, 9 * MB, { publisher: 'Zmyślona Kopia' }],
+    ['Gwiazdozbiór', PROGRAMS.games, 2.1, 640 * MB, 0.3 * MB, 0, { publisher: 'Zmyślone Gry sp. z o.o.', windows: 1 }],
+    ['Antimalware Service Executable', `${PF}\\Windows Defender\\MsMpEng.exe`, 1.9, 380 * MB, 2.4 * MB, 0.1 * MB, { publisher: 'Microsoft Corporation', protected: guarded('zabezpieczenia'), endable: 'nie', why: 'To proces usługi „Usługa antywirusowa Microsoft Defender”.', service: 'service:WinDefend' }],
+    ['Czat głosowy', PROGRAMS.voice, 1.2, 290 * MB, 0, 0, { publisher: 'Zmyślony Czat Inc.', windows: 1, endable: 'zgoda' }],
+    ['Eksplorator Windows', 'C:\\Windows\\explorer.exe', 0.8, 160 * MB, 0, 0, { ...IN_WINDOWS, windows: 2 }],
+    ['Menedżer okien pulpitu', 'C:\\Windows\\System32\\dwm.exe', 0.7, 110 * MB, 0, 0, IN_WINDOWS],
+    ['notatki', PROGRAMS.notes, 0.1, 85 * MB, 0, 0, { windows: 1 }],
+    ['Indeksator wyszukiwania', 'C:\\Windows\\System32\\SearchIndexer.exe', 0.6, 75 * MB, 3.1 * MB, 1.4 * MB, { ...IN_WINDOWS, why: 'To proces usługi „Windows Search”.', service: 'service:WSearch' }],
+    ['Microsoft OneDrive', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB, { publisher: 'Microsoft Corporation', protected: guarded('onedrive'), ...ASKED }],
     ['System', null, 1.4, 12 * MB, 0.8 * MB, 2.2 * MB, { endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }],
-    ['svchost.exe', svchost, 0.2, 48 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usług „Klient DHCP” i „Dziennik zdarzeń systemu Windows”.', service: 'service:Dhcp', services: ['Klient DHCP', 'Dziennik zdarzeń systemu Windows'] }],
-    ['svchost.exe', svchost, 0.1, 21 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usługi „Bufor wydruku”.', service: 'service:Spooler', services: ['Bufor wydruku'] }],
-    ['ArgusMonitor.exe', PROGRAMS.argus, 0.2, 60 * MB, 0, 0, { publisher: 'Argotronic UG', protected: guarded('argus'), windows: 1, ...ASKED }],
-    ['status.exe', `${PF}\\Drukarka domowa\\status.exe`, 0.1, 18 * MB, 0, 0, { publisher: 'Drukarka domowa SA', endable: 'nie', why: 'To proces usługi „Stan drukarki domowej”.', service: 'service:DrukarkaStatus' }]
+    ['Proces hosta dla usług systemu Windows', svchost, 0.2, 48 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usług „Klient DHCP” i „Dziennik zdarzeń systemu Windows”.', service: 'service:Dhcp', services: ['Klient DHCP', 'Dziennik zdarzeń systemu Windows'] }],
+    ['Proces hosta dla usług systemu Windows', svchost, 0.1, 21 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usługi „Bufor wydruku”.', service: 'service:Spooler', services: ['Bufor wydruku'] }],
+    ['Argus Monitor', PROGRAMS.argus, 0.2, 60 * MB, 0, 0, { publisher: 'Argotronic UG', protected: guarded('argus'), windows: 1, ...ASKED }],
+    ['status', `${PF}\\Drukarka domowa\\status.exe`, 0.1, 18 * MB, 0, 0, { publisher: 'Drukarka domowa SA', endable: 'nie', why: 'To proces usługi „Stan drukarki domowej”.', service: 'service:DrukarkaStatus' }]
   ].map(([name, program, cpu, memory, read, write, more], i) => ({
     pid: 1000 + i * 4,
     born: String(133_800_000_000_000_000 + i),
@@ -343,6 +346,7 @@ export function createSlowData(env = process.env) {
     readBytesPerSec: Math.round(read),
     writeBytesPerSec: Math.round(write)
   }))
+  const fileOf = (p) => p.program?.slice(p.program.lastIndexOf('\\') + 1)
   /** The numbers of the processes that were closed or ended. */
   const ended = new Set()
   const alive = (pid, born) => processList.find((p) => p.pid === pid && p.born === born && !ended.has(pid))
@@ -359,6 +363,7 @@ export function createSlowData(env = process.env) {
 
   /** Two minutes with one stutter: a backup takes the processor and the disk about ten seconds before the mark. */
   const recording = (startedAt) => {
+    const [backup, browser] = [PROGRAMS.backup, `${PF}\\Przeglądarka\\przegladarka.exe`].map((program) => processList.find((p) => p.program === program))
     const samplesOfIt = Array.from({ length: 480 }, (_, i) => {
       const t = i * 250
       const wave = ((i * 37) % 17) - 8
@@ -376,12 +381,14 @@ export function createSlowData(env = process.env) {
         gpuMemoryUsed: 3.1 * GB,
         top: [
           [500, stall ? 22 : 34 + wave / 2, 5.2 * GB, 2 * MB, 0, 0, stall ? 40 : 79],
-          [640, stall ? 58 : 1, 0.3 * GB, stall ? 90 * MB : 0, stall ? 30 * MB : 0, stall ? 90 : 0, 0],
-          [720, 3, 0.9 * GB, 0.1 * MB, 0, 1, 2]
+          [backup.pid, stall ? 58 : 1, 0.3 * GB, stall ? 90 * MB : 0, stall ? 30 * MB : 0, stall ? 90 : 0, 0],
+          [browser.pid, 3, 0.9 * GB, 0.1 * MB, 0, 1, 2]
         ]
       }
     })
-    return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia.exe', 640: 'kopia.exe', 720: 'przegladarka.exe' }, samples: samplesOfIt }
+    // The game ended before the recording was saved: nobody can say any more which file it was.
+    const origins = { 500: { born: '133799999999999999' }, ...Object.fromEntries([backup, browser].map(({ pid, born, program }) => [pid, { born, program }])) }
+    return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia', [backup.pid]: 'kopia', [browser.pid]: 'przegladarka' }, origins, samples: samplesOfIt }
   }
 
   let recordingSince = null
@@ -407,8 +414,8 @@ export function createSlowData(env = process.env) {
           if (p.endable === 'nie' && (!p.protected || p.protected.id === 'zabezpieczenia')) return fail('odmowa', p.why)
           if (p.protected && m.ack !== true) return fail('ostrzezenie', p.protected.warning)
           if (!p.windows) return fail('brak', 'Ten program nie ma okien.')
-          if (p.name === 'notatki.exe') return fail('uprawnienia', 'Okno tego programu działa z prawami administratora.')
-          const stays = ['VirtualBoxVM.exe', 'czat.exe'].includes(p.name)
+          if (fileOf(p) === 'notatki.exe') return fail('uprawnienia', 'Okno tego programu działa z prawami administratora.')
+          const stays = ['VirtualBoxVM.exe', 'czat.exe'].includes(fileOf(p))
           if (!stays) ended.add(p.pid)
           return { delay: 300, reply: () => ({ ok: true, closed: !stays }) }
         }
@@ -416,7 +423,7 @@ export function createSlowData(env = process.env) {
           const p = alive(m.pid, m.born)
           if (!p) return gone()
           if (p.endable === 'nie' || p.protected) return fail('odmowa', p.why ?? 'Tego programu RegulatedSpace nie kończy siłą.')
-          if (p.endable === 'zgoda' || p.name === 'notatki.exe') return fail('uprawnienia', 'Ten program działa z prawami administratora.')
+          if (p.endable === 'zgoda' || fileOf(p) === 'notatki.exe') return fail('uprawnienia', 'Ten program działa z prawami administratora.')
           ended.add(p.pid)
           return { ok: true }
         }

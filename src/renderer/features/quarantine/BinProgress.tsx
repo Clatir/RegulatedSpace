@@ -21,6 +21,7 @@ export function BinProgress({ or }: { or: keyof typeof WORDS }) {
       <div className="min-w-0 flex-1">
         <ProgressBar value={counts ? (100 * p.done) / p.total : null} label={WORDS[what]} />
         <p className="num mt-1 text-[12px] text-muted">{stopping && !asks ? 'Kończę bieżącą część…' : text}</p>
+        {p?.note && <p className="mt-1 text-[12px]">{p.note}</p>}
       </div>
       {counts && (
         <button

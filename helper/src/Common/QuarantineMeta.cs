@@ -40,6 +40,8 @@ namespace RegulatedSpace
         public string Path;
         /// <summary>`Shared`: some of its files had another name elsewhere, so its removal will not give all of its space back.</summary>
         public bool Directory, Shared;
+        /// <summary>Windows kept no log of changes on this disk then, so the thing has no seal (QuarantineSeal).</summary>
+        public bool NoLog;
         public long Reference, Bytes, Files, MovedAtMs;
         public string Reason, ShortName;
         public uint Attributes;
@@ -81,7 +83,9 @@ namespace RegulatedSpace
             JObj o = new JObj().Set("version", VersionNow).Set("id", Id).Set("path", Path).Set("dir", Directory).Set("reference", Whole(Reference)).Set("bytes", Bytes).Set("files", Files)
                 .Set("movedAt", MovedAtMs).Set("reason", Reason).Set("shortName", ShortName).Set("attributes", (long)Attributes)
                 .Set("times", new List<object> { Whole(Times[0]), Whole(Times[1]), Whole(Times[2]), Whole(Times[3]) }).Set("parents", parents);
-            return Json.Write(Shared ? o.Set("shared", true) : o);
+            if (Shared) o.Set("shared", true);
+            if (NoLog) o.Set("noLog", true);
+            return Json.Write(o);
         }
 
         // ------------------------------------------------------------ reading
@@ -129,6 +133,9 @@ namespace RegulatedSpace
             object shared;
             if (o.TryGetValue("shared", out shared) && !(shared is bool)) throw Bad("shared");
             m.Shared = shared is bool && (bool)shared;
+            object noLog;
+            if (o.TryGetValue("noLog", out noLog) && !(noLog is bool)) throw Bad("noLog");
+            m.NoLog = noLog is bool && (bool)noLog;
             m.Reference = Text(o.ContainsKey("reference") ? o["reference"] : null, "reference");
             m.Bytes = Number(o, "bytes", 1L << 53);
             m.Files = Number(o, "files", 1L << 53);

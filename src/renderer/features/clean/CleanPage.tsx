@@ -112,7 +112,7 @@ function Row({ row, at }: { row: CleanRow; at: number | null }) {
           )}
           {picked && picked.size > 0 && (
             <p className="num text-[12px] leading-snug" data-testid={`${id}-picked`}>
-              Zaznaczone: {counted(picked.size, 'rzecz', 'rzeczy', 'rzeczy')}, {formatSize([...picked.values()].reduce((a, p) => a + p.bytes, 0))}.
+              Zaznaczone: {counted(picked.size, 'pozycja', 'pozycje', 'pozycji')}, {formatSize([...picked.values()].reduce((a, p) => a + p.bytes, 0))}.
             </p>
           )}
         </div>

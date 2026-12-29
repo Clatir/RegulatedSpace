@@ -64,8 +64,6 @@ namespace RegulatedSpace
             }
         }
 
-        public bool Waits { get { lock (turn) return waiting > 0; } }
-
         public LineReader Reader() { return new LineReader(pipe); }
 
         /// <summary>Runs `work` with the rights of this client, on the thread that has read its line.</summary>
@@ -133,9 +131,6 @@ namespace RegulatedSpace
         }
 
         public int Count { get { lock (clients) return clients.Count; } }
-
-        /// <summary>A command of somebody is at work.</summary>
-        public bool Working { get { lock (clients) return clients.Exists(delegate(Client c) { return c.Waits; }); } }
 
         /// <summary>A connection that is only kept open would keep the service running for good. Whoever is behind it connects again with the next command.</summary>
         public void DropSilent(long ms)

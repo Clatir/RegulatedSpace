@@ -4,7 +4,7 @@ import { act, createElement as h, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from '../../src/renderer/app/ErrorBoundary'
-import { ContextMenu, type MenuEntry } from '../../src/renderer/components/ContextMenu'
+import { ContextMenu, type MenuEntry, type MenuItem } from '../../src/renderer/components/ContextMenu'
 import { Dialog } from '../../src/renderer/components/Dialog'
 import { Toasts } from '../../src/renderer/components/Toasts'
 import { Segmented } from '../../src/renderer/components/ui'
@@ -117,6 +117,39 @@ describe('menu kontekstowe', () => {
     expect(picks).toEqual(['3'])
     expect(document.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(opener)
+  })
+
+  it('the focus stays with what it was on, whatever comes, goes or is switched off while the menu is open', () => {
+    picks.length = 0
+    const item = (testId: string, o: Partial<MenuItem> = {}): MenuItem => ({ label: testId, testId, onPick: () => picks.push(testId), ...o })
+    const show = (...now: MenuItem[]) => render(h(ContextMenu, { label: 'Gra', heading: true, at: { x: 5, y: 5 }, items: now, onClose: () => undefined }))
+    show(item('zakoncz'), item('wylacz'), item('odinstaluj'))
+    expect(document.querySelector('[data-testid="menu-heading"]')!.textContent).toBe('Gra')
+    key('ArrowDown')
+    show(item('wylacz'), item('odinstaluj'))
+    expect(focused()).toBe('wylacz')
+    show(item('odinstaluj'))
+    key('Enter')
+    expect(picks).toEqual([])
+    show(item('zakoncz'), item('odinstaluj'))
+    key('Home')
+    show(item('zakoncz', { disabled: 'Już nie działa.' }), item('odinstaluj'))
+    key('Enter')
+    expect(picks).toEqual([])
+    key('ArrowDown')
+    key('Enter')
+    expect(picks).toEqual(['odinstaluj'])
+  })
+
+  it('the wheel closes it, a list that moves by itself does not', () => {
+    const close = vi.fn()
+    render(h(ContextMenu, { label: 'Gra', at: { x: 5, y: 5 }, items: [{ label: 'A', onPick: () => undefined }], onClose: close }))
+    act(() => void document.body.dispatchEvent(new Event('scroll')))
+    expect(close).not.toHaveBeenCalled()
+    act(() => void document.querySelector('[data-testid="context-menu"]')!.dispatchEvent(new Event('wheel', { bubbles: true })))
+    expect(close).not.toHaveBeenCalled()
+    act(() => void document.body.dispatchEvent(new Event('wheel', { bubbles: true })))
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('mówi, dlaczego pozycja jest wyłączona, i jej nie wybiera; Esc zamyka', () => {
@@ -261,5 +294,55 @@ describe('granica błędu strony', () => {
     click(host.querySelector('button'))
     expect(host.textContent).toBe('Strona działa')
     quiet.mockRestore()
+  })
+})
+
+describe('fokus po oknie, którego przycisk zniknął', () => {
+  let drop: (what: 'button' | 'table') => void
+  let ask: () => void
+  let answer: () => void
+  function Page() {
+    const [gone, setGone] = useState<string[]>([])
+    const [open, setOpen] = useState(false)
+    drop = (what) => setGone((g) => [...g, what])
+    ask = () => setOpen(true)
+    answer = () => setOpen(false)
+    return h(
+      'main',
+      { tabIndex: -1 },
+      !gone.includes('table') && h('div', { role: 'grid', tabIndex: 0 }, 'tabela'),
+      !gone.includes('button') && h('button', { id: 'opener' }, 'Usuń…'),
+      open && h(Dialog, { title: 'Pytanie', onClose: () => setOpen(false), actions: h('button', { 'data-autofocus': '' }, 'Anuluj'), children: h('p', null, 'Treść') })
+    )
+  }
+  const openFrom = () => {
+    render(h(Page))
+    act(() => document.getElementById('opener')!.focus())
+    act(() => ask())
+  }
+  const grid = () => document.querySelector('[role="grid"]')
+
+  it('zniknął, zanim okno się zamknęło: fokus idzie na tabelę strony, a bez niej na stronę', () => {
+    openFrom()
+    act(() => drop('button'))
+    act(() => answer())
+    expect(document.activeElement).toBe(grid())
+    act(() => root.unmount())
+    root = createRoot(host)
+    openFrom()
+    act(() => {
+      drop('button')
+      drop('table')
+    })
+    act(() => answer())
+    expect(document.activeElement).toBe(document.querySelector('main'))
+  })
+
+  it('zniknął dopiero po zamknięciu, gdy lista przyszła na nowo', async () => {
+    openFrom()
+    act(() => answer())
+    expect(focused()).toBe('Usuń…')
+    await act(async () => drop('button'))
+    expect(document.activeElement).toBe(grid())
   })
 })

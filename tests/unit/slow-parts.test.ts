@@ -124,6 +124,29 @@ describe('changes', () => {
     expect(asked).toEqual([['addon.open', { where: 'chrome', profile: 'Profile 1' }]])
   })
 
+  it('a protected service is stopped only after Windows’ consent, and the list then says whether it stopped', async () => {
+    const ticket = reply({ ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.' })
+    const service = (running: boolean) => reply({ entries: [{ id: 'service:Test', running }], gaps: [] })
+    const stopped = api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': service(false) })
+    expect(await stopped.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: null } })
+    expect(stopped.asked.slice(0, 2)).toEqual([['service.stop', { target: 'service:Test', ack: true }], ['zgoda', { ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.' }]])
+    const still = api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': service(true) })
+    expect(await still.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: true, trouble: 'Windows nie zatrzymał tej usługi.' } })
+    const refused = api({ 'service.stop': ticket, zgoda: no('zgoda', 'Nie wyrażono zgody.') })
+    expect(await refused.s.stopService('service:Test', true)).toEqual({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' })
+    expect(await api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': no('blad', 'Nie odpowiada.') }).s.stopService('service:Test', true)).toMatchObject({ ok: false, error: 'Nie odpowiada.' })
+    // Without a ticket the answer itself is the result, and nobody is asked.
+    const plain = api({ 'service.stop': reply({ running: true, trouble: 'Zależy od niej: Skaner.' }) })
+    expect(await plain.s.stopService('service:Test', false)).toEqual({ ok: true, value: { running: true, trouble: 'Zależy od niej: Skaner.' } })
+    expect(plain.asked).toEqual([['service.stop', { target: 'service:Test', ack: false }]])
+  })
+
+  it('a program is asked to close with the very answer to its warning', async () => {
+    const { s, asked } = api({ 'process.close': reply({ closed: true }) })
+    for (const ack of [false, true]) expect(await s.closeProcess({ pid: 7, born: '123' }, ack)).toEqual({ ok: true, value: { closed: true } })
+    expect(asked).toEqual([false, true].map((ack) => ['process.close', { pid: 7, born: '123', ack }]))
+  })
+
   it('a process the account has no right to is ended after a consent; a refusal of ours asks nobody', async () => {
     const p = { pid: 7, born: '123' }
     const admin = api({ 'process.kill': no('uprawnienia', 'Prawa administratora.'), 'process.ticket': reply({ ticketId: 't1', summary: 'Zakończ „a.exe”' }), zgoda: reply({}) })

@@ -133,7 +133,7 @@ describe.skipIf(!able)('shortcut read without the shell', () => {
 })
 
 describe.skipIf(!able)('protected programs', () => {
-  const guard = (service: string | null, program: string | null, publisher: string | null): unknown => one({ of: 'guard', service, program, publisher }).guard
+  const guard = (service: string | null, program: string | null, publisher: string | null, more: object = {}): unknown => one({ of: 'guard', service, program, publisher, ...more }).guard
 
   it('security of any maker, by its service, folder or publisher', () => {
     const PF = 'C:\\Program Files'
@@ -149,6 +149,25 @@ describe.skipIf(!able)('protected programs', () => {
       [null, `${PF}\\ESET\\ESET Security\\ekrn.exe`, null], [null, `${PF}\\Malwarebytes\\Anti-Malware\\mbam.exe`, null], [null, `${PF}\\Bitdefender\\Bitdefender Security\\bdagent.exe`, null]
     ]
     for (const row of known) expect([...row, guard(...row)]).toEqual([...row, 'zabezpieczenia'])
+  })
+
+  it('a maker nobody could read is no proof of an ordinary program', () => {
+    const unread = { unread: true }
+    expect(guard('Spotify', 'C:\\x\\Spotify.exe', null, unread)).toBe('nie-wiadomo')
+    // The warning of another one would hide what is not known.
+    expect(guard(null, 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', null, unread)).toBe('nie-wiadomo')
+    // What is known without the maker stays known.
+    expect(guard('WinDefend', null, null, unread)).toBe('zabezpieczenia')
+    expect(guard(null, 'C:\\Program Files\\ESET\\ESET Security\\ekrn.exe', null, unread)).toBe('zabezpieczenia')
+  })
+
+  it('of two answers the stricter one counts, whichever comes first', () => {
+    const [app, tailscale, eset] = ['C:\\x\\a.exe', 'C:\\Program Files\\Tailscale\\a.exe', 'C:\\Program Files\\ESET\\a.exe']
+    for (const [a, b, both] of [[app, tailscale, 'tailscale'], [tailscale, eset, 'zabezpieczenia'], [app, eset, 'zabezpieczenia'], [app, app, null]]) for (const [x, y] of [[a, b], [b, a]]) expect([x, y, guard(null, x!, null, { and: y })]).toEqual([x, y, both])
+    for (const [a, both] of [[app, 'nie-wiadomo'], [tailscale, 'nie-wiadomo'], [eset, 'zabezpieczenia']]) {
+      expect([a, guard(null, a!, null, { and: app, unreadToo: true })]).toEqual([a, both])
+      expect([a, guard(null, app, null, { unread: true, and: a })]).toEqual([a, both])
+    }
   })
 
   it('an ordinary program stays ordinary', () => {
@@ -389,14 +408,16 @@ describe.skipIf(!able)('what delayed a start', () => {
 })
 
 describe.skipIf(!able)('what delayed a start: whose it is and whether the log is to be believed', () => {
-  const row = (id: number, data: [string | null, string | number][], at = 'delay') => one({ of: at, own: 'C:\\Konta\\Test', profiles: 'C:\\Konta', others: ['D:\\Dalej\\Inne'], xml: event('Microsoft-Windows-Diagnostics-Performance', id, data) }).row
+  const row = (id: number, data: [string | null, string | number][], at = 'delay') => one({ of: at, own: 'C:\\Konta\\Test', profiles: 'C:\\Konta', others: ['C:\\Konta\\Inne', 'D:\\Dalej\\Inne'], xml: event('Microsoft-Windows-Diagnostics-Performance', id, data) }).row
   const program = (path: string, name = 'tajne.exe', friendly = 'Tajne') => row(101, [['Name', name], ['FriendlyName', friendly], ['Path', path], ['TotalTime', 5000], ['DegradationTime', 4000]])
 
+  const SOMEBODY = 'Program z folderu konta, którego nie da się ustalić'
+  const hidden = { at: AT, phase: 'start', kind: 'program', name: 'Program innego konta Windowsa', path: null, totalMs: 5000, extraMs: 4000 }
+
   it('a program from the folder of another account keeps its time, not its name', () => {
-    const hidden = { at: AT, phase: 'start', kind: 'program', name: 'Program innego konta Windowsa', path: null, totalMs: 5000, extraMs: 4000 }
-    for (const path of ['C:\\Konta\\Inne\\AppData\\Local\\Tajne\\tajne.exe', 'c:\\KONTA\\inne\\tajne.exe', 'C:/Konta/Inne/tajne.exe', '\\\\?\\C:\\Konta\\Inne\\tajne.exe', '\\Device\\HarddiskVolume3\\Konta\\Inne\\tajne.exe', 'D:\\Dalej\\Inne\\tajne.exe', 'C:\\Konta\\Test2\\tajne.exe']) expect([path, program(path)]).toEqual([path, hidden])
-    // A path cut after the folder of the account would tell its name.
-    expect(program('C:\\Konta\\Inne', 'Inne', '')).toEqual(hidden)
+    for (const path of ['C:\\Konta\\Inne\\AppData\\Local\\Tajne\\tajne.exe', 'c:\\KONTA\\inne\\tajne.exe', 'C:/Konta/Inne/tajne.exe', '\\\\?\\C:\\Konta\\Inne\\tajne.exe', '\\Device\\HarddiskVolume3\\Konta\\Inne\\tajne.exe', 'D:\\Dalej\\Inne\\tajne.exe']) expect([path, program(path)]).toEqual([path, hidden])
+    // The log may have the path in place of the name, and no path at all.
+    expect(row(101, [['Name', 'C:\\Konta\\Inne\\tajne.exe'], ['TotalTime', 5000], ['DegradationTime', 4000]])).toEqual(hidden)
     expect(row(351, [['Name', 'x.sys'], ['Path', 'C:\\Konta\\Inne\\x.sys'], ['DeviceFriendlyName', 'Tajne urządzenie']])).toMatchObject({ name: 'Program innego konta Windowsa', path: null })
   })
 
@@ -404,8 +425,25 @@ describe.skipIf(!able)('what delayed a start: whose it is and whether the log is
     for (const path of ['C:\\Konta\\Test\\AppData\\a.exe', '\\Device\\HarddiskVolume3\\Konta\\Test\\a.exe', 'C:\\Konta\\Public\\a.exe', 'C:\\Program Files\\A\\a.exe', 'D:\\Konta\\Inne\\a.exe']) expect([path, program(path)]).toMatchObject([path, { name: 'Tajne', path }])
   })
 
+  it('a folder of accounts that is nobody\'s for certain gives neither the name nor a verdict', () => {
+    // A short name may be the own one; a path cut after the folder of an account would tell its name; an account may be gone.
+    for (const path of ['C:\\Konta\\TE~1\\AppData\\Local\\Temp\\a.exe', 'C:\\Konta\\Inne', 'D:\\Dalej\\Inne', 'C:\\Konta\\Test2\\a.exe', 'C:\\Konta\\Default\\a.exe', 'C:\\Konta']) expect([path, program(path, 'Inne', '')]).toEqual([path, { ...hidden, name: SOMEBODY }])
+  })
+
+  it('a path written in another way hides the same folders', () => {
+    const ways = ['\\\\?\\GLOBALROOT\\Device\\HarddiskVolume3', '\\\\localhost\\C$', '', '\\\\?\\UNC\\localhost\\C$', '\\Device\\Mup\\localhost\\C$', '\\\\.\\C:', '\\\\?\\Volume{0}']
+    for (const way of ways) {
+      const of = (rest: string) => [way, program(`${way}${rest}`)]
+      expect(of('\\Konta\\Inne\\tajne.exe')).toEqual([way, hidden])
+      expect(of('\\Konta\\Anna\\tajne.exe')).toEqual([way, { ...hidden, name: SOMEBODY }])
+      // The own folder's name deeper in the folder of another account does not make it the own one.
+      expect(of('\\Konta\\Inne\\Konta\\Test\\tajne.exe')).toEqual([way, hidden])
+      for (const open of ['\\Konta\\Test\\a.exe', '\\Konta\\Public\\a.exe', '\\Program Files\\A\\a.exe']) expect(of(open)).toMatchObject([way, { name: 'Tajne', path: `${way}${open}` }])
+    }
+  })
+
   it('without the folder of the own account nobody is taken for it', () => {
-    expect(one({ of: 'delay', own: null, profiles: 'C:\\Konta', others: [], xml: event('X', 101, [['Name', 'a.exe'], ['Path', 'C:\\Konta\\Test\\a.exe']]) }).row).toMatchObject({ name: 'Program innego konta Windowsa', path: null })
+    expect(one({ of: 'delay', own: null, profiles: 'C:\\Konta', others: [], xml: event('X', 101, [['Name', 'a.exe'], ['Path', 'C:\\Konta\\Test\\a.exe']]) }).row).toMatchObject({ name: SOMEBODY, path: null })
   })
 
   it('a name Windows cut is told as cut, and its path is no file', () => {
@@ -415,7 +453,7 @@ describe.skipIf(!able)('what delayed a start: whose it is and whether the log is
     expect(program('C:\\Gry\\gra.e', 'gra.e', '')).toMatchObject({ name: 'gra.e… (Windows zapisał tylko początek nazwy)', path: null })
     expect(program('C:\\Gry\\gra', 'gra', 'Zmyślona gra')).toMatchObject({ name: 'Zmyślona gra', path: null })
     // The beginning of the own folder or of another one: nobody knows whose.
-    expect(program('C:\\Konta\\Te', 'Te', '')).toMatchObject({ name: 'Program, którego nazwy Windows nie zapisał w całości', path: null })
+    expect(program('C:\\Konta\\Te', 'Te', '')).toMatchObject({ name: SOMEBODY, path: null })
     // A driver or a service may have a file without an extension.
     expect(row(103, [['Name', 'usluga'], ['Path', 'C:\\Uslugi\\usluga']])).toMatchObject({ name: 'usluga', path: 'C:\\Uslugi\\usluga' })
   })
@@ -428,6 +466,26 @@ describe.skipIf(!able)('what delayed a start: whose it is and whether the log is
     expect(at(101, '2026-12-20T07:55:00Z')).toBe(Date.UTC(2026, 11, 20, 7, 55))
     // The end of Windows is written down at its next start, which may be after a holiday.
     expect(at(201, '2026-11-20T08:00:00Z')).toBe(Date.UTC(2026, 10, 20, 8))
+  })
+})
+
+describe.skipIf(!able)('reading the log of delays', () => {
+  const slow = event('Microsoft-Windows-Diagnostics-Performance', 101, [['Name', 'gra.exe'], ['TotalTime', 5000]])
+  const read = (then: string | null, ...events: string[]) => one({ of: 'delays', own: 'C:\\Konta\\Test', events, then }) as unknown as { rows: { name: string }[]; gaps: string[] }
+  const UNREAD = ['Dziennik wydajności Windowsa jest wyłączony albo nieczytelny, więc nie wiadomo, co opóźniało start.']
+
+  it('all of it, or an error', () => {
+    expect(read(null, slow)).toMatchObject({ rows: [{ name: 'gra.exe' }], gaps: [] })
+    expect(read(null)).toEqual({ rows: [], gaps: [] })
+    expect(read('blad', slow).gaps).toEqual(UNREAD)
+    // Windows gives a call it broke off back as an error of another kind.
+    expect(read('odmowa', slow).gaps).toEqual(UNREAD)
+  })
+
+  it('a time that ran out keeps what came, and nobody knows whether there was more', () => {
+    for (const then of ['czas', 'przerwane']) expect([then, read(then, slow)]).toMatchObject([then, { rows: [{ name: 'gra.exe' }], gaps: ['Pokazane są najnowsze zapisy o opóźnieniach. Wcześniejsze mogły zostać pominięte.'] }])
+    // None of what came is about anybody.
+    expect(read('czas', event('X', 101, []))).toEqual({ rows: [], gaps: UNREAD })
   })
 })
 
@@ -458,6 +516,23 @@ describe.skipIf(!able)('reading the logs of trouble', () => {
     expect(t.partial).toEqual([{ id: 'sprzet-naprawiony', since: NOW - 500_000 }])
     expect(t.gaps).toEqual([])
     expect(t.since).toBe(NOW - 30 * DAY)
+  })
+
+  it('a source that was cut before anything it shows is one that was not read', () => {
+    // The driver of a network card uses the number of a reset disk.
+    const net = Array.from({ length: 600 }, (_, i) => entry('System', 'e1iexpress', 129, [[null, '\\Device\\NDMP4']], 3, 1000 * (i + 1)))
+    const reset = entry('System', 'storahci', 129, [[null, '\\Device\\RaidPort0']], 3, DAY)
+    expect(read([...net, reset])).toMatchObject({ rows: [], partial: [], gaps: ['Nie udało się odczytać z dziennika Windowsa zapisów o: kłopotach dysków.'] })
+    expect(read([...net.slice(0, 100), reset])).toMatchObject({ rows: [{ what: 'reset' }], partial: [], gaps: [] })
+  })
+
+  it('a time that ran out after the first event is a source read in part', () => {
+    expect(read([blue(5), blue(DAY)], { slow: 'Kernel-Power', after: 1 })).toMatchObject({ rows: [{ at: NOW - 5 }], partial: [{ id: 'wylaczenie', since: NOW - 5 }], gaps: [] })
+  })
+
+  it('two questions of one source: whole only since the later of the two dates', () => {
+    const mended = (id: number, n: number, step: number) => Array.from({ length: n }, (_, i) => entry('System', WHEA, id, [], 3, step * (i + 1)))
+    expect(read([...mended(17, 600, 1000), ...mended(19, 600, 60_000)]).partial).toEqual([{ id: 'sprzet-naprawiony', since: NOW - 500_000 }])
   })
 
   it('every event has exactly one question', () => {
@@ -607,11 +682,11 @@ describe('places of the autostart', () => {
 
 describe.skipIf(!able)('which process may be ended', () => {
   const WIN = 'C:\\Windows'
-  type Facts = { name?: string; program?: string | null; pid?: number; session?: number; ours?: boolean; critical?: boolean; shielded?: boolean; services?: string[]; publisher?: string; allowed?: boolean }
-  const judge = (f: Facts): { endable: string; why: string | null; askable: boolean } => {
+  type Facts = { name?: string; program?: string | null; pid?: number; session?: number; ours?: boolean; critical?: boolean; shielded?: boolean; services?: string[]; publisher?: string; unread?: boolean; allowed?: boolean }
+  const judge = (f: Facts): { endable: string; why: string | null; askable: boolean; code: string } => {
     const r = one({ of: 'process', name: String(f.program).split('\\').pop(), pid: 100, session: 1, allowed: true, ...f, windows: WIN })
     if (r.error) throw new Error(r.error)
-    return r as unknown as { endable: string; why: string | null; askable: boolean }
+    return r as unknown as { endable: string; why: string | null; askable: boolean; code: string }
   }
   /** Every sentence is a whole one: a capital at the beginning, a full stop at the end. */
   const never = (f: Facts, word: string): void => {
@@ -622,7 +697,7 @@ describe.skipIf(!able)('which process may be ended', () => {
 
   it('a program of the user, also one from the folder of Windows', () => {
     for (const program of ['C:\\Program Files\\App\\app.exe', `${WIN}\\System32\\notepad.exe`, `${WIN}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, `${WIN}\\SysWOW64\\wscript.exe`, `${WIN}\\System32\\mmc.exe`]) {
-      expect(judge({ program })).toEqual({ endable: 'tak', why: null, askable: true })
+      expect(judge({ program })).toMatchObject({ endable: 'tak', why: null, askable: true })
       expect(judge({ program, allowed: false })).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, askable: true })
     }
     // A worker of a service, on Windows' own account: not a part of Windows.
@@ -630,11 +705,11 @@ describe.skipIf(!able)('which process may be ended', () => {
   })
 
   it('never the shell, the session and the logon, in any letters', () => {
-    const names = ['csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'smss', 'svchost', 'dwm', 'fontdrvhost', 'sihost', 'ctfmon', 'taskhostw', 'LogonUI', 'userinit', 'consent', 'RuntimeBroker', 'ApplicationFrameHost', 'ShellHost', 'conhost']
+    const names = ['csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'smss', 'svchost', 'dwm', 'fontdrvhost', 'sihost', 'ctfmon', 'taskhostw', 'LogonUI', 'userinit', 'consent', 'RuntimeBroker', 'ApplicationFrameHost', 'ShellHost', 'conhost', 'rdpclip', 'AtBroker', 'audiodg', 'atieclxx']
     for (const n of names) never({ program: `${WIN}\\System32\\${n}.exe` }, 'Windowsa')
     never({ program: `${WIN}\\explorer.exe` }, 'Windowsa')
     never({ program: `c:\\WINDOWS\\EXPLORER.EXE` }, 'Windowsa')
-    for (const n of ['StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost', 'TextInputHost', 'LockApp']) never({ program: `${WIN}\\SystemApps\\${n}_cw5n1h2txyewy\\${n}.exe` }, 'Windowsa')
+    for (const n of ['StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost', 'SearchApp', 'TextInputHost', 'LockApp']) never({ program: `${WIN}\\SystemApps\\${n}_cw5n1h2txyewy\\${n}.exe` }, 'Windowsa')
     // Windows did not say where it lies: the name is enough to leave it alone.
     never({ name: 'csrss.exe', program: null }, 'Windowsa')
   })
@@ -649,6 +724,23 @@ describe.skipIf(!able)('which process may be ended', () => {
     never({ program: `${WIN}\\System32\\WUDFHost.exe`, session: 0 }, 'Windowsa')
     never({ program: `${WIN}\\System32\\nowy skladnik.exe`, session: 0, allowed: false }, 'Windowsa')
     never({ name: 'vmmemWSL', program: null }, 'nie wiadomo')
+  })
+
+  it('never a part of a driver, also one with an icon beside the clock', () => {
+    for (const n of ['nv_dispi.inf_amd64_0123456789abcdef\\Display.NvContainer\\NVDisplay.Container.exe', 'cui_dch.inf_amd64_0123456789abcdef\\igfxEM.exe']) for (const session of [0, 1]) never({ program: `${WIN}\\System32\\DriverStore\\FileRepository\\${n}`, session }, 'sterownik')
+    expect(judge({ program: 'D:\\Kopia\\System32\\DriverStore\\a.exe' }).endable).toBe('tak')
+  })
+
+  it('never one whose maker nobody could read, and a part of Windows is still called one', () => {
+    const program = 'C:\\Program Files\\App\\app.exe'
+    for (const allowed of [true, false]) {
+      never({ program, unread: true, allowed }, 'nie wiadomo, czy to zabezpieczenia')
+      expect(judge({ program, unread: true, allowed })).toMatchObject({ askable: false, code: 'zajete' })
+    }
+    expect(judge({ program: 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', unread: true })).toMatchObject({ endable: 'nie', askable: false, code: 'zajete' })
+    never({ program: `${WIN}\\System32\\csrss.exe`, unread: true }, 'To część Windowsa')
+    expect(judge({ program: `${WIN}\\System32\\csrss.exe`, unread: true }).code).toBe('odmowa')
+    never({ program, unread: true, services: ['Usługa Żółwia'] }, 'usługi „Usługa Żółwia”')
   })
 
   it('never what Windows itself guards, whoever it belongs to', () => {
@@ -673,6 +765,7 @@ describe.skipIf(!able)('which process may be ended', () => {
   it('security never, another protected program may only be asked to close', () => {
     const security = judge({ program: 'C:\\Program Files\\ESET\\ESET Security\\egui.exe' })
     expect(security).toMatchObject({ endable: 'nie', askable: false, why: expect.stringContaining('zabezpiecze') as unknown })
+    for (const n of ['smartscreen.exe', 'SecurityHealthHost.exe', 'SecurityHealthSystray.exe']) expect({ n, ...judge({ program: `${WIN}\\System32\\${n}` }) }).toMatchObject({ endable: 'nie', askable: false, why: expect.stringContaining('zabezpiecze') as unknown })
     expect(judge({ program: 'C:\\x\\a.exe', publisher: 'Malwarebytes' })).toMatchObject({ endable: 'nie', askable: false })
     for (const program of ['C:\\Program Files\\Riot Vanguard\\vgtray.exe', 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', 'C:\\Users\\Test\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe', 'C:\\Program Files\\ArgusMonitor\\ArgusMonitor.exe']) {
       for (const allowed of [true, false]) expect({ program, ...judge({ program, allowed }) }).toMatchObject({ endable: 'nie', askable: true, why: expect.stringContaining('poprosić o zamknięcie') as unknown })

@@ -743,11 +743,14 @@ test('niczego z tej maszyny nie da się zmienić, a powody zgadzają się z list
   dropTasks(TASKS)
   for (const p of PLACES) if (p.run) set(p.hive, p.run, p.name, '-')
   for (const p of PLACES) if (p.file) rmSync(p.file, { force: true })
-  const all = async (): Promise<string> => JSON.stringify([
-    (await list<StartupEntry>('startup.list')).map((e) => [e.id, e.enabled]),
-    (await list<TaskEntry>('tasks.list')).map((e) => [e.id, e.enabled]),
-    (await list<ServiceEntry>('services.list')).map((e) => [e.id, e.start])
-  ])
+  const all = async (): Promise<{ ours: string[]; windows: string[] }> => {
+    const tasks = await list<TaskEntry>('tasks.list')
+    const state = (of: TaskEntry[]): string[] => of.map((e) => `${e.id} ${String(e.enabled)}`)
+    return {
+      ours: [...(await list<StartupEntry>('startup.list')).map((e) => `${e.id} ${String(e.enabled)}`), ...state(tasks.filter((e) => !e.microsoft)), ...(await list<ServiceEntry>('services.list')).map((e) => `${e.id} ${String(e.start)}`)],
+      windows: state(tasks.filter((e) => e.microsoft))
+    }
+  }
   const before = await all()
   const outside = (guard: { id: string } | null, on: boolean): string => (guard?.id === 'zabezpieczenia' || !on ? 'odmowa' : guard ? 'ostrzezenie' : 'odmowa-test')
   const seen: Record<string, number> = {}
@@ -766,7 +769,11 @@ test('niczego z tej maszyny nie da się zmienić, a powody zgadzają się z list
     await check('service.stop', { target: e.id }, may(true))
   }
   console.log(JSON.stringify(seen))
-  expect(await all()).toBe(before)
+  const after = await all()
+  expect(after.ours).toEqual(before.ours)
+  // Windows switches a task of its own on and off by itself now and then; a refusal that changed them all the same would show in every one.
+  const moved = after.windows.filter((t) => !before.windows.includes(t))
+  expect(moved.length, moved.join(', ')).toBeLessThanOrEqual(2)
   makeEntries()
 })
 
@@ -1103,9 +1110,10 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   console.log(`disks.health: ${JSON.stringify(disks.rows)}`)
   const health = disks.rows as (Pick<SensorRow, 'id' | 'celsius' | 'detail'> & { health: string | null; key: string | null; serial: boolean | null; numbers: DiskNumbers })[]
   expect(health.map((d) => d.id).sort()).toEqual(ps("Get-CimInstance Win32_DiskDrive | % { 'dysk:' + $_.Index }").split(/\r?\n/).sort())
-  // Two disks are never one and the same in the history.
-  const keys = health.flatMap((d) => d.key ?? [])
-  expect(new Set(keys).size).toBe(keys.length)
+  // Two disks are one and the same in the history only when Windows cannot tell them apart by their numbers either: some of the
+  // machines of CI have such a pair, and the window then compares neither of them.
+  const theirNumbers = new Map(ps(`Get-CimInstance Win32_DiskDrive | % { "dysk:$($_.Index)|$($_.Model)|$("$($_.SerialNumber)".Trim())" }`).split(/\r?\n/).map((l) => [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|'))]))
+  for (const a of health) for (const b of health) if (a.key !== null && a.key === b.key) expect(theirNumbers.get(a.id), `${a.id} i ${b.id}`).toBe(theirNumbers.get(b.id))
   for (const d of health) {
     expect(['dobry', 'uwaga', 'zly', null]).toContain(d.health)
     expect(d.detail).toMatch(/^[A-ZŁŚŻ].*\.$/)

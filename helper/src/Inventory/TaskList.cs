@@ -84,9 +84,9 @@ namespace RegulatedSpace
                 int type = Convert.ToInt32(Get(t, "Type"));
                 if ((type == TriggerBoot || type == TriggerLogon) && Convert.ToBoolean(Get(t, "Enabled"))) atStart = true;
             }
-            string publisher = ProgramFile.Publisher(program);
-            Guarded guard = Guarded.Find(null, program, command, publisher) ?? Guarded.Find(null, null, path, null);
-            return new JObj().Set("id", "task:" + path).Set("name", (string)Get(task, "Name")).Set("program", program).Set("publisher", publisher)
+            Maker maker = ProgramFile.MakerOf(program);
+            Guarded guard = Guarded.Stricter(Guarded.Find(null, program, command, maker), Guarded.Find(null, null, path, Maker.Nobody));
+            return new JObj().Set("id", "task:" + path).Set("name", (string)Get(task, "Name")).Set("program", program).Set("publisher", maker.Name)
                 .Set("protected", guard == null ? null : guard.ToJson()).Set("changeId", null)
                 .Set("path", path).Set("command", command).Set("enabled", Convert.ToBoolean(Get(task, "Enabled")))
                 .Set("running", Convert.ToInt32(Get(task, "State")) == Running)

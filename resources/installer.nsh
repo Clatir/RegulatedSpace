@@ -175,6 +175,14 @@ Var rsModules
         ${if} $R0 S== "1"
           Goto rsNotRunning
         ${endIf}
+        ${ifNot} ${isUpdated}
+        ${andIf} $R1 = 1
+          ; Still there after the request: „Zostań” was chosen in the app, or it hangs. Whoever started the installer by hand
+          ; decides; a silent one has nobody to ask.
+          MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "RegulatedSpace nadal działa. Zakończyć go teraz? To, co właśnie robi (na przykład skan), zostanie przerwane.$\r$\n$\r$\n„Nie” kończy instalację i niczego nie zmienia." /SD IDYES IDYES rsEndApp
+          Quit
+        ${endIf}
+        rsEndApp:
         !insertmacro rsKillProcess
         !insertmacro rsFindProcess $R0
         ${if} $R0 S== "1"

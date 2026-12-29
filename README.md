@@ -18,6 +18,7 @@ więc Windows SmartScreen może zapytać o zgodę przy pierwszym uruchomieniu.
 3. Zacznij od „Do zrobienia” albo przejrzyj foldery, mapę, największe pliki i rodzaje.
    „Szukaj” znajduje pliki po nazwie, rodzaju i rozmiarze, a „Duplikaty” te same pliki w kilku miejscach.
 4. „Co zamula” pokazuje, co rusza z Windowsem i co działa teraz. Przed grą włącz nagrywanie, a przy przycięciu naciśnij skrót.
+   „Diagnoza” mówi, kto opóźnił start Windowsa, jakie były awarie i co w sprzęcie albo ustawieniach hamuje komputer. Niczego nie zmienia.
 5. „Programy” mówią, czego dawno nie używasz. „Odinstaluj” uruchamia deinstalator, a potem pokazuje, co po nim zostało.
 6. „Czyszczenie” zbiera to, co programy i Windows odkładają na dysku. Przeczytaj skutek, zaznacz i zatwierdź.
 7. „Stare pliki” pokazują duże pliki, których dawno nie ruszano. Możesz je usunąć, przenieść na inny dysk albo zostawić tylko w chmurze.

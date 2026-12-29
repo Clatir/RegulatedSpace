@@ -1754,6 +1754,20 @@ test('rzecz administratora cofana zaraz po przeniesieniu: antywirus jej nie zatr
   expect(purge(await ticket(stays!.id!))).toBe(0)
 })
 
+test('rzecz cofnięta i zmieniona, której Windows nie daje zabrać z powrotem: jedno zdanie, gdzie naprawdę leży', async () => {
+  const path = `${programFiles('Nie do zabrania')}\\Program`
+  mkdirSync(path)
+  const inner = file(`${path}\\w.dll`)
+  // Windows moves no folder with a file open in it.
+  const done = meanwhile('restore.moved', `$h = [IO.File]::Open('${inner}', 'Open', 'Read', 'ReadWrite, Delete'); icacls '${inner}' /grant '*${owner.sid}:F' | Out-Null; Start-Sleep 15; $h.Dispose()`, 6000, { fail: 'seal.write', passes: 0 })
+  const [r] = await takenAs([path])
+  await done()
+  expect.soft(r).toEqual({ path, code: 'zmienione', error: expect.stringMatching(/^Nie wiadomo, czy ta rzecz .* Leży w „[^”]+”: sprawdź ją albo usuń\.$/) })
+  expect.soft(r!.error).toContain(`Leży w „${path}”`)
+  expect.soft(existsSync(inner)).toBe(true)
+  for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
+})
+
 test('plik, którego druga nazwa została poza kwarantanną: pytanie mówi o tym od razu, a odmowa powrotu nie zwala na kwarantannę', async () => {
   const dir = programFiles('Druga nazwa')
   const names = ['Zostaje', 'Znika', 'Zmieniona'].map((n) => {

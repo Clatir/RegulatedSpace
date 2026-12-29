@@ -4,16 +4,14 @@ Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
 - **Tryb samodzielny do 29.12.2026, 17:07** (czas warszawski; start 28.12.2026, 17:07). Raport do właściciela co pół godziny, o :15 i :45.
-- **0.1.0 Skan** wydane 28.12.2026, 19:51. **0.2.0 Co zamula** wydane 28.12.2026, 22:27: [PR #2](https://github.com/Clatir/RegulatedSpace/pull/2).
-  Dowody: `docs/archiwum/gotowe-<wersja>.json`.
-- **0.3.0** na `claude/w-programy`, [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Pieczęć kwarantanny, foldery pomocnika i drugi odczyt
-  skanu poprawione po przeglądach; ostatni bez uwag blokujących. Zostaje pełny zielony bieg i wydanie.
+- Wydane 28.12.2026: **0.1.0 Skan** o 19:51, **0.2.0 Co zamula** o 22:27. **0.3.0 Programy** wydane 29.12.2026 w nocy:
+  [PR #3](https://github.com/Clatir/RegulatedSpace/pull/3). Dowody: `docs/archiwum/gotowe-<wersja>.json`.
+- **0.4.0 Czyszczenie** w [PR #4](https://github.com/Clatir/RegulatedSpace/pull/4): wszystko połączone, zostaje pełny zielony bieg i wydanie.
 - **Praca równoległa** (D49, od 28.12, 23:45): 0.4.0 (W14, W21), 0.5.0 (W18) i 1.0.0 (W20 i dwa przeglądy końcowe) idą naraz; pełny bieg każdej
   gałęzi na GitHubie. Zasady: `.claude/skills/etap`.
 - Kolejność gałęzi, każda zawiera poprzednią: `claude/w-programy` → `claude/w-czyszczenie` (0.4.0; do niej `claude/w-wylacz`) → `claude/w-diagnoza`
   (0.5.0) → `claude/w-szukanie` (0.6.0) → `claude/w-stare` (1.0.0).
 - Zmiany w `helper/**` wypchnięte w trakcie biegu „Windows (gałąź robocza)” anulują go: łączyć po biegu albo świadomie.
-- D48 (28.12, 23:06): w „Co zamula” wszystko da się wyłączyć, zakończyć albo odinstalować. Wchodzi do 0.4.0; kontrakt na `claude/w-wylacz`, robią W14 i W15.
 - Na prośbę właściciela z 28.12 (D45–D47): skan kilku dysków w 0.2.0, „Odinstaluj” z dysku i „Małe pliki” w 0.3.0, nowe paczki 0.5.0 i 0.6.0 w `docs/plan.md`.
 
 ## Zadania
@@ -89,6 +87,7 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   dysk nie wróci); foldery gier z Ubisoftu, EA, GOG Galaxy i Xboxa chroni tylko ich wpis na liście programów Windowsa. Skan: plik otwarty dłużej, niż sięga dziennik zmian (dysk maszyny wirtualnej, baza), i rosnący w trakcie
   skanu nie trafia do pytań drugiego odczytu; zdrowy plik ze spóźnionym spisem ma powód „nieczytelne miejsce”, choć dysk jest dobry.
 - **0.4.0:** komputer nie zasypia w trakcie czyszczenia i przenoszenia; jedno repozytorium w Koszu nie zeruje całego Kosza.
+  Autostart, zadania i usługi zapisane krótką nazwą (`C:\PROGRA~1\…`) omijają listę chronionych folderów; zostaje sprawdzenie wydawcy.
 - **1.0.0:** niezależna wyrocznia dla rodzajów, „Co przybyło”, kategorii i programów; porównanie przeniesionego kodu z nowszym źródłem (tylko błędy).
 - **Bez terminu:** jednorazowe zerwanie połączenia z usługą zaraz po jej starcie (bieg 52378777010, nie wróciło w czterech następnych; testy
   wypisują teraz dzienniki usługi); wersja pliku programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości; akcje CI wskazane przez pełny SHA (stąd nie widać ich

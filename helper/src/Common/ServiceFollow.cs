@@ -9,7 +9,8 @@ namespace RegulatedSpace
 {
     public static class ServiceFollow
     {
-        const string Goes = "Usługa nadal działa. Zatrzyma się najpóźniej przy wyłączeniu komputera.";
+        // Not „przy wyłączeniu”: with the fast start Windows only sleeps then, and its services with it.
+        const string Goes = "Usługa nadal działa.", UntilRestart = " Zatrzyma się najpóźniej przy ponownym uruchomieniu komputera.";
         const string Stands = "Usługa jeszcze nie działa. Możesz ją uruchomić w oknie Windowsa „Usługi”.";
         const string NothingToUndo = "więc nie ma czego cofać.";
         const long Gone = -1;
@@ -50,6 +51,7 @@ namespace RegulatedSpace
             ChangePart p = r.OfService;
             r.StartDue = p != null && p.Running && !Runs(p.Key);
             r.StartWhy = null;
+            if (r.StartDue) r.Run = WindowsRun.Now();
         }
 
         /// <summary>A stopped service cannot be started while it is switched off.</summary>
@@ -132,24 +134,25 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// Before a change is shown or undone: what the service has done by itself meanwhile. It runs, so „Cofnij” owes it
-        /// nothing any more; one that was only stopped runs again, so there is nothing to undo. true = to be saved.
+        /// Before a change is shown or undone: what has happened to the service meanwhile. „Cofnij” owes it a start only until it
+        /// runs, goes, gets another start or Windows is started anew; one that was only stopped has nothing to undo when it runs
+        /// again. true = to be saved.
         /// </summary>
         public static bool Look(ChangeRecord r)
         {
             ChangePart p = r.OfService;
-            if (Of(r) == Next.Start)
+            bool dropped = false;
+            if (r.StartDue && (r.State == ChangeState.Undone || r.State == ChangeState.Active))
             {
-                if (!Runs(p.Key)) return false;
-                r.StartDue = false;
-                return true;
+                r.StartDue = !Runs(p.Key) && Pid(p.Key) != Gone && r.Run == WindowsRun.Now() && (r.OnlyStop || ServiceSettings.Same(ServiceSettings.Now(p.Key), p.Before));
+                dropped = !r.StartDue;
             }
-            if (r.State != ChangeState.Active || !r.OnlyStop) return false;
+            if (r.State != ChangeState.Active || !r.OnlyStop) return dropped;
             long pid = Pid(p.Key);
             string over = pid == Gone ? "Tej usługi już nie ma, "
                 : r.Run != WindowsRun.Now() ? "Od tego czasu komputer uruchomiono ponownie i usługa rusza według swoich ustawień, "
                 : pid != 0 && pid != r.StopPid ? "Usługa znowu działa, " : null;
-            if (over == null) return false;
+            if (over == null) return dropped;
             r.StopWhy = over + NothingToUndo;
             r.State = ChangeState.Elsewhere;
             return true;
@@ -160,7 +163,7 @@ namespace RegulatedSpace
         {
             ChangePart p = r.OfService;
             if (p == null) return null;
-            if (state == ChangeState.Active) return r.StopPid != 0 && Pid(p.Key) == r.StopPid ? r.StopWhy ?? Goes : null;
+            if (state == ChangeState.Active) return r.StopPid != 0 && Pid(p.Key) == r.StopPid ? r.StopWhy ?? (r.OnlyStop ? Goes : Goes + UntilRestart) : null;
             if (state == ChangeState.Undone) return r.StartDue && !Runs(p.Key) ? (r.OnlyStop ? "" : "Start usługi jest przywrócony. ") + (r.StartWhy ?? Stands) : null;
             return r.OnlyStop ? r.StopWhy : null;
         }

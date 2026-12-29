@@ -262,16 +262,19 @@ Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go n
 
 Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa nadal działa, że cofnięta jeszcze nie ruszyła albo
 dlaczego nie ma czego cofać. Zmiana (także `rs-admin run`), która nie doczekała się swojej kolejki w 15 s, odpowiada `zajete`.
-W oknie `Change.what` ma `'stop'`, a `stopService` zwraca także `changeId: string | null`.
+W oknie `Change.what` ma `'stop'`, a `stopService` zwraca także `changeId: string | null`; po zgodzie wynik bierze z wpisu na liście zmian.
+Cofnięty wpis usługi z `trouble` ma w „Zmianach” przycisk „Uruchom”: to `change.undo` jeszcze raz, które tylko uruchamia usługę.
 
 Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
 z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
 
 Usługa Windowsa (`windows: true`) to także usługa z `Program Files\Windows *` i zbudowana razem z Windowsem („WinBuild” w wersji pliku).
 
-**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno niczego
-wtedy nie proponuje, a każde polecenie zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po
-wydaniu biletu, `rs-admin.exe` odpowiada `odmowa`.
+**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno nie
+proponuje wtedy żadnej zmiany ani „Wyłącz to, co go uruchamia”. Zostaje „Odinstaluj program”, zawsze z pytaniem (T533). Każde polecenie
+zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po wydaniu biletu, `rs-admin.exe` odpowiada
+`odmowa`. `addons.list` też daje `protected`: `zabezpieczenia`, `nie-wiadomo` albo `null`. Nieczytelny plik procesu z pakietu (Sklep, Game
+Pass) to zwykły program, chyba że nazwa pakietu wskazuje zabezpieczenia (T531).
 
 **Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
 | Polecenie | Argumenty | Uwagi |
@@ -281,7 +284,10 @@ wydaniu biletu, `rs-admin.exe` odpowiada `odmowa`.
 | `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
 | `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
 
-`nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki), nasze własne i procesy usług (`why` mówi, jaka to
+`zgoda` bez `protected`: agent nie odczytał pliku i nie ma prawa zakończyć procesu; osądza go `process.ticket` i może odmówić (T530).
+
+`nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki; w sesji 0 także „WinBuild” spoza
+`C:\Windows`), program z sieci, którego to konto nie może zakończyć (`process.ticket` odmawia tym samym zdaniem), nasze własne i procesy usług (`why` mówi, jaka to
 usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej). Program z listy chronionej też ma `nie`, ale poza
 `zabezpieczenia` można go poprosić o zamknięcie (`process.close` z `ack`).
 
@@ -318,10 +324,13 @@ Typy: `src/shared/quarantine.ts`.
 - **Powrót za zgodą** wymaga zgodnej pieczęci. Osobne zdania odmowy: brak pieczęci, uszkodzona albo obca, wstępna, dziennik dysku wyłączony
   albo założony na nowo („nie wiadomo”), plik z innymi nazwami („nie wiadomo”), ktoś miał dostęp. Rzecz zostaje w kwarantannie: można ją
   trwale usunąć albo skopiować jako administrator. Po zmianie nazwy jest porównywana jeszcze raz i przy różnicy zabierana z powrotem.
+  `doubt: true` w pieczęci: rzeczy nie dało się wtedy policzyć mimo prób przez sekundę. Pieczęć powstaje z tego, co usługa ma w pamięci,
+  albo z poprzedniej sprawdzonej, nigdy z ponownego odczytu `meta.json`. Bilet ma skrót opisu (`meta`), a `q.restore` go porównuje.
 - **Dysk bez dziennika zmian**: rzecz z miejsca administratora zostaje na miejscu (`odmowa` już przy `q.allow`). Własna rzecz konta idzie
   bez pieczęci, a `meta.json` ma `noLog: true`.
 - **Nieudany zapis pieczęci albo policzenie po przeniesieniu**: rzecz wraca na miejsce, kod `blad` z powodem. Rzecz administratora, której
-  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`.
+  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`. Gdy Windows nie daje zabrać z powrotem rzeczy zmienionej już po
+  cofnięciu: `zmienione` bez `id`, z miejscem, w którym leży.
 - **Kilka nazw jednego pliku**: nazwa leżąca w kwarantannie liczy się pod swoją dawną ścieżką, więc liczby są wszędzie te same.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.

@@ -9,14 +9,14 @@ namespace RegulatedSpace
         /// <summary>For a program with rights of its own: what is there, whoever may end it.</summary>
         public static ProcessFacts At(HeldProcess p, List<ServiceNow> services)
         {
-            ProcessFacts f = Of(p.Pid, null, p.Program, services);
+            ProcessFacts f = Of(p.Pid, null, p.Program, p.Package, services);
             f.Critical = p.Critical;
             f.Shielded = p.Shielded;
             return f;
         }
 
         /// <summary>`name` null = the one of the file.</summary>
-        public static ProcessFacts Of(long pid, string name, string program, List<ServiceNow> services)
+        public static ProcessFacts Of(long pid, string name, string program, string package, List<ServiceNow> services)
         {
             ProcessFacts f = new ProcessFacts();
             uint session;
@@ -26,8 +26,16 @@ namespace RegulatedSpace
             f.Windows = Places.Windows;
             f.Session = Native.ProcessIdToSessionId((uint)pid, out session) ? session : uint.MaxValue;
             foreach (ServiceNow s in services) if (s.Pid == pid) f.Services.Add(s.Name);
-            f.Guard = Guarded.Find(null, program ?? name, null, ProgramFile.OnDisk(program) ? ProgramFile.MakerOf(program) : Maker.Unread);
+            Whose(f, ProgramFile.OnDisk(program) ? ProgramFile.MakerOf(program) : Maker.Unread, package);
             return f;
+        }
+
+        /// <summary>What its file and its package say. The same for everybody who judges it.</summary>
+        public static void Whose(ProcessFacts f, Maker maker, string package)
+        {
+            f.OfWindows = maker.OfWindows;
+            f.Network = ProgramFile.OnNetwork(f.Program);
+            f.Guard = Guarded.OfProcess(f.Program ?? f.Name, maker, package);
         }
     }
 }

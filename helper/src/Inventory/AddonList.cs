@@ -18,7 +18,8 @@ namespace RegulatedSpace
             List<object> entries = new List<object>(), gaps = new List<object>();
             foreach (ExplorerAddon a in ExplorerAddons.Read(own, out missing))
                 entries.Add(new JObj().Set("id", a.Id).Set("where", "eksplorator").Set("profile", null).Set("name", a.Name).Set("version", a.Version)
-                    .Set("enabled", !a.Off).Set("program", a.Path).Set("changeable", a.Never == null ? "tak" : "nie").Set("why", a.Never == null ? null : a.Never.Message).Set("changeId", null));
+                    .Set("enabled", !a.Off).Set("program", a.Path).Set("changeable", a.Never == null ? "tak" : "nie").Set("why", a.Never == null ? null : a.Never.Message).Set("changeId", null)
+                    .Set("protected", a.Guard == null || a.Guard.Never == null ? null : a.Guard.ToJson()));
             for (int i = 0; i < missing; i++) gaps.Add("Windows nie pozwala odczytać części dodatków Eksploratora.");
             r.Set("entries", entries).Set("gaps", gaps);
         }

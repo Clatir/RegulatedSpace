@@ -22,8 +22,14 @@ namespace RegulatedSpace
         /// <summary>What the services that live in it are called.</summary>
         public List<string> Services = new List<string>();
         public Guarded Guard;
+        /// <summary>Built together with Windows, wherever it lies.</summary>
+        public bool OfWindows;
+        /// <summary>Its file is on another computer.</summary>
+        public bool Network;
         /// <summary>Whether this account has the right to end it.</summary>
         public bool Allowed;
+        /// <summary>Whoever ends it for this account judges it once more with rights of its own, and those reach further.</summary>
+        public bool JudgedAgain;
     }
 
     public sealed class ProcessAnswer
@@ -79,9 +85,12 @@ namespace RegulatedSpace
             if (f.Critical) return No("Bez tego procesu Windows przestaje działać i komputer uruchamia się ponownie.");
             if (f.Shielded) return No("Windows chroni ten proces i nikomu nie pozwala go zakończyć.");
             if (f.Program == null) return No("Windows nie podał pliku tego procesu, więc nie wiadomo, co przestałoby działać.");
-            if (windows && f.Session == 0) return No("To część Windowsa, która działa w tle. Program jej nie kończy.");
-            if (f.Guard != null && f.Guard.IsUnknown) return new ProcessAnswer(ProcessAnswer.Never, f.Guard.Warning, false) { Code = Codes.Busy };
-            if (f.Guard != null) return new ProcessAnswer(ProcessAnswer.Never, "Tego programu RegulatedSpace nie kończy na siłę. Możesz go tylko poprosić o zamknięcie.", true);
+            // The setup of the next Windows works from a folder of its own.
+            if ((windows || f.OfWindows) && f.Session == 0) return No("To część Windowsa, która działa w tle. Program jej nie kończy.");
+            if (f.Network && !f.Allowed) return No("To program z sieci, który działa z prawami administratora albo na innym koncie. RegulatedSpace nie sięga do sieci z takimi prawami, więc go nie kończy.");
+            bool unknown = f.Guard != null && f.Guard.IsUnknown;
+            if (unknown && (f.Allowed || !f.JudgedAgain)) return new ProcessAnswer(ProcessAnswer.Never, f.Guard.Warning, false) { Code = Codes.Busy };
+            if (f.Guard != null && !unknown) return new ProcessAnswer(ProcessAnswer.Never, "Tego programu RegulatedSpace nie kończy na siłę. Możesz go tylko poprosić o zamknięcie.", true);
             if (f.Allowed) return new ProcessAnswer(ProcessAnswer.Yes, null, true);
             return new ProcessAnswer(ProcessAnswer.Consent, "Ten proces działa z prawami administratora albo na innym koncie, więc Windows zapyta o zgodę.", true);
         }

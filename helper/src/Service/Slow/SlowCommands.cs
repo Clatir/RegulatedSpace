@@ -316,7 +316,7 @@ namespace RegulatedSpace
             using (ChangeJournal.Alone())
             {
                 ChangeRecord change = Changes.New(Changes.SidOf(c), "stop", "service:" + f.Key, f.Name);
-                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") została zatrzymana, a jej start się nie zmienił.";
+                change.Summary = "Zatrzymanie usługi „" + f.Name + "” (" + f.Key + "). Jej start się nie zmienił.";
                 ChangePart part = new ChangePart();
                 part.Kind = ChangePart.Stop;
                 part.Key = f.Key;

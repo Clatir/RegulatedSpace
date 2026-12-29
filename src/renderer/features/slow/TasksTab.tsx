@@ -62,7 +62,7 @@ export function TasksTab() {
             </p>
           </EntryBar>
         )}
-        menu={(t) => rowMenu(taskOffer(t, now, unknown), t.program)}
+        menu={(t) => rowMenu(taskOffer(t, now, unknown), t.program, t.protected)}
       />
     </>
   )

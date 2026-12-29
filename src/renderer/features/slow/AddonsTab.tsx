@@ -39,7 +39,7 @@ export function AddonsTab() {
           { id: 'state', header: 'Stan', width: '210px', cell: (a) => <span className={a.enabled ? undefined : 'text-muted'}>{state(a)}</span> }
         ]}
         bar={(a) => (
-          <EntryBar offer={addonOffer(a, now, unknown)} program={a.program}>
+          <EntryBar offer={addonOffer(a, now, unknown)} program={a.program} guarded={a.protected}>
             <p className="selectable font-medium break-all" data-testid="slow-name">
               {a.name}
             </p>
@@ -55,7 +55,7 @@ export function AddonsTab() {
             )}
           </EntryBar>
         )}
-        menu={(a) => rowMenu(addonOffer(a, now, unknown), a.program)}
+        menu={(a) => rowMenu(addonOffer(a, now, unknown), a.program, a.protected)}
       />
     </>
   )

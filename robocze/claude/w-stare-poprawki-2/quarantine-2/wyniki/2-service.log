@@ -1,0 +1,4 @@
+2026-12-29T00:11:39.696Z INFO start 1.0.0, proces 8440
+2026-12-29T00:11:54.458Z WARN wpis kwarantanny 19f2c2d9e3824a4888d1854ce4957f0b dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:12:20.759Z WARN pieczęć c9783a58f0b84812b80355114525f0a0: obcy podpis
+2026-12-29T00:12:24.423Z WARN pieczęć c9783a58f0b84812b80355114525f0a0: numer innej rzeczy

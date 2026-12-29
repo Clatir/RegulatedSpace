@@ -12,224 +12,220 @@
 # Error details
 
 ```
-Error: expect(received).toEqual(expected) // deep equality
+Error: expect(received).toMatchObject(expected)
 
 - Expected  - 1
-+ Received  + 7
++ Received  + 1
 
-- Array []
-+ Array [
-+   Object {
-+     "code": "zmienione",
-+     "error": "Od ostatniego sprawdzenia coś się tu zmieniło. Nic nie zostało przeniesione.",
-+     "path": "N:\\Filmy",
-+   },
-+ ]
+  Object {
+-   "ok": false,
++   "ok": true,
+  }
 ```
 
 # Test source
 
 ```ts
-  27  | const LONG = 5 * 60_000
-  28  | const ME = (): string => ps('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value')
-  29  | 
-  30  | let owner: Account
-  31  | let me: string
-  32  | let pipe: Pipe
-  33  | let agent: Agent
-  34  | 
-  35  | const say = (text: string): void => {
-  36  |   console.log(text)
-  37  |   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n\n`)
-  38  | }
-  39  | /** A path Win32 leaves alone: longer than 260 characters, a name that ends with a dot or a space. */
-  40  | const raw = (path: string): string => `\\\\?\\${path}`
-  41  | 
-  42  | // ------------------------------------------------------------------ the machine
-  43  | 
-  44  | const everyone = `$all = (New-Object Security.Principal.SecurityIdentifier 'S-1-1-0').Translate([Security.Principal.NTAccount]).Value`
-  45  | const share = (name: string, path: string, right = 'FullAccess'): string => ps(`${everyone}; New-SmbShare -Name ${name} -Path '${path}' -${right} $all | Out-Null`)
-  46  | const unshare = (name: string): string => ps(`Get-SmbShare ${name} -ErrorAction SilentlyContinue | Remove-SmbShare -Force`)
-  47  | const connect = (letter: string, address: string, more = ''): string => ps(`net use ${letter}: '${address}' ${more} /persistent:no | Out-Null; if ($LASTEXITCODE) { throw 'net use' }`)
-  48  | const disconnect = (letter: string): string => ps(`if (Test-Path ${letter}:) { net use ${letter}: /delete /y | Out-Null }; exit 0`)
-  49  | 
-  50  | test.beforeAll(async () => {
-  51  |   prepare()
-  52  |   me = ME()
-  53  |   owner = makeAccount('rs-wlasciciel')
-  54  |   // His first sign-in makes his folder.
-  55  |   psAs(owner, `Say 'jestem'`)
-  56  |   const r = run(exe('helper-test', 'rs-setup'), ['install', '--test-root', PLACE, '--test-owner', owner.sid])
-  57  |   if (r.code !== 0) throw new Error(`instalacja: ${r.code} ${r.out}`)
-  58  |   pipe = await holdService(TEST)
-  59  |   mkdirSync(DISK, { recursive: true })
-  60  |   for (const n of ['rs-dane', 'rs-drugi', 'rs-system', 'rs-czytanie', 'rs-miejsce']) unshare(n)
-  61  |   share('rs-dane', DISK)
-  62  |   connect('N', SHARE)
-  63  | })
-  64  | 
-  65  | test.afterAll(async () => {
-  66  |   await agent?.close()
-  67  |   pipe?.close()
-  68  |   mkdirSync('wyniki', { recursive: true })
-  69  |   for (const f of ['service.log', 'admin.log']) if (existsSync(`${TEST.data}\\log\\${f}`)) copyFileSync(`${TEST.data}\\log\\${f}`, `wyniki\\siec-${test.info().workerIndex}-${f}`)
-  70  |   for (const l of ['N', 'M', 'P', 'F']) disconnect(l)
-  71  |   for (const n of ['rs-dane', 'rs-drugi', 'rs-system', 'rs-czytanie', 'rs-miejsce']) unshare(n)
-  72  |   await stopService(TEST)
-  73  |   if (service(TEST).exists) run(exe('helper-test', 'rs-setup'), ['remove'])
-  74  | })
-  75  | 
-  76  | const point = (what: object | null): void => {
-  77  |   for (const f of [POINT, `${POINT}.here`]) rmSync(f, { force: true })
-  78  |   if (what) writeFileSync(POINT, JSON.stringify(what))
-  79  | }
-  80  | async function fresh(): Promise<void> {
-  81  |   if (agent && !agent.closed) await agent.close()
-  82  |   agent = Agent.open('helper-test')
-  83  | }
-  84  | 
-  85  | test.beforeEach(async () => {
-  86  |   point(null)
-  87  |   for (const f of readdirSync(DISK)) rmSync(raw(`${DISK}\\${f}`), { recursive: true, force: true, maxRetries: 5 })
-  88  |   await fresh()
-  89  | })
-  90  | 
-  91  | // ------------------------------------------------------------------ the commands
-  92  | 
-  93  | interface Measured {
-  94  |   path: string
-  95  |   dir: boolean
-  96  |   record: number
-  97  |   seq: number
-  98  |   bytes: number
-  99  |   files: number
-  100 |   stamp?: string
-  101 |   newest?: number
-  102 |   code?: string
-  103 |   error?: string
-  104 | }
-  105 | interface Page {
-  106 |   items: QuarantineItem[]
-  107 |   total: number
-  108 |   version: string
-  109 |   gaps: string[]
-  110 |   gapsOf: { share: string; text: string }[]
-  111 | }
-  112 | 
-  113 | async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  114 |   const r = await agent.ask(cmd, args, LONG)
-  115 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  116 |   return r
-  117 | }
-  118 | const measure = async (...paths: string[]): Promise<Measured[]> => (await good('files.measure', { paths })).items as Measured[]
-  119 | const putAs = async (items: Partial<PutItem>[], keep: string[] = []): Promise<PutResult[]> => (await good('net.put', { items, reason: 'Test', keep })).results as PutResult[]
-  120 | /** As the window sends what it has just measured. */
-  121 | const wish = ({ path, bytes, files, stamp }: Measured): PutItem => ({ path, record: 0, seq: 0, bytes, files, ...(stamp && { stamp }) })
-  122 | /** Measured and moved; everything has to succeed. */
-  123 | async function put(...paths: string[]): Promise<string[]> {
-  124 |   const items = await measure(...paths)
-  125 |   expect(items.filter((i) => i.code)).toEqual([])
-  126 |   const results = await putAs(items.map(wish))
-> 127 |   expect(results.filter((r) => !r.id)).toEqual([])
-      |                                        ^ Error: expect(received).toEqual(expected) // deep equality
-  128 |   return results.map((r) => r.id!)
-  129 | }
-  130 | async function page(): Promise<Page> {
-  131 |   const p = (await good('net.list', { offset: 0 })) as unknown as Page
-  132 |   expect(p.gapsOf.map((g) => g.text)).toEqual(p.gaps)
-  133 |   return p
-  134 | }
-  135 | const list = async (): Promise<QuarantineItem[]> => (await page()).items
-  136 | const restore = async (...ids: string[]): Promise<RestoreResult[]> => (await good('net.restore', { ids })).results as RestoreResult[]
-  137 | const weigh = async (...ids: string[]): Promise<NetWeighed> => (await good('net.weigh', { ids })) as unknown as NetWeighed
-  138 | 
-  139 | interface Asked {
-  140 |   ticketId: string
-  141 |   summary: string
-  142 | }
-  143 | async function ticket(w: NetWeighed, count = 1): Promise<Asked> {
-  144 |   const r = await agent.service('net.ticket', { count, files: w.files, bytes: w.bytes, paths: w.paths, proof: w.proof })
-  145 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
-  146 |   return r as unknown as Asked
-  147 | }
-  148 | /** The consent of Windows itself, as the window has it asked for: the account of CI is an administrator, so nobody has to click. */
-  149 | const consent = (t: Asked): number | null => run(ADMIN, ['run', '--ticket', t.ticketId, '--summary', t.summary]).code
-  150 | /** Weighed, asked about and agreed to. */
-  151 | async function allowed(...ids: string[]): Promise<string> {
-  152 |   const t = await ticket(await weigh(...ids), ids.length)
-  153 |   expect(consent(t)).toBe(0)
-  154 |   return t.ticketId
-  155 | }
-  156 | const purge = (ticketId: string, ...ids: string[]): Promise<Line & NetPurged> => agent.ask('net.purge', { ticketId, ids }, LONG) as Promise<Line & NetPurged>
-  157 | 
-  158 | // ------------------------------------------------------------------ what lies there
-  159 | 
-  160 | const hash = (b: Buffer): string => createHash('sha256').update(b).digest('hex').slice(0, 12)
-  161 | /** Everything under a folder of this computer, without the quarantine: path → content; `ids` adds the number of the file on the disk. */
-  162 | function tree(top: string, ids = false): Record<string, string> {
-  163 |   const all: Record<string, string> = {}
-  164 |   const walk = (folder: string, shown: string): void => {
-  165 |     for (const name of readdirSync(raw(folder))) {
-  166 |       if (!shown && name === FOLDER) continue
-  167 |       const path = `${folder}\\${name}`
-  168 |       const s = lstatSync(raw(path), { bigint: true })
-  169 |       const what = s.isSymbolicLink() ? `→ ${readlinkSync(raw(path))}` : s.isDirectory() ? 'folder' : hash(readFileSync(raw(path)))
-  170 |       all[`${shown}${name}`] = ids ? `${what} ${s.ino} ${s.isDirectory() ? '' : s.mtimeNs}` : what
-  171 |       if (s.isDirectory()) walk(path, `${shown}${name}\\`)
-  172 |     }
-  173 |   }
-  174 |   if (existsSync(raw(top))) walk(top, '')
-  175 |   return all
-  176 | }
-  177 | function lay(files: Record<string, string | number>, root = DISK): void {
-  178 |   for (const [f, what] of Object.entries(files)) {
-  179 |     const path = `${root}\\${f}`
-  180 |     mkdirSync(raw(path.slice(0, path.lastIndexOf('\\'))), { recursive: true })
-  181 |     writeFileSync(raw(path), typeof what === 'number' ? Buffer.alloc(what, f) : what)
-  182 |   }
-  183 | }
-  184 | const held = (id: string): string => `${HOLD}\\${id.slice(5)}`
-  185 | const FILM = { 'Filmy\\urlop.mkv': 3_000_000, 'Filmy\\napisy\\urlop.txt': 'Dzień dobry', 'Filmy\\napisy\\pusty.txt': '', 'Filmy\\zażółć gęślą.bin': 70_000 }
-  186 | 
-  187 | async function scan(path: string, name: string): Promise<{ view: ScanView; file: string }> {
-  188 |   const out = `${ROOT}\\${name}.rss`
-  189 |   const started = await good('walk.start', { path, out, scanId: name })
-  190 |   await agent.until((l) => l.scanId === started.scanId && (l.phase === 'waiting' || l.type === 'scan.failed'), LONG)
-  191 |   await good('walk.write', { scanId: name })
-  192 |   const end = await agent.until((l) => l.scanId === started.scanId && ['scan.done', 'scan.failed'].includes(String(l.type)), LONG)
-  193 |   expect(end, JSON.stringify(end)).toMatchObject({ type: 'scan.done' })
-  194 |   return { view: new ScanView(name, readFileSync(out)), file: out }
-  195 | }
-  196 | const at = (v: ScanView, path: string): number => findPath(v.s, v.t, path)
-  197 | 
-  198 | // ------------------------------------------------------------------ S.1
-  199 | 
-  200 | test('sieć: rzecz idzie do kwarantanny na tym samym dysku i wraca, a nic nie jest kopiowane', async () => {
-  201 |   lay({ ...FILM, 'stary raport.txt': 'Raport', 'zostaje.txt': 'x' })
-  202 |   utimesSync(`${DISK}\\stary raport.txt`, 1_600_000_000.75, 1_600_000_000.75)
-  203 |   const before = tree(DISK, true)
-  204 |   const { view } = await scan('N:\\', 'siec-1')
-  205 |   const [film, raport] = await measure('N:\\Filmy', 'N:\\stary raport.txt')
-  206 |   // One counter: the window compares the numbers of the scan with those of the measurement.
-  207 |   for (const m of [film!, raport!]) expect(view.row(at(view, m.path)), m.path).toMatchObject({ alloc: m.bytes, files: m.files })
-  208 |   expect(film).toMatchObject({ dir: true, record: 0, seq: 0, files: 4 })
-  209 |   expect(film!.stamp).toMatch(/^[0-9a-f]{48}$/)
-  210 |   // As from a scan: without the mark, and the date of a single file instead.
-  211 |   const node = at(view, 'N:\\stary raport.txt')
-  212 |   expect(view.s.mtime[node]).toBe(1_600_000_000)
-  213 |   const results = await putAs([wish(film!), { path: raport!.path, record: 0, seq: 0, bytes: view.row(node).alloc, files: 1, mtime: view.s.mtime[node]! * 1000 }])
-  214 |   expect(results).toEqual([{ path: 'N:\\Filmy', id: expect.stringMatching(/^siec-[0-9a-f]{32}$/) }, { path: 'N:\\stary raport.txt', id: expect.stringMatching(/^siec-[0-9a-f]{32}$/) }])
-  215 |   const [a, b] = results.map((r) => r.id!) as [string, string]
-  216 | 
-  217 |   expect(Object.keys(tree(DISK))).toEqual(['zostaje.txt'])
-  218 |   // The very same files under another name.
-  219 |   expect(Object.values(tree(`${held(a)}\\item`, true))).toEqual(Object.entries(before).filter(([p]) => p.startsWith('Filmy\\')).map(([, v]) => v))
-  220 |   expect(`${hash(readFileSync(`${held(b)}\\item`))} ${lstatSync(`${held(b)}\\item`, { bigint: true }).ino} ${lstatSync(`${held(b)}\\item`, { bigint: true }).mtimeNs}`).toBe(before['stary raport.txt'])
-  221 |   expect(Number(ps(`[int](Get-Item -LiteralPath '${HOLD}' -Force).Attributes`)) & 2, 'folder kwarantanny jest ukryty').toBe(2)
-  222 |   const meta = JSON.parse(readFileSync(`${held(a)}\\meta.json`, 'utf8')) as Record<string, unknown>
-  223 |   expect(meta).toMatchObject({ format: 1, owner: me, rel: 'Filmy', share: SHARE, reason: 'Test', files: 4, bytes: film!.bytes, stamp: film!.stamp, dir: true })
-  224 | 
-  225 |   const p = await page()
-  226 |   expect(p).toMatchObject({ total: 2, gaps: [], version: expect.stringMatching(/^[0-9a-f]+$/) })
-  227 |   const shown = { reason: 'Test', expired: false, share: SHARE, movedAt: expect.any(Number) }
+  399 |   expect(m).toMatchObject({ files: 1 })
+  400 |   expect(await putAs([wish(m!)])).toEqual([{ path: 'P:\\plik.txt', code: 'odmowa', error: expect.stringMatching(/serwer nie pozwala/i) }])
+  401 |   expect(tree(DISK)).toEqual({ 'plik.txt': expect.any(String) })
+  402 |   expect(existsSync(HOLD)).toBe(false)
+  403 |   expect((await page()).gaps).toEqual([])
+  404 |   disconnect('P')
+  405 |   unshare('rs-czytanie')
+  406 | })
+  407 | 
+  408 | test('sieć: plik z drugą nazwą poza folderem jest policzony jak w skanie', async () => {
+  409 |   lay({ 'a\\film.bin': 500_000, 'b\\inny.txt': 'x' })
+  410 |   linkSync(`${DISK}\\a\\film.bin`, `${DISK}\\b\\film.bin`)
+  411 |   const { view } = await scan('N:\\', 'siec-nazwy')
+  412 |   const b = view.row(at(view, 'N:\\b'))
+  413 |   const a = view.row(at(view, 'N:\\a'))
+  414 |   // The scan counts it in one of the two folders only.
+  415 |   expect(a.files + b.files).toBe(2)
+  416 |   const results = await putAs([a, b].map((r) => ({ path: r.path, record: 0, seq: 0, bytes: r.alloc, files: r.files })))
+  417 |   expect(results.filter((r) => !r.id), JSON.stringify(results)).toEqual([])
+  418 |   expect(results.filter((r) => r.shared)).toHaveLength(1)
+  419 |   expect((await restore(...results.map((r) => r.id!))).filter((r) => r.error)).toEqual([])
+  420 | })
+  421 | 
+  422 | // ------------------------------------------------------------------ cut off
+  423 | 
+  424 | /** Asks and dies at the point; true = the operation had no such point any more and ended by itself. */
+  425 | async function cut(crash: number | string, cmd: string, args: Record<string, unknown>): Promise<boolean> {
+  426 |   point({ crash })
+  427 |   const answer = await agent.ask(cmd, args, LONG).catch(() => null)
+  428 |   point(null)
+  429 |   if (answer) {
+  430 |     expect(answer, JSON.stringify(answer)).toMatchObject({ ok: true })
+  431 |     return true
+  432 |   }
+  433 |   expect(agent.closed).toBe(true)
+  434 |   await fresh()
+  435 |   return false
+  436 | }
+  437 | 
+  438 | test('sieć: przerwane w każdym punkcie przenoszenie i przywracanie nie gubi niczego', async () => {
+  439 |   test.setTimeout(20 * 60_000)
+  440 |   const all = { ...FILM, 'a\\raport.txt': 'Raport' }
+  441 |   lay(all)
+  442 |   const before = tree(DISK, true)
+  443 |   const items = (await measure('N:\\Filmy', 'N:\\a\\raport.txt')).map(wish)
+  444 |   let puts = 0
+  445 |   for (let n = 1; ; n++) {
+  446 |     const ended = await cut(n, 'net.put', { items, reason: 'Test', keep: [] })
+  447 |     // Each thing whole in exactly one of its two places, and the list knows which.
+  448 |     const kept = await page()
+  449 |     expect(kept.gaps, `punkt ${n}`).toEqual([])
+  450 |     const lying = kept.items.map((i) => i.path)
+  451 |     const here = tree(DISK, true)
+  452 |     for (const [path, name] of [['N:\\Filmy', 'Filmy'], ['N:\\a\\raport.txt', 'a\\raport.txt']] as const) expect(Object.hasOwn(here, name), `punkt ${n}: ${path}`).toBe(!lying.includes(path))
+  453 |     if (!lying.length) expect(existsSync(HOLD), `punkt ${n}: resztki`).toBe(false)
+  454 |     else expect(readdirSync(HOLD), `punkt ${n}`).toHaveLength(lying.length)
+  455 |     if (lying.length) expect((await restore(...kept.items.map((i) => i.id))).filter((r) => r.error), `punkt ${n}`).toEqual([])
+  456 |     expect(tree(DISK, true), `punkt ${n}`).toEqual(before)
+  457 |     if (ended) break
+  458 |     puts = n
+  459 |   }
+  460 |   expect(puts).toBeGreaterThan(10)
+  461 |   let backs = 0
+  462 |   for (let n = 1; ; n++) {
+  463 |     const ids = await put('N:\\Filmy', 'N:\\a\\raport.txt')
+  464 |     rmSync(`${DISK}\\a`, { recursive: true })
+  465 |     const ended = await cut(n, 'net.restore', { ids })
+  466 |     const kept = await list()
+  467 |     if (kept.length) expect((await restore(...kept.map((i) => i.id))).filter((r) => r.error), `punkt ${n}`).toEqual([])
+  468 |     const now = tree(DISK)
+  469 |     expect(now, `punkt ${n}`).toEqual(Object.fromEntries(Object.entries(before).map(([p, v]) => [p, v.split(' ')[0]])))
+  470 |     expect(existsSync(HOLD), `punkt ${n}: resztki`).toBe(false)
+  471 |     if (ended) break
+  472 |     backs = n
+  473 |   }
+  474 |   expect(backs).toBeGreaterThan(5)
+  475 |   say(`przerwane przenoszenie: ${puts} punktów, przywracanie: ${backs}`)
+  476 | })
+  477 | 
+  478 | test('sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a reszta jest cała', async () => {
+  479 |   test.setTimeout(20 * 60_000)
+  480 |   let points = 0
+  481 |   for (let n = 1; ; n++) {
+  482 |     lay({ ...FILM, 'zostaje.txt': 'x', 'drugi.txt': 'y', 'trzeci.txt': 'z' })
+  483 |     const [film, second, third] = (await put('N:\\Filmy', 'N:\\drugi.txt', 'N:\\trzeci.txt')) as [string, string, string]
+  484 |     const ticketId = await allowed(film, second)
+  485 |     const whole = tree(`${held(film)}\\item`)
+  486 |     const ended = await cut(n, 'net.purge', { ticketId, ids: [film, second] })
+  487 |     const p = await page()
+  488 |     expect(p.gaps, `punkt ${n}`).toEqual([])
+  489 |     expect(tree(DISK), `punkt ${n}`).toEqual({ 'zostaje.txt': expect.any(String) })
+  490 |     expect(p.items.map((i) => i.id), `punkt ${n}`).toContain(third)
+  491 |     const left = p.items.filter((i) => i.id !== third)
+  492 |     const rest = existsSync(`${held(film)}\\item`) ? tree(`${held(film)}\\item`) : {}
+  493 |     for (const [f, what] of Object.entries(rest)) expect(whole[f], f).toBe(what)
+  494 |     const seen = left.find((i) => i.id === film)
+  495 |     if (seen) expect(seen.files, `punkt ${n}`).toBe(Object.values(rest).filter((v) => v !== 'folder').length)
+  496 |     if (seen && seen.files < 4) expect(seen.partial).toBe(true)
+  497 |     // The old consent is used up, or it is about something else by now.
+  498 |     if (left.length) {
+> 499 |       expect(await purge(ticketId, ...left.map((i) => i.id))).toMatchObject({ ok: false })
+      |                                                               ^ Error: expect(received).toMatchObject(expected)
+  500 |       const r = await purge(await allowed(...left.map((i) => i.id)), ...left.map((i) => i.id))
+  501 |       expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: left.reduce((a, i) => a + i.files, 0), bytes: left.reduce((a, i) => a + i.bytes, 0) })
+  502 |     }
+  503 |     expect(await restore(third)).toEqual([{ id: third, path: 'N:\\trzeci.txt' }])
+  504 |     expect(existsSync(HOLD), `punkt ${n}: resztki`).toBe(false)
+  505 |     if (ended) break
+  506 |     points = n
+  507 |   }
+  508 |   expect(points).toBeGreaterThan(12)
+  509 |   say(`przerwane usuwanie: ${points} punktów`)
+  510 | })
+  511 | 
+  512 | // ------------------------------------------------------------------ S.2
+  513 | 
+  514 | const consentOf = (id: string): string => `${TEST.data}\\tickets\\${id}.allowed`
+  515 | /** The same consent as if it had been given 11 minutes ago, signed as rs-admin signs it. */
+  516 | function aged(id: string): void {
+  517 |   const given = JSON.parse(readFileSync(consentOf(id), 'utf8')) as { ticket: string }
+  518 |   const body = JSON.stringify({ ticket: given.ticket.replace(/"createdAt":\d+/, `"createdAt":${Date.now() - 11 * 60_000}`) }).slice(0, -1)
+  519 |   const key = Buffer.from(ps(`[BitConverter]::ToString((Get-ItemProperty 'HKLM:\\SOFTWARE\\RegulatedSpace Test\\Signature').Key).Replace('-', '')`).trim(), 'hex')
+  520 |   expect(key).toHaveLength(32)
+  521 |   writeFileSync(consentOf(id), `${body},"signature":"${createHmac('sha256', key).update(`zgoda\n${body}`).digest('hex')}"}\n`)
+  522 | }
+  523 | 
+  524 | test('sieć: trwałe usunięcie tylko po zgodzie Windowsa, raz i tylko tego, o co pytał', async () => {
+  525 |   lay({ ...FILM, 'drugi.txt': 'y' })
+  526 |   const [film, second] = (await put('N:\\Filmy', 'N:\\drugi.txt')) as [string, string]
+  527 |   const w = await weigh(film)
+  528 |   expect(w).toMatchObject({ files: 4, paths: ['N:\\Filmy'], proof: expect.stringMatching(/^[0-9a-f]{64}$/) })
+  529 |   const [item] = (await list()).filter((i) => i.id === film)
+  530 |   expect([w.files, w.bytes]).toEqual([item!.files, item!.bytes])
+  531 |   const whole = tree(HOLD, true)
+  532 |   const stays = async (why: string, code: string, ticketId: string, ...ids: string[]): Promise<void> => {
+  533 |     const r = await purge(ticketId, ...ids)
+  534 |     expect(r, `${why}: ${JSON.stringify(r)}`).toMatchObject({ ok: false, code })
+  535 |     expect(tree(HOLD, true), why).toEqual(whole)
+  536 |   }
+  537 |   const t = await ticket(w)
+  538 |   expect(t.summary).toMatch(/^Usuń trwale z dysku sieciowego: 4.pliki, 2,9.MB$/)
+  539 |   await stays('bilet bez zgody', 'zgoda', t.ticketId, film)
+  540 |   await stays('zmyślony numer', 'zgoda', '0'.repeat(32), film)
+  541 |   await stays('nie numer', 'argument', '..\\x', film)
+  542 |   expect(consent(t)).toBe(0)
+  543 |   // rs-admin itself removes nothing.
+  544 |   expect(tree(HOLD, true)).toEqual(whole)
+  545 |   await stays('zgoda na inną rzecz', 'zmienione', t.ticketId, second)
+  546 |   await stays('ta zgoda jest już zużyta', 'zgoda', t.ticketId, film)
+  547 |   const old = await allowed(film)
+  548 |   aged(old)
+  549 |   await stays('zgoda sprzed 11 minut', 'odmowa', old, film)
+  550 |   // A consent for the quarantine of this computer is none for the network, and the other way round.
+  551 |   expect(await agent.service('q.restore', { ticketId: await allowed(film) })).toMatchObject({ ok: false })
+  552 |   expect(await pipe.ask('net.consent', { ticketId: await allowed(film), proof: '0'.repeat(64) })).toMatchObject({ ok: false, code: 'zmienione' })
+  553 |   for (const args of [{}, { ticketId: 'x', proof: w.proof }, { ticketId: '0'.repeat(32), proof: 'x' }]) expect(await pipe.ask('net.consent', args)).toMatchObject({ ok: false, code: 'argument' })
+  554 |   for (const args of [{}, { ...w, count: 0 }, { ...w, count: 1, files: -1 }, { ...w, count: 1, proof: 'x' }]) expect(await pipe.ask('net.ticket', args as unknown as Record<string, unknown>)).toMatchObject({ ok: false, code: 'argument' })
+  555 | 
+  556 |   const r = await purge(await allowed(film), film)
+  557 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 4, bytes: w.bytes, results: [{ id: film }] })
+  558 |   expect((await list()).map((i) => i.id)).toEqual([second])
+  559 |   expect(readdirSync(HOLD)).toEqual([second.slice(5)])
+  560 | })
+  561 | 
+  562 | test('sieć: rzecz zmieniona po zgodzie zostaje', async () => {
+  563 |   lay({ ...FILM, 'drugi.txt': 'y' })
+  564 |   const [film, second] = (await put('N:\\Filmy', 'N:\\drugi.txt')) as [string, string]
+  565 |   const inside = `${held(film)}\\item\\napisy`
+  566 |   for (const [what, change, undo] of [
+  567 |     ['nowy plik', () => writeFileSync(`${inside}\\nowy.txt`, 'nowy'), () => rmSync(`${inside}\\nowy.txt`)],
+  568 |     ['inna treść', () => appendFileSync(`${inside}\\urlop.txt`, '!'), () => undefined]
+  569 |   ] as const) {
+  570 |     const ticketId = await allowed(film, second)
+  571 |     change()
+  572 |     const whole = tree(HOLD)
+  573 |     const r = await purge(ticketId, film, second)
+  574 |     expect(r, `${what}: ${JSON.stringify(r)}`).toMatchObject({ ok: false, code: 'zmienione' })
+  575 |     expect(tree(HOLD), what).toEqual(whole)
+  576 |     undo()
+  577 |   }
+  578 |   // Nobody can tell what it is now, so it is not weighed either; the way back is open.
+  579 |   expect(await agent.ask('net.weigh', { ids: [film] })).toMatchObject({ ok: false, code: 'zmienione', error: expect.stringContaining('N:\\Filmy') })
+  580 |   expect(await restore(film)).toEqual([{ id: film, path: 'N:\\Filmy' }])
+  581 | 
+  582 |   // At the last moment: after the agent has weighed it once more and Windows' word is used up.
+  583 |   lay({ 'a\\1.txt': '1', 'a\\2.txt': '2', 'a\\3.txt': '3' })
+  584 |   const [a] = (await put('N:\\a')) as [string]
+  585 |   const ticketId = await allowed(a, second)
+  586 |   point({ pause: 'net.purge.begun', ms: 4000 })
+  587 |   const asked = purge(ticketId, a, second)
+  588 |   while (!existsSync(`${POINT}.here`)) await sleep(50)
+  589 |   writeFileSync(`${held(a)}\\item\\2.txt`, 'zmienione w ostatniej chwili')
+  590 |   writeFileSync(`${held(a)}\\item\\4.txt`, 'nowy')
+  591 |   const r = await asked
+  592 |   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 3, results: [{ id: `siec-${a.slice(5)}`, code: 'czesciowo', error: expect.any(String) }, { id: second }] })
+  593 |   expect(Object.keys(tree(`${held(a)}\\item`))).toEqual(['2.txt', '4.txt'])
+  594 |   expect(await list()).toMatchObject([{ id: a, partial: true, files: 2 }])
+  595 |   // What came after the removal began is not a rest of it.
+  596 |   expect(await agent.ask('net.weigh', { ids: [a] })).toMatchObject({ ok: false, code: 'zmienione' })
+  597 |   expect(await restore(a)).toEqual([{ id: a, path: 'N:\\a' }])
+  598 | })
+  599 | 
 ```

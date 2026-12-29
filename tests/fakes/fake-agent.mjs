@@ -53,7 +53,7 @@ const disk = (letter, label, total, free, system) => ({
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
-const slow = createSlowData(env)
+const slow = createSlowData(env, (o) => out(o))
 const programs = createProgramsData(env)
 const clean = createCleanData(env)
 const files = createMoveData(env, (o) => out(o), programs.holds)

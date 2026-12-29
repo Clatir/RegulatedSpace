@@ -1,5 +1,5 @@
 /** Recording before a stutter (D21): on before a game, the shortcut keeps the last two minutes and names the culprit. */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatDateTime, formatNumber, counted } from '@shared/format'
 import type { Recording, SavedRecording } from '@shared/slow'
 import { Dialog } from '../../components/Dialog'
@@ -9,6 +9,8 @@ import { go } from '../../store/nav'
 import { useAsked } from '../scan/useAsked'
 import { series } from './chart'
 import { Culprits } from './Culprits'
+import { framesOf } from './frameWords'
+import { Frames } from './Frames'
 import { RecordingChart } from './RecordingChart'
 import { keepRecording, loadRecordings, removeRecording, toggleRecording, useSlow } from './store'
 import { momentWords, spanWords } from './words'
@@ -37,6 +39,16 @@ function Controls() {
         działa tylko w trakcie nagrywania, a w grze usłyszysz sygnał.
       </p>
       {r.on && !r.shortcutFree && <p className="text-[12px] text-warn">Ten skrót zajął inny program. Zostaje przycisk albo inny skrót.</p>}
+      {r.on && r.frames.on && (
+        <p className="text-[12px] text-muted" data-testid="record-frames">
+          Nagrywa też klatki gry.
+        </p>
+      )}
+      {r.on && r.frames.why && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="record-frames">
+          {r.frames.why}
+        </p>
+      )}
       {r.note && <p className="text-[12px] text-warn">{r.note}</p>}
     </div>
   )
@@ -66,8 +78,13 @@ function Numbers({ recording }: { recording: Recording }) {
 
 function Report({ saved, recording }: { saved: SavedRecording; recording: Recording }) {
   const [show, setShow] = useState<'chart' | 'numbers'>('chart')
+  const frames = useMemo(() => framesOf(recording), [recording])
+  const stutters = frames?.report?.stutters ?? []
+  const blamed = [...saved.moments, ...stutters.flatMap((s) => (s.moment ? [s.moment] : []))]
   return (
     <>
+      {frames && <Frames {...frames} markedAt={recording.markedAt} />}
+      {frames && <h3 className="font-medium">Co było u granicy</h3>}
       {saved.moments.length === 0 ? (
         <p data-testid="moment">W tym nagraniu ({spanWords(saved.seconds)}) nic nie było u granicy: ani procesor, ani pamięć, dysk, karta graficzna czy sterowniki.</p>
       ) : (
@@ -87,7 +104,7 @@ function Report({ saved, recording }: { saved: SavedRecording; recording: Record
           })}
         </ol>
       )}
-      <Culprits id={saved.id} moments={saved.moments} />
+      <Culprits id={saved.id} moments={blamed} />
       <div>
         <Segmented
           aria-label="Przebieg nagrania jako"
@@ -100,7 +117,7 @@ function Report({ saved, recording }: { saved: SavedRecording; recording: Record
           data-testid="recording-as"
         />
       </div>
-      {show === 'chart' ? <RecordingChart recording={recording} moments={saved.moments} /> : <Numbers recording={recording} />}
+      {show === 'chart' ? <RecordingChart recording={recording} moments={saved.moments} stutters={stutters} /> : <Numbers recording={recording} />}
     </>
   )
 }
@@ -185,7 +202,7 @@ export function RecordingTab() {
                   data-testid="recording-row"
                 >
                   <span className="block">{formatDateTime(r.at)}</span>
-                  <span className="block text-[12px] text-muted">{r.unreadable ? 'nie da się odczytać' : r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'}</span>
+                  <span className="block text-[12px] text-muted">{r.unreadable ? 'nie da się odczytać' : [r.stutters === undefined ? null : r.stutters ? counted(r.stutters, 'zacięcie', 'zacięcia', 'zacięć') : 'bez zacięć', r.moments.length ? counted(r.moments.length, 'moment', 'momenty', 'momentów') : 'nic u granicy'].filter(Boolean).join(', ')}</span>
                 </button>
               </li>
             ))}

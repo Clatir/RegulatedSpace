@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Outcome, Settings } from '@shared/api'
 import type { HelperEvent, HelperReply } from '@shared/protocol'
 import { formatDateTime } from '@shared/format'
-import { findMoments } from '@shared/recording'
+import { findMoments, findStutters } from '@shared/recording'
 import type { Recording, RecorderState, SavedRecording } from '@shared/slow'
 import type { Busy } from '../features'
 
@@ -23,6 +23,12 @@ export interface RecorderDeps {
 
 const secondsOf = (r: Recording): number => (r.samples.length ? Math.max(0, Math.round((r.markedAt - r.samples[0]!.t) / 1000)) : 0)
 
+/** What the list says of a recording without opening it. */
+const summary = (r: Recording): Pick<SavedRecording, 'moments' | 'seconds' | 'stutters'> => {
+  const frames = findStutters(r)
+  return { moments: findMoments(r), seconds: secondsOf(r), ...(frames && { stutters: frames.count }) }
+}
+
 const FILE = /^(\d{1,16})\.json$/
 
 export function createRecorder(d: RecorderDeps) {
@@ -32,10 +38,11 @@ export function createRecorder(d: RecorderDeps) {
   let startedAt: number | null = null
   let held: string | null = null
   let note: string | null = null
+  let frames: RecorderState['frames'] = { on: false, why: null }
   /** The one saving under way: a second press of the shortcut means the same moment. */
   let saving: Promise<Outcome<SavedRecording>> | null = null
 
-  const state = (): RecorderState => ({ on, startedAt, shortcut: d.settings.get().recording.shortcut, shortcutFree: !on || held !== null, frames: { on: false, why: null }, note })
+  const state = (): RecorderState => ({ on, startedAt, shortcut: d.settings.get().recording.shortcut, shortcutFree: !on || held !== null, frames, note })
   const tell = (): void => states.forEach((cb) => cb(state()))
 
   const letGo = (): void => {
@@ -61,7 +68,9 @@ export function createRecorder(d: RecorderDeps) {
 
   const record = async (want: boolean): Promise<Outcome> => {
     if (want === on) return { ok: true, value: undefined }
-    const r = await d.agent(want ? 'rec.start' : 'rec.stop')
+    // Before the answer: the agent may tell of the frames at once.
+    frames = { on: false, why: null }
+    const r = await (want ? d.agent('rec.start', { frames: d.settings.get().frames.enabled }) : d.agent('rec.stop'))
     if (!r.ok) return { ok: false, error: r.error ?? 'Nie udało się zmienić nagrywania.', ...(r.code && { code: r.code }) }
     on = want
     startedAt = want ? d.now() : null
@@ -90,7 +99,7 @@ export function createRecorder(d: RecorderDeps) {
       await rm(out, { force: true }).catch(() => undefined)
       return { ok: false, error: 'Nagrywanie dopiero się zaczęło, więc nie ma jeszcze czego zachować. Spróbuj za chwilę.' }
     }
-    const saved = { id, at: Number(id), moments: findMoments(read.value), seconds: secondsOf(read.value) }
+    const saved: SavedRecording = { id, at: Number(id), ...summary(read.value) }
     d.beep()
     kept.forEach((cb) => cb(saved))
     return { ok: true, value: saved }
@@ -117,7 +126,7 @@ export function createRecorder(d: RecorderDeps) {
       const id = FILE.exec(name)?.[1]
       if (!id) continue
       const r = await recording(id)
-      out.push({ id, at: Number(id), moments: r.ok ? findMoments(r.value) : [], seconds: r.ok ? secondsOf(r.value) : 0, ...(!r.ok && { unreadable: true }) })
+      out.push({ id, at: Number(id), ...(r.ok ? summary(r.value) : { moments: [], seconds: 0, unreadable: true as const }) })
     }
     return out.sort((a, b) => b.at - a.at)
   }
@@ -127,12 +136,18 @@ export function createRecorder(d: RecorderDeps) {
     if (!on) return
     on = false
     startedAt = null
+    frames = { on: false, why: null }
     note = why
     letGo()
     tell()
   }
   const offGone = d.onGone(() => broke('Nagrywanie przerwało się, bo program pomocniczy przestał działać. Włącz je jeszcze raz.'))
-  const offEvent = d.onEvent((e) => e.type === 'rec.failed' && broke(`Nagrywanie przerwał błąd. Włącz je jeszcze raz. ${String(e.error ?? '')}`.trim()))
+  const offEvent = d.onEvent((e) => {
+    if (e.type === 'rec.failed') broke(`Nagrywanie przerwał błąd. Włącz je jeszcze raz. ${String(e.error ?? '')}`.trim())
+    if (e.type !== 'rec.frames') return
+    frames = { on: e.on === true, why: typeof e.why === 'string' ? e.why : null }
+    tell()
+  })
   const offSettings = d.settings.onChange(() => {
     if (on && held !== d.settings.get().recording.shortcut) take()
     tell()

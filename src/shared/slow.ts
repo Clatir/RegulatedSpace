@@ -225,7 +225,7 @@ export interface Recording {
   frames?: RecordingFrames
 }
 
-/** One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen or −1 = never shown]. */
+/** One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen, or −1 = never shown, −2 = Windows does not say here]. */
 export type RecordingFrame = [number, number, number, number]
 export interface RecordingFrames {
   rows: RecordingFrame[]
@@ -277,6 +277,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
+  /** How many times the game in front stuttered; absent = no frames, or too few to say. */
+  stutters?: number
   /** How long it really is: at most two minutes, less right after a start or after sleep; 0 = not known. */
   seconds: number
   /** The file does not read: nothing can be said about it, only that it is there. */

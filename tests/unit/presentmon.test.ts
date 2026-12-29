@@ -12,9 +12,10 @@ interface Pinned {
   url: string
   sha256: string
 }
-const { PRESENTMON, fetched, trouble } = (await import(new URL('../../scripts/presentmon.mjs', import.meta.url).href)) as {
+const { PRESENTMON, fetched, notCarried, trouble } = (await import(new URL('../../scripts/presentmon.mjs', import.meta.url).href)) as {
   PRESENTMON: Pinned
   trouble: (path: string, sha256?: string) => string | null
+  notCarried: (dir: string, pinned: Pinned) => string | null
   fetched: (dir: string, o: { pinned: Pinned; get: (url: string) => Promise<Buffer>; wait?: number }) => Promise<string>
 }
 
@@ -63,6 +64,20 @@ describe('the pinned file', () => {
     await expect(fetched(dir, { pinned, get, wait: 0 })).rejects.toThrow('brak sieci')
     expect(asked).toBe(3)
     expect(existsSync(join(dir, pinned.file))).toBe(false)
+  })
+
+  it('an installer is not made without it, or with a setup of the helper that does not carry it', () => {
+    const setup = join(dir, 'rs-setup.exe')
+    writeFileSync(setup, 'instalator')
+    expect(notCarried(dir, pinned)).toContain('Brak pliku')
+    writeFileSync(join(dir, pinned.file), 'inny')
+    expect(notCarried(dir, pinned)).toContain(pinned.sha256)
+    writeFileSync(join(dir, pinned.file), good)
+    expect(notCarried(dir, pinned)).toContain('nie zawiera')
+    writeFileSync(setup, Buffer.concat([Buffer.from('insta'), good, Buffer.from('lator')]))
+    expect(notCarried(dir, pinned)).toBeNull()
+    rmSync(setup)
+    expect(notCarried(dir, pinned)).toContain('nie zawiera')
   })
 
   it('trouble says what is wrong in a sentence', () => {

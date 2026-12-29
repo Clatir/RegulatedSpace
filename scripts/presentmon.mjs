@@ -55,6 +55,15 @@ export async function fetched(dir, { pinned = PRESENTMON, get = download, wait =
   return at
 }
 
+/** null = the folder with the built helper has PresentMon and rs-setup.exe carries it; otherwise a sentence. For the installer. */
+export function notCarried(dir = PLACE, pinned = PRESENTMON) {
+  const at = join(dir, pinned.file)
+  const wrong = trouble(at, pinned.sha256)
+  if (wrong) return wrong
+  const setup = join(dir, 'rs-setup.exe')
+  return existsSync(setup) && readFileSync(setup).includes(readFileSync(at)) ? null : `rs-setup.exe w ${dir} nie zawiera ${pinned.file}. Zbuduj pomocnika na Windowsie: npm run build:helper.`
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (process.platform !== 'win32') console.log('PresentMon: pobierany tylko na Windowsie – pominięty.')
   else

@@ -99,7 +99,7 @@ namespace RegulatedSpace
                 catch (Refusal e)
                 {
                     bool old = e.Code == Codes.Unknown;
-                    Say(false, old ? "Klatki gier nie są nagrywane, bo zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach." : "Klatki gier nie są nagrywane. " + e.Message);
+                    Say(false, old ? "Klatek gier nie ma w nagraniu, bo zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach." : "Klatek gier nie ma w nagraniu. " + e.Message);
                     // Another run of the program is only just ending.
                     if (e.Code != Codes.Busy || i == Attempts) return;
                 }

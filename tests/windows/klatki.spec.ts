@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Recording } from '../../src/shared/slow'
-import { Agent, PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, exe, holdService, prepare, ps, run, service, sleep, startService, stopService, untilState, versionOf, type Line, type Ran } from './tools'
+import { Agent, PLACE, PROGRAMS, Pipe, REAL, ROOT, TEST, exe, holdService, prepare, ps, psLater, run, service, sleep, startService, stopService, untilState, versionOf, type Line, type Ran } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 test.setTimeout(240_000)
@@ -43,7 +43,8 @@ test.afterEach(async ({}, info) => {
   for (const g of games.splice(0)) g.kill()
   if (info.status === info.expectedStatus) return
   const log = `${TEST.data}\\log`
-  for (const f of existsSync(log) ? readdirSync(log) : []) console.log(`${f}:\n${readFileSync(join(log, f), 'utf8').slice(-4000)}`)
+  // „uzywany-” is what the service keeps open.
+  for (const f of existsSync(log) ? readdirSync(log).filter((n) => n.endsWith('.log')) : []) console.log(`${f}:\n${readFileSync(join(log, f), 'utf8').slice(-4000)}`)
   console.log(`procesy: ${JSON.stringify(running())}, sesje: ${sessions()}`)
 })
 
@@ -59,8 +60,25 @@ async function game(...args: (string | number)[]): Promise<number> {
   return first.pid
 }
 
-const running = (): { id: number; owner: string; line: string; parent: number }[] =>
-  JSON.parse(ps(`ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter "Name like 'PresentMon%'" | % { @{ id = $_.ProcessId; parent = $_.ParentProcessId; line = "$($_.CommandLine)"; owner = "$((Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User)" } })`)) as { id: number; owner: string; line: string; parent: number }[]
+/** Quick on purpose: the service ends what nobody asks about for ten seconds, and PowerShell alone may take longer here. */
+const running = (): { id: number; owner: string }[] =>
+  run('tasklist.exe', ['/v', '/fo', 'csv', '/nh', '/fi', 'imagename eq PresentMon*']).out.split(/\r?\n/).filter((l) => l.startsWith('"PresentMon')).map((l) => {
+    const cells = l.slice(1, -1).split('","')
+    return { id: Number(cells[1]), owner: cells[6]! }
+  })
+/** Asks for frames as the agent does while something slow is looked at. */
+async function meanwhile<T>(pipe: Pipe, work: Promise<T>): Promise<T> {
+  let over = false
+  const asking = (async () => {
+    for (; !over; await sleep(500)) expect(await pipe.ask('frames.take', { from: 0 })).toMatchObject({ ok: true })
+  })()
+  try {
+    return await work
+  } finally {
+    over = true
+    await asking
+  }
+}
 const sessions = (): string => run('logman.exe', ['query', '-ets']).out
 /** Neither the process nor its trace session. */
 async function nothingLeft(ms: number): Promise<void> {
@@ -89,29 +107,34 @@ async function frames(pipe: Pipe, ms: number, enough: (rows: Row[]) => boolean):
 }
 
 test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i oddaje klatki okna, także zacięcie', async () => {
-  const pid = await game(60, 60, 28_000, 300)
+  const pid = await game(60, 120, 60_000, 300)
   const pipe = await holdService(TEST)
   expect(await pipe.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
   expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
   const now = running()
   expect(now).toHaveLength(1)
-  expect(now[0]).toMatchObject({ owner: 'LOCAL SERVICE', parent: service(TEST).pid })
-  expect(now[0]!.line).toContain(`"${INSTALLED}"`)
-  expect(now[0]!.line).toContain('--no_track_input')
+  expect(now[0]!.owner).toMatch(/LOCAL SERVICE$/)
   expect(sessions()).toContain(SESSION)
-  // Nothing beyond what every program has.
-  const rights = ps(`
+  // Another one may have taken its place meanwhile (ScreenProbe), so it is found anew. Its rights: nothing beyond what every program has.
+  const found = await meanwhile(pipe, psLater(`
     [Diagnostics.Process]::EnterDebugMode()
     Add-Type -Namespace Rs -Name T -MemberDefinition '
       [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p);
       [DllImport("advapi32.dll", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr p, int a, out IntPtr t);
       [DllImport("advapi32.dll", SetLastError=true)] public static extern bool GetTokenInformation(IntPtr t, int c, byte[] b, int l, out int n);
       [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool LookupPrivilegeName(string s, byte[] l, System.Text.StringBuilder n, ref int c);'
+    Get-CimInstance Win32_Process -Filter "ProcessId = $PID" | Out-Null
     $t = [IntPtr]::Zero; $n = 0; $b = New-Object byte[] 4096
-    if (-not [Rs.T]::OpenProcessToken([Rs.T]::OpenProcess(0x1000, $false, ${now[0]!.id}), 8, [ref]$t)) { throw "token: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+    $p = Get-CimInstance Win32_Process -Filter "Name like 'PresentMon%'"
+    "$($p.ParentProcessId)"; $p.CommandLine
+    if (-not [Rs.T]::OpenProcessToken([Rs.T]::OpenProcess(0x1000, $false, $p.ProcessId), 8, [ref]$t)) { throw "token: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
     if (-not [Rs.T]::GetTokenInformation($t, 3, $b, $b.Length, [ref]$n)) { throw 'uprawnienia' }
-    for ($i = 0; $i -lt [BitConverter]::ToInt32($b, 0); $i++) { $c = 200; $s = New-Object Text.StringBuilder 200; [Rs.T]::LookupPrivilegeName($null, [byte[]]$b[(4 + 12 * $i)..(11 + 12 * $i)], $s, [ref]$c) | Out-Null; "$s" }`)
-  expect(rights).toBe('SeChangeNotifyPrivilege')
+    for ($i = 0; $i -lt [BitConverter]::ToInt32($b, 0); $i++) { $c = 200; $s = New-Object Text.StringBuilder 200; [Rs.T]::LookupPrivilegeName($null, [byte[]]$b[(4 + 12 * $i)..(11 + 12 * $i)], $s, [ref]$c) | Out-Null; "$s" }`))
+  const [parent, line, ...rights] = found.split(/\r?\n/)
+  expect(Number(parent)).toBe(service(TEST).pid)
+  expect(line).toContain(`"${INSTALLED}"`)
+  expect(line).toContain('--no_track_input')
+  expect(rights).toEqual(['SeChangeNotifyPrivilege'])
 
   // One at a time, whoever asks.
   const other = await Pipe.open(TEST)
@@ -120,7 +143,7 @@ test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i odda
   expect(await other.ask('frames.stop')).toMatchObject({ ok: true })
   expect(running()).toHaveLength(1)
 
-  const { rows, last } = await frames(pipe, 45_000, (r) => r.some((x) => x[1] === pid && x[2] > 250))
+  const { rows, last } = await frames(pipe, 75_000, (r) => r.some((x) => x[1] === pid && x[2] > 250))
   const mine = rows.filter((r) => r[1] === pid)
   const between = mine.map((r) => r[2]).sort((a, b) => a - b)
   console.log(`${rows.length} klatek, okna ${mine.length}, mediana ${between[between.length >> 1]} ms, najdłuższa ${between.at(-1)} ms, ekran: ${[...new Set(mine.map((r) => Math.sign(r[3])))].join()}, why: ${String(last.why)}`)
@@ -143,7 +166,7 @@ test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i odda
 })
 
 test('klatki: program z innej sesji Windowsa nie dostaje klatek tej', async () => {
-  const pid = await game(60, 60)
+  const pid = await game(60, 200)
   const out = `${ROOT}\\sesja0.json`
   writeFileSync(`${ROOT}\\sesja0.cjs`, `
     const { connect } = require('node:net'), lines = require('node:readline'), fs = require('node:fs')
@@ -162,7 +185,8 @@ test('klatki: program z innej sesji Windowsa nie dostaje klatek tej', async () =
   ps('Unregister-ScheduledTask RsSesja0 -Confirm:$false')
   const r = JSON.parse(readFileSync(out, 'utf8')) as { start: Line; rows: Row[]; error?: string }
   expect(r).toMatchObject({ start: { ok: true } })
-  expect(r.rows.filter((x) => x[1] === pid)).toEqual([])
+  // Everything that shows frames on this machine is in the other session.
+  expect(r.rows).toEqual([])
   await nothingLeft(10_000)
   // The same question from this session has them.
   expect(await hold.ask('frames.start')).toMatchObject({ ok: true })
@@ -181,7 +205,7 @@ test('klatki: po ciszy, po zabiciu usługi i po zabiciu PresentMona nic nie zost
 
   // PresentMon itself ends: said with the last frames, and the service goes on.
   expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
-  ps(`Stop-Process -Id ${running()[0]!.id} -Force`)
+  expect(run('taskkill.exe', ['/f', '/pid', String(running()[0]!.id)]).code).toBe(0)
   const { last } = await frames(pipe, 10_000, () => false)
   expect(last).toMatchObject({ ended: true, why: expect.stringContaining('przerwał pracę') as unknown })
   await nothingLeft(5000)
@@ -191,13 +215,13 @@ test('klatki: po ciszy, po zabiciu usługi i po zabiciu PresentMona nic nie zost
   // The service is killed: Windows ends the job with it, and starts the service once more to close the session.
   expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
   expect(running()).toHaveLength(1)
-  ps(`Stop-Process -Id ${service(TEST).pid} -Force`)
+  run('taskkill.exe', ['/f', '/pid', String(service(TEST).pid)])
   await nothingLeft(30_000)
   expect(await pipe.gone()).toBe(true)
   // Killed when nobody measures, it is not brought back.
   pipe = await holdService(TEST)
   expect(await pipe.ask('hello')).toMatchObject({ ok: true })
-  ps(`Stop-Process -Id ${service(TEST).pid} -Force`)
+  run('taskkill.exe', ['/f', '/pid', String(service(TEST).pid)])
   await sleep(6000)
   expect(service(TEST).state).toBe(1)
 })
@@ -227,7 +251,8 @@ test('klatki: podmieniony albo brakujący PresentMon nie rusza, a naprawa pomocn
 })
 
 test('klatki: aktualizacja pomocnika, który nie miał PresentMona, jej cofnięcie i usunięcie', async () => {
-  const files = (): string[] => readdirSync(TEST.programs).sort()
+  // The lock of an installation that failed stays; it holds nothing.
+  const files = (): string[] => readdirSync(TEST.programs).filter((f) => f !== 'setup.lock').sort()
   const old = versionOf(exe('helper-test', 'rs-service'))
   await stopService(TEST)
   // As in 1.0.0; and a file of another version, as after a later update.

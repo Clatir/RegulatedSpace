@@ -3,6 +3,7 @@
  * powercfg, the registry, WMI and user32. What a virtual machine has not (hibernation, a second refresh rate, devices that wake
  * it) is said in the log; there the refusal is checked, and a stand-in of the test build takes its place where there is one.
  */
+import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Change } from '../../src/shared/slow'
@@ -309,4 +310,28 @@ test.describe('odświeżanie monitora na próbę', () => {
     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
     expect(run(SCREEN, [w!, h!]).code).toBe(0)
   })
+})
+
+test('sonda: obraz przy obcym pulpicie i zablokowanym ekranie', async () => {
+  const start = screen()
+  const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
+  const input = (): string => run(SCREEN, ['input']).out.trim()
+  console.log(JSON.stringify({ start, input: input() }))
+  for (const how of ['desktop', 'lock']) {
+    const hold = spawn(SCREEN, ['800', '600', '8000'])
+    const ended = new Promise((r) => hold.on('exit', (c) => r(c)))
+    await sleep(2000)
+    console.log(how, 'próba', screen().now)
+    const other = how === 'desktop' ? spawn(SCREEN, ['desktop', '12000']) : null
+    if (!other) console.log(how, 'kod', run(SCREEN, ['lock']).code)
+    other?.on('exit', (c) => console.log(how, 'koniec pulpitu', c))
+    await sleep(3000)
+    console.log(how, 'pulpit', input(), 'obraz', screen().now, 'zmiana zwykła', run(SCREEN, ['1280', '720']).code, screen().now)
+    console.log(how, 'zmiana z zapisem poprzedniej', run(SCREEN, [w!, h!]).code, screen().now)
+    console.log(how, 'koniec procesu', await ended, screen().now)
+    await sleep(2000)
+    console.log(how, 'po końcu procesu', input(), screen())
+    await sleep(8000)
+    console.log(how, 'na koniec', input(), screen(), run(SCREEN, [w!, h!]).code, screen().now)
+  }
 })

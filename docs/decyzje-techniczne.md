@@ -356,7 +356,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T560 | Przed kopiowaniem na serwer program zakłada w miejscu docelowym folder próbny i sprawdza na nim nazwy, daty, strumienie, zmianę nazwy i rozmiar pliku. Co by zginęło, mówi `move.check`; treść, która by zginęła, to odmowa. |
 | T561 | Pytanie do serwera idzie osobnym wątkiem z limitem i po nim jest porzucane, bo Windows przez około minutę nie pozwala go odwołać. Uchwyt, który przyjdzie później, jest zamykany. Porzucona zmiana nazwy może jeszcze dojść, więc wynik mówi „nie wiadomo” i podaje obie nazwy. |
 | T562 | Ta sama rzecz pod drugą literą, drugą nazwą serwera albo przez udział tego komputera to odmowa „ten sam dysk”: kopia nadpisałaby oryginał. |
-| T563 | Oryginał z nowym numerem to „zmienił się”, chyba że daty ma zaokrąglone do 10 ms, jak na FAT i exFAT: tam numer zmienia się sam. |
+| T563 | Oryginał z nowym numerem to „zmienił się”, chyba że daty ma zaokrąglone do 10 ms, jak na FAT i exFAT: tam numer zmienia się sam. Plik podmieniony na takim dysku tuż po porównaniu na inny o tych samych datach i rozmiarze przejdzie, a nowa treść będzie w kwarantannie. |
 | T564 | Folder próbny po zabitym programie znika przy następnej próbie w tym samym miejscu, tylko gdy ma dokładnie naszą nazwę, jest pusty i nikt go nie ma otwartego. |
 | T565 | Puste miejsca w pliku są pomijane kawałkami po 64 KB: kopia bez tego zajmowała wielokrotnie więcej niż oryginał i mogła zapełnić dysk. |
 | T566 | Data ostatniego otwarcia folderów z serwera może się zmienić na dzisiejszą. Przyczyny nie znamy, więc `move.check` o tym uprzedza. |

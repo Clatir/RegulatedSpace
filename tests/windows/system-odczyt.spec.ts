@@ -4,8 +4,8 @@ import { spawn } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { findMoments } from '../../src/shared/recording'
-import type { AddonEntry, ProcessSample, Recording, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
-import { Agent, PROGRAMS, ps, ROOT } from './tools'
+import type { AddonEntry, ProcessRow, ProcessSample, Recording, SensorRow, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '../../src/shared/slow'
+import { Agent, PROGRAMS, ps, ROOT, type Line } from './tools'
 
 let agent: Agent
 test.beforeAll(() => {
@@ -110,7 +110,7 @@ test('services have the names, the start and the state Windows gives them', asyn
   expect(ours.get('windefend')).toMatchObject({ changeable: 'nie', protected: { id: 'zabezpieczenia' } })
   expect(ours.get('wuauserv')).toMatchObject({ windows: true, changeable: 'nie' })
   // Waiting for the owner's word (D20): every one of the short list is still refused.
-  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', why: expect.stringContaining('czeka na zatwierdzenie') })
+  for (const key of ['sysmain', 'spooler', 'diagtrack']) if (ours.has(key)) expect(ours.get(key), key).toMatchObject({ windows: true, changeable: 'nie', only: null, why: expect.stringContaining('czeka na zatwierdzenie') })
 })
 
 test('processes: what is busy shows as busy, and the sum is the memory and the processor Windows gives', async () => {
@@ -154,6 +154,65 @@ test('processes: what is busy shows as busy, and the sum is the memory and the p
   }
 })
 
+test('processes: what may be done with each is read once, so a sample every few seconds costs next to nothing', async () => {
+  const cpu = (): number => Number(ps(`[Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture; (Get-Process -Id ${agent.child.pid}).TotalProcessorTime.TotalMilliseconds`))
+  let rows: ProcessRow[] = []
+  const cost = async (n: number): Promise<number> => {
+    const before = cpu()
+    for (let i = 0; i < n; i++) rows = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+    return (cpu() - before) / n
+  }
+  const [first, later] = [await cost(1), await cost(30)]
+  console.log(`koszt próbki: pierwsza ${first} ms, następne ${later} ms procesora, procesów ${rows.length}`)
+  // Of one processor, when the window asks every 3 s: less than 2%.
+  expect(later).toBeLessThan(60)
+
+  for (const r of rows) {
+    expect(r, r.name).toMatchObject({ born: expect.stringMatching(/^\d+$/), windows: expect.any(Number), endable: expect.stringMatching(/^(tak|zgoda|nie)$/) })
+    if (r.endable === 'tak') expect(r.why).toBeNull()
+    else expect(r.why).toMatch(/^[A-ZŻ].*\.$/)
+  }
+  // One that ended meanwhile may have left its number to another program.
+  const makers = new Map(json<{ Id: number; P: string; C: string | null }>('Get-Process | Where-Object Path | Select-Object Id, @{n="P";e={$_.Path}}, @{n="C";e={$_.MainModule.FileVersionInfo.CompanyName}}').map((p) => [`${p.Id} ${p.P.toLowerCase()}`, p.C?.trim() || null]))
+  const same = rows.filter((r) => makers.has(`${r.pid} ${r.program?.toLowerCase()}`))
+  expect(same.length).toBeGreaterThan(20)
+  for (const r of same) expect([r.pid, r.program, r.publisher]).toEqual([r.pid, r.program, makers.get(`${r.pid} ${r.program!.toLowerCase()}`)])
+
+  // The services with a program of their own lead to the list of services. One that started again between the lists has another
+  // number in each, so only those count that have the same one before and after.
+  const services = async (): Promise<Map<string, number | null>> => new Map((await list<ServiceEntry>('services.list')).entries.map((s) => [s.id, s.pid]))
+  const before = await services()
+  rows = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+  const after = await services(), still = [...before].filter(([id, pid]) => pid !== null && after.get(id) === pid)
+  const led = rows.filter((r) => r.service !== null && still.some(([id]) => id === r.service))
+  expect(led.length).toBeGreaterThan(0)
+  for (const r of led) expect([r.name, r.endable, before.get(r.service!)]).toEqual([r.name, 'nie', r.pid])
+})
+
+test('the page of add-ons: only a browser of the list and a profile that is there', async () => {
+  const open = (where: unknown, profile: unknown): Promise<Line> => agent.ask('addon.open', { where, profile })
+  for (const [where, profile] of [['opera', 'Default'], ['', 'Default'], [null, 'Default'], ['C:\\Windows\\notepad.exe', 'Default'], ['chrome', ''], ['chrome', '..'], ['chrome', '..\\User Data'], ['chrome', 'Default" --no-sandbox "'], ['firefox', null], ['firefox', 5]]) expect(await open(where, profile), `${String(where)} ${String(profile)}`).toMatchObject({ ok: false, code: 'argument' })
+  for (const where of ['chrome', 'edge', 'firefox']) expect(await open(where, 'rs nie ma takiego')).toMatchObject({ ok: false, code: 'brak' })
+
+  const profile = `${process.env.APPDATA}\\Mozilla\\Firefox\\Profiles\\rs.proba`
+  mkdirSync(profile, { recursive: true })
+  for (const d of ['Google\\Chrome', 'Microsoft\\Edge']) mkdirSync(`${process.env.LOCALAPPDATA}\\${d}\\User Data\\rs proba`, { recursive: true })
+  // The browser starts itself once more and writes the quotes its own way.
+  const commands = (name: string): string[] => ps(`Get-CimInstance Win32_Process -Filter "Name='${name}'" | % CommandLine`).replaceAll('"', '').split(/\r?\n/)
+  try {
+    expect(await open('firefox', 'rs.proba')).toMatchObject({ ok: true, page: true, address: 'about:addons' })
+    await expect(() => expect(ps(`Get-Process firefox -ErrorAction SilentlyContinue | % MainWindowTitle; exit 0`)).toMatch(/Add-ons Manager|dodat/i)).toPass({ timeout: 90_000 })
+    expect(commands('firefox.exe').some((c) => c.endsWith(`-profile ${profile} about:addons`)), commands('firefox.exe').join('\n')).toBe(true)
+    // These open the right profile, but no page of their own from outside: the window says so.
+    for (const [where, file] of [['chrome', 'chrome.exe'], ['edge', 'msedge.exe']]) {
+      expect(await open(where, 'rs proba')).toMatchObject({ ok: true, page: false, address: `${where}://extensions` })
+      await expect(() => expect(commands(file!).some((c) => c.endsWith(`--profile-directory=rs proba ${where}://extensions`)), commands(file!).join('\n')).toBe(true)).toPass({ timeout: 60_000 })
+    }
+  } finally {
+    ps(`Get-Process chrome, msedge, firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`)
+  }
+})
+
 test('sensors: a row for the card, every disk and the processor, with the reason where there is no number', async () => {
   const from = Date.now()
   const r = (await agent.ask('sensors.read')) as unknown as { ok: boolean; rows: SensorRow[] }
@@ -191,6 +250,7 @@ test('Explorer add-ons: only what does not come with Windows, each once', async 
   for (const e of entries) expect(e.program!.toLowerCase().startsWith('c:\\windows\\') || /WinBuild/.test(e.version ?? ''), e.program!).toBe(false)
   expect(entries.filter((e) => e.name.startsWith('7-Zip')).length).toBeLessThan(2)
   expect(new Set(entries.map((e) => e.program!.toLowerCase())).size).toBe(entries.length)
+  for (const e of entries) expect(e, e.name).toMatchObject({ changeable: expect.stringMatching(/^(tak|nie)$/), changeId: null, why: e.changeable === 'tak' ? null : expect.stringMatching(/\.$/) })
   // The machine of the CI has at least one: 7-Zip or Git.
   console.log(entries.map((e) => `${e.name} ${e.version ?? ''}`).join(' | '))
   expect(entries.length).toBeGreaterThan(0)
@@ -231,4 +291,10 @@ test('the recording finds the program that slowed the computer down', async () =
   const cpu = found.find((m) => m.cause === 'procesor' || m.also.includes('procesor'))
   expect(cpu, JSON.stringify(rec.samples.map((s) => s.cpu))).toBeTruthy()
   expect(found.flatMap((m) => m.culprits.map((c) => c.pid))).toContain(load.pid)
+  // The recording says which process each number was, also of one that ended before it was saved.
+  expect(rec.origins![load.pid!]).toMatchObject({ born: expect.stringMatching(/^\d+$/) as unknown })
+  const now = (await agent.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]
+  const same = now.filter((r) => rec.origins![r.pid]?.born === r.born && rec.origins![r.pid]!.program)
+  expect(same.length).toBeGreaterThan(0)
+  for (const r of same) expect(rec.origins![r.pid]!.program, r.name).toBe(r.program)
 })

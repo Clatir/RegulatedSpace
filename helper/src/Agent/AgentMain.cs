@@ -119,7 +119,7 @@ namespace RegulatedSpace
                     Later(id, ServiceList.Fill);
                     break;
                 case "addons.list":
-                    Later(id, ExplorerAddons.Fill);
+                    Later(id, AddonList.Fill);
                     break;
                 case "processes.sample":
                     Later(id, delegate(JObj r) { ProcessTable.Sample(r, (int)Json.Long(m, "ms", 1000)); });
@@ -135,6 +135,31 @@ namespace RegulatedSpace
                     break;
                 case "programs.uninstall":
                     Later(id, delegate(JObj r) { Uninstaller.Run(r, Json.Str(m, "program")); });
+                    break;
+                case "bin.check":
+                    Later(id, delegate(JObj r)
+                    {
+                        using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
+                            foreach (BinOfDisk b in CleanTickets.Bins(m)) if (RecycleBin.Newer(b, me.User.Value)) throw new Refusal(ExitCode.ProtocolCode(ExitCode.BinChanged), ExitCode.Text(ExitCode.BinChanged));
+                    });
+                    break;
+                case "app.list":
+                    Later(id, delegate(JObj r) { OpenPrograms.List(r, m.ContainsKey("names") ? m["names"] as List<object> : null); });
+                    break;
+                case "app.close":
+                    Later(id, delegate(JObj r) { OpenPrograms.Close(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
+                    break;
+                case "app.kill":
+                    Later(id, delegate(JObj r) { OpenPrograms.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
+                    break;
+                case "process.close":
+                    Later(id, delegate(JObj r) { OneProcess.Close(r, Json.Long(m, "pid", 0), Json.Str(m, "born"), Json.Bool(m, "ack", false)); });
+                    break;
+                case "process.kill":
+                    Later(id, delegate(JObj r) { OneProcess.Kill(Json.Long(m, "pid", 0), Json.Str(m, "born")); });
+                    break;
+                case "addon.open":
+                    Later(id, delegate(JObj r) { AddonPage.Open(r, Json.Str(m, "where"), Json.Str(m, "profile")); });
                     break;
                 case "usage.user":
                     Later(id, UserUsage.Fill);

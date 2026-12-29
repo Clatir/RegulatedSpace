@@ -6,9 +6,9 @@ import { cx } from '../../components/ui'
 import { useAsked } from '../scan/useAsked'
 import { Gaps, Waiting, useChangeBlock } from './parts'
 import { load, undoChange, useSlow } from './store'
-import { effectWords } from './words'
+import { ADDON_WHEN, effectWords } from './words'
 
-const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa' } as const
+const WHAT = { startup: 'Autostart', task: 'Zadanie', service: 'Usługa', stop: 'Zatrzymana usługa', addon: 'Dodatek' } as const
 const STATE = { active: 'obowiązuje', undone: 'cofnięta', 'changed-elsewhere': 'potem zmieniona poza programem' } as const
 
 /** A measurement may have been added since the tab was last on view, so each visit asks again. */
@@ -33,6 +33,8 @@ function Effect({ id }: { id: string }) {
 function Card({ change }: { change: Change }) {
   const block = useChangeBlock()
   const active = change.state === 'active'
+  // „Cofnij” has put everything back but could not start the service: asked again, it does only that.
+  const stands = change.state === 'undone' && change.trouble !== undefined && (change.what === 'service' || change.what === 'stop')
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-line bg-panel px-4 py-3" data-testid="change">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -41,6 +43,7 @@ function Card({ change }: { change: Change }) {
           <p className="num text-[12px] text-muted">
             {WHAT[change.what]} · {formatDateTime(change.at)} · <span className={cx(active && 'text-fg')}>{STATE[change.state]}</span>
           </p>
+          {active && change.what === 'addon' && <p className="mt-1 text-[12px] leading-snug text-muted">{ADDON_WHEN}</p>}
           {change.trouble && (
             <p className="mt-1 text-[12px] leading-snug text-warn" data-testid="change-trouble">
               {change.trouble}
@@ -52,8 +55,13 @@ function Card({ change }: { change: Change }) {
             Cofnij
           </button>
         )}
+        {stands && (
+          <button type="button" className="btn" disabled={block !== null} title={block ?? undefined} onClick={() => void undoChange(change.id)} aria-label={`Uruchom: ${change.name}`} data-testid="change-start">
+            Uruchom
+          </button>
+        )}
       </div>
-      {active && <Effect id={change.id} />}
+      {active && change.what !== 'stop' && <Effect id={change.id} />}
     </li>
   )
 }

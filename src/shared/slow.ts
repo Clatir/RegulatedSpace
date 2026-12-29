@@ -3,7 +3,8 @@ import type { Outcome } from './api'
 import type { BootEffect } from './effect'
 import type { Moment } from './recording'
 
-export type ProtectedId = 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
+/** `nie-wiadomo`: its file could not be read, so it may be security. Only its own uninstaller is offered for it, after a question. */
+export type ProtectedId = 'nie-wiadomo' | 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
 
 export interface Protected {
   id: ProtectedId
@@ -60,7 +61,10 @@ export interface ServiceEntry extends Entry {
   windows: boolean
   /** `tak` at once, `zgoda` with Windows' consent window, `nie` never. */
   changeable: 'tak' | 'zgoda' | 'nie'
+  /** For an approved service of Windows: what the change in `only` does. */
   why: string | null
+  /** The one change that was checked for this service of Windows (D20); null or absent = not a service of that list. */
+  only?: 'delayed' | 'manual' | null
 }
 
 export interface AddonEntry {
@@ -71,12 +75,34 @@ export interface AddonEntry {
   version: string | null
   enabled: boolean | null
   program: string | null
+  /** Of Explorer: `tak` = `setAddon` can switch it off. A browser's own are switched only in the browser (`openAddons`). */
+  changeable: 'tak' | 'nie'
+  why: string | null
+  /** Only what forbids every change (`zabezpieczenia`, `nie-wiadomo`): switching off a menu takes nothing else away. */
+  protected: Protected | null
+  /** The change RegulatedSpace made to it, still in force. */
+  changeId: string | null
+  changeTrouble?: string
 }
 
-export interface ProcessRow {
+/** One process, not whatever has its number later: `born` is the time of its creation as the helper wrote it. */
+export interface ProcessRef {
   pid: number
+  born: string
+}
+
+export interface ProcessRow extends ProcessRef {
   name: string
   program: string | null
+  publisher: string | null
+  protected: Protected | null
+  /** How many windows it shows; without one it cannot be asked to close, only ended. */
+  windows: number
+  /** `tak` with the account's own rights, `zgoda` with Windows' consent window, `nie` never. */
+  endable: 'tak' | 'zgoda' | 'nie'
+  why: string | null
+  /** The `id` in the list of services, when this is the process of one service that has a program of its own. */
+  service: string | null
   /** Of the whole processor, 0–100. */
   cpuPercent: number
   memoryBytes: number
@@ -130,7 +156,8 @@ export interface StartupImpactRow {
 export interface Change {
   id: string
   at: number
-  what: 'startup' | 'task' | 'service'
+  /** `stop`: a service stopped now, with its start as it was. */
+  what: 'startup' | 'task' | 'service' | 'stop' | 'addon'
   /** The entry's id and name when it was changed. */
   target: string
   name: string
@@ -172,6 +199,8 @@ export interface Recording {
   cores: number
   gpu: string | null
   processes: Record<string, string>
+  /** Which process each number was: when it was made and its file, unless it ended before the recording was saved. Older recordings have none. */
+  origins?: Record<string, { born: string; program?: string }>
   samples: RecordingSample[]
 }
 
@@ -227,7 +256,7 @@ export interface SlowApi {
   startup(): Promise<Outcome<Listed<StartupEntry>>>
   tasks(): Promise<Outcome<Listed<TaskEntry>>>
   services(): Promise<Outcome<Listed<ServiceEntry>>>
-  /** Of the browsers and of Explorer: shown, changed only in their own programs. */
+  /** Of the browsers and of Explorer. */
   addons(): Promise<Outcome<Listed<AddonEntry>>>
   /** Measured for `ms`; the window asks again when it has shown the last one. */
   processes(ms: number): Promise<Outcome<ProcessSample>>
@@ -240,8 +269,20 @@ export interface SlowApi {
   impact(): Promise<Outcome<StartupImpactRow[]>>
   setStartup(id: string, wish: StartupWish, ack: boolean): Promise<Outcome<Change>>
   disableTask(id: string, ack: boolean): Promise<Outcome<Change>>
-  setService(id: string, start: 'delayed' | 'manual', ack: boolean): Promise<Outcome<Change>>
-  undo(changeId: string): Promise<Outcome>
+  /** `stopNow`: also stops it at once; `Change.trouble` says when that did not work. */
+  setService(id: string, start: 'delayed' | 'manual' | 'disabled', stopNow: boolean, ack: boolean): Promise<Outcome<Change>>
+  /** Only now: it starts again as before. `changeId`: what „Cofnij” starts it again by, null when there is nothing to undo; `trouble` then says why, null = it did not run any more. */
+  stopService(id: string, ack: boolean): Promise<Outcome<{ running: boolean; trouble: string | null; changeId: string | null }>>
+  /** Explorer's only. */
+  setAddon(id: string): Promise<Outcome<Change>>
+  /** The browser in the add-on's profile, on its page of add-ons when it takes an address from outside; `page` = false: it does not, so `address` is to be pasted. */
+  openAddons(id: string): Promise<Outcome<{ page: boolean; address: string }>>
+  /** Asks its windows to close, as a click on × does. false = it is still there, perhaps with a question of its own. */
+  closeProcess(p: ProcessRef, ack: boolean): Promise<Outcome<{ closed: boolean }>>
+  /** At once, without saving anything; asks Windows for consent when the account has no right to it. Never what is protected: that can only be asked to close. */
+  killProcess(p: ProcessRef): Promise<Outcome>
+  /** `trouble`: it was taken back, but not all is as before (a service that did not start again). */
+  undo(changeId: string): Promise<Outcome<{ trouble: string | null }>>
   /** Newest first. */
   changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>

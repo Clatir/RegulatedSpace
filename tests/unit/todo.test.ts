@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { NodeRow, ScanOverview, VolumeInfo } from '@shared/api'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
 import type { QuarantineItem } from '@shared/quarantine'
-import { binTodos, programTodos, scanTodos, sortTodos, unusedTotal } from '@shared/todo'
+import type { CleanRow } from '@shared/clean'
+import { binTodos, cleanTodos, programTodos, scanTodos, sortTodos, unusedTotal } from '@shared/todo'
 
 const GB = 1024 ** 3
 const DAY = 24 * 60 * 60_000
@@ -111,6 +112,33 @@ describe('binTodos', () => {
   it('stands above every other item, also above larger ones and those without a number', () => {
     const items = sortTodos([...todo([volume()], []), ...todo([volume({ freeBytes: GB })], [scan()]), ...binTodos([inBin(1024, true)])])
     expect(items[0]!.page).toBe('quarantine')
+  })
+})
+
+describe('cleanTodos', () => {
+  const row = (id: string, bytes: number | null, o: Partial<CleanRow['category']> = {}): CleanRow => ({
+    category: { id, name: id, group: 'bezpieczne', ...o } as CleanRow['category'],
+    bytes,
+    files: 1,
+    places: 1,
+    held: { bytes: 0, files: 0, places: 0 },
+    disks: ['C:'],
+    partial: null,
+    date: 'zmiana',
+    special: 0,
+    tooNew: 0,
+    left: [],
+    leftCount: 0,
+    why: null,
+    running: []
+  })
+  it('counts only what its maker calls safe, and names the largest', () => {
+    const rows = [row('mała', GB), row('duża', 3 * GB), row('do przejrzenia', 50 * GB, { group: 'do-przejrzenia' }), row('konta', 9 * GB, { sensitive: true }), row('nieznana', null)]
+    expect(cleanTodos(rows)).toMatchObject([{ bytes: 4 * GB, page: 'clean', group: 'miejsce', detail: '2\u00a0kategorie, najwięcej: duża, mała.' }])
+  })
+  it('says nothing about a little', () => {
+    expect(cleanTodos([row('mała', 100 * 1024 * 1024)])).toEqual([])
+    expect(cleanTodos([])).toEqual([])
   })
 })
 

@@ -41,7 +41,8 @@ Konto z 0 B też jest na liście. Rekordy 0–15 i `$Extend` z poddrzewem nie s�
 
 **Drugi odczyt:** gdy suma jest dalej niż 0,05% od liczby Windowsa, skan czyta tablicę drugi, ostatni raz i poprawia ją wpisami z pamięci
 Windowsa dla plików zmienionych niedawno (T505). `bitmapUsed` jest wtedy bieżącą mapą od Windowsa, a nie z dysku. Bez dziennika zmian
-drugi odczyt jest z samego dysku (T506).
+drugi odczyt jest z samego dysku i czeka, aż mapa dysku dogoni liczbę Windowsa (T506, T528). O dysk z uszkodzonym wpisem Windows nie jest
+pytany (T527).
 
 ## 2. Plik wyniku skanu `RSSCAN01`
 
@@ -160,12 +161,12 @@ nigdy zgadnięta wartość.
 | --- | --- |
 | `startup.list` | `entries: StartupEntry[]`: klucze `Run` (HKCU, HKLM, HKLM 32-bit), foldery Autostart (własny i wspólny), aplikacje ze Sklepu. Stan z `StartupApproved` (pierwszy bajt parzysty = włączony, brak wpisu = włączony) i `State` aplikacji ze Sklepu, czyli tak jak Menedżer zadań |
 | `tasks.list` | `entries: TaskEntry[]` z harmonogramu (COM), z ukrytymi; `microsoft` = ścieżka zaczyna się od `\Microsoft\` |
-| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników |
+| `services.list` | `entries: ServiceEntry[]`: tylko usługi `WIN32`, bez sterowników. `only: 'delayed' \| 'manual' \| null` = usługa Windowsa z zatwierdzonej listy i jedyna zmiana, którą wolno jej zrobić |
 | `addons.list` | `entries: AddonEntry[]`: dodatki Eksploratora (menu, kolumny, podglądy spoza Windowsa). Dodatki przeglądarek czyta okno z plików profili: `src/main/slow/addons.ts` |
 | `processes.sample` | `{ms}` (500–5000) → `rows: ProcessRow[]`, `cpuPercent`, `memoryUsed`, `memoryTotal`: różnica dwóch odczytów |
 | `sensors.read` | `rows: SensorRow[]`: karta przez `nvml.dll` z `System32`, dyski przez `StorageDeviceTemperatureProperty`, procesor z pamięci współdzielonej Argus Monitor Data API; inaczej wiersz z `celsius: null` |
 | `system.facts` | hipernadzorca, izolacja rdzenia, plan zasilania, pamięć, szybkie uruchamianie, działające maszyny VirtualBox |
-| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
+| `rec.start`, `rec.stop`, `rec.mark` | nagrywanie: pierścień ostatnich 120 s co 250 ms; `mark {out}` zapisuje go do pliku (JSON, typ `Recording`; `origins?: {[pid]: {born, program?}}` mówi, który to był proces, starsze nagrania go nie mają) i nagrywa dalej; błąd w trakcie: zdarzenie `rec.failed {error}` |
 
 **Odczyt przez usługę**: `boot.history` (dziennik `Diagnostics-Performance`, zdarzenie 100, z rodzajem startu ze zdarzenia 27
 `Kernel-Boot`), `startup.impact` (pliki `wdi\LogFiles\StartupInfo` konta użytkownika), `disks.health` (SMART i NVMe).
@@ -176,7 +177,7 @@ nigdy zgadnięta wartość.
 | `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
-| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana |
+| `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione` |
 | `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa (wpis lub plik zmieniony, zadanie usunięte, przełącznik zmieniony gdzie indziej; wtedy „Cofnij” działa); kłopot jednej zmiany nie blokuje innych. Pliku programu na dysku sieciowym nie sprawdza i nic o nim nie mówi. `gaps` mówi też o dzienniku jeszcze nieprzejętym |
 
 `target` = `id` wpisu z listy. Argument nigdy nie nazywa się `id` ani `cmd`: to nazwy protokołu i agent je nadpisuje (typ `CommandArgs`).
@@ -201,6 +202,57 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
 - **Rozbiór nagrania** to czysta funkcja `src/shared/recording.ts`: z próbek wskazuje chwilę, przyczynę (procesor, pamięć, dysk, karta,
   przerwania sterowników) i proces. Skrót działa tylko w trakcie nagrywania, na start `Ctrl+Shift+F9`, zmieniany w ustawieniach.
 
+### Wyłączanie i pozbywanie się (0.4.0, D48)
+Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go nie ma. Zawsze te same słowa: „Wyłącz” (z „Cofnij”), „Zakończ”
+(teraz, bez zmiany na później), „Odinstaluj program” (gdy `ownerOf(program)` zna właściciela).
+
+**Usługi** (usługa pomocnika):
+| Polecenie | Argumenty | Uwagi |
+| --- | --- | --- |
+| `service.set` | dochodzi `start: 'disabled'` i `stopNow: boolean` | `disabled` tylko dla usług programów. `stopNow`: po zapisie zatrzymuje, do 30 s. Nie dało się zatrzymać = zmiana zostaje, a odpowiedź ma `trouble` ze zdaniem i nazwami usług, które od niej zależą (tych nie zatrzymuje). `change.undo` przywraca start, a usługę, która wtedy działała, uruchamia |
+| `service.stop` | `target`, `ack` | tylko teraz, bez zmiany startu. Wpis w `journal\changes` (`what: 'stop'`), a `change.undo` uruchamia usługę. Odpowiedź: `running: boolean`, `trouble`, `change: Change \| null` (`null`: nie działała albo nie przyjęła polecenia). Za zgodą: `ticketId`, `summary`, `changeId`; wpis widać na liście dopiero po zgodzie. Gdy nie ma czego cofać, wpis ma `changed-elsewhere` ze zdaniem w `trouble`, a `change.undo` odpowiada `zmienione` |
+
+Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa nadal działa, że cofnięta jeszcze nie ruszyła albo
+dlaczego nie ma czego cofać. Zmiana (także `rs-admin run`), która nie doczekała się swojej kolejki w 15 s, odpowiada `zajete`.
+W oknie `Change.what` ma `'stop'`, a `stopService` zwraca także `changeId: string | null`; po zgodzie wynik bierze z wpisu na liście zmian.
+Cofnięty wpis usługi z `trouble` ma w „Zmianach” przycisk „Uruchom”: to `change.undo` jeszcze raz, które tylko uruchamia usługę.
+
+Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
+z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
+
+Usługa Windowsa (`windows: true`) to także usługa z `Program Files\Windows *` i zbudowana razem z Windowsem („WinBuild” w wersji pliku).
+
+**Plik, którego nie dało się odczytać** (T465): `protected.id` = `nie-wiadomo`, `publisher` = `null`, bo mogą to być zabezpieczenia. Okno nie
+proponuje wtedy żadnej zmiany ani „Wyłącz to, co go uruchamia”. Zostaje „Odinstaluj program”, zawsze z pytaniem (T533). Każde polecenie
+zmiany i zakończenia odpowiada `zajete`, także z `ack`. Gdy plik stanie się nieczytelny dopiero po wydaniu biletu, `rs-admin.exe` odpowiada
+`odmowa`. `addons.list` też daje `protected`: `zabezpieczenia`, `nie-wiadomo` albo `null`. Nieczytelny plik procesu z pakietu (Sklep, Game
+Pass) to zwykły program, chyba że nazwa pakietu wskazuje zabezpieczenia (T531).
+
+**Procesy** (agent; pid zawsze z `born`, więc nowy proces pod starym numerem nie ginie):
+| Polecenie | Argumenty | Uwagi |
+| --- | --- | --- |
+| `processes.sample` | – | wiersz dostaje `born`, `windows` (liczba okien), `publisher`, `protected`, `endable: 'tak' \| 'zgoda' \| 'nie'`, `why`. Czytane raz na proces, nie co próbkę. Pid musi być dokładnym numerem procesu, inaczej kod `brak` (T461) |
+| `process.close` | `pid`, `born`, `ack` | zwykła prośba do okien programu, czeka do 5 s → `closed: boolean`. Bez okien: kod `brak`. Okno programu z prawami administratora: kod `uprawnienia` |
+| `process.kill` | `pid`, `born` | kończy ten jeden proces prawami konta. Dla `zgoda` kod `uprawnienia` i droga przez `process.ticket`. Nigdy `protected` (D22) ani `endable: 'nie'` |
+| `process.ticket` (usługa) | `pid`, `born` | dla `zgoda`: proces z prawami administratora albo innego konta → `ticketId`, `summary`. `rs-admin.exe` sprawdza jeszcze raz pid, `born`, ścieżkę i odmowy |
+
+`zgoda` bez `protected`: agent nie odczytał pliku i nie ma prawa zakończyć procesu; osądza go `process.ticket` i może odmówić (T530).
+
+`nie`: procesy krytyczne i chronione przez Windows, części Windowsa (powłoka, sesja, sterowniki; w sesji 0 także „WinBuild” spoza
+`C:\Windows`), program z sieci, którego to konto nie może zakończyć (`process.ticket` odmawia tym samym zdaniem), nasze własne i procesy usług (`why` mówi, jaka to
+usługa, a `service` ma jej `id` z `services.list`, więc okno prowadzi do niej). Program z listy chronionej też ma `nie`, ale poza
+`zabezpieczenia` można go poprosić o zamknięcie (`process.close` z `ack`).
+
+**Dodatki**: `addon.set {target, enabled: false}` (usługa pomocnika, podszywając się pod klienta) wyłącza dodatek Eksploratora na tym koncie i jest zwykłą
+zmianą z „Cofnij” (`Change.what: 'addon'`); działa od ponownego uruchomienia Eksploratora albo logowania. Dodatki przeglądarek zmienia
+tylko przeglądarka: `addon.open {where, profile}` (agent; `profile` = nazwa folderu profilu) otwiera jej stronę dodatków; adres pochodzi z zamkniętej listy.
+Odpowiedź: `page` (czy przeglądarka sama otwiera tę stronę; Chrome pomija taki adres z wiersza poleceń) i `address` do wklejenia.
+Dodatek, którego biblioteki nie da się ustalić, ma `changeable: 'nie'`. Dodatki nie mają ostrzeżeń D22, a dodatku zabezpieczeń program nie wyłącza.
+
+**Co uruchamia program** (okno, czysta funkcja `src/shared/starters.ts`): wpisy autostartu, zadania i usługi, których `program` to ten sam plik
+(pewne) albo plik z folderu tego samego zainstalowanego programu (pokazane, niezaznaczone). „Wyłącz to, co go uruchamia” to zwykłe
+zmiany po kolei, każda z „Cofnij”.
+
 ## 6. Kwarantanna i trwałe usuwanie
 
 Typy: `src/shared/quarantine.ts`.
@@ -224,10 +276,13 @@ Typy: `src/shared/quarantine.ts`.
 - **Powrót za zgodą** wymaga zgodnej pieczęci. Osobne zdania odmowy: brak pieczęci, uszkodzona albo obca, wstępna, dziennik dysku wyłączony
   albo założony na nowo („nie wiadomo”), plik z innymi nazwami („nie wiadomo”), ktoś miał dostęp. Rzecz zostaje w kwarantannie: można ją
   trwale usunąć albo skopiować jako administrator. Po zmianie nazwy jest porównywana jeszcze raz i przy różnicy zabierana z powrotem.
+  `doubt: true` w pieczęci: rzeczy nie dało się wtedy policzyć mimo prób przez sekundę. Pieczęć powstaje z tego, co usługa ma w pamięci,
+  albo z poprzedniej sprawdzonej, nigdy z ponownego odczytu `meta.json`. Bilet ma skrót opisu (`meta`), a `q.restore` go porównuje.
 - **Dysk bez dziennika zmian**: rzecz z miejsca administratora zostaje na miejscu (`odmowa` już przy `q.allow`). Własna rzecz konta idzie
   bez pieczęci, a `meta.json` ma `noLog: true`.
 - **Nieudany zapis pieczęci albo policzenie po przeniesieniu**: rzecz wraca na miejsce, kod `blad` z powodem. Rzecz administratora, której
-  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`.
+  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`. Gdy Windows nie daje zabrać z powrotem rzeczy zmienionej już po
+  cofnięciu: `zmienione` bez `id`, z miejscem, w którym leży.
 - **Kilka nazw jednego pliku**: nazwa leżąca w kwarantannie liczy się pod swoją dawną ścieżką, więc liczby są wszędzie te same.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.
@@ -314,7 +369,7 @@ Typy: `src/shared/programs.ts`.
 
 | Polecenie | Kto | Odpowiedź |
 | --- | --- | --- |
-| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno |
+| `programs.list` | agent | `entries: ProgramEntry[]`: klucze `Uninstall` (HKLM 64 i 32, HKCU), aplikacje ze Sklepu (repozytorium pakietów w HKCU), gry z manifestów Steam, Epic, GOG, Ubisoft, EA, Riot i Xbox. Bez rozmiaru: liczy go skan. `hidden: {name, publisher, folder}[]` = zainstalowane bez wiersza na liście Windowsa (`SystemComponent`); `blind` = nie dało się odczytać czegoś, czyje dane leżą we wspólnych folderach; `quiet` = deinstalator może usunąć program bez własnego pytania (aplikacja ze Sklepu, przełącznik cichej pracy, `/uninstall`, `/passive`), więc pyta okno; `protected` = ostrzeżenie D22 przed deinstalatorem, `null` = zwykły program |
 | `usage.user` | agent | `traces: UsageTrace[]`: `UserAssist` konta, daty ostatniej gry z launcherów |
 | `usage.system` | usługa | `traces: UsageTrace[]`, `coverage`: Prefetch i BAM (T121); `coverage` = od kiedy każdy ślad naprawdę obejmuje |
 | `programs.uninstall` | agent | `{program}` (`id` wpisu): uruchamia deinstalator z wpisu, który agent sam odczytał; czeka na koniec całego drzewa procesów; `gone: boolean` = wpis zniknął. Naraz jeden |
@@ -336,17 +391,52 @@ Typy: `src/shared/programs.ts`.
 Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty).
 
 - **Kategoria** (`CleanCategory`): `id`, `name`, `group` (`bezpieczne` · `do-przejrzenia`), `places` (wzorce), `owner` (nazwy procesów,
-  których otwarcie ją blokuje), `minAgeDays`, `effect`, `back` (jak wraca), `source` (tytuł i adres), `how` (`kwarantanna` ·
-  `component-cleanup` · `windows-old` · `recycle-bin`), `undo` (fałsz = napis „bez cofnięcia”). `bezpieczne` bez `source` nie przechodzi testu katalogu.
-- **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%DRIVE%`
-  (każdy przeskanowany dysk); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
-- Rozmiar kategorii to suma `alloc` pozycji ze skanu, więc zgadza się z ekranem Dysk. Przed przeniesieniem pozycja jest sprawdzana na dysku.
-- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem, dowiązania.
-- Miejsca w folderze Windowsa usługa przyjmuje tylko z zamkniętej listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
-- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old` (narzędzie
-  Windowsa), `recycle-bin`.
-- Zamykanie programu: `app.close {pid}` wysyła zwykłą prośbę (`WM_CLOSE`), `app.kill {pid}` kończy; agent sam sprawdza, że proces należy do
-  właściciela kategorii i nie jest z listy chronionej.
+  których otwarcie ją blokuje), `ownerOf` (początek wzorca → program: otwarty Edge nie wstrzymuje plików Chrome), `minAgeDays`, `effect`,
+  `back` (jak wraca), `sources[]` (tytuł i adres), `how` (`kwarantanna` · `component-cleanup` · `windows-old` · `recycle-bin`), `undo`
+  (fałsz = napis „bez cofnięcia”), `pick` (tylko pojedynczo, nigdy w całości: Pobrane). `bezpieczne` bez źródła nie przechodzi testu katalogu.
+- **Wzorzec**: `%TOKEN%\\folder\\*\\cache`; tokeny `%LOCALAPPDATA%`, `%APPDATA%`, `%USERPROFILE%`, `%PROGRAMDATA%`, `%WINDIR%`, `%SYSTEMDRIVE%`
+  (dysk z Windowsem), `%DRIVE%` (każdy przeskanowany dysk), `%BIN%` (Kosz tego konta na każdym dysku; cudzych Koszy program nie liczy i nie
+  opróżnia); `*` = jeden człon; na końcu = każda rzecz w folderze osobno, sam folder zostaje.
+- Liczą się tylko najnowsze skany dysków, które są teraz na liście `volumes` z tym samym numerem seryjnym; o pozostałych mówi `gaps`. Brak
+  skanu albo nieodczytany folder to `bytes: null` i `why`; gdy brakuje części dysków, wymienia je `partial`. Rozmiar to suma `alloc` ze
+  skanu, więc zgadza się z ekranem Dysk. Kategorie, które sprząta Windows, zostają przy liczbach ze skanu.
+- Pomijane zawsze: `keep`, chmura, repozytoria i foldery z kodem (jedna funkcja `codeMark` dla Rodzajów i czyszczenia), dowiązania. W Pobranych
+  (`pick`) kod to także plik projektu bez repozytorium: `package.json`, `pyproject.toml`, `Cargo.toml`, `*.sln`, `*.csproj` (`PROJECT_FILE`).
+- **Wiek** rzeczy to najnowsza data zmiany albo utworzenia jej samej i wszystkiego w środku, także folderów; tak samo w skanie i w `newest` z
+  `files.measure`. Data folderu nadrzędnego z `*` się nie liczy. Data otwarcia (`pick`) tylko z plików. Plik bez daty nie jest stary.
+- Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
+- Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
+  (narzędzie Windowsa), `recycle-bin`.
+- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen)`, `close(app, force)`,
+  `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
+  przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'windows', since}`. Po „Przerwij”
+  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
+  `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
+- **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
+  znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
+  reszty = reszta wraca od razu, przed pytaniem o zgodę, bez własnego pytania (`bin.restore(ids, false)`), a wynik mówi to przy każdym pliku
+  (kod `zestaw`). W `items` część spoza zaznaczenia ma `along`: nazwę zaznaczonego pliku, z którym idzie.
+- **Zgoda na przeniesienie**: `bin.putMeasured(items, reason, false)` zostawia rzeczy administratora z kodem `uprawnienia`, a po ostatniej
+  kategorii wszystkie idą w jednym `putMeasured`, więc Windows pyta raz na 2000 rzeczy (krok `pozwolenie`). Odmowa dotyczy wszystkich.
+- `clean.crowds(scanId)`: foldery z „Małych plików”, których co najmniej połowę opróżni jedna z kategorii. Bez `pick`, bez `component-cleanup`
+  i bez usuwanych w całości, gdy coś je wstrzymuje. Skan dysku, którego Czyszczenie teraz nie liczy, daje pustą listę.
+- Co Windows usunął na stałe (poprzedni Windows, Kosz), jest dopisane do `removed.json` z numerem dysku (`diskKey`), więc wcześniejszy skan tego
+  dysku pokazuje to jako „usunięte”. Wpis bez numeru działa po samej ścieżce.
+- **Bilet**: usługa `clean.ticket {what: 'component-cleanup' | 'windows-old' | 'recycle-bin', bins?, letter?, seenAt?, waitSeconds?}` →
+  `ticketId`, `summary`; `windows-old` wymaga `letter` i `seenAt`, obie prace Windowsa `waitSeconds` (5–3600). Potem `admin.run` jak w rozdz. 6 i
+  `clean.result {ticketId}` → `freed` (przyrost wolnego miejsca) albo nic, czyli „nie wiadomo”; czyta się raz. Kod `trwa`: narzędzie Windowsa
+  nadal pracuje, wyniku jeszcze nie ma i nikt go nie kończy siłą. Kody wyjścia: 60–69, 100 + numer litery = `Windows.old` także na innym dysku.
+- **Kosz**: `bins: {letter, seenAt}[]`, `seenAt` = początek skanu, z którego są liczby. Rzecz wyrzucona później = odmowa i nic nie znika
+  (`bin.check {bins}` agenta przed zgodą, `rs-admin` po niej). Zgoda innego konta = odmowa, bo opróżniłby się jego Kosz. Kod i pliki z chmury
+  w Koszu go nie wstrzymują, bo są już wyrzucone; `special` mówi, ile ich jest.
+- `windows-old` i `recycle-bin` Windows usuwa w całości, więc jedna rzecz „nie ruszać” albo nieodczytana wstrzymuje całość. Uszkodzone albo
+  nieczytelne ustawienia (`problem`) też, w `measure` i jeszcze raz tuż przed biletem.
+- **Otwarte programy**: agent `app.list {names}` (bez `.exe`) → `apps: {pid, born, name, title, windows, guarded}[]`, `account` (SID), tylko z
+  sesji użytkownika i tylko nazwy z zamkniętej listy właścicieli w pomocniku, zgodnej z katalogiem (test). `app.close {pid, born}` wysyła
+  zwykłą prośbę (`WM_CLOSE`) do okien programu, `app.kill {pid, born}` kończy; agent sam sprawdza nazwę, sesję i listę chronionych.
+  `clean.close` odpowiada `zamknięty`, `otwarty` albo `nie wiadomo`.
+- Skan `WinSxS` nie mówi, ile się zwolni (te same pliki mają nazwy w `System32`), więc rozmiar tej kategorii to „nie wiadomo”.
 
 ## 9. Stare pliki, przenoszenie i chmura (1.0.0)
 

@@ -2,11 +2,15 @@
  * The parts of the main process that are built beside the window: the privileged helper (src/main/helper), the updates
  * (src/main/update), the scans (src/main/scan) and „Co zamula” (src/main/slow). This is the only place that names them.
  */
+import { powerSaveBlocker } from 'electron'
 import type { RsApi } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
+import { createAwake } from './awake'
 import { createBin } from './quarantine'
+import { createClean } from './clean'
+import { diskAt } from './clean/disks'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
 import { createHistory, createRemoved } from './programs/history'
@@ -54,6 +58,7 @@ export type ScanFeature = RsApi['scan'] & Feature
 export type SlowFeature = RsApi['slow'] & Feature
 
 export type BinFeature = RsApi['bin'] & Feature
+export type CleanFeature = RsApi['clean'] & Feature
 export type ProgramsFeature = RsApi['programs'] & Feature
 
 export interface Features {
@@ -63,6 +68,7 @@ export interface Features {
   slow: SlowFeature
   bin: BinFeature
   programs: ProgramsFeature
+  clean: CleanFeature
 }
 
 const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
@@ -73,15 +79,19 @@ export function createFeatures(deps: FeatureDeps): Features {
   let moved: () => AwayPlace[] = () => []
   const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
   const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
-  const { moved: content, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), log: deps.log })
+  const awake = createAwake(powerSaveBlocker)
+  const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
+  const gone = async (paths: string[]): Promise<void> => {
+    const now = await helper.link.agent('volumes')
+    for (const path of paths) await removed.add(path, Date.now(), diskAt(path, now))
+    // It is written down already, so the next start of the scan thread marks it.
+    await engine.bin([...moved(), ...removed.list()]).catch(() => undefined)
+  }
   const programs = createPrograms({
     link: helper.link,
     engine,
-    removed: async (path) => {
-      await removed.add(path, Date.now())
-      await engine.bin([...moved(), ...removed.list()])
-    },
+    removed: (path) => gone([path]),
     history: createHistory({ file: join(deps.userData, 'usage.json'), log: deps.log }),
     settings: deps.settings,
     dataFolders: dataFolders(process.env),
@@ -89,9 +99,24 @@ export function createFeatures(deps: FeatureDeps): Features {
     now: Date.now,
     log: deps.log
   })
+  const env = (name: string, or: string): string => process.env[name] || or
+  const home = env('USERPROFILE', 'C:\\Users\\Test')
+  const clean = createClean({
+    link: helper.link,
+    engine,
+    put: bin.putMeasured,
+    restore: bin.restore,
+    onStop,
+    settings: () => deps.settings.get(),
+    removed: gone,
+    places: { USERPROFILE: home, LOCALAPPDATA: env('LOCALAPPDATA', `${home}\\AppData\\Local`), APPDATA: env('APPDATA', `${home}\\AppData\\Roaming`), PROGRAMDATA: env('PROGRAMDATA', 'C:\\ProgramData'), WINDIR: env('WINDIR', 'C:\\Windows') },
+    now: Date.now,
+    awake,
+    log: deps.log
+  })
   const slow = createSlow(deps, helper.link)
-  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs }) })
-  return { helper, updates, scan, slow, bin, programs }
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, programs, clean }) })
+  return { helper, updates, scan, slow, bin, programs, clean }
 }
 
 /** Everything that is going on right now. */

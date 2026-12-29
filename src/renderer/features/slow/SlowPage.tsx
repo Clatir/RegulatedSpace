@@ -1,13 +1,16 @@
 /** „Co zamula”: what starts with Windows, what runs, how warm it is, what stuttered, and what was changed. */
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PageFrame, Segmented } from '../../components/ui'
 import { useApp } from '../../store/app'
+import { FinishedDialog, UninstallAsked, Uninstalling } from '../programs/Dialogs'
+import { loadPrograms, usePrograms } from '../programs/store'
 import { HelperBanner } from '../scan/HelperBanner'
 import { AddonsTab } from './AddonsTab'
 import { ChangesTab } from './ChangesTab'
 import { LiveTab } from './LiveTab'
 import { WarnDialog } from './parts'
-import { RecordingTab } from './RecordingTab'
+import { ForceDialog, StartersDialog } from './ProcessCard'
+import { RecordingTab, RemoveDialog } from './RecordingTab'
 import { SensorsTab } from './SensorsTab'
 import { ServicesTab } from './ServicesTab'
 import { StartupTab } from './StartupTab'
@@ -55,16 +58,46 @@ function Top() {
   )
 }
 
+const DIALOGS = { warn: WarnDialog, starters: StartersDialog, asking: UninstallAsked, removing: RemoveDialog, forced: ForceDialog, finished: FinishedDialog }
+type DialogId = keyof typeof DIALOGS
+
+/**
+ * One window at a time. An answer of a program or of its uninstaller comes when it wants: its question waits until the
+ * window on view is closed, instead of opening under it and taking the keyboard.
+ */
+export function OneDialog() {
+  const { warn, starters, removing, forced } = useSlow()
+  const { asking, finished } = usePrograms()
+  const wanted: Record<DialogId, unknown> = { warn, starters, asking, removing, forced, finished }
+  const [shown, setShown] = useState<DialogId | null>(null)
+  const now = shown && wanted[shown] ? shown : ((Object.keys(DIALOGS) as DialogId[]).find((id) => wanted[id]) ?? null)
+  if (now !== shown) setShown(now)
+  const Shown = now && DIALOGS[now]
+  return Shown && <Shown />
+}
+
 export function SlowPage() {
   const tab = useSlow((s) => s.tab)
   const helper = useApp((s) => s.helper?.helper?.state)
   // The helper installed or removed changes what can be read.
   useEffect(() => void load('boots', 'facts'), [helper])
+  // Whose each file is, as on „Dysk”: read once, later visits have it from the pages that keep it fresh.
+  useEffect(() => {
+    if (!usePrograms.getState().data) loadPrograms()
+  }, [])
+  const uninstalling = usePrograms((s) => s.uninstalling)
+  const was = useRef(uninstalling)
+  useEffect(() => {
+    // An uninstalled program took its entries along.
+    if (was.current && !uninstalling) void load('startup', 'tasks', 'services', 'addons')
+    was.current = uninstalling
+  }, [uninstalling])
   return (
     <PageFrame title="Co zamula" fill>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <Top />
         <HelperBanner why="Do zmian i do pomiaru startu potrzebny jest pomocnik: mała usługa Windowsa. Windows zapyta raz o zgodę na jej instalację." />
+        <Uninstalling />
         <div className="shrink-0 border-b border-line px-5 py-1.5">
           <Segmented aria-label="Co pokazać" value={tab} options={TABS} onChange={(tab) => useSlow.setState({ tab })} data-testid="slow-tabs" />
         </div>
@@ -72,7 +105,7 @@ export function SlowPage() {
           {VIEW[tab]()}
         </div>
       </div>
-      <WarnDialog />
+      <OneDialog />
     </PageFrame>
   )
 }

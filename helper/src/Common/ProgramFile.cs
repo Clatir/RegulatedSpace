@@ -9,8 +9,15 @@ namespace RegulatedSpace
 {
     public static class ProgramFile
     {
+        /// <summary>ERROR_CANT_ACCESS_FILE.</summary>
+        const int CantAccessFile = unchecked((int)0x80070780);
+        /// <summary>ERROR_SHARING_VIOLATION.</summary>
+        const int InUse = unchecked((int)0x80070020);
+
         [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
         static extern int SHLoadIndirectString(string source, StringBuilder text, int size, IntPtr reserved);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int GetLongPathName(string path, StringBuilder full, int size);
 
         /// <summary>The program of a command line; null = not a file that is there. Unquoted paths with spaces are tried the way Windows tries them.</summary>
         public static string Of(string command) { return Of(command, null); }
@@ -66,7 +73,27 @@ namespace RegulatedSpace
         /// <summary>On a disk of this computer: the only files the service may open, for the same reason.</summary>
         public static bool OnDisk(string path)
         {
-            return path != null && path.Length > 3 && path[1] == ':' && Native.GetDriveType(path.Substring(0, 2) + "\\") != Native.DRIVE_REMOTE;
+            return path != null && path.Length > 3 && path[1] == ':' && !OnNetwork(path);
+        }
+
+        public static bool OnNetwork(string path)
+        {
+            if (path == null || path.Length < 3) return false;
+            if (path[1] == ':') return Native.GetDriveType(path.Substring(0, 2) + "\\") == Native.DRIVE_REMOTE;
+            return path.StartsWith("\\\\", StringComparison.Ordinal) && path[2] != '?' && path[2] != '.';
+        }
+
+        /// <summary>
+        /// Windows tells the file of a process the way it was started: „C:\PROGRA~1\TAILSC~1\…” is in none of the folders the lists know.
+        /// Unchanged when it cannot be looked up.
+        /// </summary>
+        public static string Long(string path)
+        {
+            const string Any = "\\\\?\\";
+            if (path == null || path.IndexOf('~') < 0 || !OnDisk(path)) return path;
+            StringBuilder sb = new StringBuilder(32768);
+            int n = GetLongPathName(Any + path, sb, sb.Capacity);
+            return n > Any.Length && n < sb.Capacity ? sb.ToString(Any.Length, n - Any.Length) : path;
         }
 
         static FileVersionInfo Info(string file)
@@ -80,11 +107,38 @@ namespace RegulatedSpace
 
         static string Clean(string s) { return s == null || s.Trim().Length == 0 ? null : s.Trim(); }
 
-        /// <summary>What the file says about its maker; not proof (no signature is checked), so it only describes and warns.</summary>
-        public static string Publisher(string file)
+        public static Maker MakerOf(string file)
         {
-            FileVersionInfo i = Info(file);
-            return i == null ? null : Clean(i.CompanyName);
+            if (file == null) return Maker.Nobody;
+            try
+            {
+                try { return MakerOf(file, false); }
+                catch (IOException e) { if (e.HResult != InUse) throw; }
+                return MakerOf(file, true);
+            }
+            catch (FileNotFoundException) { return Maker.Nobody; }
+            catch (DirectoryNotFoundException) { return Maker.Nobody; }
+            catch (DriveNotFoundException) { return Maker.Nobody; }
+            // The name by which an app of the Store is started from outside: a sign to its package, with no content anybody can read.
+            catch (IOException e) { return e.HResult == CantAccessFile ? Maker.Nobody : Maker.Unread; }
+            catch (UnauthorizedAccessException) { return Maker.Unread; }
+            catch (ArgumentException) { return Maker.Nobody; }
+            catch (NotSupportedException) { return Maker.Nobody; }
+        }
+
+        /// <summary>`written`: another program has it open for writing.</summary>
+        static Maker MakerOf(string file, bool written)
+        {
+            // Windows calls a file it could not open one without a version. Held like this, it can be opened to the end of this.
+            using (FileStream s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete | (written ? FileShare.Write : 0)))
+            {
+                // A script, a shortcut, a document: no program, so no maker either.
+                if (s.ReadByte() != 'M' || s.ReadByte() != 'Z') return Maker.Nobody;
+                // Of a program that is being written Windows gives no version, as if it had none.
+                if (written) return Maker.Unread;
+                FileVersionInfo i = FileVersionInfo.GetVersionInfo(file);
+                return new Maker(Clean(i.CompanyName), i.FileVersion);
+            }
         }
 
         public static string Title(string file)

@@ -39,8 +39,7 @@ namespace RegulatedSpace
             if (!Hardening.Elevated()) return ExitCode.NotElevated;
             bool purge = args.Length > 0 && args[0] == QuarantinePurge.Kind;
             if (!purge && (args.Length != 5 || args[0] != "run" || args[1] != "--ticket" || args[3] != "--summary")) return ExitCode.Arguments;
-            Folders.Hold();
-            string why = Folders.DistrustData();
+            string why = Folders.Hold();
             if (why != null) return ExitCode.NotFromService;
             Log.Init(Places.LogFolder + "\\admin.log");
             if (purge) return QuarantinePurge.Run(args);
@@ -48,9 +47,14 @@ namespace RegulatedSpace
             Log.Info("bilet " + ticket.Id + ", rodzaj " + ticket.Kind);
             switch (ticket.Kind)
             {
+                case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
+                case CleanTickets.Components:
+                case CleanTickets.OldWindows:
+                case CleanTickets.Bin: return WindowsCleanup.Run(ticket);
                 case "service.set": return ServiceChange.Set(ticket);
                 case "service.undo": return ServiceChange.Undo(ticket);
-                case QuarantinePurge.Kind: return QuarantinePurge.Run(ticket);
+                case "service.stop": return ServiceChange.OnlyStop(ticket);
+                case "process.end": return ProcessEnd.Run(ticket);
                 case QuarantineConsent.Out:
                 case QuarantineConsent.Back: return QuarantineConsent.Give(ticket);
 #if RS_TEST

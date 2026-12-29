@@ -15,6 +15,8 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="../../src/Common/QuarantineRules.cs" />
+    <Compile Include="../../src/Common/WindowsPlaces.cs" />
+    <Compile Include="../../src/Common/Protected.cs" />
     <Compile Include="../../src/Common/QuarantineMeta.cs" />
     <Compile Include="../../src/Common/QuarantineRecord.cs" />
     <Compile Include="../../src/Common/QuarantineWords.cs" />
@@ -23,6 +25,7 @@
     <Compile Include="../../src/Common/QuarantineExit.cs" />
     <Compile Include="../../src/Common/Codes.cs" />
     <Compile Include="../../src/Common/Guarded.cs" />
+    <Compile Include="../../src/Common/Maker.cs" />
     <Compile Include="../../src/Common/Json.cs" />
   </ItemGroup>
 </Project>

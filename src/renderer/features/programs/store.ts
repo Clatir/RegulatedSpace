@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand'
 import type { KeepReason, ProgramRow, ProgramsList, UninstallResult } from '@shared/programs'
+import type { Protected } from '@shared/slow'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
 import { useNav } from '../../store/nav'
@@ -19,8 +20,8 @@ export interface ProgramsState {
   sort: { key: ProgramSortKey; desc: boolean }
   selected: string | null
   uninstalling: ProgramRow | null
-  /** The question before an uninstall, asked away from „Programy”. */
-  asking: ProgramRow | null
+  /** The question before an uninstall, asked away from „Programy”. `guard`: of the file it was pointed at by. */
+  asking: { program: ProgramRow; guard: Protected | null } | null
   /** The answer of the last uninstall until its window is closed. */
   finished: { program: ProgramRow; result: UninstallResult } | null
   /** Games whose removal the person finishes in the window of their library. */
@@ -68,7 +69,7 @@ async function lookForWaited(rows: readonly ProgramRow[]): Promise<void> {
 
 function tellFinished(program: ProgramRow, result: UninstallResult): void {
   set({ finished: { program, result } })
-  if (!['programs', 'disk'].includes(useNav.getState().page)) toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
+  if (!['programs', 'disk', 'slow'].includes(useNav.getState().page)) toast(`„${program.name}”: wynik odinstalowania jest na ekranie „Programy”.`)
 }
 
 let started = false
@@ -115,8 +116,8 @@ export async function keepProgram(row: ProgramRow, reason: KeepReason | null): P
 }
 
 /** Pointed at on the disk: its uninstaller starts at once. Our question comes first only where no other would, or where more than the program is at stake. */
-export function uninstallHere(row: ProgramRow): void {
-  if (row.quiet || row.builtIn || row.essential) set({ asking: row })
+export function uninstallHere(row: ProgramRow, guard: Protected | null = null): void {
+  if (row.quiet || row.builtIn || row.essential || row.protected || guard) set({ asking: { program: row, guard } })
   else void uninstall(row)
 }
 

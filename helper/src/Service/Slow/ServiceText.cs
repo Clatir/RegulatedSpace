@@ -1,4 +1,5 @@
-// The sentence Windows' consent window shows about a change of a service, and the one about a damaged journal.
+// The sentences Windows' consent window shows about a service and a process, and the one about a damaged journal.
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -10,6 +11,27 @@ namespace RegulatedSpace
         public static string Ticket(string what, string name, string key, string change)
         {
             return what + " " + Plain(name, 70) + " (" + Plain(key, 60) + ")" + (change == null ? "" : ": " + change);
+        }
+
+        /// <summary>
+        /// The consent to „Cofnij”, all of it: `back` = its start is put back as well. A service that ran before the change is
+        /// started, also when it is a program Windows starts for nobody without a consent.
+        /// </summary>
+        public static string Undo(ChangeRecord r, bool back)
+        {
+            ChangePart p = r.OfService;
+            List<string> what = new List<string>();
+            if (back) what.Add(ServiceSettings.Start(p.Before) != 2 ? "start ręczny" : ServiceSettings.Delayed(p.Before) ? "start opóźniony" : "start automatyczny");
+            if (p.Running) what.Add("uruchomienie teraz");
+            return Ticket(r.OnlyStop ? "Cofnij zatrzymanie usługi" : "Cofnij zmianę usługi", r.Name, p.Key, string.Join(" i ", what.ToArray()));
+        }
+
+        /// <summary>The file says what will really end; what the program calls itself could be anything.</summary>
+        public static string EndProcess(string program, long pid)
+        {
+            const string start = "Zakończ program bez zapisywania jego pracy: ";
+            string end = " (proces " + pid.ToString(CultureInfo.InvariantCulture) + ")";
+            return start + QuarantineWords.Shown(program, 190 - start.Length - end.Length) + end;
         }
 
         public static string Unreadable(int entries)

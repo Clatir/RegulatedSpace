@@ -147,12 +147,12 @@ namespace RegulatedSpace
             return t;
         }
 
-        /// <summary>Tickets nobody used in time; also those of a previous run of the service.</summary>
+        /// <summary>Tickets nobody used in time and results nobody asked about; also those of a previous run of the service.</summary>
         public static void DropExpired()
         {
-            foreach (string ending in new[] { Asked, Allowed })
-            foreach (string f in Directory.GetFiles(Places.Tickets, "*" + ending))
+            foreach (string f in Directory.GetFiles(Places.Tickets))
             {
+                if (!Array.Exists(new[] { Asked, Allowed, CleanTickets.FreedEnding }, delegate(string ending) { return f.EndsWith(ending, StringComparison.OrdinalIgnoreCase); })) continue;
                 try { if (File.GetCreationTimeUtc(f) < DateTime.UtcNow.AddMilliseconds(-ValidMs) || File.GetCreationTimeUtc(f) > DateTime.UtcNow.AddMinutes(1)) File.Delete(f); }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }

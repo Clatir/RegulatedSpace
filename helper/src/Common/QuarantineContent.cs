@@ -41,6 +41,8 @@ namespace RegulatedSpace
         public string Rest;
         /// <summary>The number of the last change of the thing itself, and the newest one of what lies in it (DiskLog).</summary>
         public long Last, Newest;
+        /// <summary>The latest date of coming to be or of change among everything counted, the thing itself included (FILETIME).</summary>
+        public long NewestDate;
 
         const int StampTop = 16, StampBelow = 32;
         string top, kept, inside;
@@ -58,10 +60,11 @@ namespace RegulatedSpace
         /// `folder`: opened, when it is a folder that is listed. A new thing in a folder changes its dates at once, but Windows
         /// writes them to the file table some time later, even after our own first look, so they are taken from Windows itself.
         /// </summary>
-        static byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle folder)
+        byte[] Trace(RecordFacts f, long reference, string path, SafeFileHandle folder)
         {
             long written = f.Written, changed = f.Changed;
             if (folder != null) Dates(folder, out written, out changed);
+            NewestDate = Math.Max(NewestDate, Math.Max(f.Created, written));
             return Joined(path, reference, f.Created, written, changed, f.Usn, f.Attributes, f.Tag, f.Bytes, f.Names.Count, path.Length);
         }
 
@@ -210,7 +213,7 @@ namespace RegulatedSpace
             c.Add(asked, facts, reference, "");
             bool walk = facts.Directory && !QuarantineRules.Link(facts.Tag);
             c.Last = facts.Usn;
-            c.top = Mark(Trace(facts, reference, "", walk ? top : null));
+            c.top = Mark(c.Trace(facts, reference, "", walk ? top : null));
             c.kept = Mark(Lasting(facts, reference, walk ? top : null));
             using (c.below)
             using (c.rest)

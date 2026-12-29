@@ -163,12 +163,14 @@ namespace RegulatedSpace
         {
             if (path == null || path.Length <= 3) return "To cały dysk. Program nigdy nie rusza korzenia dysku.";
             string[] parts = path.Substring(3).Split('\\');
-            if (parts[0].StartsWith("$", StringComparison.Ordinal) || Listed(parts[0], System_)) return "To plik systemu albo rozruchu Windowsa („" + parts[0] + "”). Program nigdy go nie rusza.";
-            if (Touches(path, f.Windows)) return "To folder Windowsa. Program nigdy go nie rusza.";
+            // The places of the cleaning catalog, the only ones that belong to Windows and may go.
+            bool cleaned = WindowsPlaces.Allowed(path, f.Windows, f.ProgramData);
+            if (!cleaned && (parts[0].StartsWith("$", StringComparison.Ordinal) || Listed(parts[0], System_))) return "To plik systemu albo rozruchu Windowsa („" + parts[0] + "”). Program nigdy go nie rusza.";
+            if (!cleaned && Touches(path, f.Windows)) return "To folder Windowsa. Program nigdy go nie rusza.";
             foreach (string p in parts) if (p.StartsWith(FolderName, StringComparison.OrdinalIgnoreCase)) return "To kwarantanna programu RegulatedSpace.";
             foreach (string o in f.Own) if (Touches(path, o)) return "W tym miejscu leżą pliki programu RegulatedSpace.";
             foreach (string w in Whole(path.Substring(0, 2), f)) if (Within(w, path)) return "Folder „" + path + "” jest potrzebny Windowsowi i programom w całości. Wybierz coś w środku.";
-            if (Within(path, f.ProgramData + "\\Microsoft") || Within(path, f.ProgramData + "\\Package Cache")) return "To dane Windowsa i instalatorów w ProgramData. Program nigdy ich nie rusza.";
+            if (!cleaned && Within(path, f.ProgramData + "\\Microsoft") || Within(path, f.ProgramData + "\\Package Cache")) return "To dane Windowsa i instalatorów w ProgramData. Program nigdy ich nie rusza.";
             foreach (string p in f.ProgramFiles) if (Within(path, p + "\\WindowsApps") || Within(path, p + "\\ModifiableWindowsApps")) return "To aplikacje ze Sklepu Windows. Odinstaluj je w ustawieniach Windowsa.";
             if (OtherAccount(path, f)) return "To folder innego konta Windowsa.";
             if (f.Profile != null)
@@ -197,7 +199,7 @@ namespace RegulatedSpace
             string why = SystemReason(path, f);
             if (why != null) return why;
             string[] parts = path.Substring(3).Split('\\');
-            Guarded guarded = Guarded.Find(null, path + "\\", null, null);
+            Guarded guarded = Guarded.Find(null, path + "\\", null, Maker.Nobody);
             if (guarded != null) return "To folder programu z listy chronionej. " + guarded.Warning;
             foreach (string s in f.Synced) if (Touches(path, s)) return SyncedWhy;
             foreach (string p in parts) if (Listed(p, GoogleNames)) return SyncedWhy;

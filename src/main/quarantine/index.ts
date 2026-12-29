@@ -28,6 +28,8 @@ export interface BinDeps {
   engine: Pick<RemoteEngine, 'items' | 'bin'>
   /** „Nie ruszać”, and what is wrong with the settings it comes from. */
   settings(): Pick<Settings, 'keep' | 'problem'>
+  /** The computer does not fall asleep while this goes on. */
+  awake<T>(work: () => Promise<T>): Promise<T>
   log(level: 'info' | 'warn' | 'error', msg: string, e?: unknown): void
 }
 
@@ -37,6 +39,11 @@ const sumOf = (items: readonly BinTotals[]): BinTotals => items.reduce<BinTotals
 
 export interface Bin extends BinApi {
   moved(): AwayPlace[]
+  /** `ask` = false: what needs a consent stays with the code `uprawnienia`, for whoever asks once for several such calls. */
+  putMeasured(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
+  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
+  /** „Przerwij” also for whoever moves things in several goes, one after another. */
+  onStop(cb: () => void): void
   busy(): Busy | null
   dispose(): void
 }
@@ -65,6 +72,11 @@ function backWords(back: Outcome<RestoreResult[]>, was: ReadonlyMap<string, stri
 export function createBin(d: BinDeps): Bin {
   const listeners = new Set<() => void>()
   const watchers = new Set<(p: BinProgress | null) => void>()
+  const stoppers: (() => void)[] = []
+  const halt = (): void => {
+    stopping = true
+    for (const cb of stoppers) cb()
+  }
   let now: BinProgress | null = null
   let working = false
   let stopping = false
@@ -78,7 +90,7 @@ export function createBin(d: BinDeps): Bin {
     working = true
     stopping = false
     try {
-      return await work()
+      return await d.awake(work)
     } finally {
       working = false
       tell(null)
@@ -211,7 +223,7 @@ export function createBin(d: BinDeps): Bin {
     return results
   }
 
-  const move = async (items: PutItem[], reason: string): Promise<Outcome<PutResult[]>> => {
+  const move = async (items: PutItem[], reason: string, ask = true): Promise<Outcome<PutResult[]>> => {
     // What the user forbade is unknown, so nothing may be taken.
     if (d.settings().problem === 'unreadable') return { ok: false, code: 'odmowa', error: 'Nie udało się odczytać listy „nie ruszać”, więc nic nie zostało przeniesione. Uruchom program ponownie.' }
     const results: PutResult[] = []
@@ -234,7 +246,7 @@ export function createBin(d: BinDeps): Bin {
         results.push(...(r.results as PutResult[]))
       }
       const asks = new Set(results.filter((r) => r.code === 'uprawnienia').map((r) => r.path))
-      if (!asks.size) return { ok: true, value: results }
+      if (!asks.size || !ask) return { ok: true, value: results }
       const given = await withConsent<PutItem, PutResult>(
         items.filter((i) => asks.has(i.path)),
         {
@@ -264,6 +276,13 @@ export function createBin(d: BinDeps): Bin {
       else items.push({ path: i.path, record: i.record, seq: i.seq, bytes: i.bytes, files: i.files })
     }
     return { items, refused }
+  }
+
+  const put = async (scanId: string, nodes: number[]): Promise<Outcome<PutResult[]>> => {
+    const { items, refused } = await pick(scanId, nodes)
+    if (!items.length) return { ok: true, value: refused }
+    const r = await move(items, REASON)
+    return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
   }
 
   /** `ask`: after a refused removal nobody is asked a second time, so what needs a consent to go back stays in the quarantine. */
@@ -365,8 +384,9 @@ export function createBin(d: BinDeps): Bin {
     list: read,
     moved: () => content,
     busy: () => (working ? { what: WHAT[now?.what ?? 'przeniesienie'], loss: LOSS[now?.what ?? 'przeniesienie'] } : null),
-    dispose: () => void (stopping = true),
-    stop: async () => void (stopping = true),
+    dispose: halt,
+    stop: async () => halt(),
+    onStop: (cb) => void stoppers.push(cb),
     onProgress: (cb) => {
       watchers.add(cb)
       return () => void watchers.delete(cb)
@@ -375,15 +395,9 @@ export function createBin(d: BinDeps): Bin {
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    put: (scanId, nodes) =>
-      alone(async () => {
-        const { items, refused } = await pick(scanId, nodes)
-        if (!items.length) return { ok: true, value: refused }
-        const r = await move(items, REASON)
-        return r.ok ? { ok: true, value: [...r.value, ...refused] } : r
-      }),
-    putMeasured: (items, reason) => alone(() => move(items, reason)),
-    restore: (ids) => alone(() => restore(ids)),
+    put: (scanId, nodes) => alone(() => put(scanId, nodes)),
+    putMeasured: (items, reason, ask) => alone(() => move(items, reason, ask)),
+    restore: (ids, ask) => alone(() => restore(ids, ask)),
     purge: (ids, seen) => alone(() => purge(ids, seen)),
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     journal: async (o) => {

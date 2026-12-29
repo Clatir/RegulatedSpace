@@ -352,7 +352,7 @@ export async function revealInExplorer(scanId: string, node: number): Promise<vo
 }
 
 /** The window is given no permissions, so `navigator.clipboard` refuses. The copy command inside a click or key press needs none. */
-export function copyPath(path: string): void {
+export function copyPath(path: string, copied = 'Skopiowano ścieżkę.'): void {
   const put = (e: ClipboardEvent) => {
     e.clipboardData?.setData('text/plain', path)
     e.preventDefault()
@@ -360,8 +360,8 @@ export function copyPath(path: string): void {
   document.addEventListener('copy', put, { once: true })
   const done = document.execCommand('copy')
   document.removeEventListener('copy', put)
-  if (done) toast('Skopiowano ścieżkę.')
-  else toastError(new Error('Nie udało się skopiować ścieżki.'))
+  if (done) toast(copied)
+  else toastError(new Error('Nie udało się tego skopiować.'))
 }
 
 export async function setKeep(scanId: string, row: NodeRow, on: boolean): Promise<void> {

@@ -1,7 +1,7 @@
 /** One opened scan and everything the window asks about it. Every number on the screen comes from here (RS-3). */
 import type { CloudPlace, CrowdPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
-import { F } from '@shared/scanFormat'
+import { diskKey, F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
 import { findCrowds, type Crowd } from './crowds'
 import { buildKinds, KIND_NAME, KINDS, MIXED, type Kinds } from './kinds'
@@ -58,7 +58,9 @@ export class ScanView {
 
   /** What went to the quarantine after this scan; an older move says nothing about a file that is there again. */
   setBin(away: readonly AwayPlace[]): void {
-    const rootsOf = (gone: boolean): Set<number> => new Set(away.filter((m) => m.gone === gone && m.movedAt >= this.s.header.startedAt).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
+    const { startedAt, volume } = this.s.header
+    const mine = away.filter((m) => m.movedAt >= startedAt && (m.disk === undefined || m.disk === diskKey(volume)))
+    const rootsOf = (gone: boolean): Set<number> => new Set(mine.filter((m) => m.gone === gone).map((m) => findPath(this.s, this.t, m.path)).filter((i) => i > 0))
     this.binRoots = rootsOf(false)
     this.goneRoots = rootsOf(true)
   }

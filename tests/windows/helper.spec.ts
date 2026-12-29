@@ -3,7 +3,7 @@
  * a foreign program on the user's account. The tests follow one another on one installation and run in this order; after a
  * failure the rest goes on with a new one (`ready`).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import {
   Agent, PLACE, Pipe, REAL, ROOT, SHARED, TEST, agentAs, aside, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, untilState, versionOf,
@@ -359,8 +359,8 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
     New-Item -ItemType SymbolicLink "$m\\dowiazanie.txt" -Value '${ROOT}\\poza\\plik.txt' | Out-Null
     New-Item -ItemType SymbolicLink "$m\\dowiazanie" -Value '${ROOT}\\poza' | Out-Null
     [IO.File]::WriteAllText("$m\\folder\\strumien.txt", 'd'); Set-Content "$m\\folder\\strumien.txt" -Stream tajny -Value 'e'
-    [IO.File]::WriteAllText('C:\\Windows\\Temp\\rs-test-wspolny.txt', 'f')
-    New-Item -ItemType HardLink "$m\\folder\\systemowy.txt" -Value 'C:\\Windows\\Temp\\rs-test-wspolny.txt' | Out-Null`)
+    foreach ($d in 'C:\\Windows', 'C:\\Windows\\Temp') { [IO.File]::WriteAllText("$d\\rs-test-wspolny.txt", 'f') }
+    New-Item -ItemType HardLink "$m\\folder\\systemowy.txt" -Value 'C:\\Windows\\rs-test-wspolny.txt' | Out-Null`)
   await ready()
   const pipe = await Pipe.open(TEST)
   const check = (path: unknown): Promise<Line> => pipe.ask('guard.check', { path })
@@ -403,6 +403,11 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
     ['korzeń', 'C:\\'],
     ['Windows', 'C:\\Windows'],
     ['w Windows', 'C:\\windows\\System32\\drivers\\etc\\hosts'],
+    // The places of the cleaning are open for what lies in them, not for the folders themselves.
+    ['Temp Windowsa', 'C:\\Windows\\Temp'],
+    ['dziennik CBS', 'C:\\Windows\\Logs\\CBS'],
+    ['obok miejsca', 'C:\\Windows\\Temporary\\plik.txt'],
+    ['WinSxS', 'C:\\Windows\\WinSxS\\Temp\\plik.txt'],
     ['bootmgr', 'C:\\bootmgr'],
     ['EFI', 'C:\\EFI\\Microsoft'],
     ['Boot', 'C:\\Boot\\BCD'],
@@ -426,9 +431,9 @@ test('straż ścieżek: przepuszcza tylko zwykły plik i folder w miejscu testu'
   for (const path of ['', null, 5, {}]) expect.soft(await check(path)).toMatchObject({ ok: false, code: 'argument' })
   expect.soft(await check(`${F}\\nie-ma.txt`)).toMatchObject({ ok: false, code: 'brak' })
   expect.soft(await check(`${F}\\plik.txt\\glebiej`)).toMatchObject({ ok: false, code: 'brak' })
-  for (const path of [`${ROOT}\\poza\\plik.txt`, `${ROOT}\\miejsce2`, PLACE, 'C:\\Users\\Public']) expect.soft(await check(path), path).toMatchObject({ ok: false, code: 'odmowa-test' })
+  for (const path of [`${ROOT}\\poza\\plik.txt`, `${ROOT}\\miejsce2`, PLACE, 'C:\\Users\\Public', 'C:\\Windows\\Temp\\rs-test-wspolny.txt']) expect.soft(await check(path), path).toMatchObject({ ok: false, code: 'odmowa-test' })
   pipe.close()
-  ps(`Remove-Item 'C:\\Windows\\Temp\\rs-test-wspolny.txt' -Force`)
+  ps(`Remove-Item 'C:\\Windows\\rs-test-wspolny.txt', 'C:\\Windows\\Temp\\rs-test-wspolny.txt' -Force`)
 })
 
 test('straż ścieżek: folder podmieniany w trakcie sprawdzania', () => {
@@ -678,6 +683,30 @@ test('folder zmian zwykłego konta z dobrymi prawami: usługa nie rusza, a insta
     await agent.close()
     for (const old of aside(TEST)) ps(`Remove-Item -Recurse -Force '${old}'`)
   }
+})
+
+test('naprawa, która się nie udała, zostawia usługę włączoną', async () => {
+  await ready('helper-test-next')
+  const seals = `${TEST.data}\\seals`
+  const start = (): string => /START_TYPE\s*:\s*(\d)/.exec(run('sc.exe', ['qc', TEST.service]).out)?.[1] ?? ''
+  expect(start()).toBe('3')
+  await stopService(TEST)
+  ps(`icacls '${seals}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null; [IO.File]::WriteAllText('${seals}\\otwarty.txt', 'a')`)
+  // Windows does not move a folder with an open file, so it cannot be set aside.
+  const open = openSync(`${seals}\\otwarty.txt`, 'r')
+  try {
+    const r = install('helper-test-next')
+    expect(r.code, r.out).toBe(13)
+    expect(start()).toBe('3')
+  } finally {
+    closeSync(open)
+  }
+  const again = install('helper-test-next')
+  expect(again.code, again.out).toBe(0)
+  const agent = Agent.open('helper-test-next')
+  expect(await agent.service('hello')).toMatchObject({ ok: true })
+  await agent.close()
+  ps(`Get-ChildItem -Force '${TEST.data}' | Where-Object { $_.Name -like 'seals?*' } | Remove-Item -Recurse -Force`)
 })
 
 test('zmienna wstrzykująca kod do programów .NET: agent nie prosi o zgodę', async () => {

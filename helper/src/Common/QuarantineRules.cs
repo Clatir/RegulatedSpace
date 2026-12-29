@@ -43,12 +43,12 @@ namespace RegulatedSpace
 
     public static class QuarantineRules
     {
-        public const string FolderName = "$RegulatedSpace.Quarantine";
+        public const string FolderName = Names.Quarantine;
         /// <summary>
         /// The one the agent keeps on a share. That can be a whole disk of this very computer, where the service would take a
         /// folder with the name of its own for one that somebody else has planted.
         /// </summary>
-        public const string NetFolderName = FolderName + ".siec";
+        public const string NetFolderName = Names.NetQuarantine;
         public const string OursWhy = "To kwarantanna programu RegulatedSpace.";
 
         /// <summary>Any quarantine of this program, also one set aside.</summary>

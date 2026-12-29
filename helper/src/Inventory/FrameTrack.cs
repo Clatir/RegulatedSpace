@@ -118,19 +118,30 @@ namespace RegulatedSpace
             while (gaps.Count > 1 && from - gaps[0].To > keepMs) gaps.RemoveAt(0);
         }
 
-        /// <summary>The program in front at `t` had frames, and those up to then may still come.</summary>
+        /// <summary>The program the recording saved at `t` is about had frames, and those up to when it was last in front may still come.</summary>
         public bool Waits(double t)
         {
             double last;
-            long pid = At(t);
-            return pid != 0 && heard < t + LateMs && newest.TryGetValue(pid, out last) && last < t && t - last < keepMs;
+            Front f = About(t);
+            if (f == null || f.Pid == 0 || !newest.TryGetValue(f.Pid, out last)) return false;
+            // The one in front now is there up to `t`, though the last look may have been a moment earlier.
+            double end = At(t) == f ? t : f.Seen;
+            return heard < end + LateMs && last < end && end - last < keepMs;
         }
 
-        long At(double t)
+        Front At(double t)
         {
             int i = fronts.Count - 1;
             while (i > 0 && fronts[i].Since > t) i--;
-            return i < 0 ? 0 : fronts[i].Pid;
+            return i < 0 ? null : fronts[i];
+        }
+
+        /// <summary>The one in front at `t`, or the last one before the desktop.</summary>
+        Front About(double t)
+        {
+            Front f = At(t);
+            int i = fronts.IndexOf(f);
+            return f != null && f.Pid == 0 && i > 0 ? fronts[i - 1] : f;
         }
 
         /// <summary>Why frames between the two times are missing, in full sentences; null = nothing is known to be. `some`: others are there.</summary>
@@ -171,7 +182,8 @@ namespace RegulatedSpace
                 if (f.Since <= to && f.Seen >= from) front.Add(new object[] { Short(Math.Max(f.Since, from)), Short(Math.Min(f.Seen, to)), f.Pid });
             // Its frames come in their order, so up to its newest one all are here.
             double last, until = heard - LateMs;
-            if (newest.TryGetValue(At(to), out last)) until = Math.Max(until, last);
+            Front about = About(to);
+            if (about != null && newest.TryGetValue(about.Pid, out last)) until = Math.Max(until, last);
             return new JObj().Set("rows", shown).Set("why", Why(from, to, shown.Count > 0)).Set("front", front).Set("until", Short(Math.Max(from, Math.Min(until, to))))
                 .Set("unmeasured", Spans(unmeasured, from, to)).Set("lost", Spans(lost, from, to));
         }

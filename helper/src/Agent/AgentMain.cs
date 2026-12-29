@@ -239,7 +239,10 @@ namespace RegulatedSpace
                     Later(id, delegate(JObj r) { MoveCommand.Free(r, m); });
                     break;
                 case "system.settings":
-                    Later(id, delegate(JObj r) { SystemSettings.Fill(r, Json.Str(m, "only")); });
+#if RS_TEST
+                    WakeDevices.StallMs = (int)Json.Long(m, "stall", 0);
+#endif
+                    Later(id, delegate(JObj r) { SystemSettings.Fill(r, Json.Str(m, "only"), Json.Long(m, "wakeReading", 0)); });
                     break;
                 case "display.try":
                     Later(id, delegate(JObj r) { SystemRefresh.Try(r, m, false); });

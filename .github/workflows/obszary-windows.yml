@@ -19,7 +19,8 @@ jobs:
   obszar:
     name: ${{ matrix.nazwa }}
     runs-on: windows-latest
-    timeout-minutes: 60
+    # `minut`: an area whose tests wait on purpose for a server that is silent; one that hangs has to end soon.
+    timeout-minutes: ${{ matrix.minut || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +35,12 @@ jobs:
           - { obszar: system-diagnoza, nazwa: Diagnoza }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 1/6, czesc: 1/6, wynik: system-przenoszenie-1, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 2/6, czesc: 2/6, wynik: system-przenoszenie-2, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 3/6, czesc: 3/6, wynik: system-przenoszenie-3, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 4/6, czesc: 4/6, wynik: system-przenoszenie-4, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 5/6, czesc: 5/6, wynik: system-przenoszenie-5, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 6/6, czesc: 6/6, wynik: system-przenoszenie-6, minut: 15 }
           - { obszar: siec, nazwa: Dyski sieciowe }
           - { obszar: system-start, nazwa: Pomiar startu }
           - { obszar: system-ustawienia, nazwa: Ustawienia Windowsa }
@@ -84,6 +90,10 @@ jobs:
           RS_PART: ${{ matrix.czesc }}
           RS_SHORT: ${{ inputs.krotki }}
           RS_REPORT: ${{ matrix.wynik || matrix.obszar }}
+      # The made-up service and agent of this area. A pull request runs them with all the other unit tests (ci.yml).
+      - name: Testy jednostkowe klatek gier
+        if: ${{ !cancelled() && inputs.krotki && matrix.obszar == 'klatki' && steps.testy.outputs.jest == 'true' }}
+        run: npx vitest run tests/unit/presentmon.test.ts --reporter=verbose
       - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

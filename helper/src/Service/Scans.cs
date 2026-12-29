@@ -71,7 +71,9 @@ namespace RegulatedSpace
         public void Report(string phase, long done, long total)
         {
             long now = Tickets.NowMs();
-            if (phase == this.phase && now >= saidAt && now - saidAt < EveryMs) return;
+            // The end of a phase is always said: otherwise a quick one stops in the window before it is full.
+            bool end = total > 0 && done >= total;
+            if (!end && phase == this.phase && now >= saidAt && now - saidAt < EveryMs) return;
             this.phase = phase;
             saidAt = now;
             Client.Send(new JObj().Set("type", "scan.progress").Set("scanId", Id).Set("phase", phase).Set("done", done).Set("total", total));

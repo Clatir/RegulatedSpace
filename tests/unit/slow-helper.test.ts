@@ -963,6 +963,30 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
   })
 })
 
+it.skipIf(!able)('questions to a slow Windows: one at a time on one thread, those who come meanwhile share the next, and a change nobody waits for is never made', () => {
+  expect(one({ of: 'one by one' })).toEqual({
+    early: 'Reading',
+    shared: true,
+    same: true,
+    withdrawn: true,
+    late: 'Here',
+    found: 'first',
+    next: 'Here',
+    fresh: 'second',
+    back: 'second',
+    last: 'Here',
+    lateWithdrawn: false,
+    ran: ['first', 'second', 'change after all'],
+    threads: 1,
+    broken: 'Here',
+    trouble: 'WMI',
+    silent: 'Silent',
+    behind: 'Silent',
+    quick: true,
+    after: 'Here'
+  })
+})
+
 describe.skipIf(!able)('a refresh rate written in two ways', () => {
   const rates = (now: number, meant: number, other: number, listed: number[] = []): Answer => one({ of: 'rates', now, meant, other, listed })
 

@@ -1,11 +1,13 @@
 // The pure parts of the service's „Co zamula”, asked line by line (JSON in, JSON out): tests/unit/slow-helper.test.ts.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
 using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Xml;
 
 namespace RegulatedSpace.SlowCli
@@ -25,6 +27,49 @@ namespace RegulatedSpace.SlowCli
                 output.WriteLine(Json.Write(r));
                 output.Flush();
             }
+        }
+
+        /// <summary>One question that hangs until it is let go, others that come meanwhile, and a change nobody waits for any more.</summary>
+        static void Questions(JObj r)
+        {
+            List<object> ran = new List<object>();
+            List<int> threads = new List<int>();
+            ManualResetEvent go = new ManualResetEvent(false), begun = new ManualResetEvent(false);
+            Func<string, Func<string>> work = delegate(string name)
+            {
+                return delegate
+                {
+                    lock (ran) { ran.Add(name); if (!threads.Contains(Thread.CurrentThread.ManagedThreadId)) threads.Add(Thread.CurrentThread.ManagedThreadId); }
+                    begun.Set();
+                    if (name == "first") go.WaitOne();
+                    if (name == "broken") throw new InvalidOperationException("WMI");
+                    return name;
+                };
+            };
+            OneByOne<string> line = new OneByOne<string>(2000);
+            OneByOne<string>.Question first = line.Read(work("first"));
+            begun.WaitOne();
+            r.Set("early", line.Wait(first, 30).ToString());
+            OneByOne<string>.Question second = line.Read(work("second")), third = line.Read(work("third")), change = line.Do(work("change")), last = line.Do(work("change after all"));
+            r.Set("shared", ReferenceEquals(second, third)).Set("same", ReferenceEquals(first, line.Read(work("again"), first.Number))).Set("withdrawn", line.Withdraw(change));
+            go.Set();
+            r.Set("late", line.Wait(first, 1000).ToString()).Set("found", first.Found).Set("next", line.Wait(second, 1000).ToString()).Set("fresh", second.Found);
+            // Whoever comes back for the first one gets the newest that is there, without a new question.
+            r.Set("back", line.Read(work("again"), first.Number).Found).Set("last", line.Wait(last, 1000).ToString()).Set("lateWithdrawn", line.Withdraw(last));
+            r.Set("ran", new List<object>(ran)).Set("threads", (long)threads.Count);
+            OneByOne<string>.Question broken = line.Read(work("broken"));
+            r.Set("broken", line.Wait(broken, 1000).ToString()).Set("trouble", broken.Trouble.Message);
+            line.Wait(line.Read(work("fine")), 1000);
+
+            OneByOne<string> deaf = new OneByOne<string>(80);
+            go.Reset();
+            OneByOne<string>.Question never = deaf.Read(work("first"));
+            Stopwatch w = Stopwatch.StartNew();
+            r.Set("silent", deaf.Wait(never, 10000).ToString()).Set("behind", deaf.Wait(deaf.Read(work("fine")), 10000).ToString()).Set("quick", w.ElapsedMilliseconds < 3000);
+            go.Set();
+            OneByOne<string>.Question after = deaf.Read(work("fine"));
+            Thread.Sleep(50);
+            r.Set("after", deaf.Wait(after, 1000).ToString());
         }
 
         static byte[] Hex(string s)
@@ -193,6 +238,7 @@ namespace RegulatedSpace.SlowCli
                     List<long> listed = ((List<object>)q["listed"]).ConvertAll<long>(delegate(object x) { return Convert.ToInt64(x, CultureInfo.InvariantCulture); });
                     r.Set("still", RefreshRates.Still(Json.Long(q, "now", 0), Json.Long(q, "meant", 0), Json.Long(q, "other", 0))).Set("of", RefreshRates.Of(listed, Json.Long(q, "meant", 0)));
                     break;
+                case "one by one": Questions(r); break;
                 case "hibernation":
                     if (q.ContainsKey("file")) r.Set("text", HibernationState.Text(Json.Bool(q, "file", false), (int)Json.Long(q, "type", 0), (int)Json.Long(q, "percent", 0)));
                     else r.Set("steps", HibernationState.Steps(Json.Str(q, "now"), Json.Str(q, "wanted")).ConvertAll<object>(delegate(string x) { return x; }));

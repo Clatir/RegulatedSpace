@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFailed } from 'vitest'
 
 interface Pinned {
   version: string
@@ -108,7 +108,13 @@ beforeAll(() => {
 afterAll(() => {
   if (built) rmSync(built, { recursive: true, force: true })
 })
-const ask = <T>(q: Record<string, unknown>): T => JSON.parse(execFileSync('dotnet', [join(built, 'bin', 'frames-cli.dll')], { input: `${JSON.stringify(q)}\n`, encoding: 'utf8' })) as T
+/** What the service wrote in its log, and what came back, are told when the test fails: numbers alone do not say why. */
+const ask = <T>(q: Record<string, unknown>): T => {
+  const r = spawnSync('dotnet', [join(built, 'bin', 'frames-cli.dll')], { input: `${JSON.stringify(q)}\n`, encoding: 'utf8' })
+  onTestFailed(() => console.error(`frames-cli (${String(q.of)})\n${r.stderr.slice(-4000)}\n${r.stdout.slice(-2000)}`))
+  if (r.status !== 0) throw new Error(`frames-cli: ${r.error?.message ?? `kod ${r.status}`}\n${r.stderr}`)
+  return JSON.parse(r.stdout) as T
+}
 
 const PLAIN = 'Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,TimeInQPC,MsBetweenSimulationStart,MsBetweenPresents,MsInPresentAPI,MsRenderPresentLatency,CPUStartQPC,MsBetweenAppStart,MsCPUBusy,MsCPUWait'
 const SCREEN = 'Application,ProcessID,SwapChainAddress,PresentRuntime,SyncInterval,PresentFlags,AllowsTearing,PresentMode,TimeInQPC,MsBetweenPresents,MsBetweenDisplayChange,DisplayedTime'
@@ -259,9 +265,19 @@ describe.skipIf(!able)('the frames of the program in front', () => {
     // Another program goes on, and says nothing of this one.
     expect(track([...before, [5100, 30, 16, 16], ['heard', 5200]], { to: 5000 })).toMatchObject({ waits: true, until: 2992 })
     expect(track([...before, [5010, 10, 2018, 16], ['heard', 5200]], { to: 5000 })).toMatchObject({ waits: false, until: 5000 })
-    // One that shows no frames at all, or the desktop: nothing to wait for.
-    expect(track([...before, [5000, 0]], { to: 5000 }).waits).toBe(false)
+    // One that shows no frames at all: nothing to wait for.
     expect(track([[0, 40], [5000, 40]], { to: 5000 }).waits).toBe(false)
+  })
+
+  it('also when the desktop came to the front just before: those of the game before it are still on their way', () => {
+    const left = [[0, 10], ...steady(0, 3000), [4700, 10], [4750, 0], [5000, 0]]
+    expect(track([...left, ['heard', 5100]], { to: 5000 })).toMatchObject({ waits: true, until: 2992 })
+    // It came up to when the game left the front, or can come no more.
+    expect(track([...left, [4710, 10, 16, 16], ['heard', 5200]], { to: 5000 })).toMatchObject({ waits: false, until: 4710 })
+    expect(track([...left, ['heard', 7250]], { to: 5000 })).toMatchObject({ waits: false, until: 4750 })
+    // It left long ago, and nothing at all was in front before.
+    expect(track([[0, 10], ...steady(0, 1000), [1100, 10], [1200, 0], [5000, 0], ['heard', 4900]], { to: 5000 }).waits).toBe(false)
+    expect(track([[0, 0], [5000, 0], [2000, 10, 16, 16]], { to: 5000 }).waits).toBe(false)
   })
 
   it('what breaks is told only of the time it happened in, and never that there are none when there are', () => {

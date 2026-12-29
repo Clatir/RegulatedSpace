@@ -125,6 +125,26 @@ test('hibernacja: pytanie mówi, ile się zwolni i co zniknie, a „Cofnij” j�
   await expect(now(page, 'hibernation')).toContainText('Włączona')
 })
 
+test('budzenie: gdy Windows długo szuka urządzeń, reszta już jest, a one dochodzą same', async () => {
+  const run = await diagnosis({ RS_FAKE_WAKE: '2500' })
+  const { page } = run
+  await expect(now(page, 'wake')).toContainText('Odczytuję…')
+  await expect(now(page, 'plan')).toHaveText('Teraz: Zrównoważony')
+  await expect(page.getByTestId('diagnosis-system')).not.toContainText('Nie udało się')
+  await row(page, 'wake').scrollIntoViewIfNeeded()
+  await shot(run, 'ustawienia-budzenie-odczyt')
+  await expect(now(page, 'wake')).toHaveText('Teraz: 3 z 4')
+  await expect(page.getByTestId('wake-off').first()).toBeEnabled()
+})
+
+test('budzenie: Windows nie odpowiada wcale: dopiero wtedy „nie wiadomo” i zdanie', async () => {
+  const { page } = await diagnosis({ RS_FAKE_WAKE: 'cisza' })
+  await expect(now(page, 'wake')).toContainText('Odczytuję…')
+  await expect(now(page, 'wake')).toHaveText('nie wiadomo')
+  await expect(page.getByTestId('diagnosis-system')).toContainText('Nie udało się odczytać, które urządzenia mogą obudzić komputer.')
+  await expect(now(page, 'plan')).toHaveText('Teraz: Zrównoważony')
+})
+
 test('budzenie: dwa takie same urządzenia to dwa urządzenia', async () => {
   const run = await diagnosis()
   const { page } = run

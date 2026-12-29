@@ -34,6 +34,14 @@ namespace RegulatedSpace.Files
             return all;
         }
 
+        /// <summary>The same as Windows says them: a folder „Dokumenty” may lie on a server.</summary>
+        public static List<string> KnownAnywhere()
+        {
+            List<string> all = new List<string>();
+            foreach (string id in KnownFolders) Add(all, Known(id));
+            return all;
+        }
+
         static string Known(string id)
         {
             // KF_FLAG_DONT_VERIFY: only the answer, nothing is created.

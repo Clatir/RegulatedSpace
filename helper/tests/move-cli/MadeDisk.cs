@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RegulatedSpace.Files;
+using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.MoveCli
 {
@@ -30,6 +31,8 @@ namespace RegulatedSpace.MoveCli
     {
         public byte[] Bytes = new byte[0];
         public bool Sparse, Compressed;
+        /// <summary>How much was written to it.</summary>
+        public long Put;
     }
 
     /// <summary>Both disks with one clock and one count of operations.</summary>
@@ -41,6 +44,19 @@ namespace RegulatedSpace.MoveCli
         public Action Act;
         public int FailWith = 1117;
         public bool FailRemoving;
+        /// <summary>From this operation on the disk with the original does not answer.</summary>
+        public int GoneAt = -1;
+        /// <summary>The server with the original says that there are holes where there are none.</summary>
+        public bool FalseHoles;
+        /// <summary>The server with the original gives no numbers of files.</summary>
+        public bool NoNumbers;
+        /// <summary>It forgets the numbers it gave and gives new ones, as a network disk with exFAT does.</summary>
+        public bool Renumbers;
+        long given = 1L << 40;
+        public long NumberOf(Made m) { return NoNumbers ? 0 : Renumbers ? ++given : m.Id; }
+        /// <summary>From this operation on Windows works on its own copy of the server: everything goes well and nothing gets there.</summary>
+        public int AsideAt = -1, AsideFromAt = -1;
+        public string Doubt(bool copy) { int at = copy ? AsideAt : AsideFromAt; return at >= 0 && Operations >= at ? copy ? "Kopia tylko tutaj." : "Stara kopia." : null; }
 
         public void Count(bool copy, bool removing)
         {
@@ -48,6 +64,7 @@ namespace RegulatedSpace.MoveCli
             int now = Operations++;
             if (now == KillAt) { Dead = true; throw new Killed(); }
             if (now == ActAt && Act != null) Act();
+            if (!copy && GoneAt >= 0 && now >= GoneAt) throw new DiskProblem(false, 59, "Cisza.");
             if (copy && FailAt >= 0 && now >= FailAt && (now == FailAt || FailRemoving) && (!removing || FailRemoving)) throw new DiskProblem(true, FailWith, "Awaria.");
         }
 
@@ -66,10 +83,14 @@ namespace RegulatedSpace.MoveCli
         /// <summary>A copy that was opened: its folder and the name in it. A file may have more of both.</summary>
         public Made Up;
         public string Name;
+        public long Longest = long.MaxValue;
         readonly World world;
         readonly bool copy;
+        /// <summary>A server keeps only what these say, and does not say when it leaves something out.</summary>
+        readonly MoveLimits limits;
 
-        public MadeItem(Made m, World world, bool copy) { M = m; this.world = world; this.copy = copy; }
+        public MadeItem(Made m, World world, bool copy) : this(m, world, copy, new MoveLimits()) { }
+        public MadeItem(Made m, World world, bool copy, MoveLimits limits) { M = m; this.world = world; this.copy = copy; this.limits = limits; }
 
         void Op() { world.Count(copy, false); }
         void Change() { if (!copy) throw new InvalidOperationException("zmiana oryginału"); Op(); }
@@ -77,13 +98,13 @@ namespace RegulatedSpace.MoveCli
         public ItemFacts Facts()
         {
             Op();
-            return new ItemFacts { Folder = M.Folder, Reference = M.Id, Attributes = M.Attributes, Created = M.Created, Accessed = M.Accessed, Written = M.Written, Changed = M.Changed, Usn = M.Usn, Links = M.Links };
+            return new ItemFacts { Folder = M.Folder, Reference = copy ? M.Id : world.NumberOf(M), Attributes = M.Attributes, Created = M.Created, Accessed = M.Accessed, Written = M.Written, Changed = M.Changed, Usn = M.Usn, Links = M.Links };
         }
 
         public List<DataFacts> Data()
         {
             Op();
-            return M.Data.Select(d => new DataFacts { Name = d.Key, Size = d.Value.Bytes.Length, Alloc = d.Value.Bytes.Length, Sparse = d.Value.Sparse, Compressed = d.Value.Compressed }).Reverse().ToList();
+            return M.Data.Select(d => new DataFacts { Name = d.Key, Size = d.Value.Bytes.Length, Alloc = d.Value.Bytes.Length, Sparse = d.Value.Sparse && !limits.Remote, Compressed = d.Value.Compressed }).Reverse().ToList();
         }
 
         public List<Listed> List()
@@ -96,12 +117,13 @@ namespace RegulatedSpace.MoveCli
         public byte[] Rights() { Op(); return M.Unfinished ? new byte[] { 255 } : M.Rights; }
         public byte[] Extra() { Op(); return M.Extra; }
         public bool LetterCase() { Op(); return M.LetterCase; }
-        public void SetExtra(byte[] extra) { Change(); M.Extra = extra; world.Touch(M, false); }
-        public void SetLetterCase() { Change(); if (M.Inside.Count > 0) throw new InvalidOperationException("folder nie jest pusty"); M.LetterCase = true; }
+        public void SetExtra(byte[] extra) { Change(); Must(limits.Extra); M.Extra = extra; world.Touch(M, false); }
+        public void SetLetterCase() { Change(); Must(limits.LetterCase); if (M.Inside.Count > 0) throw new InvalidOperationException("folder nie jest pusty"); M.LetterCase = true; }
 
         public void SetRights(byte[] rights)
         {
             Change();
+            Must(limits.Rights);
             world.Touch(M, false);
             M.Rights = rights;
             M.Unfinished = false;
@@ -117,17 +139,22 @@ namespace RegulatedSpace.MoveCli
         {
             Change();
             world.Touch(M, false);
-            M.Attributes = like.Attributes;
-            M.Created = like.Created;
-            M.Written = like.Written;
-            M.Accessed = like.Accessed;
+            uint kept = M.Folder ? limits.OfFolders : limits.Attributes;
+            M.Attributes = (like.Attributes & kept) | (M.Attributes & ~kept);
+            M.Created = Kept(like.Created, M.Created, limits.Created);
+            M.Written = Kept(like.Written, M.Written, limits.Written);
+            M.Accessed = Kept(like.Accessed, M.Accessed, limits.Accessed);
         }
+
+        static long Kept(long given, long own, long step) { return step == MoveLimits.Own ? own : step == 0 ? given : given / step * step; }
+
+        void Must(bool can) { if (!can) throw new InvalidOperationException("tego ten serwer nie umie"); }
 
         public void Stamp(long written)
         {
             Change();
             world.Touch(M, false);
-            M.Written = written;
+            M.Written = Kept(written, M.Written, limits.Written);
         }
 
         public IMoveData Open(string stream, bool write)
@@ -137,9 +164,10 @@ namespace RegulatedSpace.MoveCli
             if (!M.Data.TryGetValue(stream, out d))
             {
                 if (!write) throw new DiskProblem(copy, DiskProblem.FileNotFound, "nie ma strumienia");
+                Must(limits.Streams);
                 M.Data[stream] = d = new MadeData();
             }
-            return new MadeStream(this, d, world, copy);
+            return new MadeStream(this, d, world, copy, limits) { Longest = Longest };
         }
 
         public void Dispose() { }
@@ -152,9 +180,11 @@ namespace RegulatedSpace.MoveCli
         readonly MadeData d;
         readonly World world;
         readonly bool copy;
+        readonly MoveLimits limits;
         long size = -1;
+        public long Longest;
 
-        public MadeStream(MadeItem item, MadeData d, World world, bool copy) { this.item = item; this.d = d; this.world = world; this.copy = copy; }
+        public MadeStream(MadeItem item, MadeData d, World world, bool copy, MoveLimits limits) { this.limits = limits; this.item = item; this.d = d; this.world = world; this.copy = copy; }
 
         void Op() { world.Count(copy, false); }
 
@@ -168,6 +198,7 @@ namespace RegulatedSpace.MoveCli
                 int n = Math.Min(Unit, d.Bytes.Length - at);
                 if (d.Bytes.Skip(at).Take(n).Any(x => x != 0)) r.Add(new Span(at, n));
             }
+            if (world.FalseHoles && !copy && r.Count > 0) r.RemoveAt(r.Count / 2);
             return r;
         }
 
@@ -180,18 +211,73 @@ namespace RegulatedSpace.MoveCli
             return n;
         }
 
-        public void Shape(DataFacts like) { Op(); d.Sparse = like.Sparse; d.Compressed = like.Compressed; size = like.Size; d.Bytes = new byte[like.Size]; world.Touch(item.M, true); }
+        public void Shape(DataFacts like) { Op(); if (like.Size > Longest) throw new DiskProblem(true, 112, "Pełny."); d.Sparse = like.Sparse && limits.Sparse; d.Compressed = like.Compressed && !limits.Unpacks; size = like.Size; d.Bytes = new byte[like.Size]; world.Touch(item.M, true); }
 
         public void Write(long at, Block from, int count)
         {
             Op();
             if (size < 0) throw new InvalidOperationException("zapis przed Shape");
             Buffer.BlockCopy(from.Bytes, from.At, d.Bytes, (int)at, count);
+            d.Put += count;
             world.Touch(item.M, true);
         }
 
         public void End(long length) { Op(); if (length != d.Bytes.Length) throw new InvalidOperationException("inna długość"); size = -1; }
         public void Dispose() { }
+    }
+
+    public enum Numbers { True, MadeUp, None, Changing }
+
+    /// <summary>A server that follows its links by itself: a folder is then in two places, and only its numbers may tell which is its own.</summary>
+    public sealed class MadeShare : IFolderReader
+    {
+        public readonly Made Root;
+        public readonly Numbers Kind;
+        public readonly MoveLinks Links;
+        /// <summary>Where each folder really lies.</summary>
+        readonly Dictionary<Made, Made> home = new Dictionary<Made, Made>();
+        ulong invented = 1 << 20;
+        /// <summary>Changing: what each folder is called until the server forgets it.</summary>
+        readonly Dictionary<Made, ulong> now = new Dictionary<Made, ulong>();
+        readonly Random forgets;
+
+        /// <summary>Before any link is made in it.</summary>
+        public MadeShare(Made root, Numbers kind, int seed)
+        {
+            forgets = new Random(seed);
+            Root = root;
+            Kind = kind;
+            Links = new MoveLinks(this, "S:\\");
+            Settle(root);
+        }
+
+        void Settle(Made m) { foreach (Made c in m.Inside.Values) if (c.Folder) { home[c] = m; Settle(c); } }
+
+        ulong Number(Made m)
+        {
+            if (Kind == Numbers.None || m == null) return 0;
+            if (Kind == Numbers.True) return (ulong)m.Id;
+            if (Kind == Numbers.MadeUp) return ++invented;
+            ulong n;
+            if (!now.TryGetValue(m, out n)) now[m] = n = ++invented;
+            return n;
+        }
+
+        public FolderPlace List(Made m, List<FolderEntry> into)
+        {
+            Made up;
+            home.TryGetValue(m, out up);
+            if (forgets.Next(3) == 0) now.Clear();
+            foreach (KeyValuePair<string, Made> c in m.Inside) into.Add(new FolderEntry { Name = c.Key, Attributes = c.Value.Attributes, FileId = Number(c.Value), Created = c.Value.Created, Modified = c.Value.Written });
+            return new FolderPlace { Id = Number(m), Up = Number(up) };
+        }
+
+        public FolderPlace Read(string path, List<FolderEntry> into)
+        {
+            Made m = Root;
+            foreach (string name in path.Substring(3).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries)) if (!m.Inside.TryGetValue(name, out m)) throw new FolderException("changed", "nie ma");
+            return List(m, into);
+        }
     }
 
     public sealed class MadeSource : IMoveSource
@@ -202,6 +288,21 @@ namespace RegulatedSpace.MoveCli
         public bool Taken;
         /// <summary>It does not say what is there.</summary>
         public bool Silent;
+        /// <summary>It is a server: its numbers prove nothing.</summary>
+        public bool Remote;
+        public bool Sure { get { return !Remote; } }
+        /// <summary>The whole shared folder, with the thing in it under this name; null = no such links are tried.</summary>
+        public MadeShare Share;
+        public string Under;
+
+        public string Link(IMoveItem folder, IMoveItem item, string below)
+        {
+            if (Share == null) return null;
+            List<FolderEntry> list = new List<FolderEntry>();
+            FolderPlace own = Share.List(((MadeItem)item).M, list);
+            return Share.Links.Find("S:\\" + Under + below, Share.List(folder == null ? Share.Root : ((MadeItem)folder).M, new List<FolderEntry>()), folder == null, own, list);
+        }
+        public string Doubt(IMoveItem item) { return world.Doubt(false); }
         public MadeSource(Made top, World world) { this.top = top; this.world = world; }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use)
@@ -229,7 +330,33 @@ namespace RegulatedSpace.MoveCli
         /// <summary>So many times something inside is still open when the copy is to get its name.</summary>
         public int Busy;
 
-        public MadeTarget(World world) { World = world; }
+        /// <summary>What it does with a new name, or with a new copy, when it stops answering just then: null = it answers.</summary>
+        public bool? NamesInSilence, MakesInSilence;
+        /// <summary>After that nobody can find out what it did.</summary>
+        public bool StaysSilent;
+        public string Refused;
+        public MoveLimits Limits { get; private set; }
+
+        public MadeTarget(World world) : this(world, new MoveLimits()) { }
+        public MadeTarget(World world, MoveLimits limits) { World = world; Limits = limits; }
+
+        /// <summary>The longest file, and whether it says so before.</summary>
+        public long Longest = long.MaxValue;
+        public bool TellsLongest;
+        public bool Holds(long size) { return !TellsLongest || size <= Longest; }
+        public string Doubt(IMoveItem item) { return World.Doubt(true); }
+
+        public string Reason(string name, ItemFacts facts) { return name == Refused ? "Serwer nie przyjmuje takiej nazwy." : null; }
+
+        /// <summary>The server is gone and everything that was open on it is dead.</summary>
+        DiskProblem Silence() { World.FailAt = World.Operations; World.FailRemoving = true; World.FailWith = 59; return new DiskProblem(true, 59, "Cisza."); }
+
+        public string Which(string before, string after) { return StaysSilent ? null : Root.Inside.ContainsKey(after) ? after : before; }
+
+        bool Has(Made up, string name)
+        {
+            return Limits.LetterCase || up.LetterCase ? up.Inside.ContainsKey(name) : up.Inside.Keys.Any(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
+        }
 
         public long Free() { World.Count(true, false); return FreeBytes; }
         public int ClusterBytes { get { return 4096; } }
@@ -244,7 +371,7 @@ namespace RegulatedSpace.MoveCli
             World.Count(true, use == Use.Remove);
             Made m;
             if (!Of(folder).Inside.TryGetValue(name.Name, out m) || m.Id != reference) throw new DiskProblem(true, DiskProblem.FileNotFound, "nie ma");
-            return new MadeItem(m, World, true) { Up = Of(folder), Name = name.Name };
+            return new MadeItem(m, World, true, Limits) { Up = Of(folder), Name = name.Name };
         }
 
         public IMoveItem Create(IMoveItem folder, string name, bool isFolder, byte[] rights, out long reference)
@@ -252,21 +379,25 @@ namespace RegulatedSpace.MoveCli
             reference = 0;
             World.Count(true, false);
             Made up = Of(folder);
-            if (up.Inside.ContainsKey(name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
+            if (Has(up, name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
+            if (MakesInSilence == false) throw Silence();
             long now = World.Now += 10;
-            Made m = new Made { Folder = isFolder, Id = ++World.NextId, Links = 1, Created = now, Written = now, Accessed = now, Changed = now, Usn = now, Attributes = isFolder ? ItemFacts.Directory : ItemFacts.Archive, Rights = rights, Unfinished = true };
+            Made m = new Made { Folder = isFolder, Id = ++World.NextId, Links = 1, Created = now, Written = now, Accessed = now, Changed = now, Usn = now, Attributes = isFolder ? ItemFacts.Directory : ItemFacts.Archive, Rights = rights, Unfinished = Limits.Rights };
+            if (Limits.HidesDots && name[0] == '.') m.Attributes |= ItemFacts.Hidden;
             if (!isFolder) m.Data[""] = new MadeData();
             up.Inside[name] = m;
             World.Touch(up, true);
+            if (MakesInSilence == true) throw Silence();
             reference = m.Id;
-            return new MadeItem(m, World, true);
+            return new MadeItem(m, World, true, Limits) { Longest = Longest };
         }
 
         public void Link(IMoveItem file, IMoveItem folder, string name)
         {
             World.Count(true, false);
+            if (!Limits.Links) throw new InvalidOperationException("tego ten serwer nie umie");
             Made m = ((MadeItem)file).M, up = Of(folder);
-            if (up.Inside.ContainsKey(name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
+            if (Has(up, name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
             up.Inside[name] = m;
             m.Links++;
             World.Touch(m, false);
@@ -278,9 +409,11 @@ namespace RegulatedSpace.MoveCli
             World.Count(true, false);
             if (Root.Inside.ContainsKey(name)) throw new DiskProblem(true, DiskProblem.AlreadyExists, "jest");
             if (Busy > 0) { Busy--; throw new DiskProblem(true, DiskProblem.AccessDenied, "otwarte"); }
+            if (NamesInSilence == false) throw Silence();
             Made m = ((MadeItem)item).M;
             Root.Inside.Remove(Root.Inside.First(c => c.Value == m).Key);
             Root.Inside[name] = m;
+            if (NamesInSilence == true) throw Silence();
             if (!m.Folder) m.Attributes |= ItemFacts.Archive;
             World.Touch(m, false);
         }

@@ -196,6 +196,23 @@ const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read:
 /** The number of the newest question of each reading: an older answer that comes late is dropped. */
 const asked: Partial<Record<ReadingId, number>> = {}
 
+const AGAIN_MS = 2000
+
+/** What Windows was still looking for: nobody waits for it, and it comes by itself unless the same was asked anew since. */
+function later(id: ReadingId, mine: number, value: Readings[ReadingId]): void {
+  if (id === 'system' && (value as SystemSettings).wakeReading) void devices(mine, value as SystemSettings)
+  if (id === 'changes' && (value as Listed<Change>).entries.some((c) => c.reading)) setTimeout(() => asked.changes === mine && void load('changes'), AGAIN_MS)
+}
+
+async function devices(mine: number, seen: SystemSettings): Promise<void> {
+  const r = await window.rs.slow.system(seen.wakeReading!).catch((e: unknown) => ({ ok: false as const, error: errorText(e) }))
+  if (asked.system !== mine) return
+  // The rest was read and stays on view.
+  const data = r.ok ? r.value : { ...seen, wakeReading: null, gaps: [...seen.gaps, `Nie udało się odczytać, które urządzenia mogą obudzić komputer. ${r.error}`] }
+  put('system', { data, error: null })
+  later('system', mine, data)
+}
+
 export async function load(...ids: ReadingId[]): Promise<void> {
   await Promise.all(
     ids.map(async (id) => {
@@ -204,6 +221,7 @@ export async function load(...ids: ReadingId[]): Promise<void> {
         const r = await ASK[id]()
         if (asked[id] !== mine) return
         put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
+        if (r.ok) later(id, mine, r.value)
       } catch (e) {
         if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
       }

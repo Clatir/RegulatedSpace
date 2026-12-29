@@ -23,7 +23,7 @@ namespace RegulatedSpace
             {
                 case OtherContent: return "Zawartość kwarantanny zmieniła się od przygotowania operacji. Nic nie zostało usunięte. Zacznij jeszcze raz.";
                 case PartlyRemoved: return "Części rzeczy nie udało się usunąć i nadal leżą w kwarantannie. Możesz je przywrócić albo usunąć jeszcze raz.";
-                case OnShare: return "Na dysku tego komputera, udostępnionym w sieci, leży kwarantanna, a w niej Twoje rzeczy (folder „" + QuarantineRules.NetFolderName + "”). Pomocnik zostaje: najpierw przywróć je albo usuń trwale na ekranie „Kwarantanna”. Jeśli ich tam nie widzisz, podłącz ten dysk w Windowsie jako dysk sieciowy.";
+                case OnShare: return "Na dysku tego komputera, udostępnionym w sieci, leży kwarantanna, a w niej Twoje rzeczy (folder „" + Names.NetQuarantine + "”). Pomocnik zostaje: najpierw przywróć je albo usuń trwale na ekranie „Kwarantanna”. Jeśli ich tam nie widzisz, podłącz ten dysk w Windowsie jako dysk sieciowy.";
                 case Busy: return "Trwa inna operacja na kwarantannie. Nic nie zostało usunięte. Spróbuj za chwilę.";
                 default: return null;
             }

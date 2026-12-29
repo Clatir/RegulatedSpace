@@ -329,6 +329,12 @@ test('klatki: aktualizacja pomocnika, który nie miał PresentMona, jej cofnięc
   expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(old)
   // The previous service has the rights it had, not those of the one that failed.
   expect(privileges()).toEqual(few)
+  // Also when it is not known any more whose the helper was.
+  writeFileSync(`${TEST.data}\\config.json`, '{')
+  const again = install('helper-test-next', '--test-fail', 'trial')
+  expect(again.code, again.out).toBe(18)
+  expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(old)
+  expect(privileges()).toEqual(few)
   writeFileSync(`${TEST.programs}\\PresentMon-0.0.1-x64.exe`, 'x')
   const r = install('helper-test-next')
   expect(r.code, r.out).toBe(0)

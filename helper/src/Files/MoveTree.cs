@@ -29,9 +29,19 @@ namespace RegulatedSpace.Files
         }
 
         /// <summary>Nothing happened to it since. The date of the last reading does not count.</summary>
-        public bool SameAs(ItemFacts o)
+        public bool SameAs(ItemFacts o) { return Reference == o.Reference && SameButNumber(o); }
+
+        /// <summary>
+        /// The same on a server. A disk with FAT or exFAT has no numbers of files, so the server makes them up and may give a file
+        /// a new one at any time; its dates are then all rounded, that of the last change too. Any other new number is another file.
+        /// </summary>
+        public bool SameOnServer(ItemFacts o) { return (Reference == o.Reference || Rounded) && SameButNumber(o); }
+
+        bool Rounded { get { return Created % MoveNet.TenMilliseconds == 0 && Written % MoveNet.TenMilliseconds == 0 && Changed % MoveNet.TenMilliseconds == 0; } }
+
+        bool SameButNumber(ItemFacts o)
         {
-            return Reference == o.Reference && Folder == o.Folder && Attributes == o.Attributes && Tag == o.Tag && Created == o.Created && Written == o.Written && Changed == o.Changed && Usn == o.Usn && Links == o.Links;
+            return Folder == o.Folder && Attributes == o.Attributes && Tag == o.Tag && Created == o.Created && Written == o.Written && Changed == o.Changed && Usn == o.Usn && Links == o.Links;
         }
     }
 
@@ -65,6 +75,43 @@ namespace RegulatedSpace.Files
         public byte[] Bytes;
         public int At;
         public IntPtr Address;
+
+        /// <summary>The same memory from here on.</summary>
+        public Block From(int bytes)
+        {
+            Block b = new Block();
+            b.Bytes = Bytes;
+            b.At = At + bytes;
+            b.Address = Address == IntPtr.Zero ? IntPtr.Zero : IntPtr.Add(Address, bytes);
+            return b;
+        }
+    }
+
+    /// <summary>
+    /// What the new disk can keep of a file. A disk of this computer keeps everything; a server what it wants, so it is tried on
+    /// a file of this program before anything is copied (MoveNetPlace.cs).
+    /// </summary>
+    public sealed class MoveLimits
+    {
+        /// <summary>A shared folder of another computer: a question may have been carried out though no answer came back.</summary>
+        public bool Remote;
+        /// <summary>A server decides by its own rights who opens a file, so none are carried there.</summary>
+        public bool Rights = true;
+        public bool Streams = true, Extra = true, LetterCase = true, Links = true, Sparse = true;
+        /// <summary>A file Windows has compressed lies there whole when the disk does not compress; otherwise it is refused.</summary>
+        public bool Unpacks;
+        /// <summary>The attributes it keeps, of a file and of a folder.</summary>
+        public uint Attributes = ItemFacts.Kept, OfFolders = ItemFacts.Kept;
+        /// <summary>It calls every name that begins with a dot hidden.</summary>
+        public bool HidesDots;
+        /// <summary>The longest file, as far as it is known.</summary>
+        public long Largest = long.MaxValue;
+        /// <summary>How far each date may be from the one that was given, in 100 ns; Own = the server puts its own there.</summary>
+        public long Created, Written, Accessed;
+
+        public const long Own = long.MaxValue;
+
+        public static bool Near(long now, long was, long step) { return step == Own || Math.Abs(now - was) <= step; }
     }
 
     /// <summary>What the disk answered. `Copy` = the new disk, otherwise the old one.</summary>
@@ -74,7 +121,7 @@ namespace RegulatedSpace.Files
         /// <summary>The number of the error of Windows.</summary>
         public readonly int Error;
 
-        public const int AccessDenied = 5, SharingViolation = 32, HandleDiskFull = 39, DiskFull = 112, AlreadyExists = 183, FileExists = 80, FileNotFound = 2, PathNotFound = 3;
+        public const int AccessDenied = 5, SharingViolation = 32, HandleDiskFull = 39, DiskFull = 112, FileTooLarge = 223, AlreadyExists = 183, FileExists = 80, FileNotFound = 2, PathNotFound = 3, NetNameDeleted = 64;
 
         public DiskProblem(bool copy, int error, string detail) : base(detail)
         {
@@ -82,10 +129,16 @@ namespace RegulatedSpace.Files
             Error = error;
         }
 
-        public bool Full { get { return Error == DiskFull || Error == HandleDiskFull; } }
+        public bool Full { get { return Error == DiskFull || Error == HandleDiskFull || Error == FileTooLarge; } }
         public bool Gone { get { return Error == FileNotFound || Error == PathNotFound; } }
-        /// <summary>The disk itself went away or stopped answering.</summary>
-        public bool Lost { get { return Array.IndexOf(new[] { 15, 21, 23, 27, 31, 55, 433, 483, 1006, 1117, 1167, 1392, 1393 }, Error) >= 0; } }
+        /// <summary>The disk itself went away or stopped answering, or the server did. 6 and 995: Windows gave the open file up.</summary>
+        public bool Lost { get { return Array.IndexOf(LostErrors, Error) >= 0; } }
+
+        static readonly int[] LostErrors =
+        {
+            15, 21, 23, 27, 31, 55, 433, 483, 1006, 1117, 1167, 1392, 1393,
+            6, 51, 53, 54, 58, 59, 64, 67, 70, 71, 121, 170, 240, 995, 1201, 1203, 1222, 1225, 1231, 1232, 1233, 1236, 1237, 1265, 1326, 1460, 2250, 2404
+        };
     }
 
     public interface IMoveData : IDisposable
@@ -151,6 +204,22 @@ namespace RegulatedSpace.Files
         /// DiskProblem.Gone when it is not there.
         /// </summary>
         IMoveItem Open(IMoveItem folder, Listed name, Use use);
+        /// <summary>
+        /// The numbers of files tell them apart for certain, „a” and „A” are one name, and where a file has holes it is known.
+        /// None of it is so on a server.
+        /// </summary>
+        bool Sure { get; }
+        /// <summary>
+        /// Where in this folder there is a link the server follows by itself, showing what is behind it as if it were here: "" = the
+        /// folder is one, „\name” = something in it; null = none is seen. Asked after its list. `folder` = the one it was found in,
+        /// null = that of the thing itself; `below` = its path from the thing.
+        /// </summary>
+        string Link(IMoveItem folder, IMoveItem item, string below);
+        /// <summary>
+        /// null = what this one (null = the thing itself) says comes from the disk itself; otherwise the sentence why it may not:
+        /// Windows shows an old copy of a server that is away. Asks this computer alone.
+        /// </summary>
+        string Doubt(IMoveItem item);
     }
 
     /// <summary>The disk it goes to; `folder` null = the chosen folder.</summary>
@@ -160,7 +229,17 @@ namespace RegulatedSpace.Files
         long Free();
         int ClusterBytes { get; }
         bool CanCompress { get; }
-        /// <summary>„D:”</summary>
+        MoveLimits Limits { get; }
+        /// <summary>null = it can have a file or folder with this name and these dates; otherwise a sentence for the window. Asks only when in doubt.</summary>
+        string Reason(string name, ItemFacts facts);
+        /// <summary>It can have a file this long. Asks only when in doubt.</summary>
+        bool Holds(long size);
+        /// <summary>
+        /// null = what is written to this one (null = the chosen folder) is on the disk itself; otherwise the sentence why it may
+        /// be only on this computer: some programs show a folder of theirs as a network disk and send the files later.
+        /// </summary>
+        string Doubt(IMoveItem item);
+        /// <summary>„D:” or „\\server\folder”</summary>
         string Disk { get; }
         /// <summary>Windows starts from it.</summary>
         bool SystemDisk { get; }
@@ -175,6 +254,8 @@ namespace RegulatedSpace.Files
         /// with AccessDenied or SharingViolation.
         /// </summary>
         void Rename(IMoveItem item, string name);
+        /// <summary>After it stopped answering in the middle of Rename: the one of the two names that is there; null = nobody can tell.</summary>
+        string Which(string before, string after);
         /// <summary>Everything written so far is on the disk itself when this returns.</summary>
         void Flush(IMoveItem item);
         /// <summary>Removes this very thing, not whatever has its name. A folder has to be empty.</summary>

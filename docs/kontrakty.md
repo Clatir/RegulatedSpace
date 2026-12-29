@@ -567,7 +567,7 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 - **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo. Zamiar jest zapisany przed `net.put` (`net-moves.json`). Rzecz bez wpisu
   i zamiaru ma `QuarantineItem.foreign`: przeniósł ją inny komputer albo ktoś inny i „Przywróć” pyta osobno, z pełną ścieżką. `JournalEntry.mayStay` = pliki mogą leżeć w Koszu serwera.
 - **Przenoszenie**: `move.check` i `move.start` przyjmują dysk sieciowy jako źródło i jako cel (cel także `\\serwer\folder`). Porównanie bajt po bajcie zostaje. Czego serwer nie przyjmie
-  (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
+  (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Folder z serwera ma też uprzedzenie o dacie ostatniego otwarcia. Gdy serwer milknie, odpowiedź przychodzi po limicie, a przy nadawaniu nazwy mówi „nie wiadomo” i podaje obie nazwy. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
 - **Reszta okna**: duplikaty, stare pliki, małe pliki, „co przybyło”, wykres zajętości, czyszczenie (miejsca `%DRIVE%`), „Do zrobienia” i „Odinstaluj” z dysku działają dla dysku sieciowego tak samo.
   Nie dotyczą go i ekran mówi dlaczego: Kosz (Windows go tam nie ma), zdrowie dysku, „Trzyma Windows”, „Tylko w chmurze” i próg 0,1%.
 - **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`, `things`: do 8 `id`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
@@ -576,7 +576,7 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 Typy: `src/shared/system.ts`. `Change.what`: `power`, `hibernation`, `wake`, `display`.
 | Polecenie | Kto | Uwagi |
 | --- | --- | --- |
-| `system.settings` | agent | `SystemSettings` bez `gaps` zgadywania: czego nie da się odczytać, to `null` i zdanie. Tylko odczyt |
+| `system.settings` | agent | `SystemSettings` bez `gaps` zgadywania: czego nie da się odczytać, to `null` i zdanie. Tylko odczyt. Urządzenia budzące Windows bywa, że podaje dopiero po kilku sekundach: wtedy reszta przychodzi od razu, a `wakeReading` (numer pytania) mówi, że odczyt trwa; okno pyta z tym numerem dalej (`slow.system(wakeReading?)`), a „nie wiadomo” jest dopiero po błędzie albo minucie ciszy |
 | `system.set {what: 'plan', plan}` · `{what: 'mode', mode, source}` · `{what: 'hibernation', on}` · `{what: 'wake', device, on: false}` | usługa | `change`. Wartość sprzed zmiany usługa czyta sama i zapisuje w dzienniku przed zmianą; urządzenie i plan muszą być na liście, którą usługa właśnie odczytała. Bez okna zgody (D24 dotyczy usuwania i usług). `change.undo` jak zawsze: zmienione gdzie indziej = `zmienione` |
 | `display.try {display, hz}` | agent | `RefreshTrial`: najpierw sprawdzenie bez zmiany, potem zmiana bez zapisu; po 15 s bez `display.keep` agent sam przywraca poprzednie, także po zamknięciu okna |
 | `display.keep` · `display.drop` | agent | zapisuje na stałe → `before`, `after` · przywraca od razu; odmowa `blad` = obraz jeszcze nie wrócił i agent ponawia, `zmienione` = zmienił go ktoś inny, `brak` = monitora nie widać. W trakcie ponawiania `display.try` → `zajete` |
@@ -587,7 +587,7 @@ i `hibernation.file` (`pelny`, `maly`, `null`) mówią, którego monitora i jaki
 
 Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Gdy przerwie się w połowie, start usługi kończy je
 tylko wtedy, gdy stan jest dokładnie taki, jaki zostawił ostatni krok (`left` w części wpisu); inaczej wpis czeka na człowieka. Zmiany monitora należą do sesji
-użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`. `Listed.displayGaps` = braki, które dotyczą tylko tego dziennika.
+użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`. `Listed.displayGaps` = braki, które dotyczą tylko tego dziennika. `reading: true` przy zmianie = stan urządzenia jeszcze się czyta.
 
 ### Pomiar następnego startu (D51)
 Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootrun.state` → `armed`, `armedAt`, `running`, `left` (zadanie, którego Windows nie oddał), `trouble`; agent kończy przez `bootrun.done {run, outcome}`. `arm` tworzy w `\RegulatedSpace\` jedno zadanie przy najbliższym

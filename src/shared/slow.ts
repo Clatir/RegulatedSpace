@@ -187,6 +187,8 @@ export interface Change {
   state: 'active' | 'undone' | 'changed-elsewhere'
   /** A sentence: the state could not be read now, or the change no longer does what it should. */
   trouble?: string
+  /** Windows is still looking for what `trouble` says it does not know: the list is worth reading again in a moment. */
+  reading?: true
 }
 
 /** One reading of the recording, every 250 ms. Arrays instead of names keep two minutes of it small. */
@@ -346,7 +348,7 @@ export interface SlowApi {
   changes(): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>
   /** Windows' own settings that can be changed from here. */
-  system(): Promise<Outcome<SystemSettings>>
+  system(wakeReading?: number): Promise<Outcome<SystemSettings>>
   setSystem(wish: SystemWish): Promise<Outcome<Change>>
   /** Puts the rate on trial; without `keepRefresh` the old one comes back by itself. */
   tryRefresh(display: string, hz: number): Promise<Outcome<RefreshTrial>>

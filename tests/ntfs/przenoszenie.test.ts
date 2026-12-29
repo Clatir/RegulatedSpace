@@ -23,9 +23,83 @@ describe('moving to another disk', () => {
     expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^anulowanie/)
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
     // Every way of failing really happened, and a way without trouble ends with a copy.
-    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
+    for (const what of ['nic → przeniesione', 'zabicie → zabite', 'błąd dysku → blad', 'dysk zniknął → blad', 'brak miejsca → blad', 'zmiana oryginału → zmienione', 'zabrany oryginał → zmienione', 'oryginał bez odpowiedzi → anulowane', 'uszkodzona kopia → blad', 'anulowanie → anulowane', 'anulowanie tuż przed nazwą → anulowane', 'zajęta nazwa → odmowa', 'otwarty plik → uzywane', 'obcy plik w kopii → blad', 'zmieniony plik w kopii → blad', 'ciasny dysk → odmowa', 'bez kompresji → odmowa', 'brak daty → odmowa', 'plik maszyny → odmowa',
       'anulowanie przy opornym dysku → anulowane', 'kopia otwarta przez chwilę → przeniesione', 'kopia otwarta → uzywane'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(50)
+  })
+
+  it('does the same with a server on one side or on both, and says what the server left out or did not answer', () => {
+    const seed = Number(process.env.RS_SEED ?? 20261229)
+    const r = spawnSync('dotnet', [program, 'server', String(seed), '4000'], { encoding: 'utf8' })
+    expect(r.stdout + r.stderr, `ziarno ${seed}`).toMatch(/^atrybuty rozszerzone/)
+    const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
+    for (const what of ['nic → przeniesione', 'zerwane → blad', 'zerwane źródło → blad', 'cisza przy nazwie → blad', 'cisza przy tworzeniu → blad', 'przerwane w ciszy → anulowane', 'zła nazwa → odmowa', 'to samo miejsce → odmowa', 'dwie wielkości liter → odmowa', 'strumienie → odmowa', 'atrybuty rozszerzone → odmowa', 'fałszywa druga nazwa → przeniesione', 'uszkodzona kopia → blad', 'zmiana oryginału → zmienione', 'obcy plik w kopii → blad', 'zmyślone dziury → przeniesione', 'kopia tylko tutaj → odmowa', 'stara kopia oryginału → odmowa', 'za długi plik → odmowa', 'za długi plik bez zapowiedzi → blad', 'serwer zmienia numery → przeniesione', 'nowy numer na dokładnym dysku → zmienione', 'drugie nazwy', 'drugie nazwy jako osobne pliki'])
+      expect(Number(seen[what] ?? 0), what).toBeGreaterThan(25)
+    // A server that follows its own links: seen where its numbers are true, and never followed round and round.
+    for (const what of ['w górę, prawdziwe numery → odmowa', 'w górę, zmyślone numery → odmowa', 'w górę, bez numerów → odmowa', 'gdzie indziej, prawdziwe numery → odmowa', 'gdzie indziej, zmyślone numery → przeniesione', 'nic, zmyślone numery → przeniesione', 'nic, prawdziwe numery → przeniesione', 'obok siebie, prawdziwe numery → odmowa', 'nic, zmienne numery → przeniesione', 'w górę, zmienne numery → odmowa', 'gdzie indziej, zmienne numery → odmowa'])
+      expect(Number(seen[`skrót serwera, ${what}`] ?? 0), what).toBeGreaterThan(2)
+  })
+
+  const net = (texts: string[]): string[] => lines(['net'], texts)
+
+  it('takes nothing a server keeps for itself, and from a disk with Windows nothing of Windows', () => {
+    expect(net(['S Filmy\\film.mkv', 'S Windows\\kopia', 'W Users\\Test\\Filmy', 'W Zdjęcia', 'T ', 'T Kopie'])).toEqual(Array(6).fill('ok'))
+    for (const [line, why] of [
+      ['S ', 'cały dysk sieciowy'], ['S #recycle\\x', 'serwer prowadzi sam'], ['S Filmy\\@eaDir', 'serwer prowadzi sam'], ['S a\\.snapshot\\b', 'serwer prowadzi sam'], ['S $RegulatedSpace.Quarantine\\x', 'systemowy'],
+      ['S konta\\$RECYCLE.BIN\\x', 'serwer prowadzi sam'], ['S konta\\System Volume Information', 'serwer prowadzi sam'], ['S konta\\.Trash-1000\\x', 'serwer prowadzi sam'], ['K N:\\foto\\$RegulatedSpace.Quarantine.siec\\0\\item', 'kwarantanna'], ['W Windows\\Temp', 'Windowsa'], ['W BOOTNXT', 'Windowsa'], ['W Users', 'konta Windowsa'], ['W Users\\Test', 'konta Windowsa'],
+      ['W Users\\Test\\AppData\\Local', 'dane programów'], ['T #recycle', 'Wybierz inne miejsce docelowe.'], ['T Program Files\\x', 'Wybierz inne miejsce docelowe.']
+    ] as const) expect(net([line])[0], line).toContain(why)
+  })
+
+  it('knows the folders of this account that lie on a server, under every letter', () => {
+    expect(net(['K N:\\filmy', 'K \\\\serwer\\inne\\Dokumenty', 'K N:\\Niedbały'])).toEqual(['ok', 'ok', 'ok'])
+    for (const [line, why] of [['K N:\\Dokumenty', 'Windows i programy oczekują'], ['K \\\\SERWER\\dane\\dokumenty', 'Windows i programy oczekują'], ['K N:\\Chmura\\x', 'synchronizowany'], ['K N:\\Gry\\Tetris\\zapis', '„Tetris”']] as const) expect(net([line])[0], line).toContain(why)
+  })
+
+  it('looks for no path that means something else to Windows', () => {
+    expect(net(['P ', 'P a\\b c\\d.txt'])).toEqual(['ok', 'ok'])
+    for (const p of ['a:b', 'a\\\\b', 'a\\..\\b', 'a.\\b', 'a \\b', 'a*', 'a/b']) expect(net([`P ${p}`])[0], p).not.toBe('ok')
+  })
+
+  it('takes two ways for one place only when what it wrote there is seen from both', () => {
+    // Folders as number/date from the root down; `f:t` = seen from that one of the first way below that one of the second.
+    expect(net(['D 5/1,7/1|5/1,7/1,8/1|1:1'])[0]).toContain('do samej siebie')
+    expect(net(['D 5/1,7/1|5/1,9/1|0:0', 'D 6/1,5/1,7/1|5/1,9/1|1:0']).every((l) => l.includes('ten sam dysk'))).toBe(true)
+    // Two computers from one copy of a disk have the same numbers and dates.
+    expect(net(['D 5/1,7/1|5/1,7/1|9:9'])).toEqual(['ok'])
+    // A server without numbers leaves every pair possible, and a file holds nothing.
+    expect(net(['D 0/1,0/1|5/1,9/1|1:1'])[0]).toContain('do samej siebie')
+    expect(net(['D 5/1,7/1f|6/1,7/1|1:1'])).toEqual(['ok'])
+  })
+
+  it('takes a letter for a folder of a share as that share, and letters nobody knows as different disks', () => {
+    expect(net(['U N:\\a|M:\\b', 'U N:\\a|\\\\serwer\\DANE\\b', 'U N:\\a|I:\\b', 'U X:\\a|Y:\\b', 'U X:\\a|X:\\b'])).toEqual(['jeden', 'jeden', 'dwa', 'dwa', 'jeden'])
+  })
+
+  it('copies only to a server Windows talks with, and only from one that is there now', () => {
+    expect(net(['Z mówi smb cel', 'Z mówi smb', 'Z mówi'])).toEqual(['ok', 'ok', 'ok'])
+    expect(net(['Z mówi smb offline cel', 'Z mówi smb offline', 'Z mówi offline'])).toEqual(Array(3).fill('Windows pracuje na kopii.'))
+    expect(net(['Z mówi cel', 'Z cel']).every((l) => l.includes('Wybierz inne miejsce docelowe.'))).toBe(true)
+    expect(net(['Z '])[0]).toContain('Windows nie wie')
+  })
+
+  it('says before the start what the server will not keep, each thing once', () => {
+    const said = (what: string): string[] => net([`N ${what}`])[0]!.split(' | ')
+    expect(said('nic')).toEqual([expect.stringContaining('decyduje serwer')])
+    const all = said('strumienie utworzenie otwarcie ukryty spakowany miejsce jeden')
+    for (const part of ['ten sam dysk serwera', 'pobrane z internetu', 'daty utworzenia i ostatniego otwarcia', '„ukryty”', 'więcej miejsca', 'ile ma wolnego miejsca']) expect(all.some((n) => n.includes(part)), part).toBe(true)
+    // The window shows them as a list keyed by the sentence itself.
+    expect(new Set(all).size).toBe(all.length)
+    expect(said('daty')[1]).toContain('zaokrągla')
+    // Of a folder there is more to lose; each thing is said only when it can happen.
+    expect(said('folder')).toEqual([expect.stringContaining('decyduje serwer')])
+    const folder = said('folder ukryty-folder nazwy dziury litery fat')
+    for (const part of ['oznaczeń folderów: „ukryty”', 'kilka nazw', 'pustych miejsc', 'wielkie i małe litery', 'od 4 GB']) expect(folder.some((n) => n.includes(part)), part).toBe(true)
+    expect(said('folder ukryty ukryty-folder').filter((n) => n.includes('oznaczeń'))).toEqual([expect.stringContaining('plików i folderów: „ukryty”')])
+    expect(said('ukryty-folder nazwy dziury litery fat')).toHaveLength(1)
+    expect(said('rzadki dziury')[1]).toContain('pustych miejsc')
+    // As FAT32: the day of the last opening alone, the rest to two seconds.
+    expect(said('daty otwarcie').filter((n) => n.includes('dat'))).toEqual([expect.stringContaining('ostatniego otwarcia'), expect.stringContaining('zaokrągla')])
   })
 
   const rules = (kind: string, texts: string[]): string[] => lines(['rules'], texts.map((t) => `${kind} ${t}`))

@@ -122,7 +122,7 @@ namespace RegulatedSpace
                     c.Owner = owner;
                     c.TestRoot = testRoot;
                     c.Save();
-                    try { ServiceSetup.Install(owner, null); }
+                    try { ServiceSetup.Install(owner); }
                     catch (Win32Exception e) { throw new Stop(ExitCode.ServiceCreate, e.Message); }
                     Trial();
                 }
@@ -197,13 +197,12 @@ namespace RegulatedSpace
                 if (whole)
                     try
                     {
-                        if (before == null) ServiceSetup.Allow();
-                        else
+                        if (before != null)
                         {
                             DataFolders(before.Owner);
                             before.Save();
-                            ServiceSetup.Install(before.Owner, privileges);
                         }
+                        ServiceSetup.GiveBack(before == null ? null : before.Owner, privileges);
                     }
                     catch (Exception e) { Log.Error("cofnięcie: " + e.Message); whole = false; }
                 if (!whole)

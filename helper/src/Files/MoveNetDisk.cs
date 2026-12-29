@@ -245,6 +245,9 @@ namespace RegulatedSpace.Files
 
         public override ItemFacts Facts() { return ask.Ask(delegate { return FileApi.Facts(Handle, End.Journal); }); }
 
+        /// <summary>Servers do not tell; what lies in the folder shows it, and Mover looks at that.</summary>
+        public override bool LetterCase() { return false; }
+
         /// <summary>The accounts in the rights of a server are its own; here they would be numbers nobody knows.</summary>
         public override byte[] Rights() { return null; }
 
@@ -370,6 +373,11 @@ namespace RegulatedSpace.Files
 
         public override bool Sure { get { return false; } }
 
+        public override string Doubt(IMoveItem item) { return end.Doubt(item == null ? end.Handle : ((DiskItem)item).Handle); }
+
+        /// <summary>Only Windows on the server knows who has it open.</summary>
+        protected override string UsedBy(SafeFileHandle root, string text, uint options) { return ""; }
+
         protected override DiskItem Item(SafeFileHandle h, bool dated) { return new NetItem(h, end, dated); }
 
         /// <summary>Not its rights, which mean nothing here.</summary>
@@ -406,6 +414,8 @@ namespace RegulatedSpace.Files
         public string Disk { get { return end.Disk; } }
         public bool SystemDisk { get { return end.Windows; } }
         public string Reason(string name, ItemFacts facts) { return tried.Reason(name, facts); }
+        public bool Holds(long size) { return tried.Holds(size); }
+        public string Doubt(IMoveItem item) { return end.Doubt(item == null ? end.Handle : ((DiskItem)item).Handle); }
 
         /// <summary>A server that does not say has room as far as anybody knows: move.check has told it.</summary>
         public long Free()
@@ -465,7 +475,8 @@ namespace RegulatedSpace.Files
                 if (!ready)
                 {
                     // Nobody else knows of it yet. A server that has gone keeps it, and the journal of moves its name.
-                    NtFile.Delete(h);
+                    try { ask.Open(delegate { return NtFile.Delete(h); }); }
+                    catch (DiskProblem) { }
                     ask.Close(h);
                 }
             }

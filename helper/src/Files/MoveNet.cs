@@ -7,8 +7,6 @@ namespace RegulatedSpace.Files
 {
     public static class MoveNet
     {
-        /// <summary>What servers keep in every shared folder for themselves: bins, snapshots, small pictures of photos.</summary>
-        static readonly string[] OfServer = { "#recycle", "#snapshot", "@eaDir", ".snapshot", ".snapshots", "~snapshot", "@Recycle", "@Recently-Snapshot", ".zfs", ".recycle", "lost+found" };
         /// <summary>In the root of a disk with Windows, whoever serves it.</summary>
         static readonly string[] OfWindows = { "Windows", "Windows.old", "Program Files", "Program Files (x86)", "ProgramData", "Boot", "EFI", "Recovery", "PerfLogs", "Documents and Settings", "bootmgr", "bootmgr.efi", "BOOTNXT", "BOOTSECT.BAK", "pagefile.sys", "hiberfil.sys", "swapfile.sys" };
 
@@ -40,9 +38,8 @@ namespace RegulatedSpace.Files
         {
             string[] parts = rest.Split('\\');
             if (parts[0].StartsWith("$", StringComparison.Ordinal) || Listed(parts[0], new[] { "System Volume Information" })) return "To folder systemowy („" + parts[0] + "”).";
-            // A shared folder may begin above the root of a disk; the window refuses these everywhere too (serverFolder in src/shared/net.ts).
-            foreach (string p in parts) if (Listed(p, new[] { "$Recycle.Bin", "System Volume Information", "$RegulatedSpace.Quarantine" })) return "To folder systemowy („" + p + "”).";
-            foreach (string p in parts) if (Listed(p, OfServer)) return "To folder, który serwer prowadzi sam dla siebie („" + p + "”).";
+            // A shared folder may begin above the root of a disk, so at any depth. One list for all: the quarantine and the window have it too.
+            foreach (string p in parts) if (NetRules.OfServer(p)) return "To folder, który serwer prowadzi sam dla siebie („" + p + "”).";
             return windows && Listed(parts[0], OfWindows) ? "To folder Windowsa albo jego programów na tamtym komputerze." : null;
         }
 
@@ -114,6 +111,29 @@ namespace RegulatedSpace.Files
             return a.Reference == 0 || b.Reference == 0 || (a.Reference == b.Reference && a.Created == b.Created);
         }
 
+        /// <summary>Two ways into one shared folder. A letter may stand for a folder deep in it, and it is still the same disk.</summary>
+        public static bool OneShare(NetPlace a, NetPlace b)
+        {
+            return a.SameRoot(b) || (a.Share.Length > 0 && string.Equals(a.Share, b.Share, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// null = Windows talks with the server itself. `told`: it says anything of the way there; `offline`: it shows its own copy;
+        /// `smb`: it is the one that does the talking. A copy has to reach the server while this program looks; for an original it
+        /// is enough that it is not an old copy.
+        /// </summary>
+        public static string DoubtReason(bool told, bool offline, bool smb, bool copy, string whyOffline)
+        {
+            if (told && offline) return whyOffline;
+            if (told && (smb || !copy)) return null;
+            return copy
+                ? "Ten dysk sieciowy pokazuje inny program, a nie Windows (tak działają na przykład dyski z chmury). Kopia mogłaby zostać tylko na tym komputerze i nie dotrzeć na serwer, a stąd tego nie widać. Wybierz inne miejsce docelowe."
+                : "Windows nie wie, czy to, co pokazuje ten dysk sieciowy, jest prosto z serwera, czy ze starej kopii na tym komputerze. Kopia mogłaby być nieaktualna, więc nic nie zostało przeniesione.";
+        }
+
+        public const string OnlyRead = "Twoje konto może z tego dysku sieciowego tylko czytać. Po skopiowaniu oryginał musiałby tam zostać, więc nic nie zostało przeniesione. Zwykłą kopię zrobisz w Eksploratorze.";
+        public const string NoRoot = "Oryginał idzie po skopiowaniu do kwarantanny w głównym folderze tego dysku sieciowego, a Twoje konto nie może tam tworzyć folderów. Nic nie zostało przeniesione.";
+        public const string TooLong = "Dysk serwera nie przyjmuje plików od 4 GB (tak jest w formacie FAT32), a ten jest dłuższy.";
         public const string Itself = "Miejsce docelowe leży w tym, co chcesz przenieść, więc kopia trafiłaby do samej siebie. Wybierz inne miejsce.";
         public const string SameDisk = "To ten sam dysk. Przeniesienie nie zwolniłoby na nim miejsca.";
 
@@ -156,9 +176,20 @@ namespace RegulatedSpace.Files
             return string.Join(", ", words.GetRange(0, words.Count - 1).ToArray()) + " i " + words[words.Count - 1];
         }
 
-        /// <summary>For the window, about a server that is to get the copy. `attributes`: of the thing itself.</summary>
+        /// <summary>The marks a person can see in Explorer and the server does not keep.</summary>
+        static List<string> Marks(uint kept)
+        {
+            List<string> marks = new List<string>();
+            if ((kept & ItemFacts.ReadOnly) == 0) marks.Add("„tylko do odczytu”");
+            if ((kept & ItemFacts.Hidden) == 0) marks.Add("„ukryty”");
+            if ((kept & ItemFacts.SystemFile) == 0) marks.Add("„systemowy”");
+            return marks;
+        }
+
+        /// <summary>For the window, about a server that is to get the copy. `attributes`: of the thing itself, a folder or a file.</summary>
         public static List<string> TargetNotes(MoveLimits l, uint attributes, bool space, bool sameDisk)
         {
+            bool folder = (attributes & ItemFacts.Directory) != 0;
             List<string> notes = new List<string>();
             if (sameDisk) notes.Add("Oba miejsca wyglądają na ten sam dysk serwera. Jeśli tak jest, przeniesienie nie zwolni na nim miejsca.");
             notes.Add("O tym, kto otworzy te pliki na nowym miejscu, decyduje serwer. Prawa dostępu z tego komputera tam nie przechodzą.");
@@ -169,11 +200,14 @@ namespace RegulatedSpace.Files
             if (l.Accessed == MoveLimits.Own) lost.Add("ostatniego otwarcia");
             if (lost.Count > 0) notes.Add("Serwer nie zachowa daty " + And(lost) + ". W tych miejscach wpisze własną.");
             if ((l.Created != MoveLimits.Own && l.Created >= Second) || (l.Written != MoveLimits.Own && l.Written >= Second)) notes.Add("Serwer zaokrągla daty plików, więc daty kopii mogą się różnić od dat oryginału o 1–2 sekundy.");
-            List<string> marks = new List<string>();
-            if ((l.Attributes & ItemFacts.ReadOnly) == 0) marks.Add("„tylko do odczytu”");
-            if ((l.Attributes & ItemFacts.Hidden) == 0) marks.Add("„ukryty”");
-            if ((l.Attributes & ItemFacts.SystemFile) == 0) marks.Add("„systemowy”");
-            if (marks.Count > 0) notes.Add("Serwer nie zachowa oznaczeń plików: " + And(marks) + ".");
+            List<string> marks = Marks(l.Attributes), ofFolders = folder ? Marks(l.OfFolders) : new List<string>();
+            bool same = folder && string.Join(" ", marks.ToArray()) == string.Join(" ", ofFolders.ToArray());
+            if (marks.Count > 0) notes.Add("Serwer nie zachowa oznaczeń plików" + (same ? " i folderów: " : ": ") + And(marks) + ".");
+            if (ofFolders.Count > 0 && !same) notes.Add("Serwer nie zachowa oznaczeń folderów: " + And(ofFolders) + ".");
+            if (!l.Links && folder) notes.Add("Jeśli jakiś plik ma w tym folderze kilka nazw, na serwerze każda z nich będzie osobnym plikiem i kopia zajmie więcej miejsca.");
+            if (!l.Sparse && (folder || (attributes & ItemFacts.Sparse) != 0)) notes.Add("Serwer nie umie pomijać pustych miejsc w plikach, więc pliki, które tutaj oszczędzają na nich miejsce, zajmą tam pełny rozmiar.");
+            if (!l.LetterCase && folder) notes.Add("Jeśli jakiś folder rozróżnia wielkie i małe litery w nazwach (ustawia to głównie podsystem Linuksa), na serwerze przestanie.");
+            if (l.Largest != long.MaxValue && folder) notes.Add("Dysk serwera nie przyjmuje plików od 4 GB. Jeśli taki jest w środku, nic nie zostanie przeniesione.");
             if (l.Unpacks && (attributes & ItemFacts.Compressed) != 0) notes.Add("Windows trzyma to tutaj skompresowane, a serwer tego nie umie, więc kopia zajmie na nim więcej miejsca.");
             if (!space) notes.Add("Serwer nie podaje, ile ma wolnego miejsca. Jeśli go zabraknie, przenoszenie się nie uda, a oryginał zostanie na swoim miejscu.");
             return notes;

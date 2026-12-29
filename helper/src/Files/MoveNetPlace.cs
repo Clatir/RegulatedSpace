@@ -31,6 +31,8 @@ namespace RegulatedSpace.Files
         /// <summary>The server says where in the journal of its disk the last change of a file is.</summary>
         public bool Journal { get; private set; }
         public bool HasStreams { get; private set; }
+        /// <summary>FAT, FAT32: no file of 4 GB or more.</summary>
+        public bool Fat { get; private set; }
         public int Cluster { get; private set; }
         /// <summary>The number of the disk, for a guess alone; 0 = not known.</summary>
         public uint Serial { get; private set; }
@@ -97,6 +99,8 @@ namespace RegulatedSpace.Files
                         throw No(i + 1 < parts.Length ? "Na tej ścieżce jest dowiązanie do innego miejsca." : "To dowiązanie do innego miejsca, a nie plik ani folder.");
                     name = "";
                 }
+                why = e.Doubt(e.Handle);
+                if (why != null) throw No(why);
                 e.LongName();
                 e.Journal = e.Thing.Usn != 0;
                 e.About();
@@ -130,7 +134,9 @@ namespace RegulatedSpace.Files
                 Ask.Do(delegate
                 {
                     uint serial, longest;
-                    HasStreams = (FileApi.DiskFlags(Handle, out serial, out longest) & NamedStreams) != 0;
+                    string kind;
+                    HasStreams = (FileApi.DiskFlags(Handle, out serial, out longest, out kind) & NamedStreams) != 0;
+                    Fat = kind.StartsWith("FAT", StringComparison.OrdinalIgnoreCase);
                     Serial = serial;
                 });
                 Ask.Do(delegate
@@ -143,6 +149,39 @@ namespace RegulatedSpace.Files
             }
             catch (DiskProblem p) { if (p.Lost) throw; }
             Windows = Exists(way[0], "Windows\\System32\\config");
+        }
+
+        /// <summary>null = this one is on the server itself; otherwise the sentence why it may not be. Asks this computer alone.</summary>
+        public string Doubt(SafeFileHandle h)
+        {
+            uint protocol, flags;
+            bool told = OfflineFiles.Way(h, out protocol, out flags);
+            return MoveNet.DoubtReason(told, (flags & OfflineFiles.Offline) != 0, protocol == OfflineFiles.Smb, Ask.Copy, OfflineFiles.Why);
+        }
+
+        /// <summary>
+        /// null = this account may take the thing away afterwards: it goes by its name into the quarantine in the root of its disk
+        /// (NetStore.cs). Opened with those rights and closed; nothing changes.
+        /// </summary>
+        public string Kept()
+        {
+            const uint makeFolder = FileApi.FILE_APPEND_DATA;
+            if (Denied(Handle, "", Native.DELETE)) return MoveNet.OnlyRead;
+            if (Exists(way[0], NetKept.FolderName) ? Denied(way[0], NetKept.FolderName, makeFolder) : Denied(way[0], "", makeFolder)) return MoveNet.NoRoot;
+            return null;
+        }
+
+        /// <summary>The server says no to this account. Another answer, as that somebody has it open, tells nothing of its rights.</summary>
+        bool Denied(SafeFileHandle folder, string name, uint access)
+        {
+            const int writeProtected = 19;
+            SafeFileHandle h = null;
+            int status = Ask.Open(delegate { return NtFile.Open(folder, name, access | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+            if (h != null) Ask.Close(h);
+            if (status >= 0) return false;
+            DiskProblem p = Ask.Refused(status);
+            if (p.Lost) throw p;
+            return p.Error == DiskProblem.AccessDenied || p.Error == writeProtected;
         }
 
         /// <summary>Something of this name is there, also when this account may not open it.</summary>
@@ -281,6 +320,8 @@ namespace RegulatedSpace.Files
         public bool Numbers { get; private set; }
         public long Number { get; private set; }
 
+        const long LongestOfFat = uint.MaxValue;
+        long held = LongestOfFat;
         readonly HashSet<char> taken = new HashSet<char>();
         int length = 100;
 
@@ -291,6 +332,7 @@ namespace RegulatedSpace.Files
             for (char c = ' '; c < 127; c++) taken.Add(c);
             Limits.Remote = Limits.Unpacks = true;
             Limits.Rights = Limits.LetterCase = false;
+            if (end.Fat) Limits.Largest = LongestOfFat;
             bool ready = false;
             try
             {
@@ -457,6 +499,39 @@ namespace RegulatedSpace.Files
             if (inside.Exists(delegate(Listed l) { return l.Name == Name; })) return true;
             NetItem there = item as NetItem;
             return there != null && MoveNet.MayBeOne(facts, end.Thing) && there.End.Exists(there.Handle, Name);
+        }
+
+        /// <summary>
+        /// IMoveTarget.Holds. The server of a small network disk often says „NTFS” of a FAT32 below, so a long file is tried: only
+        /// its length is set, on a file that goes at once.
+        /// </summary>
+        public bool Holds(long size)
+        {
+            if (size > Limits.Largest) return false;
+            if (size <= held) return true;
+            bool can = true;
+            ask.Slowly(delegate
+            {
+                using (Held h = Need(folder, "f", Work, NtFile.FILE_CREATE, NtFile.FILE_NON_DIRECTORY_FILE | DeleteOnClose))
+                    try { FileApi.SetEnd(h, size); }
+                    catch (Win32Exception e)
+                    {
+                        // Too long, not enough room, or a refusal in no particular words; a server that has gone is another matter.
+                        if (ask.Problem(e.NativeErrorCode).Lost) throw;
+                        can = false;
+                    }
+            });
+            if (can) held = size;
+            else if (Free() > size) Limits.Largest = LongestOfFat;
+            else return true;
+            return can;
+        }
+
+        long Free()
+        {
+            long free = 0;
+            int cluster;
+            return ask.Ask(delegate { return FileApi.Space(end.Handle, out free, out cluster); }) ? free : 0;
         }
 
         /// <summary>IMoveTarget.Reason: each character and length is tried once, on a file that goes at once.</summary>

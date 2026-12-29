@@ -144,8 +144,14 @@ namespace RegulatedSpace.Files
                 // Past the memory of Windows: what comes back was really on the disk. Nobody may write to the original meanwhile.
                 uint access = Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES | (dated ? Native.FILE_WRITE_ATTRIBUTES : 0);
                 SafeFileHandle h = Stream(stream, access, disk.Copy ? Native.SHARE_ALL : 1, FileApi.FILE_NO_INTERMEDIATE_BUFFERING);
-                if (dated) disk.KeepAccessed(h);
-                return DataOf(h);
+                bool ready = false;
+                try
+                {
+                    if (dated) disk.KeepAccessed(h);
+                    ready = true;
+                    return DataOf(h);
+                }
+                finally { if (!ready) disk.Close(h); }
             });
         }
 
@@ -235,6 +241,9 @@ namespace RegulatedSpace.Files
         public DiskSource(GuardedPath top) : this(new DiskAsk(false), top.Handle, (int)top.Volume.ClusterBytes, delegate { return PathGuard.OpenRoot(top.Volume); }, top.Path.Substring(3)) { }
 
         public virtual bool Sure { get { return true; } }
+        /// <summary>On a disk of this computer a link is seen as one.</summary>
+        public virtual bool Elsewhere(IMoveItem folder, IMoveItem item) { return false; }
+        public virtual string Doubt(IMoveItem item) { return null; }
 
         protected virtual DiskItem Item(SafeFileHandle h, bool dated) { return new DiskItem(h, disk, dated, cluster, null); }
 
@@ -260,8 +269,14 @@ namespace RegulatedSpace.Files
             }
             if (status == NtFile.STATUS_SHARING_VIOLATION) throw new DiskProblem(false, DiskProblem.SharingViolation, UsedBy(root, text, options));
             if (status < 0) throw disk.Refused(status);
-            if (dated) disk.KeepAccessed(h);
-            return Item(h, dated);
+            bool ready = false;
+            try
+            {
+                if (dated) disk.KeepAccessed(h);
+                ready = true;
+                return Item(h, dated);
+            }
+            finally { if (!ready) disk.Close(h); }
         }
 
         DiskItem There(IMoveItem folder, Listed name)
@@ -292,7 +307,8 @@ namespace RegulatedSpace.Files
             finally { if (fresh != null) fresh.Dispose(); }
         }
 
-        static string UsedBy(SafeFileHandle root, string text, uint options)
+        /// <summary>„Używa go teraz: …” or nothing.</summary>
+        protected virtual string UsedBy(SafeFileHandle root, string text, uint options)
         {
             SafeFileHandle h;
             if (NtFile.Open(root, text, Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, options, Native.SHARE_ALL, null, out h) < 0) return "";
@@ -328,6 +344,8 @@ namespace RegulatedSpace.Files
         public MoveLimits Limits { get { return All; } }
         /// <summary>NTFS keeps every name and date a disk or a server gives.</summary>
         public string Reason(string name, ItemFacts facts) { return null; }
+        public bool Holds(long size) { return true; }
+        public string Doubt(IMoveItem item) { return null; }
         public string Disk { get { return volume.Letter + ":"; } }
         public bool SystemDisk { get { return volume.System; } }
 

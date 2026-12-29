@@ -191,11 +191,18 @@ namespace RegulatedSpace.Files
             return true;
         }
 
-        /// <summary>What the disk with this handle says about itself: FILE_NAMED_STREAMS and so on, its number, the longest name.</summary>
-        public static uint DiskFlags(SafeFileHandle h, out uint serial, out uint longest)
+        /// <summary>What the disk with this handle says about itself: FILE_NAMED_STREAMS and so on, its number, the longest name, „NTFS” or „FAT32”.</summary>
+        public static uint DiskFlags(SafeFileHandle h, out uint serial, out uint longest, out string kind)
         {
+            const int most = 64;
             uint flags;
-            Need(GetVolumeInformationByHandleW(h, IntPtr.Zero, 0, out serial, out longest, out flags, IntPtr.Zero, 0));
+            IntPtr b = Marshal.AllocHGlobal(most * 2);
+            try
+            {
+                Need(GetVolumeInformationByHandleW(h, IntPtr.Zero, 0, out serial, out longest, out flags, b, most));
+                kind = Marshal.PtrToStringUni(b);
+            }
+            finally { Marshal.FreeHGlobal(b); }
             return flags;
         }
 

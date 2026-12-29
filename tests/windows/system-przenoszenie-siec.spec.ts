@@ -66,6 +66,8 @@ const tree = (path: string, megabytes: number): string => {
 // ------------------------------------------------------------------ servers and disks
 
 const share = (name: string, path: string): void => void ps(`if (-not (Get-SmbShare '${name}' -ErrorAction SilentlyContinue)) { New-SmbShare -Name '${name}' -Path '${path}' -FullAccess (whoami) | Out-Null }`)
+/** This account may only look there. */
+const shareToRead = (name: string, path: string): void => void ps(`if (-not (Get-SmbShare '${name}' -ErrorAction SilentlyContinue)) { New-SmbShare -Name '${name}' -Path '${path}' -ReadAccess (whoami) | Out-Null }`)
 const unshare = (name: string): void => void ps(`Remove-SmbShare '${name}' -Force`)
 /** Not with `spawnSync`: the way through this test (Between) has to keep working meanwhile. */
 const use = (...args: string[]): Promise<void> => new Promise((ok, no) => execFile('net.exe', ['use', ...args], (e, out, err) => (e ? no(new Error(`net use ${args.join(' ')}: ${out}${err}`)) : ok())))
@@ -300,11 +302,62 @@ test('network: what must not move is refused before anything is written', async 
   for (const d of [FAR, LOCAL, NEAR]) expect(leftovers(d), d).toEqual([])
 })
 
+test('network: an original that could not be taken away afterwards is not copied', async () => {
+  const path = `${NEAR}\\prawa`
+  mkdirSync(`${path}\\w środku`, { recursive: true })
+  writeFileSync(`${path}\\w środku\\plik.txt`, 'treść')
+  await fresh()
+  const refused = async (from: string, why: string): Promise<void> => {
+    for (const r of [await check(from, `${LOCAL}\\x`), await move(from, `${LOCAL}\\x`)]) expect.soft(r, from).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining(why) })
+  }
+  shareToRead('rs-read', path)
+  await refused('\\\\localhost\\rs-read\\w środku', 'tylko czytać')
+  await refused('\\\\localhost\\rs-read\\w środku\\plik.txt', 'tylko czytać')
+  unshare('rs-read')
+  // May write inside, but not make a folder in the root, where the quarantine is.
+  share('rs-root', path)
+  ps(`icacls '${path}' /deny ((whoami) + ':(AD)') | Out-Null`)
+  await refused('\\\\localhost\\rs-root\\w środku', 'w głównym folderze')
+  ps(`icacls '${path}' /remove:d (whoami) | Out-Null`)
+  expect(await move('\\\\localhost\\rs-root\\w środku\\plik.txt', `${LOCAL}\\x`)).toMatchObject({ type: 'move.done' })
+  unshare('rs-root')
+  expect(readFileSync(`${LOCAL}\\x`, 'utf8')).toBe('treść')
+  // It was only asked: no folder of the quarantine came of it.
+  expect(readdirSync(path)).toEqual(['w środku'])
+  rmSync(`${LOCAL}\\x`)
+  expect(leftovers(LOCAL)).toEqual([])
+})
+
+test('network: files from before 1980 and after 2038 keep their dates on both ways', async () => {
+  await fresh()
+  for (const [year, name] of [[1970, 'stary.txt'], [2050, 'przyszły.txt']] as const) {
+    for (const folder of [HERE, NEAR]) {
+      mkdirSync(`${folder}\\Daty`, { recursive: true })
+      for (const f of [`${folder}\\${name}`, `${folder}\\Daty\\${name}`]) {
+        writeFileSync(f, name)
+        ps(`$f = Get-Item '${f}'; $f.CreationTime = '${year}-03-01'; $f.LastWriteTime = '${year}-03-02'; $f.LastAccessTime = '${year}-03-03'`)
+      }
+    }
+    for (const [path, to, original, copy] of [
+      [`${HERE}\\${name}`, `O:\\${name}`, `${HERE}\\${name}`, `${FAR}\\${name}`],
+      [`N:\\${name}`, `${LOCAL}\\${name}`, `${NEAR}\\${name}`, `${LOCAL}\\${name}`],
+      [`${HERE}\\Daty`, 'O:\\Daty', `${HERE}\\Daty`, `${FAR}\\Daty`]
+    ] as const) {
+      const before = picture(original, true)
+      const end = await move(path, to)
+      expect(end, `${path} → ${to}: ${JSON.stringify(end)}`).toMatchObject({ type: 'move.done' })
+      same(picture(copy, true), before, `${path}: daty`)
+      rmSync(copy, { recursive: true })
+    }
+  }
+})
+
 test('network: one place under two names is one place', async () => {
   tree(`${HERE}\\Mały`, 8)
   const near = tree(`${NEAR}\\Mały`, 8)
   share('rs-deep', `${near}\\Pusty`)
   await letter('P:', '\\\\localhost\\rs-near')
+  await letter('R:', '\\\\localhost\\rs-near\\Mały\\Pusty')
   await fresh()
   const [disk, itself] = ['ten sam dysk', 'trafiłaby do samej siebie']
   for (const [path, to, why] of [
@@ -320,7 +373,10 @@ test('network: one place under two names is one place', async () => {
     ['N:\\Mały', '\\\\127.0.0.1\\rs-near\\Mały\\Pusty\\x', itself],
     ['N:\\Mały', '\\\\127.0.0.1\\rs-near\\x', disk],
     ['N:\\Mały', '\\\\localhost\\rs-deep\\x', itself],
-    ['N:\\jeden plik.txt', '\\\\localhost\\rs-deep\\x', disk]
+    ['N:\\jeden plik.txt', '\\\\localhost\\rs-deep\\x', disk],
+    // A letter that stands for a folder of the same share.
+    ['R:\\W środku', 'N:\\x', disk],
+    ['N:\\Mały', 'R:\\x', itself]
   ] as const) {
     if (path.endsWith('.txt')) writeFileSync(`${NEAR}\\jeden plik.txt`, 'x')
     for (const r of [await check(path, to), await move(path, to)]) {
@@ -332,6 +388,7 @@ test('network: one place under two names is one place', async () => {
   expect(leftovers(NEAR)).toEqual([])
   unshare('rs-deep')
   await use('P:', '/delete', '/y')
+  await use('R:', '/delete', '/y')
 })
 
 test('network: a server that keeps less says so, and nothing it would lose is moved', async () => {
@@ -349,7 +406,7 @@ test('network: a server that keeps less says so, and nothing it would lose is mo
   await fresh()
   const said = await notes(path, to)
   console.log(said)
-  for (const part of ['decyduje serwer', 'pobrane z internetu', 'zaokrągla']) expect(said.join('\n')).toContain(part)
+  for (const part of ['decyduje serwer', 'pobrane z internetu', 'zaokrągla', 'kilka nazw', 'pustych miejsc', 'od 4 GB']) expect(said.join('\n')).toContain(part)
 
   await test.step('znacznik pobrania znika, reszta jest cała', async () => {
     const end = await move(path, to)
@@ -370,6 +427,27 @@ test('network: a server that keeps less says so, and nothing it would lose is mo
     expect(r).toMatchObject({ code: 'odmowa' })
     expect(String(r.error)).toContain('dwa.jpg')
     expect(readdirSync('W:\\serwer')).toEqual([])
+    rmSync(path, { recursive: true })
+  })
+  await test.step('plik od 4 GB to odmowa, zanim cokolwiek powstanie', async () => {
+    const long = `${HERE}\\Długie\\film.mkv`
+    mkdirSync(`${HERE}\\Długie`, { recursive: true })
+    // One hole: it takes no room here.
+    ps(`$f = [IO.File]::Create('${long}'); fsutil sparse setflag '${long}' | Out-Null; $f.SetLength(4GB); $f.Close()`)
+    for (const r of [await check(long, '\\\\localhost\\rs-fat\\film.mkv'), await move(long, '\\\\localhost\\rs-fat\\film.mkv')]) expect(r).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('od 4 GB') })
+    const r = await move(`${HERE}\\Długie`, '\\\\localhost\\rs-fat\\Długie')
+    expect(r).toMatchObject({ code: 'odmowa', error: expect.stringContaining('film.mkv') })
+    expect(readdirSync('W:\\serwer')).toEqual([])
+    rmSync(`${HERE}\\Długie`, { recursive: true })
+  })
+  await test.step('daty, której ten dysk nie zapisze, nie ma w kopii po cichu', async () => {
+    const old = `${HERE}\\stary na FAT.txt`
+    writeFileSync(old, 'x')
+    ps(`(Get-Item '${old}').LastWriteTime = '1970-03-02'`)
+    const r = await move(old, '\\\\localhost\\rs-fat\\stary.txt')
+    expect(r).toMatchObject({ code: 'odmowa', error: expect.stringContaining('1970') })
+    expect(readdirSync('W:\\serwer')).toEqual([])
+    rmSync(old)
   })
   unshare('rs-fat')
   diskpart(`select vdisk file=${ROOT}\\dysk-fat.vhdx`, 'detach vdisk')

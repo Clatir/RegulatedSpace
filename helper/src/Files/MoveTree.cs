@@ -84,6 +84,8 @@ namespace RegulatedSpace.Files
         public uint Attributes = ItemFacts.Kept, OfFolders = ItemFacts.Kept;
         /// <summary>It calls every name that begins with a dot hidden.</summary>
         public bool HidesDots;
+        /// <summary>The longest file, as far as it is known.</summary>
+        public long Largest = long.MaxValue;
         /// <summary>How far each date may be from the one that was given, in 100 ns; Own = the server puts its own there.</summary>
         public long Created, Written, Accessed;
 
@@ -99,7 +101,7 @@ namespace RegulatedSpace.Files
         /// <summary>The number of the error of Windows.</summary>
         public readonly int Error;
 
-        public const int AccessDenied = 5, SharingViolation = 32, HandleDiskFull = 39, DiskFull = 112, AlreadyExists = 183, FileExists = 80, FileNotFound = 2, PathNotFound = 3, NetNameDeleted = 64;
+        public const int AccessDenied = 5, SharingViolation = 32, HandleDiskFull = 39, DiskFull = 112, FileTooLarge = 223, AlreadyExists = 183, FileExists = 80, FileNotFound = 2, PathNotFound = 3, NetNameDeleted = 64;
 
         public DiskProblem(bool copy, int error, string detail) : base(detail)
         {
@@ -107,7 +109,7 @@ namespace RegulatedSpace.Files
             Error = error;
         }
 
-        public bool Full { get { return Error == DiskFull || Error == HandleDiskFull; } }
+        public bool Full { get { return Error == DiskFull || Error == HandleDiskFull || Error == FileTooLarge; } }
         public bool Gone { get { return Error == FileNotFound || Error == PathNotFound; } }
         /// <summary>The disk itself went away or stopped answering, or the server did. 6 and 995: Windows gave the open file up.</summary>
         public bool Lost { get { return Array.IndexOf(LostErrors, Error) >= 0; } }
@@ -182,8 +184,21 @@ namespace RegulatedSpace.Files
         /// DiskProblem.Gone when it is not there.
         /// </summary>
         IMoveItem Open(IMoveItem folder, Listed name, Use use);
-        /// <summary>The numbers of files tell them apart for certain, and „a” and „A” are one name. Neither is so on a server.</summary>
+        /// <summary>
+        /// The numbers of files tell them apart for certain, „a” and „A” are one name, and where a file has holes it is known.
+        /// None of it is so on a server.
+        /// </summary>
         bool Sure { get; }
+        /// <summary>
+        /// This folder really lies in another one than `folder` (null = the one the thing itself is in): a server follows some of
+        /// its links by itself and shows what is behind them as if it were here. Asked after its list.
+        /// </summary>
+        bool Elsewhere(IMoveItem folder, IMoveItem item);
+        /// <summary>
+        /// null = what this one (null = the thing itself) says comes from the disk itself; otherwise the sentence why it may not:
+        /// Windows shows an old copy of a server that is away. Asks this computer alone.
+        /// </summary>
+        string Doubt(IMoveItem item);
     }
 
     /// <summary>The disk it goes to; `folder` null = the chosen folder.</summary>
@@ -196,6 +211,13 @@ namespace RegulatedSpace.Files
         MoveLimits Limits { get; }
         /// <summary>null = it can have a file or folder with this name and these dates; otherwise a sentence for the window. Asks only when in doubt.</summary>
         string Reason(string name, ItemFacts facts);
+        /// <summary>It can have a file this long. Asks only when in doubt.</summary>
+        bool Holds(long size);
+        /// <summary>
+        /// null = what is written to this one (null = the chosen folder) is on the disk itself; otherwise the sentence why it may
+        /// be only on this computer: some programs show a folder of theirs as a network disk and send the files later.
+        /// </summary>
+        string Doubt(IMoveItem item);
         /// <summary>„D:” or „\\server\folder”</summary>
         string Disk { get; }
         /// <summary>Windows starts from it.</summary>

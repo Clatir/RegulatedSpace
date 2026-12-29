@@ -16,6 +16,8 @@ namespace RegulatedSpace.MoveCli
         public bool Folder, LetterCase, OpenElsewhere;
         /// <summary>The disk will not remove it.</summary>
         public bool Stuck;
+        /// <summary>Where the server says it lies; 0 = it does not say.</summary>
+        public long Above;
         public long Id, Created, Accessed, Written, Changed, Usn;
         public uint Attributes;
         public int Links;
@@ -43,6 +45,11 @@ namespace RegulatedSpace.MoveCli
         public bool FailRemoving;
         /// <summary>From this operation on the disk with the original does not answer.</summary>
         public int GoneAt = -1;
+        /// <summary>The server with the original says that there are holes where there are none.</summary>
+        public bool FalseHoles;
+        /// <summary>From this operation on Windows works on its own copy of the server: everything goes well and nothing gets there.</summary>
+        public int AsideAt = -1, AsideFromAt = -1;
+        public string Doubt(bool copy) { int at = copy ? AsideAt : AsideFromAt; return at >= 0 && Operations >= at ? copy ? "Kopia tylko tutaj." : "Stara kopia." : null; }
 
         public void Count(bool copy, bool removing)
         {
@@ -69,6 +76,7 @@ namespace RegulatedSpace.MoveCli
         /// <summary>A copy that was opened: its folder and the name in it. A file may have more of both.</summary>
         public Made Up;
         public string Name;
+        public long Longest = long.MaxValue;
         readonly World world;
         readonly bool copy;
         /// <summary>A server keeps only what these say, and does not say when it leaves something out.</summary>
@@ -152,7 +160,7 @@ namespace RegulatedSpace.MoveCli
                 Must(limits.Streams);
                 M.Data[stream] = d = new MadeData();
             }
-            return new MadeStream(this, d, world, copy, limits);
+            return new MadeStream(this, d, world, copy, limits) { Longest = Longest };
         }
 
         public void Dispose() { }
@@ -167,6 +175,7 @@ namespace RegulatedSpace.MoveCli
         readonly bool copy;
         readonly MoveLimits limits;
         long size = -1;
+        public long Longest;
 
         public MadeStream(MadeItem item, MadeData d, World world, bool copy, MoveLimits limits) { this.limits = limits; this.item = item; this.d = d; this.world = world; this.copy = copy; }
 
@@ -182,6 +191,7 @@ namespace RegulatedSpace.MoveCli
                 int n = Math.Min(Unit, d.Bytes.Length - at);
                 if (d.Bytes.Skip(at).Take(n).Any(x => x != 0)) r.Add(new Span(at, n));
             }
+            if (world.FalseHoles && !copy && r.Count > 0) r.RemoveAt(r.Count / 2);
             return r;
         }
 
@@ -194,7 +204,7 @@ namespace RegulatedSpace.MoveCli
             return n;
         }
 
-        public void Shape(DataFacts like) { Op(); d.Sparse = like.Sparse && limits.Sparse; d.Compressed = like.Compressed && !limits.Unpacks; size = like.Size; d.Bytes = new byte[like.Size]; world.Touch(item.M, true); }
+        public void Shape(DataFacts like) { Op(); if (like.Size > Longest) throw new DiskProblem(true, 112, "Pełny."); d.Sparse = like.Sparse && limits.Sparse; d.Compressed = like.Compressed && !limits.Unpacks; size = like.Size; d.Bytes = new byte[like.Size]; world.Touch(item.M, true); }
 
         public void Write(long at, Block from, int count)
         {
@@ -219,6 +229,8 @@ namespace RegulatedSpace.MoveCli
         /// <summary>It is a server: its numbers prove nothing.</summary>
         public bool Remote;
         public bool Sure { get { return !Remote; } }
+        public bool Elsewhere(IMoveItem folder, IMoveItem item) { long above = ((MadeItem)item).M.Above; return Remote && folder != null && above != 0 && above != ((MadeItem)folder).M.Id; }
+        public string Doubt(IMoveItem item) { return world.Doubt(false); }
         public MadeSource(Made top, World world) { this.top = top; this.world = world; }
 
         public IMoveItem Open(IMoveItem folder, Listed name, Use use)
@@ -255,6 +267,12 @@ namespace RegulatedSpace.MoveCli
 
         public MadeTarget(World world) : this(world, new MoveLimits()) { }
         public MadeTarget(World world, MoveLimits limits) { World = world; Limits = limits; }
+
+        /// <summary>The longest file, and whether it says so before.</summary>
+        public long Longest = long.MaxValue;
+        public bool TellsLongest;
+        public bool Holds(long size) { return !TellsLongest || size <= Longest; }
+        public string Doubt(IMoveItem item) { return World.Doubt(true); }
 
         public string Reason(string name, ItemFacts facts) { return name == Refused ? "Serwer nie przyjmuje takiej nazwy." : null; }
 
@@ -299,7 +317,7 @@ namespace RegulatedSpace.MoveCli
             World.Touch(up, true);
             if (MakesInSilence == true) throw Silence();
             reference = m.Id;
-            return new MadeItem(m, World, true, Limits);
+            return new MadeItem(m, World, true, Limits) { Longest = Longest };
         }
 
         public void Link(IMoveItem file, IMoveItem folder, string name)

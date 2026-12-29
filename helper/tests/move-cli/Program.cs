@@ -69,7 +69,7 @@ namespace RegulatedSpace.MoveCli
             p.Synced.Add("N:\\Chmura");
             p.Programs.Add(new MovePlace("N:\\Gry\\Tetris", "Tetris"));
             p.Programs.Add(new MovePlace("N:\\", "Niedbały"));
-            Func<string, NetPlace> of = path => NetPlace.Of(path, l => l == "N" ? "\\\\serwer\\dane" : null);
+            Func<string, NetPlace> of = path => NetPlace.Of(path, l => l == "N" ? "\\\\serwer\\dane" : l == "M" ? "\\\\SERWER\\dane\\Filmy" : l == "I" ? "\\\\serwer\\inne" : l == "X" || l == "Y" ? "" : null);
             MovePlaces net = MoveNet.OnNetwork(p, new[] { "\\\\serwer\\dane\\Dokumenty", "C:\\Users\\Test\\Desktop" }, of);
             string line;
             while ((line = Console.ReadLine()) != null)
@@ -81,6 +81,8 @@ namespace RegulatedSpace.MoveCli
                     case 'W': why = MoveNet.SourceReason(text, true); break;
                     case 'T': why = MoveNet.TargetReason(text, true); break;
                     case 'P': why = MoveNet.PathReason(text); break;
+                    case 'U': string[] two = text.Split('|'); why = MoveNet.OneShare(of(two[0]), of(two[1])) ? "jeden" : "dwa"; break;
+                    case 'Z': why = MoveNet.DoubtReason(text.Contains("mówi"), text.Contains("offline"), text.Contains("smb"), text.Contains("cel"), "Windows pracuje na kopii."); break;
                     case 'K': why = MoveRules.SourceReason(of(text).Unc, net); break;
                     case 'D':
                         string[] w = text.Split('|');
@@ -96,8 +98,13 @@ namespace RegulatedSpace.MoveCli
                             if (s == "utworzenie") l.Created = MoveLimits.Own;
                             if (s == "otwarcie") l.Accessed = MoveLimits.Own;
                             if (s == "ukryty") l.Attributes &= ~ItemFacts.Hidden;
+                            if (s == "ukryty-folder") l.OfFolders &= ~ItemFacts.Hidden;
+                            if (s == "nazwy") l.Links = false;
+                            if (s == "dziury") l.Sparse = false;
+                            if (s == "litery") l.LetterCase = false;
+                            if (s == "fat") l.Largest = uint.MaxValue;
                         }
-                        why = string.Join(" | ", MoveNet.TargetNotes(l, text.Contains("spakowany") ? ItemFacts.Compressed : 0, !text.Contains("miejsce"), text.Contains("jeden")));
+                        why = string.Join(" | ", MoveNet.TargetNotes(l, (text.Contains("spakowany") ? ItemFacts.Compressed : 0) | (text.StartsWith("folder") ? ItemFacts.Directory : 0) | (text.Contains("rzadki") ? ItemFacts.Sparse : 0), !text.Contains("miejsce"), text.Contains("jeden")));
                         break;
                 }
                 Console.WriteLine(why ?? "ok");
@@ -399,7 +406,7 @@ namespace RegulatedSpace.MoveCli
             List<Made> files = new List<Made>();
             Made top = Tree(w, 0, files);
             w.NextId = 5000;
-            bool remote = Chance(2);
+            bool remote = Chance(2), numbers = Chance(2);
             List<Made> all = All(top, new List<Made>()).Distinct().ToList();
             foreach (Made m in all)
             {
@@ -408,6 +415,8 @@ namespace RegulatedSpace.MoveCli
                 if (m.Data.ContainsKey("strumień 0") && Chance(2)) { m.Data["Zone.Identifier"] = m.Data["strumień 0"]; m.Data.Remove("strumień 0"); }
                 if (Chance(2)) foreach (string n in m.Data.Keys.Where(k => k != "" && k != "Zone.Identifier").ToList()) m.Data.Remove(n);
                 if (Chance(2)) m.Extra = null;
+                // A server that numbers its files says of each folder where it lies.
+                if (m.Folder && remote && numbers) foreach (Made below in m.Inside.Values) if (below.Folder) below.Above = m.Id;
                 if (m.Folder && Chance(4)) { Made dot = new Made { Id = ++w.NextId, Links = 1, Created = 50, Written = 60, Accessed = 70, Data = { { "", Content() } } }; m.Inside[".ukryty"] = dot; }
             }
             w.NextId = 5000;
@@ -418,7 +427,8 @@ namespace RegulatedSpace.MoveCli
             Func<World, IMoveTarget, Mover> make = (v, t) => new Mover(new MadeSource(top, v) { Remote = remote }, t, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
 
             bool stream = !l.Streams && all.Any(m => m.Data.Any(d => d.Key != "" && d.Key != "Zone.Identifier" && d.Value.Bytes.Length > 0)), extra = !l.Extra && all.Any(m => m.Extra != null);
-            string fault = new[] { "nic", "zerwane", "zerwane źródło", "cisza przy nazwie", "cisza przy tworzeniu", "przerwane w ciszy", "zła nazwa", "to samo miejsce", "dwie wielkości liter", "fałszywa druga nazwa" }[random.Next(10)];
+            string fault = new[] { "nic", "zerwane", "zerwane źródło", "cisza przy nazwie", "cisza przy tworzeniu", "przerwane w ciszy", "zła nazwa", "to samo miejsce", "dwie wielkości liter", "fałszywa druga nazwa",
+                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi", "dowiązanie, za którym serwer idzie sam" }[random.Next(19)];
             // A tree the server cannot take is a trial of that alone.
             if (stream || extra) fault = stream ? "strumienie" : "atrybuty rozszerzone";
             World dry = new World { NextId = 5000 };
@@ -427,12 +437,27 @@ namespace RegulatedSpace.MoveCli
             int moment = whole == 0 ? 0 : random.Next(whole);
 
             MadeTarget target = disk(w);
-            Mover mover = make(w, target);
+            MadeSource source = new MadeSource(top, w) { Remote = remote };
+            Mover mover = new Mover(source, target, new PlainMemory(), new Listed { Name = "Cel", Folder = top.Folder, Attributes = top.Attributes }, temporary, name);
             bool cancel = false, twins = false;
             mover.Cancelled = delegate { return cancel; };
             mover.Pause = delegate { };
             List<Made> folders = all.Where(m => m.Folder).ToList();
-            Made wanted = folders.Count == 0 ? null : folders[random.Next(folders.Count)];
+            Made wanted = folders.Count == 0 ? null : folders[random.Next(folders.Count)], stays = null, linked = null;
+            string at = "", changedAt = null, only = null;
+            damaged = false;
+            mover.At = delegate(string point)
+            {
+                at = point;
+                // The original has been read for the last time.
+                if (point == "ready" && w.Operations < w.AsideFromAt) w.AsideFromAt = -1;
+                if (point != "copied") return;
+                Made half = target.Root.Inside[temporary];
+                if (fault == "uszkodzona kopia") Damage(half);
+                if (fault == "obcy plik w kopii") stays = Intrude(half);
+            };
+            // Only the copy whose original is still there may go.
+            target.Removing = delegate(string path) { if (w.Operations - 1 != w.ActAt && !There(source, top, path)) only = only ?? path; };
             switch (fault)
             {
                 case "zerwane": w.FailAt = moment; w.FailWith = 59; w.FailRemoving = true; break;
@@ -440,6 +465,12 @@ namespace RegulatedSpace.MoveCli
                 case "przerwane w ciszy": w.ActAt = moment; w.Act = delegate { cancel = true; }; w.FailAt = moment; w.FailWith = 1460; w.FailRemoving = true; break;
                 case "cisza przy nazwie": if (l.Remote) { target.NamesInSilence = Chance(2); target.StaysSilent = Chance(2); } break;
                 case "cisza przy tworzeniu": if (l.Remote) target.MakesInSilence = Chance(2); break;
+                case "zmiana oryginału": w.ActAt = moment; w.Act = delegate { changedAt = at; Disturb(w, top); }; break;
+                case "zmyślone dziury": w.FalseHoles = remote; foreach (Made m in all) foreach (MadeData d in m.Data.Values) d.Sparse = true; break;
+                case "kopia tylko tutaj": if (l.Remote) w.AsideAt = random.Next(2) == 0 ? 0 : moment; break;
+                case "stara kopia oryginału": if (remote) w.AsideFromAt = random.Next(2) == 0 ? 0 : moment; break;
+                case "za długi plik": case "za długi plik bez zapowiedzi": if (l.Remote) { target.Longest = 60; target.TellsLongest = fault == "za długi plik"; } break;
+                case "dowiązanie, za którym serwer idzie sam": if (remote && numbers) linked = folders.Where(m => m != top).OrderBy(m => random.Next()).FirstOrDefault(); if (linked != null) linked.Above = 3999; break;
                 case "zła nazwa": target.Refused = wanted != null && wanted.Inside.Count > 0 ? wanted.Inside.Keys.First() : name; break;
                 case "to samo miejsce": mover.Itself = (item, facts, inside) => wanted != null && facts.Reference == wanted.Id; break;
                 case "dwie wielkości liter": if (wanted != null) { wanted.LetterCase = !remote; foreach (string n in new[] { "ab", "AB" }) wanted.Inside[n] = new Made { Id = ++w.NextId, Links = 1, Created = 50, Written = 60, Accessed = 70, Data = { { "", Content() } } }; w.NextId = 5000; } break;
@@ -458,12 +489,16 @@ namespace RegulatedSpace.MoveCli
             Saw(fault + " → " + code);
 
             Func<string, string> bad = what => fault + " (" + code + ", " + said + "): " + what;
-            if (Picture(top, true) != before) return bad("oryginał się zmienił");
+            if (only != null) return bad("skasowana jedyna kopia „" + only + "”");
+            bool changed = Picture(top, true) != before;
+            if (changed && fault != "zmiana oryginału") return bad("oryginał się zmienił");
             Made moved, left;
             target.Root.Inside.TryGetValue(name, out moved);
             target.Root.Inside.TryGetValue(temporary, out left);
-            if (code == "odmowa" && w.NextId != 5000) return bad("odmowa dopiero po zapisie");
-            if (moved != null)
+            if (code == "odmowa" && w.NextId != 5000 && fault != "kopia tylko tutaj" && fault != "stara kopia oryginału") return bad("odmowa dopiero po zapisie");
+            // During the first look the change may still come in time; after the last one nobody can see it.
+            if (changed && code == "przeniesione" && (changedAt == "checked" || changedAt == "copied")) return bad("zmiana w chwili „" + changedAt + "” przeszła niezauważona");
+            if (moved != null && (!changed || changedAt == ""))
             {
                 // The new name marks a file as not archived, and a silence right after it leaves the mark there.
                 uint kept = l.Attributes;
@@ -482,10 +517,37 @@ namespace RegulatedSpace.MoveCli
                 Saw(l.Links ? "drugie nazwy" : "drugie nazwy jako osobne pliki");
             }
             // Whatever stayed, the user is told where it is.
-            else if ((moved ?? left) != null && mover.Left != (moved != null && mover.OrNamed != name ? name : temporary)) return bad("zła ścieżka „" + mover.Left + "”");
+            else if (stays == null && fault != "zmiana oryginału" && (moved ?? left) != null && mover.Left != (moved != null && mover.OrNamed != name ? name : temporary)) return bad("zła ścieżka „" + mover.Left + "”");
             switch (fault)
             {
                 case "nic": return code == "przeniesione" ? null : bad("bez powodu");
+                case "uszkodzona kopia": return code == (damaged ? "blad" : "przeniesione") ? null : bad("uszkodzenie niewykryte");
+                case "zmyślone dziury": return code == "przeniesione" ? null : bad("bez powodu");
+                case "obcy plik w kopii":
+                    if (stays == null) return null;
+                    if (code == "przeniesione") return bad("obcy plik niewykryty");
+                    if (left == null || !All(left, new List<Made>()).Contains(stays)) return bad("zniknęło to, co cudze");
+                    return At(target.Root, mover.Left) == stays ? null : bad("zła ścieżka „" + mover.Left + "”");
+                case "zmiana oryginału":
+                    if (left == null) return null;
+                    return !There(source, top, mover.Left) && mover.Left == temporary + mover.Missing && !mover.Unsure ? null : bad("zła ścieżka „" + mover.Left + "”");
+                case "kopia tylko tutaj":
+                    if (!l.Remote) return null;
+                    if (code == "przeniesione") return bad("nikt nie zauważył, że kopia nie trafia na serwer");
+                    if (code != "odmowa") return bad("inny powód");
+                    // What is removed now is removed only here.
+                    if (w.AsideAt == 0 && w.NextId != 5000) return bad("odmowa dopiero po zapisie");
+                    return w.NextId == 5000 || mover.Left != null ? null : bad("resztka bez wiadomości o niej");
+                case "stara kopia oryginału":
+                    if (w.AsideFromAt < 0) return code == "przeniesione" ? null : bad("bez powodu");
+                    if (code == "przeniesione") return bad("nikt nie zauważył, że oryginał jest ze starej kopii");
+                    return left == null || mover.Unsure ? null : bad("nie mówi, że nie wie o oryginale");
+                case "za długi plik": case "za długi plik bez zapowiedzi":
+                    if (!l.Remote || all.All(m => m.Data.Where(d => l.Streams || d.Key == "").All(d => d.Value.Bytes.Length <= target.Longest))) return code == "przeniesione" ? null : bad("bez powodu");
+                    if (code == "przeniesione") return bad("za długi plik przyjęty");
+                    if (target.TellsLongest) return code == "odmowa" ? null : bad("dopiero przy kopiowaniu");
+                    return code == "blad" && (said.Contains("choć podaje") || said.Contains("(strumień")) ? left == null ? null : bad("resztka") : bad("zdanie nie mówi, że miejsca jest dość");
+                case "dowiązanie, za którym serwer idzie sam": return code == (linked == null ? "przeniesione" : "odmowa") ? null : bad("cudzy folder wzięty za zawartość");
                 case "strumienie": case "atrybuty rozszerzone": return code == "odmowa" ? null : bad("treść zginęłaby bez słowa");
                 case "zła nazwa": return code == "odmowa" ? null : bad("nazwa nie do przyjęcia");
                 case "to samo miejsce": return code == "odmowa" || wanted == null ? null : bad("kopia w samej sobie");

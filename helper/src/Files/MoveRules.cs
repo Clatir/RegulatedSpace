@@ -233,12 +233,14 @@ namespace RegulatedSpace.Files
             return null;
         }
 
+        public const string Link = "To dowiązanie do innego miejsca. Po przeniesieniu mogłoby prowadzić donikąd.";
+
         /// <summary>A kind of file whose copy would not be the same thing.</summary>
         public static string KindReason(uint attributes, uint tag)
         {
             if (ItemFacts.Cloud(attributes, tag)) return "To plik albo folder z chmury. Przeniesienie usunęłoby go stamtąd albo pobrało na dysk.";
             if ((attributes & ItemFacts.Reparse) != 0) return (tag & 0x20000000) != 0
-                ? "To dowiązanie do innego miejsca. Po przeniesieniu mogłoby prowadzić donikąd."
+                ? Link
                 : "To plik szczególnego rodzaju, którego program nie umie wiernie skopiować.";
             if ((attributes & ItemFacts.Encrypted) != 0) return "To jest zaszyfrowane przez Windows (EFS). Kopia nie miałaby tej ochrony.";
             return null;

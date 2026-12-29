@@ -378,6 +378,7 @@ namespace RegulatedSpace.Files
             string mark = e.Mark(MoveRules.MarksAbove, false) ?? e.Mark(MoveRules.HintMarks, true);
             if (mark == null && e.InBareRepository()) mark = QuarantineRules.Repository[0];
             if (mark != null) throw No(MoveRules.AboveReason(mark));
+            Need(e.Kept());
             SetTop(v, e.Thing.Attributes, e.Thing.Tag);
             v.Here = here;
         }
@@ -420,7 +421,7 @@ namespace RegulatedSpace.Files
             v.Folder.Path = place.Path;
             v.To = place.Path.TrimEnd('\\') + "\\" + v.Name;
             if (!e.Thing.Folder) throw No("Miejsce docelowe nie jest folderem.");
-            if (v.NetFrom != null && v.NetFrom.Place.SameRoot(place)) throw No(v.From.Directory && Protected.Within(place.Unc, v.NetFrom.Place.Unc) ? MoveNet.Itself : MoveNet.SameDisk);
+            if (v.NetFrom != null && MoveNet.OneShare(v.NetFrom.Place, place)) throw No(v.From.Directory && Protected.Within(place.Unc, v.NetFrom.Place.Unc) ? MoveNet.Itself : MoveNet.SameDisk);
             Need(MoveNet.TargetReason(place.Rest, e.Windows) ?? MoveRules.TargetReason(place.Unc, distant));
             Attributes(e.Thing.Attributes, e.Thing.Tag, false);
             string mark = e.Mark(MoveRules.MarksAbove, true);
@@ -438,6 +439,14 @@ namespace RegulatedSpace.Files
             }
             if (v.NetFrom != null) Need(v.NetFrom.SamePlace(e, v.Tried.Name));
             Need(v.Tried.Reason(v.Name, v.NetFrom == null ? FileApi.Facts(v.From.Handle) : v.NetFrom.Thing));
+            if (!v.Top.Folder && LengthOf(v) > v.Tried.Limits.Largest) throw No(MoveNet.TooLong);
+        }
+
+        /// <summary>Of a single file: a longer one than the disk can have is refused already when the window asks.</summary>
+        static long LengthOf(Move v)
+        {
+            Func<long> length = delegate { return FileApi.MainData(v.From.Handle).Size; };
+            return v.NetFrom == null ? length() : v.AskFrom.Ask(length);
         }
 
         static Move Prepare(string moveId, string path, string to, Limits limits)

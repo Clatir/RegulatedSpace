@@ -72,13 +72,17 @@ namespace RegulatedSpace.Files
         public Action Pause = delegate { Thread.Sleep(PauseMs); };
 
         List<Entry> all;
+        /// <summary>What was asked last came from a copy Windows keeps here of a server that is away.</summary>
+        bool aside;
         IMoveItem copy;
         readonly Dictionary<int, IMoveItem> held = new Dictionary<int, IMoveItem>();
-        Block a, b;
+        Block a, b, zeros;
         long done, total;
         string phase = "check";
         /// <summary>What the last thing asked of a disk was about, and the named stream of it that is being written.</summary>
         string about = "", stream = "";
+        /// <summary>The length of what is being written; 0 = nothing is.</summary>
+        long length;
 
         public Mover(IMoveSource source, IMoveTarget target, IMoveMemory memory, Listed top, string temporary, string name)
         {
@@ -100,6 +104,7 @@ namespace RegulatedSpace.Files
         {
             try
             {
+                Real(null, null);
                 all = Tree(Use.Alone);
                 long need = 0;
                 total = 0;
@@ -114,7 +119,8 @@ namespace RegulatedSpace.Files
                         long bytes = d.Sparse || d.Compressed ? Math.Min(d.Alloc, d.Size) : d.Size;
                         long there = (d.Sparse && !limits.Sparse) || (d.Compressed && !target.CanCompress) ? d.Size : bytes;
                         need += (there + cluster - 1) / cluster * cluster;
-                        total += bytes + there;
+                        // What a server says of holes is not relied on, so of its files everything is read, twice.
+                        total += source.Sure ? bytes + there : 2 * d.Size;
                     }
                 }
                 need += target.SystemDisk ? ReserveOfSystem : Math.Max(Reserve, need / 100);
@@ -131,6 +137,19 @@ namespace RegulatedSpace.Files
             int u = 0;
             while (v >= 1024 && u < units.Length - 1) { v /= 1024; u++; }
             return v.ToString(u == 0 || v >= 100 ? "0" : "0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " " + units[u];
+        }
+
+        /// <summary>
+        /// Both sides are the disks themselves. Asked again and again, because Windows may put its own copy in the place of a server
+        /// at any moment, and everything then goes on as if nothing had happened.
+        /// </summary>
+        void Real(IMoveItem from, IMoveItem to)
+        {
+            string why = target.Doubt(to);
+            // Then a removal would be one only on this computer too.
+            aside |= why != null;
+            why = why ?? source.Doubt(from);
+            if (why != null) throw No(why);
         }
 
         void Going()
@@ -203,6 +222,8 @@ namespace RegulatedSpace.Files
                     e.Data.Sort(ByName);
                     if (!limits.Streams) e.Data.RemoveAll(Dispensable);
                     foreach (DataFacts d in e.Data)
+                        if (!target.Holds(d.Size)) throw No(MoveNet.TooLong + Where());
+                    foreach (DataFacts d in e.Data)
                         if (d.Compressed && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a ten plik jest skompresowany, więc kopia zajęłaby więcej miejsca." + Where());
                     if ((e.Facts.Attributes & ItemFacts.Compressed) != 0 && !target.CanCompress && !limits.Unpacks) throw No("Dysk " + target.Disk + " nie obsługuje kompresji plików, a to jest skompresowane." + Where());
                     if (limits.Rights) e.Rights = Once(rights, item.Rights());
@@ -214,6 +235,8 @@ namespace RegulatedSpace.Files
                 if (parent >= 0) found[parent].Children++;
                 if (!e.Facts.Folder) return;
                 List<Listed> inside = item.List();
+                // A server that follows its links by itself shows such a folder as any other; only where it lies gives it away.
+                if (source.Elsewhere(folder, item)) throw No(MoveRules.Link + Where());
                 if (phase == "check" && Itself(item, e.Facts, inside)) throw No(MoveNet.Itself);
                 inside.Sort(delegate(Listed x, Listed y) { return string.CompareOrdinal(x.Name, y.Name); });
                 if (e.LetterCase ? !limits.LetterCase : !source.Sure) AllDifferent(inside);
@@ -302,12 +325,21 @@ namespace RegulatedSpace.Files
             string disk = p.Copy ? "Dysk " + target.Disk : "Dysk z oryginałem";
             // Some servers have room for only a few kilobytes of them and then say that the disk is full.
             if (p.Copy && limits.Remote && stream.Length > 0 && !p.Lost) return new Refusal(Codes.Failed, "Serwer nie przyjął dodatkowych danych dołączonych do pliku (strumień „" + stream + "”)." + Where());
-            if (p.Copy && p.Full) return new Refusal(Codes.Failed, "Na dysku " + target.Disk + " skończyło się miejsce.");
+            if (p.Copy && p.Full) return Full();
             if (p.Lost) return new Refusal(Codes.Failed, disk + " przestał odpowiadać. " + p.Message);
             if (p.Error == DiskProblem.SharingViolation) return new Refusal(MoveCodes.InUse, "Plik jest otwarty w innym programie. Zamknij go i spróbuj jeszcze raz." + (p.Message.Length > 0 ? " " + p.Message : "") + Where());
             if (!p.Copy && p.Gone) return Changed();
             if (p.Error == DiskProblem.AccessDenied) return new Refusal(Codes.Failed, (p.Copy ? "Windows nie pozwala zapisać kopii na dysku " + target.Disk + "." : "Twoje konto nie ma dostępu do całości oryginału.") + Where());
             return new Refusal(Codes.Failed, disk + " zwrócił błąd. " + p.Message + Where());
+        }
+
+        Refusal Full()
+        {
+            long free = -1;
+            try { if (limits.Remote && length > 0) free = target.Free(); }
+            catch (DiskProblem) { }
+            if (free <= length || free == long.MaxValue) return new Refusal(Codes.Failed, "Na dysku " + target.Disk + " skończyło się miejsce.");
+            return new Refusal(Codes.Failed, "Serwer nie przyjął tego pliku (" + Size(length) + "), choć podaje, że wolnego miejsca ma dość (" + Size(free) + "). Może ograniczać miejsce Twojego konta albo długość pliku: dysk w formacie FAT32 przyjmuje pliki krótsze niż 4 GB." + Where());
         }
 
         // ------------------------------------------------------------ the whole way
@@ -332,12 +364,22 @@ namespace RegulatedSpace.Files
                 target.Flush(copy);
                 Going();
                 At("ready");
+                Real(null, copy);
                 Name();
                 under = name;
                 // A new name marks a file as not archived; the original's mark comes back.
                 copy.Finish(all[0].Facts);
                 Faithful(copy, all[0]);
                 target.Flush(copy);
+                string why = target.Doubt(copy);
+                if (why != null)
+                {
+                    // All of it is there; the new name may be known only on this computer.
+                    Ready = true;
+                    OrNamed = name;
+                    under = temporary;
+                    throw No(why);
+                }
                 At("named");
                 MoveResult r = new MoveResult();
                 if (source.Sure) r.Reference = all[0].Facts.Reference;
@@ -369,7 +411,7 @@ namespace RegulatedSpace.Files
                     if (!finished)
                     {
                         Left = under;
-                        if (Ready) { using (Still(null, 0)) { } }
+                        if (Ready || aside) { using (Still(null, 0)) { } }
                         else Clean();
                     }
                     copy.Dispose();
@@ -531,9 +573,11 @@ namespace RegulatedSpace.Files
                 foreach (DataFacts d in e.Data)
                 {
                     stream = d.Name;
+                    length = d.Size;
                     CopyData(from, to, d);
                 }
                 stream = "";
+                length = 0;
                 if (e.Extra != null) to.SetExtra(e.Extra);
                 if (e.Facts.Folder)
                 {
@@ -577,7 +621,10 @@ namespace RegulatedSpace.Files
                 output.Shape(d);
                 Block now = a, next = b;
                 Span last = new Span(0, 0);
-                foreach (Span piece in Pieces(input.Parts(), d.Size))
+                // Zeros read where a server says nothing certain are not written: there the copy has a hole.
+                bool holes = d.Sparse && !source.Sure;
+                if (holes && zeros == null) zeros = memory.Take(BlockBytes);
+                foreach (Span piece in Pieces(Parts(input, d), d.Size))
                 {
                     Going();
                     Span writing = last, reading = piece;
@@ -586,12 +633,24 @@ namespace RegulatedSpace.Files
                     Together(piece.Length, delegate { if (writing.Length > 0) output.Write(writing.From, full, (int)writing.Length); }, delegate { ReadAll(input, reading, empty); });
                     now = empty;
                     next = full;
-                    last = piece;
+                    last = holes && memory.Same(now, zeros, (int)piece.Length) ? new Span(piece.From, 0) : piece;
                     Forward(piece.Length);
                 }
                 if (last.Length > 0) output.Write(last.From, now, (int)last.Length);
                 output.End(d.Size);
             }
+        }
+
+        /// <summary>
+        /// The parts of the original that may hold something. Servers have been known to call a hole what was written a moment ago
+        /// (ZFS), so from them it is all of it.
+        /// </summary>
+        List<Span> Parts(IMoveData input, DataFacts d)
+        {
+            if (source.Sure) return input.Parts();
+            List<Span> whole = new List<Span>();
+            whole.Add(new Span(0, d.Size));
+            return whole;
         }
 
         void ReadAll(IMoveData from, Span piece, Block into)
@@ -675,6 +734,7 @@ namespace RegulatedSpace.Files
                 if (limits.Rights) to.SetRights(e.Rights);
                 to.Finish(e.Facts);
                 Faithful(to, e);
+                Real(from, to);
                 return null;
             }
             finally
@@ -727,6 +787,7 @@ namespace RegulatedSpace.Files
             if (limits.Rights) s.To.SetRights(e.Rights);
             s.To.Finish(e.Facts);
             Faithful(s.To, e);
+            Real(s.From, s.To);
         }
 
         void Differences(ItemFacts now, Entry e, List<string> wrong)
@@ -762,7 +823,7 @@ namespace RegulatedSpace.Files
             using (IMoveData input = from.Open(d.Name, false))
             using (IMoveData output = to.Open(d.Name, false))
             {
-                foreach (Span piece in Pieces(Joined(input.Parts(), output.Parts()), d.Size))
+                foreach (Span piece in Pieces(Joined(Parts(input, d), output.Parts()), d.Size))
                 {
                     Going();
                     int got = 0;
@@ -873,7 +934,14 @@ namespace RegulatedSpace.Files
         IMoveItem Still(IMoveItem folder, int i)
         {
             bool missing;
-            try { return source.Open(folder, all[i].Name, Use.Look); }
+            IMoveItem there = null;
+            try
+            {
+                there = source.Open(folder, all[i].Name, Use.Look);
+                if (source.Doubt(there) == null) return there;
+                there.Dispose();
+                missing = false;
+            }
             catch (DiskProblem p) { missing = p.Gone; }
             // One that is gone says more than one nobody can tell about.
             if (Missing != null || (Unsure && !missing)) return null;

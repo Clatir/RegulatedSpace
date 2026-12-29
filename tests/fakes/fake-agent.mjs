@@ -8,6 +8,7 @@
 //   RS_FAKE_SCANS         how many scans at once (default 3; 1 = the helper of 0.1.0)
 //   RS_FAKE_SCAN_FAIL     a code (`blad`, `brak` …): the scan ends with scan.failed
 //   RS_FAKE_HELPER        missing | outdated | ready (default) | newer | error
+//   RS_FAKE_PRESENTMON=brak  the installed helper has lost the program that measures the frames of games
 //   RS_FAKE_CONSENT=deny  the consent window is refused
 //   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
 //   RS_FAKE_CRASH_MS      the agent dies after this long
@@ -55,6 +56,7 @@ const disk = (letter, label, total, free, system) => ({
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
+let measures = env.RS_FAKE_PRESENTMON !== 'brak'
 const slow = createSlowData(env, (o) => out(o))
 const boot = createBootData(env)
 const programs = createProgramsData(env)
@@ -84,7 +86,9 @@ const helperStatus = () => ({
       ? 'Usługa nie odpowiada.'
       : helper === 'newer'
         ? 'Na tym komputerze jest już nowszy pomocnik (wersja 3), zainstalowany przez inne konto Windowsa. Zaktualizuj program na tym koncie.'
-        : null
+        : helper === 'ready' && !measures
+          ? 'Programu mierzącego klatki gier (PresentMon) brakuje albo został zmieniony, więc nagrania nie mają klatek. Zainstaluj pomocnika ponownie.'
+          : null
 })
 
 function startScan(id, letter, target, given) {
@@ -189,7 +193,7 @@ input.on('line', (line) => {
     case 'helper.status':
       return ok(id, helperStatus())
     case 'helper.install':
-      return consent(id, () => (helper = 'ready'))
+      return consent(id, () => ((helper = 'ready'), (measures = true)))
     case 'helper.remove':
       if (programs.lying()) return no(id, 'odmowa', 'W kwarantannie coś leży, więc pomocnik zostaje.')
       return consent(id, () => (helper = 'missing'), () => ({ activeChanges: env.RS_FAKE_KEPT === 'unknown' ? null : slow.active(), left: env.RS_FAKE_LEFT ? [env.RS_FAKE_LEFT] : [] }))

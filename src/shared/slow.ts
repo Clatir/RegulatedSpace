@@ -227,12 +227,24 @@ export interface Recording {
   frames?: RecordingFrames
 }
 
-/** One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen, or −1 = never shown, −2 = Windows does not say here]. */
-export type RecordingFrame = [number, number, number, number]
+/**
+ * One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen, or −1 = never shown, −2 =
+ * Windows does not say here, which of the places its program draws in (absent = there was no telling)].
+ */
+export type RecordingFrame = [at: number, pid: number, between: number, shown: number, place?: number]
+/** The spans are [from, to] in ms since the first sample. What is optional is not known when absent. */
 export interface RecordingFrames {
   rows: RecordingFrame[]
-  /** Why there are none or not all: a full sentence; null = every frame Windows told of is here. */
+  /** Why there are none or not all: full sentences; null = every frame Windows told of is here. */
   why: string | null
+  /** Who was in front, one after another: [from, to when it was last seen there, pid or 0 = the desktop or this program]. */
+  front?: [from: number, to: number, pid: number][]
+  /** Every frame handed over by then is here. */
+  until?: number
+  /** When nothing was measured. */
+  unmeasured?: [from: number, to: number][]
+  /** When Windows lost some of what it knew about frames. */
+  lost?: [from: number, to: number][]
 }
 
 /** A list and what could not be read: full sentences. */
@@ -281,8 +293,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
-  /** How many times the game in front stuttered; absent = no frames, or too few to say. */
-  stutters?: number
+  /** How many times the game in front stuttered; null = none was seen, but not all of it was; absent = no frames, or too few to say. */
+  stutters?: number | null
   /** How long it really is: at most two minutes, less right after a start or after sleep; 0 = not known. */
   seconds: number
   /** The file does not read: nothing can be said about it, only that it is there. */

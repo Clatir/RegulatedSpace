@@ -61,8 +61,11 @@ export function helperView(s: HelperStatus | null): HelperView {
   switch (h.state) {
     case 'missing':
       return { text: 'Pomocnik nie jest zainstalowany.', tone: 'warn', actions: ['install'] }
-    case 'ready':
-      return { text: `Pomocnik jest zainstalowany, wersja ${h.installed ?? unknown}.`, tone: 'good', actions: ['remove'] }
+    case 'ready': {
+      const text = `Pomocnik jest zainstalowany, wersja ${h.installed ?? unknown}.`
+      // It works, but a part of it is missing.
+      return h.detail ? { text: `${text} ${h.detail}`, tone: 'warn', actions: ['repair', 'remove'] } : { text, tone: 'good', actions: ['remove'] }
+    }
     case 'outdated':
       return { text: `Zainstalowany pomocnik ma wersję ${h.installed ?? unknown}, a program potrzebuje wersji ${h.bundled ?? unknown}.`, tone: 'warn', actions: ['update', 'remove'] }
     // No button: every one of them would be refused, or would take the helper from the account that has it.

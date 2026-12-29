@@ -69,6 +69,7 @@ namespace RegulatedSpace
             Breaks.At = Json.Str(args, "break");
             WakeDevices.StallMs = (int)Json.Long(args, "stall", 0);
             WakeDevices.Away = Json.Str(args, "away");
+            PowerSettings.Hidden = Json.Str(args, "hide");
 #endif
         }
 

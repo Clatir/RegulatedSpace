@@ -73,6 +73,11 @@ namespace RegulatedSpace
             if (error != 0) throw new Win32Exception((int)error);
         }
 
+#if RS_TEST
+        /// <summary>For the test: a plan Windows does not list.</summary>
+        public static string Hidden;
+#endif
+
         /// <summary>In the order Windows lists them.</summary>
         public static List<PowerPlan> Plans()
         {
@@ -88,6 +93,9 @@ namespace RegulatedSpace
                 PowerPlan p = new PowerPlan();
                 p.Id = Text(id);
                 p.Name = NameOf(id) ?? p.Id;
+#if RS_TEST
+                if (p.Id == Hidden) continue;
+#endif
                 all.Add(p);
             }
             return all;

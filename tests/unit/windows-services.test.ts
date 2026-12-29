@@ -21,7 +21,12 @@ describe('services of Windows that may be changed', () => {
     for (const s of listed) expect(s.key).not.toMatch(never)
   })
 
-  it('changes nothing until the owner approves it', () => {
-    expect(listed.filter((s) => s.approved)).toEqual([])
+  // A new one stays `false` until the owner says so; then it comes here together with the number of the decision.
+  it('changes only what the owner approved (D56)', () => {
+    expect(listed.filter((s) => s.approved).map((s) => `${s.key} ${s.start}`)).toEqual(['SysMain manual', 'WSearch delayed', 'DiagTrack manual', 'MapsBroker manual', 'PcaSvc manual', 'TrkWks manual', 'stisvc manual', 'Spooler manual'])
+  })
+
+  it('says that without SysMain this program too knows less: Prefetch gives the dates of use (spec. 9)', () => {
+    expect(listed.find((s) => s.key === 'SysMain')!.effect).toContain('„nie wiadomo”')
   })
 })

@@ -4,7 +4,7 @@ import type { AddonEntry, ProcessRow, ServiceEntry, StartupEntry, TaskEntry } fr
 import type { Starter } from '@shared/starters'
 import type { ProgramRow } from '@shared/programs'
 import type { Moment } from '@shared/recording'
-import { addonOffer, offerMenu, processOffer, serviceOffer, startersAction, startupOffer, taskOffer, uninstallActions, type Offer } from '../../src/renderer/features/slow/offers'
+import { addonOffer, offerMenu, processOffer, nothingToChange, serviceOffer, startersAction, startupOffer, taskOffer, uninstallActions, type Offer } from '../../src/renderer/features/slow/offers'
 import { culpritNow, culpritsOf, startersWords, switchBlock, unreadWords, type Blamed } from '../../src/renderer/features/slow/words'
 
 const free = { block: null, told: null }
@@ -78,20 +78,24 @@ describe('services', () => {
 })
 
 describe('an approved service of Windows', () => {
-  // As the helper's list gives it once the owner has approved it (`approved: true` in WindowsServices.cs).
+  // As the helper's list gives it (`approved: true` in WindowsServices.cs, D56).
   const effect = 'Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.'
   const search = (o: Partial<ServiceEntry> = {}) => service({ windows: true, changeable: 'zgoda', why: effect, only: 'delayed', ...o })
 
   it('offers the one change that was checked, with its effect, and nothing else', () => {
     const offer = serviceOffer(search(), free)
     expect(offer.actions.map((a) => [a.label, a.off, a.note])).toEqual([['Uruchamiaj z opóźnieniem', null, effect]])
-    expect(offer.why).toBe(`${effect} Windows zapyta o zgodę.`)
+    expect(offer.why).toBe(`${effect} Zmiana działa po „Uruchom ponownie”. Samo „Zamknij” może nie wystarczyć. Windows zapyta o zgodę.`)
     expect(serviceOffer(search({ only: 'manual' }), free).actions.map((a) => a.label)).toEqual(['Tylko na żądanie'])
   })
   it('has nothing to do when it already starts so, and only „Cofnij” when it was changed here', () => {
     expect(serviceOffer(search({ start: 'delayed' }), free)).toMatchObject({ actions: [{ off: 'Ta usługa już rusza z opóźnieniem.' }], why: 'Ta usługa już rusza z opóźnieniem.' })
     expect(can(serviceOffer(search({ start: 'manual' }), free))).toEqual([])
-    expect(can(serviceOffer(search({ start: 'delayed', changeId: 'c' }), free))).toEqual(['Cofnij'])
+    expect([{}, { start: 'delayed' }, { start: 'manual' }, { start: 'delayed', changeId: 'c' }, { start: 'disabled' }].map((o) => nothingToChange(search(o as Partial<ServiceEntry>)))).toEqual([false, true, true, false, false])
+    const changed = serviceOffer(search({ start: 'delayed', changeId: 'c' }), free)
+    expect(can(changed)).toEqual(['Cofnij'])
+    // Whoever cannot print a month later finds the reason here.
+    expect(changed.why).toBe(`${effect} Windows zapyta o zgodę.`)
     expect(can(serviceOffer(search({ start: 'disabled' }), free))).toEqual([])
   })
   it('is not switched off as what starts a program', () => expect(switchBlock({ kind: 'service', entry: search() })).toContain('w zakładce „Usługi”'))

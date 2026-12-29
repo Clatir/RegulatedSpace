@@ -1,5 +1,5 @@
-// The services of Windows the program may change (D20, docs/uslugi-windowsa.md). The owner approves each one; until then
-// the window shows it with its effect and the change is refused. Never here: updates, security, firewall, network, sound, SSH.
+// The services of Windows the program may change (D20, docs/uslugi-windowsa.md). The owner approves each one (these eight: D56); one
+// that waits is shown with its effect and its change is refused. Never here: updates, security, firewall, network, sound, SSH.
 using System;
 
 namespace RegulatedSpace
@@ -19,14 +19,14 @@ namespace RegulatedSpace
 
         public static readonly WindowsService[] All =
         {
-            new WindowsService("SysMain", "manual", "Windows przestanie wczytywać programy z wyprzedzeniem. Często używane mogą otwierać się wolniej.", false),
-            new WindowsService("WSearch", "delayed", "Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.", false),
-            new WindowsService("DiagTrack", "manual", "Windows nie wyśle danych diagnostycznych. Funkcje, które od nich zależą, mogą nie działać.", false),
-            new WindowsService("MapsBroker", "manual", "Aplikacje z mapami pobranymi do użycia bez internetu mogą ich nie pokazać.", false),
-            new WindowsService("PcaSvc", "manual", "Windows nie zaproponuje ustawień zgodności dla starych programów.", false),
-            new WindowsService("TrkWks", "manual", "Skrót do przeniesionego pliku może go nie znaleźć.", false),
-            new WindowsService("stisvc", "manual", "Skanowanie może wymagać ręcznego uruchomienia usługi.", false),
-            new WindowsService("Spooler", "manual", "Do czasu uruchomienia usługi nie da się drukować, także do PDF.", false)
+            new WindowsService("SysMain", "manual", "Często używane programy mogą otwierać się wolniej. Windows zapisze też mniej śladów używania programów, więc w „Programach” częściej zobaczysz „nie wiadomo”.", true),
+            new WindowsService("WSearch", "delayed", "Wyszukiwanie ruszy kilka minut po starcie. Do tego czasu znajdzie mniej.", true),
+            new WindowsService("DiagTrack", "manual", "Dopóki coś jej nie uruchomi, Windows nie wysyła danych diagnostycznych. Funkcje, które od nich zależą, mogą nie działać.", true),
+            new WindowsService("MapsBroker", "manual", "Aplikacje z mapami pobranymi do użycia bez internetu mogą ich nie pokazać.", true),
+            new WindowsService("PcaSvc", "manual", "Windows nie zaproponuje ustawień zgodności dla starych programów.", true),
+            new WindowsService("TrkWks", "manual", "Skrót do przeniesionego pliku może go nie znaleźć.", true),
+            new WindowsService("stisvc", "manual", "Skanowanie może wymagać ręcznego uruchomienia usługi.", true),
+            new WindowsService("Spooler", "manual", "Do czasu uruchomienia usługi nie da się drukować, także do PDF.", true)
         };
 
         public static WindowsService Find(string key)

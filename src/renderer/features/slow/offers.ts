@@ -62,18 +62,24 @@ export function taskOffer(t: TaskEntry, now: Now, unknown?: string): Offer {
 /** The same words for the services of programs and of Windows. */
 const SERVICE_START = { manual: 'Tylko na żądanie', delayed: 'Uruchamiaj z opóźnieniem' } as const
 
+/** With the fast start „Zamknij” only puts Windows to sleep, and its services with it. */
+const RESTART = 'Zmiana działa po „Uruchom ponownie”. Samo „Zamknij” może nie wystarczyć.'
+
+/** A service of the short list that starts already as its change would have it. */
+export const nothingToChange = (s: ServiceEntry): boolean => !!s.only && !s.changeId && (s.start === 'manual' || s.start === s.only)
+
 /** A service of Windows: the one change that was checked (D20), with what it does. */
 function windowsServiceOffer(s: ServiceEntry, only: 'delayed' | 'manual', now: Now): Offer {
   const already = s.start === 'manual' ? 'Ta usługa i tak rusza tylko na żądanie.' : s.start === only ? 'Ta usługa już rusza z opóźnieniem.' : null
   const run = () => change(s, (ack) => window.rs.slow.setService(s.id, only, false, ack))
   return {
     actions: [{ testId: `service-${only}`, label: SERVICE_START[only], main: true, off: already ?? now.block, ...(s.why && { note: s.why }), run }],
-    why: already ?? now.told ?? ([s.why, 'Windows zapyta o zgodę.'].filter(Boolean).join(' '))
+    why: already ?? now.told ?? ([s.why, RESTART, 'Windows zapyta o zgodę.'].filter(Boolean).join(' '))
   }
 }
 
 /** One sentence that tells the four buttons apart. */
-export const SERVICE_WAYS = '„Wyłącz” zatrzymuje usługę i nie pozwala jej ruszyć, „Zatrzymaj teraz” niczego nie zmienia na później, a dwa ostatnie zmieniają tylko to, kiedy rusza po następnym starcie Windowsa.'
+export const SERVICE_WAYS = '„Wyłącz” zatrzymuje usługę i nie pozwala jej ruszyć, „Zatrzymaj teraz” niczego nie zmienia na później, a dwa ostatnie zmieniają tylko to, kiedy rusza po „Uruchom ponownie”.'
 
 export function serviceOffer(s: ServiceEntry, now: Now, unknown?: string): Offer {
   const no = s.changeable === 'nie' ? (s.why ?? 'Tej usługi program nie zmienia.') : null
@@ -82,7 +88,7 @@ export function serviceOffer(s: ServiceEntry, now: Now, unknown?: string): Offer
   const say = (...parts: (string | null | undefined)[]): string | null => parts.filter(Boolean).join(' ') || null
   if (s.changeId) {
     const still = s.start === 'disabled' && s.running ? 'Usługa jest wyłączona, ale jeszcze działa.' : null
-    return { actions: [undo(s.changeId, now), ...(s.running && !no && !s.only ? [stop] : [])], why: now.told ?? say(s.changeTrouble ?? still, consent) }
+    return { actions: [undo(s.changeId, now), ...(s.running && !no && !s.only ? [stop] : [])], why: now.told ?? say(s.changeTrouble ?? still, s.only && s.why, consent) }
   }
   if (s.start === 'disabled' && !no) {
     const elsewhere = unknown ? unknownWho(unknown) : `Ta usługa jest wyłączona poza programem. ${whereToEnable('service')}`
@@ -95,8 +101,8 @@ export function serviceOffer(s: ServiceEntry, now: Now, unknown?: string): Offer
     actions: [
       { testId: 'service-off', label: 'Wyłącz', main: !s.protected, off: no ?? now.block, note: 'Zatrzyma ją teraz i nie pozwoli jej ruszyć.', run: set('disabled', true) },
       stop,
-      { testId: 'service-manual', label: SERVICE_START.manual, off: no ?? later ?? now.block, note: 'Od następnego startu ruszy dopiero, gdy coś jej potrzebuje.', run: set('manual', false) },
-      { testId: 'service-delayed', label: SERVICE_START.delayed, off: no ?? later ?? (s.start === 'delayed' ? 'Ta usługa już rusza z opóźnieniem.' : now.block), note: 'Od następnego startu ruszy kilka minut później.', run: set('delayed', false) }
+      { testId: 'service-manual', label: SERVICE_START.manual, off: no ?? later ?? now.block, note: 'Po „Uruchom ponownie” ruszy dopiero, gdy coś ją uruchomi.', run: set('manual', false) },
+      { testId: 'service-delayed', label: SERVICE_START.delayed, off: no ?? later ?? (s.start === 'delayed' ? 'Ta usługa już rusza z opóźnieniem.' : now.block), note: 'Po „Uruchom ponownie” ruszy kilka minut później.', run: set('delayed', false) }
     ],
     why: no ?? now.told ?? say(SERVICE_WAYS, later, consent)
   }

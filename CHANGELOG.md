@@ -1,5 +1,13 @@
 # Zmiany
 
+## 1.1.1
+
+- „Co zamula” → „Usługi”: osiem usług Windowsa z krótkiej listy można zmienić. Wyszukiwanie może ruszać z opóźnieniem (jeśli jeszcze tak nie rusza), a wczytywanie programów z wyprzedzeniem,
+  dane diagnostyczne, pobrane mapy, asystent zgodności, śledzenie łączy, skanery i drukowanie tylko na żądanie. Program mówi, co się wtedy zmieni, Windows pyta
+  o zgodę za każdym razem, a każdą zmianę cofniesz. Zmiana działa po „Uruchom ponownie” i niczego nie zatrzymuje od razu.
+- „Programy”: gdy Windows przez jakiś czas nie zapisywał, co uruchamiasz, program nie nazwie potem niczego „nieużywanym” na podstawie śladów sprzed tej przerwy.
+- „Zmiany”: wynik zmiany startu usługi czeka na pełny start Windowsa. Szybkie uruchamianie po „Zamknij” go nie zastępuje.
+
 ## 1.1.0
 
 Dyski sieciowe z pełną obsługą i kilka rzeczy, o które wcześniej pytał program.

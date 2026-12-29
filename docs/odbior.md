@@ -324,3 +324,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Oznacz „nie ruszać” na zwykłym folderze, który jest też udostępniony, i spróbuj go usunąć przez literę sieciową. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze. Jeśli masz pendrive albo dysk USB w routerze, zrób to też dla niego.
 - **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. „Nie ruszać” chroni folder także przez literę sieciową. Prawdziwa kopia zdjęć na serwerze jest duplikatem. Dysk USB w routerze może dać zdanie „nie wiadomo”.
 - **Co oznacza błąd:** Plik pokazany jako kopia samego siebie: niczego nie zaznaczaj i zgłoś nazwę serwera.
+
+### O61 Usługa Windowsa na żądanie (1.1.1)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → „Windowsa” → „Menedżer pobranych map” (albo inna, której nie potrzebujesz) → „Tylko na żądanie”. W oknie zgody kliknij najpierw „Nie”, potem powtórz i kliknij „Tak”. Uruchom komputer ponownie, a na końcu wybierz „Cofnij”.
+- **Oczekiwany efekt:** Po „Nie” nic się nie zmienia. Po „Tak” kolumna „Rusza” mówi „na żądanie”, a po ponownym starcie usługa stoi, chyba że coś jej potrzebowało. „Cofnij” też pyta o zgodę, oddaje poprzedni start i uruchamia usługę, jeśli przed zmianą działała.
+- **Co oznacza błąd:** Usługa znów rusza sama bez „Cofnij”: Windows albo aktualizacja przestawiły ją z powrotem. Napisz, która to usługa. Maszyna testowa zmienia i cofa prawdziwe usługi, ale nie uruchamia się ponownie.

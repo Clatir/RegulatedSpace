@@ -268,7 +268,7 @@ namespace RegulatedSpace
             string key = Id(args, "service:").Substring(8), start = Json.Str(args, "start");
             if (start == null) throw new Refusal(Codes.Argument, "Usługa może startować później, ręcznie albo wcale.");
             bool stop = StopNow(args);
-            ServiceFacts f = ServiceRules.Judge(key, start);
+            ServiceFacts f = ServiceRules.Judge(key, start, stop);
             using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
@@ -277,8 +277,8 @@ namespace RegulatedSpace
                 NeedWord(f.Guard, args);
                 NeedTestPlace(f.Program);
                 ChangeRecord change = Changes.New(sid, "service", "service:" + f.Key, f.Name);
-                string how = start == "delayed" ? "startuje z opóźnieniem zamiast razem z Windowsem" : start == "manual" ? "startuje dopiero, gdy coś jej potrzebuje, zamiast razem z Windowsem" : "jest wyłączona i nic jej nie uruchomi";
-                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") " + how + ".";
+                string how = start == "delayed" ? "startuje z opóźnieniem zamiast razem z Windowsem" : start == "manual" ? "startuje dopiero, gdy coś ją uruchomi, zamiast razem z Windowsem" : "jest wyłączona i nic jej nie uruchomi";
+                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") " + how + "." + (f.Effect == null ? "" : " " + f.Effect);
                 ChangePart part = new ChangePart();
                 part.Kind = ChangePart.Service;
                 part.Key = f.Key;
@@ -322,7 +322,7 @@ namespace RegulatedSpace
         /// <summary>Only now, with its start as it is. „Cofnij” starts it again, as long as that is still something to undo (ServiceFollow.Look).</summary>
         Action<JObj> StopService(Client c, Dictionary<string, object> args)
         {
-            ServiceFacts f = ServiceRules.Judge(Id(args, "service:").Substring(8), null);
+            ServiceFacts f = ServiceRules.Judge(Id(args, "service:").Substring(8), null, true);
             NeedWord(f.Guard, args);
             NeedTestPlace(f.Program);
             bool runs = ServicePower.Pid(f.Key) != 0;

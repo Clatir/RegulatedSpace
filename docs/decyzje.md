@@ -60,3 +60,4 @@ techniczne (T) są w `docs/decyzje-techniczne.md`. Szukaj po numerze.
 | D53 | (29.12) Kilka programów można odinstalować po kolei z jednej kolejki. Rozszerza D28: nadal działa jeden deinstalator naraz. |
 | D54 | (29.12) Plan zasilania, odświeżanie monitora, hibernację i urządzenia budzące komputer można zmienić z programu, z „Cofnij”. |
 | D55 | (29.12) Program dołącza PresentMon (licencja MIT), żeby nagranie pokazywało klatki gry. |
+| D56 | (29.12) Zatwierdzona lista usług Windowsa do D20: `SysMain`, `DiagTrack`, `MapsBroker`, `PcaSvc`, `TrkWks`, `stisvc` i `Spooler` na żądanie, `WSearch` z opóźnieniem. Każda zmiana za zgodą Windowsa i z „Cofnij”. |

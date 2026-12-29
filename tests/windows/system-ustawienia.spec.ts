@@ -371,7 +371,11 @@ test.describe('odświeżanie monitora na próbę', () => {
     expect(start.now).toBe(start.saved)
   })
   test.afterEach(async () => {
-    expect(screen()).toEqual(start)
+    const found = screen()
+    // What a failed test has left is not the next one's failure too. Another desktop may be on the screen for a while yet.
+    const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
+    if (found.now !== start.now) await expect(() => expect(run(SCREEN, [w!, h!]).code).toBe(0)).toPass({ timeout: 25_000, intervals: [500] })
+    expect(found).toEqual(start)
     // The program the trial belonged to is gone with it.
     await expect(() => expect(ps(`(Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe'" | ? CommandLine -match 'display-trial' | Measure-Object).Count`)).toBe('0')).toPass({ timeout: 5000 })
   })

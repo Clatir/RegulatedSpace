@@ -18,7 +18,8 @@ namespace RegulatedSpace.Files
         /// <summary>Others may read and write, and nobody may rename or remove.</summary>
         public const uint Stay = 3;
         const uint OpenReparsePoint = 0x200000, WriteThrough = 0x80000000, CreateNew = 1;
-        const int NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, WriteProtected = 19, Sharing = 32, Locked = 33, HandleFull = 39, NotSupported = 50, FileExists = 80, InvalidParameter = 87, DiskFull = 112, InvalidLevel = 124, AlreadyExists = 183, DeletePending = 303, UserMapped = 1224;
+        public const int DiskFull = 112;
+        const int NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, WriteProtected = 19, Sharing = 32, Locked = 33, HandleFull = 39, QuotaFull = 1295, NotSupported = 50, FileExists = 80, InvalidParameter = 87, InvalidLevel = 124, AlreadyExists = 183, DeletePending = 303, UserMapped = 1224;
         const uint ReadOnly = 1, Hidden = 2;
         const int STATUS_NO_SUCH_FILE = unchecked((int)0xC000000F), STATUS_NO_MORE_FILES = unchecked((int)0x80000006);
 
@@ -365,6 +366,15 @@ namespace RegulatedSpace.Files
             }
         }
 
+        /// <summary>A new file with nothing in it, which a full disk takes too. 0 = done.</summary>
+        public static int Touch(string path)
+        {
+            int error;
+            using (SafeFileHandle h = Try(path, Native.FILE_WRITE_DATA | Native.FILE_READ_ATTRIBUTES, 1, CreateNew, WriteThrough, out error)) return error;
+        }
+
+        public static bool Full(int error) { return error == DiskFull || error == HandleFull || error == QuotaFull; }
+
         /// <summary>All of a small file; null = there is none.</summary>
         public static byte[] Read(string path, int most, string shown)
         {
@@ -409,6 +419,7 @@ namespace RegulatedSpace.Files
                 case WriteProtected: return new Refusal(Codes.Refused, "Ten dysk sieciowy jest tylko do odczytu, więc nic nie da się na nim zmienić.");
                 case NotSameDevice: return new Refusal(Codes.Refused, "To leży na innym dysku serwera niż kwarantanna, więc nie da się tego przenieść bez kopiowania. („" + shown + "”)");
                 case HandleFull:
+                case QuotaFull:
                 case DiskFull: return new Refusal(Codes.Failed, "Na dysku sieciowym nie ma miejsca nawet na opis rzeczy, więc nic nie zostało przeniesione.");
                 default: return new Refusal(Codes.Failed, "Serwer odmówił: " + new Win32Exception(error).Message.Trim() + " („" + shown + "”)");
             }

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 using RegulatedSpace.Walk;
 
@@ -47,6 +48,8 @@ namespace RegulatedSpace.Files
         string fs;
         readonly object once = new object();
         bool? trusted;
+        /// <summary>„” = not a folder of this computer.</summary>
+        string own;
 
         public NetDisk(NetPlace root, Func<NetDisk, NetRules> rulesOf)
         {
@@ -109,8 +112,8 @@ namespace RegulatedSpace.Files
         /// <summary>A folder on the way that is a link the server follows by itself. `held` = the folder at `path`, `from` = the one it was found in.</summary>
         public bool Linked(FolderEntry facts, string path, FolderPlace held, FolderPlace from)
         {
-            if (held.In(from) != false || !ServerLinks.Plain(facts)) return false;
-            return ServerLinks.Honest(reader, path + "\\", List(path, path), held) ?? Trusted();
+            // Asked for its list only when there is a doubt.
+            return held.In(from) == false && ServerLinks.Leads(reader, facts, path + "\\", List(path, path), held, from, Trusted);
         }
 
         /// <summary>
@@ -123,16 +126,81 @@ namespace RegulatedSpace.Files
             return NetContent.Count(reader, fs, top, path, way, from, delegate() { return proven || Trusted(); }, rules ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
         }
 
+        /// <summary>Bins a server fills by itself when somebody on another computer removes something: Synology, QNAP, Samba. Asked anew each time, because some are made with the first file.</summary>
+        static readonly string[] OwnBins = { "#recycle", "@Recycle", ".recycle" };
+
+        /// <summary>The name of such a bin on this share; null = none is seen.</summary>
+        public string OwnBin()
+        {
+            Ask();
+            foreach (string root in new[] { Shown, Place.Share })
+            {
+                if (root.Length == 0 || root == Place.Share && Address.Length == Place.Share.Length) continue;
+                try
+                {
+                    foreach (FolderEntry e in List(root, root))
+                        if ((e.Attributes & Native.ATTR_DIRECTORY) != 0 && Array.Exists(OwnBins, delegate(string b) { return string.Equals(b, e.Name, StringComparison.OrdinalIgnoreCase); })) return e.Name;
+                }
+                catch (NetGone) { throw; }
+                catch (Refusal) { }
+            }
+            return null;
+        }
+
         /// <summary>A repository or a folder in step with others above the thing; asked once for each folder. null = there is none.</summary>
         public string AboveReason(string folder)
         {
-            for (; ; )
+            for (; ; folder = folder.Substring(0, folder.LastIndexOf('\\')))
             {
-                string why;
-                if (!above.TryGetValue(folder, out why)) above[folder] = why = NetRules.AboveReason(List(folder, folder).ConvertAll<string>(delegate(FolderEntry e) { return e.Name; }));
-                if (why != null || folder.Length <= Shown.Length) return why;
-                folder = folder.Substring(0, folder.LastIndexOf('\\'));
+                string why = Look(folder, false);
+                if (why != null) return why;
+                if (folder.Length <= Shown.Length) break;
             }
+            // The letter may stand for a folder deep in the share, and what keeps it may lie higher.
+            for (string at = Place.Address; Place.Share.Length > 0 && at.Length > Place.Share.Length; )
+            {
+                at = at.Substring(0, at.LastIndexOf('\\'));
+                string why = Look(at, true);
+                if (why != null) return why;
+            }
+            return null;
+        }
+
+        /// <summary>`may` = it is outside of what this account has connected, so it need not be let in; then nobody knows, and that is no reason.</summary>
+        string Look(string folder, bool may)
+        {
+            string why;
+            if (above.TryGetValue(folder, out why)) return why;
+            try { why = NetRules.AboveReason(List(folder, folder).ConvertAll<string>(delegate(FolderEntry e) { return e.Name; })); }
+            catch (NetGone) { throw; }
+            catch (Refusal) { if (!may) throw; }
+            return above[folder] = why;
+        }
+
+        /// <summary>
+        /// On a share of this computer the thing has an ordinary path too, and there the service knows more: what is installed, what
+        /// lies above the share, whose folders these are. null = nothing against it, or it is another computer's.
+        /// </summary>
+        public string OwnReason(string rest)
+        {
+            if (own == null) own = DiskList.OwnFolder(Place, DiskList.Own()) ?? "";
+            if (own.Length == 0) return null;
+            Dictionary<string, object> said = null;
+            Refusal failed = null;
+            Thread asking = new Thread(delegate()
+            {
+                try { said = NetService.Ask(new JObj().Set("cmd", "files.measure").Set("paths", new List<object> { own.TrimEnd('\\') + "\\" + rest }).Set("leaving", true)); }
+                catch (Exception e) { failed = e as Refusal ?? new Refusal(Codes.Failed, "Usługa pomocnika nie odpowiedziała: " + e.Message); }
+            });
+            asking.IsBackground = true;
+            asking.Start();
+            // It is this computer that works meanwhile, so the server is not silent.
+            while (!asking.Join(500)) NetAsk.Beat();
+            if (failed != null) throw failed;
+            List<object> items = said["items"] as List<object>;
+            Dictionary<string, object> one = items == null || items.Count != 1 ? null : items[0] as Dictionary<string, object>;
+            if (one == null) throw new Refusal(Codes.Failed, "Usługa pomocnika odpowiedziała niezrozumiale.");
+            return Json.Str(one, "code") == Codes.Refused ? Json.Str(one, "error") : null;
         }
     }
 
@@ -216,7 +284,7 @@ namespace RegulatedSpace.Files
             lock (once) if (places == null) places = HomePlaces.Read(account);
             NetRules rules = new NetRules(p, p.Address.Length > p.Share.Length ? Shape(p.Share, p.Share + "\\") : null, shape, Path.GetFileName(places.Profile));
             // On a share of this computer lies what is known by an ordinary path: its programs, and what was marked there.
-            string shared = p.Share.Length > 0 && DiskList.Own().Is(p.Share) == true ? NetLetters.FolderOf(p.Share.Substring(p.Share.LastIndexOf('\\') + 1)) : null;
+            string shared = DiskList.OwnFolder(NetPlace.Of(p.Share, NetLetters.Address), DiskList.Own());
             Action<string, Action<NetPlace>> tell = delegate(string path, Action<NetPlace> what)
             {
                 NetPlace at = NetLetters.PlaceOf(path);
@@ -228,8 +296,36 @@ namespace RegulatedSpace.Files
             foreach (MovePlace m in places.Running) { MovePlace x = m; tell(x.Path, delegate(NetPlace at) { rules.Running(at, x.Name); }); }
             foreach (string x in places.Synced) tell(x, rules.Synced);
             foreach (string k in places.Known) { string x = k; tell(x, delegate(NetPlace at) { rules.Whole(at, x); }); }
-            foreach (string k in keep) { string x = k; tell(x, delegate(NetPlace at) { rules.Keep(at, x); }); }
+            foreach (string k in keep) { string x = k; tell(x, delegate(NetPlace at) { rules.Keep(SameShare(at, p), x); }); }
             return rules;
+        }
+
+        const int NameMs = 5000;
+        readonly Dictionary<string, bool> names = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// One server has several names, and `\\nas\dane` may be marked while the letter leads to `\\192.168.1.5\dane`. The folder that
+        /// is shared says whether they are one; a server that does not answer to that name is another.
+        /// </summary>
+        NetPlace SameShare(NetPlace at, NetPlace disk)
+        {
+            if (at.Share.Length == 0 || disk.Share.Length == 0 || string.Equals(at.Share, disk.Share, StringComparison.OrdinalIgnoreCase)) return at;
+            if (!string.Equals(Path.GetFileName(at.Share), Path.GetFileName(disk.Share), StringComparison.OrdinalIgnoreCase)) return at;
+            string pair = at.Share + "|" + disk.Share;
+            bool same;
+            lock (names) if (!names.TryGetValue(pair, out same))
+            {
+                try { NetAsk.Run(NameMs, delegate() { bool one = MarkOf(at.Share) == MarkOf(disk.Share); NetAsk.Say(delegate() { same = one; }); }); }
+                catch (Refusal) { }
+                NetAsk.Beat();
+                names[pair] = same;
+            }
+            return same ? NetPlace.Of(disk.Share + at.Unc.Substring(at.Share.Length), NetLetters.Address) : at;
+        }
+
+        static string MarkOf(string share)
+        {
+            using (SafeFileHandle h = NetFile.Hold(share + "\\", share)) return NetFile.MarkOf(h, share);
         }
     }
 }

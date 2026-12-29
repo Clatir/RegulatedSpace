@@ -38,6 +38,15 @@ namespace RegulatedSpace.Walk
         }
 
         /// <summary>
+        /// Whether a folder is a link the server follows. `path` ends with a backslash, `list` and `place` are what it says itself,
+        /// `from` is the folder it was found in, and `trusted` tells of the whole disk where the folder has nobody to ask.
+        /// </summary>
+        public static bool Leads(IFolderReader reader, FolderEntry e, string path, List<FolderEntry> list, FolderPlace place, FolderPlace from, Func<bool> trusted)
+        {
+            return Plain(e) && place.In(from) == false && (Honest(reader, path, list, place) ?? trusted());
+        }
+
+        /// <summary>
         /// The same for a whole disk: somewhere below its root a folder says that it lies in the one it was found in. The root
         /// itself proves nothing, because a server may say „in the root” of every folder.
         /// </summary>

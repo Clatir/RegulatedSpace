@@ -10,7 +10,11 @@ namespace RegulatedSpace
 {
     public sealed class NetMeta
     {
-        public const string Item = "item", File = "meta.json", Purging = "purge.json";
+        /// <summary>
+        /// `Purging` = an empty file: a removal has begun. `Marked` = the description under another name, which says the same where a
+        /// full server takes no new file.
+        /// </summary>
+        public const string Item = "item", File = "meta.json", Purging = "purge.json", Marked = "meta-purge.json";
         public const int MostText = 256 * 1024;
         const int FormatNow = 1, StampLength = 48;
 
@@ -29,6 +33,8 @@ namespace RegulatedSpace
         /// <summary>There was a link in it that the server follows by itself. Led by a relative path, it leads nowhere from here, and then no list shows it.</summary>
         public bool Links;
         public long MovedAtMs, Files, Bytes;
+        /// <summary>The latest date among its files (ms since 1601): what is left of it after a removal that broke off has none later.</summary>
+        public long Newest;
 
         public string Name { get { return Rel.Substring(Rel.LastIndexOf('\\') + 1); } }
 
@@ -37,7 +43,7 @@ namespace RegulatedSpace
         public string ToJson()
         {
             JObj o = new JObj().Set("format", FormatNow).Set("owner", Owner).Set("rel", Rel).Set("share", Share).Set("movedAt", MovedAtMs).Set("reason", Reason)
-                .Set("files", Files).Set("bytes", Bytes).Set("stamp", Stamp).Set("content", Content).Set("dir", Directory);
+                .Set("files", Files).Set("bytes", Bytes).Set("stamp", Stamp).Set("content", Content).Set("newest", Newest).Set("dir", Directory);
             if (Shared) o.Set("shared", true);
             if (Links) o.Set("links", true);
             return Json.Write(o);
@@ -101,6 +107,7 @@ namespace RegulatedSpace
             m.Bytes = Number(o, "bytes");
             m.Stamp = Mark(o, "stamp");
             m.Content = Mark(o, "content");
+            m.Newest = Number(o, "newest");
             m.Directory = Flag(o, "dir", true);
             m.Shared = Flag(o, "shared", false);
             m.Links = Flag(o, "links", false);

@@ -159,6 +159,12 @@ describe('links a server follows by itself (helper/src/Walk/ServerLinks.cs)', ()
     expect(v.s.header).toMatchObject({ serverLinks: 'unknown' })
   })
 
+  it('stop the way to a thing, so that nothing comes back from the quarantine to another place', () => {
+    expect(ask([...samba('przed'), ...['projekt\\zdjecia\\2019', 'projekt\\album', 'projekt\\src\\g', 'Photos\\2019'].map((p) => `V|${p}`)])).toEqual(['zdjecia', 'album', '-', '-'])
+    // The numbers of this server prove nothing, and moving takes nobody's files away.
+    expect(ask(['U|root', 'D|a|5', 'D|a\\b|6', 'D|a\\b\\c|7', 'V|a\\b\\c'])).toEqual(['-'])
+  })
+
   it('are told also when the folder itself has nobody to ask, by what the rest of the disk says', () => {
     const lines = ['U|real', 'D|a|5', 'D|a\\b|6', 'D|poza|7', file('poza\\x', 4096), 'L|a\\skrot|poza|7']
     const v = walk(lines)
@@ -274,7 +280,8 @@ describe('the count of one thing on a network disk (helper/src/Files/NetContent.
     expect(change('a\\y|4096|4096', 'a\\y|4096|4095').stamp).not.toBe(base.stamp)
     expect(change('a\\y|4096|4096|20', 'a\\y|4096|4096|22').stamp).not.toBe(base.stamp)
     expect(change('a\\y|', 'a\\Y|').stamp).not.toBe(base.stamp)
-    expect(change('D|a\\b|6', 'D|a\\b|6|133000000000000001').stamp).not.toBe(base.stamp)
+    // Samba keeps no date of coming to be and makes it up from that of the last reading, so it is another one after every look.
+    expect(change('D|a\\b|6', 'D|a\\b|6|133000000000000001').stamp).toBe(base.stamp)
     // NTFS writes the date of a folder into the list it stands in only when somebody opens the folder, as counting it does.
     expect(change('D|a\\b|6', 'D|a\\b|6|0|133000000000000001').stamp).toBe(change('D|a\\b|6', 'D|a\\b|6|0|133000000000000002').stamp)
     // „Archive” comes with a rename.

@@ -46,13 +46,14 @@ namespace RegulatedSpace.Files
         /// Of every name, size, date (not that of the last reading) and attribute in it; the name of the thing itself is left out.
         /// Not of the date a folder was changed: NTFS writes that into the list the folder stands in only when somebody opens the
         /// folder, as this count does, so the second look would find another one. What changes it shows in the names anyway.
+        /// Not of the date of coming to be either: a server that keeps none (Samba) makes it up from that of the last reading.
         /// </summary>
         public string Stamp;
         /// <summary>The same of its files alone, without what a server adds by itself (NetMeta.Content).</summary>
         public string Content;
         /// <summary>The latest date of coming to be or of change among everything counted (FILETIME).</summary>
         public long NewestDate;
-        /// <summary>The same of the files alone: a folder changes when something in it goes.</summary>
+        /// <summary>The same of the files alone, because a folder changes when something in it goes; as NetMeta.Newest.</summary>
         public long NewestFile;
         /// <summary>The first link in it that the server followed by itself, and the first folder that may be one; null = there is none. „” = the thing itself.</summary>
         public string Link, Unsure;
@@ -124,10 +125,9 @@ namespace RegulatedSpace.Files
                     List<FolderEntry> list = new List<FolderEntry>();
                     try { at.Entry.Place = reader.Read(at.Path + "\\", list); }
                     catch (FolderException e) { throw Problem(e, name + at.Below); }
-                    bool? inside = at.Entry.Place.In(at.Up == null ? from : at.Up.Entry.Place);
-                    // As in the scan: only what the server passes off as a folder of its own.
-                    if (inside == false && ServerLinks.Plain(at.Entry.Facts) && (ServerLinks.Honest(reader, at.Path + "\\", list, at.Entry.Place) ?? trusted())) { c.Linked(at, all); continue; }
-                    if (inside != true && list.Count > 0 && c.Unsure == null) c.Unsure = at.Below;
+                    FolderPlace up = at.Up == null ? from : at.Up.Entry.Place;
+                    if (ServerLinks.Leads(reader, at.Entry.Facts, at.Path + "\\", list, at.Entry.Place, up, trusted)) { c.Linked(at, all); continue; }
+                    if (at.Entry.Place.In(up) != true && list.Count > 0 && c.Unsure == null) c.Unsure = at.Below;
                     // One server lists by the letters, another as it likes.
                     list.Sort(delegate(FolderEntry a, FolderEntry b) { return string.CompareOrdinal(a.Name, b.Name); });
                     if (check != null && QuarantineRules.Bare(list.ConvertAll<string>(delegate(FolderEntry e) { return e.Name; }))) throw No(QuarantineRules.RepositoryWhy, at == first ? "" : name + at.Below);
@@ -179,9 +179,9 @@ namespace RegulatedSpace.Files
             bool dir = p.Entry.Directory;
             NewestDate = Math.Max(NewestDate, Math.Max(e.Created, e.Modified));
             // Some servers tell the size of the folder's own list, which is nobody's file.
-            all.Add(p.Below + "|" + Text(dir ? 0 : e.Size, e.Created, dir ? 0 : e.Modified, e.Attributes & ~Changing, NetEntry.TagOf(e)));
+            all.Add(p.Below + "|" + Text(dir ? 0 : e.Size, dir ? 0 : e.Modified, e.Attributes & ~Changing, NetEntry.TagOf(e)));
             if (dir) return;
-            NewestFile = Math.Max(NewestFile, Math.Max(e.Created, e.Modified));
+            NewestFile = Math.Max(NewestFile, Math.Max(e.Created, e.Modified) / 10000);
             if (!p.OfServer) files.Add(p.Below + "|" + Text(e.Size, e.Modified));
             found.Add(p.Entry);
         }

@@ -119,7 +119,7 @@ describe.skipIf(!able)('the rules of a network disk', () => {
   })
 })
 
-const META = { format: 1, owner: 'S-1-5-21-1-2-3-1001', rel: 'Filmy\\a.mkv', share: '\\\\serwer\\dane', movedAt: 1_700_000_000_000, reason: 'Duplikat', files: 1, bytes: 4096, stamp: 'a'.repeat(48), content: 'b'.repeat(48), dir: false }
+const META = { format: 1, owner: 'S-1-5-21-1-2-3-1001', rel: 'Filmy\\a.mkv', share: '\\\\serwer\\dane', movedAt: 1_700_000_000_000, reason: 'Duplikat', files: 1, bytes: 4096, stamp: 'a'.repeat(48), content: 'b'.repeat(48), newest: 13_350_000_000_000, dir: false }
 const meta = (change: Ask, now = 0): Record<string, unknown> => tool.ask({ of: 'netmeta', json: JSON.stringify({ ...META, ...change }), now })[0]!
 
 describe.skipIf(!able)('the description beside a thing on a network disk', () => {
@@ -133,7 +133,7 @@ describe.skipIf(!able)('the description beside a thing on a network disk', () =>
   it('is refused when anything in it is not what the agent writes', () => {
     const bad: Ask[] = [
       { format: 2 }, { format: undefined }, { owner: 'anna' }, { owner: 'S-1-5-21-x' }, { owner: null }, { rel: '' }, { rel: '..\\x' }, { rel: 'a\\..\\b' }, { rel: '\\a' }, { rel: 'a\\' }, { rel: 'a:b' }, { rel: 'C:\\x' }, { rel: 5 }, { share: null },
-      { movedAt: -1 }, { movedAt: '5' }, { files: 1.5 }, { bytes: null }, { stamp: 'A'.repeat(48) }, { stamp: 'a' }, { content: null }, { dir: 'nie' }, { dir: undefined }, { shared: 1 }, { reason: null }, { reason: 'x'.repeat(1001) }
+      { movedAt: -1 }, { movedAt: '5' }, { files: 1.5 }, { bytes: null }, { stamp: 'A'.repeat(48) }, { stamp: 'a' }, { content: null }, { newest: -1 }, { newest: undefined }, { dir: 'nie' }, { dir: undefined }, { shared: 1 }, { reason: null }, { reason: 'x'.repeat(1001) }
     ]
     for (const b of bad) expect(meta(b).error, JSON.stringify(b)).toMatch(/^meta\.json: /)
   })

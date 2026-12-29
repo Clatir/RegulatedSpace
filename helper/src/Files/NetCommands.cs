@@ -335,6 +335,7 @@ namespace RegulatedSpace.Files
                     meta.Bytes = c.Bytes;
                     meta.Stamp = c.Stamp;
                     meta.Content = c.Content;
+                    meta.Newest = Math.Max(0, c.NewestFile);
                     meta.Directory = t.Directory;
                     meta.Shared = shared;
                     meta.Links = c.Link != null;
@@ -391,6 +392,7 @@ namespace RegulatedSpace.Files
         public static void Restore(JObj r, Dictionary<string, object> m)
         {
             List<string> ids = Ids(m, MostIds);
+            Dictionary<string, string> expected = Expected(m);
             string me = Account();
             JObj[] results = new JObj[ids.Count];
             Alone(delegate()
@@ -399,17 +401,36 @@ namespace RegulatedSpace.Files
                 NetDisk[] disks = NetList.Where(new NetDisks(me, new string[0]), ids, out why);
                 for (int i = 0; i < ids.Count; i++) if (disks[i] == null) results[i] = new JObj().Set("id", Prefix + ids[i]).Set("code", why[i].Code).Set("error", why[i].Message);
                 foreach (List<int> which in ByDisk(disks))
-                    OneByOne(results, which, delegate(int i) { return new JObj().Set("id", Prefix + ids[i]); }, delegate(int i, JObj one, Turn turn) { RestoreOne(disks[i], ids[i], me, one, turn); });
+                    OneByOne(results, which, delegate(int i) { return new JObj().Set("id", Prefix + ids[i]); }, delegate(int i, JObj one, Turn turn) { RestoreOne(disks[i], ids[i], expected.ContainsKey(ids[i]) ? expected[ids[i]] : null, me, one, turn); });
             });
             r.Set("results", new List<object>(results));
         }
 
-        static void RestoreOne(NetDisk disk, string id, string me, JObj one, Turn turn)
+        /// <summary>Where each of these goes back to, as the person was asked; without the letter, because the disk may have another one by now.</summary>
+        static Dictionary<string, string> Expected(Dictionary<string, object> m)
+        {
+            Dictionary<string, string> all = new Dictionary<string, string>();
+            if (!m.ContainsKey("expect")) return all;
+            List<object> ids = ListOf(m, "ids", MostIds), paths = m["expect"] as List<object>;
+            if (paths == null || paths.Count != ids.Count) throw new Refusal(Codes.Argument, "Lista „expect” nie pasuje do listy „ids”.");
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (paths[i] == null) continue;
+                NetPlace p = NetPlace.Of(paths[i] as string, delegate(string letter) { return ""; });
+                if (p == null) throw new Refusal(Codes.Argument, "Nieprawidłowa ścieżka na liście „expect”.");
+                all[((string)ids[i]).Substring(Prefix.Length)] = p.Rest;
+            }
+            return all;
+        }
+
+        static void RestoreOne(NetDisk disk, string id, string expected, string me, JObj one, Turn turn)
         {
             using (NetWay store = NetStore.Need(disk))
             using (NetHeld entry = NetStore.Mine(disk, store, id, me))
             {
                 NetMeta meta = entry.Meta;
+                // Whoever may write on the share can write another place into the description after the question was read.
+                if (expected != null && !string.Equals(expected, meta.Rel, StringComparison.OrdinalIgnoreCase)) throw Changed("Ta rzecz ma teraz zapisane inne miejsce powrotu niż w pytaniu: „" + disk.Place.Root + meta.Rel + "”. Nic się nie zmieniło. Odśwież listę i zdecyduj jeszcze raz.");
                 string why = disk.Rules.SystemReason(meta.Rel), item = entry.Folder + "\\" + NetMeta.Item;
                 if (why != null) throw new Refusal(Codes.Refused, why);
                 bool folder = (entry.Thing.Attributes & Native.ATTR_DIRECTORY) != 0;
@@ -437,6 +458,8 @@ namespace RegulatedSpace.Files
                             }
                             if (error == 0) { back = to; break; }
                             turn.Is(null);
+                            // Held, they do not go.
+                            way.Dispose();
                             way.Unmake();
                             throw Refused(error, disk.Place.Root + meta.Rel, folder);
                         }
@@ -483,7 +506,7 @@ namespace RegulatedSpace.Files
             {
                 Top = way.Find(rest.Substring(cut + 1));
                 if (NetEntry.Link(Top)) throw new Refusal(Codes.Refused, "To dowiązanie do innego miejsca, a nie plik ani folder.");
-                string why = leaving ? disk.Rules.Reason(Rest, Directory) ?? QuarantineRules.InsideReason(Top.Name, Directory, Top.Attributes, NetEntry.TagOf(Top)) ?? disk.AboveReason(way.Folder) : disk.Rules.PlaceReason(Rest);
+                string why = leaving ? disk.Rules.Reason(Rest, Directory) ?? QuarantineRules.InsideReason(Top.Name, Directory, Top.Attributes, NetEntry.TagOf(Top)) ?? disk.AboveReason(way.Folder) ?? disk.OwnReason(Rest) : disk.Rules.PlaceReason(Rest);
                 if (why != null) throw new Refusal(Codes.Refused, why);
                 passed = true;
             }

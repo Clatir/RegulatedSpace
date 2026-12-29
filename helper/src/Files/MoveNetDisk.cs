@@ -198,6 +198,7 @@ namespace RegulatedSpace.Files
 
             void Work()
             {
+                CloudFiles.Expose();
                 for (; ; )
                 {
                     Action now;
@@ -632,6 +633,8 @@ namespace RegulatedSpace.Files
         {
             // A connection that broke comes back with the next question; a server that is silent is not waited for.
             const int times = 3, pause = 1000;
+            // A new name that was left on its way may still come: until it is there, nobody can tell.
+            string[] names = ask.Abandoned ? new[] { after } : new[] { after, before };
             for (int i = 0; i < times; i++)
             {
                 if (i > 0) Thread.Sleep(pause);
@@ -641,7 +644,7 @@ namespace RegulatedSpace.Files
                     SafeFileHandle root = ask.Ask<SafeFileHandle>(end.OpenRoot);
                     try
                     {
-                        foreach (string name in new[] { after, before })
+                        foreach (string name in names)
                         {
                             SafeFileHandle h = null;
                             string path = end.Place.Rest.Length == 0 ? name : end.Place.Rest + "\\" + name;

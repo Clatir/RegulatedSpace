@@ -290,6 +290,13 @@ test('network: a server that stops answering does not hang anything', async () =
       expect(took).toBeLessThan(15_000)
       await after(r, 'przerwane')
     })
+    await test.step('przerwane w ciszy, gdy kopia dostaje nazwę', async () => {
+      const [r, took] = await quiet('ready', (moveId) => agent.ask('move.cancel', { moveId }))
+      // The new name was left on its way and may still come, so both names are said.
+      expect(r).toMatchObject({ type: 'move.cancelled', error: expect.stringContaining('nie wiadomo, czy dostała już swoją nazwę') })
+      expect(took).toBeLessThan(45_000)
+      await after(r, 'przerwane przy nazwie')
+    })
     await test.step('okno dostaje odpowiedź, zanim przestanie czekać, a inne przenoszenie rusza od razu', async () => {
       // One copy that stayed there, so that move.left has something to ask the silent server about.
       const r = await move(mine, 'X:\\Cisza', { at: 'copied', then: () => between.close() })

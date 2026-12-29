@@ -20,6 +20,7 @@ test.beforeAll(() => {
   agent = Agent.open('helper')
 })
 test.afterAll(async () => {
+  for (const line of readFileSync(`${REAL.data}\\log\\service.log`, 'utf8').split('\n').filter((l) => l.includes('czasy')).filter((_, i, all) => i % 8 === 0 || i > all.length - 4)) console.log(line)
   rmSync(HERE, { recursive: true, force: true })
   await agent?.close()
   await stopService(REAL)
@@ -54,7 +55,7 @@ interface Item {
   code?: string
 }
 
-test('time: many small files are counted, moved, listed and brought back', async () => {
+test('how long it takes: many small files are counted, moved, listed and brought back', async () => {
   test.setTimeout(20 * 60_000)
   mkdirSync(HERE, { recursive: true })
   const files = Array.from({ length: 1200 }, (_, i) => `${HERE}\\plik ${i}.tmp`)
@@ -114,11 +115,34 @@ test('time: many small files are counted, moved, listed and brought back', async
   for (const f of files) expect(readFileSync(f, 'utf8')).toBe(f)
 })
 
-test('time: what the screens ask the agent for', async () => {
+test('how long it takes: one folder with many files', async () => {
+  test.setTimeout(20 * 60_000)
+  const top = `${HERE}-folder`
+  for (let i = 0; i < 100; i++) {
+    mkdirSync(`${top}\\${i}`, { recursive: true })
+    for (let k = 0; k < 200; k++) writeFileSync(`${top}\\${i}\\${k}`, 'x')
+  }
+  const counted: number[] = []
+  for (let i = 0; i < 3; i++) counted.push((await good('files.measure', { paths: [top] })).ms)
+  say(`czas: files.measure folderu z 20 000 plików: ${shown(counted)} ms`)
+  const [item] = (await good('files.measure', { paths: [top] })).r.items as Item[]
+  const put = await service('q.put', { items: [{ path: top, record: item!.record, seq: item!.seq, bytes: item!.bytes, files: item!.files, stamp: item!.stamp }], reason: 'Test', keep: [] })
+  const [moved] = put.r.results as { id?: string; error?: string }[]
+  expect(moved!.error).toBeUndefined()
+  const back = await service('q.restore', { ids: [moved!.id] })
+  say(`czas: q.put i q.restore tego folderu: ${shown([put.ms, back.ms])} ms`)
+  rmSync(top, { recursive: true })
+})
+
+test('how long it takes: what the screens ask the agent for', async () => {
   test.setTimeout(20 * 60_000)
   for (const cmd of ['helper.status', 'volumes', 'startup.list', 'tasks.list', 'services.list', 'addons.list', 'startup.other', 'programs.list', 'system.facts', 'diagnosis.read', 'troubles.list', 'system.settings', 'sensors.read', 'usage.user', 'app.list']) {
     const times: number[] = []
-    for (let i = 0; i < 3; i++) times.push((await timed(cmd, cmd === 'app.list' ? { names: [] } : {})).ms)
+    for (let i = 0; i < 3; i++) {
+      const { ms, r } = await timed(cmd, cmd === 'app.list' ? { names: [] } : {})
+      times.push(ms)
+      if (r.czasy) say(`czasy: ${cmd} ${String(r.czasy)}`)
+    }
     say(`czas: ${cmd}: ${shown(times)} ms`)
   }
   say(`czas: usage.system: ${shown([(await service('usage.system')).ms, (await service('usage.system')).ms])} ms`)

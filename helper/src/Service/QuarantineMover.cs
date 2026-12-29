@@ -55,6 +55,7 @@ namespace RegulatedSpace
             guard = new PathGuard(config.Owner);
 #endif
             facts = QuarantineLook.Facts(config.Owner);
+            Times.Lap("facts");
         }
 
         public void Dispose()
@@ -95,7 +96,7 @@ namespace RegulatedSpace
         GuardedPath Find(string path, uint access, uint share)
         {
             if (path != null && path.StartsWith("\\\\", StringComparison.Ordinal)) throw No("To adres w sieci albo ścieżka urządzenia. Kwarantanna tam nie działa: podaj ścieżkę z literą dysku tego komputera.");
-            if (path != null && path.Length >= 3 && path[1] == ':') QuarantineStore.NeedVolume(path.Substring(0, 1).ToUpperInvariant());
+            if (path != null && path.Length >= 3 && path[1] == ':') QuarantineStore.NeedVolume(path.Substring(0, 1).ToUpperInvariant()); Times.Lap("needvolume");
             return guard.Open(path, access, share, true);
         }
 
@@ -112,7 +113,7 @@ namespace RegulatedSpace
                 if (why != null) throw No(why);
                 if (leaving) Parents(g);
                 if (rulesOnly) return new JObj().Set("path", path).Set("dir", g.Directory);
-                QuarantineContent c = Count(g, leaving);
+                Times.Lap("open"); QuarantineContent c = Count(g, leaving); Times.Lap("count");
                 return new JObj().Set("path", path).Set("dir", g.Directory).Set("record", g.Reference & NumberMask).Set("seq", g.Reference >> 48 & 0xFFFF).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
             }
         }
@@ -120,8 +121,10 @@ namespace RegulatedSpace
         /// <summary>Why this thing may not go there; null = it may. The scheduler is asked once, and only for this.</summary>
         string Stays(GuardedPath g, IList<string> keep)
         {
+            Times.Lap("open");
             if (!tasks) QuarantineLook.Tasks(facts);
             tasks = true;
+            Times.Lap("tasks");
             return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
         }
 
@@ -304,25 +307,25 @@ namespace RegulatedSpace
             // Without a claim on it first: what may not be moved must not even be held for a moment.
             using (GuardedPath seen = Seen(wish, keep))
             {
-                NeedRight(seen, who);
+                NeedRight(seen, who); Times.Lap("right1");
                 QuarantinePoints.At("put.seen");
                 using (GuardedPath g = Claim(seen))
                 {
-                    NeedRight(g, who);
+                    NeedRight(g, who); Times.Lap("claim+right2");
                     Coming c = new Coming();
                     // Its own thing may lie where the client could not put it again either, and then it goes back with a consent too.
                     using (SafeFileHandle above = Above(g)) c.Administrators = who == null || !who.MayPut(above, g.Directory);
-                    c.Log = LogOf(g.Volume, c.Administrators);
+                    Times.Lap("above"); c.Log = LogOf(g.Volume, c.Administrators); Times.Lap("log");
                     c.Same = c.Administrators || wish.Stamp != null;
                     QuarantineMeta m = new QuarantineMeta();
                     m.NoLog = c.Log == null;
                     // Before the count: to list a folder is to read it, and Windows may note the time of that.
                     QuarantineFile.Basic(g.Handle, m.Times, out m.Attributes);
                     m.ShortName = NtFile.ShortName(g.Handle);
-                    m.Parents.AddRange(Parents(g));
+                    m.Parents.AddRange(Parents(g)); Times.Lap("parents");
                     QuarantineContent content = Count(g, true);
                     Agree(content, wish);
-                    shared = m.Shared = content.Shared;
+ Times.Lap("count");                    shared = m.Shared = content.Shared;
                     m.Reason = reason;
                     Move(g, m, content, c);
                     return m.Id;
@@ -401,9 +404,9 @@ namespace RegulatedSpace
                 {
                     m.Id = entry.Id;
                     entry.Meta = m;
-                    if (c.Log != null) entry.Last = DiskLog.End(entry.Folder);
+                    if (c.Log != null) entry.Last = DiskLog.End(entry.Folder); Times.Lap("entry");
                     QuarantinePoints.At("put.entry");
-                    QuarantineFile.Create(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References)).Dispose();
+                    QuarantineFile.Create(entry.Folder, QuarantineMeta.Content, QuarantineMeta.WriteContent(content.References)).Dispose(); Times.Lap("content+sync");
                     QuarantinePoints.At("put.content");
                     byte[] text = Lines.Bytes(m.ToJson());
                     entry.MetaHash = QuarantineMeta.HashOf(text);
@@ -411,8 +414,8 @@ namespace RegulatedSpace
                     string failed;
                     long last;
                     using (FileStream meta = QuarantineFile.Create(entry.Folder, QuarantineMeta.File, text))
-                    {
-                        failed = c.Log == null ? null : Written(delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); });
+                    { Times.Lap("meta+sync");
+                        failed = c.Log == null ? null : Written(delegate() { QuarantineSeal.Begin(m.Id, entry.MetaHash); }); Times.Lap("seal.begin");
                         if (failed != null) throw new Refusal(Codes.Failed, failed + ", więc nic nie zostało przeniesione.");
                         siblings = Siblings(store, volume, g.Handle, !g.Directory && content.Shared, g.Reference, m.Id, c.Log);
                         QuarantinePoints.At("put.checked");
@@ -422,12 +425,12 @@ namespace RegulatedSpace
                         moved = true;
                         entry.Item = g.Reference;
                         // Whatever was done to it before it came has no higher number than this one.
-                        last = c.Log == null ? 0 : DiskLog.End(g.Handle);
+                        last = c.Log == null ? 0 : DiskLog.End(g.Handle); Times.Lap("rename");
                         g.Handle.Dispose();
                         QuarantinePoints.At("put.moved");
-                        item = Held(entry);
+                        item = Held(entry); Times.Lap("held");
                         // The rename is in the log of NTFS before this one; now that is on the disk too.
-                        failed = Written(delegate() { meta.Flush(true); });
+                        failed = Written(delegate() { meta.Flush(true); }); Times.Lap("sync3");
                     }
                     QuarantinePoints.At("put.count");
                     Settle(store, volume, entry, item, content, c, last, siblings, failed);
@@ -466,13 +469,14 @@ namespace RegulatedSpace
             bool intact = now != null && !reached && now.Kept == content.Kept;
             bool differs = busy || (c.Same && now != null && !intact);
             if (c.Log != null && now != null && !reached && failed == null) failed = Written(delegate() { QuarantineSeal.Write(m.Id, entry.MetaHash, now.Seal, c.Log); });
+            Times.Lap("arrived+seal");
             if (!intact) siblings.Clear();
             else if (failed == null)
             {
                 if (!m.Directory && content.Shared) renamed[now.Stamp] = Before(content.Stamp);
                 SealAgain(store, volume, siblings, entry.Item, last);
             }
-            QuarantineJournal.TryAdd(QuarantineJournal.Moved, m.Id, store.Volume.Letter + ":" + m.Path, m.Files, m.Bytes, true, m.MovedAtMs);
+            QuarantineJournal.TryAdd(QuarantineJournal.Moved, m.Id, store.Volume.Letter + ":" + m.Path, m.Files, m.Bytes, true, m.MovedAtMs); Times.Lap("journal");
             QuarantinePoints.At("put.journal");
             if (failed == null && !differs) return;
             // Not to a place of an administrator: that is where it could do harm.

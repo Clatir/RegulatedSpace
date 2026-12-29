@@ -60,6 +60,7 @@ namespace RegulatedSpace
         void Alone(Work work)
         {
             Ready();
+            Times.Begin();
             using (QuarantineLock held = QuarantineLock.Take(0))
             {
                 if (held == null) throw new Refusal(Codes.Busy, "Trwa inna operacja na kwarantannie. Poczekaj, aż się skończy.");
@@ -68,12 +69,12 @@ namespace RegulatedSpace
                 {
                     Stores(null, delegate(List<QuarantineStore> stores)
                     {
-                        QuarantineReconcile.Run(stores);
+                        Times.Lap("stores"); QuarantineReconcile.Run(stores); Times.Lap("reconcile");
                         work(stores);
                     });
                 }
                 // Looked for anew: a thing that did not come in after all may have made a folder on a disk that had none.
-                finally { Stores(null, QuarantineStore.Tidy); }
+                finally { Times.Lap("work"); Stores(null, QuarantineStore.Tidy); Times.Lap("tidy"); Log.Info("czasy: " + Times.Told()); }
             }
         }
 
@@ -303,6 +304,7 @@ namespace RegulatedSpace
             Fits(paths);
             bool leaving = Json.Bool(args, "leaving", false), rulesOnly = Json.Bool(args, "rulesOnly", false);
             List<object> items = new List<object>();
+            Times.Begin();
             using (QuarantineMover mover = new QuarantineMover(config))
                 foreach (string p in paths)
                 {
@@ -310,6 +312,7 @@ namespace RegulatedSpace
                     JObj failed = Each(new JObj().Set("path", p), delegate() { measured = mover.Measure(p, leaving, rulesOnly); });
                     items.Add(measured ?? failed);
                 }
+            Log.Info("czasy liczenia: " + Times.Told());
             r.Set("items", items);
             return null;
         }

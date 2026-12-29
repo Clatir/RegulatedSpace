@@ -38,15 +38,15 @@ namespace RegulatedSpace
                         string p = names.Place(Text(k, name));
                         if (p != null && !f.ProgramFiles.Contains(p)) f.ProgramFiles.Add(p);
                     }
-                Accounts(machine, owner, f, names);
+                Accounts(machine, owner, f, names); Times.Lap("f.accounts");
                 f.Own.Add(Places.Programs);
                 f.Own.Add(Places.Data);
-                Synced(machine, user, f, names);
-                foreach (RegistryKey root in new[] { machine, machine32, user }) if (root != null) Programs(root, f, names);
-                QuarantineGames.Add(machine32, user, f, names);
-                Services(machine, f, names);
+                Synced(machine, user, f, names); Times.Lap("f.synced");
+                foreach (RegistryKey root in new[] { machine, machine32, user }) if (root != null) Programs(root, f, names); Times.Lap("f.programs");
+                QuarantineGames.Add(machine32, user, f, names); Times.Lap("f.games");
+                Services(machine, f, names); Times.Lap("f.services");
             }
-            Running(f);
+            Running(f); Times.Lap("f.running");
             return f;
         }
 

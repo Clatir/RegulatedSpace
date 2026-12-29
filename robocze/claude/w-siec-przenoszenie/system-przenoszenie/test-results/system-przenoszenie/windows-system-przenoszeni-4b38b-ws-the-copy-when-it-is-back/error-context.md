@@ -7,217 +7,185 @@
 # Test info
 
 - Name: windows\system-przenoszenie-siec.spec.ts >> network: a share that goes away at any moment leaves the original whole, and the program shows the copy when it is back
-- Location: tests\windows\system-przenoszenie-siec.spec.ts:408:1
+- Location: tests\windows\system-przenoszenie-siec.spec.ts:419:1
 
 # Error details
 
 ```
-Error: brak odpowiedzi: [{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"}]
+Error: copied: oryginał się zmienił (5):
+.
+    jest: otw 134429980420553907
+    było: otw 131214816033108543
+\Długa\0dddddddddddddddddddddddddddddddd…dddddddddddddddddddddddddddddddddddddddd
+    jest: otw 134429980408067433
+    było: otw 131214816054382890
+\Długa\0dddddddddddddddddddddddddddddddd…dddddddddddddddddddddddddddddddddddddddd
+    jest: otw 134429980407926583
+    było: otw 131214816005031567
+\Skompresowany
+    jest: otw 134429980408384677
+    było: otw 131214816044154873
+\Wiele małych
+    jest: otw 134429980419204952
+    było: otw 131214816022016791
 ```
 
 # Test source
 
 ```ts
-  47  | }
-  48  | 
-  49  | export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {
-  50  |   const r = spawnSync(file, args, { encoding: 'utf8', timeout: ms, env: { ...process.env, ...env }, windowsHide: true })
-  51  |   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}` }
-  52  | }
-  53  | 
-  54  | // ------------------------------------------------------------------ accounts
-  55  | 
-  56  | export interface Account {
-  57  |   name: string
-  58  |   word: string
-  59  |   sid: string
-  60  | }
-  61  | 
-  62  | export function makeAccount(name: string): Account {
-  63  |   const word = `Rs1!${randomBytes(12).toString('hex')}`
-  64  |   const sid = ps(`
-  65  |     $p = ConvertTo-SecureString '${word}' -AsPlainText -Force
-  66  |     if (Get-LocalUser '${name}' -ErrorAction SilentlyContinue) { Set-LocalUser '${name}' -Password $p } else { New-LocalUser '${name}' -Password $p | Out-Null; Add-LocalGroupMember -SID S-1-5-32-545 -Member '${name}' }
-  67  |     (Get-LocalUser '${name}').SID.Value`)
-  68  |   return { name, word, sid }
-  69  | }
-  70  | 
-  71  | /** A name of its own per run: a new worker of Playwright would count from one again. */
-  72  | const place = (): string => `${SHARED}\\${randomBytes(6).toString('hex')}`
-  73  | 
-  74  | function start(a: Account, file: string, args: string, wait: boolean): void {
-  75  |   const script = `
-  76  |     $c = New-Object PSCredential('${a.name}', (ConvertTo-SecureString '${a.word}' -AsPlainText -Force))
-  77  |     try { $p = Start-Process '${file}' -ArgumentList '${args}' -Credential $c -WindowStyle Hidden -WorkingDirectory '${SHARED}' -PassThru ${wait ? '-Wait' : ''} }
-  78  |     # A program quicker than Start-Process, which then complains that there is nothing left to wait for.
-  79  |     catch { if ("$_" -notmatch 'has exited') { throw } }`
-  80  |   if (wait) ps(script)
-  81  |   // Its output would stay open as long as the program it started runs.
-  82  |   else if (spawnSync('powershell.exe', encoded(script), { stdio: 'ignore', timeout: 60_000, env: PLAIN }).status !== 0) throw new Error(`${file} nie ruszył na koncie ${a.name}`)
-  83  | }
-  84  | 
-  85  | /** A PowerShell script on an ordinary account: what it wrote with `Say`, errors as „BŁĄD …”. */
-  86  | export function psAs(a: Account, script: string, wait = true): string {
-  87  |   const base = place()
-  88  |   writeFileSync(`${base}.ps1`, `\ufeff$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'\nfunction Say($t) { [IO.File]::AppendAllText('${base}.txt', "$t\`n") }\ntry {\n${script}\n} catch { Say "BŁĄD $($_.Exception.GetBaseException().GetType().Name): $($_.Exception.GetBaseException().Message)" }\n`)
-  89  |   start(a, 'powershell.exe', `-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${base}.ps1`, wait)
-  90  |   return wait ? (existsSync(`${base}.txt`) ? readFileSync(`${base}.txt`, 'utf8').trim() : '') : `${base}.txt`
-  91  | }
-  92  | 
-  93  | export interface Line {
-  94  |   re?: number
-  95  |   ok?: boolean
-  96  |   code?: string
-  97  |   error?: string
-  98  |   type?: string
-  99  |   scanId?: string
-  100 |   [key: string]: unknown
-  101 | }
-  102 | export interface Step {
-  103 |   send: Record<string, unknown>
-  104 |   wait?: string
-  105 | }
-  106 | 
-  107 | /** rs-agent.exe on an ordinary account, step by step; the answers in order and all lines. */
-  108 | export function agentAs(a: Account, build: string, steps: Step[]): { answers: Line[]; lines: Line[] } {
-  109 |   const base = place()
-  110 |   writeFileSync(`${base}.json`, JSON.stringify(steps))
-  111 |   start(a, `${PROGRAMS}\\node.exe`, `${PROGRAMS}\\agent-steps.mjs ${exe(build, 'rs-agent')} ${base}.json ${base}.out`, true)
-  112 |   if (!existsSync(`${base}.out`)) throw new Error(`rs-agent na koncie ${a.name} nic nie zapisał`)
-  113 |   const r = JSON.parse(readFileSync(`${base}.out`, 'utf8')) as { lines: Line[]; error: string | null }
-  114 |   if (r.error) throw new Error(`${r.error}: ${JSON.stringify(r.lines)}`)
-  115 |   return { answers: r.lines.filter((l) => l.re !== undefined), lines: r.lines }
-  116 | }
-  117 | 
-  118 | // ------------------------------------------------------------------ the agent and the pipe, as this account
-  119 | 
-  120 | class Talk {
-  121 |   readonly lines: Line[] = []
-  122 |   closed = false
-  123 |   private next = 1
-  124 |   private wake: (() => void)[] = []
-  125 | 
-  126 |   constructor(private readonly write: (text: string | Buffer) => void) {}
-  127 | 
-  128 |   take(line: string): void {
-  129 |     this.lines.push(JSON.parse(line) as Line)
-  130 |     this.stir()
-  131 |   }
-  132 |   end(): void {
-  133 |     this.closed = true
-  134 |     this.stir()
-  135 |   }
-  136 |   private stir(): void {
-  137 |     for (const w of this.wake.splice(0)) w()
-  138 |   }
-  139 |   raw(text: string | Buffer): void {
-  140 |     this.write(text)
-  141 |   }
-  142 |   async until(what: (l: Line) => boolean, ms = 60_000): Promise<Line> {
-  143 |     const end = Date.now() + ms
-  144 |     for (;;) {
-  145 |       const found = this.lines.find(what)
-  146 |       if (found) return found
-> 147 |       if (this.closed || Date.now() > end) throw new Error(`${this.closed ? 'połączenie zamknięte' : 'brak odpowiedzi'}: ${JSON.stringify(this.lines.slice(-5))}`)
-      |                                                  ^ Error: brak odpowiedzi: [{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"},{"type":"alive"}]
-  148 |       await Promise.race([new Promise<void>((r) => this.wake.push(r)), sleep(500)])
-  149 |     }
-  150 |   }
-  151 |   ask(cmd: string, args: Record<string, unknown> = {}, ms?: number): Promise<Line> {
-  152 |     const id = this.next++
-  153 |     this.write(`${JSON.stringify({ ...args, cmd, id })}\n`)
-  154 |     return this.until((l) => l.re === id, ms)
-  155 |   }
-  156 |   async gone(ms = 20_000): Promise<boolean> {
-  157 |     for (const end = Date.now() + ms; !this.closed && Date.now() < end; ) await sleep(100)
-  158 |     return this.closed
-  159 |   }
-  160 | }
-  161 | 
-  162 | export class Pipe extends Talk {
-  163 |   private constructor(readonly socket: Socket) {
-  164 |     super((t) => void socket.write(t))
-  165 |     socket.on('error', () => undefined)
-  166 |     socket.on('close', () => this.end())
-  167 |     createInterface({ input: socket }).on('line', (l) => this.take(l))
-  168 |   }
-  169 |   static open(names: Names): Promise<Pipe> {
-  170 |     return new Promise((done, fail) => {
-  171 |       const socket = connect(`\\\\.\\pipe\\${names.pipe}`)
-  172 |       socket.once('error', fail)
-  173 |       socket.once('connect', () => done(new Pipe(socket)))
-  174 |     })
-  175 |   }
-  176 |   close(): void {
-  177 |     this.socket.destroy()
-  178 |   }
-  179 | }
-  180 | 
-  181 | export class Agent extends Talk {
-  182 |   private constructor(readonly child: ChildProcess) {
-  183 |     super((t) => void child.stdin!.write(t))
-  184 |     child.on('exit', () => this.end())
-  185 |     createInterface({ input: child.stdout! }).on('line', (l) => this.take(l))
-  186 |   }
-  187 |   static open(build: string): Agent {
-  188 |     return Agent.at(exe(build, 'rs-agent'))
-  189 |   }
-  190 |   static at(file: string): Agent {
-  191 |     return new Agent(spawn(file, [], { stdio: ['pipe', 'pipe', 'inherit'] }))
-  192 |   }
-  193 |   service(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
-  194 |     return this.ask('svc', { call: { ...args, cmd } })
-  195 |   }
-  196 |   async close(): Promise<void> {
-  197 |     this.child.stdin!.end()
-  198 |     await this.gone()
-  199 |   }
-  200 | }
-  201 | 
-  202 | // ------------------------------------------------------------------ the service
-  203 | 
-  204 | export interface Service {
-  205 |   exists: boolean
-  206 |   /** 1 stopped, 3 stopping, 4 running */
-  207 |   state: number
-  208 |   pid: number
-  209 |   win32: number
-  210 |   specific: number
-  211 | }
-  212 | 
-  213 | export function service(names: Names): Service {
-  214 |   const r = run('sc.exe', ['queryex', names.service])
-  215 |   const n = (label: string): number => Number(new RegExp(`${label}\\s*:\\s*(\\d+)`).exec(r.out)?.[1] ?? -1)
-  216 |   return { exists: r.code === 0, state: n('STATE'), pid: n('PID'), win32: n('WIN32_EXIT_CODE'), specific: n('SERVICE_EXIT_CODE') }
-  217 | }
-  218 | 
-  219 | export async function untilState(names: Names, state: number, ms = 30_000): Promise<Service> {
-  220 |   for (const end = Date.now() + ms; ; await sleep(250)) {
-  221 |     const s = service(names)
-  222 |     if (s.state === state || Date.now() > end) return s
-  223 |   }
-  224 | }
-  225 | 
-  226 | export async function startService(names: Names): Promise<Service> {
-  227 |   await untilState(names, 1, 1000)
-  228 |   // Without clients the service ends by itself, and Windows refuses to start one that is just ending: that is asked again.
-  229 |   for (let again = 0; again < 60 && service(names).state !== 4 && run('sc.exe', ['start', names.service]).code !== 0; again++) await sleep(250)
-  230 |   return untilState(names, 4)
-  231 | }
-  232 | 
-  233 | /** A client of the running service: with one it does not end by itself, which it may do between any two other steps. */
-  234 | export async function holdService(names: Names): Promise<Pipe> {
-  235 |   for (const end = Date.now() + 60_000; ; await sleep(250)) {
-  236 |     await startService(names)
-  237 |     try {
-  238 |       return await Pipe.open(names)
-  239 |     } catch (e) {
-  240 |       if (Date.now() > end) throw e
-  241 |     }
-  242 |   }
-  243 | }
-  244 | 
-  245 | export async function stopService(names: Names): Promise<void> {
-  246 |   if (service(names).state === 1) return
-  247 |   run('sc.exe', ['stop', names.service])
+  1   | /**
+  2   |  * move.check, move.start and move.left with a network disk on one side or on both, on a real Windows that serves its own
+  3   |  * folders to itself. What came of it is looked at from behind the server, on the disk it serves, and not through the network
+  4   |  * and the code under test. Windows CI only.
+  5   |  */
+  6   | import { expect, test } from '@playwright/test'
+  7   | import { execFile } from 'node:child_process'
+  8   | import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+  9   | import { connect, createServer, type Socket } from 'node:net'
+  10  | import { join, resolve } from 'node:path'
+  11  | import type { MoveDone } from '../../src/shared/files'
+  12  | import { Agent, prepare, ps, PROGRAMS, ROOT, run, sleep, type Line } from './tools'
+  13  | 
+  14  | const BASE = `${ROOT}\\przenoszenie-siec`
+  15  | /** Things of this computer, and the folder behind the share N:, both on the disk with Windows. */
+  16  | const HERE = `${BASE}\\dysk`
+  17  | const NEAR = `${BASE}\\serwer`
+  18  | /** Another disk: the folder behind the share O:, and a place that is not shared. */
+  19  | const DISK = 'V:\\'
+  20  | const FAR = `${DISK}serwer`
+  21  | const LOCAL = `${DISK}lokalne`
+  22  | const VHD = `${ROOT}\\dysk-siec.vhdx`
+  23  | const PROBA = join(PROGRAMS, 'proba.exe')
+  24  | const PORT = 10445
+  25  | const TEMPORARY = /^~RegulatedSpace [0-9a-f]{32}\.tmp$/
+  26  | const PLACE = 'Oryginał leży tam, gdzie leżał.'
+  27  | 
+  28  | // ------------------------------------------------------------------ what a tree is
+  29  | 
+  30  | const proba = (...args: string[]): string => {
+  31  |   const r = run(PROBA, args, {}, 300_000)
+  32  |   if (r.code !== 0) throw new Error(`proba ${args.join(' ')}: ${r.out}`)
+  33  |   return r.out
+  34  | }
+  35  | const exact = (path: string): string => proba('picture', path, 'exact')
+  36  | /** The folder nobody may write to keeps the date of the last opening for itself. */
+  37  | const closed = (text: string): string => text.replace(/^(\\Tylko odczyt.*?) \| otw \d+/gm, '$1')
+  38  | /** Without what a server decides for itself: rights, and on a server also how its disk packs things. */
+  39  | const picture = (path: string, server: boolean): string =>
+  40  |   closed(proba('picture', path))
+  41  |     .replace(/ \| prawa [^|\n]*/g, '')
+  42  |     .replace(/ \| atr ([0-9a-f]+)/g, (_, a: string) => ` | atr ${(parseInt(a, 16) & (server ? ~0x800 : ~0)).toString(16)}`)
+  43  |     .replace(server ? / skompresowany/g : /$^/g, '')
+  44  | const same = (is: string, was: string, what: string): void => {
+  45  |   if (is === was) return
+  46  |   const fields = (text: string): Map<string, string[]> => new Map(text.trim().split('\n').map((l) => l.split(' | ').map((f) => f.trim())).map((f) => [f[0]!, f.slice(1)]))
+  47  |   const [a, b] = [fields(is), fields(was)]
+  48  |   const lines: string[] = []
+  49  |   for (const path of new Set([...a.keys(), ...b.keys()])) {
+  50  |     const [now, before] = [a.get(path), b.get(path)]
+  51  |     const differs = (x?: string[], y?: string[]): string => (x ? x.filter((f) => !y?.includes(f)).join(' | ').slice(0, 400) : 'nie ma')
+  52  |     if (differs(now, before) || differs(before, now)) lines.push(`${path.length > 90 ? `${path.slice(0, 40)}…${path.slice(-40)}` : path}\n    jest: ${differs(now, before)}\n    było: ${differs(before, now)}`)
+  53  |   }
+> 54  |   throw new Error(`${what} (${lines.length}):\n${lines.slice(0, 12).join('\n')}`)
+      |         ^ Error: copied: oryginał się zmienił (5):
+  55  | }
+  56  | const untouched = (path: string, before: string, what: string): void => same(closed(exact(path)), closed(before), `${what}: oryginał się zmienił`)
+  57  | const tree = (path: string, megabytes: number): string => {
+  58  |   if (!existsSync(path)) {
+  59  |     const made = proba('tree', path, String(megabytes), 'siec')
+  60  |     console.log(made)
+  61  |     expect(made, 'maszyna odmówiła zbyt wielu przypadków').not.toMatch(/(BRAK[^]*){3}/)
+  62  |   }
+  63  |   return path
+  64  | }
+  65  | 
+  66  | // ------------------------------------------------------------------ servers and disks
+  67  | 
+  68  | const share = (name: string, path: string): void => void ps(`if (-not (Get-SmbShare '${name}' -ErrorAction SilentlyContinue)) { New-SmbShare -Name '${name}' -Path '${path}' -FullAccess (whoami) | Out-Null }`)
+  69  | const unshare = (name: string): void => void ps(`Remove-SmbShare '${name}' -Force`)
+  70  | /** Not with `spawnSync`: the way through this test (Between) has to keep working meanwhile. */
+  71  | const use = (...args: string[]): Promise<void> => new Promise((ok, no) => execFile('net.exe', ['use', ...args], (e, out, err) => (e ? no(new Error(`net use ${args.join(' ')}: ${out}${err}`)) : ok())))
+  72  | const letter = async (name: string, address: string, ...more: string[]): Promise<void> => {
+  73  |   if (!ps(`(Get-SmbMapping -LocalPath '${name}' -ErrorAction SilentlyContinue).RemotePath`)) await use(name, address, ...more)
+  74  | }
+  75  | const diskpart = (...lines: string[]): void => {
+  76  |   const file = `${ROOT}\\diskpart-siec.txt`
+  77  |   writeFileSync(file, lines.join('\r\n'))
+  78  |   const r = run('diskpart.exe', ['/s', file])
+  79  |   if (r.code !== 0) throw new Error(`diskpart: ${r.out}`)
+  80  | }
+  81  | const disk = (file: string, fs: string, at: string): void => {
+  82  |   if (existsSync(`${at}:\\`)) return
+  83  |   if (existsSync(file)) diskpart(`select vdisk file=${file}`, 'attach vdisk')
+  84  |   else diskpart(`create vdisk file=${file} maximum=1500 type=expandable`, `select vdisk file=${file}`, 'attach vdisk', 'create partition primary', `format fs=${fs} quick label=RSSIEC`, `assign letter=${at}`)
+  85  | }
+  86  | 
+  87  | /** A cable between the program and the server of this machine that can be cut or go quiet. */
+  88  | class Between {
+  89  |   private readonly all = new Set<Socket>()
+  90  |   private quiet = false
+  91  |   private readonly server = createServer((a) => {
+  92  |     const b = connect({ host: '127.0.0.1', port: 445 })
+  93  |     for (const [from, to] of [[a, b], [b, a]] as const) {
+  94  |       this.all.add(from)
+  95  |       from.setNoDelay()
+  96  |       from.on('data', (d) => void to.write(d))
+  97  |       from.on('error', () => undefined)
+  98  |       from.on('close', () => {
+  99  |         this.all.delete(from)
+  100 |         to.destroy()
+  101 |       })
+  102 |       if (this.quiet) from.pause()
+  103 |     }
+  104 |   })
+  105 |   open(): Promise<void> {
+  106 |     return new Promise((ok) => this.server.listen(PORT, ok))
+  107 |   }
+  108 |   freeze(): void {
+  109 |     this.quiet = true
+  110 |     for (const s of this.all) s.pause()
+  111 |   }
+  112 |   thaw(): void {
+  113 |     this.quiet = false
+  114 |     for (const s of this.all) s.resume()
+  115 |   }
+  116 |   close(): void {
+  117 |     this.server.close()
+  118 |     for (const s of this.all) s.destroy()
+  119 |   }
+  120 | }
+  121 | 
+  122 | test.beforeAll(async () => {
+  123 |   prepare()
+  124 |   if (!existsSync(PROBA)) {
+  125 |     const csc = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', `/out:${PROBA}`, resolve('helper/tests/move-windows/Proba.cs')])
+  126 |     if (csc.code !== 0) throw new Error(csc.out)
+  127 |   }
+  128 |   console.log(run('fsutil.exe', ['behavior', 'set', 'disablelastaccess', '0']).out)
+  129 |   disk(VHD, 'ntfs', DISK[0]!)
+  130 |   for (const d of [HERE, NEAR, FAR, LOCAL]) mkdirSync(d, { recursive: true })
+  131 |   share('rs-near', NEAR)
+  132 |   share('rs-far', FAR)
+  133 |   await letter('N:', '\\\\localhost\\rs-near')
+  134 |   await letter('O:', '\\\\localhost\\rs-far')
+  135 | })
+  136 | 
+  137 | // ------------------------------------------------------------------ the agent
+  138 | 
+  139 | let agent: Agent
+  140 | async function fresh(): Promise<Agent> {
+  141 |   agent = Agent.open('helper-test')
+  142 |   expect(await agent.ask('init')).toMatchObject({ ok: true })
+  143 |   return agent
+  144 | }
+  145 | /** What one test left must not decide about the next; each of them looks for leftovers of its own. */
+  146 | test.beforeEach(() => {
+  147 |   for (const d of [FAR, LOCAL, NEAR]) for (const n of leftovers(d)) wipe(`${d}\\${n}`)
+  148 | })
+  149 | test.afterEach(async () => {
+  150 |   const slow = agent?.lines.filter((l) => l.type === 'log') ?? []
+  151 |   if (slow.length) console.log(slow.map((l) => String(l.message).slice(0, 600)).join('\n'))
+  152 |   await agent?.close()
+  153 | })
+  154 | 
 ```

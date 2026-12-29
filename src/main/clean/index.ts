@@ -9,6 +9,7 @@ import type { CleanCategory, Places } from '@shared/catalog/types'
 import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
 import { counted } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
+import { onNetwork } from '@shared/net'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import type { Busy } from '../features'
 import type { Bin, BinSteps } from '../quarantine'
@@ -46,6 +47,7 @@ const HELD: Record<LeftWhy, string> = {
   chmura: 'są tam pliki z chmury',
   kod: 'jest tam folder z kodem',
   przenoszenie: 'jest tam kopia z niedokończonego przenoszenia na inny dysk',
+  kwarantanna: 'jest tam kwarantanna tego programu',
   nieodczytane: 'części nie udało się odczytać, więc nie wiadomo, co by zniknęło',
   dowiązanie: 'to dowiązanie do innego miejsca'
 }
@@ -430,7 +432,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const lying = new Set(went.filter((p) => p.id && p.error).map((p) => p.id!))
     for (const o of those) {
       const ids = o.ids.filter((id) => lying.has(id))
-      if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length }
+      if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
       // Where all of it lies in the quarantine, nothing of this one came back.
       else if (ids.length < o.ids.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
       o.moved = { files: 0, bytes: 0 }

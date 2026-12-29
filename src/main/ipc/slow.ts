@@ -19,7 +19,7 @@ const RecordingId = z.string().regex(/^\d{1,16}$/)
 const Wish = z.discriminatedUnion('state', [z.strictObject({ state: z.literal('off') }), z.strictObject({ state: z.literal('delay'), minutes: z.number().int().min(1).max(10) })])
 const SystemWish = z.discriminatedUnion('what', [
   z.strictObject({ what: z.literal('plan'), plan: z.guid() }),
-  z.strictObject({ what: z.literal('mode'), mode: z.enum(['oszczedny', 'zrownowazony', 'wydajny']) }),
+  z.strictObject({ what: z.literal('mode'), mode: z.enum(['oszczedny', 'zrownowazony', 'wydajny']), source: z.enum(['prad', 'bateria']).nullable() }),
   z.strictObject({ what: z.literal('hibernation'), on: z.boolean() }),
   z.strictObject({ what: z.literal('wake'), device: EntryId, on: z.literal(false) })
 ])

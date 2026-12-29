@@ -1,11 +1,11 @@
 /** The lines of a recording's chart. Each measure has its own panel and its own scale: never two on one axis. */
 import { formatNumber } from '@shared/format'
-import type { Recording, RecordingSample } from '@shared/slow'
+import type { Recording, RecordingFrame, RecordingSample } from '@shared/slow'
 
 const GB = 1024 ** 3
 
 export interface Series {
-  id: 'cpu' | 'memory' | 'disk' | 'gpu' | 'interrupts'
+  id: 'frames' | 'cpu' | 'memory' | 'disk' | 'gpu' | 'interrupts'
   name: string
   /** The name over a narrow column of numbers. */
   short: string
@@ -13,11 +13,44 @@ export interface Series {
   values: (number | null)[]
   /** The top of the panel's scale; it starts at zero. */
   max: number
+  /** Values above the scale touch its edge, and that is said. */
+  cut?: true
   write: (value: number | null) => string
 }
 
 const mean = (v: number[]): number => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0)
 const percent = (n: number): string => `${formatNumber(Math.round(n))}%`
+
+/**
+ * The longest time without a new frame that each reading met; null = no program with frames was in front. A long frame counts
+ * in every reading it lasts through, so a still picture is a plateau and not a hole.
+ */
+export function longestFrames(samples: readonly { t: number }[], rows: readonly RecordingFrame[]): (number | null)[] {
+  const out: (number | null)[] = samples.map(() => null)
+  if (!samples.length) return out
+  for (const [t, , ms] of rows) {
+    // The first reading that ends at or after the beginning of the frame, and on to the one that holds its end.
+    for (let i = firstFrom(samples, t - ms); i < samples.length; i++) {
+      out[i] = Math.max(out[i] ?? 0, ms)
+      if (samples[i]!.t >= t) break
+    }
+  }
+  return out
+}
+
+const firstFrom = (samples: readonly { t: number }[], t: number): number => {
+  let lo = 0
+  let hi = samples.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (samples[mid]!.t < t) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+/** One loading screen of seconds would press every stutter flat: the scale ends well above the usual. */
+const FRAME_SCALE = { least: 50, most: 250 }
 
 export function series(r: Recording): Series[] {
   const of = (get: (s: RecordingSample) => number) => r.samples.map(get)
@@ -33,6 +66,14 @@ export function series(r: Recording): Series[] {
   ]
   // A card that could not be read has no line rather than a flat zero.
   if (r.samples.some((s) => s.gpuBusy !== null)) out.splice(3, 0, { id: 'gpu', name: 'Karta graficzna', short: 'Karta', values: r.samples.map((s) => s.gpuBusy), max: 100, write: known(percent) })
+  const frames = longestFrames(r.samples, r.frames?.rows ?? [])
+  if (frames.some((v) => v !== null)) {
+    const longest = Math.max(...frames.map((v) => v ?? 0))
+    out.unshift({
+      id: 'frames', name: 'Najdłuższa klatka gry', short: 'Klatka', values: frames, max: Math.min(FRAME_SCALE.most, Math.max(FRAME_SCALE.least, longest)), ...(longest > FRAME_SCALE.most && { cut: true as const }),
+      write: (n) => (n === null ? 'brak' : `${formatNumber(Math.round(n))}\u00a0ms`)
+    })
+  }
   return out
 }
 

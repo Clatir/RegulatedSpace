@@ -1,4 +1,5 @@
 /** A loaded scan: the columns of RSSCAN01 as typed arrays over the file's bytes (docs/kontrakty.md 2). */
+import { quarantineFolder } from '@shared/quarantine'
 import { F, SCAN_COLUMNS, SCAN_MAGIC, type ScanHeader } from '@shared/scanFormat'
 
 export interface Scan {
@@ -112,4 +113,22 @@ export function namesOf(s: Scan): (i: number) => number[] {
     }
     return by.get(main) ?? []
   }
+}
+
+const SHORTEST = '$RegulatedSpace.Quarantine'.length
+/** The folder of a quarantine of this program, at any depth: that of a network disk lies in the folder which is shared. */
+export const isQuarantine = (s: Scan, i: number): boolean => s.nameLen[i]! >= SHORTEST && isDir(s, i) && quarantineFolder(nameOf(s, i)) !== null
+/** The outermost quarantine a node is or lies in; -1 = in none. */
+export function quarantineOf(s: Scan, i: number): number {
+  let found = -1
+  for (let up = i; up > 0; up = s.parent[up]!) if (isQuarantine(s, up)) found = up
+  return found
+}
+/** A thing waiting in a quarantine; an empty one holds nothing back. */
+export const waitsInQuarantine = (s: Scan, i: number): boolean => isDir(s, i) && s.parent[i]! > 0 && isQuarantine(s, s.parent[i]!)
+/** Every folder with a quarantine somewhere below it in which something waits. */
+export function quarantineHolders(s: Scan): Set<number> {
+  const out = new Set<number>()
+  for (let i = 1; i < s.n; i++) if (waitsInQuarantine(s, i)) for (let up = s.parent[s.parent[i]!]!; up >= 0 && !out.has(up); up = s.parent[up]!) out.add(up)
+  return out
 }

@@ -6,7 +6,7 @@ import type { CleanCategory, Places } from '@shared/catalog/types'
 import type { CleanLeft, LeftWhy } from '@shared/clean'
 import { F } from '@shared/scanFormat'
 import { codeMark, ofPrograms } from './kinds'
-import { nameOf, pathOf } from './scan'
+import { nameOf, pathOf, quarantineOf, waitsInQuarantine } from './scan'
 import { childrenOf, fold } from './tree'
 import type { ScanView } from './view'
 
@@ -142,6 +142,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
       const f = s.flags[i]!
       if (v.isKeepRoot(i)) return { ...at, why: 'nie ruszać' }
       if (v.moving.has(i) && !thrown) return { ...at, why: 'przenoszenie' }
+      if (!thrown && waitsInQuarantine(s, i)) return { ...at, why: 'kwarantanna' }
       if (f & F.DENIED) return { ...at, why: 'nieodczytane' }
       const cloud = (f & (F.CLOUD | F.RECALL)) !== 0
       if (cloud && !thrown) return { ...at, why: 'chmura' }
@@ -174,6 +175,7 @@ export function findCategory(v: ScanView, c: CleanCategory, places: Places, now:
     for (let up = s.parent[i]!; up >= 0; up = s.parent[up]!) if (named.has(up)) return
     if (v.isKept(i)) return leave(i, 'nie ruszać')
     if (v.isMoving(i) && !thrown) return leave(i, 'przenoszenie')
+    if (!thrown && quarantineOf(s, i) > 0) return leave(i, 'kwarantanna')
     const { newest, why, special } = inspect(i)
     if (why) return leave(i, why)
     if (!thrown && inCode(i)) return leave(i, 'kod')

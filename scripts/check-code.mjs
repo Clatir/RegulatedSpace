@@ -4,6 +4,7 @@
  * Checks of the code that types and tests do not catch:
  * - the built `out/main/start.js` requires only electron and Node, and loads `index.js` itself (`checkStart`);
  * - no two files in one folder have names that differ only in letter case (`checkCaseClash`) – Windows does not tell them apart;
+ * - no file has the marks of a merge left unsolved (`checkMergeMarks`): inside a comment they even compile;
  * - the network is used only by the updates (`checkNetwork`): spec 3.10, no telemetry;
  * - the sources of the privileged helper match the sum in helper/version.json (`checkHelperVersion`, T5): a change of theirs
  *   without a new number would leave an old helper installed;
@@ -18,6 +19,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PROGRAMS } from './helper-programs.mjs'
+import { PRESENTMON } from './presentmon.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const rel = (p) => relative(root, p).replace(/\\/g, '/')
@@ -54,6 +56,10 @@ export function checkCaseClash(paths) {
     else seen.set(key, bare)
   }
   return problems
+}
+
+export function checkMergeMarks(sources) {
+  return Object.entries(sources).filter(([, text]) => /^(?:<{7}|>{7}) /m.test(text)).map(([p]) => `${p}: został znacznik nierozwiązanego konfliktu`)
 }
 
 const NETWORK = /\b(?:fetch\s*\(|XMLHttpRequest|WebSocket\s*\(|https?\.(?:get|request)\s*\(|net\.request\s*\(|node:https?['"]|navigator\.sendBeacon)/
@@ -102,15 +108,17 @@ export function checkRegistryNames(sources) {
     .map((path) => `${path}: nazwy z rejestru czyta tylko RegistryNames (Keys, Values), bo klucz może zniknąć w trakcie`)
 }
 
-/** The folders of the programs that are installed with the consent of Windows; the agent comes with the window. */
-const INSTALLED = new Set(PROGRAMS.filter((p) => p.name !== 'rs-agent').flatMap((p) => p.dirs))
+/** The sources of what is installed with the consent of Windows, as the beginnings of their paths. */
+const INSTALLED = PROGRAMS.flatMap((p) => p.installed ?? p.dirs.map((d) => `${d}/`)).map((d) => `helper/src/${d}`)
 
 /** Everything that ends in the privileged programs, in a fixed order; line ends do not count. */
 export function helperSum() {
   const h = createHash('sha256')
-  for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => INSTALLED.has(p.split('/')[2])).sort()) {
+  for (const f of files(join(root, 'helper', 'src'), ['.cs']).map(rel).filter((p) => INSTALLED.some((d) => p.startsWith(d))).sort()) {
     h.update(`${f}\n`).update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n'))
   }
+  // PresentMon is installed with it: another one has to reach the computers that have the helper already.
+  h.update(JSON.stringify(PRESENTMON))
   return h.digest('hex')
 }
 
@@ -123,6 +131,8 @@ function selfTest() {
     ['start z zależnością', checkStart('require("zod")'), 1],
     ['start poprawny', checkStart('require("electron");require("node:fs");require(join(__dirname, "index.js"))'), 0],
     ['wielkość liter', checkCaseClash(['a/Scan.tsx', 'a/scan.ts']), 1],
+    ['konflikt', checkMergeMarks({ 'a.cs': `// a\n${'<'.repeat(7)} HEAD\n// b\n` }), 1],
+    ['bez konfliktu', checkMergeMarks({ 'a.md': 'Nagłówek\n=======\n' }), 0],
     ['bez kolizji', checkCaseClash(['a/Scan.tsx', 'b/scan.ts', 'a/Scan.ts']), 0],
     ['sieć na ekranie', checkNetwork({ 'src/renderer/a.ts': 'await fetch(url)' }), 1],
     ['sieć w aktualizacjach', checkNetwork({ 'src/main/update/a.ts': 'await fetch(url)' }), 0],
@@ -156,6 +166,7 @@ function main(argv) {
   problems.push(...checkCaseClash(['src', 'tests', 'scripts'].flatMap((d) => files(join(root, d), ['.ts', '.tsx', '.mjs'])).map(rel)))
   const read = (list) => Object.fromEntries(list.map((p) => [rel(p), readFileSync(p, 'utf8')]))
   problems.push(...checkNetwork(read(files(join(root, 'src'), ['.ts', '.tsx']))))
+  problems.push(...checkMergeMarks(read(['src', 'tests', 'scripts', 'helper', 'docs', '.github', '.claude'].flatMap((d) => files(join(root, d), ['.ts', '.tsx', '.mjs', '.cs', '.json', '.md', '.yml', '.css', '.html', '.sh'])))))
   const helper = read(files(join(root, 'helper', 'src'), ['.cs']))
   problems.push(...checkProcessStart(helper), ...checkHelperNetwork(helper), ...checkRegistryNames(helper))
   const version = join(root, 'helper', 'version.json')

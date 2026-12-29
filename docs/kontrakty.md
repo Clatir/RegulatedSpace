@@ -559,30 +559,31 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 | `net.put {items, reason, keep}` | agent | `results: PutResult[]`, `id` = `siec-<guid>` |
 | `net.list {offset}` | agent | `items`, `total`, `version`, `gaps` jak `q.list` i `gapsOf: {share, text, others?}[]` (`others` = cudze rzeczy: nie przeszkadzają domknąć usuwania); pyta wszystkie podłączone dyski sieciowe naraz |
 | `net.restore {ids}` | agent | `results: RestoreResult[]`; brakujące foldery powstają na nowo, zajęta nazwa → `nazwa (przywrócone).ext` i `renamed` |
-| `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz i `proof` |
+| `net.weigh {ids}` | agent | `NetWeighed`: ile zniknie teraz, `proof` i `note` (serwer ma własny Kosz, więc miejsce może się nie zwolnić); okno mówi to przed zgodą |
 | `net.ticket {count, files, bytes, paths, morePaths?, proof}` | usługa | `ticketId`, `summary`; `admin.run` pokazuje okno zgody (D24), `rs-admin.exe` niczego nie usuwa, tylko zapisuje podpisaną zgodę |
-| `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>` |
+| `net.purge {ticketId, ids}` | agent | `NetPurged`. Waży jeszcze raz; agent sam pyta usługę `net.consent {ticketId, proof}` (zgoda jednorazowa, ważna 10 minut) i dopiero wtedy usuwa, wyłącznie wewnątrz `<guid>`. Też z `note`; kod `uwaga` = usunięte, ale z zastrzeżeniem |
 | `files.measure` | agent | przyjmuje też ścieżki sieciowe: `record` i `seq` = 0, reszta bez zmian |
 
-- **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo.
+- **Dziennik** rzeczy sieciowych prowadzi okno (`net-journal.json` w folderze danych) i łączy z `journal.list` po czasie. „Cofnij” i „Usuń trwale” działają tak samo. Zamiar jest zapisany przed `net.put` (`net-moves.json`). Rzecz bez wpisu
+  i zamiaru ma `QuarantineItem.foreign`: przeniósł ją inny komputer albo ktoś inny i „Przywróć” pyta osobno, z pełną ścieżką. `JournalEntry.mayStay` = pliki mogą leżeć w Koszu serwera.
 - **Przenoszenie**: `move.check` i `move.start` przyjmują dysk sieciowy jako źródło i jako cel (cel także `\\serwer\folder`). Porównanie bajt po bajcie zostaje. Czego serwer nie przyjmie
   (uprawnienia, strumienie, daty), mówi `move.check` przed kopiowaniem, a treść ze strumienia, która by zginęła, to odmowa. Oryginał z dysku sieciowego idzie do `net.put` z tamtym `stamp`.
 - **Reszta okna**: duplikaty, stare pliki, małe pliki, „co przybyło”, wykres zajętości, czyszczenie (miejsca `%DRIVE%`), „Do zrobienia” i „Odinstaluj” z dysku działają dla dysku sieciowego tak samo.
   Nie dotyczą go i ekran mówi dlaczego: Kosz (Windows go tam nie ma), zdrowie dysku, „Trzyma Windows”, „Tylko w chmurze” i próg 0,1%.
-- **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
+- **Odinstalowanie programu**: okno zapisuje `net-bins.json` (`share`, `letter`, `count`, `things`: do 8 `id`), a deinstalator i „Usuń pomocnika” mówią, że na tych dyskach coś leży.
 
 ### Ustawienia Windowsa z „Cofnij” (D54)
 Typy: `src/shared/system.ts`. `Change.what`: `power`, `hibernation`, `wake`, `display`.
 | Polecenie | Kto | Uwagi |
 | --- | --- | --- |
 | `system.settings` | agent | `SystemSettings` bez `gaps` zgadywania: czego nie da się odczytać, to `null` i zdanie. Tylko odczyt |
-| `system.set {what: 'plan', plan}` · `{what: 'mode', mode}` · `{what: 'hibernation', on}` · `{what: 'wake', device, on: false}` | usługa | `change`. Wartość sprzed zmiany usługa czyta sama i zapisuje w dzienniku przed zmianą; urządzenie i plan muszą być na liście, którą usługa właśnie odczytała. Bez okna zgody (D24 dotyczy usuwania i usług). `change.undo` jak zawsze: zmienione gdzie indziej = `zmienione` |
+| `system.set {what: 'plan', plan}` · `{what: 'mode', mode, source}` · `{what: 'hibernation', on}` · `{what: 'wake', device, on: false}` | usługa | `change`. Wartość sprzed zmiany usługa czyta sama i zapisuje w dzienniku przed zmianą; urządzenie i plan muszą być na liście, którą usługa właśnie odczytała. Bez okna zgody (D24 dotyczy usuwania i usług). `change.undo` jak zawsze: zmienione gdzie indziej = `zmienione` |
 | `display.try {display, hz}` | agent | `RefreshTrial`: najpierw sprawdzenie bez zmiany, potem zmiana bez zapisu; po 15 s bez `display.keep` agent sam przywraca poprzednie, także po zamknięciu okna |
-| `display.keep` · `display.drop` | agent | zapisuje na stałe → `before`, `after` · przywraca od razu |
+| `display.keep` · `display.drop` | agent | zapisuje na stałe → `before`, `after` · przywraca od razu; odmowa `blad` = obraz jeszcze nie wrócił i agent ponawia, `zmienione` = zmienił go ktoś inny, `brak` = monitora nie widać. W trakcie ponawiania `display.try` → `zajete` |
 | `display.set {display, hz, from}` | agent | „Cofnij”: tylko gdy teraz jest `from`, inaczej `zmienione`; też z próbą 15 s |
 
-`mode` ma też `source` (prąd albo bateria) i `other` (wartość drugiego źródła), `WakeDevice` ma `model`, `system.settings` przyjmuje `only: 'displays'`, a „Cofnij” monitora oddaje `trial`. Druga zmiana tej samej
-rzeczy sama cofa pierwszą, więc obowiązuje najwyżej jedna. Plan, tryb i monitor działają od razu i nie mają pomiaru „przed”.
+`mode` ma też `source` (prąd albo bateria) i `other` (wartość drugiego źródła), `WakeDevice` ma `model`, `system.settings` przyjmuje `only: 'displays'`, a „Cofnij” monitora oddaje `trial`. `source` w zmianie trybu (`prad`, `bateria`; `null` = prąd) inne niż teraz = `zmienione`. `displays[].device`
+i `hibernation.file` (`pelny`, `maly`, `null`) mówią, którego monitora i jakiego pliku dotyczy zdanie. Druga zmiana tej samej rzeczy przejmuje stan sprzed pierwszej, więc obowiązuje najwyżej jedna. Plan, tryb i monitor działają od razu i nie mają pomiaru „przed”.
 
 Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Zmiany monitora należą do sesji
 użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`.
@@ -595,7 +596,8 @@ Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
 
 ### Klatki gry (D55)
 `PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed
-każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows`, `next`, `why` · `frames.stop`. Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
+każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows` (`[takty licznika QPC, pid, ms od poprzedniej, ms na ekranie]`, −2 = nie wiadomo, czy trafiła na ekran), `next`, `why`, `ended` · `frames.stop`. Agent: `rec.start {frames}`, zdarzenie
+`rec.frames {on, why}`; `SavedRecording.stutters` = liczba zacięć. Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
 systemowym, które kończy się razem z usługą; bez `frames.take` przez 10 s kończy go sama i zamyka sesję śledzenia. Agent zostawia tylko klatki programu na wierzchu i dopisuje je do nagrania (`Recording.frames`). Bez niego
 nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest wstrzykiwane do gry ani rysowane nad nią.
 

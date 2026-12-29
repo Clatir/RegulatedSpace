@@ -268,7 +268,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 ### O51 Kwarantanna na serwerze NAS (1.1.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Dysk → wybierz dysk sieciowy → „Skanuj”. Na zbędnym folderze: „Do kwarantanny”, potem w „Kwarantannie” „Przywróć”. Powtórz i wybierz „Usuń trwale”.
-- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia.
+- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia. Gdy serwer ma własny Kosz, program mówi to przed zgodą i w wyniku. Rzecz przeniesiona na innym komputerze ma dopisek, a „Przywróć” pyta i podaje pełną ścieżkę.
 - **Co oznacza błąd:** Zdanie „serwer na to nie pozwala” przy folderze, który możesz usunąć w Eksploratorze: serwer inaczej obsługuje zmianę nazwy. Zapisz nazwę serwera i zgłoś.
 
 ### O52 Przeniesienie na NAS i z powrotem (1.1.0)
@@ -285,7 +285,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O54 Odświeżanie monitora (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Drugi raz w trakcie próby naciśnij Win+L i odblokuj po 20 s. Trzeci raz kliknij „Zostaw”, a na końcu „Cofnij”.
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Drugi raz w trakcie próby naciśnij Win+L i odblokuj po 20 s, a przy innej próbie uśpij komputer. Trzeci raz kliknij „Zostaw”, a na końcu „Cofnij”.
 - **Oczekiwany efekt:** Bez odpowiedzi poprzednie odświeżanie wraca po 15 s. „Zostaw” je zapisuje, „Cofnij” przywraca poprzednie. Drugi monitor się nie zmienia.
 - **Co oznacza błąd:** Czarny ekran dłużej niż 15 s: naciśnij Win+Ctrl+Shift+B i zgłoś.
 
@@ -297,8 +297,8 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O56 Klatki gry w nagraniu (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu.
-- **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę i najdłuższe klatki z tej chwili. Gra działa jak bez nagrywania, a po wyłączeniu w Menedżerze zadań nie ma PresentMon.
+- **Jak sprawdzić:** Zaktualizuj pomocnika, włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu. W trakcie zsumuj w Menedżerze zadań procesor `rs-service`, `rs-agent` i `PresentMon`. Potem wyłącz nagrywanie.
+- **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę, bliskie licznikowi w grze, i najdłuższe klatki z tej chwili. Gra działa jak bez nagrywania, a trzy programy razem biorą do 2% procesora. Po wyłączeniu `PresentMon` znika w kilka sekund.
 - **Co oznacza błąd:** Zdanie, że klatek nie widać: gra blokuje śledzenie, reszta nagrania działa. Ostrzeżenie zabezpieczeń gry: wyłącz „Klatki gier” w Ustawieniach i zgłoś.
 
 ### O57 Dysk lokalny i sieciowy naraz (1.1.0)
@@ -321,6 +321,6 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O60 Ten sam udział dwa razy (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze.
-- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. Prawdziwa kopia zdjęć na serwerze jest duplikatem.
+- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze. Jeśli masz pendrive albo dysk USB w routerze, zrób to też dla niego.
+- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. Prawdziwa kopia zdjęć na serwerze jest duplikatem. Dysk USB w routerze może dać zdanie „nie wiadomo”.
 - **Co oznacza błąd:** Plik pokazany jako kopia samego siebie: niczego nie zaznaczaj i zgłoś nazwę serwera.

@@ -4,8 +4,11 @@
 //
 //   RS_FAKE_POWER=jeden|serwer   a laptop with Modern Standby has one plan; a server runs the fast one, so it has no mode
 //   RS_FAKE_SYSTEM=brak          nothing of it could be read
-//   RS_FAKE_HIBERNATION=wyl|nie  hibernation is off; this computer has none
+//   RS_FAKE_HIBERNATION=wyl|nie|mala  hibernation is off; this computer has none; its file is only for the fast startup
 //   RS_FAKE_TRIAL_MS=<ms>        how long a refresh rate is on trial (15 s)
+//   RS_FAKE_TRIAL_END=nie|obcy   the old rate does not come back yet; somebody else has changed the picture meanwhile
+//   RS_FAKE_SCREENS=2            the second monitor could be faster too, and „Diagnoza” sees both
+//   RS_FAKE_SOURCE=zmiana        the laptop is plugged in just before a mode is chosen
 //   RS_FAKE_LAPTOP, RS_FAKE_QUIET as in diagnosis-data.mjs
 const GB = 1024 ** 3
 
@@ -18,13 +21,16 @@ export const SCREEN = '\\\\?\\DISPLAY#ZMY0027#5&1a2b3c4d&0&UID4352'
 export function createSystemData(env, { changes, made, undo, fail, facts }) {
   const laptop = !!env.RS_FAKE_LAPTOP
   const screens = [
-    { id: SCREEN, name: 'Zmyślony Monitor 27', width: 2560, height: 1440, hz: env.RS_FAKE_QUIET ? 144 : 60, choices: [144, 120, 100, 60], dynamic: false },
-    { id: '\\\\?\\DISPLAY#ZMY0022#5&1a2b3c4d&0&UID4353', name: 'Zmyślony Monitor 22', width: 1920, height: 1080, hz: 60, choices: [60], dynamic: false }
+    { id: SCREEN, device: '\\\\.\\DISPLAY1', name: 'Zmyślony Monitor 27', width: 2560, height: 1440, hz: env.RS_FAKE_QUIET ? 144 : 60, choices: [144, 120, 100, 60], dynamic: false },
+    { id: '\\\\?\\DISPLAY#ZMY0022#5&1a2b3c4d&0&UID4353', device: '\\\\.\\DISPLAY2', name: 'Zmyślony Monitor 22', width: 1920, height: 1080, hz: 60, choices: env.RS_FAKE_SCREENS ? [75, 60] : [60], dynamic: false }
   ]
   let plan = env.RS_FAKE_POWER === 'serwer' ? PLANS.fast : PLANS.balanced
   const mode = { prad: 'zrownowazony', bateria: 'oszczedny' }
-  const source = laptop ? 'bateria' : 'prad'
-  const hibernation = { on: !env.RS_FAKE_HIBERNATION, possible: env.RS_FAKE_HIBERNATION !== 'nie', fileBytes: env.RS_FAKE_HIBERNATION ? null : 6.4 * GB, fastStart: !env.RS_FAKE_HIBERNATION }
+  let source = laptop ? 'bateria' : 'prad'
+  const small = env.RS_FAKE_HIBERNATION === 'mala'
+  const file = small ? { fileBytes: 2.6 * GB, file: 'maly' } : { fileBytes: 6.4 * GB, file: 'pelny' }
+  const asleep = (on) => ({ on, fastStart: on, ...(on ? file : { fileBytes: null, file: null }) })
+  const hibernation = { possible: env.RS_FAKE_HIBERNATION !== 'nie', ...asleep(!env.RS_FAKE_HIBERNATION || small) }
   const wake = [
     { id: 'HID\\VID_1234&PID_0001&MI_00\\7&1a2b3c4d&0&0000', name: 'Klawiatura HID', model: 'Zmyślona Klawiatura', armed: true },
     { id: 'HID\\VID_1234&PID_0002\\7&2b3c4d5e&0&0000', name: 'Mysz zgodna z HID', model: 'Zmyślona Mysz', armed: true },
@@ -52,9 +58,13 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
   }
   const service = {
     plan: ({ plan: id }) => (NAMES[id] ? set('power', 'power:plan', 'Plan zasilania', () => plan, id, (b) => `Plan zasilania: „${NAMES[id]}” zamiast „${NAMES[b]}”.`, (v) => told((plan = v)), 'Ten plan zasilania jest już włączony.') : fail('brak', 'Nie ma takiego planu zasilania. Odśwież listę.')),
-    mode: ({ mode: id }) => set('power', `power:mode:${source}`, 'Tryb zasilania', () => mode[source], id, (b) => `Tryb zasilania${laptop ? ' przy pracy z baterii' : ''}: ${MODES[id]} zamiast: ${MODES[b]}.`, (v) => (mode[source] = v), 'Ten tryb zasilania jest już włączony.'),
+    mode: ({ mode: id, source: seen }) => {
+      if (env.RS_FAKE_SOURCE) source = 'prad'
+      if ((seen ?? 'prad') !== source) return fail('zmienione', 'Komputer przeszedł w tym czasie na zasilanie z prądu, a ono ma swój tryb. Program niczego nie zmienił. Sprawdź wybór i spróbuj jeszcze raz.')
+      return set('power', `power:mode:${source}`, 'Tryb zasilania', () => mode[source], id, (b) => `Tryb zasilania${laptop ? ' przy pracy z baterii' : ''}: ${MODES[id]} zamiast: ${MODES[b]}.`, (v) => (mode[source] = v), 'Ten tryb zasilania jest już włączony.')
+    },
     hibernation: ({ on }) =>
-      set('hibernation', 'hibernation', 'Hibernacja', () => hibernation.on, on, () => (on ? 'Hibernacja jest włączona.' : 'Hibernacja jest wyłączona, a plik hiberfil.sys zniknął z dysku. Szybkie uruchamianie Windowsa też nie działa.'), (v) => Object.assign(hibernation, { on: v, fileBytes: v ? 6.4 * GB : null, fastStart: v }), 'Hibernacja jest już taka.'),
+      set('hibernation', 'hibernation', 'Hibernacja', () => hibernation.on, on, () => (on ? 'Hibernacja jest włączona.' : 'Hibernacja jest wyłączona, a plik hiberfil.sys zniknął z dysku. Szybkie uruchamianie Windowsa też nie działa.'), (v) => Object.assign(hibernation, asleep(v)), 'Hibernacja jest już taka.'),
     wake: ({ device }) => {
       const d = wake.find((x) => x.id === device)
       if (!d) return fail('brak', 'Nie ma teraz takiego urządzenia. Odśwież listę.')
@@ -83,7 +93,7 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
   return {
     service: (call) => (call.cmd === 'system.set' ? service[call.what](call) : null),
     /** What „Diagnoza” read, with what was changed since. */
-    joined: (r) => (r.displays ? { ...r, displays: r.displays.map((d, i) => ({ ...d, hz: screens[i].hz })), powerMode: laptop ? mode.bateria : mode.prad, savingPlan: plan === PLANS.saving } : r),
+    joined: (r) => (r.displays ? { ...r, displays: (env.RS_FAKE_SCREENS ? screens : screens.slice(0, 1)).map((s, i) => ({ ...(r.displays[i] ?? { id: s.device, name: s.name, width: s.width, height: s.height, bestHz: s.choices[0], dynamic: false }), hz: s.hz })), powerMode: mode[source], savingPlan: plan === PLANS.saving } : r),
     agent(m) {
       switch (m.cmd) {
         case 'system.settings': {
@@ -94,7 +104,7 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
           return {
             ok: true,
             plans: plans.map(([id, name]) => ({ id, name, active: id === plan })),
-            mode: { now: works ? mode[source] : null, choices: works ? Object.keys(MODES) : [], source: laptop ? source : null, other: laptop && works ? mode.prad : null },
+            mode: { now: works ? mode[source] : null, choices: works ? Object.keys(MODES) : [], source: laptop ? source : null, other: laptop && works ? mode[source === 'prad' ? 'bateria' : 'prad'] : null },
             displays: screens,
             hibernation,
             wake: env.RS_FAKE_POWER === 'serwer' ? [] : wake,
@@ -113,6 +123,12 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
           return { ok: true, display: screen.id, before, after: screen.hz }
         }
         case 'display.drop':
+          if (env.RS_FAKE_TRIAL_END === 'nie') return fail('blad', 'Windows nie przywrócił jeszcze poprzedniego odświeżania (60 Hz). RegulatedSpace próbuje dalej co sekundę, aż wróci.')
+          if (env.RS_FAKE_TRIAL_END === 'obcy' && trial) {
+            trial.before = 100
+            back()
+            return fail('zmienione', 'Ustawienia ekranu zmienił w tym czasie ktoś inny (Ty w Windowsie albo inny program), więc RegulatedSpace niczego nie zapisał i zostawił je takie, jakie są.')
+          }
           back()
           return { ok: true }
         default:

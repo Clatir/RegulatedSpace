@@ -18,7 +18,7 @@ export interface RunningApp {
 }
 
 /** Why a place of a category is left alone. */
-export type LeftWhy = 'nie ruszać' | 'chmura' | 'kod' | 'przenoszenie' | 'nieodczytane' | 'dowiązanie'
+export type LeftWhy = 'nie ruszać' | 'chmura' | 'kod' | 'przenoszenie' | 'kwarantanna' | 'nieodczytane' | 'dowiązanie'
 
 export interface CleanLeft {
   path: string

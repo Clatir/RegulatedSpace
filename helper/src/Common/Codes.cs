@@ -58,6 +58,9 @@ namespace RegulatedSpace
         public const int NewerInstalled = 26;
         /// <summary>A variable that loads foreign code into .NET came in while the consent window waited (AccountTraps).</summary>
         public const int Trapped = 27;
+        /// <summary>The helper is gone, and Windows did not let go of the task that measures a start (BootRunTask).</summary>
+        public const int TaskLeft = 28;
+        public const int TaskLeftKept = 29;
 
         public const int NoTicket = 30;
         public const int Expired = 31;
@@ -104,6 +107,8 @@ namespace RegulatedSpace
         /// <summary>−1 = another code.</summary>
         public static int KeptChanges(int code) { return code >= Kept && code <= Kept + MostKept ? code - Kept : -1; }
 
+        const string LeftTask = "Pomocnik jest odinstalowany, ale nie wszystko dało się usunąć: w Harmonogramie zadań Windowsa, w folderze „" + Names.Folder + "”, zostało zadanie „Pomiar startu”. Usuń je tam. Inaczej Windows usunie je sam, najpóźniej 30 dni po zamówieniu pomiaru.";
+
         public static string Text(int code)
         {
             if (KeptChanges(code) >= 0) return "Pomocnik jest odinstalowany. Zmiany w ustawieniach Windowsa, które wprowadził, zostają: cofniesz je po ponownej instalacji pomocnika.";
@@ -126,6 +131,8 @@ namespace RegulatedSpace
                 case Leftovers: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku.";
                 case LeftoversKept: return "Pomocnik jest odinstalowany, ale część jego plików była zajęta i została na dysku. Zmiany w ustawieniach Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case KeptUnknown: return "Pomocnik jest odinstalowany. Część zmian w ustawieniach Windowsa mogła zostać w mocy, ale ich zapisu nie da się odczytać.";
+                case TaskLeft: return LeftTask;
+                case TaskLeftKept: return LeftTask + " Zmiany w ustawieniach Windowsa, które wprowadził, też zostają: cofniesz je po ponownej instalacji pomocnika.";
                 case NewerInstalled: return "Na tym komputerze jest już nowszy pomocnik, więc ten go nie zastąpi. Nic nie zostało zmienione. Zaktualizuj program na tym koncie i spróbuj jeszcze raz.";
                 case Trapped: return "Pomocnik niczego nie zmienił, bo gdy czekało okno zgody, na koncie pojawiła się zmienna środowiskowa, która wstrzykuje obcy kod do programów .NET. Program, który ją dodał, mógł już dostać uprawnienia administratora. Sprawdź komputer antywirusem.";
                 case AlreadyRunning: return "Instalacja pomocnika już trwa.";

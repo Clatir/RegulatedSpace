@@ -11,7 +11,9 @@ namespace RegulatedSpace
 
     public static class Log
     {
+        public static void Info(string line) { }
         public static void Warn(string line) { }
+        public static void Error(string line) { }
     }
 
     public static class WindowsRun

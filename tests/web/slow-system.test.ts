@@ -7,11 +7,16 @@ describe('words', () => {
   const plain = (s: string): string => s.replace(/\u00a0/g, ' ')
 
   it('the question about hibernation says only what is known', () => {
-    const h = { on: true, possible: true, fileBytes: 6.4 * 1024 ** 3, fastStart: true }
+    const h = { on: true, possible: true, fileBytes: 6.4 * 1024 ** 3, fastStart: true, file: 'pelny' as const }
     expect(plain(hibernationLoss(h))).toMatch(/zwolni się 6,4 GB\. Zniknie też szybkie uruchamianie:/)
     expect(hibernationLoss({ ...h, fileBytes: null })).toContain('ile zajmuje, nie wiadomo')
     expect(hibernationLoss({ ...h, fastStart: null })).toContain('szybkie uruchamianie, jeśli jest włączone:')
     expect(hibernationLoss({ ...h, fastStart: false })).toContain('jest już wyłączone')
+    expect(hibernationLoss(h)).toContain('Komputera nie da się też wtedy hibernować')
+    // The small file is only for the fast startup: the computer cannot be hibernated as it is.
+    expect(hibernationLoss({ ...h, file: 'maly' })).toMatch(/Samej hibernacji i tak nie ma/)
+    expect(hibernationLoss({ ...h, file: 'maly' })).not.toContain('nie da się też wtedy')
+    expect(hibernationLoss({ ...h, file: null })).toContain('Jeśli komputer da się teraz hibernować')
   })
 
   it('devices of one name are told apart, and one of its own name is left alone', () => {

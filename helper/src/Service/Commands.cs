@@ -18,6 +18,7 @@ namespace RegulatedSpace
         const int MostBeside = 8;
         int working;
         readonly Scans scans;
+        public readonly FrameCommands Frames = new FrameCommands();
 #if RS_TEST
         readonly Config config;
         readonly PathGuard guard;
@@ -37,6 +38,9 @@ namespace RegulatedSpace
             {
                 table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
             }, beside.Add);
+            table["frames.start"] = delegate(Client c, Dictionary<string, object> a, JObj r) { Frames.Start(c, a, r); return null; };
+            table["frames.take"] = delegate(Client c, Dictionary<string, object> a, JObj r) { Frames.Take(c, a, r); return null; };
+            table["frames.stop"] = delegate(Client c, Dictionary<string, object> a, JObj r) { Frames.Stop(c, a, r); return null; };
             QuarantineCommands q = new QuarantineCommands(config);
             table["q.put"] = q.Put;
             table["q.allow"] = q.Allow;
@@ -114,6 +118,7 @@ namespace RegulatedSpace
             {
                 JObj answer = Lines.Ok(id);
                 try { work(answer); }
+                catch (Refusal e) { answer = Lines.No(id, e.Code, e.Message); }
                 catch (Exception e)
                 {
                     Log.Error("polecenie: " + e);

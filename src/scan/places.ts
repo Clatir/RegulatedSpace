@@ -4,7 +4,7 @@ import { serverFolder, serverWords } from '@shared/net'
 import { quarantineFolder } from '@shared/quarantine'
 import type { AccountId } from '@shared/scanFormat'
 import { childrenOf, findPath, type Tree } from './tree'
-import { nameOf, type Scan } from './scan'
+import { nameOf, quarantineOf, type Scan } from './scan'
 
 const NOTES: Record<string, string> = {
   'pagefile.sys': 'Pamięć zapasowa Windowsa na dysku. Windows sam ustala jej rozmiar.',
@@ -63,8 +63,7 @@ const ORPHANS = 'Pliki, których folder już nie istnieje. Zwykle pozostałość
 
 /** Under the names the service gives, nobody would know their own film: `item`, `meta.json`. */
 export function quarantineNote(s: Scan, i: number): string {
-  let top = i
-  while (s.parent[top]! > 0) top = s.parent[top]!
+  const top = quarantineOf(s, i)
   if (quarantineFolder(nameOf(s, top)) === 'obcy') return 'Ten folder miał nazwę kwarantanny, ale nie wiadomo, kto go założył. Program go nie używa.'
   return top === i ? 'Kwarantanna tego programu: usunięte rzeczy, które czekają na Twoją decyzję. Zobaczysz je na ekranie „Kwarantanna”.' : 'Część kwarantanny. Co to jest i skąd, zobaczysz na ekranie „Kwarantanna”.'
 }

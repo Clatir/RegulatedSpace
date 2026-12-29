@@ -1,6 +1,6 @@
 /**
  * The quarantine of network disks (docs/kontrakty.md 6). The service has no account on another computer, so the agent
- * keeps it with the rights of the user: `X:\$RegulatedSpace.Quarantine\<guid>\` on the share itself, nothing is copied.
+ * keeps it with the rights of the user: `X:\$RegulatedSpace.Quarantine.siec\<guid>\` on the share itself, nothing is copied.
  */
 import type { PutItem, PutResult, QuarantineItem, RestoreResult } from './quarantine'
 
@@ -56,10 +56,12 @@ export interface NetWeighed {
   morePaths?: number
   /** Digest of what lies there: the consent is for exactly this and for nothing that came later. */
   proof: string
+  /** What the person should know before the answer: the server has a bin of its own, so the space may not come back. */
+  note?: string
 }
 
 /** `net.ticket` of the service, for the consent of Windows. */
-export interface NetTicketAsk extends NetWeighed {
+export interface NetTicketAsk extends Omit<NetWeighed, 'note'> {
   count: number
 }
 
@@ -68,6 +70,8 @@ export interface NetPurged {
   files: number
   bytes: number
   results: { id: string; code?: string; error?: string }[]
+  /** As in `NetWeighed`, of what did go. */
+  note?: string
 }
 
 /** `net.restore {ids}` */

@@ -4,7 +4,7 @@
  */
 import { Fragment, useMemo, useState } from 'react'
 import type { AcrossDisks, ScanSummary } from '@shared/api'
-import { mayOverlap, netLetters, overlapWords, repeatWords } from '@shared/shares'
+import { mayOverlap, netLetters, overlapWords, ownWords, repeatWords } from '@shared/shares'
 import { seenElsewhere } from '@shared/todo'
 import { formatDate, formatDateTime, formatExactBytes, shortPath, shownName } from '@shared/format'
 import { Size } from '../../components/Size'
@@ -20,8 +20,8 @@ export interface NewestScans {
   here: ScanSummary[]
   /** Of the disks that only the history remembers. */
   away: ScanSummary[]
-  /** Of the disks here whose files another one shows as well, each with that one's letter; null = an ordinary disk of this computer. */
-  twice: { scan: ScanSummary; other: string | null }[]
+  /** Of the disks here whose files another one shows as well, each with that one's letter; null = an ordinary disk of this computer, and `more` says whether that one is counted. */
+  twice: { scan: ScanSummary; other: string | null; more: string | null }[]
   /** Said when some of `here` may show the same files. */
   overlap: string | null
 }
@@ -36,7 +36,12 @@ export function useNewest(): NewestScans | null {
     const is = (letter: string | null | undefined): boolean => !!letter && elsewhere.has(letter)
     const last = (now: boolean): ScanSummary[] => list.flatMap((d) => (d.last && (d.volume !== null) === now && !is(d.volume?.letter) ? [d.last] : []))
     const [here, away] = [last(true), last(false)]
-    const twice = list.flatMap((d) => (d.last && is(d.volume?.letter) ? [{ scan: d.last, other: elsewhere.get(d.volume!.letter!)! }] : []))
+    const ordinary = here.flatMap((s) => (s.volume.kind !== 'network' && s.volume.letter ? [s.volume.letter] : []))
+    const twice = list.flatMap(({ last: scan, volume }) => {
+      if (!scan || !is(volume?.letter)) return []
+      const other = elsewhere.get(volume!.letter!)!
+      return [{ scan, other, more: other ? null : ownWords(volume!.share ?? null, ordinary) }]
+    })
     const counted = netLetters({ ok: true, volumes: list.flatMap((d) => (d.last && d.volume && !is(d.volume.letter) ? [d.volume] : [])) })!
     return here.length > 0 && here.length + away.length + twice.length > 1 ? { here, away, twice, overlap: overlapWords(mayOverlap(counted)) } : null
   }, [volumes, scans])
@@ -72,21 +77,22 @@ function AwayDisks({ scans }: { scans: ScanSummary[] }) {
   )
 }
 
-/** The disks left out of the sum, because their files are in it already. */
+/** The disks left out of the sum, because their files are in it already or belong to another disk of this computer. */
 function TwiceDisks({ scans }: { scans: NewestScans['twice'] }) {
   return (
     <p className="mt-1.5 text-[12px] text-muted" data-testid="all-twice">
       Poza sumą i listą plików:{' '}
-      {scans.map(({ scan, other }, i) => (
+      {scans.map(({ scan, other, more }, i) => (
         <Fragment key={scan.id}>
-          {i > 0 && '; '}
+          {i > 0 && ' '}
           <button type="button" className="text-accent underline" onClick={() => chooseScan(diskKey(scan.volume), scan.id)}>
             {diskName(scan.volume)}
           </button>
           , bo {repeatWords(other)}
+          {i < scans.length - 1 && !more ? ';' : '.'}
+          {more && ` ${more}`}
         </Fragment>
       ))}
-      .
     </p>
   )
 }

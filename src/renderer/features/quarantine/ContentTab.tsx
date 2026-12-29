@@ -12,7 +12,7 @@ import { copyPath } from '../scan/store'
 import { BinProgress } from './BinProgress'
 import { PurgeDialog } from './PurgeDialog'
 import { reloadBin, restore, useBin } from './store'
-import { leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
+import { foreignNote, leftWords, returnWords, sharedNote, sortQuarantine, totalsOf } from './words'
 
 type Purge = { items: QuarantineItem[]; title: string }
 
@@ -86,8 +86,15 @@ function List({ items }: { items: QuarantineItem[] }) {
       header: 'Skąd',
       width: 'minmax(0,1fr)',
       cell: (r) => (
-        <span className="line-clamp-2 leading-tight break-all whitespace-normal" title={r.path} data-testid="row-path">
-          {shownName(r.path)}
+        <span className="min-w-0 leading-tight whitespace-normal" title={r.path}>
+          <span className={cx('break-all', r.foreign ? 'line-clamp-1' : 'line-clamp-2')} data-testid="row-path">
+            {shownName(r.path)}
+          </span>
+          {r.foreign && (
+            <span className="block truncate text-[12px] text-warn" data-testid="row-foreign">
+              {foreignNote(r)}
+            </span>
+          )}
         </span>
       )
     },
@@ -200,6 +207,11 @@ function List({ items }: { items: QuarantineItem[] }) {
               <div className="num text-[12px] leading-snug text-muted">
                 {[`przeniesiono ${formatDateTime(row.movedAt)}`, row.reason, row.dir ? files(row.files) : null, formatSize(row.bytes), row.partial ? 'to, co zostało po przerwanym usuwaniu' : null, leftWords(row, now)].filter(Boolean).join(' · ')}
               </div>
+              {row.foreign && (
+                <div className="text-[12px] leading-snug text-warn" data-testid="bin-foreign">
+                  {row.foreign === 'obca' ? 'Przeniesiona na innym komputerze albo przez kogoś innego. „Przywróć” najpierw zapyta i pokaże, dokąd trafi.' : 'Nie wiadomo, kto ją tu przeniósł. „Przywróć” najpierw zapyta i pokaże, dokąd trafi.'}
+                </div>
+              )}
               {row.shared && (
                 <div className="text-[12px] leading-snug text-muted" data-testid="bin-shared">
                   {sharedNote(row)}

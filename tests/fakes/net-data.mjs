@@ -1,7 +1,8 @@
 // The quarantine of network disks behind the made-up agent (docs/kontrakty.md 10). Nothing here touches a file: what lies on a
 // disk is what its scan says (RS_FAKE_SCAN_<letter>), so numbers that do not come from there are refused as `zmienione`.
 //
-//   RS_FAKE_NET=1               the disk N: starts with things of this account in its quarantine; otherwise it is empty
+//   RS_FAKE_NET=1               the disk N: starts with things of this account in its quarantine (siec-1, siec-2); otherwise it is empty
+//   RS_FAKE_NET_BIN=<text>      what the agent says of a server that has a bin of its own
 //   RS_FAKE_NET_OTHERS=<text>   what the list says about things of somebody else
 //   RS_FAKE_NET_SILENT=<file>   while this file is there, no network disk answers
 //   RS_FAKE_NET_CHANGED=<text>  a path with this text is not what the scan saw any more
@@ -64,15 +65,14 @@ export function createNetData(env, volumes) {
   /** A row of `volumes` with what the agent says only of a network disk. */
   const disk = (v) => (letters.has(v.letter) ? { share: share(v.letter), own: false, ...v } : v)
   const sum = (items, key) => items.reduce((a, i) => a + i[key], 0)
-  const keepIn = (item) => {
-    const id = `siec-${randomBytes(8).toString('hex')}`
+  const keepIn = (item, id = `siec-${randomBytes(8).toString('hex')}`) => {
     bin.set(id, { id, expired: Date.now() - item.movedAt >= QUARANTINE_DAYS * DAY, share: share(item.path[0]), ...item })
     version++
     return id
   }
   if (env.RS_FAKE_NET === '1') {
-    keepIn({ path: 'N:\\Archiwum\\kopia starego laptopa.zip', dir: false, bytes: 7 * GB, files: 1, movedAt: Date.now() - 19 * DAY, reason: 'Usunięte z ekranu „Dysk”' })
-    keepIn({ path: 'N:\\Filmy\\urodziny.mkv', dir: false, bytes: 2 * GB, files: 1, movedAt: Date.now() - DAY, reason: 'Duplikat' })
+    keepIn({ path: 'N:\\Archiwum\\kopia starego laptopa.zip', dir: false, bytes: 7 * GB, files: 1, movedAt: Date.now() - 19 * DAY, reason: 'Usunięte z ekranu „Dysk”' }, 'siec-1')
+    keepIn({ path: 'N:\\Filmy\\urodziny.mkv', dir: false, bytes: 2 * GB, files: 1, movedAt: Date.now() - DAY, reason: 'Duplikat' }, 'siec-2')
   }
 
   /** What the disk says of a path now; null = it is not there. */
@@ -115,11 +115,12 @@ export function createNetData(env, volumes) {
     return ok({ results: m.ids.map(one) })
   }
 
+  const note = env.RS_FAKE_NET_BIN ? { note: env.RS_FAKE_NET_BIN } : {}
   const proofOf = (ids) => ids.map((id) => `${id}:${bin.get(id)?.bytes}`).join(',')
   function weigh(m) {
     const items = m.ids.map((id) => bin.get(id))
     if (items.some((i) => !i)) return no('brak', 'Części pozycji nie ma już w kwarantannie.')
-    return ok({ files: sum(items, 'files'), bytes: sum(items, 'bytes'), paths: items.slice(0, 200).map((i) => i.path), morePaths: Math.max(0, items.length - 200), proof: proofOf(m.ids) })
+    return ok({ files: sum(items, 'files'), bytes: sum(items, 'bytes'), paths: items.slice(0, 200).map((i) => i.path), morePaths: Math.max(0, items.length - 200), proof: proofOf(m.ids), ...note })
   }
 
   function purge(m) {
@@ -131,7 +132,7 @@ export function createNetData(env, volumes) {
     const gone = (all ? m.ids : m.ids.slice(0, 1)).map((id) => bin.get(id))
     for (const { id } of gone) bin.delete(id)
     const numbers = { files: sum(gone, 'files'), bytes: sum(gone, 'bytes') }
-    if (all) return ok({ ...numbers, results: m.ids.map((id) => ({ id })) })
+    if (all) return ok({ ...numbers, ...note, results: m.ids.map((id) => ({ id })) })
     return { ...no('czesciowo', 'Połączenie z dyskiem sieciowym zostało przerwane.'), ...numbers, results: m.ids.map((id) => (bin.has(id) ? { id, code: 'blad', error: 'Dysk sieciowy przestał odpowiadać.' } : { id })) }
   }
 

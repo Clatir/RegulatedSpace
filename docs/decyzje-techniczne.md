@@ -346,10 +346,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T550 | Wiele rzeczy z jednego folderu to w Czyszczeniu jedna linia z folderem i liczbą, tak samo w wierszu kategorii i w oknie pytania. |
 | T551 | Przy wyłączonych animacjach Windowsa przejścia są wyłączone całkiem, nie skrócone do 1 ms: skrócone zmieniały też wysokość listy klatkę później i przewinięcie było ucinane. Miejsce na liście i zaznaczenie znikają wtedy, gdy na ekran wchodzi inny skan, a nie z każdą odpowiedzią na „Skanuj”. |
 | T568 | Kwarantanna z rzeczami lokalnymi i sieciowymi naraz: najpierw pytanie o sieć, bo ta zgoda sama niczego nie usuwa. „Nie” w którymkolwiek z dwóch okien Windowsa zostawia wszystko. Gdy usuwanie lokalne trwało dłużej niż 9 minut, program waży rzeczy sieciowe od nowa i pyta jeszcze raz. |
-| T569 | Dziennik rzeczy sieciowych prowadzi okno i uzgadnia go z tym, co leży na dysku; usługa nie ma dostępu do cudzego komputera. Wpisy łączy `id`, nie ścieżka, a zamiar usunięcia jest zapisany przed usuwaniem (`net-purges.json`). |
-| T570 | `net-bins.json` pamięta udział (nie literę), dopóki ten nie odpowie, że jest pusty. Deinstalator czyta plik i nie pyta sieci. |
-| T571 | Gdy w parze duplikatów jest dysk sieciowy, o tym, czy to jeden plik, decyduje `mark` z uchwytu: czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar. Bez niego „nie wiadomo” i nic do zaznaczenia. |
-| T572 | Udział tego komputera i druga litera tego samego udziału nie wchodzą do sum. Dwa udziały jednego serwera wchodzą, ze zdaniem, że mogą się pokrywać. |
+| T569 | Dziennik rzeczy sieciowych prowadzi okno i uzgadnia go z tym, co leży na dysku; usługa nie ma dostępu do cudzego komputera. Wpisy łączy `id`, nie ścieżka, a zamiar usunięcia jest zapisany przed usuwaniem (`net-purges.json`). Własna rzecz to wpis w dzienniku tego komputera albo zamiar zapisany przed przeniesieniem (`net-moves.json`): napis `owner` na udziale może podrobić każdy, kto tam pisze, więc obca rzecz wraca dopiero po osobnym pytaniu z pełną ścieżką. |
+| T570 | `net-bins.json` pamięta udział (nie literę), dopóki ten nie odpowie, że jest pusty. Deinstalator czyta plik i nie pyta sieci. Drugą nazwę tego samego serwera poznajemy po `id` rzeczy. |
+| T571 | Gdy w parze duplikatów jest dysk sieciowy, o tym, czy to jeden plik, decyduje `mark` z uchwytu: czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar. Bez niego, albo gdy czas zmiany równa się czasowi zapisu (exFAT, część serwerów), „nie wiadomo” i nic do zaznaczenia. |
+| T572 | Udział tego komputera i druga litera tego samego udziału nie wchodzą do sum; z dwóch liter liczy się nowszy skan. Dwa udziały jednego serwera wchodzą, ze zdaniem, że mogą się pokrywać. |
 | T573 | Miejsca Windowsa na udziale są chronione tylko wtedy, gdy jest na nim `Windows\System32`. Kosze i migawki serwera są zablokowane na każdej głębokości. |
 | T574 | Na dysku sieciowym program nie zgaduje, do którego programu należy folder z danymi. |
 | T575 | Dysk sieciowy bez skanu jest w „Do zrobienia”, a czyszczenie mówi, którego skanu brakuje. |
@@ -357,8 +357,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T577 | Hibernację zapamiętujemy jako rodzaj i rozmiar pliku. Gdy Windows ich nie poda, nie wolno jej wyłączyć, bo „Cofnij” nie wróciłoby do tego samego. |
 | T578 | Usługa ma dodatkowo `SeCreatePagefilePrivilege`: bez niego Windows nie włączy ani nie wyłączy hibernacji. |
 | T579 | Urządzenia budzące rozróżniamy po numerze przez WMI `MSPower_DeviceWakeEnable`, bo `powercfg` zna tylko nazwy, a dwie myszy mogą mieć tę samą. |
-| T580 | Próba odświeżania używa `CDS_FULLSCREEN`, więc Windows cofa ją także po zabiciu agenta. |
-| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga zmiana cofa pierwszą, a „Cofnij” prowadzi zawsze do stanu sprzed programu. |
+| T580 | Próba odświeżania używa `CDS_FULLSCREEN` w osobnym krótkim procesie `rs-agent.exe display-trial`: jego koniec przywraca obraz także przy zablokowanym ekranie, gdy Windows odrzuca zwykłą zmianę. Czego to nie przywróci, agent ponawia co sekundę bez limitu. |
+| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga idzie wprost i przejmuje stan sprzed pierwszej, więc „Cofnij” prowadzi zawsze do stanu sprzed programu. Nieudana druga zostawia pierwszą w mocy. |
 | T582 | Wpis o monitorze powstaje przed `display.keep`; wpis przerwany w połowie rozlicza to, co monitor naprawdę pokazuje. |
 | T583 | Maszyna testowa nie ma drugiej częstotliwości ani urządzeń budzących: build testowy zastępuje je zmianą wielkości obrazu i podobnym przełącznikiem urządzeń. Prawdziwe sprawdza odbiór. |
 | T592 | Skróty wielkości rozpoznaje proces główny po znaku, nie po klawiszu; Ctrl+Alt (AltGr) jest pomijany, więc polskie znaki przechodzą. |
@@ -369,3 +369,11 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T597 | Przy szerokości do 760 px menu pokazuje same ikony, a przy wysokości do 460 px przewija się tylko treść okna. |
 | T598 | Tabela zostawia nazwie 140 px i przewija się w bok, gdy reszta kolumn się nie mieści. |
 | T599 | Kolejka odinstalowania staje, gdy poprzedni deinstalator może jeszcze działać (koniec godziny czekania, bez liczenia snu, albo brak agenta). Gry z bibliotek idą na końcu, po jednej. |
+| T600 | PresentMon jedzie wewnątrz `rs-setup.exe`, a jego wersja i suma wchodzą do sumy pomocnika. Zła suma przy budowaniu zatrzymuje budowanie. |
+| T601 | Token `LocalService` powstaje przy starcie usługi, a `SeTcbPrivilege` jest oddawane, zanim usługa przyjmie pierwsze polecenie. |
+| T602 | Windows wznawia usługę po awarii tylko w trakcie mierzenia klatek, żeby zamknęła osieroconą sesję śledzenia. |
+| T603 | Usługa sama sprawdza, czy komputer mówi, co trafiło na ekran; gdy nie, mierzy do oddania klatki. |
+| T604 | Zacięcie to klatka co najmniej 2,5 raza dłuższa niż zwykle w tej części nagrania i co najmniej 40 ms. „Zwykle” wyznacza najszybsza jedna trzecia czasu z ±15 s. |
+| T605 | To, co było u granicy przez większość nagrania, nie tłumaczy pojedynczego zacięcia, i ekran to mówi. |
+| T606 | Czas pierwszej klatki po powrocie gry na wierzch liczy się od powrotu. |
+| T607 | Koszt nagrywania w testach mierzymy w cyklach procesora: czas z Windowsa dawał dla tego samego raz 0,04%, a raz 0,53%. |

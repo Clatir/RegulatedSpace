@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Settings } from '../../src/shared/api'
-import type { HelperReply } from '../../src/shared/protocol'
-import type { Change, ProcessSample, Recording, RecorderState } from '../../src/shared/slow'
+import type { HelperEvent, HelperReply } from '../../src/shared/protocol'
+import type { Change, ProcessSample, Recording, RecorderState, RecordingFrame } from '../../src/shared/slow'
 import { createMeasure, SETTLED_MS } from '../../src/main/slow/measure'
 import { createRecorder } from '../../src/main/slow/recorder'
 import { createSlowApi } from '../../src/main/slow/service'
@@ -244,20 +244,22 @@ describe('recording', () => {
     format: 1, startedAt: 0, markedAt: 4000, memoryTotal: 16e9, cores: 2, gpu: null, processes: { 7: 'gra', 9: 'kopia' },
     samples: Array.from({ length: 16 }, (_, i) => ({ t: i * 250, late: 0, cpu: i > 11 ? [100, 100] : [10, 10], interrupts: 0, memoryUsed: 8e9, hardFaults: 0, disks: [], gpuBusy: null, gpuMemoryUsed: null, top: [[7, 5, 1e9, 0, 0, 0, -1], ...(i > 11 ? [[9, 90, 1e8, 0, 0, 0, -1] as Recording['samples'][number]['top'][number]] : [])] }))
   })
-  function recorder(o: { free?: boolean; start?: HelperReply; mark?: HelperReply; samples?: number } = {}) {
-    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, frames: { enabled: true }, zoom: 1, programs: { months: 6, keep: {} } }
+  function recorder(o: { free?: boolean; start?: HelperReply; mark?: HelperReply; samples?: number; frames?: boolean; rows?: RecordingFrame[] } = {}) {
+    let settings: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: 'Ctrl+Shift+F9' }, frames: { enabled: o.frames ?? true }, zoom: 1, programs: { months: 6, keep: {} } }
+    const sent: [string, unknown][] = []
     const listeners = new Set<(s: Settings) => void>()
     const shortcuts = new Map<string, () => void>()
     let gone: () => void = () => undefined
-    let event: (e: { type: string; error?: string }) => void = () => undefined
+    let event: (e: HelperEvent) => void = () => undefined
     const beep = vi.fn()
     let clock = 1000
     const r = createRecorder({
       dir: join(dir, 'recordings'),
       agent: (cmd, args) => {
+        sent.push([cmd, args])
         if (cmd === 'rec.start' && o.start) return Promise.resolve(o.start)
         if (cmd === 'rec.mark' && o.mark) return Promise.resolve(o.mark)
-        if (cmd === 'rec.mark') writeFileSync(String(args!.out), JSON.stringify({ ...rec(), samples: rec().samples.slice(0, o.samples) }))
+        if (cmd === 'rec.mark') writeFileSync(String(args!.out), JSON.stringify({ ...rec(), samples: rec().samples.slice(0, o.samples), ...(o.rows && { frames: { rows: o.rows, why: null } }) }))
         return Promise.resolve(reply({}))
       },
       onGone: (cb) => ((gone = cb), () => undefined),
@@ -268,7 +270,7 @@ describe('recording', () => {
       log: () => undefined,
       now: () => (clock += 10)
     })
-    return { r, shortcuts, beep, gone: () => gone(), event: (e: { type: string; error?: string }) => event(e), set: (shortcut: string) => ((settings = { ...settings, recording: { shortcut } }), listeners.forEach((cb) => cb(settings))) }
+    return { r, shortcuts, beep, sent, gone: () => gone(), event: (e: HelperEvent) => event(e), set: (shortcut: string) => ((settings = { ...settings, recording: { shortcut } }), listeners.forEach((cb) => cb(settings))) }
   }
 
   it('holds the shortcut only while recording, and follows its change', async () => {
@@ -298,6 +300,37 @@ describe('recording', () => {
     expect((await r.recorder()).on).toBe(true)
     await r.removeRecording(saved!.id)
     expect(readdirSync(join(dir, 'recordings'))).toEqual([])
+  })
+
+  it('asks for the frames of games as the settings say, and tells how that goes', async () => {
+    const { r, sent, event } = recorder()
+    const seen = vi.fn()
+    r.onRecorder(seen)
+    await r.record(true)
+    expect(sent[0]).toEqual(['rec.start', { frames: true }])
+    expect((await r.recorder()).frames).toEqual({ on: false, why: null })
+    event({ type: 'rec.frames', on: true, why: null })
+    expect((await r.recorder()).frames).toEqual({ on: true, why: null })
+    event({ type: 'rec.frames', on: false, why: 'Klatki gier nie są nagrywane.' })
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ on: true, frames: { on: false, why: 'Klatki gier nie są nagrywane.' } }))
+    // What was wrong with the last recording is not said of the next one.
+    await r.record(false)
+    expect((await r.recorder()).frames).toEqual({ on: false, why: null })
+    const off = recorder({ frames: false })
+    await off.r.record(true)
+    expect(off.sent[0]).toEqual(['rec.start', { frames: false }])
+  })
+
+  it('the list says how many times the game stuttered, and nothing where there are no frames', async () => {
+    const { r } = recorder()
+    await r.record(true)
+    await r.mark()
+    expect((await r.recordings())[0]).not.toHaveProperty('stutters')
+    const rows = Array.from({ length: 200 }, (_, i): RecordingFrame => [i * 17 + (i > 150 ? 300 : 0), 7, i === 151 ? 317 : i ? 17 : 0, -2])
+    const game = recorder({ rows })
+    await game.r.record(true)
+    expect(await game.r.mark()).toMatchObject({ ok: true, value: { stutters: 1 } })
+    expect((await game.r.recordings()).map((x) => x.stutters)).toContain(1)
   })
 
   it('says how long it is, and keeps nothing while there is nothing yet', async () => {

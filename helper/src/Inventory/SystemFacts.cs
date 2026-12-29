@@ -56,7 +56,7 @@ namespace RegulatedSpace
             return NtQuerySystemInformation(SystemCodeIntegrityInformation, b, 8, out needed) == 0 ? (object)((b[1] & HvciRunning) != 0) : null;
         }
 
-        static object FastStartup()
+        public static object FastStartup()
         {
             using (RegistryKey power = Registry.LocalMachine.OpenSubKey("SYSTEM\\CurrentControlSet\\Control\\Power"))
             using (RegistryKey session = Registry.LocalMachine.OpenSubKey("SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power"))

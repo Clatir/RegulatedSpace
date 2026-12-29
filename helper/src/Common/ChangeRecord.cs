@@ -23,11 +23,16 @@ namespace RegulatedSpace
     {
         /// <summary>A value of the registry · a task switched off · a task this program made · the start of a service · a service only stopped, with nothing else changed.</summary>
         public const string Value = "value", Switch = "switch", Task = "task", Service = "service", Stop = "stop";
+        /// <summary>
+        /// Windows' own settings, whose Before and After are whole values of theirs: the power plan in use (its GUID) · the power
+        /// mode for the mains or for the battery (its GUID) · hibernation (HibernationState) · whether a device may wake the computer.
+        /// </summary>
+        public const string Plan = "plan", Mode = "mode", Hibernation = "hibernation", Wake = "wake";
 
         public string Kind;
         /// <summary>RawKey's place, for a value.</summary>
         public string Place;
-        /// <summary>The key of the registry, the path of the task or the name of the service.</summary>
+        /// <summary>The key of the registry, the path of the task, the name of the service, „prad” or „bateria” of a mode, the device.</summary>
         public string Key;
         public string Name;
         public string Before, After;

@@ -16,6 +16,10 @@ namespace RegulatedSpace
             {
                 case ChangePart.Value: return RawKey.Get(p.Place, account, p.Key, p.Name);
                 case ChangePart.Service: return ServiceSettings.Now(p.Key);
+                case ChangePart.Plan:
+                case ChangePart.Mode:
+                case ChangePart.Hibernation:
+                case ChangePart.Wake: return SystemParts.Now(p);
                 default: return Scheduler.Xml(p.Key);
             }
         }
@@ -41,6 +45,7 @@ namespace RegulatedSpace
         public static string Sentence(ChangePart p, Exception trouble)
         {
             if (trouble is Refusal) return trouble.Message;
+            if (SystemParts.Has(p)) return "Windows nie odczytał tego ustawienia, więc nie wiadomo, czy ta zmiana jest jeszcze w mocy.";
             string what = p.Kind == ChangePart.Value ? "klucza rejestru „" + p.Key + "”" : p.Kind == ChangePart.Service ? "ustawień usługi „" + p.Key + "”" : "zadania „" + p.Key + "”";
             return "Windows nie odczytał " + what + ", więc nie wiadomo, czy ta zmiana jest jeszcze w mocy.";
         }
@@ -49,9 +54,10 @@ namespace RegulatedSpace
         /// For an interrupted change: Windows writes tasks and services in its own words, so the journal knows only what was
         /// meant. What is found becomes the value the change has left.
         /// </summary>
-        public static Holds Settle(ChangePart p, string account, out Exception trouble)
+        public static Holds Settle(ChangePart p, string account, bool undoing, out Exception trouble)
         {
             Holds h = Compare(p, account, out trouble);
+            if (h == Holds.Other && SystemParts.Has(p)) return SystemParts.Settle(p, undoing, out trouble);
             if (h != Holds.Other || p.Kind == ChangePart.Value) return h;
             string now = Now(p, account);
             if (now == null) return Holds.Other;
@@ -81,7 +87,8 @@ namespace RegulatedSpace
         {
             if (p.Kind == ChangePart.Value) { Value(p, account, p.Before, p.After); return; }
             if (Now(p, account) != p.Before) throw Moved();
-            if (p.Kind == ChangePart.Task) Scheduler.Make(p.Key, p.After, p.Place == RawKey.Machine ? null : account);
+            if (SystemParts.Has(p)) SystemParts.Put(p, p.After);
+            else if (p.Kind == ChangePart.Task) Scheduler.Make(p.Key, p.After, p.Place == RawKey.Machine ? null : account);
             else if (p.Kind == ChangePart.Switch) Scheduler.Switch(p.Key, false);
             else ServiceSettings.Put(p.Key, p.After);
             p.After = Now(p, account);
@@ -91,7 +98,8 @@ namespace RegulatedSpace
         {
             if (p.Kind == ChangePart.Value) { Value(p, account, p.After, p.Before); return; }
             if (Now(p, account) != p.After) throw Moved();
-            if (p.Kind == ChangePart.Task) Scheduler.Remove(p.Key);
+            if (SystemParts.Has(p)) SystemParts.Put(p, p.Before);
+            else if (p.Kind == ChangePart.Task) Scheduler.Remove(p.Key);
             else if (p.Kind == ChangePart.Switch) Scheduler.Switch(p.Key, true);
             else ServiceSettings.Put(p.Key, p.Before);
         }

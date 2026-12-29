@@ -25,6 +25,8 @@ export interface RefreshDisplay {
 export interface WakeDevice {
   id: string
   name: string
+  /** What the thing calls itself on its cable, when `name` is only its kind („HID-compliant mouse”); null = nothing more is known. */
+  model: string | null
   /** May wake the computer now. */
   armed: boolean
 }
@@ -32,8 +34,12 @@ export interface WakeDevice {
 export interface SystemSettings {
   /** A computer with Modern Standby has only one plan. */
   plans: PowerPlan[] | null
-  /** `now` null = Windows does not say; `choices` empty = this computer has no such switch with the plan it uses. */
-  mode: { now: PowerChoice | null; choices: PowerChoice[] } | null
+  /**
+   * `now` null = Windows does not say; `choices` empty = this computer has no such switch with the plan it uses. Windows keeps one
+   * mode for the mains and one for the battery: `source` is the one in use now, which is the one that is changed, `other` the mode
+   * that waits; both null on a computer without a battery.
+   */
+  mode: { now: PowerChoice | null; choices: PowerChoice[]; source: 'prad' | 'bateria' | null; other: PowerChoice | null } | null
   displays: RefreshDisplay[] | null
   /** `fileBytes`: hiberfil.sys on the disk now. `fastStart`: the fast startup, which hibernation carries. */
   hibernation: { on: boolean; possible: boolean; fileBytes: number | null; fastStart: boolean | null } | null

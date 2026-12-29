@@ -1,0 +1,92 @@
+// Hibernation of Windows: whether its file is there, of what kind, and switching it. Windows keeps the switch in the registry
+// even where it cannot make the file, so what counts here is the file the kernel says it has.
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace RegulatedSpace
+{
+    public static class Hibernation
+    {
+        [DllImport("powrprof.dll")] static extern uint CallNtPowerInformation(int what, byte[] given, int givenSize, byte[] taken, int takenSize);
+
+        const int SystemPowerCapabilities = 4, SystemReserveHiberFile = 10;
+        /// <summary>SYSTEM_POWER_CAPABILITIES: its size and where the fields lie.</summary>
+        const int CapabilitiesSize = 76, SystemS4 = 6, HiberFilePresent = 8, HiberFileType = 22;
+        const string Power = "SYSTEM\\CurrentControlSet\\Control\\Power";
+        const int MostSeconds = 60, MostRounds = 3;
+
+        static byte[] Capabilities()
+        {
+            byte[] b = new byte[CapabilitiesSize];
+            uint status = CallNtPowerInformation(SystemPowerCapabilities, null, 0, b, b.Length);
+            if (status != 0) throw new Win32Exception("stan zasilania, błąd 0x" + status.ToString("X8"));
+            return b;
+        }
+
+        /// <summary>Whether this computer can hibernate at all; many virtual machines and some boards cannot.</summary>
+        public static bool Possible() { return Capabilities()[SystemS4] != 0; }
+
+        public static bool On() { return Capabilities()[HiberFilePresent] != 0; }
+
+        /// <summary>As HibernationState writes it. Refuses when the kind of the file is not known: then there would be no way back.</summary>
+        public static string Now()
+        {
+            byte[] c = Capabilities();
+            int percent = 0, type = c[HiberFileType];
+            using (RegistryKey k = Registry.LocalMachine.OpenSubKey(Power))
+            {
+                if (k == null) throw new IOException(Power);
+                object v = k.GetValue("HiberFileSizePercent");
+                if (v != null) percent = v is int ? (int)v : -1;
+                // Not every kernel fills the field in; powercfg writes the same number here.
+                if (type == 0) type = k.GetValue("HiberFileType") as int? ?? 0;
+            }
+            string state = HibernationState.Text(c[HiberFilePresent] != 0, type, percent);
+            if (state == null) throw new Refusal(Codes.Refused, "Windows nie podał, jaki ma teraz plik hibernacji, więc po wyłączeniu nie dałoby się przywrócić dokładnie takiego samego.");
+            return state;
+        }
+
+        /// <summary>The file as it lies on the disk; null = there is none. Its folder is asked, because nobody may open it.</summary>
+        public static long? FileBytes()
+        {
+            foreach (FileInfo f in new DirectoryInfo(Places.SystemDrive + "\\").GetFiles("hiberfil.sys")) return f.Length;
+            return null;
+        }
+
+        static uint Reserve(bool on)
+        {
+            if (!Hardening.Privilege("SeCreatePagefilePrivilege")) Log.Warn("brak uprawnienia SeCreatePagefilePrivilege");
+            return CallNtPowerInformation(SystemReserveHiberFile, new[] { (byte)(on ? 1 : 0) }, 1, null, 0);
+        }
+
+        static void Run(string step)
+        {
+            if (step == "on" || step == "off")
+            {
+                uint status = Reserve(step == "on");
+                if (status == 0) return;
+                // Windows writes the switch down before it finds out that it cannot make the file.
+                if (step == "on") Reserve(false);
+                Log.Warn("hibernacja, " + step + ": 0x" + status.ToString("X8"));
+                throw new Refusal(Codes.Failed, step == "on" ? "Windows nie włączył hibernacji. Najczęstszy powód to za mało wolnego miejsca na dysku z Windowsem." : "Windows nie wyłączył hibernacji. Nic się nie zmieniło.");
+            }
+            int code = Programs.HibernationFile(step, MostSeconds);
+            if (code != 0) throw new Refusal(Codes.Failed, "Hibernacja jest włączona, ale Windows nie przywrócił poprzedniego rodzaju jej pliku.");
+        }
+
+        public static void Put(string wanted)
+        {
+            for (int round = 0; ; round++)
+            {
+                List<string> steps = HibernationState.Steps(Now(), wanted);
+                if (steps.Count == 0) return;
+                if (round == MostRounds) throw new Refusal(Codes.Failed, "Windows przyjął zmianę hibernacji, ale jej stan jest inny, niż miał być.");
+                foreach (string s in steps) Run(s);
+            }
+        }
+    }
+}

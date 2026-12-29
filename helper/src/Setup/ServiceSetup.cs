@@ -24,6 +24,7 @@ namespace RegulatedSpace
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool ChangeServiceConfig(ServiceHandle service, uint type, uint start, uint error, string command, string group, IntPtr tag, string dependencies, string account, string password, string display);
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ChangeServiceConfig2(ServiceHandle service, int level, ref IntPtr info);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool QueryServiceConfig2(ServiceHandle service, int level, IntPtr info, int size, out int needed);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceObjectSecurity(ServiceHandle service, uint what, byte[] descriptor);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool ControlService(ServiceHandle service, uint control, out SERVICE_STATUS status);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool DeleteService(ServiceHandle service);
@@ -62,7 +63,58 @@ namespace RegulatedSpace
             finally { Marshal.FreeHGlobal(p); }
         }
 
-        public static void Install(string owner)
+        // Out of everything LocalSystem could do, only what the commands of the service need. SeCreatePagefilePrivilege is what
+        // Windows asks for before it makes or removes the file of hibernation.
+        const string Few = "SeChangeNotifyPrivilege\0SeBackupPrivilege\0SeRestorePrivilege\0SeImpersonatePrivilege\0SeCreatePagefilePrivilege\0";
+        // These start PresentMon on LocalService; the service gives SeTcbPrivilege up before its first client (FramesAccount).
+        const string Needed = Few + "SeAssignPrimaryTokenPrivilege\0SeIncreaseQuotaPrivilege\0SeTcbPrivilege\0";
+
+        /// <summary>The privileges the service has now, each with a zero after it; null = no service, or none are named.</summary>
+        public static string Privileges()
+        {
+            using (ServiceHandle manager = Manager())
+            using (ServiceHandle s = Open(manager))
+            {
+                if (s == null) return null;
+                int size;
+                QueryServiceConfig2(s, CONFIG_REQUIRED_PRIVILEGES, IntPtr.Zero, 0, out size);
+                if (size <= 0) return null;
+                IntPtr b = Marshal.AllocHGlobal(size);
+                try
+                {
+                    if (!QueryServiceConfig2(s, CONFIG_REQUIRED_PRIVILEGES, b, size, out size)) throw new Win32Exception();
+                    IntPtr p = Marshal.ReadIntPtr(b);
+                    string all = "";
+                    while (p != IntPtr.Zero)
+                    {
+                        string one = Marshal.PtrToStringUni(p);
+                        if (one.Length == 0) break;
+                        all += one + "\0";
+                        p = new IntPtr(p.ToInt64() + 2 * (one.Length + 1));
+                    }
+                    return all == "" ? null : all;
+                }
+                finally { Marshal.FreeHGlobal(b); }
+            }
+        }
+
+        /// <summary>The service with everything this version needs.</summary>
+        public static void Install(string owner) { Install(owner, Needed); }
+
+        /// <summary>
+        /// For the previous helper, when its update is undone: `privileges` is what it had, and when that is not known, no more
+        /// than every version needs. `owner`: null = nobody knows whose it was, so nothing else changes.
+        /// </summary>
+        public static void GiveBack(string owner, string privileges)
+        {
+            if (owner != null) { Install(owner, privileges ?? Few); return; }
+            using (ServiceHandle manager = Manager())
+            using (ServiceHandle s = Open(manager))
+                if (s != null) Text(s, CONFIG_REQUIRED_PRIVILEGES, privileges ?? Few);
+            Allow();
+        }
+
+        static void Install(string owner, string privileges)
         {
             // In quotes: without them „C:\Program.exe” would be tried first.
             string command = "\"" + Places.ServiceExe + "\"";
@@ -84,8 +136,7 @@ namespace RegulatedSpace
                     }
                     if (!ChangeServiceConfig(s, WIN32_OWN_PROCESS, DEMAND_START, ERROR_NORMAL, command, "", IntPtr.Zero, "\0", "LocalSystem", "", Names.Display)) throw new Win32Exception();
                     Text(s, CONFIG_DESCRIPTION, "Skanuje dysk dla programu RegulatedSpace. Startuje, gdy program o to poprosi, i kończy się po jego zamknięciu.");
-                    // Out of everything LocalSystem could do, only what the commands of the service need.
-                    Text(s, CONFIG_REQUIRED_PRIVILEGES, "SeChangeNotifyPrivilege\0SeBackupPrivilege\0SeRestorePrivilege\0SeImpersonatePrivilege\0");
+                    Text(s, CONFIG_REQUIRED_PRIVILEGES, privileges);
                     if (!SetServiceObjectSecurity(s, 1 | 4, Folders.Descriptor(Rights(owner)))) throw new Win32Exception();
                 }
                 finally { if (s != null) s.Dispose(); }

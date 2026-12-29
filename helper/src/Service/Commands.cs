@@ -17,7 +17,13 @@ namespace RegulatedSpace
         /// <summary>Any program of the account can ask, so no more than this at once.</summary>
         const int MostBeside = 8;
         int working;
+        /// <summary>Those that change something may wait long for Windows, so one account has no more of them on their way.</summary>
+        const int MostChanges = 4;
+        static readonly List<string> Changing = new List<string> { "service.set", "service.stop", "system.set", "change.undo" };
+        /// <summary>How many each account (SID) has; also the lock of `working`.</summary>
+        readonly Dictionary<string, int> changing = new Dictionary<string, int>(StringComparer.Ordinal);
         readonly Scans scans;
+        public readonly FrameCommands Frames = new FrameCommands();
 #if RS_TEST
         readonly Config config;
         readonly PathGuard guard;
@@ -37,6 +43,9 @@ namespace RegulatedSpace
             {
                 table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
             }, beside.Add);
+            table["frames.start"] = delegate(Client c, Dictionary<string, object> a, JObj r) { Frames.Start(c, a, r); return null; };
+            table["frames.take"] = delegate(Client c, Dictionary<string, object> a, JObj r) { Frames.Take(c, a, r); return null; };
+            table["frames.stop"] = delegate(Client c, Dictionary<string, object> a, JObj r) { Frames.Stop(c, a, r); return null; };
             QuarantineCommands q = new QuarantineCommands(config);
             table["q.put"] = q.Put;
             table["q.allow"] = q.Allow;
@@ -46,6 +55,8 @@ namespace RegulatedSpace
             table["q.ticket"] = q.Ticket;
             table["files.measure"] = q.Measure;
             table["journal.list"] = q.Journal;
+            table["net.ticket"] = NetTickets.Ticket;
+            table["net.consent"] = NetTickets.Consent;
             q.Start();
 #if RS_TEST
             this.config = config;
@@ -74,7 +85,7 @@ namespace RegulatedSpace
                     throw new Refusal(Codes.Failed, ExitCode.Text(ExitCode.ServiceFolder));
                 }
                 Func<Client, Dictionary<string, object>, Action<JObj>> question;
-                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, delegate() { return question(client, m); }); return; }
+                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, Changing.Contains(cmd) ? Changes.SidOf(client) : null, delegate() { return question(client, m); }); return; }
                 if (cmd == null || !table.TryGetValue(cmd, out command)) answer = Lines.No(id, Codes.Unknown, "Pomocnik nie zna takiego polecenia.");
                 else
                 {
@@ -94,34 +105,54 @@ namespace RegulatedSpace
         }
 
         /// <summary>A place is taken before the question is asked: one that has already changed something may not be turned away.</summary>
-        void Beside(Client client, long id, Func<Action<JObj>> question)
+        void Beside(Client client, long id, string changer, Func<Action<JObj>> question)
         {
-            if (Interlocked.Increment(ref working) > MostBeside)
-            {
-                Interlocked.Decrement(ref working);
-                throw new Refusal(Codes.Busy, "Pomocnik odpowiada już na kilka takich pytań. Spróbuj za chwilę.");
-            }
+            Take(changer);
             Action<JObj> work;
             try { work = question(); }
             catch
             {
-                Interlocked.Decrement(ref working);
+                Leave(changer);
                 throw;
             }
             Thread t = new Thread(delegate()
             {
                 JObj answer = Lines.Ok(id);
                 try { work(answer); }
+                catch (Refusal e) { answer = Lines.No(id, e.Code, e.Message); }
                 catch (Exception e)
                 {
                     Log.Error("polecenie: " + e);
                     answer = Lines.No(id, Codes.Failed, "Pomocnik nie wykonał polecenia: " + e.Message);
                 }
-                Interlocked.Decrement(ref working);
+                Leave(changer);
                 client.Send(answer);
             });
             t.IsBackground = true;
             t.Start();
+        }
+
+        /// <summary>`changer`: the account, when the command changes something.</summary>
+        void Take(string changer)
+        {
+            lock (changing)
+            {
+                int its = 0;
+                if (changer != null) changing.TryGetValue(changer, out its);
+                if (its >= MostChanges) throw new Refusal(Codes.Busy, "Pomocnik wprowadza już kilka zmian. Spróbuj za chwilę.");
+                if (working >= MostBeside) throw new Refusal(Codes.Busy, "Pomocnik odpowiada już na kilka takich pytań. Spróbuj za chwilę.");
+                working++;
+                if (changer != null) changing[changer] = its + 1;
+            }
+        }
+
+        void Leave(string changer)
+        {
+            lock (changing)
+            {
+                working--;
+                if (changer != null && --changing[changer] == 0) changing.Remove(changer);
+            }
         }
 
         static Action Hello(Client c, Dictionary<string, object> args, JObj r)

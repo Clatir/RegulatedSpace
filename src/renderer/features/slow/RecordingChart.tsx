@@ -1,21 +1,25 @@
 /**
- * The recording over time: one small panel per measure on a shared time axis, the moments shaded, one hairline through
- * all of them that the pointer or the arrow keys move.
+ * The recording over time: one small panel per measure on a shared time axis, the frames of the game above the rest and
+ * taller, the moments shaded, one hairline through all of them that the pointer or the arrow keys move.
  */
-import { useLayoutEffect, useRef, useState } from 'react'
-import type { Moment } from '@shared/recording'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Moment, Stutter } from '@shared/recording'
 import type { Recording } from '@shared/slow'
-import { linePath, sampleAt, series } from './chart'
+import { linePath, readingAt, readingsInSecond, sampleAt, series, standing, type Series } from './chart'
 
 const PANEL = 40
+const FRAMES = 64
 const LABEL = 16
 const GAP = 8
 const AXIS = 16
 
-export function RecordingChart({ recording, moments }: { recording: Recording; moments: Moment[] }) {
+const tall = (p: Series): number => (p.id === 'frames' ? FRAMES : PANEL)
+
+export function RecordingChart({ recording, moments, stutters = [] }: { recording: Recording; moments: Moment[]; stutters?: readonly Stutter[] }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
-  const [at, setAt] = useState<number | null>(null)
+  /** `step`: how many readings it stands for; the arrows go second by second, the pointer reading by reading. */
+  const [at, setAt] = useState<{ index: number; step: number } | null>(null)
   useLayoutEffect(() => {
     const measure = () => setWidth(box.current!.clientWidth || 600)
     measure()
@@ -24,36 +28,39 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
     return () => watch.disconnect()
   }, [])
   const { samples, markedAt } = recording
-  const panels = series(recording)
+  const panels = useMemo(() => series(recording), [recording])
   const first = samples[0]?.t ?? 0
   const span = Math.max(1, (samples.at(-1)?.t ?? 0) - first)
   const x = (t: number) => ((t - first) / span) * width
-  const top = (i: number) => i * (LABEL + PANEL + GAP)
+  const top = (i: number) => panels.slice(0, i).reduce((sum, p) => sum + LABEL + tall(p) + GAP, 0)
   const height = top(panels.length) - GAP + AXIS
   const before = (t: number) => Math.max(0, Math.round((markedAt - t) / 1000))
-  const move = (index: number) => setAt(Math.max(0, Math.min(samples.length - 1, index)))
-  const chosen = at === null ? null : samples[at]!
-  const second = Math.max(1, Math.round(1000 / (span / Math.max(1, samples.length - 1))))
+  const move = (index: number, step: number) => setAt({ index: Math.max(0, Math.min(samples.length - 1, index)), step })
+  const chosen = at && samples[at.index]!
+  const second = readingsInSecond(samples)
+  const read = (p: Series) => (at ? readingAt(p, at.index, at.step) : null)
+  const frames = panels.find((p) => p.id === 'frames')
+  const notes = [frames && stutters.length > 0 && 'Kropki na klatkach gry to zacięcia opisane wyżej.', frames?.cut && `Klatki dłuższe niż ${frames.write(frames.max)} sięgają brzegu skali.`].filter(Boolean)
 
-  return (
+  const plot = (
     <div
       ref={box}
       className="relative outline-none focus-visible:outline-2 focus-visible:outline-accent"
       tabIndex={0}
       role="group"
-      aria-label={`Przebieg nagrania. Strzałki w lewo i w prawo przesuwają wskaźnik czasu.${chosen ? ` ${before(chosen.t)} s przed zachowaniem: ${panels.map((p) => `${p.name} ${p.write(p.values[at!] ?? null)}`).join(', ')}.` : ''}`}
+      aria-label={`Przebieg nagrania. Strzałki w lewo i w prawo przesuwają wskaźnik czasu.${chosen ? ` ${before(chosen.t)} s przed zachowaniem: ${panels.map((p) => `${p.name} ${p.write(read(p))}`).join(', ')}.` : ''}`}
       onPointerMove={(e) => {
         const left = e.currentTarget.getBoundingClientRect().left
-        move(sampleAt(samples, first + ((e.clientX - left) / width) * span))
+        move(sampleAt(samples, first + ((e.clientX - left) / width) * span), 1)
       }}
       onPointerLeave={() => setAt(null)}
       onBlur={() => setAt(null)}
       onKeyDown={(e) => {
-        const from = at ?? samples.length - 1
+        const from = at?.index ?? samples.length - 1
         const to = { ArrowLeft: from - second, ArrowRight: from + second, Home: 0, End: samples.length - 1 }[e.key]
         if (to === undefined) return
         e.preventDefault()
-        move(to)
+        move(to, second)
       }}
       data-testid="recording-chart"
     >
@@ -62,7 +69,7 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
           <rect key={m.from} x={x(m.from)} y={0} width={Math.max(2, x(m.to) - x(m.from))} height={height - AXIS} fill="var(--color-warn)" opacity={0.16} data-moment="" />
         ))}
         {panels.map((p, i) => {
-          const y = (v: number) => top(i) + LABEL + PANEL - (Math.min(v, p.max) / p.max) * PANEL
+          const y = (v: number) => top(i) + LABEL + tall(p) - (Math.min(v, p.max) / p.max) * tall(p)
           return (
             <g key={p.id}>
               <text x={0} y={top(i) + 11} fontSize={11} fill="var(--color-muted)">
@@ -72,8 +79,10 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
                 skala do {p.write(p.max)}
               </text>
               <line x1={0} x2={width} y1={y(0) + 0.5} y2={y(0) + 0.5} stroke="var(--color-line-strong)" />
-              <path d={linePath(p.values, (k) => x(samples[k]!.t), y)} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinejoin="round" data-line={p.id} />
-              {chosen && p.values[at!] !== null && <circle cx={x(chosen.t)} cy={y(p.values[at!]!)} r={4} fill="var(--color-accent)" stroke="var(--color-bg)" strokeWidth={2} />}
+              <path d={linePath(p.values, (k) => x(samples[k]!.t), y)} fill="none" stroke="var(--color-accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" data-line={p.id} />
+              {p.id === 'frames' &&
+                stutters.map((s) => <circle key={s.from} cx={x(Math.max(first, (s.from + s.to) / 2))} cy={y(s.ms)} r={4} fill="var(--color-warn)" stroke="var(--color-bg)" strokeWidth={2} data-stutter="" />)}
+              {at && read(p) !== null && <circle cx={x(samples[standing(p, at.index, at.step)]!.t)} cy={y(read(p)!)} r={4} fill="var(--color-accent)" stroke="var(--color-bg)" strokeWidth={2} />}
             </g>
           )
         })}
@@ -98,10 +107,21 @@ export function RecordingChart({ recording, moments }: { recording: Recording; m
           {panels.map((p) => (
             <p key={p.id} className="num flex justify-between gap-4">
               <span className="text-muted">{p.name}</span>
-              <b>{p.write(p.values[at!] ?? null)}</b>
+              <b>{p.write(read(p))}</b>
             </p>
           ))}
         </div>
+      )}
+    </div>
+  )
+  return (
+    <div>
+      {plot}
+      {/* Under the chart and not in it: text in a drawing does not wrap. */}
+      {notes.length > 0 && (
+        <p className="num mt-1 text-[12px] leading-snug text-muted" data-testid="recording-chart-note">
+          {notes.join(' ')}
+        </p>
       )}
     </div>
   )

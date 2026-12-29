@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { F } from '@shared/scanFormat'
 import { BadScan, openScan } from '../../../src/scan/scan'
 import { ScanView } from '../../../src/scan/view'
-import { buildScan, type TestScan } from '../../helpers/rsscan'
+import { buildScan, type TestDir, type TestScan } from '../../helpers/rsscan'
 
 const MB = 1024 * 1024
 const open = (o: TestScan): ScanView => new ScanView('t', buildScan(o))
@@ -123,6 +123,18 @@ describe('the program’s own quarantine', () => {
     ])
     expect(v.kindRows()[0]!.top.map((r) => r.path)).toEqual(['C:\\$RegulatedSpace.Quarantine', 'C:\\$RegulatedSpace.Quarantine.obcy-1'])
   })
+  it('is known at any depth: that of a share lies in the folder which is shared', () => {
+    const deep = open({ tree: { Wspolny: { '$RegulatedSpace.Quarantine.siec': { '{1}': { item: 5 * MB, 'meta.json': 4096 }, '{2}': { item: { 'film.mkv': 7 * MB, steamapps: { 'gra.pak': 2 * MB } } } }, 'film.mkv': MB } } })
+    expect(deep.kindRows().map((r) => [r.name, Math.round(r.alloc / MB)])).toEqual([
+      ['Kwarantanna', 14],
+      ['Filmy i nagrania', 1]
+    ])
+    expect(deep.kindRows()[0]!.top.map((r) => r.path)).toEqual(['C:\\Wspolny\\$RegulatedSpace.Quarantine.siec'])
+    const note = (path: string): string | null => deep.row(at(deep, path)).note
+    expect(note('Wspolny\\$RegulatedSpace.Quarantine.siec')).toContain('Kwarantanna tego programu')
+    expect(note('Wspolny\\$RegulatedSpace.Quarantine.siec\\{2}\\item\\film.mkv')).toContain('Część kwarantanny')
+    expect(note('Wspolny\\film.mkv')).toBeNull()
+  })
   it('says what a thing with a name like „item” is', () => {
     const [first] = v.largest({ offset: 0, limit: 1 }).rows
     expect(first).toMatchObject({ name: 'item', kind: 'kwarantanna' })
@@ -130,6 +142,34 @@ describe('the program’s own quarantine', () => {
     expect(v.row(at(v, '$RegulatedSpace.Quarantine')).note).toContain('Kwarantanna')
     // Nothing there can be put back from the page, so it does not say so.
     expect(v.row(at(v, '$RegulatedSpace.Quarantine.obcy-1\\film.mkv')).note).toContain('nie używa')
+  })
+})
+
+describe('a network disk', () => {
+  it('says to every page when its server does not tell where its folders lie', () => {
+    const header = (o: object) => open({ tree: { a: MB }, header: { source: 'walk', volume: { kind: 'network', letter: 'Z', path: 'Z:\\' }, ...o } })
+    const v = header({ serverLinks: 'unknown' })
+    expect([v.summary().volume.serverLinks, v.overview().volume.serverLinks]).toEqual(['unknown', 'unknown'])
+    expect(header({}).summary().volume).not.toHaveProperty('serverLinks')
+  })
+  const net = (tree: TestDir) => open({ tree, header: { source: 'walk', volume: { kind: 'network', letter: 'Z', path: 'Z:\\', serial: '', fs: 'ext4' } } })
+  const kinds = (v: ScanView, paths: string[]) => paths.map((p) => v.row(at(v, p)).kind)
+  it('has the quarantine of the program, and the bin and the copies of its server, wherever they lie', () => {
+    const v = net({ '$RegulatedSpace.Quarantine': { '{1}': { item: 5 * MB } }, '#recycle': { 'a.mkv': MB }, Filmy: { '@eaDir': { 'b.jpg': MB }, '.snapshot': { 'c.mkv': MB }, 'd.mkv': MB }, 'System Volume Information': { x: MB } })
+    expect(kinds(v, ['$RegulatedSpace.Quarantine\\{1}\\item', '#recycle\\a.mkv', 'Filmy\\@eaDir\\b.jpg', 'Filmy\\.snapshot\\c.mkv', 'System Volume Information\\x', 'Filmy\\d.mkv'])).toEqual(['kwarantanna', 'kosz', 'system', 'system', 'system', 'filmy'])
+    expect(v.row(at(v, '$RegulatedSpace.Quarantine\\{1}\\item')).note).toContain('na ekranie „Kwarantanna”')
+    expect(v.row(at(v, '#recycle')).note).toContain('Kosz serwera')
+  })
+  it('names of folders of Windows mean nothing there, unless it is the disk of a Windows', () => {
+    const tree = { Boot: { 'a.iso': MB }, Windows: { 'b.iso': MB }, 'Program Files': { 'c.pdf': MB } }
+    expect(kinds(net(tree), ['Boot\\a.iso', 'Windows\\b.iso', 'Program Files\\c.pdf'])).toEqual(['archiwa', 'archiwa', 'dokumenty'])
+    expect(kinds(net({ ...tree, Windows: { System32: { 'x.dll': MB }, 'b.iso': MB } }), ['Boot\\a.iso', 'Windows\\b.iso', 'Program Files\\c.pdf'])).toEqual(['system', 'system', 'programy'])
+  })
+  it('has no bin of Windows and nothing that this Windows keeps, so nothing of it stands on a list', () => {
+    const v = net({ '$Recycle.Bin': { 'S-1': { a: 900 * MB } }, 'Windows.old': { b: 900 * MB }, 'pagefile.sys': 900 * MB })
+    expect(v.overview()).toMatchObject({ held: [], places: [] })
+    expect(v.row(at(v, '$Recycle.Bin')).note).toContain('Kosz serwera')
+    expect(v.row(at(v, 'pagefile.sys')).note).toBeNull()
   })
 })
 
@@ -174,6 +214,12 @@ describe('balance', () => {
   it('is incomplete when a place was skipped, although the sum agrees', () => {
     const b = open({ tree: { a: MB }, header: { skipped: [{ path: 'C:\\b', reason: 'denied', detail: '' }, { path: 'C:\\c', reason: 'denied', detail: '' }] } }).summary().balance
     expect(b).toMatchObject({ complete: false, reasons: ['2\u00a0foldery bez prawa odczytu.'] })
+  })
+
+  it('a shortcut of the server is told, and the scan is complete all the same', () => {
+    const v = open({ tree: { a: MB }, header: { skipped: [{ path: 'N:\\zdjecia', reason: 'link', detail: 'zdanie' }] } })
+    expect(v.summary().balance).toMatchObject({ complete: true, reasons: [] })
+    expect(v.overview().skipped).toHaveLength(1)
   })
 
   it.each([

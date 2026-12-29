@@ -264,3 +264,63 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Uruchom grę z Game Pass → „Co zamula” → „Na żywo” → zaznacz jej proces. Potem otwórz okno „Zabezpieczenia Windows” i zaznacz jego proces.
 - **Oczekiwany efekt:** Przy grze „Zakończ” jest czynne, bez zdania o nieodczytanym pliku. Przy zabezpieczeniach jest odmowa.
 - **Co oznacza błąd:** Gry nie da się zakończyć albo zabezpieczenia można: zgłoś.
+
+### O51 Kwarantanna na serwerze NAS (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Dysk → wybierz dysk sieciowy → „Skanuj”. Na zbędnym folderze: „Do kwarantanny”, potem w „Kwarantannie” „Przywróć”. Powtórz i wybierz „Usuń trwale”. Na końcu otwórz na innym komputerze plik z podfolderu rzeczy w kwarantannie i dopiero wtedy kliknij „Usuń trwale”.
+- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia. Gdy serwer ma własny Kosz, program mówi to przed zgodą i w wyniku. Rzecz przeniesiona na innym komputerze ma dopisek, a „Przywróć” pyta i podaje pełną ścieżkę. Podfolder z otwartym plikiem zostaje, a program podaje jego nazwę; po zamknięciu usuniesz go drugim razem.
+- **Co oznacza błąd:** Zdanie „serwer na to nie pozwala” przy folderze, który możesz usunąć w Eksploratorze: serwer inaczej obsługuje zmianę nazwy. Zapisz nazwę serwera i zgłoś. Folder z końcówką `~` i ośmioma znakami: „Przywróć” oddaje właściwą nazwę; jeśli nie, zgłoś.
+
+### O52 Przeniesienie na NAS i z powrotem (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Przenieś na inny dysk” na folderze z kilkoma plikami, cel na dysku sieciowym. Potem w drugą stronę. Przy trzeciej próbie wyłącz Wi-Fi albo odłącz kabel w połowie i kliknij „Przerwij”. Jeśli używasz plików trybu offline, spróbuj też wtedy, gdy Windows pracuje bez połączenia. Jeśli do NAS-a jest podłączony dysk USB (exFAT), powtórz próbę na nim.
+- **Oczekiwany efekt:** Kopia jest porównana z oryginałem, a oryginał trafia do kwarantanny na swoim dysku. Po zerwaniu połączenia oryginał zostaje, program odpowiada zwykle do dwóch minut, najdłużej około trzech (po „Przerwij” do pół minuty) i mówi, gdzie leży niedokończona kopia. W trybie offline odmawia.
+- **Co oznacza błąd:** Brak oryginału i pełnej kopii naraz: nie używaj przenoszenia przez sieć i zgłoś. „Oryginał zmienił się” bez powodu: serwer numeruje pliki inaczej, niż zakładamy; zgłoś.
+
+### O53 Pomiar następnego startu (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → „Zmierz następny start”, uruchom komputer ponownie, zaloguj się i po 6 minutach otwórz program. Potem zrób to samo przez „Zamknij” i włączenie. Na laptopie powtórz na baterii i raz wyloguj się w trakcie.
+- **Oczekiwany efekt:** Widać, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor i dysk. Pierwszy wynik ma „(pełny start)”, drugi „(szybkie uruchamianie)” i zdanie, że nie da się ich porównać. Po wylogowaniu wynik mówi, że pomiar się urwał. W Harmonogramie zadań, w folderze RegulatedSpace, nie ma już zadania pomiaru.
+- **Co oznacza błąd:** Brak wyniku albo zadanie, które zostało: kliknij „Anuluj” i zgłoś zdanie z ekranu.
+
+### O54 Odświeżanie monitora (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Drugi raz w trakcie próby naciśnij Win+L i odblokuj po 20 s, a przy innej próbie uśpij komputer. Trzeci raz kliknij „Zostaw”, a na końcu „Cofnij”.
+- **Oczekiwany efekt:** Bez odpowiedzi poprzednie odświeżanie wraca po 15 s. „Zostaw” je zapisuje, „Cofnij” przywraca poprzednie. Drugi monitor się nie zmienia.
+- **Co oznacza błąd:** Czarny ekran dłużej niż 15 s: naciśnij Win+Ctrl+Shift+B i zgłoś.
+
+### O55 Zasilanie, hibernacja i budzenie (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zapisz wynik `powercfg /a`, rozmiar `hiberfil.sys` i `powercfg /devicequery wake_armed`. W tej samej sekcji zmień tryb zasilania, wyłącz hibernację i zabierz myszy prawo do budzenia. Uśpij komputer i rusz myszą, potem cofnij wszystko w „Zmiany”. Na laptopie powtórz tryb na baterii.
+- **Oczekiwany efekt:** Ustawienia Windowsa pokazują to samo co program, a tryb zmienia się tylko dla zasilania używanego teraz. Mysz nie budzi. Po cofnięciu `hiberfil.sys` ma ten sam rozmiar, a trzy polecenia dają to samo co przedtem.
+- **Co oznacza błąd:** Inny stan w Ustawieniach Windowsa niż w programie: zgłoś, którego ustawienia dotyczy. „Nie wiadomo” przy urządzeniach: zwykłe konto nie może ich odczytać, też zgłoś.
+
+### O56 Klatki gry w nagraniu (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zaktualizuj pomocnika, włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu. W trakcie zsumuj w Menedżerze zadań procesor `rs-service`, `rs-agent` i `PresentMon`. Zrób to też w grze powyżej 200 klatek na sekundę i raz, gdy gra zamarła i Windows pisze „nie odpowiada”. Potem wyłącz nagrywanie.
+- **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę, bliskie licznikowi w grze, i najdłuższe klatki z tej chwili; przy zamarłej grze „trwa co najmniej”. Gra działa jak bez nagrywania, a trzy programy razem biorą do 2% procesora. Po wyłączeniu `PresentMon` znika w kilka sekund.
+- **Co oznacza błąd:** Zdanie, że klatek nie widać: gra blokuje śledzenie, reszta nagrania działa. Ostrzeżenie zabezpieczeń gry: wyłącz „Klatki gier” w Ustawieniach i zgłoś.
+
+### O57 Dysk lokalny i sieciowy naraz (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** W „Kwarantannie” zaznacz jedną zbędną rzecz z C: i jedną z dysku sieciowego, „Usuń trwale”, a w drugim pytaniu Windowsa kliknij „Nie”. Potem wyłącz serwer i otwórz „Kwarantannę” jeszcze raz.
+- **Oczekiwany efekt:** Po „Nie” obie rzeczy dalej leżą w kwarantannie. Bez serwera widać rzeczy lokalne, a o sieciowych jest zdanie. Gdy serwer zniknie w połowie przenoszenia, po powrocie rzecz ma wpis w dzienniku i „Cofnij”.
+- **Co oznacza błąd:** Brak którejś rzeczy po „Nie”: przestań używać „Usuń trwale” i zgłoś od razu. Okno, które się zawiesza bez serwera: zgłoś.
+
+### O58 Wielkość interfejsu (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Ctrl+Plus kilka razy, także klawiszem z części numerycznej, potem wpisz „ąęż” w wyszukiwarkę. Zamknij i otwórz program przy 150%. Kliknij kilka folderów na mapie. Na końcu Ctrl+0.
+- **Oczekiwany efekt:** Wielkość zmienia się o jeden krok, polskie znaki się wpisują, a program otwiera się od razu w wybranej wielkości. Klik na mapie trafia w ten folder, który wskazujesz.
+- **Co oznacza błąd:** Klik w inny folder: podaj skalowanie Windowsa (Ustawienia → Ekran) i wielkość z programu.
+
+### O59 Kilka programów naraz (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Programy” → zaznacz cztery zbędne, w tym dwie gry ze Steama → „Odinstaluj zaznaczone”. W deinstalatorze drugiego programu kliknij „Anuluj”. Na laptopie zostaw raz otwarty deinstalator i uśpij komputer na ponad godzinę.
+- **Oczekiwany efekt:** Otwarty jest zawsze tylko jeden deinstalator, także po uśpieniu. Gry idą na końcu, a okno drugiej otwiera się dopiero po usunięciu pierwszej albo po „Dalej”. Jedno okno pokazuje wynik każdego programu i foldery, które po nich zostały.
+- **Co oznacza błąd:** Dwa deinstalatory naraz albo wynik niezgodny z listą programów w Windowsie: zgłoś, przy którym programie. Gra z innej biblioteki zniknęła, a kolejka stoi: zamknij okno biblioteki i zgłoś, której.
+
+### O60 Ten sam udział dwa razy (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Oznacz „nie ruszać” na zwykłym folderze, który jest też udostępniony, i spróbuj go usunąć przez literę sieciową. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze. Jeśli masz pendrive albo dysk USB w routerze, zrób to też dla niego.
+- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. „Nie ruszać” chroni folder także przez literę sieciową. Prawdziwa kopia zdjęć na serwerze jest duplikatem. Dysk USB w routerze może dać zdanie „nie wiadomo”.
+- **Co oznacza błąd:** Plik pokazany jako kopia samego siebie: niczego nie zaznaczaj i zgłoś nazwę serwera.

@@ -962,3 +962,99 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
     expect(follow({ kind: 'stop', stop: [[]] })).toMatchObject({ dropped: true, state: null, said: 'Nadal działa.' })
   })
 })
+
+it.skipIf(!able)('questions to a slow Windows: one at a time on one thread, those who come meanwhile share the next, a change nobody waits for is never made, and a number gives no answer from before a change', () => {
+  expect(one({ of: 'one by one' })).toEqual({
+    early: 'Reading',
+    shared: true,
+    same: true,
+    withdrawn: true,
+    behindChange: true,
+    late: 'Here',
+    found: 'first',
+    next: 'Here',
+    fresh: 'second',
+    since: 'Here',
+    back: 'since',
+    last: 'Here',
+    lateWithdrawn: false,
+    ran: ['first', 'second', 'change after all', 'since'],
+    threads: 1,
+    broken: 'Here',
+    trouble: 'WMI',
+    silent: 'Silent',
+    behind: 'Silent',
+    quick: true,
+    after: 'Here',
+    old: 'Here new'
+  })
+})
+
+describe.skipIf(!able)('a refresh rate written in two ways', () => {
+  const rates = (now: number, meant: number, other: number, listed: number[] = []): Answer => one({ of: 'rates', now, meant, other, listed })
+
+  it('59 and 60 are the same rate, unless both are meant', () => {
+    expect(rates(60, 60, 144).still).toBe(true)
+    expect(rates(59, 60, 144).still).toBe(true)
+    expect(rates(120, 60, 144).still).toBe(false)
+    expect(rates(59, 60, 59).still).toBe(false)
+    expect(rates(60, 60, 59).still).toBe(true)
+  })
+
+  it('finds the rate on the list of today', () => {
+    expect(rates(0, 60, 0, [144, 60, 59]).of).toBe(60)
+    expect(rates(0, 60, 0, [144, 59]).of).toBe(59)
+    expect(rates(0, 60, 0, [144, 120]).of).toBe(60)
+  })
+})
+
+describe.skipIf(!able)('hibernation: what is remembered and the way back', () => {
+  const text = (file: boolean, type: number, percent: number): unknown => one({ of: 'hibernation', file, type, percent }).text
+  const steps = (now: string, wanted: string): unknown => one({ of: 'hibernation', now, wanted }).steps
+
+  it('writes the state down, or says that it cannot be remembered', () => {
+    expect(text(false, 0, 0)).toBe('wyl')
+    expect(text(true, 2, 0)).toBe('wl rodzaj=2 rozmiar=0')
+    expect(text(true, 1, 0)).toBe('wl rodzaj=1 rozmiar=0')
+    expect(text(true, 2, 60)).toBe('wl rodzaj=2 rozmiar=60')
+    // An unknown kind or an unreadable size: there would be no way back, so hibernation may not be switched off.
+    expect(text(true, 0, 0)).toBeNull()
+    expect(text(true, 3, 0)).toBeNull()
+    expect(text(true, 2, -1)).toBeNull()
+  })
+
+  it('switches off and on, and leaves alone what is already so', () => {
+    expect(steps('wl rodzaj=2 rozmiar=0', 'wyl')).toEqual(['off'])
+    expect(steps('wyl', 'wyl')).toEqual([])
+    expect(steps('wyl', 'wl')).toEqual(['on'])
+    expect(steps('wl rodzaj=1 rozmiar=0', 'wl')).toEqual([])
+    expect(steps('wl rodzaj=2 rozmiar=60', 'wl rodzaj=2 rozmiar=60')).toEqual([])
+  })
+
+  it('without a word from Windows about the kind „on” is still on, and off is still off', () => {
+    expect(steps('wl', 'wl')).toEqual([])
+    expect(steps('wl', 'wyl')).toEqual(['off'])
+    expect(steps('wl', 'wl rodzaj=1 rozmiar=0')).toEqual(['size 0', 'type reduced'])
+    expect(steps('wl', 'wl rodzaj=2 rozmiar=40')).toEqual(['size 40'])
+  })
+
+  it('brings back the kind and the size of the file from any other one', () => {
+    /** What powercfg makes of a file: a size of its own is always the full file, and the small one takes none. */
+    const run = (state: string, step: string): string => {
+      if (step === 'on') return 'wl rodzaj=2 rozmiar=0'
+      if (step === 'off') return 'wyl'
+      const [, type, percent] = /rodzaj=(\d) rozmiar=(\d+)/.exec(state)!
+      if (step.startsWith('size ')) return `wl rodzaj=${step === 'size 0' ? type : 2} rozmiar=${step.slice(5)}`
+      if (step === 'type reduced' && percent !== '0') throw new Error('powercfg: 0x57')
+      return `wl rodzaj=${step === 'type reduced' ? 1 : 2} rozmiar=${percent}`
+    }
+    const states = ['wyl', 'wl rodzaj=1 rozmiar=0', 'wl rodzaj=2 rozmiar=0', 'wl rodzaj=2 rozmiar=40', 'wl rodzaj=2 rozmiar=60']
+    for (const from of states)
+      for (const to of states) {
+        let now = from
+        for (let i = 0; i < 3; i++) for (const step of steps(now, to) as string[]) now = run(now, step)
+        expect(now, `${from} → ${to}`).toBe(to)
+      }
+    expect(steps('wl rodzaj=1 rozmiar=40', 'wl rodzaj=2 rozmiar=40')).toEqual(['size 40'])
+  })
+})

@@ -35,6 +35,10 @@ describe('folders crowded with small files', () => {
     expect(crowds({ '$RegulatedSpace.Quarantine': { '{1}': { item: some(3000, KB) } }, Inne: some(1000, KB) })).toEqual([{ path: 'C:\\Inne', files: 1000 }])
   })
 
+  it('and in that of a share deeper on the disk, together with the folder that holds it', () => {
+    expect(crowds({ Wspolny: { '$RegulatedSpace.Quarantine.siec': { '{1}': { item: some(3000, KB) } }, Notatki: some(1200, KB), ...some(1100, KB) } })).toEqual([{ path: 'C:\\Wspolny\\Notatki', files: 1200 }])
+  })
+
   it('leaves out the copy of a move that has no name of its own yet, and the folder it lies in', () => {
     const copy = '~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp'
     expect(crowds({ Archiwum: { [copy]: some(3000, KB), Notatki: some(1200, KB), ...some(1100, KB) } })).toEqual([{ path: 'C:\\Archiwum\\Notatki', files: 1200 }])

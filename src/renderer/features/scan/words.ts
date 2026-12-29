@@ -75,5 +75,7 @@ export function skipWords(skip: ScanSkip): string {
       return 'dysk sieciowy przestał odpowiadać'
     case 'too-many':
       return `lista jest ucięta, dalej jest jeszcze ${skip.detail}`
+    case 'link':
+      return skip.detail || 'skrót serwera do innego miejsca'
   }
 }

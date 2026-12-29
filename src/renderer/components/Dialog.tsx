@@ -1,6 +1,6 @@
 // adapted from RD src/renderer/components/Dialog.tsx @ 36452d6
 /**
- * A dialog: over the page, closed by Esc and by its own buttons. It opens only on a click. Tab stays inside it, the focus
+ * A dialog: over the page, closed by Esc and by its own buttons. It opens on a click, or by itself with a result somebody waits for (`unasked`). Tab stays inside it, the focus
  * goes back where it was when it closes (lib/focus when that is gone), and the pages' shortcuts wait meanwhile.
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react'
@@ -16,6 +16,7 @@ export function Dialog({
   actions,
   onClose,
   wide,
+  unasked,
   ...rest
 }: {
   title: ReactNode
@@ -23,6 +24,8 @@ export function Dialog({
   actions?: ReactNode
   onClose: () => void
   wide?: boolean
+  /** Appears while the person may be typing: the focus goes to the window itself, so that no key presses anything in it. */
+  unasked?: boolean
   'data-testid'?: string
 }) {
   useEscapeLayer(true, onClose)
@@ -37,7 +40,7 @@ export function Dialog({
     mine.current = modal.id
     const named = box.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
     const first = named ?? box.current?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])')
-    ;(first ?? box.current)?.focus()
+    ;((!unasked && first) || box.current)?.focus()
     // Tab of the whole document while this is the newest dialog: with the focus gone to the body it comes back in.
     const onKey = (e: KeyboardEvent) => {
       const b = box.current
@@ -69,7 +72,7 @@ export function Dialog({
     ;(next ?? b).focus()
   })
   return (
-    <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="scrim fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-10 low:py-2" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={box}
         tabIndex={-1}
@@ -84,13 +87,14 @@ export function Dialog({
         onKeyDownCapture={(e) => {
           if (e.repeat && (e.key === 'Enter' || e.key === ' ') && (e.target as Element).closest('button')) e.preventDefault()
         }}
-        className={cx('flex w-full animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
+        className={cx('flex w-full low:max-h-[calc(100vh-16px)] animate-fade-in flex-col rounded-lg border border-line-strong bg-panel outline-none', wide ? 'max-w-[760px]' : 'max-w-[520px]')}
       >
-        <h2 id={heading} className="border-b border-line px-4 py-2.5 text-[14px] font-medium">
+        <h2 id={heading} className="shrink-0 border-b border-line px-4 py-2.5 text-[14px] font-medium">
           {title}
         </h2>
-        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
-        {actions && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-2.5">{actions}</div>}
+        {/* In a low window the title and the buttons stay in sight and only what is between them scrolls. */}
+        <div className="flex max-h-[70vh] low:max-h-none low:min-h-0 low:flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">{children}</div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-2.5">{actions}</div>}
       </div>
     </div>
   )

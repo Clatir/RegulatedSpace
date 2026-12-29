@@ -11,6 +11,8 @@ export interface Asked {
   files: DoubleFile[]
   bytes: number
   disk: string
+  /** How many of the files lie on network disks: Windows asks about them apart. Missing = none. */
+  net?: number
 }
 
 export interface DoublesState {

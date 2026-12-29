@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createNetBooks } from '../../src/main/quarantine/netBooks'
 
 const nsh = readFileSync('resources/installer.nsh', 'utf8').replace(/\r\n/g, '\n')
 
@@ -122,6 +123,11 @@ describe('odinstalowanie a pomocnik', () => {
       expect(body).toContain(`ReadRegDWORD $${register} HKLM "SOFTWARE\\\${RS_HELPER_FOLDER}" "${name}"`)
     }
     expect(body).toMatch(/\$\{if\} \$R2 > 0\n[^\n]*mogła zostać w mocy, ale ich zapisu nie da się odczytać[^\n]*\n\s*\$\{elseIf\} \$R1 > 0\n[^\n]*zostają w mocy/)
+    // ExecShellWait gives no exit code, so the task Windows kept is a note of rs-setup too; it is added to what else stays.
+    expect(notes).toContain('"TaskLeft"')
+    expect(body).toMatch(/\$\{endIf\}\n\s*ReadRegDWORD \$R1 HKLM "SOFTWARE\\\$\{RS_HELPER_FOLDER\}" "TaskLeft"\n\s*\$\{if\} \$R1 > 0\n\s*StrCpy \$R0 "\$R0W Harmonogramie zadań[^\n]*„Pomiar startu”[^\n]*"\n\s*\$\{endIf\}/)
+    // Shown once for everything, and to nobody when the uninstaller is to be silent.
+    expect(body).toMatch(/\$\{GetOptions\} \$R1 "\/S" \$R2\s+\$\{if\} \$\{Errors\}\s+MessageBox MB_OK\|MB_ICONINFORMATION "\$R0"/)
     expect(body).toMatch(/FindFirst \$R1 \$R2 "\$APPDATA\\\$\{RS_HELPER_FOLDER\}\.obcy-\*"\n\s*FindClose \$R1\n\s*\$\{if\} \$R2 != ""\n[^\n]*\$APPDATA\\\$R2"/)
     expect(body).not.toMatch(/FileExists\} "\$APPDATA/)
     // „Kontynuuj” in the Explorer opened from there would break the rights of the folder: it is not named.
@@ -135,22 +141,47 @@ describe('odinstalowanie a kwarantanna', () => {
 
   it('pyta, zanim cokolwiek zniknie, nie przy aktualizacji i nie w trybie cichym; „Nie” jest domyślne i kończy', () => {
     expect(ask.trim()).toMatch(/^\$\{ifNot\} \$\{isUpdated\}[\s\S]*\$\{endIf\}$/)
-    expect(ask).toMatch(/GetOptions\} \$R1 "\/S" \$R2\s+\$\{if\} \$\{Errors\}\s+!insertmacro rsQuarantine/)
+    expect(ask).toMatch(/GetOptions\} \$R1 "\/S" \$R2\s+\$\{if\} \$\{Errors\}\s+!insertmacro rsQuarantine \$R2\s+!insertmacro rsNetQuarantine \$R3/)
     const box = ask.split('\n').filter((l) => l.includes('MessageBox'))
     expect(box).toHaveLength(1)
-    expect(box[0]).toContain('MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "W kwarantannie leżą pliki. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?" IDYES rsUninstallAnyway')
+    expect(box[0]).toContain('MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "W kwarantannie leżą pliki$R3. Bez programu nie da się ich przywrócić ani usunąć. Najpierw przywróć je albo usuń na ekranie „Kwarantanna”. Mimo to odinstalować program?" IDYES rsUninstallAnyway')
     // By then a one-click uninstaller is silent also for a person: with /SD Windows would answer in their place.
     expect(box[0]).not.toContain('/SD')
     expect(ask).toMatch(/IDYES rsUninstallAnyway\s+Quit\s+rsUninstallAnyway:/)
   })
 
   it('szuka tego samego folderu, który zakłada pomocnik, i tylko na dyskach stałych', () => {
-    const rules = readFileSync('helper/src/Common/QuarantineRules.cs', 'utf8')
-    const name = /FolderName = "([^"]+)"/.exec(rules)![1]!
+    const names = readFileSync('helper/src/Common/Names.cs', 'utf8')
+    const name = / Quarantine = "([^"]+)"/.exec(names)![1]!
     expect(name).toBe('$RegulatedSpace.Quarantine')
-    expect(look).toContain(`\${FileExists} "$R9:\\$${name}"`)
-    expect(look).toMatch(/GetDriveType\(t "\$R9:\\"\) i \.R7'\s+\$\{if\} \$R7 = 3\s+\$\{andIf\} \$\{FileExists\}/)
+    const shared = /NetQuarantine = Quarantine \+ "([^"]+)"/.exec(names)![1]!
+    // The disk is a fixed one before its folders are looked for: the letter of a server that is off would keep the uninstaller waiting.
+    expect(look).toMatch(/GetDriveType\(t "\$R9:\\"\) i \.R7'\s+\$\{if\} \$R7 = 3\s+\$\{if\} \$\{FileExists\}/)
+    for (const n of [name, name + shared]) expect(look).toContain(`\${FileExists} "$R9:\\$${n}"`)
     expect(look).toMatch(/\$\{For\} \$R8 65 90/)
+  })
+
+  it('mówi, na których dyskach sieciowych coś leży, z pliku programu, a sieci sam nie pyta', async () => {
+    const net = macro('rsNetQuarantine')
+    const file = /"\$APPDATA\\RegulatedSpace\\([^"]+)" r/.exec(net)![1]!
+    expect(readFileSync('src/main/features.ts', 'utf8')).toContain(`'${file}'`)
+    // The lines the program writes are the ones this reads.
+    const start = /== '([^']+)'/.exec(net)![1]!
+    expect(net).toContain(`StrCpy $R9 $R8 ${start.length}\n`)
+    expect(net).toContain(`StrCpy $R9 $R8 1 ${start.length}\n`)
+    const dir = mkdtempSync(join(tmpdir(), 'rs-bins-'))
+    try {
+      await createNetBooks({ journal: join(dir, 'j.json'), bins: join(dir, file), purges: join(dir, 'p.json'), moves: join(dir, 'm.json'), log: () => undefined }).setBins([{ share: '\\\\serwer\\dane', letter: 'Z', count: 2, things: ['siec-1', 'siec-2'] }, { share: '\\\\nas\\foto', letter: 'Y', count: 1 }])
+      const lines = readFileSync(join(dir, file), 'utf8').split('\n').filter((l) => l.startsWith(start))
+      expect(lines.map((l) => l[start.length])).toEqual(['Z', 'Y'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    expect(net).toContain(' na dysku sieciowym $R')
+    expect(net).toContain(' na dyskach sieciowych $R')
+    // Either kind alone is enough for the question.
+    expect(ask).toMatch(/\$\{if\} \$R2 != ""\s+\$\{orIf\} \$R3 != ""/)
+    expect(net).not.toMatch(/GetDriveType|FileExists/)
   })
 
   it('gdy pomocnik zostaje z powodu kwarantanny, nie mówi, że zabrakło zgody', () => {

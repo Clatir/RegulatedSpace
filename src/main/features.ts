@@ -9,6 +9,7 @@ import type { Identity } from '@shared/identity'
 import { join } from 'node:path'
 import { createAwake } from './awake'
 import { createBin } from './quarantine'
+import { createNetBooks } from './quarantine/netBooks'
 import { createDoubles } from './doubles'
 import { createClean } from './clean'
 import { diskAt } from './clean/disks'
@@ -88,7 +89,7 @@ export function createFeatures(deps: FeatureDeps): Features {
   const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
   const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()], () => folders())
   const awake = createAwake(powerSaveBlocker)
-  const { moved: content, onStop, noErase, together, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
+  const { moved: content, onStop, noErase, together, ...bin } = createBin({ link: helper.link, books: createNetBooks({ journal: join(deps.userData, 'net-journal.json'), bins: join(deps.userData, 'net-bins.json'), purges: join(deps.userData, 'net-purges.json'), moves: join(deps.userData, 'net-moves.json'), log: deps.log }), engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const gone = async (paths: string[]): Promise<void> => {
     const now = await helper.link.agent('volumes')

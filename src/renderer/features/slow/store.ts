@@ -6,8 +6,10 @@ import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
 import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '@shared/diagnosis'
 import type { AddonEntry, BootRow, Change, Listed, ProcessRow, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
+import type { BootRunState } from '@shared/bootRun'
 import { errorText } from '../../lib/errors'
 import type { Starter } from '@shared/starters'
+import { displayTarget, type RefreshTrial, type SystemSettings, type SystemWish } from '@shared/system'
 import type { Order } from '../../lib/lists'
 import { isOrder, oneOf, remember } from '../../lib/remember'
 import { go, useNav } from '../../store/nav'
@@ -38,6 +40,8 @@ interface Readings {
   troubles: Troubles
   disks: DiskTrend[]
   changes: Listed<Change>
+  bootRun: BootRunState
+  system: SystemSettings
 }
 export type ReadingId = keyof Readings
 
@@ -115,13 +119,17 @@ export interface SlowState {
   removing: SavedRecording | null
   /** Grows with every change made or undone: what was asked about changes is asked again. */
   rev: number
+  /** A refresh rate on trial: the window with „Zostaw” and „Przywróć” is open, and the agent counts too. */
+  trial: Trial | null
 }
+/** `name`: the monitor's. */
+export type Trial = RefreshTrial & { name: string }
 
 const unread = { data: null, error: null }
 
 export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
-  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread },
+  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread, system: unread, bootRun: unread },
   selected: {},
   search: {},
   scroll: {},
@@ -139,7 +147,8 @@ export const useSlow = create<SlowState>(() => ({
   recordingsError: null,
   recording: null,
   removing: null,
-  rev: 0
+  rev: 0,
+  trial: null
 }))
 
 const set = useSlow.setState
@@ -177,7 +186,9 @@ const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   diagnosis: () => window.rs.slow.diagnosis(),
   troubles: () => window.rs.slow.troubles(),
   disks: () => window.rs.slow.disks(),
-  changes: () => window.rs.slow.changes()
+  changes: () => window.rs.slow.changes(),
+  system: () => window.rs.slow.system(),
+  bootRun: () => window.rs.slow.bootRun()
 }
 
 const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read: { ...s.read, [id]: value } }))
@@ -185,19 +196,46 @@ const put = (id: ReadingId, value: Loaded<unknown>): void => set((s) => ({ read:
 /** The number of the newest question of each reading: an older answer that comes late is dropped. */
 const asked: Partial<Record<ReadingId, number>> = {}
 
+const AGAIN_MS = 2000
+/** The readings on view, each with how many parts of the window show it. */
+const viewers: Partial<Record<ReadingId, number>> = {}
+
+/** While these are on view, what Windows was still looking for is asked for again; a tab that is left asks no more. For useEffect. */
+export function watched(...ids: ReadingId[]): () => void {
+  for (const id of ids) viewers[id] = (viewers[id] ?? 0) + 1
+  return () => ids.forEach((id) => viewers[id]!--)
+}
+
+/** What Windows was still looking for: nobody waits for it, and it comes by itself unless the same was asked anew since. */
+function later(id: ReadingId, mine: number, value: Readings[ReadingId]): void {
+  if (id === 'system' && viewers.system && (value as SystemSettings).wakeReading) void devices(mine, value as SystemSettings)
+  const { wakeReading } = value as Listed<Change>
+  if (id === 'changes' && wakeReading) setTimeout(() => asked.changes === mine && viewers.changes && void read('changes', () => window.rs.slow.changes(wakeReading)), AGAIN_MS)
+}
+
+async function devices(mine: number, seen: SystemSettings): Promise<void> {
+  const r = await window.rs.slow.system(seen.wakeReading!).catch((e: unknown) => ({ ok: false as const, error: errorText(e) }))
+  if (asked.system !== mine) return
+  // The rest was read and stays on view.
+  const data = r.ok ? r.value : { ...seen, wakeReading: null, gaps: [...seen.gaps, `Nie udało się odczytać, które urządzenia mogą obudzić komputer. ${r.error}`] }
+  put('system', { data, error: null })
+  later('system', mine, data)
+}
+
+async function read(id: ReadingId, question: () => Promise<Outcome<Readings[ReadingId]>> = ASK[id]): Promise<void> {
+  const mine = (asked[id] = (asked[id] ?? 0) + 1)
+  try {
+    const r = await question()
+    if (asked[id] !== mine) return
+    put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
+    if (r.ok) later(id, mine, r.value)
+  } catch (e) {
+    if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
+  }
+}
+
 export async function load(...ids: ReadingId[]): Promise<void> {
-  await Promise.all(
-    ids.map(async (id) => {
-      const mine = (asked[id] = (asked[id] ?? 0) + 1)
-      try {
-        const r = await ASK[id]()
-        if (asked[id] !== mine) return
-        put(id, r.ok ? { data: r.value, error: null } : { data: null, error: r.error, code: r.code })
-      } catch (e) {
-        if (asked[id] === mine) put(id, { data: null, error: errorText(e) })
-      }
-    })
-  )
+  await Promise.all(ids.map((id) => read(id)))
 }
 
 /** „Na żywo” with only the processes of this name. */
@@ -209,30 +247,37 @@ const said = (r: { error: string; code?: string }): void => void (r.code === 'zg
 async function afterChange(): Promise<void> {
   set((s) => ({ rev: s.rev + 1 }))
   // The add-ons are read from the browsers' files too: only when somebody has looked at them.
-  await load('changes', 'startup', 'tasks', 'services', ...(useSlow.getState().read.addons.data ? (['addons'] as const) : []))
+  const { addons, system } = useSlow.getState().read
+  await load('changes', 'startup', 'tasks', 'services', ...(addons.data ? (['addons'] as const) : []), ...(system.data ? (['system'] as const) : []))
+  // They take seconds and only tell of the power and the monitor, so no button waits for them.
+  if (system.data) void load('diagnosis', 'facts')
 }
 
 let turn: Promise<void> = Promise.resolve()
 let waiting = 0
 
 /** One change after another. „Cofnij” in a message is gone once pressed, so it waits for its turn and is never dropped. */
-async function inTurn(work: () => Promise<void>): Promise<void> {
+async function inTurn(work: () => Promise<void>, after = afterChange): Promise<void> {
   waiting++
   set({ busy: true })
   const mine = turn.then(work).catch((e: unknown) => void toastError(e))
   turn = mine
   await mine
-  await afterChange()
+  await after()
   if (--waiting === 0) set({ busy: false })
 }
 
-/** Null when it was not taken back; `trouble` = it was, but not all is as before. */
+/** Null when it was not taken back; `trouble` = it was, but not all is as before. A monitor's old rate is first on trial. */
 export async function undoChange(changeId: string): Promise<{ trouble: string | null } | null> {
   let done: { trouble: string | null } | null = null
   await inTurn(async () => {
     const r = await window.rs.slow.undo(changeId)
     done = r.ok ? r.value : null
-    if (r.ok) toast(['Cofnięto zmianę.', r.value.trouble].filter(Boolean).join(' '))
+    if (r.ok && r.value.trial) {
+      onTrial(r.value.trial)
+      // The message with „Cofnij” may have been pressed on any page, and the question is on this one.
+      if (useNav.getState().page !== 'slow') go('slow')
+    } else if (r.ok) toast(['Cofnięto zmianę.', r.value.trouble].filter(Boolean).join(' '))
     else said(r)
   })
   return done
@@ -261,8 +306,11 @@ function acked<T>(target: Target, asking: Asking, run: (ack: boolean) => Promise
 /** Makes a change that „Cofnij” takes back. */
 export function change(target: Target, run: (ack: boolean) => Promise<Outcome<Change>>): void {
   if (useSlow.getState().busy) return
-  acked(target, CHANGE(target.name), run, (c) => toastUndo([c.summary, c.trouble].filter(Boolean).join(' '), () => undoChange(c.id)))
+  acked(target, CHANGE(target.name), run, madeOf)
 }
+
+/** What was there before the program was chosen again: that is „Cofnij” itself, and the answer is the change it took back. */
+const madeOf = (c: Change): void => void (c.state === 'undone' ? toast('Cofnięto zmianę.') : toastUndo([c.summary, c.trouble].filter(Boolean).join(' '), () => undoChange(c.id)))
 
 /** Stops a service now; how it starts stays as it was. */
 export function stopService(s: ServiceEntry): void {
@@ -448,7 +496,44 @@ export function watchRecorder(): void {
     // On its own tab the recording is already on view, and the message would cover its buttons.
     if (useNav.getState().page === 'slow' && useSlow.getState().tab === 'recording') return
     const first = saved.moments[0]
+    const stutters = saved.stutters ? `Zacięć gry: ${saved.stutters}. ` : saved.stutters === null ? 'Czy gra się zacięła, nie wiadomo. ' : ''
     const found = first ? `U granicy: ${CAUSE[first.cause]}${first.culprits[0] ? `, najwięcej brał ${first.culprits[0].name}` : ''}` : 'Nic nie było u granicy'
-    toast(`Zachowano ${spanWords(saved.seconds)}. ${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
+    toast(`Zachowano ${spanWords(saved.seconds)}. ${stutters}${found}.`, { action: { label: 'Pokaż', run: () => openSlow({ tab: 'recording' }) } })
+  })
+}
+
+/** One of Windows' own settings; the service reads by itself what is there before it. */
+export const setSystem = (name: string, wish: SystemWish): void => change({ name, protected: null }, () => window.rs.slow.setSystem(wish))
+
+const onTrial = (trial: RefreshTrial): void =>
+  set((s) => ({ trial: { ...trial, name: s.read.system.data?.displays?.find((d) => d.id === trial.display)?.name ?? s.read.changes.data?.entries.find((c) => c.target === displayTarget(trial.display))?.name ?? 'Monitor' } }))
+
+/** Nothing is changed yet, so no list is read again: the fifteen seconds belong to the question. */
+export async function tryRefresh(display: string, hz: number): Promise<void> {
+  if (useSlow.getState().busy) return
+  await inTurn(
+    async () => {
+      const r = await window.rs.slow.tryRefresh(display, hz)
+      if (r.ok) onTrial(r.value)
+      else said(r)
+    },
+    async () => undefined
+  )
+}
+
+/** „Zostaw”, or everything else: „Przywróć”, Esc and no answer in time. */
+export async function endTrial(keep: boolean): Promise<void> {
+  const { trial } = useSlow.getState()
+  if (!trial) return
+  await inTurn(async () => {
+    try {
+      const r = await (keep ? window.rs.slow.keepRefresh() : window.rs.slow.dropRefresh())
+      // Somebody else has changed the picture meanwhile: nothing went wrong, and nothing has come back.
+      if (!r.ok) void (r.code === 'zmienione' ? toast(r.error) : said(r))
+      else if (r.value) madeOf(r.value)
+      else toast(`Wróciło poprzednie odświeżanie: ${trial.before}\u00a0Hz.`)
+    } finally {
+      set({ trial: null })
+    }
   })
 }

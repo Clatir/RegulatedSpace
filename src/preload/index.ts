@@ -96,6 +96,13 @@ const api: RsApi = {
     undo: call(CH.slowUndo),
     changes: call(CH.slowChanges),
     effect: call(CH.slowEffect),
+    system: call(CH.slowSystem),
+    setSystem: call(CH.slowSetSystem),
+    tryRefresh: call(CH.slowTryRefresh),
+    keepRefresh: call(CH.slowKeepRefresh),
+    dropRefresh: call(CH.slowDropRefresh),
+    bootRun: call(CH.slowBootRun),
+    armBootRun: call(CH.slowArmBootRun),
     recorder: call(CH.slowRecorder),
     record: call(CH.slowRecord),
     mark: call(CH.slowMark),
@@ -149,7 +156,12 @@ const api: RsApi = {
     list: call(CH.programsList),
     keep: call(CH.programsKeep),
     uninstall: call(CH.programsUninstall),
-    leftovers: call(CH.programsLeftovers)
+    leftovers: call(CH.programsLeftovers),
+    uninstallMany: call(CH.programsUninstallMany),
+    stopQueue: call(CH.programsStopQueue),
+    skipInQueue: call(CH.programsSkipInQueue),
+    queue: call(CH.programsQueue),
+    onQueue: listen(CH.programsQueueChanged)
   }
 }
 

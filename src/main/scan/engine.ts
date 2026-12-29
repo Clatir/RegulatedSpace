@@ -18,16 +18,31 @@ import { diskKey } from '@shared/scanFormat'
 import { errorSentence } from '@shared/systemErrors'
 import { ScanHistory } from './history'
 
+/** Why a place cannot go, by `ScanView.quarantine`. */
+const HOLDS = {
+  część: 'To część kwarantanny tego programu. Zajmiesz się nią na ekranie „Kwarantanna”.',
+  'w środku': 'W środku leży kwarantanna tego programu. Najpierw opróżnij ją na ekranie „Kwarantanna”, także na komputerach, które używają tego folderu, a potem zeskanuj dysk jeszcze raz.'
+}
+
 export interface ScanItem {
   node: number
   path: string
+  /** By the scan. */
+  network: boolean
+  /** Both 0 on a network disk: the numbers of records mean nothing there. */
   record: number
   seq: number
   bytes: number
   files: number
+  /** Of a single file on a network disk, ms UTC of a whole second: it stands for the numbers above. */
+  mtime: number | null
   keep: boolean
   inBin: boolean
   gone: boolean
+  /** Why it cannot go: a quarantine lies in it, or it is a part of one. null = neither. */
+  barred: string | null
+  /** A folder of a server that does not tell where its folders really lie. */
+  linksUnknown: boolean
 }
 
 /** What the categories found in the newest scan of one disk. */
@@ -247,9 +262,10 @@ export class ScanEngine {
   /** What the service needs to move these places: the same thing it was during the scan, or nothing happens. */
   items(id: string, nodes: number[]): ScanItem[] {
     const v = this.view(id)
+    const far = v.s.header.volume.kind === 'network'
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
-      return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin, gone: r.gone }
+      return { node: n, path: r.path, network: far, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone, barred: ((q) => q && HOLDS[q])(v.quarantine(n)), linksUnknown: r.dir && v.s.header.serverLinks === 'unknown' }
     })
   }
 

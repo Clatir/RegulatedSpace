@@ -24,6 +24,13 @@ export interface QuarantineItem {
   partial?: boolean
   /** Some of its files had another name elsewhere when it came: removing it will not give all of `bytes` back. */
   shared?: boolean
+  /** On a network disk: its address, `\\\\server\\folder`. */
+  share?: string
+  /**
+   * On a network disk, said by the window: this computer has no record of moving it, so another computer did or somebody else, who
+   * could write any path there (`obca`); or the journal cannot be read or does not reach so far back.
+   */
+  foreign?: 'obca' | 'nie wiadomo'
 }
 
 /** What the scan knows about the thing: the service moves it only when the disk still says the same. */
@@ -35,6 +42,8 @@ export interface PutItem {
   files: number
   /** From `files.measure`: the service moves it only while not a single file inside has changed. */
   stamp?: string
+  /** Of a single file, ms UTC of a whole second: on a network disk nobody trusts `record` and `seq` (both 0), so the date tells. */
+  mtime?: number
 }
 
 export interface PutResult {
@@ -52,6 +61,8 @@ export interface PutResult {
 export interface RestoreResult {
   id: string
   path?: string
+  /** From a network disk: its name was taken, so it is back under another one. `path` alone does not tell: it may begin with another letter of the same share. */
+  renamed?: true
   /** `uprawnienia` = where it came from only an administrator may write, so Windows has to be asked (`q.allowBack`). */
   code?: string
   error?: string
@@ -89,4 +100,8 @@ export interface JournalEntry {
   bytes: number
   ok: boolean
   undo: { kind: 'kwarantanna' | 'zmiana'; id: string } | null
+  /** Of a thing of a network disk that left the quarantine: which one it was, when it had come there, and its path under the letter of the list, when that is not `path`. */
+  of?: { id: string; movedAt: number; seenAs?: string }
+  /** Removed from the quarantine, but its server has a bin of its own: nobody knows whether the space came back. */
+  mayStay?: boolean
 }

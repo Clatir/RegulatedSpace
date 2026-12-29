@@ -19,14 +19,16 @@ async function slow(env: Record<string, string> = {}): Promise<Launched> {
 const tab = (page: Page, name: string): Promise<void> => page.getByRole('radio', { name, exact: true }).click()
 const row = (page: Page, table: string, name: string): Locator => page.getByTestId(table).getByTestId('table-row').filter({ has: page.getByTestId('row-name').getByText(name, { exact: true }) })
 
-/** The lists render only the rows on view: scrolls down from the top until the row is there. */
+/**
+ * The lists render only the rows on view: scrolls down from the top until the row is there. „Na żywo” sorts itself anew with
+ * every reading, and a row may pass the view the other way: then once more from the top.
+ */
 async function find(page: Page, table: string, name: string): Promise<Locator> {
   const list = page.getByTestId(table)
   const found = row(page, table, name)
   await expect(list.getByTestId('table-row').first()).toBeVisible()
-  await list.evaluate((el) => (el.scrollTop = 0))
-  for (let i = 0; i < 20 && !(await found.isVisible()); i++) {
-    await list.evaluate((el) => (el.scrollTop += 120))
+  for (let i = 0; i < 60 && !(await found.isVisible()); i++) {
+    await list.evaluate((el, top) => (el.scrollTop = top ? 0 : el.scrollTop + 120), i % 20 === 0)
     await page.waitForTimeout(50)
   }
   await found.scrollIntoViewIfNeeded()
@@ -264,22 +266,39 @@ test('nagrywanie: włącz, zachowaj, przeczytaj winnego, usuń', async () => {
   await expect(page.getByTestId('record-mark')).toBeDisabled()
   await page.getByTestId('record-toggle').click()
   await expect(page.getByTestId('record-state')).toContainText('Nagrywa od')
+  await expect(page.getByTestId('record-frames')).toHaveText('Nagrywa też klatki gry.')
   await page.getByTestId('record-mark').click()
   // On this tab the recording itself is the answer: no message covers its buttons.
   await expect(page.getByTestId('recording-row')).toHaveCount(1)
   await expect(toasts(page).filter({ hasText: 'Zachowano' })).toHaveCount(0)
 
+  // Two stutters of the game: one while the backup worked, one with nothing at its limit.
+  await expect(page.getByTestId('frames-summary')).toContainText('Latarnia: zwykle 60')
+  const stutters = page.getByTestId('stutter')
+  await expect(stutters).toHaveCount(2)
+  await expect(stutters.first()).toContainText('3 długie klatki')
+  await expect(stutters.first()).toContainText('Kto brał wtedy najwięcej: kopia')
+  await expect(stutters.last()).toContainText('Nic nie było wtedy u granicy')
+  await expect(stutters.last()).not.toContainText('Kto brał')
+  await expect(page.getByTestId('recording-row')).toContainText('2 zacięcia')
   const moments = page.getByTestId('moment')
   await expect(moments.first()).toContainText('kopia')
   await expect(moments.filter({ hasText: 'Sterowniki' })).toContainText('nie mówi, który to sterownik')
   const chart = page.getByTestId('recording-chart')
-  await expect(chart.locator('[data-line]')).not.toHaveCount(0)
+  await expect(chart.locator('[data-line]').first()).toHaveAttribute('data-line', 'frames')
+  await expect(chart.locator('[data-stutter]')).toHaveCount(2)
+  await shot(run, 'nagranie-klatki', true)
+  await chart.scrollIntoViewIfNeeded()
+  await shot(run, 'nagranie-wykres')
   await chart.focus()
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByTestId('recording-tip')).toContainText('przed zachowaniem')
+  await expect(page.getByTestId('recording-tip')).toContainText('Najdłuższa klatka gry')
+  await shot(run, 'nagranie-wskaznik', true)
   await page.getByRole('radio', { name: 'Liczby', exact: true }).click()
   await expect(page.getByTestId('recording-numbers').getByTestId('table-row').first()).toContainText('%')
+  await shot(run, 'nagranie-liczby')
 
   // The recording stays when the tab is left and after recording stops.
   await page.getByTestId('record-toggle').click()
@@ -290,6 +309,79 @@ test('nagrywanie: włącz, zachowaj, przeczytaj winnego, usuń', async () => {
   await page.getByTestId('recording-remove-confirm').click()
   await expect(page.getByTestId('recording-row')).toHaveCount(0)
   await expect(page.getByText('Nie ma jeszcze żadnego nagrania.')).toBeVisible()
+  await done(run)
+})
+
+test('obraz, który stoi w chwili skrótu, jest zacięciem, choć jego klatka nie przyszła', async () => {
+  const run = await slow({ RS_FAKE_FREEZE: '1' })
+  const { page } = run
+  await tab(page, 'Nagrywanie')
+  await page.getByTestId('record-toggle').click()
+  await page.getByTestId('record-mark').click()
+  await expect(page.getByTestId('recording-row')).toContainText('3 zacięcia')
+  await expect(page.getByTestId('stutter').first()).toContainText('Co najmniej 6,2')
+  await expect(page.getByTestId('stutter').first()).toContainText('trwało w chwili zachowania')
+  await expect(page.getByTestId('frames-summary')).not.toContainText('nie widać')
+  await expect(page.getByTestId('recording-chart-note')).toContainText('Klatki dłuższe niż 250')
+  await shot(run, 'nagranie-zamrozone', true)
+  await page.getByTestId('recording-chart-note').scrollIntoViewIfNeeded()
+  await shot(run, 'nagranie-zamrozone-wykres')
+  // One stutter of a third of a second is in the row of its second, whichever of its readings it fell on.
+  await page.getByRole('radio', { name: 'Liczby', exact: true }).click()
+  const numbers = page.getByTestId('recording-numbers')
+  await numbers.getByTestId('table-row').first().click()
+  await page.keyboard.press('End')
+  await expect(numbers).toContainText('310')
+  await page.getByTestId('record-toggle').click()
+  await done(run)
+})
+
+test('nagranie bez klatek mówi dlaczego, a po wyłączeniu klatek wygląda jak dotąd', async () => {
+  const why = 'Klatek gier nie ma w nagraniu. Zainstalowany pomocnik jest starszy niż program. Zaktualizuj go w Ustawieniach.'
+  const run = await slow({ RS_FAKE_FRAMES: why, RS_FAKE_PRESENTMON: 'brak' })
+  const { page } = run
+  await tab(page, 'Nagrywanie')
+  await page.getByTestId('record-toggle').click()
+  await expect(page.getByTestId('record-frames')).toHaveText(why)
+  await page.getByTestId('record-mark').click()
+  await expect(page.getByTestId('frames-note')).toHaveText(why)
+  await expect(page.getByTestId('stutter')).toHaveCount(0)
+  await expect(page.getByTestId('moment').first()).toContainText('kopia')
+  await expect(page.getByTestId('recording-chart').locator('[data-line=frames]')).toHaveCount(0)
+  await shot(run, 'nagranie-bez-klatek')
+  await page.getByTestId('record-toggle').click()
+
+  await page.getByTestId('nav-settings').click()
+  // The helper works, and the part of it that is gone comes back with the same button that mends the whole.
+  await expect(page.getByTestId('helper-state')).toContainText('(PresentMon) brakuje')
+  await page.getByTestId('helper-state').scrollIntoViewIfNeeded()
+  await shot(run, 'ustawienia-bez-presentmona')
+  await page.getByTestId('helper-repair').click()
+  await expect(page.getByTestId('helper-state')).not.toContainText('PresentMon')
+  await expect(page.getByTestId('helper-repair')).toHaveCount(0)
+  const frames = page.getByTestId('frames-enabled')
+  await expect(frames).toHaveAttribute('aria-checked', 'true')
+  await frames.scrollIntoViewIfNeeded()
+  await shot(run, 'ustawienia-klatki')
+  await frames.click()
+  await expect(frames).toHaveAttribute('aria-checked', 'false')
+  expect((await page.evaluate(() => window.rs.settings.get())).frames.enabled).toBe(false)
+  await page.getByTestId('show-licence').click()
+  await expect(page.getByTestId('licence')).toContainText('Copyright (C) 2017-2024 Intel Corporation')
+  await page.getByTestId('licence').scrollIntoViewIfNeeded()
+  await shot(run, 'ustawienia-licencja')
+
+  await page.getByTestId('nav-slow').click()
+  await tab(page, 'Nagrywanie')
+  await page.getByTestId('record-toggle').click()
+  await page.getByTestId('record-mark').click()
+  await expect(page.getByTestId('recording-row')).toHaveCount(2)
+  await expect(page.getByTestId('frames')).toHaveCount(0)
+  await expect(page.getByTestId('record-frames')).toHaveCount(0)
+  await expect(page.getByTestId('moment').first()).toContainText('kopia')
+  // A recording under way asks before the window closes.
+  await page.getByTestId('record-toggle').click()
+  await expect(page.getByTestId('record-state')).toHaveText('Nagrywanie jest wyłączone.')
   await done(run)
 })
 

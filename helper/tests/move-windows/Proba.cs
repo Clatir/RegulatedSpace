@@ -1,7 +1,8 @@
-// The other side of tests/windows/system-przenoszenie.spec.ts: makes a tree with everything a file can have, and writes down
+// The other side of tests/windows/system-przenoszenie*.spec.ts: makes a tree with everything a file can have, and writes down
 // what a tree is, in its own way and not through the code under test. Built by the test with csc.exe. For CI machines only.
 //
-//   proba tree <folder> <MB>       a tree with streams, rights, holes, links …; what the machine refused is said, not hidden
+//   proba tree <folder> <MB> [siec]   a tree with streams, rights, holes, links …; what the machine refused is said, not
+//                                  hidden. `siec` = without what a server of Windows does not take: names and letter case
 //   proba picture <path> [exact]   one line per file; `exact` = also what only the original has (numbers, moment of change)
 //   proba cloud-make <folder>      a made-up cloud without a program behind it; cloud-state, cloud-forget
 using System;
@@ -53,7 +54,7 @@ static class Proba
         {
             switch (args[0])
             {
-                case "tree": Tree(args[1], int.Parse(args[2])); break;
+                case "tree": Tree(args[1], int.Parse(args[2]), args.Length > 3); break;
                 case "picture": Picture(args[1], args.Length > 2); break;
                 case "cloud-make": CloudTree.Make(args[1]); break;
                 case "cloud-state": CloudTree.State(args[1]); break;
@@ -150,7 +151,7 @@ static class Proba
         else File.SetAccessControl(path, (FileSecurity)s);
     }
 
-    static void Tree(string top, int megabytes)
+    static void Tree(string top, int megabytes, bool network)
     {
         Directory.CreateDirectory(top);
         SecurityIdentifier everyone = new SecurityIdentifier("S-1-1-0"), users = new SecurityIdentifier("S-1-5-32-545"), me = WindowsIdentity.GetCurrent().User;
@@ -209,9 +210,10 @@ static class Proba
         });
         Try("nietypowe nazwy", delegate
         {
-            foreach (string n in new[] { "CON", "kropka na końcu.", "spacja na końcu ", "rodzina \ud83d\udc68\u200d\ud83d\udc69", new string('n', 255), "~RegulatedSpace cudzy.tmp" }) Write(top + "\\" + n, Bytes(900));
+            if (!network) foreach (string n in new[] { "CON", "kropka na końcu.", "spacja na końcu " }) Write(top + "\\" + n, Bytes(900));
+            foreach (string n in new[] { "rodzina \ud83d\udc68\u200d\ud83d\udc69", new string('n', 255), "~RegulatedSpace cudzy.tmp" }) Write(top + "\\" + n, Bytes(900));
         });
-        Try("wielkość liter", delegate
+        if (!network) Try("wielkość liter", delegate
         {
             string f = top + "\\Wielkość liter";
             Directory.CreateDirectory(f);

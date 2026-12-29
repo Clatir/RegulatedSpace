@@ -10,22 +10,25 @@ import { z } from 'zod'
 import type { Settings } from '@shared/api'
 import { KEEP_REASONS } from '@shared/programs'
 import { shortcutAllowed } from '@shared/shortcut'
+import { ZOOMS } from '@shared/zoom'
 import { DEFAULT_UNUSED_MONTHS } from '@shared/usage'
 import { retriedSync, writeFileAtomic } from './atomic'
 import type { LogLevel } from './log'
 
 /** Free in Windows, in the games checked and on a Polish keyboard: AltGr is Ctrl+Alt, so no shortcut may have both. */
 export const DEFAULT_SHORTCUT = 'Ctrl+Shift+F9'
-export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: DEFAULT_SHORTCUT }, programs: { months: DEFAULT_UNUSED_MONTHS, keep: {} } }
+export const DEFAULT_SETTINGS: Settings = { updates: { enabled: true }, keep: [], recording: { shortcut: DEFAULT_SHORTCUT }, frames: { enabled: true }, zoom: 1, programs: { months: DEFAULT_UNUSED_MONTHS, keep: {} } }
 
 const UpdatesSchema = z.strictObject({ enabled: z.boolean() })
 /** Two of the modifiers or one with F1–F24, never Ctrl+Alt alone (AltGr writes „ą” with it). */
 const Shortcut = z.string().refine(shortcutAllowed)
 const RecordingSchema = z.strictObject({ shortcut: Shortcut })
+const FramesSchema = z.strictObject({ enabled: z.boolean() })
+const Zoom = z.number().min(ZOOMS[0]).max(ZOOMS.at(-1)!)
 /** 1–24 months on the slider (D26). */
 const ProgramsSchema = z.strictObject({ months: z.number().int().min(1).max(24), keep: z.record(z.string().min(1).max(1024), z.enum(KEEP_REASONS)) })
 export const KeptPath = z.string().min(1).max(32767)
-export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath), recording: RecordingSchema, programs: ProgramsSchema }).partial()
+export const SettingsPatch = z.strictObject({ updates: UpdatesSchema, keep: z.array(KeptPath), recording: RecordingSchema, frames: FramesSchema, zoom: Zoom, programs: ProgramsSchema }).partial()
 
 type Log = (level: LogLevel, message: string, detail?: unknown) => void
 type Listener = (s: Settings) => void
@@ -99,8 +102,10 @@ function read(file: string, log: Log): Read {
   const keep = Array.isArray(object.keep) ? object.keep.filter((p): p is string => KeptPath.safeParse(p).success) : []
   const recording = RecordingSchema.safeParse(object.recording)
   const programs = ProgramsSchema.safeParse(object.programs)
+  const frames = FramesSchema.safeParse(object.frames)
+  const zoom = Zoom.safeParse(object.zoom)
   const updatesLost = lost('updates', updates.success)
-  const damaged = updatesLost || lost('keep', Array.isArray(object.keep) && keep.length === object.keep.length) || lost('recording', recording.success) || lost('programs', programs.success)
+  const damaged = updatesLost || lost('keep', Array.isArray(object.keep) && keep.length === object.keep.length) || lost('recording', recording.success) || lost('programs', programs.success) || lost('frames', frames.success) || lost('zoom', zoom.success)
   const aside = join(dirname(file), 'settings.uszkodzone.json')
   try {
     copyFileSync(file, aside)
@@ -113,6 +118,8 @@ function read(file: string, log: Log): Read {
       updates: updates.success ? updates.data : updatesLost ? OFFLINE.updates : DEFAULT_SETTINGS.updates,
       keep,
       recording: recording.success ? recording.data : DEFAULT_SETTINGS.recording,
+      frames: frames.success ? frames.data : DEFAULT_SETTINGS.frames,
+      zoom: zoom.success ? zoom.data : DEFAULT_SETTINGS.zoom,
       programs: programs.success ? programs.data : DEFAULT_SETTINGS.programs
     },
     foreign,
@@ -122,6 +129,8 @@ function read(file: string, log: Log): Read {
 
 export class SettingsStore {
   private state: Read
+  /** Holds although it could not be written; the next change that can be takes it along. */
+  private held: Partial<Settings> = {}
   private readonly listeners = new Set<Listener>()
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -154,13 +163,23 @@ export class SettingsStore {
     return next
   }
 
+  /** A part that goes on for this run although writing it failed, so that `get` says what is in force. */
+  hold(part: Partial<Settings>): void {
+    this.held = { ...this.held, ...part }
+    this.state = this.with(this.state)
+  }
+
+  private with(state: Read): Read {
+    return { ...state, value: { ...state.value, ...this.held } }
+  }
+
   /** Every change asked for so far is on the disk, or its failure has been told to whoever asked. */
   async flush(): Promise<void> {
     for (let last: unknown; last !== this.queue; await this.queue) last = this.queue
   }
 
   private async write(change: (now: Settings) => Partial<Settings>): Promise<Settings> {
-    if (this.state.problem === 'unreadable') this.state = read(this.file, this.log)
+    if (this.state.problem === 'unreadable') this.state = this.with(read(this.file, this.log))
     if (this.state.problem === 'unreadable') throw new Error(`Nie można odczytać pliku ustawień ${this.file}, więc zmiana nie została zapisana.`)
     const patch = SettingsPatch.safeParse(change(this.state.value))
     if (!patch.success) throw new Error('Nieprawidłowe ustawienia – nic nie zostało zapisane.')
@@ -168,6 +187,7 @@ export class SettingsStore {
     await writeFileAtomic(this.file, `${JSON.stringify(joined(value, this.state.foreign), null, 2)}\n`)
     // What a damaged file lost stays lost until the next start, also after this write.
     this.state = { ...this.state, value }
+    this.held = {}
     const now = this.get()
     for (const cb of this.listeners) cb(now)
     return now

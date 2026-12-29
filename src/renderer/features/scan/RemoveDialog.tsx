@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { NodeRow } from '@shared/api'
 import { counted, formatNumber, formatSize, shownName } from '@shared/format'
 import { STOPPED } from '@shared/bin'
+import { LINKS_UNKNOWN } from '@shared/net'
 import type { PutResult } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
@@ -14,8 +15,9 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
-import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
+import { forGoodNote, linksWords, refusal } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
+import { ownerOn } from './disks'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
@@ -84,7 +86,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
             ? `Usunąć zaznaczone: ${counted(offered.length, 'pozycję', 'pozycje', 'pozycji')}?`
             : 'Tego nie da się usunąć'
   const offer = offered.length > 0 && (step.at === 'ask' || busy)
-  const note = (r: NodeRow): string | undefined => removalNote(r, ownerOf(r.path))
+  const note = (r: NodeRow): string | undefined => removalNote(r, ownerOn(volume, ownerOf(r.path)))
 
   return (
     <Dialog
@@ -125,7 +127,12 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
               {step.at !== 'failed' && (
                 <>
                   <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
-                  <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
+                  <p className="leading-snug text-muted">{forGoodNote(volume.kind !== 'network', volume.kind === 'network')}</p>
+                  {volume.serverLinks && offered.some((r) => r.dir) && (
+                    <p className="leading-snug text-warn" data-testid="remove-links">
+                      {linksWords(LINKS_UNKNOWN)}
+                    </p>
+                  )}
                 </>
               )}
             </>

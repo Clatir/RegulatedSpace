@@ -24,6 +24,27 @@ namespace RegulatedSpace.Walk
         public bool WideId;
     }
 
+    /// <summary>
+    /// The numbers a folder's own list gives for the folder itself (`.`) and for the one it lies in (`..`). A server that follows
+    /// a link by itself (Samba does) shows the target like any other folder, and only the second number says that it lies elsewhere.
+    /// </summary>
+    public struct FolderPlace
+    {
+        public ulong Id, IdHigh, Up, UpHigh;
+
+        public static bool Told(ulong id, ulong high) { return id != ulong.MaxValue && (id != 0 || high != 0); }
+
+        /// <summary>The same number of the folder itself.</summary>
+        public bool Same(FolderPlace other) { return Id == other.Id && IdHigh == other.IdHigh; }
+
+        /// <summary>null = the server does not tell the numbers.</summary>
+        public bool? In(FolderPlace parent)
+        {
+            if (!Told(Up, UpHigh) || !Told(parent.Id, parent.IdHigh)) return null;
+            return Up == parent.Id && UpHigh == parent.IdHigh;
+        }
+    }
+
     /// <summary>Why a folder could not be listed; Reason as in docs/kontrakty.md 2.</summary>
     public sealed class FolderException : Exception
     {
@@ -33,8 +54,8 @@ namespace RegulatedSpace.Walk
 
     public interface IFolderReader
     {
-        /// <summary>Everything in the folder but `.` and `..`; FolderException when it cannot be listed.</summary>
-        void Read(string path, List<FolderEntry> into);
+        /// <summary>Everything in the folder; `.` and `..` are the answer. FolderException when it cannot be listed.</summary>
+        FolderPlace Read(string path, List<FolderEntry> into);
     }
 
     public sealed class WalkFacts
@@ -42,6 +63,8 @@ namespace RegulatedSpace.Walk
         public string Letter, Path, Label, Fs, Serial, Kind;
         public long ClusterBytes, TotalBytes, UsedBefore, StartedAtMs;
         public bool System;
+        /// <summary>The server marks what leads elsewhere by itself, as Windows does; then no number has to tell.</summary>
+        public bool Marks;
         /// <summary>1, 0, -1 = not known.</summary>
         public int LastAccess;
     }
@@ -66,6 +89,16 @@ namespace RegulatedSpace.Walk
         {
             public int Node;
             public string Path;
+            /// <summary>The folder it was found in.</summary>
+            public FolderPlace From;
+        }
+
+        /// <summary>A folder that says it lies elsewhere, while nothing yet shows whether this server tells the truth.</summary>
+        sealed class Doubt
+        {
+            public Place At;
+            public FolderPlace Own;
+            public List<FolderEntry> Entries;
         }
 
         readonly IFolderReader reader;
@@ -77,6 +110,11 @@ namespace RegulatedSpace.Walk
 
         readonly object gate = new object();
         readonly Stack<Place> waiting = new Stack<Place>();
+        readonly Stack<Doubt> doubts = new Stack<Doubt>();
+        /// <summary>A folder below the root has told where it lies, and it was true.</summary>
+        bool trusted;
+        /// <summary>A folder was entered although the server does not tell where it lies, or makes that up: it may be a link.</summary>
+        bool unsure;
         int working;
         int offlineInARow;
         bool gone;
@@ -141,6 +179,7 @@ namespace RegulatedSpace.Walk
             if (cancelled()) throw new WalkCancelled();
             if (!gone) return;
             foreach (Place p in waiting) Unreached(p);
+            foreach (Doubt d in doubts) Unreached(d.At);
             // One line instead of one for each folder.
             Skip(facts.Path, "offline", "Dysk przestał odpowiadać. Folderów, do których skan nie dotarł: " + unreached.ToString(CultureInfo.InvariantCulture) + ".");
         }
@@ -160,6 +199,15 @@ namespace RegulatedSpace.Walk
                 lock (gate)
                 {
                     while (waiting.Count == 0 && working > 0 && !Over()) Monitor.Wait(gate, 200);
+                    if (waiting.Count == 0 && doubts.Count > 0 && !Over())
+                    {
+                        // Everything else has been read, so nobody will say more about this server.
+                        Doubt d = doubts.Pop();
+                        if (trusted) Linked(d.At.Node, d.At.Path, Elsewhere);
+                        else Enter(d.At, d.Entries, d.Own, false);
+                        Monitor.PulseAll(gate);
+                        continue;
+                    }
                     if (waiting.Count == 0 || Over())
                     {
                         Monitor.PulseAll(gate);
@@ -188,12 +236,13 @@ namespace RegulatedSpace.Walk
 
         void ReadOne(Place at, List<FolderEntry> entries)
         {
+            FolderPlace own;
             for (int attempt = 1; ; attempt++)
             {
                 entries.Clear();
                 try
                 {
-                    reader.Read(at.Path, entries);
+                    own = reader.Read(at.Path, entries);
                     break;
                 }
                 catch (FolderException e)
@@ -207,23 +256,54 @@ namespace RegulatedSpace.Walk
                     return;
                 }
             }
+            // The disks of this computer mark every link, and so does a server with the links it wants the client to follow.
+            bool asked = facts.Kind == "network" && !facts.Marks && at.Node != 0 && !Marked(at.Node);
+            bool? inside = true;
+            // What is in it has been read; when it cannot be asked again, nobody knows only where it lies.
+            if (asked)
+                try { inside = ServerLinks.Inside(reader, at.Path, own, at.From); }
+                catch (FolderException) { inside = null; }
+            bool? honest = inside == false ? ServerLinks.Honest(reader, at.Path, entries, own) : null;
             lock (gate)
             {
                 offlineInARow = 0;
-                foreach (FolderEntry e in entries)
-                {
-                    string path = at.Path + e.Name;
-                    if (e.Name.Length > 255)
-                    {
-                        Skip(path, "damaged", "nazwa dłuższa niż 255 znaków");
-                        continue;
-                    }
-                    int node = Add(e, at.Node);
-                    if ((e.Attributes & 0x10) == 0 || (flags[node] & Surrogate) != 0) continue;
-                    if (LeadsBack(node)) flags[node] |= Reparse | Surrogate;
-                    else waiting.Push(new Place { Node = node, Path = path + "\\" });
-                }
+                if (honest == true || asked && inside == true && parent[at.Node] != 0) trusted = true;
+                if (honest == true) Linked(at.Node, at.Path, Elsewhere);
+                else if (inside == false && honest == null) doubts.Push(new Doubt { At = at, Own = own, Entries = new List<FolderEntry>(entries) });
+                else Enter(at, entries, own, inside == true);
                 Monitor.PulseAll(gate);
+            }
+        }
+
+        bool Marked(int node) { lock (gate) return (flags[node] & Reparse) != 0; }
+
+        const string Elsewhere = "skrót na serwerze: prowadzi do innego miejsca";
+
+        /// <summary>What is behind it has a place of its own, and is counted there if that is on this disk. Its server calls it a folder like any other, so it is told that nobody went in.</summary>
+        void Linked(int node, string path, string why)
+        {
+            flags[node] |= Reparse | Surrogate;
+            Skip(path, "link", why);
+        }
+
+        void Enter(Place at, List<FolderEntry> entries, FolderPlace own, bool sure)
+        {
+            if (!sure && entries.Count > 0) unsure = true;
+            HashSet<int> twice = facts.Kind == "network" && !facts.Marks ? ServerLinks.Twice(entries) : null;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                FolderEntry e = entries[i];
+                string path = at.Path + e.Name;
+                if (e.Name.Length > 255)
+                {
+                    Skip(path, "damaged", "nazwa dłuższa niż 255 znaków");
+                    continue;
+                }
+                int node = Add(e, at.Node);
+                if ((e.Attributes & 0x10) == 0 || (flags[node] & Surrogate) != 0) continue;
+                if (LeadsBack(node)) Linked(node, path + "\\", Elsewhere);
+                else if (twice != null && twice.Contains(i)) Linked(node, path + "\\", "skrót na serwerze: druga nazwa folderu obok, który jest policzony");
+                else waiting.Push(new Place { Node = node, Path = path + "\\", From = own });
             }
         }
 
@@ -466,7 +546,9 @@ namespace RegulatedSpace.Walk
                 Text(j, skipped[i][2]);
                 j.Append('}');
             }
-            j.Append("],\"lastAccessOn\":").Append(facts.LastAccess < 0 ? "null" : facts.LastAccess > 0 ? "true" : "false").Append('}');
+            j.Append("],\"lastAccessOn\":").Append(facts.LastAccess < 0 ? "null" : facts.LastAccess > 0 ? "true" : "false");
+            if (unsure) j.Append(",\"serverLinks\":\"unknown\"");
+            j.Append('}');
             return j.ToString();
         }
 

@@ -1,6 +1,6 @@
 /** The journal: what happened, when, from where, how much space it was about and whether it can be taken back. */
 import { useCallback, useEffect, useState } from 'react'
-import { counted, formatDateTime, shownName } from '@shared/format'
+import { counted, formatDateTime, formatSize, shownName } from '@shared/format'
 import type { JournalEntry } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
@@ -11,19 +11,21 @@ import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
 import { openSlow } from '../slow/store'
 import { restore, useBin } from './store'
-import { JOURNAL_WHAT, journalRoom, journalUndo } from './words'
+import { journalRoom, journalUndo, journalWhat } from './words'
 
 export function JournalTab() {
   const changes = useBin((s) => s.changes)
+  const [gap, setGap] = useState<string | null>(null)
   const source = useCallback(async (offset: number, limit: number) => {
     const r = await window.rs.bin.journal({ offset, limit })
     if (!r.ok) throw new Error(r.error)
+    setGap(r.value.gap ?? null)
     return r.value
   }, [])
   const rows = usePagedRows<JournalEntry>(source, 'journal', changes)
   const noHelper = useHelperInTheWay()
   // Read again when the helper is there: the button of a failed read is not shown without it.
-  useEffect(() => void (!noHelper && rows.error && rows.reload()), [noHelper])
+  useEffect(() => void (!noHelper && (rows.error || gap) && rows.reload()), [noHelper])
 
   if (rows.error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co jest w dzienniku.</p>
   if (rows.error)
@@ -36,8 +38,17 @@ export function JournalTab() {
       </div>
     )
   if (rows.total === null) return <p className="px-5 py-4 text-muted">Czytam dziennik…</p>
-  if (rows.total === 0) return <EmptyState why="Dziennik jest pusty. Pojawią się tu przeniesienia, przywrócenia, usunięcia i zmiany." data-testid="journal-empty" />
-  return <Entries rows={rows} total={rows.total} />
+  if (rows.total === 0 && !gap) return <EmptyState why="Dziennik jest pusty. Pojawią się tu przeniesienia, przywrócenia, usunięcia i zmiany." data-testid="journal-empty" />
+  return (
+    <>
+      {gap && (
+        <p className="shrink-0 border-b border-line px-5 py-1.5 leading-snug text-warn" role="status" data-testid="journal-gap">
+          {gap}
+        </p>
+      )}
+      {rows.total > 0 && <Entries rows={rows} total={rows.total} />}
+    </>
+  )
 }
 
 function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number }) {
@@ -72,10 +83,10 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
     {
       id: 'what',
       header: 'Co',
-      width: '144px',
+      width: '172px',
       cell: (e) => (
         <span className="flex min-w-0 flex-col text-[12px] leading-tight">
-          <span className="truncate">{JOURNAL_WHAT[e.what]}</span>
+          <span className="truncate">{journalWhat(e)}</span>
           {!e.ok && <span className="text-danger">nie udało się</span>}
         </span>
       )
@@ -106,8 +117,13 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
               <div className="selectable font-medium break-words">{row.summary}</div>
               {row.path !== null && <div className="selectable text-[12px] break-all">{shownName(row.path)}</div>}
               <div className="num text-[12px] text-muted">
-                {[formatDateTime(row.at), JOURNAL_WHAT[row.what], row.files ? counted(row.files, 'plik', 'pliki', 'plików') : null, `miejsce: ${journalRoom(row)}`, `da się cofnąć: ${journalUndo(row, here)}`].filter(Boolean).join(' · ')}
+                {[formatDateTime(row.at), journalWhat(row), row.files ? counted(row.files, 'plik', 'pliki', 'plików') : null, row.mayStay ? `rozmiar: ${formatSize(row.bytes)}` : null, `miejsce: ${journalRoom(row)}`, `da się cofnąć: ${journalUndo(row, here)}`].filter(Boolean).join(' · ')}
               </div>
+              {row.mayStay && (
+                <div className="text-[12px] leading-snug text-muted" data-testid="journal-may-stay">
+                  Serwer ma własny Kosz, więc miejsce mogło się nie zwolnić.
+                </div>
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {undo?.kind === 'kwarantanna' && here?.has(undo.id) && (

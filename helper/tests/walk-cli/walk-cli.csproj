@@ -15,5 +15,23 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="../../src/Walk/WalkScan.cs" />
+    <Compile Include="../../src/Walk/FolderReader.cs" />
+    <Compile Include="../../src/Walk/ServerLinks.cs" />
+    <Compile Include="../../src/Files/NetContent.cs" />
+    <Compile Include="../../src/Files/NetRemoval.cs" />
+    <Compile Include="../../src/Files/NetAsk.cs" />
+    <Compile Include="../../src/Common/QuarantinePoints.cs" />
+    <Compile Include="../../src/Common/NetRules.cs" />
+    <Compile Include="../../src/Common/NetPlace.cs" />
+    <Compile Include="../../src/Common/NetMeta.cs" />
+    <Compile Include="../../src/Common/QuarantineRules.cs" />
+    <Compile Include="../../src/Common/QuarantineMeta.cs" />
+    <Compile Include="../../src/Common/QuarantineExit.cs" />
+    <Compile Include="../../src/Common/WindowsPlaces.cs" />
+    <Compile Include="../../src/Common/Codes.cs" />
+    <Compile Include="../../src/Common/Guarded.cs" />
+    <Compile Include="../../src/Common/Maker.cs" />
+    <Compile Include="../../src/Common/Json.cs" />
+    <Compile Include="../../src/Common/Names.cs" />
   </ItemGroup>
 </Project>

@@ -18,10 +18,10 @@ import { chooseDisk, currentDisk, currentScan, loadDisk, reloadScans, revealInEx
 import { useAsked } from '../scan/useAsked'
 import { AGES, SIZES, useOld } from './store'
 
-const DATE_WORDS = (on: boolean | null): string =>
+const DATE_WORDS = (on: boolean | null, network: boolean): string =>
   on
     ? 'Liczy się data ostatniego otwarcia albo zmiany, zależnie od tego, co było później.'
-    : `${on === null ? 'Nie wiadomo, czy Windows na tym komputerze zapisuje, kiedy plik był otwarty' : 'Windows na tym komputerze nie zapisuje, kiedy plik był otwarty'}, więc liczy się data ostatniej zmiany. Film oglądany wczoraj też może tu być.`
+    : `${on === null ? `Nie wiadomo, czy ${network ? 'serwer' : 'Windows na tym komputerze'} zapisuje, kiedy plik był otwarty` : 'Windows na tym komputerze nie zapisuje, kiedy plik był otwarty'}, więc liczy się data ostatniej zmiany. Film oglądany wczoraj też może tu być.`
 /** What was chosen on another page is not on this list, and after a change of the filter it may not be either. */
 const clear = (): void => useDisk.setState({ selected: null, marked: [], menu: null })
 
@@ -84,7 +84,7 @@ function List({ overview }: { overview: ScanOverview }) {
   return (
     <>
       <p className="shrink-0 border-b border-line px-5 py-2 leading-snug text-muted" data-testid="old-date">
-        {DATE_WORDS(overview.lastAccessOn)} Bez plików Windowsa, programów, gier, kodu i Kosza.
+        {DATE_WORDS(overview.lastAccessOn, overview.volume.kind === 'network')} Bez plików Windowsa, programów, gier, kodu i Kosza.
         {sum && !sum.programsKnown && <span className="text-warn"> Lista programów jest niepełna, więc mogą tu być też pliki programów i gier.</span>}
         {sum && sum.total > 0 && (
           <span className="num ml-2 font-medium text-fg" data-testid="old-sum">

@@ -2,13 +2,14 @@
 import { useState, type ReactNode } from 'react'
 import type { ScanOverview, ScanSummary } from '@shared/api'
 import { counted, formatDateTime, formatDuration, formatNumber, formatSize, formatSizeChange, shortPath } from '@shared/format'
+import { LINKS_UNKNOWN } from '@shared/net'
 import { Dialog } from '../../components/Dialog'
 import { Size } from '../../components/Size'
 import { cx } from '../../components/ui'
 import { VirtualTable } from '../../components/VirtualTable'
 import { diskKey, diskName } from './disks'
 import { RemoveScanDialog } from './RemoveScanDialog'
-import { chooseScan, showInFolders } from './store'
+import { chooseScan, showInFolders, useDisk } from './store'
 import { skipWords } from './words'
 
 const TERMS = {
@@ -17,11 +18,34 @@ const TERMS = {
   accounts: ['Dane systemu plików', 'To, czego dysk i Windows używają same dla siebie: spis plików, dzienniki zmian, miejsce zarezerwowane na aktualizacje. Każda część ma swój wiersz w widoku „Foldery”.'],
   unexplained: ['Niewyjaśnione', 'Tego nie udało się przypisać do żadnego pliku ani do danych systemu plików. Skan jest pełny, gdy to najwyżej 0,1% zajętego miejsca i nic nie zostało pominięte.']
 } as const
+const NETWORK_TERMS = {
+  windows: [TERMS.windows[0], 'Tyle podaje serwer dla całego swojego dysku, razem z tym, czego Twoje konto nie widzi.'],
+  files: ['Pliki, które widać', 'Miejsce, które zajmują pliki dostępne dla Twojego konta. Ta liczba nie musi się zgadzać z poprzednią, więc skan dysku sieciowego jest pełny, gdy nic nie zostało pominięte. Próg 0,1%, którego program pilnuje na innych dyskach, tu nie obowiązuje.']
+} as const
+/** What this program has for other disks and not for one on another computer, each with the reason. */
+const NOT_HERE = [
+  ['Kosz', 'Windows nie ma Kosza na dyskach sieciowych. To, co stąd usuniesz, trafia do kwarantanny na tym samym dysku.'],
+  ['Trzyma Windows', 'Pamięć zapasowa, hibernacja i punkty przywracania są tylko na dyskach tego komputera.'],
+  ['Zdrowie dysku', 'Program widzi stąd pliki, a nie sam dysk. O jego stanie wie komputer albo serwer, w którym on jest.'],
+  ['Tylko w chmurze', 'Miejsce zwalniają tak programy chmury w swoich folderach na tym komputerze.']
+] as const
 
-function TermsDialog({ onClose }: { onClose: () => void }) {
+const Terms = ({ of }: { of: readonly (readonly [string, string])[] }) => (
+  <dl className="flex flex-col gap-3">
+    {of.map(([name, what]) => (
+      <div key={name}>
+        <dt className="font-medium">{name}</dt>
+        <dd className="leading-snug text-muted">{what}</dd>
+      </div>
+    ))}
+  </dl>
+)
+
+function TermsDialog({ network, onClose }: { network: boolean; onClose: () => void }) {
   return (
     <Dialog
       title="Skąd te liczby"
+      wide={network}
       onClose={onClose}
       data-testid="terms-dialog"
       actions={
@@ -30,14 +54,13 @@ function TermsDialog({ onClose }: { onClose: () => void }) {
         </button>
       }
     >
-      <dl className="flex flex-col gap-3">
-        {Object.values(TERMS).map(([name, what]) => (
-          <div key={name}>
-            <dt className="font-medium">{name}</dt>
-            <dd className="leading-snug text-muted">{what}</dd>
-          </div>
-        ))}
-      </dl>
+      <Terms of={Object.values(network ? NETWORK_TERMS : TERMS)} />
+      {network && (
+        <>
+          <h3 className="mt-2 border-t border-line pt-3 font-medium">Czego nie ma dla dysku sieciowego</h3>
+          <Terms of={NOT_HERE} />
+        </>
+      )}
     </Dialog>
   )
 }
@@ -151,6 +174,8 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
   const [dialog, setDialog] = useState<'skipped' | 'remove' | 'terms' | 'held' | null>(null)
   const { balance, volume, skipped, held } = overview
   const network = volume.kind === 'network'
+  // Whose share it is may change, so it is asked of the disk that is here now.
+  const own = useDisk((s) => s.volumes?.some((v) => v.own && diskKey(v) === diskKey(volume)) ?? false)
   return (
     <section className="flex shrink-0 flex-col gap-1.5 px-5 pt-2.5 short:gap-0.5 short:pt-1.5" aria-label="Podsumowanie skanu" data-testid="summary">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
@@ -158,7 +183,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
         {network ? (
           <>
             <span className="w-4" />
-            <Term label="Pliki, które widać" bytes={balance.files} testId="sum-files" />
+            <Term label={NETWORK_TERMS.files[0]} bytes={balance.files} testId="sum-files" />
           </>
         ) : (
           <>
@@ -183,6 +208,16 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
             <li key={r}>{r}</li>
           ))}
         </ul>
+      )}
+      {own && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="own-share">
+          To folder tego komputera, udostępniony w sieci. Te same pliki są też na jego zwykłym dysku, więc usunięcie ich tutaj usuwa je i tam.
+        </p>
+      )}
+      {volume.serverLinks && (
+        <p className="text-[12px] leading-snug text-warn" data-testid="server-links">
+          {LINKS_UNKNOWN} Jeśli są, te same pliki mogą być policzone więcej niż raz.
+        </p>
       )}
       {overview.unsaved && (
         <p className="text-[12px] leading-snug text-warn" data-testid="scan-unsaved">
@@ -225,17 +260,15 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
             Trzyma Windows: {formatSize(sum(held))}
           </button>
         )}
-        {!network && (
-          <button type="button" className="ml-auto underline hover:text-fg" onClick={() => setDialog('terms')} data-testid="terms-open">
-            Skąd te liczby
-          </button>
-        )}
-        <button type="button" className={cx('underline hover:text-fg', network && 'ml-auto')} onClick={() => setDialog('remove')} data-testid="scan-remove">
+        <button type="button" className="ml-auto underline hover:text-fg" onClick={() => setDialog('terms')} data-testid="terms-open">
+          Skąd te liczby
+        </button>
+        <button type="button" className="underline hover:text-fg" onClick={() => setDialog('remove')} data-testid="scan-remove">
           Usuń z historii…
         </button>
       </div>
       {dialog === 'held' && <HeldDialog overview={overview} onClose={() => setDialog(null)} />}
-      {dialog === 'terms' && <TermsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'terms' && <TermsDialog network={network} onClose={() => setDialog(null)} />}
       {dialog === 'skipped' && <SkippedDialog overview={overview} onClose={() => setDialog(null)} />}
       {dialog === 'remove' && <RemoveScanDialog scan={overview} onClose={() => setDialog(null)} />}
     </section>

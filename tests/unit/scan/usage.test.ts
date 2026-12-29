@@ -32,10 +32,17 @@ describe('how full the disk was', () => {
     ])
     expect(log.of(diskKey(disk(0, { path: 'D:\\', serial: 's2' })))).toHaveLength(1)
   })
-  it('a network disk and one that gives no size have no history; a clock set back leaves the order', async () => {
+  it('a network disk has a history too', async () => {
+    const net = (used: number) => disk(used, { kind: 'network', letter: 'Z', path: 'Z:\\', serial: '', fs: 'ext4', method: 'walk' })
+    await open().note([net(5)])
+    now += DAY
+    await open().note([net(7)])
+    expect(open().of(diskKey(net(0))).map((p) => p.used)).toEqual([5, 7])
+  })
+  it('a disk that gives no size has no history; a clock set back leaves the order', async () => {
     const log = open()
-    await log.note([disk(5, { kind: 'network', path: '\\\\serwer\\x\\' }), disk(0, { totalBytes: 0, serial: 'x' })])
-    expect(log.of('\\\\serwer\\x\\')).toEqual([])
+    await log.note([disk(0, { totalBytes: 0, serial: 'x' })])
+    expect(log.of(diskKey(disk(0, { serial: 'x' })))).toEqual([])
     await log.note([disk(10)])
     now -= 3 * DAY
     await log.note([disk(11)])

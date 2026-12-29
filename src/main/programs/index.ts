@@ -3,8 +3,9 @@ import { lstat, readdir } from 'node:fs/promises'
 import type { Outcome, Settings, VolumeInfo } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
 import { fold, type FolderAt, leftoversOf } from '@shared/leftovers'
+import type { NetMeasured } from '@shared/net'
 import { tooWide } from '@shared/owner'
-import type { InstalledPart, Leftover, ProgramEntry, ProgramRow, ProgramsApi, ProgramsList, UninstallResult, UsageCoverage, UsageTrace } from '@shared/programs'
+import { isGame, type InstalledPart, type Leftover, type ProgramEntry, type ProgramRow, type ProgramsApi, type ProgramsList, type UninstallResult, type UsageCoverage, type UsageTrace } from '@shared/programs'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { diskKey } from '@shared/scanFormat'
 import { ambiguousNames, usageOf } from '@shared/usage'
@@ -12,6 +13,7 @@ import type { Busy } from '../features'
 import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
+import { createQueue } from './queue'
 
 /** An uninstaller waits for a person; the agent itself ends the waiting after an hour. */
 const UNINSTALL_MS = 65 * 60_000
@@ -48,14 +50,14 @@ export async function foldersOf(roots: readonly string[], installation: string |
   return out
 }
 
-export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; folders(): Promise<ProgramFolders> } {
+export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | null; dispose(): void; folders(): Promise<ProgramFolders> } {
   /** As the last reading gave them. */
   let folders: ProgramFolders | null = null
   /** The program whose own uninstaller works now. */
   let going: string | null = null
-  /** Games whose libraries were opened to remove them, as the list had them. */
+  /** Programs still listed whose removal goes on in the window of a library, or of an uninstaller nobody waits for; as the list had them. */
   const waiting = new Map<string, ProgramEntry>()
-  const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
+  const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.lost === true ? { code: 'agent' } : r.code && { code: r.code }) })
 
   const installed = async (): Promise<Outcome<{ entries: ProgramEntry[]; hidden: InstalledPart[]; blind: boolean; gaps: string[] }>> => {
     const r = await d.link.agent('programs.list', {}, 120_000)
@@ -119,16 +121,59 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     if (!found.length) return { leftovers: [], gaps: [] }
     const r = await d.link.agent('files.measure', { paths: found.map((f) => f.path) }, 120_000)
     if (!r.ok || !Array.isArray(r.items)) return { leftovers: [], gaps: [`Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim()] }
-    const items = r.items as (Omit<Leftover, 'why'> & { error?: string })[]
+    const items = r.items as (Omit<Leftover, 'why'> & NetMeasured & { error?: string })[]
     const out: Leftover[] = []
     const gaps: string[] = []
     for (const f of found) {
       const m = items.find((x) => x.path === f.path)
       if (!m || m.error) gaps.push(`${f.path}: ${m?.error ?? 'nie udało się zmierzyć.'}`)
       else out.push({ path: m.path, why: f.why, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
+      if (m?.note) gaps.push(`${f.path}: ${m.note}`)
     }
     return { leftovers: out, gaps }
   }
+
+  const uninstall = async (id: string): Promise<Outcome<UninstallResult>> => {
+    const before = await installed()
+    if (!before.ok) return before
+    const program = before.value.entries.find((e) => e.id === id)
+    if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
+    going = program.name
+    const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS).finally(() => (going = null))
+    if (!r.ok) {
+      const no = said(r, 'Nie udało się uruchomić deinstalatora.')
+      return no.code === 'agent' ? { ...no, error: `${no.error} Nie wiadomo, czy deinstalator programu „${program.name}” się skończył. Jego okno może być nadal otwarte.` } : no
+    }
+    const gone = r.gone === true
+    const open = r.waited === false
+    // The uninstaller of a game often only passes the order to its library, which goes on in a window of its own.
+    const launcher = r.launcher === true || (!gone && !open && isGame(program))
+    if (!gone && (launcher || open)) waiting.set(id, program)
+    const left = gone ? await leftoversAfter(program) : { leftovers: [], gaps: [] }
+    if (gone && open) left.gaps.unshift(`Deinstalator programu „${program.name}” nadal działa, więc lista folderów może się jeszcze zmienić.`)
+    return { ok: true, value: { gone, launcher, ...(open && { waited: false }), ...left } }
+  }
+
+  const leftovers = async (id: string): Promise<Outcome<UninstallResult>> => {
+    const program = waiting.get(id)
+    if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }
+    const now = await installed()
+    if (!now.ok) return now
+    if (now.value.entries.some((e) => e.id === id)) return { ok: true, value: { gone: false, launcher: true, leftovers: [], gaps: [] } }
+    waiting.delete(id)
+    return { ok: true, value: { gone: true, launcher: true, ...(await leftoversAfter(program)) } }
+  }
+
+  const { busy: queued, ...queue } = createQueue({
+    uninstall,
+    leftovers,
+    after: leftoversAfter,
+    names: async () => {
+      const r = await installed()
+      return r.ok ? { ok: true, value: r.value.entries } : r
+    },
+    log: d.log
+  })
 
   return {
     list,
@@ -136,7 +181,7 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       if (!folders) await installed()
       return folders ?? { folders: [], whole: false }
     },
-    busy: () => (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
+    busy: () => queued() ?? (going ? { what: `Działa deinstalator programu „${going}”.`, loss: 'Deinstalator zostanie otwarty, ale program nie pokaże, co po nim zostało.' } : null),
     keep: async (id, reason) => {
       await d.settings.update((s) => {
         const { [id]: _was, ...rest } = s.programs.keep
@@ -144,26 +189,16 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       })
       return { ok: true, value: undefined }
     },
-    uninstall: async (id): Promise<Outcome<UninstallResult>> => {
-      const before = await installed()
-      if (!before.ok) return before
-      const program = before.value.entries.find((e) => e.id === id)
-      if (!program) return { ok: false, code: 'brak', error: 'Tego programu już nie ma na liście zainstalowanych.' }
-      going = program.name
-      const r = await d.link.agent('programs.uninstall', { program: id }, UNINSTALL_MS).finally(() => (going = null))
-      if (!r.ok) return said(r, 'Nie udało się uruchomić deinstalatora.')
-      const gone = r.gone === true
-      if (r.launcher === true && !gone) waiting.set(id, program)
-      return { ok: true, value: { gone, launcher: r.launcher === true, ...(gone ? await leftoversAfter(program) : { leftovers: [], gaps: [] }) } }
-    },
-    leftovers: async (id): Promise<Outcome<UninstallResult>> => {
-      const program = waiting.get(id)
-      if (!program) return { ok: false, code: 'brak', error: 'RegulatedSpace nie odinstalowywał tego programu od ostatniego uruchomienia.' }
-      const now = await installed()
-      if (!now.ok) return now
-      if (now.value.entries.some((e) => e.id === id)) return { ok: true, value: { gone: false, launcher: true, leftovers: [], gaps: [] } }
-      waiting.delete(id)
-      return { ok: true, value: { gone: true, launcher: true, ...(await leftoversAfter(program)) } }
+    ...queue,
+    // The result is shown again also to a page loaded anew, which does not know what has been moved or removed since.
+    queue: async () => {
+      const rows = await queue.queue()
+      if (rows.some((r) => r.state === 'trwa')) return rows
+      const there = async (all: Leftover[]): Promise<Leftover[]> => {
+        const missing = await Promise.all(all.map((l) => lstat(l.path).then(() => false, (e: NodeJS.ErrnoException) => e.code === 'ENOENT')))
+        return all.filter((_l, i) => !missing[i])
+      }
+      return Promise.all(rows.map(async (r) => (r.result ? { ...r, result: { ...r.result, leftovers: await there(r.result.leftovers) } } : r)))
     }
   }
 }

@@ -11,6 +11,7 @@ import { showCategory } from '../clean/store'
 import { useOwner } from '../programs/owners'
 import { uninstallHere, usePrograms } from '../programs/store'
 import { uninstallBlock } from '../programs/words'
+import { ownerOn } from './disks'
 import { keepLabel, revealLabel } from './itemMenu'
 import { flagWords, warningFor } from './words'
 import { blockReason, outermost, removalTotals } from './removal'
@@ -24,7 +25,7 @@ function Node({ scanId, row, lastAccess, volume, move }: { scanId: string; row: 
   const warning = warningFor(row)
   const blocked = blockReason(row, volume)
   const cannotMove = move && !isCloud(row) ? moveReason(row, volume) : null
-  const owner = useOwner(volume.kind === 'internal' ? row.path : '')
+  const owner = ownerOn(volume, useOwner(row.path))
   const running = usePrograms((s) => s.uninstalling)
   const crowds = useDisk((s) => s.view === 'crowds')
   const category = useCrowdCategories(crowds ? scanId : null).get(row.id)

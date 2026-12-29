@@ -8,6 +8,8 @@ export interface HelperReply {
   ok: boolean
   code?: HelperCode
   error?: string
+  /** Nobody answered: made by the window when the agent is not there, has crashed or keeps silent. What it was doing may still go on. */
+  lost?: true
   [key: string]: unknown
 }
 
@@ -24,6 +26,12 @@ export interface VolumeInfo extends ScanVolume {
   method: 'mft' | 'walk'
   /** The numbers of the drives it lies on; empty = a network one, or Windows does not say. */
   drives: number[]
+  /** Of a network disk: `\\serwer\folder` its letter is connected to; null or missing = Windows does not say. */
+  share?: string | null
+  /** The server of that share is this very computer, so the same files are on an ordinary disk as well; null or missing = not known. */
+  own?: boolean | null
+  /** Of a share of this computer: the folder its letter shows, `D:\Filmy`; null or missing = another computer's, or not known. */
+  ownFolder?: string | null
 }
 
 /** What a command takes. `id` and `cmd` are the protocol's own names: an argument called so would be lost on the way. */
@@ -33,6 +41,8 @@ export type CommandArgs = Record<string, unknown> & { id?: never; cmd?: never }
 export interface SilentVolume {
   path: string
   detail: string
+  share?: string | null
+  own?: boolean | null
 }
 
 /** `newer` = another account has a newer helper than this program brings: this one can neither use nor replace it. */

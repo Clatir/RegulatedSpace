@@ -8,6 +8,7 @@ import type { Owner } from '@shared/owner'
 import type { ProgramRow } from '@shared/programs'
 import { inMovingCopy, MOVING_NOTE } from '@shared/files'
 import { formatSize } from '@shared/format'
+import { serverWords } from '@shared/net'
 import { quarantineFolder } from '@shared/quarantine'
 import { F, type ScanVolume } from '@shared/scanFormat'
 import { ownerWarning } from '../programs/owners'
@@ -16,10 +17,12 @@ const BOOT = new Set(['pagefile.sys', 'hiberfil.sys', 'swapfile.sys', 'dumpstack
 /** Never taken whole; what lies inside them may be. */
 const WHOLE = new Set(['program files', 'program files (x86)', 'programdata', 'users', '$recycle.bin'])
 
-function placeReason(segments: string[]): string | null {
+function placeReason(segments: string[], network: boolean): string | null {
   const [first = '', second = ''] = segments
   const quarantine = segments.map(quarantineFolder).find(Boolean)
   if (quarantine) return quarantine === 'obcy' ? 'Ten folder miał nazwę kwarantanny, ale nie wiadomo, kto go założył, więc program niczego w nim nie rusza. Sprawdź go w Eksploratorze.' : 'To kwarantanna programu. Opróżnisz ją na ekranie „Kwarantanna”.'
+  // Elsewhere „Users” or „Boot” may be anybody's folder. Whether the server shares the disk of a Windows, only the agent can see.
+  if (network) return serverWords(segments.join('\\'))
   if (first === 'windows') return 'Folder Windowsa jest zablokowany: od niego zależy działanie komputera.'
   if (first === 'system volume information') return 'Tu Windows trzyma punkty przywracania i sam nimi zarządza.'
   if (BOOT.has(first)) return 'To plik rozruchowy albo systemowy: Windows go potrzebuje.'
@@ -35,12 +38,11 @@ export function blockReason(row: NodeRow, volume: ScanVolume): string | null {
   if (row.inBin) return 'Już jest w kwarantannie.'
   if (row.gone) return 'Usunięte trwale po tym skanie. Nowy skan pokaże obecny stan.'
   if (row.keep) return 'Oznaczone „nie ruszać”. Zdejmij oznaczenie, jeśli chcesz to usunąć.'
-  if (volume.kind === 'network') return 'To dysk sieciowy: kwarantanna na nim nie działa, więc usunięcie byłoby ostateczne.'
-  if (volume.fs.toUpperCase() !== 'NTFS') return 'Ten dysk nie ma systemu plików NTFS, więc kwarantanna na nim nie działa.'
+  if (volume.kind !== 'network' && volume.fs.toUpperCase() !== 'NTFS') return 'Ten dysk nie ma systemu plików NTFS, więc kwarantanna na nim nie działa.'
   if (row.id === 0) return 'To cały dysk.'
   if (row.flags & F.RECALL) return 'Treść jest tylko w chmurze: przeniesienie pobrałoby ją albo skasowało w chmurze.'
   if (row.flags & F.CLOUD) return 'To rzecz z chmury: przeniesienie usunęłoby ją także w chmurze.'
-  const place = placeReason(row.path.slice(volume.path.length).toLowerCase().split('\\').filter(Boolean))
+  const place = placeReason(row.path.slice(volume.path.length).toLowerCase().split('\\').filter(Boolean), volume.kind === 'network')
   if (place) return place
   if (row.flags & F.DENIED) return 'Tego folderu nie udało się odczytać, więc nie wiadomo, co w nim jest.'
   return null

@@ -1,8 +1,10 @@
 /** „Co zamula”: what the helper reads and what it changes (docs/kontrakty.md 5). null = nie wiadomo. */
 import type { Outcome } from './api'
+import type { BootRunState } from './bootRun'
 import type { DelayRow, DiagnosisFacts, DiskTrend, SettingsPage, Troubles } from './diagnosis'
 import type { BootEffect } from './effect'
 import type { Moment } from './recording'
+import type { RefreshTrial, SystemSettings, SystemWish } from './system'
 
 /** `nie-wiadomo`: its file could not be read, so it may be security. Only its own uninstaller is offered for it, after a question. */
 export type ProtectedId = 'nie-wiadomo' | 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
@@ -174,7 +176,7 @@ export interface Change {
   id: string
   at: number
   /** `stop`: a service stopped now, with its start as it was. */
-  what: 'startup' | 'task' | 'service' | 'stop' | 'addon'
+  what: 'startup' | 'task' | 'service' | 'stop' | 'addon' | 'power' | 'hibernation' | 'wake' | 'display'
   /** The entry's id and name when it was changed. */
   target: string
   name: string
@@ -185,6 +187,8 @@ export interface Change {
   state: 'active' | 'undone' | 'changed-elsewhere'
   /** A sentence: the state could not be read now, or the change no longer does what it should. */
   trouble?: string
+  /** Windows is still looking for what `trouble` says it does not know: the list is worth reading again in a moment. */
+  reading?: true
 }
 
 /** One reading of the recording, every 250 ms. Arrays instead of names keep two minutes of it small. */
@@ -219,12 +223,38 @@ export interface Recording {
   /** Which process each number was: when it was made and its file, unless it ended before the recording was saved. Older recordings have none. */
   origins?: Record<string, { born: string; program?: string }>
   samples: RecordingSample[]
+  /** Frames of the program in front; older recordings have none, and none are kept when they are switched off. */
+  frames?: RecordingFrames
+}
+
+/**
+ * One frame: [ms since the first sample, pid, ms since the frame before, ms it stayed on the screen, or −1 = never shown, −2 =
+ * Windows does not say here, which of the places its program draws in (absent = there was no telling)].
+ */
+export type RecordingFrame = [at: number, pid: number, between: number, shown: number, place?: number]
+/** The spans are [from, to] in ms since the first sample. What is optional is not known when absent. */
+export interface RecordingFrames {
+  rows: RecordingFrame[]
+  /** Why there are none or not all: full sentences; null = every frame Windows told of is here. */
+  why: string | null
+  /** Who was in front, one after another: [from, to when it was last seen there, pid or 0 = the desktop or this program]. */
+  front?: [from: number, to: number, pid: number][]
+  /** Every frame handed over by then is here. */
+  until?: number
+  /** When nothing was measured. */
+  unmeasured?: [from: number, to: number][]
+  /** When Windows lost some of what it knew about frames. */
+  lost?: [from: number, to: number][]
 }
 
 /** A list and what could not be read: full sentences. */
 export interface Listed<T> {
   entries: T[]
   gaps: string[]
+  /** Those of `gaps` that are about the changes of a monitor: this program keeps them itself, so the helper has nothing to do with them. */
+  displayGaps?: string[]
+  /** Some changes are `reading`: `changes` with this number asks for the end of that very question, instead of a new one. */
+  wakeReading?: number
   /** Why nobody knows which entries this program changed; absent = `changeId` can be believed. */
   changesUnknown?: string
 }
@@ -256,6 +286,8 @@ export interface RecorderState {
   /** Another program holds the shortcut: the button in the window still works. */
   shortcutFree: boolean
   note: string | null
+  /** Whether the frames of games are recorded now; `why` = the reason they are not, although they are switched on. */
+  frames: { on: boolean; why: string | null }
 }
 
 export interface SavedRecording {
@@ -263,6 +295,8 @@ export interface SavedRecording {
   /** When the shortcut was pressed. */
   at: number
   moments: Moment[]
+  /** How many times the game in front stuttered; null = none was seen, but not all of it was; absent = no frames, or too few to say. */
+  stutters?: number | null
   /** How long it really is: at most two minutes, less right after a start or after sleep; 0 = not known. */
   seconds: number
   /** The file does not read: nothing can be said about it, only that it is there. */
@@ -307,11 +341,24 @@ export interface SlowApi {
   closeProcess(p: ProcessRef, ack: boolean): Promise<Outcome<{ closed: boolean }>>
   /** At once, without saving anything; asks Windows for consent when the account has no right to it. Never what is protected: that can only be asked to close. */
   killProcess(p: ProcessRef): Promise<Outcome>
-  /** `trouble`: it was taken back, but not all is as before (a service that did not start again). */
-  undo(changeId: string): Promise<Outcome<{ trouble: string | null }>>
+  /**
+   * `trouble`: it was taken back, but not all is as before (a service that did not start again). `trial`: the old refresh rate of
+   * a monitor is only on trial so far; the change is taken back by `keepRefresh`.
+   */
+  undo(changeId: string): Promise<Outcome<{ trouble: string | null; trial?: RefreshTrial }>>
   /** Newest first. */
-  changes(): Promise<Outcome<Listed<Change>>>
+  changes(wakeReading?: number): Promise<Outcome<Listed<Change>>>
   effect(changeId: string): Promise<Outcome<ChangeEffect>>
+  /** Windows' own settings that can be changed from here. */
+  system(wakeReading?: number): Promise<Outcome<SystemSettings>>
+  setSystem(wish: SystemWish): Promise<Outcome<Change>>
+  /** Puts the rate on trial; without `keepRefresh` the old one comes back by itself. */
+  tryRefresh(display: string, hz: number): Promise<Outcome<RefreshTrial>>
+  keepRefresh(): Promise<Outcome<Change>>
+  dropRefresh(): Promise<Outcome>
+  bootRun(): Promise<Outcome<BootRunState>>
+  /** Measures the next start, once; false takes it back. */
+  armBootRun(on: boolean): Promise<Outcome<BootRunState>>
   recorder(): Promise<RecorderState>
   record(on: boolean): Promise<Outcome>
   /** The same as the shortcut: keeps the last two minutes and goes on recording. */

@@ -8,6 +8,7 @@
 //   RS_FAKE_SCANS         how many scans at once (default 3; 1 = the helper of 0.1.0)
 //   RS_FAKE_SCAN_FAIL     a code (`blad`, `brak` …): the scan ends with scan.failed
 //   RS_FAKE_HELPER        missing | outdated | ready (default) | newer | error
+//   RS_FAKE_PRESENTMON=brak  the installed helper has lost the program that measures the frames of games
 //   RS_FAKE_CONSENT=deny  the consent window is refused
 //   RS_FAKE_VOLUMES       a JSON array in place of the two made-up disks
 //   RS_FAKE_CRASH_MS      the agent dies after this long
@@ -15,14 +16,16 @@
 //   RS_FAKE_LOG           a file that gets the name of every command, one per line
 //   RS_FAKE_DIR           where the "service" keeps its result files (default: a new temporary folder)
 // What „Co zamula” reads and changes is made up in slow-data.mjs, with switches of its own; programs, the quarantine and
-// the journal in programs-data.mjs, likewise.
+// the journal in programs-data.mjs, those of network disks in net-data.mjs, likewise.
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { createBootData } from './boot-data.mjs'
 import { createCleanData } from './clean-data.mjs'
 import { createMoveData } from './move-data.mjs'
+import { createNetData } from './net-data.mjs'
 import { createProgramsData } from './programs-data.mjs'
 import { createSlowData } from './slow-data.mjs'
 
@@ -53,9 +56,12 @@ const disk = (letter, label, total, free, system) => ({
 const volumes = env.RS_FAKE_VOLUMES ? JSON.parse(env.RS_FAKE_VOLUMES) : [disk('C', 'System', 500 * GB, 100 * GB, true), disk('D', 'Dane', 1000 * GB, 400 * GB, false)]
 
 let helper = env.RS_FAKE_HELPER ?? 'ready'
-const slow = createSlowData(env)
+let measures = env.RS_FAKE_PRESENTMON !== 'brak'
+const slow = createSlowData(env, (o) => out(o))
+const boot = createBootData(env)
 const programs = createProgramsData(env)
 const clean = createCleanData(env)
+const net = createNetData(env, volumes)
 const files = createMoveData(env, (o) => out(o), programs.holds)
 /** `{ ok, … }` as the reply to `id`; a reading that takes time comes as `{ delay, reply }`. */
 function answer(id, result) {
@@ -80,7 +86,9 @@ const helperStatus = () => ({
       ? 'Usługa nie odpowiada.'
       : helper === 'newer'
         ? 'Na tym komputerze jest już nowszy pomocnik (wersja 3), zainstalowany przez inne konto Windowsa. Zaktualizuj program na tym koncie.'
-        : null
+        : helper === 'ready' && !measures
+          ? 'Programu mierzącego klatki gier (PresentMon) brakuje albo został zmieniony, więc nagrania nie mają klatek. Zainstaluj pomocnika ponownie.'
+          : null
 })
 
 function startScan(id, letter, target, given) {
@@ -149,7 +157,7 @@ function service(id, call) {
       return ok(id)
     }
     default: {
-      const result = slow.service(call) ?? programs.service(call) ?? clean.service(call)
+      const result = slow.service(call) ?? net.service(call) ?? programs.service(call) ?? clean.service(call) ?? boot.service(call)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }
@@ -181,11 +189,11 @@ input.on('line', (line) => {
       process.exit(0)
       return
     case 'volumes':
-      return ok(id, { volumes, silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
+      return ok(id, { volumes: volumes.map(net.disk), silent: env.RS_FAKE_SILENT ? JSON.parse(env.RS_FAKE_SILENT) : [] })
     case 'helper.status':
       return ok(id, helperStatus())
     case 'helper.install':
-      return consent(id, () => (helper = 'ready'))
+      return consent(id, () => ((helper = 'ready'), (measures = true)))
     case 'helper.remove':
       if (programs.lying()) return no(id, 'odmowa', 'W kwarantannie coś leży, więc pomocnik zostaje.')
       return consent(id, () => (helper = 'missing'), () => ({ activeChanges: env.RS_FAKE_KEPT === 'unknown' ? null : slow.active(), left: env.RS_FAKE_LEFT ? [env.RS_FAKE_LEFT] : [] }))
@@ -193,7 +201,7 @@ input.on('line', (line) => {
       // The agent numbers the call itself: an argument called `id` never reaches the service.
       return service(id, { ...m.call, id })
     case 'admin.run':
-      return answer(id, programs.agent(m) ?? clean.agent(m) ?? slow.consent(m))
+      return answer(id, net.consent(m) ?? programs.agent(m) ?? clean.agent(m) ?? slow.consent(m))
     case 'walk.start':
       if (typeof m.path !== 'string' || typeof m.out !== 'string' || typeof m.scanId !== 'string') return no(id, 'argument', 'Brakuje ścieżki.')
       return startScan(id, m.path[0], m.out, m.scanId)
@@ -204,7 +212,8 @@ input.on('line', (line) => {
     case 'walk.cancel':
       return cancelScan(id, m.scanId)
     default: {
-      const result = files(m) ?? slow.agent(m) ?? clean.agent(m) ?? programs.agent(m)
+      const rest = (m) => files(m) ?? slow.agent(m) ?? clean.agent(m) ?? programs.agent(m)
+      const result = net.agent(m, rest) ?? rest(m)
       return result ? answer(id, result) : no(id, 'nieznane', 'Nieznane polecenie.')
     }
   }

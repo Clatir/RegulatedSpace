@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { AGENT_CRASH_WINDOW_MS, AgentClient, agentUnavailable, restartDelay } from '../../src/main/helper/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAwake, AGENT_CRASH_WINDOW_MS, AgentClient, agentUnavailable, restartDelay } from '../../src/main/helper/client'
 
 const FAKE = resolve('tests/fakes/fake-agent.mjs')
 const until = async (what: () => boolean): Promise<void> => {
@@ -20,6 +20,32 @@ describe('rs-agent po awarii', () => {
     expect(agentUnavailable([now - 1000, now - 2000], now)).toBe(false)
     expect(agentUnavailable([now - 1000, now - 2000, now - 3000], now)).toBe(true)
     expect(agentUnavailable([now - AGENT_CRASH_WINDOW_MS - 1, now - 2000, now - 3000], now)).toBe(false)
+  })
+})
+
+describe('czekanie na odpowiedź', () => {
+  it('uśpienie komputera zabiera najwyżej jedną minutę, a nie całe czekanie', () => {
+    vi.useFakeTimers()
+    const asked = vi.spyOn(globalThis, 'setTimeout')
+    const over = vi.fn()
+    try {
+      const off = afterAwake(65 * 60_000, over)
+      vi.advanceTimersByTime(65 * 60_000 - 1)
+      expect(over).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(over).toHaveBeenCalledOnce()
+      // A timer that is overdue after the sleep fires once, so none of them may stand for more than a minute.
+      expect(Math.max(...asked.mock.calls.map((c) => c[1] ?? 0))).toBe(60_000)
+      off()
+      const stop = afterAwake(120_000, over)
+      vi.advanceTimersByTime(90_000)
+      stop()
+      vi.advanceTimersByTime(90_000)
+      expect(over).toHaveBeenCalledOnce()
+    } finally {
+      asked.mockRestore()
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -46,7 +72,8 @@ describe('rozmowa z rs-agent', () => {
   it('bez pliku programu stan „missing”, a polecenie dostaje odpowiedź zamiast wyjątku', async () => {
     make(join(dir, 'nie-ma.exe')).start()
     expect(client.status.state).toBe('missing')
-    expect(await client.request('volumes')).toMatchObject({ ok: false, code: 'blad' })
+    // `lost`: nobody answered, which is not the same as an answer that something failed.
+    expect(await client.request('volumes')).toMatchObject({ ok: false, code: 'blad', lost: true })
   })
 
   it('program, którego nie da się uruchomić, to awaria: okno działa dalej', async () => {
@@ -63,7 +90,9 @@ describe('rozmowa z rs-agent', () => {
     make(FAKE).start()
     expect(await client.request('volumes')).toMatchObject({ ok: true, volumes: [{ letter: 'C' }, { letter: 'D' }] })
     expect(client.status).toEqual({ state: 'running', note: null })
-    expect(await client.request('format')).toMatchObject({ ok: false, code: 'nieznane' })
+    const no = await client.request('format')
+    expect(no).toMatchObject({ ok: false, code: 'nieznane' })
+    expect(no).not.toHaveProperty('lost')
   })
 
   it('argument nie podmieni nazwy polecenia ani numeru', async () => {
@@ -93,7 +122,7 @@ describe('rozmowa z rs-agent', () => {
     make(script(`if (m.cmd === 'init') out({ re: m.id, ok: true }); else process.exit(3)`))
     client.onGone(() => gone++)
     client.start()
-    expect(await client.request('walk.start')).toMatchObject({ ok: false, code: 'blad' })
+    expect(await client.request('walk.start')).toMatchObject({ ok: false, code: 'blad', lost: true })
     expect(gone).toBe(1)
     expect(client.status.state).toBe('starting')
   })

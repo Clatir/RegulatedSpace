@@ -21,7 +21,11 @@ module.exports = {
   // Everything is bundled by electron-vite into out/ (all libraries are devDependencies), so the package contains no
   // node_modules and no native modules.
   files: ['out/**', 'package.json', '!**/*.map'],
-  extraResources: [{ from: 'build/helper', to: 'helper', filter: helper.flatMap((f) => [f, `${f}.config`]) }],
+  extraResources: [
+    { from: 'build/helper', to: 'helper', filter: helper.flatMap((f) => [f, `${f}.config`]) },
+    // PresentMon travels inside rs-setup.exe, and its licence has to go with it.
+    { from: 'src/shared/licenses', to: 'licencje', filter: ['*.txt'] }
+  ],
   asar: true,
   npmRebuild: false,
   nodeGypRebuild: false,
@@ -49,10 +53,13 @@ module.exports = {
     include: 'resources/installer.nsh'
   },
   // An installer without the helper would install and then never scan a disk: electron-builder itself only warns.
-  beforePack: (context) => {
+  beforePack: async (context) => {
     if (context.electronPlatformName !== 'win32') return
     const missing = helper.filter((f) => !existsSync(join(__dirname, 'build', 'helper', f)))
     if (missing.length) throw new Error(`Brak w build/helper: ${missing.join(', ')} – najpierw npm run build:helper`)
+    const { notCarried } = await import('./scripts/presentmon.mjs')
+    const without = notCarried()
+    if (without) throw new Error(without)
   },
   // Updates come from the app's own code (src/main/update), not electron-updater: no app-update.yml.
   publish: null

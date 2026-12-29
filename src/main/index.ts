@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell } from 'electron'
-import type { Channel } from '@shared/channels'
+import { CH, type Channel } from '@shared/channels'
 import { busyNow, createFeatures, type Features } from './features'
 import { identity } from './identity'
 import { registerApp } from './ipc/app'
@@ -22,6 +22,7 @@ import { flushLog, initLog, log } from './log'
 import { SettingsStore } from './settings'
 import { readPlace, writePlace } from './windowPlace'
 import { createMainWindow } from './windows/mainWindow'
+import { createZoom } from './windows/zoom'
 
 /** How long the end of the program waits for the parts to close what they started. */
 const DISPOSE_LIMIT_MS = 5000
@@ -157,6 +158,7 @@ async function main(): Promise<void> {
     saved: readPlace(placeFile),
     devUrl: (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) || null,
     page: join(__dirname, '../renderer/index.html'),
+    zoom: createZoom({ settings, tell: (s) => send(CH.settingsChanged, s), log: (message, detail) => log('warn', message, detail) }),
     savePlace: (place) => writePlace(placeFile, place),
     mayClose,
     log: (message, detail) => log('warn', message, detail)
@@ -173,7 +175,7 @@ app.on('will-quit', (e) => {
     flushLog()
     if (wanted) app.relaunch()
   }
-  const parts = features ? [features.slow, features.helper, features.updates, features.scan] : []
+  const parts = features ? [features.programs, features.slow, features.helper, features.updates, features.scan] : []
   const closing = parts.flatMap((part) => (part.dispose ? [async () => part.dispose?.()] : []))
   const store = settings
   // A setting changed a moment before the window was closed.

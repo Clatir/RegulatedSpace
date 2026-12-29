@@ -54,3 +54,9 @@ techniczne (T) są w `docs/decyzje-techniczne.md`. Szukaj po numerze.
 | D47 | (28.12) Po przeglądzie konkurencji dochodzą funkcje spoza zlecenia, w granicach zasad z rozdziału 3. Nic z gotowych rzeczy nie znika, chyba że zastępuje je coś lepszego. |
 | D48 | (28.12) W „Co zamula” każdą rzecz (proces, usługę, autostart, zadanie, dodatek) da się stąd wyłączyć albo odinstalować razem z programem. Czego program nie rusza, przy tym mówi dlaczego. |
 | D49 | (28.12) Praca nad programem idzie równolegle wszędzie, gdzie się da, bez utraty jakości: przeglądy, testy i progi zostają te same. Zasady: `.claude/skills/etap`. |
+| D50 | (29.12) Dyski sieciowe mają pełną obsługę: wszystko, co da się zrobić na zwykłym dysku, w tym kwarantannę, trwałe usunięcie, przenoszenie, duplikaty i czyszczenie. Zastępuje „tylko do oglądania” z rozdziału 12. |
+| D51 | (29.12) Jednorazowy pomiar następnego startu Windowsa: na kliknięcie, sam się usuwa. Wyjątek od D4 tylko na ten jeden start. |
+| D52 | (29.12) Wielkość interfejsu na Ctrl+Plus i Ctrl+Minus. |
+| D53 | (29.12) Kilka programów można odinstalować po kolei z jednej kolejki. Rozszerza D28: nadal działa jeden deinstalator naraz. |
+| D54 | (29.12) Plan zasilania, odświeżanie monitora, hibernację i urządzenia budzące komputer można zmienić z programu, z „Cofnij”. |
+| D55 | (29.12) Program dołącza PresentMon (licencja MIT), żeby nagranie pokazywało klatki gry. |

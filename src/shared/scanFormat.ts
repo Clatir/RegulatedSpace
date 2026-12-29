@@ -26,7 +26,8 @@ export const F = {
 
 export type AccountId = 'mft' | 'logfile' | 'bitmap' | 'badclusters' | 'indexes' | 'usn' | 'txf' | 'deleted' | 'metadata' | 'reserved'
 
-export type SkipReason = 'denied' | 'damaged' | 'busy' | 'changed' | 'offline' | 'too-many'
+/** `link` = what stands there really lies elsewhere on the server: not entered, so that nothing is counted twice. The scan is complete all the same. */
+export type SkipReason = 'denied' | 'damaged' | 'busy' | 'changed' | 'offline' | 'too-many' | 'link'
 
 export interface ScanAccount {
   id: AccountId
@@ -59,6 +60,8 @@ export interface ScanVolume {
   kind: 'internal' | 'network'
   /** The volume Windows starts from. */
   system: boolean
+  /** As `serverLinks` of the header, for the pages: they get the disk and not the header. */
+  serverLinks?: 'unknown'
 }
 
 export interface ScanHeader {
@@ -76,6 +79,8 @@ export interface ScanHeader {
   skipped: ScanSkip[]
   /** Windows updates the last access time on this computer; null = not known. */
   lastAccessOn: boolean | null
+  /** The server of a network disk does not tell where its folders really lie, so what a shortcut of its own leads to may be counted here once more. */
+  serverLinks?: 'unknown'
 }
 
 /** The columns after the header, in the file's order. */

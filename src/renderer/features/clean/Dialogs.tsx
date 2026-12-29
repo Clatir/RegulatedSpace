@@ -9,7 +9,7 @@ import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
+import { forGoodNote, goneWord, linksWords, refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -32,10 +32,12 @@ function CleanProgress() {
     ? 'Zaczynam…'
     : moving?.what === 'przywrocenie'
       ? 'Przywracam pliki na swoje miejsce…'
+      : moving?.what === 'usuwanie'
+        ? 'Usuwam z dysku sieciowego…'
       : step.what === 'windows'
         ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
         : step.what === 'zgoda'
-          ? 'Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.'
+          ? `Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.${moving?.note ? ` ${moving.note}` : ''}`
           : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
             ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
             : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
@@ -70,6 +72,9 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
   const items = going.flatMap((r) => r.items)
   const dropped = (ready ?? []).flatMap((r) => r.dropped)
   const droppedCount = (ready ?? []).reduce((a, r) => a + r.droppedCount, 0)
+  const net = going.reduce((a, r) => a + (r.net ?? 0), 0)
+  const near = going.some((r) => categoryOf(r.id)!.how === 'kwarantanna' && r.places > (r.net ?? 0))
+  const note = going.find((r) => r.note)?.note
   const special = specialWords(going.reduce((a, r) => a + r.special, 0))
   const close = () => {
     if (running) return
@@ -157,10 +162,16 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       )}
       {sum.back.files > 0 && (
         <p className="leading-snug" data-testid="clean-confirm-back">
-          Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
+          Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu.{near && ' Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.'}
         </p>
       )}
-      {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>}
+      {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{forGoodNote(near, net > 0)}</p>}
+      {note && (
+        <p className="leading-snug text-warn" data-testid="clean-confirm-note">
+          Miejsca na dysku sieciowym: {note[0]!.toLowerCase()}
+          {linksWords(note).slice(1)}
+        </p>
+      )}
       {byWindows.length > 0 && (
         <p className="leading-snug text-warn" data-testid="clean-confirm-gone">
           Bez cofnięcia: {byWindows.map((r) => goneWords({ ...r, name: categoryOf(r.id)!.name, where: r.where.map((w) => w.path) })).join('; ')}. Usuwa to Windows i przedtem zapyta o zgodę.{special && ` ${special}`}
@@ -183,10 +194,11 @@ export function DoneDialog() {
   const ids = done.flatMap((d) => d.ids)
   const moved = done.reduce((a, d) => ({ files: a.files + d.moved.files, bytes: a.bytes + d.moved.bytes }), { files: 0, bytes: 0 })
   const removed = done.reduce((a, d) => a + d.removed.bytes, 0)
+  const note = done.find((d) => d.removed.note)?.removed.note
   const [lying, refused] = apart(done.flatMap((d) => d.refused))
   return (
     <Dialog
-      title={moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `Usunięto trwale ${formatSize(removed)}` : 'Czyszczenie skończone'}
+      title={moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `${goneWord(note)} ${formatSize(removed)}` : 'Czyszczenie skończone'}
       wide
       onClose={close}
       data-testid="clean-done"
@@ -231,6 +243,11 @@ export function DoneDialog() {
         </p>
       )}
       {removed > 0 && done.some((d) => d.shared) && <p className="leading-snug">Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.</p>}
+      {note && (
+        <p className="leading-snug" data-testid="clean-done-note">
+          {note}
+        </p>
+      )}
       {lying.length > 0 && (
         <>
           <p className="leading-snug">Leży w kwarantannie, ale sprawdź:</p>

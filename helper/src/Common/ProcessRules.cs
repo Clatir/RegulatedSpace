@@ -54,7 +54,7 @@ namespace RegulatedSpace
     {
         static readonly string[] Kernel = { "System", "Registry", "Memory Compression", "Secure System", "Idle", "System Idle Process" };
 
-        static readonly string[] Own = { "RegulatedSpace.exe", "rs-agent.exe", Names.ServiceExe, Names.AdminExe, Names.SetupExe };
+        static readonly string[] Own = { "RegulatedSpace.exe", Names.AgentExe, Names.ServiceExe, Names.AdminExe, Names.SetupExe };
 
         /// <summary>
         /// The shell, the session and the logon. Some of them Windows starts again and some end the session with everything open in

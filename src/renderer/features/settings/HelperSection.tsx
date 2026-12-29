@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import type { BinContent } from '@shared/bin'
 import { counted, formatSize, plural } from '@shared/format'
+import { onNetwork } from '@shared/net'
 import { Dialog } from '../../components/Dialog'
 import { ProgressBar, Section } from '../../components/ui'
 import { useApp } from '../../store/app'
@@ -20,7 +22,11 @@ function RemoveDialog({ onClose, onRemove }: { onClose: () => void; onRemove: ()
   // What lies in the quarantine can be put back or removed only by the helper, so it stays as long as anything does.
   const bin = useAsked(`quarantine before removal ${asking}`, 0, () => window.rs.bin.list())
   const lying = bin.data?.ok ? bin.data.value : null
-  const full = lying !== null && (lying.items.length > 0 || lying.gaps.length > 0)
+  const items = lying?.items.filter((i) => !onNetwork(i.id)) ?? []
+  // A service that does not answer may be the very reason to remove it, and the installer asks the disks themselves.
+  const unread = bin.error ?? (bin.data && !bin.data.ok ? bin.data.error : (lying?.unread ?? null))
+  const gaps = unread === null ? (lying?.gaps.filter((g) => !lying.netGaps?.includes(g)) ?? []) : []
+  const full = items.length > 0 || gaps.length > 0
   const asked = bin.data !== null || bin.error !== null
   return (
     <Dialog
@@ -46,14 +52,38 @@ function RemoveDialog({ onClose, onRemove }: { onClose: () => void; onRemove: ()
     >
       {full ? (
         <p className="leading-snug" data-testid="helper-remove-full">
-          {lying.items.length > 0 && `W kwarantannie ${plural(lying.items.length, 'leży', 'leżą', 'leży')} ${counted(lying.items.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(lying.items).bytes)}. `}
-          {lying.gaps.length > 0 && 'Części kwarantanny nie da się teraz odczytać. '}
+          {items.length > 0 && `W kwarantannie ${plural(items.length, 'leży', 'leżą', 'leży')} ${counted(items.length, 'pozycja', 'pozycje', 'pozycji')}, ${formatSize(totalsOf(items).bytes)}. `}
+          {gaps.length > 0 && 'Części kwarantanny nie da się teraz odczytać. '}
           Tylko pomocnik umie to przywrócić na stare miejsce, więc najpierw opróżnij kwarantannę: przywróć to, czego potrzebujesz, a resztę usuń trwale.
         </p>
       ) : (
         <RemoveWords asking={asking} />
       )}
+      {unread !== null && (
+        <p className="leading-snug text-warn" data-testid="helper-remove-unread">
+          Nie udało się sprawdzić, czy coś leży w kwarantannie na dyskach tego komputera. {unread} Instalator sprawdzi to jeszcze raz i zostawi pomocnika, jeśli coś tam leży.
+        </p>
+      )}
+      {lying && <OnNetwork bin={lying} />}
     </Dialog>
+  )
+}
+
+/** What lies on network disks does not need the helper to come back, only to be removed for good, so it does not stand in the way. */
+function OnNetwork({ bin }: { bin: BinContent }) {
+  const items = bin.items.filter((i) => onNetwork(i.id))
+  const letters = [...new Set(items.map((i) => i.path.slice(0, 2)))].sort()
+  if (!items.length && !bin.netGaps?.length) return null
+  return (
+    <div className="leading-snug text-warn" data-testid="helper-remove-network">
+      {items.length > 0 && (
+        <p>
+          W kwarantannie {letters.length > 1 ? 'na dyskach sieciowych' : 'na dysku sieciowym'} {letters.join(', ')} {plural(items.length, 'leży', 'leżą', 'leży')} {counted(items.length, 'pozycja', 'pozycje', 'pozycji')}, {formatSize(totalsOf(items).bytes)}. Bez pomocnika dalej da się to przywrócić, ale trwale usuniesz to dopiero po ponownej instalacji
+          pomocnika.
+        </p>
+      )}
+      {bin.netGaps?.map((g) => <p key={g}>{g}</p>)}
+    </div>
   )
 }
 
@@ -62,8 +92,8 @@ function RemoveWords({ asking }: { asking: number }) {
   const asked = useAsked(`changes before removal ${asking}`, 0, () => window.rs.slow.changes())
   const r = asked.data
   // A service that was only stopped starts again by itself.
-  const active = r?.ok ? r.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop').length : 0
-  const unknown = asked.error !== null || (r !== null && (!r.ok || r.value.gaps.length > 0))
+  const active = r?.ok ? r.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop' && c.what !== 'display').length : 0
+  const unknown = asked.error !== null || (r !== null && (!r.ok || r.value.gaps.some((g) => !r.value.displayGaps?.includes(g))))
   return (
     <>
       <p className="leading-snug">Bez pomocnika skan nie przeczyta spisu plików i nie zobaczy wszystkiego. Windows zapyta o zgodę na usunięcie. Pomocnika można potem zainstalować ponownie.</p>

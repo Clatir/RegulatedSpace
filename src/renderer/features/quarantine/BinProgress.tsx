@@ -4,7 +4,7 @@ import { formatNumber } from '@shared/format'
 import { ProgressBar } from '../../components/ui'
 import { listenToBin, useBin } from './store'
 
-const WORDS = { przeniesienie: 'Przenoszę do kwarantanny', przywrocenie: 'Przywracam', pozwolenie: 'Czekam na odpowiedź w oknie zgody Windowsa…', zgoda: 'Czekam na odpowiedź w oknie zgody Windowsa…' } as const
+const WORDS = { przeniesienie: 'Przenoszę do kwarantanny', przywrocenie: 'Przywracam', pozwolenie: 'Czekam na odpowiedź w oknie zgody Windowsa…', zgoda: 'Czekam na odpowiedź w oknie zgody Windowsa…', usuwanie: 'Usuwam z dysku sieciowego' } as const
 
 export function BinProgress({ or }: { or: keyof typeof WORDS }) {
   const p = useBin((s) => s.progress)
@@ -14,7 +14,7 @@ export function BinProgress({ or }: { or: keyof typeof WORDS }) {
   useEffect(listenToBin, [])
   useEffect(() => setStopping(false), [what])
   const asks = what === 'zgoda' || what === 'pozwolenie'
-  const counts = p && !asks && p.total > 1
+  const counts = p && !asks && what !== 'usuwanie' && p.total > 1
   const text = asks ? WORDS[what] : counts ? `${WORDS[what]}: ${formatNumber(p.done)} z ${formatNumber(p.total)}` : `${WORDS[what]}…`
   return (
     <div role="status" className="flex items-end gap-3" data-testid="bin-progress">

@@ -20,7 +20,7 @@ namespace RegulatedSpace
                 .Set("systemDisk", Part(SystemDisk, "Nie udało się sprawdzić, na jakim dysku jest Windows.", gaps))
                 .Set("powerMode", Part(PowerMode.Read, "Nie udało się odczytać trybu zasilania.", gaps))
                 .Set("savingPlan", PowerMode.SavingPlan())
-                .Set("onBattery", PowerMode.OnBattery())
+                .Set("onBattery", PowerSettings.OnBattery())
                 .Set("bios", f == null || f.BiosDate == null ? null : new JObj().Set("date", f.BiosDate).Set("version", f.BiosVersion))
                 .Set("batteries", Part(Battery.Read, "Nie udało się zapytać baterii o jej stan.", gaps))
                 .Set("zones", Part(Throttle.Zones, "Nie udało się sprawdzić, czy temperatura spowalnia procesor.", gaps))

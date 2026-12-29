@@ -1,10 +1,11 @@
 /** What „Co zamula” says in words. Pure: every number comes from a reading, none is estimated here. */
-import { formatDateTime, formatDuration, formatNumber, formatSize, counted, plural } from '@shared/format'
+import { formatDateTime, formatDuration, formatNumber, formatSize, counted, plural, shownName } from '@shared/format'
 import type { Moment, Cause, Culprit } from '@shared/recording'
 import { shortcutAllowed } from '@shared/shortcut'
 import type { AddonEntry, BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '@shared/slow'
 import { isOther } from '@shared/slowTodo'
 import { hasFileName, type Starter } from '@shared/starters'
+import { BALANCED_PLAN, type PowerChoice, type SystemSettings, type WakeDevice } from '@shared/system'
 
 const KIND = { pelny: 'pełny start', szybki: 'szybkie uruchamianie', hibernacja: 'wybudzenie z hibernacji' } as const
 
@@ -313,4 +314,69 @@ export function shortcutRefusal(text: string): string | null {
   if (parts.length === 1 && parts[0] === 'Alt' && key === 'F4') return 'Alt+F4 zamyka program, w którym jesteś.'
   if (parts.length === 1 && parts[0] === 'Shift') return 'Sam Shift z klawiszem to za mało, gry go używają.'
   return 'Pojedynczy klawisz i pojedynczy modyfikator z literą zabierają gry i programy. Potrzebne są dwa z Ctrl, Alt, Shift i trzeci klawisz, albo Ctrl lub Alt z klawiszem F.'
+}
+
+// ------------------------------------------------------------------ Windows' own settings (D54)
+
+export const MODE: Record<PowerChoice, string> = { oszczedny: 'Oszczędny', zrownowazony: 'Zrównoważony', wydajny: 'Wydajny' }
+export const MODE_EFFECT: Record<PowerChoice, string> = {
+  oszczedny: 'Komputer bierze mniej prądu i zwykle pracuje ciszej, ale programy działają wolniej. Na baterii działa dłużej.',
+  zrownowazony: 'Windows dobiera szybkość do tego, co robisz.',
+  wydajny: 'Programy dostają więcej mocy. Komputer bierze więcej prądu i mocniej się grzeje, a na baterii działa krócej.'
+}
+
+const HIGH_PLAN = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+const SAVER_PLAN = 'a1841308-3541-4fab-bc81-f71556f20b4a'
+/** The plans Windows brings are known; of one made by somebody else only its name is. */
+export const planEffect = (id: string): string =>
+  id === BALANCED_PLAN
+    ? 'Procesor przyspiesza, gdy jest praca, i zwalnia, gdy jej nie ma. Tylko z tym planem działa tryb zasilania.'
+    : id === HIGH_PLAN
+      ? 'Procesor rzadziej zwalnia. Komputer bierze więcej prądu i mocniej się grzeje, a na baterii działa krócej.'
+      : id === SAVER_PLAN
+        ? 'Procesor zwalnia, żeby brać mniej prądu, więc programy działają wolniej.'
+        : 'To plan producenta komputera albo utworzony ręcznie. Co zmienia, pokazują opcje zasilania w Panelu sterowania.'
+
+/** Why there is no mode to choose. */
+export function noModeWords({ plans }: Pick<SystemSettings, 'plans'>): string {
+  const active = plans?.find((p) => p.active)
+  if (!active || active.id === BALANCED_PLAN) return 'Ten Windows nie ma trybu zasilania, który program umie zmienić.'
+  const balanced = plans!.find((p) => p.id === BALANCED_PLAN)
+  return balanced ? `Tryb zasilania działa tylko z planem „${balanced.name}”. Najpierw włącz ten plan.` : `Tryb zasilania nie działa z planem „${active.name}”.`
+}
+
+/** Windows keeps two modes, and only the one in use is changed. */
+export const otherModeWords = ({ source, other }: NonNullable<SystemSettings['mode']>): string | null =>
+  source && `Komputer działa teraz ${source === 'prad' ? 'z prądu, więc zmienisz tryb dla prądu' : 'z baterii, więc zmienisz tryb dla baterii'}.${other ? ` Tryb dla ${source === 'prad' ? 'baterii' : 'prądu'} zostaje: ${MODE[other].toLowerCase()}.` : ''}`
+
+export const refreshEffect = (now: number, to: number): string => (to > now ? 'Ruch na ekranie będzie płynniejszy. Karta graficzna ma wtedy więcej pracy, a laptop na baterii działa krócej.' : 'Ruch na ekranie będzie mniej płynny, a karta graficzna będzie miała mniej pracy.')
+
+/** The question before hibernation is switched off (contract: the size of the file and the fast startup are told first). */
+export function hibernationLoss({ fileBytes, fastStart, file: kind }: NonNullable<SystemSettings['hibernation']>): string {
+  const file = fileBytes === null ? 'Z dysku zniknie plik hiberfil.sys; ile zajmuje, nie wiadomo.' : `Z dysku zniknie plik hiberfil.sys i zwolni się ${formatSize(fileBytes)}.`
+  const start = fastStart === false ? 'Szybkie uruchamianie Windowsa jest już wyłączone.' : `Zniknie też szybkie uruchamianie${fastStart ? '' : ', jeśli jest włączone'}: po „Zamknij” Windows będzie startował od zera, zwykle dłużej.`
+  const rest =
+    kind === 'maly'
+      ? 'Samej hibernacji i tak nie ma: ten plik jest mały i służy tylko do szybkiego uruchamiania.'
+      : kind === 'pelny'
+        ? 'Komputera nie da się też wtedy hibernować, czyli wyłączyć z otwartymi programami.'
+        : 'Jeśli komputer da się teraz hibernować, czyli wyłączyć z otwartymi programami, to też zniknie.'
+  return `${file} ${start} ${rest}`
+}
+
+export interface NamedDevice extends WakeDevice {
+  /** With what tells it apart from the others. */
+  label: string
+  /** Another one has the same name: its number in Windows is worth showing. */
+  twin: boolean
+}
+
+/** Two devices of one name are two devices: each gets a number of its own. */
+export function namedDevices(devices: readonly WakeDevice[]): NamedDevice[] {
+  const full = (d: WakeDevice): string => shownName(d.model && d.model !== d.name ? `${d.name} (${d.model})` : d.name)
+  const all = devices.map(full)
+  return devices.map((d, i) => {
+    const same = all.flatMap((name, j) => (name === all[i] ? [j] : []))
+    return { ...d, label: same.length > 1 ? `${all[i]}, ${same.indexOf(i) + 1} z ${same.length}` : all[i]!, twin: same.length > 1 }
+  })
 }

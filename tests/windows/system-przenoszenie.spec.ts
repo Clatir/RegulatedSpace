@@ -91,6 +91,20 @@ test.afterAll(() => {
   if (existsSync(DISK)) detach()
 })
 
+const FIRST = 'on a freshly formatted disk the copy has its own rights and those every new file there gets'
+let marked = false
+/**
+ * A freshly formatted disk does not mark what a file took over from its folder, so rights from the disk look like the file's
+ * own. From here on it marks them, as one whose rights somebody has once set in Windows. Each machine of the area gets its own
+ * new disk, and only the first test is about one without the mark.
+ */
+test.beforeEach(({}, info) => {
+  if (marked || info.title === FIRST) return
+  ps(`icacls '${DISK}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null`)
+  expect(ps(`(Get-Acl -LiteralPath '${DISK}').GetSecurityDescriptorSddlForm('Access')`), 'dysk miał dostać znak dziedziczenia').toContain('AI')
+  marked = true
+})
+
 let agent: Agent
 /** The build with the limits of a test. */
 async function fresh(): Promise<Agent> {
@@ -101,7 +115,7 @@ async function fresh(): Promise<Agent> {
 test.afterEach(async () => agent?.close())
 
 interface Pause {
-  at: 'checked' | 'copied' | 'compared' | 'ready' | 'named'
+  at: 'checked' | 'copied' | 'compared' | 'ready' | 'renamed' | 'named'
   then: () => void | Promise<void>
 }
 /** One move to its end, with something done in a pause. */
@@ -119,7 +133,7 @@ async function move(path: string, to: string, pause?: Pause): Promise<Line> {
 /** A copy is as true as to have the folder nobody may write to or delete from. */
 const wipe = (copy: string): void => {
   const closed = `${copy}\\Tylko odczyt`
-  if (existsSync(closed)) ps(`icacls '${closed}' /reset /T /Q | Out-Null`)
+  if (existsSync(closed)) run('icacls.exe', [closed, '/reset', '/T', '/Q'])
   rmSync(copy, { recursive: true, force: true })
 }
 const tree = (name: string, megabytes: number): string => {
@@ -132,7 +146,7 @@ const tree = (name: string, megabytes: number): string => {
   return path
 }
 
-test('on a freshly formatted disk the copy has its own rights and those every new file there gets', async () => {
+test(FIRST, async () => {
   // Such a disk does not mark what a file took over from its folder, and Windows then does not add it to a given list.
   const path = `${FROM}\\prawa`
   mkdirSync(path, { recursive: true })
@@ -151,8 +165,6 @@ test('on a freshly formatted disk the copy has its own rights and those every ne
   expect(rights[3]).toBe(rights[4])
   const entries = (sddl: string): string[] => sddl.match(/\([^)]*\)/g)!.map((e) => e.replace(/^\(A;ID;/, '(A;;'))
   expect(entries(rights[5]!)).toEqual(['(A;;FR;;;BG)', ...entries(rights[4]!)])
-  // From now on the disk marks them, as one whose rights somebody has once set in Windows.
-  ps(`icacls '${DISK}' /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null`)
 })
 
 test('a copy has everything the original has, and the original is as it was', async () => {
@@ -289,7 +301,8 @@ test('the ordinary build follows its rules on places and moves a file', async ()
     [PROGRAMS, `${DISK}x`, 'odmowa', 'Stąd działa'],
     [path, `${ROOT}\\x.txt`, 'odmowa', 'ten sam dysk'],
     [path, 'C:\\Windows\\x.txt', 'odmowa', 'Windows'],
-    [path, `\\\\localhost\\c$\\x.txt`, 'argument', 'pełną ścieżką']
+    [path, `\\\\localhost\\c$\\x.txt`, 'odmowa', 'ten sam dysk'],
+    [path, `\\\\localhost\\x.txt`, 'argument', 'pełną ścieżką']
   ] as const) {
     const r = await start(from, to)
     expect.soft(r, `${from} → ${to}`).toMatchObject({ ok: false, code })
@@ -514,25 +527,66 @@ test('a copy whose original is gone stays, and the program says where', async ()
   })
 })
 
-test('the program ended at any moment leaves the original whole, and the next start says what stayed and removes nothing', async () => {
-  test.setTimeout(20 * 60_000)
+test('the program ended right before the name and right after it leaves a whole copy, with its rights', async () => {
   const path = tree('Zabijany', 48)
   const before = exact(path)
   const was = picture(path)
   const target = `${DISK}Zabijany`
+  const wrong: string[] = []
+  const whole = (copy: string, what: string): void => {
+    try {
+      same(picture(copy), was, what)
+    } catch (e) {
+      wrong.push((e as Error).message.split('\n').slice(0, 4).join('\n'))
+    }
+    wipe(copy)
+  }
+  await fresh()
+  expect(await move(path, target)).toMatchObject({ type: 'move.done' })
+  whole(target, 'bez przerywania')
+  await agent.close()
+  // Nothing is written between `ready` and the name; `renamed` is the first moment after it.
+  for (const at of ['ready', 'renamed'] as const) {
+    await fresh()
+    const started = await agent.ask('move.start', { path, to: target, test: { ...LIMITS, pause: at } })
+    await agent.until((l) => l.type === 'move.test' && l.moveId === started.moveId, 120_000)
+    agent.child.kill('SIGKILL')
+    await agent.gone()
+    const stayed = leftovers().map((n) => join(DISK, n))
+    expect([stayed.length, existsSync(target)], at).toEqual(at === 'ready' ? [1, false] : [0, true])
+    untouched(path, before, `${at}: oryginał się zmienił`)
+    await fresh()
+    expect(await left(), at).toEqual(stayed)
+    whole(stayed[0] ?? target, at)
+    await agent.close()
+  }
+  expect(wrong.join('\n')).toBe('')
+})
+
+// In two halves: with all 36 at once a slow machine of CI did not end in time.
+for (const half of [1, 2]) test(`the program ended at any moment leaves the original whole, and the next start says what stayed and removes nothing (${half} of 2)`, async () => {
+  // Less than the job has, so that a program that hangs is named here and not cut off without a word.
+  test.setTimeout(11 * 60_000)
+  const path = tree(`Zabijany ${half}`, 48)
+  const before = exact(path)
+  const was = picture(path)
+  const target = `${DISK}Zabijany ${half}`
   await fresh()
   const from = Date.now()
   expect(await move(path, target)).toMatchObject({ type: 'move.done' })
   const whole = Date.now() - from
+  same(picture(target), was, 'kopia bez przerywania')
   wipe(target)
   await agent.close()
 
-  const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000)
+  const seed = Number(process.env.RS_SEED ?? Date.now() % 1_000_000) + half
   console.log(`ziarno ${seed}, całe przenoszenie ${whole} ms`)
   let state = seed
   const random = (): number => (state = (state * 48271 + 11) % 2147483647) / 2147483647
   const seen: Record<string, number> = {}
-  for (let i = 0; i < 36; i++) {
+  const pace: string[] = []
+  for (let i = 0; i < 18; i++) {
+    const began = Date.now()
     const wait = Math.round(random() * whole * 1.05)
     const killed = Agent.open('helper-test')
     await killed.ask('init')
@@ -558,12 +612,14 @@ test('the program ended at any moment leaves the original whole, and the next st
     expect(leftovers(), what).toEqual(stayed)
     for (const n of stayed) wipe(join(DISK, n))
     await agent.close()
+    pace.push(((Date.now() - began) / 1000).toFixed(1))
+    if (i % 6 === 5) console.log(`próby do ${i}, sekundy każdej: ${pace.splice(0).join(' ')}`)
   }
   console.log('zabicia:', JSON.stringify(seen))
   expect(Object.keys(seen).some((k) => k.includes('tymczasowa')), 'żadna próba nie trafiła w kopiowanie').toBe(true)
   await fresh()
   expect(await move(path, target)).toMatchObject({ type: 'move.done' })
-  same(picture(target), was, 'kopia po 36 przerwanych próbach')
+  same(picture(target), was, 'kopia po 18 przerwanych próbach')
 })
 
 test('what stayed is found by its number, not by its name', async () => {

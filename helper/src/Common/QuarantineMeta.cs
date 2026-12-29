@@ -108,7 +108,7 @@ namespace RegulatedSpace
             return n;
         }
 
-        static bool ValidName(string name)
+        public static bool ValidName(string name)
         {
             if (string.IsNullOrEmpty(name) || name.Length > 255 || name == "." || name == "..") return false;
             foreach (char c in name) if (c < 32 || c == '\\' || c == '/' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') return false;

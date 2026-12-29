@@ -30,18 +30,25 @@ namespace RegulatedSpace
             Holds[] h = new Holds[r.Parts.Count];
             r.Trouble = null;
             r.OnlyTask = false;
+            r.Half = false;
             // It is in force until ServiceFollow.Look finds that the service runs again.
             if (r.OnlyStop) return ChangeState.Active;
             for (int i = 0; i < h.Length; i++)
             {
                 int at = i;
                 Exception trouble = null;
-                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account, out trouble) : Parts.Compare(r.Parts[at], r.Account, out trouble); });
+                With(c, r, r.Parts[at], delegate() { h[at] = settle ? Parts.Settle(r.Parts[at], r.Account, r.State == ChangeState.Undoing, out trouble) : Parts.Compare(r.Parts[at], r.Account, out trouble); });
                 if (trouble == null) continue;
                 Log.Warn("zmiana " + r.Id + ", " + r.Parts[at].Key + ": " + trouble.Message);
                 r.Trouble = r.Trouble ?? Parts.Sentence(r.Parts[at], trouble);
             }
             if (r.Trouble != null) return null;
+            if (Array.IndexOf(h, Holds.Half) >= 0)
+            {
+                r.Half = true;
+                r.Trouble = "„Cofnij” nie doszło do końca: hibernacja jest znowu włączona, ale jej plik jest jeszcze innego rodzaju niż przedtem. Kliknij „Cofnij” jeszcze raz.";
+                return null;
+            }
             int after = 0, before = 0;
             foreach (Holds x in h)
             {
@@ -93,10 +100,44 @@ namespace RegulatedSpace
             string was = r.State, state = StateOf(c, r, true);
             // The next question or the next start of the service looks again.
             if (state == null) return;
+            if (state == ChangeState.Active) Land(r);
             r.State = state;
             r.Ticket = null;
             ChangeJournal.Save(r);
             Log.Warn("przerwana zmiana " + r.Id + " (" + was + "): " + r.State);
+        }
+
+        /// <summary>
+        /// `r` has got through, so the change it was made on top of is over, and „Cofnij” of this one leads to what was there before
+        /// both. The caller saves `r` after it: broken off in between, it is still the unfinished one, and this is done again.
+        /// </summary>
+        static void Land(ChangeRecord r)
+        {
+            foreach (ChangePart p in r.Parts) p.From = null;
+            ChangeRecord old = null;
+            try { if (r.Over != null) old = ChangeJournal.Load(r.Over); }
+            // The list says by itself that there is an entry nobody can read.
+            catch (Exception e) { Log.Warn("zmiana " + r.Id + ", poprzednia: " + e.Message); }
+            r.Over = null;
+            if (old != null && old.State == ChangeState.Active) Close(old, ChangeState.Undone);
+        }
+
+        /// <summary>Without touching the system: how it ended is already known.</summary>
+        public static void Close(ChangeRecord r, string state)
+        {
+            r.State = state;
+            r.Ticket = null;
+            ChangeJournal.Save(r);
+        }
+
+        static Action<string> Step(ChangeRecord r, ChangePart p)
+        {
+            return delegate(string now)
+            {
+                p.Left = now;
+                ChangeJournal.Save(r);
+                Breaks.Here("undo-step");
+            };
         }
 
         /// <summary>
@@ -110,7 +151,14 @@ namespace RegulatedSpace
                 foreach (ChangeRecord r in ChangeJournal.All())
                 {
                     if (!Unfinished(r) || r.OfUser) continue;
-                    try { Settle(null, r); }
+                    try
+                    {
+                        Settle(null, r);
+                        // Not as our own step has left it: that may be what somebody wants now, so „Cofnij” is left to them.
+                        if (!r.Half || r.Parts.Exists(delegate(ChangePart p) { return p.Found != p.Left; })) continue;
+                        foreach (ChangePart p in r.Parts) SystemParts.Put(p, p.Before, Step(r, p));
+                        Close(r, ChangeState.Undone);
+                    }
                     catch (Exception e) { Log.Error("przerwana zmiana " + r.Id + ": " + e); }
                 }
                 ChangeJournal.Tidy();
@@ -124,19 +172,51 @@ namespace RegulatedSpace
             return sid;
         }
 
-        /// <summary>The changes this client may know of, each with its true state (null = as StateOf); the interrupted ones are settled on the way.</summary>
-        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid)
+        public static Predicate<ChangeRecord> Of(string target) { return delegate(ChangeRecord r) { return string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase); }; }
+
+        /// <summary>`which`, with what the devices have said at one moment; null = they are asked anew.</summary>
+        public static Predicate<ChangeRecord> By(Func<string, bool> armed, Predicate<ChangeRecord> which)
         {
-            int unreadable;
-            return Seen(c, sid, out unreadable);
+            return delegate(ChangeRecord r)
+            {
+                if (!which(r)) return false;
+                foreach (ChangePart p in r.Parts) p.Armed = armed;
+                return true;
+            };
         }
 
-        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid, out int unreadable)
+        /// <summary>Before its turn, only to know how to deal with it. null = no such change, or an entry nobody can read; Undo says which.</summary>
+        public static string WhatOf(string id)
+        {
+            try
+            {
+                ChangeRecord r = ChangeJournal.Load(id);
+                return r == null ? null : r.What;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// <summary>
+        /// The changes this client may know of, each with its true state (null = as StateOf); the state of the interrupted ones is
+        /// settled on the way. `which`: only these, because every look into the system takes its time.
+        /// </summary>
+        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid, Predicate<ChangeRecord> which)
+        {
+            int unreadable;
+            return Seen(c, sid, which, out unreadable);
+        }
+
+        static List<KeyValuePair<ChangeRecord, string>> Seen(Client c, string sid, Predicate<ChangeRecord> which, out int unreadable)
         {
             List<KeyValuePair<ChangeRecord, string>> seen = new List<KeyValuePair<ChangeRecord, string>>();
-            foreach (ChangeRecord r in ChangeJournal.All(out unreadable))
+            List<ChangeRecord> all = ChangeJournal.All(out unreadable);
+            // First the second changes that were broken off: they decide about the ones they were made on top of.
+            List<ChangeRecord> second = all.FindAll(delegate(ChangeRecord r) { return Unfinished(r) && r.Over != null && which(r); });
+            foreach (ChangeRecord r in second) Settle(c, r);
+            if (second.Count > 0) all = ChangeJournal.All(out unreadable);
+            foreach (ChangeRecord r in all)
             {
-                if (r.State == ChangeState.Waiting || (r.OfUser && r.Account != sid)) continue;
+                if (r.State == ChangeState.Waiting || (r.OfUser && r.Account != sid) || !which(r)) continue;
                 Look(r);
                 string state = r.State;
                 if (Unfinished(r)) { Settle(c, r); state = Unfinished(r) ? null : r.State; }
@@ -167,21 +247,47 @@ namespace RegulatedSpace
             catch (Exception e) { Log.Warn("zmiana " + r.Id + ": " + e.Message); }
         }
 
-        public void List(Client c, JObj r)
+        /// <summary>For the devices; the client waits for the whole list.</summary>
+        const int ListMs = 1000;
+
+        /// <summary>`reading`: the `wakeReading` of the answer before, 0 = none.</summary>
+        public void List(Client c, JObj r, long reading)
         {
             List<object> entries = new List<object>(), gaps = new List<object>();
             List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
-            using (ChangeJournal.Alone()) seen = Seen(c, SidOf(c), out unreadable);
+            bool wakes = false;
+            WakeLook look = null;
+            long more = 0;
+            using (ChangeJournal.Alone())
+                seen = Seen(c, SidOf(c), delegate(ChangeRecord x)
+                {
+                    wakes |= x.What == "wake";
+                    return x.What != "wake";
+                }, out unreadable);
+            if (wakes)
+            {
+                // The devices may be slow to answer: they are asked once for all, and nobody else's change waits for it.
+                look = WakeLook.Soon(ListMs, reading);
+                using (ChangeJournal.Alone()) seen.AddRange(Seen(c, null, By(look.Armed, delegate(ChangeRecord x) { return x.What == "wake"; }), out unreadable));
+                seen.Sort(delegate(KeyValuePair<ChangeRecord, string> a, KeyValuePair<ChangeRecord, string> b) { return b.Key.At.CompareTo(a.Key.At); });
+            }
             foreach (KeyValuePair<ChangeRecord, string> x in seen)
             {
                 if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
                 x.Key.Trouble = x.Key.Trouble ?? ServiceFollow.NoteNow(x.Key, x.Value);
-                entries.Add(x.Key.ToJson(x.Value ?? Known(x.Key)));
+                JObj entry = x.Key.ToJson(x.Value ?? Known(x.Key));
+                if (x.Value == null && x.Key.What == "wake" && look.Reading > 0)
+                {
+                    entry.Set("reading", true);
+                    more = look.Reading;
+                }
+                entries.Add(entry);
             }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
             foreach (string j in SetupNotes.Journals()) gaps.Add(ServiceText.NotTaken(Places.ProgramData + "\\" + j.Split('\\')[0]));
             r.Set("entries", entries).Set("gaps", gaps);
+            if (more > 0) r.Set("wakeReading", more);
         }
 
         /// <summary>
@@ -224,9 +330,9 @@ namespace RegulatedSpace
             return status == NtFile.STATUS_OBJECT_NAME_NOT_FOUND || status == NtFile.STATUS_OBJECT_PATH_NOT_FOUND;
         }
 
-        public List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid)
+        public static List<KeyValuePair<ChangeRecord, string>> InForce(Client c, string sid, Predicate<ChangeRecord> which)
         {
-            return Seen(c, sid).FindAll(delegate(KeyValuePair<ChangeRecord, string> x) { return x.Value == ChangeState.Active; });
+            return Seen(c, sid, which).FindAll(delegate(KeyValuePair<ChangeRecord, string> x) { return x.Value == ChangeState.Active; });
         }
 
         public static ChangeRecord New(string account, string what, string target, string name)
@@ -252,23 +358,20 @@ namespace RegulatedSpace
         /// Before a new change of `target`: one change in force at a time, so that „Cofnij” always leads back to the state from
         /// before this program. The older ones keep the state they have now for good. A service that was only stopped is no such
         /// change: its „Cofnij” starts it and nothing else, whatever its start is by then. The answer: a change of which only our own
-        /// task is left, to be given to Make; null = none.
+        /// task is left, to be given to Make; null = none. `over`: the one the new change is made on top of; `armed`: as in By.
         /// </summary>
-        public static ChangeRecord NeedFree(Client c, string sid, string target)
+        public static ChangeRecord NeedFree(Client c, string sid, string target, ChangeRecord over = null, Func<string, bool> armed = null)
         {
             ChangeRecord left = null;
             DropWaiting(target);
-            foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
+            foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid, By(armed, Of(target))))
             {
                 ChangeRecord r = x.Key;
-                if (r.OnlyStop || !string.Equals(r.Target, target, StringComparison.OrdinalIgnoreCase)) continue;
+                if (r.OnlyStop || (over != null && r.Id == over.Id)) continue;
                 if (x.Value == null) throw new Refusal(Codes.Refused, r.Trouble);
                 if (r.OnlyTask) { left = r; continue; }
                 if (x.Value == ChangeState.Active) throw new Refusal(Codes.Refused, "RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.");
-                if (r.State != ChangeState.Active) continue;
-                r.State = x.Value;
-                r.Ticket = null;
-                ChangeJournal.Save(r);
+                if (r.State == ChangeState.Active) Close(r, x.Value);
             }
             return left;
         }
@@ -298,15 +401,18 @@ namespace RegulatedSpace
                     ChangePart p = r.Parts[i];
                     With(c, r, p, delegate() { Parts.Do(p, r.Account); });
                     Breaks.Here("part" + (i + 1));
+                    Breaks.Refuse("part" + (i + 1));
                 }
             }
             catch (Exception e)
             {
                 Log.Error("zmiana " + r.Id + ", " + r.Target + ": " + e);
                 TakeBack(c, r);
-                if (e is Refusal) throw new Refusal(((Refusal)e).Code, e.Message);
-                throw new Refusal(Codes.Failed, "Windows nie przyjął zmiany: " + e.Message);
+                string stays = r.Over != null && r.State == ChangeState.Undone ? " Poprzednia zmiana zostaje w mocy." : "";
+                if (e is Refusal) throw new Refusal(((Refusal)e).Code, e.Message + stays);
+                throw new Refusal(Codes.Failed, "Windows nie przyjął zmiany: " + e.Message + stays);
             }
+            Land(r);
             r.State = ChangeState.Active;
             ChangeJournal.Save(r);
             Log.Info("zmiana " + r.Id + ": " + r.Target);
@@ -320,7 +426,7 @@ namespace RegulatedSpace
                 {
                     ChangePart p = r.Parts[i];
                     Exception trouble;
-                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account, out trouble) == Holds.After) Parts.Undo(p, r.Account); });
+                    With(c, r, p, delegate() { if (Parts.Settle(p, r.Account, false, out trouble) == Holds.After) Parts.Undo(p, r.Account); });
                 }
                 Settle(c, r);
             }
@@ -330,20 +436,27 @@ namespace RegulatedSpace
 
         /// <summary>
         /// Puts everything back, or refuses and touches nothing. A change made with Windows' consent is undone the same way:
-        /// then the answer has a ticket, and the record comes back unchanged.
+        /// then the answer has a ticket, and the record comes back unchanged. `c` null: it is one of Windows' own settings, which
+        /// takes no rights of the client.
         /// </summary>
         public ChangeRecord Undo(Client c, string id, out Ticket ticket)
         {
             ticket = null;
+            // As in List: before its turn.
+            Func<string, bool> armed = WhatOf(id) == "wake" ? WakeLook.Now(WakeDevices.PatienceMs).Armed : (Func<string, bool>)null;
             using (ChangeJournal.Alone())
             {
-                string sid = SidOf(c);
+                string sid = c == null ? null : SidOf(c);
                 ChangeRecord r = null;
                 string state = null;
-                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid))
-                    if (x.Key.Id == id) { r = x.Key; state = x.Value; }
+                foreach (KeyValuePair<ChangeRecord, string> x in Seen(c, sid, By(armed, delegate(ChangeRecord y) { return y.Id == id; })))
+                {
+                    r = x.Key;
+                    state = x.Value;
+                }
                 if (r == null) throw new Refusal(Codes.Missing, "Nie ma takiej zmiany.");
                 if (r.State == ChangeState.Undone && !r.StartDue) throw new Refusal(Codes.Missing, "Ta zmiana jest już cofnięta.");
+                if (r.Half) state = ChangeState.Active;
                 if (state == null) throw new Refusal(Codes.Changed, r.Trouble);
                 if (r.OnlyTask)
                 {
@@ -370,6 +483,7 @@ namespace RegulatedSpace
                     return r;
                 }
                 r.State = ChangeState.Undoing;
+                if (!r.Half) foreach (ChangePart p in r.Parts) p.Left = null;
                 ChangeJournal.Save(r);
                 Breaks.Here("undo-journal");
                 try
@@ -379,7 +493,11 @@ namespace RegulatedSpace
                         ChangePart p = r.Parts[i];
                         Exception trouble;
                         // A task somebody has removed is where „Cofnij” would take it.
-                        With(c, r, p, delegate() { if (Parts.Compare(p, r.Account, out trouble) != Holds.Before) Parts.Undo(p, r.Account); });
+                        With(c, r, p, delegate()
+                        {
+                            if (r.Half) SystemParts.Put(p, p.Before, Step(r, p));
+                            else if (Parts.Compare(p, r.Account, out trouble) != Holds.Before) Parts.Undo(p, r.Account, Step(r, p));
+                        });
                         Breaks.Here("undo-part" + (i + 1));
                     }
                 }

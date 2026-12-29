@@ -179,12 +179,17 @@ const big = (file: string): void => {
 
 test('a big file deleted while the disk is read does not spoil the sum: the disk is read once more', async () => {
   const file = `${ROOT}\\znika w trakcie.bin`
-  ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
-  await new Promise((r) => setTimeout(r, 10_000))
-  const { view, second } = await scanWhile('plik 512 MB usunięty w trakcie', () => rmSync(file))
-  expect(second).not.toBeNull()
-  expect(at(view, file)).toBe(-1)
-  addsUp(view)
+  // The result has to be right every time. When Windows happens to write the change down at once, the first reading is right by
+  // itself and there is no second one, so the disk is given a few chances to be behind.
+  for (let left = 5, seen = false; !seen; left--) {
+    expect(left, 'za każdym razem wystarczył pierwszy odczyt').toBeGreaterThan(0)
+    ps(`$b = New-Object byte[] (64MB); (New-Object Random 1).NextBytes($b); $s = [IO.File]::Create('${file}'); for ($i = 0; $i -lt 8; $i++) { $s.Write($b, 0, $b.Length) }; $s.Flush($true); $s.Close()`)
+    await new Promise((r) => setTimeout(r, 10_000))
+    const { view, second } = await scanWhile('plik 512 MB usunięty w trakcie', () => rmSync(file))
+    expect(at(view, file)).toBe(-1)
+    addsUp(view)
+    seen = second !== null
+  }
 })
 
 test('a big file made while the disk is read is in the result', async () => {

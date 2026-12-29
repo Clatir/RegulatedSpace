@@ -14,7 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="../../src/Files/Move*.cs" Exclude="../../src/Files/MoveCommand.cs" LinkBase="Files" />
-    <Compile Include="../../src/Common/Codes.cs;../../src/Common/Json.cs;../../src/Common/Protected.cs;../../src/Common/QuarantineExit.cs;../../src/Common/QuarantineRules.cs;../../src/Common/Guarded.cs;../../src/Common/Maker.cs;../../src/Common/WindowsPlaces.cs" LinkBase="Common" />
+    <Compile Include="../../src/Files/Move*.cs" Exclude="../../src/Files/MoveCommand.cs;../../src/Files/MoveNetDisk.cs;../../src/Files/MoveNetPlace.cs" LinkBase="Files" />
+    <Compile Include="../../src/Walk/WalkScan.cs;../../src/Walk/FolderReader.cs;../../src/Walk/ServerLinks.cs" LinkBase="Walk" />
+    <Compile Include="../../src/Common/Codes.cs;../../src/Common/Json.cs;../../src/Common/Protected.cs;../../src/Common/QuarantineExit.cs;../../src/Common/QuarantineRules.cs;../../src/Common/Guarded.cs;../../src/Common/Maker.cs;../../src/Common/Names.cs;../../src/Common/NetPlace.cs;../../src/Common/NetRules.cs;../../src/Common/WindowsPlaces.cs" LinkBase="Common" />
   </ItemGroup>
 </Project>

@@ -171,5 +171,10 @@ namespace RegulatedSpace
         {
             return "Usuń trwale: " + Files(files) + ", " + Size(bytes);
         }
+
+        public static string NetSummary(long files, long bytes)
+        {
+            return "Usuń trwale z dysku sieciowego: " + Files(files) + ", " + Size(bytes);
+        }
     }
 }

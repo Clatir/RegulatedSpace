@@ -1,5 +1,5 @@
 /** Hands and eyes of the Windows tests: PowerShell, other accounts, the service, its pipe. Windows CI only. */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { connect, type Socket } from 'node:net'
@@ -44,6 +44,27 @@ export function ps(script: string): string {
   // The log of CI is public: not even a password that dies with the machine belongs there.
   if (r.status !== 0) throw new Error(`PowerShell (${r.status}): ${script.slice(0, 300)}\n${r.stdout}\n${r.stderr}`.replace(/Rs1!\w+/g, '***'))
   return r.stdout.trim()
+}
+
+/** The same without standing still: what has to go on meanwhile goes on. */
+export function psLater(script: string): Promise<string> {
+  return new Promise((done, fail) =>
+    execFile('powershell.exe', encoded(script), { encoding: 'utf8', timeout: 180_000, env: PLAIN }, (e, out, err) => (e ? fail(new Error(`PowerShell: ${script.slice(0, 300)}\n${out}\n${err}`)) : done(out.trim())))
+  )
+}
+
+/** The same while the test goes on; the answer comes with its end. */
+export function psMeanwhile(script: string): Promise<string> {
+  const p = spawn('powershell.exe', encoded(script), { env: PLAIN, timeout: 180_000, windowsHide: true })
+  let out = ''
+  for (const from of [p.stdout, p.stderr]) from.setEncoding('utf8').on('data', (text: string) => (out += text))
+  const end = new Promise<string>((done, fail) => {
+    p.on('error', fail)
+    p.on('close', (code) => (code === 0 ? done(out.trim()) : fail(new Error(`PowerShell (${code}): ${script.slice(0, 300)}\n${out}`))))
+  })
+  // Whoever waits for it hears of a failure; a test that has failed already does not wait.
+  end.catch(() => undefined)
+  return end
 }
 
 export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {

@@ -10,12 +10,18 @@ namespace RegulatedSpace.Files
 {
     public sealed class Leftover
     {
-        /// <summary>The folder and the disk of the copy; `Volume` = the serial number of the disk, because letters change.</summary>
+        /// <summary>
+        /// The folder and the disk of the copy; `Volume` = the serial number of the disk, because letters change. On a network
+        /// disk both are addresses: `\\server\folder\below` and `\\server\folder`, or as MoveNet.VolumeOf has them.
+        /// </summary>
         public string Move, Folder, Volume;
         /// <summary>Where the original was; null = written by a version that did not say.</summary>
         public string From;
         /// <summary>The number of the copy; 0 = the program ended before it knew.</summary>
         public long Reference;
+
+        /// <summary>The serial number of a disk has neither.</summary>
+        public bool Remote { get { return Volume.IndexOf('\\') >= 0; } }
 
         public string Name { get { return MoveJournal.TemporaryName(Move); } }
     }

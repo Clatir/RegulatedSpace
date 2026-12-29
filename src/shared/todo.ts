@@ -5,6 +5,7 @@ import { counted, formatDate, formatSize, plural } from './format'
 import type { ProgramRow, ProgramsList } from './programs'
 import { QUARANTINE_DAYS, type QuarantineItem } from './quarantine'
 import { diskKey } from './scanFormat'
+import { netLetters, repeated } from './shares'
 
 export interface TodoItem {
   id: string
@@ -41,6 +42,16 @@ export const LOW_FREE_SHARE = 0.1
 const diskName = (v: { letter: string | null; path: string }): string => (v.letter ? `dysk ${v.letter}:` : v.path)
 const diskOf = (v: { letter: string | null; path: string }): string => (v.letter ? `dysku ${v.letter}:` : v.path)
 
+/** The network letters whose files another disk shows as well: what is on them would be listed, and summed up, twice. */
+export const seenElsewhere = (volumes: readonly VolumeInfo[], scans: readonly ScanSummary[]): Map<string, string | null> => {
+  const newest = new Map<string, number>()
+  for (const s of scans) newest.set(diskKey(s.volume), Math.max(s.finishedAt, newest.get(diskKey(s.volume)) ?? 0))
+  return repeated(netLetters({ ok: true, volumes })!, (letter) => {
+    const v = volumes.find((x) => x.letter === letter)
+    return (v && newest.get(diskKey(v))) ?? null
+  })
+}
+
 export interface ScanTodoInput {
   volumes: VolumeInfo[]
   scans: ScanSummary[]
@@ -66,8 +77,9 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
       seconds: null,
       page: 'settings'
     })
+  const twice = seenElsewhere(o.volumes, o.scans)
   for (const v of o.volumes) {
-    if (v.kind !== 'internal') continue
+    if (v.letter && twice.has(v.letter)) continue
     // A copy of a disk has the same serial number, and it is another disk.
     const key = diskKey(v)
     const last = o.scans.filter((s) => diskKey(s.volume) === key).sort((a, b) => b.finishedAt - a.finishedAt)[0]
@@ -138,7 +150,7 @@ export function oldTodos(disks: readonly OldTodoInput[]): TodoItem[] {
   return disks
     .filter((d) => d.total > 0)
     .map((d) => ({
-      id: `stare-${d.volume.serial}`,
+      id: `stare-${d.volume.serial} ${d.volume.path.toLowerCase()}`,
       group: 'miejsce' as const,
       title: `Stare pliki na ${diskOf(d.volume)}`,
       detail: `${counted(d.total, 'duży plik', 'duże pliki', 'dużych plików')} ${d.date === 'otwarcie' ? 'bez otwarcia' : 'bez zmiany'} od ponad roku.`,
@@ -152,13 +164,17 @@ export function oldTodos(disks: readonly OldTodoInput[]): TodoItem[] {
 
 const folderKey = (folder: string): string => folder.toLowerCase().replace(/\\+$/, '')
 
-/**
- * The programs called unused and what their folders take, for this list and for the page „Programy”. A folder counts
- * once, also when two programs share it or one lies inside another. `bytes` null = no size is known at all.
- */
-export function unusedTotal(rows: readonly ProgramRow[]): { count: number; bytes: number | null; unknown: number } {
-  const unused = rows.filter((r) => r.state === 'nieuzywany')
-  const known = unused.flatMap((r) => (r.bytes === null || r.folder === null ? [] : [{ at: folderKey(r.folder), bytes: r.bytes }]))
+export interface ProgramsTotal {
+  count: number
+  /** null = no size is known at all. */
+  bytes: number | null
+  /** How many of them have no size. */
+  unknown: number
+}
+
+/** What the folders of these programs take: one counts once, also when two programs share it or one lies inside another. */
+export function programsTotal(rows: readonly ProgramRow[]): ProgramsTotal {
+  const known = rows.flatMap((r) => (r.bytes === null || r.folder === null ? [] : [{ at: folderKey(r.folder), bytes: r.bytes }]))
   const counted: string[] = []
   let bytes = 0
   for (const k of known.sort((a, b) => a.at.length - b.at.length)) {
@@ -166,7 +182,12 @@ export function unusedTotal(rows: readonly ProgramRow[]): { count: number; bytes
     counted.push(k.at)
     bytes += k.bytes
   }
-  return { count: unused.length, bytes: known.length ? bytes : null, unknown: unused.length - known.length }
+  return { count: rows.length, bytes: known.length ? bytes : null, unknown: rows.length - known.length }
+}
+
+/** The programs called unused, for this list and for the page „Programy”. */
+export function unusedTotal(rows: readonly ProgramRow[]): ProgramsTotal {
+  return programsTotal(rows.filter((r) => r.state === 'nieuzywany'))
 }
 
 export function programTodos(list: ProgramsList): TodoItem[] {

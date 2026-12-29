@@ -1,9 +1,10 @@
 /** The one change under way on „Co zamula”: nothing pressed is lost, and nothing is done twice. */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
 import type { Change, ProcessRow, SavedRecording, ServiceEntry, SlowApi, StartupEntry, TaskEntry } from '@shared/slow'
 import type { Starter } from '@shared/starters'
-import { change, endProcess, forceProcess, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, watchRecorder, type Switched } from '../../src/renderer/features/slow/store'
+import type { SystemSettings } from '@shared/system'
+import { change, endProcess, forceProcess, load, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, watched, watchRecorder, type Switched } from '../../src/renderer/features/slow/store'
 import { go } from '../../src/renderer/store/nav'
 import { pressToast, useToasts } from '../../src/renderer/store/toasts'
 
@@ -269,4 +270,91 @@ it('a recording kept while „Nagrywanie” is open needs no message over its bu
   useSlow.setState({ tab: 'recording' })
   kept({ ...saved, id: 'n2' })
   expect(useToasts.getState().toasts).toHaveLength(2)
+})
+
+describe('what Windows is still looking for', () => {
+  const settings = (o: Partial<SystemSettings>): Outcome<SystemSettings> => ({ ok: true, value: { plans: [], mode: null, displays: [], hibernation: null, wake: null, wakeReading: null, gaps: [], ...o } })
+  const wake = (armed: boolean) => [{ id: 'X', name: 'Mysz', model: null, armed }]
+  const seen = () => useSlow.getState().read.system.data
+  let leave: () => void
+  beforeEach(() => void (leave = watched('system', 'changes')))
+  afterEach(() => leave())
+  const stub = (system: (n?: number) => Promise<unknown>, changes?: (n?: number) => Promise<unknown>): void => void vi.stubGlobal('window', { rs: { slow: { system, changes } } })
+
+  it('the devices come after the rest, with the number of that question, and nobody waits for them', async () => {
+    const asked: unknown[] = []
+    let found: (r: unknown) => void = () => undefined
+    stub(async (n) => {
+      asked.push(n)
+      if (!n) return settings({ wakeReading: 4 })
+      if (n === 4) return settings({ wakeReading: 5 })
+      return new Promise((r) => (found = r))
+    })
+    await load('system')
+    expect(seen()).toMatchObject({ plans: [], wake: null, gaps: [] })
+    await vi.waitFor(() => expect(asked).toEqual([undefined, 4, 5]))
+    found(settings({ wake: wake(true) }))
+    await vi.waitFor(() => expect(seen()).toMatchObject({ wake: wake(true), wakeReading: null }))
+    expect(asked).toHaveLength(3)
+  })
+
+  it('an answer from before a newer question is dropped, and a failure keeps the rest on view', async () => {
+    let old: (r: unknown) => void = () => undefined
+    stub(async (n) => (n ? new Promise((r) => (old = r)) : settings({ wakeReading: 1 })))
+    await load('system')
+    stub(async () => settings({ wake: wake(false) }))
+    await load('system')
+    old(settings({ wake: wake(true) }))
+    await new Promise((r) => setTimeout(r, 5))
+    expect(seen()).toMatchObject({ wake: wake(false) })
+
+    stub(async (n) => (n ? { ok: false, error: 'Program pomocniczy nie odpowiedział na czas.' } : settings({ wakeReading: 2 })))
+    await load('system')
+    await vi.waitFor(() => expect(seen()).toMatchObject({ plans: [], wakeReading: null, gaps: ['Nie udało się odczytać, które urządzenia mogą obudzić komputer. Program pomocniczy nie odpowiedział na czas.'] }))
+  })
+
+  it('a list of changes that does not know yet is read again with the number of that question, until it does', async () => {
+    vi.useFakeTimers()
+    try {
+      const c = { ...(made.ok ? made.value : null)!, what: 'wake' as const }
+      const waits = { ...c, trouble: 'Windows jeszcze szuka.', reading: true as const }
+      const asked: unknown[] = []
+      // Every question of its own takes Windows longer than the list waits: only the end of the first one says it.
+      stub(async () => settings({}), async (n) => (asked.push(n), { ok: true, value: asked.length > 2 && n === 4 ? { entries: [c], gaps: [] } : { entries: [waits], gaps: [], wakeReading: n ?? asked.length + 3 } }))
+      await load('changes')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(asked).toEqual([undefined, 4, 4])
+      expect(useSlow.getState().read.changes.data!.entries).toEqual([c])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a tab that is left asks no more, and one that is opened again asks anew', async () => {
+    vi.useFakeTimers()
+    try {
+      const asked: unknown[] = []
+      stub(
+        async (n) => (asked.push(['system', n]), settings({ wakeReading: n ?? 7 })),
+        async (n) => (asked.push(['changes', n]), { ok: true, value: { entries: [{ ...(made.ok ? made.value : null)!, what: 'wake', reading: true }], gaps: [], wakeReading: 5 } })
+      )
+      leave()
+      await load('changes', 'system')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(asked).toEqual([['changes', undefined], ['system', undefined]])
+      // Left while the next question was already on its way to be asked.
+      leave = watched('changes')
+      await load('changes')
+      await vi.advanceTimersByTimeAsync(1000)
+      leave()
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(asked.slice(2)).toEqual([['changes', undefined]])
+      leave = watched('changes')
+      await load('changes')
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(asked.slice(3)).toEqual([['changes', undefined], ['changes', 5]])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

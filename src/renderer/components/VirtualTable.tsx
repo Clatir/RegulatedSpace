@@ -58,6 +58,23 @@ export interface VirtualTableProps<R> {
 }
 
 const HEADER_PX = 30
+/** What a column that gives way keeps in a window too narrow for all of them; then the table scrolls sideways. */
+const LEAST_PX = { flexible: 140, limited: 110 }
+
+/** The tracks of the grid and the width below which the table scrolls instead of squeezing a name to nothing. */
+export function tracks(widths: readonly string[]): { template: string; least: number } {
+  let least = 0
+  const template = widths.map((w) => {
+    if (w === 'minmax(0,1fr)' || w === '1fr') {
+      least += LEAST_PX.flexible
+      return `minmax(${LEAST_PX.flexible}px,1fr)`
+    }
+    const [, limited, px] = /^(minmax\(0,)?(\d+)px\)?$/.exec(w) ?? []
+    least += limited ? Math.min(Number(px), LEAST_PX.limited) : Number(px ?? 0)
+    return w
+  })
+  return { template: template.join(' '), least }
+}
 
 export function VirtualTable<R>(p: VirtualTableProps<R>) {
   const rowHeight = p.rowHeight ?? 32
@@ -181,7 +198,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
     p.onKey?.(e, p.selected, choose)
   }
 
-  const template = p.columns.map((c) => c.width).join(' ')
+  const { template, least } = tracks(p.columns.map((c) => c.width))
   const drawn: number[] = []
   for (let i = rows.first; i < rows.last; i++) drawn.push(i)
 
@@ -202,7 +219,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
       }}
       onKeyDown={onKeyDown}
     >
-      <div role="row" aria-rowindex={1} className="sticky top-0 z-10 grid items-center border-b border-line bg-bg text-[12px] text-muted" style={{ gridTemplateColumns: template, height: HEADER_PX }}>
+      <div role="row" aria-rowindex={1} className="sticky top-0 z-10 grid items-center border-b border-line bg-bg text-[12px] text-muted" style={{ gridTemplateColumns: template, height: HEADER_PX, minWidth: least }}>
         {p.columns.map((c) => {
           const sorted = c.sortKey !== undefined && p.sort?.key === c.sortKey
           return (
@@ -219,7 +236,7 @@ export function VirtualTable<R>(p: VirtualTableProps<R>) {
           )
         })}
       </div>
-      <div className="relative" style={{ height: spacerHeight(rowHeight, p.total) }}>
+      <div className="relative" style={{ height: spacerHeight(rowHeight, p.total), minWidth: least }}>
         {drawn.map((i) => {
           const row = p.rowAt(i)
           const chosen = i === p.selected

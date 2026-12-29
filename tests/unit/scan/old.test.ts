@@ -78,6 +78,8 @@ describe('large files not opened for long', () => {
   it('leaves out what already lies in the quarantine: it waits there for its own answer', () => {
     const v = open({ '$RegulatedSpace.Quarantine': { '{1}': { item: { alloc: 5000 * MB, mtime: old } } }, ...home({ 'a.mkv': { alloc: 1000 * MB, mtime: old } }) })
     expect(ask(v)).toMatchObject({ total: 1, alloc: 1000 * MB })
+    const share = open(home({ '$RegulatedSpace.Quarantine.siec': { '{1}': { item: { alloc: 5000 * MB, mtime: old } } }, 'a.mkv': { alloc: 1000 * MB, mtime: old } }))
+    expect(ask(share)).toMatchObject({ total: 1, alloc: 1000 * MB })
   })
 
   it('leaves out the copy of a move that has no name of its own yet, whatever is in it', () => {

@@ -345,3 +345,58 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T549 | „W tym tygodniu” to najnowszy skan tego dysku starszy od oglądanego o co najmniej 7 dni. Gdy go nie ma, ekran mówi, od kiedy będzie, i nie bierze bliższego. |
 | T550 | Wiele rzeczy z jednego folderu to w Czyszczeniu jedna linia z folderem i liczbą, tak samo w wierszu kategorii i w oknie pytania. |
 | T551 | Przy wyłączonych animacjach Windowsa przejścia są wyłączone całkiem, nie skrócone do 1 ms: skrócone zmieniały też wysokość listy klatkę później i przewinięcie było ucinane. Miejsce na liście i zaznaczenie znikają wtedy, gdy na ekran wchodzi inny skan, a nie z każdą odpowiedzią na „Skanuj”. |
+| T552 | Kwarantanna na serwerze to tylko zmiana nazwy w obrębie jednego udziału. Opis rzeczy jest zapisany i odłożony na dysk przed nią, więc po przerwaniu zawsze wiadomo, czy przeniesienie doszło. |
+| T553 | Zgodę na trwałe usunięcie z serwera podpisuje `rs-admin.exe`, a usuwa agent: usługa nie ma prawa do cudzego komputera. Zgoda jest na dokładnie te rzeczy, jednorazowa i ważna 10 minut. |
+| T554 | Przy trwałym usuwaniu program nie wchodzi do folderu, przy którym nie jest pewien, że to nie droga do innego miejsca. Skrót serwera poznaje po numerze folderu nadrzędnego, a miejsce podłączone na serwerze innym niż Windows po tym, że nie da się go przemianować; pyta tak o każdą nazwę, pod którą folder stoi w tym miejscu. Serwer Windows sam oznacza skróty. |
+| T555 | Numer folderu od serwera nie dowodzi skrótu, gdy serwer nadaje numery na nowo (NAS z dyskiem FAT albo exFAT). Przy niezgodzie skan pyta folder nadrzędny jeszcze raz i dopiero wtedy decyduje. Dwa foldery obok siebie to jeden tylko przy tym samym numerze i obu datach: druga nazwa trafia do „Pominięte” z powodem `link`. |
+| T556 | Na kopii offline (pliki trybu offline) nic nie jest zmieniane: odpowiedź nie pochodzi wtedy z serwera. Przenoszenie odmawia też udziału bez serwera SMB, na przykład dysku z chmury pod literą, bo nie wiadomo, czy kopia naprawdę tam dotarła. Kwarantanna na nim działa, bo niczego nie kopiuje. |
+| T557 | Atrybut „tylko do odczytu”, który przeszkadza w usunięciu, jest zdejmowany tylko na chwilę i wraca, gdy plik ma drugą nazwę poza rzeczą, gdy prowadził do niego usunięty skrót serwera albo gdy usunięcie się nie udało. |
+| T558 | Własny Kosz serwera poznajemy po jego folderze. Program mówi wtedy przed zgodą i po niej, że miejsce może się nie zwolnić, i sam tego Kosza nie opróżnia. |
+| T559 | Testy na Windowsie przerywają kwarantannę sieciową w każdym punkcie i dokańczają ją od nowa, na udziale maszyny testowej. Na Linuksie decyzje o skrótach i usuwaniu sprawdza serwer udawany w teście; prawdziwa Samba była sprawdzana ręcznie. |
+| T560 | Przed kopiowaniem na serwer program zakłada w miejscu docelowym folder próbny i sprawdza na nim nazwy, daty, strumienie, zmianę nazwy i rozmiar pliku. Co by zginęło, mówi `move.check`; treść, która by zginęła, to odmowa. |
+| T561 | Pytanie do serwera idzie osobnym wątkiem z limitem i po nim jest porzucane, bo Windows przez około minutę nie pozwala go odwołać. Uchwyt, który przyjdzie później, jest zamykany. Porzucona zmiana nazwy może jeszcze dojść, więc wynik mówi „nie wiadomo” i podaje obie nazwy. |
+| T562 | Miejsce docelowe na tym samym udziale albo dysku co oryginał, także pod drugą literą, drugą nazwą serwera albo przez udział tego komputera, to odmowa: przeniesienie nie zwolniłoby miejsca, a folder mógłby trafić do samego siebie. |
+| T563 | Oryginał na serwerze z nowym numerem to „zmienił się”, chyba że daty ma zaokrąglone do 10 ms, jak na FAT i exFAT: tam numer zmienia się sam. Plik podmieniony na takim dysku tuż po porównaniu na inny o tych samych datach i rozmiarze przejdzie, a nowa treść będzie w kwarantannie. |
+| T564 | Folder próbny po zabitym programie znika przy następnej próbie w tym samym miejscu, tylko gdy ma dokładnie naszą nazwę, jest pusty i nikt go nie ma otwartego. |
+| T565 | Puste miejsca w pliku są pomijane kawałkami po 64 KB: kopia bez tego zajmowała wielokrotnie więcej niż oryginał i mogła zapełnić dysk. |
+| T566 | Data ostatniego otwarcia folderów z serwera może się zmienić na dzisiejszą. Przyczyny nie znamy, więc `move.check` o tym uprzedza. |
+| T567 | Milczący serwer to w testach pośrednik między Windowsem a udziałem, który przestaje przekazywać dane. Te testy trwają długo, więc przenoszenie ma sześć zadań po najwyżej 15 minut. |
+| T568 | Kwarantanna z rzeczami lokalnymi i sieciowymi naraz: najpierw pytanie o sieć, bo ta zgoda sama niczego nie usuwa. „Nie” w którymkolwiek z dwóch okien Windowsa zostawia wszystko. Gdy usuwanie lokalne trwało dłużej niż 9 minut, program waży rzeczy sieciowe od nowa i pyta jeszcze raz. |
+| T569 | Dziennik rzeczy sieciowych prowadzi okno i uzgadnia go z tym, co leży na dysku; usługa nie ma dostępu do cudzego komputera. Wpisy łączy `id`, nie ścieżka, a zamiar usunięcia jest zapisany przed usuwaniem (`net-purges.json`). Własna rzecz to wpis w dzienniku tego komputera albo zamiar zapisany przed przeniesieniem (`net-moves.json`): napis `owner` na udziale może podrobić każdy, kto tam pisze, więc obca rzecz wraca dopiero po osobnym pytaniu z pełną ścieżką. Zamiar znika dopiero, gdy wpis jest w pliku; rzecz starsza niż najstarszy wpis = „nie wiadomo, kto”. |
+| T570 | `net-bins.json` pamięta udział (nie literę), dopóki ten nie odpowie, że jest pusty. Deinstalator czyta plik i nie pyta sieci. Drugą nazwę tego samego serwera poznajemy po `id` rzeczy. |
+| T571 | Gdy w parze duplikatów jest dysk sieciowy, o tym, czy to jeden plik, decyduje `mark` z uchwytu: czas zmiany, utworzenia i zapisu co do 100 ns oraz rozmiar. Bez niego, albo gdy czas zmiany równa się czasowi zapisu (exFAT, część serwerów), „nie wiadomo” i nic do zaznaczenia. Tak samo dwa udziały jednego serwera bez pewnego znaku. Znany folder własnego udziału (`ownFolder`) rozstrzyga po ścieżce. |
+| T572 | Udział tego komputera i druga litera tego samego udziału nie wchodzą do sum; z dwóch liter liczy się nowszy skan. Gdy znany jest `ownFolder`, zdanie mówi, czy dysk z tym folderem jest policzony. Dwa udziały jednego serwera wchodzą, ze zdaniem, że mogą się pokrywać. |
+| T573 | Miejsca Windowsa na udziale są chronione tylko wtedy, gdy jest na nim `Windows\System32`. Kosze i migawki serwera są zablokowane na każdej głębokości. |
+| T574 | Na dysku sieciowym program nie zgaduje, do którego programu należy folder z danymi. |
+| T575 | Dysk sieciowy bez skanu jest w „Do zrobienia”, a czyszczenie mówi, którego skanu brakuje. |
+| T576 | Tryb zasilania zmieniamy udokumentowanymi `PowerSetUserConfiguredACPowerMode` i `…DCPowerMode`, tylko dla źródła używanego teraz i tylko przy planie „Zrównoważony”. |
+| T577 | Hibernację zapamiętujemy jako rodzaj i rozmiar pliku. Gdy Windows ich nie poda, nie wolno jej wyłączyć, bo „Cofnij” nie wróciłoby do tego samego. |
+| T578 | Usługa ma dodatkowo `SeCreatePagefilePrivilege`: bez niego Windows nie włączy ani nie wyłączy hibernacji. |
+| T579 | Urządzenia budzące rozróżniamy po numerze przez WMI `MSPower_DeviceWakeEnable`, bo `powercfg` zna tylko nazwy, a dwie myszy mogą mieć tę samą. Pytania idą po jednym na jednym wątku i nie wstrzymują reszty ustawień ani dziennika. |
+| T580 | Próba odświeżania używa `CDS_FULLSCREEN` w osobnym krótkim procesie `rs-agent.exe display-trial`: jego koniec przywraca obraz także przy zablokowanym ekranie, gdy Windows odrzuca zwykłą zmianę. Czego to nie przywróci, agent ponawia co sekundę bez limitu. |
+| T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga idzie wprost i przejmuje stan sprzed pierwszej, więc „Cofnij” prowadzi zawsze do stanu sprzed programu. Nieudana druga zostawia pierwszą w mocy. |
+| T582 | Wpis o monitorze powstaje przed `display.keep`; wpis przerwany w połowie rozlicza to, co monitor naprawdę pokazuje. |
+| T583 | Maszyna testowa nie ma drugiej częstotliwości ani urządzeń budzących: build testowy zastępuje je zmianą wielkości obrazu i podobnym przełącznikiem urządzeń. Prawdziwe sprawdza odbiór. |
+| T584 | Zadanie pomiaru uruchamia agenta z folderu pomocnika w Program Files: kopię obok okna może podmienić każdy program tego konta. |
+| T585 | Do wersji pomocnika liczą się tylko pliki, których używa pomiar (`installed` w `scripts/helper-programs.mjs`), a listy pilnuje test. Inaczej każda zmiana nagrywania wymagałaby ponownej instalacji. |
+| T586 | Zadanie bez zamówienia jest usuwane przy starcie usługi, zamówieniu i „Anuluj”. Zadanie, którego Windows nie oddał, blokuje następne zamówienie i okno to mówi. |
+| T587 | Czas pomiaru liczy stoper. Zegar przestawiony o ponad 2 s odbiera wynikowi chwilę zalogowania: „nie wiadomo” i czas od pierwszego odczytu. |
+| T588 | Milczący dysk nie jest spokojny; po 5 odczytach z rzędu pomiar przestaje na niego czekać i to mówi. |
+| T589 | Porównywalne są tylko wyniki bez braków i po tym samym rodzaju startu. |
+| T590 | Przerwa między odczytami ponad 10 s (uśpienie) kończy pomiar z powodem. |
+| T592 | Skróty wielkości rozpoznaje proces główny po znaku, nie po klawiszu; Ctrl+Alt (AltGr) jest pomijany, więc polskie znaki przechodzą. |
+| T593 | Przytrzymany klawisz to jeden krok. |
+| T594 | Zwykłe „Odinstaluj” i kolejka mają jedną bramkę: nigdy dwa deinstalatory naraz. |
+| T595 | Wynik kolejki czeka w procesie głównym, także po zmianie ekranu. |
+| T596 | Program z ostrzeżeniem (D22) nie wchodzi do zaznaczenia zakresem, tylko pojedynczym kliknięciem; pasek mówi, ile pominięto. |
+| T597 | Przy szerokości do 760 px menu pokazuje same ikony, a przy wysokości do 460 px przewija się tylko treść okna. |
+| T598 | Tabela zostawia nazwie 140 px i przewija się w bok, gdy reszta kolumn się nie mieści. |
+| T599 | Kolejka odinstalowania staje, gdy poprzedni deinstalator może jeszcze działać (koniec godziny czekania, bez liczenia snu, albo brak agenta). Gry z bibliotek idą na końcu, po jednej. |
+| T600 | PresentMon jedzie wewnątrz `rs-setup.exe`, a jego wersja i suma wchodzą do sumy pomocnika. Zła suma przy budowaniu zatrzymuje budowanie. |
+| T601 | Token `LocalService` powstaje przy starcie usługi, a `SeTcbPrivilege` jest oddawane, zanim usługa przyjmie pierwsze polecenie. |
+| T602 | Windows wznawia usługę po awarii tylko w trakcie mierzenia klatek, żeby zamknęła osieroconą sesję śledzenia. |
+| T603 | Usługa sama sprawdza, czy komputer mówi, co trafiło na ekran; gdy nie, mierzy do oddania klatki. |
+| T604 | Zacięcie to klatka co najmniej 2,5 raza dłuższa niż zwykle w tej części nagrania i co najmniej 40 ms. „Zwykle” wyznacza najszybsza jedna trzecia czasu z ±15 s. Obraz stojący w chwili skrótu to zacięcie „co najmniej X”, a agent czeka na spóźnione klatki do 3,5 s. Tempo to liczba klatek w pełnych sekundach (mediana), z czasu na ekranie, gdy Windows go podaje. |
+| T605 | To, co było u granicy przez większość nagrania, nie tłumaczy pojedynczego zacięcia, i ekran to mówi. |
+| T606 | Czas pierwszej klatki po powrocie gry na wierzch liczy się od powrotu. |
+| T607 | Koszt nagrywania w testach mierzymy w cyklach procesora: czas z Windowsa dawał dla tego samego raz 0,04%, a raz 0,53%. |

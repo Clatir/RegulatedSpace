@@ -5,10 +5,12 @@ import { join } from 'node:path'
 import type { FeatureDeps, SlowFeature } from '../features'
 import type { HelperLink } from '../helper'
 import { browserAddons } from './addons'
+import { createBootRun } from './bootRun'
 import { createDiagnosis, sharing } from './diagnosis'
 import { createMeasure } from './measure'
 import { createRecorder } from './recorder'
 import { createSlowApi } from './service'
+import { createSystem } from './system'
 
 export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
   const recorder = createRecorder({
@@ -47,6 +49,8 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
   return {
     ...calls,
     ...diagnosis,
+    ...createSystem({ link, service: calls, file: join(d.userData, 'display-changes.json'), now: Date.now, log: d.log }),
+    ...createBootRun({ dir: join(d.userData, 'boot-run'), link, log: d.log }),
     ...recording,
     dispose: async () => {
       clearTimeout(first)

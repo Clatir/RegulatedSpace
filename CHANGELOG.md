@@ -9,7 +9,7 @@ Dyski sieciowe z pełną obsługą i kilka rzeczy, o które wcześniej pytał pr
   Ten sam plik widziany dwiema drogami liczy się raz. Rzecz, którą do kwarantanny przeniósł inny komputer, wraca dopiero po osobnym pytaniu.
 - „Diagnoza” zmienia plan i tryb zasilania, odświeżanie monitora, hibernację i to, które urządzenia budzą komputer. Każdą zmianę cofniesz.
   Nowe odświeżanie działa najpierw na próbę: bez „Zostaw” poprzednie wraca po 15 sekundach.
-- „Zmierz następny start”: jednorazowy pomiar po zalogowaniu. Mówi, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor
+- „Diagnoza” umie zmierzyć następny start Windowsa: jednorazowy pomiar po zalogowaniu. Mówi, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor
   i dysk, i porównuje to z poprzednim pomiarem. Potem nic nie zostaje w tle.
 - Kilka programów odinstalujesz jeden po drugim. Błąd przy jednym nie zatrzymuje reszty, a na końcu jedno okno pokazuje wynik każdego
   i foldery, które zostały. Gry z bibliotek idą na końcu, po jednej.

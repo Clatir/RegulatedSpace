@@ -361,6 +361,13 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T581 | Jedna rzecz ma jedną obowiązującą zmianę: druga idzie wprost i przejmuje stan sprzed pierwszej, więc „Cofnij” prowadzi zawsze do stanu sprzed programu. Nieudana druga zostawia pierwszą w mocy. |
 | T582 | Wpis o monitorze powstaje przed `display.keep`; wpis przerwany w połowie rozlicza to, co monitor naprawdę pokazuje. |
 | T583 | Maszyna testowa nie ma drugiej częstotliwości ani urządzeń budzących: build testowy zastępuje je zmianą wielkości obrazu i podobnym przełącznikiem urządzeń. Prawdziwe sprawdza odbiór. |
+| T584 | Zadanie pomiaru uruchamia agenta z folderu pomocnika w Program Files: kopię obok okna może podmienić każdy program tego konta. |
+| T585 | Do wersji pomocnika liczą się tylko pliki, których używa pomiar (`installed` w `scripts/helper-programs.mjs`), a listy pilnuje test. Inaczej każda zmiana nagrywania wymagałaby ponownej instalacji. |
+| T586 | Zadanie bez zamówienia jest usuwane przy starcie usługi, zamówieniu i „Anuluj”. Zadanie, którego Windows nie oddał, blokuje następne zamówienie i okno to mówi. |
+| T587 | Czas pomiaru liczy stoper. Zegar przestawiony o ponad 2 s odbiera wynikowi chwilę zalogowania: „nie wiadomo” i czas od pierwszego odczytu. |
+| T588 | Milczący dysk nie jest spokojny; po 5 odczytach z rzędu pomiar przestaje na niego czekać i to mówi. |
+| T589 | Porównywalne są tylko wyniki bez braków i po tym samym rodzaju startu. |
+| T590 | Przerwa między odczytami ponad 10 s (uśpienie) kończy pomiar z powodem. |
 | T592 | Skróty wielkości rozpoznaje proces główny po znaku, nie po klawiszu; Ctrl+Alt (AltGr) jest pomijany, więc polskie znaki przechodzą. |
 | T593 | Przytrzymany klawisz to jeden krok. |
 | T594 | Zwykłe „Odinstaluj” i kolejka mają jedną bramkę: nigdy dwa deinstalatory naraz. |

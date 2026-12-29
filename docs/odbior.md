@@ -279,8 +279,8 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O53 Pomiar następnego startu (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Co zamula” → „Zmierz następny start”, uruchom komputer ponownie, zaloguj się i po 6 minutach otwórz program. Potem zrób to samo przez „Zamknij” i włączenie.
-- **Oczekiwany efekt:** Widać, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor i dysk. W Harmonogramie zadań, w folderze RegulatedSpace, nie ma już zadania pomiaru.
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → „Zmierz następny start”, uruchom komputer ponownie, zaloguj się i po 6 minutach otwórz program. Potem zrób to samo przez „Zamknij” i włączenie. Na laptopie powtórz na baterii i raz wyloguj się w trakcie.
+- **Oczekiwany efekt:** Widać, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor i dysk. Pierwszy wynik ma „(pełny start)”, drugi „(szybkie uruchamianie)” i zdanie, że nie da się ich porównać. Po wylogowaniu wynik mówi, że pomiar się urwał. W Harmonogramie zadań, w folderze RegulatedSpace, nie ma już zadania pomiaru.
 - **Co oznacza błąd:** Brak wyniku albo zadanie, które zostało: kliknij „Anuluj” i zgłoś zdanie z ekranu.
 
 ### O54 Odświeżanie monitora (1.1.0)

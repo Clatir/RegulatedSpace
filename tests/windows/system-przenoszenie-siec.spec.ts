@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test'
 import { execFile } from 'node:child_process'
-import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { connect, createServer, type Socket } from 'node:net'
 import { join, resolve } from 'node:path'
 import type { MoveDone } from '../../src/shared/files'
@@ -398,6 +398,42 @@ test('network: before the start the window hears what the server decides, and th
   mkdirSync(`${FAR}\\zajęte`, { recursive: true })
   expect(await move(`${HERE}\\Mały`, 'O:\\zajęte')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('niczego nie nadpisuje') })
   rmSync(`${FAR}\\zajęte`, { recursive: true })
+})
+
+test('network: of what an ended trial left on the server only an empty folder of exactly that name goes', async () => {
+  const place = `${FAR}\\Po próbie`
+  const file = `${HERE}\\do próby.txt`
+  mkdirSync(place)
+  writeFileSync(file, 'x')
+  const name = (digits: string, end = '.tmp'): string => `~RegulatedSpace proba ${digits}${end}`
+  const hex = (first: string, length = 32): string => first.padEnd(length, '0a1b2c3d')
+  const [empty, full, open, link, plain] = ['1', '2', '3', '4', '5'].map((n) => name(hex(n))) as [string, string, string, string, string]
+  const alike = [name(hex('6', 31)), name(hex('7', 33)), name(hex('g')), name(hex('8'), '.tmp — kopia'), `x${name(hex('9'))}`, name(hex('a'), ''), `~RegulatedSpace ${hex('b')}.tmp`]
+  for (const n of [empty, full, open, ...alike]) mkdirSync(`${place}\\${n}`)
+  writeFileSync(`${place}\\${full}\\praca.docx`, 'praca')
+  writeFileSync(`${place}\\${plain}`, 'plik')
+  symlinkSync(NEAR, `${place}\\${link}`, 'junction')
+  const there = (): string[] => readdirSync(place).sort()
+  const all = there()
+  expect(all).toHaveLength(12)
+  await fresh()
+  const held = openSync(`${place}\\${open}`, 'r')
+  try {
+    await notes(file, 'O:\\Po próbie\\x.txt')
+    // The folder of the new trial goes with its last handle, a moment after the answer.
+    await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty))
+  } finally {
+    closeSync(held)
+  }
+  expect(readFileSync(`${place}\\${full}\\praca.docx`, 'utf8')).toBe('praca')
+  expect(readFileSync(`${place}\\${plain}`, 'utf8')).toBe('plik')
+  expect(existsSync(`${place}\\${link}`) && existsSync(NEAR)).toBe(true)
+  // Nobody has it open any more; the rest stays also then.
+  await notes(file, 'O:\\Po próbie\\x.txt')
+  await expect.poll(there, { timeout: 15_000 }).toEqual(all.filter((n) => n !== empty && n !== open))
+  // Only the link itself, or everything behind it would go with the folder.
+  rmdirSync(`${place}\\${link}`)
+  rmSync(place, { recursive: true })
 })
 
 test('network: what must not move is refused before anything is written', async () => {

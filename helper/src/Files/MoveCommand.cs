@@ -477,7 +477,6 @@ namespace RegulatedSpace.Files
                 IMoveTarget target = v.NetTo == null ? (IMoveTarget)new DiskTarget(v.Folder.Handle, v.Folder.Volume, account) : new NetTarget(v.NetTo, v.Tried);
                 v.Mover = new Mover(source, target, v.Memory, v.Top, v.Left.Name, v.Name);
                 if (v.Tried != null) v.Mover.Itself = v.Tried.In;
-                if (v.NetFrom != null) v.Mover.Accessed = v.NetFrom.Thing.Accessed;
                 foreach (MoveAsk ask in new[] { v.AskFrom, v.AskTo }) if (ask != null) ask.Patience = limits.Patience;
                 v.Mover.Cancelled = delegate { return cancelled; };
                 v.Mover.Created = delegate(long reference) { v.Journal.Created(v.Left, reference); };

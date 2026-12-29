@@ -71,8 +71,6 @@ namespace RegulatedSpace.Files
         public Func<IMoveItem, ItemFacts, List<Listed>, bool> Itself = delegate { return false; };
         /// <summary>The moments between the parts, for tests.</summary>
         public Action<string> At = delegate { };
-        /// <summary>When the thing was last opened before this program came; 0 = as it says now. A server changes that date also for those who ask it not to.</summary>
-        public long Accessed;
         public Action Pause = delegate { Thread.Sleep(PauseMs); };
 
         List<Entry> all;
@@ -237,7 +235,6 @@ namespace RegulatedSpace.Files
                     if (e.Extra != null && !limits.Extra) throw No("Serwer nie przechowuje atrybutów rozszerzonych, a tutaj są. W kopii by ich zabrakło." + Where());
                     e.LetterCase = e.Facts.Folder && item.LetterCase();
                 }
-                if (parent < 0 && Accessed > 0) e.Facts.Accessed = Accessed;
                 found.Add(e);
                 if (parent >= 0) found[parent].Children++;
                 if (!e.Facts.Folder) return;
@@ -403,6 +400,7 @@ namespace RegulatedSpace.Files
                 Going();
                 Name();
                 under = name;
+                At("renamed");
                 // A new name marks a file as not archived; the original's mark comes back.
                 copy.Finish(all[0].Facts);
                 Faithful(copy, all[0]);

@@ -35,10 +35,12 @@ jobs:
           - { obszar: system-diagnoza, nazwa: Diagnoza }
           - { obszar: system-programy, nazwa: Programy }
           - { obszar: system-zmiany, nazwa: Zmiany w systemie }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie 1/4, czesc: 1/4, wynik: system-przenoszenie-1, minut: 15 }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie 2/4, czesc: 2/4, wynik: system-przenoszenie-2, minut: 15 }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie 3/4, czesc: 3/4, wynik: system-przenoszenie-3, minut: 15 }
-          - { obszar: system-przenoszenie, nazwa: Przenoszenie 4/4, czesc: 4/4, wynik: system-przenoszenie-4, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 1/6, czesc: 1/6, wynik: system-przenoszenie-1, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 2/6, czesc: 2/6, wynik: system-przenoszenie-2, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 3/6, czesc: 3/6, wynik: system-przenoszenie-3, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 4/6, czesc: 4/6, wynik: system-przenoszenie-4, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 5/6, czesc: 5/6, wynik: system-przenoszenie-5, minut: 15 }
+          - { obszar: system-przenoszenie, nazwa: Przenoszenie 6/6, czesc: 6/6, wynik: system-przenoszenie-6, minut: 15 }
           - { obszar: siec, nazwa: Dyski sieciowe }
           - { obszar: system-start, nazwa: Pomiar startu }
           - { obszar: system-ustawienia, nazwa: Ustawienia Windowsa }

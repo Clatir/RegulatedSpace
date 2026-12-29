@@ -178,7 +178,8 @@ namespace RegulatedSpace.Files
                     else Monitor.PulseAll(gate);
                     while (job != null)
                     {
-                        if (Monitor.Wait(gate, TickMs) || !enough(since.ElapsedMilliseconds)) continue;
+                        // It may have come back between the end of the wait and the moment the gate was free again.
+                        if (Monitor.Wait(gate, TickMs) || job == null || !enough(since.ElapsedMilliseconds)) continue;
                         late = after;
                         over = true;
                         return false;

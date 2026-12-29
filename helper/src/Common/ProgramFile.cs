@@ -29,10 +29,7 @@ namespace RegulatedSpace
         /// <summary>The program of a command line; null = not a file that is there. Unquoted paths with spaces are tried the way Windows tries them.</summary>
         public static string Of(string command) { return Of(command, null); }
 
-        /// <summary>
-        /// `places`: nothing is looked for through a link that leads to a network. That could take half a minute, and the service,
-        /// which works as Windows itself, would greet that server with the account of the computer.
-        /// </summary>
+        /// <summary>`places`: nothing is looked for through a link that leads to a network, because that could take half a minute.</summary>
         public static string Of(string command, RealPlace places)
         {
             if (command == null) return null;
@@ -78,23 +75,6 @@ namespace RegulatedSpace
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
             catch (PathTooLongException) { return null; }
-        }
-
-        /// <summary>
-        /// Whether the one that starts is protected. `program`: its file, null = none was found; `named`: how the command calls it.
-        /// Where nobody looked for it, nobody knows, and that is said.
-        /// </summary>
-        public static Guarded Guard(string program, string named, string command, RealPlace places)
-        {
-            Guarded g = Guarded.Find(null, program ?? named, LongIn(command), MakerOf(program));
-            return program == null && places != null && Afar(named, places) ? Guarded.Stricter(g, Guarded.Afar) : g;
-        }
-
-        static bool Afar(string named, RealPlace places)
-        {
-            string full = named == null ? null : Plain(Environment.ExpandEnvironmentVariables(named));
-            if (full == null || full.Length < 4) return false;
-            return full[1] == ':' ? places.Of(full) == null : full.StartsWith("\\\\", StringComparison.Ordinal);
         }
 
         /// <summary>Only the text is changed. Path.GetFullPath looks up every name with „~”, also on a network.</summary>
@@ -152,29 +132,15 @@ namespace RegulatedSpace
             return n > Any.Length && n < sb.Capacity ? sb.ToString(Any.Length, n - Any.Length) : path;
         }
 
-        /// <summary>Each up to the next one, with what stands between them: only its folders matter here.</summary>
-        static readonly Regex Paths = new Regex("[a-z]:\\\\[^\"]*?(?=[a-z]:\\\\|\"|\\z)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex Paths = new Regex("(?<=\")[a-z]:\\\\[^\"]+|[a-z]:\\\\[^\"\\s]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>The same for the paths in a command that starts one program through another.</summary>
         public static string LongIn(string command)
         {
             if (command == null || command.IndexOf('~') < 0) return command;
-            RealPlace places = new RealPlace(true);
-            return Paths.Replace(command, delegate(Match m) { return m.Value.IndexOf('~') < 0 || places.Of(m.Value) == null ? m.Value : LongStart(m.Value); });
-        }
-
-        /// <summary>
-        /// As much of it as there is: behind the name of a file there may be more („…\tray.dll,Start”), and the file itself may be
-        /// gone while its folder still says whose it was.
-        /// </summary>
-        static string LongStart(string text)
-        {
-            for (int end = text.Length; end > 3; end = text.LastIndexOf('\\', end - 1))
-            {
-                string start = text.Substring(0, end), full = Long(start);
-                if (full != start) return full + text.Substring(end);
-            }
-            return text;
+            RealPlace places = new RealPlace();
+            // A link may lead to a network, and the service would greet it with the account of the computer.
+            return Paths.Replace(command, delegate(Match m) { return m.Value.IndexOf('~') < 0 || places.Of(m.Value) == null ? m.Value : Long(m.Value); });
         }
 
         static FileVersionInfo Info(string file)

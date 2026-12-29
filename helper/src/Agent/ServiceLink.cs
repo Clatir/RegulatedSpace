@@ -2,7 +2,6 @@
 // (PipeLink), and passes lines both ways unchanged. While it is open the service keeps running; it closes with the window.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -12,8 +11,6 @@ namespace RegulatedSpace
     public sealed class ServiceLink
     {
         const int HelloMs = 10000;
-        /// <summary>Less than the window waits (SERVICE_MS in src/main/helper/index.ts): once it has said „no answer”, nothing may be done any more.</summary>
-        const int PatienceMs = 115000;
         const long HelloId = -1;
         const string Broken = "Usługa pomocnika przerwała połączenie.";
 
@@ -21,7 +18,6 @@ namespace RegulatedSpace
         readonly Func<Stream> connect;
         /// <summary>A line for the window.</summary>
         readonly Action<string> send;
-        readonly int patience;
         readonly object gate = new object();
         readonly Queue<Action> queue = new Queue<Action>();
         /// <summary>Commands without an answer yet: number → name.</summary>
@@ -33,11 +29,8 @@ namespace RegulatedSpace
         long? sending;
         bool cut;
 
-        public ServiceLink(Func<Stream> connect, Action<string> send) : this(connect, send, PatienceMs) { }
-
-        public ServiceLink(Func<Stream> connect, Action<string> send, int patience)
+        public ServiceLink(Func<Stream> connect, Action<string> send)
         {
-            this.patience = patience;
             this.connect = connect;
             this.send = send;
             Thread t = new Thread(Work);
@@ -61,15 +54,14 @@ namespace RegulatedSpace
 
         public void Post(long id, Dictionary<string, object> call)
         {
-            Stopwatch since = Stopwatch.StartNew();
             lock (queue)
             {
-                queue.Enqueue(delegate() { Pass(id, call, since); });
+                queue.Enqueue(delegate() { Pass(id, call); });
                 Monitor.Pulse(queue);
             }
         }
 
-        void Pass(long id, Dictionary<string, object> call, Stopwatch since)
+        void Pass(long id, Dictionary<string, object> call)
         {
             try
             {
@@ -82,7 +74,6 @@ namespace RegulatedSpace
                 for (int attempt = 0; attempt < 3; attempt++)
                 {
                     Stream to = Open();
-                    if (since.ElapsedMilliseconds > patience) throw new Refusal(Codes.Failed, "Usługa pomocnika nie była gotowa na czas. Nic się nie zmieniło, spróbuj jeszcze raz.");
                     lock (gate)
                     {
                         if (pipe != to) continue;
@@ -143,8 +134,6 @@ namespace RegulatedSpace
             try { to.Write(line, 0, line.Length); return true; }
             catch (IOException) { return false; }
             catch (InvalidOperationException) { return false; }
-            // How .NET names the end of a connection that was closed here while it was in use.
-            catch (OperationCanceledException) { return false; }
         }
 
         void Read(Stream from)
@@ -157,7 +146,6 @@ namespace RegulatedSpace
             }
             catch (IOException) { }
             catch (InvalidOperationException) { }
-            catch (OperationCanceledException) { }
             catch (DecoderFallbackException) { }
             Lost(from);
         }

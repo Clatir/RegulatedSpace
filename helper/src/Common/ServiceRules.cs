@@ -28,11 +28,10 @@ namespace RegulatedSpace
         /// <summary>The file with the service's own code: for one that lives in svchost.exe its library.</summary>
         static string CodeOf(RegistryKey service)
         {
-            RealPlace places = new RealPlace(true);
-            string program = ProgramFile.Of(Value(service, "ImagePath") as string, places), dll = Value(service, "ServiceDll") as string;
+            string program = ProgramFile.Of(Value(service, "ImagePath") as string), dll = Value(service, "ServiceDll") as string;
             using (RegistryKey p = service.OpenSubKey("Parameters"))
                 if (dll == null && p != null) dll = Value(p, "ServiceDll") as string;
-            return ProgramFile.Of(dll, places) ?? program;
+            return ProgramFile.Of(dll) ?? program;
         }
 
         /// <summary>

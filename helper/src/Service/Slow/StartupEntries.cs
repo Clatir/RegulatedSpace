@@ -157,22 +157,19 @@ namespace RegulatedSpace
         /// <summary>Windows does not run an empty value.</summary>
         static bool Runs(string command) { return command != null && command.Trim().Length > 0; }
 
-        /// <summary>For what is read as Windows itself; with the rights of the account (null) every place it knows may be looked at.</summary>
-        static RealPlace Sure(StartupEntry e) { return e.Machine ? new RealPlace(true) : null; }
-
-        static string There(string text, RealPlace places) { return ProgramFile.Of("\"" + text + "\"", places); }
+        static string There(string text) { return ProgramFile.Of("\"" + text + "\""); }
 
         /// <summary>What a command starts and whether that is protected, with the disks and the rights of whoever runs this.</summary>
-        static Guarded Judge(string command, RealPlace places, out string program, out string arguments)
+        static Guarded Judge(string command, out string program, out string arguments)
         {
-            CommandLine.Split(command, delegate(string text) { return There(text, places); }, out program, out arguments);
-            return ProgramFile.Guard(program, CommandLine.Named(command), command, places);
+            CommandLine.Split(command, There, out program, out arguments);
+            return Guarded.Find(null, program ?? CommandLine.Named(command), ProgramFile.LongIn(command), ProgramFile.MakerOf(program));
         }
 
         static void Take(StartupEntry e, string command)
         {
             string program;
-            e.Guard = Judge(command, Sure(e), out program, out e.Arguments);
+            e.Guard = Judge(command, out program, out e.Arguments);
             e.Name = ProgramFile.Title(program) ?? e.Key;
             e.Program = program ?? CommandLine.Named(command);
             e.Start = program;
@@ -200,7 +197,7 @@ namespace RegulatedSpace
                 if (!e.Machine) Take(e, own);
                 else if (own != common)
                 {
-                    e.Guard = Guarded.Stricter(e.Guard, Judge(own, null, out program, out arguments));
+                    e.Guard = Guarded.Stricter(e.Guard, Judge(own, out program, out arguments));
                     e.NoDelay = OfAccount;
                 }
             });
@@ -232,7 +229,7 @@ namespace RegulatedSpace
                 else if (link != null && Differs(link, who))
                 {
                     string own = who.Expand(link.Target);
-                    if (own != null) e.Guard = Guarded.Stricter(e.Guard, JudgeFile(own, null, link.Arguments));
+                    if (own != null) e.Guard = Guarded.Stricter(e.Guard, JudgeFile(own, There(own), link.Arguments));
                     e.NoDelay = OfAccount;
                 }
             });
@@ -244,9 +241,9 @@ namespace RegulatedSpace
             return false;
         }
 
-        static Guarded JudgeFile(string target, RealPlace places, string arguments)
+        static Guarded JudgeFile(string target, string program, string arguments)
         {
-            return ProgramFile.Guard(There(target, places), target, arguments.Length == 0 ? target : target + " " + arguments, places);
+            return Guarded.Find(null, program ?? target, ProgramFile.LongIn(arguments.Length == 0 ? target : target + " " + arguments), ProgramFile.MakerOf(program));
         }
 
         /// <summary>The file in the Startup folder and what it leads to; the answer: the shortcut, null = another file.</summary>
@@ -254,7 +251,6 @@ namespace RegulatedSpace
         {
             string file = folder + "\\" + e.Key, target = file, why = null;
             byte[] content = Content(file);
-            RealPlace places = Sure(e);
             ShellLink link = null;
             if (e.Key.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase))
             {
@@ -267,13 +263,13 @@ namespace RegulatedSpace
                     e.Arguments = link.Arguments;
                     string start = expand(link.Folder);
                     // A task with a folder that is not there does not start at all; a network is not asked.
-                    if (start != null && OnDisk(start) && (places == null || places.Of(start) != null) && Directory.Exists(start)) e.Folder = start;
+                    if (start != null && OnDisk(start) && Directory.Exists(start)) e.Folder = start;
                     if (link.Installer) why = "Ten skrót otwiera program przez Instalatora Windows, więc nie da się go opóźnić. Możesz go wyłączyć.";
                     if (link.Elevated) why = "Ten skrót uruchamia program jako administrator, a opóźniony start tego nie potrafi. Możesz go wyłączyć.";
                 }
             }
-            string program = There(target, places);
-            e.Guard = JudgeFile(target, places, e.Arguments);
+            string program = There(target);
+            e.Guard = JudgeFile(target, program, e.Arguments);
             e.Name = ProgramFile.Title(program) ?? Path.GetFileNameWithoutExtension(e.Key);
             e.Program = program ?? target;
             if (why == null && program == null) why = NoFile;

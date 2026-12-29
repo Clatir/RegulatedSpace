@@ -17,18 +17,10 @@ namespace RegulatedSpace
         const uint GetReparsePoint = 0x000900A8;
         const int MostLinks = 16, MostData = 16 * 1024;
 
-        readonly bool sure;
         readonly Dictionary<string, VolumeFacts> volumes = new Dictionary<string, VolumeFacts>();
 
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool GetVolumeNameForVolumeMountPoint(string mountPoint, StringBuilder name, uint size);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-        static extern uint GetFileAttributes(string path);
-
-        public RealPlace() : this(false) { }
-
-        /// <summary>`sure`: for work done as Windows itself. A place that may lie behind a link nobody has followed is null too.</summary>
-        public RealPlace(bool sure) { this.sure = sure; }
 
         /// <summary>null = not an internal NTFS disk.</summary>
         public VolumeFacts VolumeOf(string path)
@@ -52,7 +44,7 @@ namespace RegulatedSpace
             for (int links = 0; links <= MostLinks; links++)
             {
                 VolumeFacts v = VolumeOf(at);
-                if (v == null) return links > 0 || sure && Behind(path) ? null : path;
+                if (v == null) return links == 0 ? path : null;
                 try
                 {
                     string next;
@@ -60,27 +52,13 @@ namespace RegulatedSpace
                     if (next == null) return null;
                     if (next.StartsWith(LinkTarget.VolumeName, StringComparison.OrdinalIgnoreCase)) next = Lettered(next);
                     // A disk without a letter: this program has no other name for that place.
-                    if (next == null) return sure ? null : path;
+                    if (next == null) return path;
                     at = next;
                 }
-                catch (Refusal) { return sure ? null : path; }
-                catch (Win32Exception) { return sure ? null : path; }
+                catch (Refusal) { return path; }
+                catch (Win32Exception) { return path; }
             }
             return null;
-        }
-
-        /// <summary>On a disk that is not an internal NTFS one: whether it is a network, or any folder on the way or the place itself is a link.</summary>
-        static bool Behind(string path)
-        {
-            if (Native.GetDriveType(path.Substring(0, 2) + "\\") == Native.DRIVE_REMOTE) return true;
-            // From the top, so that nothing is asked for through a link.
-            for (int at = path.IndexOf('\\', 3); ; at = path.IndexOf('\\', at + 1))
-            {
-                uint a = GetFileAttributes(at < 0 ? path : path.Substring(0, at));
-                if (a == uint.MaxValue) return false;
-                if ((a & Native.ATTR_REPARSE) != 0) return true;
-                if (at < 0) return false;
-            }
         }
 
         /// <summary>

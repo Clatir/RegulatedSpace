@@ -92,7 +92,7 @@ namespace RegulatedSpace
             f.Enabled = Convert.ToBoolean(Get(task, "Enabled"));
             object actions = Get(Get(task, "Definition"), "Actions");
             // Anybody may write an action, also one that leads through a link to a network.
-            RealPlace places = new RealPlace(true);
+            RealPlace places = new RealPlace();
             for (int i = 1; i <= Convert.ToInt32(Get(actions, "Count")); i++)
             {
                 object a = Do(actions, "Item", BindingFlags.GetProperty, i);

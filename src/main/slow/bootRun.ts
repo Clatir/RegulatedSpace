@@ -99,7 +99,14 @@ export function createBootRun(d: BootRunDeps): BootRunApi {
     let found = await results()
     const now = said.ok ? said.value : { armed: false, armedAt: null, running: false, trouble: null }
     // One that has begun is left alone while it may still be written to; nobody else ever finishes it.
-    if (said.ok && !now.armed && !now.running) await drop(found.begun)
+    if (said.ok && !now.armed && !now.running) {
+      for (const file of found.begun) {
+        // The agent leaves here what broke it; one that was cut off left nothing, or the first part of a result.
+        const why = await readFile(join(d.dir, file), 'utf8').catch(() => '')
+        if (why.trim() && !why.startsWith('{')) d.log('warn', `pomiar startu przerwał błąd: ${why.trim().slice(0, 2000)}`)
+      }
+      await drop(found.begun)
+    }
     if (tidy) {
       await drop(found.broken)
       found = { ...found, broken: [] }

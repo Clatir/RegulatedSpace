@@ -157,9 +157,9 @@ describe('wyniki pomiaru startu w folderze danych', () => {
     folder = join(mkdtempSync(join(tmpdir(), 'rs-boot-wyniki-')), 'boot-run')
     if (Object.keys(files).length) mkdirSync(folder)
     for (const [name, value] of Object.entries(files)) writeFileSync(join(folder, name), typeof value === 'string' ? value : JSON.stringify(value))
-    const asked: string[] = []
-    const api = createBootRun({ dir: folder, link: { service: async (cmd) => (asked.push(cmd), { re: 1, ok: true, armed: false, armedAt: null, running: false, trouble: null, ...(typeof reply === 'function' ? reply(cmd) : reply) } as HelperReply) }, log: () => undefined })
-    return { api, asked }
+    const asked: string[] = [], logged: string[] = []
+    const api = createBootRun({ dir: folder, link: { service: async (cmd) => (asked.push(cmd), { re: 1, ok: true, armed: false, armedAt: null, running: false, trouble: null, ...(typeof reply === 'function' ? reply(cmd) : reply) } as HelperReply) }, log: (_level, msg) => void logged.push(msg) })
+    return { api, asked, logged }
   }
   const state = async (m: ReturnType<typeof make>) => {
     const r = await m.api.bootRun()
@@ -183,6 +183,13 @@ describe('wyniki pomiaru startu w folderze danych', () => {
       await state(make(reply, { [`${id('d')}.json.part`]: '' }))
       expect(existsSync(join(folder, `${id('d')}.json.part`)), JSON.stringify(reply)).toBe(true)
     }
+  })
+
+  it('co przerwało pomiar, trafia do dziennika programu, zanim plik zniknie', async () => {
+    const m = make({}, { [`${id('d')}.json.part`]: 'System.InvalidOperationException: zmyślony powód', [`${id('e')}.json.part`]: '', [`${id('f')}.json.part`]: '{"format":1,"rows":[{"na' })
+    await state(m)
+    expect(m.logged).toEqual(['pomiar startu przerwał błąd: System.InvalidOperationException: zmyślony powód'])
+    expect(readdirSync(folder)).toEqual([])
   })
 
   it('bez odpowiedzi pomocnika wynik zostaje na widoku, a czy pomiar czeka, nie wiadomo', async () => {

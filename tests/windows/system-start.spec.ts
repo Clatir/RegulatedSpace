@@ -25,7 +25,11 @@ const tasks = (): { name: string; xml: string }[] =>
     ? (JSON.parse(ps(`$s = New-Object -ComObject Schedule.Service; $s.Connect(); $r = @($s.GetFolder('\\RegulatedSpace Test').GetTasks(1) | % { [pscustomobject]@{ name = $_.Name; xml = $_.Xml } }); ConvertTo-Json -Compress -InputObject $r`)) as { name: string; xml: string }[])
     : []
 const signIn = (): void => void ps(`Start-ScheduledTask -TaskPath '\\RegulatedSpace Test\\' -TaskName '${tasks()[0]!.name}'`)
-const measuring = (): number[] => ps(`(Get-Process rs-agent -ErrorAction SilentlyContinue | Where-Object Path -eq '${PROGRAM}').Id`).split(/\s+/).filter(Boolean).map(Number)
+/** Every agent but the one this file talks through; PowerShell would take many seconds each time. */
+const measuring = (): number[] => [...run('tasklist.exe', ['/FI', 'IMAGENAME eq rs-agent.exe', '/FO', 'CSV', '/NH']).out.matchAll(/^"rs-agent\.exe","(\d+)"/gm)].map((m) => Number(m[1])).filter((pid) => pid !== agent.child.pid)
+/** Windows writes some of the accounts in a definition down by name. */
+const sidOf = (user: string): string => (user.startsWith('S-1-') ? user : ps(`(New-Object Security.Principal.NTAccount('${user}')).Translate([Security.Principal.SecurityIdentifier]).Value`))
+const programs = (): string[] => readdirSync(TEST.programs).filter((f) => f.includes('.exe')).sort()
 async function until<T>(what: string, look: () => T | Promise<T>, ok: (v: T) => boolean, ms = 60_000): Promise<T> {
   for (const end = Date.now() + ms; ; await sleep(250)) {
     const v = await look()
@@ -68,7 +72,7 @@ test('pomiar startu: uzbrojenie tworzy jedno zadanie tego konta, a „Anuluj” 
   expect(others).toEqual([])
   console.log(task!.xml)
   expect(task!.name).toMatch(/^Pomiar startu \([0-9a-f]{8}\)$/)
-  expect(task!.xml.match(/<UserId>[^<]*<\/UserId>/g)).toEqual(Array(2).fill(`<UserId>${me}</UserId>`))
+  expect([...task!.xml.matchAll(/<UserId>([^<]*)<\/UserId>/g)].map((m) => sidOf(m[1]!))).toEqual([me, me])
   expect(task!.xml).not.toContain('HighestAvailable')
   expect(task!.xml).toContain(`<Command>${PROGRAM}</Command>`)
   expect(task!.xml).toMatch(/<Arguments>boot-run [0-9a-f]{32}<\/Arguments>/)
@@ -223,10 +227,10 @@ test('pomiar startu: aktualizacja pomocnika go nie przerywa, a odinstalowanie za
   const old = versionOf(`${TEST.programs}\\rs-service.exe`)
   const failed = install('helper-test-next', '--test-fail', 'trial')
   expect(failed.code, failed.out).toBe(18)
-  expect(readdirSync(TEST.programs).sort()).toEqual(['rs-admin.exe', 'rs-service.exe'])
+  expect(programs()).toEqual(['rs-admin.exe', 'rs-service.exe'])
   expect(versionOf(`${TEST.programs}\\rs-service.exe`)).toBe(old)
   expect(install().code).toBe(0)
-  expect(readdirSync(TEST.programs).sort()).toEqual(['rs-admin.exe', 'rs-agent.exe', 'rs-service.exe'])
+  expect(programs()).toEqual(['rs-admin.exe', 'rs-agent.exe', 'rs-service.exe'])
 
   // Removed while it waits, and while it measures.
   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })

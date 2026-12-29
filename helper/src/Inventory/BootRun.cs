@@ -80,13 +80,22 @@ namespace RegulatedSpace
             catch (UnauthorizedAccessException) { return BootRunTask.NoPlace; }
             using (to)
             {
-                byte[] b = Lines.Bytes(Json.Write(Watch()));
+                string error = null;
+                byte[] b;
+                try { b = Lines.Bytes(Json.Write(Watch())); }
+                catch (Exception e)
+                {
+                    // Nobody is there to hear it: the window writes it down in its log when it finds the file.
+                    error = e.ToString();
+                    b = Lines.Bytes(error);
+                }
                 try
                 {
                     to.Write(b, 0, b.Length);
                     to.Flush(true);
                 }
                 catch (IOException) { return BootRunTask.NoPlace; }
+                if (error != null) return BootRunTask.Broken;
             }
             try { File.Move(part, file); }
             catch (IOException) { return BootRunTask.NoPlace; }

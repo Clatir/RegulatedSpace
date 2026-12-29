@@ -737,20 +737,28 @@ test('network: when the original goes away with its share, the copy that may be 
     })
 })
 
-test('network: pomiar, what an ended trial left on the server', async () => {
+test('network: pomiar dokładny', async () => {
   test.setTimeout(9 * MINUTE)
   const mine = tree(`${HERE}\\Pomiar`, 8)
   const start = Date.now()
   const open = (): string => ps(`Get-SmbOpenFile | Where-Object { $_.Path -like '*proba*' } | ForEach-Object { $_.ShareRelativePath }`).trim().replace(/\s+/g, ' ')
   const inside = (n: string): string => { try { return readdirSync(`${FAR}\\${n}`).join() } catch (e) { return String(e).slice(0, 80) } }
-  let trials = 0, withSecond = 0, slow = 0
-  for (let i = 0; i < 150 && Date.now() - start < 7 * MINUTE; i++) {
+  let trials = 0, withSecond = 0, slow = 0, seenSecond = 0
+  for (let i = 0; i < 60 && Date.now() - start < 7 * MINUTE; i++) {
     const killed = Agent.open('helper-test')
     await killed.ask('init')
     killed.raw(`${JSON.stringify({ cmd: 'move.start', id: 99, path: mine, to: 'O:\\Pomiar', test: limits(mine, 'O:\\Pomiar') })}\n`)
-    const wait = 135 + (i * 7) % 60
-    await sleep(wait)
+    const sent = Date.now()
+    let trialFolder: string | undefined, hit = false
+    while (!hit && Date.now() - sent < 5000) {
+      trialFolder ??= leftovers(FAR).find((n) => TRIAL.test(n))
+      if (trialFolder) hit = existsSync(`${FAR}\\${trialFolder}\\c`)
+      if (trialFolder && !hit && !existsSync(`${FAR}\\${trialFolder}`)) break
+      if (Date.now() - sent > 20 && !trialFolder) await new Promise((ok) => setImmediate(ok))
+    }
     killed.child.kill('SIGKILL')
+    const wait = Date.now() - sent
+    if (hit) seenSecond++
     await killed.gone()
     const at = Date.now()
     await sleep(500)
@@ -777,8 +785,9 @@ test('network: pomiar, what an ended trial left on the server', async () => {
     }
     for (const n of [...leftovers(FAR), 'Pomiar']) wipe(`${FAR}\\${n}`)
   }
-  console.log(`folderów próby: ${trials}, w tym z drugą nazwą ${withSecond}, nieposprzątanych za pierwszym razem ${slow}`)
+  console.log(`druga nazwa widziana przed zabiciem: ${seenSecond}, folderów próby: ${trials}, w tym z drugą nazwą ${withSecond}, nieposprzątanych za pierwszym razem ${slow}`)
   expect(slow).toBe(0)
+  expect(withSecond).toBeGreaterThan(0)
 })
 
 test('network: the program ended at any moment leaves the original whole and nothing it does not know of', async () => {

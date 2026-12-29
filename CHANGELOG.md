@@ -4,7 +4,13 @@
 
 Dyski sieciowe z pełną obsługą i kilka rzeczy, o które wcześniej pytał program.
 
-- Dyski sieciowe: wszystko, co na zwykłym dysku, razem z kwarantanną i „Cofnij”.
+- Dyski sieciowe działają tak jak zwykłe: usuwanie przez kwarantannę, przywracanie, duplikaty, przenoszenie w obie strony, czyszczenie,
+  „Stare pliki” i „Do zrobienia”. Kwarantanna i dziennik są wspólne dla wszystkich dysków. Czego na dysku sieciowym nie ma, program mówi i podaje powód.
+- „Diagnoza” zmienia plan i tryb zasilania, odświeżanie monitora, hibernację i to, które urządzenia budzą komputer. Każdą zmianę cofniesz.
+  Nowe odświeżanie działa najpierw na próbę: bez „Zostaw” poprzednie wraca po 15 sekundach.
+- Kilka programów odinstalujesz jeden po drugim. Błąd przy jednym nie zatrzymuje reszty, a na końcu jedno okno pokazuje wynik każdego
+  i foldery, które zostały.
+- Wielkość tekstu i przycisków: Ctrl+Plus, Ctrl+Minus, Ctrl+0 albo Ustawienia. Program ją pamięta.
 
 ## 1.0.0
 

@@ -523,6 +523,9 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
       expect([later, follow({ ...failed, then: ['undo', 'follow', later, 'look'] })]).toMatchObject([later, { state: 'undone', due: false, listed: null }])
       expect([later, follow({ ...failed, then: ['undo', later, 'look'] })]).toMatchObject([later, { state: 'undone', due: false, listed: null }])
     }
+    // Prepared for a consent nobody gave: the same.
+    expect(follow({ ...failed, then: ['prepare', 'look'] })).toMatchObject({ state: 'active', due: true })
+    expect(follow({ ...failed, then: ['prepare', 'restart', 'look'] })).toMatchObject({ state: 'active', due: false })
     // One only stopped had no start to put back, so another start of it says nothing.
     const only = { ...failed, kind: 'stop' }
     expect(follow({ ...only, then: ['undo', 'follow', 'off', 'look'] })).toMatchObject({ due: true, listed: 'Nie ruszyła.' })

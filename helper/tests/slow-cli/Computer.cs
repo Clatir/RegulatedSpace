@@ -113,6 +113,11 @@ namespace RegulatedSpace
                     r.State = ChangeState.Undone;
                     ChangeJournal.Save(r);
                     break;
+                case "prepare":
+                    ChangeRecord q = ChangeJournal.Load("z");
+                    ServiceFollow.ExpectBack(q);
+                    ChangeJournal.Save(q);
+                    break;
                 case "admin":
                     ChangeRecord t = ChangeJournal.Load("z");
                     t.Ticket = "nowy";

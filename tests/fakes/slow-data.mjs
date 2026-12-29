@@ -274,7 +274,7 @@ export function createSlowData(env = process.env) {
       const apply = (id) => {
         const before = { running: e.running, pid: e.pid }
         const trouble = stop(e)
-        const change = before.running && !e.running ? made('stop', e, `Usługa „${e.name}” (${e.key}) została zatrzymana, a jej start się nie zmienił.`, null, () => Object.assign(e, before), id).change : null
+        const change = before.running && !e.running ? made('stop', e, `Zatrzymanie usługi „${e.name}” (${e.key}). Jej start się nie zmienił.`, null, () => Object.assign(e, before), id).change : null
         return { ok: true, running: e.running, trouble, change }
       }
       return e.changeable === 'zgoda' ? prepare(`Zatrzymaj usługę „${e.name}”.`, apply) : apply()

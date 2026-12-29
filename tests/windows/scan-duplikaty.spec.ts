@@ -65,6 +65,8 @@ test('the digest says which file it is: the same through a share of this compute
   const content = randomBytes(MB)
   const original = file('zdjęcia 2019\\plaża.jpg', content)
   const copy = `${DIR}\\zdjęcia 2019\\kopia.jpg`
+  // Two files made within one tick of Windows' clock have the same dates, and then the program says it does not know (T571).
+  await sleep(100)
   copyFileSync(original, copy)
   linkSync(original, `${DIR}\\druga nazwa.jpg`)
   const computer = process.env.COMPUTERNAME!

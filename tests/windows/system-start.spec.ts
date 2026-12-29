@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
 import type { BootRun } from '../../src/shared/bootRun'
-import { Agent, agentAs, exe, makeAccount, PLACE, prepare, ps, psAs, ROOT, run, service, sleep, startService, stopService, TEST, versionOf, type Account, type Line, type Ran } from './tools'
+import { Agent, agentAs, exe, makeAccount, PLACE, prepare, ps, psAs, psMeanwhile, ROOT, run, service, sleep, startService, stopService, TEST, versionOf, type Account, type Line, type Ran } from './tools'
 
 const RESULTS = `${process.env.APPDATA}\\RegulatedSpace Test\\boot-run`
 const TASKS = 'C:\\Windows\\System32\\Tasks\\RegulatedSpace Test'
@@ -365,13 +365,28 @@ test('pomiar startu: aktualizacja pomocnika go nie przerywa, a odinstalowanie za
 
 // The last two: Windows writes down every change of its clock, and until the next start no measurement here knows its sign-in.
 test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
-  await begun()
   // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
   const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
   const before = clock()
-  ps(`Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null`)
+  // On a machine that has just started, a PowerShell takes longer to begin than the whole measurement of a test: the clock was
+  // once set 23 s after its end. So this one waits, ready, for the measurement, and says whether it still went on afterwards.
+  const ready = `${ROOT}\\zegar-czeka`
+  rmSync(ready, { force: true })
+  const change = psMeanwhile(`
+    $part = { [IO.Directory]::Exists('${RESULTS}') -and [IO.Directory]::GetFiles('${RESULTS}', '*.part').Length -gt 0 }
+    $by = [TimeSpan]::FromSeconds(10); Get-Command Set-Date | Out-Null; $s = [Diagnostics.Stopwatch]::StartNew()
+    [IO.File]::WriteAllText('${ready}', '')
+    while (-not (& $part)) { if ($s.Elapsed.TotalSeconds -gt 120) { throw 'pomiar nie ruszył' }; Start-Sleep -Milliseconds 50 }
+    $from = $s.ElapsedMilliseconds; Start-Sleep -Seconds 3
+    Set-Date -Adjust $by | Out-Null
+    "$($s.ElapsedMilliseconds - $from) $(& $part)"`)
   let moved = 0
   try {
+    await until('PowerShell nie czeka', () => existsSync(ready), (there) => there, 120_000)
+    await begun()
+    const said = await change
+    console.log(`zegar przestawiony po ${said.split(' ')[0]} ms pomiaru`)
+    expect(said, 'zegar przestawiony dopiero po pomiarze, więc ten test niczego nie sprawdził').toMatch(/^\d+ True$/)
     await until('brak wyniku', () => results(), (f) => f.length === 1)
     moved = clock() - before
     console.log(`zegar przestawiony o ${moved} ms`)
@@ -381,7 +396,7 @@ test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, 
   }
   expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
   const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
-  expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('przestawiono zegar')] })
+  expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('W trakcie pomiaru przestawiono zegar')] })
   expect(r.points[0]!.t).toBeLessThan(5000)
   expect(r.lengthMs).toBeGreaterThanOrEqual(20_000)
   expect(r.rows.length).toBeGreaterThan(5)
@@ -393,6 +408,8 @@ test('pomiar startu: zegar przestawiony po zalogowaniu, ale przed pomiarem, też
   // Windows writes to its log a moment after the change: once the way back was still missing a second later. A measurement asks at its end.
   const moves = (): string => psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
   const by = (seen: string): number[] => seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
+  // The first sign-in of an account takes half a minute, and that says nothing about the log.
+  psAs(owner, `Say 'x'`)
   const asked = performance.now()
   const seen = await until('w dzienniku nie ma obu zmian zegara', moves, (s) => by(s).some((ms) => ms > 9000 && ms < 11_000) && by(s).some((ms) => ms < -9000 && ms > -11_000), 30_000)
   console.log(`obie zmiany zegara w dzienniku po ${Math.round(performance.now() - asked)} ms\n${seen}`)

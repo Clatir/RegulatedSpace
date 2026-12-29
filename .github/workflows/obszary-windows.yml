@@ -83,6 +83,10 @@ jobs:
           RS_PART: ${{ matrix.czesc }}
           RS_SHORT: ${{ inputs.krotki }}
           RS_REPORT: ${{ matrix.wynik || matrix.obszar }}
+      # The made-up service and agent of this area. A pull request runs them with all the other unit tests (ci.yml).
+      - name: Testy jednostkowe klatek gier
+        if: ${{ !cancelled() && inputs.krotki && matrix.obszar == 'klatki' && steps.testy.outputs.jest == 'true' }}
+        run: npx vitest run tests/unit/presentmon.test.ts --reporter=verbose
       - name: Wyniki do zadania „Wyniki na ci-wyniki”
         if: ${{ !cancelled() && steps.testy.outputs.jest == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

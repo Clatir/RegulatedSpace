@@ -178,6 +178,8 @@ export interface Stutter {
   frames: number
   /** Nobody saw the end of the longest one, so it lasted at least so long. */
   open: boolean
+  /** Because something else came to the front; false = nobody knows how it went on, or it went on at the shortcut. */
+  left: boolean
   /** So long that it may just as well be a loading screen. */
   long: boolean
   /** Windows lost what it knew about frames just then, so it may be only the trace of that. */
@@ -195,6 +197,8 @@ export interface FrameReport {
   name: string
   /** Frames per second in a usual second; those that reached the screen, where Windows says so. */
   rate: number
+  /** From how many to how many in most of the seconds, when that is not one pace; null = it is. */
+  rates: readonly [low: number, high: number] | null
   /** ms; one frame in a hundred took longer. */
   slowest: number
   /** The worst of them, those just before the shortcut first; `count` = all. */
@@ -204,8 +208,10 @@ export interface FrameReport {
   silentMs: number | null
   /** How long before the end of the recording the game left the front; null = it was there. */
   leftMs: number | null
-  /** ms in which it was in front and nothing measured. */
+  /** ms in which it was in front and nothing measured, or nothing came though it did. */
   unmeasuredMs: number
+  /** The part of it for which nobody gave a reason. */
+  blankMs: number
   /** Other programs that were in front for a while. */
   others: string[]
 }
@@ -248,12 +254,12 @@ export function findStutters(r: Recording): FrameReport | null {
   const { samples } = r
   const game = gameFrames(r)
   if (!game || !samples.length) return null
-  const { pid, stills, rate, silentMs, leftMs, unmeasuredMs } = game
+  const { pid, stills, rate, rates, silentMs, leftMs, unmeasuredMs, blankMs } = game
   const name = (p: number): string => r.processes[p] ?? `proces ${p}`
 
   const usual = usualAround(stills)
-  const spans: Pick<Stutter, 'from' | 'to' | 'ms' | 'usual' | 'frames' | 'open'>[] = []
-  for (const { from, to, ms, open = false } of stills) {
+  const spans: Pick<Stutter, 'from' | 'to' | 'ms' | 'usual' | 'frames' | 'open' | 'left'>[] = []
+  for (const { from, to, ms, open = false, left = false } of stills) {
     // Looking around is the slow part, and few frames get this far.
     if (ms < STUTTER.ms) continue
     const { bar, every } = usual(from)
@@ -262,8 +268,8 @@ export function findStutters(r: Recording): FrameReport | null {
     if (last && from - last.to <= JOIN_MS) {
       last.to = to
       last.frames++
-      if (ms > last.ms) Object.assign(last, { ms, usual: every, open })
-    } else spans.push({ from, to, ms, usual: every, frames: 1, open })
+      if (ms > last.ms) Object.assign(last, { ms, usual: every, open, left })
+    } else spans.push({ from, to, ms, usual: every, frames: 1, open, left })
   }
 
   const over = samples.map((s) => pressure(s, r))
@@ -274,12 +280,14 @@ export function findStutters(r: Recording): FrameReport | null {
     pid,
     name: name(pid),
     rate,
+    rates,
     slowest: ms[Math.floor(ms.length * 0.99)]!,
     stutters: told.map((s) => ({ ...s, long: s.ms >= STUTTER.longMs, lost: (r.frames?.lost ?? []).some(([from, to]) => from < s.to && to > s.from), ...limitsAt(r, over, s.from, s.to) })),
     count: spans.length,
     silentMs,
     leftMs,
     unmeasuredMs,
+    blankMs,
     others: [...new Set(game.others.map(name))].filter((n) => n !== name(pid))
   }
 }

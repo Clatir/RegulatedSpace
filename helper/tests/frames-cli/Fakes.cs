@@ -17,7 +17,11 @@ namespace RegulatedSpace
     }
     public static class Places { public const string PresentMon = "PresentMon.exe"; }
     public static class Native { public static bool ProcessIdToSessionId(uint pid, out uint session) { session = 1; return true; } }
-    public static class PresentMonFile { public static FileStream Hold(string path) { return new FileStream("/dev/null", FileMode.Open, FileAccess.Read); } }
+    public static class PresentMonFile
+    {
+        /// <summary>Any file that is there on Linux and on Windows alike: this program's own.</summary>
+        public static FileStream Hold(string path) { return new FileStream(typeof(PresentMonFile).Assembly.Location, FileMode.Open, FileAccess.Read, FileShare.Read); }
+    }
     public static class AfterCrash { public static void Start(bool again) { } }
     public static class FrontWindow { public static long Process() { return 77; } }
     public sealed class FramesAccount : IDisposable

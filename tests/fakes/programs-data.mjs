@@ -235,7 +235,7 @@ export function createProgramsData(env) {
   /** RS_FAKE_DOUBLES: a JSON object of paths and lengths of the files that can be read. */
   const doublesOf = () => (doubles ??= new Map(Object.entries(JSON.parse(env.RS_FAKE_DOUBLES ?? '{}'))))
   const digests = (path) =>
-    doublesOf().has(path) ? { size: doublesOf().get(path), digest: path.slice(path.lastIndexOf('\\') + 1).replace(/( \(\d+\)| - kopia)(?=\.)/, '').toLowerCase() } : { code: 'zajete', error: 'Plik jest używany przez inny program.' }
+    doublesOf().has(path) ? { size: doublesOf().get(path), digest: path.slice(path.lastIndexOf('\\') + 1).replace(/( \(\d+\)| - kopia)(?=\.)/, '').toLowerCase(), mark: `plik ${path}` } : { code: 'zajete', error: 'Plik jest używany przez inny program.' }
 
   /** The reply to a command of the agent, null when it is none of these. */
   function agent(m) {

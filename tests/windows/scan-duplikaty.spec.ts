@@ -1,7 +1,7 @@
 /** Reading files for the search of duplicates (files.digest): the right content, and not a trace left on the files. Windows CI only. */
 import { createHash, randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, linkSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Agent, PROGRAMS, ps, ROOT, run, sleep, type Line } from './tools'
 
@@ -30,6 +30,7 @@ interface Digest {
   path: string
   size?: number
   digest?: string
+  mark?: string
   code?: string
   error?: string
 }
@@ -51,11 +52,57 @@ test('the digest is of the content; the ends alone do not see the middle', async
   middle[MB] = middle[MB]! ^ 1
   const paths = [file('jeden.bin', one), file('zażółć (1).bin', one), file('środek.bin', middle), file('mały.bin', one.subarray(0, 1000)), file('pusty.bin', Buffer.alloc(0))]
   const whole = await digest(true, ...paths)
-  expect(whole).toEqual([one, one, middle, one.subarray(0, 1000), Buffer.alloc(0)].map((b, k) => ({ path: paths[k], size: b.length, digest: sha(b) })))
+  expect(whole).toEqual([one, one, middle, one.subarray(0, 1000), Buffer.alloc(0)].map((b, k) => ({ path: paths[k], size: b.length, digest: sha(b), mark: expect.stringMatching(/^\d+ \d+ \d+ \d+$/) })))
   const ends = await digest(false, ...paths)
   expect(ends[0]!.digest).toBe(sha(Buffer.concat([one.subarray(0, 65536), one.subarray(-65536)])))
   expect(ends[2]!.digest).toBe(ends[0]!.digest)
   expect(ends[3]!.digest).toBe(whole[3]!.digest)
+})
+
+test('the digest says which file it is: the same through a share of this computer and through shares that overlap, another one for a copy', async () => {
+  const inner = `${DIR}\\zdjęcia 2019`
+  mkdirSync(inner)
+  const content = randomBytes(MB)
+  const original = file('zdjęcia 2019\\plaża.jpg', content)
+  const copy = `${DIR}\\zdjęcia 2019\\kopia.jpg`
+  copyFileSync(original, copy)
+  linkSync(original, `${DIR}\\druga nazwa.jpg`)
+  const computer = process.env.COMPUTERNAME!
+  const shares: [string, string][] = [['rs-dupl', DIR], ['rs-dupl-w', inner]]
+  const letters: [string, string][] = [['T', '\\\\localhost\\rs-dupl'], ['U', '\\\\127.0.0.1\\rs-dupl-w'], ['V', `\\\\${computer}\\rs-dupl\\zdjęcia 2019`]]
+  const drop = (): void => {
+    for (const [l] of letters) ps(`if (Test-Path ${l}:) { net use ${l}: /delete /y | Out-Null }; exit 0`)
+    for (const [name] of shares) ps(`Get-SmbShare ${name} -ErrorAction SilentlyContinue | Remove-SmbShare -Force`)
+  }
+  drop()
+  try {
+    for (const [name, path] of shares) ps(`$all = (New-Object Security.Principal.SecurityIdentifier 'S-1-1-0').Translate([Security.Principal.NTAccount]).Value; New-SmbShare -Name ${name} -Path '${path}' -FullAccess $all | Out-Null`)
+    for (const [l, address] of letters) ps(`net use ${l}: '${address}' /persistent:no | Out-Null; if ($LASTEXITCODE) { throw 'net use' }`)
+    const disks = await agent.ask('volumes')
+    const rows = (disks.volumes as { letter: string; share?: string; own?: boolean }[]).filter((v) => letters.some(([l]) => l === v.letter)).map((v) => [v.letter, v.share, v.own])
+    expect(rows).toEqual(letters.map(([l, address]) => [l, address, true]))
+    expect((disks.volumes as { letter: string; share?: string }[]).find((v) => v.letter === 'C')).not.toHaveProperty('share')
+
+    const ways = [original, `${DIR}\\druga nazwa.jpg`, 'T:\\zdjęcia 2019\\plaża.jpg', 'T:\\druga nazwa.jpg', 'U:\\plaża.jpg', 'V:\\plaża.jpg']
+    const copies = [copy, 'T:\\zdjęcia 2019\\kopia.jpg', 'U:\\kopia.jpg', 'V:\\kopia.jpg']
+    const read = async (whole: boolean): Promise<Digest[]> => {
+      const r = await digest(whole, ...ways, ...copies)
+      expect(r.map((d) => [d.path, d.digest]), JSON.stringify(r)).toEqual([...ways, ...copies].map((path) => [path, sha(content)]))
+      return r
+    }
+    const one = await read(true)
+    const marks = one.map((d) => d.mark)
+    console.log(`znaki: ${JSON.stringify(marks)}`)
+    expect(marks[0]).toBeTruthy()
+    expect(new Set(marks.slice(0, ways.length)).size).toBe(1)
+    expect(new Set(marks.slice(ways.length)).size).toBe(1)
+    expect(marks[ways.length]).not.toBe(marks[0])
+    // Reading leaves it alone, also when it goes through the server.
+    await sleep(1500)
+    expect((await read(false)).map((d) => d.mark)).toEqual(marks)
+  } finally {
+    drop()
+  }
 })
 
 test('a compressed file has the content of the ordinary one', async () => {

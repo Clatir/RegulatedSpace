@@ -65,6 +65,13 @@ describe('a share of this computer', () => {
     expect(keptElsewhere('Z:\\Filmy\\a', two, ['Y:\\a'])).toBe('Y:\\a')
     expect(keptElsewhere('Y:\\a', two, ['Z:\\Filmy'])).toBe('Z:\\Filmy')
     expect(keptElsewhere('Y:\\a', two, ['Z:\\Muzyka'])).toBeNull()
+    // A folder of the same name on another computer is another folder, whether the folder of the share is known or not.
+    const nas = at('N', '\\\\nas\\dane')
+    for (const own of [two[1]!, at('Z', '\\\\ten\\dane', true)]) {
+      expect(keptElsewhere('Z:\\Filmy', [own, nas], ['N:\\Filmy']), String(own.folder)).toBeNull()
+      expect(keptElsewhere('N:\\Filmy', [own, nas], ['Z:\\Filmy']), String(own.folder)).toBeNull()
+    }
+    expect(keptElsewhere('Z:\\Filmy', [at('Z', null, null), nas], ['N:\\Filmy'])).toBe('N:\\Filmy')
   })
   it('what is marked under its letter is found on the ordinary disk too', () => {
     const kept = (path: string, keep: string, share = '\\\\komputer\\dane', own: boolean | null = true) => keptElsewhere(path, [at('Z', share, own)], [keep])

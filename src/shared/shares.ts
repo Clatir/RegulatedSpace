@@ -72,7 +72,8 @@ export function keptElsewhere(path: string, letters: readonly NetLetter[], keep:
     if (letterOf(kept) === letterOf(path) || (!at && !its)) return false
     const place = its ? behind(kept, its) : kept
     if (real !== null && place !== null) return begins(names(real), names(place)) || begins(names(place), names(real))
-    if ((at ?? its)!.own === false) return false
+    // One of them is on another computer; a letter of which not even that is known may show the same server.
+    if (at?.own === false || (its?.own === false && at?.own !== null)) return false
     return real === null ? mayBe(path, at!, place ?? kept) : mayBeMarked(kept, its!, real)
   }
   return keep.find(is) ?? null

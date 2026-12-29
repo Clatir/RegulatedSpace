@@ -93,6 +93,8 @@ describe('znaczniki zwykłymi słowami', () => {
     ])
     expect(skipWords({ path: 'C:\\a', reason: 'denied', detail: '' })).toBe('brak prawa odczytu')
     expect(skipWords({ path: '', reason: 'too-many', detail: '12' })).toBe('lista jest ucięta, dalej jest jeszcze 12')
+    expect(skipWords({ path: 'N:\\zdjecia', reason: 'link', detail: 'to skrót serwera do innego miejsca' })).toBe('to skrót serwera do innego miejsca')
+    expect(skipWords({ path: 'N:\\zdjecia', reason: 'link', detail: '' })).toBe('skrót serwera do innego miejsca')
   })
 })
 

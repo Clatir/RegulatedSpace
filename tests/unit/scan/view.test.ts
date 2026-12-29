@@ -216,6 +216,12 @@ describe('balance', () => {
     expect(b).toMatchObject({ complete: false, reasons: ['2\u00a0foldery bez prawa odczytu.'] })
   })
 
+  it('a shortcut of the server is told, and the scan is complete all the same', () => {
+    const v = open({ tree: { a: MB }, header: { skipped: [{ path: 'N:\\zdjecia', reason: 'link', detail: 'zdanie' }] } })
+    expect(v.summary().balance).toMatchObject({ complete: true, reasons: [] })
+    expect(v.overview().skipped).toHaveLength(1)
+  })
+
   it.each([
     ['damaged', '1', '2\u00a0nieczytelne miejsca na dysku.'],
     ['changed', '1', '2\u00a0elementy zniknęły w trakcie skanu.'],

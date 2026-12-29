@@ -50,6 +50,7 @@ describe('opis stanu pomocnika', () => {
   it.each([
     [running('missing'), 'Pomocnik nie jest zainstalowany.', ['install']],
     [running('ready', { installed: '3' }), 'Pomocnik jest zainstalowany, wersja 3.', ['remove']],
+    [running('ready', { installed: '3', detail: 'Brakuje w nim programu mierzącego klatki gier.' }), 'Pomocnik jest zainstalowany, wersja 3. Brakuje w nim programu mierzącego klatki gier.', ['repair', 'remove']],
     [running('outdated', { installed: '2', bundled: '3' }), 'Zainstalowany pomocnik ma wersję 2, a program potrzebuje wersji 3.', ['update', 'remove']],
     [running('newer', { installed: '4', bundled: '3', detail: 'Jest już nowszy pomocnik. Zaktualizuj program na tym koncie.' }), 'Jest już nowszy pomocnik. Zaktualizuj program na tym koncie.', []],
     [running('newer', { installed: '4', bundled: '3' }), 'Na tym komputerze jest już nowszy pomocnik. Zaktualizuj program na tym koncie.', []],

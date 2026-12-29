@@ -9,7 +9,7 @@ Wspólne formaty i protokoły. Zmienia je tylko sesja główna. Typy TypeScript:
 zajęte według Windowsa = rozmiar − wolne (GetDiskFreeSpaceEx, kolumna „total free”)
 zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśnione
 ```
-- Skan jest **pełny**, gdy |niewyjaśnione| ≤ 0,1% zajętego (odczyt po skanie) i `skipped` jest puste. Dysku sieciowego próg nie dotyczy.
+- Skan jest **pełny**, gdy |niewyjaśnione| ≤ 0,1% zajętego (odczyt po skanie) i `skipped` nie ma nic poza `link`. Dysku sieciowego próg nie dotyczy.
   Inaczej: „skan niepełny” i lista powodów.
 - `alloc` pliku = suma klastrów **wszystkich** jego atrybutów nierezydentnych (każdy strumień `$DATA`, `$EA`, `$REPARSE_POINT`,
   `$ATTRIBUTE_LIST` i inne), liczona z list fragmentów: tylko fragmenty z prawdziwym LCN. Fragment rzadki to 0. Dane rezydentne to 0.
@@ -75,7 +75,7 @@ PINNED (0x80000) · 131072 UNPINNED (0x100000) · 262144 SURROGATE (symlink, jun
 
 **Pominięte** (`skipped`): `reason` = `denied` (brak dostępu) · `damaged` (rekord nieczytelny: sygnatura inna niż `FILE` przy zajętym
 rekordzie, zły fixup, części pliku niezgodne z jego spisem albo spis na dysku starszy niż wpis pliku; `detail` mówi zdaniem, co) · `busy` · `changed` (zniknął w trakcie) ·
-`offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej).
+`offline` (dysk sieciowy przestał odpowiadać) · `too-many` (lista ucięta po 5000, `detail` = ile dalej) · `link` (skrót serwera do innego miejsca albo druga nazwa folderu obok; `detail` mówi zdaniem, co; skan zostaje pełny).
 
 ## 3. Programy pomocnika (T1–T5)
 
@@ -539,7 +539,7 @@ Typy: `src/shared/net.ts`, `PutItem.mtime`, `QuarantineItem.share`. Usługa dzia
 dysku sieciowym robi **agent prawami użytkownika**. Okno kieruje rzecz po rodzaju dysku: lokalna do usługi, sieciowa do agenta. Człowiek widzi
 jedną kwarantannę, jeden dziennik i te same słowa.
 
-- **Miejsce**: `X:\$RegulatedSpace.Quarantine.siec\<guid>\item` i `meta.json` na samym udziale, folder ukryty, znika z ostatnią rzeczą. Tylko zmiana nazwy w obrębie
+- **Miejsce**: `X:\$RegulatedSpace.Quarantine.siec\<guid>\item` i `meta.json` na samym udziale, folder ukryty, znika z ostatnią rzeczą. Na udziale z dysku tego komputera obowiązują te same odmowy co lokalnie (dysk USB, exFAT, ReFS). Tylko zmiana nazwy w obrębie
   udziału, nigdy kopiowanie. `meta.json`: `format`, `owner` (SID konta), `rel` (ścieżka od korzenia dysku), `share`, `movedAt`, `reason`, `files`, `bytes`, `stamp`, `dir`.
   Zapisany i odłożony na dysk przed zmianą nazwy; `item` istnieje = w kwarantannie, sam `meta.json` = przeniesienie nie doszło i wpis się sprząta (tylko własny).
 - **Czyje**: na liście jest tylko to, co przeniosło to konto (`owner`). Cudze i nieczytelne to zdanie w `gaps` z folderem, w którym leżą; niczego w nich nie ruszamy.
@@ -598,9 +598,10 @@ Kody instalatora 28, 29 i 45: pomocnik odinstalowany, ale zadanie zostało (44: 
 
 ### Klatki gry (D55)
 `PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed
-każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows` (`[takty licznika QPC, pid, ms od poprzedniej, ms na ekranie]`, −2 = nie wiadomo, czy trafiła na ekran), `next`, `why`, `ended` · `frames.stop`. Agent: `rec.start {frames}`, zdarzenie
-`rec.frames {on, why}`; `SavedRecording.stutters` = liczba zacięć. Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
-systemowym, które kończy się razem z usługą; bez `frames.take` przez 10 s kończy go sama i zamyka sesję śledzenia. Agent zostawia tylko klatki programu na wierzchu i dopisuje je do nagrania (`Recording.frames`). Bez niego
+każdym uruchomieniem. Usługa: `frames.start` → `frames.take {from}` → `rows` (`[takty licznika QPC, pid, ms od poprzedniej, ms na ekranie, miejsce rysowania]`, −2 = nie wiadomo, czy trafiła na ekran), `next`, `more`, `lost: [[od, do]]` w taktach (zgubione dane), `ended`, a przy nim `why` · `frames.stop`. Agent: `rec.start {frames}`, zdarzenie
+`rec.frames {on, why}`; `SavedRecording.stutters` = liczba zacięć, `null` = nie wiadomo (końca klatek nie widać). Uruchamia go tylko w trakcie nagrywania, na koncie `LocalService`, bez okna, w jednym zadaniu
+systemowym, które kończy się razem z usługą; po 10 własnych spojrzeniach bez `frames.take` (sen się nie liczy) kończy go sama i zamyka sesję śledzenia. Agent zostawia tylko klatki programu na wierzchu i dopisuje je do nagrania (`Recording.frames`: też `front` = kto był na wierzchu, `until` = do kiedy klatki przyszły, `unmeasured` i `lost` w ms).
+Brak albo podmiana PresentMona: `helper.status` = `ready` z `detail`, okno daje „Zainstaluj ponownie”. Bez niego
 nagranie działa jak dotąd, a `why` mówi, dlaczego klatek nie ma. Nic nie jest wstrzykiwane do gry ani rysowane nad nią.
 
 ### Kolejka odinstalowania i wielkość interfejsu (D52, D53)

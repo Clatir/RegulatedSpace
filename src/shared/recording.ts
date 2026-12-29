@@ -3,7 +3,8 @@
  * something was at its limit; the culprit is the process that took much more of that thing than it usually did. A stutter
  * is a frame of the game that took much longer than usual (D55): a symptom, so it is told with what was at its limit then.
  */
-import type { Recording, RecordingFrame, RecordingSample } from './slow'
+import { SILENT_MS, gameFrames, type Still } from './game-frames'
+import type { Recording, RecordingSample } from './slow'
 
 export type Cause = 'procesor' | 'pamiec' | 'dysk' | 'karta' | 'sterowniki' | 'zatrzymanie'
 
@@ -175,8 +176,12 @@ export interface Stutter {
   usual: number
   /** How many frames in it took too long. */
   frames: number
+  /** Nobody saw the end of the longest one, so it lasted at least so long. */
+  open: boolean
   /** So long that it may just as well be a loading screen. */
   long: boolean
+  /** Windows lost what it knew about frames just then, so it may be only the trace of that. */
+  lost: boolean
   /** What was at its limit just then; null = nothing that was not at its limit all the time (`always`). */
   moment: Moment | null
   always: Cause[]
@@ -185,18 +190,22 @@ export interface Stutter {
 }
 
 export interface FrameReport {
-  /** The program that was in front the longest. */
+  /** The program in front at the shortcut; when it has no frames, the one that was there the longest. */
   pid: number
   name: string
-  /** Frames per second: the median. */
+  /** Frames per second in a usual second; those that reached the screen, where Windows says so. */
   rate: number
   /** ms; one frame in a hundred took longer. */
   slowest: number
   /** The worst of them, those just before the shortcut first; `count` = all. */
   stutters: Stutter[]
   count: number
-  /** ms from its last frame to the end of the recording, when that is long: it stopped showing them or left the front. */
+  /** ms at the end of which nobody knows how the picture went, so nobody may say that it did not stutter; null = known. */
   silentMs: number | null
+  /** How long before the end of the recording the game left the front; null = it was there. */
+  leftMs: number | null
+  /** ms in which it was in front and nothing measured. */
+  unmeasuredMs: number
   /** Other programs that were in front for a while. */
   others: string[]
 }
@@ -208,44 +217,27 @@ export interface FrameReport {
  */
 export const STUTTER = { times: 2.5, ms: 40, longMs: 2000 }
 const USUAL = { share: 1 / 3, aroundMs: 15_000, stepMs: 2000, mostMs: 5000 }
-/** Fewer frames, or a shorter time, say nothing about what is usual. */
-const FEWEST = { frames: 30, ms: 2000 }
-/** Frames come to the agent a moment late. */
-const SILENT_MS = 2000
 
-interface Timed {
-  t: number
-  /** ms in which the program showed nothing new. */
-  ms: number
-}
-
-/** The frames of each program with their times; the first after a hole has none, because nobody knows when it began. */
-function timed(rows: readonly RecordingFrame[]): Map<number, Timed[]> {
-  const out = new Map<number, Timed[]>()
-  const last = new Map<number, number>()
-  for (const [t, pid, between] of [...rows].sort((a, b) => a[0] - b[0])) {
-    const gap = t - (last.get(pid) ?? -Infinity)
-    last.set(pid, t)
-    // A program may draw in two places at once: what counts is that nothing new came from either.
-    if (gap > between + 2) continue
-    if (!out.has(pid)) out.set(pid, [])
-    out.get(pid)!.push({ t, ms: Math.min(between, gap) })
-  }
-  return out
+interface Usual {
+  /** What a frame is measured against. */
+  bar: number
+  /** How often a new one came: frames made in pairs are not all as long as the longer of the two. */
+  every: number
 }
 
 /** How long a frame usually took around `t`. */
-function usualAround(frames: readonly Timed[]): (t: number) => number {
-  const known = new Map<number, number>()
+function usualAround(stills: readonly Still[]): (t: number) => Usual {
+  const known = new Map<number, Usual>()
   return (t) => {
     const step = Math.floor(t / USUAL.stepMs)
     if (!known.has(step)) {
       const middle = (step + 0.5) * USUAL.stepMs
-      const near = frames.filter((f) => Math.abs(f.t - middle) <= USUAL.aroundMs).sort((a, b) => a.ms - b.ms)
+      const near = stills.filter((s) => Math.abs(s.from - middle) <= USUAL.aroundMs).sort((a, b) => a.ms - b.ms)
       // One loading screen is not what the whole time around it was like.
-      const weight = (f: Timed): number => Math.min(f.ms, USUAL.mostMs)
-      let left = near.reduce((sum, f) => sum + weight(f), 0) * USUAL.share
-      known.set(step, near.find((f) => (left -= weight(f)) <= 0)?.ms ?? 0)
+      const weight = (s: Still): number => Math.min(s.ms, USUAL.mostMs)
+      let left = near.reduce((sum, s) => sum + weight(s), 0) * USUAL.share
+      const bar = near.find((s) => (left -= weight(s)) <= 0)?.ms ?? 0
+      known.set(step, { bar, every: mean(near.filter((s) => s.ms <= bar * STUTTER.times).map((s) => s.ms)) })
     }
     return known.get(step)!
   }
@@ -254,44 +246,46 @@ function usualAround(frames: readonly Timed[]): (t: number) => number {
 /** How the game in front ran; null = no frames, or too few to say anything. */
 export function findStutters(r: Recording): FrameReport | null {
   const { samples } = r
-  const all = timed(r.frames?.rows ?? [])
-  const time = (f: readonly Timed[]): number => f.reduce((sum, x) => sum + x.ms, 0)
-  const [main, ...rest] = [...all].filter(([, f]) => f.length >= FEWEST.frames && time(f) >= FEWEST.ms).sort((a, b) => time(b[1]) - time(a[1]))
-  if (!main || !samples.length) return null
-  const [pid, frames] = main
+  const game = gameFrames(r)
+  if (!game || !samples.length) return null
+  const { pid, stills, rate, silentMs, leftMs, unmeasuredMs } = game
   const name = (p: number): string => r.processes[p] ?? `proces ${p}`
 
-  const usual = usualAround(frames)
-  const spans: (Pick<Stutter, 'from' | 'to' | 'ms' | 'usual' | 'frames'>)[] = []
-  for (const { t, ms } of frames) {
+  const usual = usualAround(stills)
+  const spans: Pick<Stutter, 'from' | 'to' | 'ms' | 'usual' | 'frames' | 'open'>[] = []
+  for (const { from, to, ms, open = false } of stills) {
     // Looking around is the slow part, and few frames get this far.
     if (ms < STUTTER.ms) continue
-    const normal = usual(t)
-    if (ms < normal * STUTTER.times) continue
+    const { bar, every } = usual(from)
+    if (ms < bar * STUTTER.times) continue
     const last = spans.at(-1)
-    if (last && t - ms - last.to <= JOIN_MS) {
-      last.to = t
+    if (last && from - last.to <= JOIN_MS) {
+      last.to = to
       last.frames++
-      if (ms > last.ms) Object.assign(last, { ms, usual: normal })
-    } else spans.push({ from: t - ms, to: t, ms, usual: normal, frames: 1 })
+      if (ms > last.ms) Object.assign(last, { ms, usual: every, open })
+    } else spans.push({ from, to, ms, usual: every, frames: 1, open })
   }
 
   const over = samples.map((s) => pressure(s, r))
-  const weight = (s: { to: number; ms: number }): number => s.ms * (s.to <= r.markedAt && r.markedAt - s.to <= NEAR_MARK_MS ? 3 : 1)
+  const weight = (s: { to: number; ms: number }): number => s.ms * (r.markedAt - s.to <= NEAR_MARK_MS ? 3 : 1)
   const told = spans.sort((a, b) => weight(b) - weight(a)).slice(0, MAX_MOMENTS)
-  const ms = frames.map((f) => f.ms).sort((a, b) => a - b)
-  const silent = samples.at(-1)!.t - frames.at(-1)!.t
+  const ms = stills.map((s) => s.ms).sort((a, b) => a - b)
   return {
     pid,
     name: name(pid),
-    rate: 1000 / median(ms),
+    rate,
     slowest: ms[Math.floor(ms.length * 0.99)]!,
-    stutters: told.map((s) => ({ ...s, long: s.ms >= STUTTER.longMs, ...limitsAt(r, over, s.from, s.to) })),
+    stutters: told.map((s) => ({ ...s, long: s.ms >= STUTTER.longMs, lost: (r.frames?.lost ?? []).some(([from, to]) => from < s.to && to > s.from), ...limitsAt(r, over, s.from, s.to) })),
     count: spans.length,
-    silentMs: silent > SILENT_MS ? silent : null,
-    others: [...new Set(rest.map(([p]) => name(p)))].filter((n) => n !== name(pid))
+    silentMs,
+    leftMs,
+    unmeasuredMs,
+    others: [...new Set(game.others.map(name))].filter((n) => n !== name(pid))
   }
 }
+
+/** Only then may „none” be said: an end nobody saw is where a picture may have stood, and it is why the shortcut was pressed. */
+export const sawAll = (f: FrameReport): boolean => f.silentMs === null && f.unmeasuredMs <= SILENT_MS
 
 /** A reading tells of the time since the one before it, so those that touch the stutter are asked. */
 function limitsAt(r: Recording, over: readonly Record<Cause, number>[], from: number, to: number): Pick<Stutter, 'moment' | 'always' | 'cardRead'> {

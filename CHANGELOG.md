@@ -12,6 +12,10 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
 - „Do zrobienia” zbiera wszystko: miejsce, dyski, start Windowsa, nieużywane programy, czyszczenie i stare pliki.
 - „Usuń trwale” jest przy każdym usuwaniu: także w Duplikatach, Czyszczeniu i przy folderach po odinstalowanym programie. Windows pyta
   o zgodę raz, a bez niej wszystko wraca na miejsce. Czyszczenie pokazuje przedtem, z których folderów i ile zniknie.
+- „Co przybyło” ma wybór „W tym tygodniu”: porównuje ze skanem sprzed co najmniej 7 dni i podaje jego datę.
+- „Czyszczenie” od razu pokazuje, gdzie leży każda kategoria, i ma grupę „Nie ruszać” z powodami.
+- „Programy” mają filtr „Wbudowane”: aplikacje Windowsa, które można odinstalować i pobrać z powrotem ze Sklepu Microsoft.
+- „Do zrobienia” podaje datę skanu, z którego jest liczba.
 - Te same rzeczy nazywają się wszędzie tak samo, a „nie wiadomo” zastępuje puste miejsca i kreski.
 - Od tej wersji starszy program na drugim koncie nie cofa nowszego pomocnika. Gdy używasz programu na kilku kontach, zaktualizuj go na każdym.
 - Ustawienie zmienione tuż przed zamknięciem programu nie ginie.

@@ -74,7 +74,7 @@ describe('gdzie to leży', () => {
     await act(async () => void (await new Promise((r) => setTimeout(r, 30))))
     expect(document.querySelector('[data-testid^="clean-details-"]')).toBeNull()
     expect(text('clean-windows-old-where')).toBe('C:\\Windows.old')
-    expect(text('clean-temp-where')).toBe('C:\\Windows\\Temp\\b.tmp i jeszcze 2\u00a0miejsca')
+    expect(text('clean-temp-where')).toBe('C:\\Windows\\Temp 3\u00a0rzeczy w tym folderze')
     expect(text('clean-chrome-cache-where')).toBe('Nie udało się odczytać, gdzie to leży. Lista dysków nie odpowiada.')
     // Nothing is there, so there is nothing to ask about.
     expect([...asked].sort()).toEqual(Object.keys(PLACES).sort())

@@ -342,3 +342,5 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T546 | Dziennik pomocnika nigdy nie pisze przez dowiązanie, a po zmianie praw folderów usługa przestaje go pisać do ponownej instalacji: T524 trzyma foldery, nie pliki w nich. |
 | T547 | Po aktualizacji przerwanej między dwoma plikami `rs-setup` odmawia, gdy jest starszy od starszego z nich. Okno nie proponuje instalacji, która zostałaby odrzucona. |
 | T548 | „Usuń trwale” jest przy każdym usuwaniu (D23): także w Duplikatach, Czyszczeniu i przy folderach po odinstalowaniu. Wszędzie to przeniesienie, a potem jedna zgoda Windowsa; bez niej pliki wracają. Kopia, której oryginał zniknął w trakcie, zostaje w kwarantannie mimo „Usuń trwale”. |
+| T549 | „W tym tygodniu” to najnowszy skan tego dysku starszy od oglądanego o co najmniej 7 dni. Gdy go nie ma, ekran mówi, od kiedy będzie, i nie bierze bliższego. |
+| T550 | Wiele rzeczy z jednego folderu to w Czyszczeniu jedna linia z folderem i liczbą, tak samo w wierszu kategorii i w oknie pytania. |

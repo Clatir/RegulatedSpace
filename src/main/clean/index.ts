@@ -6,7 +6,7 @@ import type { Outcome, Settings } from '@shared/api'
 import { STOPPED } from '@shared/bin'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
-import type { CleanApi, CleanDone, CleanReady, CleanRow, CleanStep, CleanWhere, Closed, LeftWhy, RunningApp } from '@shared/clean'
+import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
 import { counted } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
 import type { PutItem, PutResult, RestoreResult } from '@shared/quarantine'
@@ -109,17 +109,6 @@ interface Moving {
 type Measured = PutItem & { dir?: boolean; newest?: number; code?: string; error?: string }
 
 const low = (s: string): string => s.toLowerCase()
-/** A folder of a thousand temporary files is one line, and the other places are still seen beside it. */
-function whereOf(items: readonly PutItem[]): CleanWhere[] {
-  const by = new Map<string, CleanWhere & { first: string }>()
-  for (const { path, bytes } of items) {
-    const folder = path.slice(0, path.lastIndexOf('\\'))
-    const w = by.get(low(folder))
-    if (w) by.set(low(folder), { ...w, places: w.places + 1, bytes: w.bytes + bytes })
-    else by.set(low(folder), { path: folder, places: 1, bytes, first: path })
-  }
-  return [...by.values()].map(({ first, ...w }) => (w.places === 1 ? { ...w, path: first } : w)).sort((a, b) => b.bytes - a.bytes)
-}
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 const names = (apps: readonly RunningApp[]): string => [...new Set(apps.map((a) => programName(a.name)))].join(', ')
 /** SQLite keeps a database in one file and what it has not written into it yet in these beside it. */

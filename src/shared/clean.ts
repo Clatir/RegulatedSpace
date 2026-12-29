@@ -91,6 +91,18 @@ export interface CleanWhere {
   bytes: number
 }
 
+/** A folder of a thousand temporary files is one line, and the other places are still seen beside it. */
+export function whereOf(items: readonly { path: string; bytes: number }[]): CleanWhere[] {
+  const by = new Map<string, CleanWhere & { first: string }>()
+  for (const { path, bytes } of items) {
+    const folder = path.slice(0, path.lastIndexOf('\\'))
+    const w = by.get(folder.toLowerCase())
+    if (w) by.set(folder.toLowerCase(), { ...w, places: w.places + 1, bytes: w.bytes + bytes })
+    else by.set(folder.toLowerCase(), { path: folder, places: 1, bytes, first: path })
+  }
+  return [...by.values()].map(({ first, ...w }) => (w.places === 1 ? { ...w, path: first } : w)).sort((a, b) => b.bytes - a.bytes)
+}
+
 /** One category as it is on the disk now: what the question shows and what the button says. */
 export interface CleanReady {
   id: string

@@ -77,7 +77,7 @@ test('nic nie jest zaznaczone samo, liczby zgadzają się z „Dyskiem”, a pli
   await expect(page.getByTestId('clean-chrome-cookies-box')).not.toBeChecked()
   // Where it lies is said before anything is opened (D9).
   await expect(page.getByTestId('clean-chrome-cache-where')).toContainText(`${LOCAL}\\Google\\Chrome\\User Data\\Default\\`)
-  await expect(page.getByTestId('clean-temp-where')).toContainText(/^C:\\.*\\Temp\\.* i jeszcze [\d\s]+miejsc/)
+  await expect(page.getByTestId('clean-temp-where')).toHaveText(/^C:\\Users\\Test\\AppData\\Local\\Temp [\d\s]+rzeczy w tym folderze i jeszcze 1\smiejsce$/)
   await expect(page.locator('[data-testid^="clean-details-"]')).toHaveCount(0)
   await shot(page, 'czyszczenie')
   await page.getByTestId('shelf-nie-ruszac').scrollIntoViewIfNeeded()

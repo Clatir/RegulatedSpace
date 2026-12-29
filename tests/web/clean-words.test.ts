@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CleanDone, CleanPlace, CleanReady, CleanRow } from '@shared/clean'
-import { ageWords, amountWords, chosenOf, closeWords, doneWords, goneWords, isEmpty, readyWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, usedWords, whyNot } from '@renderer/features/clean/words'
+import { ageWords, amountWords, chosenOf, closeWords, doneWords, goneWords, isEmpty, readyWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, usedWords, whereWords, whyNot } from '@renderer/features/clean/words'
 
 const GB = 1024 ** 3
 const plain = (s: string | null): string | null => s && s.replace(/\u00a0/g, ' ')
@@ -58,6 +58,13 @@ describe('zamykanie i braki', () => {
     expect(plain(closeWords(app))).toBe('Zamknij Chrome (5 okien)')
     expect(closeWords({ ...app, windows: 1 })).toBe('Zamknij Chrome')
     expect(closeWords({ ...app, name: 'EpicGamesLauncher', title: null, windows: 0 })).toBe('Zamknij Epic Games Launcher')
+  })
+  it('miejsce kategorii: jedna rzecz to jej ścieżka, wiele rzeczy w folderze to folder', () => {
+    const at = (path: string, bytes: number) => ({ path, bytes }) as CleanPlace
+    expect(whereWords([])).toBeNull()
+    expect(whereWords([at('C:\\Windows\\MEMORY.DMP', 5)])).toEqual({ path: 'C:\\Windows\\MEMORY.DMP', more: null })
+    expect(plain(whereWords([at('C:\\T\\a', 2), at('C:\\W\\duży', 3), at('C:\\t\\b', 2)])!.more)).toBe('2 rzeczy w tym folderze i jeszcze 1 miejsce')
+    expect(whereWords([at('C:\\T\\a', 2), at('C:\\W\\duży', 3), at('C:\\t\\b', 2)])!.path).toBe('C:\\T')
   })
   it('brak źródła to nasz brak, a nie milczenie producenta', () => expect(SHELVES.map((s) => s.hint).join(' ')).not.toMatch(/nie pisze|nie ma na to źródła u producenta/))
   it('data ma nazwę tego, czym jest', () => {

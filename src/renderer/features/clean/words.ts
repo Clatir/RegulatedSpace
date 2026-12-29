@@ -1,5 +1,5 @@
 /** What „Czyszczenie” says about a category; kept apart from the screen, so that it can be tested as text. */
-import type { CleanDone, CleanLeft, CleanPlace, CleanReady, CleanRow, RunningApp } from '@shared/clean'
+import { whereOf, type CleanDone, type CleanLeft, type CleanPlace, type CleanReady, type CleanRow, type CleanWhere, type RunningApp } from '@shared/clean'
 import type { BinTotals } from '@shared/bin'
 import { programName } from '@shared/catalog'
 import type { CleanCategory } from '@shared/catalog/types'
@@ -26,15 +26,17 @@ export const UNTOUCHED: { what: string; why: string }[] = [
 
 export interface Where {
   path: string
-  /** „i jeszcze 3 miejsca”; null = it is all in one place. */
+  /** „623 rzeczy w tym folderze i jeszcze 3 miejsca”; null = the path alone says it all. */
   more: string | null
 }
-/** The place that takes the most, which is also the first in the details, and how many more there are. */
+/** The place that takes the most, the same as the first one in the question before the cleaning, and how many more there are. */
 export function whereWords(places: readonly CleanPlace[]): Where | null {
-  if (!places.length) return null
-  const first = places.reduce((a, p) => (p.bytes > a.bytes ? p : a))
-  return { path: first.path, more: places.length > 1 ? `i jeszcze ${counted(places.length - 1, 'miejsce', 'miejsca', 'miejsc')}` : null }
+  const [first, ...rest] = whereOf(places)
+  if (!first) return null
+  return { path: first.path, more: [insideWords(first), rest.length && `i jeszcze ${counted(rest.length, 'miejsce', 'miejsca', 'miejsc')}`].filter(Boolean).join(' ') || null }
 }
+/** Null = the path is the thing itself. */
+export const insideWords = (w: CleanWhere): string | null => (w.places > 1 ? `${counted(w.places, 'rzecz', 'rzeczy', 'rzeczy')} w tym folderze` : null)
 
 /** Nothing to take and nothing to say about it. */
 export const isEmpty = (r: CleanRow): boolean => r.bytes === 0 && r.places === 0 && r.leftCount === 0 && r.tooNew === 0

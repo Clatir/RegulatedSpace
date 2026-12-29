@@ -11,7 +11,7 @@ import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
 import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
-import { amountWords, apart, chosenOf, doneWords, goneWords, readyWords, specialWords, type Taken } from './words'
+import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
 const takenFrom = (ready: readonly CleanReady[]): Taken[] =>
   ready.filter((r) => !r.skipped).map((r) => ({ id: r.id, how: categoryOf(r.id)!.how, unknown: r.bytes === null, files: r.files, bytes: r.bytes ?? 0 }))
@@ -138,7 +138,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       {places.length > 0 && (
         <>
           <p className="leading-snug">Miejsca, z których to zniknie:</p>
-          <PathList label="Miejsca" testId="clean-confirm-where" rows={places.flatMap((r) => r.where.map((w) => ({ path: w.path, amount: formatSize(w.bytes), ...(w.places > 1 && { note: `${counted(w.places, 'rzecz', 'rzeczy', 'rzeczy')} w tym folderze` }) })))} />
+          <PathList label="Miejsca" testId="clean-confirm-where" rows={places.flatMap((r) => r.where.map((w) => ({ path: w.path, amount: formatSize(w.bytes), note: insideWords(w) ?? undefined })))} />
         </>
       )}
       {items.length > 0 && (

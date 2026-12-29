@@ -585,8 +585,9 @@ Typy: `src/shared/system.ts`. `Change.what`: `power`, `hibernation`, `wake`, `di
 `mode` ma też `source` (prąd albo bateria) i `other` (wartość drugiego źródła), `WakeDevice` ma `model`, `system.settings` przyjmuje `only: 'displays'`, a „Cofnij” monitora oddaje `trial`. `source` w zmianie trybu (`prad`, `bateria`; `null` = prąd) inne niż teraz = `zmienione`. `displays[].device`
 i `hibernation.file` (`pelny`, `maly`, `null`) mówią, którego monitora i jakiego pliku dotyczy zdanie. Druga zmiana tej samej rzeczy przejmuje stan sprzed pierwszej, więc obowiązuje najwyżej jedna. Plan, tryb i monitor działają od razu i nie mają pomiaru „przed”.
 
-Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Zmiany monitora należą do sesji
-użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`.
+Hibernacja wyłączona usuwa `hiberfil.sys` i szybkie uruchamianie; pytanie mówi to przed zmianą i podaje rozmiar pliku. „Cofnij” przywraca też poprzedni rodzaj pliku. Gdy przerwie się w połowie, start usługi kończy je
+tylko wtedy, gdy stan jest dokładnie taki, jaki zostawił ostatni krok (`left` w części wpisu); inaczej wpis czeka na człowieka. Zmiany monitora należą do sesji
+użytkownika, więc ich dziennik (`display-changes.json`, `id` = `ekran-<guid>`) prowadzi okno i łączy z `changes.list`. `Listed.displayGaps` = braki, które dotyczą tylko tego dziennika.
 
 ### Pomiar następnego startu (D51)
 Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootrun.state` → `armed`, `armedAt`, `running`, `left` (zadanie, którego Windows nie oddał), `trouble`; agent kończy przez `bootrun.done {run, outcome}`. `arm` tworzy w `\RegulatedSpace\` jedno zadanie przy najbliższym

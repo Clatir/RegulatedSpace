@@ -151,10 +151,10 @@ describe('odinstalowanie a kwarantanna', () => {
   })
 
   it('szuka tego samego folderu, który zakłada pomocnik, i tylko na dyskach stałych', () => {
-    const rules = readFileSync('helper/src/Common/QuarantineRules.cs', 'utf8')
-    const name = /FolderName = "([^"]+)"/.exec(rules)![1]!
+    const names = readFileSync('helper/src/Common/Names.cs', 'utf8')
+    const name = / Quarantine = "([^"]+)"/.exec(names)![1]!
     expect(name).toBe('$RegulatedSpace.Quarantine')
-    const shared = /NetFolderName = FolderName \+ "([^"]+)"/.exec(rules)![1]!
+    const shared = /NetQuarantine = Quarantine \+ "([^"]+)"/.exec(names)![1]!
     // The disk is a fixed one before its folders are looked for: the letter of a server that is off would keep the uninstaller waiting.
     expect(look).toMatch(/GetDriveType\(t "\$R9:\\"\) i \.R7'\s+\$\{if\} \$R7 = 3\s+\$\{if\} \$\{FileExists\}/)
     for (const n of [name, name + shared]) expect(look).toContain(`\${FileExists} "$R9:\\$${n}"`)

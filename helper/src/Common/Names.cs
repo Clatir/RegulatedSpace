@@ -27,5 +27,7 @@ namespace RegulatedSpace
         public const string AdminExe = "rs-admin.exe";
         public const string AgentExe = "rs-agent.exe";
         public const string SetupExe = "rs-setup.exe";
+        /// <summary>Folders in the root of a disk: of the service, and of the agent on a shared folder.</summary>
+        public const string Quarantine = "$RegulatedSpace.Quarantine", NetQuarantine = Quarantine + ".siec";
     }
 }

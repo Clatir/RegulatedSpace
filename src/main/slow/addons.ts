@@ -23,7 +23,7 @@ const CHROMIUM = [
   { where: 'edge', name: 'Edge', dir: ['Microsoft', 'Edge', 'User Data'] }
 ] as const
 /** What such an entry says about being changed here. */
-const IN_BROWSER = { changeable: 'nie', why: 'Ten dodatek włącza się i wyłącza tylko w przeglądarce.', changeId: null } as const
+const IN_BROWSER = { changeable: 'nie', why: 'Ten dodatek włącza się i wyłącza tylko w przeglądarce.', protected: null, changeId: null } as const
 /** Parts of the browser itself: Chromium's ManifestLocation COMPONENT and EXTERNAL_COMPONENT. */
 const BUILT_IN = new Set([5, 10])
 

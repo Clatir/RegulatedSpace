@@ -100,7 +100,10 @@ namespace RegulatedSpace.SlowCli
                     f.Critical = Json.Bool(q, "critical", false);
                     f.Shielded = Json.Bool(q, "shielded", false);
                     f.Allowed = Json.Bool(q, "allowed", false);
-                    f.Guard = Guarded.Find(null, f.Program ?? f.Name, null, MakerOf(q, "unread"));
+                    f.JudgedAgain = Json.Bool(q, "judgedAgain", false);
+                    f.Network = Json.Bool(q, "network", false);
+                    f.OfWindows = MakerOf(q, "unread").OfWindows;
+                    f.Guard = Guarded.OfProcess(f.Program ?? f.Name, MakerOf(q, "unread"), Json.Str(q, "package"));
                     if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) f.Services.Add((string)x);
                     ProcessAnswer a = ProcessRules.Judge(f);
                     r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
@@ -122,7 +125,7 @@ namespace RegulatedSpace.SlowCli
             }
         }
 
-        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), null); }
+        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), Json.Str(q, "version")); }
 
         static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail); }
     }

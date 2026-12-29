@@ -21,6 +21,8 @@ namespace RegulatedSpace
         static extern bool GetProcessTimes(IntPtr process, out long created, out long ended, out long kernel, out long user);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern int GetPackageFullName(IntPtr process, ref int length, StringBuilder name);
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool IsProcessCritical(IntPtr process, out bool critical);
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -76,7 +78,18 @@ namespace RegulatedSpace
             {
                 StringBuilder sb = new StringBuilder(32768);
                 int size = sb.Capacity;
-                return QueryFullProcessImageName(handle, 0, sb, ref size) && sb.Length > 0 ? sb.ToString() : null;
+                return QueryFullProcessImageName(handle, 0, sb, ref size) && sb.Length > 0 ? ProgramFile.Long(sb.ToString()) : null;
+            }
+        }
+
+        /// <summary>„Name_version_…” of the package it was started from (the Store, Game Pass); null = from none.</summary>
+        public string Package
+        {
+            get
+            {
+                StringBuilder sb = new StringBuilder(1024);
+                int length = sb.Capacity;
+                return GetPackageFullName(handle, ref length, sb) == 0 && sb.Length > 0 ? sb.ToString() : null;
             }
         }
 

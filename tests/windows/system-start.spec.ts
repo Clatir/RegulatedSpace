@@ -15,6 +15,10 @@ const PROGRAM = `${TEST.programs}\\rs-agent.exe`
 const NONE = { armed: false, armedAt: null, running: false, trouble: null, left: false }
 /** With this file the test build cannot remove a task, as when Windows says no. */
 const HOLDS = `${TEST.data}\\zadania-zostaja`
+/** After every other name of such a task. */
+const STRAY = 'Pomiar startu (zzzzzzzz)'
+/** What rs-setup leaves for the uninstaller of the app. */
+const taskLeft = (): string => ps(`(Get-ItemProperty 'HKLM:\\SOFTWARE\\RegulatedSpace Test' -ErrorAction SilentlyContinue).TaskLeft`)
 
 let agent: Agent, owner: Account, me: string
 const setup = (build: string, ...args: string[]): Ran => run(exe(build, 'rs-setup'), args)
@@ -243,30 +247,6 @@ test('pomiar startu: spokojny komputer kończy pomiar przed czasem', async () =>
   expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
 })
 
-test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
-  await begun()
-  // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
-  const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
-  const before = clock()
-  ps(`Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null`)
-  let moved = 0
-  try {
-    await until('brak wyniku', () => results(), (f) => f.length === 1)
-    moved = clock() - before
-    console.log(`zegar przestawiony o ${moved} ms`)
-  } finally {
-    const off = clock() - before
-    if (Math.abs(off) > 1000) ps(`Set-Date -Adjust ([TimeSpan]::FromMilliseconds(${-off})) | Out-Null`)
-  }
-  expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
-  const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
-  expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('przestawiono zegar')] })
-  expect(r.points[0]!.t).toBeLessThan(5000)
-  expect(r.lengthMs).toBeGreaterThanOrEqual(20_000)
-  expect(r.rows.length).toBeGreaterThan(5)
-  for (const x of r.rows) expect(x.startedMs === null || (x.startedMs > 0 && x.startedMs <= r.lengthMs), JSON.stringify(x)).toBe(true)
-})
-
 test('pomiar startu: gdy Windows nie uruchomił programu, mówi to z kodem', async () => {
   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
   renameSync(PROGRAM, `${PROGRAM}.na-bok`)
@@ -293,10 +273,22 @@ test('pomiar startu: zadania, którego Windows nie oddaje, nikt nie gubi, także
   expect(await ask('state')).toMatchObject({ ok: true, left: false, trouble: expect.stringContaining('urwał się przed końcem') as unknown })
   expect(existsSync(TASKS)).toBe(false)
 
+  // „Anuluj” takes back its own one; the one nobody remembers stays in sight for as long as Windows holds it.
+  const copy = (name: string, as: string) => ps(`$t = Get-ScheduledTask -TaskPath '\\RegulatedSpace Test\\' -TaskName '${name}'; Register-ScheduledTask -TaskPath $t.TaskPath -TaskName '${as}' -Xml ($t | Export-ScheduledTask) | Out-Null`)
+  expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
+  copy(tasks()[0]!.name, STRAY)
+  writeFileSync(HOLDS, STRAY)
+  expect(await ask('disarm')).toMatchObject({ ok: true, armed: false, left: true, trouble: expect.stringContaining('nie udało się usunąć') as unknown })
+  expect(tasks().map((t) => t.name)).toEqual([STRAY])
+  expect(await ask('state')).toMatchObject({ ok: true, armed: false, left: true })
+  rmSync(HOLDS)
+  expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
+  expect(existsSync(TASKS)).toBe(false)
+
   expect(await ask('arm')).toMatchObject({ ok: true, armed: true })
   // The one Windows holds comes first; the other, as of another account, goes all the same.
   const { name } = tasks()[0]!
-  ps(`$t = Get-ScheduledTask -TaskPath '\\RegulatedSpace Test\\' -TaskName '${name}'; Register-ScheduledTask -TaskPath $t.TaskPath -TaskName 'Pomiar startu (zzzzzzzz)' -Xml ($t | Export-ScheduledTask) | Out-Null`)
+  copy(name, STRAY)
   expect(tasks()).toHaveLength(2)
   writeFileSync(HOLDS, name)
   const removed = setup('helper-test', 'remove')
@@ -305,8 +297,10 @@ test('pomiar startu: zadania, którego Windows nie oddaje, nikt nie gubi, także
   expect(service(TEST).exists).toBe(false)
   expect(existsSync(TEST.data)).toBe(false)
   expect(tasks().map((t) => t.name)).toEqual([name])
+  expect(taskLeft()).toBe('1')
   // Nobody remembers this one any more, and the next helper removes it as soon as it runs.
   expect(install().code).toBe(0)
+  expect(taskLeft()).toBe('')
   await startService(TEST)
   await until('zadanie zostało', () => existsSync(TASKS), (there) => !there)
   expect(await ask('state')).toMatchObject({ ok: true, ...NONE })
@@ -367,4 +361,44 @@ test('pomiar startu: aktualizacja pomocnika go nie przerywa, a odinstalowanie za
   expect(existsSync(TEST.programs)).toBe(false)
   expect(service(TEST).exists).toBe(false)
   expect(install().code).toBe(0)
+})
+
+// The last two: Windows writes down every change of its clock, and until the next start no measurement here knows its sign-in.
+test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
+  await begun()
+  // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
+  const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
+  const before = clock()
+  ps(`Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null`)
+  let moved = 0
+  try {
+    await until('brak wyniku', () => results(), (f) => f.length === 1)
+    moved = clock() - before
+    console.log(`zegar przestawiony o ${moved} ms`)
+  } finally {
+    const off = clock() - before
+    if (Math.abs(off) > 1000) ps(`Set-Date -Adjust ([TimeSpan]::FromMilliseconds(${-off})) | Out-Null`)
+  }
+  expect(moved, 'Windows sam cofnął zegar, więc ten test niczego nie sprawdził').toBeGreaterThan(5000)
+  const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
+  expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('przestawiono zegar')] })
+  expect(r.points[0]!.t).toBeLessThan(5000)
+  expect(r.lengthMs).toBeGreaterThanOrEqual(20_000)
+  expect(r.rows.length).toBeGreaterThan(5)
+  for (const x of r.rows) expect(x.startedMs === null || (x.startedMs > 0 && x.startedMs <= r.lengthMs), JSON.stringify(x)).toBe(true)
+})
+
+test('pomiar startu: zegar przestawiony po zalogowaniu, ale przed pomiarem, też odbiera mu zalogowanie', async () => {
+  // The test before this one has moved the clock there and back; an ordinary account reads it in the log.
+  const seen = psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
+  console.log(seen)
+  const moved = seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
+  expect(moved.some((ms) => ms > 9000 && ms < 11_000), seen).toBe(true)
+  expect(moved.some((ms) => ms < -9000 && ms > -11_000), seen).toBe(true)
+
+  await begun()
+  await until('brak wyniku', () => results(), (f) => f.length === 1)
+  const r = JSON.parse(readFileSync(`${RESULTS}\\${results()[0]!}`, 'utf8')) as BootRun
+  expect(r).toMatchObject({ at: null, startedAt: null, startKind: null, firstMs: null, gaps: [expect.stringContaining('Od startu Windowsa przestawiono zegar')] })
+  expect(r.points[0]!.t).toBeLessThan(5000)
 })

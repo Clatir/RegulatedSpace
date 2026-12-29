@@ -39,6 +39,14 @@ namespace RegulatedSpace
         /// <summary>A computer that slept says nothing about its start; some kinds of sleep Windows counts as being awake.</summary>
         const int SleptMs = 1000, PausedMs = 10000;
         const int ClockMs = 2000;
+        const string FromFirst = "więc nie wiadomo, kiedy było zalogowanie. Czas liczy się od pierwszego odczytu.";
+        public const string SetMeanwhile = "W trakcie pomiaru przestawiono zegar Windowsa, " + FromFirst;
+        public const string SetBack = "Po zalogowaniu cofnięto zegar Windowsa, " + FromFirst;
+        const string SetSince = "Od startu Windowsa przestawiono zegar, " + FromFirst;
+        const string NobodyKnows = "Nie da się sprawdzić, czy po zalogowaniu nie przestawiono zegara Windowsa, " + FromFirst;
+        /// <summary>Every setting of the clock, and the starts of Windows, before which none of them matters.</summary>
+        const string ClockQuery = "*[System[(Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1) or (Provider[@Name='Microsoft-Windows-Kernel-Boot'] and EventID=27)]]";
+        const int MostEvents = 200;
 
         /// <summary>The sign-in, 100 ns UTC as Windows counts the birth of a process; 0 = nobody knows.</summary>
         long signIn;
@@ -83,6 +91,34 @@ namespace RegulatedSpace
 
         /// <summary>Whether the clock went another way than the time that passed. `from`, `to`: 100 ns UTC.</summary>
         public static bool ClockSet(long from, long to, long passedMs) { return Math.Abs((to - from) / 10000 - passedMs) > ClockMs; }
+
+        /// <summary>
+        /// Why the time since the sign-in cannot be trusted; null = it can. The sign-in was written down by the clock of that
+        /// moment, and another system on the same computer, which keeps the time in its own way, has Windows set it right by hours
+        /// a moment later: „calm two hours after the sign-in”. `awakeMs`: how long Windows works at the first reading, by a clock
+        /// nobody can set; with fast startup that goes back days, so the log is asked too.
+        /// </summary>
+        public string Doubt(long awakeMs, LogQuestion ask)
+        {
+            if (firstMs > awakeMs + ClockMs) return SetSince;
+            bool start = false, set = false, unread = false;
+            LogRead r = ask("System", ClockQuery, MostEvents, delegate(LogEvent e)
+            {
+                if (start) return;
+                if (e.Id == 27)
+                {
+                    long? kind = e.Number("BootType");
+                    start = kind == 0 || kind == 1;
+                    return;
+                }
+                long? from = e.Time("OldTime"), to = e.Time("NewTime");
+                if (from == null || to == null) unread = true;
+                // A clock set back shows the same hours twice, and nobody knows in which of them the sign-in was.
+                else if (Math.Abs(to.Value - from.Value) > ClockMs && At <= Math.Max(from.Value, to.Value)) set = true;
+            });
+            if (set) return SetSince;
+            return unread || r.Failed || r.Broken > 0 || (!start && !r.All) ? NobodyKnows : null;
+        }
 
         /// <summary>Why a measurement ends that was not watching for so long; null = it goes on. `awakeMs`: of this time, by Windows.</summary>
         public static string Broken(long passedMs, long awakeMs)

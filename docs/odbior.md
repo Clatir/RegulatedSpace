@@ -321,6 +321,6 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O60 Ten sam udział dwa razy (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze.
-- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. Prawdziwa kopia zdjęć na serwerze jest duplikatem.
+- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze. Jeśli masz pendrive albo dysk USB w routerze, zrób to też dla niego.
+- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. Prawdziwa kopia zdjęć na serwerze jest duplikatem. Dysk USB w routerze może dać zdanie „nie wiadomo”.
 - **Co oznacza błąd:** Plik pokazany jako kopia samego siebie: niczego nie zaznaczaj i zgłoś nazwę serwera.

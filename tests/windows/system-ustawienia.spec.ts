@@ -423,7 +423,8 @@ test.describe('odświeżanie monitora na próbę', () => {
     no(await agent.ask('display.set', { display: id, hz, from: hz + 2, width: 1024, height: 768 }), 'zmienione', 'ktoś inny')
     const [, width, height] = /^(\d+)x(\d+)/.exec(start.now)!.map(Number)
     // 59.94 Hz is 59 once and 60 another time: that is no change by somebody else.
-    expect(await agent.ask('display.set', { display: id, hz, from: hz + 1, width, height })).toMatchObject({ ok: true })
+    const back = await agent.ask('display.set', { display: id, hz: hz - 1, from: hz + 1, width, height })
+    expect(back, JSON.stringify(back)).toMatchObject({ ok: true, hz })
     expect(await agent.ask('display.keep')).toMatchObject({ ok: true })
     expect(screen()).toEqual(start)
   })

@@ -8,6 +8,7 @@ import '@fontsource/inter/latin-ext-600.css'
 import './styles/index.css'
 import { App } from './app/App'
 import { ErrorBoundary } from './app/ErrorBoundary'
+import { watchZoom } from './features/settings/ZoomSection'
 import { watchRecorder } from './features/slow/store'
 import { installEscape } from './lib/escape'
 import { loadApp } from './store/app'
@@ -15,6 +16,7 @@ import { loadApp } from './store/app'
 installEscape()
 loadApp()
 watchRecorder()
+watchZoom()
 
 // The whole window in a boundary: a rendering error no inner one took never leaves a blank window.
 createRoot(document.getElementById('root') as HTMLElement).render(

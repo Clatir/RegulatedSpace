@@ -1,10 +1,10 @@
-/** „Programy”: what is installed, what it takes, when it was last used, and its own uninstaller (D26–D31). */
+/** „Programy”: what is installed, what it takes, when it was last used, and the uninstallers, one or several in a queue (D26–D31, D53). */
 import { useEffect, useMemo, useState } from 'react'
 import { builtInNote } from '@shared/builtin'
 import { csvDate } from '@shared/csv'
 import { counted, formatDate, formatSize, UNKNOWN, shownName } from '@shared/format'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
-import { unusedTotal } from '@shared/todo'
+import { programsTotal, unusedTotal } from '@shared/todo'
 import { DEFAULT_UNUSED_MONTHS, SOURCE_NAME } from '@shared/usage'
 import { ContextMenu, menuPoint, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { cx, EmptyState, PageFrame, Segmented } from '../../components/ui'
@@ -14,9 +14,9 @@ import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { copyPath, loadDisk, openTodo } from '../scan/store'
-import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, UninstallDialog, Uninstalling } from './Dialogs'
-import { keepProgram, loadPrograms, reloadPrograms, setMonths, usePrograms } from './store'
-import { afterMonths, diskOf, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
+import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, QueueDialog, UninstallDialog, Uninstalling } from './Dialogs'
+import { keepProgram, loadPrograms, reloadPrograms, setMonths, tick, tickRange, untick, usePrograms } from './store'
+import { afterMonths, diskOf, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, totalWords, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
 
 type Asked = { what: 'uninstall' | 'keep'; row: ProgramRow }
 
@@ -126,7 +126,54 @@ function Details({ row, onAsk }: { row: ProgramRow; onAsk: (what: Asked['what'])
   )
 }
 
-const columns: Column<ProgramRow>[] = [
+/** What is chosen for the queue, also what a filter hides now: nothing is uninstalled that is not counted here. */
+function Ticked({ rows, hidden, onAsk }: { rows: readonly ProgramRow[]; hidden: number; onAsk: () => void }) {
+  const running = usePrograms((s) => s.uninstalling)
+  const leftOut = usePrograms((s) => s.leftOut)
+  const blocked = running && `Trwa odinstalowanie programu „${running.name}”.`
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-1.5" data-testid="programs-ticked">
+      <span className="num min-w-[180px] flex-1 leading-snug" role="status">
+        <b className="font-medium" data-testid="ticked-sum">
+          Zaznaczone: {rows.length} · {totalWords(programsTotal(rows))}
+        </b>
+        {hidden > 0 && <span className="text-muted"> · poza tą listą: {hidden}</span>}
+        {leftOut > 0 && (
+          <span className="block text-[12px] text-warn" data-testid="ticked-left-out">
+            Bez {counted(leftOut, 'programu', 'programów', 'programów')} z ostrzeżeniem (sterowniki, zabezpieczenia, składniki). Takie zaznaczasz tylko pojedynczo.
+          </span>
+        )}
+      </span>
+      <button type="button" className="btn" onClick={untick} data-testid="programs-untick">
+        Odznacz
+      </button>
+      <button type="button" className="btn btn-accent" disabled={!!blocked} title={blocked || undefined} onClick={onAsk} data-testid="programs-queue">
+        Odinstaluj po kolei…
+      </button>
+    </div>
+  )
+}
+
+const columnsWith = (ticked: ReadonlySet<string>): Column<ProgramRow>[] => [
+  {
+    id: 'tick',
+    header: '',
+    width: '40px',
+    cell: (r) => (
+      <input
+        type="checkbox"
+        tabIndex={-1}
+        className="accent-accent"
+        aria-label={`Zaznacz: ${r.name}`}
+        checked={ticked.has(r.id)}
+        disabled={!r.canUninstall}
+        title={r.canUninstall ? undefined : (uninstallBlock(r, null) ?? undefined)}
+        // The row takes the click, so that a range with Shift starts here.
+        readOnly
+        data-testid="program-tick"
+      />
+    )
+  },
   {
     id: 'name',
     header: 'Nazwa i wydawca',
@@ -214,9 +261,11 @@ function List({ data }: { data: ProgramsList }) {
   const sort = usePrograms((s) => s.sort)
   const selected = usePrograms((s) => s.selected)
   const running = usePrograms((s) => s.uninstalling)
+  const tickedIds = usePrograms((s) => s.ticked)
   const [asked, setAsked] = useState<Asked | null>(null)
+  const [queued, setQueued] = useState<ProgramRow[] | null>(null)
   const [menu, setMenu] = useState<{ at: Point; row: ProgramRow } | null>(null)
-  const bar = useToastLift<HTMLElement>()
+  const bar = useToastLift<HTMLDivElement>()
   const count = (f: ProgramFilter) => filterPrograms(data.rows, f, '').length
   const builtIn = count('wbudowane')
   // The last of them has just been uninstalled, and its button is gone with it.
@@ -224,6 +273,10 @@ function List({ data }: { data: ProgramsList }) {
   const rows = useMemo(() => sortPrograms(filterPrograms(data.rows, filter, query), sort), [data, filter, query, sort])
   const at = rows.findIndex((r) => r.id === selected)
   const row = rows[at]
+  const ticked = useMemo(() => new Set(tickedIds), [tickedIds])
+  const columns = useMemo(() => columnsWith(ticked), [ticked])
+  // In the order they were chosen; one that is no longer installed is not among them.
+  const chosenRows = tickedIds.flatMap((id) => data.rows.find((r) => r.id === id) ?? [])
   const games = count('gry')
   const unused = unusedTotal(filter === 'gry' ? filterPrograms(data.rows, 'gry', '') : data.rows)
 
@@ -302,15 +355,31 @@ function List({ data }: { data: ProgramsList }) {
             onSelect={(i) => usePrograms.setState({ selected: rows[i]!.id })}
             sort={sort}
             onSort={(key) => usePrograms.setState({ sort: { key: key as ProgramSortKey, desc: sort.key === key ? !sort.desc : key === 'bytes' } })}
+            marks={{
+              any: chosenRows.length > 0,
+              has: (i) => ticked.has(rows[i]?.id ?? ''),
+              toggle: (i) => tick(rows[i]!),
+              range: (from, to) => tickRange(rows.slice(Math.min(from, to), Math.max(from, to) + 1)),
+              // The boxes are on view, so a click on a row does not empty them.
+              clear: () => undefined
+            }}
             onMenu={(i, point) => setMenu({ at: point, row: rows[i]! })}
           />
         )}
       </div>
-      <section ref={bar} className="flex max-h-[45%] min-h-[60px] shrink-0 flex-col justify-center gap-1 overflow-y-auto border-t border-line bg-side px-5 py-1.5" aria-label="Zaznaczony program" data-testid="program-details">
-        {row ? <Details row={row} onAsk={(what) => setAsked({ what, row })} /> : <p className="text-muted">Zaznacz program, żeby zobaczyć, skąd te liczby, i co można z nim zrobić.</p>}
-      </section>
+      <div ref={bar} className="flex max-h-[45%] min-h-[60px] shrink-0 flex-col border-t border-line bg-side">
+        {chosenRows.length > 0 && <Ticked rows={chosenRows} hidden={chosenRows.filter((r) => !rows.includes(r)).length} onAsk={() => setQueued(chosenRows)} />}
+        <section className="flex min-h-[60px] flex-1 flex-col justify-center gap-1 overflow-y-auto px-5 py-1.5" aria-label="Wybrany program" data-testid="program-details">
+          {row ? (
+            <Details row={row} onAsk={(what) => setAsked({ what, row })} />
+          ) : (
+            <p className="text-muted">Kliknij program, żeby zobaczyć, skąd te liczby, i co można z nim zrobić. Pola przy nazwach (także spacja, Ctrl i Shift) zaznaczają kilka do odinstalowania po kolei.</p>
+          )}
+        </section>
+      </div>
       {menu && <ContextMenu label={menu.row.name} at={menu.at} onClose={() => setMenu(null)} items={items(menu.row)} />}
       {asked?.what === 'uninstall' && <UninstallDialog program={asked.row} onClose={() => setAsked(null)} />}
+      {queued && <QueueDialog rows={queued} onClose={() => setQueued(null)} />}
       {asked?.what === 'keep' && <KeepDialog program={asked.row} onClose={() => setAsked(null)} />}
     </>
   )

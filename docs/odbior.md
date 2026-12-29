@@ -304,7 +304,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 ### O57 Dysk lokalny i sieciowy naraz (1.1.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** W „Kwarantannie” zaznacz jedną zbędną rzecz z C: i jedną z dysku sieciowego, „Usuń trwale”, a w drugim pytaniu Windowsa kliknij „Nie”. Potem wyłącz serwer i otwórz „Kwarantannę” jeszcze raz.
-- **Oczekiwany efekt:** Po „Nie” obie rzeczy dalej leżą w kwarantannie. Bez serwera widać rzeczy lokalne, a o sieciowych jest zdanie.
+- **Oczekiwany efekt:** Po „Nie” obie rzeczy dalej leżą w kwarantannie. Bez serwera widać rzeczy lokalne, a o sieciowych jest zdanie. Gdy serwer zniknie w połowie przenoszenia, po powrocie rzecz ma wpis w dzienniku i „Cofnij”.
 - **Co oznacza błąd:** Brak którejś rzeczy po „Nie”: przestań używać „Usuń trwale” i zgłoś od razu. Okno, które się zawiesza bez serwera: zgłoś.
 
 ### O58 Wielkość interfejsu (1.1.0)
@@ -321,6 +321,6 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O60 Ten sam udział dwa razy (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze. Jeśli masz pendrive albo dysk USB w routerze, zrób to też dla niego.
-- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. Prawdziwa kopia zdjęć na serwerze jest duplikatem. Dysk USB w routerze może dać zdanie „nie wiadomo”.
+- **Jak sprawdzić:** Zmapuj ten sam folder z serwera pod dwiema literami, a trzecią zmapuj folder tego komputera (`\\localhost\nazwa`). Zeskanuj wszystkie i otwórz „Wszystkie dyski”, „Duplikaty” i „Czyszczenie”. Oznacz „nie ruszać” na zwykłym folderze, który jest też udostępniony, i spróbuj go usunąć przez literę sieciową. Osobno poszukaj duplikatów zdjęć, które masz na D: i na serwerze. Jeśli masz pendrive albo dysk USB w routerze, zrób to też dla niego.
+- **Oczekiwany efekt:** Folder z serwera liczy się raz, a folder tego komputera wcale, ze zdaniem dlaczego. Żaden plik nie jest kopią samego siebie. „Nie ruszać” chroni folder także przez literę sieciową. Prawdziwa kopia zdjęć na serwerze jest duplikatem. Dysk USB w routerze może dać zdanie „nie wiadomo”.
 - **Co oznacza błąd:** Plik pokazany jako kopia samego siebie: niczego nie zaznaczaj i zgłoś nazwę serwera.

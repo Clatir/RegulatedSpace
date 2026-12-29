@@ -24,7 +24,7 @@ więc Windows SmartScreen może zapytać o zgodę przy pierwszym uruchomieniu.
 7. „Stare pliki” pokazują duże pliki, których dawno nie ruszano. Możesz je usunąć, przenieść na inny dysk albo zostawić tylko w chmurze.
 8. „Kwarantanna” trzyma usunięte pliki na tym samym dysku. Miejsce wraca dopiero, gdy ją opróżnisz.
 
-**Pomocnik** to usługa Windowsa RegulatedSpaceHelper. Czyta tablicę plików dysku, do której zwykły program nie ma dostępu.
+**Pomocnik** to usługa Windowsa RegulatedSpaceHelper. Czyta spis plików dysku, do którego zwykły program nie ma dostępu.
 Windows pyta o zgodę przy jej instalacji. Usługa działa tylko wtedy, gdy program jej potrzebuje.
 Po jej usunięciu zmiany z „Co zamula” zostają w mocy, a cofnąć je można po ponownej instalacji.
 

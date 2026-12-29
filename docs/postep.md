@@ -3,9 +3,9 @@
 Stan bieżący i kolejka (≤ 20 KB). Zamknięte wpisy: `docs/archiwum/`.
 
 ## Teraz
-- **Projekt zamknięty: 1.1.0 wydane 29.12.2026 o 10:32.** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
-- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0. Żaden etap nie jest otwarty.
-- Czeka na właściciela: usługi Windowsa („Pytania do właściciela”), „Do przejrzenia” i `docs/odbior.md`.
+- **Plan zamknięty wydaniem 1.1.0 (29.12.2026, 10:32).** Dowody: `docs/archiwum/gotowe-<wersja>.json`, wykonawcy: `docs/archiwum/postep-1.0.0.md` i `postep-1.1.0.md`.
+- Wydane: 0.1.0–0.6.0 (28 i 29.12), 1.0.0 (29.12, 04:19), 1.1.0, 1.1.1 (29.12, osiem usług Windowsa z D56). Żaden etap nie jest otwarty.
+- Czeka na właściciela: „Do przejrzenia” i `docs/odbior.md`.
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |
@@ -68,4 +68,4 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 
 ## Pytania do właściciela
-- Które usługi Windowsa z `docs/uslugi-windowsa.md` wolno zmieniać? Do odpowiedzi przyciski są wyłączone.
+Brak. Usługi Windowsa: zatwierdzone (D56).

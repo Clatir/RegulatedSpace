@@ -9,6 +9,8 @@ import { Agent, exe, prepare, REAL, run, service, type Line } from './tools'
 test.skip(process.platform !== 'win32' || !process.env.CI, 'tylko maszyna CI z Windowsem')
 
 const LIST = ['SysMain', 'WSearch', 'DiagTrack', 'MapsBroker', 'PcaSvc', 'TrkWks', 'stisvc', 'Spooler']
+/** Windows writes `StiSvc`; the names of services do not differ by the size of letters. */
+const listed = (key: string): boolean => LIST.some((k) => k.toLowerCase() === key.toLowerCase())
 const setup = (what: string): number | null => run(exe('helper', 'rs-setup'), [what]).code
 /** As Windows' service manager has it in its memory. */
 const startOf = (key: string): string => /START_TYPE\s*: \d\s+(.+)/.exec(run('sc.exe', ['qc', key]).out)![1]!.replace(/\s+/g, ' ').trim()
@@ -56,9 +58,9 @@ const consent = async (cmd: string, args: Record<string, unknown>, before: () =>
 
 test('usługi Windowsa z listy: każda zmienia się naprawdę, działa dalej i wraca co do wartości', async () => {
   test.setTimeout(10 * 60_000)
-  const here = (await entries()).filter((s) => LIST.includes(s.key))
-  console.log('usługi z listy na tej maszynie:', here.map((s) => `${s.key} ${s.start}${s.running ? ', działa' : ''}`).join(' · '), '| brak:', LIST.filter((k) => !here.some((s) => s.key === k)).join(', ') || 'żadnej')
-  expect(here.length).toBeGreaterThanOrEqual(4)
+  const here = (await entries()).filter((s) => listed(s.key))
+  console.log('usługi z listy na tej maszynie:', here.map((s) => `${s.key} ${s.start}${s.running ? ', działa' : ''}`).join(' · '), '| brak:', LIST.filter((k) => !here.some((s) => s.key.toLowerCase() === k.toLowerCase())).join(', ') || 'żadnej')
+  expect(here.length).toBeGreaterThanOrEqual(6)
   for (const s of here) {
     expect.soft(s, s.key).toMatchObject({ windows: true, changeable: 'zgoda', only: s.key === 'WSearch' ? 'delayed' : 'manual', protected: null })
     was.set(s.key, startOf(s.key))
@@ -86,6 +88,6 @@ test('usługi Windowsa z listy: niczego poza tą jedną zmianą, a spoza listy n
     expect(await agent.service(cmd, { target: spooler.id, ack: true, ...more }), JSON.stringify(more)).toMatchObject({ ok: false, code: 'odmowa', error: 'Dla tej usługi Windowsa sprawdzona jest tylko inna zmiana.' })
   }
   expect([values('Spooler'), service({ ...REAL, service: 'Spooler' }).pid]).toEqual([before, pid])
-  for (const s of rows.filter((s) => s.windows && !LIST.includes(s.key))) expect.soft({ key: s.key, changeable: s.changeable, only: s.only }).toEqual({ key: s.key, changeable: 'nie', only: null })
+  for (const s of rows.filter((s) => s.windows && !listed(s.key))) expect.soft({ key: s.key, changeable: s.changeable, only: s.only }).toEqual({ key: s.key, changeable: 'nie', only: null })
   for (const key of ['Dhcp', 'wuauserv', 'mpssvc', 'EventLog']) expect(await agent.service('service.set', { target: `service:${key}`, start: 'manual', ack: true }), key).toMatchObject({ ok: false, code: 'odmowa' })
 })

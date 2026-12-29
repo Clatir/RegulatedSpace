@@ -1,15 +1,16 @@
-# Usługi Windowsa do zatwierdzenia (D20)
+# Usługi Windowsa, które można zmienić (D20, D56)
 
-Propozycja dla właściciela. Dopóki pozycja nie jest zatwierdzona, program pokazuje ją z opisem, a przycisk zmiany jest wyłączony
-(`approved: false`). Zmiana zawsze idzie przez okno zgody Windowsa i ma „Cofnij”. Źródło: Microsoft, [Security guidelines for system
+Właściciel zatwierdził wszystkie osiem 29.12.2026. Nowa pozycja czeka na jego zgodę: program pokazuje ją z opisem, a przycisk jest
+wyłączony (`approved: false`). Zmiana zawsze idzie przez okno zgody Windowsa, działa od następnego startu i ma „Cofnij”. Niczego poza
+nią program z tymi usługami nie robi, także ich nie zatrzymuje (T608). Źródło: Microsoft, [Security guidelines for system
 services](https://learn.microsoft.com/en-us/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server)
 (dokument dotyczy Windows Server; „bez zaleceń” znaczy, że Microsoft nie mówi ani tak, ani nie).
 
 | Usługa | Zmiana | Po co | Co się zmieni | Microsoft |
 | --- | --- | --- | --- | --- |
-| `SysMain` (wczytywanie z wyprzedzeniem) | ręcznie | Czyta z dysku w tle, co na wolnym dysku bywa przyczyną losowych przycięć | Często używane programy mogą otwierać się wolniej. Warto tylko wtedy, gdy nagranie wskaże tę usługę | bez zaleceń |
+| `SysMain` (wczytywanie z wyprzedzeniem) | ręcznie | Czyta z dysku w tle, co na wolnym dysku bywa przyczyną losowych przycięć | Często używane programy mogą otwierać się wolniej. Windows przestaje zapisywać Prefetch, więc program wie mniej o tym, kiedy ostatnio ich używano. Warto tylko wtedy, gdy nagranie wskaże tę usługę | bez zaleceń |
 | `WSearch` (wyszukiwanie) | start opóźniony | Indeksuje pliki tuż po starcie | Przez pierwsze minuty po starcie wyszukiwarka znajdzie mniej | bez zaleceń dla Windows 11 |
-| `DiagTrack` (dane diagnostyczne) | ręcznie | Zbiera i wysyła dane o użyciu | Microsoft nie dostaje danych diagnostycznych; część funkcji zależnych od nich nie działa | bez zaleceń |
+| `DiagTrack` (dane diagnostyczne) | ręcznie | Zbiera i wysyła dane o użyciu | Dopóki coś jej nie uruchomi, Microsoft nie dostaje danych diagnostycznych; część funkcji zależnych od nich nie działa | bez zaleceń |
 | `MapsBroker` (pobrane mapy) | ręcznie | Startuje, choć map bez internetu prawie nikt nie używa | Aplikacje z mapami offline mogą ich nie pokazać | można wyłączyć |
 | `PcaSvc` (asystent zgodności) | ręcznie | Obserwuje uruchamiane programy | Windows nie zaproponuje ustawień zgodności dla starych programów | można wyłączyć |
 | `TrkWks` (śledzenie łączy) | ręcznie | Działa stale dla skrótów do przeniesionych plików | Skrót do przeniesionego pliku może go nie znaleźć | bez zaleceń |

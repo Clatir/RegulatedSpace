@@ -200,7 +200,7 @@ nigdy zgadnięta wartość.
 | --- | --- | --- |
 | `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Folder należy do Administratorów, Użytkownicy tylko czytają (T511). Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
-| `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
+| `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | usługi programów i te z listy usług Windowsa; działa od następnego startu |
 | `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione`. Gdy działa jeszcze proces, który przyjął polecenie zatrzymania, czeka do 30 s na jego koniec i uruchamia usługę znowu |
 | `changes.list` | – | `entries: Change[]`, `gaps: string[]` (zdanie, gdy jakiegoś wpisu dziennika nie da się odczytać). `Change.trouble`: zdanie, gdy stanu nie da się teraz odczytać (`state` jest wtedy ostatnim znanym) albo opóźnienie już nie działa (wpis lub plik zmieniony, zadanie usunięte, przełącznik zmieniony gdzie indziej; wtedy „Cofnij” działa); kłopot jednej zmiany nie blokuje innych. Pliku programu na dysku sieciowym nie sprawdza i nic o nim nie mówi. `gaps` mówi też o dzienniku jeszcze nieprzejętym. Przy cofniętej usłudze `trouble` mówi, że jeszcze nie działa; znika, gdy usługa ruszy albo zniknie, ktoś zmieni jej start (nie dotyczy `stop`) albo Windows wystartuje od nowa |
 
@@ -224,7 +224,8 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
   Gdy plik wpisu wspólnego albo zadania leży w sieci lub za takim dowiązaniem, usługa go nie czyta: odpowiedź `ostrzezenie`, że nie
   wiadomo, co to jest, a z `ack: true` zmiana przechodzi (T539).
 - **Usługa Windowsa** = plik albo `ServiceDll` w folderze Windowsa. Zmiana tylko z listy najwyżej 10 pozycji (`WindowsServices.cs`, pole
-  `approved`), przez bilet i okno zgody. Dopóki `approved` jest fałszem, odpowiedź to `odmowa`, a przycisk jest wyłączony.
+  `approved`, D56), przez bilet i okno zgody, i tylko ta z pola `only`: inny start, `stopNow` i `service.stop` dostają `odmowa` (T608).
+  Dopóki `approved` jest fałszem, odpowiedź to też `odmowa`, a przycisk jest wyłączony.
 - **Pomiar** (D17) robi okno: `processes.sample` w spoczynku i `boot.history`. „Przed” zapisuje się w chwili zmiany, „po” przy następnym
   otwarciu po ponownym starcie. Bez obu nie ma zdania o poprawie.
 - **Rozbiór nagrania** to czysta funkcja `src/shared/recording.ts`: z próbek wskazuje chwilę, przyczynę (procesor, pamięć, dysk, karta,

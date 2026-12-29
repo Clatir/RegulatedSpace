@@ -400,3 +400,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T605 | To, co było u granicy przez większość nagrania, nie tłumaczy pojedynczego zacięcia, i ekran to mówi. |
 | T606 | Czas pierwszej klatki po powrocie gry na wierzch liczy się od powrotu. |
 | T607 | Koszt nagrywania w testach mierzymy w cyklach procesora: czas z Windowsa dawał dla tego samego raz 0,04%, a raz 0,53%. |
+| T608 | Dla usługi Windowsa z listy (D56) pomocnik i `rs-admin` przyjmują tylko tę jedną zmianę startu. Zatrzymanie i wyłączenie odmawiają, choćby poprosił o nie obcy program i ktoś kliknął zgodę: na to właściciel się nie zgadzał. |

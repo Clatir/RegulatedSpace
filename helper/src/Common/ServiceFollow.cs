@@ -11,7 +11,7 @@ namespace RegulatedSpace
     {
         // Not „przy wyłączeniu”: with the fast start Windows only sleeps then, and its services with it.
         const string Goes = "Usługa nadal działa.", UntilRestart = " Zatrzyma się najpóźniej przy ponownym uruchomieniu komputera.";
-        const string Stands = "Usługa jeszcze nie działa. Możesz ją uruchomić w oknie Windowsa „Usługi”.";
+        const string Stands = "Usługa jeszcze nie działa. Uruchomisz ją przyciskiem w zakładce „Zmiany”.";
         const string NothingToUndo = "więc nie ma czego cofać.";
         const long Gone = -1;
 

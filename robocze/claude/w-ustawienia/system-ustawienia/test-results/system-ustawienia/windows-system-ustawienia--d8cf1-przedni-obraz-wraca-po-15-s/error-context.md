@@ -1,0 +1,143 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: windows\system-ustawienia.spec.ts >> odświeżanie monitora na próbę >> zablokowany ekran: poprzedni obraz wraca po 15 s
+- Location: tests\windows\system-ustawienia.spec.ts:475:3
+
+# Error details
+
+```
+Error: {"re":2,"ok":false,"code":"odmowa","error":"Ten monitor odświeża się już 64 Hz."}
+
+expect(received).toMatchObject(expected)
+
+- Expected  - 1
++ Received  + 1
+
+  Object {
+-   "ok": true,
++   "ok": false,
+  }
+```
+
+# Test source
+
+```ts
+  377 |   })
+  378 |   const attempt = (a: Agent, more: Record<string, unknown> = small): Promise<Line> => a.ask('display.try', { display: id, hz, ...more })
+  379 | 
+  380 |   test('Nowe odświeżanie monitora bez potwierdzenia wraca samo po 15 s', async () => {
+  381 |     const from = Date.now()
+  382 |     const r = await attempt(agent)
+  383 |     expect(r, JSON.stringify(r)).toMatchObject({ ok: true, display: id, hz, before: hz })
+  384 |     expect(Math.abs((r.until as number) - from - 15_000)).toBeLessThan(3000)
+  385 |     // Tried, and not saved.
+  386 |     expect(screen()).toEqual({ now: expect.stringMatching(SMALL) as unknown, saved: start.saved })
+  387 |     no(await attempt(agent), 'zajete', 'Trwa już próba')
+  388 |     await sleep((r.until as number) - Date.now() - 2000)
+  389 |     expect(screen().now).toMatch(SMALL)
+  390 |     await sleep(4000)
+  391 |     expect(screen()).toEqual(start)
+  392 |     no(await agent.ask('display.keep'), 'brak', '15 sekund')
+  393 |     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+  394 |   })
+  395 | 
+  396 |   test('wraca także po zamknięciu okna, po pożegnaniu i po nagłym końcu pomocnika', async () => {
+  397 |     for (const end of ['koniec wejścia', 'quit', 'zabity'] as const) {
+  398 |       const a = Agent.open('helper-test')
+  399 |       expect(await attempt(a), end).toMatchObject({ ok: true })
+  400 |       expect(screen().now, end).toMatch(SMALL)
+  401 |       const from = Date.now()
+  402 |       if (end === 'quit') a.child.stdin!.write('{"id":99,"cmd":"quit"}\n')
+  403 |       if (end === 'zabity') a.child.kill()
+  404 |       else if (end === 'koniec wejścia') a.child.stdin!.end()
+  405 |       await expect(() => expect(a.child.exitCode ?? a.child.signalCode).not.toBeNull()).toPass({ timeout: 5000, intervals: [50] })
+  406 |       console.log(`${end}: pomocnik skończył po ${Date.now() - from} ms`)
+  407 |       await expect(() => expect(screen(), end).toEqual(start)).toPass({ timeout: 3000, intervals: [100] })
+  408 |     }
+  409 |   })
+  410 | 
+  411 |   test('„Przywróć” od razu, „Zostaw” na stałe, a „Cofnij” tylko z tego, co zostawiono', async () => {
+  412 |     expect(await attempt(agent)).toMatchObject({ ok: true })
+  413 |     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+  414 |     expect(screen()).toEqual(start)
+  415 | 
+  416 |     expect(await attempt(agent)).toMatchObject({ ok: true })
+  417 |     expect(await agent.ask('display.keep')).toMatchObject({ ok: true, display: id, before: hz, after: hz })
+  418 |     expect(screen()).toEqual({ now: expect.stringMatching(SMALL) as unknown, saved: expect.stringMatching(SMALL) as unknown })
+  419 |     no(await agent.ask('display.set', { display: id, hz, from: hz + 2, width: 1024, height: 768 }), 'zmienione', 'ktoś inny')
+  420 |     const [, width, height] = /^(\d+)x(\d+)/.exec(start.now)!.map(Number)
+  421 |     // 59.94 Hz is 59 once and 60 another time: that is no change by somebody else.
+  422 |     expect(await agent.ask('display.set', { display: id, hz, from: hz + 1, width, height })).toMatchObject({ ok: true })
+  423 |     expect(await agent.ask('display.keep')).toMatchObject({ ok: true })
+  424 |     expect(screen()).toEqual(start)
+  425 |   })
+  426 | 
+  427 |   test('czego Windows nie ma na liście, tego nie włącza; cudza zmiana w trakcie próby zostaje', async () => {
+  428 |     no(await agent.ask('display.try', { display: id, hz }), 'odmowa', 'już')
+  429 |     no(await agent.ask('display.try', { display: id, hz: 9999 }), 'odmowa', 'nie ma dla tego monitora')
+  430 |     no(await agent.ask('display.try', { display: id, hz: 'dużo' }), 'argument', 'Nieprawidłowe')
+  431 |     no(await agent.ask('display.try', { display: '\\\\.\\DISPLAY77', hz }), 'brak', 'Nie ma teraz takiego monitora')
+  432 |     no(await agent.ask('display.try', { display: id, hz, width: 801, height: 601 }), 'odmowa', 'nie przyjmie')
+  433 |     expect(screen()).toEqual(start)
+  434 | 
+  435 |     expect(await attempt(agent)).toMatchObject({ ok: true })
+  436 |     expect(run(SCREEN, ['1280', '720']).code).toBe(0)
+  437 |     no(await agent.ask('display.keep'), 'zmienione', 'ktoś inny')
+  438 |     expect(screen().now).toMatch(/^1280x720x/)
+  439 |     // Not „the old one is back”: it is not.
+  440 |     expect(await attempt(agent)).toMatchObject({ ok: true })
+  441 |     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
+  442 |     expect(run(SCREEN, [w!, h!]).code).toBe(0)
+  443 |     no(await agent.ask('display.drop'), 'zmienione', 'ktoś inny')
+  444 |   })
+  445 | 
+  446 |   test('ekran należy do kogo innego: po 15 s poprzedni obraz i tak wraca, a gdy Windows nie pozwala, to zaraz potem', async () => {
+  447 |     const r = await attempt(agent)
+  448 |     expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+  449 |     const other = elsewhere(20_000)
+  450 |     await sleep(1000)
+  451 |     expect(run(SCREEN, ['1280', '720']).code).not.toBe(0)
+  452 |     await sleep((r.until as number) - Date.now() + 2500)
+  453 |     expect(screen()).toEqual(start)
+  454 |     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+  455 |     expect(await other).toBe(0)
+  456 | 
+  457 |     // Somebody's picture that was never saved: the end of a program does not bring that one back, and no program may until then.
+  458 |     expect(run(SCREEN, ['1280', '720']).code).toBe(0)
+  459 |     const before = screen()
+  460 |     const again = await attempt(agent)
+  461 |     expect(again, JSON.stringify(again)).toMatchObject({ ok: true })
+  462 |     const longer = elsewhere(20_000)
+  463 |     await sleep((again.until as number) - Date.now() + 2000)
+  464 |     expect(screen().now).not.toBe(before.now)
+  465 |     no(await agent.ask('display.drop'), 'blad', 'próbuje dalej')
+  466 |     no(await attempt(agent), 'zajete', 'próbuje dalej')
+  467 |     expect(await longer).toBe(0)
+  468 |     await expect(() => expect(screen()).toEqual(before)).toPass({ timeout: 4000, intervals: [200] })
+  469 |     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+  470 |     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
+  471 |     expect(run(SCREEN, [w!, h!]).code).toBe(0)
+  472 |   })
+  473 | 
+  474 |   // The last of all: nobody here can unlock it.
+  475 |   test('zablokowany ekran: poprzedni obraz wraca po 15 s', async () => {
+  476 |     const r = await attempt(agent)
+> 477 |     expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+      |                                  ^ Error: {"re":2,"ok":false,"code":"odmowa","error":"Ten monitor odświeża się już 64 Hz."}
+  478 |     expect(run(SCREEN, ['lock']).code).toBe(0)
+  479 |     await sleep(2000)
+  480 |     expect(run(SCREEN, ['1280', '720']).code).not.toBe(0)
+  481 |     expect(screen().now).toMatch(SMALL)
+  482 |     await sleep((r.until as number) - Date.now() + 2500)
+  483 |     expect(screen()).toEqual(start)
+  484 |     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+  485 |   })
+  486 | })
+  487 | 
+```

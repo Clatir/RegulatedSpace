@@ -1,0 +1,16 @@
+2026-12-29T00:29:18.829Z INFO start 1.0.0, proces 4820
+2026-12-29T00:29:37.791Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:29:45.716Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:29:58.667Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:30:11.628Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:30:42.673Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:30:45.891Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:30:49.146Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:30:52.754Z ERROR pieczęć: odczyt przerwany przez test
+2026-12-29T00:30:56.558Z INFO start 1.0.0, proces 6288
+2026-12-29T00:30:56.604Z INFO dziennik uzupełniony po przerwaniu: przeniesienie d444a372219f4bb49b67269d571bcfa6
+2026-12-29T00:30:56.612Z WARN wpis kwarantanny d444a372219f4bb49b67269d571bcfa6: przeniesienie przerwane, zanim powstała pieczęć, więc rzecz nie wróci sama w miejsce administratora
+2026-12-29T00:31:12.824Z WARN wpis kwarantanny 34770986abe940c6936c749c9f3dc4d5 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:32:12.394Z WARN wpis kwarantanny 3f07d946b89a4a90835e77e307771b44 dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T00:33:15.674Z WARN rzecz po przeniesieniu ab22c5e6025e4a4db3944db65eea88f7: Inny program ma to otwarte. Zamknij go i spróbuj jeszcze raz.
+2026-12-29T00:35:35.785Z ERROR polecenie: System.IO.IOException: No more data is available.  |   |    at Microsoft.Win32.RegistryKey.Win32Error(Int32 errorCode, String str)  |    at Microsoft.Win32.RegistryKey.InternalGetSubKeyNames()  |    at RegulatedSpace.QuarantineLook.Each(RegistryKey root, String path, Action`2 look)  |    at RegulatedSpace.QuarantineLook.Facts(String owner)  |    at RegulatedSpace.QuarantineMover..ctor(Config config)  |    at RegulatedSpace.QuarantineCommands.Measure(Client c, Dictionary`2 args, JObj r)  |    at RegulatedSpace.Commands.OnLine(Client client, String line)

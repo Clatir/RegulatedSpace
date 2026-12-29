@@ -26,7 +26,8 @@ export const F = {
 
 export type AccountId = 'mft' | 'logfile' | 'bitmap' | 'badclusters' | 'indexes' | 'usn' | 'txf' | 'deleted' | 'metadata' | 'reserved'
 
-export type SkipReason = 'denied' | 'damaged' | 'busy' | 'changed' | 'offline' | 'too-many'
+/** `link` = what stands there really lies elsewhere on the server: not entered, so that nothing is counted twice. The scan is complete all the same. */
+export type SkipReason = 'denied' | 'damaged' | 'busy' | 'changed' | 'offline' | 'too-many' | 'link'
 
 export interface ScanAccount {
   id: AccountId

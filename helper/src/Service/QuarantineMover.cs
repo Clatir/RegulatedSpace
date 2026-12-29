@@ -30,6 +30,10 @@ namespace RegulatedSpace
     public sealed class QuarantineMover : IDisposable
     {
         const int WaitMs = 100, Attempts = 10, MostNames = 1000;
+        /// <summary>A folder with more inside is counted alone: all it holds is kept in memory meanwhile.</summary>
+        const int MostApart = 1000;
+        /// <summary>One at a time: whoever finds a folder of somebody else under the name of the quarantine gives that name to a new one.</summary>
+        static readonly object Opening = new object();
         const uint Attributes = Native.FILE_READ_ATTRIBUTES;
         const uint ReadOwnerAndRights = Native.READ_CONTROL;
         const long NumberMask = 0xFFFFFFFFFFFFL, UnixEpoch = 116444736000000000L;
@@ -52,16 +56,30 @@ namespace RegulatedSpace
         /// </summary>
         readonly Dictionary<string, string> renamed = new Dictionary<string, string>();
 
-        public QuarantineMover(Config config)
+        public QuarantineMover(Config config) : this(config, QuarantineLook.Closed(config.Owner)) { }
+
+        QuarantineMover(Config config, QuarantineFacts facts)
         {
             this.config = config;
+            this.facts = facts;
 #if RS_TEST
             guard = new PathGuard(config.Owner, config.TestRoot);
 #else
             guard = new PathGuard(config.Owner);
 #endif
             guard.Disk = Disk;
-            facts = QuarantineLook.Closed(config.Owner);
+        }
+
+        /// <summary>
+        /// One more for another thread of the same command, with handles of its own; what this one has learned already is shared.
+        /// This one rests meanwhile. Neither may learn more then: `Apart` has done it before.
+        /// </summary>
+        public QuarantineMover Another()
+        {
+            QuarantineMover m = new QuarantineMover(config, facts);
+            m.uses = uses;
+            foreach (KeyValuePair<string, VolumeFacts> d in disks) m.disks[d.Key] = d.Value;
+            return m;
         }
 
         public void Dispose()
@@ -91,7 +109,7 @@ namespace RegulatedSpace
         {
             QuarantineStore s;
             if (stores.TryGetValue(v.Letter, out s)) return s;
-            s = QuarantineStore.Open(v, config.TestRoot, create);
+            lock (Opening) s = QuarantineStore.Open(v, config.TestRoot, create);
             if (s != null) stores[v.Letter] = s;
             return s;
         }
@@ -135,9 +153,14 @@ namespace RegulatedSpace
         /// <summary>Why this thing may not go there; null = it may. Who uses what is read once, and only for this.</summary>
         string Stays(GuardedPath g, IList<string> keep)
         {
+            Learn();
+            return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
+        }
+
+        void Learn()
+        {
             if (!uses) QuarantineLook.Uses(facts, config.Owner);
             uses = true;
-            return QuarantineRules.Reason(g.Path, g.Directory, facts, keep);
         }
 
         QuarantineContent Count(GuardedPath g, bool rules)
@@ -308,6 +331,46 @@ namespace RegulatedSpace
                 at = next;
             }
             return at;
+        }
+
+        /// <summary>
+        /// By the file table: a file with one name or a small folder, so the way of no other thing depends on it. A guess: `Put`
+        /// checks everything itself, and what is wrong about the wish is told there.
+        /// </summary>
+        public bool Apart(QuarantineWish wish)
+        {
+            if (wish.Path.Length < 3 || wish.Path[1] != ':' || wish.Files > MostApart) return false;
+            try
+            {
+                Learn();
+                RecordFacts f = VolumeOf(Disk(wish.Path.Substring(0, 1).ToUpperInvariant())).Facts(wish.Reference);
+                return f != null && (f.Directory || f.Names.Count == 1);
+            }
+            catch (Refusal) { return false; }
+            catch (Win32Exception) { return false; }
+            catch (IOException) { return false; }
+            catch (BadRecord) { return false; }
+        }
+
+        /// <summary>
+        /// The same for the way back: the path it came from, when the folder is there; null = it goes alone, because the folder has
+        /// to be made again, because another name of the file may lie here too, or because `Restore` will refuse.
+        /// </summary>
+        public string ApartBack(QuarantineStore store, string id)
+        {
+            try
+            {
+                using (QuarantineEntry e = store.Open(id))
+                {
+                    if (e == null || !e.Kept || e.Meta.Files > MostApart || (e.Meta.Shared && !e.Meta.Directory)) return null;
+                    List<QuarantineParent> gone;
+                    Parent(store.Volume, e.Meta, out gone).Dispose();
+                    return gone.Count > 0 ? null : store.Volume.Letter + ":" + e.Meta.Path;
+                }
+            }
+            catch (Refusal) { return null; }
+            catch (Win32Exception) { return null; }
+            catch (IOException) { return null; }
         }
 
         /// <summary>

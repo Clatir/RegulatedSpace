@@ -396,8 +396,14 @@ wciąż trzyma otwarty, może więc zmienić znacznik dopiero po jego zamknięci
 „Przenieś na inny dysk” pobiera znacznik **przed** kopiowaniem. Nie wykryje zapisu przez plik zmapowany w pamięci, którego
 program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 
+**Porządek po przerwanej operacji**: usługa przegląda wszystkie wpisy (uprawnienia, brakujące wpisy dziennika, resztki) po starcie, przy
+pierwszej stronie `q.list`, przed `q.allowBack` i `q.ticket`, gdy blokadę `quarantine.lock` trzymał ostatnio inny program (w pliku jest znak
+tego, kto ją miał) i gdy jej własna praca się nie skończyła. Poza tym najwyżej raz na minutę: `q.put`, `q.restore` i `journal.list` nie
+robią tego w każdej części. `q.restore` sprawdza wtedy uprawnienia tylko tych wpisów, o które proszono.
+
 **Strony `q.list`**: odpowiedź ma tyle pozycji, ile mieści się w jednej linii protokołu; `total` = ile jest ich razem. Kolejność jest stała: od
-ostatnio przeniesionej, przy tej samej chwili po `id`. Okno pyta dalej z `offset` = liczba już odebranych, aż ma `total`. `version` to skrót
+ostatnio przeniesionej, przy tej samej chwili po `id`. Kwarantannę czyta tylko pierwsza strona; następne są z tego samego odczytu, dopóki
+nikt niczego nie zmienił i nie minęła minuta. Okno pyta dalej z `offset` = liczba już odebranych, aż ma `total`. `version` to skrót
 całej listy, ten sam na każdej stronie: inny niż na pierwszej znaczy, że coś w międzyczasie przybyło, ubyło albo zmniejszyło się, więc
 okno zaczyna od zera. `gaps` = zdania o tym, czego nie dało się odczytać (wpis bez czytelnego opisu, zmienione uprawnienia, zablokowany
 dysk, kopia kwarantanny na drugim dysku, rzeczy innego konta, folder `.obcy-*`): na którym dysku i że rzecz nadal tam leży. Takiej pozycji
@@ -409,10 +415,11 @@ okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w try
 
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
-Z `leaving: true` odmawia wszystkiego, czego dla tego miejsca, folderów nad nim i jego zawartości odmówiłby `q.put`.
+Samo liczenie zna tylko zakazane miejsca. Z `leaving: true` odmawia wszystkiego, czego dla tego miejsca, folderów nad nim i jego zawartości
+odmówiłby `q.put`, więc czyta też programy, gry, usługi, procesy i zadania: to trwa, dlatego jedno polecenie na wiele ścieżek, nie odwrotnie.
 
 **Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `eraseMeasured`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
-jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
+jedna operacja, druga dostaje `zajete`. Przenosi i przywraca partiami: zaczyna od 40 pozycji i zwiększa do 200, dopóki partia trwa poniżej 2 s (na dysku sieciowym zawsze 40); `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
 `erase` wszystko wraca i okna zgody nie ma. `purge` i
 `erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Gdy usuwanie się zaczęło i nie
 skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Nieudane `erase` i `eraseMeasured` mają w `stayed`

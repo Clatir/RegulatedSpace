@@ -64,6 +64,11 @@ namespace RegulatedSpace
 
         static string File_ { get { return Places.Journal + "\\operations.jsonl"; } }
 
+        /// <summary>For writing to the file, and for waiting until it is on the disk; of the two, `Turn` first.</summary>
+        static readonly object Gate = new object(), Turn = new object();
+        /// <summary>Lines written by this program, under `Gate`, and how many of them are on the disk, under `Turn`.</summary>
+        static long added, saved;
+
         /// <summary>A line could not be written: QuarantineReconcile writes it from the entry, so it has to run again.</summary>
         public static volatile bool Owed;
 
@@ -78,25 +83,47 @@ namespace RegulatedSpace
         }
 
         /// <summary>
-        /// `path` = where the thing was, or for a restoring, where it is now. `lasting` = it is on the disk when this returns;
-        /// without it only after `Save`. The caller holds the lock.
+        /// `path` = where the thing was, or for a restoring, where it is now. Returns the number of the line, which is on the disk
+        /// only after `Lasting`. The caller holds the lock.
         /// </summary>
-        static void Add(string what, string item, string path, long files, long bytes, bool ok, long atMs, bool lasting)
+        static long Add(string what, string item, string path, long files, long bytes, bool ok, long atMs)
         {
             JObj line = new JObj().Set("id", Guid.NewGuid().ToString("N")).Set("at", atMs).Set("what", what).Set("summary", Sentence(what, ok, path.Substring(path.LastIndexOf('\\') + 1)))
                 .Set("path", path).Set("files", files).Set("bytes", bytes).Set("ok", ok).Set("item", item);
             byte[] b = Lines.Bytes(Json.Write(line));
-            Shorten();
-            using (FileStream f = new FileStream(File_, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read))
+            if (Full()) lock (Turn) lock (Gate) Shorten();
+            lock (Gate)
             {
-                if (f.Length > 0)
+                using (FileStream f = Opened(FileMode.OpenOrCreate))
                 {
-                    // The last line was cut off: ours must not become its end.
-                    f.Seek(-1, SeekOrigin.End);
-                    if (f.ReadByte() != '\n') f.WriteByte((byte)'\n');
+                    if (f.Length > 0)
+                    {
+                        // The last line was cut off: ours must not become its end.
+                        f.Seek(-1, SeekOrigin.End);
+                        if (f.ReadByte() != '\n') f.WriteByte((byte)'\n');
+                    }
+                    f.Write(b, 0, b.Length);
+                    f.Flush();
                 }
-                f.Write(b, 0, b.Length);
-                f.Flush(lasting);
+                return ++added;
+            }
+        }
+
+        static FileStream Opened(FileMode mode) { return new FileStream(File_, mode, FileAccess.ReadWrite, FileShare.ReadWrite); }
+
+        /// <summary>
+        /// The line with this number and all before it are on the disk after this. Of several threads that wait one does it for all
+        /// whose lines were there when it began.
+        /// </summary>
+        static void Lasting(long line)
+        {
+            lock (Turn)
+            {
+                if (saved >= line) return;
+                long all;
+                lock (Gate) all = added;
+                using (FileStream f = Opened(FileMode.Open)) f.Flush(true);
+                saved = all;
             }
         }
 
@@ -106,7 +133,7 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAdd(string what, string item, string path, long files, long bytes, bool ok, long atMs)
         {
-            return Tried(delegate() { Add(what, item, path, files, bytes, ok, atMs, true); });
+            return Tried(delegate() { Lasting(Add(what, item, path, files, bytes, ok, atMs)); });
         }
 
         /// <summary>
@@ -115,7 +142,7 @@ namespace RegulatedSpace
         /// </summary>
         public static bool TryAddMoved(QuarantineMeta m, string path)
         {
-            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs, false); });
+            return Tried(delegate() { Add(Moved, m.Id, path, m.Files, m.Bytes, true, m.MovedAtMs); });
         }
 
         /// <summary>All the lines so far are on the disk after this.</summary>
@@ -123,7 +150,9 @@ namespace RegulatedSpace
         {
             Tried(delegate()
             {
-                if (File.Exists(File_)) using (FileStream f = new FileStream(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) f.Flush(true);
+                long all;
+                lock (Gate) all = added;
+                Lasting(all);
             });
         }
 
@@ -143,11 +172,16 @@ namespace RegulatedSpace
             return false;
         }
 
+        static bool Full()
+        {
+            FileInfo now = new FileInfo(File_);
+            return now.Exists && now.Length >= MostBytes;
+        }
+
         /// <summary>The older half goes when the file is full.</summary>
         static void Shorten()
         {
-            FileInfo now = new FileInfo(File_);
-            if (!now.Exists || now.Length < MostBytes) return;
+            if (!Full()) return;
             byte[] all = File.ReadAllBytes(File_);
             int from = Array.IndexOf(all, (byte)'\n', all.Length / 2) + 1;
             string tmp = File_ + ".new";

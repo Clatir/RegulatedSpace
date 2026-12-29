@@ -299,23 +299,30 @@ namespace RegulatedSpace
                 order = OrderOf(args);
                 who = new QuarantineAccess(c);
             }
-            List<object> results = new List<object>();
+            List<object> results = order.Wishes.ConvertAll<object>(delegate(QuarantineWish w) { return new JObj().Set("path", w.Path); });
             Alone(new List<string>(), delegate(List<QuarantineStore> stores)
             {
                 try
                 {
-                    using (QuarantineMover mover = new QuarantineMover(config))
-                        foreach (QuarantineWish w in order.Wishes)
+                    using (QuarantineCrew crew = new QuarantineCrew(config))
+                    {
+                        for (int i = 0; i < results.Count; i++)
                         {
-                            JObj one = new JObj().Set("path", w.Path);
-                            results.Add(Each(one, delegate()
+                            QuarantineWish w = order.Wishes[i];
+                            JObj one = (JObj)results[i];
+                            crew.Do(w.Path, crew.Mover.Apart(w), delegate(QuarantineMover mover)
                             {
-                                bool shared;
-                                string id = mover.Put(w, order.Reason, order.Keep, who, out shared);
-                                one.Set("id", id);
-                                if (shared) one.Set("shared", true);
-                            }));
+                                Each(one, delegate()
+                                {
+                                    bool shared;
+                                    string id = mover.Put(w, order.Reason, order.Keep, who, out shared);
+                                    one.Set("id", id);
+                                    if (shared) one.Set("shared", true);
+                                });
+                            });
                         }
+                        crew.Finish();
+                    }
                 }
                 finally { QuarantineJournal.Save(); }
             });
@@ -637,25 +644,35 @@ namespace RegulatedSpace
                 });
                 who = new QuarantineAccess(c);
             }
-            List<object> results = new List<object>();
+            List<object> results = order.ConvertAll<object>(delegate(QuarantineWayBack back) { return new JObj().Set("id", back.Id); });
             Alone(order.ConvertAll<string>(delegate(QuarantineWayBack back) { return back.Id; }), delegate(List<QuarantineStore> stores)
             {
                 int text = 0;
-                using (QuarantineMover mover = new QuarantineMover(config))
-                    foreach (QuarantineWayBack back in order)
+                using (QuarantineCrew crew = new QuarantineCrew(config))
+                {
+                    for (int i = 0; i < results.Count; i++)
                     {
-                        string id = back.Id;
-                        JObj one = new JObj().Set("id", id);
-                        results.Add(Each(one, delegate()
+                        QuarantineWayBack back = order[i];
+                        JObj one = (JObj)results[i];
+                        QuarantineStore s = null;
+                        Each(one, delegate() { s = StoreOf(stores, back.Id); });
+                        if (s == null) continue;
+                        // Asked after the one before it went back, if that one went alone: it may have made the folder of this one.
+                        string from = crew.Mover.ApartBack(s, back.Id);
+                        crew.Do(from, from != null, delegate(QuarantineMover mover)
                         {
-                            if (text > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
-                            QuarantineStore s = StoreOf(stores, id);
-                            if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
-                            string path = mover.Restore(s, back, who);
-                            text += 3 * path.Length;
-                            one.Set("path", path);
-                        }));
+                            Each(one, delegate()
+                            {
+                                if (System.Threading.Thread.VolatileRead(ref text) > MostText) throw new Refusal(Codes.Busy, "Za dużo rzeczy naraz. Przywróć resztę osobno.");
+                                if (back.Path != null && !back.Path.StartsWith(s.Volume.Letter + ":", StringComparison.Ordinal)) throw new Refusal(Codes.Changed, "Ten dysk ma teraz inną literę niż przed Twoją zgodą, więc nic nie zostało przywrócone. Spróbuj jeszcze raz.");
+                                string path = mover.Restore(s, back, who);
+                                System.Threading.Interlocked.Add(ref text, 3 * path.Length);
+                                one.Set("path", path);
+                            });
+                        });
                     }
+                    crew.Finish();
+                }
             });
             r.Set("results", results);
             return null;

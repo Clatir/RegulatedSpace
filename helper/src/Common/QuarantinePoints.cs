@@ -14,6 +14,8 @@ namespace RegulatedSpace
 #if RS_TEST
         [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
 
+        /// <summary>Several things may be on their way at once.</summary>
+        static readonly object Gate = new object();
         static int left;
         static string pauseAt, failAt, endAt;
         static int pauseMs, passes, times;
@@ -49,18 +51,25 @@ namespace RegulatedSpace
         public static void Asked(string point)
         {
 #if RS_TEST
-            if (failAt == point && passes-- <= 0 && times-- > 0) throw new IOException("odpowiedź zmieniona przez test");
+            if (Fails(point)) throw new IOException("odpowiedź zmieniona przez test");
 #endif
         }
+
+#if RS_TEST
+        static bool Fails(string point) { lock (Gate) return failAt == point && passes-- <= 0 && times-- > 0; }
+#endif
 
         [Conditional("RS_TEST")]
         public static void At(string point)
         {
 #if RS_TEST
-            if (endAt == point || (left > 0 && --left == 0)) TerminateProcess(Native.GetCurrentProcess(), 99);
-            if (failAt == point && passes-- <= 0 && times-- > 0) throw new IOException("odczyt przerwany przez test");
-            if (pauseAt != point) return;
-            pauseAt = null;
+            lock (Gate) if (endAt == point || (left > 0 && --left == 0)) TerminateProcess(Native.GetCurrentProcess(), 99);
+            if (Fails(point)) throw new IOException("odczyt przerwany przez test");
+            lock (Gate)
+            {
+                if (pauseAt != point) return;
+                pauseAt = null;
+            }
             // Says that it waits here, so that the test does not have to guess the moment.
             File.WriteAllText(File_ + ".here", point);
             Thread.Sleep(pauseMs);

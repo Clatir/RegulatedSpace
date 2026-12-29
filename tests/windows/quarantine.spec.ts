@@ -2781,6 +2781,78 @@ const moment = (random: () => number, took: number): number => Math.max(0, Math.
 const CUTS = 50
 const MOST = 120
 
+test('wiele rzeczy w jednym poleceniu: osobne idą naraz, a to, co od siebie zależy, w swojej kolejności', async () => {
+  test.setTimeout(10 * 60_000)
+  const dir = fresh('Naraz')
+  const single = Array.from({ length: 40 }, (_, i) => file(`${dir}\\p${i}.txt`, `treść ${i}`))
+  const names = [file(`${dir}\\pierwsza.txt`, 'dwie nazwy'), `${dir}\\druga.txt`]
+  linkSync(names[0]!, names[1]!)
+  for (const f of ['d', 'e']) mkdirSync(`${dir}\\${f}`)
+  const inside = file(`${dir}\\d\\w.txt`, 'z folderu d')
+  const hidden = file(`${dir}\\e\\w.txt`, 'z folderu e')
+  file(`${dir}\\d\\zostaje.txt`, 'zostaje')
+  const order = [...single.slice(0, 15), ...names, inside, `${dir}\\d`, ...single.slice(15), `${dir}\\e`, hidden, single[0]!]
+  const items = new Map((await measure(...new Set(order))).map((m) => [m.path, exact(m)]))
+  const results = await putAs(order.map((p) => items.get(p)!))
+  expect(results.map((r) => r.path)).toEqual(order)
+  // The file that went first is missing in its folder, the one in a folder that went is not there any more, and nothing goes twice.
+  expect(results.filter((r) => !r.id)).toMatchObject([{ path: `${dir}\\d`, code: 'zmienione' }, { path: hidden, code: 'brak' }, { path: single[0], code: 'brak' }])
+  const gone = results.filter((r) => r.id)
+  expect(gone.filter((r) => r.error)).toEqual([])
+  expect(held().sort()).toEqual(gone.map((r) => r.id!).sort())
+  expect((await list()).map((i) => i.path).sort()).toEqual(gone.map((r) => r.path).sort())
+  const lines = (await journal(100)).slice(0, gone.length)
+  expect(lines.map((e) => [e.what, e.path, (e.undo as { id: string } | null)?.id]).sort()).toEqual(gone.map((r) => ['przeniesienie', r.path, r.id]).sort())
+
+  // The folder they came from is gone as well: the first one that goes back makes it, the others find it.
+  rmSync(dir, { recursive: true })
+  const returning = await restore(...gone.map((r) => r.id!))
+  expect(returning).toEqual(gone.map((r) => ({ id: r.id, path: r.path })))
+  for (const [i, f] of single.entries()) expect(readFileSync(f, 'utf8')).toBe(`treść ${i}`)
+  expect(statSync(names[0]!).ino).toBe(statSync(names[1]!).ino)
+  expect(readFileSync(hidden, 'utf8')).toBe('z folderu e')
+  expect(held()).toEqual([])
+
+  // Two of the same place, among many: the first of them gets its name back, as when they go alone.
+  const twice: string[] = []
+  for (const text of ['starszy', 'nowszy']) twice.push((await put(file(`${dir}\\ten sam.txt`, text)))[0]!.id!)
+  const rest = (await put(...single)).map((r) => r.id!)
+  const both = await restore(...rest.slice(0, 20), ...twice, ...rest.slice(20))
+  expect(both.filter((r) => r.error)).toEqual([])
+  expect(both.slice(20, 22).map((r) => r.path)).toEqual([`${dir}\\ten sam.txt`, `${dir}\\ten sam (przywrócone).txt`])
+  expect(readFileSync(`${dir}\\ten sam.txt`, 'utf8')).toBe('starszy')
+})
+
+test('wiele rzeczy naraz przy cudzym folderze o nazwie kwarantanny: odsunięty jest tylko on, raz', async () => {
+  const dir = fresh('Naraz obok obcego')
+  const paths = Array.from({ length: 40 }, (_, i) => file(`${dir}\\${i}.txt`, String(i)))
+  const items = (await measure(...paths)).map(exact)
+  expect(existsSync(HOLD)).toBe(false)
+  expect(psAs(owner, `New-Item -ItemType Directory '${HOLD}' | Out-Null; Say 'gotowe'`)).toBe('gotowe')
+  const before = strange()
+  const results = await moved(items)
+  const aside = strange().filter((n) => !before.includes(n))
+  expect(aside).toHaveLength(1)
+  expect(readdirSync(DRIVE + aside[0]!)).toEqual([])
+  expect(held().sort()).toEqual(results.map((r) => r.id!).sort())
+  await back(...results.map((r) => r.id!))
+  rmSync(DRIVE + aside[0]!, { recursive: true })
+})
+
+test('po przerwanym rs-admin następne przenoszenie najpierw sprząta, choć przed chwilą wszystko było przejrzane', async () => {
+  const dir = fresh('Po obcym')
+  const [a] = await put(file(`${dir}\\a.txt`, 'a'))
+  const t = await ticket(a!.id!)
+  writeFileSync(POINT, JSON.stringify({ crash: 'purge.journal' }))
+  expect(purge(t)).toBe(99)
+  rmSync(POINT)
+  // The file is gone for good and its entry is not.
+  expect(held()).toEqual([a!.id])
+  const [b] = await put(file(`${dir}\\b.txt`, 'b'))
+  expect(held()).toEqual([b!.id])
+  await back(b!.id!)
+})
+
 test('usługa przerwana w każdym punkcie przenoszenia i przywracania: plik jest dokładnie raz', async () => {
   test.setTimeout(20 * 60_000)
   let points = 0

@@ -10,7 +10,7 @@ namespace RegulatedSpace
     public static class QuarantinePurge
     {
         public const string Kind = "purge";
-        const int WaitMs = 20000;
+        const int WaitMs = 20000, Few = 8;
 
         sealed class Thing
         {
@@ -66,8 +66,10 @@ namespace RegulatedSpace
                     stores[x.Letter] = s;
                 }
                 if (!Agrees(t, things, stores)) return QuarantineExit.OtherContent;
-                bool all = true;
-                foreach (Thing x in things) all &= Remove(stores[x.Letter], x);
+                // Several at a time: each waits for the disk before its first file goes and before its entry does.
+                if (things.Count < Few) foreach (Thing x in things) Remove(stores[x.Letter], x);
+                else AtOnce.Each(things.Count, delegate(int i) { Remove(stores[things[i].Letter], things[i]); });
+                bool all = things.TrueForAll(delegate(Thing x) { return x.Stayed == null; });
                 Result(t, things);
                 QuarantineStore.Tidy(new List<QuarantineStore>(stores.Values));
                 return all ? ExitCode.Ok : QuarantineExit.PartlyRemoved;
@@ -135,13 +137,14 @@ namespace RegulatedSpace
             return files == Json.Long(t.Body, "files", -1) && bytes == Json.Long(t.Body, "bytes", -1);
         }
 
-        static bool Remove(QuarantineStore s, Thing x)
+        /// <summary>`x.Stayed` says afterwards why something is still there; null = nothing is.</summary>
+        static void Remove(QuarantineStore s, Thing x)
         {
             try
             {
                 using (QuarantineEntry e = s.Open(x.Id))
                 {
-                    if (e == null || !e.Kept) { x.Stayed = "wpis zniknął"; return false; }
+                    if (e == null || !e.Kept) { x.Stayed = "wpis zniknął"; return; }
                     QuarantineFile.Remove(e.Folder, QuarantineMeta.Restoring);
                     if (e.State != QuarantineState.PartlyPurged) QuarantineFile.Write(e.Folder, QuarantineMeta.Purging, new JObj().Set("at", Tickets.NowMs()));
                     QuarantinePoints.At("purge.marked");
@@ -153,7 +156,6 @@ namespace RegulatedSpace
             }
             catch (Win32Exception e) { x.Stayed = e.Message; }
             if (x.Stayed != null) Log.Warn("zostało w kwarantannie: " + x.Id + ": " + x.Stayed);
-            return x.Stayed == null;
         }
 
         static void Result(Ticket t, List<Thing> things)

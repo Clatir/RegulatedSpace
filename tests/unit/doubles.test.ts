@@ -12,7 +12,8 @@ interface Disk {
 }
 
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
-function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[] } = {}) {
+function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string } = {}) {
+  const erased: string[][] = []
   const calls: { cmd: string; args: Record<string, unknown> }[] = []
   const put: PutItem[][] = []
   let away: { path: string; movedAt: number; gone: boolean }[] = []
@@ -48,11 +49,16 @@ function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unkn
       away = [...away, ...items.map((i) => ({ path: i.path, movedAt: Date.now() + 1000, gone: false }))]
       return { ok: true, value: items.map((i): PutResult => ({ path: i.path, id: `q-${i.path}` })) }
     },
+    noErase: () => (o.damaged ? { ok: false, code: 'odmowa', error: 'Lista może być niepełna.' } : null),
+    eraseMoved: async (moved) => {
+      erased.push(moved.map((m) => m.path))
+      return o.refuses ? { ok: false, code: 'zgoda', error: o.refuses } : { ok: true, value: { removed: { files: moved.length, bytes: moved.length * 5 * MB }, refused: [] } }
+    },
     away: () => (asked++, away),
     keep: () => keep,
     log: () => undefined
   })
-  return { doubles, calls, put, disk, gone: (path: string) => void (away = [...away, { path, movedAt: Date.now() + 1000, gone: false }]), asked: () => asked, emit: (e: HelperEvent) => events.forEach((cb) => cb(e)) }
+  return { doubles, calls, put, erased, disk, gone: (path: string) => void (away = [...away, { path, movedAt: Date.now() + 1000, gone: false }]), asked: () => asked, emit: (e: HelperEvent) => events.forEach((cb) => cb(e)) }
 }
 
 const find = async (w: ReturnType<typeof world>) => {
@@ -122,8 +128,8 @@ describe('duplicates by content', () => {
     const g = (await w.doubles.last())!.groups[0]!
     expect(g.files.filter((f) => f.keep).map((f) => f.path)).toEqual(['C:\\Filmy\\x'])
     const id = (path: string): number => g.files.find((f) => f.path === path)!.id
-    expect(await w.doubles.take(r.run, [id('C:\\Filmy\\x')])).toMatchObject({ ok: false, code: 'odmowa' })
-    expect(await w.doubles.take(r.run, [id('C:\\Inne\\x')])).toMatchObject({ ok: true })
+    expect(await w.doubles.take(r.run, [id('C:\\Filmy\\x')], false)).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await w.doubles.take(r.run, [id('C:\\Inne\\x')], false)).toMatchObject({ ok: true })
     keep.push('C:\\')
     expect((await w.doubles.last())!.groups[0]!.files.every((f) => f.keep)).toBe(true)
   })
@@ -159,7 +165,7 @@ describe('taking duplicates', () => {
   it('goes to the quarantine with the seal from before the reading', async () => {
     const w = world(three())
     const r = await find(w)
-    expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'))).toMatchObject({ ok: true })
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'), false)).toMatchObject({ ok: true })
     expect(w.put[0]!.map((i) => [i.path, i.stamp])).toEqual([['C:\\b', 'pieczec'], ['C:\\c', 'pieczec']])
     expect((await w.doubles.last())!.groups[0]!.files.map((f) => f.away)).toEqual([false, true, true])
   })
@@ -167,19 +173,19 @@ describe('taking duplicates', () => {
   it('names the copies whose original went away while they were moved', async () => {
     const w: ReturnType<typeof world> = world(three(), { during: (cmd) => void (cmd === 'put' && delete w.disk['C:\\a']) })
     const r = await find(w)
-    expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'))).toMatchObject({ ok: true, value: { lost: [{ path: 'C:\\b', why: expect.stringContaining('C:\\a') }, { path: 'C:\\c' }] } })
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'), false)).toMatchObject({ ok: true, value: { lost: [{ path: 'C:\\b', why: expect.stringContaining('C:\\a') }, { path: 'C:\\c' }] } })
     const calm = world(three())
     const again = await find(calm)
-    expect(await calm.doubles.take(again.run, ids(again, 'C:\\b'))).toMatchObject({ ok: true, value: { lost: [] } })
+    expect(await calm.doubles.take(again.run, ids(again, 'C:\\b'), false)).toMatchObject({ ok: true, value: { lost: [] } })
   })
 
   it('one always stays: also over two clicks', async () => {
     const w = world(three())
     const r = await find(w)
-    expect(await w.doubles.take(r.run, ids(r, 'C:\\a', 'C:\\b', 'C:\\c'))).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\a', 'C:\\b', 'C:\\c'), false)).toMatchObject({ ok: false, code: 'odmowa' })
     expect(w.put).toEqual([])
-    await w.doubles.take(r.run, ids(r, 'C:\\a', 'C:\\b'))
-    expect(await w.doubles.take(r.run, ids(r, 'C:\\c'))).toMatchObject({ ok: false, code: 'odmowa' })
+    await w.doubles.take(r.run, ids(r, 'C:\\a', 'C:\\b'), false)
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\c'), false)).toMatchObject({ ok: false, code: 'odmowa' })
     expect(w.put).toHaveLength(1)
   })
 
@@ -188,7 +194,7 @@ describe('taking duplicates', () => {
       const w = world(three())
       const r = await find(w)
       spoil(w.disk)
-      expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'))).toMatchObject({ ok: false, code: 'zmienione' })
+      expect(await w.doubles.take(r.run, ids(r, 'C:\\b', 'C:\\c'), false)).toMatchObject({ ok: false, code: 'zmienione' })
       expect(w.put).toEqual([])
     }
   })
@@ -196,10 +202,45 @@ describe('taking duplicates', () => {
   it('an answer to an older search, an unknown number and „nie ruszać” are refused', async () => {
     const w = world({ ...three(), 'C:\\swiete': { text: 'xyz' } })
     const r = await find(w)
-    expect(await w.doubles.take(r.run, ids(r, 'C:\\swiete'))).toMatchObject({ ok: false, code: 'odmowa' })
-    expect(await w.doubles.take(r.run, [999])).toMatchObject({ ok: false })
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\swiete'), false)).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(await w.doubles.take(r.run, [999], false)).toMatchObject({ ok: false })
     await find(w)
-    expect(await w.doubles.take(r.run, ids(r, 'C:\\b'))).toMatchObject({ ok: false, code: 'zmienione' })
+    expect(await w.doubles.take(r.run, ids(r, 'C:\\b'), false)).toMatchObject({ ok: false, code: 'zmienione' })
     expect(w.put).toEqual([])
+  })
+})
+
+describe('duplicates removed for good', () => {
+  const three = { 'C:\\a': { text: 'xyz' }, 'C:\\b': { text: 'xyz' }, 'C:\\c': { text: 'xyz' } }
+  const others = (r: { groups: { files: { id: number; path: string }[] }[] }, ...want: string[]): number[] => r.groups.flatMap((g) => g.files).filter((f) => want.includes(f.path)).map((f) => f.id)
+
+  it('go through the quarantine and away, and the one that stays is checked in between', async () => {
+    const w = world({ ...three })
+    const r = await find(w)
+    w.calls.length = 0
+    expect(await w.doubles.take(r.run, others(r, 'C:\\b', 'C:\\c'), true)).toMatchObject({ ok: true, value: { removed: { files: 2, bytes: 10 * MB }, notRemoved: null, lost: [] } })
+    expect(w.erased).toEqual([['C:\\b', 'C:\\c']])
+    expect(w.calls.filter((c) => c.cmd === 'files.measure')).toHaveLength(2)
+  })
+
+  it('a copy that may be the only one now is never removed for good', async () => {
+    const disk: Disk = { ...three, 'C:\\p': { text: 'q' }, 'C:\\q': { text: 'q' } }
+    const w = world(disk, { during: (cmd) => void (cmd === 'put' && delete disk['C:\\a']) })
+    const r = await find(w)
+    const got = await w.doubles.take(r.run, others(r, 'C:\\b', 'C:\\c', 'C:\\q'), true)
+    expect(got).toMatchObject({ ok: true, value: { removed: { files: 1 }, lost: [{ path: 'C:\\b' }, { path: 'C:\\c' }] } })
+    expect(w.erased).toEqual([['C:\\q']])
+  })
+
+  it('without the consent it says where the files are, and a damaged list stops it before anything moves', async () => {
+    const w = world({ ...three }, { refuses: 'Nie. Pliki wróciły na swoje miejsce.' })
+    const r = await find(w)
+    expect(await w.doubles.take(r.run, others(r, 'C:\\b'), true)).toMatchObject({ ok: true, value: { removed: null, notRemoved: 'Nie. Pliki wróciły na swoje miejsce.' } })
+    const damaged = world({ ...three }, { damaged: true })
+    const again = await find(damaged)
+    expect(await damaged.doubles.take(again.run, others(again, 'C:\\b'), true)).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(damaged.put).toEqual([])
+    expect(await damaged.doubles.take(again.run, others(again, 'C:\\b'), false)).toMatchObject({ ok: true, value: { removed: null, notRemoved: null } })
+    expect(damaged.erased).toEqual([])
   })
 })

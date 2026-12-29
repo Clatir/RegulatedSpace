@@ -518,3 +518,23 @@ describe('foldersOf', () => {
     expect(await foldersOf([join(dir, 'brak')], 'C:\\nie\\ma')).toEqual([])
   })
 })
+
+describe('„Usuń trwale” for what the program has measured itself', () => {
+  const left = (path: string): PutItem => ({ path, record: 7, seq: 1, bytes: MB, files: 1 })
+
+  it('goes through the quarantine and away, with one consent', async () => {
+    const t = bin()
+    expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: true, value: { removed: { files: 2, bytes: 2 * MB }, refused: [] } })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    expect(t.lying()).toEqual([])
+  })
+
+  it('without the consent it is back at its place; a damaged list stops it before anything moves', async () => {
+    const t = bin({ consent: () => no('zgoda', 'Nie.') })
+    expect(await t.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toEqual({ ok: false, code: 'zgoda', error: 'Nie. Pliki wróciły na swoje miejsce.' })
+    expect(t.lying()).toEqual([])
+    const damaged = bin({ problem: 'damaged' })
+    expect(await damaged.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(damaged.names()).not.toContain('q.put')
+  })
+})

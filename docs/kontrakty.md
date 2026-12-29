@@ -170,6 +170,7 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   numerach; dwie nazwy jednego pliku nie są duplikatem.
 - Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
   oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
+  Trzeci argument `forGood` usuwa trwale wszystko oprócz `lost`: `removed` albo `notRemoved` z powodem.
 
 **Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
 w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
@@ -409,12 +410,14 @@ okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w try
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
 Z `leaving: true` odmawia wszystkiego, czego dla tego miejsca, folderów nad nim i jego zawartości odmówiłby `q.put`.
 
-**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
+**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `eraseMeasured`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
 jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
 `erase` wszystko wraca i okna zgody nie ma. `purge` i
 `erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Gdy usuwanie się zaczęło i nie
 skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Wiersz skanu ma `inBin` (przeniesione po tym
 skanie) i `gone` (usunięte trwale po tym skanie, według dziennika); żaden nie wchodzi drugi raz do list ani do kwarantanny.
+„Usuń trwale” poza ekranem „Dysk” (T548) idzie tą samą drogą: własne przeniesienie, a potem `eraseMoved` (jedna zgoda, bez niej wszystko wraca);
+`noErase` odmawia przy uszkodzonych ustawieniach, zanim cokolwiek się ruszy.
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
 z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
@@ -465,11 +468,11 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
 - Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
   (narzędzie Windowsa), `recycle-bin`.
-- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen)`, `close(app, force)`,
+- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen, forGood)`, `close(app, force)`,
   `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
   przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
-  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'windows', since}`. Po „Przerwij”
-  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since}`. Po „Przerwij”
+  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `removed` (`forGood`), `ids` (dla „Cofnij”), `refused`,
   `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu

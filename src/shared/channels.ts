@@ -82,6 +82,7 @@ export const CH = {
   binRestore: 'rs:bin.restore',
   binPurge: 'rs:bin.purge',
   binErase: 'rs:bin.erase',
+  binEraseMeasured: 'rs:bin.eraseMeasured',
   binJournal: 'rs:bin.journal',
   cleanList: 'rs:clean.list',
   cleanPlaces: 'rs:clean.places',

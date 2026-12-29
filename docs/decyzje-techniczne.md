@@ -341,3 +341,4 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T545 | Przed przenoszeniem na inny dysk zaplanowane zadania liczą się tak samo jak przy oddawaniu do kwarantanny. Zwykły pomiar ich nie czyta: jest częsty, a zadań są setki. |
 | T546 | Dziennik pomocnika nigdy nie pisze przez dowiązanie, a po zmianie praw folderów usługa przestaje go pisać do ponownej instalacji: T524 trzyma foldery, nie pliki w nich. |
 | T547 | Po aktualizacji przerwanej między dwoma plikami `rs-setup` odmawia, gdy jest starszy od starszego z nich. Okno nie proponuje instalacji, która zostałaby odrzucona. |
+| T548 | „Usuń trwale” jest przy każdym usuwaniu (D23): także w Duplikatach, Czyszczeniu i przy folderach po odinstalowaniu. Wszędzie to przeniesienie, a potem jedna zgoda Windowsa; bez niej pliki wracają. Kopia, której oryginał zniknął w trakcie, zostaje w kwarantannie mimo „Usuń trwale”. |

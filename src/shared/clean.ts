@@ -84,6 +84,13 @@ export interface CleanAsk {
 /** The most things that can be ticked one by one. */
 export const MOST_PICKED = 1000
 
+export interface CleanWhere {
+  path: string
+  /** Things in this folder that go; 1 = the path is the thing itself. */
+  places: number
+  bytes: number
+}
+
 /** One category as it is on the disk now: what the question shows and what the button says. */
 export interface CleanReady {
   id: string
@@ -92,6 +99,8 @@ export interface CleanReady {
   files: number
   places: number
   disks: string[]
+  /** Where it lies, the largest first: the thing itself, or the folder when several things in it go. */
+  where: CleanWhere[]
   /** The things themselves, for a `pick` category. `along`: not ticked, but one database with this one. */
   items: { path: string; bytes: number; files: number; along?: string }[]
   /** Left out by the measurement, each with its reason: the first ones, and how many there are. */
@@ -113,6 +122,8 @@ export interface CleanDone {
   id: string
   /** Moved to the quarantine; for the tools of Windows zero. */
   moved: BinTotals
+  /** Removed for good without a stay in the quarantine; what the tools of Windows remove is in `freed`. */
+  removed: BinTotals
   /** What „Cofnij” puts back. */
   ids: string[]
   refused: PutResult[]
@@ -126,10 +137,13 @@ export interface CleanDone {
   shared: boolean
 }
 
-/** What a cleaning does now and since when. `pozwolenie`: what belongs to the administrator, of all the categories at once. */
+/**
+ * What a cleaning does now and since when. `pozwolenie`: what belongs to the administrator, of all the categories at once;
+ * `zgoda`: the removal for good of what has been moved, also of all at once.
+ */
 export interface CleanStep {
   id: string
-  what: 'przeniesienie' | 'pozwolenie' | 'windows'
+  what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows'
   since: number
 }
 
@@ -147,8 +161,8 @@ export interface CleanApi {
   places(id: string, days: number): Promise<Outcome<CleanPlace[]>>
   /** Measures the places on the disk; the answer is what `run` is then held to. An empty list forgets it. */
   measure(asks: CleanAsk[], days: number): Promise<Outcome<CleanReady[]>>
-  /** Nothing moves when any number is not the last measured one. */
-  run(seen: CleanSeen[]): Promise<Outcome<CleanDone[]>>
+  /** Nothing moves when any number is not the last measured one. `forGood`: nothing stays in the quarantine, after Windows' consent. */
+  run(seen: CleanSeen[], forGood: boolean): Promise<Outcome<CleanDone[]>>
   /** Which folders of „Małe pliki” of a scan a category would empty. */
   crowds(scanId: string): Promise<CrowdCategory[]>
   onStep(cb: (s: CleanStep | null) => void): () => void

@@ -10,6 +10,8 @@ Ostatnia część: duże stare pliki, drugi dysk i chmura.
   i przerwać w każdej chwili.
 - „Zostaw tylko w chmurze”: zwalnia miejsce po plikach, które chmura już ma. Plik, którego jeszcze nie wysłano, zostaje na dysku.
 - „Do zrobienia” zbiera wszystko: miejsce, dyski, start Windowsa, nieużywane programy, czyszczenie i stare pliki.
+- „Usuń trwale” jest przy każdym usuwaniu: także w Duplikatach, Czyszczeniu i przy folderach po odinstalowanym programie. Windows pyta
+  o zgodę raz, a bez niej wszystko wraca na miejsce. Czyszczenie pokazuje przedtem, z których folderów i ile zniknie.
 - Te same rzeczy nazywają się wszędzie tak samo, a „nie wiadomo” zastępuje puste miejsca i kreski.
 - Od tej wersji starszy program na drugim koncie nie cofa nowszego pomocnika. Gdy używasz programu na kilku kontach, zaktualizuj go na każdym.
 - Ustawienie zmienione tuż przed zamknięciem programu nie ginie.

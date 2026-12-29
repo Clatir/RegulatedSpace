@@ -14,7 +14,7 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
-import { refusal } from '../quarantine/words'
+import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
@@ -125,7 +125,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
               {step.at !== 'failed' && (
                 <>
                   <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
-                  <p className="leading-snug text-muted">„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.</p>
+                  <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
                 </>
               )}
             </>

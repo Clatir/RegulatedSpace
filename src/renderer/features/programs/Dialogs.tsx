@@ -11,8 +11,9 @@ import { ProgressBar } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { useApp } from '../../store/app'
 import { BinProgress } from '../quarantine/BinProgress'
-import { toastMoved, apartFromStopped } from '../quarantine/store'
-import { refusal } from '../quarantine/words'
+import { toast } from '../../store/toasts'
+import { toastMoved, apartFromStopped, removedWords } from '../quarantine/store'
+import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { keepProgram, uninstall, usePrograms } from './store'
 import { ESSENTIAL_WORDS, SOURCE_LABEL } from './words'
 
@@ -144,21 +145,34 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
     if (!busy) usePrograms.setState({ finished: null })
   }
 
-  const move = async () => {
+  const remove = async (forGood: boolean) => {
     setBusy(true)
     setError(null)
     try {
       const items = chosen.map(({ path, record, seq, bytes, files, stamp }) => ({ path, record, seq, bytes, files, ...(stamp && { stamp }) }))
-      const r = await window.rs.bin.putMeasured(items, `Pozostałość po programie „${program.name}”`.slice(0, 200))
-      if (!r.ok) setError(r.error)
-      else {
-        toastMoved(r.value, (path) => chosen.find((l) => l.path === path)?.bytes ?? 0)
-        const failed = apartFromStopped(r.value.filter((x) => !x.id || x.error))
-        if (!failed.length) return void usePrograms.setState({ finished: null })
-        const moved = new Set(r.value.filter((x) => x.id && !x.error).map((x) => x.path))
+      const reason = `Pozostałość po programie „${program.name}”`.slice(0, 200)
+      const done = (stayed: PutResult[]) => {
+        const failed = apartFromStopped(stayed)
+        if (!failed.length) return usePrograms.setState({ finished: null })
+        const still = new Set(stayed.filter((x) => !x.id).map((x) => x.path))
         setRefused(failed)
-        setLeft(left.filter((l) => !moved.has(l.path)))
+        setLeft(left.filter((l) => still.has(l.path) || !chosen.includes(l)))
         setTicked([])
+      }
+      if (forGood) {
+        const r = await window.rs.bin.eraseMeasured(items, reason)
+        if (!r.ok) setError(r.error)
+        else {
+          if (r.value.removed.files) toast(removedWords(r.value.removed))
+          done(r.value.refused)
+        }
+      } else {
+        const r = await window.rs.bin.putMeasured(items, reason)
+        if (!r.ok) setError(r.error)
+        else {
+          toastMoved(r.value, (path) => chosen.find((l) => l.path === path)?.bytes ?? 0)
+          done(r.value.filter((x) => !x.id || x.error))
+        }
       }
     } catch (e) {
       setError(errorText(e))
@@ -179,9 +193,14 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
             Zamknij
           </button>
           {left.length > 0 && (
-            <button type="button" className="btn btn-accent" onClick={() => void move()} disabled={busy || !chosen.length} data-testid="leftovers-move">
-              {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
-            </button>
+            <>
+              <button type="button" className="btn" onClick={() => void remove(true)} disabled={busy || !chosen.length} data-testid="leftovers-erase">
+                {chosen.length ? `Usuń trwale: ${formatSize(sum)}` : 'Usuń trwale'}
+              </button>
+              <button type="button" className="btn btn-accent" onClick={() => void remove(false)} disabled={busy || !chosen.length} data-testid="leftovers-move">
+                {chosen.length ? `Przenieś do kwarantanny: ${formatSize(sum)}` : 'Przenieś do kwarantanny'}
+              </button>
+            </>
           )}
         </>
       }
@@ -197,8 +216,9 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
       {left.length > 0 && (
         <>
           <p className="leading-snug">
-            Zostały te foldery. Zaznacz te, które chcesz przenieść do kwarantanny. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.
+            Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.
           </p>
+          <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
           <ul className="max-h-[220px] shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Pozostałe foldery">
             {left.map((l) => {
               const blocked = kept.some((k) => under(l.path, k))
@@ -227,7 +247,7 @@ function Finished({ program, result }: NonNullable<ReturnType<typeof usePrograms
           </ul>
         </>
       )}
-      {refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
+      {refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="leftovers-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
       {result.gaps.length > 0 && (
         <ul className="text-[12px] leading-snug text-warn" data-testid="finished-gaps">
           {result.gaps.map((g) => (

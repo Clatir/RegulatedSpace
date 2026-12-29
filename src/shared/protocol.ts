@@ -30,6 +30,8 @@ export interface VolumeInfo extends ScanVolume {
   share?: string | null
   /** The server of that share is this very computer, so the same files are on an ordinary disk as well; null or missing = not known. */
   own?: boolean | null
+  /** Of a share of this computer: the folder its letter shows, `D:\Filmy`; null or missing = another computer's, or not known. */
+  ownFolder?: string | null
 }
 
 /** What a command takes. `id` and `cmd` are the protocol's own names: an argument called so would be lost on the way. */

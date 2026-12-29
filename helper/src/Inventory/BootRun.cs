@@ -116,13 +116,13 @@ namespace RegulatedSpace
             try
             {
                 int dumb = DiskMeter.Open(drives);
-                long signIn = SignIn() ?? 0, began = DateTime.UtcNow.ToFileTimeUtc();
+                long signIn = SignIn() ?? 0, began = DateTime.UtcNow.ToFileTimeUtc(), working = CpuTimes.Awake();
                 Stopwatch clock = Stopwatch.StartNew();
                 BootRunWatch w = new BootRunWatch(signIn, began, drives.Count);
 #if RS_TEST
                 if (allIsQuiet) w.AllIsQuiet();
 #endif
-                if (!w.KnowsSignIn) gaps.Add("Windows nie podał, kiedy było zalogowanie, więc czas liczy się od pierwszego odczytu.");
+                if (!w.KnowsSignIn) gaps.Add(signIn > 0 ? BootRunWatch.SetBack : "Windows nie podał, kiedy było zalogowanie, więc czas liczy się od pierwszego odczytu.");
                 CpuTimes cpu = CpuTimes.Read();
                 foreach (DiskMeter.Drive d in drives) d.Before = DiskMeter.Performance(d.Handle);
                 See(w, ProcessTable.Read(), 0);
@@ -149,15 +149,17 @@ namespace RegulatedSpace
                     last = now;
                     awake = awakeNow;
                 }
+                LogQuestion log = EventLogs.Questions();
                 // Windows often sets its clock right in the first minutes, and nobody knows then by which one the sign-in was written down.
-                if (w.KnowsSignIn && BootRunWatch.ClockSet(began, DateTime.UtcNow.ToFileTimeUtc(), clock.ElapsedMilliseconds))
+                string doubt = !w.KnowsSignIn ? null : BootRunWatch.ClockSet(began, DateTime.UtcNow.ToFileTimeUtc(), clock.ElapsedMilliseconds) ? BootRunWatch.SetMeanwhile : w.Doubt(working, log);
+                if (doubt != null)
                 {
                     w.ForgetSignIn();
-                    gaps.Add("W trakcie pomiaru przestawiono zegar Windowsa, więc nie wiadomo, kiedy było zalogowanie. Czas liczy się od pierwszego odczytu.");
+                    gaps.Add(doubt);
                 }
                 w.DiskGaps(gaps, dumb);
                 List<object> rows = Rows(w);
-                return w.Result(Tickets.NowMs(), w.Start(EventLogs.Questions()), Environment.ProcessorCount, rows, gaps);
+                return w.Result(Tickets.NowMs(), w.Start(log), Environment.ProcessorCount, rows, gaps);
             }
             finally { foreach (DiskMeter.Drive d in drives) d.Dispose(); }
         }

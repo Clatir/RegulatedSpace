@@ -31,7 +31,7 @@ export function PurgeDialog({ items, title, onClose }: { items: QuarantineItem[]
     try {
       const r = await window.rs.bin.purge(
         asked.items.map((i) => i.id),
-        asked.sum
+        { ...asked.sum, ...(noted !== null && { note: noted }) }
       )
       if (r.ok) {
         toast(removedWords(r.value, asked.items.some((i) => i.shared)))

@@ -25,7 +25,7 @@ const FILM = 'N:\\Filmy\\Wakacje.mp4'
 const N: TestDir = {
   Filmy: { 'Wakacje.mp4': file(4, 500), 'Wakacje (1).mp4': file(4, 20), 'Koncert.mkv': file(3, 400) },
   Archiwum: { 'laptop 2019.zip': file(12, 900), 'Zdjęcia 2015': { 'a.tif': file(1, 800), 'b.tif': file(1, 800) } },
-  SteamLibrary: { steamapps: { shadercache: { 440: file(1.5, 90) } } },
+  SteamLibrary: { steamapps: { shadercache: { 440: { 'shadery.bin': file(1.5, 90) } } } },
   Drobne: Object.fromEntries(Array.from({ length: 1200 }, (_, i) => [`wpis ${i}.txt`, { alloc: 4096, size: 900, mtime: NOW - 86_400, ctime: NOW - 86_400 }])),
   '#recycle': { 'stary.mkv': file(5, 700) }
 }
@@ -49,13 +49,20 @@ interface Start {
   also?: { letter: string; share: string }
   /** „Nie ruszać”. */
   marked?: string[]
-  /** What RS_FAKE_NET puts into the quarantine was moved there by somebody else. */
-  foreign?: boolean
+  /** What RS_FAKE_NET puts into the quarantine was moved there by somebody else; `new journal`: this computer has lost its own list of moves. */
+  foreign?: 'other' | 'new journal'
+  /** The server does not say where its folders really lie. */
+  links?: boolean
 }
 /** As the program writes down what it moved itself; the things are those of tests/fakes/net-data.mjs. */
 const OWN_MOVES = [['siec-2', 'N:\\Filmy\\urodziny.mkv', 2, 1], ['siec-1', 'N:\\Archiwum\\kopia starego laptopa.zip', 7, 19]].map(([id, path, gb, days]) => ({ id: `wpis-${id}`, at: Date.now() - Number(days) * 86_400_000, what: 'przeniesienie', summary: 'Przeniesiono do kwarantanny', path, files: 1, bytes: Number(gb) * GB, ok: true, undo: { kind: 'kwarantanna', id } }))
 
-async function start({ env = {}, history = '', before, net: about = {}, also, marked, foreign }: Start = {}) {
+/** An older entry about something else: the journal reaches back so far, and says nothing of the two. */
+const OLDER = [{ id: 'wpis-dawny', at: Date.now() - 60 * 86_400_000, what: 'przywrocenie', summary: 'Przywrócono z kwarantanny', path: 'N:\\Filmy\\Koncert.mkv', files: 1, bytes: GB, ok: true, undo: null }]
+
+async function start({ env: given = {}, history = '', before, net: about = {}, also, marked, foreign, links }: Start = {}) {
+  const env: Record<string, string> = { ...given, ...(links && { RS_FAKE_NET_LINKS: '1' }) }
+  const header = { ...NET_HEADER, ...(links && { serverLinks: 'unknown' as const }) }
   const dir = mkdtempSync(join(tmpdir(), 'rs-e2e-siec-'))
   const userData = join(dir, 'userData')
   mkdirSync(join(userData, 'scans'), { recursive: true })
@@ -64,16 +71,16 @@ async function start({ env = {}, history = '', before, net: about = {}, also, ma
     writeFileSync(join(userData, 'scans', `${id}.rss.gz`), gzipSync(bytes))
     writeFileSync(join(userData, 'scans', `${id}.json`), JSON.stringify(new ScanView(id, bytes).summary()))
   }
-  const net = buildScan({ tree: N, header: { ...NET_HEADER, startedAt: at, finishedAt: at + 1000 } })
+  const net = buildScan({ tree: N, header: { ...header, startedAt: at, finishedAt: at + 1000 } })
   const own = buildScan({ tree: C, header: { startedAt: at, finishedAt: at + 1000, volume: volumeC } })
   if (history.includes('C')) keep('c0000000-0000-4000-8000-000000000000', own)
-  if (env.RS_FAKE_NET && !foreign) writeFileSync(join(userData, 'net-journal.json'), JSON.stringify(OWN_MOVES))
+  if (env.RS_FAKE_NET && foreign !== 'new journal') writeFileSync(join(userData, 'net-journal.json'), JSON.stringify(foreign ? OLDER : OWN_MOVES))
   if (marked) writeFileSync(join(userData, 'settings.json'), JSON.stringify({ updates: { enabled: false }, keep: marked }))
   if (also) keep('d0000000-0000-4000-8000-000000000000', buildScan({ tree: N, header: { ...NET_HEADER, volume: { ...inScanN, letter: also.letter, path: `${also.letter}:\\` }, startedAt: at, finishedAt: at + 1000 } }))
   if (history.includes('N')) keep('a0000000-0000-4000-8000-000000000000', net)
   if (before) keep('b0000000-0000-4000-8000-000000000000', buildScan({ tree: before, header: { ...NET_HEADER, startedAt: at - 100 * 86_400_000, finishedAt: at - 100 * 86_400_000 + 1000 } }))
   // The scan the program makes itself is of now: what was moved a moment ago is not in the one from the history.
-  writeFileSync(join(dir, 'n.rss'), buildScan({ tree: N, header: { ...NET_HEADER, startedAt: Date.now(), finishedAt: Date.now() + 100 } }))
+  writeFileSync(join(dir, 'n.rss'), buildScan({ tree: N, header: { ...header, startedAt: Date.now(), finishedAt: Date.now() + 100 } }))
   const volumes = [{ ...volumeC, usedBytes: 100 * GB, freeBytes: 400 * GB, method: 'mft', drives: [0] }, { ...volumeN, ...about }, ...(also ? [{ ...volumeN, ...also, path: `${also.letter}:\\` }] : [])]
   const log = join(dir, 'log.txt')
   const launched = await launch({ userData, env: { RS_FAKE_SCAN_N: join(dir, 'n.rss'), RS_FAKE_VOLUMES: JSON.stringify(volumes), RS_FAKE_LOG: log, ...env } })
@@ -234,7 +241,7 @@ test('jedna kwarantanna z obu stron: dwa pytania Windowsa, „Nie” w którymko
 })
 
 test('rzecz, której ten komputer nie przeniósł, wraca dopiero po osobnym pytaniu z pełną ścieżką', async () => {
-  const { app, page, errors, commands } = await start({ env: { RS_FAKE_QUARANTINE: '1', RS_FAKE_NET: '1' }, foreign: true })
+  const { app, page, errors, commands } = await start({ env: { RS_FAKE_QUARANTINE: '1', RS_FAKE_NET: '1' }, foreign: 'other' })
   await page.getByTestId('nav-quarantine').click()
   await expect(lying(page)).toHaveCount(5)
   await expect(page.getByTestId('row-foreign')).toHaveCount(2)
@@ -263,6 +270,94 @@ test('rzecz, której ten komputer nie przeniósł, wraca dopiero po osobnym pyta
   await app.close()
 })
 
+test('komputer bez swojego dziennika nie wie, kto przeniósł rzecz, i nie mówi, że ktoś inny', async () => {
+  const { app, page, errors } = await start({ env: { RS_FAKE_NET: '1' }, foreign: 'new journal' })
+  await page.getByTestId('nav-quarantine').click()
+  await lying(page).filter({ hasText: 'urodziny.mkv' }).click()
+  await expect(page.getByTestId('bin-foreign')).toContainText('Nie wiadomo')
+  await page.getByTestId('row-restore').click()
+  const asks = page.getByTestId('foreign-dialog')
+  await expect(asks).toContainText('Nie wiadomo, kto ją tu przeniósł: dziennik tego komputera nic o tym nie mówi, bo jest pusty, nieczytelny albo nie sięga tak daleko wstecz.')
+  await expect(asks).not.toContainText('innym komputerze')
+  await shot(page, 'siec-bez-dziennika')
+  await asks.getByTestId('foreign-confirm').click()
+  await expect(lying(page)).toHaveCount(1)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('rzecz, której ktoś zmienił miejsce powrotu po pytaniu, zostaje, a lista pokazuje nowe miejsce', async () => {
+  const { app, page, errors } = await start({ env: { RS_FAKE_NET: '1', RS_FAKE_NET_ELSEWHERE: 'urodziny' } })
+  await page.getByTestId('nav-quarantine').click()
+  await lying(page).filter({ hasText: 'urodziny.mkv' }).click()
+  await page.getByTestId('row-restore').click()
+  await expect(toasts(page).last()).toContainText('Nie przywrócono N:\\Filmy\\urodziny.mkv.')
+  await expect(toasts(page).last()).toContainText('wróciłaby w inne miejsce')
+  await shot(page, 'siec-inne-miejsce')
+  await expect(lying(page)).toHaveCount(2)
+  await lying(page).filter({ hasText: 'urodziny.mkv' }).click()
+  await page.getByTestId('row-restore').click()
+  await expect(page.getByTestId('foreign-dialog').getByTestId('foreign-paths')).toHaveText('N:\\Filmy\\Autostart\\urodziny.mkv')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('na dysku leży co innego, niż mówi opis: jedna odmowa z nową liczbą, a druga próba usuwa', async () => {
+  const { app, page, errors, commands } = await start({ env: { RS_FAKE_NET: '1', RS_FAKE_NET_REALLY: String(6 * GB) } })
+  await page.getByTestId('nav-quarantine').click()
+  const film = lying(page).filter({ hasText: 'urodziny.mkv' })
+  await expect(film).toContainText('2,0 GB')
+  await film.click()
+  await page.getByTestId('row-purge').click()
+  await page.getByTestId('purge-confirm').click()
+  await expect(page.getByTestId('purge-error')).toHaveText('Zawartość kwarantanny zmieniła się od otwarcia tego okna: teraz to 1 plik, 6,0 GB. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.')
+  await shot(page, 'siec-inna-liczba')
+  expect(commands()).not.toContain('net.ticket')
+  await page.getByTestId('purge-dialog').getByRole('button', { name: 'Zamknij' }).click()
+  await expect(film).toContainText('6,0 GB')
+  await expect(page.getByTestId('bin-sum')).toContainText('13,0 GB')
+  if (!(await page.getByTestId('row-purge').isVisible())) await film.click()
+  await page.getByTestId('row-purge').click()
+  await expect(page.getByTestId('purge-confirm')).toHaveText('Usuń trwale: 6,0 GB')
+  await page.getByTestId('purge-confirm').click()
+  await expect(toasts(page).last()).toContainText('Usunięto trwale: 1 plik, 6,0 GB.')
+  await expect(lying(page)).toHaveCount(1)
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('serwer nie podaje, gdzie leżą jego foldery: mówi to skan, pytanie o usunięcie, przenoszenie i czyszczenie', async () => {
+  const { app, page, errors } = await start({ history: 'CN', links: true })
+  const says = 'Nie wiadomo, czy są tu skróty serwera do innych miejsc.'
+  await opened(page)
+  await expect(page.getByTestId('server-links')).toContainText('te same pliki mogą być policzone więcej niż raz')
+  await shot(page, 'skroty-skan')
+  const folders = page.getByTestId('folders-table')
+  await row(folders, 'Filmy').click()
+  await page.getByTestId('detail-remove').click()
+  await expect(dialog(page).getByTestId('remove-links')).toContainText(says)
+  await shot(page, 'skroty-usun')
+  await dialog(page).getByRole('button', { name: 'Anuluj' }).click()
+
+  await app.evaluate(({ dialog }) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: ['C:\\Archiwum'] })) as unknown as typeof dialog.showOpenDialog
+  })
+  await page.getByTestId('detail-more').click()
+  await page.getByRole('menuitem', { name: /Przenieś/ }).click()
+  await page.getByTestId('move-pick').click()
+  await expect(page.getByTestId('move-dialog')).toContainText(says)
+  await shot(page, 'skroty-przenies')
+  await page.keyboard.press('Escape')
+
+  await page.getByTestId('nav-clean').click()
+  await page.getByTestId('clean-shaders-steam-box').check({ timeout: 30_000 })
+  await page.getByTestId('clean-go').click()
+  await expect(page.getByTestId('clean-confirm-note')).toContainText('Miejsca na dysku sieciowym: nie wiadomo, czy są tu skróty serwera do innych miejsc.')
+  await shot(page, 'skroty-czyszczenie')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
 test('serwer z własnym Koszem: zdanie przed pytaniem Windowsa, w wyniku i w dzienniku', async () => {
   const says = 'Ten serwer ma własny Kosz, więc miejsce może się nie zwolnić, dopóki go nie opróżnisz.'
   const { app, page, errors, commands } = await start({ env: { RS_FAKE_NET: '1', RS_FAKE_NET_BIN: says } })
@@ -271,8 +366,14 @@ test('serwer z własnym Koszem: zdanie przed pytaniem Windowsa, w wyniku i w dzi
   await page.getByTestId('bin-purge').click()
   await page.getByTestId('purge-confirm').click()
   await expect(page.getByTestId('purge-noted')).toContainText(says)
-  expect(commands()).not.toContain('net.ticket')
   await shot(page, 'siec-kosz-pytanie')
+  // Closed and opened anew it says so again: nobody has to remember what an earlier window said.
+  await page.getByTestId('purge-dialog').getByRole('button', { name: 'Anuluj' }).click()
+  await page.getByTestId('bin-purge').click()
+  await expect(page.getByTestId('purge-noted')).toHaveCount(0)
+  await page.getByTestId('purge-confirm').click()
+  await expect(page.getByTestId('purge-noted')).toContainText(says)
+  expect(commands()).not.toContain('net.ticket')
   await page.getByTestId('purge-confirm').click()
   await expect(toasts(page).last()).toContainText(`Usunięto: 2 pliki, 9,0 GB. ${says}`)
   await page.getByRole('radio', { name: 'Dziennik' }).click()
@@ -488,6 +589,36 @@ test('udział tego komputera: poza sumami, ze zdaniem dlaczego, a „nie ruszać
   await expect(page.getByTestId('todo-item').first()).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('todo-item').filter({ hasText: 'N:' })).toHaveCount(0)
   await shot(page, 'udzial-do-zrobienia')
+  expect(errors).toEqual([])
+  await app.close()
+})
+
+test('udział tego komputera ze znanym folderem: „nie ruszać” patrzy na miejsce, a bez niego Ustawienia mówią, co zrobić', async () => {
+  const known = await start({ history: 'CN', net: { share: '\\\\KOMPUTER\\Dane', own: true, ownFolder: 'D:\\Zbiory' }, marked: ['C:\\Inne\\Filmy\\Wakacje.mp4', 'D:\\Zbiory\\Filmy\\Koncert.mkv'] })
+  await opened(known.page)
+  const folders = known.page.getByTestId('folders-table')
+  await row(folders, 'Filmy').getByTestId('tree-toggle').click()
+  // Only the names are alike: another folder.
+  await row(folders, 'Wakacje.mp4').click()
+  await known.page.getByTestId('detail-remove').click()
+  await dialog(known.page).getByTestId('remove-move').click()
+  await expect(toasts(known.page).last()).toContainText('Przeniesiono do kwarantanny: „Wakacje.mp4”')
+  await row(folders, 'Koncert.mkv').click()
+  await known.page.getByTestId('detail-remove').click()
+  await dialog(known.page).getByTestId('remove-move').click()
+  await expect(known.page.getByText('To może być to samo miejsce, które oznaczono „nie ruszać”: D:\\Zbiory\\Filmy\\Koncert.mkv.').first()).toBeVisible()
+  await known.page.keyboard.press('Escape')
+  await known.page.getByTestId('nav-settings').click()
+  await expect(known.page.getByTestId('keep-row')).toHaveCount(2)
+  await expect(known.page.getByTestId('keep-shares')).toHaveCount(0)
+  expect(known.errors).toEqual([])
+  await known.app.close()
+
+  const { app, page, errors } = await start({ net: { share: '\\\\KOMPUTER\\Dane', own: true }, marked: ['C:\\Inne\\Filmy'] })
+  await page.getByTestId('nav-settings').click()
+  await expect(page.getByTestId('keep-shares')).toHaveText('Dysk sieciowy N: może pokazywać folder tego komputera, ale Windows nie podaje który. Ten sam folder na zwykłym dysku oznacz osobno.')
+  await page.getByTestId('settings-keep').scrollIntoViewIfNeeded()
+  await shot(page, 'ustawienia-nie-ruszac')
   expect(errors).toEqual([])
   await app.close()
 })

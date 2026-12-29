@@ -214,13 +214,15 @@ describe('a journal nobody can read', () => {
     writeFileSync(file, '{"entries": [')
     const r = await computer().s.changes()
     expect(r).toMatchObject({ ok: true, value: { entries: [], gaps: [expect.stringMatching(/^Zmian odświeżania monitora sprzed teraz nie widać: .*display-changes\.uszkodzone\.json.*\.$/) as unknown] } })
+    // Of a monitor: the removal of the helper takes none of these changes away.
+    expect(r.ok && r.value.displayGaps).toEqual(r.ok && r.value.gaps)
   })
 
   it('held by another program: the list says so, and does not say that there are none', async () => {
     // A folder in its place cannot be read as a file either.
     mkdirSync(file)
     const c = computer({ service: { ok: false, code: 'brak', error: 'Nie ma pomocnika.' } })
-    expect(await c.s.changes()).toMatchObject({ ok: true, value: { entries: [], gaps: ['Pozostałych zmian teraz nie widać. Nie ma pomocnika.', expect.stringMatching(/^Zmian odświeżania monitora teraz nie widać: inny program/) as unknown] } })
+    expect(await c.s.changes()).toMatchObject({ ok: true, value: { entries: [], gaps: ['Pozostałych zmian teraz nie widać. Nie ma pomocnika.', expect.stringMatching(/^Zmian odświeżania monitora teraz nie widać: inny program/) as unknown], displayGaps: [expect.stringMatching(/^Zmian odświeżania/) as unknown] } })
   })
 })
 

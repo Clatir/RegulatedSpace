@@ -7,7 +7,7 @@ import type { Outcome, ScanSummary } from '@shared/api'
 import { STOPPED, type AwayPlace } from '@shared/bin'
 import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
 import type { PutItem } from '@shared/quarantine'
-import { letterOf, netLetters, type NetLetter } from '@shared/shares'
+import { behind, letterOf, netLetters, type NetLetter } from '@shared/shares'
 import type { DoubleCandidate } from '@scan/doubles'
 import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
@@ -78,16 +78,18 @@ const vague = (mark: string): boolean => {
   const [change, , written, size] = mark.split(' ')
   return size !== undefined && change === written
 }
+/** Where the file lies on an ordinary disk of this computer; null = on another computer, or not known. */
+const placeOf = (w: Way): string | null => (w.far ? behind(w.path, w.at) : w.path)?.toLowerCase() ?? null
 /**
- * Whether two ways end alike, so that with the same dates it is one file and not a copy: two shares of one server, of which one is
- * a folder of the other, or a share of this computer and its ordinary disk (`own`), where the folder may have another name.
+ * Whether a way through a share of this computer and one through an ordinary disk end alike, so that with the same dates it is one
+ * file and not a copy. Only for a share whose folder is not known; it may have another name than the share.
  */
-const endAlike = (a: Way, b: Way, own: boolean): boolean => {
-  const names = (w: Way): string[] => (addressOf(w) ?? w.path.toLowerCase()).split('\\').filter(Boolean)
-  const [x, y] = [names(a), names(b)]
-  if (a.far && b.far && x[0] !== y[0]) return false
-  const way = (all: string[], w: Way): string[] => all.slice(own && w.far && all.length > 3 ? 2 : 1)
-  const [p, q] = [way(x, a), way(y, b)]
+const endAlike = (a: Way, b: Way): boolean => {
+  const way = (w: Way): string[] => {
+    const all = (addressOf(w) ?? w.path.toLowerCase()).split('\\').filter(Boolean)
+    return all.slice(w.far && all.length > 3 ? 2 : 1)
+  }
+  const [p, q] = [way(a), way(b)]
   const [short, long] = p.length < q.length ? [p, q] : [q, p]
   return short.every((n, k) => n === long[long.length - short.length + k])
 }
@@ -98,14 +100,17 @@ const endAlike = (a: Way, b: Way, own: boolean): boolean => {
 function sameFile(a: Way, b: Way): 'tak' | 'nie' | 'nie wiadomo' {
   const [x, y] = [addressOf(a), addressOf(b)]
   if (a.far && b.far && x !== null && x === y) return 'tak'
+  const [p, q] = [placeOf(a), placeOf(b)]
+  if (p !== null && p === q) return 'tak'
   if (a.mark && b.mark) {
     if (a.mark !== b.mark) return 'nie'
     if (!vague(a.mark)) return 'tak'
   }
-  const both = a.far && b.far
-  const own = both ? null : (a.at ?? b.at)?.own
+  // Two shares of one server may be one folder or two with the same names in them, and a folder of this computer may be reached through a link: nothing here tells which.
+  if ((a.far && b.far) || (p !== null && q !== null)) return 'nie wiadomo'
+  const own = (a.at ?? b.at)?.own
   if (own === false) return 'nie'
-  return a.mark && b.mark && (both ? x !== null && y !== null : own) && endAlike(a, b, !both) ? 'tak' : 'nie wiadomo'
+  return a.mark && b.mark && own && endAlike(a, b) ? 'tak' : 'nie wiadomo'
 }
 
 export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | null; dispose(): void } {
@@ -163,7 +168,8 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     const rank = (c: DoubleCandidate): number => (network.has(c.scanId) ? (marks.has(c) ? 1 : 2) : 0)
     const files: Sealed[] = []
     const names = new Set<string>()
-    const addresses = new Set<string>()
+    /** On the network and on the disks of this computer. */
+    const places = new Set<string>()
     /** Those kept, by their marks; and the first of each disk and of those without a mark: with thousands of files not every pair is looked at. */
     const marked = new Map<string, Way[]>()
     const first = new Map<string, Way>()
@@ -171,10 +177,11 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       const item = seals.get(c)!
       const mark = marks.get(c)
       const way = wayOf(c.row.path, network.has(c.scanId), letters, mark)
+      const here = [way.far ? addressOf(way) : null, placeOf(way)].filter((x) => x !== null)
+      const met = here.some((x) => places.has(x))
+      for (const x of here) places.add(x)
       if (way.far) {
-        const address = addressOf(way)
-        if (address !== null && addresses.has(address)) continue
-        if (address !== null) addresses.add(address)
+        if (met) continue
         const near = [...((mark && marked.get(mark)) || []), ...[...first].flatMap(([key, w]) => (!mark || key.endsWith('niemy') ? [w] : []))]
         const said = near.map((other) => ({ other, is: sameFile(way, other) }))
         if (said.some((s) => s.is === 'tak')) continue

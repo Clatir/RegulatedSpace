@@ -119,6 +119,25 @@ describe.skipIf(!able)('zamówienie pomiaru startu', () => {
     expect(orders('arm', how, 'hold', 'disarm', 'state', 'let go', 'state').slice(3)).toMatchObject([{ tasks: 1 }, { left: true, tasks: 1 }, {}, { left: false, tasks: 0 }])
   })
 
+  it('„Anuluj” oddaje własne zamówienie, a cudze zadanie, którego Windows nie oddał, dalej widać i da się je usunąć', () => {
+    const said = orders('arm', 'stray', 'state', 'disarm', 'state', 'arm', 'disarm', 'let go', 'state', 'arm')
+    expect(said[2]).toMatchObject({ armed: true, left: false, trouble: null, tasks: 2 })
+    const left = { armed: false, left: true, tasks: 1, trouble: expect.stringContaining('nie udało się usunąć') as unknown }
+    expect(said[3]).toMatchObject(left)
+    expect(said[3]).not.toHaveProperty('refused')
+    expect(said[4]).toMatchObject(left)
+    expect(said[5]).toMatchObject({ tasks: 1, refused: expect.stringContaining('nie można jeszcze zamówić') as unknown })
+    expect(said[6]).toMatchObject({ tasks: 1, refused: expect.stringContaining('Spróbuj jeszcze raz') as unknown })
+    expect(said[8]).toMatchObject({ armed: false, left: false, trouble: null, tasks: 0 })
+    expect(said[9]).toMatchObject({ armed: true, tasks: 1 })
+  })
+
+  it('powód braku wyniku nie ginie, gdy cudze zadanie na chwilę go zasłania', () => {
+    const said = orders('arm', 'cut off', 'state', 'stray', 'state', 'let go', 'state')
+    expect(said[4]).toMatchObject({ left: true, trouble: expect.stringContaining('nie udało się usunąć') as unknown })
+    expect(said[6]).toMatchObject({ left: false, trouble: said[2]!.trouble })
+  })
+
   it('zadanie, o którym nikt nie pamięta, znika przy starcie usługi, przy zamówieniu i przy „Anuluj”', () => {
     expect(orders('arm', 'no file', 'recover').at(-1)).toMatchObject({ tasks: 0 })
     expect(orders('arm', 'no file', 'arm').at(-1)).toMatchObject({ armed: true, tasks: 1 })
@@ -126,6 +145,26 @@ describe.skipIf(!able)('zamówienie pomiaru startu', () => {
     expect(orders('arm', 'no file', 'hold', 'arm').at(-1)).toMatchObject({ tasks: 1, refused: expect.stringContaining('nie można jeszcze zamówić') as unknown })
     // One that waits is not taken for one.
     expect(orders('arm', 'recover', 'state').at(-1)).toMatchObject({ armed: true, tasks: 1 })
+  })
+})
+
+describe.skipIf(!able)('czym kończy się odinstalowanie pomocnika', () => {
+  const text = (o: { task?: boolean; files?: boolean; changes?: number }) => one<{ code: number; text: string }>({ of: 'removed', ...o })
+
+  it('zmiany, których nie da się policzyć, „mogły zostać”, a nie „zostają”, cokolwiek jeszcze zostało', () => {
+    for (const o of [{}, { files: true }, { task: true }, { task: true, files: true }]) {
+      expect(text({ ...o, changes: -1 }).text).toMatch(/mogła zostać w mocy, ale ich zapisu nie da się odczytać\.$/)
+      expect(text({ ...o, changes: -1 }).text).not.toContain('cofniesz')
+      expect(text({ ...o, changes: 2 }).text).toMatch(/zostają: cofniesz je po ponownej instalacji pomocnika\.$/)
+      expect(text({ ...o, changes: 0 }).text).not.toMatch(/Zmian/i)
+    }
+    expect(text({ task: true, files: true, changes: -1 }).text).toContain('Harmonogramie')
+    expect(text({ files: true, changes: -1 }).text).toContain('część jego plików')
+  })
+
+  it('każdy koniec ma swój kod, a dawne kody się nie zmieniły', () => {
+    const codes = [false, true].flatMap((task) => [false, true].flatMap((files) => [-1, 0, 2].map((changes) => text({ task, files, changes }).code)))
+    expect(codes).toEqual([25, 0, 1002, 44, 20, 24, 45, 28, 29, 45, 28, 29])
   })
 })
 
@@ -219,6 +258,50 @@ describe.skipIf(!able)('pomiar startu', () => {
     const set = (clockMs: number, passedMs: number) => one<{ set: boolean }>({ of: 'boot-clock', clockMs, passedMs }).set
     expect([set(300_400, 300_000), set(299_000, 300_000)]).toEqual([false, false])
     expect([set(303_000, 300_000), set(-3_300_000, 300_000)]).toEqual([true, true])
+  })
+
+  describe('zegar poprawiony między zalogowaniem a pierwszym odczytem', () => {
+    const event = (provider: string, id: number, at: string, data: Record<string, string | number>) =>
+      `<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-${provider}'/><EventID>${id}</EventID><Level>4</Level><TimeCreated SystemTime='${at}'/></System><EventData>${Object.entries(data)
+        .map(([name, value]) => `<Data Name='${name}'>${value}</Data>`)
+        .join('')}</EventData></Event>`
+    const started = (at: string, type = 0) => event('Kernel-Boot', 27, at, { BootType: type })
+    const set = (from: string, to: string) => event('Kernel-General', 1, to, { NewTime: to, OldTime: from, Reason: 1 })
+    /** Signed in at 08:00:00 by the clock of that moment; the first reading `firstMs` later by the clock of its own moment. */
+    const seen = (firstMs: number, awakeMs: number, log: string[], more = {}) => {
+      const { result } = watch([{ t: 0 }, ...seconds(40, () => ({ cpu: 1 }))], { signIn: Date.parse('2026-11-02T08:00:00Z'), firstMs, awakeMs, log, ...more })
+      return { at: result.at, firstMs: result.firstMs, calmMs: result.calmMs, why: result.gaps.join(' ') }
+    }
+    const trusted = (firstMs: number) => ({ at: Date.parse('2026-11-02T08:00:00Z'), firstMs, calmMs: firstMs, why: '' })
+    const unknown = (why: string) => ({ at: null, firstMs: null, calmMs: 0, why: expect.stringContaining(why) as unknown })
+    const TWO_HOURS = 7_205_000
+
+    it('nie robi z pięciu sekund dwóch godzin: Windows działa krócej, niż minęło od zalogowania', () => {
+      expect(seen(TWO_HOURS, 60_000, [])).toEqual(unknown('Od startu Windowsa przestawiono zegar'))
+      expect(seen(5000, 60_000, [started('2026-11-02T07:59:20Z')])).toEqual(trusted(5000))
+    })
+
+    it('przy szybkim uruchamianiu, gdy Windows działa od dni, mówi to dziennik', () => {
+      const days = 5 * 86_400_000
+      const boot = started('2026-11-02T07:59:20Z', 1)
+      expect(seen(TWO_HOURS, days, [set('2026-11-02T08:00:03Z', '2026-11-02T10:00:03Z'), boot])).toEqual(unknown('Od startu Windowsa przestawiono zegar'))
+      // Set back by less than has passed since the sign-in, so nothing else would show it.
+      expect(seen(5000, days, [set('2026-11-02T08:00:40Z', '2026-11-02T08:00:02Z'), boot])).toEqual(unknown('przestawiono zegar'))
+      // Set right before the sign-in, by less than anybody would see, or before Windows was started.
+      expect(seen(5000, days, [set('2026-11-02T05:59:40Z', '2026-11-02T07:59:40Z'), boot])).toEqual(trusted(5000))
+      expect(seen(5000, days, [set('2026-11-02T08:00:03.000Z', '2026-11-02T08:00:03.900Z'), boot])).toEqual(trusted(5000))
+      expect(seen(5000, days, [boot, set('2026-11-05T08:00:00Z', '2026-11-01T08:00:00Z')])).toEqual(trusted(5000))
+      // Waking from hibernation is no start.
+      expect(seen(5000, days, [started('2026-11-02T08:00:01Z', 2), set('2026-11-02T08:00:03Z', '2026-11-02T09:00:03Z'), boot])).toEqual(unknown('przestawiono zegar'))
+    })
+
+    it('gdy dziennik nie odpowiada albo nie sięga startu, nie wiadomo', () => {
+      const boot = started('2026-11-02T07:59:20Z')
+      expect(seen(5000, 60_000, [], { failed: true })).toEqual(unknown('Nie da się sprawdzić'))
+      expect(seen(5000, 60_000, [], { cut: true })).toEqual(unknown('Nie da się sprawdzić'))
+      expect(seen(5000, 60_000, [event('Kernel-General', 1, '2026-11-02T08:00:03Z', {}), boot])).toEqual(unknown('Nie da się sprawdzić'))
+      expect(seen(5000, 60_000, [boot], { cut: true })).toEqual(trusted(5000))
+    })
   })
 
   it('przerwa między odczytami kończy pomiar, choćby Windows uważał, że komputer nie spał', () => {

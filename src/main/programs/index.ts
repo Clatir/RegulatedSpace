@@ -3,6 +3,7 @@ import { lstat, readdir } from 'node:fs/promises'
 import type { Outcome, Settings, VolumeInfo } from '@shared/api'
 import { builtInNote } from '@shared/builtin'
 import { fold, type FolderAt, leftoversOf } from '@shared/leftovers'
+import type { NetMeasured } from '@shared/net'
 import { tooWide } from '@shared/owner'
 import { isGame, type InstalledPart, type Leftover, type ProgramEntry, type ProgramRow, type ProgramsApi, type ProgramsList, type UninstallResult, type UsageCoverage, type UsageTrace } from '@shared/programs'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
@@ -120,13 +121,14 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
     if (!found.length) return { leftovers: [], gaps: [] }
     const r = await d.link.agent('files.measure', { paths: found.map((f) => f.path) }, 120_000)
     if (!r.ok || !Array.isArray(r.items)) return { leftovers: [], gaps: [`Nie udało się zmierzyć pozostałych folderów. ${r.error ?? ''}`.trim()] }
-    const items = r.items as (Omit<Leftover, 'why'> & { error?: string })[]
+    const items = r.items as (Omit<Leftover, 'why'> & NetMeasured & { error?: string })[]
     const out: Leftover[] = []
     const gaps: string[] = []
     for (const f of found) {
       const m = items.find((x) => x.path === f.path)
       if (!m || m.error) gaps.push(`${f.path}: ${m?.error ?? 'nie udało się zmierzyć.'}`)
       else out.push({ path: m.path, why: f.why, bytes: m.bytes, files: m.files, record: m.record, seq: m.seq, ...(m.stamp && { stamp: m.stamp }) })
+      if (m?.note) gaps.push(`${f.path}: ${m.note}`)
     }
     return { leftovers: out, gaps }
   }

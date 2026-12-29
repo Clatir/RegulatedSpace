@@ -6,6 +6,7 @@ import { useState } from 'react'
 import type { NodeRow } from '@shared/api'
 import { counted, formatNumber, formatSize, shownName } from '@shared/format'
 import { STOPPED } from '@shared/bin'
+import { LINKS_UNKNOWN } from '@shared/net'
 import type { PutResult } from '@shared/quarantine'
 import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
@@ -14,7 +15,7 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
-import { forGoodNote, refusal } from '../quarantine/words'
+import { forGoodNote, linksWords, refusal } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { ownerOn } from './disks'
 import { sizeOf } from './parts'
@@ -127,6 +128,11 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
                 <>
                   <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
                   <p className="leading-snug text-muted">{forGoodNote(volume.kind !== 'network', volume.kind === 'network')}</p>
+                  {volume.serverLinks && offered.some((r) => r.dir) && (
+                    <p className="leading-snug text-warn" data-testid="remove-links">
+                      {linksWords(LINKS_UNKNOWN)}
+                    </p>
+                  )}
                 </>
               )}
             </>

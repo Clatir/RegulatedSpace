@@ -195,7 +195,7 @@ export function createSystem(d: SystemDeps): SystemApi {
       const gap = missing()
       if (!r.ok && !mine.length && !gap) return r
       const other: Listed<Change> = r.ok ? r.value : { entries: [], gaps: [`Pozostałych zmian teraz nie widać. ${r.error}`] }
-      return { ok: true, value: { entries: [...other.entries, ...mine].sort((a, b) => b.at - a.at), gaps: [...other.gaps, ...(gap ? [gap] : [])] } }
+      return { ok: true, value: { entries: [...other.entries, ...mine].sort((a, b) => b.at - a.at), gaps: [...other.gaps, ...(gap ? [gap] : [])], ...(gap && { displayGaps: [gap] }) } }
     },
     undo: async (id) => {
       if (!id.startsWith(DISPLAY_CHANGE)) return d.service.undo(id)

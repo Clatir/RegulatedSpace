@@ -454,8 +454,8 @@ Var rsModules
         ${endIf}
         ClearErrors
       ${else}
-        ; rs-setup („remove”) leaves here what this program has no right to look for in the journal: how many changes stay in
-        ; force, or that nobody can count them. The registry is the 64-bit one since un.onInit (electron-builder).
+        ; rs-setup („remove”) leaves here what this program has no right to look for: how many changes stay in force, or that
+        ; nobody can count them, and whether Windows kept the task that measures a start (ExecShellWait gives no exit code). The registry is the 64-bit one since un.onInit (electron-builder).
         StrCpy $R0 ""
         ReadRegDWORD $R1 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "ActiveChanges"
         ReadRegDWORD $R2 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "UnknownChanges"
@@ -463,6 +463,10 @@ Var rsModules
           StrCpy $R0 "Część zmian wprowadzonych w „Co zamula” (autostart, zadania, usługi) mogła zostać w mocy, ale ich zapisu nie da się odczytać.$\r$\n$\r$\n"
         ${elseIf} $R1 > 0
           StrCpy $R0 "Zmiany wprowadzone w „Co zamula” (autostart, zadania, usługi) zostają w mocy, a ich poprzednie ustawienia są zapisane na tym komputerze. Żeby je przywrócić, zainstaluj program i pomocnika ponownie i cofnij zmiany w zakładce „Zmiany”.$\r$\n$\r$\n"
+        ${endIf}
+        ReadRegDWORD $R1 HKLM "SOFTWARE\${RS_HELPER_FOLDER}" "TaskLeft"
+        ${if} $R1 > 0
+          StrCpy $R0 "$R0W Harmonogramie zadań Windowsa, w folderze „${RS_HELPER_FOLDER}”, zostało zadanie „Pomiar startu”. Usuń je tam. Inaczej Windows usunie je sam, najpóźniej 30 dni po zamówieniu pomiaru.$\r$\n$\r$\n"
         ${endIf}
         SetShellVarContext all
         FindFirst $R1 $R2 "$APPDATA\${RS_HELPER_FOLDER}.obcy-*"
@@ -472,7 +476,7 @@ Var rsModules
         ${endIf}
         SetShellVarContext current
         ${if} $R0 != ""
-          DetailPrint "Po pomocniku zostają zmiany z „Co zamula” albo odłożony folder."
+          DetailPrint "Po pomocniku zostają zmiany z „Co zamula”, zadanie w Harmonogramie albo odłożony folder."
           ClearErrors
           ${GetParameters} $R1
           ${GetOptions} $R1 "/S" $R2

@@ -281,15 +281,45 @@ test('hibernacja na podstawionym stanie: włączenie bez znanego rodzaju pliku, 
     expect(stood()).toBe('1 1 0 0')
     expect((await told(d.id)).state).toBe('undone')
 
-    // Broken off at the same place by the end of the service: its next start does the rest.
+    // Broken off before it did anything, and then somebody has switched hibernation on with the other kind of file. The start of
+    // the service cannot know that „Cofnij” is still wanted.
     const e = await set({ what: 'hibernation', on: false })
     await cut('change.undo', { changeId: e.id }, 'undo-journal')
     stand('1 2 0 0')
-    expect((await told(e.id)).state).toBe('undone')
+    expect(await told(e.id)).toMatchObject({ state: 'active', trouble: expect.stringContaining('Kliknij „Cofnij” jeszcze raz') as unknown })
+    expect(stood()).toBe('1 2 0 0')
+    await undo(e.id)
     expect(stood()).toBe('1 1 0 0')
   } finally {
     rmSync(STAND)
   }
+})
+
+test('„Cofnij” hibernacji przerwane między włączeniem a rodzajem pliku: start usługi kończy tylko to, czego nikt po nim nie zmienił', async () => {
+  try {
+    stand('1 1 0 0')
+    for (const [meanwhile, end, state] of [[null, '1 1 0 0', 'undone'], ['1 2 50 0', '1 2 50 0', 'active']] as const) {
+      const c = await set({ what: 'hibernation', on: false })
+      // Windows makes a full file when it is switched on again.
+      stand('0 2 0 0')
+      await cut('change.undo', { changeId: c.id }, 'undo-step')
+      expect(stood()).toBe('1 2 0 0')
+      if (meanwhile) stand(meanwhile)
+      expect((await told(c.id)).state).toBe(state)
+      expect(stood()).toBe(end)
+      if (state === 'active') await undo(c.id)
+      expect(stood()).toBe('1 1 0 0')
+    }
+  } finally {
+    rmSync(STAND)
+  }
+})
+
+test('obecnego planu nie ma na liście Windowsa: odmowa, bo „Cofnij” nie miałoby do czego wrócić', async () => {
+  const before = plan()
+  no(await ask('system.set', { what: 'plan', plan: before === BALANCED ? FAST : BALANCED, hide: before }), 'odmowa', 'nie miałoby do czego wrócić')
+  expect(plan()).toBe(before)
+  expect((await newest())?.state).not.toBe('active')
 })
 
 test('urządzenie: zmienia się tylko wskazane, „Cofnij” przywraca, a odłączone to nie błąd listy', async () => {
@@ -474,6 +504,26 @@ test.describe('odświeżanie monitora na próbę', () => {
     expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
     expect(run(SCREEN, [w!, h!]).code).toBe(0)
+  })
+
+  test('odpowiedź przed czasem, a obrazu nie da się jeszcze przywrócić: wraca zaraz, gdy się da, nie dopiero po 15 s', async () => {
+    const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
+    for (const answer of ['display.drop', 'display.keep']) {
+      // Not saved, so the end of a program does not bring it back.
+      expect(run(SCREEN, ['1280', '720']).code, answer).toBe(0)
+      const before = screen()
+      const r = await attempt(agent)
+      expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+      const other = elsewhere(4000)
+      await sleep(1000)
+      no(await agent.ask(answer), 'blad', 'próbuje dalej co sekundę')
+      expect(await other).toBe(0)
+      await expect(() => expect(screen(), answer).toEqual(before)).toPass({ timeout: 3000, intervals: [200] })
+      console.log(`${answer}: obraz wrócił ${(r.until as number) - Date.now()} ms przed końcem próby`)
+      expect(Date.now()).toBeLessThan((r.until as number) - 3000)
+      expect(await agent.ask('display.drop'), answer).toMatchObject({ ok: true })
+      expect(run(SCREEN, [w!, h!]).code).toBe(0)
+    }
   })
 
   // The last of all: nobody here can unlock it.

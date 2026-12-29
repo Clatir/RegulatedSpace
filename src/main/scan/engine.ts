@@ -41,6 +41,8 @@ export interface ScanItem {
   gone: boolean
   /** Why it cannot go: a quarantine lies in it, or it is a part of one. null = neither. */
   barred: string | null
+  /** A folder of a server that does not tell where its folders really lie. */
+  linksUnknown: boolean
 }
 
 /** What the categories found in the newest scan of one disk. */
@@ -263,7 +265,7 @@ export class ScanEngine {
     const far = v.s.header.volume.kind === 'network'
     return nodes.map((n) => {
       const r = v.row(this.node(v, n))
-      return { node: n, path: r.path, network: far, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone, barred: ((q) => q && HOLDS[q])(v.quarantine(n)) }
+      return { node: n, path: r.path, network: far, record: far ? 0 : v.s.record[n]!, seq: far ? 0 : v.s.seq[n]!, bytes: r.alloc, files: r.files, mtime: far && !r.dir ? v.s.mtime[n]! * 1000 : null, keep: r.keep, inBin: r.inBin, gone: r.gone, barred: ((q) => q && HOLDS[q])(v.quarantine(n)), linksUnknown: r.dir && v.s.header.serverLinks === 'unknown' }
     })
   }
 

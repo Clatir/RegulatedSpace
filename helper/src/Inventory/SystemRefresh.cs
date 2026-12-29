@@ -112,7 +112,6 @@ namespace RegulatedSpace
                 again = leaving;
                 end = Back(PatienceMs);
                 over = tried == null;
-                if (!over) clock.Change(AgainMs, Timeout.Infinite);
             }
             // Once a second would fill the log.
             if (again && !over) return;
@@ -156,6 +155,8 @@ namespace RegulatedSpace
             if (Is(now, wanted, trial) || (Displays.Switch(device, wanted, ForNow) == Done && Displays.Now(device, out now) && Is(now, wanted, trial)))
                 return Over(theirs ? new Refusal(Codes.Changed, "Ustawienia ekranu zmienił w tym czasie ktoś inny (Ty w Windowsie albo inny program), więc RegulatedSpace niczego nie zapisał i zostawił je takie, jakie są.") : null);
             left = now;
+            // Whoever has asked, „Przywróć” before the time as well: the next try comes as soon as the sentence below says.
+            if (clock != null) clock.Change(AgainMs, Timeout.Infinite);
             return new Refusal(Codes.Failed, theirs ? "Ustawienia ekranu zmienił w tym czasie ktoś inny, ale Windows jeszcze ich nie przywrócił. RegulatedSpace próbuje dalej co sekundę, aż wrócą." : NotYet());
         }
 

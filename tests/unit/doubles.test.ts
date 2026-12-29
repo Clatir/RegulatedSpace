@@ -12,7 +12,7 @@ interface Disk {
   [path: string]: { text: string; mark?: string | null; size?: number; stamp?: string; record?: number; seq?: number; error?: string; otherNames?: number }
 }
 
-interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null }
+interface Volume { letter: string; serial: string; kind: 'internal' | 'network'; share?: string; own?: boolean | null; ownFolder?: string | null }
 /** A disk of texts; the digest of the ends sees the first letter only, the whole one everything. */
 function world(disk: Disk, o: { during?: (cmd: string, args: Record<string, unknown>) => void; keep?: string[]; damaged?: boolean; refuses?: string; volumes?: Volume[] } = {}) {
   const erased: string[][] = []
@@ -178,12 +178,23 @@ describe('duplicates by content', () => {
     it('equal dates and the same way below the shared folder are one file, so a share of this computer is no list of doubts', async () => {
       const { r } = await run({ 'D:\\Dane\\Filmy\\a': { ...same, record: 9, mark: plain }, 'Z:\\Filmy\\a': { ...same, mark: plain } }, [local('D'), of('Z', '\\\\ten\\dane', true)])
       expect(r).toMatchObject({ groups: [], unread: [] })
-      // Two shares of one server, of which one is a folder of the other, whatever they are called; not of two servers.
+      // Two shares of one server may be one folder or two with the same names in them, and of two servers nothing is known either: it is said.
       const two = async (y: string) => (await run({ 'Y:\\a': { ...same, mark: plain }, 'Z:\\Filmy\\a': { ...same, mark: plain } }, [of('Y', y), of('Z', '\\\\nas\\dane')])).r.unreadTotal
-      expect([await two('\\\\nas\\filmy'), await two('\\\\inny\\filmy'), await two('\\\\nas\\muzyka')]).toEqual([0, 1, 1])
+      expect([await two('\\\\nas\\filmy'), await two('\\\\inny\\filmy'), await two('\\\\nas\\muzyka')]).toEqual([1, 1, 1])
       // Nor of one share: there two addresses are two files.
       const { r: one } = await run({ 'Z:\\a': { ...same, mark: plain }, 'Z:\\kopia\\a': { ...same, mark: plain } }, [of('Z', '\\\\router\\usb')])
       expect(one).toMatchObject({ groups: [], unreadTotal: 1 })
+    })
+    it('a share of this computer whose folder is known shows the files of that folder, and no others', async () => {
+      const share: Volume = { ...of('Z', '\\\\ten\\dane', true), ownFolder: 'D:\\Zbiory' }
+      for (const mark of [plain, null]) {
+        const { r } = await run({ 'D:\\inny': { ...same, record: 8, mark }, 'D:\\Zbiory\\a': { ...same, record: 9, mark }, 'Z:\\a': { ...same, mark } }, [local('D'), share])
+        expect(r.groups.map(paths), String(mark)).toEqual([['D:\\Zbiory\\a', 'D:\\inny']])
+        expect(r.unread, String(mark)).toEqual([])
+        // The end of the path alone makes no file the same: a copy beside the shared folder is not passed over in silence.
+        const { r: copy } = await run({ 'D:\\Kopie\\a': { ...same, record: 9, mark }, 'Z:\\a': { ...same, mark } }, [local('D'), share])
+        expect(copy, String(mark)).toMatchObject({ groups: [], unread: [{ path: 'Z:\\a' }] })
+      }
     })
     it('files of a disk of this computer without numbers are still separate files', async () => {
       const { r } = await run({ 'E:\\a': same, 'E:\\b': same }, [local('E')])

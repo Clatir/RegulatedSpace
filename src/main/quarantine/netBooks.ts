@@ -8,7 +8,7 @@ import type { JournalEntry } from '@shared/quarantine'
 import { jsonFile, type JsonFile } from '../jsonFile'
 
 /** The oldest go first. More than two entries for each thing one operation may have (ERASED in index.ts). */
-export const MOST = 50_000
+const MOST = 50_000
 /** The whole file is written each time, so an operation of many parts does not write it with every one of them. */
 const PAUSE_MS = 2000
 
@@ -72,13 +72,16 @@ export interface NetBooks {
   /** In the file at once or a moment later; `flush` waits until it is there. */
   note(entries: readonly Omit<JournalEntry, 'id'>[]): Promise<void>
   flush(): Promise<void>
+  /** Whether all that was noted is in the file. */
+  written(): boolean
   bins(): NetBin[]
   setBins(bins: NetBin[]): Promise<void>
   purges(): NetPurge[]
   /** false = it could not be written down. */
   setPurges(purges: NetPurge[]): Promise<boolean>
   moves(): NetMove[]
-  setMoves(moves: NetMove[]): Promise<boolean>
+  /** `next` is given what is in the file at its turn, so that a list and a move at one time lose nothing of each other. */
+  changeMoves(next: (was: NetMove[]) => NetMove[]): Promise<boolean>
 }
 
 export function createNetBooks(o: { journal: string; bins: string; purges: string; moves: string; log: (level: 'warn', msg: string, e?: unknown) => void }): NetBooks {
@@ -101,8 +104,9 @@ export function createNetBooks(o: { journal: string; bins: string; purges: strin
     turn = mine
     return mine
   }
-  const write = <T>(file: JsonFile<T[]>, next: T[], what: string): Promise<boolean> =>
+  const write = <T>(file: JsonFile<T[]>, change: (was: T[]) => T[], what: string): Promise<boolean> =>
     inTurn(async () => {
+      const next = change(file.get())
       if (file.ready() && JSON.stringify(next) === JSON.stringify(file.get())) return true
       try {
         await file.change(() => next)
@@ -134,11 +138,12 @@ export function createNetBooks(o: { journal: string; bins: string; purges: strin
       if (Math.abs(Date.now() - wroteAt) >= PAUSE_MS) await flush()
     },
     flush,
+    written: () => !waiting.length,
     bins: () => bins.get(),
-    setBins: async (next) => void (await write(bins, next, 'na których dyskach sieciowych coś leży')),
+    setBins: async (next) => void (await write(bins, () => next, 'na których dyskach sieciowych coś leży')),
     purges: () => purges.get(),
-    setPurges: (next) => write(purges, next, 'co ma zniknąć z dysku sieciowego'),
+    setPurges: (next) => write(purges, () => next, 'co ma zniknąć z dysku sieciowego'),
     moves: () => moves.get(),
-    setMoves: (next) => write(moves, next, 'co ma trafić do kwarantanny dysku sieciowego')
+    changeMoves: (next) => write(moves, next, 'co ma trafić do kwarantanny dysku sieciowego')
   }
 }

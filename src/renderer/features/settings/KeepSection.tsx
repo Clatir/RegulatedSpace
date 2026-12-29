@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { Section } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { toastError, toastUndo } from '../../store/toasts'
+import { loadDisk, useDisk } from '../scan/store'
 
 const change = (path: string, on: boolean, at: number | null) => window.rs.settings.keep(path, on, at).then((next) => useApp.setState({ settings: next }))
 
@@ -10,7 +12,15 @@ function remove(path: string, at: number): void {
     .catch(toastError)
 }
 
+/** Letters that show, or may show, a folder of this computer, when nobody knows which: a mark under one path is then compared with the other by the names alone. */
+function useUnknownFolders(): string[] {
+  useEffect(loadDisk, [])
+  const volumes = useDisk((s) => s.volumes)
+  return (volumes ?? []).flatMap((v) => (v.kind === 'network' && v.letter && v.own !== false && !v.ownFolder ? [`${v.letter}:`] : []))
+}
+
 export function KeepSection() {
+  const unknown = useUnknownFolders()
   const keep = useApp((s) => s.settings?.keep)
   const problem = useApp((s) => s.settings?.problem)
   return (
@@ -18,6 +28,11 @@ export function KeepSection() {
       <p className="leading-snug text-muted">
         Tych miejsc program nigdy nie zaproponuje do usunięcia ani przeniesienia, razem ze wszystkim, co w nich leży. Dodaje się je z wyników skanu.
       </p>
+      {unknown.length > 0 && (
+        <p className="leading-snug text-warn" data-testid="keep-shares">
+          {unknown.length === 1 ? `Dysk sieciowy ${unknown[0]} może pokazywać folder tego komputera` : `Dyski sieciowe ${unknown.join(', ')} mogą pokazywać foldery tego komputera`}, ale Windows nie podaje który. Ten sam folder na zwykłym dysku oznacz osobno.
+        </p>
+      )}
       {problem === 'damaged' && (
         <p className="text-warn" data-testid="keep-damaged">
           Plik ustawień był uszkodzony, więc lista może być niepełna. Poprzedni plik został obok jako settings.uszkodzone.json.

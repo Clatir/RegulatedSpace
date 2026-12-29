@@ -96,12 +96,13 @@ namespace RegulatedSpace
                 bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
                 try
                 {
+                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in
+                    // use, and a folder it holds cannot be set aside.
+                    ServiceSetup.Block();
+                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                     DataFolders(owner);
                     Log.Info("instalacja " + Build.Version + " dla " + owner);
                     Unpack();
-                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in use.
-                    ServiceSetup.Block();
-                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                     Swap(update);
                     Config c = new Config();
                     c.Owner = owner;
@@ -136,6 +137,7 @@ namespace RegulatedSpace
             Folder(Places.ProgramData, Names.Folder, Folders.DataRights, ExitCode.DataFolder, "\\journal");
             foreach (KeyValuePair<string, string> f in Folders.Subfolders(owner))
                 if (owner != null || f.Key == "journal") Folder(Places.Data, f.Key, f.Value, ExitCode.DataFolder, f.Key == "journal" ? "" : null);
+            Folders.MakeChanges();
             Signature.Prepare();
             File.SetAttributes(Places.Data, FileAttributes.Hidden | FileAttributes.System);
             if (owner != null) Log.Init(Places.LogFolder + "\\setup.log");
@@ -240,7 +242,7 @@ namespace RegulatedSpace
                     {
                         using (h)
                         {
-                            string why = Folders.Distrust(h);
+                            string why = Folders.Distrust(h) ?? (journal == "" ? Folders.DistrustChanges(h) : null);
                             if (why == null) { Folders.SetSecurity(h, rights); return; }
                             last = why;
                         }

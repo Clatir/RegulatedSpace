@@ -1273,7 +1273,7 @@ test('foldery pomocnika w trakcie pracy usługi: nie da się ich podmienić, a p
   const dir = fresh('Podmiana folderu')
   const [moved] = await put(file(`${dir}\\a.txt`))
   const id = moved!.id!
-  for (const f of ['scans', 'tickets', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
+  for (const f of ['scans', 'tickets', 'journal\\changes', 'journal', 'seals', 'log'].map((n) => `${TEST.data}\\${n}`).concat(TEST.data)) {
     expect(() => renameSync(f, `${f}-obok`), f).toThrow(/EPERM|EBUSY|EACCES/)
     expect(existsSync(f), f).toBe(true)
   }

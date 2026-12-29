@@ -6,6 +6,7 @@ import type { NodeRow } from '@shared/api'
 import type { BinTotals } from '@shared/bin'
 import type { Owner } from '@shared/owner'
 import type { ProgramRow } from '@shared/programs'
+import { inMovingCopy, MOVING_NOTE } from '@shared/files'
 import { formatSize } from '@shared/format'
 import { quarantineFolder } from '@shared/quarantine'
 import { F, type ScanVolume } from '@shared/scanFormat'
@@ -73,7 +74,7 @@ const namesNote = (row: NodeRow): string | false => {
 
 /** What to know before this place goes, besides its size. */
 export const removalNote = (row: NodeRow, owner: Owner<ProgramRow> | null): string | undefined =>
-  [row.kind === 'maszyny' && MACHINE, row.dir && row.kind === 'kod' && CODE, owner && ownerWarning(owner), namesNote(row)].filter(Boolean).join(' ') || undefined
+  [inMovingCopy(row.path) && MOVING_NOTE, row.kind === 'maszyny' && MACHINE, row.dir && row.kind === 'kod' && CODE, owner && ownerWarning(owner), namesNote(row)].filter(Boolean).join(' ') || undefined
 
 /** Whether something of what these places take stays taken under another name. */
 export const staysTaken = (rows: readonly NodeRow[]): boolean => rows.some((r) => namesNote(r) !== false)

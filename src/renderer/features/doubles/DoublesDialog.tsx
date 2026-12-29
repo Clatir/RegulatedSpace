@@ -7,10 +7,12 @@ import { Dialog } from '../../components/Dialog'
 import { PathList } from '../../components/PathList'
 import { errorText } from '../../lib/errors'
 import { BinProgress } from '../quarantine/BinProgress'
-import { apartFromStopped, toastMoved } from '../quarantine/store'
+import { toast } from '../../store/toasts'
+import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
+import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { reloadDoubles, useDoubles, type Asked } from './store'
 
-type Step = { at: 'ask' | 'move' } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost'] }
+type Step = { at: 'ask' | 'move' } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost']; error: string | null }
 
 export function DoublesDialog({ asked }: { asked: Asked }) {
   const { disk } = asked
@@ -18,17 +20,20 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
   const close = (): void => {
     if (step.at !== 'move') useDoubles.setState({ asking: null })
   }
-  const move = async (): Promise<void> => {
+  const take = async (forGood: boolean): Promise<void> => {
     setStep({ at: 'move' })
     try {
-      const r = await window.rs.doubles.take(asked.run, asked.files.map((f) => f.id))
+      const r = await window.rs.doubles.take(asked.run, asked.files.map((f) => f.id), forGood)
       if (!r.ok) return setStep({ at: 'failed', error: r.error })
+      const { results, lost, removed, notRemoved } = r.value
       const sizes = new Map(asked.files.map((f) => [f.path, freedBy(f)]))
-      toastMoved(r.value.results, (path) => sizes.get(path) ?? 0)
+      if (!forGood) toastMoved(results, (path) => sizes.get(path) ?? 0)
+      else if (removed?.places) toast(removedWords(removed, asked.files.some((f) => f.shared)))
       useDoubles.setState({ chosen: new Set() })
       await reloadDoubles()
-      const refused = apartFromStopped(r.value.results.filter((x) => !x.id || x.error))
-      if (refused.length || r.value.lost.length) setStep({ at: 'left', refused, lost: r.value.lost })
+      const refused = apartFromStopped(results.filter((x) => !x.id || x.error))
+      if (refused.length || lost.length) setStep({ at: 'left', refused, lost, error: notRemoved })
+      else if (notRemoved) setStep({ at: 'failed', error: notRemoved })
       else useDoubles.setState({ asking: null })
     } catch (e) {
       setStep({ at: 'failed', error: errorText(e) })
@@ -40,17 +45,20 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
 
   return (
     <Dialog
-      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : 'Nie wszystko udało się przenieść') : `Przenieść ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
+      title={step.at === 'left' ? (step.lost.length ? 'Sprawdź, czego brakuje' : 'Nie wszystko udało się usunąć') : `Usunąć ${counted(asked.files.length, 'duplikat', 'duplikaty', 'duplikatów')}?`}
       wide
       onClose={close}
       data-testid="doubles-dialog"
       actions={
         offer ? (
           <>
-            <button type="button" className="btn mr-auto" onClick={close} disabled={step.at === 'move'}>
+            <button type="button" className="btn" onClick={close} disabled={step.at === 'move'}>
               Anuluj
             </button>
-            <button type="button" className="btn btn-accent" onClick={() => void move()} disabled={step.at === 'move'} data-autofocus="" data-testid="doubles-move">
+            <button type="button" className="btn" onClick={() => void take(true)} disabled={step.at === 'move'} data-testid="doubles-erase">
+              Usuń trwale: {formatSize(asked.bytes)}
+            </button>
+            <button type="button" className="btn btn-accent" onClick={() => void take(false)} disabled={step.at === 'move'} data-autofocus="" data-testid="doubles-move">
               Przenieś do kwarantanny: {formatSize(asked.bytes)}
             </button>
           </>
@@ -63,6 +71,11 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
     >
       {step.at === 'left' ? (
         <>
+          {step.error && (
+            <p className="leading-snug" data-testid="doubles-not-removed">
+              {step.error}
+            </p>
+          )}
           {step.lost.length > 0 && (
             <>
               <p className="leading-snug text-danger" role="alert">
@@ -71,7 +84,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
               <PathList label="Kopie do przywrócenia" testId="doubles-lost" rows={step.lost.map((l) => ({ path: l.path, note: l.why, bad: true }))} />
             </>
           )}
-          {step.refused.length > 0 && <PathList label="Czego nie udało się przenieść" testId="doubles-refused" rows={step.refused.map((r) => ({ path: r.path, note: r.error ?? 'Nie udało się przenieść.', bad: true }))} />}
+          {step.refused.length > 0 && <PathList label="Czego nie udało się usunąć" testId="doubles-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />}
         </>
       ) : (
         <>
@@ -79,6 +92,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
           <PathList label="Co zniknie" testId="doubles-paths" rows={asked.files.map((f) => ({ path: f.path, amount: formatSize(f.alloc), note: note(f) }))} />
           {other && <p className="leading-snug text-warn">Część plików leży na innym dysku i może być kopią zapasową.</p>}
           <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
+          <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
           {step.at === 'failed' && (
             <p className="leading-snug text-danger" role="alert" data-testid="doubles-failed">
               {step.error}

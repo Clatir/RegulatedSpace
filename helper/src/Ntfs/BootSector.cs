@@ -34,7 +34,7 @@ namespace RegulatedSpace.Ntfs
             MirrorCluster = Bytes.I64(b, 0x38);
             int size = (sbyte)b[0x40];
             long record = size > 0 ? (long)size * ClusterBytes : size < -8 && size > -17 ? 1L << -size : 0;
-            if (!Bytes.IsPowerOfTwo(record) || record < 512 || record > 65536) throw Damaged("rozmiar wpisu w tablicy plików");
+            if (!Bytes.IsPowerOfTwo(record) || record < 512 || record > 65536) throw Damaged("rozmiar wpisu w spisie plików");
             RecordBytes = (int)record;
             Serial = Bytes.U16(b, 0x4A).ToString("X4") + "-" + Bytes.U16(b, 0x48).ToString("X4");
         }

@@ -229,7 +229,7 @@ namespace RegulatedSpace.Ntfs
 
         private void CountFailure()
         {
-            if (++failedReads > MaxFailedReads) throw new NtfsException("Dysk nie oddaje danych: za dużo błędów odczytu tablicy plików.");
+            if (++failedReads > MaxFailedReads) throw new NtfsException("Dysk nie oddaje danych: za dużo błędów odczytu spisu plików.");
         }
 
         // ---- the table
@@ -415,7 +415,7 @@ namespace RegulatedSpace.Ntfs
             // The table is measured after that, or a file made in between would lie past its end.
             ICollection<long> changed = live.Changed(since, Check);
             long count = live.CountRecords();
-            if (count > int.MaxValue - Column<int>.Size) throw new NtfsException("Tablica plików jest większa, niż program potrafi odczytać.");
+            if (count > int.MaxValue - Column<int>.Size) throw new NtfsException("Spis plików jest większy, niż program potrafi odczytać.");
             if (count > store.Records) store.Reach(count);
             List<int> found = new List<int>();
             foreach (long record in changed) if (record < store.Records) found.Add((int)record);
@@ -736,10 +736,10 @@ namespace RegulatedSpace.Ntfs
 
         private static string Explain(Trouble trouble)
         {
-            string entry = "Wpis nr " + Number(trouble.Record) + " w tablicy plików";
+            string entry = "Wpis nr " + Number(trouble.Record) + " w spisie plików";
             switch (trouble.Problem)
             {
-                case Problem.NotMapped: return "Brakuje części tablicy plików: wpisy od " + Number(trouble.Record) + " do " + Number(trouble.Last) + ".";
+                case Problem.NotMapped: return "Brakuje części spisu plików: wpisy od " + Number(trouble.Record) + " do " + Number(trouble.Last) + ".";
                 case Problem.NotRead: return entry + ": dysk zwraca błąd odczytu.";
                 case Problem.Signature: return entry + " jest uszkodzony: brakuje znacznika FILE.";
                 case Problem.Torn: return entry + " jest uszkodzony: zapis nie został dokończony.";

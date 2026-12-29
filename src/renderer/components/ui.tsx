@@ -105,6 +105,8 @@ export function Segmented<T extends string | number>({
       return
     }
   }
+  // With nothing chosen the first one is where the Tab key enters.
+  const entry = Math.max(0, options.findIndex((o) => o.value === value))
   return (
     <div role="radiogroup" aria-label={rest['aria-label']} data-testid={rest['data-testid']} className="inline-flex flex-wrap overflow-hidden rounded-lg border border-line-strong bg-panel">
       {options.map((o, i) => {
@@ -115,7 +117,7 @@ export function Segmented<T extends string | number>({
             type="button"
             role="radio"
             aria-checked={active}
-            tabIndex={active ? 0 : -1}
+            tabIndex={i === entry ? 0 : -1}
             disabled={o.disabled}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => {

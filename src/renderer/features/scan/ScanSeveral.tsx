@@ -57,6 +57,7 @@ export function ScanSeveral() {
                 <label className={`flex items-baseline gap-2 rounded px-1 py-1 ${block ? 'text-muted' : 'hover:bg-hover'}`}>
                   <input
                     type="checkbox"
+                    className="accent-accent"
                     disabled={block !== null}
                     checked={!block && ticked.includes(volume.path)}
                     onChange={(e) => setTicked(e.target.checked ? [...ticked, volume.path] : ticked.filter((p) => p !== volume.path))}

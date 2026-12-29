@@ -4,10 +4,12 @@ import { counted, formatDateTime, shownName } from '@shared/format'
 import type { JournalEntry } from '@shared/quarantine'
 import { cx, EmptyState } from '../../components/ui'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
+import { keepFocus } from '../../lib/focus'
 import { usePagedRows, type PagedRows } from '../../lib/pagedRows'
 import { useToastLift } from '../../lib/useToastLift'
-import { go } from '../../store/nav'
+import { useHelperInTheWay } from '../scan/HelperBanner'
 import { copyPath } from '../scan/store'
+import { openSlow } from '../slow/store'
 import { restore, useBin } from './store'
 import { JOURNAL_WHAT, journalRoom, journalUndo } from './words'
 
@@ -19,7 +21,11 @@ export function JournalTab() {
     return r.value
   }, [])
   const rows = usePagedRows<JournalEntry>(source, 'journal', changes)
+  const noHelper = useHelperInTheWay()
+  // Read again when the helper is there: the button of a failed read is not shown without it.
+  useEffect(() => void (!noHelper && rows.error && rows.reload()), [noHelper])
 
+  if (rows.error && noHelper) return <p className="px-5 py-4 text-muted">Nie wiadomo, co jest w dzienniku.</p>
   if (rows.error)
     return (
       <div className="flex flex-col items-start gap-3 px-5 py-4" role="alert" data-testid="journal-error">
@@ -105,13 +111,21 @@ function Entries({ rows, total }: { rows: PagedRows<JournalEntry>; total: number
             </div>
             <div className="flex flex-wrap gap-2">
               {undo?.kind === 'kwarantanna' && here?.has(undo.id) && (
-                <button type="button" className="btn" onClick={() => void restore([undo.id])} data-testid="journal-restore">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={(e) => {
+                    keepFocus(e.currentTarget)
+                    void restore([undo.id])
+                  }}
+                  data-testid="journal-restore"
+                >
                   Przywróć
                 </button>
               )}
               {undo?.kind === 'zmiana' && (
-                <button type="button" className="btn" onClick={() => go('slow')}>
-                  Przejdź do „Co zamula”
+                <button type="button" className="btn" onClick={() => openSlow({ tab: 'changes' })}>
+                  Przejdź do „Zmian”
                 </button>
               )}
               {row.path !== null && (

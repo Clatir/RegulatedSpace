@@ -1,15 +1,17 @@
 /** What the scan thread can do. The same class runs in a worker (`worker.ts`) and, in tests, in place. */
 import { readFileSync } from 'node:fs'
-import type { AcrossDisks, CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
+import type { AcrossDisks, CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapTile, NodeRow, OldFiles, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
+import { oldFiles } from '@scan/old'
 import { specialRows } from '@scan/balance'
 import { CATALOG } from '@shared/catalog'
 import type { Places } from '@shared/catalog/types'
 import type { CrowdCategory } from '@shared/clean'
 import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
-import { candidates, comparable, sameLength, type DoubleCandidate, type ProgramFolders } from '@scan/doubles'
+import { candidates, comparable, sameLength, type DoubleCandidate } from '@scan/doubles'
+import type { ProgramFolders } from '@scan/owned'
 import type { LeftOut } from '@shared/doubles'
 import { ScanView } from '@scan/view'
 import { diskKey } from '@shared/scanFormat'
@@ -220,6 +222,10 @@ export class ScanEngine {
   names(id: string, node: number): string[] {
     const v = this.view(id)
     return v.otherNames(this.node(v, node))
+  }
+
+  old(id: string, o: Parameters<typeof oldFiles>[1]): OldFiles {
+    return oldFiles(this.view(id), o)
   }
 
   growth(newerId: string, olderId: string): Growth {

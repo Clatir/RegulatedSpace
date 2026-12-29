@@ -3,7 +3,7 @@ import { PICK_DAYS } from '@shared/catalog'
 import { CH, type Channel } from '@shared/channels'
 import { MOST_PICKED } from '@shared/clean'
 import { KEEP_REASONS } from '@shared/programs'
-import type { BinFeature, CleanFeature, ProgramsFeature } from '../features'
+import type { BinFeature, CleanFeature, FilesFeature, ProgramsFeature } from '../features'
 import type { Handle } from './handle'
 
 export interface BinIpcDeps {
@@ -12,6 +12,7 @@ export interface BinIpcDeps {
   bin: BinFeature
   programs: ProgramsFeature
   clean: CleanFeature
+  files: FilesFeature
 }
 
 const ScanId = z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/)
@@ -25,20 +26,29 @@ const Measured = z.array(z.strictObject({ path: z.string().min(4).max(32767), re
 const ProgramId = z.string().min(1).max(1024)
 
 export function registerBin(d: BinIpcDeps): void {
-  const { bin, programs, clean } = d
+  const { bin, programs, clean, files } = d
   d.handle(CH.binList, z.tuple([]), () => bin.list())
   d.handle(CH.binPut, z.tuple([ScanId, Nodes]), (id, nodes) => bin.put(id, nodes))
   d.handle(CH.binPutMeasured, z.tuple([Measured, z.string().min(1).max(200)]), (items, reason) => bin.putMeasured(items, reason))
   d.handle(CH.binRestore, z.tuple([Ids]), (ids) => bin.restore(ids))
   d.handle(CH.binPurge, z.tuple([Ids, Totals]), (ids, seen) => bin.purge(ids, seen))
   d.handle(CH.binErase, z.tuple([ScanId, Nodes, Totals]), (id, nodes, seen) => bin.erase(id, nodes, seen))
+  d.handle(CH.binEraseMeasured, z.tuple([Measured, z.string().min(1).max(200)]), (items, reason) => bin.eraseMeasured(items, reason))
   d.handle(CH.binJournal, z.tuple([z.strictObject({ offset: Count, limit: z.number().int().min(1).max(500) })]), (o) => bin.journal(o))
   d.handle(CH.cleanList, z.tuple([Days]), (days) => clean.list(days))
   d.handle(CH.cleanPlaces, z.tuple([CategoryId, Days]), (id, days) => clean.places(id, days))
   d.handle(CH.cleanMeasure, z.tuple([z.array(z.strictObject({ id: CategoryId, only: z.array(z.string().min(4).max(32767)).min(1).max(MOST_PICKED).optional() })).max(100), Days]), (asks, days) => clean.measure(asks, days))
-  d.handle(CH.cleanRun, z.tuple([z.array(Totals.extend({ id: CategoryId })).min(1).max(100)]), (seen) => clean.run(seen))
+  d.handle(CH.cleanRun, z.tuple([z.array(Totals.extend({ id: CategoryId })).min(1).max(100), z.boolean()]), (seen, forGood) => clean.run(seen, forGood))
   d.handle(CH.cleanCrowds, z.tuple([ScanId]), (id) => clean.crowds(id))
   d.handle(CH.cleanClose, z.tuple([z.strictObject({ pid: z.number().int().min(5), born: z.string().regex(/^\d{1,20}$/), name: z.string().min(1).max(100) }), z.boolean()]), (app, force) => clean.close(app, force))
+  d.handle(CH.filesPick, z.tuple([]), () => files.pickFolder())
+  d.handle(CH.filesMove, z.tuple([ScanId, z.number().int().min(1), z.string().min(3).max(32767)]), (id, node, folder) => files.move(id, node, folder))
+  d.handle(CH.filesCheck, z.tuple([ScanId, z.number().int().min(1), z.string().min(3).max(32767)]), (id, node, folder) => files.check(id, node, folder))
+  d.handle(CH.filesStop, z.tuple([]), () => files.stop())
+  d.handle(CH.filesLeft, z.tuple([]), () => files.left())
+  d.handle(CH.filesPutLeft, z.tuple([z.string().regex(/^[A-Za-z0-9-]{1,64}$/)]), (id) => files.putLeft(id))
+  d.handle(CH.filesFree, z.tuple([ScanId, z.number().int().min(1)]), (id, node) => files.free(id, node))
+  files.onProgress((p) => d.send(CH.filesProgress, p))
   d.handle(CH.programsList, z.tuple([]), () => programs.list())
   d.handle(CH.programsKeep, z.tuple([ProgramId, z.enum(KEEP_REASONS).nullable()]), (id, reason) => programs.keep(id, reason))
   d.handle(CH.programsUninstall, z.tuple([ProgramId]), (id) => programs.uninstall(id))

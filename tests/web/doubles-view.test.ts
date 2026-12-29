@@ -11,6 +11,7 @@ import { diskKey } from '../../src/renderer/features/scan/disks'
 import { DiskPage } from '../../src/renderer/features/scan/DiskPage'
 import { reloadScans, reloadVolumes, select, setView, useDisk } from '../../src/renderer/features/scan/store'
 import { useApp } from '../../src/renderer/store/app'
+import { useToasts } from '../../src/renderer/store/toasts'
 import { ScanView } from '@scan/view'
 import { buildScan, type TestDir } from '../helpers/rsscan'
 
@@ -82,6 +83,7 @@ afterEach(async () => {
   useDoubles.setState({ found: null, chosen: new Set(), searching: false, asking: null, leftOpen: false })
   useDisk.setState({ removal: null, all: false, volumes: null, scans: null })
   useApp.setState({ settings: null })
+  useToasts.setState({ toasts: [] })
 })
 
 /** The whole page of the disk C: with the duplicates on view. */
@@ -117,7 +119,7 @@ describe('what is chosen among duplicates', () => {
     await openPage()
     await act(async () => choose([1], true))
     await click(at('doubles-take'))
-    expect(at('doubles-dialog')!.textContent).toMatch(/Przenieść 1\sduplikat\?/)
+    expect(at('doubles-dialog')!.textContent).toMatch(/Usunąć 1\sduplikat\?/)
     views.push(scanOf('C', { a: { x: 5 } }, 'internal', 'C2', 100))
     await act(async () => reloadScans())
     await settle(60)
@@ -132,7 +134,7 @@ describe('what is chosen among duplicates', () => {
     for (const scanned of [false, true]) {
       last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
       let finish: () => void = () => undefined
-      ;(window.rs.doubles as { take: unknown }).take = () => new Promise((r) => (finish = () => r({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1' }], lost: [{ path: 'C:\\b', why }] } })))
+      ;(window.rs.doubles as { take: unknown }).take = () => new Promise((r) => (finish = () => r({ ok: true, value: { results: [{ path: 'C:\\b', id: 'q1' }], lost: [{ path: 'C:\\b', why }], removed: null, notRemoved: null } })))
       await openPage()
       await act(async () => choose([2], true))
       await click(at('doubles-take'))
@@ -207,6 +209,24 @@ describe('what is chosen among duplicates', () => {
     expect(at('doubles-chosen')).toBeNull()
   })
 
+  it('offers only the other disks that are connected now', async () => {
+    const E = scanOf('E', { Kopie: { 'kopia.mp4': 4 * GB } })
+    const listed = await window.rs.scan.volumes()
+    if (!listed.ok) throw new Error(listed.error)
+    const offered = async (): Promise<string | undefined> => {
+      await act(async () => root.render(h(DoublesView, { overview: C.overview(), scans: [C, D, E].map((v) => v.summary()) })))
+      await settle()
+      return at('doubles-others')?.closest('label')?.textContent ?? undefined
+    }
+    await act(async () => useDisk.setState({ volumes: listed.value }))
+    expect(await offered()).toBe('Także na: D:')
+    await act(async () => useDisk.setState({ volumes: listed.value.slice(0, 1) }))
+    expect(await offered()).toBeUndefined()
+    // Nobody said yet what is connected.
+    await act(async () => useDisk.setState({ volumes: null }))
+    expect(await offered()).toBeUndefined()
+  })
+
   it('„nie ma duplikatów” is said only when the files were compared', async () => {
     last = answer(1, 'C', [], { compared: 0, unread: [{ path: 'C:\\a', error: 'Brak dostępu.' }], unreadTotal: 1234 })
     useDoubles.setState({ found: last })
@@ -215,6 +235,18 @@ describe('what is chosen among duplicates', () => {
     expect(host.textContent).toContain('Nie wiadomo, czy są duplikaty')
     await click(at('doubles-left'))
     expect(at('doubles-unread')!.textContent).toContain('Brak dostępu.')
+  })
+
+  it('says how a file is shown, and why it could not be', async () => {
+    last = answer(1, 'C', [file(1, 'C:\\a'), file(2, 'C:\\b')])
+    useDoubles.setState({ found: last })
+    ;(window.rs.scan as { reveal: unknown }).reveal = async () => ({ ok: false, error: 'Tego pliku już tam nie ma.' })
+    await show(C)
+    expect(at('doubles-sum')!.textContent).toContain('Dwuklik albo Enter pokazuje plik w Eksploratorze.')
+    const row = at('doubles-table')!.querySelectorAll<HTMLElement>('[data-testid="table-row"]')[1]!
+    await act(async () => void row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+    await settle()
+    expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Tego pliku już tam nie ma.'])
   })
 
   it('a network disk has no search, because nothing can go from it to the quarantine', async () => {

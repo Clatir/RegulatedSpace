@@ -20,6 +20,12 @@ namespace RegulatedSpace
 
     public sealed class HelperService : IServiceWork
     {
+        /// <summary>
+        /// How long a client may say nothing with nothing of its own at work. Longer than anything between two commands of the
+        /// window can take: a ticket is good for 10 minutes, and the copy of a scan's result is a matter of seconds.
+        /// </summary>
+        const long SilentMs = 30 * 60 * 1000;
+
         Scans scans;
         PipeServer server;
 
@@ -51,12 +57,21 @@ namespace RegulatedSpace
             return 0;
         }
 
+        static long Silence()
+        {
+#if RS_TEST
+            if (File.Exists(Places.Data + "\\krotkie-milczenie")) return 4000;
+#endif
+            return SilentMs;
+        }
+
         public void Work(WaitHandle stop)
         {
             long idle = 0;
             const int step = 500;
             while (!stop.WaitOne(step))
             {
+                server.DropSilent(Silence());
                 if (server.Count > 0 || scans.Busy) idle = 0;
                 else if ((idle += step) >= Names.IdleMs)
                 {

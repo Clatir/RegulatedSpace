@@ -25,7 +25,7 @@ async function openBin(env: Record<string, string>) {
 
 test('pusta kwarantanna mówi, skąd się coś w niej bierze, i prowadzi do „Dysku”', async () => {
   const { app, page, errors } = await openBin({})
-  await expect(page.getByTestId('bin-empty')).toContainText('Kwarantanna jest pusta.')
+  await expect(page.getByTestId('bin-empty')).toContainText('Nic nie znika stąd samo.')
   await shot(page, 'kwarantanna-pusta')
   await page.getByRole('radio', { name: 'Dziennik' }).click()
   await expect(page.getByTestId('journal-empty')).toBeVisible()
@@ -52,7 +52,7 @@ test('gotowe do usunięcia na górze, przywracanie i usuwanie z liczbami z przyc
   await expect(rows(page).nth(1).getByTestId('row-left')).toHaveText('gotowe do usunięcia')
   await expect(rows(page).nth(2).getByTestId('row-path')).toContainText('lot nad jeziorem.mp4')
   await expect(rows(page).nth(2).getByTestId('row-left')).toContainText('dni')
-  await expect(page.getByTestId('bin-empty-ready')).toHaveText('Opróżnij gotowe do usunięcia: 1,5 GB')
+  await expect(page.getByTestId('bin-empty-ready')).toHaveText('Opróżnij gotowe do usunięcia: 1,5 GB…')
   await rows(page).nth(1).click()
   await expect(page.getByTestId('bin-details')).toContainText('Pozostałość po programie „Edytor Grafiki 3”')
   await shot(page, 'kwarantanna')
@@ -73,7 +73,7 @@ test('gotowe do usunięcia na górze, przywracanie i usuwanie z liczbami z przyc
 
   await page.getByTestId('bin-all').uncheck().catch(() => undefined)
   await page.getByTestId('bin-all').check()
-  await expect(page.getByTestId('bin-purge')).toHaveText('Usuń trwale: 5,5 GB')
+  await expect(page.getByTestId('bin-purge')).toHaveText('Usuń trwale: 5,5 GB…')
   await page.getByTestId('bin-all').uncheck()
 
   await page.getByTestId('bin-empty-ready').click()
@@ -219,7 +219,7 @@ test('„Do zrobienia”: gotowe do usunięcia na górze, z tą samą liczbą', 
   await expect(first).toContainText('Kwarantanna: gotowe do usunięcia 1,5 GB')
   await shot(page, 'do-zrobienia-kwarantanna')
   await first.click()
-  await expect(page.getByTestId('bin-empty-ready')).toHaveText('Opróżnij gotowe do usunięcia: 1,5 GB')
+  await expect(page.getByTestId('bin-empty-ready')).toHaveText('Opróżnij gotowe do usunięcia: 1,5 GB…')
   expect(errors).toEqual([])
   await app.close()
 })
@@ -233,7 +233,7 @@ test('pliki z nazwą poza kwarantanną: strona, pytanie i „Do zrobienia” obi
   await rows(page).nth(1).click()
   await expect(page.getByTestId('bin-shared')).toHaveCount(0)
   // The button keeps the size the service is held to.
-  await expect(page.getByTestId('bin-empty-ready')).toHaveText('Opróżnij gotowe do usunięcia: 1,5 GB')
+  await expect(page.getByTestId('bin-empty-ready')).toHaveText('Opróżnij gotowe do usunięcia: 1,5 GB…')
   await page.getByTestId('bin-empty-ready').click()
   await expect(page.getByTestId('purge-returns')).toHaveText('Wróci 340 MB. Reszta to 1 pozycja, 1,2 GB: tam są pliki, które mają też inne nazwy, więc nie wiadomo, ile miejsca wróci.')
   await expect(page.getByTestId('purge-paths').getByTestId('path-row').filter({ hasText: 'instalator' })).toContainText('Ta sama treść ma inne nazwy')

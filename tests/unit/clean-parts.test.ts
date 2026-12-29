@@ -41,6 +41,10 @@ const usual: Disk = {
   }
 }
 
+const FOX = `${HOME}\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default`
+const profile = (o: TestDir): Disk[] => [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': o } } } } } } } } }]
+const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 'cookies.sqlite-shm': file(1) })
+
 interface Now { dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
 interface Options {
   disks?: Disk[]
@@ -77,6 +81,7 @@ function setup(o: Options = {}) {
   let asked: Record<string, unknown> = {}
   const lying: QuarantineItem[] = []
   let moves = 0
+  let leaving: QuarantineItem[] = []
   const service = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
     if (cmd === 'journal.list') return ok({ entries: [], total: 0 })
     if (cmd === 'q.list') return ok({ items: lying, total: lying.length, version: 1, gaps: [] })
@@ -95,6 +100,12 @@ function setup(o: Options = {}) {
       calls.push(`q.restore ${results.length}`)
       return ok({ results })
     }
+    if (cmd === 'q.ticket') {
+      const mine = lying.filter((q) => (args.ids as string[]).includes(q.id))
+      calls.push(`q.ticket ${mine.length}`)
+      leaving = mine
+      return ok({ ticketId: 'k', summary: 'Usuń trwale', files: mine.reduce((a, q) => a + q.files, 0), bytes: mine.reduce((a, q) => a + q.bytes, 0), paths: mine.map((q) => q.path) })
+    }
     if (cmd !== 'q.put') {
       calls.push(`${cmd} ${JSON.stringify(args)}`)
       return cmd === 'clean.result' ? (o.freed ?? ok({ freed: 9 * MB })) : ok({ ticketId: 't', summary: 'Sprzątanie' })
@@ -112,7 +123,12 @@ function setup(o: Options = {}) {
     })
     return ok({ results })
   }
-  const consent = async (): Promise<HelperReply> => (calls.push('ZGODA'), o.consent?.() ?? ok())
+  const consent = async (ticketId: string): Promise<HelperReply> => {
+    calls.push('ZGODA')
+    const r = o.consent?.() ?? ok()
+    if (r.ok && ticketId === 'k') for (const q of leaving) lying.splice(lying.indexOf(q), 1)
+    return r
+  }
   const agent = async (cmd: string, args: Record<string, unknown> = {}): Promise<HelperReply> => {
     if (cmd === 'volumes') return o.volumes === null ? no('blad', 'Agent nie działa.') : ok({ silent: o.silent ?? [], volumes: (o.volumes ?? disks).map((v) => ({ fs: 'NTFS', kind: 'internal', path: `${v.letter}:\\`, serial: `S-${v.letter}`, ...v })) })
     if (cmd === 'bin.check') return calls.push(`${cmd} ${JSON.stringify(args)}`), o.bin ?? ok()
@@ -135,7 +151,7 @@ function setup(o: Options = {}) {
   const settings = o.settings ?? (() => ({ keep: [] }))
   const bin = createBin({ link: { service, consent }, engine: later(engine), settings, awake: (w) => w(), log: () => undefined })
   const removed: string[] = []
-  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), put: bin.putMeasured, restore: bin.restore, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
+  const clean = createClean({ link: { agent, service, consent }, engine: later(engine), together: bin.together, noErase: bin.noErase, settings, onStop: bin.onStop, removed: async (paths) => (o.removedFails ? Promise.reject(new Error('Wątek skanu nie odpowiada.')) : void removed.push(...paths)), places, now: () => NOW, wait: async () => undefined, awake: (w) => w(), log: () => undefined })
   const list = async (days = 90) => {
     const r = await clean.list(days)
     if (!r.ok) throw new Error(r.error)
@@ -151,12 +167,14 @@ function setup(o: Options = {}) {
   }
   const seenOf = (ready: CleanReady[]) => ready.filter((r) => !r.skipped).map((r) => ({ id: r.id, files: r.files, bytes: r.bytes ?? 0 }))
   /** The question and „Wyczyść”. */
-  const go = async (...asks: (string | CleanAsk)[]): Promise<CleanDone[]> => {
-    const r = await clean.run(seenOf(await measure(...asks)))
+  const go = async (...asks: (string | CleanAsk)[]): Promise<CleanDone[]> => does(false, asks)
+  const forGood = async (...asks: (string | CleanAsk)[]): Promise<CleanDone[]> => does(true, asks)
+  const does = async (good: boolean, asks: (string | CleanAsk)[]): Promise<CleanDone[]> => {
+    const r = await clean.run(seenOf(await measure(...asks)), good)
     if (!r.ok) throw new Error(r.error)
     return r.value
   }
-  return { engine, clean, bin, calls, removed, puts, lying, list, row, measure, seenOf, go }
+  return { engine, clean, bin, calls, removed, puts, lying, list, row, measure, seenOf, go, forGood }
 }
 const app = (o: Partial<RunningApp> = {}): RunningApp => ({ pid: 100, born: '1', name: 'chrome', title: 'Strona', windows: 1, guarded: false, ...o })
 const names = (items: PutItem[]): string[] => items.map((i) => i.path.split('\\').at(-1)!).sort()
@@ -263,7 +281,7 @@ describe('before the question', () => {
     expect(await t.clean.measure([{ id: 'temp', only: [at('stary.zip')] }], 90)).toMatchObject({ ok: false, code: 'argument' })
     const ready = await t.measure({ id: 'downloads', only: [at('stary.zip'), at('umowa.pdf'), at('nie ma.txt')] })
     expect(ready).toMatchObject([{ bytes: 5 * MB, items: [{ path: at('stary.zip'), bytes: 5 * MB, files: 1 }], droppedCount: 2 }])
-    expect(await t.clean.run(t.seenOf(ready))).toMatchObject({ ok: true })
+    expect(await t.clean.run(t.seenOf(ready), false)).toMatchObject({ ok: true })
     expect(names(t.puts.flat())).toEqual(['stary.zip'])
   })
 
@@ -286,7 +304,7 @@ describe('before the question', () => {
     const t = setup()
     const seen = t.seenOf(await t.measure('temp'))
     expect(await t.clean.measure([], 90)).toEqual({ ok: true, value: [] })
-    expect(await t.clean.run(seen)).toMatchObject({ ok: false, code: 'zmienione' })
+    expect(await t.clean.run(seen, false)).toMatchObject({ ok: false, code: 'zmienione' })
     expect(t.puts).toEqual([])
   })
 })
@@ -296,7 +314,7 @@ describe('the cleaning', () => {
     const t = setup()
     const steps: (CleanStep | null)[] = []
     t.clean.onStep((s) => steps.push(s))
-    expect(await t.go('temp')).toEqual([{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, ids: [expect.stringMatching(/^q/), expect.stringMatching(/^q/)], refused: [], skipped: null, going: null, freed: null, shared: false }])
+    expect(await t.go('temp')).toEqual([{ id: 'temp', moved: { files: 2, bytes: 5 * MB }, removed: { files: 0, bytes: 0, places: 0 }, ids: [expect.stringMatching(/^q/), expect.stringMatching(/^q/)], refused: [], skipped: null, going: null, freed: null, shared: false }])
     expect(t.calls).toEqual(['Czyszczenie: Pliki tymczasowe'])
     expect(steps).toEqual([{ id: 'temp', what: 'przeniesienie', since: NOW }, null])
   })
@@ -316,9 +334,9 @@ describe('the cleaning', () => {
     const t = setup()
     const seen = t.seenOf(await t.measure('temp'))
     expect(t.clean.busy()).toBeNull()
-    const first = t.clean.run(seen)
+    const first = t.clean.run(seen, false)
     expect(t.clean.busy()).toMatchObject({ what: 'Trwa czyszczenie.' })
-    expect(await t.clean.run(seen)).toMatchObject({ ok: false, code: 'zajete' })
+    expect(await t.clean.run(seen, false)).toMatchObject({ ok: false, code: 'zajete' })
     expect(await t.clean.measure([{ id: 'temp' }], 90)).toMatchObject({ ok: false, code: 'zajete' })
     expect(await first).toMatchObject({ ok: true })
     expect(t.clean.busy()).toBeNull()
@@ -328,10 +346,10 @@ describe('the cleaning', () => {
     const t = setup()
     const seen = t.seenOf(await t.measure('temp', 'chrome-cache'))
     seen[1]!.bytes++
-    expect(await t.clean.run(seen)).toMatchObject({ ok: false, code: 'zmienione' })
+    expect(await t.clean.run(seen, false)).toMatchObject({ ok: false, code: 'zmienione' })
     for (const wrong of [[{ id: 'nie-ma', files: 0, bytes: 0 }], [], [seen[0]!, seen[0]!]]) {
       await t.measure('temp', 'chrome-cache')
-      expect(await t.clean.run(wrong)).toMatchObject({ ok: false, code: 'zmienione' })
+      expect(await t.clean.run(wrong, false)).toMatchObject({ ok: false, code: 'zmienione' })
     }
     expect(t.puts).toEqual([])
   })
@@ -341,13 +359,13 @@ describe('the cleaning', () => {
     const t = setup({ apps: () => apps })
     let ready = await t.measure('temp', 'chrome-cache', 'browser-code-cache')
     apps = [app(), app({ pid: 101 })]
-    const r = await t.clean.run(t.seenOf(ready))
+    const r = await t.clean.run(t.seenOf(ready), false)
     expect(r).toMatchObject({ ok: true, value: [{ id: 'temp', skipped: null }, { id: 'chrome-cache', moved: { files: 0, bytes: 0 }, skipped: 'Pominięte, bo otwarty jest program: Chrome.' }, { id: 'browser-code-cache', moved: { files: 1, bytes: MB }, skipped: 'Pominięte, bo otwarty jest program: Chrome.' }] })
     apps = []
     ready = await t.measure('chrome-cache')
     // Not knowing is not „closed”.
     apps = null
-    expect(await t.clean.run(t.seenOf(ready))).toMatchObject({ ok: true, value: [{ moved: { files: 0 }, skipped: expect.stringContaining('nie udało się sprawdzić') }] })
+    expect(await t.clean.run(t.seenOf(ready), false)).toMatchObject({ ok: true, value: [{ moved: { files: 0 }, skipped: expect.stringContaining('nie udało się sprawdzić') }] })
   })
 
   it('tells what stayed, counts only what went, and remembers files with other names', async () => {
@@ -411,9 +429,6 @@ describe('the cleaning', () => {
 })
 
 describe('a database goes with all its files or not at all', () => {
-  const FOX = `${HOME}\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default`
-  const profile = (o: TestDir): Disk[] => [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': o } } } } } } } } }]
-  const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 'cookies.sqlite-shm': file(1) })
   const ends = (end: string, now: Now) => ({ disk: (path: string) => (path.endsWith(end) ? now : undefined) })
 
   it('also with a part that was born after the scan', async () => {
@@ -568,7 +583,7 @@ describe('the tools of Windows', () => {
   it('does not hand it over while something in it has to stay', async () => {
     const t = setup({ disks: [{ letter: 'C', tree: { 'Windows.old': { Users: { repo: { '.git': { HEAD: file(1) } } } } } }] })
     expect(await t.measure('windows-old')).toMatchObject([{ bytes: 0, skipped: 'Pominięte, bo jest tam folder z kodem: C:\\Windows.old' }])
-    expect(await t.clean.run([{ id: 'windows-old', files: 0, bytes: 0 }])).toMatchObject({ ok: false, code: 'zmienione' })
+    expect(await t.clean.run([{ id: 'windows-old', files: 0, bytes: 0 }], false)).toMatchObject({ ok: false, code: 'zmienione' })
     expect(t.calls).toEqual([])
   })
 
@@ -583,7 +598,7 @@ describe('the tools of Windows', () => {
       now = { keep: [] }
       const seen = t.seenOf(await t.measure('windows-old', 'recycle-bin'))
       now = { keep: [], problem }
-      expect(await t.clean.run(seen)).toMatchObject({ ok: true, value: [bad, bad] })
+      expect(await t.clean.run(seen, false)).toMatchObject({ ok: true, value: [bad, bad] })
       expect(t.calls.filter((c) => c.startsWith('clean.ticket') || c === 'ZGODA')).toEqual([])
     }
   })
@@ -637,5 +652,109 @@ describe('closing a program', () => {
     apps = null
     expect(await t.clean.close(chrome, false)).toEqual({ ok: true, value: 'nie wiadomo' })
     expect(await t.clean.close({ ...chrome, name: 'winword' }, true)).toMatchObject({ ok: false, code: 'argument' })
+  })
+})
+
+describe('„Usuń trwale” instead of the quarantine', () => {
+  it('asks Windows once for all the categories, and nothing is left lying', async () => {
+    const t = setup()
+    const done = await t.forGood('temp', 'chrome-cache')
+    expect(done).toMatchObject([
+      { id: 'temp', removed: { files: 2, bytes: 5 * MB }, moved: { files: 0, bytes: 0 }, ids: [], skipped: null },
+      { id: 'chrome-cache', removed: { bytes: 7 * MB }, moved: { files: 0, bytes: 0 }, ids: [], skipped: null }
+    ])
+    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
+    expect(t.lying).toEqual([])
+  })
+
+  it('without the consent everything is back at its place, and each category says so', async () => {
+    const t = setup({ consent: () => no('zgoda', 'Nie wyrażono zgody.') })
+    const done = await t.forGood('temp', 'chrome-cache')
+    for (const d of done) expect(d).toMatchObject({ removed: { files: 0, bytes: 0 }, moved: { files: 0, bytes: 0 }, ids: [], skipped: 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.' })
+    expect(t.calls.filter((c) => c === 'ZGODA')).toHaveLength(1)
+    expect(t.lying).toEqual([])
+  })
+
+  it('„Przerwij” on the way: nobody is asked and everything goes back', async () => {
+    const t = setup({ onPut: (n, stop) => void (n === 1 && stop()) })
+    const done = await t.forGood('temp', 'chrome-cache')
+    expect(done[0]).toMatchObject({ removed: { files: 0 }, moved: { files: 0 }, ids: [], skipped: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(t.calls).not.toContain('ZGODA')
+    expect(t.lying).toEqual([])
+  })
+
+  it('a damaged list „nie ruszać” stops it before anything moves', async () => {
+    const t = setup({ settings: () => ({ keep: [], problem: 'damaged' }) })
+    const ready = await t.measure('temp')
+    expect(await t.clean.run(t.seenOf(ready), true)).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(t.puts).toEqual([])
+  })
+
+  it('what changed on its way is not removed: it alone stays in the quarantine', async () => {
+    let first = true
+    const t = setup({ put: () => (first ? ((first = false), { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' }) : {}) })
+    const [done] = await t.forGood('temp')
+    expect(done!.removed.files).toBe(1)
+    expect(done!.ids).toEqual(['q1'])
+    expect(t.lying.map((q) => q.id)).toEqual(['q1'])
+  })
+
+  it('a database is not split: when its journal changed on its way, all of it stays in the quarantine', async () => {
+    const t = setup({ disks: fox, put: (path) => (path.endsWith('-wal') ? { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' } : undefined) })
+    const [done] = await t.forGood('firefox-cookies')
+    expect(done).toMatchObject({ removed: { files: 0, places: 0 }, moved: { files: 0 } })
+    expect(done!.ids).toHaveLength(3)
+    expect(done!.refused.map((r) => r.error)).toContain('Leży w kwarantannie, bo plik „cookies.sqlite-wal” z tej samej bazy danych zmienił się po drodze.')
+    expect(t.lying).toHaveLength(3)
+    expect(t.calls).not.toContain('ZGODA')
+  })
+
+  it('a refusal says „wróciły” only where something did come back', async () => {
+    const both: Disk[] = [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': { 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1) } } } } }, Local: { Temp: { a: file(3) } } } } } } }]
+    const t = setup({ disks: both, consent: () => no('zgoda', 'Nie wyrażono zgody.'), put: (path) => (path.endsWith('-wal') ? { code: 'zmienione', error: 'Zmieniło się w ostatniej chwili.' } : undefined) })
+    const done = await t.forGood('temp', 'firefox-cookies')
+    expect(done.map((d) => [d.id, d.skipped, d.ids.length])).toEqual([['temp', 'Nie wyrażono zgody. Pliki wróciły na swoje miejsce.', 0], ['firefox-cookies', null, 2]])
+  })
+
+  it('no other operation comes in between two categories', async () => {
+    const others: unknown[] = []
+    let t: ReturnType<typeof setup>
+    t = setup({ apps: () => (t?.lying.length && void t.bin.restore(['q1']).then((r) => others.push(r)), []) })
+    const done = await t.forGood('temp', 'chrome-cache')
+    expect(others.length).toBeGreaterThan(0)
+    for (const r of others) expect(r).toMatchObject({ ok: false, code: 'zajete' })
+    expect(done.every((d) => d.removed.files > 0 && !d.skipped)).toBe(true)
+    expect(t.lying).toEqual([])
+  })
+
+  it('while the quarantine is at something else nothing moves', async () => {
+    const t = setup()
+    const ready = await t.measure('temp')
+    let end = (): void => undefined
+    const other = t.bin.together<null>(() => new Promise((r) => (end = () => r({ ok: true, value: null }))))
+    expect(await t.clean.run(t.seenOf(ready), false)).toMatchObject({ ok: false, code: 'zajete' })
+    end()
+    await other
+    expect(t.puts).toEqual([])
+  })
+
+  it('the question knows where everything lies', async () => {
+    const t = setup()
+    const [temp, old, thrown] = await t.measure('temp', 'windows-old', 'recycle-bin')
+    expect(temp!.where.reduce((a, w) => a + w.places, 0)).toBe(temp!.places)
+    expect(temp!.where.reduce((a, w) => a + w.bytes, 0)).toBe(temp!.bytes)
+    expect(temp!.where.every((w) => w.path.startsWith(`${HOME}\\AppData\\Local\\Temp`) || w.path.startsWith('C:\\Windows\\Temp'))).toBe(true)
+    if (!old!.skipped) expect(old!.where).toMatchObject([{ path: 'C:\\Windows.old' }])
+    expect(thrown!.where).toMatchObject([{ path: `C:\\$Recycle.Bin\\${SID}`, bytes: thrown!.bytes }])
+  })
+
+  it('many things in one folder are one line, and a single one is named itself', async () => {
+    const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`t${i}.tmp`, file(1)]))
+    const t = setup({ disks: [{ letter: 'C', tree: { ...local({ Temp: many }), Windows: { Temp: { 'jeden.log': file(2) } } } }] })
+    const [temp] = await t.measure('temp')
+    expect(temp!.where).toEqual([
+      { path: `${HOME}\\AppData\\Local\\Temp`, places: 300, bytes: 300 * MB },
+      { path: 'C:\\Windows\\Temp\\jeden.log', places: 1, bytes: 2 * MB }
+    ])
   })
 })

@@ -2,14 +2,16 @@
 import { useEffect, useState } from 'react'
 import { categoryOf, programName } from '@shared/catalog'
 import type { CleanAsk, CleanReady } from '@shared/clean'
-import { counted, formatDuration, formatNumber, formatSize } from '@shared/format'
+import { counted, formatDuration, formatNumber, formatSize, plural } from '@shared/format'
 import { Dialog } from '../../components/Dialog'
+import { ForceQuestion } from '../../components/ForceQuestion'
 import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
+import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
-import { amountWords, apart, chosenOf, doneWords, goneWords, readyWords, specialWords, type Taken } from './words'
+import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
 const takenFrom = (ready: readonly CleanReady[]): Taken[] =>
   ready.filter((r) => !r.skipped).map((r) => ({ id: r.id, how: categoryOf(r.id)!.how, unknown: r.bytes === null, files: r.files, bytes: r.bytes ?? 0 }))
@@ -28,11 +30,15 @@ function CleanProgress() {
   const counts = step && step.what !== 'windows' && moving?.what === 'przeniesienie' && moving.total > 1 ? moving : null
   const text = !step
     ? 'Zaczynam…'
-    : step.what === 'windows'
-      ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
-      : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
-        ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
-        : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
+    : moving?.what === 'przywrocenie'
+      ? 'Przywracam pliki na swoje miejsce…'
+      : step.what === 'windows'
+        ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
+        : step.what === 'zgoda'
+          ? 'Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.'
+          : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
+            ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
+            : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
   return (
     <div role="status" data-testid="clean-progress">
       <ProgressBar value={counts ? (100 * counts.done) / counts.total : null} label="Czyszczenie" />
@@ -74,8 +80,12 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
     setStopping(true)
     void window.rs.bin.stop()
   }
-  const run = async () => {
-    const failed = await runClean(taken.map(({ id, files, bytes }) => ({ id, files, bytes })))
+  const places = going.filter((r) => categoryOf(r.id)!.how === 'kwarantanna' && !r.items.length)
+  const run = async (forGood: boolean) => {
+    const failed = await runClean(
+      taken.map(({ id, files, bytes }) => ({ id, files, bytes })),
+      forGood
+    )
     if (failed) setError(failed)
     else onClose()
   }
@@ -102,8 +112,13 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
                 Anuluj
               </button>
             )}
-            <button type="button" className="btn btn-accent" onClick={() => void run()} disabled={running || !ready} data-testid="clean-confirm-go">
-              {ready ? `Wyczyść: ${amountWords(sum)}` : 'Wyczyść'}
+            {going.length > byWindows.length && (
+              <button type="button" className="btn" onClick={() => void run(true)} disabled={running} data-testid="clean-confirm-erase">
+                Usuń trwale: {amountWords(sum)}
+              </button>
+            )}
+            <button type="button" className="btn btn-accent" onClick={() => void run(false)} disabled={running || !ready} data-testid="clean-confirm-go">
+              {!ready ? 'Wyczyść' : `${going.length > byWindows.length ? 'Wyczyść' : 'Usuń trwale'}: ${amountWords(sum)}`}
             </button>
           </>
         )
@@ -122,6 +137,12 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
           rows={ready.map((r) => ({ path: categoryOf(r.id)!.name, amount: r.skipped ? 'pominięte' : r.bytes === null ? 'nie wiadomo' : formatSize(r.bytes), note: readyWords(r) ?? categoryOf(r.id)!.effect, bad: readyWords(r) !== null }))}
         />
       )}
+      {places.length > 0 && (
+        <>
+          <p className="leading-snug">Miejsca, z których to zniknie:</p>
+          <PathList label="Miejsca" testId="clean-confirm-where" rows={places.flatMap((r) => r.where.map((w) => ({ path: w.path, amount: formatSize(w.bytes), note: insideWords(w) ?? undefined })))} />
+        </>
+      )}
       {items.length > 0 && (
         <>
           <p className="leading-snug">Twoje pliki, które znikną ze swojego miejsca:</p>
@@ -136,12 +157,13 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
       )}
       {sum.back.files > 0 && (
         <p className="leading-snug" data-testid="clean-confirm-back">
-          Do kwarantanny trafi {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
+          Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
         </p>
       )}
+      {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>}
       {byWindows.length > 0 && (
         <p className="leading-snug text-warn" data-testid="clean-confirm-gone">
-          Bez cofnięcia: {byWindows.map((r) => goneWords({ name: categoryOf(r.id)!.name, disks: r.disks })).join(', ')}. Usuwa to Windows i przedtem zapyta o zgodę.{special && ` ${special}`}
+          Bez cofnięcia: {byWindows.map((r) => goneWords({ ...r, name: categoryOf(r.id)!.name, where: r.where.map((w) => w.path) })).join('; ')}. Usuwa to Windows i przedtem zapyta o zgodę.{special && ` ${special}`}
         </p>
       )}
       {running && <CleanProgress />}
@@ -160,10 +182,11 @@ export function DoneDialog() {
   const close = () => useClean.setState({ finished: null })
   const ids = done.flatMap((d) => d.ids)
   const moved = done.reduce((a, d) => ({ files: a.files + d.moved.files, bytes: a.bytes + d.moved.bytes }), { files: 0, bytes: 0 })
+  const removed = done.reduce((a, d) => a + d.removed.bytes, 0)
   const [lying, refused] = apart(done.flatMap((d) => d.refused))
   return (
     <Dialog
-      title={moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : 'Czyszczenie skończone'}
+      title={moved.files ? `Do kwarantanny trafiło ${formatSize(moved.bytes)}` : removed ? `Usunięto trwale ${formatSize(removed)}` : 'Czyszczenie skończone'}
       wide
       onClose={close}
       data-testid="clean-done"
@@ -207,6 +230,7 @@ export function DoneDialog() {
           Miejsce wróci dopiero po opróżnieniu kwarantanny.{done.some((d) => d.shared) && ' Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.'}
         </p>
       )}
+      {removed > 0 && done.some((d) => d.shared) && <p className="leading-snug">Miejsce po części plików nie wróci, bo mają jeszcze inne nazwy.</p>}
       {lying.length > 0 && (
         <>
           <p className="leading-snug">Leży w kwarantannie, ale sprawdź:</p>
@@ -216,7 +240,7 @@ export function DoneDialog() {
       {refused.length > 0 && (
         <>
           <p className="leading-snug">Zostało na swoim miejscu:</p>
-          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: r.error, bad: r.code !== 'zgoda' }))} />
+          <PathList label="Co zostało" testId="clean-done-refused" rows={refused.map((r) => ({ path: r.path, note: refusal(r), bad: r.code !== 'zgoda' }))} />
         </>
       )}
     </Dialog>
@@ -230,33 +254,16 @@ export function ForceDialog() {
   const close = () => useClean.setState({ force: null })
   const name = programName(app.name)
   return (
-    <Dialog
-      title={`Zakończyć ${name}?`}
+    <ForceQuestion
+      name={name}
+      why={app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
+      onForce={() => {
+        close()
+        void closeApp(app, true)
+      }}
       onClose={close}
-      data-testid="clean-force"
-      actions={
-        <>
-          <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zostaw otwarty
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              close()
-              void closeApp(app, true)
-            }}
-            data-testid="clean-force-go"
-          >
-            Wymuś zamknięcie
-          </button>
-        </>
-      }
-    >
-      <p className="leading-snug">
-        {app.windows > 0 ? `Program ${name} nie zamknął się po prośbie. Może czekać na odpowiedź w swoim oknie, na przykład o zapisanie pliku.` : `Program ${name} działa bez okna, więc nie da się go zwyczajnie poprosić o zamknięcie.`}
-      </p>
-      <p className="leading-snug text-warn">Wymuszone zamknięcie traci wszystko, co nie jest w nim zapisane. Tego nie da się cofnąć.</p>
-    </Dialog>
+      testId="clean-force"
+      goTestId="clean-force-go"
+    />
   )
 }

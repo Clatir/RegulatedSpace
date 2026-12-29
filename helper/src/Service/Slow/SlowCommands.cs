@@ -155,9 +155,10 @@ namespace RegulatedSpace
                 string file = Scheduler.FileOf(t.Path);
                 c.As(delegate(ClientAccount who) { seen = Scheduler.Visible(file); });
                 guard = Guarded.Find(null, null, t.Path, Maker.Nobody);
+                RealPlace places = new RealPlace(true);
                 foreach (string[] a in t.Actions)
                 {
-                    guard = Guarded.Stricter(guard, Guarded.Find(null, a[0], ProgramFile.LongIn(a[1]), ProgramFile.MakerOf(a[2])));
+                    guard = Guarded.Stricter(guard, ProgramFile.Guard(a[2], a[0], a[1], places));
                     program = program ?? a[2];
                 }
             }

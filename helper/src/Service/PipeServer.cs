@@ -1,9 +1,10 @@
 // The pipe the agent talks to. Every client has its own thread, and nothing one of them does (silence, half a line, not
 // reading its answers) holds another: writes have a time limit, and when the places run out, the client silent for the
-// longest time gives its place up.
+// longest time gives its place up. Never one that waits for an answer.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
@@ -21,8 +22,11 @@ namespace RegulatedSpace
         public readonly int Number = Interlocked.Increment(ref last);
         readonly NamedPipeServerStream pipe;
         readonly object gate = new object();
+        readonly object turn = new object();
         volatile bool closed;
-        long heardAt = DateTime.UtcNow.Ticks;
+        /// <summary>Lines of this client that have no answer yet.</summary>
+        int waiting;
+        long lastAt = Stopwatch.GetTimestamp();
 
         public Client(NamedPipeServerStream pipe)
         {
@@ -30,13 +34,34 @@ namespace RegulatedSpace
         }
 
         public bool Closed { get { return closed; } }
-        public long HeardAt { get { return Interlocked.Read(ref heardAt); } }
+        /// <summary>When it last said something or was told something.</summary>
+        public long LastAt { get { return Interlocked.Read(ref lastAt); } }
+        void Active() { Interlocked.Exchange(ref lastAt, Stopwatch.GetTimestamp()); }
 
-        public string ReadLine(LineReader reader)
+        /// <summary>A line has come; false = the connection was given up a moment before it, so nothing of it may be done.</summary>
+        public bool Ask()
         {
-            string line = reader.Read();
-            Interlocked.Exchange(ref heardAt, DateTime.UtcNow.Ticks);
-            return line;
+            lock (turn)
+            {
+                if (closed) return false;
+                waiting++;
+                Active();
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Gives the connection up unless somebody waits on its other end: for an answer or, as `busy` knows, for a scan. False =
+        /// it stays. The caller closes it.
+        /// </summary>
+        public bool GiveUp(Func<Client, bool> busy, long silentMs)
+        {
+            lock (turn)
+            {
+                if (closed || waiting > 0 || busy(this) || (Stopwatch.GetTimestamp() - LastAt) / (Stopwatch.Frequency / 1000) < silentMs) return false;
+                closed = true;
+                return true;
+            }
         }
 
         public LineReader Reader() { return new LineReader(pipe); }
@@ -46,6 +71,13 @@ namespace RegulatedSpace
 
         public void Send(JObj message)
         {
+            Write(message);
+            // Every line has exactly one answer (Commands.OnLine), and only an answer has `re`.
+            if (message.Contains("re")) lock (turn) waiting--;
+        }
+
+        void Write(JObj message)
+        {
             byte[] b = Lines.Bytes(Json.Write(message));
             lock (gate)
             {
@@ -53,7 +85,7 @@ namespace RegulatedSpace
                 try
                 {
                     IAsyncResult r = pipe.BeginWrite(b, 0, b.Length, null, null);
-                    if (r.AsyncWaitHandle.WaitOne(WriteLimitMs)) { pipe.EndWrite(r); return; }
+                    if (r.AsyncWaitHandle.WaitOne(WriteLimitMs)) { pipe.EndWrite(r); Active(); return; }
                     Log.Warn("klient " + Number + " nie czyta odpowiedzi – rozłączony");
                 }
                 catch (IOException) { }
@@ -87,7 +119,7 @@ namespace RegulatedSpace
         NamedPipeServerStream next;
         Thread listener;
 
-        /// <summary>`busy`: this client waits for a scan of its own, so its silence says nothing.</summary>
+        /// <summary>`busy`: this client waits for a scan of its own, which goes on after the answer to its command.</summary>
         public PipeServer(string owner, Action<Client, string> onLine, Action<Client> onGone, Func<Client, bool> busy)
         {
             // Administrators and Windows: everything. The account that installed it: talk only, without new instances of the
@@ -99,6 +131,18 @@ namespace RegulatedSpace
         }
 
         public int Count { get { lock (clients) return clients.Count; } }
+
+        /// <summary>A connection that is only kept open would keep the service running for good. Whoever is behind it connects again with the next command.</summary>
+        public void DropSilent(long ms)
+        {
+            List<Client> gone;
+            lock (clients) gone = clients.FindAll(delegate(Client c) { return c.GiveUp(busy, ms); });
+            foreach (Client c in gone)
+            {
+                Log.Info("klient " + c.Number + " milczy od " + ms / 1000 + " s – rozłączony");
+                c.Close();
+            }
+        }
 
         /// <summary>false = a pipe of this name already exists, so somebody pretends to be the service.</summary>
         public bool Open()
@@ -168,9 +212,10 @@ namespace RegulatedSpace
             {
                 if (clients.Count >= MaxClients)
                 {
-                    foreach (Client x in clients) if (!busy(x) && (out_ == null || x.HeardAt < out_.HeardAt)) out_ = x;
-                    if (out_ == null) out_ = c;
-                    else clients.Remove(out_);
+                    List<Client> order = new List<Client>(clients);
+                    order.Sort(delegate(Client a, Client b) { return a.LastAt.CompareTo(b.LastAt); });
+                    out_ = order.Find(delegate(Client x) { return x.GiveUp(busy, 0); }) ?? c;
+                    clients.Remove(out_);
                 }
                 if (out_ != c) clients.Add(c);
             }
@@ -193,9 +238,9 @@ namespace RegulatedSpace
                 while (!c.Closed)
                 {
                     string line;
-                    try { line = c.ReadLine(reader); }
+                    try { line = reader.Read(); }
                     catch (DecoderFallbackException) { line = "\0"; }
-                    if (line == null) break;
+                    if (line == null || !c.Ask()) break;
                     onLine(c, line);
                 }
             }

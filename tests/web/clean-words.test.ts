@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CleanDone, CleanPlace, CleanReady, CleanRow } from '@shared/clean'
-import { ageWords, amountWords, chosenOf, closeWords, doneWords, goneWords, isEmpty, readyWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, usedWords, whyNot } from '@renderer/features/clean/words'
+import { ageWords, amountWords, chosenOf, closeWords, doneWords, goneWords, isEmpty, readyWords, runningWords, SHELVES, shelfOf, specialWords, takenOf, usedWords, whereWords, whyNot } from '@renderer/features/clean/words'
 
 const GB = 1024 ** 3
 const plain = (s: string | null): string | null => s && s.replace(/\u00a0/g, ' ')
@@ -21,7 +21,7 @@ const row = (o: Partial<CleanRow> = {}, category: Partial<CleanRow['category']> 
   running: [],
   ...o
 })
-const done = (o: Partial<CleanDone> = {}): CleanDone => ({ id: 'a', moved: { files: 0, bytes: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false, ...o })
+const done = (o: Partial<CleanDone> = {}): CleanDone => ({ id: 'a', moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0, places: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false, ...o })
 
 describe('kategoria na liście', () => {
   it('ciasteczka i konta stoją osobno, także gdy ktoś da je do bezpiecznych', () => {
@@ -59,6 +59,13 @@ describe('zamykanie i braki', () => {
     expect(closeWords({ ...app, windows: 1 })).toBe('Zamknij Chrome')
     expect(closeWords({ ...app, name: 'EpicGamesLauncher', title: null, windows: 0 })).toBe('Zamknij Epic Games Launcher')
   })
+  it('miejsce kategorii: jedna rzecz to jej ścieżka, wiele rzeczy w folderze to folder', () => {
+    const at = (path: string, bytes: number) => ({ path, bytes }) as CleanPlace
+    expect(whereWords([])).toBeNull()
+    expect(whereWords([at('C:\\Windows\\MEMORY.DMP', 5)])).toEqual({ path: 'C:\\Windows\\MEMORY.DMP', more: null })
+    expect(plain(whereWords([at('C:\\T\\a', 2), at('C:\\W\\duży', 3), at('C:\\t\\b', 2)])!.more)).toBe('2 rzeczy w tym folderze i jeszcze 1 miejsce')
+    expect(whereWords([at('C:\\T\\a', 2), at('C:\\W\\duży', 3), at('C:\\t\\b', 2)])!.path).toBe('C:\\T')
+  })
   it('brak źródła to nasz brak, a nie milczenie producenta', () => expect(SHELVES.map((s) => s.hint).join(' ')).not.toMatch(/nie pisze|nie ma na to źródła u producenta/))
   it('data ma nazwę tego, czym jest', () => {
     const p = { used: Date.UTC(2025, 2, 4, 12) } as CleanPlace
@@ -67,10 +74,13 @@ describe('zamykanie i braki', () => {
     expect(usedWords({ ...p, used: null }, 'zmiana')).toBe('nie wiadomo')
     expect(ageWords('zmiana')).toMatch(/Nie wiadomo, kiedy te pliki były otwierane/)
   })
-  it('to, co Windows usuwa na stałe, ma dysk, a Kosz także to, co gdzie indziej by zostało', () => {
-    expect(goneWords({ name: 'Poprzedni Windows', disks: ['C:'] })).toBe('Poprzedni Windows (dysk C:)')
-    expect(goneWords({ name: 'Twój Kosz', disks: ['C:', 'D:'] })).toBe('Twój Kosz (dyski C:, D:)')
-    expect(plain(specialWords(2))).toBe('W Koszu są też 2 rzeczy z kodem albo z plikami z chmury. Znikną razem z resztą.')
+  it('to, co Windows usuwa na stałe, ma miejsce i liczbę plików, a Kosz także to, co gdzie indziej by zostało', () => {
+    expect(plain(goneWords({ name: 'Poprzednia wersja Windowsa', where: ['C:\\Windows.old'], files: 2, bytes: 3 * 1024 ** 3 }))).toBe('Poprzednia wersja Windowsa (C:\\Windows.old): 2 pliki, 3,0 GB')
+    expect(plain(goneWords({ name: 'Twój Kosz', where: ['C:\\$Recycle.Bin\\S-1', 'D:\\$Recycle.Bin\\S-1'], files: 1, bytes: 1024 ** 2 }))).toBe('Twój Kosz (C:\\$Recycle.Bin\\S-1, D:\\$Recycle.Bin\\S-1): 1 plik, 1,0 MB')
+    expect(goneWords({ name: 'Zastąpione wersje', where: ['C:\\Windows\\WinSxS'], files: 0, bytes: null })).toBe('Zastąpione wersje (C:\\Windows\\WinSxS): ile plików, nie wiadomo')
+    expect(plain(specialWords(2))).toBe('W Koszu są też 2 pozycje z kodem albo z plikami z chmury. Znikną razem z resztą.')
+    expect(plain(specialWords(1))).toBe('W Koszu jest też 1 pozycja z kodem albo z plikami z chmury. Zniknie razem z resztą.')
+    expect(plain(specialWords(5))).toBe('W Koszu jest też 5 pozycji z kodem albo z plikami z chmury. Zniknie razem z resztą.')
     expect(specialWords(0)).toBeNull()
   })
   it('pytanie mówi, dlaczego coś idzie tylko w części', () => {
@@ -119,6 +129,9 @@ describe('wynik', () => {
     const refused = [{ path: 'C:\\Users\\Test\\a', code: 'uzywane', error: 'Plik jest otwarty.' }]
     expect(plain(doneWords(done({ moved: { files: 3, bytes: GB }, refused })))).toBe('Do kwarantanny: 3 pliki, 1,0 GB. Zostało na miejscu: 1 pozycja.')
     expect(plain(doneWords(done({ refused })))).toBe('Zostało na miejscu: 1 pozycja.')
+  })
+  it('puste foldery usunięte trwale to nie „nie wiadomo”', () => {
+    expect(plain(doneWords(done({ removed: { files: 0, bytes: 0, places: 2 } })))).toBe('Usunięto trwale: 2 puste foldery. Miejsca od tego nie przybędzie.')
   })
   it('o tym, co leży w kwarantannie, nie mówi, że zostało na miejscu', () => {
     const refused = [{ path: 'C:\\Users\\Test\\a', id: 'q1', error: 'Leży w kwarantannie.' }, { path: 'C:\\Users\\Test\\b', code: 'uzywane', error: 'Plik jest otwarty.' }]

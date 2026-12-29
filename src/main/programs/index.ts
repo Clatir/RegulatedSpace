@@ -9,7 +9,7 @@ import type { CommandArgs, HelperReply } from '@shared/protocol'
 import { diskKey } from '@shared/scanFormat'
 import { ambiguousNames, usageOf } from '@shared/usage'
 import type { Busy } from '../features'
-import type { ProgramFolders } from '@scan/doubles'
+import type { ProgramFolders } from '@scan/owned'
 import type { RemoteEngine } from '../scan/engine'
 import type { createHistory } from './history'
 

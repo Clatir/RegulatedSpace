@@ -7,6 +7,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml;
 using Microsoft.Win32;
+using RegulatedSpace.Files;
 
 namespace RegulatedSpace
 {
@@ -248,16 +249,13 @@ namespace RegulatedSpace
             catch (UnauthorizedAccessException) { return null; }
         }
 
-        /// <summary>A root, Windows, or a folder in which programs of many makers or things of the person lie.</summary>
+        /// <summary>A root, Windows, or a folder in which programs of many makers or things of the person lie: an installer in the downloads is an entry's icon often enough.</summary>
         static bool Shared(string f)
         {
             if (f.Length < 4 || f[1] != ':' || ServiceList.InWindows(f + "\\")) return true;
-            List<string> shelves = new List<string>();
-            // Downloads have no name in .NET. An installer that lies there is an entry's icon often enough.
-            shelves.Add(UserUsage.KnownFolder(new Guid("374DE290-123F-4565-9164-39C4925E467B")) ?? "");
+            List<string> shelves = Files.HomePlaces.Known();
             foreach (Environment.SpecialFolder s in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.CommonProgramFiles, Environment.SpecialFolder.CommonProgramFilesX86,
-                Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.DesktopDirectory,
-                Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyVideos }) shelves.Add(Environment.GetFolderPath(s).TrimEnd('\\'));
+                Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.UserProfile }) shelves.Add(Environment.GetFolderPath(s).TrimEnd('\\'));
             foreach (string shared in shelves)
             {
                 // The folder itself or one above it.

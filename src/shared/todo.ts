@@ -1,7 +1,7 @@
 /** „Do zrobienia” (D7): the largest gain first, space and speed apart. Every page adds its own items. */
 import type { CleanRow } from './clean'
 import type { ScanOverview, ScanSummary, Settings, SilentVolume, VolumeInfo } from './api'
-import { counted, formatSize, plural } from './format'
+import { counted, formatDate, formatSize, plural } from './format'
 import type { ProgramRow, ProgramsList } from './programs'
 import { QUARANTINE_DAYS, type QuarantineItem } from './quarantine'
 import { diskKey } from './scanFormat'
@@ -13,6 +13,8 @@ export interface TodoItem {
   detail: string
   /** What the place takes – not a promise of what comes back. null = no number. */
   bytes: number | null
+  /** When the scans that `bytes` comes from ended; none = it is not from a scan. */
+  scannedAt?: number[]
   seconds: number | null
   /** The page that deals with it and what to show there. */
   page: string
@@ -23,6 +25,13 @@ export interface TodoItem {
 
 /** Asked of Windows or of the quarantine a moment ago; every other number of bytes is as old as the scan. */
 export const takesNow = (item: TodoItem): boolean => item.id.startsWith('skan-') || item.id === 'kwarantanna'
+
+/** „według skanu z 28.12.2026” (D8); numbers of several disks may come from scans of different days. */
+export function scanWords({ scannedAt = [] }: Pick<TodoItem, 'scannedAt'>): string {
+  if (!scannedAt.length) return 'według skanu'
+  const [from, to] = [formatDate(Math.min(...scannedAt)), formatDate(Math.max(...scannedAt))]
+  return from === to ? `według skanu z ${from}` : `według skanów od ${from} do ${to}`
+}
 
 const DAY = 24 * 60 * 60_000
 export const OLD_SCAN_DAYS = 14
@@ -77,7 +86,7 @@ export function scanTodos(o: ScanTodoInput): TodoItem[] {
     if (!last.balance.complete) out.push({ ...base, id: `niepelny-${key}`, title: `Skan ${diskOf(v)} jest niepełny`, detail: last.balance.reasons.join(' '), bytes: null, open: { scanId: last.id } })
     for (const p of o.overviews.find((x) => x.id === last.id)?.places ?? []) {
       if (p.keep || p.inBin || p.gone) continue
-      out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail: p.note ?? p.path, bytes: p.alloc, open: { scanId: last.id, node: p.id } })
+      out.push({ ...base, id: `miejsce-${p.path}`, title: `${p.name === '$Recycle.Bin' ? 'Kosz' : p.name} na ${diskOf(v)}`, detail: p.note ?? p.path, bytes: p.alloc, scannedAt: [last.finishedAt], open: { scanId: last.id, node: p.id } })
     }
   }
   return sortTodos(out)
@@ -101,13 +110,44 @@ export function binTodos(items: readonly QuarantineItem[]): TodoItem[] {
 /** Below this the list would only grow longer. */
 export const WORTH_CLEANING = 500 * 1024 * 1024
 
-/** Only what its maker calls safe: the rest needs a look at the page, so it is not called something to do. */
-export function cleanTodos(rows: readonly CleanRow[]): TodoItem[] {
+/**
+ * Only what its maker calls safe: the rest needs a look at the page, so it is not called something to do. `scanned`: when
+ * the newest scan of each disk („C:”) ended.
+ */
+export function cleanTodos(rows: readonly CleanRow[], scanned: ReadonlyMap<string, number>): TodoItem[] {
   const safe = rows.filter((r) => r.category.group === 'bezpieczne' && !r.category.sensitive && r.bytes)
   const bytes = safe.reduce((a, r) => a + (r.bytes ?? 0), 0)
   if (bytes < WORTH_CLEANING) return []
   const names = [...safe].sort((a, b) => b.bytes! - a.bytes!).slice(0, 2).map((r) => r.category.name)
-  return [{ id: 'czyszczenie', group: 'miejsce', title: 'Bezpieczne pliki do wyczyszczenia', detail: `${counted(safe.length, 'kategoria', 'kategorie', 'kategorii')}, najwięcej: ${names.join(', ')}.`, bytes, seconds: null, page: 'clean' }]
+  const scannedAt = [...new Set(safe.flatMap((r) => r.disks))].flatMap((disk) => scanned.get(disk) ?? [])
+  return [{ id: 'czyszczenie', group: 'miejsce', title: 'Bezpieczne pliki do wyczyszczenia', detail: `${counted(safe.length, 'kategoria', 'kategorie', 'kategorii')}, najwięcej: ${names.join(', ')}.`, bytes, scannedAt, seconds: null, page: 'clean' }]
+}
+
+export interface OldTodoInput {
+  volume: { serial: string; letter: string | null; path: string }
+  scanId: string
+  /** When that scan ended. */
+  scannedAt: number
+  total: number
+  bytes: number
+  date: 'otwarcie' | 'zmiana'
+}
+
+/** Large files left alone for long: the page lists them, here is only how many and how much. */
+export function oldTodos(disks: readonly OldTodoInput[]): TodoItem[] {
+  return disks
+    .filter((d) => d.total > 0)
+    .map((d) => ({
+      id: `stare-${d.volume.serial}`,
+      group: 'miejsce' as const,
+      title: `Stare pliki na ${diskOf(d.volume)}`,
+      detail: `${counted(d.total, 'duży plik', 'duże pliki', 'dużych plików')} ${d.date === 'otwarcie' ? 'bez otwarcia' : 'bez zmiany'} od ponad roku.`,
+      bytes: d.bytes,
+      scannedAt: [d.scannedAt],
+      seconds: null,
+      page: 'old',
+      open: { scanId: d.scanId }
+    }))
 }
 
 const folderKey = (folder: string): string => folder.toLowerCase().replace(/\\+$/, '')
@@ -134,7 +174,8 @@ export function programTodos(list: ProgramsList): TodoItem[] {
   if (!count) return []
   const since = `Bez śladu używania od ${counted(list.months, 'miesiąca', 'miesięcy', 'miesięcy')}.`
   const missing = unknown ? ` Rozmiaru ${unknown} z nich nie wiadomo.` : ''
-  return [{ id: 'programy', group: 'miejsce', title: `Nieużywane programy: ${count}`, detail: since + missing, bytes, seconds: null, page: 'programs' }]
+  const scannedAt = list.rows.flatMap((r) => (r.state === 'nieuzywany' && r.bytes !== null && r.scan ? [r.scan.at] : []))
+  return [{ id: 'programy', group: 'miejsce', title: `Nieużywane programy: ${count}`, detail: since + missing, bytes, scannedAt, seconds: null, page: 'programs' }]
 }
 
 /** An unscanned or partly read disk has no number and hides numbers; unused programs of unknown size hide none. */

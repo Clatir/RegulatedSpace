@@ -1,9 +1,9 @@
 /** What „Czyszczenie” says about a category; kept apart from the screen, so that it can be tested as text. */
-import type { CleanDone, CleanLeft, CleanPlace, CleanReady, CleanRow, RunningApp } from '@shared/clean'
+import { whereOf, type CleanDone, type CleanLeft, type CleanPlace, type CleanReady, type CleanRow, type CleanWhere, type RunningApp } from '@shared/clean'
 import type { BinTotals } from '@shared/bin'
 import { programName } from '@shared/catalog'
 import type { CleanCategory } from '@shared/catalog/types'
-import { counted, formatDate, formatSize } from '@shared/format'
+import { counted, formatDate, formatSize, plural } from '@shared/format'
 import type { PutResult } from '@shared/quarantine'
 
 export type Shelf = 'bezpieczne' | 'do-przejrzenia' | 'osobno'
@@ -13,6 +13,30 @@ export const SHELVES: { id: Shelf; name: string; hint: string }[] = [
   { id: 'osobno', name: 'Ciasteczka, historia i zalogowane konta', hint: 'Te dane też są Twoje, więc zaznaczasz je osobno.' }
 ]
 export const shelfOf = (r: CleanRow): Shelf => (r.category.sensitive ? 'osobno' : r.category.group)
+
+/** What the cleaning leaves alone (D33, D37, spec 9), each with why. */
+export const UNTOUCHED: { what: string; why: string }[] = [
+  { what: 'Repozytoria i foldery z kodem', why: 'To Twoje projekty, więc program nigdy ich nie proponuje.' },
+  { what: 'Pliki z chmury', why: 'Mogą być wśród nich dane Twoich aplikacji, więc program nigdy ich nie proponuje.' },
+  { what: 'To, co oznaczysz „nie ruszać” na ekranie „Dysk”', why: 'O tych miejscach decydujesz Ty, więc czyszczenie je omija.' },
+  { what: 'Pamięci podręczne narzędzi programisty', why: 'Widać je tylko w skanie, czyszczenie ich nie proponuje.' },
+  { what: 'Folder WinSxS w folderze Windowsa', why: 'Jego plików nie wolno usuwać ręcznie, więc sprząta go tylko Windows swoim narzędziem.' },
+  { what: 'Folder Prefetch w folderze Windowsa', why: 'Pomaga w starcie programów i mówi, kiedy były ostatnio używane.' }
+]
+
+export interface Where {
+  path: string
+  /** „623 rzeczy w tym folderze i jeszcze 3 miejsca”; null = the path alone says it all. */
+  more: string | null
+}
+/** The place that takes the most, the same as the first one in the question before the cleaning, and how many more there are. */
+export function whereWords(places: readonly CleanPlace[]): Where | null {
+  const [first, ...rest] = whereOf(places)
+  if (!first) return null
+  return { path: first.path, more: [insideWords(first), rest.length && `i jeszcze ${counted(rest.length, 'miejsce', 'miejsca', 'miejsc')}`].filter(Boolean).join(' ') || null }
+}
+/** Null = the path is the thing itself. */
+export const insideWords = (w: CleanWhere): string | null => (w.places > 1 ? `${counted(w.places, 'rzecz', 'rzeczy', 'rzeczy')} w tym folderze` : null)
 
 /** Nothing to take and nothing to say about it. */
 export const isEmpty = (r: CleanRow): boolean => r.bytes === 0 && r.places === 0 && r.leftCount === 0 && r.tooNew === 0
@@ -35,6 +59,7 @@ export const closeWords = (a: RunningApp): string => `Zamknij ${programName(a.na
 const LEFT: Record<CleanLeft['why'], string> = {
   'nie ruszać': 'oznaczone „nie ruszać”',
   chmura: 'plik z chmury',
+  przenoszenie: 'kopia z niedokończonego przenoszenia na inny dysk',
   kod: 'folder z kodem',
   nieodczytane: 'nie udało się odczytać całości',
   dowiązanie: 'dowiązanie do innego miejsca'
@@ -96,12 +121,13 @@ export function amountWords(c: Chosen): string {
 }
 
 const files = (n: number): string => counted(n, 'plik', 'pliki', 'plików')
-const things = (n: number): string => counted(n, 'rzecz', 'rzeczy', 'rzeczy')
+const things = (n: number): string => counted(n, 'pozycja', 'pozycje', 'pozycji')
 
 /** What was thrown away already goes with the bin, also when elsewhere it would stay. */
-export const specialWords = (n: number): string | null => (n ? `W Koszu są też ${things(n)} z kodem albo z plikami z chmury. Znikną razem z resztą.` : null)
-/** What Windows removes for good, with the disk it is on. */
-export const goneWords = (r: { name: string; disks: readonly string[] }): string => (r.disks.length ? `${r.name} (${r.disks.length > 1 ? 'dyski' : 'dysk'} ${r.disks.join(', ')})` : r.name)
+export const specialWords = (n: number): string | null => (n ? `W Koszu ${plural(n, 'jest', 'są', 'jest')} też ${things(n)} z kodem albo z plikami z chmury. ${plural(n, 'Zniknie', 'Znikną', 'Zniknie')} razem z resztą.` : null)
+/** What Windows removes for good: from where, how many files and how much. */
+export const goneWords = (r: { name: string; where: readonly string[]; files: number; bytes: number | null }): string =>
+  `${r.name}${r.where.length ? ` (${r.where.join(', ')})` : ''}: ${r.bytes === null ? 'ile plików, nie wiadomo' : `${files(r.files)}, ${formatSize(r.bytes)}`}`
 /** Why a category in the question goes only in part or not at all. */
 export const readyWords = (r: CleanReady): string | null => r.skipped ?? (r.waiting ? `Część pominięta teraz: ${r.waiting}` : null)
 
@@ -111,13 +137,13 @@ export const apart = (all: readonly PutResult[]): [PutResult[], PutResult[]] => 
 export function doneWords(d: CleanDone): string {
   const [lying, left] = apart(d.refused)
   const won = d.freed ? `Wolnego miejsca jest więcej o ${formatSize(d.freed)}.` : null
-  const moved = d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
+  const moved = d.removed.files ? `Usunięto trwale: ${files(d.removed.files)}, ${formatSize(d.removed.bytes)}.` : d.moved.files ? `Do kwarantanny: ${files(d.moved.files)}, ${formatSize(d.moved.bytes)}.` : null
   const stayed = left.length ? `Zostało na miejscu: ${counted(left.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const check = lying.length ? `W kwarantannie do sprawdzenia: ${counted(lying.length, 'pozycja', 'pozycje', 'pozycji')}.` : null
   const own = d.going || d.skipped
   // Empty folders are things too, and they lie in the quarantine.
-  const folders = moved ? 0 : d.ids.length - lying.length
-  const empty = folders ? `Do kwarantanny: ${counted(folders, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : null
+  const folders = moved ? 0 : d.removed.places || d.ids.length - lying.length
+  const empty = folders ? `${d.removed.places ? 'Usunięto trwale' : 'Do kwarantanny'}: ${counted(folders, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : null
   // A tool of Windows says nothing itself: the number is the free space before and after.
   const tool = own || moved || empty || stayed || check ? null : d.freed === null ? 'Wyczyszczone. Ile miejsca wróciło, nie wiadomo.' : `Wyczyszczone. Wolnego miejsca jest więcej o ${formatSize(d.freed)}.`
   return [moved ?? empty ?? tool, check, stayed, own, own ? won : null].filter(Boolean).join(' ')

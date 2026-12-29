@@ -7,7 +7,7 @@ import { buildScan, type TestScan } from '../../helpers/rsscan'
 const MB = 1024 * 1024
 const DAY = 24 * 60 * 60
 const NOW = 1000 * DAY
-const ask = (v: ScanView, o: Partial<Parameters<typeof oldFiles>[1]> = {}) => oldFiles(v, { minBytes: 100 * MB, days: 180, offset: 0, limit: 100, now: NOW * 1000, ...o })
+const ask = (v: ScanView, o: Partial<Parameters<typeof oldFiles>[1]> = {}) => oldFiles(v, { minBytes: 100 * MB, days: 180, offset: 0, limit: 100, now: NOW * 1000, programs: { folders: [], whole: true }, ...o })
 const open = (tree: TestScan['tree'], lastAccessOn: boolean | null = null): ScanView => new ScanView('t', buildScan({ tree, header: { lastAccessOn } }))
 const home = (tree: TestScan['tree']): TestScan['tree'] => ({ Users: { Test: { Videos: tree } } })
 const names = (r: { rows: { name: string }[] }): string[] => r.rows.map((x) => x.name)
@@ -47,8 +47,43 @@ describe('large files not opened for long', () => {
     expect(names(ask(v))).toEqual(['raz.mkv'])
   })
 
+  it('knows a file of a program by its place, not by its extension', () => {
+    const f = { alloc: 500 * MB, mtime: old }
+    const v = open({ Users: { Test: { Downloads: { 'sterownik.exe': f, 'eksport.json': f, projekt: { '.git': {}, 'dane.json': f } } } } })
+    expect(names(ask(v)).sort()).toEqual(['eksport.json', 'sterownik.exe'])
+  })
+
+  it('shows a virtual machine wherever its program keeps it', () => {
+    const v = open({ Users: { Test: { AppData: { Local: { Docker: { 'ext4.vhdx': { alloc: 500 * MB, mtime: old }, 'dane.bin': { alloc: 500 * MB, mtime: old } } } } } } })
+    expect(names(ask(v))).toEqual(['ext4.vhdx'])
+  })
+
+  it('leaves out the folders of installed programs and games wherever they are, and says when it does not know them all', () => {
+    const f = { alloc: 500 * MB, mtime: old }
+    const v = open({ Gry: { Kosmos: { 'swiat.pak': f }, 'Kosmos – nagrania': { 'film.mkv': f } } })
+    expect(ask(v)).toMatchObject({ total: 2, programsKnown: true })
+    const r = ask(v, { programs: { folders: ['c:\\gry\\kosmos', 'D:\\Nie ma'], whole: false } })
+    expect(names(r)).toEqual(['film.mkv'])
+    expect(r).toMatchObject({ total: 1, alloc: 500 * MB, programsKnown: false })
+  })
+
+  it('counts all of them, however many there are', () => {
+    const tree: TestScan['tree'] = {}
+    for (let i = 0; i < 6000; i++) tree[`${i}.mkv`] = { alloc: (1 + (i % 3)) * MB, mtime: old }
+    const r = ask(open(home(tree)), { minBytes: MB, offset: 5999, limit: 10 })
+    expect(r).toMatchObject({ total: 6000, alloc: 12_000 * MB })
+    expect(names(r)).toHaveLength(1)
+  })
+
   it('leaves out what already lies in the quarantine: it waits there for its own answer', () => {
     const v = open({ '$RegulatedSpace.Quarantine': { '{1}': { item: { alloc: 5000 * MB, mtime: old } } }, ...home({ 'a.mkv': { alloc: 1000 * MB, mtime: old } }) })
     expect(ask(v)).toMatchObject({ total: 1, alloc: 1000 * MB })
+  })
+
+  it('leaves out the copy of a move that has no name of its own yet, whatever is in it', () => {
+    const f = { alloc: 500 * MB, mtime: old }
+    const copy = '~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp'
+    const v = open({ Archiwum: { [copy]: { 'film.mkv': f, Maszyna: { 'dysk.vhdx': f } }, 'inny.mkv': f }, Drugi: { [copy]: f } })
+    expect(ask(v)).toMatchObject({ total: 1, alloc: 500 * MB, rows: [{ name: 'inny.mkv' }] })
   })
 })

@@ -65,6 +65,9 @@ export function helperView(s: HelperStatus | null): HelperView {
       return { text: `Pomocnik jest zainstalowany, wersja ${h.installed ?? unknown}.`, tone: 'good', actions: ['remove'] }
     case 'outdated':
       return { text: `Zainstalowany pomocnik ma wersję ${h.installed ?? unknown}, a program potrzebuje wersji ${h.bundled ?? unknown}.`, tone: 'warn', actions: ['update', 'remove'] }
+    // No button: every one of them would be refused, or would take the helper from the account that has it.
+    case 'newer':
+      return { text: h.detail ?? 'Na tym komputerze jest już nowszy pomocnik. Zaktualizuj program na tym koncie.', tone: 'warn', actions: [] }
     case 'error':
       return { text: `Pomocnik nie działa.${h.detail ? ` ${h.detail}` : ''}`, tone: 'error', actions: ['repair', 'remove'] }
   }

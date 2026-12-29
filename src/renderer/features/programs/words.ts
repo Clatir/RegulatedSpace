@@ -2,7 +2,7 @@
 import { counted } from '@shared/format'
 import type { ProgramEntry, ProgramRow } from '@shared/programs'
 
-export type ProgramFilter = 'nieuzywane' | 'nie-wiadomo' | 'gry' | 'wszystkie'
+export type ProgramFilter = 'nieuzywane' | 'nie-wiadomo' | 'gry' | 'wbudowane' | 'wszystkie'
 export type ProgramSortKey = 'name' | 'source' | 'bytes' | 'used' | 'state'
 
 export const SOURCE_LABEL: Record<ProgramEntry['source'], string> = {
@@ -39,7 +39,7 @@ export const diskOf = (r: Pick<ProgramEntry, 'folder'>): string | null => /^[a-z
 export function filterPrograms(rows: readonly ProgramRow[], filter: ProgramFilter, query: string): ProgramRow[] {
   const q = query.trim().toLocaleLowerCase('pl')
   const state = filter === 'nieuzywane' ? 'nieuzywany' : filter === 'nie-wiadomo' ? 'nie-wiadomo' : null
-  return rows.filter((r) => (!state || r.state === state) && (filter !== 'gry' || isGame(r)) && (!q || `${r.name}\n${r.publisher ?? ''}`.toLocaleLowerCase('pl').includes(q)))
+  return rows.filter((r) => (!state || r.state === state) && (filter !== 'gry' || isGame(r)) && (filter !== 'wbudowane' || (r.builtIn && r.canUninstall)) && (!q || `${r.name}\n${r.publisher ?? ''}`.toLocaleLowerCase('pl').includes(q)))
 }
 
 const names = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' })

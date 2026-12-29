@@ -14,6 +14,7 @@ import { createClean } from './clean'
 import { diskAt } from './clean/disks'
 import { createHelper } from './helper'
 import { createPrograms } from './programs'
+import { createRelocate } from './relocate'
 import { createHistory, createRemoved } from './programs/history'
 import { createScan } from './scan/feature'
 import { createSlow } from './slow'
@@ -36,6 +37,8 @@ export interface FeatureDeps {
   quit: () => void
   /** The program's window as Windows knows it, so that the consent window opens in front of it. */
   windowHandle: () => string | null
+  /** Windows' own window for choosing a folder. */
+  pickFolder: () => Promise<string | null>
 }
 
 /** Something the end of the program would cut short. */
@@ -61,6 +64,7 @@ export type SlowFeature = RsApi['slow'] & Feature
 export type BinFeature = RsApi['bin'] & Feature
 export type DoublesFeature = RsApi['doubles'] & Feature
 export type CleanFeature = RsApi['clean'] & Feature
+export type FilesFeature = RsApi['files'] & Feature
 export type ProgramsFeature = RsApi['programs'] & Feature
 
 export interface Features {
@@ -72,6 +76,7 @@ export interface Features {
   doubles: DoublesFeature
   programs: ProgramsFeature
   clean: CleanFeature
+  files: FilesFeature
 }
 
 const dataFolders = (env: NodeJS.ProcessEnv): string[] => [env.LOCALAPPDATA, env.LOCALAPPDATA && `${env.LOCALAPPDATA}Low`, env.APPDATA, env.PROGRAMDATA].filter((x): x is string => !!x)
@@ -81,9 +86,9 @@ export function createFeatures(deps: FeatureDeps): Features {
   // The scan thread asks for the quarantine's content when it starts, which is after both exist.
   let moved: () => AwayPlace[] = () => []
   const removed = createRemoved({ file: join(deps.userData, 'removed.json'), log: deps.log })
-  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()])
+  const { engine, ...scan } = createScan(deps, helper.link, () => [...moved(), ...removed.list()], () => folders())
   const awake = createAwake(powerSaveBlocker)
-  const { moved: content, onStop, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
+  const { moved: content, onStop, noErase, together, ...bin } = createBin({ link: helper.link, engine: { ...engine, bin: (list) => engine.bin([...list, ...removed.list()]) }, settings: () => deps.settings.get(), awake, log: deps.log })
   moved = content
   const gone = async (paths: string[]): Promise<void> => {
     const now = await helper.link.agent('volumes')
@@ -107,8 +112,8 @@ export function createFeatures(deps: FeatureDeps): Features {
   const clean = createClean({
     link: helper.link,
     engine,
-    put: bin.putMeasured,
-    restore: bin.restore,
+    together,
+    noErase,
     onStop,
     settings: () => deps.settings.get(),
     removed: gone,
@@ -117,10 +122,11 @@ export function createFeatures(deps: FeatureDeps): Features {
     awake,
     log: deps.log
   })
-  const doubles = createDoubles({ link: helper.link, engine, programs: folders, put: bin.putMeasured, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
+  const { trust: _, ...files } = createRelocate({ link: helper.link, engine, settings: () => deps.settings.get(), put: bin.putMeasured, bin: bin.list, programs: folders, pick: deps.pickFolder, awake, pause: () => new Promise((r) => setTimeout(r, 1000)), log: deps.log })
+  const doubles = createDoubles({ link: helper.link, engine, programs: folders, together, noErase, away: () => [...moved(), ...removed.list()], keep: () => deps.settings.get().keep, log: deps.log })
   const slow = createSlow(deps, helper.link)
-  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean }) })
-  return { helper, updates, scan, slow, bin, doubles, programs, clean }
+  const updates = registerUpdates({ ...deps, busy: () => busyNow({ scan, slow, bin, doubles, programs, clean, files }) })
+  return { helper, updates, scan, slow, bin, doubles, programs, clean, files }
 }
 
 /** Everything that is going on right now. */

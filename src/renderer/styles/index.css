@@ -248,7 +248,8 @@
   *::before,
   *::after {
     animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
+    /* Not „1ms”: that would put every change of a size off by a frame, and a list is cut to its old height meanwhile. */
+    transition: none !important;
   }
   .animate-busy {
     animation: none !important;

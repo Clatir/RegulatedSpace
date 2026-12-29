@@ -6,11 +6,12 @@ import type { Outcome, Settings } from '@shared/api'
 import { STOPPED } from '@shared/bin'
 import { CATALOG, categoryOf, ownersOf, programName } from '@shared/catalog'
 import type { CleanCategory, Places } from '@shared/catalog/types'
-import type { CleanApi, CleanDone, CleanReady, CleanRow, CleanStep, Closed, LeftWhy, RunningApp } from '@shared/clean'
+import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
 import { counted } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
-import type { PutItem, PutResult, RestoreResult } from '@shared/quarantine'
+import type { PutItem, PutResult } from '@shared/quarantine'
 import type { Busy } from '../features'
+import type { Bin, BinSteps } from '../quarantine'
 import type { CleanItem } from '../../scan/catalog'
 import type { CleanDisk, RemoteEngine } from '../scan/engine'
 import { disksNow, type DisksNow, disksOf, isCounted, needScan, withoutScan } from './disks'
@@ -44,6 +45,7 @@ const HELD: Record<LeftWhy, string> = {
   'nie ruszać': 'jest tam coś oznaczonego „nie ruszać”',
   chmura: 'są tam pliki z chmury',
   kod: 'jest tam folder z kodem',
+  przenoszenie: 'jest tam kopia z niedokończonego przenoszenia na inny dysk',
   nieodczytane: 'części nie udało się odczytać, więc nie wiadomo, co by zniknęło',
   dowiązanie: 'to dowiązanie do innego miejsca'
 }
@@ -52,6 +54,7 @@ const HELD: Record<LeftWhy, string> = {
 const LOSS: Record<CleanStep['what'], string> = {
   przeniesienie: 'To, co już zostało sprzątnięte, zostanie sprzątnięte. Reszta zostanie na swoim miejscu.',
   pozwolenie: 'Okno zgody Windowsa zostanie otwarte. To, co już trafiło do kwarantanny, zostanie w niej, a reszta się nie ruszy.',
+  zgoda: 'Okno zgody Windowsa zostanie otwarte. Jeśli się zgodzisz, pliki znikną na stałe, ale wyniku już nie zobaczysz. Jeśli nie, zostaną w kwarantannie.',
   windows: 'Po Twojej zgodzie Windows sprząta do końca sam, także bez tego programu, ale wyniku już nie zobaczysz. Okno zgody, jeśli jest otwarte, zostanie.'
 }
 
@@ -62,9 +65,9 @@ export interface CleanDeps {
     consent(ticketId: string, summary: string, ms?: number): Promise<HelperReply>
   }
   engine: Pick<RemoteEngine, 'clean' | 'list' | 'crowdCategories'>
-  /** The one way into the quarantine, with its questions for a consent and its „nie ruszać”. */
-  put(items: PutItem[], reason: string, ask?: boolean): Promise<Outcome<PutResult[]>>
-  restore(ids: string[], ask?: boolean): Promise<Outcome<RestoreResult[]>>
+  /** The one way into the quarantine and through it, with its questions for a consent and its „nie ruszać”. */
+  together: Bin['together']
+  noErase: Bin['noErase']
   settings(): Pick<Settings, 'keep' | 'problem'>
   onStop(cb: () => void): void
   /** Windows has removed these for good: a scan from before still has them, and its rows say so. */
@@ -195,7 +198,9 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
 
   // ------------------------------------------------------------ before the question
 
-  const nothingOf = (id: string): CleanReady => ({ id, bytes: 0, files: 0, places: 0, disks: [], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null })
+  /** The folder on a disk that Windows removes whole. */
+  const placeOf = (c: CleanCategory): string => (c.how === 'windows-old' ? 'Windows.old' : `$Recycle.Bin\\${sid}`)
+  const nothingOf = (id: string): CleanReady => ({ id, bytes: 0, files: 0, places: 0, disks: [], where: [], items: [], dropped: [], droppedCount: 0, waiting: null, special: 0, skipped: null })
 
   /**
    * The paths to measure, those of one database together: also of a part the scan did not see, for it may have been born since.
@@ -266,6 +271,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       })
     }
     ready.places = items.length
+    ready.where = whereOf(items)
     ready.files = items.reduce((a, i) => a + i.files, 0)
     ready.bytes = items.reduce((a, i) => a + i.bytes, 0)
     ready.disks = [...new Set(items.map((i) => i.path.slice(0, 2)))].sort()
@@ -289,7 +295,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const no = (skipped: string): Prepared => ({ category: c, ready: { ...ready, skipped }, items: [], at: [] })
     const mine = ofCategory(c, apps)
     if (mine === null || mine.length) return no(`Pominięte teraz: ${heldWords(mine)}`)
-    if (c.how === 'component-cleanup') return { category: c, ready: { ...ready, bytes: null, disks: [d.places.WINDIR.slice(0, 2)] }, items: [], at: [] }
+    if (c.how === 'component-cleanup') return { category: c, ready: { ...ready, bytes: null, disks: [d.places.WINDIR.slice(0, 2)], where: [{ path: `${d.places.WINDIR}\\WinSxS`, places: 1, bytes: 0 }] }, items: [], at: [] }
     const problem = d.settings().problem
     if (problem) return no(UNSURE[problem])
     const all = found.map((x) => ({ x, f: x.found.find((f) => f.id === c.id)! }))
@@ -301,7 +307,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const changed = c.how === 'recycle-bin' ? await checkBin(at) : null
     if (changed) return no(changed)
     const sum = (pick: (f: (typeof all)[number]['f']) => number): number => full.reduce((a, { f }) => a + pick(f), 0)
-    return { category: c, items: [], at, ready: { ...ready, bytes: sum((f) => f.alloc), files: sum((f) => f.files), places: sum((f) => f.count), special: sum((f) => f.special), disks: at.map((x) => `${x.letter}:`) } }
+    return { category: c, items: [], at, ready: { ...ready, bytes: sum((f) => f.alloc), files: sum((f) => f.files), places: sum((f) => f.count), special: sum((f) => f.special), disks: at.map((x) => `${x.letter}:`), where: full.map(({ x, f }) => ({ path: `${x.letter}:\\${placeOf(c)}`, places: 1, bytes: f.alloc })) } }
   }
 
   const measure: CleanApi['measure'] = async (asks, days) => {
@@ -329,11 +335,11 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   const wishes = (items: readonly Item[]): PutItem[] => items.map(({ pattern: _, set: _set, ...i }) => i)
 
   /** What goes without a consent; the rest waits for one question about all the categories. */
-  const move = async ({ category: c, items: all }: Prepared, apps: RunningApp[] | null): Promise<Moving> => {
+  const move = async (bin: BinSteps, { category: c, items: all }: Prepared, apps: RunningApp[] | null): Promise<Moving> => {
     const items = all.filter((i) => !isHeld(c, i.pattern, apps))
     const m: Moving = { category: c, items, went: new Map(), skipped: items.length < all.length ? `Pominięte, bo ${heldWords(ofCategory(c, apps))}` : null }
     if (!items.length) return m
-    const r = await d.put(wishes(items), `Czyszczenie: ${c.name}`, false)
+    const r = await bin.put(wishes(items), `Czyszczenie: ${c.name}`, false)
     if (!r.ok) return { ...m, items: [], skipped: r.error }
     for (const p of r.value) m.went.set(p.path, p)
     return m
@@ -350,7 +356,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 
   /** What belongs to the administrator, of all the categories together: Windows asks once. */
-  const askOnce = async (all: readonly Moving[]): Promise<void> => {
+  const askOnce = async (bin: BinSteps, all: readonly Moving[]): Promise<void> => {
     let asked = all.flatMap((m) => m.items.flatMap((i) => (m.went.get(i.path)?.code === ADMIN ? [{ m, i }] : [])))
     if (!asked.length) return
     const stay = (some: typeof asked, code: string, error: string): void => some.forEach(({ m, i }) => m.went.set(i.path, { path: i.path, code, error }))
@@ -363,14 +369,14 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     if (!asked.length) return
     tell({ id: asked[0]!.m.category.id, what: 'pozwolenie', since: d.now() })
     const about = [...new Set(asked.map(({ m }) => m.category.name))].join(', ')
-    const r = await d.put(wishes(asked.map(({ i }) => i)), `Czyszczenie: ${about}`.slice(0, REASON))
+    const r = await bin.put(wishes(asked.map(({ i }) => i)), `Czyszczenie: ${about}`.slice(0, REASON))
     if (!r.ok) return stay(asked, r.code ?? 'blad', r.error)
     const after = new Map(r.value.map((p) => [p.path, p]))
     for (const { m, i } of asked) m.went.set(i.path, after.get(i.path) ?? { path: i.path, code: 'blad', error: 'Kwarantanna nie powiedziała, co się z tym stało.' })
   }
 
   /** A database without its journal, or a journal without its database, is a damaged one: when a part stays, the rest comes back. */
-  const mend = async (all: readonly Moving[]): Promise<void> => {
+  const mend = async (bin: BinSteps, all: readonly Moving[]): Promise<void> => {
     const torn = all.flatMap((m) => {
       const lost = broken(m)
       return m.items.flatMap((i) => (lost.has(i.set) ? [{ m, i, p: m.went.get(i.path), why: nameOf(lost.get(i.set)!) }] : []))
@@ -380,12 +386,21 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const away = torn.flatMap(({ p, ...x }) => (p?.id ? [{ ...x, p, id: p.id }] : []))
     if (!away.length) return
     // Without a question: what would need one stays in the quarantine, and the result says so.
-    const r = await d.restore(away.map((x) => x.id), false)
+    const r = await bin.restore(away.map((x) => x.id), false)
     const back = new Map(r.ok ? r.value.map((b) => [b.id, b]) : [])
     for (const { m, i, p, id, why } of away) {
       const b = back.get(id)
       if (!b || b.error) m.went.set(i.path, { ...p, error: `Leży w kwarantannie, choć plik „${why}” z tej samej bazy danych został na miejscu. Przywróć go stamtąd, zanim otworzysz program.` })
       else m.went.set(i.path, { path: i.path, code: 'zestaw', error: `Wróciło ${b.path && b.path !== i.path ? `jako „${nameOf(b.path)}”` : 'na swoje miejsce'}, bo plik „${why}” z tej samej bazy danych zostaje.` })
+    }
+  }
+
+  /** One that changed on its way is never removed for good, so the rest of its database stays with it. */
+  const keepWhole = (m: Moving): void => {
+    const odd = new Map(m.items.flatMap((i) => (m.went.get(i.path)?.id && m.went.get(i.path)!.error ? [[i.set, i.path] as const] : [])))
+    for (const i of m.items) {
+      const p = m.went.get(i.path)
+      if (p?.id && !p.error && odd.has(i.set)) m.went.set(i.path, { ...p, code: 'zestaw', error: `Leży w kwarantannie, bo plik „${nameOf(odd.get(i.set)!)}” z tej samej bazy danych zmienił się po drodze.` })
     }
   }
 
@@ -400,6 +415,25 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       else done.moved = { files: done.moved.files + i.files, bytes: done.moved.bytes + i.bytes }
     }
     return done
+  }
+
+  /** What all the categories have moved goes for good with one consent; without it everything is back at its place. */
+  const eraseAll = async (bin: BinSteps, all: readonly Moving[], out: CleanDone[]): Promise<void> => {
+    const went = all.flatMap((m) => m.items.flatMap((i) => m.went.get(i.path) ?? []))
+    const those = out.filter((o) => o.moved.files || o.ids.length)
+    if (!those.length) return
+    if (!stopped) tell({ id: those[0]!.id, what: 'zgoda', since: d.now() })
+    const r = await bin.eraseMoved(went)
+    // One that changed on its way is not what was asked about: it alone still lies there.
+    const lying = new Set(went.filter((p) => p.id && p.error).map((p) => p.id!))
+    for (const o of those) {
+      const ids = o.ids.filter((id) => lying.has(id))
+      if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length }
+      // Where all of it lies in the quarantine, nothing of this one came back.
+      else if (ids.length < o.ids.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
+      o.moved = { files: 0, bytes: 0 }
+      o.ids = ids
+    }
   }
 
   const byWindows = async ({ category: c, at }: Prepared): Promise<CleanDone> => {
@@ -420,7 +454,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const won = await d.link.service('clean.result', { ticketId: t.ticketId })
     if (won.ok && typeof won.freed === 'number' && won.freed >= 0) done.freed = won.freed
     if (r.ok) {
-      const gone = c.how === 'windows-old' ? 'Windows.old' : c.how === 'recycle-bin' && sid ? `$Recycle.Bin\\${sid}` : null
+      const gone = c.how === 'windows-old' || (c.how === 'recycle-bin' && sid) ? placeOf(c) : null
       // It is gone whether the scans can say so or not, and the result of the other categories must not be lost with it.
       if (gone) await d.removed(at.map((x) => `${x.letter}:\\${gone}`)).catch((e: unknown) => d.log('warn', 'nie udało się oznaczyć usuniętych miejsc w skanach', e))
       return done
@@ -456,25 +490,35 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
       listeners.add(cb)
       return () => void listeners.delete(cb)
     },
-    run: (seen) => alone(async () => {
+    run: (seen, forGood) => alone(async () => {
       const mine = prepared
       prepared = null
       const chosen = seen.flatMap((s) => mine?.filter(({ ready: r }) => r.id === s.id && !r.skipped && r.files === s.files && (r.bytes ?? 0) === s.bytes) ?? [])
       if (!seen.length || chosen.length !== seen.length || new Set(chosen).size !== seen.length) return { ok: false, code: 'zmienione', error: 'Lista zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź ją jeszcze raz.' }
       // Asked again for each: a browser can be opened while the ones before are being moved.
       const appsFor = async (c: CleanCategory): Promise<RunningApp[] | null> => (stopped ? [] : ofCategory(c, await open([c])))
-      const moving: Moving[] = []
-      for (const p of chosen.filter((x) => x.category.how === 'kwarantanna')) {
-        const apps = await appsFor(p.category)
-        if (!stopped) tell({ id: p.category.id, what: 'przeniesienie', since: d.now() })
-        moving.push(stopped ? { category: p.category, items: [], went: new Map(), skipped: STOP } : await move(p, apps))
-      }
-      // What asks for Windows' consent comes last, so its window does not hold the rest up.
-      // What is torn already does not wait for the consent, nor is a consent asked for the rest of it.
-      await mend(moving)
-      await askOnce(moving)
-      await mend(moving)
-      const out = moving.map(doneFrom)
+      const ours = chosen.filter((x) => x.category.how === 'kwarantanna')
+      const no = forGood ? d.noErase(ours.reduce((a, p) => a + p.items.length, 0)) : null
+      if (no) return no
+      const first = !ours.length ? null : await d.together<CleanDone[]>(async (bin) => {
+        const moving: Moving[] = []
+        for (const p of ours) {
+          const apps = await appsFor(p.category)
+          if (!stopped) tell({ id: p.category.id, what: 'przeniesienie', since: d.now() })
+          moving.push(stopped ? { category: p.category, items: [], went: new Map(), skipped: STOP } : await move(bin, p, apps))
+        }
+        // What asks for Windows' consent comes last, so its window does not hold the rest up.
+        // What is torn already does not wait for the consent, nor is a consent asked for the rest of it.
+        await mend(bin, moving)
+        await askOnce(bin, moving)
+        await mend(bin, moving)
+        if (forGood) moving.forEach(keepWhole)
+        const done = moving.map(doneFrom)
+        if (forGood) await eraseAll(bin, moving, done)
+        return { ok: true, value: done }
+      })
+      if (first && !first.ok) return first
+      const out = first?.value ?? []
       for (const p of chosen.filter((x) => x.category.how !== 'kwarantanna')) {
         const { id } = p.category
         const apps = await appsFor(p.category)
@@ -502,4 +546,4 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
   }
 }
 
-const doneOf = (id: string): CleanDone => ({ id, moved: { files: 0, bytes: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false })
+const doneOf = (id: string): CleanDone => ({ id, moved: { files: 0, bytes: 0 }, removed: { files: 0, bytes: 0, places: 0 }, ids: [], refused: [], skipped: null, going: null, freed: null, shared: false })

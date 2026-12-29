@@ -37,6 +37,7 @@ namespace RegulatedSpace
         static int Run(string[] args)
         {
             if (!Hardening.Elevated()) return ExitCode.NotElevated;
+            if (AccountTraps.Inside() != null) return ExitCode.Trapped;
             bool purge = args.Length > 0 && args[0] == QuarantinePurge.Kind;
             if (!purge && (args.Length != 5 || args[0] != "run" || args[1] != "--ticket" || args[3] != "--summary")) return ExitCode.Arguments;
             string why = Folders.Hold();

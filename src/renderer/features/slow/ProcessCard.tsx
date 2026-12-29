@@ -4,6 +4,7 @@ import { counted } from '@shared/format'
 import type { ProcessRow, Protected } from '@shared/slow'
 import { startersOf, type Starter } from '@shared/starters'
 import { Dialog } from '../../components/Dialog'
+import { ForceQuestion } from '../../components/ForceQuestion'
 import type { MenuEntry } from '../../components/ContextMenu'
 import { ownerIn } from '../programs/owners'
 import { usePrograms } from '../programs/store'
@@ -72,7 +73,7 @@ export function ProcessCard({ of }: { of: Subject }) {
   const { offer, words } = useProcessOffer(of)
   const services = useSlow((s) => s.read.services.data)
   const service = services?.entries.find((s) => s.id === of.service)
-  const facts = [of.publisher ?? 'wydawca nieznany', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
+  const facts = [of.publisher ?? 'wydawca: nie wiadomo', service && `usługa „${service.name}”`, of.running && (of.running.windows ? counted(of.running.windows, 'okno', 'okna', 'okien') : 'bez okien')]
   return (
     <EntryBar offer={offer} program={of.guess ? null : of.program} guarded={of.guarded}>
       <p className="selectable font-medium break-all" data-testid="slow-name">
@@ -107,30 +108,23 @@ export function ForceDialog() {
   const close = () => useSlow.setState({ forced: null })
   const cannot = consent ? block : null
   return (
-    <Dialog
-      title={`Zakończyć siłą „${row.name}”?`}
-      onClose={close}
-      data-testid="force-dialog"
-      actions={
+    <ForceQuestion
+      name={row.name}
+      why={FORCE_WHY[why]}
+      more={
         <>
-          <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zostaw go
-          </button>
-          <button type="button" className="btn btn-accent" disabled={cannot !== null} onClick={() => void forceProcess(row)} data-testid="force-confirm">
-            Zakończ siłą
-          </button>
+          <p className="leading-snug text-muted">
+            Skończy się tylko ten jeden proces: <span className="selectable break-all">{row.program ?? row.name}</span>
+          </p>
+          {consent && <p className="leading-snug">{cannot ? `Do tego potrzebna jest zgoda Windowsa, o którą pyta pomocnik. ${cannot}` : 'Windows zapyta o zgodę.'}</p>}
         </>
       }
-    >
-      <p className="leading-snug">
-        {FORCE_WHY[why]}
-      </p>
-      <p className="leading-snug font-medium text-warn">Zakończenie siłą niczego nie zapisuje. To, czego program nie zapisał, przepadnie.</p>
-      <p className="leading-snug text-muted">
-        Skończy się tylko ten jeden proces: <span className="selectable break-all">{row.program ?? row.name}</span>
-      </p>
-      {consent && <p className="leading-snug">{cannot ? `Do tego potrzebna jest zgoda Windowsa, o którą pyta pomocnik. ${cannot}` : 'Windows zapyta o zgodę.'}</p>}
-    </Dialog>
+      off={cannot !== null}
+      onForce={() => void forceProcess(row)}
+      onClose={close}
+      testId="force-dialog"
+      goTestId="force-confirm"
+    />
   )
 }
 

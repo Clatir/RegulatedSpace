@@ -26,7 +26,7 @@ zajęte według Windowsa = Σ alloc wszystkich węzłów + Σ kont + niewyjaśni
 **Konta** (`accounts`, nie są w drzewie):
 | id | Co | Skąd |
 | --- | --- | --- |
-| `mft` | Tablica plików | rekordy 0 i 1, wszystkie ich atrybuty |
+| `mft` | Spis plików (MFT) | rekordy 0 i 1, wszystkie ich atrybuty |
 | `logfile` | Dziennik NTFS | rekord 2 |
 | `bitmap` | Mapa zajętości | rekord 6 |
 | `badclusters` | Uszkodzone klastry | rekord 8, tylko prawdziwe fragmenty |
@@ -89,10 +89,13 @@ rekordzie, zły fixup, części pliku niezgodne z jego spisem albo spis na dysku
 - **Miejsca**: `%ProgramFiles%\RegulatedSpace` (programy; zapis tylko administrator) i `%ProgramData%\RegulatedSpace` (`scans`,
   `tickets`, `journal`, `log`, `config.json`). Setup ustawia właściciela i chroniony DACL (SYSTEM i Administratorzy: pełny; `scans`:
   konto użytkownika tylko do odczytu). Zastany folder innego właściciela albo dowiązanie: nie używa go, zmienia mu nazwę i tworzy nowy.
+  Najpierw zatrzymuje usługę (T513). Odmawia (`odmowa`), gdy jest nowszy pomocnik (kod 26) albo program ze zgodą dostał zmienną
+  wstrzykującą kod (27).
 - **Usługa**: start na żądanie; prawo startu i odczytu stanu ma konto, które zainstalowało (SID w `config.json`). Kończy się 60 s po
   rozłączeniu ostatniego klienta, gdy nic nie trwa. Ścieżka programu w cudzysłowie.
 - **Potok** `\\.\pipe\RegulatedSpace.Helper`: pierwsza instancja z `FILE_FLAG_FIRST_PIPE_INSTANCE`, bez połączeń zdalnych, DACL: SYSTEM,
   Administratorzy, SID z `config.json`. Agent przed pierwszą linią sprawdza, że serwerem potoku jest proces usługi (PID z menedżera usług).
+  8 połączeń; przy tłoku wypada najdłużej milczące z tych, które na nic nie czekają, a milczące 30 min jest zamykane (T510).
 - **Wersja testowa** (`/define:RS_TEST`, folder `build/helper-test`): usługa nazywa się `RegulatedSpaceHelperTest`, potok
   `RegulatedSpace.Helper.Test`, foldery z dopiskiem ` Test`; `rs-setup.exe install --test-root <folder>` zapisuje miejsce testu, a każda
   ścieżka i wolumin poza nim dostaje odmowę `odmowa-test`. Wersja zwykła nie zna `--test-root`.
@@ -111,7 +114,7 @@ Kody: `nieznane` (polecenie spoza listy) · `argument` · `odmowa` (ścieżka ch
 | Polecenie | Argumenty | Odpowiedź |
 | --- | --- | --- |
 | `volumes` | – | `volumes: VolumeInfo[]`, z `drives`: numery dysków fizycznych, pusto = nie wiadomo (wewnętrzne i sieciowe; bez USB, bez CD, bez woluminów bez litery) |
-| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'error'`, `installed`, `bundled` (numery wersji), `detail` |
+| `helper.status` | – | `state: 'missing' \| 'outdated' \| 'ready' \| 'newer' \| 'error'` (`newer`: `rs-setup` tego programu by odmówił, bo pomocnik jest nowszy, a to konto nie może z niego korzystać: należy do innego konta albo nie działa; `detail` mówi, co zrobić), `installed`, `bundled` (numery wersji), `detail` |
 | `helper.install`, `helper.remove` | – | okno zgody (`runas` na `rs-setup.exe`), czeka na koniec; odrzucone → `zgoda`. `remove` oddaje `activeChanges`: ile zmian w systemie zostaje w mocy (`null` = nie wiadomo, bo zapisu nie da się odczytać), i `left`: odłożone foldery, które zostały na dysku. Przy zmianach zostaje też `Data\journal`, a następna instalacja go przejmuje. Okno woła przedtem `changes.list` |
 | `walk.start` | `path`, `out`, `scanId` (nadaje okno) | `scanId`; zdarzenia jak przy skanie; plik wyniku zapisuje sam agent pod `out` |
 | `walk.write` | `scanId` | po `scan.progress {phase: 'waiting'}`: agent ma całą listę i zapisuje ją dopiero na to polecenie, gdy okno nie skanuje dysku z Windowsem |
@@ -167,6 +170,7 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   numerach; dwie nazwy jednego pliku nie są duplikatem.
 - Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
   oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
+  Trzeci argument `forGood` usuwa trwale wszystko oprócz `lost`: `removed` albo `notRemoved` z powodem.
 
 **Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
 w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
@@ -194,7 +198,7 @@ nigdy zgadnięta wartość.
 **Zmiany przez usługę.** Klient podaje tylko identyfikator wpisu z listy i stan; ścieżkę, polecenie i poprzednią wartość usługa czyta sama:
 | Polecenie | Argumenty | Uwagi |
 | --- | --- | --- |
-| `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
+| `startup.set` | `target`, `state: 'off' \| 'delay'`, `minutes` (1–10), `ack` | `off` zapisuje `StartupApproved` jak Menedżer zadań. `delay`: to samo i zadanie w `\RegulatedSpace\` z tym samym poleceniem, na koncie użytkownika, bez podniesienia. Folder należy do Administratorów, Użytkownicy tylko czytają (T511). Wpis wspólny: zadanie dla każdego konta (grupa Users); odmowa, gdy polecenie zależy od zmiennych konta albo skrót należy do Instalatora Windows; zajęty skrót: `zajete` |
 | `task.set` | `target`, `enabled: false`, `ack` | nigdy `\Microsoft\` |
 | `service.set` | `target`, `start: 'delayed' \| 'manual'`, `ack` | tylko usługi programów spoza listy chronionej; działa od następnego startu |
 | `change.undo` | `changeId` | przywraca zapisaną wartość bajt w bajt (definicję zadania zapisuje sam Windows, więc bajty zgadzają się dla takiej, którą już raz zapisał); gdy obecna różni się od tej, którą zostawił program, albo nie da się jej odczytać, odpowiada `zmienione` i niczego nie rusza. Część, która ma już stan sprzed zmiany, jest pomijana. Cofnięcie przerwane przed uruchomieniem usługi można wysłać drugi raz: uruchamia tylko usługę. Gdy usługa wymaga zgody i ma ruszyć, zawsze jest bilet. Usługi wyłączonej nie uruchomi: `zmienione`. Gdy działa jeszcze proces, który przyjął polecenie zatrzymania, czeka do 30 s na jego koniec i uruchamia usługę znowu |
@@ -217,6 +221,8 @@ Odpowiedź każdej zmiany ma `change: Change`. Zmiana z oknem zgody (także jej 
   `zabezpieczenia` nigdy.
   Krótkie nazwy (`TAILSC~1`) są rozwijane w ścieżce programu i w poleceniu, które uruchamia go przez inny program; nigdy na ścieżce
   sieciowej ani, w poleceniu, przez dowiązanie poza dyski wewnętrzne.
+  Gdy plik wpisu wspólnego albo zadania leży w sieci lub za takim dowiązaniem, usługa go nie czyta: odpowiedź `ostrzezenie`, że nie
+  wiadomo, co to jest, a z `ack: true` zmiana przechodzi (T539).
 - **Usługa Windowsa** = plik albo `ServiceDll` w folderze Windowsa. Zmiana tylko z listy najwyżej 10 pozycji (`WindowsServices.cs`, pole
   `approved`), przez bilet i okno zgody. Dopóki `approved` jest fałszem, odpowiedź to `odmowa`, a przycisk jest wyłączony.
 - **Pomiar** (D17) robi okno: `processes.sample` w spoczynku i `boot.history`. „Przed” zapisuje się w chwili zmiany, „po” przy następnym
@@ -402,13 +408,18 @@ okna przy niepustej kwarantannie pyta „Tak/Nie”, domyślnie „Nie”; w try
 
 **Agent**: `files.measure {paths}` (≤ 200) → `items: {path, dir, record, seq, bytes, files, stamp, code?, error?}[]`: ten sam licznik, którym usługa
 sprawdza `q.put`, dla folderów spoza skanu (to, co zostało po odinstalowaniu). Tylko odczyt, bez otwierania treści i bez dowiązań.
+Z `leaving: true` odmawia wszystkiego, czego dla tego miejsca, folderów nad nim i jego zawartości odmówiłby `q.put`.
 
-**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
+**Okno** (`window.rs.bin`, `src/shared/bin.ts`): `put`, `putMeasured`, `list` (`{items, gaps}`), `restore`, `purge`, `erase`, `eraseMeasured`, `journal`, `stop`, `onProgress`, `onChange`. Naraz trwa
 jedna operacja, druga dostaje `zajete`. Przenosi i przywraca po 40 pozycji; `stop` działa między partiami, reszta dostaje kod `przerwane`, a przy
 `erase` wszystko wraca i okna zgody nie ma. `purge` i
 `erase` dostają liczby z przycisku: inna liczba niż w bilecie = `zmienione` i nic nie znika. `erase` bez zgody przywraca wszystko. Gdy usuwanie się zaczęło i nie
-skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Wiersz skanu ma `inBin` (przeniesione po tym
+skończyło, okno czyta `q.list`, mówi, co zniknęło, i niczego nie przywraca (`czesciowo`). Nieudane `erase` i `eraseMeasured` mają w `stayed`
+ścieżki, które przez to nie opuściły swojego miejsca. Wiersz skanu ma `inBin` (przeniesione po tym
 skanie) i `gone` (usunięte trwale po tym skanie, według dziennika); żaden nie wchodzi drugi raz do list ani do kwarantanny.
+„Usuń trwale” poza ekranem „Dysk” (T548) idzie tą samą drogą. Kilka kroków to jedna operacja `together(steps)`: `put`, `restore`, `eraseMoved` (jedna
+zgoda, bez niej wszystko wraca); nic nie wchodzi pomiędzy, a „Przerwij” działa na całość. `noErase(n)` odmawia, zanim cokolwiek się ruszy: przy
+uszkodzonych ustawieniach i powyżej 20 000 rzeczy (tyle mieści bilet).
 
 `rs-admin.exe purge --ticket <id> --files <n> --bytes <n>`: podniesiony żeton, bilet od SYSTEM i niestarszy niż 10 minut, liczby zgodne
 z biletem i z dyskiem (inaczej nic nie usuwa). Bilet znika przed pierwszym usunięciem, wynik wraca przez `tickets\<id>.result`.
@@ -459,11 +470,11 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 - Miejsca w folderze Windowsa obie straże przyjmują tylko z listy `helper/src/Common/WindowsPlaces.cs`, zgodnej z katalogiem (test).
 - Pozostałe wartości `how` to bilety z oknem zgody: `component-cleanup` (DISM `/StartComponentCleanup`, nigdy `/ResetBase`), `windows-old`
   (narzędzie Windowsa), `recycle-bin`.
-- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen)`, `close(app, force)`,
+- **Okno** (`window.rs.clean`, `src/shared/clean.ts`): `list(days)`, `places(id, days)`, `measure(asks, days)`, `run(seen, forGood)`, `close(app, force)`,
   `onStep`. `days` dotyczy tylko kategorii z `pick`. `measure` liczy miejsca na dysku tuż przed pytaniem (`files.measure`), a `run`
   przyjmuje tylko te liczby, inaczej `zmienione` i nic się nie rusza; przenosi przez `bin.putMeasured` ze znacznikiem `stamp`. Kod `brak` =
-  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'windows', since}`. Po „Przerwij”
-  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `ids` (dla „Cofnij”), `refused`,
+  rzeczy już nie ma, więc nie ma jej też w `dropped`. `onStep`: `{id, what: 'przeniesienie' | 'pozwolenie' | 'zgoda' | 'windows', since}`. Po „Przerwij”
+  dalsze kategorie są pominięte i nie proszą o zgodę; pracy Windowsa przerwać się nie da. Wynik (`CleanDone`): `moved`, `removed` (`forGood`), `ids` (dla „Cofnij”), `refused`,
   `skipped`, `freed`. Otwarty właściciel albo „nie wiadomo, czy otwarty” = kategoria pominięta i poza sumą.
 - **Baza danych** to jeden zestaw: plik główny i to, co z `-wal`, `-shm`, `-journal` leży obok niego na dysku teraz, także gdy skan tego nie
   znał. Zestaw jest mierzony razem. Jedna część odpada (wiek, błąd, „nie ruszać”) = odpada całość. Usługa odmówi części po przeniesieniu
@@ -492,9 +503,31 @@ Typy i dane: `src/shared/catalog/` (dane), silnik: `src/scan/catalog.ts` (czysty
 
 ## 9. Stare pliki, przenoszenie i chmura (1.0.0)
 
-- Lista starych i dużych plików: `scan.old(scanId, {minBytes, days, …})`, data otwarcia tylko przy `lastAccessOn`, inaczej data zmiany pod
-  własną nazwą.
-- `move.start {path, to}` (agent, prawa użytkownika): kopia z datami, uprawnieniami i strumieniami na drugi dysk, porównanie zawartości,
-  potem oryginał idzie do kwarantanny. Przerwanie zostawia oryginał. Tylko pliki użytkownika.
-- `cloud.free {path}` (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez atrybut
-  `UNPINNED`; plik niezsynchronizowany dostaje odmowę.
+Typy: `src/shared/files.ts`.
+
+- **Stare pliki**: `scan.old(scanId, {minBytes, days, offset, limit})` → `rows`, `total`, `alloc` (wszystkich, nie strony), `date`: `otwarcie`
+  tylko przy `lastAccessOn`, inaczej `zmiana`, i tak to nazywa ekran. Liczy się najpóźniejsza z dat otwarcia (tylko przy `lastAccessOn`),
+  zmiany i utworzenia; bez daty pliku nie ma na liście. Bez Windowsa, programów, gier, kodu i Kosza: decyduje miejsce, nigdy rozszerzenie,
+  i foldery z `programs.list`. Dysk maszyny wirtualnej jest na liście wszędzie poza Windowsem i Koszem. `programsKnown: false` = tej listy nie znamy w całości i ekran o tym mówi. Bez plików z atrybutem systemowym.
+- **`move.start {path, to}`** (agent, prawa użytkownika; `to` = pełna nowa ścieżka, folder musi istnieć, nazwa musi być wolna) → `moveId`, potem
+  zdarzenia `move.progress {phase: check·copy·compare, done, total}` (`total` liczy każdy bajt dwa razy), a na końcu jedno z: `move.done
+  {path, to, record, seq, bytes, files, shared}`, `move.failed {code, error}`, `move.cancelled`. `move.cancel {moveId}` przerywa. Kopia ma daty,
+  uprawnienia i strumienie. Naraz jedno. Nazwę dostaje dopiero po porównaniu; gdy coś ją trzyma, agent czeka do minuty, a potem zostawia ją
+  i mówi, gdzie leży. Po błędzie i po przerwaniu znika tylko to, co agent sam utworzył, czego nikt nie zmienił i czego
+  oryginał jest na swoim miejscu; inaczej kopia zostaje, a `error` podaje brakujący oryginał i ścieżkę kopii (T500). Start agenta niczego nie usuwa (`move.json` pamięta resztki). Pusta data i plik maszyny wirtualnej (`vhd`, `vhdx`,
+  `avhdx`, `vmem`, `vmrs`, `vsv`, `vdi`, `vmdk`, `qcow2`), także w środku folderu = odmowa przed kopiowaniem.
+- **`move.check {path, to}`** → `notes: string[]` (kto jeszcze otworzy pliki na nowym dysku, czy miejsce wygląda na synchronizowane) albo ta sama
+  odmowa co `move.start`; niczego nie zapisuje. Odmawia też źródła w „Mój dysk”/„My Drive”, przy znakach `.tmp.driveupload`,
+  `.tmp.drivedownload` i `.sync` oraz w repozytorium bez folderu roboczego (T501). **`move.left`** → `items: {id, path, from}[]`: resztki kopii
+  (`from` = miejsce oryginału, brak w starszych wpisach); w trakcie przenoszenia `zajete`, a wpis
+  z odłączonego dysku zostaje, ale nie jest pokazany.
+- **Oryginał** zabiera okno: `files.measure` **przed** kopiowaniem, a po `move.done` `q.put` z tamtym `stamp`. Inny `record` albo `seq`
+  niż w skanie = `zmienione` przed kopiowaniem. Zmieniony w trakcie zostaje, i okno mówi, że są dwie kopie. `Relocated.original`: `bin`, `place`,
+  `changed`, `unknown` i `why` (`brak` z `q.put` = `unknown`, a wynik bez `id` i bez `error` = pytanie do `q.list`); liczby wyniku pochodzą z `files.measure`. Zajęta kwarantanna = czekanie, kopia jest gotowa.
+- **`cloud.free {path}`** (agent): „tylko w chmurze” dla pliku zsynchronizowanego (`CfGetPlaceholderState` = `IN_SYNC`), przez `UNPINNED` →
+  `freed`, `already`, `skipped`, `unpinned` (straciły „Zawsze zachowuj na tym urządzeniu”), `bytes`, `reasons: {reason, count, example}[]`. Repozytorium,
+  folder z kodem i ich środek = `odmowa`, a w większym folderze `skipped` z powodem (T504). Miejsce zwalnia program chmury we własnym czasie, więc okno
+  nie mówi, kiedy ono wróci.
+- **Okno** (`window.rs.files`): `pickFolder`, `check(scanId, node, folder)`, `move(scanId, node, folder)`, `stop`, `left()`, `putLeft(id)` (resztka do
+  kwarantanny), `free(scanId, node)`, `onProgress`. Folder programu, jego środek i folder nad nim = odmowa. Folder docelowy to tylko
+  taki, który wskazano w oknie Windowsa. „Nie ruszać” na rzeczy, nad nią albo w niej = odmowa przed kopiowaniem.

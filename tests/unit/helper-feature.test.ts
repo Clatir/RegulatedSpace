@@ -29,6 +29,7 @@ describe('window.rs.helper', () => {
   it('stan pomocnika pochodzi od agenta', async () => {
     expect(await start().status()).toEqual({ agent: 'running', helper: { state: 'ready', installed: '2', bundled: '2', detail: null }, note: null })
     expect((await start({ RS_FAKE_HELPER: 'error' }).status()).helper).toMatchObject({ state: 'error', detail: 'Usługa nie odpowiada.' })
+    expect((await start({ RS_FAKE_HELPER: 'newer' }).status()).helper).toMatchObject({ state: 'newer', installed: '3', bundled: '2', detail: expect.stringContaining('Zaktualizuj program na tym koncie') as unknown })
   })
 
   it('bez agenta nie zgaduje, czy pomocnik jest', async () => {

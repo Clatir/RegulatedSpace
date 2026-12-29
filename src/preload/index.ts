@@ -66,6 +66,7 @@ const api: RsApi = {
     cloud: call(CH.scanCloud),
     names: call(CH.scanNames),
     growth: call(CH.scanGrowth),
+    old: call(CH.scanOld),
     reveal: call(CH.scanReveal),
     keep: call(CH.scanKeep)
   },
@@ -112,6 +113,7 @@ const api: RsApi = {
     restore: call(CH.binRestore),
     purge: call(CH.binPurge),
     erase: call(CH.binErase),
+    eraseMeasured: call(CH.binEraseMeasured),
     onProgress: listen(CH.binProgress),
     stop: call(CH.binStop),
     journal: call(CH.binJournal)
@@ -132,6 +134,16 @@ const api: RsApi = {
     crowds: call(CH.cleanCrowds),
     onStep: listen(CH.cleanStep),
     close: call(CH.cleanClose)
+  },
+  files: {
+    pickFolder: call(CH.filesPick),
+    move: call(CH.filesMove),
+    check: call(CH.filesCheck),
+    stop: call(CH.filesStop),
+    left: call(CH.filesLeft),
+    putLeft: call(CH.filesPutLeft),
+    free: call(CH.filesFree),
+    onProgress: listen(CH.filesProgress)
   },
   programs: {
     list: call(CH.programsList),

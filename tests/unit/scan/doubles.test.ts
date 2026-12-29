@@ -68,6 +68,17 @@ describe('files that may have a double', () => {
     expect(found.left).toEqual({ away: 0, owned: 2, cloud: 1, small: 1 })
   })
 
+  it('leaves out the copy of a move that has no name of its own yet: it may be the only one left', () => {
+    const film = 5 * MB
+    const copy = '~RegulatedSpace 0123456789abcdef0123456789abcdef.tmp'
+    const c = open({ Filmy: { 'film.mkv': film } })
+    const d = open({ Archiwum: { [copy]: { Seriale: { 'film.mkv': film } }, 'film.mkv': film }, [copy.toUpperCase()]: film, '~RegulatedSpace notatki.tmp': film }, 'd')
+    expect(names(d)).toEqual(['film.mkv', '~RegulatedSpace notatki.tmp'])
+    expect(comparable(d, MB, none).left.owned).toBe(2)
+    const [, there] = sameLength([comparable(c, MB, none), comparable(d, MB, none)])
+    expect(candidates(d, there!).map((x) => x.row.path).sort()).toEqual(['C:\\Archiwum\\film.mkv', 'C:\\~RegulatedSpace notatki.tmp'])
+  })
+
   it('names files that only the user may choose: documents, pictures and what lies with a program without an installer', () => {
     const v = open({ Gra: { 'gra.exe': 9 * MB, 'silnik.dll': MB, dane: { 'poziom.pak': 5 * MB } }, Album: { 'a.jpg': 5 * MB }, Teczka: { 'umowa.pdf': 3 * MB }, Filmy: { 'film.mp4': 5 * MB } })
     const nodes = Array.from(comparable(v, MB, none).nodes)

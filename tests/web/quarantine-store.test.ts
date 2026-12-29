@@ -1,5 +1,5 @@
 /** „Cofnij” of a move: it waits for its turn, is never dropped, and says what did not come back. */
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BinProgress } from '@shared/bin'
 
 type Reply = { ok: true; value: { id: string; path?: string; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
@@ -28,6 +28,7 @@ describe('„Cofnij” of a move', () => {
     toastMoved([{ path: 'C:\\a', id: 'q1', shared: true }], () => 4096)
     for (const said of [texts()[0]!, removedWords({ files: 1, bytes: 4096 }, true)]) expect(said).toContain('które mają jeszcze inne nazwy, nie wróci')
     expect(removedWords({ files: 1, bytes: 4096 })).toBe('Usunięto trwale: 1\u00a0plik, 4,0\u00a0KB.')
+    expect(removedWords({ files: 0, bytes: 0, places: 2 })).toBe('Usunięto trwale: 2\u00a0puste foldery. Miejsca od tego nie przybędzie.')
   })
   it('pressed twice in a row brings back both', async () => {
     const asked: string[][] = []
@@ -54,6 +55,19 @@ describe('„Cofnij” of a move', () => {
     progress(null)
     await back
     expect(texts()).toEqual(['Przywrócono: 1\u00a0pozycja.'])
+  })
+  it('waits for the end of a long cleaning, however many pauses it has', async () => {
+    vi.useFakeTimers()
+    try {
+      let asked = 0
+      answer = async (ids) => (++asked < 60 ? { ok: false, code: 'zajete', error: 'Trwa już inna operacja.' } : { ok: true, value: ids.map((id) => ({ id })) })
+      const back = restoreInTurn(['q1'])
+      await vi.advanceTimersByTimeAsync(60_000)
+      await back
+      expect(texts()).toEqual(['Przywrócono: 1\u00a0pozycja.'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
   it('stays to be pressed again when the helper does not answer', async () => {
     answer = async () => ({ ok: false, error: 'Program pomocniczy nie działa.' })

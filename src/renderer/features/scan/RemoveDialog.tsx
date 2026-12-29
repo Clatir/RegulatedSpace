@@ -14,14 +14,13 @@ import { errorText } from '../../lib/errors'
 import { toast } from '../../store/toasts'
 import { BinProgress } from '../quarantine/BinProgress'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
+import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
 import { ownerOf, ownerWarning } from '../programs/owners'
 import { sizeOf } from './parts'
 import { blockReason, outermost, removalNote, removalTotals, staysTaken } from './removal'
 import { useDisk, type DiskState } from './store'
 
 type Step = { at: 'ask' } | { at: 'move' | 'erase' } | { at: 'failed'; error: string; refused?: boolean } | { at: 'refused'; refused: PutResult[] }
-
-const refusal = (r: PutResult): string => `${r.error ?? 'Nie udało się usunąć.'}${r.detail ? ` Trzyma to program: ${r.detail}.` : ''}`
 
 function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
   const [step, setStep] = useState<Step>({ at: 'ask' })
@@ -63,7 +62,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
     try {
       const r = await window.rs.bin.erase(scanId, nodes, sum)
       if (!r.ok) return setStep({ at: 'failed', error: r.error, refused: r.code === 'zgoda' || r.code === STOPPED })
-      if (r.value.removed.files || r.value.removed.bytes) {
+      if (r.value.removed.places) {
         const stayed = new Set(r.value.refused.map((x) => x.path))
         toast(removedWords(r.value.removed, staysTaken(offered.filter((o) => !stayed.has(o.path)))))
       }
@@ -96,7 +95,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       actions={
         offer ? (
           <>
-            <button type="button" className="btn mr-auto" onClick={close} disabled={busy}>
+            <button type="button" className="btn" onClick={close} disabled={busy}>
               Anuluj
             </button>
             <button type="button" className="btn" onClick={() => void erase()} disabled={busy} data-testid="remove-erase">
@@ -114,7 +113,7 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
       }
     >
       {step.at === 'refused' ? (
-        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r), bad: true }))} />
+        <PathList label="Czego nie udało się usunąć" testId="remove-refused" rows={step.refused.map((r) => ({ path: r.path, note: refusal(r, 'Nie udało się usunąć.'), bad: true }))} />
       ) : (
         <>
           {offered.length > 0 && (
@@ -126,14 +125,14 @@ function Removal({ scanId, volume, rows }: NonNullable<DiskState['removal']>) {
               {step.at !== 'failed' && (
                 <>
                   <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
-                  <p className="leading-snug text-muted">„Usuń trwale” omija kwarantannę i nie da się tego cofnąć. Windows zapyta o zgodę.</p>
+                  <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
                 </>
               )}
             </>
           )}
           {kept.length > 0 && (
             <>
-              <p>Tego nie usunę:</p>
+              <p>Tego nie da się usunąć:</p>
               <PathList label="Czego nie da się usunąć" testId="remove-kept" rows={kept.map((r) => ({ path: r.path, note: blockReason(r, volume) ?? undefined }))} />
             </>
           )}

@@ -74,6 +74,9 @@ const quiet = (): Promise<void> =>
     })
   }))
 
+/** A cleaning of many categories is one operation with pauses in between, so its end is a matter of time and not of tries. */
+const PATIENCE = 60 * 60_000
+
 let turn: Promise<void> = Promise.resolve()
 let restoring = 0
 /** From a button of the page: a second click of the same hand is no second wish. */
@@ -93,7 +96,7 @@ async function bringBack(ids: string[], paths: ReadonlyMap<string, string>): Pro
   try {
     let r = await window.rs.bin.restore(ids)
     // Something else is at work there: it is waited for, not told about.
-    for (let again = 0; !r.ok && r.code === 'zajete' && again < 20; again++) {
+    for (const until = Date.now() + PATIENCE; !r.ok && r.code === 'zajete' && Date.now() < until; ) {
       await quiet()
       r = await window.rs.bin.restore(ids)
     }
@@ -139,4 +142,6 @@ export function apartFromStopped(refused: readonly PutResult[]): PutResult[] {
   return refused.filter((r) => r.code !== STOPPED)
 }
 
-export const removedWords = (t: BinTotals, shared = false): string => `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`
+/** `places`: how many things, for when there was no file in them. */
+export const removedWords = (t: BinTotals & { places?: number }, shared = false): string =>
+  t.places && !t.files && !t.bytes ? `Usunięto trwale: ${counted(t.places, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`

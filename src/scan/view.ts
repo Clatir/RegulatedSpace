@@ -1,6 +1,7 @@
 /** One opened scan and everything the window asks about it. Every number on the screen comes from here (RS-3). */
 import type { CloudPlace, CrowdPlace, KindId, KindRow, MapTile, NodeRow, Page, ScanOverview, ScanSummary, SearchPage, SearchQuery, SortKey } from '@shared/api'
 import type { AwayPlace } from '@shared/bin'
+import { isMovingCopy, MOVING_LENGTH, MOVING_NOTE } from '@shared/files'
 import { diskKey, F } from '@shared/scanFormat'
 import { balanceOf, specialRows } from './balance'
 import { findCrowds, type Crowd } from './crowds'
@@ -47,6 +48,8 @@ export class ScanView {
   private readonly namesOf: (i: number) => number[]
   private outside: Map<number, number> | null = null
   private readonly notes: Map<number, string>
+  /** Copies on their way from another disk, or left by a move that broke off. */
+  readonly moving: ReadonlySet<number>
   private keepRoots = new Set<number>()
   private binRoots = new Set<number>()
   private goneRoots = new Set<number>()
@@ -62,6 +65,9 @@ export class ScanView {
     this.kinds = buildKinds(this.s, this.t)
     this.notes = buildNotes(this.s, this.t)
     this.namesOf = namesOf(this.s)
+    const moving = new Set<number>()
+    for (let i = 1; i < this.s.n; i++) if (this.s.nameLen[i] === MOVING_LENGTH && isMovingCopy(nameOf(this.s, i))) moving.add(i)
+    this.moving = moving
   }
 
   /** „Nie ruszać”: full paths from the settings; those of other disks or gone from this one are left out. */
@@ -96,6 +102,10 @@ export class ScanView {
     return this.under(this.binRoots, i)
   }
 
+  isMoving(i: number): boolean {
+    return this.under(this.moving, i)
+  }
+
   under(roots: ReadonlySet<number>, i: number): boolean {
     if (roots.size === 0) return false
     for (let k = i; k >= 0; k = this.s.parent[k]!) if (roots.has(k)) return true
@@ -124,7 +134,7 @@ export class ScanView {
       kind,
       otherNames: s.primary[i]! < 0 ? 0 : this.namesOf(i).length - 1,
       ...(outside !== undefined && { outside }),
-      note: this.notes.get(i) ?? (kind === 'kwarantanna' ? quarantineNote(s, i) : null),
+      note: this.notes.get(i) ?? (kind === 'kwarantanna' ? quarantineNote(s, i) : this.isMoving(i) ? MOVING_NOTE : null),
       keep: this.isKept(i),
       inBin: this.isInBin(i),
       gone: this.under(this.goneRoots, i)
@@ -219,7 +229,7 @@ export class ScanView {
   private crowdsFound: Crowd[] | null = null
   /** Folders crowded with small files, largest first; none lies in another. */
   crowds(): CrowdPlace[] {
-    this.crowdsFound ??= findCrowds(this.s, this.t)
+    this.crowdsFound ??= findCrowds(this.s, this.t, this.moving)
     return this.crowdsFound.map((c) => ({ row: this.row(c.id), here: c.here, lost: c.lost, newest: c.newest * 1000, random: c.random }))
   }
 

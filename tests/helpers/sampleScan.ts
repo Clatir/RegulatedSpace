@@ -31,6 +31,8 @@ export interface Sample {
   bytes: Uint8Array
   /** What Windows would list for this disk at the time of the scan. */
   volume: VolumeInfo
+  /** ms UTC */
+  finishedAt: number
 }
 
 export function sampleScan(o: SampleOptions): Sample {
@@ -180,7 +182,7 @@ export function sampleScan(o: SampleOptions): Sample {
         Pictures: pictures,
         Projekty: { sklep: project },
         Videos: videos,
-        'Maszyny wirtualne': { 'Linux testowy': { 'dysk.vhdx': file(o.newer ? 46 * GB : 41.5 * GB, 1, { flags: F.SPARSE }), 'pamiec.vmem': file(4 * GB, 1), 'ustawienia.vmcx': file(60 * KB, 1) } }
+        'Maszyny wirtualne': { 'Linux testowy': { 'dysk.vhdx': file(o.newer ? 46 * GB : 41.5 * GB, 1, { flags: F.SPARSE }), 'pamiec.vmem': file(4 * GB, 400), 'ustawienia.vmcx': file(60 * KB, 1) } }
       }
     },
     Windows: windows,
@@ -275,7 +277,7 @@ export function sampleScan(o: SampleOptions): Sample {
       windows: { usedBefore: used - (o.newer ? 0 : clusters(12 * MB)), usedAfter: used, freeAfter: total - used }
     }
   })
-  return { bytes, volume }
+  return { bytes, volume, finishedAt }
 }
 
 /** What the files of the tree take; a file with more than one name once. */

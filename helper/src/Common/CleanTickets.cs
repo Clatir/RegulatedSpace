@@ -76,7 +76,7 @@ namespace RegulatedSpace
         /// </summary>
         public static int CheckOldWindows(string letter, long seenAt)
         {
-            if (!string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "Poprzedniego Windowsa program usuwa tylko z dysku z Windowsem.");
+            if (!string.Equals(letter + ":", Places.SystemDrive, StringComparison.OrdinalIgnoreCase)) throw new Refusal(Codes.Refused, "„Windows.old” program usuwa tylko z dysku z Windowsem.");
             if (!HasOldWindows(letter)) return ExitCode.NothingToClean;
             if ((Directory.GetCreationTimeUtc(OldWindowsOf(letter)).Ticks - 621355968000000000L) / 10000 >= seenAt) return ExitCode.OldWindowsNew;
             foreach (DriveInfo d in DriveInfo.GetDrives())

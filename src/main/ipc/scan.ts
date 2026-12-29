@@ -46,6 +46,7 @@ export function registerScan(d: ScanDeps): void {
   d.handle(CH.scanAcross, z.tuple([z.array(ScanId).min(1).max(26)]), (ids) => s.across(ids))
   d.handle(CH.scanCloud, Scan, (id) => s.cloud(id))
   d.handle(CH.scanNames, ScanNode, (id, node) => s.names(id, node))
+  d.handle(CH.scanOld, z.tuple([ScanId, z.strictObject({ minBytes: z.number().int().min(1), days: z.number().int().min(1).max(36_500), offset: z.number().int().min(0), limit: z.number().int().min(1).max(500) })]), (id, o) => s.old(id, o))
   d.handle(CH.scanGrowth, z.tuple([ScanId, ScanId]), (id, older) => s.growth(id, older))
   d.handle(CH.scanReveal, ScanNode, (id, node) => s.reveal(id, node))
   d.handle(CH.scanKeep, z.tuple([ScanId, Node, z.boolean()]), (id, node, on) => s.keep(id, node, on))

@@ -4,6 +4,7 @@ import type { HelperInstallStatus, ScanPhase, SilentVolume, VolumeInfo } from '.
 import type { BinApi } from './bin'
 import type { DoublesApi } from './doubles'
 import type { CleanApi } from './clean'
+import type { FilesApi } from './files'
 import type { KeepReason, ProgramsApi } from './programs'
 import type { SlowApi } from './slow'
 
@@ -278,6 +279,18 @@ export interface Growth {
 
 export type SortKey = 'alloc' | 'size' | 'name' | 'files' | 'mtime'
 
+/** Large files nobody has touched for long (D38). */
+export interface OldFiles {
+  rows: NodeRow[]
+  total: number
+  /** Of all of them, not only of the page. */
+  alloc: number
+  /** What the days were counted from. */
+  date: 'otwarcie' | 'zmiana'
+  /** False = the list of programs could not be read, so files of programs may be among them. */
+  programsKnown: boolean
+}
+
 export interface RsApi {
   app: {
     info(): Promise<AppInfo>
@@ -340,6 +353,8 @@ export interface RsApi {
     /** The other names of a file with more than one name. */
     names(scanId: string, node: number): Promise<string[]>
     growth(scanId: string, olderId: string): Promise<Growth>
+    /** At least so large and so long untouched, the largest first. */
+    old(scanId: string, o: { minBytes: number; days: number; offset: number; limit: number }): Promise<OldFiles>
     reveal(scanId: string, node: number): Promise<Outcome>
     keep(scanId: string, node: number, on: boolean): Promise<Outcome>
   }
@@ -347,5 +362,6 @@ export interface RsApi {
   bin: BinApi
   doubles: DoublesApi
   clean: CleanApi
+  files: FilesApi
   programs: ProgramsApi
 }

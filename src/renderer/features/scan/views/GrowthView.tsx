@@ -1,10 +1,11 @@
 /** What came and what went between an older scan of the disk and the one on view. */
 import { useState } from 'react'
 import type { Growth, GrowthRow, ScanOverview, ScanSummary, SpecialRow } from '@shared/api'
-import { formatDateTime, shortPath } from '@shared/format'
+import { formatDateTime, shortPath, shownName } from '@shared/format'
 import { Size } from '../../../components/Size'
-import { cx, EmptyState } from '../../../components/ui'
+import { cx, EmptyState, Segmented } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
+import { weekBefore, weekFrom } from '../disks'
 import { LoadError } from '../LoadError'
 import { folderOf, KindOfRow } from '../parts'
 import { openMenu, select, showInFolders, useDisk } from '../store'
@@ -22,8 +23,8 @@ const COUNTED: Record<NonNullable<GrowthRow['counted']>, string> = {
 /** What the numbers of a row do not say goes before the folder. */
 function secondLine(row: GrowthRow, name: string): string {
   if (row.state === 'nie wiadomo') return 'Jeden z tych skanów nie odczytał tego folderu.'
-  if (row.rest) return row.path
-  return `${row.counted ? COUNTED[row.counted] : ''}${folderOf(row.path, name)}`
+  if (row.rest) return shownName(row.path)
+  return `${row.counted ? COUNTED[row.counted] : ''}${shownName(folderOf(row.path, name))}`
 }
 
 const lastPart = (path: string): string => path.replace(/\\$/, '').split('\\').at(-1) ?? path
@@ -36,8 +37,13 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
   const rev = useDisk((s) => s.rev)
   const selected = useDisk((s) => s.selected)
   const [cursor, setCursor] = useState(-1)
-  const base = older.find((s) => s.id === chosen) ?? older[0]!
-  const asked = useAsked<Growth>(`growth ${overview.id} ${base.id}`, rev, () => window.rs.scan.growth(overview.id, base.id))
+  const last = older[0]!
+  const week = weekBefore(older, overview.finishedAt)
+  const base = chosen === 'week' ? week : (older.find((s) => s.id === chosen) ?? last)
+  // The same scan can be both the last one and the one of a week ago: then what was clicked counts.
+  const against = chosen === 'week' ? 'week' : base === last ? 'last' : base === week ? 'week' : 'other'
+  const compare = (growthOlder: string | null): void => useDisk.setState({ growthOlder, selected: null })
+  const asked = useAsked<Growth>(base && `growth ${overview.id} ${base.id}`, rev, () => window.rs.scan.growth(overview.id, base!.id))
   const growth = asked.data
   const lines: Line[] = growth ? [...growth.rows.map((row): Line => ({ kind: 'place', row })), ...growth.special.map((special): Line => ({ kind: 'special', special }))] : []
 
@@ -57,17 +63,18 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
         if (line.kind === 'special')
           return (
             <span className="truncate" title={line.special.note}>
-              {line.special.name}
+              {shownName(line.special.name)}
             </span>
           )
         const { row } = line
         const name = lastPart(row.path)
+        const shown = shownName(name)
         return (
           <span className="flex min-w-0 flex-col leading-tight" title={shortPath(row.path)}>
             <span className="flex min-w-0 items-center gap-1.5">
               <KindOfRow dir={row.dir} />
               <span className="min-w-0 truncate" data-testid="row-name">
-                {row.rest ? `Drobne zmiany w folderze ${name}` : name}
+                {row.rest ? `Drobne zmiany w folderze ${shown}` : shown}
               </span>
             </span>
             <span className="truncate text-[12px] text-muted">{secondLine(row, name)}</span>
@@ -95,9 +102,24 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-1.5">
+        <Segmented<'last' | 'week' | 'other'>
+          aria-label="Od kiedy liczyć zmiany"
+          value={against}
+          options={[
+            { value: 'last', label: 'Od ostatniego skanu' },
+            { value: 'week', label: 'W tym tygodniu' }
+          ]}
+          onChange={(v) => compare(v === 'week' ? 'week' : null)}
+          data-testid="growth-against"
+        />
         <label className="flex items-center gap-2 text-[12px] text-muted">
           Porównaj ze skanem z
-          <select className="input num w-auto" value={base.id} onChange={(e) => useDisk.setState({ growthOlder: e.target.value, selected: null })} data-testid="growth-older">
+          <select className="input num w-auto" value={base?.id ?? ''} onChange={(e) => compare(e.target.value)} data-testid="growth-older">
+            {!base && (
+              <option value="" disabled>
+                nie ma takiego skanu
+              </option>
+            )}
             {older.map((s) => (
               <option key={s.id} value={s.id}>
                 {formatDateTime(s.finishedAt)}
@@ -113,7 +135,12 @@ export function GrowthView({ overview, older }: { overview: ScanOverview; older:
           </p>
         )}
       </div>
-      {asked.error ? (
+      {!base ? (
+        <EmptyState
+          why={`Nie ma skanu tego dysku starszego od oglądanego o co najmniej 7 dni, więc to porównanie pokaże dopiero skan zrobiony od ${formatDateTime(weekFrom(older.at(-1)!.finishedAt))}.`}
+          data-testid="growth-no-week"
+        />
+      ) : asked.error ? (
         <LoadError>{asked.error}</LoadError>
       ) : !growth ? (
         <p className="px-5 py-3 text-muted">Porównuję skany…</p>

@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { AddonEntry, Change, ProcessRow, ServiceEntry, StartupEntry, TaskEntry } from '../../src/shared/slow'
-import { Agent, agentAs, exe, makeAccount, PLACE, prepare, PROGRAMS, ps, psAs, run, service, startService, TEST, untilState, type Account, type Line, type Step } from './tools'
+import { Agent, agentAs, exe, makeAccount, PLACE, prepare, PROGRAMS, ps, psAs, run, service, sleep, startService, TEST, untilState, type Account, type Line, type Step } from './tools'
 
 test.skip(process.platform !== 'win32', 'tylko Windows')
 
@@ -432,7 +432,9 @@ test('krótka nazwa pliku w usłudze, autostarcie i zadaniu to nadal program chr
   try {
     expect.soft(await listed(id)).toMatchObject({ program: GUARDED, ...guarded })
     // By itself, and through another program.
-    for (const [program, args] of [[short, ''], [cmd, `/c ${short} wait`]] as const) {
+    // The last ones: more behind the name of the file, a file that is gone, a second path in one word.
+    const gone = short.replace(/[^\\]+$/, 'nie-ma.exe')
+    for (const [program, args] of [[short, ''], [cmd, `/c ${short} wait`], [cmd, `/c ${short},Start`], [cmd, `/c ${gone} wait`], [cmd, `/c C:\\Windows;${short}`]] as const) {
       raw('set', 'HKCU', RUN, 'RS krótka', `1:${Buffer.from(`"${program}" ${args}\0`, 'utf16le').toString('hex')}`)
       ps(`Register-ScheduledTask -TaskPath '${TASKS}\\' -TaskName 'krotka' -Action (New-ScheduledTaskAction -Execute '${program}'${args && ` -Argument '${args}'`}) -Force | Out-Null`)
       const file = args ? cmd : GUARDED
@@ -461,13 +463,60 @@ test('krótka nazwa na drodze do sieci: usługa nie szuka jej, bo przedstawiłab
       const r = await ask('task.set', { target: t, enabled: false }), ms = Date.now() - from
       console.log(`${file} ${args}: ${ms} ms`)
       // Of a file nobody looked for the test build cannot know that it is one of the test.
-      expect.soft(r, file).toMatchObject(args ? { ok: true } : { ok: false, code: 'odmowa-test' })
+      expect.soft(r, file).toMatchObject(args ? { ok: true } : { ok: false, code: 'ostrzezenie', error: expect.stringContaining('nie wiadomo, czy to zabezpieczenia') as unknown })
       expect.soft(ms, `${file} ${args}`).toBeLessThan(5000)
+      if (!args) expect.soft(await ask('task.set', { target: t, enabled: false, ack: true }), file).toMatchObject({ ok: false, code: 'odmowa-test' })
       if (r.change) await done('change.undo', { changeId: r.change.id })
     }
   } finally {
     raw('tasks-drop', TASKS)
     run('cmd.exe', ['/c', 'rmdir', link])
+  }
+})
+
+test('wspólny autostart i usługa za dowiązaniem do sieci: usługa tam nie zagląda i mówi, że nie wie', async () => {
+  await dropServices()
+  const RUN = 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', NAME = 'RS daleko', image = 'D:\\rs-wylaczanie-refs.vhdx'
+  const diskpart = (...lines: string[]): void => {
+    writeFileSync(`${HERE}\\diskpart.txt`, lines.join('\r\n'))
+    const r = run('diskpart.exe', ['/s', `${HERE}\\diskpart.txt`])
+    if (r.code !== 0) throw new Error(r.out)
+  }
+  // Each its own address: Windows remembers one that is silent. The disk with ReFS is one whose links this program does not read itself.
+  const links = [[`${HERE}\\daleko-a`, '203.0.113.1'], [`${HERE}\\daleko-b`, '203.0.113.2'], ['Y:\\daleko', '203.0.113.3'], [`${HERE}\\daleko-c`, '203.0.113.4']] as const
+  const shortcut = 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\RS daleko.lnk'
+  diskpart(`create vdisk file=${image} maximum=10000 type=expandable`, `select vdisk file=${image}`, 'attach vdisk', 'create partition primary', 'format fs=refs quick label=RSWYL', 'assign letter=Y')
+  const timed = async (what: string, args: Record<string, unknown>): Promise<Line> => {
+    const from = Date.now(), r = await ask(what, args), ms = Date.now() - from
+    console.log(`${what} ${JSON.stringify(args)}: ${ms} ms`)
+    expect.soft(ms, JSON.stringify(args)).toBeLessThan(5000)
+    return r
+  }
+  try {
+    for (const [link, address] of links) expect(run('cmd.exe', ['/c', 'mklink', '/D', link, `\\\\${address}\\dane`])).toMatchObject({ code: 0 })
+    for (const link of [links[0][0], links[2][0]]) {
+      raw('set', 'HKLM', RUN, NAME, `1:${Buffer.from(`"${link}\\rs.exe" wait\0`, 'utf16le').toString('hex')}`)
+      const args = { target: `run-machine:${NAME}`, state: 'off' }
+      expect.soft(await timed('startup.set', args), link).toMatchObject({ ok: false, code: 'ostrzezenie', error: expect.stringContaining('nie wiadomo, czy to zabezpieczenia') as unknown })
+      // The words of the first lead into the place of the tests, so after the question it may be switched off.
+      const sure = await timed('startup.set', { ...args, ack: true })
+      expect.soft(sure, link).toMatchObject(link.startsWith(HERE) ? { ok: true } : { ok: false, code: 'odmowa-test' })
+      if (sure.change) await done('change.undo', { changeId: (sure.change as Change).id })
+    }
+    // Its program is here, only the folder it starts in is there.
+    ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${shortcut}'); $s.TargetPath = '${PROGRAM}'; $s.WorkingDirectory = '${links[3][0]}'; $s.Save()`)
+    const off = await timed('startup.set', { target: 'folder-common:RS daleko.lnk', state: 'off' })
+    expect.soft(off).toMatchObject({ ok: true })
+    if (off.change) await done('change.undo', { changeId: (off.change as Change).id })
+    const id = makeService('RsWylA', `${links[1][0]}\\rs.exe`, 'demand')
+    no(await timed('service.set', { target: id, start: 'disabled', stopNow: true }), 'odmowa', 'Nie wiadomo, do jakiego programu')
+  } finally {
+    raw('set', 'HKLM', RUN, NAME, '-')
+    rmSync(shortcut, { force: true })
+    await dropServices()
+    for (const [link] of links) run('cmd.exe', ['/c', 'rmdir', link])
+    diskpart(`select vdisk file=${image}`, 'detach vdisk')
+    rmSync(image, { force: true })
   }
 })
 
@@ -654,6 +703,27 @@ test('program, którego pliku to konto nie odczyta: Windows zapyta o zgodę, a o
     no(tickets[2]!, 'odmowa', 'działa w tle')
   } finally {
     run('taskkill.exe', ['/f', '/t', '/im', 'rs skladnik.exe'])
+    dropPrograms()
+    raw('tasks-drop', TASKS)
+  }
+})
+
+test('plik zajęty tylko przez chwilę: jedna z następnych próbek czyta go jeszcze raz', async () => {
+  dropPrograms()
+  raw('tasks-drop', TASKS)
+  startAsSystem('chwila', PROGRAM, 'wait')
+  const row = await rowOf((r) => r.program === PROGRAM)
+  // Past its first seconds, when every process is looked at again anyway.
+  await sleep(11_000)
+  const holder = spawn(RAW, ['hold', PROGRAM, '20000', 'sam'], { stdio: ['ignore', 'pipe', 'inherit'] })
+  try {
+    await new Promise((ok) => holder.stdout.once('data', ok))
+    const { answers } = agentAs(owner, 'helper-test', [500, 5000, 5000, 5000, 5000, 500].map((ms) => ({ send: { cmd: 'processes.sample', ms } })))
+    const seen = answers.map((l) => (l.rows as ProcessRow[]).find((r) => r.pid === row.pid))
+    expect(seen[0]).toMatchObject({ endable: 'zgoda', publisher: null, protected: null, unread: true })
+    expect(seen.at(-1)).toMatchObject({ endable: 'zgoda', protected: null, unread: false })
+  } finally {
+    holder.kill()
     dropPrograms()
     raw('tasks-drop', TASKS)
   }

@@ -1,22 +1,14 @@
 /**
- * Files that may have the same content: of the same length, each one the user's own. What lies with Windows, a program, a
- * game or code goes with its owner (D37), so it is left out by its place; an installer in the downloads is a file of the user.
+ * Files that may have the same content: of the same length, each one the user's own (`owned.ts`).
  */
 import type { KindId, NodeRow } from '@shared/api'
 import type { ByHand, LeftOut } from '@shared/doubles'
 import { F } from '@shared/scanFormat'
 import { extOf, KINDS } from './kinds'
-import { childrenOf, findPath } from './tree'
+import { ownedPlaces, type ProgramFolders } from './owned'
+import { childrenOf } from './tree'
 import type { ScanView } from './view'
 
-/** Where the installed programs and games are, also outside the places every Windows has. */
-export interface ProgramFolders {
-  folders: readonly string[]
-  /** False = some of them could not be read. */
-  whole: boolean
-}
-
-const OWNED = new Set<KindId>(['system', 'programy', 'gry', 'kod'])
 const AWAY = new Set<KindId>(['kosz', 'kwarantanna'])
 /** Not on the disk, not a file of its own, or not to be read by another program. */
 const NOT_THESE = F.DIR | F.LINK | F.SYSTEM | F.RECALL | F.SURROGATE | F.ORPHAN | F.ENCRYPTED
@@ -33,10 +25,9 @@ export interface SameLength {
 /** Every file of the scan that could have a double, with its length. */
 export function comparable(v: ScanView, minBytes: number, programs: ProgramFolders): SameLength {
   const { s } = v
-  const owned = KINDS.map((k) => OWNED.has(k))
+  const owned = ownedPlaces(v, programs)
   const away = KINDS.map((k) => AWAY.has(k))
   const machine = KINDS.indexOf('maszyny')
-  const folders = new Set(programs.folders.map((p) => findPath(s, v.t, p)).filter((i) => i > 0))
   const sizes: number[] = []
   const nodes: number[] = []
   const left: LeftOut = { away: 0, owned: 0, cloud: 0, small: 0 }
@@ -53,7 +44,7 @@ export function comparable(v: ScanView, minBytes: number, programs: ProgramFolde
     // Moved after this scan or before it: the same quarantine, so the same count.
     if (binned || away[v.kinds.place[i]!] === true) left.away++
     else if (cloud[i] || flags & F.RECALL) left.cloud++
-    else if (flags & NOT_THESE || owned[v.kinds.place[i]!] === true || v.kinds.kind[i] === machine || v.under(folders, i) || PARTS.has(extOf(s, i))) left.owned++
+    else if (flags & NOT_THESE || owned(i) || v.kinds.kind[i] === machine || PARTS.has(extOf(s, i))) left.owned++
     // A file without a place on the disk frees nothing.
     else if (s.size[i]! < Math.max(1, minBytes) || s.alloc[i]! <= 0) left.small++
     else {

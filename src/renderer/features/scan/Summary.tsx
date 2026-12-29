@@ -231,7 +231,7 @@ export function Summary({ overview, history }: { overview: ScanOverview; history
           </button>
         )}
         <button type="button" className={cx('underline hover:text-fg', network && 'ml-auto')} onClick={() => setDialog('remove')} data-testid="scan-remove">
-          Usuń z historii
+          Usuń z historii…
         </button>
       </div>
       {dialog === 'held' && <HeldDialog overview={overview} onClose={() => setDialog(null)} />}

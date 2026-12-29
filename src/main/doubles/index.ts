@@ -6,9 +6,11 @@
 import type { Outcome, ScanSummary } from '@shared/api'
 import { STOPPED, type AwayPlace } from '@shared/bin'
 import { gainOf, type DoubleFile, type DoubleGroup, type DoublesApi, type DoublesFound, type DoublesProgress, type DoublesTaken, type LeftOut } from '@shared/doubles'
-import type { PutItem, PutResult } from '@shared/quarantine'
-import type { DoubleCandidate, ProgramFolders } from '@scan/doubles'
+import type { PutItem } from '@shared/quarantine'
+import type { DoubleCandidate } from '@scan/doubles'
+import type { ProgramFolders } from '@scan/owned'
 import type { Busy } from '../features'
+import type { Bin, BinSteps } from '../quarantine'
 import type { HelperLink } from '../helper'
 
 export interface DoublesDeps {
@@ -18,7 +20,9 @@ export interface DoublesDeps {
     list(): Promise<ScanSummary[]>
   }
   programs(): Promise<ProgramFolders>
-  put(items: PutItem[], reason: string): Promise<Outcome<PutResult[]>>
+  /** The way into the quarantine and through it, and why nothing may be removed for good now. */
+  together: Bin['together']
+  noErase: Bin['noErase']
   /** What the quarantine holds and what was removed for good. */
   away(): readonly AwayPlace[]
   /** The paths marked „nie ruszać”, as they are now. */
@@ -228,7 +232,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     return { ok: true, value: same }
   }
 
-  const take = async (run: number, ids: number[]): Promise<Outcome<DoublesTaken>> => {
+  const take = async (run: number, ids: number[], forGood: boolean, bin: BinSteps): Promise<Outcome<DoublesTaken>> => {
+    const no = forGood ? d.noErase(ids.length) : null
+    if (no) return no
     const now = current()
     if (!now || now.run !== run || searching) return { ok: false, code: 'zmienione', error: 'To wynik starszego szukania. Poszukaj jeszcze raz.' }
     const want = new Set(ids)
@@ -240,9 +246,9 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
     // The one that stays has to be there now, exactly as it was when it was read.
     const before = await unchanged(groups.flatMap((g) => g.stay))
     if (!before.ok) return before
-    const lost = groups.find((g) => !g.stay.some((f) => before.value.has(f.id)))
-    if (lost) return { ok: false, code: 'zmienione', error: `${lost.stay[0]!.path}: plik, który miał zostać, zmienił się albo zniknął. Nic nie zostało przeniesione. Poszukaj jeszcze raz.` }
-    const put = await d.put(groups.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
+    const missing = groups.find((g) => !g.stay.some((f) => before.value.has(f.id)))
+    if (missing) return { ok: false, code: 'zmienione', error: `${missing.stay[0]!.path}: plik, który miał zostać, zmienił się albo zniknął. Nic nie zostało przeniesione. Poszukaj jeszcze raz.` }
+    const put = await bin.put(groups.flatMap((g) => g.go.map((f) => sealed.get(f.id)!)), 'Duplikat')
     if (!put.ok) return put
     // Moving many files takes minutes, and nothing holds the one that stays.
     const moved = new Set(put.value.filter((r) => r.id && !r.error).map((r) => r.path))
@@ -251,15 +257,15 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       d.log('error', 'pliki, które zostają, nie zostały sprawdzone po przeniesieniu', e)
       return { ok: false, error: String(e) }
     })
-    return {
-      ok: true,
-      value: {
-        results: put.value,
-        lost: touched
-          .filter((g) => !after.ok || !g.stay.some((f) => after.value.has(f.id)))
-          .flatMap((g) => g.gone.map((f) => ({ path: f.path, why: after.ok ? `Plik, który miał zostać, zmienił się albo zniknął: ${g.stay[0]!.path}` : `Nie udało się sprawdzić, czy został: ${g.stay[0]!.path}` })))
-      }
-    }
+    const lost = touched
+      .filter((g) => !after.ok || !g.stay.some((f) => after.value.has(f.id)))
+      .flatMap((g) => g.gone.map((f) => ({ path: f.path, why: after.ok ? `Plik, który miał zostać, zmienił się albo zniknął: ${g.stay[0]!.path}` : `Nie udało się sprawdzić, czy został: ${g.stay[0]!.path}` })))
+    const done: DoublesTaken = { results: put.value, lost, removed: null, notRemoved: null }
+    if (!forGood) return { ok: true, value: done }
+    // A copy that may be the only one now stays in the quarantine, whatever the button said.
+    const only = new Set(lost.map((l) => l.path))
+    const r = await bin.eraseMoved(put.value.filter((p) => !only.has(p.path)))
+    return { ok: true, value: r.ok ? { ...done, removed: r.value.removed } : { ...done, notRemoved: r.error } }
   }
 
   const stop = async (): Promise<void> => {
@@ -277,11 +283,11 @@ export function createDoubles(d: DoublesDeps): DoublesApi & { busy(): Busy | nul
       return () => void watchers.delete(cb)
     },
     last: async () => current(),
-    take: async (run, ids) => {
+    take: async (run, ids, forGood) => {
       if (taking) return { ok: false, code: 'zajete', error: 'Poprzednie przenoszenie jeszcze trwa.' }
       taking = true
       try {
-        return await take(run, ids)
+        return await d.together((bin) => take(run, ids, forGood, bin))
       } finally {
         taking = false
       }

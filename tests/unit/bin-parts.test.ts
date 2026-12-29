@@ -434,6 +434,15 @@ describe('programs', () => {
     const r = await programs({ service: () => no('brak', 'Pomocnik nie jest zainstalowany.') }).api.list()
     expect(r).toMatchObject({ ok: true, value: { rows: [{ state: 'nie-wiadomo' }], gaps: ['Bez pomocnika nie widać części śladów używania programów. Pomocnik nie jest zainstalowany.'] } })
   })
+  it('knows the folders of all of them, asks once, and says when some could not be read', async () => {
+    let asked = 0
+    const hidden = [{ name: 'Składnik', publisher: null, folder: 'D:\\Skladnik' }]
+    const t = programs({ agent: (cmd) => (cmd === 'programs.list' ? (asked++, ok({ entries: [entry({ folder: 'D:\\Gry\\Kosmos' }), entry({ id: 'b', folder: null })], hidden, blind: true, gaps: [] })) : null) })
+    expect(await t.api.folders()).toEqual({ folders: ['D:\\Gry\\Kosmos', 'D:\\Skladnik'], whole: false })
+    await t.api.folders()
+    expect(asked).toBe(1)
+    expect(await programs({ agent: () => no('blad', 'Nie działa.') }).api.folders()).toEqual({ folders: [], whole: false })
+    })
   it('gives no size from the scan of another disk that had this letter before', async () => {
     const size = async (o: Parameters<typeof programs>[0]) => ((await programs(o).api.list()) as { value: { rows: { bytes: number | null }[] } }).value.rows[0]!.bytes
     expect(await size({})).toBe(8 * MB)
@@ -507,5 +516,94 @@ describe('foldersOf', () => {
   it('gives nothing for folders that cannot be read', async () => {
     mkdirSync(join(dir, 'x'))
     expect(await foldersOf([join(dir, 'brak')], 'C:\\nie\\ma')).toEqual([])
+  })
+})
+
+describe('„Usuń trwale” for what the program has measured itself', () => {
+  const left = (path: string): PutItem => ({ path, record: 7, seq: 1, bytes: MB, files: 1 })
+
+  it('goes through the quarantine and away, with one consent', async () => {
+    const t = bin()
+    expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: true, value: { removed: { files: 2, bytes: 2 * MB, places: 2 }, refused: [] } })
+    expect(t.names().filter((c) => c === 'consent')).toHaveLength(1)
+    expect(t.lying()).toEqual([])
+  })
+
+  it('without the consent it is back at its place; a damaged list stops it before anything moves', async () => {
+    const t = bin({ consent: () => no('zgoda', 'Nie.') })
+    expect(await t.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toEqual({ ok: false, code: 'zgoda', error: 'Nie. Pliki wróciły na swoje miejsce.' })
+    expect(t.lying()).toEqual([])
+    const damaged = bin({ problem: 'damaged' })
+    expect(await damaged.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toMatchObject({ ok: false, code: 'odmowa' })
+    expect(damaged.names()).not.toContain('q.put')
+  })
+
+  it('names what stayed in the quarantine when the rest came back', async () => {
+    const t = bin({ consent: () => no('zgoda', 'Nie.'), put: (path) => (path === 'C:\\y' ? { id: 'q9', code: 'zmienione', error: 'Zmienił się w ostatniej chwili.' } : null) })
+    expect(await t.b.eraseMeasured([left('C:\\x'), left('C:\\y')], 'Pozostałość')).toEqual({ ok: false, code: 'zgoda', error: 'Nie. Pliki wróciły na swoje miejsce. W kwarantannie leży to, co zmieniło się po drodze: C:\\y.' })
+  })
+
+  it('after a part was removed, says what never left its place', async () => {
+    let t: ReturnType<typeof bin>
+    t = bin({ consent: () => (t.lie(t.lying().slice(1)), no('blad', 'Nie wszystko.')), put: (path) => (path === 'C:\\z' ? { code: 'uzywane', error: 'Otwarty w innym programie.' } : null) })
+    const r = await t.b.eraseMeasured([left('C:\\x'), left('C:\\y'), left('C:\\z')], 'Pozostałość')
+    expect(r).toMatchObject({ ok: false, code: 'czesciowo', stayed: ['C:\\z'], error: expect.stringMatching(/Usunięto trwale: 1\spozycja z 2\. .* Na swoim miejscu zostało: C:\\z\.$/) as string })
+  })
+
+  it('„Przerwij” just before the consent still means that nobody is asked', async () => {
+    let lists = 0
+    let t: ReturnType<typeof bin>
+    // The second reading is the one between the move and the consent.
+    t = bin({ list: () => (++lists === 2 && void t.b.stop(), null) })
+    expect(await t.b.eraseMeasured([left('C:\\x')], 'Pozostałość')).toMatchObject({ ok: false, code: 'przerwane', error: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(t.names()).toContain('q.ticket')
+    expect(t.names()).not.toContain('consent')
+    expect(t.lying()).toEqual([])
+  })
+
+  it('more than one consent can take is refused before anything moves', async () => {
+    const t = bin()
+    expect(await t.b.eraseMeasured(Array.from({ length: 20_001 }, (_, i) => left(`C:\\${i}`)), 'Pozostałość')).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/najwyżej 20\s000\srzeczy, a tu jest ich 20\s001/) as string })
+    expect(t.names()).not.toContain('q.put')
+  })
+})
+
+describe('several steps as one operation', () => {
+  const thing = (path: string): PutItem => ({ path, record: 7, seq: 1, bytes: MB, files: 1 })
+
+  it('„Przerwij” in the only part is not lost: nobody is asked and everything goes back', async () => {
+    const t = bin()
+    const r = await t.b.together(async (steps) => {
+      const moved = await steps.put([thing('C:\\x')], 'Duplikat')
+      await t.b.stop()
+      return moved.ok ? steps.eraseMoved(moved.value) : moved
+    })
+    expect(r).toMatchObject({ ok: false, code: 'przerwane', error: 'Przerwano. Nic nie zostało usunięte. Pliki wróciły na swoje miejsce.' })
+    expect(t.names()).not.toContain('consent')
+    expect(t.lying()).toEqual([])
+  })
+
+  it('between the steps it is still busy, and nothing else gets in', async () => {
+    const t = bin()
+    const r = await t.b.together(async (steps) => {
+      const moved = await steps.put([thing('C:\\x')], 'Duplikat')
+      expect(t.b.busy()).not.toBeNull()
+      expect(await t.b.restore(['q1'])).toMatchObject({ ok: false, code: 'zajete' })
+      return moved.ok ? steps.eraseMoved(moved.value) : moved
+    })
+    expect(r).toMatchObject({ ok: true, value: { removed: { files: 1, places: 1 } } })
+    expect(t.b.busy()).toBeNull()
+  })
+
+  it('a step back works after „Przerwij” too, and does not take it away', async () => {
+    const t = bin()
+    const r = await t.b.together(async (steps) => {
+      await steps.put([thing('C:\\x'), thing('C:\\y')], 'Czyszczenie')
+      await t.b.stop()
+      expect(await steps.restore(['q1'], false)).toMatchObject({ ok: true, value: [{ id: 'q1', path: 'C:\\x' }] })
+      return steps.eraseMoved([{ path: 'C:\\y', id: 'q2' }])
+    })
+    expect(r).toMatchObject({ ok: false, code: 'przerwane' })
+    expect(t.lying()).toEqual([])
   })
 })

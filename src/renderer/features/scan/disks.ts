@@ -14,6 +14,13 @@ export { diskKey }
 
 export const scansOf = (scans: ReadonlyArray<ScanSummary>, key: string): ScanSummary[] => scans.filter((s) => diskKey(s.volume) === key).sort((a, b) => b.finishedAt - a.finishedAt)
 
+const WEEK = 7 * 24 * 60 * 60_000
+/** „W tym tygodniu” (D39): the newest scan at least 7 days older than the one on view; null = there is none. */
+export const weekBefore = (older: ReadonlyArray<ScanSummary>, finishedAt: number): ScanSummary | null =>
+  older.reduce<ScanSummary | null>((best, s) => (s.finishedAt <= finishedAt - WEEK && s.finishedAt > (best?.finishedAt ?? -Infinity) ? s : best), null)
+/** From when on a new scan will have one a week older; `oldest` = when the first scan of the disk ended. */
+export const weekFrom = (oldest: number): number => oldest + WEEK
+
 export function diskList(volumes: ReadonlyArray<VolumeInfo>, scans: ReadonlyArray<ScanSummary>): DiskEntry[] {
   const out: DiskEntry[] = volumes.map((v) => ({ key: diskKey(v), volume: v, info: v, last: scansOf(scans, diskKey(v))[0] ?? null }))
   const have = new Set(out.map((d) => d.key))

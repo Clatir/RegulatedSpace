@@ -17,13 +17,15 @@ więc Windows SmartScreen może zapytać o zgodę przy pierwszym uruchomieniu.
 2. Kliknij „Skanuj”, a gdy masz więcej dysków, „Skanuj kilka dysków…”. Wynik zostaje w historii, więc następnym razem widać też, co przybyło.
 3. Zacznij od „Do zrobienia” albo przejrzyj foldery, mapę, największe pliki i rodzaje.
    „Szukaj” znajduje pliki po nazwie, rodzaju i rozmiarze, a „Duplikaty” te same pliki w kilku miejscach.
-4. „Co zamula” pokazuje, co rusza z Windowsem i co działa teraz. Przed grą włącz nagrywanie, a przy przycięciu naciśnij skrót.
+4. „Co zamula” pokazuje, co rusza z Windowsem i co działa teraz. Tam też to wyłączysz, zakończysz albo opóźnisz. Przed grą włącz nagrywanie, a przy przycięciu naciśnij skrót.
    „Diagnoza” mówi, kto opóźnił start Windowsa, jakie były awarie i co w sprzęcie albo ustawieniach hamuje komputer. Niczego nie zmienia.
-5. „Programy” mówią, czego dawno nie używasz. „Odinstaluj” uruchamia deinstalator, a potem pokazuje, co po nim zostało.
+5. „Programy” mówią, czego dawno nie używasz. „Odinstaluj”, także przy folderze programu na stronie „Dysk”,
+   uruchamia deinstalator, a potem pokazuje, co po nim zostało.
 6. „Czyszczenie” zbiera to, co programy i Windows odkładają na dysku. Przeczytaj skutek, zaznacz i zatwierdź.
-7. „Kwarantanna” trzyma usunięte pliki na tym samym dysku. Miejsce wraca dopiero, gdy ją opróżnisz.
+7. „Stare pliki” pokazują duże pliki, których dawno nie ruszano. Możesz je usunąć, przenieść na inny dysk albo zostawić tylko w chmurze.
+8. „Kwarantanna” trzyma usunięte pliki na tym samym dysku. Miejsce wraca dopiero, gdy ją opróżnisz.
 
-**Pomocnik** to usługa Windowsa RegulatedSpaceHelper. Czyta tablicę plików dysku, do której zwykły program nie ma dostępu.
+**Pomocnik** to usługa Windowsa RegulatedSpaceHelper. Czyta spis plików dysku, do którego zwykły program nie ma dostępu.
 Windows pyta o zgodę przy jej instalacji. Usługa działa tylko wtedy, gdy program jej potrzebuje.
 Po jej usunięciu zmiany z „Co zamula” zostają w mocy, a cofnąć je można po ponownej instalacji.
 

@@ -29,7 +29,7 @@ import { cx, Section } from '../../components/ui'
 import { toastError } from '../../store/toasts'
 import { BootRunSection } from './BootRunSection'
 import { Again } from './parts'
-import { load, useSlow, type Loaded, type ReadingId } from './store'
+import { load, useSlow, watched, type Loaded, type ReadingId } from './store'
 import { showSetting, SystemSection } from './SystemSection'
 
 const READS = ['diagnosis', 'delays', 'troubles', 'disks', 'system', 'changes', 'bootRun'] as const satisfies readonly ReadingId[]
@@ -302,7 +302,10 @@ export function DiagnosisTab() {
   const facts = useSlow((s) => s.read.diagnosis)
   const delays = useSlow((s) => s.read.delays)
   // The page itself has already asked for the starts.
-  useEffect(() => void load(...READS), [])
+  useEffect(() => {
+    void load(...READS)
+    return watched('system', 'changes')
+  }, [])
   const batteries = facts.data?.batteries ?? []
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">

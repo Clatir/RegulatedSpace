@@ -319,6 +319,12 @@ it('the settings come from the agent; its refusal is said', async () => {
   expect(await slow.system()).toMatchObject({ ok: true, value: { wake: null, wakeReading: 7, gaps: [] } })
   expect(await slow.system(7)).toMatchObject({ ok: true, value: { wake: [], wakeReading: null } })
   expect(said).toEqual([{}, { wakeReading: 7 }])
+  // The number of the list of changes is the service's own, and goes both ways.
+  const numbers: unknown[] = []
+  const list = createSystem({ link: { agent: async () => no('blad', '') }, service: { changes: async (n) => (numbers.push(n), { ok: true, value: { entries: [], gaps: [], ...(!n && { wakeReading: 3 }) } }), undo: async () => ({ ok: true, value: { trouble: null } }) }, file, now: () => 0, log: () => undefined })
+  expect(await list.changes()).toEqual({ ok: true, value: { entries: [], gaps: [], wakeReading: 3 } })
+  expect(await list.changes(3)).toEqual({ ok: true, value: { entries: [], gaps: [] } })
+  expect(numbers).toEqual([undefined, 3])
   const deaf = createSystem({ link: { agent: async () => no('blad', 'Pomocnik milczy.') }, service: { changes: async () => ({ ok: true, value: { entries: [], gaps: [] } }), undo: async () => ({ ok: true, value: { trouble: null } }) }, file, now: () => 0, log: () => undefined })
   expect(await deaf.system()).toEqual({ ok: false, code: 'blad', error: 'Pomocnik milczy.' })
 })

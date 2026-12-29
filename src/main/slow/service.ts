@@ -31,9 +31,9 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording | Diagnosis 
     return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: r.entries as T[], gaps: texts(r.gaps) } } : said(r, or)
   }
 
-  const changes = async (): Promise<Outcome<Listed<Change>>> => {
-    const r = await d.link.service('changes.list')
-    return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: (r.entries as Change[]).sort((a, b) => b.at - a.at), gaps: texts(r.gaps) } } : said(r, 'Nie udało się odczytać listy zmian.')
+  const changes = async (wakeReading?: number): Promise<Outcome<Listed<Change>>> => {
+    const r = await d.link.service('changes.list', wakeReading ? { wakeReading } : undefined)
+    return r.ok && Array.isArray(r.entries) ? { ok: true, value: { entries: (r.entries as Change[]).sort((a, b) => b.at - a.at), gaps: texts(r.gaps), ...(typeof r.wakeReading === 'number' && { wakeReading: r.wakeReading }) } } : said(r, 'Nie udało się odczytać listy zmian.')
   }
 
   /** The agent does not know the changes: they are the service's, and stay in force when the helper is removed (T285). */

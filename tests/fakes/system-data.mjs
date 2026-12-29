@@ -10,6 +10,8 @@
 //   RS_FAKE_SCREENS=2            the second monitor could be faster too, and „Diagnoza” sees both
 //   RS_FAKE_SOURCE=zmiana        the laptop is plugged in just before a mode is chosen
 //   RS_FAKE_WAKE=<ms>|cisza      Windows looks for the devices that long, and the rest does not wait; it never answers
+//   RS_FAKE_WAKE_LIST=<n>|cisza  for the list of changes it always looks longer than the list waits: the n-th question with the
+//                                number of the first one gets the answer; none ever does
 //   RS_FAKE_LAPTOP, RS_FAKE_QUIET as in diagnosis-data.mjs
 const GB = 1024 ** 3
 
@@ -74,6 +76,9 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
   }
 
   let looked = false
+  /** Questions about the devices for the list of changes, as the service numbers them, and how often each was asked for again. */
+  let questions = 0
+  const again = {}
   const TRIAL_MS = Number(env.RS_FAKE_TRIAL_MS) || 15_000
   let trial = null
   const back = () => {
@@ -94,6 +99,13 @@ export function createSystemData(env, { changes, made, undo, fail, facts }) {
 
   return {
     service: (call) => (call.cmd === 'system.set' ? service[call.what](call) : null),
+    /** The number of the question that has no answer yet; 0 = it has. */
+    looking(number) {
+      if (!env.RS_FAKE_WAKE_LIST) return 0
+      if (!number) return ++questions
+      again[number] = (again[number] ?? 0) + 1
+      return again[number] >= Number(env.RS_FAKE_WAKE_LIST) ? 0 : number
+    },
     /** What „Diagnoza” read, with what was changed since. */
     joined: (r) => (r.displays ? { ...r, displays: (env.RS_FAKE_SCREENS ? screens : screens.slice(0, 1)).map((s, i) => ({ ...(r.displays[i] ?? { id: s.device, name: s.name, width: s.width, height: s.height, bestHz: s.choices[0], dynamic: false }), hz: s.hz })), powerMode: mode[source], savingPlan: plan === PLANS.saving } : r),
     agent(m) {

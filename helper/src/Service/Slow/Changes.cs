@@ -250,13 +250,15 @@ namespace RegulatedSpace
         /// <summary>For the devices; the client waits for the whole list.</summary>
         const int ListMs = 1000;
 
-        public void List(Client c, JObj r)
+        /// <summary>`reading`: the `wakeReading` of the answer before, 0 = none.</summary>
+        public void List(Client c, JObj r, long reading)
         {
             List<object> entries = new List<object>(), gaps = new List<object>();
             List<KeyValuePair<ChangeRecord, string>> seen;
             int unreadable;
             bool wakes = false;
             WakeLook look = null;
+            long more = 0;
             using (ChangeJournal.Alone())
                 seen = Seen(c, SidOf(c), delegate(ChangeRecord x)
                 {
@@ -266,7 +268,7 @@ namespace RegulatedSpace
             if (wakes)
             {
                 // The devices may be slow to answer: they are asked once for all, and nobody else's change waits for it.
-                look = WakeLook.Soon(ListMs);
+                look = WakeLook.Soon(ListMs, reading);
                 using (ChangeJournal.Alone()) seen.AddRange(Seen(c, null, By(look.Armed, delegate(ChangeRecord x) { return x.What == "wake"; }), out unreadable));
                 seen.Sort(delegate(KeyValuePair<ChangeRecord, string> a, KeyValuePair<ChangeRecord, string> b) { return b.Key.At.CompareTo(a.Key.At); });
             }
@@ -275,12 +277,17 @@ namespace RegulatedSpace
                 if (x.Value == ChangeState.Active && x.Key.Delay > 0) x.Key.Trouble = x.Key.Trouble ?? Outdated(c, x.Key);
                 x.Key.Trouble = x.Key.Trouble ?? ServiceFollow.NoteNow(x.Key, x.Value);
                 JObj entry = x.Key.ToJson(x.Value ?? Known(x.Key));
-                if (x.Value == null && x.Key.What == "wake" && look.Reading) entry.Set("reading", true);
+                if (x.Value == null && x.Key.What == "wake" && look.Reading > 0)
+                {
+                    entry.Set("reading", true);
+                    more = look.Reading;
+                }
                 entries.Add(entry);
             }
             if (unreadable > 0) gaps.Add(ServiceText.Unreadable(unreadable));
             foreach (string j in SetupNotes.Journals()) gaps.Add(ServiceText.NotTaken(Places.ProgramData + "\\" + j.Split('\\')[0]));
             r.Set("entries", entries).Set("gaps", gaps);
+            if (more > 0) r.Set("wakeReading", more);
         }
 
         /// <summary>

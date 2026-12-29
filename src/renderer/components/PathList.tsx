@@ -16,7 +16,7 @@ const SHOWN = 200
 export function PathList({ rows, label, testId }: { rows: readonly PathRow[]; label: string; testId?: string }) {
   return (
     <>
-      <ul className="max-h-[200px] shrink-0 overflow-y-auto rounded-lg border border-line" aria-label={label} tabIndex={0} data-testid={testId}>
+      <ul className="max-h-[200px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label={label} tabIndex={0} data-testid={testId}>
         {rows.slice(0, SHOWN).map((r, i) => (
           <li key={`${i} ${r.path}`} className="flex items-start gap-3 border-b border-line px-3 py-1 last:border-b-0" data-testid="path-row">
             <span className="min-w-0 flex-1">

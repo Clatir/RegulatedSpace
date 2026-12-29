@@ -113,7 +113,7 @@ export function QueueDialog({ rows, onClose }: { rows: readonly ProgramRow[]; on
         foldery po nich zostały.
       </p>
       {rows.some((r) => r.source === 'steam') && <p className="leading-snug">Gry ze Steama otworzą jego okno. Tam dokończysz ich odinstalowanie, a kolejka od razu pójdzie dalej.</p>}
-      <ol className="max-h-[260px] shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Programy do odinstalowania" data-testid="queue-list">
+      <ol className="max-h-[260px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Programy do odinstalowania" data-testid="queue-list">
         {rows.map((r, i) => {
           const warning = warningsOf(r)
           return (
@@ -237,7 +237,7 @@ function QueueFinished({ rows }: { rows: readonly QueueRow[] }) {
       several
       onClose={closeQueueResult}
     >
-      <ul className="max-h-[220px] shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Co się stało z każdym programem" data-testid="queue-result">
+      <ul className="max-h-[220px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Co się stało z każdym programem" data-testid="queue-result">
         {rows.map((r) => {
           const words = queueWords(r)
           return (
@@ -365,7 +365,7 @@ function Result({ title, leftovers, gaps, several, note, onClose, children }: { 
             Zostały te foldery. Zaznacz te, które chcesz usunąć. Sprawdź najpierw, czy nie ma w nich czegoś Twojego. Miejsce wróci dopiero po opróżnieniu kwarantanny.
           </p>
           <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
-          <ul className="max-h-[220px] shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Pozostałe foldery">
+          <ul className="max-h-[220px] low:max-h-none shrink-0 overflow-y-auto rounded-lg border border-line" aria-label="Pozostałe foldery">
             {left.map((l) => {
               const blocked = kept.some((k) => under(l.path, k))
               return (

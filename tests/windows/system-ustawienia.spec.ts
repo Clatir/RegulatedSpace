@@ -33,13 +33,15 @@ function no(r: Line, code: string, word: string): void {
   expect(r.error).toMatch(sentence)
 }
 const undo = async (id: string): Promise<void> => expect(await ask('change.undo', { changeId: id })).toMatchObject({ ok: true })
-/** As the window does it: while Windows is still looking for the devices, the list is read again in a moment. */
+/** As the window does it: while Windows is still looking for the devices, the list is read again with the number of that question. */
 async function told(id: string, how: Record<string, unknown> = {}): Promise<Change> {
+  let wakeReading: unknown
   for (const until = Date.now() + 60_000; ; await sleep(1000)) {
-    const r = await ask('changes.list', how)
+    const r = await ask('changes.list', { ...how, wakeReading })
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
     const c = (r.entries as Change[]).find((x) => x.id === id)!
     if (!c?.reading || Date.now() > until) return c
+    wakeReading = r.wakeReading
   }
 }
 const newest = async (): Promise<Change> => ((await ask('changes.list')).entries as Change[]).sort((a, b) => b.at - a.at)[0]!
@@ -427,6 +429,52 @@ test('Windows milczy o urządzeniach: lista mówi, że jeszcze szuka, nikt inny 
   // „Cofnij” waits for a slow Windows instead of refusing.
   await list({ stall: 6000 })
   await undo(c.id)
+  expect(switches()).toEqual(before)
+})
+
+test('Windows za każdym razem szuka urządzeń dłużej, niż czeka lista zmian: lista i tak się ustala', async () => {
+  const before = switches()
+  const device = (await settings()).wake!.find((d) => d.armed)
+  if (!device) {
+    console.log('ta maszyna nie ma nawet bliźniaczego przełącznika: zostaje do odbioru')
+    return
+  }
+  const c = await set({ what: 'wake', device: device.id, on: false })
+  try {
+    const from = Date.now()
+    const known = await told(c.id, { stall: 2500 })
+    console.log(`lista ustalona po ${Date.now() - from} ms`)
+    expect(known).toMatchObject({ state: 'active' })
+    expect(known).not.toHaveProperty('reading')
+    expect(known).not.toHaveProperty('trouble')
+    expect(Date.now() - from).toBeLessThan(10_000)
+  } finally {
+    await undo(c.id)
+  }
+  expect(switches()).toEqual(before)
+})
+
+test('osiem „Cofnij” jednego konta przy wolnym Windowsie: cztery czekają, a pytania i drugie konto mają swoje miejsce', async () => {
+  const before = switches()
+  const device = (await settings()).wake!.find((d) => d.armed)
+  if (!device) {
+    console.log('ta maszyna nie ma nawet bliźniaczego przełącznika: zostaje do odbioru')
+    return
+  }
+  const c = await set({ what: 'wake', device: device.id, on: false })
+  const from = Date.now()
+  const all = Array.from({ length: 8 }, () => ask('change.undo', { changeId: c.id, stall: 8000 }))
+  expect(await ask('boot.history')).toMatchObject({ ok: true })
+  expect(Date.now() - from).toBeLessThan(7000)
+  // Only the first question is slow.
+  await ask('changes.list')
+  const theirs = agentAs(owner, 'helper-test', [{ send: { cmd: 'svc', call: { cmd: 'change.undo', changeId: '0'.repeat(32) } } }]).answers[0]!
+  console.log(`drugie konto odpowiedź ma po ${Date.now() - from} ms`)
+  no(theirs, 'brak', 'Nie ma takiej zmiany')
+  const said = await Promise.all(all)
+  expect(said.filter((r) => r.ok), JSON.stringify(said)).toHaveLength(1)
+  expect(said.filter((r) => r.code === 'zajety')).toHaveLength(4)
+  for (const r of said.filter((x) => !x.ok && x.code !== 'zajety')) no(r, 'brak', 'już cofnięta')
   expect(switches()).toEqual(before)
 })
 

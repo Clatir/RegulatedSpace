@@ -3,7 +3,7 @@
  * a foreign program on the user's account. The tests follow one another on one installation and run in this order; after a
  * failure the rest goes on with a new one (`ready`).
  */
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, watch, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import {
   Agent, PLACE, PROGRAMS, Pipe, REAL, ROOT, SHARED, TEST, agentAs, aside, exe, makeAccount, prepare, ps, psAs, run, sddl, service, sleep, startService, stopService, untilState, versionOf,
@@ -673,6 +673,32 @@ test('starszy program nie zastępuje nowszego pomocnika, a naprawa i powrót po 
   }
 })
 
+test('po przerwanej aktualizacji nie wchodzi pomocnik starszy od obu wersji, a okno mówi, że trzeba zaktualizować program', async () => {
+  await ready('helper-test-next')
+  await stopService(TEST)
+  const versions = (): string[] => ['rs-service', 'rs-admin'].map((f) => versionOf(`${TEST.programs}\\${f}.exe`))
+  // Only the number in the file counts here, and that of Node is a third one, newer than both builds.
+  ps(`Copy-Item '${PROGRAMS}\\node.exe' '${TEST.programs}\\rs-admin.exe' -Force`)
+  const cut = versions()
+  expect(cut[0]).toBe(NEXT)
+  expect(Number(cut[1]!.split('.')[0]), cut[1]).toBeGreaterThan(9)
+  for (const who of [stranger, owner]) {
+    const said = agentAs(who, 'helper-test', [{ send: { cmd: 'helper.status' } }]).answers[0]!
+    expect.soft(said, who.name).toMatchObject({ ok: true, state: 'newer', detail: expect.stringMatching(/nowsz[\s\S]*Zaktualizuj program/) as unknown })
+  }
+  const r = install('helper-test')
+  expect.soft(r.code, r.out).toBe(26)
+  expect.soft(r.out).toMatch(noNewer)
+  expect.soft(versions()).toEqual(cut)
+  // One of the two may still finish what was begun.
+  const next = Agent.open('helper-test-next')
+  expect.soft(await next.ask('helper.status')).toMatchObject({ state: 'outdated' })
+  await next.close()
+  const end = install('helper-test-next')
+  expect(end.code, end.out).toBe(0)
+  expect(versions()).toEqual([NEXT, NEXT])
+})
+
 test('folder danych podmieniony na dowiązanie: usługa nie rusza, a instalacja odkłada je na bok', async () => {
   await ready('helper-test-next')
   await stopService(TEST)
@@ -840,6 +866,47 @@ test('prawa folderu danych zmienione, gdy usługa działa: nie ma biletu, a pono
   } finally {
     pipe.close()
     for (const f of aside(TEST)) ps(`Remove-Item -Recurse -Force '${f}'`)
+  }
+})
+
+test('dziennik usługi nie prowadzi zapisu gdzie indziej, a po zmianie praw folderu milknie aż do ponownej instalacji', async () => {
+  await ready('helper-test-next')
+  const held = await Pipe.open(TEST), folder = `${TEST.data}\\log`, log = `${folder}\\service.log`, target = `${PLACE}\\cudzy.txt`
+  // The service writes a line for it, and nobody has to send a command before.
+  const tooLong = async (): Promise<void> => {
+    const p = await Pipe.open(TEST)
+    p.raw(`{"id":1,"cmd":"hello","x":"${'a'.repeat(1024 * 1024)}"}\n`)
+    expect(await p.gone()).toBe(true)
+  }
+  try {
+    await tooLong()
+    expect(readFileSync(log, 'utf8')).toContain('linia dłuższa niż 1 MB')
+    // „Kontynuuj” in the Explorer, and a program of the account that puts a link in place of the log.
+    ps(`icacls '${folder}' /grant '*${owner.sid}:(OI)(CI)F' | Out-Null`)
+    writeFileSync(target, 'moje')
+    rmSync(log)
+    symlinkSync(target, log, 'file')
+    await tooLong()
+    expect.soft(readFileSync(target, 'utf8')).toBe('moje')
+    rmSync(log)
+    writeFileSync(log, '')
+    expect(await held.ask('hello')).toMatchObject({ ok: false, code: 'blad', error: expect.stringContaining('zmienione uprawnienia') as unknown })
+    await tooLong()
+    expect.soft(readFileSync(log, 'utf8')).toBe('')
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    held.close()
+    await startService(TEST)
+    const { pid } = service(TEST)
+    await tooLong()
+    const lines = readFileSync(log, 'utf8')
+    expect(lines).toContain(`start ${NEXT}, proces ${pid}`)
+    expect(lines).toContain('linia dłuższa niż 1 MB')
+  } finally {
+    held.close()
+    rmSync(target, { force: true })
+    // The folder with the other rights, which the installation has set aside.
+    ps(`Get-ChildItem '${TEST.data}' -Force -Filter 'log.obcy-*' | Remove-Item -Recurse -Force`)
   }
 })
 

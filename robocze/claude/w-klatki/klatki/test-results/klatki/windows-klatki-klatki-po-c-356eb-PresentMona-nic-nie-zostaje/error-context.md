@@ -7,36 +7,17 @@
 # Test info
 
 - Name: windows\klatki.spec.ts >> klatki: po ciszy, po zabiciu usługi i po zabiciu PresentMona nic nie zostaje
-- Location: tests\windows\klatki.spec.ts:243:1
+- Location: tests\windows\klatki.spec.ts:244:1
 
 # Error details
 
 ```
-Error: logman: 2147946600 
-Data Collector Set                      Type                          Status
--------------------------------------------------------------------------------
-
-Error:
-The GUID passed was not recognized as valid by a WMI data provider.
-
+Error: po 12000 ms zostało: RegulatedSpaceFramesTest                Trace                         Running
 ```
 
 # Test source
 
 ```ts
-  20  | const NEXT = '9.9.9'
-  21  | 
-  22  | let me: string
-  23  | const setup = (build: string, ...args: string[]): Ran => run(exe(build, 'rs-setup'), args)
-  24  | const install = (build = 'helper-test', ...more: string[]): Ran => setup(build, 'install', '--test-root', PLACE, '--test-owner', me, ...more)
-  25  | 
-  26  | test.beforeAll(() => {
-  27  |   prepare()
-  28  |   me = ps('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value')
-  29  |   if (!existsSync(WINDOW)) {
-  30  |     const r = run('C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe', ['/nologo', '/codepage:65001', '/platform:x64', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', `/out:${WINDOW}`, resolve('helper/tests/frames-windows/Okno.cs')])
-  31  |     if (r.code !== 0) throw new Error(r.out)
-  32  |   }
   33  |   if (service(REAL).exists) setup('helper', 'remove')
   34  |   if (service(TEST).exists) setup('helper-test-next', 'remove')
   35  |   const r = install()
@@ -121,109 +102,122 @@ The GUID passed was not recognized as valid by a WMI data provider.
   114 |   console.log(`${rows.length} klatek, ${rows[0]?.[0]}–${rows.at(-1)?.[0]} ms, skrót ${rec.markedAt} ms, ${JSON.stringify(about)}`)
   115 |   return rec
   116 | }
-  117 | const sessions = (): string => {
-  118 |   const r = run('logman.exe', ['query', '-ets'])
-  119 |   // No answer is not „there is none”.
-> 120 |   if (r.code !== 0) throw new Error(`logman: ${r.code} ${r.out}`)
-      |                           ^ Error: logman: 2147946600 
-  121 |   return r.out
-  122 | }
-  123 | /** Neither the process nor its trace session. */
-  124 | async function nothingLeft(ms: number): Promise<void> {
-  125 |   const end = Date.now() + ms
-  126 |   let left = ''
-  127 |   do {
-  128 |     left = `${running().map((p) => p.id).join()} ${/^RegulatedSpaceFrames.*$/m.exec(sessions())?.[0] ?? ''}`.trim()
-  129 |     if (!left) return
-  130 |     await sleep(500)
-  131 |   } while (Date.now() < end)
-  132 |   throw new Error(`po ${ms} ms zostało: ${left}`)
-  133 | }
-  134 | 
-  135 | type Row = [number, number, number, number, number]
-  136 | /** Asks as the agent does until `enough` or the time is up. */
-  137 | async function frames(pipe: Pipe, ms: number, enough: (rows: Row[]) => boolean): Promise<{ rows: Row[]; last: Line }> {
-  138 |   const rows: Row[] = []
-  139 |   let from = 0
-  140 |   for (const end = Date.now() + ms; ; await sleep(500)) {
-  141 |     const last = await pipe.ask('frames.take', { from })
-  142 |     expect(last).toMatchObject({ ok: true })
-  143 |     from = last.next as number
-  144 |     rows.push(...(last.rows as Row[]))
-  145 |     if (last.ended || enough(rows) || Date.now() > end) return { rows, last }
-  146 |   }
-  147 | }
-  148 | 
-  149 | test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i oddaje klatki okna, także zacięcie', async () => {
-  150 |   const pid = await game(60, 120, 60_000, 300)
-  151 |   const pipe = await holdService(TEST)
-  152 |   expect(await pipe.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
-  153 |   expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
-  154 |   const now = running()
-  155 |   expect(now).toHaveLength(1)
-  156 |   expect(now[0]!.owner).toMatch(/LOCAL SERVICE$/)
-  157 |   expect(sessions()).toContain(SESSION)
-  158 |   // Another one may have taken its place meanwhile (ScreenProbe), so it is found anew. Its rights: nothing beyond what every program has.
-  159 |   const found = await meanwhile(pipe, psLater(`
-  160 |     [Diagnostics.Process]::EnterDebugMode()
-  161 |     Add-Type -Namespace Rs -Name T -MemberDefinition '
-  162 |       [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p);
-  163 |       [DllImport("advapi32.dll", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr p, int a, out IntPtr t);
-  164 |       [DllImport("advapi32.dll", SetLastError=true)] public static extern bool GetTokenInformation(IntPtr t, int c, byte[] b, int l, out int n);
-  165 |       [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool LookupPrivilegeName(string s, byte[] l, System.Text.StringBuilder n, ref int c);'
-  166 |     Get-CimInstance Win32_Process -Filter "ProcessId = $PID" | Out-Null
-  167 |     $t = [IntPtr]::Zero; $n = 0; $b = New-Object byte[] 4096
-  168 |     $p = Get-CimInstance Win32_Process -Filter "Name like 'PresentMon%'"
-  169 |     "$($p.ParentProcessId)"; $p.CommandLine
-  170 |     if (-not [Rs.T]::OpenProcessToken([Rs.T]::OpenProcess(0x1000, $false, $p.ProcessId), 8, [ref]$t)) { throw "token: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
-  171 |     if (-not [Rs.T]::GetTokenInformation($t, 3, $b, $b.Length, [ref]$n)) { throw 'uprawnienia' }
-  172 |     for ($i = 0; $i -lt [BitConverter]::ToInt32($b, 0); $i++) { $c = 200; $s = New-Object Text.StringBuilder 200; [Rs.T]::LookupPrivilegeName($null, [byte[]]$b[(4 + 12 * $i)..(11 + 12 * $i)], $s, [ref]$c) | Out-Null; "$s" }`))
-  173 |   const [parent, line, ...rights] = found.split(/\r?\n/)
-  174 |   expect(Number(parent)).toBe(service(TEST).pid)
-  175 |   expect(line).toContain(`"${INSTALLED}"`)
-  176 |   expect(line).toContain('--no_track_input')
-  177 |   expect(rights).toEqual(['SeChangeNotifyPrivilege'])
-  178 | 
-  179 |   // One at a time, whoever asks.
-  180 |   const other = await Pipe.open(TEST)
-  181 |   expect(await other.ask('frames.start')).toMatchObject({ ok: false, code: 'zajete' })
-  182 |   expect(await other.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
-  183 |   expect(await other.ask('frames.stop')).toMatchObject({ ok: true })
-  184 |   expect(running()).toHaveLength(1)
-  185 | 
-  186 |   const { rows, last } = await frames(pipe, 75_000, (r) => r.some((x) => x[1] === pid && x[2] > 250))
-  187 |   const mine = rows.filter((r) => r[1] === pid)
-  188 |   const between = mine.map((r) => r[2]).sort((a, b) => a - b)
-  189 |   console.log(`${rows.length} klatek, okna ${mine.length}, mediana ${between[between.length >> 1]} ms, najdłuższa ${between.at(-1)} ms, ekran: ${[...new Set(mine.map((r) => (r[3] < 0 ? r[3] : 'ms')))].join()}, why: ${String(last.why)}`)
-  190 |   expect(last).toMatchObject({ why: null, ended: false })
-  191 |   expect(mine.length).toBeGreaterThan(300)
-  192 |   expect(between[between.length >> 1]).toBeGreaterThan(14)
-  193 |   expect(between[between.length >> 1]).toBeLessThan(20)
-  194 |   expect(between.at(-1)).toBeGreaterThan(280)
-  195 |   expect(between.at(-1)).toBeLessThan(600)
-  196 |   for (let i = 1; i < mine.length; i++) expect(mine[i]![0]).toBeGreaterThan(mine[i - 1]![0])
-  197 | 
-  198 |   expect(await pipe.ask('frames.stop')).toMatchObject({ ok: true })
-  199 |   await nothingLeft(0)
-  200 |   // The place is free again, also when the one who measured simply goes away.
-  201 |   expect(await other.ask('frames.start')).toMatchObject({ ok: true })
-  202 |   expect(running()).toHaveLength(1)
-  203 |   other.close()
-  204 |   await nothingLeft(10_000)
-  205 |   pipe.close()
-  206 | })
-  207 | 
-  208 | test('klatki: program z innej sesji Windowsa nie dostaje klatek tej', async () => {
-  209 |   const pid = await game(60, 200)
-  210 |   const out = `${ROOT}\\sesja0.json`
-  211 |   writeFileSync(`${ROOT}\\sesja0.cjs`, `
-  212 |     const { connect } = require('node:net'), lines = require('node:readline'), fs = require('node:fs')
-  213 |     const s = connect('\\\\\\\\.\\\\pipe\\\\${TEST.pipe}'); let id = 0; const wait = {}, rows = []
-  214 |     lines.createInterface({ input: s }).on('line', (l) => { const r = JSON.parse(l); wait[r.re]?.(r) })
-  215 |     const ask = (cmd, a) => new Promise((r) => { wait[++id] = r; s.write(JSON.stringify({ ...a, cmd, id }) + '\\n') })
-  216 |     s.on('connect', async () => {
-  217 |       const start = await ask('frames.start'); let from = 0
-  218 |       for (let i = 0; i < 40; i++) { const r = await ask('frames.take', { from }); from = r.next; rows.push(...(r.rows ?? [])); await new Promise((d) => setTimeout(d, 500)) }
-  219 |       fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ start, rows })); s.end()
-  220 |     })
+  117 | /** While a session opens or closes, the list itself may fail; that is not „there is none”. */
+  118 | function sessions(): string {
+  119 |   let r = run('logman.exe', ['query', '-ets'])
+  120 |   for (let i = 0; i < 20 && r.code !== 0; i++) r = run('logman.exe', ['query', '-ets'])
+  121 |   if (r.code !== 0) throw new Error(`logman: ${r.code} ${r.out}`)
+  122 |   return r.out
+  123 | }
+  124 | /** Neither the process nor its trace session. */
+  125 | async function nothingLeft(ms: number): Promise<void> {
+  126 |   const end = Date.now() + ms
+  127 |   let left = ''
+  128 |   do {
+  129 |     left = `${running().map((p) => p.id).join()} ${/^RegulatedSpaceFrames.*$/m.exec(sessions())?.[0] ?? ''}`.trim()
+  130 |     if (!left) return
+  131 |     await sleep(500)
+  132 |   } while (Date.now() < end)
+> 133 |   throw new Error(`po ${ms} ms zostało: ${left}`)
+      |         ^ Error: po 12000 ms zostało: RegulatedSpaceFramesTest                Trace                         Running
+  134 | }
+  135 | 
+  136 | type Row = [number, number, number, number, number]
+  137 | /** Asks as the agent does until `enough` or the time is up. */
+  138 | async function frames(pipe: Pipe, ms: number, enough: (rows: Row[]) => boolean): Promise<{ rows: Row[]; last: Line }> {
+  139 |   const rows: Row[] = []
+  140 |   let from = 0
+  141 |   for (const end = Date.now() + ms; ; await sleep(500)) {
+  142 |     const last = await pipe.ask('frames.take', { from })
+  143 |     expect(last).toMatchObject({ ok: true })
+  144 |     from = last.next as number
+  145 |     rows.push(...(last.rows as Row[]))
+  146 |     if (last.ended || enough(rows) || Date.now() > end) return { rows, last }
+  147 |   }
+  148 | }
+  149 | 
+  150 | test('klatki: usługa uruchamia PresentMon na LocalService bez uprawnień i oddaje klatki okna, także zacięcie', async () => {
+  151 |   const pid = await game(60, 120, 60_000, 300)
+  152 |   const pipe = await holdService(TEST)
+  153 |   expect(await pipe.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
+  154 |   expect(await pipe.ask('frames.start')).toMatchObject({ ok: true })
+  155 |   const now = running()
+  156 |   expect(now).toHaveLength(1)
+  157 |   expect(now[0]!.owner).toMatch(/LOCAL SERVICE$/)
+  158 |   expect(sessions()).toContain(SESSION)
+  159 |   // Another one may have taken its place meanwhile (ScreenProbe), so it is found anew. Its rights: nothing beyond what every program has.
+  160 |   const found = await meanwhile(pipe, psLater(`
+  161 |     [Diagnostics.Process]::EnterDebugMode()
+  162 |     Add-Type -Namespace Rs -Name T -MemberDefinition '
+  163 |       [DllImport("kernel32.dll", SetLastError=true)] public static extern IntPtr OpenProcess(int a, bool i, int p);
+  164 |       [DllImport("advapi32.dll", SetLastError=true)] public static extern bool OpenProcessToken(IntPtr p, int a, out IntPtr t);
+  165 |       [DllImport("advapi32.dll", SetLastError=true)] public static extern bool GetTokenInformation(IntPtr t, int c, byte[] b, int l, out int n);
+  166 |       [DllImport("advapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool LookupPrivilegeName(string s, byte[] l, System.Text.StringBuilder n, ref int c);'
+  167 |     Get-CimInstance Win32_Process -Filter "ProcessId = $PID" | Out-Null
+  168 |     $t = [IntPtr]::Zero; $n = 0; $b = New-Object byte[] 4096
+  169 |     $p = Get-CimInstance Win32_Process -Filter "Name like 'PresentMon%'"
+  170 |     "$($p.ParentProcessId)"; $p.CommandLine
+  171 |     if (-not [Rs.T]::OpenProcessToken([Rs.T]::OpenProcess(0x1000, $false, $p.ProcessId), 8, [ref]$t)) { throw "token: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
+  172 |     if (-not [Rs.T]::GetTokenInformation($t, 3, $b, $b.Length, [ref]$n)) { throw 'uprawnienia' }
+  173 |     for ($i = 0; $i -lt [BitConverter]::ToInt32($b, 0); $i++) { $c = 200; $s = New-Object Text.StringBuilder 200; [Rs.T]::LookupPrivilegeName($null, [byte[]]$b[(4 + 12 * $i)..(11 + 12 * $i)], $s, [ref]$c) | Out-Null; "$s" }`))
+  174 |   const [parent, line, ...rights] = found.split(/\r?\n/)
+  175 |   expect(Number(parent)).toBe(service(TEST).pid)
+  176 |   expect(line).toContain(`"${INSTALLED}"`)
+  177 |   expect(line).toContain('--no_track_input')
+  178 |   expect(rights).toEqual(['SeChangeNotifyPrivilege'])
+  179 | 
+  180 |   // One at a time, whoever asks.
+  181 |   const other = await Pipe.open(TEST)
+  182 |   expect(await other.ask('frames.start')).toMatchObject({ ok: false, code: 'zajete' })
+  183 |   expect(await other.ask('frames.take', { from: 0 })).toMatchObject({ ok: false, code: 'brak' })
+  184 |   expect(await other.ask('frames.stop')).toMatchObject({ ok: true })
+  185 |   expect(running()).toHaveLength(1)
+  186 | 
+  187 |   const { rows, last } = await frames(pipe, 75_000, (r) => r.some((x) => x[1] === pid && x[2] > 250))
+  188 |   const mine = rows.filter((r) => r[1] === pid)
+  189 |   const between = mine.map((r) => r[2]).sort((a, b) => a - b)
+  190 |   console.log(`${rows.length} klatek, okna ${mine.length}, mediana ${between[between.length >> 1]} ms, najdłuższa ${between.at(-1)} ms, ekran: ${[...new Set(mine.map((r) => (r[3] < 0 ? r[3] : 'ms')))].join()}, why: ${String(last.why)}`)
+  191 |   expect(last).toMatchObject({ why: null, ended: false })
+  192 |   expect(mine.length).toBeGreaterThan(300)
+  193 |   expect(between[between.length >> 1]).toBeGreaterThan(14)
+  194 |   expect(between[between.length >> 1]).toBeLessThan(20)
+  195 |   expect(between.at(-1)).toBeGreaterThan(280)
+  196 |   expect(between.at(-1)).toBeLessThan(600)
+  197 |   for (let i = 1; i < mine.length; i++) expect(mine[i]![0]).toBeGreaterThan(mine[i - 1]![0])
+  198 | 
+  199 |   expect(await pipe.ask('frames.stop')).toMatchObject({ ok: true })
+  200 |   await nothingLeft(0)
+  201 |   // The place is free again, also when the one who measured simply goes away.
+  202 |   expect(await other.ask('frames.start')).toMatchObject({ ok: true })
+  203 |   expect(running()).toHaveLength(1)
+  204 |   other.close()
+  205 |   await nothingLeft(10_000)
+  206 |   pipe.close()
+  207 | })
+  208 | 
+  209 | test('klatki: program z innej sesji Windowsa nie dostaje klatek tej', async () => {
+  210 |   const pid = await game(60, 200)
+  211 |   const out = `${ROOT}\\sesja0.json`
+  212 |   writeFileSync(`${ROOT}\\sesja0.cjs`, `
+  213 |     const { connect } = require('node:net'), lines = require('node:readline'), fs = require('node:fs')
+  214 |     const s = connect('\\\\\\\\.\\\\pipe\\\\${TEST.pipe}'); let id = 0; const wait = {}, rows = []
+  215 |     lines.createInterface({ input: s }).on('line', (l) => { const r = JSON.parse(l); wait[r.re]?.(r) })
+  216 |     const ask = (cmd, a) => new Promise((r) => { wait[++id] = r; s.write(JSON.stringify({ ...a, cmd, id }) + '\\n') })
+  217 |     s.on('connect', async () => {
+  218 |       const start = await ask('frames.start'); let from = 0
+  219 |       for (let i = 0; i < 40; i++) { const r = await ask('frames.take', { from }); from = r.next; rows.push(...(r.rows ?? [])); await new Promise((d) => setTimeout(d, 500)) }
+  220 |       fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ start, rows })); s.end()
+  221 |     })
+  222 |     s.on('error', (e) => fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ error: String(e) })))`)
+  223 |   const hold = await holdService(TEST)
+  224 |   ps(`Register-ScheduledTask -TaskName RsSesja0 -Action (New-ScheduledTaskAction -Execute '${PROGRAMS}\\node.exe' -Argument '${ROOT}\\sesja0.cjs') -Principal (New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType S4U) -Force | Out-Null; Start-ScheduledTask RsSesja0`)
+  225 |   for (const end = Date.now() + 60_000; !existsSync(out) && Date.now() < end; ) await sleep(500)
+  226 |   ps('Unregister-ScheduledTask RsSesja0 -Confirm:$false')
+  227 |   const r = JSON.parse(readFileSync(out, 'utf8')) as { start: Line; rows: Row[]; error?: string }
+  228 |   expect(r).toMatchObject({ start: { ok: true } })
+  229 |   // Everything that shows frames on this machine is in the other session.
+  230 |   expect(r.rows).toEqual([])
+  231 |   await nothingLeft(10_000)
+  232 |   // They were there: PresentMon saw them all the time, and the service kept them for itself.
+  233 |   const [, all, own] = /klatki: koniec, odebrane (\d+), z tej sesji Windowsa (\d+)/.exec(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8').split(/\r?\n/).findLast((l) => l.includes('klatki: koniec'))!)!
 ```

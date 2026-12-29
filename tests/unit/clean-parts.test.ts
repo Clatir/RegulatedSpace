@@ -30,7 +30,7 @@ const no = (code: HelperReply['code'], error: string): HelperReply => ({ re: 1, 
 const file = (mb: number, more: Record<string, number> = {}) => ({ alloc: mb * MB, mtime: OLD, ...more })
 const later = <T extends object>(o: T) => new Proxy({}, { get: (_, m) => async (...a: unknown[]) => (o[m as keyof T] as (...x: unknown[]) => unknown).apply(o, a) }) as never
 
-interface Disk { letter: string; tree: TestDir; dirFlags?: Record<string, number>; serial?: string; at?: number }
+interface Disk { letter: string; tree: TestDir; dirFlags?: Record<string, number>; serial?: string; at?: number; network?: boolean }
 const local = (tree: TestDir, more: TestDir = {}): TestDir => ({ Users: { Test: { AppData: { Local: tree }, ...more } } })
 const cache = (mb: number): TestDir => ({ 'User Data': { Default: { Cache: { Cache_Data: { x: file(mb) } }, 'Code Cache': { js: { y: file(1) } }, History: file(2), 'History-journal': file(1) } } })
 const usual: Disk = {
@@ -46,7 +46,7 @@ const FOX = `${HOME}\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\a.default`
 const profile = (o: TestDir): Disk[] => [{ letter: 'C', tree: { Users: { Test: { AppData: { Roaming: { Mozilla: { Firefox: { Profiles: { 'a.default': o } } } } } } } } }]
 const fox = profile({ 'cookies.sqlite': file(3), 'cookies.sqlite-wal': file(1), 'cookies.sqlite-shm': file(1) })
 
-interface Now { dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
+interface Now { record?: number; seq?: number; dir?: boolean; bytes?: number; files?: number; newest?: number; error?: string }
 interface Options {
   disks?: Disk[]
   /** What is in the computer now; by default the scanned disks. */
@@ -73,7 +73,7 @@ function setup(o: Options = {}) {
   const disks = o.disks ?? [usual]
   disks.forEach((x, k) => {
     const at = x.at ?? NOW - 60_000
-    writeFileSync(join(dir, 'x.rss'), buildScan({ tree: x.tree, dirFlags: x.dirFlags, header: { startedAt: at, finishedAt: at + 1000, volume: { letter: x.letter, path: `${x.letter}:\\`, serial: x.serial ?? `S-${x.letter}` } } }))
+    writeFileSync(join(dir, 'x.rss'), buildScan({ tree: x.tree, dirFlags: x.dirFlags, header: { startedAt: at, finishedAt: at + 1000, volume: { letter: x.letter, path: `${x.letter}:\\`, serial: x.serial ?? `S-${x.letter}`, ...(x.network && { kind: 'network' as const, fs: 'ext4' }) } } }))
     engine.take(`1111111${k}-2222-3333-4444-555555555555`, join(dir, 'x.rss'))
   })
   const calls: string[] = []
@@ -200,10 +200,29 @@ describe('the list', () => {
 
   it('names the disks a number leaves out', async () => {
     const t = setup({ volumes: [{ letter: 'C' }, { letter: 'D' }, { letter: 'E' }, { letter: 'F', fs: 'exFAT' }, { letter: 'N', kind: 'network' }] })
-    expect(await t.row('recycle-bin')).toMatchObject({ bytes: 10 * MB, disks: ['C:'], partial: 'Bez dysków D: i E:, bo nie ma ich skanów.' })
+    expect(await t.row('recycle-bin')).toMatchObject({ bytes: 10 * MB, disks: ['C:'], partial: 'Bez dysków D: i E:, bo nie ma ich skanów. Bez dysku sieciowego N:, bo Windows nie ma na nim Kosza.' })
     // Nothing on the scanned one is not nothing at all.
-    expect(await t.row('driver-installers')).toMatchObject({ bytes: null, why: 'Potrzebny jest skan dysków D: i E:.' })
+    expect(await t.row('driver-installers')).toMatchObject({ bytes: null, why: 'Potrzebny jest skan dysków D:, E: i N:.' })
     expect(await t.row('temp')).toMatchObject({ bytes: 5 * MB, partial: null })
+  })
+
+  it('counts a network disk with the places of any disk, whatever system of files its server has', async () => {
+    const net: Disk = { letter: 'N', network: true, tree: { SteamLibrary: { steamapps: { shadercache: { 440: file(6) } } }, '$Recycle.Bin': { [SID]: { $RAAAAAA: file(100), $IAAAAAA: file(0) } } } }
+    const unscanned = setup({ volumes: [{ letter: 'C' }, { letter: 'N', kind: 'network' }] })
+    expect(await unscanned.row('shaders-steam')).toMatchObject({ bytes: null, why: 'Potrzebny jest skan dysku N:.' })
+    expect(await unscanned.row('temp')).toMatchObject({ bytes: 5 * MB, partial: null })
+    const t = setup({ disks: [usual, net], volumes: [{ letter: 'C' }, { letter: 'N', kind: 'network', fs: 'ext4' }], disk: (path) => (path.startsWith('N:') ? { record: 0, seq: 0 } : undefined) })
+    expect(await t.row('shaders-steam')).toMatchObject({ bytes: 6 * MB, disks: ['C:', 'N:'], partial: null })
+    // Windows has no bin there, and the number of the bin says so.
+    expect(await t.row('recycle-bin')).toMatchObject({ bytes: 10 * MB, disks: ['C:'], partial: 'Bez dysku sieciowego N:, bo Windows nie ma na nim Kosza.' })
+    expect(await t.measure('shaders-steam')).toMatchObject([{ bytes: 6 * MB, net: 1, disks: ['N:'] }])
+    expect(await t.measure('temp')).toMatchObject([{ bytes: 5 * MB }])
+    expect((await t.measure('temp'))[0]).not.toHaveProperty('net')
+  })
+
+  it('a network disk that is not connected now is said by its own words', async () => {
+    const net: Disk = { letter: 'N', network: true, tree: { a: file(1) } }
+    expect((await setup({ disks: [usual, net], volumes: [{ letter: 'C' }] }).list()).gaps).toEqual(['Dysk sieciowy N: nie jest teraz podłączony, więc jego skan nie jest tu liczony.'])
   })
 
   it('a folder the scan could not read is not an empty one', async () => {

@@ -28,8 +28,9 @@ describe('what may be moved to another disk', () => {
   it('not the files of a virtual machine, wherever they are', () => {
     for (const path of ['C:\\Users\\Test\\AppData\\Local\\wsl\\ext4.vhdx', 'D:\\Maszyny\\dysk.vmdk']) expect(moveReason(row({ path, kind: 'maszyny' }), disk()), path).toContain('Przenieś ją w programie, w którym działa')
   })
-  it('only from an internal NTFS disk', () => {
-    expect(moveReason(row(), disk({ kind: 'network' }))).toContain('Z tego dysku')
+  it('from a network disk with any system of files, and from an NTFS disk of this computer', () => {
+    for (const fs of ['NTFS', 'ext4', '']) expect(moveReason(row({ path: 'Z:\\Filmy\\film.mkv' }), disk({ kind: 'network', letter: 'Z', path: 'Z:\\', fs })), fs).toBeNull()
+    expect(moveReason(row({ path: 'Z:\\#recycle\\film.mkv' }), disk({ kind: 'network', letter: 'Z', path: 'Z:\\' }))).toContain('Kosz serwera')
     expect(moveReason(row(), disk({ fs: 'exFAT' }))).toContain('Z tego dysku')
   })
 })
@@ -43,6 +44,9 @@ describe('what may stay only in the cloud', () => {
     expect(cloudReason(row({ flags: F.CLOUD, alloc: 0 }))).toBe('Ten plik jest już tylko w chmurze.')
     expect(cloudReason(row({ dir: true, alloc: 0 }))).toBe('Wszystko tutaj jest już tylko w chmurze.')
     expect(cloudReason(row({ keep: true }))).toContain('nie ruszać')
+  })
+  it('is about the folders of a cloud on this computer, not about a network disk', () => {
+    expect(cloudReason(row({ flags: F.CLOUD }), disk({ kind: 'network' }))).toContain('na dyskach tego komputera')
   })
 })
 

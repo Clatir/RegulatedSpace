@@ -9,7 +9,7 @@ import { errorText } from '../../lib/errors'
 import { BinProgress } from '../quarantine/BinProgress'
 import { toast } from '../../store/toasts'
 import { apartFromStopped, removedWords, toastMoved } from '../quarantine/store'
-import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
+import { forGoodNote, refusal } from '../quarantine/words'
 import { reloadDoubles, useDoubles, type Asked } from './store'
 
 type Step = { at: 'ask' | 'move' } | { at: 'failed'; error: string } | { at: 'left'; refused: PutResult[]; lost: DoublesTaken['lost']; error: string | null }
@@ -92,7 +92,7 @@ export function DoublesDialog({ asked }: { asked: Asked }) {
           <PathList label="Co zniknie" testId="doubles-paths" rows={asked.files.map((f) => ({ path: f.path, amount: formatSize(f.alloc), note: note(f) }))} />
           {other && <p className="leading-snug text-warn">Część plików leży na innym dysku i może być kopią zapasową.</p>}
           <p className="leading-snug">Miejsce wróci dopiero po opróżnieniu kwarantanny. Do tego czasu wszystko da się przywrócić.</p>
-          <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>
+          <p className="leading-snug text-muted">{forGoodNote((asked.net ?? 0) < asked.files.length, !!asked.net)}</p>
           {step.at === 'failed' && (
             <p className="leading-snug text-danger" role="alert" data-testid="doubles-failed">
               {step.error}

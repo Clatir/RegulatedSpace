@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Settings } from '@shared/api'
 import type { DoubleFile, DoublesFound } from '@shared/doubles'
+import { DoublesDialog } from '../../src/renderer/features/doubles/DoublesDialog'
 import { DoublesView } from '../../src/renderer/features/doubles/DoublesView'
 import { choose, findDoubles, useDoubles } from '../../src/renderer/features/doubles/store'
 import { diskKey } from '../../src/renderer/features/scan/disks'
@@ -249,10 +250,26 @@ describe('what is chosen among duplicates', () => {
     expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Tego pliku już tam nie ma.'])
   })
 
-  it('a network disk has no search, because nothing can go from it to the quarantine', async () => {
-    await show(scanOf('Z', { a: { x: 5 } }, 'network'))
+  it('a network disk has the search too, and the question before a removal for good says how many times Windows asks', async () => {
+    const Z = scanOf('Z', { a: { x: 5 } }, 'network')
+    views = [C, D, Z]
+    await show(Z)
+    expect(at('doubles-find')).not.toBeNull()
+    expect(host.textContent).toContain('idą przez sieć')
+    const note = async (files: DoubleFile[], net?: number): Promise<string> => {
+      await act(async () => root.render(h(DoublesDialog, { asked: { run: 1, files, bytes: GB, disk: 'Z:\\', net } })))
+      return document.body.textContent!
+    }
+    const [near, far] = [file(1, 'C:\\a'), file(2, 'Z:\\a', { scanId: 'Z' })]
+    expect(await note([near, far], 1)).toContain('dwa razy')
+    expect(await note([far], 1)).not.toContain('dwa razy')
+    expect(await note([near])).not.toContain('dwa razy')
+  })
+  it('a disk of this computer without NTFS has none, and says why', async () => {
+    const E = new ScanView('E', buildScan({ tree: { a: 5 }, header: { volume: { letter: 'E', path: 'E:\\', fs: 'exFAT' } } }))
+    await show(E)
     expect(at('doubles-find')).toBeNull()
-    expect(host.textContent).toContain('tylko na dyskach NTFS')
+    expect(host.textContent).toContain('na dyskach NTFS w tym komputerze i na dyskach sieciowych')
   })
 })
 

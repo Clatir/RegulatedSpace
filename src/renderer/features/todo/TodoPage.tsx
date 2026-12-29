@@ -129,7 +129,7 @@ export function TodoPage() {
         <p className="text-muted">Czytam pomiary startu, listę programów i kwarantannę…</p>
       ) : items.length === 0 ? (
         <EmptyState
-          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : unchecked.length ? 'Dyski wewnętrzne są zeskanowane i nie ma na nich nic do zrobienia.' : 'Dyski wewnętrzne są zeskanowane i nic nie wymaga uwagi.'}
+          why={scanning ? 'Trwa skan. Lista pojawi się, gdy się skończy.' : unchecked.length ? 'Dyski są zeskanowane i nie ma na nich nic do zrobienia.' : 'Dyski są zeskanowane i nic nie wymaga uwagi.'}
           action={toDisk}
           data-testid="todo-empty"
         />

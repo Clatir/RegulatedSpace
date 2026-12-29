@@ -9,7 +9,7 @@ import { PathList } from '../../components/PathList'
 import { ProgressBar } from '../../components/ui'
 import { go } from '../../store/nav'
 import { listenToBin, restore, useBin } from '../quarantine/store'
-import { FOR_GOOD_NOTE, refusal } from '../quarantine/words'
+import { forGoodNote, refusal } from '../quarantine/words'
 import { closeApp, measureClean, runClean, useClean } from './store'
 import { amountWords, apart, chosenOf, doneWords, goneWords, insideWords, readyWords, specialWords, type Taken } from './words'
 
@@ -32,10 +32,12 @@ function CleanProgress() {
     ? 'Zaczynam…'
     : moving?.what === 'przywrocenie'
       ? 'Przywracam pliki na swoje miejsce…'
+      : moving?.what === 'usuwanie'
+        ? 'Usuwam z dysku sieciowego…'
       : step.what === 'windows'
         ? `${name}: Windows pyta o zgodę, a potem sprząta sam i nie podaje, ile zostało. Trwa to ${formatDuration(Math.max(0, now - step.since))}.`
         : step.what === 'zgoda'
-          ? 'Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.'
+          ? `Windows pyta o zgodę na trwałe usunięcie, ze wszystkich kategorii razem. Bez zgody pliki wrócą na swoje miejsce.${moving?.note ? ` ${moving.note}` : ''}`
           : step.what === 'pozwolenie' && moving?.what === 'pozwolenie'
             ? 'Windows pyta o zgodę na przeniesienie tego, co należy do administratora komputera, ze wszystkich kategorii razem.'
             : `${step.what === 'pozwolenie' ? 'Miejsca administratora' : name}: przenoszę do kwarantanny${counts ? `, ${formatNumber(counts.done)} z ${formatNumber(counts.total)}` : '…'}`
@@ -70,6 +72,8 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
   const items = going.flatMap((r) => r.items)
   const dropped = (ready ?? []).flatMap((r) => r.dropped)
   const droppedCount = (ready ?? []).reduce((a, r) => a + r.droppedCount, 0)
+  const net = going.reduce((a, r) => a + (r.net ?? 0), 0)
+  const near = going.some((r) => categoryOf(r.id)!.how === 'kwarantanna' && r.places > (r.net ?? 0))
   const special = specialWords(going.reduce((a, r) => a + r.special, 0))
   const close = () => {
     if (running) return
@@ -160,7 +164,7 @@ export function ConfirmDialog({ asks, onClose }: { asks: CleanAsk[]; onClose: ()
           Do kwarantanny {plural(sum.back.files, 'trafi', 'trafią', 'trafi')} {counted(sum.back.files, 'plik', 'pliki', 'plików')}, {formatSize(sum.back.bytes)}. Wszystko da się stamtąd przywrócić, a miejsce wróci dopiero po jej opróżnieniu. Jeśli coś z tego należy do administratora komputera, Windows zapyta o zgodę na końcu, o wszystkie kategorie razem.
         </p>
       )}
-      {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{FOR_GOOD_NOTE}</p>}
+      {ready && going.length > byWindows.length && <p className="leading-snug text-muted">{forGoodNote(near, net > 0)}</p>}
       {byWindows.length > 0 && (
         <p className="leading-snug text-warn" data-testid="clean-confirm-gone">
           Bez cofnięcia: {byWindows.map((r) => goneWords({ ...r, name: categoryOf(r.id)!.name, where: r.where.map((w) => w.path) })).join('; ')}. Usuwa to Windows i przedtem zapyta o zgodę.{special && ` ${special}`}

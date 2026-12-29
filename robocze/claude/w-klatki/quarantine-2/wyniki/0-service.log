@@ -1,0 +1,43 @@
+2026-12-29T06:47:40.932Z INFO start 1.1.0, proces 2044
+2026-12-29T06:48:10.139Z WARN folder kwarantanny na T dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T06:48:10.139Z WARN wpis kwarantanny 1d753396154b46ee807e9fbe499e20ea dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T06:48:10.141Z WARN wpis kwarantanny 23205fedcedc4e438f5587c5e68ec43a dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T06:48:16.122Z WARN wpis kwarantanny 23205fedcedc4e438f5587c5e68ec43a dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T06:48:31.529Z WARN wpis kwarantanny d381fe4db50a49db9fd0774e74d6f92b dostał z powrotem swoje uprawnienia, było: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T06:48:36.995Z WARN wpis kwarantanny 106dcc5b9fcf47f48248337375b96561: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:36.995Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T06:48:37.003Z WARN wpis kwarantanny 106dcc5b9fcf47f48248337375b96561: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:37.003Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T06:48:37.226Z WARN wpis kwarantanny 106dcc5b9fcf47f48248337375b96561: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:37.226Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T06:48:37.229Z WARN wpis kwarantanny 106dcc5b9fcf47f48248337375b96561: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:37.229Z WARN folder kwarantanny na T nie jest nasz: obcy właściciel
+2026-12-29T06:48:37.660Z WARN wpis kwarantanny 106dcc5b9fcf47f48248337375b96561: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:37.763Z WARN wpis kwarantanny 106dcc5b9fcf47f48248337375b96561: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:40.630Z WARN wpis kwarantanny d8cbb9deae1a4c2980939225ec4e1faf: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:40.734Z WARN wpis kwarantanny d8cbb9deae1a4c2980939225ec4e1faf: jej folder ma zmienione uprawnienia: obcy właściciel
+2026-12-29T06:48:43.478Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.484Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.492Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.494Z WARN wpis kwarantanny 029ba85e8b56408f9f9f69b85b4c14bf: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.498Z WARN wpis kwarantanny 029ba85e8b56408f9f9f69b85b4c14bf: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.537Z ERROR dziennik: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.539Z WARN wpis kwarantanny 029ba85e8b56408f9f9f69b85b4c14bf: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.683Z WARN wpis kwarantanny 029ba85e8b56408f9f9f69b85b4c14bf: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:43.715Z INFO zatrzymanie na polecenie Windowsa
+2026-12-29T06:48:43.861Z INFO start 1.1.0, proces 1340
+2026-12-29T06:48:43.887Z WARN wpis kwarantanny 029ba85e8b56408f9f9f69b85b4c14bf: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:44.123Z WARN wpis kwarantanny 029ba85e8b56408f9f9f69b85b4c14bf: The process cannot access the file 'C:\ProgramData\RegulatedSpace Test\journal\operations.jsonl' because it is being used by another process.
+2026-12-29T06:48:44.152Z INFO dziennik uzupełniony po przerwaniu: przeniesienie 029ba85e8b56408f9f9f69b85b4c14bf
+2026-12-29T06:48:44.162Z INFO dziennik uzupełniony po przerwaniu: usuniecie 3ac2e93aee6d438ebb9f9a32e0638f2e
+2026-12-29T06:48:44.168Z INFO dziennik uzupełniony po przerwaniu: przywrocenie fce5cee5bdf54ab59c8f5644d2ca2013
+2026-12-29T06:48:55.723Z WARN zgoda 30: bilet: 0xC0000034
+2026-12-29T06:49:02.353Z WARN zgoda 31: wiek biletu 660879 ms
+2026-12-29T06:49:05.591Z WARN zgoda 34: prawa biletu: obcy właściciel
+2026-12-29T06:49:07.025Z WARN zgoda 30: bilet: 0xC0000034
+2026-12-29T06:49:10.364Z WARN zgoda 34: prawa biletu: prawo zapisu dla S-1-5-21-1326781838-1725453237-3268527573-1003
+2026-12-29T06:49:11.807Z WARN zgoda 30: bilet: 0xC0000034
+2026-12-29T06:49:14.836Z WARN zgoda 34: brak podpisu
+2026-12-29T06:49:17.841Z WARN zgoda 34: numer w bilecie
+2026-12-29T06:49:19.349Z WARN zgoda 11: numer biletu
+2026-12-29T06:49:31.274Z WARN zgoda 30: bilet: 0xC0000034

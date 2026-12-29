@@ -112,7 +112,7 @@ namespace RegulatedSpace.SlowCli
                     int gone = (int)Json.Long(q, "gone", 0);
                     r.Set("names", new List<object>(RegistryNames.Steady(delegate()
                     {
-                        if (gone-- > 0) throw new IOException("No more data is available.");
+                        if (gone-- > 0) throw new IOException("No more data is available.", (int)Json.Long(q, "code", 259));
                         return new[] { "a", "b" };
                     })));
                     break;

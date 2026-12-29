@@ -112,6 +112,14 @@ namespace RegulatedSpace
         public static string At;
 #endif
         [System.Diagnostics.Conditional("RS_TEST")]
+        public static void Refuse(string place)
+        {
+#if RS_TEST
+            if (At == "refuse-" + place) throw new Refusal(Codes.Failed, "Windows nie przyjął zmiany.");
+#endif
+        }
+
+        [System.Diagnostics.Conditional("RS_TEST")]
         public static void Here(string place)
         {
 #if RS_TEST

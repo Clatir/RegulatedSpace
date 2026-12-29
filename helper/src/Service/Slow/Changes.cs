@@ -298,6 +298,7 @@ namespace RegulatedSpace
                     ChangePart p = r.Parts[i];
                     With(c, r, p, delegate() { Parts.Do(p, r.Account); });
                     Breaks.Here("part" + (i + 1));
+                    Breaks.Refuse("part" + (i + 1));
                 }
             }
             catch (Exception e)

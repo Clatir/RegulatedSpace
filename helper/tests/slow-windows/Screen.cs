@@ -42,12 +42,6 @@ static class Screen
     static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "lock") return LockWorkStation() ? 0 : Marshal.GetLastWin32Error();
-        if (args.Length == 1 && args[0] == "input")
-        {
-            IntPtr d = OpenInputDesktop(0, false, 0x100);
-            Console.WriteLine(d == IntPtr.Zero ? "obcy " + Marshal.GetLastWin32Error() : "otwarty");
-            return 0;
-        }
         if (args.Length == 2 && args[0] == "desktop")
         {
             const uint all = 0x1FF, show = 0x100;
@@ -55,15 +49,6 @@ static class Screen
             if (ours == IntPtr.Zero || other == IntPtr.Zero || !SwitchDesktop(other)) return Marshal.GetLastWin32Error();
             Thread.Sleep(int.Parse(args[1]));
             return SwitchDesktop(ours) ? 0 : Marshal.GetLastWin32Error();
-        }
-        if (args.Length == 3)
-        {
-            Mode m = Read(0xFFFFFFFF);
-            m.Width = uint.Parse(args[0]);
-            m.Height = uint.Parse(args[1]);
-            int code = ChangeDisplaySettingsEx(null, ref m, IntPtr.Zero, 4, IntPtr.Zero);
-            Thread.Sleep(int.Parse(args[2]));
-            return code;
         }
         if (args.Length == 2)
         {

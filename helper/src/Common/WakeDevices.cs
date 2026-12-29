@@ -27,6 +27,10 @@ namespace RegulatedSpace
 #else
         const string Class = "MSPower_DeviceWakeEnable";
 #endif
+#if RS_TEST
+        public static int StallMs;
+        public static string Away;
+#endif
         const int NotSupported = unchecked((int)0x8004100C), NotFound = unchecked((int)0x80041002);
         const int Most = 500;
 
@@ -48,6 +52,9 @@ namespace RegulatedSpace
         /// <summary>Every switch of the drivers; `each` gives false when it has seen enough.</summary>
         static void Visit(Func<string, object, bool> each)
         {
+#if RS_TEST
+            System.Threading.Thread.Sleep(StallMs);
+#endif
             object locator = Activator.CreateInstance(Type.GetTypeFromProgID("WbemScripting.SWbemLocator", true));
             try
             {
@@ -56,6 +63,9 @@ namespace RegulatedSpace
                 foreach (object row in (IEnumerable)found)
                 {
                     string id = IdOf(Get(row, "InstanceName") as string);
+#if RS_TEST
+                    if (id == Away) continue;
+#endif
                     if (id != null && (!each(id, row) || ++n == Most)) return;
                 }
             }

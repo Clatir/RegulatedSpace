@@ -37,7 +37,7 @@ namespace RegulatedSpace
             beside("change.undo", Undo);
             table("process.ticket", EndProcess);
             table("system.set", SetSystem);
-            table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { changes.List(c, r); });
+            table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { Break(a); changes.List(c, r); });
             beside("boot.history", delegate(Client c, Dictionary<string, object> a) { return BootHistory.Fill; });
             beside("boot.delays", delegate(Client c, Dictionary<string, object> a)
             {
@@ -63,6 +63,8 @@ namespace RegulatedSpace
         {
 #if RS_TEST
             Breaks.At = Json.Str(args, "break");
+            WakeDevices.StallMs = (int)Json.Long(args, "stall", 0);
+            WakeDevices.Away = Json.Str(args, "away");
 #endif
         }
 

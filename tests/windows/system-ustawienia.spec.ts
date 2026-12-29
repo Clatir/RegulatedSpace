@@ -4,7 +4,7 @@
  * it) is said in the log; there the refusal is checked, and a stand-in of the test build takes its place where there is one.
  */
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Change } from '../../src/shared/slow'
 import type { SystemSettings } from '../../src/shared/system'
@@ -33,8 +33,8 @@ function no(r: Line, code: string, word: string): void {
   expect(r.error).toMatch(sentence)
 }
 const undo = async (id: string): Promise<void> => expect(await ask('change.undo', { changeId: id })).toMatchObject({ ok: true })
-async function told(id: string): Promise<Change> {
-  const r = await ask('changes.list')
+async function told(id: string, how: Record<string, unknown> = {}): Promise<Change> {
+  const r = await ask('changes.list', how)
   expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
   return (r.entries as Change[]).find((c) => c.id === id)!
 }
@@ -58,6 +58,10 @@ const modes = (): string[] =>
   ps(`Add-Type -Namespace R -Name S -MemberDefinition '[DllImport("powrprof.dll")] public static extern uint PowerGetUserConfiguredACPowerMode(out Guid g); [DllImport("powrprof.dll")] public static extern uint PowerGetUserConfiguredDCPowerMode(out Guid g);'
     $g = [Guid]::Empty; [void][R.S]::PowerGetUserConfiguredACPowerMode([ref]$g); "$g"; [void][R.S]::PowerGetUserConfiguredDCPowerMode([ref]$g); "$g"`).split(/\s+/)
 const hibernation = (): string => ps(`$k = Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power'; "on=$([int]$k.HibernateEnabled) type=$($k.HiberFileType) percent=$($k.HiberFileSizePercent) file=$((Get-ChildItem C:\\ -Force -Filter hiberfil.sys).Length)"`)
+/** What the test build takes for hibernation instead: whether it is on, the kind of its file (0 = Windows does not say, 1 = small, 2 = full), its percent, 1 = no other kind is taken. */
+const STAND = `${TEST.data}\\hibernacja.txt`
+const stand = (numbers: string): void => writeFileSync(STAND, numbers)
+const stood = (): string => readFileSync(STAND, 'utf8').trim()
 /** The switches the test build uses in place of „may wake the computer”. */
 const switches = (): Record<string, boolean> =>
   Object.fromEntries(ps(`Get-CimInstance -Namespace root/wmi MSPower_DeviceEnable -ErrorAction SilentlyContinue | % { "$($_.InstanceName)|$($_.Enable)" }`).split(/\r?\n/).filter(Boolean).map((l) => [l.split('|')[0]!.replace(/_\d+$/, '').toUpperCase(), l.endsWith('True')]))
@@ -67,6 +71,8 @@ const screen = (): { now: string; saved: string } => {
   const [now, saved] = run(SCREEN, []).out.trim().split(/\r?\n/)
   return { now: now!, saved: saved! }
 }
+/** For so long the screen shows another desktop, as under a consent window; then nobody on this one may change the picture. */
+const elsewhere = (ms: number): Promise<number | null> => new Promise((done) => spawn(SCREEN, ['desktop', String(ms)]).on('exit', done))
 
 test.beforeAll(async () => {
   prepare()
@@ -139,6 +145,18 @@ test('plan zasilania: zmiana i „Cofnij”, druga zmiana, zmiana gdzie indziej 
   expect((await told(f.id)).state).toBe('changed-elsewhere')
   usePlan(before)
 
+  // One on top of another, and the plan both lead back to is removed meanwhile: from then on the way back leads to what there is.
+  const mine = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(run('powercfg.exe', ['/duplicatescheme', BALANCED]).out)![0]
+  usePlan(mine)
+  const g = await set({ what: 'plan', plan: first })
+  expect(run('powercfg.exe', ['/delete', mine])).toMatchObject({ code: 0 })
+  const h = await set({ what: 'plan', plan: second })
+  expect(plan()).toBe(second)
+  expect((await told(g.id)).state).toBe('changed-elsewhere')
+  await undo(h.id)
+  expect(plan()).toBe(first)
+  usePlan(before)
+
   no(await ask('system.set', { what: 'plan', plan: '11111111-f694-41f0-9685-ff5bb260df2e' }), 'brak', 'Nie ma takiego planu')
   no(await ask('system.set', { what: 'plan' }), 'brak', 'Nie ma takiego planu')
   no(await ask('system.set', { what: 'rejestr' }), 'argument', 'nie zmienia')
@@ -163,18 +181,49 @@ test('przerwana zmiana i przerwane „Cofnij”: następny start usługi mówi p
   expect((await told(c.id)).state).toBe('undone')
 })
 
+test('druga zmiana nieudana albo przerwana: pierwsza zostaje w mocy, a „Cofnij” dalej prowadzi do stanu sprzed programu', async () => {
+  const before = plan()
+  const [first, second] = [BALANCED, SAVING, FAST].filter((p) => p !== before)
+  const wish = { what: 'plan', plan: second }
+  const c = await set({ what: 'plan', plan: first })
+  no(await ask('system.set', { ...wish, break: 'refuse-part1' }), 'blad', 'Poprzednia zmiana zostaje w mocy.')
+  expect(plan()).toBe(first)
+  expect((await told(c.id)).state).toBe('active')
+
+  await cut('system.set', wish, 'journal')
+  expect(plan()).toBe(first)
+  expect((await newest()).state).toBe('undone')
+  expect((await told(c.id)).state).toBe('active')
+
+  await cut('system.set', wish, 'part1')
+  expect(plan()).toBe(second)
+  const d = await newest()
+  expect(d).toMatchObject({ target: 'power:plan', state: 'active' })
+  expect((await told(c.id)).state).toBe('undone')
+  await undo(d.id)
+  expect(plan()).toBe(before)
+})
+
 test('tryb zasilania: tylko ten, który teraz działa, i z powrotem; bez planu „Zrównoważony” odmowa', async () => {
   const before = plan()
   usePlan(BALANCED)
   try {
     const was = modes()
     expect(was).toEqual([NO_MODE, NO_MODE])
-    const c = await set({ what: 'mode', mode: 'wydajny' })
+    // The window saw the mode of the battery; the computer works from the mains, and that one has a mode of its own.
+    no(await ask('system.set', { what: 'mode', mode: 'wydajny', source: 'bateria' }), 'zmienione', 'zasilanie z prądu')
+    expect(modes()).toEqual(was)
+    const c = await set({ what: 'mode', mode: 'wydajny', source: null })
     expect(c).toMatchObject({ what: 'power', target: 'power:mode:prad', summary: 'Tryb zasilania: wydajny zamiast: zrównoważony.' })
     expect(modes()).toEqual([BEST, NO_MODE])
     expect((await settings()).mode).toMatchObject({ now: 'wydajny' })
     no(await ask('system.set', { what: 'mode', mode: 'wydajny' }), 'odmowa', 'już włączony')
-    await undo(c.id)
+    no(await ask('system.set', { what: 'mode', mode: 'oszczedny', source: 'prad', break: 'refuse-part1' }), 'blad', 'Poprzednia zmiana zostaje w mocy.')
+    expect(modes()).toEqual([BEST, NO_MODE])
+    const d = await set({ what: 'mode', mode: 'oszczedny', source: 'prad' })
+    expect(d.summary).toBe('Tryb zasilania: oszczędny zamiast: zrównoważony.')
+    expect((await told(c.id)).state).toBe('undone')
+    await undo(d.id)
     expect(modes()).toEqual(was)
     no(await ask('system.set', { what: 'mode', mode: 'gra' }), 'argument', 'Nie ma takiego trybu')
     usePlan(FAST)
@@ -186,19 +235,12 @@ test('tryb zasilania: tylko ten, który teraz działa, i z powrotem; bez planu �
   }
 })
 
-test('hibernacja: zmiana i „Cofnij” z tym samym plikiem, a gdy komputer jej nie ma, odmowa i nic się nie zmienia', async () => {
+test('hibernacja na maszynie, która jej nie ma: odmowa, nic się nie zmienia, a powodem nie jest brak uprawnienia', async () => {
   const before = hibernation()
   const s = (await settings()).hibernation!
   console.log(before, JSON.stringify(s))
-  if (s.possible) {
-    const c = await set({ what: 'hibernation', on: !s.on })
-    expect((await settings()).hibernation!.on).toBe(!s.on)
-    await undo(c.id)
-    expect(hibernation()).toBe(before)
-    return
-  }
   console.log('ta maszyna nie ma hibernacji: wyłączenie i „Cofnij” z rodzajem pliku zostają do odbioru')
-  expect(s).toEqual({ on: false, possible: false, fileBytes: null, fastStart: false })
+  expect(s).toEqual({ on: false, possible: false, fileBytes: null, fastStart: false, file: null })
   no(await ask('system.set', { what: 'hibernation', on: true }), 'odmowa', 'nie obsługuje hibernacji')
   no(await ask('system.set', { what: 'hibernation', on: false }), 'odmowa', 'już wyłączona')
   no(await ask('system.set', { what: 'hibernation' }), 'argument', 'Nie wiadomo')
@@ -209,6 +251,45 @@ test('hibernacja: zmiana i „Cofnij” z tym samym plikiem, a gdy komputer jej 
   expect(await newest()).toMatchObject({ target: 'hibernation', state: 'undone' })
   // Not for lack of a right: STATUS_NOT_SUPPORTED, not STATUS_PRIVILEGE_NOT_HELD.
   expect(readFileSync(`${TEST.data}\\log\\service.log`, 'utf8')).toContain('hibernacja, on: 0xC00000BB')
+})
+
+test('hibernacja na podstawionym stanie: włączenie bez znanego rodzaju pliku, „Cofnij” z rodzajem, a odczyt listy niczego nie dokańcza', async () => {
+  try {
+    // Windows does not say what file it has: „on” is all that is meant, and the way back is „off”.
+    stand('0 0 0 0')
+    const c = await set({ what: 'hibernation', on: true })
+    expect(stood()).toBe('1 0 0 0')
+    expect(await told(c.id)).not.toHaveProperty('trouble')
+    no(await ask('system.set', { what: 'hibernation', on: true }), 'odmowa', 'już włączona')
+    await undo(c.id)
+    expect(stood()).toBe('0 0 0 0')
+    // Off is another matter: such a file could not be brought back.
+    stand('1 0 0 0')
+    no(await ask('system.set', { what: 'hibernation', on: false }), 'odmowa', 'nie podał')
+    expect(stood()).toBe('1 0 0 0')
+
+    // „Cofnij” gets half way: hibernation is on, but Windows does not take the small file it had.
+    stand('1 1 0 0')
+    const d = await set({ what: 'hibernation', on: false })
+    expect(stood()).toBe('0 1 0 0')
+    stand('0 2 0 1')
+    no(await ask('change.undo', { changeId: d.id }), 'blad', 'rodzaju')
+    stand('1 2 0 0')
+    expect(await told(d.id)).toMatchObject({ state: 'active', trouble: expect.stringContaining('Kliknij „Cofnij” jeszcze raz') as unknown })
+    expect(stood()).toBe('1 2 0 0')
+    await undo(d.id)
+    expect(stood()).toBe('1 1 0 0')
+    expect((await told(d.id)).state).toBe('undone')
+
+    // Broken off at the same place by the end of the service: its next start does the rest.
+    const e = await set({ what: 'hibernation', on: false })
+    await cut('change.undo', { changeId: e.id }, 'undo-journal')
+    stand('1 2 0 0')
+    expect((await told(e.id)).state).toBe('undone')
+    expect(stood()).toBe('1 1 0 0')
+  } finally {
+    rmSync(STAND)
+  }
 })
 
 test('urządzenie: zmienia się tylko wskazane, „Cofnij” przywraca, a odłączone to nie błąd listy', async () => {
@@ -235,6 +316,49 @@ test('urządzenie: zmienia się tylko wskazane, „Cofnij” przywraca, a odłą
   }
 })
 
+test('Windows milczy o urządzeniach: po kilku sekundach „nie wiadomo”, nikt inny nie czeka; urządzenia z dziennika już nie ma', async () => {
+  const before = switches(), was = plan()
+  const device = (await settings()).wake!.find((d) => d.armed)
+  if (!device) {
+    console.log('ta maszyna nie ma nawet bliźniaczego przełącznika: zostaje do odbioru')
+    return
+  }
+  // The change itself waits for Windows outside the thread of the one who asked, so other questions are answered meanwhile.
+  const change = ask('system.set', { what: 'wake', device: device.id, on: false, stall: 1500 })
+  const from = Date.now()
+  expect(await ask('hello')).toMatchObject({ ok: true })
+  expect(Date.now() - from).toBeLessThan(1200)
+  const c = (await change).change!
+  expect(c).toMatchObject({ what: 'wake', state: 'active' })
+
+  const second = Agent.open('helper-test')
+  await second.service('hello')
+  const asked = Date.now()
+  const list = told(c.id, { stall: 9000 })
+  await sleep(500)
+  const p = (await second.service('system.set', { what: 'plan', plan: was === BALANCED ? FAST : BALANCED })) as Did
+  expect(p, JSON.stringify(p)).toMatchObject({ ok: true })
+  expect(Date.now() - asked).toBeLessThan(3500)
+  await second.close()
+  expect(await list).toMatchObject({ state: 'active', trouble: expect.stringContaining('nie wiadomo') as unknown })
+  expect(Date.now() - asked).toBeLessThan(6500)
+  // That question still hangs: no other one is put behind it.
+  const again = Date.now()
+  expect(await told(c.id)).toMatchObject({ trouble: expect.stringContaining('nie wiadomo') as unknown })
+  expect(Date.now() - again).toBeLessThan(2000)
+  await sleep(asked + 10_000 - Date.now())
+  expect(await told(c.id)).not.toHaveProperty('trouble')
+  await undo(p.change!.id)
+  expect(plan()).toBe(was)
+
+  // Pulled out: the list still opens, and says it of this one alone.
+  expect(await told(c.id, { away: device.id })).toMatchObject({ state: 'active', trouble: expect.stringContaining('nie ma teraz w komputerze') as unknown })
+  expect(await told(p.change!.id, { away: device.id })).not.toHaveProperty('trouble')
+  no(await ask('change.undo', { changeId: c.id, away: device.id }), 'zmienione', 'nie ma teraz w komputerze')
+  await undo(c.id)
+  expect(switches()).toEqual(before)
+})
+
 test.describe('odświeżanie monitora na próbę', () => {
   let id = '', start = { now: '', saved: '' }, hz = 0
   const small = { width: 800, height: 600 }
@@ -246,7 +370,11 @@ test.describe('odświeżanie monitora na próbę', () => {
     start = screen()
     expect(start.now).toBe(start.saved)
   })
-  test.afterEach(() => expect(screen()).toEqual(start))
+  test.afterEach(async () => {
+    expect(screen()).toEqual(start)
+    // The program the trial belonged to is gone with it.
+    await expect(() => expect(ps(`(Get-CimInstance Win32_Process -Filter "Name='rs-agent.exe'" | ? CommandLine -match 'display-trial' | Measure-Object).Count`)).toBe('0')).toPass({ timeout: 5000 })
+  })
   const attempt = (a: Agent, more: Record<string, unknown> = small): Promise<Line> => a.ask('display.try', { display: id, hz, ...more })
 
   test('Nowe odświeżanie monitora bez potwierdzenia wraca samo po 15 s', async () => {
@@ -288,9 +416,10 @@ test.describe('odświeżanie monitora na próbę', () => {
     expect(await attempt(agent)).toMatchObject({ ok: true })
     expect(await agent.ask('display.keep')).toMatchObject({ ok: true, display: id, before: hz, after: hz })
     expect(screen()).toEqual({ now: expect.stringMatching(SMALL) as unknown, saved: expect.stringMatching(SMALL) as unknown })
-    no(await agent.ask('display.set', { display: id, hz, from: hz + 1, width: 1024, height: 768 }), 'zmienione', 'ktoś inny')
+    no(await agent.ask('display.set', { display: id, hz, from: hz + 2, width: 1024, height: 768 }), 'zmienione', 'ktoś inny')
     const [, width, height] = /^(\d+)x(\d+)/.exec(start.now)!.map(Number)
-    expect(await agent.ask('display.set', { display: id, hz, from: hz, width, height })).toMatchObject({ ok: true })
+    // 59.94 Hz is 59 once and 60 another time: that is no change by somebody else.
+    expect(await agent.ask('display.set', { display: id, hz, from: hz + 1, width, height })).toMatchObject({ ok: true })
     expect(await agent.ask('display.keep')).toMatchObject({ ok: true })
     expect(screen()).toEqual(start)
   })
@@ -307,31 +436,51 @@ test.describe('odświeżanie monitora na próbę', () => {
     expect(run(SCREEN, ['1280', '720']).code).toBe(0)
     no(await agent.ask('display.keep'), 'zmienione', 'ktoś inny')
     expect(screen().now).toMatch(/^1280x720x/)
+    // Not „the old one is back”: it is not.
+    expect(await attempt(agent)).toMatchObject({ ok: true })
+    const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
+    expect(run(SCREEN, [w!, h!]).code).toBe(0)
+    no(await agent.ask('display.drop'), 'zmienione', 'ktoś inny')
+  })
+
+  test('ekran należy do kogo innego: po 15 s poprzedni obraz i tak wraca, a gdy Windows nie pozwala, to zaraz potem', async () => {
+    const r = await attempt(agent)
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    const other = elsewhere(20_000)
+    await sleep(1000)
+    expect(run(SCREEN, ['1280', '720']).code).not.toBe(0)
+    await sleep((r.until as number) - Date.now() + 2500)
+    expect(screen()).toEqual(start)
+    expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+    expect(await other).toBe(0)
+
+    // Somebody's picture that was never saved: the end of a program does not bring that one back, and no program may until then.
+    expect(run(SCREEN, ['1280', '720']).code).toBe(0)
+    const before = screen()
+    const again = await attempt(agent)
+    expect(again, JSON.stringify(again)).toMatchObject({ ok: true })
+    const longer = elsewhere(20_000)
+    await sleep((again.until as number) - Date.now() + 2000)
+    expect(screen().now).not.toBe(before.now)
+    no(await agent.ask('display.drop'), 'blad', 'próbuje dalej')
+    no(await attempt(agent), 'zajete', 'próbuje dalej')
+    expect(await longer).toBe(0)
+    await expect(() => expect(screen()).toEqual(before)).toPass({ timeout: 4000, intervals: [200] })
+    expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
     const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
     expect(run(SCREEN, [w!, h!]).code).toBe(0)
   })
-})
 
-test('sonda: obraz przy obcym pulpicie i zablokowanym ekranie', async () => {
-  const start = screen()
-  const [, w, h] = /^(\d+)x(\d+)/.exec(start.now)!
-  const input = (): string => run(SCREEN, ['input']).out.trim()
-  console.log(JSON.stringify({ start, input: input() }))
-  for (const how of ['desktop', 'lock']) {
-    const hold = spawn(SCREEN, ['800', '600', '8000'])
-    const ended = new Promise((r) => hold.on('exit', (c) => r(c)))
+  // The last of all: nobody here can unlock it.
+  test('zablokowany ekran: poprzedni obraz wraca po 15 s', async () => {
+    const r = await attempt(agent)
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true })
+    expect(run(SCREEN, ['lock']).code).toBe(0)
     await sleep(2000)
-    console.log(how, 'próba', screen().now)
-    const other = how === 'desktop' ? spawn(SCREEN, ['desktop', '12000']) : null
-    if (!other) console.log(how, 'kod', run(SCREEN, ['lock']).code)
-    other?.on('exit', (c) => console.log(how, 'koniec pulpitu', c))
-    await sleep(3000)
-    console.log(how, 'pulpit', input(), 'obraz', screen().now, 'zmiana zwykła', run(SCREEN, ['1280', '720']).code, screen().now)
-    console.log(how, 'zmiana z zapisem poprzedniej', run(SCREEN, [w!, h!]).code, screen().now)
-    console.log(how, 'koniec procesu', await ended, screen().now)
-    await sleep(2000)
-    console.log(how, 'po końcu procesu', input(), screen())
-    await sleep(8000)
-    console.log(how, 'na koniec', input(), screen(), run(SCREEN, [w!, h!]).code, screen().now)
-  }
+    expect(run(SCREEN, ['1280', '720']).code).not.toBe(0)
+    expect(screen().now).toMatch(SMALL)
+    await sleep((r.until as number) - Date.now() + 2500)
+    expect(screen()).toEqual(start)
+    expect(await agent.ask('display.drop')).toMatchObject({ ok: true })
+  })
 })

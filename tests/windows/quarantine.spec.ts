@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { F } from '../../src/shared/scanFormat'
@@ -1550,6 +1550,39 @@ test('bez dziennika zmian na dysku rzecz administratora zostaje na miejscu, a z 
   for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
 })
 
+test('zapis do pliku, który program wciąż trzyma otwarty, zmienia znacznik od razu, także bez dziennika zmian', async () => {
+  const path = file(`${fresh('Otwarte do zapisu')}\\zostaje.bin`, 65536)
+  const stamp = async (): Promise<string> => (await measure(path))[0]!.stamp!
+  const look = async (where: string): Promise<void> => {
+    const quiet = await stamp()
+    const open = openSync(raw(path), 'r+')
+    const seen = [quiet, await stamp()]
+    try {
+      // The second time too: the log of changes notes only the first of the kind until the file is closed.
+      for (const byte of [1, 2]) {
+        await new Promise((go) => setTimeout(go, 100))
+        writeSync(open, Buffer.alloc(65536, byte), 0, 65536, 0)
+        seen.push(await stamp())
+      }
+    } finally {
+      closeSync(open)
+    }
+    seen.push(await stamp())
+    say(`${where}: spokojny, otwarty, zapis, drugi zapis, zamknięty: ${seen.join(' ')}`)
+    expect.soft(seen[1], `${where}: samo otwarcie nic nie zmienia`).toBe(quiet)
+    expect.soft(seen[2], `${where}: zapis`).not.toBe(seen[1])
+    expect.soft(seen[3], `${where}: drugi zapis`).not.toBe(seen[2])
+    expect.soft(seen[4], `${where}: po zamknięciu`).not.toBe(quiet)
+  }
+  await look('z dziennikiem')
+  log('deletejournal')
+  try {
+    await look('bez dziennika')
+  } finally {
+    log('createjournal')
+  }
+})
+
 test('własna rzecz konta też ma pieczęć: wraca za zgodą, gdy jej miejsce należy już do administratora', async () => {
   const mine = fresh('Moje do oddania')
   ps(`icacls '${mine}' /grant '*${owner.sid}:(OI)(CI)M' | Out-Null`)
@@ -2717,6 +2750,8 @@ test('usługa zabita w losowej chwili 50 razy: każdy plik jest dokładnie raz',
     const ms = await answer
     if (delay < 0) took[what] = ms
     else if (!ms) cut++
+    // The machine has become faster: the next moments are drawn from what the work takes now.
+    else took[what] = Math.min(took[what], ms)
     once(v, `ziarno ${SEED}, próba ${n}, ${what}, ${delay} ms`)
     await ready()
     const kept = await list()
@@ -2745,8 +2780,9 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
     const t = await ticket(...ids)
     const from = Date.now()
     const child = spawn(ADMIN, purgeArgs(t), { stdio: 'ignore' })
-    const end = new Promise<number | null>((r) => child.once('exit', (code) => r(code)))
-    // The first start of the program is slow, the second one is measured.
+    let lasted = 0
+    const end = new Promise<number | null>((r) => child.once('exit', (code) => { lasted = Date.now() - from; r(code) }))
+    // The first start of the program is slow, the second one is measured. Later ones may be faster still.
     const delay = n < 2 ? -1 : Math.floor(random() * took)
     if (delay >= 0) {
       tries++
@@ -2754,8 +2790,9 @@ test('rs-admin zabity w losowej chwili 50 razy: znika tylko to, co z biletu, res
       child.kill()
     }
     const code = await end
-    if (delay < 0) took = Date.now() - from
+    if (delay < 0) took = lasted
     else if (code !== 0) cut++
+    else took = Math.min(took, lasted)
     const why = `ziarno ${SEED}, próba ${n}, ${delay} ms`
     expect(textsBelow(v.dir), why).toEqual([])
     const kept = await list()

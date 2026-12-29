@@ -6,5 +6,5 @@
     "jsx": "react-jsx",
     "types": []
   },
-  "include": ["src/renderer/**/*", "src/shared/**/*", "tests/web/**/*"]
+  "include": ["src/renderer/**/*", "src/shared/**/*", "src/scan/**/*", "tests/web/**/*", "tests/helpers/rsscan.ts"]
 }

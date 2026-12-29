@@ -1,12 +1,14 @@
 /** The largest files of the disk with the folders they lie in; one kind or all. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KindId, KindRow, NodeRow, ScanOverview } from '@shared/api'
+import { csvDate } from '@shared/csv'
 import { formatDate, formatExactBytes, formatNumber, shortPath, shownName } from '@shared/format'
+import { allPages, SaveList } from '../../../components/SaveList'
 import { EmptyState } from '../../../components/ui'
 import { VirtualTable, type Column } from '../../../components/VirtualTable'
 import { usePagedRows } from '../../../lib/pagedRows'
 import { LoadError } from '../LoadError'
-import { folderOf, Marks, sizeOf, Swatch } from '../parts'
+import { Marks, placeOf, sizeOf, Swatch } from '../parts'
 import { revealInExplorer, select, tableMarks, useDisk } from '../store'
 
 /** How far down the engine's list goes (src/scan/view.ts). */
@@ -52,7 +54,7 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
             </span>
             <Marks row={row} />
           </span>
-          <span className="truncate text-[12px] text-muted">{row.kind === 'kwarantanna' && row.note ? row.note : folderOf(row.path, row.name)}</span>
+          <span className="truncate text-[12px] text-muted">{placeOf(row)}</span>
         </span>
       )
     },
@@ -106,6 +108,15 @@ export function LargestView({ overview, kinds }: { overview: ScanOverview; kinds
           </select>
         </label>
         {rows.total === LIMIT && <span className="text-[12px] text-muted">Lista obejmuje {formatNumber(LIMIT)} największych plików.</span>}
+        {!!rows.total && (
+          <span className="ml-auto">
+            <SaveList
+              name={`Największe pliki ${overview.volume.letter ?? 'sieć'}`}
+              header={['Ścieżka', 'Rodzaj', 'Rozmiar na dysku (bajty)', 'Zmieniony', ...(overview.lastAccessOn === true ? ['Otwarty'] : [])]}
+              rows={async () => (await allPages(source)).map((r) => [shortPath(r.path), nameOfKind(r.kind), r.alloc, csvDate(r.mtime), ...(overview.lastAccessOn === true ? [csvDate(r.atime)] : [])])}
+            />
+          </span>
+        )}
       </div>
       {rows.error ? (
         <LoadError>{rows.error}</LoadError>

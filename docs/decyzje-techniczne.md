@@ -222,6 +222,21 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T417 | Ustawienia Windowsa otwierają się tylko z zamkniętej listy: `display-advanced`, `powersleep`, `startupapps`. Okno podaje nazwę strony, nie adres. |
 | T418 | Do „Do zrobienia” idą: pogarszający się dysk, zdarzenia dysku, niebieski ekran, poważny błąd sprzętu, brak pamięci, za niska częstotliwość monitora i oszczędzanie energii na prądzie. |
 | T419 | svchost.exe pokazuje nazwy działających w nim usług. `services: null` = nie wiadomo, pusta lista = to nie svchost. |
+| T420 | Szukanie idzie po wczytanym wyniku skanu, bez indeksu na dysku: 2 mln plików w ok. 1 s, a wynik zgadza się z liczbami skanu. |
+| T421 | Zapytanie szukania nie jest pamiętane po zamknięciu programu. |
+| T422 | Duplikat to ta sama treść (SHA-256 całego pliku), nigdy sama nazwa i rozmiar. Wstępny skrót końców tylko skraca czytanie. |
+| T423 | Pliki programów, systemu, z folderów chmury, biblioteki (`dll`, `sys`, `ocx`) i mniejsze niż próg nie są porównywane; ile ich było, mówi „Czego nie porównano”. |
+| T424 | Kopia na innym dysku nigdy nie zaznacza się sama: to może być kopia zapasowa. |
+| T425 | Czytanie do skrótu nie zmienia daty otwarcia pliku, bo na niej opierają się inne widoki. |
+| T426 | Duplikatów nie zamieniamy na dowiązania: zmiana jednej kopii zmieniałaby drugą. |
+| T427 | „Wszystkie dyski” zestawia najnowszy skan każdego dysku i podaje jego datę; skany mogą być z różnych dni. |
+| T428 | Zajętość w czasie zapisuje się tylko przy otwartym programie (D4) i bez przewidywania, kiedy dysk się zapełni. |
+| T429 | „Gry” to pozycje z bibliotek gier. Gra zainstalowana osobno jest na liście jak zwykły program, bo Windows nie mówi, że to gra. |
+| T430 | Lista CSV idzie tylko tam, gdzie wskaże ją użytkownik, a program przypomina, że są w niej nazwy i ścieżki. |
+| T431 | „Zaznacz resztę” pomija dokumenty, zdjęcia (spec. rozdz. 12 pkt 4) i pliki w folderze, w którym leży program ze swoją biblioteką, także niżej. Pojedynczo można je zaznaczyć. |
+| T432 | Plik, który zostaje, jest sprawdzany przed przeniesieniem kopii i po nim. Gdy w trakcie zniknął, okno wymienia kopie do przywrócenia; samo niczego nie przywraca. |
+| T433 | Plik z drugą nazwą gdzie indziej liczy się w duplikatach jako 0 B do odzyskania. |
+| T434 | Folder pasuje do rodzaju w „Szukaj”, gdy cała jego zawartość jest tego rodzaju, więc suma jest taka jak w „Rodzajach”. |
 | T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
 | T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
 | T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
@@ -262,6 +277,10 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T483 | Ostrzeżenie D22 idzie z listą programów, więc przed deinstalatorem jest takie samo z każdego ekranu. |
 | T484 | Menu wiersza zamyka kółko myszy, a nie samo przesunięcie listy. Wybór w menu trzyma się pozycji, nie jej numeru. |
 | T485 | „Program innego konta Windowsa” mówi się tylko o folderze konta, które Windows zna. Inny folder pod folderem kont to „konto, którego nie da się ustalić”. Ścieżka zapisana inaczej niż `X:\` jest ukrywana, gdy ma w sobie folder kont i nie jest własna. |
+| T490 | Grupa duplikatów obiecuje tylko tyle, ile da się w niej zaznaczyć. Plik oznaczony „nie ruszać” zostaje zawsze, według listy z tej chwili. |
+| T491 | Pliki w koszu i w kwarantannie nie są porównywane. Mają własny wiersz w „Czego nie porównano”. |
+| T492 | „Wszystkie dyski” sumują tylko dyski obecne. Przycisk jest, gdy skan ma co najmniej jeden obecny dysk, a wszystkich razem jest co najmniej dwa. |
+| T493 | Plik z wieloma nazwami liczy się przy głównej nazwie. „Szukaj” mówi to przy pozostałych. |
 | T495 | Wpis zmiany usługi mówi przed zmianą, który proces ma się skończyć i czy „Cofnij” ma jeszcze uruchomić usługę. Zdanie dla człowieka powstaje przy czytaniu listy, więc po przerwaniu w dowolnym miejscu jest prawdziwe. |
 | T496 | Usługa pomocnika i `rs-admin` zmieniają dziennik po kolei, pod blokadą `journal\changes.lock`. Na zatrzymanie i start usługi czekają bez niej, a przed każdym krokiem czytają wpis na nowo. Wpis w połowie znaleziony pod blokadą jest przerwany. Plik usługi `rs-admin` też otwiera przed blokadą, a pod nią powtarza odczyt wpisu i porównanie startu. |
 | T497 | „Cofnij”, które ma uruchomić usługę wymagającą zgody, zawsze pyta Windowsa, także gdy start przywrócił już ktoś inny. Opis zgody mówi o starcie i o uruchomieniu; `rs-admin` nie robi więcej. |
@@ -291,3 +310,6 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |
 | T537 | Wpis pamięta, że proces usługi przyjął polecenie zatrzymania (`stopTaken`). „Cofnij” uznaje usługę za uruchomioną dopiero w innym procesie. Windows nie mówi, czy taka usługa jeszcze stanie, więc lista milczy, dopóki ona działa. |
 | T538 | Polecenie, którego nie udało się zapisać w całości, agent wysyła nowym połączeniem: usługa właśnie się skończyła i go nie widziała. Wysłane i bez odpowiedzi mogło się wykonać, więc się nie powtarza. |
+| T540 | „Rodzaje” łączą rozszerzenia, które „Szukaj” uznaje za to samo (wielkość liter, znaki), i pokazują zapis zajmujący najwięcej. Nazwa złożona z samego rozszerzenia (`.pak`) liczy się do niego. |
+| T541 | Znacznik pojedynczego pliku bierze daty od Windowsa, a nie z tablicy plików: zapis w otwartym pliku trafia do niej dopiero po zamknięciu. Pieczęcie i pliki wewnątrz folderów zostają przy tablicy. |
+| T542 | Punkty zajętości późniejsze niż jutro zostają w pliku, ale nie są pokazywane (jak T458). |

@@ -151,6 +151,26 @@ na dysku z Windowsem. Agent (`walk.start`) też prowadzi najwyżej 3. Usługa cz
   lista jest nieznana, więc niczego nie wolno usuwać ani przenosić. Takiej pozycji program nigdzie nie
   proponuje do usunięcia ani przeniesienia.
 
+**Szukanie i zestawienia (0.6.0)**, wszystko z wyniku skanu, bez czytania dysku:
+- `scan.search(id, SearchQuery, strona)` → `SearchPage {rows, total, found, links, bytes}` (`links`: dalsze nazwy plików policzonych już raz). Bez różnicy wielkości liter; słowa łączy „i”; `"…"` to
+  dokładna fraza; `*` i `?` dotyczą całej nazwy; `\` w słowie szuka w ścieżce. Suma liczy folder i to, co w nim, raz, a plik z wieloma nazwami raz.
+- `KindRow.exts`: do 8 rozszerzeń, które w tym rodzaju zajmują najwięcej; równe dla „Szukaj” są jednym.
+- `scan.across(ids)` → `AcrossDisks`: rodzaje na każdym dysku i 200 największych plików ze wszystkich. Udziałów w sumie dysków nie podajemy.
+- `ScanOverview.held` („Trzyma Windows”): hibernacja, pamięć zapasowa, punkty przywracania, aktualizacje i miejsce zarezerwowane, z liczbą taką jak
+  w „Folderach” i zdaniem, gdzie to zmienić. Tylko do obejrzenia.
+- `scan.usage(diskKey)` → `UsagePoint[]`: jedna liczba na dzień, zapisana, gdy program czyta listę dysków (`zajetosc.json`, do 800 dni).
+
+**Duplikaty (0.6.0)**, typy w `src/shared/doubles.ts`:
+- Agent: `files.digest {runId, paths, whole}` (≤ 200) → `items: {path, digest, size, code?, error?}[]`: SHA-256 końców pliku albo całego. Tylko odczyt, bez
+  pobierania z chmury, bez dowiązań i bez zmiany daty otwarcia; zdarzenie `digest.progress {runId, bytes}`, przerwanie `files.digest.stop {runId}`.
+- Kolejno: ta sama długość w skanie → skrót końców → pomiar (`files.measure`, znacznik) → skrót całości. Grupa to pliki o tej samej treści i różnych
+  numerach; dwie nazwy jednego pliku nie są duplikatem.
+- Usunięcie: `doubles.take` przyjmuje tylko pliki z ostatniego wyniku, sprawdza ten, który zostaje, przed przeniesieniem i po nim (`lost`: kopie, których
+  oryginał zniknął w trakcie), i odmawia, gdy w grupie nie zostałby żaden. Do kwarantanny idzie tylko to, co ma niezmieniony znacznik.
+
+**Lista do pliku**: `app.saveCsv(nazwa, tekst)` pokazuje okno Windowsa „Zapisz jako”; okno programu nie wskazuje miejsca. Średniki, UTF-8, liczby
+w bajtach; tekst zaczynający się jak formuła dostaje apostrof.
+
 ## 5. Co zamula
 
 Typy: `src/shared/slow.ts`. Odczyt niczego nie zmienia. Każde „nie da się odczytać” to `null` albo wpis w `gaps` (zdanie po polsku),
@@ -364,6 +384,8 @@ rozmiar na dysku i miejsce ostatniej zmiany w dzienniku dysku. `q.put` ze znaczn
 tamtej chwili nic się nie zmieniło; inaczej `zmienione` i nic się nie rusza. Sprawdza go po zajęciu rzeczy, a folder drugi raz po zmianie
 nazwy: zmieniony w ostatniej chwili wraca na miejsce, a gdy nie może, odpowiedź `zmienione` ma też `id` wpisu, w którym leży. Przy rzeczy
 za zgodą usługa porównuje stan sprzed i po przeniesieniu także bez `stamp`.
+Daty pojedynczego pliku i folderów podaje Windows, a plików wewnątrz folderu tablica plików. Zapis w pliku wewnątrz folderu, który program
+wciąż trzyma otwarty, może więc zmienić znacznik dopiero po jego zamknięciu.
 „Przenieś na inny dysk” pobiera znacznik **przed** kopiowaniem. Nie wykryje zapisu przez plik zmapowany w pamięci, którego
 program nie ma już otwartego, dopóki Windows nie odłoży go na dysk.
 

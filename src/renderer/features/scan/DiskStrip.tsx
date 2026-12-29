@@ -113,6 +113,7 @@ export function DiskStrip() {
   const volumes = useDisk((s) => s.volumes)
   const scans = useDisk((s) => s.scans)
   const chosen = useDisk(currentDisk)
+  const all = useDisk((s) => s.all)
   const error = useDisk((s) => s.volumesError)
   const silent = useDisk((s) => s.silent)
   const damaged = useDisk((s) => s.damaged)
@@ -133,7 +134,7 @@ export function DiskStrip() {
       )}
       <div role="group" aria-label="Dyski" className={compact ? 'flex flex-wrap gap-2' : 'grid grid-cols-[repeat(auto-fill,minmax(256px,1fr))] gap-2'}>
         {diskList(volumes, scans).map((entry) => (
-          <One key={entry.key} entry={entry} chosen={entry.key === chosen} block={blocked(entry)} known={error === null} />
+          <One key={entry.key} entry={entry} chosen={!all && entry.key === chosen} block={blocked(entry)} known={error === null} />
         ))}
       </div>
       {broken.length > 0 && (

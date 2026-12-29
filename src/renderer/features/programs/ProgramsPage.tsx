@@ -1,12 +1,14 @@
 /** „Programy”: what is installed, what it takes, when it was last used, and its own uninstaller (D26–D31). */
 import { useEffect, useMemo, useState } from 'react'
 import { builtInNote } from '@shared/builtin'
+import { csvDate } from '@shared/csv'
 import { counted, formatDate, formatSize, UNKNOWN, shownName } from '@shared/format'
 import type { ProgramRow, ProgramsList } from '@shared/programs'
 import { unusedTotal } from '@shared/todo'
 import { DEFAULT_UNUSED_MONTHS, SOURCE_NAME } from '@shared/usage'
 import { ContextMenu, menuPoint, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { cx, EmptyState, PageFrame, Segmented } from '../../components/ui'
+import { SaveList } from '../../components/SaveList'
 import { useToastLift } from '../../lib/useToastLift'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { useApp } from '../../store/app'
@@ -14,7 +16,7 @@ import { go } from '../../store/nav'
 import { copyPath, loadDisk, openTodo } from '../scan/store'
 import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, UninstallDialog, Uninstalling } from './Dialogs'
 import { keepProgram, loadPrograms, reloadPrograms, setMonths, usePrograms } from './store'
-import { afterMonths, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
+import { afterMonths, diskOf, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
 
 type Asked = { what: 'uninstall' | 'keep'; row: ProgramRow }
 
@@ -142,7 +144,18 @@ const columns: Column<ProgramRow>[] = [
       </span>
     )
   },
-  { id: 'source', header: 'Źródło', width: '124px', sortKey: 'source', cell: (r) => <span className="text-[12px]">{SOURCE_LABEL[r.source]}</span> },
+  {
+    id: 'source',
+    header: 'Źródło i dysk',
+    width: '124px',
+    sortKey: 'source',
+    cell: (r) => (
+      <span className="flex min-w-0 flex-col text-[12px] leading-tight">
+        <span className="truncate">{SOURCE_LABEL[r.source]}</span>
+        <span className="text-muted">{diskOf(r) ?? 'dysk: nie wiadomo'}</span>
+      </span>
+    )
+  },
   {
     id: 'bytes',
     header: 'Rozmiar',
@@ -208,7 +221,8 @@ function List({ data }: { data: ProgramsList }) {
   const at = rows.findIndex((r) => r.id === selected)
   const row = rows[at]
   const count = (f: ProgramFilter) => filterPrograms(data.rows, f, '').length
-  const unused = unusedTotal(data.rows)
+  const games = count('gry')
+  const unused = unusedTotal(filter === 'gry' ? filterPrograms(data.rows, 'gry', '') : data.rows)
 
   const items = (r: ProgramRow): MenuEntry[] => {
     const why = uninstallBlock(r, running)
@@ -238,12 +252,22 @@ function List({ data }: { data: ProgramsList }) {
           options={[
             { value: 'nieuzywane', label: `Nieużywane (${count('nieuzywane')})` },
             { value: 'nie-wiadomo', label: `Nie wiadomo (${count('nie-wiadomo')})` },
+            ...(games || filter === 'gry' ? [{ value: 'gry' as const, label: `Gry (${games})` }] : []),
             { value: 'wszystkie', label: `Wszystkie (${data.rows.length})` }
           ]}
           onChange={(f: ProgramFilter) => usePrograms.setState({ filter: f })}
           data-testid="programs-filter"
         />
         <Months />
+        {rows.length > 0 && (
+          <span className="ml-auto">
+            <SaveList
+              name="Programy"
+              header={['Nazwa', 'Wydawca', 'Wersja', 'Źródło', 'Folder', 'Rozmiar na dysku (bajty)', 'Ostatnie użycie', 'Skąd wiadomo', 'Stan']}
+              rows={() => rows.map((r) => [r.name, r.publisher ?? '', r.version ?? '', SOURCE_LABEL[r.source], r.folder ?? '', r.bytes ?? '', csvDate(r.lastUsed?.at ?? 0), r.lastUsed ? SOURCE_NAME[r.lastUsed.source] : '', STATE_LABEL[r.state]])}
+            />
+          </span>
+        )}
       </div>
       <div className="shrink-0 border-b border-line px-5 py-1">
         <p className="num" data-testid="unused-total">
@@ -257,7 +281,7 @@ function List({ data }: { data: ProgramsList }) {
       <div className="flex min-h-[180px] flex-1 flex-col">
         {rows.length === 0 ? (
           <EmptyState
-            why={query.trim() ? `Nic nie pasuje do „${query.trim()}”.` : filter === 'nieuzywane' ? `Żaden program nie wygląda na nieużywany przez ${monthsWords(data.months)}.` : 'O każdym programie coś wiadomo.'}
+            why={query.trim() ? `Nic nie pasuje do „${query.trim()}”.` : filter === 'nieuzywane' ? `Żaden program nie wygląda na nieużywany przez ${monthsWords(data.months)}.` : filter === 'gry' ? 'Nie ma gier z bibliotek Steam, Epic i podobnych.' : 'O każdym programie coś wiadomo.'}
             action={{ label: 'Pokaż wszystkie', run: () => usePrograms.setState({ filter: 'wszystkie', query: '' }) }}
             data-testid="programs-empty"
           />

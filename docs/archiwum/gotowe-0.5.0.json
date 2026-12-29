@@ -1,0 +1,61 @@
+{
+  "etap": "0.5.0 – E10 Diagnoza",
+  "items": [
+    {
+      "id": "E10.1",
+      "opis": "Kto opóźnił start, zamykanie i wybudzenie: nazwa i czas tak, jak zapisał Windows",
+      "test": "tests/unit/diagnosis-parts.test.ts, tests/windows/system-diagnoza.spec.ts, docs/odbior.md O37",
+      "passes": true,
+      "dowod": "pełny bieg na Windowsie https://github.com/Clatir/RegulatedSpace/actions/runs/52416457292; prawdziwe opóźnienia startu: docs/odbior.md O37"
+    },
+    {
+      "id": "E10.2",
+      "opis": "Awarie, zawieszenia, nagłe wyłączenia i brak pamięci z 30 dni; wpis, którego nie da się odczytać, nie zasłania innych",
+      "test": "tests/unit/diagnosis.test.ts, tests/windows/system-diagnoza.spec.ts",
+      "passes": true,
+      "dowod": "diagnosis.test.ts zielony, system-diagnoza.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52416457292"
+    },
+    {
+      "id": "E10.3",
+      "opis": "Zdrowie dysku w czasie: porównanie tylko z wcześniejszymi odczytami tego samego dysku",
+      "test": "tests/unit/diagnosis.test.ts, tests/windows/system-odczyt.spec.ts",
+      "passes": true,
+      "dowod": "diagnosis.test.ts zielony, system-odczyt.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52416457292"
+    },
+    {
+      "id": "E10.4",
+      "opis": "Monitor, pamięć, dysk z Windowsem i tryb zasilania zgodne z Windowsem; brak danych to „nie wiadomo”",
+      "test": "tests/windows/system-diagnoza.spec.ts, docs/odbior.md O38–O40",
+      "passes": true,
+      "dowod": "system-diagnoza.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52416457292; monitor, pamięć i zasilanie na prawdziwym komputerze: O38–O40"
+    },
+    {
+      "id": "E10.5",
+      "opis": "Autostart: co doszło, czego pliku już nie ma, RunOnce, zasady i Winlogon tylko do odczytu",
+      "test": "tests/windows/system-diagnoza.spec.ts, tests/e2e/zamula.spec.ts",
+      "passes": true,
+      "dowod": "system-diagnoza.spec.ts zielony: https://github.com/Clatir/RegulatedSpace/actions/runs/52416457292; E2E 104/104 29.12"
+    },
+    {
+      "id": "E10.6",
+      "opis": "Diagnoza niczego nie zmienia; Ustawienia Windowsa otwierają się tylko z zamkniętej listy",
+      "test": "tests/unit/diagnosis-parts.test.ts, tests/e2e/diagnoza.spec.ts",
+      "passes": true,
+      "dowod": "diagnosis-parts.test.ts i E2E 104/104 29.12"
+    },
+    {
+      "id": "E10.7",
+      "opis": "Świeży recenzent sprawdził odczyty i zdania; potwierdzone uwagi naprawione",
+      "test": "docs/pomiar-przegladow.md",
+      "passes": true,
+      "dowod": "docs/pomiar-przegladow.md, wiersz 0.5.0: dwie rundy, wszystkie uwagi naprawione"
+    },
+    {
+      "id": "E10.8",
+      "opis": "Ekran „Diagnoza” obejrzany na zrzutach",
+      "test": "docs/zrzuty/",
+      "passes": true,
+      "dowod": "zrzuty obejrzane 29.12, docs/zrzuty/diagnoza*.png"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+/** „Wszystkie dyski”: the sum is of the disks in the computer now, and a disk that got another letter counts once. */
+import { act, createElement as h } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { AcrossDisks, VolumeInfo } from '@shared/api'
+import { ScanView } from '@scan/view'
+import { DiskPage } from '../../src/renderer/features/scan/DiskPage'
+import { reloadScans, reloadVolumes, useDisk } from '../../src/renderer/features/scan/store'
+import { buildScan, type TestDir } from '../helpers/rsscan'
+
+const GB = 1024 ** 3
+const DAY = 86_400_000
+const world = globalThis as unknown as Record<string, unknown>
+world.IS_REACT_ACT_ENVIRONMENT = true
+world.ResizeObserver = class {
+  observe(): void {}
+  disconnect(): void {}
+}
+world.matchMedia = () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })
+
+const off = () => (): void => undefined
+/** Every question that a test does not answer fails, as it does without a helper. */
+const rest = (known: Record<string, unknown> = {}): object => new Proxy(known, { get: (t, k) => t[String(k)] ?? (String(k).startsWith('on') ? off : async () => ({ ok: false, error: 'brak' })) })
+
+let views: ScanView[]
+let root: Root
+let host: HTMLElement
+let volumes: { ok: true; value: VolumeInfo[] } | { ok: false; error: string }
+const by = (id: string): ScanView => views.find((v) => v.id === id)!
+const disk = (letter: string, serial: string) => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial, clusterBytes: 4096, totalBytes: 500 * GB, kind: 'internal' as const, system: letter === 'C' })
+const now = (letter: string, serial: string): VolumeInfo => ({ ...disk(letter, serial), usedBytes: 1, freeBytes: 1, method: 'mft', drives: [0] })
+const put = (letter: string, serial: string, tree: TestDir, day: number): void =>
+  void views.push(new ScanView(`${letter} ${day}`, buildScan({ tree, header: { volume: disk(letter, serial), startedAt: day * DAY, finishedAt: day * DAY } })))
+const across = async (ids: string[]): Promise<AcrossDisks> => ({
+  scans: ids.map((id) => by(id).summary()),
+  kinds: [{ kind: 'inne', name: 'Inne', alloc: ids.map((id) => by(id).summary().balance.files) }],
+  largest: ids.flatMap((scanId) => by(scanId).largest({ offset: 0, limit: 9 }).rows.map((row) => ({ scanId, row })))
+})
+const at = (test: string): HTMLElement | null => host.querySelector(`[data-testid="${test}"]`)
+const plain = (el: HTMLElement | null): string => el!.textContent!.replaceAll('\u00a0', ' ')
+const totals = (): string[] => Array.from(at('all-kinds')!.querySelectorAll<HTMLElement>('tbody td:last-child, tfoot td:last-child'), plain)
+const settle = (): Promise<void> => act(async () => void (await new Promise((r) => setTimeout(r, 60))))
+const show = async (): Promise<void> => {
+  await act(async () => root.render(h(DiskPage)))
+  // The page reads the lists only when it is opened for the first time.
+  await act(async () => void (await Promise.all([reloadVolumes(), reloadScans()])))
+  await settle()
+}
+const press = async (el: HTMLElement | null): Promise<void> => {
+  await act(async () => el!.click())
+  await settle()
+}
+
+beforeEach(() => {
+  views = []
+  world.rs = rest({
+    scan: rest({
+      volumes: async () => volumes,
+      silent: async () => [],
+      list: async () => views.map((v) => v.summary()),
+      damaged: async () => [],
+      progress: async () => [],
+      overview: async (id: string) => by(id).overview(),
+      kinds: async (id: string) => by(id).kindRows(),
+      cloud: async () => [],
+      usage: async () => [],
+      trail: async (id: string, n: number) => by(id).trail(n),
+      children: async (id: string, n: number, o: never) => by(id).children(n, o),
+      across
+    }),
+    ...Object.fromEntries(['doubles', 'bin', 'programs', 'settings', 'helper', 'app', 'slow', 'updates'].map((k) => [k, rest()]))
+  })
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  useDisk.setState({ all: false, volumes: null, scans: null, volumesError: null, disk: null, chosen: {} })
+})
+
+describe('the sum over all disks', () => {
+  it('a disk scanned as D: and then as E: counts once; D: is said apart, with the day of its scan', async () => {
+    put('D', 'TEN-SAM', { 'film.mkv': 10 * GB }, 20)
+    put('E', 'TEN-SAM', { 'film.mkv': 10 * GB }, 50)
+    volumes = { ok: true, value: [now('E', 'TEN-SAM')] }
+    await show()
+    await press(at('all-disks'))
+    expect(totals()).toEqual(['10,0 GB', '10,0 GB'])
+    expect(at('all-files-D')).toBeNull()
+    expect(plain(at('all-largest')).match(/film\.mkv/g)).toHaveLength(1)
+    expect(plain(at('all-away'))).toMatch(/^Poza sumą i listą plików, teraz niepodłączone: D:, skan z .*1970, pliki 10,0 GB/)
+    // Its own result is one click away.
+    await press(at('all-away')!.querySelector('button'))
+    expect(at('view-all')).toBeNull()
+    expect(at('disk-D')!.querySelector('[aria-pressed="true"]')).not.toBeNull()
+    expect(plain(at('sum-files'))).toContain('10,0 GB')
+  })
+
+  it('disks that are here add up, and nothing is said when none is missing', async () => {
+    put('C', 'A', { a: 3 * GB }, 20)
+    put('E', 'B', { b: 4 * GB }, 50)
+    volumes = { ok: true, value: [now('C', 'A'), now('E', 'B')] }
+    await show()
+    await press(at('all-disks'))
+    expect([plain(at('all-files-C')), plain(at('all-files-E')), ...totals()]).toEqual(['3,0 GB', '4,0 GB', '7,0 GB', '7,0 GB'])
+    expect(at('all-away')).toBeNull()
+  })
+
+  it('there is no sum when no scan is of a disk that is here, or nobody knows which are', async () => {
+    put('D', 'A', { a: 3 * GB }, 20)
+    put('E', 'B', { b: 4 * GB }, 50)
+    volumes = { ok: true, value: [now('C', 'C')] }
+    await show()
+    expect(at('disk-D')).not.toBeNull()
+    expect(at('all-disks')).toBeNull()
+    await act(async () => root.render(null))
+    useDisk.setState({ volumes: null })
+    volumes = { ok: false, error: 'Pomocnik milczy.' }
+    await show()
+    expect(plain(at('disk-D'))).toContain('Nie wiadomo, czy jest podłączony')
+    expect(at('all-disks')).toBeNull()
+  })
+})

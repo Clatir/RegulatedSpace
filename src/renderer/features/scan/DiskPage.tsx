@@ -4,8 +4,11 @@ import { ContextMenu } from '../../components/ContextMenu'
 import { EmptyState, PageFrame } from '../../components/ui'
 import { isEditable, modalOpen } from '../../lib/escape'
 import { diskList, diskName } from './disks'
+import { DoublesDialog } from '../doubles/DoublesDialog'
+import { useDoubles } from '../doubles/store'
 import { FinishedDialog, UninstallAsked, Uninstalling } from '../programs/Dialogs'
 import { loadPrograms, usePrograms } from '../programs/store'
+import { AllDisks, AllDisksButton, useNewest } from './AllDisks'
 import { DiskStrip, useScanBlock } from './DiskStrip'
 import { ScanSeveral } from './ScanSeveral'
 import { HelperBanner } from './HelperBanner'
@@ -48,15 +51,20 @@ export function DiskPage() {
   const menu = useDisk((s) => s.menu)
   const view = useDisk((s) => s.view)
   const namesOf = useDisk((s) => s.namesOf)
+  const doubles = useDoubles((s) => s.asking)
+  const newest = useNewest()
+  const all = useDisk((s) => s.all) && newest !== null
   return (
-    <PageFrame title="Dysk" fill actions={<ScanSeveral />}>
+    <PageFrame title="Dysk" fill actions={<><AllDisksButton /><ScanSeveral /></>}>
       {/* The page scrolls only in a window too low for the summary and a usable list. */}
       <div
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         onKeyDown={(e) => {
           // Delete acts on the result only, never from a field or from the disks above it.
           const inResult = e.target instanceof HTMLElement && e.target.closest('[data-testid^="view-"], [data-testid="details"]')
-          if (e.key !== 'Delete' || !inResult || modalOpen() || isEditable(e.target)) return
+          // Two views have a cursor of their own and no word about what was selected elsewhere.
+          const own = all || view === 'doubles'
+          if (e.key !== 'Delete' || own || !inResult || modalOpen() || isEditable(e.target)) return
           e.preventDefault()
           void askRemoval()
         }}
@@ -65,7 +73,7 @@ export function DiskPage() {
         <HelperBanner />
         <ScanStatus />
         <Uninstalling />
-        {scan ? <ScanResult scan={scan} /> : <NoScan />}
+        {all ? <AllDisks {...newest} /> : scan ? <ScanResult scan={scan} /> : <NoScan />}
       </div>
       {menu && menu.scanId === scan?.id && (
         <ContextMenu
@@ -77,6 +85,8 @@ export function DiskPage() {
       )}
       {namesOf && scan && <NamesDialog scanId={scan.id} row={namesOf} />}
       <RemoveDialog />
+      {/* Not in its view: a scan that ends in the middle takes the view away for a moment, and the answer would have nowhere to go. */}
+      {doubles && <DoublesDialog key={doubles.run} asked={doubles} />}
       <UninstallAsked />
       <FinishedDialog />
     </PageFrame>

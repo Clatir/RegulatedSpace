@@ -20,7 +20,8 @@ const listen =
 const api: RsApi = {
   app: {
     info: call(CH.appInfo),
-    openLogs: call(CH.appOpenLogs)
+    openLogs: call(CH.appOpenLogs),
+    saveCsv: call(CH.appSaveCsv)
   },
   settings: {
     get: call(CH.settingsGet),
@@ -58,7 +59,10 @@ const api: RsApi = {
     map: call(CH.scanMap),
     largest: call(CH.scanLargest),
     crowds: call(CH.scanCrowds),
+    search: call(CH.scanSearch),
     kinds: call(CH.scanKinds),
+    usage: call(CH.scanUsage),
+    across: call(CH.scanAcross),
     cloud: call(CH.scanCloud),
     names: call(CH.scanNames),
     growth: call(CH.scanGrowth),
@@ -111,6 +115,14 @@ const api: RsApi = {
     onProgress: listen(CH.binProgress),
     stop: call(CH.binStop),
     journal: call(CH.binJournal)
+  },
+  doubles: {
+    find: call(CH.doublesFind),
+    stop: call(CH.doublesStop),
+    progress: call(CH.doublesProgress),
+    onProgress: listen(CH.doublesProgressChanged),
+    last: call(CH.doublesLast),
+    take: call(CH.doublesTake)
   },
   clean: {
     list: call(CH.cleanList),

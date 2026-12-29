@@ -20,31 +20,41 @@ namespace RegulatedSpace
             return r;
         }
 
-        /// <summary>`start` as in ServiceRules.Judge. The service may have become another program's since the question.</summary>
-        static void Judge(ChangeRecord r, string start)
+        /// <summary>
+        /// null = it may be done: the service may have become another program's since the question. Never within the turn: this
+        /// opens the file of the service, and a program that holds it would hold every other change as well.
+        /// </summary>
+        static Refusal Judge(Ticket ticket)
         {
-            string key = r.OfService.Key;
+            ChangePart p = Take(ticket, ChangeState.Waiting).OfService;
+            // Of a service only stopped there is no start to judge.
+            string start = p.Kind == ChangePart.Stop ? null : p.Name;
             try
             {
-                ServiceFacts f = ServiceRules.Judge(key, start);
+                ServiceFacts f = ServiceRules.Judge(p.Key, start);
                 if (start != null) ServiceRules.NeedLess(f, start);
-                if (!f.Consent) throw new Refusal(Codes.Refused, "ta usługa nie wymaga zgody");
+                return f.Consent ? null : new Refusal(Codes.Refused, "ta usługa nie wymaga zgody");
             }
-            catch (Refusal e)
-            {
-                ChangeJournal.Drop(r.Id);
-                throw new Stop(ExitCode.NotAllowed, key + ": " + e.Message);
-            }
+            catch (Refusal e) { return e; }
+        }
+
+        /// <summary>The change that waits for this ticket, in its turn; `no` = what Judge has said.</summary>
+        static ChangeRecord Judged(Ticket ticket, Refusal no)
+        {
+            ChangeRecord r = Take(ticket, ChangeState.Waiting);
+            if (no == null) return r;
+            ChangeJournal.Drop(r.Id);
+            throw new Stop(ExitCode.NotAllowed, r.OfService.Key + ": " + no.Message);
         }
 
         public static int Set(Ticket ticket)
         {
+            Refusal no = Judge(ticket);
             ChangeRecord r;
             using (Turn())
             {
-                r = Take(ticket, ChangeState.Waiting);
+                r = Judged(ticket, no);
                 ChangePart p = r.OfService;
-                Judge(r, p.Name);
                 if (ServiceSettings.Now(p.Key) != p.Before)
                 {
                     ChangeJournal.Drop(r.Id);
@@ -85,12 +95,12 @@ namespace RegulatedSpace
 
         public static int OnlyStop(Ticket ticket)
         {
+            Refusal no = Judge(ticket);
             ChangeRecord r;
             using (Turn())
             {
-                r = Take(ticket, ChangeState.Waiting);
+                r = Judged(ticket, no);
                 if (!r.OnlyStop) throw new Stop(ExitCode.NoTicket, "zatrzymanie czekające na ten bilet");
-                Judge(r, null);
                 r.At = Tickets.NowMs();
                 ServiceFollow.Expect(r);
                 // It has stopped by itself, so there is nothing to do and nothing to undo.

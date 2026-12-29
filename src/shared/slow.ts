@@ -271,7 +271,7 @@ export interface SlowApi {
   disableTask(id: string, ack: boolean): Promise<Outcome<Change>>
   /** `stopNow`: also stops it at once; `Change.trouble` says when that did not work. */
   setService(id: string, start: 'delayed' | 'manual' | 'disabled', stopNow: boolean, ack: boolean): Promise<Outcome<Change>>
-  /** Only now: it starts again as before. `changeId`: what „Cofnij” starts it again by, null when there is nothing to undo. */
+  /** Only now: it starts again as before. `changeId`: what „Cofnij” starts it again by, null when there is nothing to undo; `trouble` then says why, null = it did not run any more. */
   stopService(id: string, ack: boolean): Promise<Outcome<{ running: boolean; trouble: string | null; changeId: string | null }>>
   /** Explorer's only. */
   setAddon(id: string): Promise<Outcome<Change>>

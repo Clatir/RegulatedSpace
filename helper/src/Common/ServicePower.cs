@@ -97,6 +97,8 @@ namespace RegulatedSpace
                             {
                                 int e = Marshal.GetLastWin32Error();
                                 if (e == ERROR_SERVICE_NOT_ACTIVE) return null;
+                                // It has the order and says nothing: it may still stop.
+                                if (e == ERROR_SERVICE_REQUEST_TIMEOUT) asked = true;
                                 // Some take no orders for a moment, and one that needs it may start in between.
                                 if (e != ERROR_SERVICE_CANNOT_ACCEPT_CTRL && e != ERROR_DEPENDENT_SERVICES_RUNNING) return WhyRuns(e);
                             }

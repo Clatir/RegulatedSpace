@@ -214,7 +214,8 @@ Każda rzecz na liście „Co zamula” ma działanie albo zdanie, dlaczego go n
 
 Po zgodzie Windowsa wynik jest w `changes.list`: `Change.trouble` mówi, że usługa nadal działa, że cofnięta jeszcze nie ruszyła albo
 dlaczego nie ma czego cofać. Zmiana (także `rs-admin run`), która nie doczekała się swojej kolejki w 15 s, odpowiada `zajete`.
-W oknie `Change.what` ma `'stop'`, a `stopService` zwraca także `changeId: string | null`.
+W oknie `Change.what` ma `'stop'`, a `stopService` zwraca także `changeId: string | null`; po zgodzie wynik bierze z wpisu na liście zmian.
+Cofnięty wpis usługi z `trouble` ma w „Zmianach” przycisk „Uruchom”: to `change.undo` jeszcze raz, które tylko uruchamia usługę.
 
 Kto może i kiedy pyta Windows: tak jak przy `service.set` dziś (`changeable`): `tak` od razu, `zgoda` jeden bilet na całość (start razem
 z zatrzymaniem), `zabezpieczenia` i usługi Windowsa spoza zatwierdzonej listy nigdy.
@@ -275,10 +276,13 @@ Typy: `src/shared/quarantine.ts`.
 - **Powrót za zgodą** wymaga zgodnej pieczęci. Osobne zdania odmowy: brak pieczęci, uszkodzona albo obca, wstępna, dziennik dysku wyłączony
   albo założony na nowo („nie wiadomo”), plik z innymi nazwami („nie wiadomo”), ktoś miał dostęp. Rzecz zostaje w kwarantannie: można ją
   trwale usunąć albo skopiować jako administrator. Po zmianie nazwy jest porównywana jeszcze raz i przy różnicy zabierana z powrotem.
+  `doubt: true` w pieczęci: rzeczy nie dało się wtedy policzyć mimo prób przez sekundę. Pieczęć powstaje z tego, co usługa ma w pamięci,
+  albo z poprzedniej sprawdzonej, nigdy z ponownego odczytu `meta.json`. Bilet ma skrót opisu (`meta`), a `q.restore` go porównuje.
 - **Dysk bez dziennika zmian**: rzecz z miejsca administratora zostaje na miejscu (`odmowa` już przy `q.allow`). Własna rzecz konta idzie
   bez pieczęci, a `meta.json` ma `noLog: true`.
 - **Nieudany zapis pieczęci albo policzenie po przeniesieniu**: rzecz wraca na miejsce, kod `blad` z powodem. Rzecz administratora, której
-  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`.
+  ktoś dosięgnął w kwarantannie, zostaje w niej: `zmienione` z `id`. Gdy Windows nie daje zabrać z powrotem rzeczy zmienionej już po
+  cofnięciu: `zmienione` bez `id`, z miejscem, w którym leży.
 - **Kilka nazw jednego pliku**: nazwa leżąca w kwarantannie liczy się pod swoją dawną ścieżką, więc liczby są wszędzie te same.
 - **Zmienione prawa folderu kwarantanny**: właściciel SYSTEM → program je naprawia i zapisuje to w logu. Zmieniony właściciel → folderu
   z wpisami program nie używa i nie przemianowuje, a `q.put` odmawia.

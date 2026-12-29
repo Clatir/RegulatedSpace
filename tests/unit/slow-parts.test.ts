@@ -136,17 +136,22 @@ describe('changes', () => {
     expect(asked).toEqual([['addon.open', { where: 'chrome', profile: 'Profile 1' }]])
   })
 
-  it('a protected service is stopped only after Windows’ consent, and the list then says whether it stopped', async () => {
+  it('a protected service is stopped only after Windows’ consent, and its entry then says what became of it', async () => {
     const ticket = reply({ ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.', changeId: 'c9' })
-    const service = (running: boolean) => reply({ entries: [{ id: 'service:Test', running }], gaps: [] })
-    const stopped = api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': service(false) })
+    const after = (...entries: Change[]) => api({ 'service.stop': ticket, zgoda: reply({}), 'changes.list': reply({ entries, gaps: [] }) })
+    const entry = (extra: Partial<Change> = {}) => change('c9', 'service:Test', { what: 'stop', ...extra })
+    const older = change('c8', 'service:Test', { what: 'stop' })
+    const stopped = after(entry(), older)
     expect(await stopped.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: null, changeId: 'c9' } })
-    expect(stopped.asked.slice(0, 2)).toEqual([['service.stop', { target: 'service:Test', ack: true }], ['zgoda', { ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.' }]])
-    const still = api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': service(true) })
-    expect(await still.s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: true, trouble: 'Windows nie zatrzymał tej usługi.', changeId: null } })
+    expect(stopped.asked).toEqual([['service.stop', { target: 'service:Test', ack: true }], ['zgoda', { ticketId: 't1', summary: 'Zatrzymaj usługę „Test”.' }], ['changes.list', undefined]])
+    expect(await after(entry({ trouble: 'Usługa nadal działa.' })).s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: true, trouble: 'Usługa nadal działa.', changeId: 'c9' } })
+    // It had stopped by itself before the yes: no entry, nothing to undo.
+    expect(await after(older).s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: null, changeId: null } })
+    const again = 'Usługa znowu działa, więc nie ma czego cofać.'
+    expect(await after(entry({ state: 'changed-elsewhere', trouble: again })).s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: again, changeId: null } })
     const refused = api({ 'service.stop': ticket, zgoda: no('zgoda', 'Nie wyrażono zgody.') })
     expect(await refused.s.stopService('service:Test', true)).toEqual({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' })
-    expect(await api({ 'service.stop': ticket, zgoda: reply({}), 'services.list': no('blad', 'Nie odpowiada.') }).s.stopService('service:Test', true)).toMatchObject({ ok: false, error: 'Nie odpowiada.' })
+    expect(await api({ 'service.stop': ticket, zgoda: reply({}), 'changes.list': no('blad', 'Nie odpowiada.') }).s.stopService('service:Test', true)).toEqual({ ok: false, error: 'Usługa już nie działa, ale nie udało się odczytać listy zmian. Nie odpowiada. Gdy lista da się odczytać, zobacz w zakładce „Zmiany”, czy jest co cofnąć.' })
     // Without a ticket the answer itself is the result, and nobody is asked.
     const plain = api({ 'service.stop': reply({ running: true, trouble: 'Zależy od niej: Skaner.', change: null }) })
     expect(await plain.s.stopService('service:Test', false)).toEqual({ ok: true, value: { running: true, trouble: 'Zależy od niej: Skaner.', changeId: null } })

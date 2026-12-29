@@ -99,6 +99,19 @@ it('a service is stopped without a warning only when it is not protected, and wi
   await idle()
 })
 
+it('what was not stopped by us has no „Cofnij”, and is not called stopped', async () => {
+  const list = async () => ({ ok: true, value: { entries: [], gaps: [] } })
+  const a = { id: 'service:a', name: 'A', protected: null } as ServiceEntry
+  for (const [trouble, text] of [[null, 'Usługa „A” już nie działała.'], ['Usługa znowu działa, więc nie ma czego cofać.', 'Usługa znowu działa, więc nie ma czego cofać.']]) {
+    useToasts.setState({ toasts: [] })
+    vi.stubGlobal('window', { rs: { slow: { stopService: async () => ({ ok: true, value: { running: false, trouble, changeId: null } }), changes: list, startup: list, tasks: list, services: list } } })
+    stopService(a)
+    await vi.waitFor(() => expect(useSlow.getState().busy).toBe(false))
+    expect(useToasts.getState().toasts).toMatchObject([{ text }])
+    expect(useToasts.getState().toasts[0]!.action).toBeUndefined()
+  }
+})
+
 it('„Pokaż wszystkie” of one tab leaves the filters of the others', () => {
   useSlow.setState({ filters: { services: 'windows', tasksAtStart: true, tasksOfWindows: false } })
   showAll('startup')

@@ -3,7 +3,7 @@ import type { Outcome } from './api'
 import type { BootEffect } from './effect'
 import type { Moment } from './recording'
 
-/** `nie-wiadomo`: its file could not be read, so it may be security; nothing is offered for it. */
+/** `nie-wiadomo`: its file could not be read, so it may be security. Only its own uninstaller is offered for it, after a question. */
 export type ProtectedId = 'nie-wiadomo' | 'vanguard' | 'zabezpieczenia' | 'onedrive' | 'tailscale' | 'ssh' | 'argus' | 'regulatedday'
 
 export interface Protected {
@@ -78,6 +78,8 @@ export interface AddonEntry {
   /** Of Explorer: `tak` = `setAddon` can switch it off. A browser's own are switched only in the browser (`openAddons`). */
   changeable: 'tak' | 'nie'
   why: string | null
+  /** Only what forbids every change (`zabezpieczenia`, `nie-wiadomo`): switching off a menu takes nothing else away. */
+  protected: Protected | null
   /** The change RegulatedSpace made to it, still in force. */
   changeId: string | null
   changeTrouble?: string

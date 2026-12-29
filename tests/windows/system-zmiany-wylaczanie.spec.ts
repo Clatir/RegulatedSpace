@@ -634,18 +634,21 @@ test('program uruchomiony krótką nazwą swojego pliku jest tym samym programem
 })
 
 test('aplikacja z pakietu, której pliku nikt nie odczyta, to zwykły program', async () => {
-  ps("Start-Process 'shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App'")
-  const row = await rowOf((r) => /\\WindowsApps\\.*\\WindowsTerminal\.exe$/i.test(r.program ?? ''))
+  dropPrograms()
+  // Our own program with the package of another one: what is seen here is ended by its number alone.
+  ps(`Invoke-CommandInDesktopPackage -PackageFamilyName 'Microsoft.WindowsTerminal_8wekyb3d8bbwe' -AppId 'App' -Command '${PROGRAM}' -Args 'wait' -PreventBreakaway`)
+  const { pid } = await rowOf((r) => r.program === PROGRAM)
   // One that has seen nothing yet.
   const fresh = Agent.open('helper-test')
   try {
-    await held(row.program!, async () => {
-      const seen = ((await fresh.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]).find((r) => r.pid === row.pid)
-      expect(seen).toMatchObject({ endable: 'tak', why: null, publisher: null, protected: null })
+    await held(PROGRAM, async () => {
+      const seen = ((await fresh.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]).find((r) => r.pid === pid)
+      expect(seen).toMatchObject({ program: PROGRAM, endable: 'tak', why: null, publisher: null, protected: null })
+      expect(await ask('process.ticket', at(seen!))).toMatchObject({ ok: true })
     })
   } finally {
     await fresh.close()
-    ps('Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0')
+    dropPrograms()
   }
 })
 
@@ -833,7 +836,7 @@ test('dodatek Eksploratora: odmowy', async () => {
     await refused('addon.set', { target, enabled: false }, 'odmowa', 'dla wszystkich kont')
     for (const id of [ON_FILE, ON_FOLDER]) raw('set', 'HKLM', BLOCKED, id, '-')
     await held(LIBRARY, async () => {
-      expect((await agent.ask('addons.list')).entries).toContainEqual(expect.objectContaining({ id: target, changeable: 'nie', why: expect.stringContaining(UNKNOWN) as unknown }))
+      expect((await agent.ask('addons.list')).entries).toContainEqual(expect.objectContaining({ id: target, changeable: 'nie', why: expect.stringContaining(UNKNOWN) as unknown, protected: expect.objectContaining({ id: 'nie-wiadomo' }) as unknown }))
       await refused('addon.set', { target, enabled: false }, 'zajete', UNKNOWN)
     })
 

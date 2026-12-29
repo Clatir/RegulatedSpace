@@ -146,9 +146,9 @@ export function createSlowData(env = process.env) {
   ]
 
   const addons = [
-    { id: 'eksplorator:{1}', where: 'eksplorator', profile: null, name: 'Pakowanie plików – menu', version: '23.1', enabled: true, program: `${PF}\\Pakowacz\\menu.dll`, changeable: 'tak', why: null, changeId: null },
-    { id: 'eksplorator:{2}', where: 'eksplorator', profile: null, name: 'Znaczki synchronizacji kopii', version: null, enabled: true, program: `${PF}\\Zmyślona Kopia\\nakladki.dll`, changeable: 'tak', why: null, changeId: null },
-    { id: 'eksplorator:{3}', where: 'eksplorator', profile: null, name: 'Podgląd projektów', version: '2.0', enabled: null, program: `${PF}\\Stary program\\podglad.dll`, changeable: 'nie', why: 'Nie udało się odczytać, czy ten dodatek działa, więc program go nie zmienia.', changeId: null }
+    { id: 'eksplorator:{1}', where: 'eksplorator', profile: null, name: 'Pakowanie plików – menu', version: '23.1', enabled: true, program: `${PF}\\Pakowacz\\menu.dll`, changeable: 'tak', why: null, protected: null, changeId: null },
+    { id: 'eksplorator:{2}', where: 'eksplorator', profile: null, name: 'Znaczki synchronizacji kopii', version: null, enabled: true, program: `${PF}\\Zmyślona Kopia\\nakladki.dll`, changeable: 'tak', why: null, protected: null, changeId: null },
+    { id: 'eksplorator:{3}', where: 'eksplorator', profile: null, name: 'Podgląd projektów', version: '2.0', enabled: null, program: `${PF}\\Stary program\\podglad.dll`, changeable: 'nie', why: 'Nie udało się odczytać, czy ten dodatek działa, więc program go nie zmienia.', protected: null, changeId: null }
   ]
 
   const facts = { hypervisor: true, coreIsolation: true, fastStartup: true, powerPlan: 'Zrównoważony', memoryTotal: 16 * GB, memoryUsed: 9.4 * GB, virtualBox: { running: 1, memoryBytes: 4 * GB } }

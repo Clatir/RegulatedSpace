@@ -72,7 +72,7 @@ export function StartupTab() {
           { id: 'impact', header: 'Przy ostatnim starcie', width: '210px', cell: (e) => <span className={used(e) ? 'num' : 'text-muted'}>{impact.data ? impactWords(used(e)) : 'nie wiadomo'}</span> }
         ]}
         bar={(e) => <Details key={e.id} entry={e} unknown={unknown} />}
-        menu={(e) => rowMenu(startupOffer(e, now, 3, unknown), e.program)}
+        menu={(e) => rowMenu(startupOffer(e, now, 3, unknown), e.program, e.protected)}
       />
     </>
   )

@@ -231,8 +231,8 @@ export function Buttons({ offer, beside = {} }: { offer: Offer; beside?: Record<
   )
 }
 
-/** „Odinstaluj program” for the file of a chosen thing, and what is known of its program. */
-export function useUninstall(program: string | null): { actions: Action[]; words: string | null } {
+/** „Odinstaluj program” for the file of a chosen thing, and what is known of its program. `guarded`: of that thing. */
+export function useUninstall(program: string | null, guarded: Protected | null): { actions: Action[]; words: string | null } {
   const data = usePrograms((s) => s.data)
   const uninstalling = usePrograms((s) => s.uninstalling)
   const error = usePrograms((s) => s.error)
@@ -242,12 +242,12 @@ export function useUninstall(program: string | null): { actions: Action[]; words
   if (!choices.length) return { actions: [], words: null }
   const names = `Program: ${choices.map((c) => c.program.name).join(', ')}.`
   const never = choices.length === 1 && !choices[0]!.program.canUninstall ? ` ${choices[0]!.why}` : ''
-  return { actions: uninstallActions(choices, uninstallHere), words: names + never }
+  return { actions: uninstallActions(choices, (p) => uninstallHere(p, guarded)), words: names + never }
 }
 
 /** What stands in the bar of a chosen entry: its details, then what can be done with it. */
-export function EntryBar({ children, offer, program, guarded, beside }: { children: ReactNode; offer: Offer; program: string | null; guarded?: Protected | null; beside?: Record<string, ReactNode> }) {
-  const uninstall = useUninstall(program)
+export function EntryBar({ children, offer, program, guarded, beside }: { children: ReactNode; offer: Offer; program: string | null; guarded: Protected | null; beside?: Record<string, ReactNode> }) {
+  const uninstall = useUninstall(program, guarded)
   return (
     <>
       <div className="min-w-0">
@@ -267,8 +267,8 @@ export function EntryBar({ children, offer, program, guarded, beside }: { childr
 }
 
 /** The menu of a row: what its bar offers, and the path. */
-export const rowMenu = (offer: Offer, program: string | null): MenuEntry[] => {
-  const uninstall = program ? uninstallActions(uninstallsAt(program), uninstallHere) : []
+export const rowMenu = (offer: Offer, program: string | null, guarded: Protected | null): MenuEntry[] => {
+  const uninstall = program ? uninstallActions(uninstallsAt(program), (p) => uninstallHere(p, guarded)) : []
   return [...offerMenu(offer), ...offerMenu({ actions: uninstall, why: null }).filter(() => uninstall.length > 0), ...(program ? [{ kind: 'separator' } as const, { label: 'Kopiuj ścieżkę', onPick: () => copyPath(program), testId: 'menu-copy' }] : [])]
 }
 

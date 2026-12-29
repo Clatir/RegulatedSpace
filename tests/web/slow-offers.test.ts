@@ -12,7 +12,7 @@ const base = { program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, ch
 const startup = (o: Partial<StartupEntry> = {}): StartupEntry => ({ ...base, id: 's', name: 'Gra', source: 'run-user', command: 'gra', enabled: true, delayMinutes: null, ...o })
 const task = (o: Partial<TaskEntry> = {}): TaskEntry => ({ ...base, id: 't', name: 'Gra', path: '\\Gra', command: 'gra', enabled: true, running: false, hidden: false, microsoft: false, atStart: true, lastRun: null, nextRun: null, ...o })
 const service = (o: Partial<ServiceEntry> = {}): ServiceEntry => ({ ...base, id: 'u', name: 'Gra', key: 'gra', description: null, start: 'auto', triggered: false, running: true, pid: 1, windows: false, changeable: 'tak', why: null, ...o })
-const addon = (o: Partial<AddonEntry> = {}): AddonEntry => ({ id: 'd', where: 'eksplorator', profile: null, name: 'Menu', version: null, enabled: true, program: null, changeable: 'tak', why: null, changeId: null, ...o })
+const addon = (o: Partial<AddonEntry> = {}): AddonEntry => ({ id: 'd', where: 'eksplorator', profile: null, name: 'Menu', version: null, enabled: true, program: null, changeable: 'tak', why: null, protected: null, changeId: null, ...o })
 const process = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '1', name: 'gra.exe', program: null, publisher: null, protected: null, windows: 1, endable: 'tak', why: null, service: null, cpuPercent: 0, memoryBytes: 0, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
 const can = (o: Offer): string[] => o.actions.filter((a) => !a.off).map((a) => a.label)
 const security = { id: 'zabezpieczenia', warning: 'Bez niej wirusy…' } as const

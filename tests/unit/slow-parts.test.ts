@@ -151,7 +151,7 @@ describe('changes', () => {
     expect(await after(entry({ state: 'changed-elsewhere', trouble: again })).s.stopService('service:Test', true)).toEqual({ ok: true, value: { running: false, trouble: again, changeId: null } })
     const refused = api({ 'service.stop': ticket, zgoda: no('zgoda', 'Nie wyrażono zgody.') })
     expect(await refused.s.stopService('service:Test', true)).toEqual({ ok: false, code: 'zgoda', error: 'Nie wyrażono zgody.' })
-    expect(await api({ 'service.stop': ticket, zgoda: reply({}), 'changes.list': no('blad', 'Nie odpowiada.') }).s.stopService('service:Test', true)).toMatchObject({ ok: false, error: expect.stringContaining('Nie odpowiada.') as unknown })
+    expect(await api({ 'service.stop': ticket, zgoda: reply({}), 'changes.list': no('blad', 'Nie odpowiada.') }).s.stopService('service:Test', true)).toEqual({ ok: false, error: 'Usługa już nie działa, ale nie udało się odczytać listy zmian. Nie odpowiada. Gdy lista da się odczytać, zobacz w zakładce „Zmiany”, czy jest co cofnąć.' })
     // Without a ticket the answer itself is the result, and nobody is asked.
     const plain = api({ 'service.stop': reply({ running: true, trouble: 'Zależy od niej: Skaner.', change: null }) })
     expect(await plain.s.stopService('service:Test', false)).toEqual({ ok: true, value: { running: true, trouble: 'Zależy od niej: Skaner.', changeId: null } })

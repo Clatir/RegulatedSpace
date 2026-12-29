@@ -129,7 +129,7 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
       if (r === done) return { ok: true, value: { running: r.running === true, trouble: typeof r.trouble === 'string' ? r.trouble : null, changeId: (r.change as Change | null)?.id ?? null } }
       // After a consent only the entry knows what became of it.
       const all = await changes()
-      if (!all.ok) return { ok: false, error: `Usługa już nie działa, ale nie udało się odczytać listy zmian. ${all.error} Gdy lista da się odczytać, zatrzymanie cofniesz w zakładce „Zmiany”.` }
+      if (!all.ok) return { ok: false, error: `Usługa już nie działa, ale nie udało się odczytać listy zmian. ${all.error} Gdy lista da się odczytać, zobacz w zakładce „Zmiany”, czy jest co cofnąć.` }
       const made = all.value.entries.find((c) => c.id === r.changeId)
       const active = made?.state === 'active', trouble = made?.trouble ?? null
       return { ok: true, value: { running: active && trouble !== null, trouble, changeId: active ? made.id : null } }

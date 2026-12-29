@@ -68,9 +68,9 @@ async function ticket(cmd: string, args: Record<string, unknown>, words: string)
   return r
 }
 
-/** As long as `then` runs, nobody else can open the file. */
-async function held(file: string, then: () => Promise<void>): Promise<void> {
-  const holder = spawn(RAW, ['hold', file, '600000', 'sam'], { stdio: ['ignore', 'pipe', 'inherit'] })
+/** As long as `then` runs, nobody else can open the file; „pisze”: another program has it open for writing, and it can be read. */
+async function held(file: string, then: () => Promise<void>, how: 'sam' | 'pisze' = 'sam'): Promise<void> {
+  const holder = spawn(RAW, ['hold', file, '600000', how], { stdio: ['ignore', 'pipe', 'inherit'] })
   const gone = new Promise<void>((ok) => holder.once('exit', () => ok()))
   try {
     await Promise.race([new Promise((ok) => holder.stdout.once('data', ok)), gone.then(() => Promise.reject(new Error(`nie trzyma ${file}`)))])
@@ -387,6 +387,23 @@ test('autostart i zadania: nieodczytany wydawca wstrzymuje zmianę, a brak pliku
       await done('change.undo', { changeId: (await done('startup.set', { target, state: 'off' })).id })
     }
 
+    // Open for writing in another program it can still be read, and what is no program at all has no maker to look for.
+    const quiet = `${HERE}\\rs cichy.exe`, script = `${HERE}\\rs polecenie.cmd`
+    copyFileSync(RAW, quiet)
+    writeFileSync(script, '@exit')
+    starts(HEIMDAL)
+    await held(HEIMDAL, async () => {
+      expect(await entry()).toMatchObject({ publisher: 'Heimdal Security A/S', protected: { id: 'zabezpieczenia' } })
+      await refused('startup.set', { target, state: 'off', ack: true }, 'odmowa', 'zabezpieczeń')
+    }, 'pisze')
+    for (const program of [quiet, script]) {
+      starts(program)
+      await held(program, async () => {
+        expect(await entry(), program).toMatchObject({ program, protected: null })
+        await done('change.undo', { changeId: (await done('startup.set', { target, state: 'off' })).id })
+      }, 'pisze')
+    }
+
     expect(await task(HEIMDAL)).toMatchObject({ protected: { id: 'zabezpieczenia' } })
     const t = `task:${TASKS}\\wydawca`
     await refused('task.set', { target: t, enabled: false, ack: true }, 'odmowa', 'zabezpieczeń')
@@ -552,6 +569,85 @@ test('części Windowsa, usługi i nasze programy: nikt ich nie kończy, także 
 
 /** A command to the service in the steps of an ordinary account. */
 const svc = (cmd: string, args: Record<string, unknown>): Step => ({ send: { cmd: 'svc', call: { ...args, cmd } } })
+
+/** Works as Windows itself, beside every desktop. */
+function startAsSystem(name: string, program: string, args: string): void {
+  ps(`Register-ScheduledTask -TaskPath '${TASKS}\\' -TaskName '${name}' -Action (New-ScheduledTaskAction -Execute '${program}' -Argument '${args}') -User 'NT AUTHORITY\\SYSTEM' -RunLevel Highest -Force | Out-Null
+    Start-ScheduledTask -TaskPath '${TASKS}\\' -TaskName '${name}'`)
+}
+
+test('program, którego pliku to konto nie odczyta: Windows zapyta o zgodę, a osądza go ten, kto plik odczyta', async () => {
+  dropPrograms()
+  raw('tasks-drop', TASKS)
+  const hidden = `${HERE}\\cudze`, [plain, security, part] = ['rs program.exe', 'rs wydawca.exe', 'rs skladnik.exe'].map((n) => `${hidden}\\${n}`) as [string, string, string]
+  mkdirSync(hidden, { recursive: true })
+  expect(run('icacls.exe', [hidden, '/inheritance:r', '/grant', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F'])).toMatchObject({ code: 0 })
+  copyFileSync(PROGRAM, plain)
+  copyFileSync(HEIMDAL, security)
+  copyFileSync('C:\\Windows\\System32\\cmd.exe', part)
+  try {
+    startAsSystem('zwykly', plain, 'wait')
+    startAsSystem('wydawca', security, 'wait')
+    startAsSystem('skladnik', part, '/c C:\\Windows\\System32\\ping.exe -n 600 127.0.0.1')
+    const [a, b, c] = [await rowOf((r) => r.program === plain), await rowOf((r) => r.program === security), await rowOf((r) => r.program === part)]
+    // Who can read them knows at once.
+    expect.soft(b).toMatchObject({ endable: 'nie', protected: { id: 'zabezpieczenia' } })
+    expect.soft(c).toMatchObject({ endable: 'nie', why: expect.stringContaining('działa w tle') as unknown, protected: null })
+
+    const [sample, kill, ...tickets] = agentAs(owner, 'helper-test', [{ send: { cmd: 'processes.sample', ms: 500 } }, { send: { cmd: 'process.kill', ...at(a) } }, ...[a, b, c].map((r) => svc('process.ticket', at(r)))]).answers as [Line, Line, Line, Line, Line]
+    for (const program of [plain, security, part]) expect.soft((sample.rows as ProcessRow[]).find((r) => r.program === program), program).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, publisher: null, protected: null })
+    no(kill, 'uprawnienia', 'zgoda Windowsa')
+    expect(tickets[0], JSON.stringify(tickets[0])).toMatchObject({ ok: true, summary: expect.stringContaining(plain) as unknown })
+    no(tickets[1]!, 'odmowa', 'zabezpieczeń')
+    no(tickets[2]!, 'odmowa', 'działa w tle')
+  } finally {
+    run('taskkill.exe', ['/f', '/t', '/im', 'rs skladnik.exe'])
+    dropPrograms()
+    raw('tasks-drop', TASKS)
+  }
+})
+
+test('program z sieci na innym koncie: lista i usługa mówią to samo', async () => {
+  dropPrograms()
+  raw('tasks-drop', TASKS)
+  try {
+    startAsSystem('sieciowy', `\\\\localhost\\${PROGRAM.replace(':', '$')}`, 'wait')
+    const row = await rowOf((r) => /^\\\\localhost\\.*rs program\.exe$/i.test(r.program ?? ''))
+    const [sample, asked] = agentAs(owner, 'helper-test', [{ send: { cmd: 'processes.sample', ms: 500 } }, svc('process.ticket', at(row))]).answers as [Line, Line]
+    expect((sample.rows as ProcessRow[]).find((r) => r.pid === row.pid)).toMatchObject({ endable: 'nie', why: expect.stringContaining('z sieci') as unknown, protected: null })
+    no(asked, 'odmowa', 'z sieci')
+  } finally {
+    dropPrograms()
+    raw('tasks-drop', TASKS)
+  }
+})
+
+test('program uruchomiony krótką nazwą swojego pliku jest tym samym programem', async () => {
+  dropPrograms()
+  const short = ps(`(New-Object -ComObject Scripting.FileSystemObject).GetFile('${GUARDED}').ShortPath`).trim()
+  expect(short).toMatch(/\\TAILSC~\d\\/i)
+  const { pid } = spawn(short, ['wait'], { stdio: 'ignore' })
+  const row = await rowOf((r) => r.pid === pid)
+  expect(row).toMatchObject({ program: GUARDED, endable: 'nie', protected: { id: 'tailscale' } })
+  await refused('process.ticket', at(row), 'odmowa', 'poprosić o zamknięcie')
+  dropPrograms()
+})
+
+test('aplikacja z pakietu, której pliku nikt nie odczyta, to zwykły program', async () => {
+  ps("Start-Process 'shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App'")
+  const row = await rowOf((r) => /\\WindowsApps\\.*\\WindowsTerminal\.exe$/i.test(r.program ?? ''))
+  // One that has seen nothing yet.
+  const fresh = Agent.open('helper-test')
+  try {
+    await held(row.program!, async () => {
+      const seen = ((await fresh.ask('processes.sample', { ms: 500 })).rows as ProcessRow[]).find((r) => r.pid === row.pid)
+      expect(seen).toMatchObject({ endable: 'tak', why: null, publisher: null, protected: null })
+    })
+  } finally {
+    await fresh.close()
+    ps('Get-Process WindowsTerminal -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0')
+  }
+})
 
 test('proces konta Windowsa: zwykłe konto go nie zakończy, zgoda tak, i tylko ten jeden', async () => {
   dropPrograms()

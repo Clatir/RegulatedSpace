@@ -16,14 +16,15 @@ namespace RegulatedSpace
 
         static int left;
         static string pauseAt, failAt, endAt;
-        static int pauseMs, passes;
+        static int pauseMs, passes, times;
 
         static string File_ { get { return Places.Data + "\\test-point.json"; } }
 #endif
 
         /// <summary>
         /// An operation begins: reads what the test wants of it. {"crash": 5} = end at the fifth point, {"crash": "put.moved"} = at that one,
-        /// {"pause": "put.checked", "ms": 2000}, {"fail": "back.check", "passes": 1} = as if the disk could not be read there, the second time.
+        /// {"pause": "put.checked", "ms": 2000}, {"fail": "back.check", "passes": 1} = as if the disk could not be read there, the second time
+        /// ("times": 5 = and the four after it).
         /// </summary>
         [Conditional("RS_TEST")]
         public static void Begin()
@@ -39,6 +40,7 @@ namespace RegulatedSpace
             pauseMs = (int)Json.Long(o, "ms", 0);
             failAt = Json.Str(o, "fail");
             passes = (int)Json.Long(o, "passes", 0);
+            times = (int)Json.Long(o, "times", 1);
 #endif
         }
 
@@ -47,7 +49,7 @@ namespace RegulatedSpace
         {
 #if RS_TEST
             if (endAt == point || (left > 0 && --left == 0)) TerminateProcess(Native.GetCurrentProcess(), 99);
-            if (failAt == point && passes-- == 0) throw new IOException("odczyt przerwany przez test");
+            if (failAt == point && passes-- <= 0 && times-- > 0) throw new IOException("odczyt przerwany przez test");
             if (pauseAt != point) return;
             pauseAt = null;
             // Says that it waits here, so that the test does not have to guess the moment.

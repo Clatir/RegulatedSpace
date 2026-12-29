@@ -18,6 +18,8 @@ namespace RegulatedSpace
         const uint FSCTL_QUERY_USN_JOURNAL = 0x900F4, FSCTL_READ_USN_JOURNAL = 0x900BB, USN_REASON_CLOSE = 0x80000000;
         const int ERROR_MORE_DATA = 234;
         const long Number = 0xFFFFFFFFFFFF;
+        /// <summary>Usually it has 32 MB; one that takes longer to read than the disk itself is no help.</summary>
+        const long MaxJournalBytes = 1L << 30;
         const int BufferBytes = 1024 * 1024;
         const int Align = 4096;
 
@@ -102,17 +104,19 @@ namespace RegulatedSpace
             return new IOException("Windows nie podał " + what + ": " + why);
         }
 
-        public ICollection<long> Changed(long sinceMs)
+        public ICollection<long> Changed(long sinceMs, Action check)
         {
             const string what = "dziennika zmian";
             // USN_JOURNAL_DATA: UsnJournalID, FirstUsn, NextUsn.
             Ask(FSCTL_QUERY_USN_JOURNAL, 0, 80, what);
             long journal = BitConverter.ToInt64(answer, 0), first = BitConverter.ToInt64(answer, 8), end = BitConverter.ToInt64(answer, 16);
+            if (end - first > MaxJournalBytes) throw Refused(what, "jest za długi: " + ((end - first) >> 20) + " MB.");
             long since = sinceMs * 10000 + 116444736000000000;
             long oldest = long.MaxValue;
             HashSet<long> changed = new HashSet<long>(), open = new HashSet<long>();
             for (long at = first; at < end;)
             {
+                check();
                 // READ_USN_JOURNAL_DATA_V0: StartUsn, ReasonMask, ReturnOnlyOnClose, Timeout, BytesToWaitFor, UsnJournalID.
                 Put(0, at);
                 Put(8, 0xFFFFFFFF);

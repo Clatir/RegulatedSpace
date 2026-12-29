@@ -225,7 +225,7 @@ export function createSlowData(env = process.env) {
     if (e.protected && ack !== true) return fail('ostrzezenie', e.protected.warning)
     return null
   }
-  const twice = (e) => (changes.some((c) => c.target === e.id && c.state === 'active') ? fail('odmowa', 'RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.') : null)
+  const twice = (e) => (changes.some((c) => c.target === e.id && c.what !== 'stop' && c.state === 'active') ? fail('odmowa', 'RegulatedSpace już to zmienił. Najpierw cofnij poprzednią zmianę.') : null)
 
   /** Null when it stopped, else why not. */
   const stop = (e) => {
@@ -277,9 +277,11 @@ export function createSlowData(env = process.env) {
       if (e && e.changeable === 'nie') return fail('odmowa', e.why)
       const no = refused(e, ack)
       if (no) return no
-      const apply = () => {
+      const apply = (id) => {
+        const before = { running: e.running, pid: e.pid }
         const trouble = stop(e)
-        return { ok: true, running: e.running, trouble }
+        const change = before.running && !e.running ? made('stop', e, `Usługa „${e.name}” (${e.key}) została zatrzymana, a jej start się nie zmienił.`, null, () => Object.assign(e, before), id).change : null
+        return { ok: true, running: e.running, trouble, change }
       }
       return e.changeable === 'zgoda' ? prepare(`Zatrzymaj usługę „${e.name}”.`, apply) : apply()
     },
@@ -456,7 +458,7 @@ export function createSlowData(env = process.env) {
       t.apply()
       return { ok: true }
     },
-    active: () => changes.filter((c) => c.state === 'active').length,
+    active: () => changes.filter((c) => c.state === 'active' && c.what !== 'stop').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
       return commands[call?.cmd]?.(call) ?? (call?.cmd === 'boot.delays' ? diagnosis.answer(call.cmd) : null)

@@ -197,6 +197,7 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Porównaj z `powercfg /batteryreport`.
 - **Oczekiwany efekt:** Ta sama pojemność dziś i fabryczna. Na komputerze stacjonarnym nie ma tej sekcji.
 - **Co oznacza błąd:** Inne liczby: podaj obie.
+
 ### O31 Duplikaty na prawdziwym dysku (0.6.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** „Dysk” → „Duplikaty” na dysku ze zdjęciami i folderem OneDrive. Otwórz trzy pary z listy i porównaj je.
@@ -208,3 +209,15 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** „Dysk” → C: → „Trzyma Windows”. Porównaj hibernację i pamięć zapasową z Eksploratorem (widok ukrytych plików systemowych).
 - **Oczekiwany efekt:** Te same rozmiary, a opisane miejsca w Ustawieniach istnieją pod tymi nazwami.
 - **Co oznacza błąd:** Inna nazwa w Ustawieniach: podaj, jak brzmi u Ciebie.
+
+### O48 Zatrzymanie usługi i ponowny start komputera (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → „Zatrzymaj teraz” przy usłudze programu. Wybierz „Uruchom ponownie” i otwórz „Zmiany”. Potem to samo jeszcze raz, ale z „Zamknij” i włączonym szybkim uruchamianiem.
+- **Oczekiwany efekt:** Po „Uruchom ponownie” wpis mówi, że nie ma czego cofać, i nie ma „Cofnij”. Po „Zamknij”, jeśli usługa nadal stoi, „Cofnij” ją uruchamia.
+- **Co oznacza błąd:** „Cofnij” przy działającej usłudze albo zdanie o ponownym uruchomieniu, którego nie było: zgłoś.
+
+### O47 Skan dysku, na którym właśnie coś się dzieje (0.3.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom skan C: w trakcie pobierania gry albo dużej aktualizacji, a potem skan dysku talerzowego, jeśli go masz.
+- **Oczekiwany efekt:** Skan jest „pełny”, „Niewyjaśnione” najwyżej 0,1%. Może trwać dłużej, bo czyta dysk drugi raz.
+- **Co oznacza błąd:** „Niewyjaśnione” powyżej 0,1% mimo spokojnego dysku przy powtórzeniu albo skan dłuższy niż kilka minut na dysku talerzowym: zgłoś czas i rozmiar dysku.

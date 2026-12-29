@@ -963,6 +963,24 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
   })
 })
 
+describe.skipIf(!able)('a refresh rate written in two ways', () => {
+  const rates = (now: number, meant: number, other: number, listed: number[] = []): Answer => one({ of: 'rates', now, meant, other, listed })
+
+  it('59 and 60 are the same rate, unless both are meant', () => {
+    expect(rates(60, 60, 144).still).toBe(true)
+    expect(rates(59, 60, 144).still).toBe(true)
+    expect(rates(120, 60, 144).still).toBe(false)
+    expect(rates(59, 60, 59).still).toBe(false)
+    expect(rates(60, 60, 59).still).toBe(true)
+  })
+
+  it('finds the rate on the list of today', () => {
+    expect(rates(0, 60, 0, [144, 60, 59]).of).toBe(60)
+    expect(rates(0, 60, 0, [144, 59]).of).toBe(59)
+    expect(rates(0, 60, 0, [144, 120]).of).toBe(60)
+  })
+})
+
 describe.skipIf(!able)('hibernation: what is remembered and the way back', () => {
   const text = (file: boolean, type: number, percent: number): unknown => one({ of: 'hibernation', file, type, percent }).text
   const steps = (now: string, wanted: string): unknown => one({ of: 'hibernation', now, wanted }).steps
@@ -984,6 +1002,13 @@ describe.skipIf(!able)('hibernation: what is remembered and the way back', () =>
     expect(steps('wyl', 'wl')).toEqual(['on'])
     expect(steps('wl rodzaj=1 rozmiar=0', 'wl')).toEqual([])
     expect(steps('wl rodzaj=2 rozmiar=60', 'wl rodzaj=2 rozmiar=60')).toEqual([])
+  })
+
+  it('without a word from Windows about the kind „on” is still on, and off is still off', () => {
+    expect(steps('wl', 'wl')).toEqual([])
+    expect(steps('wl', 'wyl')).toEqual(['off'])
+    expect(steps('wl', 'wl rodzaj=1 rozmiar=0')).toEqual(['size 0', 'type reduced'])
+    expect(steps('wl', 'wl rodzaj=2 rozmiar=40')).toEqual(['size 40'])
   })
 
   it('brings back the kind and the size of the file from any other one', () => {

@@ -13,12 +13,15 @@ namespace RegulatedSpace
     public static class HibernationState
     {
         public const string Off = "wyl";
-        /// <summary>On, with whatever file Windows makes: only what is meant, never what was read.</summary>
+        /// <summary>On, with whatever file Windows makes. Read back it means that Windows does not say which one.</summary>
         public const string On = "wl";
         /// <summary>The first is only for the fast startup, the second also for hibernation itself.</summary>
         public const int Reduced = 1, Full = 2;
 
         public static bool IsOn(string state) { return state != null && (state == On || state.StartsWith(On + " ", StringComparison.Ordinal)); }
+
+        /// <summary>Whether `now` is what was meant by `value`: „on” is any file of it.</summary>
+        public static bool Is(string now, string value) { return now == value || (value == On && IsOn(now)); }
 
         /// <summary>null = it cannot be remembered, because Windows does not say which file it is.</summary>
         public static string Text(bool file, int type, int percent)
@@ -45,13 +48,13 @@ namespace RegulatedSpace
         public static List<string> Steps(string now, string wanted)
         {
             List<string> all = new List<string>();
-            if (now == wanted) return all;
+            if (Is(now, wanted)) return all;
             if (!IsOn(wanted)) { all.Add("off"); return all; }
             if (!IsOn(now)) { all.Add("on"); return all; }
-            if (wanted == On) return all;
             int type = Part(wanted, "rodzaj"), percent = Part(wanted, "rozmiar");
             // A size of its own always means the full file, and the small one is only made without it.
-            if (Part(now, "rozmiar") != percent || (percent != 0 && type == Full)) all.Add("size " + percent.ToString(CultureInfo.InvariantCulture));
+            // „on” alone: nothing is known of the file it has now, so both are set anew.
+            if (now == On || Part(now, "rozmiar") != percent || (percent != 0 && type == Full)) all.Add("size " + percent.ToString(CultureInfo.InvariantCulture));
             if (percent == 0 || type == Reduced) all.Add(type == Reduced ? "type reduced" : "type full");
             return all;
         }

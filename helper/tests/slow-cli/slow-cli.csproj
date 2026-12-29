@@ -48,5 +48,6 @@
     <Compile Include="../../src/Agent/ServiceLink.cs" />
     <Compile Include="../../src/Inventory/BrowserPage.cs" />
     <Compile Include="../../src/Common/HibernationState.cs" />
+    <Compile Include="../../src/Inventory/RefreshRates.cs" />
   </ItemGroup>
 </Project>

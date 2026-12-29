@@ -45,8 +45,8 @@ namespace RegulatedSpace
             r.TouchedAt = Tickets.NowMs();
             List<object> parts = new List<object>();
             foreach (ChangePart p in r.Parts)
-                parts.Add(new JObj().Set("kind", p.Kind).Set("place", p.Place).Set("key", p.Key).Set("name", p.Name).Set("before", p.Before).Set("after", p.After).Set("running", p.Running));
-            JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target)
+                parts.Add(new JObj().Set("kind", p.Kind).Set("place", p.Place).Set("key", p.Key).Set("name", p.Name).Set("before", p.Before).Set("after", p.After).Set("from", p.From).Set("running", p.Running));
+            JObj o = new JObj().Set("id", r.Id).Set("at", r.At).Set("touchedAt", r.TouchedAt).Set("account", r.Account).Set("what", r.What).Set("target", r.Target).Set("over", r.Over)
                 .Set("name", r.Name).Set("summary", r.Summary).Set("firstPartSummary", r.FirstPartSummary).Set("delay", r.Delay).Set("state", r.State).Set("seen", r.Seen)
                 .Set("written", r.Written).Set("program", r.Program).Set("consent", r.Consent).Set("ticket", r.Ticket)
                 .Set("stopNow", r.StopNow).Set("stopPid", r.StopPid).Set("stopWhy", r.StopWhy).Set("stopTaken", r.StopTaken).Set("startDue", r.StartDue).Set("startWhy", r.StartWhy).Set("run", r.Run).Set("parts", parts);
@@ -125,6 +125,7 @@ namespace RegulatedSpace
             r.Account = Json.Str(o, "account");
             r.What = Json.Str(o, "what");
             r.Target = Json.Str(o, "target");
+            r.Over = Json.Str(o, "over");
             r.Name = Json.Str(o, "name");
             r.Summary = Json.Str(o, "summary");
             r.FirstPartSummary = Json.Str(o, "firstPartSummary");
@@ -156,6 +157,7 @@ namespace RegulatedSpace
                 part.Name = Json.Str(p, "name");
                 part.Before = Json.Str(p, "before");
                 part.After = Json.Str(p, "after");
+                part.From = Json.Str(p, "from");
                 part.Running = Json.Bool(p, "running", false);
                 if (part.Kind == null || part.Key == null) throw new FormatException("część zmiany");
                 r.Parts.Add(part);

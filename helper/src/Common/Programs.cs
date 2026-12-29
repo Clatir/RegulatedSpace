@@ -1,7 +1,12 @@
 // The only place in the helper that starts a program (scripts/check-code.mjs), and the whole list of what it can start: two
 // programs of its own through Windows' consent, two tools of Windows, which rs-admin starts after it, the one that sets the
+<<<<<<< HEAD
 // kind of the file of hibernation, which the service starts, and PresentMon, which the service starts with fewer rights than
 // its own. The commands are fixed.
+=======
+// kind of the file of hibernation, which the service starts, and the agent once more, for a picture on trial. The commands are
+// fixed.
+>>>>>>> d032f4b5b18f3a86671160dacf3d2097799a92e9
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -49,6 +54,20 @@ namespace RegulatedSpace
             if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer operacji.");
             if (!Tickets.ValidSummary(summary)) throw new Refusal(Codes.Argument, "Nieprawidłowy opis operacji.");
             return Elevated(Places.AdminExe, "run --ticket " + id + " --summary \"" + summary + "\"", window);
+        }
+
+        public const string TrialWord = "display-trial";
+
+        /// <summary>This very program again, on the same account; what it does is told to its input (TrialHolder).</summary>
+        public static System.Diagnostics.Process Trial()
+        {
+            string file = typeof(Programs).Assembly.Location;
+            System.Diagnostics.ProcessStartInfo info = new System.Diagnostics.ProcessStartInfo(file, TrialWord);
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            info.RedirectStandardInput = info.RedirectStandardOutput = true;
+            info.WorkingDirectory = Path.GetDirectoryName(file);
+            return System.Diagnostics.Process.Start(info);
         }
 
         /// <summary>What the two below give back when the tool is still at work after `most` seconds; it is left to finish.</summary>

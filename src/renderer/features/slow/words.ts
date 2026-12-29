@@ -352,10 +352,16 @@ export const otherModeWords = ({ source, other }: NonNullable<SystemSettings['mo
 export const refreshEffect = (now: number, to: number): string => (to > now ? 'Ruch na ekranie będzie płynniejszy. Karta graficzna ma wtedy więcej pracy, a laptop na baterii działa krócej.' : 'Ruch na ekranie będzie mniej płynny, a karta graficzna będzie miała mniej pracy.')
 
 /** The question before hibernation is switched off (contract: the size of the file and the fast startup are told first). */
-export function hibernationLoss({ fileBytes, fastStart }: NonNullable<SystemSettings['hibernation']>): string {
+export function hibernationLoss({ fileBytes, fastStart, file: kind }: NonNullable<SystemSettings['hibernation']>): string {
   const file = fileBytes === null ? 'Z dysku zniknie plik hiberfil.sys; ile zajmuje, nie wiadomo.' : `Z dysku zniknie plik hiberfil.sys i zwolni się ${formatSize(fileBytes)}.`
   const start = fastStart === false ? 'Szybkie uruchamianie Windowsa jest już wyłączone.' : `Zniknie też szybkie uruchamianie${fastStart ? '' : ', jeśli jest włączone'}: po „Zamknij” Windows będzie startował od zera, zwykle dłużej.`
-  return `${file} ${start} Komputera nie da się też wtedy hibernować, czyli wyłączyć z otwartymi programami.`
+  const rest =
+    kind === 'maly'
+      ? 'Samej hibernacji i tak nie ma: ten plik jest mały i służy tylko do szybkiego uruchamiania.'
+      : kind === 'pelny'
+        ? 'Komputera nie da się też wtedy hibernować, czyli wyłączyć z otwartymi programami.'
+        : 'Jeśli komputer da się teraz hibernować, czyli wyłączyć z otwartymi programami, to też zniknie.'
+  return `${file} ${start} ${rest}`
 }
 
 export interface NamedDevice extends WakeDevice {

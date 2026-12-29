@@ -98,5 +98,7 @@ namespace RegulatedSpace
         public static string Config { get { return Data + "\\config.json"; } }
         public static string ServiceExe { get { return Programs + "\\" + Names.ServiceExe; } }
         public static string AdminExe { get { return Programs + "\\" + Names.AdminExe; } }
+        /// <summary>The copy only the measurement of a start runs; the window has its own beside itself.</summary>
+        public static string AgentExe { get { return Programs + "\\" + Names.AgentExe; } }
     }
 }

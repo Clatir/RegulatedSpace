@@ -88,6 +88,18 @@ namespace RegulatedSpace.SlowCli
                 case "nvme":
                     Disk(r, DiskReport.Nvme(Hex(Json.Str(q, "hex"))));
                     break;
+                case "boot-task":
+                    r.Set("name", BootRunTask.NameFor(Json.Str(q, "id")));
+                    r.Set("xml", BootRunTask.Xml("S-1-5-21-1-2-3-1001", Json.Str(q, "program"), Json.Str(q, "id"), new DateTime(2026, 10, 30, 7, 5, 9, DateTimeKind.Utc)));
+                    break;
+                case "boot-fate":
+                    string trouble;
+                    BootRunStep step = BootRunFate.Of(Maybe(q, "state"), Maybe(q, "result"), Json.Bool(q, "late", false), out trouble);
+                    r.Set("step", step.ToString()).Set("trouble", trouble);
+                    break;
+                case "boot-watch":
+                    BootWatch(q, r);
+                    break;
                 case "smart":
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
@@ -218,6 +230,44 @@ namespace RegulatedSpace.SlowCli
                 }
                 return got;
             }, delegate(string log) { return oldest == null || !((Dictionary<string, object>)oldest).ContainsKey(log) ? null : (long?)Json.Long((Dictionary<string, object>)oldest, log, 0); }, Json.Long(q, "now", 0));
+        }
+
+        static int? Maybe(Dictionary<string, object> q, string key) { return Json.Has(q, key) ? (int?)Json.Long(q, key, 0) : null; }
+
+        /// <summary>`steps`: { t, cpu, disk, processes: [[pid, born ms after the sign-in, cpu ms, read, written, memory]] }; the first is the reading before any load.</summary>
+        static void BootWatch(Dictionary<string, object> q, JObj r)
+        {
+            const long SignIn = 134000000000000000;
+            List<object> steps = (List<object>)q["steps"], fresh = new List<object>();
+            BootRunWatch w = null;
+            foreach (object o in steps)
+            {
+                Dictionary<string, object> step = (Dictionary<string, object>)o;
+                long t = Json.Long(step, "t", 0);
+                bool first = w == null;
+                if (first) w = new BootRunWatch(SignIn, t);
+                if (Json.Has(step, "processes"))
+                {
+                    Dictionary<long, ProcessState> now = new Dictionary<long, ProcessState>();
+                    foreach (object row in (List<object>)step["processes"])
+                    {
+                        long[] n = ((List<object>)row).ConvertAll(delegate(object v) { return Convert.ToInt64(v, CultureInfo.InvariantCulture); }).ToArray();
+                        now[n[0]] = new ProcessState { Pid = n[0], Created = SignIn + n[1] * 10000, CpuTicks = n[2] * 10000, ReadBytes = n[3], WriteBytes = n[4], PrivateBytes = n[5], Name = "p" + n[0] + ".exe" };
+                    }
+                    foreach (BootProcess p in w.Processes(now)) fresh.Add(p.Last.Pid);
+                }
+                if (!first) w.Load(t, Json.Long(step, "cpu", 0), Json.Has(step, "disk") ? (double?)Json.Long(step, "disk", 0) : null);
+            }
+            List<object> rows = new List<object>();
+            foreach (BootProcess p in w.Most()) rows.Add(BootRunWatch.Row(p, p.Last.Name, new List<string>()));
+            List<LogEvent> starts = new List<LogEvent>();
+            if (q.ContainsKey("log")) foreach (object x in (List<object>)q["log"]) starts.Add(LogEvent.Read((string)x));
+            long? started = BootRunWatch.StartBefore(Json.Long(q, "signIn", 0), delegate(string log, string query, int most, Action<LogEvent> take)
+            {
+                foreach (LogEvent e in starts) take(e);
+                return new LogRead();
+            });
+            r.Set("fresh", fresh).Set("sawDisk", w.SawDisk).Set("result", w.Result(5, started, Json.Long((Dictionary<string, object>)steps[0], "t", 0), 8, rows, new List<object>()));
         }
 
         static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)); }

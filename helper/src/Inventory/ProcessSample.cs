@@ -10,13 +10,6 @@ using System.Threading;
 
 namespace RegulatedSpace
 {
-    public sealed class ProcessState
-    {
-        public long Pid, Parent, Created, CpuTicks, PrivateBytes, ReadBytes, WriteBytes, HardFaults;
-        public uint Session;
-        public string Name;
-    }
-
     public static class ProcessTable
     {
         const int SystemProcessInformation = 5;

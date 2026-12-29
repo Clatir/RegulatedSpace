@@ -22,6 +22,7 @@ namespace RegulatedSpace
 #endif
         public const string ServiceExe = "rs-service.exe";
         public const string AdminExe = "rs-admin.exe";
+        public const string AgentExe = "rs-agent.exe";
         public const string SetupExe = "rs-setup.exe";
     }
 }

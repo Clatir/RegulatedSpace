@@ -12,7 +12,8 @@ namespace RegulatedSpace
 {
     public static class Recorder
     {
-        const int StepMs = 250, KeepMs = 120000, MaxDisks = 32, SleptMs = 1000;
+        const int StepMs = 250, KeepMs = 120000, MaxDisks = 32;
+        internal const int SleptMs = 1000;
         const uint IOCTL_DISK_PERFORMANCE = 0x70020;
 
         sealed class Sample
@@ -26,7 +27,7 @@ namespace RegulatedSpace
             public List<long> Pids = new List<long>();
         }
 
-        sealed class Drive : IDisposable
+        internal sealed class Drive : IDisposable
         {
             public string Name;
             public SafeFileHandle Handle;
@@ -155,7 +156,7 @@ namespace RegulatedSpace
             {
                 nvml = Nvml.Open();
                 gpuName = nvml == null ? null : nvml.Name(0);
-                for (int i = 0; i < MaxDisks; i++) Open(i, drives);
+                Open(drives);
                 CpuTimes cpu = CpuTimes.Read();
                 Dictionary<long, ProcessState> before = ProcessTable.Read();
                 foreach (Drive d in drives) d.Before = Performance(d.Handle);
@@ -227,7 +228,7 @@ namespace RegulatedSpace
             }
         }
 
-        static long Awake()
+        internal static long Awake()
         {
             ulong time;
             Native.QueryUnbiasedInterruptTime(out time);
@@ -300,6 +301,8 @@ namespace RegulatedSpace
             for (int i = 0; i < Math.Min(count, uses.Count) && by(uses[i]) >= least; i++) uses[i].Picked = true;
         }
 
+        internal static void Open(List<Drive> drives) { for (int i = 0; i < MaxDisks; i++) Open(i, drives); }
+
         static void Open(int number, List<Drive> drives)
         {
             SafeFileHandle h = Native.CreateFile("\\\\.\\PhysicalDrive" + number, 0, 3, IntPtr.Zero, Native.OPEN_EXISTING, 0, IntPtr.Zero);
@@ -310,11 +313,18 @@ namespace RegulatedSpace
             drives.Add(d);
         }
 
-        static byte[] Performance(SafeFileHandle h)
+        internal static byte[] Performance(SafeFileHandle h)
         {
             byte[] b = new byte[96];
             int got;
             return Native.DeviceIoControl(h, IOCTL_DISK_PERFORMANCE, null, 0, b, b.Length, out got, IntPtr.Zero) ? b : null;
+        }
+
+        /// <summary>0–100 between two readings of one disk.</summary>
+        internal static double Busy(byte[] a, byte[] b)
+        {
+            long query = BitConverter.ToInt64(b, 56) - BitConverter.ToInt64(a, 56), idle = BitConverter.ToInt64(b, 32) - BitConverter.ToInt64(a, 32);
+            return query <= 0 ? 0 : 100 - CpuTimes.Share(idle, query);
         }
 
         /// <summary>DISK_PERFORMANCE: read time at 16, write time 24, idle time 32, reads 40, writes 44, queue 48, the time of the reading 56.</summary>
@@ -324,10 +334,9 @@ namespace RegulatedSpace
             if (b == null) return;
             d.Before = b;
             if (a == null) return;
-            long query = BitConverter.ToInt64(b, 56) - BitConverter.ToInt64(a, 56), idle = BitConverter.ToInt64(b, 32) - BitConverter.ToInt64(a, 32);
             long time = BitConverter.ToInt64(b, 16) - BitConverter.ToInt64(a, 16) + BitConverter.ToInt64(b, 24) - BitConverter.ToInt64(a, 24);
             long count = (uint)(BitConverter.ToInt32(b, 40) - BitConverter.ToInt32(a, 40)) + (long)(uint)(BitConverter.ToInt32(b, 44) - BitConverter.ToInt32(a, 44));
-            s.Disks.Add(new JObj().Set("name", d.Name).Set("queue", (long)BitConverter.ToUInt32(b, 48)).Set("busy", query <= 0 ? 0 : Math.Round(100 - CpuTimes.Share(idle, query)))
+            s.Disks.Add(new JObj().Set("name", d.Name).Set("queue", (long)BitConverter.ToUInt32(b, 48)).Set("busy", Math.Round(Busy(a, b)))
                 .Set("msPerIo", count == 0 ? 0 : Math.Round(Math.Max(0, time) / 1e4 / count, 2)));
         }
     }

@@ -1,4 +1,4 @@
-// The Task Scheduler of Windows, asked by the service. Tasks are named by their full path (`\Folder\Task`); the text of a
+// The Task Scheduler of Windows, asked by the service and, when the helper is removed, by rs-setup. Tasks are named by their full path (`\Folder\Task`); the text of a
 // task's definition is what the journal keeps and compares.
 using System;
 using System.Collections.Generic;
@@ -231,6 +231,37 @@ namespace RegulatedSpace
                 if (Convert.ToInt32(Get(Call(own, "GetTasks", 1), "Count")) == 0 && Convert.ToInt32(Get(Call(own, "GetFolders", 0), "Count")) == 0) Call(root, "DeleteFolder", Own, 0);
             }
             catch (Exception e) { Log.Warn("folder zadań: " + e.Message); }
+        }
+
+        /// <summary>null = there is no such task.</summary>
+        public static TaskRun? RunOf(string path)
+        {
+            object task = Find(path);
+            if (task == null) return null;
+            TaskRun r = new TaskRun();
+            r.State = Convert.ToInt32(Get(task, "State"));
+            r.Result = Convert.ToInt32(Get(task, "LastTaskResult"));
+            return r;
+        }
+
+        /// <summary>Ends what the task has started, when it still works, and removes the task.</summary>
+        public static void StopAndRemove(string path)
+        {
+            object task = Find(path);
+            if (task == null) return;
+            if (Convert.ToInt32(Get(task, "State")) == TaskRun.Running) Call(task, "Stop", 0);
+            Remove(path);
+        }
+
+        /// <summary>The same for every task of the program whose name begins so.</summary>
+        public static void StopAndRemoveAll(string prefix)
+        {
+            object own = Existing(Root());
+            if (own == null) return;
+            object tasks = Call(own, "GetTasks", WithHidden);
+            List<string> names = new List<string>();
+            for (int i = 1; i <= Convert.ToInt32(Get(tasks, "Count")); i++) names.Add((string)Get(Do(tasks, "Item", BindingFlags.GetProperty, i), "Name"));
+            foreach (string name in names) if (name.StartsWith(prefix, StringComparison.Ordinal)) StopAndRemove(Own + "\\" + name);
         }
     }
 }

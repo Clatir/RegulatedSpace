@@ -264,3 +264,39 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Jak sprawdzić:** Uruchom grę z Game Pass → „Co zamula” → „Na żywo” → zaznacz jej proces. Potem otwórz okno „Zabezpieczenia Windows” i zaznacz jego proces.
 - **Oczekiwany efekt:** Przy grze „Zakończ” jest czynne, bez zdania o nieodczytanym pliku. Przy zabezpieczeniach jest odmowa.
 - **Co oznacza błąd:** Gry nie da się zakończyć albo zabezpieczenia można: zgłoś.
+
+### O51 Kwarantanna na serwerze NAS (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Dysk → wybierz dysk sieciowy → „Skanuj”. Na zbędnym folderze: „Do kwarantanny”, potem w „Kwarantannie” „Przywróć”. Powtórz i wybierz „Usuń trwale”.
+- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia.
+- **Co oznacza błąd:** Zdanie „serwer na to nie pozwala” przy folderze, który możesz usunąć w Eksploratorze: serwer inaczej obsługuje zmianę nazwy. Zapisz nazwę serwera i zgłoś.
+
+### O52 Przeniesienie na NAS i z powrotem (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Przenieś na inny dysk” na folderze z kilkoma plikami, cel na dysku sieciowym. Potem w drugą stronę. Przy trzeciej próbie wyłącz Wi-Fi albo odłącz kabel w połowie.
+- **Oczekiwany efekt:** Kopia jest porównana z oryginałem, a oryginał trafia do kwarantanny na swoim dysku. Po zerwaniu połączenia oryginał zostaje, a program mówi, gdzie leży niedokończona kopia.
+- **Co oznacza błąd:** Brak oryginału i pełnej kopii naraz: nie używaj przenoszenia przez sieć i zgłoś.
+
+### O53 Pomiar następnego startu (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Zmierz następny start”, uruchom komputer ponownie, zaloguj się i po 6 minutach otwórz program. Potem zrób to samo przez „Zamknij” i włączenie.
+- **Oczekiwany efekt:** Widać, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor i dysk. W Harmonogramie zadań, w folderze RegulatedSpace, nie ma już zadania pomiaru.
+- **Co oznacza błąd:** Brak wyniku albo zadanie, które zostało: kliknij „Anuluj” i zgłoś zdanie z ekranu.
+
+### O54 Odświeżanie monitora (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Diagnoza” → wybierz inne odświeżanie i nie klikaj nic. Potem jeszcze raz i kliknij „Zostaw”, a na końcu „Cofnij”.
+- **Oczekiwany efekt:** Bez odpowiedzi poprzednie odświeżanie wraca po 15 s. „Zostaw” je zapisuje, „Cofnij” przywraca poprzednie. Drugi monitor się nie zmienia.
+- **Co oznacza błąd:** Czarny ekran dłużej niż 15 s: naciśnij Win+Ctrl+Shift+B i zgłoś.
+
+### O55 Zasilanie, hibernacja i budzenie (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** W tej samej sekcji zmień tryb zasilania, wyłącz hibernację i zabierz jednemu urządzeniu prawo do budzenia. Sprawdź uśpienie, potem cofnij wszystko w „Zmiany”.
+- **Oczekiwany efekt:** Ustawienia Windowsa pokazują to samo co program. Plik `hiberfil.sys` znika i wraca. Po cofnięciu wszystko jest jak przedtem.
+- **Co oznacza błąd:** Inny stan w Ustawieniach Windowsa niż w programie: zgłoś, którego ustawienia dotyczy.
+
+### O56 Klatki gry w nagraniu (1.1.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Włącz nagrywanie, zagraj kilka minut (osobno w grze z Vanguardem) i naciśnij skrót przy zacięciu.
+- **Oczekiwany efekt:** Nagranie pokazuje klatki na sekundę i najdłuższe klatki z tej chwili. Gra działa jak bez nagrywania, a po wyłączeniu w Menedżerze zadań nie ma PresentMon.
+- **Co oznacza błąd:** Zdanie, że klatek nie widać: gra blokuje śledzenie, reszta nagrania działa. Ostrzeżenie zabezpieczeń gry: wyłącz „Klatki gier” w Ustawieniach i zgłoś.

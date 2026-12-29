@@ -390,11 +390,12 @@ test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, 
 
 test('pomiar startu: zegar przestawiony po zalogowaniu, ale przed pomiarem, też odbiera mu zalogowanie', async () => {
   // The test before this one has moved the clock there and back; an ordinary account reads it in the log.
-  const seen = psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
-  console.log(seen)
-  const moved = seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
-  expect(moved.some((ms) => ms > 9000 && ms < 11_000), seen).toBe(true)
-  expect(moved.some((ms) => ms < -9000 && ms > -11_000), seen).toBe(true)
+  // Windows writes to its log a moment after the change: once the way back was still missing a second later. A measurement asks at its end.
+  const moves = (): string => psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
+  const by = (seen: string): number[] => seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
+  const asked = performance.now()
+  const seen = await until('w dzienniku nie ma obu zmian zegara', moves, (s) => by(s).some((ms) => ms > 9000 && ms < 11_000) && by(s).some((ms) => ms < -9000 && ms > -11_000), 30_000)
+  console.log(`obie zmiany zegara w dzienniku po ${Math.round(performance.now() - asked)} ms\n${seen}`)
 
   await begun()
   await until('brak wyniku', () => results(), (f) => f.length === 1)

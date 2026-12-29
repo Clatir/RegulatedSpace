@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The pure parts of the frames of games (helper/src/Service/Frames, helper/src/Inventory/FrameTrack.cs) on made-up data.
+  <!-- The pure parts of the frames of games (helper/src/Service/Frames, helper/src/Inventory/FrameTrack.cs) on made-up data, and
+       the two that talk to each other, FrameReader and FrameCommands, with Windows made up around them (Fakes.cs).
        The helper itself is built by csc.exe, hence C# 5. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -17,7 +18,13 @@
     <Compile Include="*.cs" />
     <Compile Include="../../src/Service/Frames/FrameTable.cs" />
     <Compile Include="../../src/Service/Frames/ScreenProbe.cs" />
+    <Compile Include="../../src/Service/Frames/FrameCommands.cs" />
     <Compile Include="../../src/Inventory/FrameTrack.cs" />
+    <Compile Include="../../src/Inventory/FrameReader.cs" />
+    <Compile Include="../../src/Common/Codes.cs" />
+    <Compile Include="../../src/Common/Names.cs" />
+    <Compile Include="../../src/Common/QuarantineExit.cs" />
     <Compile Include="../../src/Common/Json.cs" />
+    <Compile Include="../../src/Common/Lines.cs" />
   </ItemGroup>
 </Project>

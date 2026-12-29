@@ -103,6 +103,22 @@ namespace RegulatedSpace.Walk
         }
 
         /// <summary>
+        /// Another name in this list for the very same thing: one of them is then a link on the server, and nobody says which.
+        /// null = there is none. `names` = how many names the file has by its own word; a folder has one.
+        /// </summary>
+        public static string Double(List<FolderEntry> list, string name, Func<uint> names)
+        {
+            FolderEntry e = list.Find(delegate(FolderEntry o) { return o.Name == name; });
+            if (e.Name == null || (e.Attributes & 0x400) != 0 || !FolderPlace.Told(e.FileId, e.FileIdHigh)) return null;
+            List<FolderEntry> same = list.FindAll(delegate(FolderEntry o)
+            {
+                return o.FileId == e.FileId && o.FileIdHigh == e.FileIdHigh && o.Attributes == e.Attributes && o.Size == e.Size && o.Created == e.Created && o.Modified == e.Modified;
+            });
+            if (same.Count < 2 || (e.Attributes & 0x10) == 0 && names() >= same.Count) return null;
+            return same.Find(delegate(FolderEntry o) { return o.Name != name; }).Name;
+        }
+
+        /// <summary>
         /// The places in a list of folders that are there under another name too: a folder has one number and one place, so all but
         /// one of these names are links. Which of them is the folder itself nobody says; the first by its letters is taken for it.
         /// </summary>

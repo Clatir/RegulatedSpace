@@ -380,7 +380,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T601 | Token `LocalService` powstaje przy starcie usługi, a `SeTcbPrivilege` jest oddawane, zanim usługa przyjmie pierwsze polecenie. |
 | T602 | Windows wznawia usługę po awarii tylko w trakcie mierzenia klatek, żeby zamknęła osieroconą sesję śledzenia. |
 | T603 | Usługa sama sprawdza, czy komputer mówi, co trafiło na ekran; gdy nie, mierzy do oddania klatki. |
-| T604 | Zacięcie to klatka co najmniej 2,5 raza dłuższa niż zwykle w tej części nagrania i co najmniej 40 ms. „Zwykle” wyznacza najszybsza jedna trzecia czasu z ±15 s. |
+| T604 | Zacięcie to klatka co najmniej 2,5 raza dłuższa niż zwykle w tej części nagrania i co najmniej 40 ms. „Zwykle” wyznacza najszybsza jedna trzecia czasu z ±15 s. Obraz stojący w chwili skrótu to zacięcie „co najmniej X”, a agent czeka na spóźnione klatki do 3,5 s. Tempo to liczba klatek w pełnych sekundach (mediana), z czasu na ekranie, gdy Windows go podaje. |
 | T605 | To, co było u granicy przez większość nagrania, nie tłumaczy pojedynczego zacięcia, i ekran to mówi. |
 | T606 | Czas pierwszej klatki po powrocie gry na wierzch liczy się od powrotu. |
 | T607 | Koszt nagrywania w testach mierzymy w cyklach procesora: czas z Windowsa dawał dla tego samego raz 0,04%, a raz 0,53%. |

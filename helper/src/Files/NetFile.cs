@@ -21,7 +21,7 @@ namespace RegulatedSpace.Files
         public const int DiskFull = 112;
         const int NotFound = 2, PathNotFound = 3, AccessDenied = 5, NotSameDevice = 17, WriteProtected = 19, Sharing = 32, Locked = 33, HandleFull = 39, QuotaFull = 1295, NotSupported = 50, FileExists = 80, InvalidParameter = 87, InvalidLevel = 124, AlreadyExists = 183, DeletePending = 303, UserMapped = 1224;
         const uint ReadOnly = 1, Hidden = 2;
-        const int STATUS_NO_SUCH_FILE = unchecked((int)0xC000000F), STATUS_NO_MORE_FILES = unchecked((int)0x80000006);
+        const int STATUS_NOT_SUPPORTED = unchecked((int)0xC00000BB), STATUS_NO_SUCH_FILE = unchecked((int)0xC000000F), STATUS_NO_MORE_FILES = unchecked((int)0x80000006);
 
         [StructLayout(LayoutKind.Sequential)]
         struct IO_STATUS_BLOCK
@@ -246,6 +246,17 @@ namespace RegulatedSpace.Files
             return status < 0 ? NtFile.Error(status, "nazwa").NativeErrorCode : 0;
         }
 
+        /// <summary>The same with patience: for a moment an antivirus or an index stands in the way, and of a folder Windows then says „denied”.</summary>
+        public static int Rename(SafeFileHandle h, string to, bool folder)
+        {
+            for (int i = 0; ; i++)
+            {
+                int error = Rename(h, to);
+                if (i == 10 || !(InUse(error) || folder && Denied(error))) return error;
+                System.Threading.Thread.Sleep(50);
+            }
+        }
+
         public static bool Taken(int error) { return error == FileExists || error == AlreadyExists; }
         public static bool Denied(int error) { return error == AccessDenied; }
         public static bool NotThere(int error) { return error == NotFound || error == PathNotFound; }
@@ -258,7 +269,14 @@ namespace RegulatedSpace.Files
         public static int Remove(SafeFileHandle h, uint attributes)
         {
             NetAsk.Beat();
-            int status = NtFile.DeleteNow(h);
+            int status;
+            // Only for a test: the disks there know this way.
+            try
+            {
+                QuarantinePoints.Asked("net.delete.now");
+                status = NtFile.DeleteNow(h);
+            }
+            catch (IOException) { status = STATUS_NOT_SUPPORTED; }
             NetAsk.Beat();
             int error = status < 0 ? NtFile.Error(status, "usuwanie").NativeErrorCode : 0;
             // In use or not empty: the other way would say the same.
@@ -267,8 +285,9 @@ namespace RegulatedSpace.Files
             NetAsk.Beat();
             status = NtFile.Delete(h);
             NetAsk.Beat();
-            if (status >= 0) return 0;
+            // Also when it goes: under a link of the server, or another name, lies a file that stays.
             if ((attributes & ReadOnly) != 0) Plain(h, attributes);
+            if (status >= 0) return 0;
             return NtFile.Error(status, "usuwanie").NativeErrorCode;
         }
 
@@ -299,7 +318,7 @@ namespace RegulatedSpace.Files
             public FolderPlace Place() { return disk.PlaceOf(handle, path); }
             public void List(List<FolderEntry> into) { disk.List(handle, path, into); }
             public int Remove(uint attributes) { return NetFile.Remove(handle, attributes); }
-            public int Rename(string to) { return NetFile.Rename(handle, to); }
+            public int Rename(string to) { return NetFile.Rename(handle, to, true); }
             public void Dispose() { handle.Dispose(); }
         }
 

@@ -6,6 +6,7 @@
 //   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
 //   RS_FAKE_FRAMES=<text>  the frames of games are not recorded, and this is why
+//   RS_FAKE_FREEZE=1      the game stands still while the recording is saved
 //   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs, and Windows' own settings: system-data.mjs.
 //
 // „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
@@ -369,16 +370,18 @@ export function createSlowData(env = process.env, event = () => undefined) {
 
   /**
    * Sixty frames a second, a little uneven. While the backup works the game stutters three times, and once a minute earlier
-   * with nothing at its limit.
+   * with nothing at its limit. How long a frame stays on the screen is how long the next one takes.
    */
   const frames = () => {
+    const end = env.RS_FAKE_FREEZE ? 113_500 : 119_750
     const slow = [[68_200, 140], [108_300, 95], [108_800, 310], [109_400, 120]]
     const rows = []
-    for (let t = 0, i = 0; t < 119_700; i++) {
+    for (let t = 0, i = 0; t < end; i++) {
       const ms = slow.length && t >= slow[0][0] ? slow.shift()[1] : 16.7 + (((i * 7) % 11) - 5) / 4
       t += ms
-      rows.push([Math.round(t * 10) / 10, 500, Math.round(ms * 100) / 100, 16.7])
+      rows.push([Math.round(t * 10) / 10, 500, Math.round(ms * 100) / 100, 16.7, 0])
     }
+    rows.forEach((row, i) => (row[3] = rows[i + 1]?.[2] ?? 16.7))
     return rows
   }
 
@@ -409,7 +412,7 @@ export function createSlowData(env = process.env, event = () => undefined) {
     })
     // The game ended before the recording was saved: nobody can say any more which file it was.
     const origins = { 500: { born: '133799999999999999' }, ...Object.fromEntries([backup, browser].map(({ pid, born, program }) => [pid, { born, program }])) }
-    return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia', [backup.pid]: 'kopia', [browser.pid]: 'przegladarka' }, origins, samples: samplesOfIt, ...(withFrames && { frames: env.RS_FAKE_FRAMES ? { rows: [], why: env.RS_FAKE_FRAMES } : { rows: frames(), why: null } }) }
+    return { format: 1, startedAt, markedAt: 119_750, memoryTotal: 16 * GB, cores: 6, gpu: 'NVIDIA GeForce GTX 1660', processes: { 500: 'Latarnia', [backup.pid]: 'kopia', [browser.pid]: 'przegladarka' }, origins, samples: samplesOfIt, ...(withFrames && { frames: env.RS_FAKE_FRAMES ? { rows: [], why: env.RS_FAKE_FRAMES } : { rows: frames(), why: null, front: [[0, 119_750, 500]], until: 119_750, unmeasured: [], lost: [] } }) }
   }
 
   const system = createSystemData(env, { changes, made, undo: (changeId) => commands['change.undo']({ changeId }), fail, facts })

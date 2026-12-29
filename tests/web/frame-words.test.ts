@@ -2,16 +2,16 @@
 import { describe, expect, it } from 'vitest'
 import type { FrameReport, Moment, Stutter } from '@shared/recording'
 import type { Recording } from '@shared/slow'
-import { framesOf, framesWords, spell, stutterWords } from '../../src/renderer/features/slow/frameWords'
+import { framesOf, framesWords, spell, stutterCount, stutterWords } from '../../src/renderer/features/slow/frameWords'
 
 const plain = (s: string): string => s.replace(/\u00a0/g, ' ')
-const stutter = (more: Partial<Stutter> = {}): Stutter => ({ from: 107_820, to: 108_000, ms: 180, usual: 16.7, frames: 1, long: false, moment: null, always: [], cardRead: true, ...more })
+const stutter = (more: Partial<Stutter> = {}): Stutter => ({ from: 107_820, to: 108_000, ms: 180, usual: 16.7, frames: 1, open: false, long: false, lost: false, moment: null, always: [], cardRead: true, ...more })
 const moment: Moment = { from: 107_750, to: 108_000, cause: 'procesor', value: 99, usual: 40, device: null, culprits: [{ pid: 9, name: 'kopia', value: 58, usual: 1 }], also: ['dysk'] }
 const said = (more: Partial<Stutter> = {}) => {
   const w = stutterWords(stutter(more), 'gra', 120_000)
   return { ...w, title: plain(w.title), when: plain(w.when), text: plain(w.text), more: w.more.map(plain) }
 }
-const report = (more: Partial<FrameReport> = {}): FrameReport => ({ pid: 7, name: 'gra', rate: 59.9, slowest: 21.4, stutters: [], count: 0, silentMs: null, others: [], ...more })
+const report = (more: Partial<FrameReport> = {}): FrameReport => ({ pid: 7, name: 'gra', rate: 59.9, slowest: 21.4, stutters: [], count: 0, silentMs: null, leftMs: null, unmeasuredMs: 0, others: [], ...more })
 
 describe('zacięcie', () => {
   it('mówi, jak długo nie było klatki, i co było wtedy u granicy', () => {
@@ -52,17 +52,52 @@ describe('zacięcie', () => {
   })
 })
 
+describe('zacięcie, którego końca nie widać', () => {
+  it('w chwili skrótu: trwało co najmniej tyle, nigdy więcej, niż wiadomo', () => {
+    const w = said({ from: 112_040, to: 120_000, ms: 7960, open: true, long: true })
+    expect(w).toMatchObject({ title: 'Co najmniej 7,9 s bez nowej klatki', when: 'trwało w chwili zachowania' })
+    expect(w.text).toContain('gra: przez co najmniej 7,9 s nie było nowej klatki, a gdy naciśnięto skrót, obraz nadal stał.')
+    expect(said({ frames: 2, ms: 2999, open: true, to: 120_000 }).title).toBe('2 długie klatki, najdłuższa co najmniej 2,9 s')
+    // One that ended a moment after the shortcut was going on too, and its whole length is known.
+    expect(said({ from: 117_000, to: 120_400, ms: 3400 })).toMatchObject({ title: '3,4 s bez nowej klatki', when: 'trwało w chwili zachowania' })
+  })
+
+  it('przed zejściem gry z wierzchu', () => {
+    const w = said({ from: 100_000, to: 104_000, ms: 4000, open: true })
+    expect(w.when).toBe('16 s przed zachowaniem')
+    expect(w.text).toContain('gra: przez co najmniej 4,0 s nie było nowej klatki, a potem na wierzchu było już co innego.')
+  })
+
+  it('w chwili, z której Windows zgubił dane, może być tylko śladem po nich', () => {
+    expect(said({ lost: true }).more).toEqual(['Windows zgubił wtedy część danych o klatkach, więc to może być ślad po nich, a nie zacięcie.'])
+  })
+})
+
 describe('cała gra', () => {
   it('mówi zwykłe tempo, najwolniejszą setną część i że zacięć nie widać', () => {
     expect(plain(framesWords(report()).summary)).toBe('gra: zwykle 60 klatek na sekundę. Jedna klatka na sto trwała dłużej niż 21 ms. Żadna nie trwała wyraźnie dłużej niż zwykle, więc zacięć nie widać.')
+    expect(plain(framesWords(report({ rate: 0.4 })).summary)).toContain('gra: zwykle mniej niż jedna klatka na sekundę.')
     expect(plain(framesWords(report({ rate: 1, count: 1, stutters: [stutter()] })).summary)).toBe('gra: zwykle 1 klatka na sekundę. Jedna klatka na sto trwała dłużej niż 21 ms.')
   })
 
   it('mówi, że zacięć było więcej, że obraz stanął na końcu i że na wierzchu był też inny program', () => {
     const notes = framesWords(report({ count: 9, stutters: [stutter()], silentMs: 8000, others: ['czat', 'mapa'] })).notes.map(plain)
     expect(notes[0]).toContain('Zacięć było 9.')
-    expect(notes[1]).toContain('Ostatnia klatka jest o 8,0 s wcześniejsza niż koniec nagrania.')
+    expect(notes[1]).toBe('Z ostatnich 8,0 s nie ma żadnej klatki i nie wiadomo dlaczego: obraz mógł stać albo klatki nie zdążyły dotrzeć do programu.')
     expect(notes[2]).toContain('czat i mapa')
+    expect(framesWords(report({ leftMs: 9000 })).notes.map(plain)[0]).toBe('Przez ostatnie 9,0 s nagrania na wierzchu było co innego, więc tej części opis nie obejmuje.')
+  })
+
+  it('nie mówi, że zacięć nie widać, gdy nie wszystko widział', () => {
+    for (const [f, end] of [[report({ silentMs: 900 }), 'Czy były zacięcia, nie wiadomo.'], [report({ unmeasuredMs: 12_000 }), 'W tym, co udało się zmierzyć, żadna nie trwała wyraźnie dłużej niż zwykle.']] as const) {
+      expect(framesWords(f).summary).not.toContain('nie widać')
+      expect(plain(framesWords(f).summary).endsWith(end), end).toBe(true)
+    }
+    expect([undefined, null, 0, 1, 3].map((stutters) => stutterCount({ stutters })?.replace(/\u00a0/g, ' ') ?? null)).toEqual([null, 'zacięcia: nie wiadomo', 'bez zacięć', '1 zacięcie', '3 zacięcia'])
+  })
+
+  it('mówi, że liczba klatek może obejmować te od karty', () => {
+    expect(framesWords(report()).notes.at(-1)).toBe('Liczba klatek na sekundę może obejmować też te, które dorabia karta graficzna, jeśli gra z tego korzysta.')
   })
 
   it('bez klatek mówi dlaczego, a starsze nagranie nic o nich nie mówi', () => {

@@ -22,6 +22,8 @@ namespace RegulatedSpace.Files
         /// <summary>The same folder stands in this list under another name, and is counted there; `Twins` = there, all such names.</summary>
         public NetEntry Twin;
         public List<NetEntry> Twins;
+        /// <summary>The server has agreed to remove it, and it was counted as gone.</summary>
+        public bool Dropped;
         /// <summary>What its own list said of where it lies.</summary>
         public FolderPlace Place;
 
@@ -99,7 +101,8 @@ namespace RegulatedSpace.Files
         /// `top` = the thing as its folder lists it, `path` = where it lies, `above` = the folders it lies in, without the root of
         /// the disk. `check` may refuse for something in it (name, folder, attributes, tag); null = nothing is refused.
         /// `fs` = the file system the server names: only there are the numbers of files to be trusted (WalkScan.FindLinks).
-        /// `from` = the folder it lies in, `trusted` = whether the server tells the truth about such numbers elsewhere on the disk.
+        /// `from` = the folder it lies in, `trusted` = whether the server tells the truth about such numbers elsewhere on the disk;
+        /// null = nobody has to ask, because the server marks its links.
         /// </summary>
         public static NetContent Count(IFolderReader reader, string fs, FolderEntry top, string path, IList<FolderEntry> above, FolderPlace from, Func<bool> trusted, Func<string, bool, uint, uint, string> check)
         {
@@ -126,8 +129,8 @@ namespace RegulatedSpace.Files
                     try { at.Entry.Place = reader.Read(at.Path + "\\", list); }
                     catch (FolderException e) { throw Problem(e, name + at.Below); }
                     FolderPlace up = at.Up == null ? from : at.Up.Entry.Place;
-                    bool? inside;
-                    try { inside = ServerLinks.Inside(reader, at.Path + "\\", at.Entry.Place, up); }
+                    bool? inside = true;
+                    try { if (trusted != null) inside = ServerLinks.Inside(reader, at.Path + "\\", at.Entry.Place, up); }
                     catch (FolderException e) { throw Problem(e, name + at.Below); }
                     if (ServerLinks.Leads(reader, at.Entry.Facts, at.Path + "\\", list, at.Entry.Place, inside, trusted)) { c.Linked(at, all); continue; }
                     if (inside != true && list.Count > 0 && c.Unsure == null) c.Unsure = at.Below;
@@ -135,7 +138,7 @@ namespace RegulatedSpace.Files
                     list.Sort(delegate(FolderEntry a, FolderEntry b) { return string.CompareOrdinal(a.Name, b.Name); });
                     if (check != null && QuarantineRules.Bare(list.ConvertAll<string>(delegate(FolderEntry e) { return e.Name; }))) throw No(QuarantineRules.RepositoryWhy, at == first ? "" : name + at.Below);
                     at.Entry.Inside = new List<NetEntry>();
-                    HashSet<int> twice = ServerLinks.Twice(list);
+                    HashSet<int> twice = trusted == null ? new HashSet<int>() : ServerLinks.Twice(list);
                     for (int i = 0; i < list.Count; i++)
                     {
                         FolderEntry e = list[i];

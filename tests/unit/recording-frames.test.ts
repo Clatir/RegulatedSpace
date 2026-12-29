@@ -1,7 +1,7 @@
 /** The frames of a game in a recording (D55): what is a stutter in this very recording, and what was at its limit just then. */
 import { describe, expect, it } from 'vitest'
 import { findStutters, type FrameReport } from '@shared/recording'
-import type { Recording, RecordingFrame, RecordingSample } from '@shared/slow'
+import type { Recording, RecordingFrame, RecordingFrames, RecordingSample } from '@shared/slow'
 
 const GAME = 7
 const BACKUP = 9
@@ -38,6 +38,9 @@ const steady = (ms: number, slow: Record<number, number> = {}) => {
     return ms * (1 + ((i * 7) % 11 - 5) / 50)
   }
 }
+/** With what the agent tells besides the frames: who was in front and up to when all frames have come. */
+const told = (rows: RecordingFrame[], more: Partial<RecordingFrames> = {}, at?: (t: number) => Look): Recording =>
+  recording(rows, at, { frames: { rows, why: null, front: [[0, SECONDS * 1000, GAME]], until: SECONDS * 1000, ...more } })
 const report = (r: Recording): FrameReport => {
   const f = findStutters(r)
   expect(f).not.toBeNull()
@@ -82,7 +85,8 @@ describe('how a game ran', () => {
 
   it('a game that keeps stuttering does not get used to it', () => {
     const f = report(recording(frames((_, i) => (i % 10 === 9 ? 100 : 16.7))))
-    expect(f.rate).toBeGreaterThan(55)
+    // Ten frames in a quarter of a second: 40 a second is what comes, though most of them come at the pace of 60.
+    expect(Math.abs(f.rate - 40)).toBeLessThan(2)
     expect(f.count).toBeGreaterThan(0)
     expect(f.stutters[0]!.ms).toBe(100)
   })
@@ -103,13 +107,6 @@ describe('how a game ran', () => {
     expect(report(recording([...frames(steady(16.7), 0, 20_000), back, ...frames(steady(16.7), 45_020)])).stutters).toEqual([])
   })
 
-  it('a game that stopped showing frames before the end is told of, as its long frame never came', () => {
-    expect(report(recording(frames(steady(16.7)))).silentMs).toBe(null)
-    const f = report(recording(frames(steady(16.7), 0, 52_000)))
-    expect(f.silentMs).toBeGreaterThan(7900)
-    expect(f.silentMs).toBeLessThan(8100)
-  })
-
   it('is about the program that was in front the longest', () => {
     const f = report(recording([...frames(steady(16.7, { 5000: 400 }), 0, 10_000, BACKUP), ...frames(steady(16.7), 10_000)]))
     expect(f).toMatchObject({ pid: GAME, stutters: [], others: ['kopia'] })
@@ -126,6 +123,124 @@ describe('how a game ran', () => {
     const f = report(recording(frames(steady(16.7, { 5000: 200, 10_000: 210, 15_000: 220, 20_000: 230, 55_000: 150 }))))
     expect(f.count).toBe(5)
     expect(f.stutters.map((s) => s.ms)).toEqual([150, 230, 220])
+  })
+})
+
+describe('a picture that stands still while the shortcut is pressed', () => {
+  it.each([[8000], [1800], [1100], [200]])('is a stutter that lasted at least so long, though its frame never came (%i ms)', (ms) => {
+    const f = report(told(frames(steady(16.7), 0, 60_000 - ms)))
+    expect(f).toMatchObject({ count: 1, silentMs: null, leftMs: null })
+    expect(f.stutters[0]).toMatchObject({ open: true, frames: 1, to: 60_000 })
+    expect(f.stutters[0]!.ms).toBeLessThanOrEqual(ms + 20)
+    expect(f.stutters[0]!.ms).toBeGreaterThan(ms - 40)
+  })
+
+  it('has what was at its limit just then', () => {
+    const s = report(told(frames(steady(16.7), 0, 57_000), {}, (t) => (t > 57_000 ? { disks: [{ name: 'C:', queue: 9, busy: 100, msPerIo: 400 }] } : {}))).stutters[0]!
+    expect(s).toMatchObject({ open: true, long: true, moment: { cause: 'dysk' } })
+  })
+
+  it('that ended just after the shortcut has its whole length', () => {
+    const before = frames(steady(16.7), 0, 57_000)
+    const f = report(told([...before, [60_400, GAME, 60_400 - before.at(-1)![0], -2]]))
+    expect(f.count).toBe(1)
+    expect(f.stutters[0]!.open).toBe(false)
+    expect(Math.abs(f.stutters[0]!.ms - 3400)).toBeLessThan(20)
+  })
+
+  it('is not claimed when it is not known who was in front, or whether its frames have come: only that nobody knows', () => {
+    const silent = [recording(frames(steady(16.7), 0, 58_900)), told(frames(steady(16.7), 0, 58_900), { until: 58_900 }), told(frames(steady(16.7), 0, 55_000), { unmeasured: [[55_010, 60_000]] })]
+    for (const [i, f] of silent.map(report).entries()) {
+      expect(f.count, `${i}`).toBe(0)
+      expect(f.silentMs, `${i}`).toBeGreaterThan(1000)
+    }
+    expect(report(recording(frames(steady(16.7)))).silentMs).toBeNull()
+  })
+
+  it('counts up to when the game left the front, and what came after is no silence', () => {
+    const left = report(told(frames(steady(16.7), 0, 50_000), { front: [[0, 50_000, GAME], [50_250, 60_000, 0]] }))
+    expect(left).toMatchObject({ count: 0, silentMs: null, leftMs: 10_000 })
+    const frozen = report(told(frames(steady(16.7), 0, 46_000), { front: [[0, 50_000, GAME], [50_250, 60_000, 0]] }))
+    expect(frozen.stutters).toMatchObject([{ open: true, to: 50_000 }])
+    expect(frozen.stutters[0]!.ms).toBeGreaterThan(3900)
+  })
+
+  it('is of the program in front at the shortcut, also when another one was there longer', () => {
+    const f = report(told([...frames(steady(16.7), 0, 45_000, BACKUP), ...frames(steady(16.7), 45_000, 57_000)], { front: [[0, 45_000, BACKUP], [45_000, 60_000, GAME]] }))
+    expect(f).toMatchObject({ pid: GAME, count: 1, others: ['kopia'] })
+  })
+})
+
+describe('frames a second', () => {
+  /** The card makes a frame between every two of the game: handed over in pairs, shown evenly. */
+  const pairs = (shown: number) => frames((_, i) => (i % 2 ? 16.1 : 0.6)).map(([t, pid, ms]): RecordingFrame => [t, pid, ms, shown])
+
+  it('is how many came, not the length of the middle one', () => {
+    for (const cut of [0, 1, 2, 3]) expect(Math.abs(report(recording(pairs(-2).slice(cut))).rate - 120), `${cut}`).toBeLessThan(3)
+  })
+
+  it('counts only what reached the screen, where that is known', () => {
+    expect(Math.abs(report(recording(pairs(8.35))).rate - 120)).toBeLessThan(3)
+    // Two of three frames are dropped: a monitor of 60 Hz and a game that draws 180.
+    const dropped = frames(steady(5.56)).map(([t, pid, ms], i): RecordingFrame => [t, pid, ms, i % 3 ? -1 : 16.68])
+    expect(Math.abs(report(recording(dropped)).rate - 60)).toBeLessThan(2)
+  })
+
+  it('is of a usual second: a loading screen does not bring it down', () => {
+    expect(Math.abs(report(recording(frames(steady(16.7, { 20_000: 9000 })))).rate - 60)).toBeLessThan(2)
+  })
+
+  it('and how long a frame usually took around a stutter tell the same', () => {
+    let once = true
+    const rows = frames((t, i) => (t > 30_000 && once ? ((once = false), 300) : i % 2 ? 16.1 : 0.6))
+    expect(Math.abs(report(recording(rows)).stutters[0]!.usual - 1000 / 120)).toBeLessThan(0.5)
+  })
+})
+
+describe('what was on the screen', () => {
+  const still = (long: number) => frames(() => 16.67).map(([t, pid, ms]): RecordingFrame => [t, pid, ms, t > 40_000 && t < 40_017 ? long : t >= 40_017 && t < 40_000 + long ? -1 : 16.67])
+
+  it('a picture that stands still while the game goes on drawing is a stutter', () => {
+    const f = report(recording(still(600)))
+    expect(f).toMatchObject({ count: 1, stutters: [{ ms: 600, open: false }] })
+    expect(f.stutters[0]!.from).toBeGreaterThan(39_990)
+    expect(f.stutters[0]!.to).toBeLessThan(40_620)
+  })
+
+  it('counts only while the game was in front: the last picture before it was minimized stood for nobody', () => {
+    const rows = still(9000).filter(([t]) => t < 40_017 || t > 49_000)
+    expect(report(told(rows, { front: [[0, 40_020, GAME], [40_270, 48_900, 0], [49_000, 60_000, GAME]] })).stutters).toEqual([])
+  })
+
+  it('a second place where the same program draws rarely is neither a stutter nor its pace, and does not hide one', () => {
+    const both = (shown: (ms: number) => number, slow: Record<number, number> = {}) => [
+      ...frames(steady(16.67, slow)).map(([t, p, ms]): RecordingFrame => [t, p, ms, shown(ms), 0]),
+      ...frames(() => 100, 3).map(([t, p, ms]): RecordingFrame => [t, p, ms, shown(ms), 1])
+    ]
+    for (const shown of [() => -2, (ms: number) => ms]) {
+      const f = report(recording(both(shown)))
+      expect(f.count).toBe(0)
+      expect(Math.abs(f.rate - 60)).toBeLessThan(2)
+      expect(report(recording(both(shown, { 40_000: 600 }))).count).toBe(1)
+    }
+  })
+
+  it('a game that makes its place anew (another resolution) goes on in the next one', () => {
+    const rows = frames(steady(16.7, { 45_000: 200 })).map(([t, p, ms]): RecordingFrame => [t, p, ms, -2, t < 30_000 ? 0 : 1])
+    expect(report(recording(rows))).toMatchObject({ count: 1, stutters: [{ ms: 200 }] })
+  })
+})
+
+describe('frames that Windows lost', () => {
+  it('may look like a stutter, and only the one of that moment is told so', () => {
+    const f = report(told(frames(steady(16.7, { 20_000: 300, 40_000: 280 })), { lost: [[39_000, 41_000]] }))
+    expect(f.stutters.map((s) => [s.ms, s.lost])).toEqual(expect.arrayContaining([[300, false], [280, true]]))
+  })
+
+  it('a stretch without measuring is not a stutter, and it is said how long it was', () => {
+    const f = report(told([...frames(steady(16.7), 0, 20_000), ...frames(steady(16.7), 32_000)], { unmeasured: [[20_010, 32_000]] }))
+    expect(f).toMatchObject({ count: 0, silentMs: null })
+    expect(f.unmeasuredMs).toBeCloseTo(11_990, -1)
   })
 })
 

@@ -30,7 +30,8 @@ function Effect({ id }: { id: string }) {
   )
 }
 
-function Card({ change }: { change: Change }) {
+/** `which`: the number of the device in Windows, when another card has the same name on another device. */
+function Card({ change, which }: { change: Change; which: string | null }) {
   const helper = useChangeBlock()
   const busy = useSlow((s) => s.busy)
   // The agent alone puts a monitor back.
@@ -46,6 +47,7 @@ function Card({ change }: { change: Change }) {
           <p className="num text-[12px] text-muted">
             {WHAT[change.what]} · {formatDateTime(change.at)} · <span className={cx(active && 'text-fg')}>{STATE[change.state]}</span>
           </p>
+          {which && <p className="text-[12px] break-all text-muted">{which}</p>}
           {active && change.what === 'addon' && <p className="mt-1 text-[12px] leading-snug text-muted">{ADDON_WHEN}</p>}
           {change.trouble && (
             <p className="mt-1 text-[12px] leading-snug text-warn" data-testid="change-trouble">
@@ -75,13 +77,15 @@ export function ChangesTab() {
   if (!read.data) return <Waiting of={read} id="changes" />
   const { entries, gaps } = read.data
   if (!entries.length && !gaps.length) return <p className="px-5 py-4 text-muted">RegulatedSpace niczego jeszcze nie zmienił.</p>
+  const which = (c: Change): string | null =>
+    (c.what === 'wake' || c.what === 'display') && entries.some((x) => x.what === c.what && x.name === c.name && x.target !== c.target) ? c.target.slice(c.what.length + 1) : null
   return (
     <>
       <Gaps gaps={gaps} />
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
         <ul className="flex max-w-[860px] flex-col gap-3">
           {entries.map((c) => (
-            <Card key={c.id} change={c} />
+            <Card key={c.id} change={c} which={which(c)} />
           ))}
         </ul>
       </div>

@@ -8,6 +8,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.Files
 {
@@ -107,6 +108,19 @@ namespace RegulatedSpace.Files
             BitConverter.GetBytes(written).CopyTo(b, 16);
             BitConverter.GetBytes(attributes).CopyTo(b, 32);
             Need(SetFileInformationByHandle(h, FileBasicInfo, b, b.Length));
+        }
+
+        /// <summary>The list of a folder on a server as the scan has it: with the numbers and dates, and where the folder says that it lies.</summary>
+        public static List<FolderEntry> Entries(SafeFileHandle folder, out FolderPlace place)
+        {
+            const int first = 11, next = 10;
+            List<FolderEntry> all = new List<FolderEntry>();
+            byte[] b = new byte[64 * 1024];
+            place = new FolderPlace();
+            for (int what = first; Native.GetFileInformationByHandleEx(folder, what, b, b.Length); what = next) FolderReader.Take(b, false, all, ref place);
+            int error = Marshal.GetLastWin32Error();
+            if (error != NoMoreFiles && error != FileNotFound) throw new Win32Exception(error);
+            return all;
         }
 
         /// <summary>The list of a folder with the tag of each link (FILE_ID_BOTH_DIR_INFO).</summary>

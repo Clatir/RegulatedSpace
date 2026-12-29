@@ -8,9 +8,43 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.Files
 {
+    /// <summary>Folders of a server for MoveLinks, each asked with a limit of time.</summary>
+    sealed class NetReader : IFolderReader
+    {
+        readonly MoveAsk ask;
+
+        public NetReader(MoveAsk ask) { this.ask = ask; }
+
+        public FolderPlace Read(string path, List<FolderEntry> into)
+        {
+            const uint openReparsePoint = 0x200000;
+            try
+            {
+                return ask.Ask(delegate
+                {
+                    SafeFileHandle h = Native.CreateFile(NetPlace.Exactly(path), Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, Native.SHARE_ALL, IntPtr.Zero, Native.OPEN_EXISTING, Native.FILE_FLAG_BACKUP_SEMANTICS | openReparsePoint, IntPtr.Zero);
+                    if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+                    try
+                    {
+                        FolderPlace place;
+                        into.AddRange(FileApi.Entries(h, out place));
+                        return place;
+                    }
+                    finally { ask.Close(h); }
+                });
+            }
+            catch (DiskProblem p)
+            {
+                if (p.Lost) throw;
+                throw new FolderException("denied", p.Message);
+            }
+        }
+    }
+
     /// <summary>The thing that moves, or the folder its copy goes to, with every folder on the way to it held open.</summary>
     sealed class NetEnd : IDisposable
     {
@@ -149,6 +183,71 @@ namespace RegulatedSpace.Files
             }
             catch (DiskProblem p) { if (p.Lost) throw; }
             Windows = Exists(way[0], "Windows\\System32\\config");
+        }
+
+        MoveLinks links;
+        /// <summary>One for the whole move: what it has learned of the server it need not ask again.</summary>
+        public MoveLinks Links { get { return links ?? (links = new MoveLinks(new NetReader(Ask), Place.Root)); } }
+
+        /// <summary>The thing lies in the root of the disk, or is it.</summary>
+        public bool InRoot { get { return way.Count < 3; } }
+
+        FolderPlace? above;
+        /// <summary>What the folder with the thing says of itself.</summary>
+        public FolderPlace Above
+        {
+            get
+            {
+                if (above == null)
+                {
+                    List<FolderEntry> all;
+                    above = way.Count < 2 ? new FolderPlace() : PlaceOf(way.Count - 2, out all);
+                }
+                return above.Value;
+            }
+        }
+
+        /// <summary>The list of a folder on the way; one that does not open for this says nothing.</summary>
+        FolderPlace PlaceOf(int i, out List<FolderEntry> all)
+        {
+            SafeFileHandle h = null;
+            FolderPlace place = new FolderPlace();
+            all = new List<FolderEntry>();
+            int status = Ask.Open(delegate { return NtFile.Open(way[i], "", Native.FILE_READ_DATA | Native.FILE_READ_ATTRIBUTES, NtFile.FILE_OPEN, Options, Native.SHARE_ALL, null, out h); });
+            if (status < 0)
+            {
+                DiskProblem p = Ask.Refused(status);
+                if (p.Lost) throw p;
+                return place;
+            }
+            try { all = Ask.Ask(delegate { return FileApi.Entries(h, out place); }); }
+            catch (DiskProblem p) { if (p.Lost) throw; }
+            finally { Ask.Close(h); }
+            return place;
+        }
+
+        /// <summary>
+        /// null = no folder on the way, and not the thing itself, is a link the server follows by itself. `unsure`: the thing has
+        /// folders in it, and the server does not say of any where it lies.
+        /// </summary>
+        public string LinkReason(out bool unsure)
+        {
+            unsure = false;
+            FolderPlace from = new FolderPlace();
+            string path = Place.Root.TrimEnd('\\');
+            for (int i = 0; i < way.Count; i++)
+            {
+                List<FolderEntry> all;
+                if (i > 0) path += "\\" + names[i];
+                if (!Facts[i].Folder) break;
+                FolderPlace own = PlaceOf(i, out all);
+                bool last = i == way.Count - 1;
+                string link = i == 0 ? null : Links.Find(path, from, i == 1, own, last ? all : new List<FolderEntry>());
+                if (link != null) return !last ? "Na tej ścieżce jest dowiązanie do innego miejsca." : MoveRules.Link + (link.Length == 0 ? "" : " (" + path.Substring(path.LastIndexOf('\\') + 1) + link + ")");
+                if (last) unsure = i > 0 && Links.Unsure(path, own, all);
+                from = own;
+            }
+            return null;
         }
 
         /// <summary>null = this one is on the server itself; otherwise the sentence why it may not be. Asks this computer alone.</summary>

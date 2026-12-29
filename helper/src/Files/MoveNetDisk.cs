@@ -17,6 +17,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
+using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.Files
 {
@@ -245,6 +246,24 @@ namespace RegulatedSpace.Files
 
         public override ItemFacts Facts() { return ask.Ask(delegate { return FileApi.Facts(Handle, End.Journal); }); }
 
+        /// <summary>After List: what the folder says of the place it lies in, and all that its list said, until somebody has looked at it.</summary>
+        public FolderPlace Place;
+        public List<FolderEntry> Entries;
+
+        public override List<Listed> List()
+        {
+            Entries = ask.Ask(delegate { return FileApi.Entries(Handle, out Place); });
+            return Entries.ConvertAll<Listed>(delegate(FolderEntry e)
+            {
+                Listed l = new Listed();
+                l.Name = e.Name;
+                l.Attributes = e.Attributes;
+                l.Folder = (e.Attributes & Native.ATTR_DIRECTORY) != 0;
+                if ((e.Attributes & Native.ATTR_REPARSE) != 0) l.Tag = e.ReparseTag;
+                return l;
+            });
+        }
+
         /// <summary>Servers do not tell; what lies in the folder shows it, and Mover looks at that.</summary>
         public override bool LetterCase() { return false; }
 
@@ -374,6 +393,14 @@ namespace RegulatedSpace.Files
         public override bool Sure { get { return false; } }
 
         public override string Doubt(IMoveItem item) { return end.Doubt(item == null ? end.Handle : ((DiskItem)item).Handle); }
+
+        public override string Link(IMoveItem folder, IMoveItem item, string below)
+        {
+            NetItem i = (NetItem)item;
+            List<FolderEntry> list = i.Entries;
+            i.Entries = null;
+            return end.Links.Find(end.Place.Path + below, folder == null ? end.Above : ((NetItem)folder).Place, folder == null && end.InRoot, i.Place, list);
+        }
 
         /// <summary>Only Windows on the server knows who has it open.</summary>
         protected override string UsedBy(SafeFileHandle root, string text, uint options) { return ""; }

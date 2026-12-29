@@ -190,10 +190,11 @@ namespace RegulatedSpace.Files
         /// </summary>
         bool Sure { get; }
         /// <summary>
-        /// This folder really lies in another one than `folder` (null = the one the thing itself is in): a server follows some of
-        /// its links by itself and shows what is behind them as if it were here. Asked after its list.
+        /// Where in this folder there is a link the server follows by itself, showing what is behind it as if it were here: "" = the
+        /// folder is one, „\name” = something in it; null = none is seen. Asked after its list. `folder` = the one it was found in,
+        /// null = that of the thing itself; `below` = its path from the thing.
         /// </summary>
-        bool Elsewhere(IMoveItem folder, IMoveItem item);
+        string Link(IMoveItem folder, IMoveItem item, string below);
         /// <summary>
         /// null = what this one (null = the thing itself) says comes from the disk itself; otherwise the sentence why it may not:
         /// Windows shows an old copy of a server that is away. Asks this computer alone.

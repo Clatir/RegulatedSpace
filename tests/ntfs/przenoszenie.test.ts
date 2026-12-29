@@ -35,6 +35,9 @@ describe('moving to another disk', () => {
     const seen = Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=') as [string, string]))
     for (const what of ['nic → przeniesione', 'zerwane → blad', 'zerwane źródło → blad', 'cisza przy nazwie → blad', 'cisza przy tworzeniu → blad', 'przerwane w ciszy → anulowane', 'zła nazwa → odmowa', 'to samo miejsce → odmowa', 'dwie wielkości liter → odmowa', 'strumienie → odmowa', 'atrybuty rozszerzone → odmowa', 'fałszywa druga nazwa → przeniesione', 'uszkodzona kopia → blad', 'zmiana oryginału → zmienione', 'obcy plik w kopii → blad', 'zmyślone dziury → przeniesione', 'kopia tylko tutaj → odmowa', 'stara kopia oryginału → odmowa', 'za długi plik → odmowa', 'za długi plik bez zapowiedzi → blad', 'drugie nazwy', 'drugie nazwy jako osobne pliki'])
       expect(Number(seen[what] ?? 0), what).toBeGreaterThan(25)
+    // A server that follows its own links: seen where its numbers are true, and never followed round and round.
+    for (const what of ['w górę, prawdziwe numery → odmowa', 'w górę, zmyślone numery → odmowa', 'w górę, bez numerów → odmowa', 'gdzie indziej, prawdziwe numery → odmowa', 'gdzie indziej, zmyślone numery → przeniesione', 'nic, zmyślone numery → przeniesione', 'nic, prawdziwe numery → przeniesione', 'obok siebie, prawdziwe numery → odmowa'])
+      expect(Number(seen[`skrót serwera, ${what}`] ?? 0), what).toBeGreaterThan(2)
   })
 
   const net = (texts: string[]): string[] => lines(['net'], texts)

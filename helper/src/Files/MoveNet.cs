@@ -131,6 +131,7 @@ namespace RegulatedSpace.Files
                 : "Windows nie wie, czy to, co pokazuje ten dysk sieciowy, jest prosto z serwera, czy ze starej kopii na tym komputerze. Kopia mogłaby być nieaktualna, więc nic nie zostało przeniesione.";
         }
 
+        public const string MaybeLinks = "Ten serwer nie mówi, gdzie naprawdę leżą jego foldery, więc nie wiadomo, czy w środku są skróty do innych miejsc. Program skopiowałby to, do czego prowadzą, jak zwykłą zawartość.";
         public const string OnlyRead = "Twoje konto może z tego dysku sieciowego tylko czytać. Po skopiowaniu oryginał musiałby tam zostać, więc nic nie zostało przeniesione. Zwykłą kopię zrobisz w Eksploratorze.";
         public const string NoRoot = "Oryginał idzie po skopiowaniu do kwarantanny w głównym folderze tego dysku sieciowego, a Twoje konto nie może tam tworzyć folderów. Nic nie zostało przeniesione.";
         public const string TooLong = "Dysk serwera nie przyjmuje plików od 4 GB (tak jest w formacie FAT32), a ten jest dłuższy.";

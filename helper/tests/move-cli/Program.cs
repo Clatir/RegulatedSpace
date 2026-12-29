@@ -152,7 +152,7 @@ namespace RegulatedSpace.MoveCli
             {
                 random = new Random(unchecked(seed * 1000003 + i));
                 string wrong;
-                try { wrong = server ? Distant() : One(); }
+                try { wrong = !server ? One() : i % 8 == 7 ? Shortcuts() : Distant(); }
                 catch (Exception e) { wrong = "wyjątek: " + e; }
                 if (wrong == null) continue;
                 Console.WriteLine("ziarno " + seed + ", próba " + i + ": " + wrong);
@@ -406,7 +406,7 @@ namespace RegulatedSpace.MoveCli
             List<Made> files = new List<Made>();
             Made top = Tree(w, 0, files);
             w.NextId = 5000;
-            bool remote = Chance(2), numbers = Chance(2);
+            bool remote = Chance(2);
             List<Made> all = All(top, new List<Made>()).Distinct().ToList();
             foreach (Made m in all)
             {
@@ -415,8 +415,6 @@ namespace RegulatedSpace.MoveCli
                 if (m.Data.ContainsKey("strumień 0") && Chance(2)) { m.Data["Zone.Identifier"] = m.Data["strumień 0"]; m.Data.Remove("strumień 0"); }
                 if (Chance(2)) foreach (string n in m.Data.Keys.Where(k => k != "" && k != "Zone.Identifier").ToList()) m.Data.Remove(n);
                 if (Chance(2)) m.Extra = null;
-                // A server that numbers its files says of each folder where it lies.
-                if (m.Folder && remote && numbers) foreach (Made below in m.Inside.Values) if (below.Folder) below.Above = m.Id;
                 if (m.Folder && Chance(4)) { Made dot = new Made { Id = ++w.NextId, Links = 1, Created = 50, Written = 60, Accessed = 70, Data = { { "", Content() } } }; m.Inside[".ukryty"] = dot; }
             }
             w.NextId = 5000;
@@ -428,7 +426,7 @@ namespace RegulatedSpace.MoveCli
 
             bool stream = !l.Streams && all.Any(m => m.Data.Any(d => d.Key != "" && d.Key != "Zone.Identifier" && d.Value.Bytes.Length > 0)), extra = !l.Extra && all.Any(m => m.Extra != null);
             string fault = new[] { "nic", "zerwane", "zerwane źródło", "cisza przy nazwie", "cisza przy tworzeniu", "przerwane w ciszy", "zła nazwa", "to samo miejsce", "dwie wielkości liter", "fałszywa druga nazwa",
-                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi", "dowiązanie, za którym serwer idzie sam" }[random.Next(19)];
+                "uszkodzona kopia", "zmiana oryginału", "obcy plik w kopii", "zmyślone dziury", "kopia tylko tutaj", "stara kopia oryginału", "za długi plik", "za długi plik bez zapowiedzi" }[random.Next(18)];
             // A tree the server cannot take is a trial of that alone.
             if (stream || extra) fault = stream ? "strumienie" : "atrybuty rozszerzone";
             World dry = new World { NextId = 5000 };
@@ -443,7 +441,7 @@ namespace RegulatedSpace.MoveCli
             mover.Cancelled = delegate { return cancel; };
             mover.Pause = delegate { };
             List<Made> folders = all.Where(m => m.Folder).ToList();
-            Made wanted = folders.Count == 0 ? null : folders[random.Next(folders.Count)], stays = null, linked = null;
+            Made wanted = folders.Count == 0 ? null : folders[random.Next(folders.Count)], stays = null;
             string at = "", changedAt = null, only = null;
             damaged = false;
             mover.At = delegate(string point)
@@ -470,7 +468,6 @@ namespace RegulatedSpace.MoveCli
                 case "kopia tylko tutaj": if (l.Remote) w.AsideAt = random.Next(2) == 0 ? 0 : moment; break;
                 case "stara kopia oryginału": if (remote) w.AsideFromAt = random.Next(2) == 0 ? 0 : moment; break;
                 case "za długi plik": case "za długi plik bez zapowiedzi": if (l.Remote) { target.Longest = 60; target.TellsLongest = fault == "za długi plik"; } break;
-                case "dowiązanie, za którym serwer idzie sam": if (remote && numbers) linked = folders.Where(m => m != top).OrderBy(m => random.Next()).FirstOrDefault(); if (linked != null) linked.Above = 3999; break;
                 case "zła nazwa": target.Refused = wanted != null && wanted.Inside.Count > 0 ? wanted.Inside.Keys.First() : name; break;
                 case "to samo miejsce": mover.Itself = (item, facts, inside) => wanted != null && facts.Reference == wanted.Id; break;
                 case "dwie wielkości liter": if (wanted != null) { wanted.LetterCase = !remote; foreach (string n in new[] { "ab", "AB" }) wanted.Inside[n] = new Made { Id = ++w.NextId, Links = 1, Created = 50, Written = 60, Accessed = 70, Data = { { "", Content() } } }; w.NextId = 5000; } break;
@@ -547,7 +544,6 @@ namespace RegulatedSpace.MoveCli
                     if (code == "przeniesione") return bad("za długi plik przyjęty");
                     if (target.TellsLongest) return code == "odmowa" ? null : bad("dopiero przy kopiowaniu");
                     return code == "blad" && (said.Contains("choć podaje") || said.Contains("(strumień")) ? left == null ? null : bad("resztka") : bad("zdanie nie mówi, że miejsca jest dość");
-                case "dowiązanie, za którym serwer idzie sam": return code == (linked == null ? "przeniesione" : "odmowa") ? null : bad("cudzy folder wzięty za zawartość");
                 case "strumienie": case "atrybuty rozszerzone": return code == "odmowa" ? null : bad("treść zginęłaby bez słowa");
                 case "zła nazwa": return code == "odmowa" ? null : bad("nazwa nie do przyjęcia");
                 case "to samo miejsce": return code == "odmowa" || wanted == null ? null : bad("kopia w samej sobie");
@@ -563,6 +559,52 @@ namespace RegulatedSpace.MoveCli
                 case "przerwane w ciszy": return code == "anulowane" || code == "przeniesione" ? null : bad("miało być przerwane");
             }
             return null;
+        }
+
+        /// <summary>A server that follows its own links: one of the folders of the thing is really somewhere else, or the thing itself.</summary>
+        string Shortcuts()
+        {
+            World w = new World();
+            Made top = Tree(w, 0, new List<Made>());
+            if (!top.Folder) return null;
+            Func<string, Made> folder = n => new Made { Folder = true, Id = ++w.NextId, Links = 1, Created = ++w.Now, Written = ++w.Now, Accessed = 5, Changed = 5, Attributes = ItemFacts.Directory };
+            foreach (Made m in All(top, new List<Made>())) { m.Rights = null; if (m.Folder) { m.Created = ++w.Now; m.Written = ++w.Now; } }
+            // Beside it lies a folder with a folder in it: there the server can be seen to tell the truth.
+            Made root = folder(""), beside = folder(""), deep = folder("");
+            beside.Inside["w środku"] = deep;
+            deep.Inside["plik"] = new Made { Id = ++w.NextId, Links = 1, Created = 5, Written = 5, Accessed = 5, Data = { { "", Content() } } };
+            root.Inside["obok"] = beside;
+            root.Inside["Rzecz"] = top;
+            MadeShare share = new MadeShare(root, (Numbers)random.Next(3));
+            w.NoNumbers = share.Kind == Numbers.None;
+            List<Made> folders = All(top, new List<Made>()).Where(m => m.Folder).ToList();
+            Made at = folders[random.Next(folders.Count)];
+            string what = new[] { "nic", "w górę", "obok siebie", "gdzie indziej", "sama rzecz" }[random.Next(5)];
+            Made there = at.Inside.Values.FirstOrDefault(m => m.Folder);
+            if (what == "obok siebie" && there == null) what = "nic";
+            if (what == "obok siebie") at.Inside["skrót"] = there;
+            if (what == "w górę") at.Inside["skrót"] = top;
+            if (what == "gdzie indziej") at.Inside["skrót"] = Chance(2) ? beside : deep;
+            // The folder it leads to, taken for the thing.
+            if (what == "sama rzecz") root.Inside["Rzecz"] = top = deep;
+            w.NextId = 5000;
+            MadeTarget target = new MadeTarget(w);
+            Mover mover = new Mover(new MadeSource(top, w) { Remote = true, Share = share, Under = "Rzecz" }, target, new PlainMemory(), new Listed { Name = "Rzecz", Folder = true, Attributes = top.Attributes }, "~temp", "Cel");
+            const int endless = 200000;
+            w.ActAt = endless;
+            w.Act = delegate { throw new InvalidOperationException("w głąb bez końca"); };
+            string code = "przeniesione", said = "";
+            try { mover.Run(); }
+            catch (Refusal e) { code = e.Code; said = e.Message; }
+            string kind = share.Kind == Numbers.True ? "prawdziwe numery" : share.Kind == Numbers.MadeUp ? "zmyślone numery" : "bez numerów";
+            Saw("skrót serwera, " + what + ", " + kind + " → " + code);
+            string where = "skrót serwera, " + what + ", " + kind + " (" + code + ", " + said + "): ";
+            // A way that leads back is seen on any server; the others only where the numbers are true.
+            bool seen = what == "w górę" || (what != "nic" && share.Kind == Numbers.True);
+            if (code != (seen ? "odmowa" : "przeniesione")) return where + "miało być inaczej";
+            if (!seen) return null;
+            if (!said.Contains("dowiązanie") || (what != "sama rzecz" && !said.Contains("skrót") && what != "obok siebie")) return where + "nie mówi, gdzie";
+            return target.Root.Inside.Count == 0 ? null : where + "odmowa dopiero po zapisie";
         }
 
         /// <summary>Every name of every file in it: one with two names is there twice.</summary>

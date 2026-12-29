@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using RegulatedSpace.Files;
+using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.MoveCli
 {
@@ -16,8 +17,6 @@ namespace RegulatedSpace.MoveCli
         public bool Folder, LetterCase, OpenElsewhere;
         /// <summary>The disk will not remove it.</summary>
         public bool Stuck;
-        /// <summary>Where the server says it lies; 0 = it does not say.</summary>
-        public long Above;
         public long Id, Created, Accessed, Written, Changed, Usn;
         public uint Attributes;
         public int Links;
@@ -47,6 +46,8 @@ namespace RegulatedSpace.MoveCli
         public int GoneAt = -1;
         /// <summary>The server with the original says that there are holes where there are none.</summary>
         public bool FalseHoles;
+        /// <summary>The server with the original gives no numbers of files.</summary>
+        public bool NoNumbers;
         /// <summary>From this operation on Windows works on its own copy of the server: everything goes well and nothing gets there.</summary>
         public int AsideAt = -1, AsideFromAt = -1;
         public string Doubt(bool copy) { int at = copy ? AsideAt : AsideFromAt; return at >= 0 && Operations >= at ? copy ? "Kopia tylko tutaj." : "Stara kopia." : null; }
@@ -91,7 +92,7 @@ namespace RegulatedSpace.MoveCli
         public ItemFacts Facts()
         {
             Op();
-            return new ItemFacts { Folder = M.Folder, Reference = M.Id, Attributes = M.Attributes, Created = M.Created, Accessed = M.Accessed, Written = M.Written, Changed = M.Changed, Usn = M.Usn, Links = M.Links };
+            return new ItemFacts { Folder = M.Folder, Reference = world.NoNumbers && !copy ? 0 : M.Id, Attributes = M.Attributes, Created = M.Created, Accessed = M.Accessed, Written = M.Written, Changed = M.Changed, Usn = M.Usn, Links = M.Links };
         }
 
         public List<DataFacts> Data()
@@ -218,6 +219,47 @@ namespace RegulatedSpace.MoveCli
         public void Dispose() { }
     }
 
+    public enum Numbers { True, MadeUp, None }
+
+    /// <summary>A server that follows its links by itself: a folder is then in two places, and only its numbers may tell which is its own.</summary>
+    public sealed class MadeShare : IFolderReader
+    {
+        public readonly Made Root;
+        public readonly Numbers Kind;
+        public readonly MoveLinks Links;
+        /// <summary>Where each folder really lies.</summary>
+        readonly Dictionary<Made, Made> home = new Dictionary<Made, Made>();
+        ulong invented = 1 << 20;
+
+        /// <summary>Before any link is made in it.</summary>
+        public MadeShare(Made root, Numbers kind)
+        {
+            Root = root;
+            Kind = kind;
+            Links = new MoveLinks(this, "S:\\");
+            Settle(root);
+        }
+
+        void Settle(Made m) { foreach (Made c in m.Inside.Values) if (c.Folder) { home[c] = m; Settle(c); } }
+
+        ulong Number(Made m) { return Kind == Numbers.None || m == null ? 0 : Kind == Numbers.MadeUp ? ++invented : (ulong)m.Id; }
+
+        public FolderPlace List(Made m, List<FolderEntry> into)
+        {
+            Made up;
+            home.TryGetValue(m, out up);
+            foreach (KeyValuePair<string, Made> c in m.Inside) into.Add(new FolderEntry { Name = c.Key, Attributes = c.Value.Attributes, FileId = Number(c.Value), Created = c.Value.Created, Modified = c.Value.Written });
+            return new FolderPlace { Id = Number(m), Up = Number(up) };
+        }
+
+        public FolderPlace Read(string path, List<FolderEntry> into)
+        {
+            Made m = Root;
+            foreach (string name in path.Substring(3).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries)) if (!m.Inside.TryGetValue(name, out m)) throw new FolderException("changed", "nie ma");
+            return List(m, into);
+        }
+    }
+
     public sealed class MadeSource : IMoveSource
     {
         readonly Made top;
@@ -229,7 +271,17 @@ namespace RegulatedSpace.MoveCli
         /// <summary>It is a server: its numbers prove nothing.</summary>
         public bool Remote;
         public bool Sure { get { return !Remote; } }
-        public bool Elsewhere(IMoveItem folder, IMoveItem item) { long above = ((MadeItem)item).M.Above; return Remote && folder != null && above != 0 && above != ((MadeItem)folder).M.Id; }
+        /// <summary>The whole shared folder, with the thing in it under this name; null = no such links are tried.</summary>
+        public MadeShare Share;
+        public string Under;
+
+        public string Link(IMoveItem folder, IMoveItem item, string below)
+        {
+            if (Share == null) return null;
+            List<FolderEntry> list = new List<FolderEntry>();
+            FolderPlace own = Share.List(((MadeItem)item).M, list);
+            return Share.Links.Find("S:\\" + Under + below, Share.List(folder == null ? Share.Root : ((MadeItem)folder).M, new List<FolderEntry>()), folder == null, own, list);
+        }
         public string Doubt(IMoveItem item) { return world.Doubt(false); }
         public MadeSource(Made top, World world) { this.top = top; this.world = world; }
 

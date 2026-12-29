@@ -92,7 +92,7 @@ namespace RegulatedSpace.Files
 
         public virtual ItemFacts Facts() { return disk.Ask(delegate { return FileApi.Facts(Handle); }); }
 
-        public List<Listed> List() { return disk.Ask(delegate { return FileApi.List(Handle); }); }
+        public virtual List<Listed> List() { return disk.Ask(delegate { return FileApi.List(Handle); }); }
 
         public virtual byte[] Rights() { return disk.Ask(delegate { return FileApi.OwnRights(Handle); }); }
 
@@ -242,7 +242,7 @@ namespace RegulatedSpace.Files
 
         public virtual bool Sure { get { return true; } }
         /// <summary>On a disk of this computer a link is seen as one.</summary>
-        public virtual bool Elsewhere(IMoveItem folder, IMoveItem item) { return false; }
+        public virtual string Link(IMoveItem folder, IMoveItem item, string below) { return null; }
         public virtual string Doubt(IMoveItem item) { return null; }
 
         protected virtual DiskItem Item(SafeFileHandle h, bool dated) { return new DiskItem(h, disk, dated, cluster, null); }

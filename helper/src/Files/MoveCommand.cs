@@ -179,6 +179,8 @@ namespace RegulatedSpace.Files
             public NetEnd NetFrom, NetTo;
             public MoveAsk AskFrom, AskTo;
             public NetTry Tried;
+            /// <summary>On a server that does not tell where its folders lie: some may be links it follows by itself.</summary>
+            public bool MaybeLinks;
             /// <summary>Where the thing is on this computer, when a shared folder led back to it; null = on another one.</summary>
             public string Here;
 
@@ -268,6 +270,7 @@ namespace RegulatedSpace.Files
             {
                 MoveRules.CloudNote(v.From.Path, false, false),
                 MoveRules.CloudNote(v.To, (v.NetTo != null ? v.NetTo.Mark(MoveRules.HintMarks, true) : HomePlaces.MarkAbove(v.To, MoveRules.HintMarks)) != null, true),
+                v.MaybeLinks ? MoveNet.MaybeLinks : null,
                 v.NetTo != null ? null : v.NetFrom != null ? MoveNet.RightsOfFolder : OwnersNote(v, account)
             }) if (note != null) notes.Add(note);
             if (v.NetTo != null)
@@ -378,6 +381,7 @@ namespace RegulatedSpace.Files
             string mark = e.Mark(MoveRules.MarksAbove, false) ?? e.Mark(MoveRules.HintMarks, true);
             if (mark == null && e.InBareRepository()) mark = QuarantineRules.Repository[0];
             if (mark != null) throw No(MoveRules.AboveReason(mark));
+            Need(e.LinkReason(out v.MaybeLinks));
             Need(e.Kept());
             SetTop(v, e.Thing.Attributes, e.Thing.Tag);
             v.Here = here;

@@ -41,6 +41,8 @@ namespace RegulatedSpace.Files
             /// <summary>Of a first name: how many more there are, and how many of them the copy still waits for.</summary>
             public int More, Waiting;
             public int Children;
+            /// <summary>Of a folder on a server: a digest of the names in it.</summary>
+            public ulong Names;
             /// <summary>The number of the copy, so that nothing else is taken for it later.</summary>
             public long Copy;
             /// <summary>The copy of a file has all its data and the date of the original: a later change shows.</summary>
@@ -235,10 +237,15 @@ namespace RegulatedSpace.Files
                 if (parent >= 0) found[parent].Children++;
                 if (!e.Facts.Folder) return;
                 List<Listed> inside = item.List();
-                // A server that follows its links by itself shows such a folder as any other; only where it lies gives it away.
-                if (source.Elsewhere(folder, item)) throw No(MoveRules.Link + Where());
-                if (phase == "check" && Itself(item, e.Facts, inside)) throw No(MoveNet.Itself);
                 inside.Sort(delegate(Listed x, Listed y) { return string.CompareOrdinal(x.Name, y.Name); });
+                // A server that follows its links by itself shows such a folder as any other; only where it lies gives it away.
+                string link = source.Sure ? null : source.Link(folder, item, Below(found, found.Count - 1)) ?? (Repeats(found, inside) ? "" : null);
+                if (link != null)
+                {
+                    about += link;
+                    throw No(MoveRules.Link + Where());
+                }
+                if (phase == "check" && Itself(item, e.Facts, inside)) throw No(MoveNet.Itself);
                 if (e.LetterCase ? !limits.LetterCase : !source.Sure) AllDifferent(inside);
                 Step s = new Step();
                 s.Index = found.Count - 1;
@@ -248,6 +255,28 @@ namespace RegulatedSpace.Files
                 kept = true;
             }
             finally { if (!kept) item.Dispose(); }
+        }
+
+        /// <summary>
+        /// The last folder found is one of those it lies in: the server has followed a link that leads back, and the way down would
+        /// never end. One number and one date say it at once; of a server that gives no numbers, or makes them up, the same dates
+        /// and the same names again and again.
+        /// </summary>
+        static bool Repeats(List<Entry> found, List<Listed> inside)
+        {
+            const int enough = 5;
+            Entry e = found[found.Count - 1];
+            ulong names = 14695981039346656037;
+            foreach (Listed n in inside) foreach (char c in n.Name + "\\") names = unchecked((names ^ c) * 1099511628211);
+            e.Names = names;
+            int times = 0;
+            for (int i = e.Parent; i >= 0; i = found[i].Parent)
+            {
+                ItemFacts a = found[i].Facts, b = e.Facts;
+                if (a.Created != b.Created || a.Written != b.Written) continue;
+                if ((a.Reference == b.Reference && a.Reference != 0) || (found[i].Names == names && inside.Count > 0 && ++times == enough)) return true;
+            }
+            return false;
         }
 
         /// <summary>

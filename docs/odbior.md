@@ -267,9 +267,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O51 Kwarantanna na serwerze NAS (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** Dysk → wybierz dysk sieciowy → „Skanuj”. Na zbędnym folderze: „Do kwarantanny”, potem w „Kwarantannie” „Przywróć”. Powtórz i wybierz „Usuń trwale”.
-- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia. Gdy serwer ma własny Kosz, program mówi to przed zgodą i w wyniku. Rzecz przeniesiona na innym komputerze ma dopisek, a „Przywróć” pyta i podaje pełną ścieżkę.
-- **Co oznacza błąd:** Zdanie „serwer na to nie pozwala” przy folderze, który możesz usunąć w Eksploratorze: serwer inaczej obsługuje zmianę nazwy. Zapisz nazwę serwera i zgłoś.
+- **Jak sprawdzić:** Dysk → wybierz dysk sieciowy → „Skanuj”. Na zbędnym folderze: „Do kwarantanny”, potem w „Kwarantannie” „Przywróć”. Powtórz i wybierz „Usuń trwale”. Na końcu otwórz na innym komputerze plik z podfolderu rzeczy w kwarantannie i dopiero wtedy kliknij „Usuń trwale”.
+- **Oczekiwany efekt:** Folder znika od razu, bez kopiowania, i wraca na miejsce ze swoimi datami. Przy trwałym usunięciu Windows pyta o zgodę, a miejsce na serwerze się zwalnia. Gdy serwer ma własny Kosz, program mówi to przed zgodą i w wyniku. Rzecz przeniesiona na innym komputerze ma dopisek, a „Przywróć” pyta i podaje pełną ścieżkę. Podfolder z otwartym plikiem zostaje, a program podaje jego nazwę; po zamknięciu usuniesz go drugim razem.
+- **Co oznacza błąd:** Zdanie „serwer na to nie pozwala” przy folderze, który możesz usunąć w Eksploratorze: serwer inaczej obsługuje zmianę nazwy. Zapisz nazwę serwera i zgłoś. Folder z końcówką `~` i ośmioma znakami: „Przywróć” oddaje właściwą nazwę; jeśli nie, zgłoś.
 
 ### O52 Przeniesienie na NAS i z powrotem (1.1.0)
 - [ ] Odebrane

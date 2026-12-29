@@ -16,7 +16,8 @@ const BASE = `${ROOT}\\przenoszenie-siec`
 const HERE = `${BASE}\\dysk`
 const NEAR = `${BASE}\\serwer`
 /** Another disk: the folder behind the share O:, and a place that is not shared. */
-const DISK = 'V:\\'
+// Not V:, where the tests of the disks of this computer have theirs: a part of the area can hold both files.
+const DISK = 'S:\\'
 const FAR = `${DISK}serwer`
 const LOCAL = `${DISK}lokalne`
 const VHD = `${ROOT}\\dysk-siec.vhdx`

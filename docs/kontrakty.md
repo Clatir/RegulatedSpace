@@ -552,6 +552,8 @@ jedną kwarantannę, jeden dziennik i te same słowa.
 - **Odmowy** jak w rozdz. 6 (`odmowa`): korzeń, kwarantanna, `System Volume Information`, `$Recycle.Bin`, kosze i migawki serwera (`#recycle`, `#snapshot`, `@eaDir`,
   `.snapshot`), repozytorium, „nie ruszać”, znaki programów synchronizujących, a gdy udział jest dyskiem z Windowsem: także jego foldery z rozdz. 6. Dowiązań się nie otwiera.
   Brak prawa na serwerze: `odmowa` ze zdaniem, że serwer na to nie pozwala (zgoda Windowsa na tym komputerze nic tu nie da).
+- **Trwałe usuwanie**: serwer Windows poznajemy po odpowiedzi na pytanie o statystyki systemu plików (NTFS, exFAT, FAT32 i ReFS odpowiadają, Samba nie). Na innym serwerze folder dostaje najpierw na chwilę nazwę z końcówką `~<8 znaków>`; „Przywróć” ją zdejmuje.
+  Co się nie da tak nazwać, zostaje, a wynik to mówi. Rzecz z drugą nazwą tego samego folderu obok to odmowa. Wpis, który leży gdzie indziej, niż mówi serwer, nie jest ani przywracany, ani sprzątany.
 - **Cisza**: każde pytanie do udziału ma termin; dysk, który nie odpowiada, to zdanie w `gaps`, a nie zawieszone okno. Zerwane połączenie w połowie: wynik mówi, co się stało, albo „nie wiadomo”.
 
 | Polecenie | Kto | Odpowiedź |

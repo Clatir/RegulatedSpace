@@ -30,7 +30,7 @@ export function serverWords(path: string): string | null {
 export interface NetListReply {
   items: QuarantineItem[]
   total: number
-  version: number
+  version: string
   gaps: string[]
   /** Which disk each of `gaps` is about; `others` = it only says that somebody else has things there, so all of this account's are on the list. */
   gapsOf: { share: string; text: string; others?: true }[]

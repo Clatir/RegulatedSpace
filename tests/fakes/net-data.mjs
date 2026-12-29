@@ -140,7 +140,8 @@ export function createNetData(env, volumes) {
   function purge(m) {
     const t = tickets.get(m.ticketId)
     tickets.delete(m.ticketId)
-    if (!t?.given || t.proof !== proofOf(m.ids)) return no('bilet', 'Zgoda jest nieważna.')
+    if (!t?.given) return no('zgoda', 'Zgoda jest nieważna.')
+    if (t.proof !== proofOf(m.ids)) return no('zmienione', 'Od zgody coś się zmieniło, więc nic nie zostało usunięte.')
     version++
     const all = env.RS_FAKE_NET_PURGE !== 'part'
     const gone = (all ? m.ids : m.ids.slice(0, 1)).map((id) => bin.get(id))

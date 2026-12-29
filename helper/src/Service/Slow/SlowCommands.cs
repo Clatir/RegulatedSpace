@@ -2,6 +2,7 @@
 // else (what it starts, whose it is, what the value was) is read and judged here.
 using System;
 using System.Collections.Generic;
+using Microsoft.Win32;
 
 namespace RegulatedSpace
 {
@@ -29,8 +30,12 @@ namespace RegulatedSpace
         {
             table("startup.set", SetStartup);
             table("task.set", SetTask);
-            table("service.set", SetService);
-            table("change.undo", Undo);
+            table("addon.set", SetAddon);
+            // These may wait for a service to stop or to start.
+            beside("service.set", SetService);
+            beside("service.stop", StopService);
+            beside("change.undo", Undo);
+            table("process.ticket", EndProcess);
             table("changes.list", delegate(Client c, Dictionary<string, object> a, JObj r) { changes.List(c, r); });
             beside("boot.history", delegate(Client c, Dictionary<string, object> a) { return BootHistory.Fill; });
             beside("startup.impact", delegate(Client c, Dictionary<string, object> a)
@@ -67,7 +72,7 @@ namespace RegulatedSpace
         static void NeedWord(Guarded guard, Dictionary<string, object> args)
         {
             if (guard == null) return;
-            if (guard.Id == Guarded.Security) throw new Refusal(Codes.Refused, "To część zabezpieczeń komputera. Program nigdy ich nie zmienia.");
+            if (guard.Never != null) throw guard.Never;
             if (!Json.Bool(args, "ack", false)) throw new Refusal(Codes.Warning, guard.Warning);
         }
 
@@ -95,7 +100,7 @@ namespace RegulatedSpace
             int minutes = state == "delay" ? Minutes(args) : 0;
             // Before its turn: another program may hold these files, and the other changes would wait for it too.
             StartupEntry e = StartupEntries.Find(id, c.As);
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 ChangeRecord left = Changes.NeedFree(c, sid, id);
@@ -144,14 +149,14 @@ namespace RegulatedSpace
             {
                 string file = Scheduler.FileOf(t.Path);
                 c.As(delegate(ClientAccount who) { seen = Scheduler.Visible(file); });
-                guard = Guarded.Find(null, null, t.Path, null);
+                guard = Guarded.Find(null, null, t.Path, Maker.Nobody);
                 foreach (string[] a in t.Actions)
                 {
-                    guard = Guarded.Stricter(guard, Guarded.Find(null, a[0], a[1], ProgramFile.Publisher(a[2])));
+                    guard = Guarded.Stricter(guard, Guarded.Find(null, a[0], a[1], ProgramFile.MakerOf(a[2])));
                     program = program ?? a[2];
                 }
             }
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, id);
@@ -179,12 +184,71 @@ namespace RegulatedSpace
             }
         }
 
-        void SetService(Client c, Dictionary<string, object> args, JObj r)
+        /// <summary>
+        /// An add-on of Explorer, on this account alone and with the client's own rights: Windows leaves out the numbers listed
+        /// in `Shell Extensions\Blocked`. All numbers of the same library go together, or half of the add-on would stay.
+        /// </summary>
+        void SetAddon(Client c, Dictionary<string, object> args, JObj r)
+        {
+            Break(args);
+            string id = Id(args, ExplorerAddons.Prefix);
+            object enabled;
+            if (!args.TryGetValue("enabled", out enabled) || !(enabled is bool) || (bool)enabled) throw new Refusal(Codes.Argument, "Dodatek można tylko wyłączyć. Z powrotem włącza go „Cofnij”.");
+            // Before its turn: the client's programs may hold these files, and the other changes would wait for them too.
+            ExplorerAddon a = null;
+            c.As(delegate(ClientAccount who)
+            {
+                AddonSource from = new AddonSource();
+                from.Classes = who.Classes;
+                from.User = delegate() { return Registry.Users.OpenSubKey(who.Sid); };
+                from.Expand = who.Expand;
+                // The name would be looked for in a library, and none is loaded as the client.
+                from.Text = delegate(string raw) { return null; };
+                int gaps;
+                a = ExplorerAddons.Read(from, out gaps).Find(delegate(ExplorerAddon x) { return string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase); });
+            });
+            if (a == null) throw new Refusal(Codes.Missing, "Nie ma już takiego dodatku.");
+            using (ChangeJournal.Alone())
+            {
+                string sid = Changes.SidOf(c);
+                Changes.NeedFree(c, sid, a.Id);
+                if (a.Never != null) throw a.Never;
+                if (a.Off) throw new Refusal(Codes.Refused, "Ten dodatek jest już wyłączony.");
+                NeedTestPlace(a.Path);
+                ChangeRecord change = Changes.New(sid, "addon", a.Id, a.Name);
+                change.Summary = "Dodatek Eksploratora „" + a.Name + "” jest wyłączony na tym koncie. Zniknie, gdy Eksplorator uruchomi się ponownie, najpóźniej po zalogowaniu.";
+                foreach (string number in a.Numbers)
+                {
+                    if (a.OffHere.Contains(number) || a.OffForAll.Contains(number)) continue;
+                    ChangePart part = new ChangePart();
+                    part.Kind = ChangePart.Value;
+                    part.Place = RawKey.User;
+                    part.Key = ExplorerAddons.Blocked;
+                    part.Name = number.ToUpperInvariant();
+                    part.After = RawKey.OfText("");
+                    change.Parts.Add(part);
+                }
+                Changes.Make(c, change, null);
+                r.Set("change", change.ToJson(change.State));
+            }
+        }
+
+        static bool StopNow(Dictionary<string, object> args)
+        {
+            object v;
+            if (!args.TryGetValue("stopNow", out v)) return false;
+            if (!(v is bool)) throw new Refusal(Codes.Argument, "Nie wiadomo, czy zatrzymać usługę od razu.");
+            return (bool)v;
+        }
+
+        Action<JObj> SetService(Client c, Dictionary<string, object> args)
         {
             Break(args);
             string key = Id(args, "service:").Substring(8), start = Json.Str(args, "start");
+            if (start == null) throw new Refusal(Codes.Argument, "Usługa może startować później, ręcznie albo wcale.");
+            bool stop = StopNow(args);
             ServiceFacts f = ServiceRules.Judge(key, start);
-            using (changes.Alone())
+            using (ChangeJournal.Alone())
             {
                 string sid = Changes.SidOf(c);
                 Changes.NeedFree(c, sid, "service:" + f.Key);
@@ -192,8 +256,8 @@ namespace RegulatedSpace
                 NeedWord(f.Guard, args);
                 NeedTestPlace(f.Program);
                 ChangeRecord change = Changes.New(sid, "service", "service:" + f.Key, f.Name);
-                string how = start == "delayed" ? "startuje z opóźnieniem" : "startuje dopiero, gdy coś jej potrzebuje";
-                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") " + how + " zamiast razem z Windowsem.";
+                string how = start == "delayed" ? "startuje z opóźnieniem zamiast razem z Windowsem" : start == "manual" ? "startuje dopiero, gdy coś jej potrzebuje, zamiast razem z Windowsem" : "jest wyłączona i nic jej nie uruchomi";
+                change.Summary = "Usługa „" + f.Name + "” (" + f.Key + ") " + how + ".";
                 ChangePart part = new ChangePart();
                 part.Kind = ChangePart.Service;
                 part.Key = f.Key;
@@ -201,18 +265,96 @@ namespace RegulatedSpace
                 part.Before = f.Now;
                 part.After = ServiceSettings.Planned(f.Now, start);
                 change.Parts.Add(part);
+                change.StopNow = stop;
                 if (!f.Consent)
                 {
+                    ServiceFollow.Expect(change);
                     Changes.Make(c, change, null);
-                    r.Set("change", change.ToJson(change.State));
-                    return;
+                    return Followed(change);
                 }
-                Ticket ticket = Tickets.Create("service.set", ServiceText.Ticket("Zmień usługę", f.Name, f.Key, start == "delayed" ? "start opóźniony" : "start ręczny"));
-                change.Consent = true;
-                change.Ticket = ticket.Id;
-                change.State = ChangeState.Waiting;
+                string words = start == "delayed" ? "start opóźniony" : start == "manual" ? "start ręczny" : "wyłączenie";
+                Ticket ticket = Wait(change, "service.set", ServiceText.Ticket("Zmień usługę", f.Name, f.Key, stop ? words + " i zatrzymanie teraz" : words));
+                return delegate(JObj r) { Waits(r, ticket, change); };
+            }
+        }
+
+        /// <summary>The change waits in the journal for Windows' consent; rs-admin finds it there by the ticket.</summary>
+        static Ticket Wait(ChangeRecord change, string kind, string summary)
+        {
+            Ticket ticket = Tickets.Create(kind, summary);
+            change.Consent = true;
+            change.Ticket = ticket.Id;
+            change.State = ChangeState.Waiting;
+            ChangeJournal.Save(change);
+            return ticket;
+        }
+
+        static Action<JObj> Followed(ChangeRecord change)
+        {
+            return delegate(JObj r)
+            {
+                ChangeRecord now = Changes.Follow(change);
+                r.Set("change", now.ToJson(now.State));
+            };
+        }
+
+        /// <summary>Only now, with its start as it is. „Cofnij” starts it again, as long as that is still something to undo (ServiceFollow.Look).</summary>
+        Action<JObj> StopService(Client c, Dictionary<string, object> args)
+        {
+            ServiceFacts f = ServiceRules.Judge(Id(args, "service:").Substring(8), null);
+            NeedWord(f.Guard, args);
+            NeedTestPlace(f.Program);
+            bool runs = ServicePower.Pid(f.Key) != 0;
+            // Nobody is asked for a consent to what will not happen.
+            string needed = runs && f.Consent ? ServicePower.Needed(f.Key) : null;
+            if (!runs || needed != null) return delegate(JObj r) { Stopped(r, f.Key, needed, null); };
+            using (ChangeJournal.Alone())
+            {
+                ChangeRecord change = Changes.New(Changes.SidOf(c), "stop", "service:" + f.Key, f.Name);
+                change.Summary = "Zatrzymanie usługi „" + f.Name + "” (" + f.Key + "). Jej start się nie zmienił.";
+                ChangePart part = new ChangePart();
+                part.Kind = ChangePart.Stop;
+                part.Key = f.Key;
+                change.Parts.Add(part);
+                change.StopNow = true;
+                Changes.DropWaiting(change.Target);
+                if (f.Consent)
+                {
+                    Ticket ticket = Wait(change, "service.stop", ServiceText.Ticket("Zatrzymaj usługę", f.Name, f.Key, null));
+                    return delegate(JObj r) { Waits(r, ticket, change); };
+                }
+                ServiceFollow.Expect(change);
+                if (!part.Running) return delegate(JObj r) { Stopped(r, f.Key, null, null); };
+                change.State = ChangeState.Active;
                 ChangeJournal.Save(change);
-                Waits(r, ticket, change);
+                return delegate(JObj r)
+                {
+                    ChangeRecord now = Changes.Follow(change);
+                    Stopped(r, f.Key, now.Trouble, now.Dropped ? null : now);
+                };
+            }
+        }
+
+        static void Stopped(JObj r, string key, string trouble, ChangeRecord change)
+        {
+            r.Set("running", ServicePower.Pid(key) != 0).Set("trouble", trouble).Set("change", change == null ? null : change.ToJson(change.State));
+        }
+
+        /// <summary>A process this account may not end itself. From the client come only its number and its time of birth.</summary>
+        void EndProcess(Client c, Dictionary<string, object> args, JObj r)
+        {
+            bool denied;
+            string born = Json.Str(args, "born");
+            using (HeldProcess p = HeldProcess.ToLook(Json.Long(args, "pid", 0), out denied))
+            {
+                if (p == null && denied) throw new Refusal(Codes.Refused, "Windows chroni ten proces i nikomu nie pozwala go zakończyć.");
+                if (p == null || p.Born == 0 || HeldProcess.Text(p.Born) != born) throw new Refusal(Codes.Missing, "Ten proces już się zakończył.");
+                ProcessFacts f = ProcessLook.At(p, ServiceTable.All());
+                ProcessAnswer a = ProcessRules.Judge(f);
+                if (a.Endable == ProcessAnswer.Never) throw new Refusal(a.Code, a.Why);
+                NeedTestPlace(f.Program);
+                Ticket ticket = Tickets.Create("process.end", ServiceText.EndProcess(f.Program, f.Pid), new JObj().Set("pid", f.Pid).Set("born", born).Set("program", f.Program));
+                r.Set("ticketId", ticket.Id).Set("summary", ticket.Summary);
             }
         }
 
@@ -225,15 +367,15 @@ namespace RegulatedSpace
             r.Set("ticketId", ticket.Id).Set("summary", ticket.Summary).Set("changeId", change.Id);
         }
 
-        void Undo(Client c, Dictionary<string, object> args, JObj r)
+        Action<JObj> Undo(Client c, Dictionary<string, object> args)
         {
             Break(args);
             string id = Json.Str(args, "changeId");
             if (!Tickets.ValidId(id)) throw new Refusal(Codes.Argument, "Nieprawidłowy numer zmiany.");
             Ticket ticket;
             ChangeRecord change = changes.Undo(c, id, out ticket);
-            if (ticket != null) Waits(r, ticket, change);
-            else r.Set("change", change.ToJson(change.State));
+            if (ticket == null) return Followed(change);
+            return delegate(JObj r) { Waits(r, ticket, change); };
         }
     }
 }

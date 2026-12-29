@@ -78,6 +78,11 @@ const api: RsApi = {
     setStartup: call(CH.slowSetStartup),
     disableTask: call(CH.slowDisableTask),
     setService: call(CH.slowSetService),
+    stopService: call(CH.slowStopService),
+    setAddon: call(CH.slowSetAddon),
+    openAddons: call(CH.slowOpenAddons),
+    closeProcess: call(CH.slowCloseProcess),
+    killProcess: call(CH.slowKillProcess),
     undo: call(CH.slowUndo),
     changes: call(CH.slowChanges),
     effect: call(CH.slowEffect),
@@ -101,6 +106,15 @@ const api: RsApi = {
     onProgress: listen(CH.binProgress),
     stop: call(CH.binStop),
     journal: call(CH.binJournal)
+  },
+  clean: {
+    list: call(CH.cleanList),
+    places: call(CH.cleanPlaces),
+    measure: call(CH.cleanMeasure),
+    run: call(CH.cleanRun),
+    crowds: call(CH.cleanCrowds),
+    onStep: listen(CH.cleanStep),
+    close: call(CH.cleanClose)
   },
   programs: {
     list: call(CH.programsList),

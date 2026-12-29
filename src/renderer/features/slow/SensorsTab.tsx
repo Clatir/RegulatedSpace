@@ -31,9 +31,12 @@ export function SensorsTab() {
   if (!read.data) return <Waiting of={read} id="sensors" />
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
-      <button type="button" className="btn mb-3" onClick={() => void load('sensors')} data-testid="sensors-again">
-        Odczytaj ponownie
-      </button>
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" className="btn" onClick={() => void load('sensors')} data-testid="sensors-again">
+          Odczytaj ponownie
+        </button>
+        <p className="text-[12px] text-muted">To same pomiary, więc nie ma tu czego wyłączać.</p>
+      </div>
       {read.data.length === 0 ? (
         <p className="text-muted">Nie udało się odczytać żadnego czujnika.</p>
       ) : (

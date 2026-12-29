@@ -57,7 +57,8 @@ namespace RegulatedSpace.SlowCli
                     r.Set("link", link == null ? null : new JObj().Set("target", link.Target).Set("arguments", link.Arguments).Set("folder", link.Folder).Set("elevated", link.Elevated).Set("installer", link.Installer));
                     break;
                 case "guard":
-                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, Json.Str(q, "publisher"));
+                    Guarded g = Guarded.Find(Json.Str(q, "service"), Json.Str(q, "program"), null, MakerOf(q, "unread"));
+                    if (q.ContainsKey("and")) g = Guarded.Stricter(g, Guarded.Find(null, Json.Str(q, "and"), null, MakerOf(q, "unreadToo")));
                     r.Set("guard", g == null ? null : g.Id);
                     break;
                 case "task":
@@ -88,10 +89,51 @@ namespace RegulatedSpace.SlowCli
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
+                case "process":
+                    ProcessFacts f = new ProcessFacts();
+                    f.Pid = Json.Long(q, "pid", 0);
+                    f.Name = Json.Str(q, "name");
+                    f.Program = Json.Str(q, "program");
+                    f.Windows = Json.Str(q, "windows");
+                    f.Session = (uint)Json.Long(q, "session", 0);
+                    f.Ours = Json.Bool(q, "ours", false);
+                    f.Critical = Json.Bool(q, "critical", false);
+                    f.Shielded = Json.Bool(q, "shielded", false);
+                    f.Allowed = Json.Bool(q, "allowed", false);
+                    f.JudgedAgain = Json.Bool(q, "judgedAgain", false);
+                    f.Network = Json.Bool(q, "network", false);
+                    f.OfWindows = MakerOf(q, "unread").OfWindows;
+                    f.Guard = Guarded.OfProcess(f.Program ?? f.Name, MakerOf(q, "unread"), Json.Str(q, "package"));
+                    if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) f.Services.Add((string)x);
+                    ProcessAnswer a = ProcessRules.Judge(f);
+                    r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
+                    break;
+                case "names":
+                    int gone = (int)Json.Long(q, "gone", 0);
+                    r.Set("names", new List<object>(RegistryNames.Steady(delegate()
+                    {
+                        if (gone-- > 0) throw new IOException("No more data is available.", (int)Json.Long(q, "code", 259));
+                        return new[] { "a", "b" };
+                    })));
+                    break;
+                case "follow":
+                    Computer.Answer(q, r);
+                    break;
+                case "uri":
+                    r.Set("path", FileUri.PathOf(Json.Str(q, "uri")));
+                    break;
+                case "browser":
+                    BrowserPage page = BrowserPage.Find(Json.Str(q, "where"));
+                    if (page == null) throw new FormatException("nieznana przeglądarka");
+                    if (!BrowserPage.ValidProfile(Json.Str(q, "profile"))) throw new FormatException("nazwa profilu");
+                    r.Set("program", page.Program).Set("address", page.Address).Set("arguments", page.Arguments(Json.Str(q, "home"), Json.Str(q, "profile")));
+                    break;
                 default:
                     throw new FormatException("nieznane pytanie");
             }
         }
+
+        static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), Json.Str(q, "version")); }
 
         static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail); }
     }

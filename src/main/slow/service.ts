@@ -2,7 +2,7 @@
 import type { Outcome } from '@shared/api'
 import { bootEffect } from '@shared/effect'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
-import type { AddonEntry, BootRow, Change, Listed, ProcessSample, SensorRow, ServiceEntry, SlowApi, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
+import type { AddonEntry, BootRow, Change, Listed, ProcessRef, ProcessSample, SensorRow, ServiceEntry, SlowApi, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
 import type { createMeasure } from './measure'
 
 type Recording = 'recorder' | 'record' | 'mark' | 'onRecorder' | 'onRecording' | 'recordings' | 'recording' | 'removeRecording'
@@ -39,7 +39,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     if (!r.ok) return r
     // Without the helper the list as such is whole: only an entry that is off says that nobody knows who did it.
     if (!made.ok) return { ok: true, value: { ...r.value, changesUnknown: made.error, gaps: made.code === 'brak' ? r.value.gaps : [...r.value.gaps, `Nie wiadomo, które wpisy zmienił RegulatedSpace. ${made.error}`] } }
-    const active = new Map(made.value.entries.filter((c) => c.state === 'active').map((c) => [c.target, c]))
+    // A service that was only stopped is set as it was, so its row has nothing to undo.
+    const active = new Map(made.value.entries.filter((c) => c.state === 'active' && c.what !== 'stop').map((c) => [c.target, c]))
     // An entry changed by a lost change would pass for one changed elsewhere.
     return { ok: true, value: { gaps: [...r.value.gaps, ...made.value.gaps], entries: r.value.entries.map((e) => (active.has(e.id) ? join(told(e, active.get(e.id)!), active.get(e.id)!) : e)) } }
   }
@@ -90,8 +91,8 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     tasks: () => withChanges(listed<TaskEntry>('tasks.list', 'Nie udało się odczytać zadań.'), mark),
     services: () => withChanges(listed<ServiceEntry>('services.list', 'Nie udało się odczytać usług.'), mark),
     addons: async () => {
-      const [explorer, browsers] = await Promise.all([listed<AddonEntry>('addons.list', 'Nie udało się odczytać dodatków Eksploratora.'), d.browsers()])
-      return { ok: true, value: { entries: [...browsers.entries, ...(explorer.ok ? explorer.value.entries : [])], gaps: [...browsers.gaps, ...(explorer.ok ? explorer.value.gaps : [explorer.error])] } }
+      const [explorer, browsers] = await Promise.all([withChanges(listed<AddonEntry>('addons.list', 'Nie udało się odczytać dodatków Eksploratora.'), mark), d.browsers()])
+      return { ok: true, value: { ...(explorer.ok && explorer.value.changesUnknown && { changesUnknown: explorer.value.changesUnknown }), entries: [...browsers.entries, ...(explorer.ok ? explorer.value.entries : [])], gaps: [...browsers.gaps, ...(explorer.ok ? explorer.value.gaps : [explorer.error])] } }
     },
     processes,
     sensors: async () => {
@@ -120,16 +121,49 @@ export function createSlowApi(d: SlowDeps): Omit<SlowApi, Recording> & { catchUp
     },
     setStartup: (id, wish, ack) => change('startup.set', { target: id, ...wish, ack }),
     disableTask: (id, ack) => change('task.set', { target: id, enabled: false, ack }),
-    setService: (id, start, ack) => change('service.set', { target: id, start, ack }),
+    setService: (id, start, stopNow, ack) => change('service.set', { target: id, start, stopNow, ack }),
+    stopService: async (id, ack) => {
+      const r = await d.link.service('service.stop', { target: id, ack })
+      const done = await agreed(r)
+      if (!done.ok) return said(done, 'Nie udało się zatrzymać usługi.')
+      if (r === done) return { ok: true, value: { running: r.running === true, trouble: typeof r.trouble === 'string' ? r.trouble : null, changeId: (r.change as Change | null)?.id ?? null } }
+      // After a consent only the entry knows what became of it.
+      const all = await changes()
+      if (!all.ok) return { ok: false, error: `Usługa już nie działa, ale nie udało się odczytać listy zmian. ${all.error} Gdy lista da się odczytać, zobacz w zakładce „Zmiany”, czy jest co cofnąć.` }
+      const made = all.value.entries.find((c) => c.id === r.changeId)
+      const active = made?.state === 'active', trouble = made?.trouble ?? null
+      return { ok: true, value: { running: active && trouble !== null, trouble, changeId: active ? made.id : null } }
+    },
+    setAddon: (id) => change('addon.set', { target: id, enabled: false }),
+    openAddons: async (id) => {
+      // „chrome:Default:<number of the add-on>”, as `addons.ts` makes it.
+      const [where, profile] = id.split(':')
+      const r = await d.link.agent('addon.open', { where, profile })
+      return r.ok ? { ok: true, value: { page: r.page === true, address: typeof r.address === 'string' ? r.address : '' } } : said(r, 'Nie udało się otworzyć przeglądarki.')
+    },
+    closeProcess: async ({ pid, born }: ProcessRef, ack) => {
+      const r = await d.link.agent('process.close', { pid, born, ack })
+      return r.ok ? { ok: true, value: { closed: r.closed === true } } : said(r, 'Nie udało się poprosić programu o zamknięcie.')
+    },
+    killProcess: async ({ pid, born }: ProcessRef) => {
+      const own = await d.link.agent('process.kill', { pid, born })
+      const r = own.ok || own.code !== 'uprawnienia' ? own : await agreed(await d.link.service('process.ticket', { pid, born }))
+      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się zakończyć procesu.')
+    },
     undo: async (changeId) => {
       const r = await agreed(await d.link.service('change.undo', { changeId }))
-      return r.ok ? { ok: true, value: undefined } : said(r, 'Nie udało się cofnąć zmiany.')
+      if (!r.ok) return said(r, 'Nie udało się cofnąć zmiany.')
+      // Only the list says whether a service that ran before is running again.
+      const all = await changes()
+      const trouble = all.ok ? all.value.entries.find((c) => c.id === changeId)?.trouble : `Nie udało się sprawdzić, czy wszystko jest jak przedtem. ${all.error}`
+      return { ok: true, value: { trouble: trouble ?? null } }
     },
     changes,
     effect: async (changeId) => {
       const [made, starts] = await Promise.all([changes(), boots()])
       if (!made.ok) return made
-      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries, starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
+      // A service that was only stopped starts with Windows as ever, so it changes no start of it.
+      return { ok: true, value: { boot: bootEffect(changeId, made.value.entries.filter((c) => c.what !== 'stop'), starts.ok ? starts.value : []), bootError: starts.ok ? null : starts.error, ...measure.of(changeId) } }
     },
     catchUp: measure.catchUp,
     dispose: measure.dispose

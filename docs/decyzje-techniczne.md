@@ -5,7 +5,7 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | Nr | Decyzja i powód |
 | --- | --- |
 | T1 | **Pomocnik to usługa Windowsa** (`RegulatedSpaceHelper`, konto LocalSystem, start na żądanie), nie zaplanowane zadanie. Zadanie z najwyższymi uprawnieniami działa na koncie użytkownika i dziedziczy jego zmienne środowiskowe (`COR_PROFILER`, `windir` w `HKCU\Environment`), więc zwykły program mógłby wstrzyknąć do niego kod. Usługa ich nie dziedziczy. Zamyka się sama 60 s po rozłączeniu ostatniego okna, więc nic nie działa w tle (D4). |
-| T2 | **Gdy polecenie wyśle obcy program** działający na koncie użytkownika: może zeskanować dysk, przenieść plik do kwarantanny i go przywrócić, wyłączyć lub opóźnić autostart i zmienić usługę programu spoza listy chronionej. Wszystko to da się cofnąć w programie i jest w dzienniku. Nie może: usunąć na stałe, zmienić usługi Windowsa, dostać się do folderu Windowsa, plików rozruchowych, korzenia dysku ani plików pomocnika, podać komendy do uruchomienia, zapisać czegoś w miejscu, z którego plik nie pochodzi. Program z innego konta ani z sieci w ogóle się nie połączy. |
+| T2 | **Gdy polecenie wyśle obcy program** działający na koncie użytkownika: może zeskanować dysk, przenieść plik do kwarantanny i go przywrócić, wyłączyć lub opóźnić autostart i zmienić usługę programu spoza listy chronionej. Może też zatrzymać usługę programu spoza listy chronionej. Wszystko to jest w dzienniku i da się cofnąć w programie; zatrzymanie tylko do chwili, gdy usługa ruszy sama albo Windows wystartuje od nowa, bo potem nie ma czego cofać. Nie może: usunąć na stałe, zmienić usługi Windowsa, dostać się do folderu Windowsa, plików rozruchowych, korzenia dysku ani plików pomocnika, podać komendy do uruchomienia, zapisać czegoś w miejscu, z którego plik nie pochodzi. Program z innego konta ani z sieci w ogóle się nie połączy. |
 | T3 | **Cztery programy C#**: `rs-agent.exe` (zwykłe konto, proces potomny okna, linie JSON), `rs-service.exe` (usługa), `rs-admin.exe` (jedna operacja z oknem zgody), `rs-setup.exe` (instalacja, aktualizacja i odinstalowanie usługi; ma w środku dwa poprzednie). Okno programu nigdy nie rozmawia z usługą bezpośrednio. |
 | T4 | **Bilet operacji**: trwałe usunięcie i zmianę usługi Windowsa usługa zapisuje jako bilet w folderze tylko dla administratora, a `rs-admin.exe` dostaje jego numer i opis (liczba plików, rozmiar). Opis w wierszu poleceń musi zgadzać się z biletem, więc szczegóły okna zgody mówią prawdę. Bilet jest jednorazowy i ważny 10 minut. |
 | T5 | **Wersja pomocnika jest osobna** (`helper/version.json`: numer i suma źródeł). Zmiana źródeł bez podbicia numeru nie przechodzi `check-code`. Dzięki temu zwykła aktualizacja programu nie pyta o zgodę Windowsa. |
@@ -62,6 +62,55 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T144 | Wynik, którego nie da się zapisać (pełny dysk), jest pokazany z pamięci z powodem; po oddaniu pliku pomocnika program próbuje zapisać go jeszcze raz. |
 | T145 | Folder nieodczytany w jednym z porównywanych skanów ma stan „nie wiadomo”, a nie „usunięte” albo „nowe”. |
 | T146 | Magistrala SD albo MMC oznacza dysk zewnętrzny tylko przy wyjmowanym nośniku: wlutowana pamięć eMMC jest dyskiem komputera. |
+| T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
+| T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
+| T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
+| T150 | Odmowa `ok:false` trafia do logu z kodem, a ścieżki są w nim zastąpione słowem [ścieżka]. |
+| T151 | Komunikat z błędem albo z „Cofnij” nie jest wypychany przez inne; ten sam tekst nie powtarza się. |
+| T152 | Sumy, porównanie skanów, przerzedzanie historii i zapis rozmiarów mają testy własności (`tests/unit/wlasnosci`). W fast-check 5 `fc.assert` wymaga `await`. |
+| T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
+| T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
+| T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
+| T156 | „Co nowego” czyta `CHANGELOG.md` wbudowany w program, nie sieć. |
+| T157 | Nowy numer rewizji odświeża listę stronami, a stare wiersze zostają na widoku, aż dojdą nowe. |
+| T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
+| T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
+| T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
+| T161 | Miejsca katalogu z folderu Windowsa przechodzą obie straże z jednej listy `WindowsPlaces`. |
+| T162 | Poprzedni Windows tylko z dysku systemowego, a drugi `Windows.old` wstrzymuje wszystko, bo `cleanmgr` idzie przez każdy dysk. |
+| T163 | Czyszczenie ma własną flagę „przerwano”: kwarantanna zapomina o niej między kategoriami. |
+| T164 | Jedna definicja kodu (`codeMark`) dla Rodzajów i czyszczenia. |
+| T165 | Nad rzeczą `.git`, `.hg` i `.svn` działają do korzenia dysku, a `node_modules`, `.venv` i `__pycache__` nie wychodzą poza AppData, Windows, Program Files i ProgramData: przypadkowe `node_modules` nie robi projektu z całego AppData. |
+| T166 | Przed pytaniem pomiar na dysku. Wiek to najnowsza data rzeczy i wszystkiego w środku, także folderów, tak samo w skanie i w usłudze. |
+| T167 | Plik bez daty nie jest stary. |
+| T168 | Pobrane tylko pojedynczo, najwyżej 1000 naraz. |
+| T169 | Właściciel jest przypisany do wzorca, nie do kategorii. |
+| T170 | Proces to numer i chwila startu, bo numer wraca do obiegu. |
+| T171 | Baza przeglądarki idzie jako zestaw. Kolejność i wyjątki zastąpiła T440. |
+| T172 | `cleanmgr` kończy pracę w kilka sekund i nie zamyka okna, dopóki nic do niego nie przyjdzie (bieg 52379207407). `rs-admin` budzi je pustym komunikatem i nigdy go nie zabija. |
+| T173 | Na narzędzie Windowsa program czeka 30 minut, potem mówi, że praca trwa. |
+| T174 | Jedno Oczyszczanie dysku naraz; następna próba czeka na poprzednie do 10 s. |
+| T175 | Liczą się tylko skany dysków obecnych teraz, rozpoznanych po numerze seryjnym. |
+| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
+| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”, także folder nazwany jak program, który jest też producentem innego. Program zainstalowany dla jednego konta nie ma nic w profilu drugiego. |
+| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
+| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
+| T180 | Instalator jest dla jednego użytkownika, po polsku, bez uprawnień administratora. |
+| T181 | Budowanie na Windowsie przerywa się, gdy brakuje `rs-agent.exe` albo `rs-setup.exe`. |
+| T182 | Program sprawdza listę wydań najwyżej raz na 12 h, a pobiera i instaluje dopiero po kliknięciu. |
+| T183 | `SHA256SUMS.txt` jest obowiązkowy, a suma jest sprawdzana drugi raz tuż przed instalacją. |
+| T184 | Zastępczy serwer wydań działa tylko w teście albo w CI i tylko pod `127.0.0.1`. |
+| T185 | Postęp aktualizacji pokazuje okno samego instalatora. |
+| T186 | Po nieudanej instalacji następny start mówi o tym raz (`attempt.json`). |
+| T187 | Instalator usuwa swoją zapasową kopię (ok. 100 MB), której program nie używa. |
+| T188 | Odinstalowanie uruchamia `rs-setup.exe remove` z folderu programu za zgodą Windowsa, a odmowa tylko informuje. |
+| T189 | Po odinstalowaniu ustawienia i historia w `%APPDATA%\RegulatedSpace` zostają, a pobrane aktualizacje znikają. |
+| T190 | Instalator prosi program o zamknięcie i czeka 15 s, dopiero potem go kończy, także gdy w programie wybrano „Zostań”. Aktualizacja z programu nie zaczyna się, gdy coś trwa. |
+| T191 | Kroki PowerShella w instalatorze używają tylko modułów Windowsa. |
+| T192 | Bez zapisanego znacznika instalacja kończy się błędem i nie zostawia programu do uruchomienia. |
+| T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
+| T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
+| T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
 | T210 | Rekord nieczytelny, sierota i fragment bez pliku są czytane drugi raz razem z rekordem rodzica, bo na żywym dysku jeden z nich bywa nieaktualny. |
 | T211 | Po przejściu tablicy silnik czyta jej początek ponownie i dobiera rekordy, które przybyły. |
 | T212 | Pętla folderów jest przecinana przy najniższym numerze rekordu; ten folder trafia do „(bez folderu)”. |
@@ -104,37 +153,6 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T292 | Połowa opóźnienia (samo zadanie albo sam przełącznik) to zmiana w mocy z wyjaśnieniem; „Cofnij” zdejmuje to, co zostało. |
 | T293 | Nazwa odłożonego dziennika trafia do rejestru przed zmianą nazwy folderu, a każda instalacja i usunięcie kończy zaległe przejęcie. Oryginału program nie kasuje. |
 | T294 | Liczba zmian w mocy może być nieznana i wtedy program mówi to wprost (kod 25), zamiast podać zero. |
-| T153 | Mały plik programu (`jsonFile.ts`), który trzyma inny program, nie jest brany za pusty; uszkodzony zostaje obok jako `.uszkodzone`. |
-| T154 | Sen komputera zaczyna pierścień nagrania od nowa: Windows liczy czas bez snu (`QueryUnbiasedInterruptTime`). |
-| T155 | Widok, kolejność i filtry pamięta magazyn okna (`localStorage`), nigdy ścieżek, wyszukiwania ani wyników. |
-| T156 | „Co nowego” czyta `CHANGELOG.md` wbudowany w program, nie sieć. |
-| T157 | Nowy numer rewizji odświeża listę stronami, a stare wiersze zostają na widoku, aż dojdą nowe. |
-| T158 | Czas ostatniego startu do pomiaru „po” bierze się z dziennika Windowsa (zdarzenie 100), bo przy szybkim uruchamianiu licznik czasu pracy nie rusza od zera. |
-| T159 | Zmiany idą po kolei: „Cofnij” z dymka czeka na swoją kolej i nigdy nie przepada. |
-| T160 | Pierwszy wiersz listy zostaje wybrany raz; pasek z przyciskami nie przechodzi sam na inny wpis. |
-| T176 | Kilka skanów naraz (D45): osobne dyski fizyczne równolegle, partycje jednego dysku po kolei, najwyżej 3, bo każdy trzyma spis plików w pamięci. Dysk sieciowy czeka na dysk z Windowsem, nigdy odwrotnie. O kolejności decyduje `src/main/scan/turns.ts`, ostatnie słowo ma usługa. |
-| T147 | „Co trwa” mówi każda część sama (`busy()` w `features.ts`). Zamknięcie okna pyta, aktualizacja odmawia; przy zamykaniu Windowsa nic nie pyta. |
-| T148 | Zapisany skan, którego opisu nie da się odczytać, jest pokazany z rozmiarem i znika po pytaniu. Plik zajęty przez inny program to nie uszkodzenie: tu jest tylko „Spróbuj ponownie”. |
-| T149 | Błędy systemu tłumaczy jedno miejsce (`shared/systemErrors.ts`); surowe zdanie zostaje w logu. |
-| T150 | Odmowa `ok:false` trafia do logu z kodem, a ścieżki są w nim zastąpione słowem [ścieżka]. |
-| T151 | Komunikat z błędem albo z „Cofnij” nie jest wypychany przez inne; ten sam tekst nie powtarza się. |
-| T152 | Sumy, porównanie skanów, przerzedzanie historii i zapis rozmiarów mają testy własności (`tests/unit/wlasnosci`). W fast-check 5 `fc.assert` wymaga `await`. |
-| T180 | Instalator jest dla jednego użytkownika, po polsku, bez uprawnień administratora. |
-| T181 | Budowanie na Windowsie przerywa się, gdy brakuje `rs-agent.exe` albo `rs-setup.exe`. |
-| T182 | Program sprawdza listę wydań najwyżej raz na 12 h, a pobiera i instaluje dopiero po kliknięciu. |
-| T183 | `SHA256SUMS.txt` jest obowiązkowy, a suma jest sprawdzana drugi raz tuż przed instalacją. |
-| T184 | Zastępczy serwer wydań działa tylko w teście albo w CI i tylko pod `127.0.0.1`. |
-| T185 | Postęp aktualizacji pokazuje okno samego instalatora. |
-| T186 | Po nieudanej instalacji następny start mówi o tym raz (`attempt.json`). |
-| T187 | Instalator usuwa swoją zapasową kopię (ok. 100 MB), której program nie używa. |
-| T188 | Odinstalowanie uruchamia `rs-setup.exe remove` z folderu programu za zgodą Windowsa, a odmowa tylko informuje. |
-| T189 | Po odinstalowaniu ustawienia i historia w `%APPDATA%\RegulatedSpace` zostają, a pobrane aktualizacje znikają. |
-| T190 | Instalator prosi program o zamknięcie i czeka 15 s, dopiero potem go kończy, także gdy w programie wybrano „Zostań”. Aktualizacja z programu nie zaczyna się, gdy coś trwa. |
-| T191 | Kroki PowerShella w instalatorze używają tylko modułów Windowsa. |
-| T192 | Bez zapisanego znacznika instalacja kończy się błędem i nie zostawia programu do uruchomienia. |
-| T193 | Zadania z npm i testami mają token tylko do odczytu; zapis wyników, anulowanie i wydanie to osobne zadania. |
-| T194 | Zadanie bez plików testowych mówi „pominięte” w adnotacji i podsumowaniu. |
-| T195 | Lista programów pomocnika jest jedna, dla budowania i dla kontroli kodu. |
 | T310 | Rozmiar tego, co leży w kwarantannie, pomocnik liczy z tablicy plików: ta sama liczba co w skanie, a plik z wieloma nazwami raz. |
 | T311 | Trwale znika tylko to, co stoi na liście zawartości zapisanej przy wejściu do kwarantanny. Plik dołożony potem zostaje. |
 | T312 | Stan pozycji wynika z tego, co leży na dysku, a zapis obok jest opisem. Po przerwaniu następny start usługi porównuje jedno z drugim. |
@@ -178,20 +196,46 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T370 | Folder po programie jest propozycją tylko wtedy, gdy nikt inny z zainstalowanych nie mógłby go używać. Dziura w liście programów = brak propozycji. |
 | T371 | Jeden nieudany odczyt śladów Windowsa nie kasuje początku własnej historii uruchomień. |
 | T372 | Rzeczy, których konto samo nie mogłoby ruszyć, idą do kwarantanny po jednej zgodzie Windowsa dla wszystkich naraz. |
-| T177 | Folder należy do programu tylko z jednoznacznego powodu: leży w jego folderze, nazywa się tak jak on (także u jego producenta) albo jest folderem aplikacji ze Sklepu. Dwa pasujące programy = „nie wiadomo”, także folder nazwany jak program, który jest też producentem innego. Program zainstalowany dla jednego konta nie ma nic w profilu drugiego. |
-| T178 | „Odinstaluj” na ekranie „Dysk” uruchamia deinstalator od razu (D46). Okno pyta samo tylko wtedy, gdy deinstalator mógłby nie zapytać, i przy sterownikach, zabezpieczeniach oraz częściach Windowsa. |
-| T179 | „Małe pliki”: folder z co najmniej 1000 plików o średniej poniżej 1 MB. Skupiska nie zawierają się w sobie, liczby są z wiersza folderu, a pliki tylko w chmurze nie liczą się do progu ani do średniej. |
 | T380 | Części pliku muszą zgadzać się z jego spisem. Trwała niezgodność to `damaged` ze ścieżką, a znalezione klastry nadal się liczą. |
 | T381 | Przy niezgodności albo nieczytelnym wpisie skan czeka raz 5 s i czyta ponownie razem z wpisami dodanymi w tym czasie, bo Windows zapisuje zmiany tablicy z opóźnieniem (założenie, nie pomiar). |
 | T382 | Nieznana rezerwa Windowsa to 0 i powód, nigdy różnica. |
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
 | T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czyta go drugi, ostatni raz (jak: T505). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
+| T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
+| T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
+| T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |
+| T460 | O tym, czy proces wolno zakończyć, decyduje lista w danych; sama nazwa liczy się tylko dla pliku z folderu Windowsa albo o nieznanej ścieżce. |
+| T461 | Proces jest trzymany jednym uchwytem od sprawdzenia do końca, a numer otwartego procesu musi być równy podanemu, bo Windows pomija dwa najniższe bity. |
+| T462 | Fakty o procesie czytamy raz na parę pid i `born`; ponownie tylko dla młodszych niż 10 s i nieodczytanych. |
+| T463 | Okno zgody pokazuje prawdziwą ścieżkę i pid, a prawo do cudzych procesów (`SeDebugPrivilege`) ma tylko `rs-admin.exe`. |
+| T464 | Zatrzymanie i start usługi idą poza kolejką zmian, usług zależnych nie zatrzymujemy, a powód nieudanego zatrzymania zostaje przy zmianie z pid, którego dotyczy. |
+| T465 | Wydawca pliku ma trzy odpowiedzi (jest, nie ma, nie wiadomo), „nie wiadomo” wstrzymuje każdą zmianę, a usługę Windowsa poznajemy po folderze albo po „WinBuild”. |
+| T466 | Dodatek Eksploratora to wszystkie numery jego biblioteki, wyłączane w `Shell Extensions\Blocked` konta; działa to na CI, ale opisu Microsoftu nie znaleźliśmy. |
+| T467 | `addon.open` zna zamkniętą listę przeglądarek z App Paths; Chrome i Edge nie otwierają swojej strony z zewnątrz, więc okno dostaje `page: false` i adres. |
+| T468 | „Co zamula”: pasek i menu wiersza biorą działania i powody z jednego miejsca (`offers.ts`), więc nie mówią różnych rzeczy. |
+| T469 | Zakończenie siłą to zawsze osobne pytanie: po nieudanej prośbie albo gdy program nie ma okna. Czy proces zniknął, mówi świeża próbka. |
+| T470 | Plik, który uruchamia cokolwiek (`rundll32`, `cmd`, `java`), to dopasowanie niepewne i niezaznaczone. svchost liczy się tylko przez własną usługę. |
+| T471 | Wpis zmieniony już przez RegulatedSpace trzeba najpierw cofnąć. Zadań `\RegulatedSpace\` nie wyłącza się w „Co zamula”. |
+| T472 | Winny z nagrania to pid z nazwą, a gdy go nie ma, jedyny proces o tej nazwie. Przy kilku okno prowadzi do „Na żywo”. |
+| T473 | Odinstalowanie z „Co zamula” i z „Dysku” liczy ta sama funkcja (`uninstallsAt`). |
+| T474 | Po „Cofnij” okno czyta z listy zmian, czy wszystko wróciło, i pokazuje kłopot. |
 | T475 | Folder wie, ile jego bajtów należy do plików, które mają nazwę także poza nim (`outside`). Pytania i wyniki obiecują tylko to, co na pewno wróci. |
 | T476 | Własna kwarantanna to osobny rodzaj: nie wchodzi do „Kosza”, filmów, gier, „Małych plików” ani starych plików, więc „Do zrobienia” nie liczy jej drugi raz. |
 | T477 | Dysk w historii i w programach poznaje się po numerze seryjnym i literze razem. |
 | T478 | Na ReFS dowiązania liczą się raz tylko wtedy, gdy każda lista podała 128-bitowy numer pliku; inaczej każda nazwa osobno, z powodem. |
 | T479 | „W trakcie skanu zmieniło się o…” liczy się od początku skanu, także po drugim odczycie. |
+| T480 | Nagranie zapisuje przy zachowaniu, kiedy powstał każdy wymieniony proces i z jakiego jest pliku (`origins`). Winny jest pewny tylko przy tym samym numerze i pliku. Inny proces o tej nazwie to „może być” i da się go tylko zakończyć. |
+| T481 | „Co zamula” pokazuje jedno okno pytania naraz. Późniejsze czeka, aż człowiek zamknie wcześniejsze. |
+| T482 | Usługa Windowsa z zatwierdzonej listy niesie w `only` jedyną sprawdzoną zmianę. Okno pokazuje tylko ją i jej skutek. |
+| T483 | Ostrzeżenie D22 idzie z listą programów, więc przed deinstalatorem jest takie samo z każdego ekranu. |
+| T484 | Menu wiersza zamyka kółko myszy, a nie samo przesunięcie listy. Wybór w menu trzyma się pozycji, nie jej numeru. |
+| T495 | Wpis zmiany usługi mówi przed zmianą, który proces ma się skończyć i czy „Cofnij” ma jeszcze uruchomić usługę. Zdanie dla człowieka powstaje przy czytaniu listy, więc po przerwaniu w dowolnym miejscu jest prawdziwe. |
+| T496 | Usługa pomocnika i `rs-admin` zmieniają dziennik po kolei, pod blokadą `journal\changes.lock`. Na zatrzymanie i start usługi czekają bez niej, a przed każdym krokiem czytają wpis na nowo. Wpis w połowie znaleziony pod blokadą jest przerwany. |
+| T497 | „Cofnij”, które ma uruchomić usługę wymagającą zgody, zawsze pyta Windowsa, także gdy start przywrócił już ktoś inny. Opis zgody mówi o starcie i o uruchomieniu; `rs-admin` nie robi więcej. |
+| T498 | Zatrzymanie usługi jest osobną zmianą (`what: 'stop'`). Nie blokuje zmiany startu, nie ma pomiaru i nie liczy się przy usuwaniu pomocnika. Gdy usługa ruszyła sama, zniknęła albo Windows wystartował od nowa, nie ma czego cofać. Start od nowa poznaje się po ulotnym kluczu rejestru `Session`. |
+| T499 | Polecenie zatrzymania dostaje tylko usługa, która już działa, bo usługa w .NET przyjęte w trakcie startu zapomina. |
 | T505 | Drugi odczyt czyta tablicę bez czekania, a potem bierze z pamięci Windowsa (`FSCTL_GET_NTFS_FILE_RECORD`) wpisy plików, które dziennik USN podaje jako zmienione od 5 minut przed tym odczytem albo nadal otwarte, z ich folderami i częściami. Zastępuje czekanie do 30 s z T385. Pełny odczyt przez pytania odpadł: 235 s, gdy tablicy nie ma w pamięci (bieg 52405141130). Wynik: niewyjaśnione 0 B w 16 próbach, drugi odczyt ok. 5 s (bieg 52407133560). |
 | T506 | Brak dziennika, dziennik założony na nowo, obcięty w trakcie albo za krótki oraz każda odmowa Windowsa znaczą „nie wiadomo”, nie „brak zmian”: skan czeka 5 s i czyta drugi raz sam dysk. Dziennika nie zakłada. Przy nieczytelnych wpisach nie pyta Windowsa wcale, żeby NTFS nie oznaczył dysku do naprawy. |
 | T507 | Dziennik podaje tylko główny wpis pliku, więc skan pyta też o jego części: stare zna z dysku, nowe ze spisu. Spis leżący poza wpisem czyta z dysku; gdy jest krótszy, niż mówi Windows, i po 5 s nadal stary, plik trafia do pominiętych z powodem. |
@@ -202,6 +246,13 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T522 | Powtórzona albo zagnieżdżona ścieżka odmawia całej zgody, bo liczby w jej opisie byłyby nieprawdziwe. |
 | T523 | Zgodę Windowsa na przeniesienie podpisuje `rs-admin.exe` osobnym rodzajem podpisu („zgoda”), a nie dowodzi jej sama nazwa pliku i właściciel: bilet usługi ma te same prawa i tego samego rodzaju właściciela. |
 | T524 | Usługa i `rs-admin.exe` trzymają w każdym swoim folderze w ProgramData otwarty plik `uzywany-<losowy numer>`, zakładany dopiero po sprawdzeniu folderu, przez ten sam uchwyt. Folderu z otwartym plikiem Windows nie przemianuje, nie usunie ani nie zamieni w dowiązanie, więc sprawdzona ścieżka zostaje tą, do której się pisze. Właściciela i prawa folderów sprawdza też przed każdym poleceniem. Dlatego instalator zatrzymuje usługę, zanim odłoży zmieniony folder na bok. |
+| T525 | Własny uchwyt jest zamykany przed liczeniem do pieczęci i od razu otwierany na nowo, na wyłączność. Windows dopiero przy zamknięciu wpisuje datę zmiany i znacznik archiwum, a nowy uchwyt nie wpuszcza antywirusa przed ewentualnym cofnięciem. |
+| T526 | Wpis dziennika zmian zapisuje się przez uchwyt folderu, do zawsze nowego pliku, który zastępuje poprzedni przez uchwyt: dowiązanie w tym miejscu nigdzie nie prowadzi. |
 | T527 | O dysk z uszkodzonym wpisem (nagłówek, atrybut, lista fragmentów, błąd odczytu) skan nie pyta Windowsa, także gdy uszkodzenie wyjdzie dopiero w drugim odczycie, bo NTFS oznacza wtedy dysk do naprawy. Zostaje odczyt samego dysku. |
 | T528 | Gdy Windows nie odpowie albo dziennik zmian jest wyłączony, krótszy niż 5 minut lub dłuższy niż 1 GB, drugi odczyt czeka do 6 × 5 s, aż mapa dysku zgodzi się z liczbą Windowsa. |
 | T529 | W odczycie z pytaniami plik, którego części opisują inną liczbę klastrów, niż mają jego strumienie, trafia do pominiętych z powodem: spis części pochodzi z dysku i bywa starszy niż wpis z Windowsa. |
+| T530 | Pliku, którego agent nie odczyta w procesie bez prawa do zakończenia, nie osądza agent: lista mówi `zgoda`, a rozstrzyga usługa i jeszcze raz `rs-admin`. |
+| T531 | Proces z pakietu, którego pliku nikt nie odczyta, jest zwykłym programem, chyba że nazwa pakietu pasuje do listy zabezpieczeń. Tak chroni swoje pliki Game Pass. |
+| T532 | Program otwarty przez inny program do zapisu zostaje „nie wiadomo”, bo Windows nie podaje wtedy jego wersji; plik bez `MZ` nie ma wydawcy. |
+| T533 | Przy „nie wiadomo” okno zostawia tylko deinstalator samego programu, zawsze z pytaniem. |
+| T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |

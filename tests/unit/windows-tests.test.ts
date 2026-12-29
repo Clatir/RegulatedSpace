@@ -1,5 +1,5 @@
 /** What the machines with Windows run (scripts/windows-tests.mjs): everything, unless a working branch asks for a few tests. */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const { needed, options, wanted } = (await import(new URL('../../scripts/windows-tests.mjs', import.meta.url).href)) as {
@@ -47,4 +47,11 @@ it('only the light run may be short: a pull request and main never', () => {
     expect(parts.map((p) => p.of)).toEqual(parts.map(() => parts.length))
     expect(parts.map((p) => p.report)).toEqual(parts.map((p) => `${area}-${p.part}`))
   }
+})
+
+it('no file of tests is left without a machine', () => {
+  const root = new URL('../../', import.meta.url)
+  const areas = new Set([...readFileSync(new URL('.github/workflows/obszary-windows.yml', root), 'utf8').matchAll(/\{ obszar: ([\w-]+),/g)].map((m) => m[1]!))
+  const files = readdirSync(new URL('tests/windows/', root)).filter((f) => f.endsWith('.spec.ts'))
+  expect(files.map((f) => [f, [...areas].filter((a) => f.startsWith(a)).length])).toEqual(files.map((f) => [f, 1]))
 })

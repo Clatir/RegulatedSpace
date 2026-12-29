@@ -1,5 +1,6 @@
 /** Installed programs and the traces of their use against what Windows' own tools say (docs/kontrakty.md 7). Windows CI only. */
 import { expect, test } from '@playwright/test'
+import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { InstalledPart, ProgramEntry, UsageCoverage, UsageTrace } from '../../src/shared/programs'
@@ -58,6 +59,7 @@ test('the list has the programs of Windows’ own list, and only those', async (
     Add RsPobrane @{ DisplayName = 'Instalator w pobranych'; InstallLocation = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; UninstallString = 'x' }
     Add RsUkryty @{ DisplayName = 'Ukryty'; Publisher = 'Wydawca'; SystemComponent = 1; InstallLocation = '${APPS}\\Edytor' }
     Add RsCzesc @{ DisplayName = 'Poprawka'; ParentKeyName = 'RsEdytor' }
+    Add RsArgus @{ DisplayName = 'Wentylatory'; Publisher = 'Argotronic UG'; UninstallString = 'x' }
     Add RsSterownik @{ DisplayName = 'Karta Graphics Driver 1.0' }
     Add RsPusty @{ Publisher = 'bez nazwy' }`)
   const { entries, gaps, hidden } = await programs()
@@ -77,6 +79,9 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect(one('RsSzeroki')).toMatchObject({ folder: null, executables: [], installedAt: null })
   // Wherever the person keeps the downloads: what lies there is theirs, not a part of the program.
   expect(one('RsPobrane')).toMatchObject({ folder: null })
+  // Its warning (D22) comes along, so that it is said before the uninstaller starts.
+  expect(one('RsArgus')).toMatchObject({ essential: 'w-tle', protected: { id: 'argus', warning: expect.stringContaining('wentylatorami') } })
+  expect(one('RsEdytor')).toMatchObject({ protected: null })
   expect(one('RsSterownik')).toMatchObject({ essential: 'sterownik', canUninstall: false })
   for (const id of ['RsUkryty', 'RsCzesc', 'RsPusty']) expect(one(id), id).toBeUndefined()
 
@@ -88,6 +93,31 @@ test('the list has the programs of Windows’ own list, and only those', async (
   expect([...ours].sort()).toEqual([...new Set(theirs)].sort())
   for (const e of entries) expect(e.folder ?? 'x', e.name).not.toMatch(/^C:\\(Windows|Program Files( \(x86\))?|ProgramData)?$/i)
   console.log(entries.filter((e) => e.essential).map((e) => `${e.essential}: ${e.name}`).join('\n'))
+})
+
+test('lista programów czyta się także wtedy, gdy inny program zakłada i usuwa klucze w rejestrze', async () => {
+  // Says so after one whole round: a key that could not be opened would leave nothing to go wrong.
+  const busy = spawn('powershell.exe', ['-NoProfile', '-Command', `
+    $ErrorActionPreference = 'Stop'
+    $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall')
+    function Round { foreach ($i in 1..60) { $k.CreateSubKey("RsZnika$i").Close() }; foreach ($i in 1..60) { $k.DeleteSubKey("RsZnika$i") } }
+    Round; 'jest'
+    while ($true) { Round }`])
+  try {
+    const said = await Promise.race([new Promise((r) => busy.stdout.once('data', (b) => r(String(b).trim()))), new Promise((r) => busy.once('exit', () => r('koniec')))])
+    expect(said).toBe('jest')
+    const failed: string[] = []
+    for (let i = 0; i < 40; i++) {
+      const r = await agent.ask('programs.list')
+      if (!r.ok) failed.push(String(r.error))
+    }
+    expect(failed).toEqual([])
+    expect(busy.exitCode).toBeNull()
+  } finally {
+    const gone = busy.exitCode === null ? new Promise((r) => busy.once('exit', r)) : null
+    busy.kill()
+    await gone
+  }
 })
 
 test('a program installed through a link is where the link leads, and its files have both names', async () => {

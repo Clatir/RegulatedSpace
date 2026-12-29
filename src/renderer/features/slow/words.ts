@@ -2,7 +2,8 @@
 import { formatDateTime, formatDuration, formatNumber, formatSize, counted, plural } from '@shared/format'
 import type { Moment, Cause, Culprit } from '@shared/recording'
 import { shortcutAllowed } from '@shared/shortcut'
-import type { BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts } from '@shared/slow'
+import type { AddonEntry, BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '@shared/slow'
+import { hasFileName, type Starter } from '@shared/starters'
 
 const KIND = { pelny: 'pełny start', szybki: 'szybkie uruchamianie', hibernacja: 'wybudzenie z hibernacji' } as const
 
@@ -35,7 +36,12 @@ export function factWords(f: SystemFacts): string[] {
 
 /** The computer's protection is not even offered: the helper refuses it whatever the answer to a warning. */
 export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigdy ich nie zmienia.'
-export const isSecurity = (e: { protected: Protected | null }): boolean => e.protected?.id === 'zabezpieczenia'
+/** Why nothing at all is offered for a thing: it is the computer's protection, or nobody knows that it is not. */
+export function untouchable({ protected: p }: { protected: Protected | null }): string | null {
+  return p?.id === 'zabezpieczenia' ? NEVER_SECURITY : p?.id === 'nie-wiadomo' ? p.warning : null
+}
+/** „chroniony” only where it is known. */
+export const guardTag = (e: { protected: Protected | null }, word: string): string | false => (!e.protected ? false : e.protected.id === 'nie-wiadomo' ? 'plik nieodczytany' : word)
 
 /** `known`: whether the list of this program's changes could be read. */
 export function startupState(e: StartupEntry, known = true): string {
@@ -49,8 +55,9 @@ export function startupState(e: StartupEntry, known = true): string {
 export const unknownWho = (why: string): string => `Nie wiadomo, kto to wyłączył. ${why} Jeśli RegulatedSpace, najpierw przywróć pomocnika w Ustawieniach, a potem użyj tu „Cofnij”.`
 
 /** Where to switch on what was switched off outside this program (the program only switches on what it switched off). */
-export function whereToEnable(what: 'startup' | 'task' | 'service', source?: StartupEntry['source']): string {
+export function whereToEnable(what: 'startup' | 'task' | 'service' | 'addon', source?: StartupEntry['source']): string {
   if (what === 'task') return 'Włączysz je w Harmonogramie zadań (taskschd.msc).'
+  if (what === 'addon') return 'Ten dodatek wyłączono poza programem. Włączysz go tym samym narzędziem, którym go wyłączono.'
   if (what === 'service') return 'Włączysz ją w programie „Usługi” (services.msc).'
   if (source === 'store') return 'Włączysz go w Ustawieniach Windowsa: Aplikacje, potem Autostart.'
   return 'Włączysz go w Menedżerze zadań, na karcie „Aplikacje autostartu”.'
@@ -69,6 +76,68 @@ export const sourceWords = (source: StartupEntry['source']): string => SOURCE[so
 export function serviceStartWords(s: Pick<ServiceEntry, 'start' | 'triggered'>): string {
   const base = { auto: 'od razu', delayed: 'z opóźnieniem', manual: 'na żądanie', disabled: 'wyłączona' }[s.start]
   return s.triggered && s.start !== 'disabled' ? `${base}, także na sygnał` : base
+}
+
+/** Each browser's own page of add-ons, which opens only from the browser itself when it takes no address from outside. */
+export const ADDON_PAGE: Record<Exclude<AddonEntry['where'], 'eksplorator'>, { name: string; in: string; address: string }> = {
+  chrome: { name: 'Chrome', in: 'Chrome', address: 'chrome://extensions' },
+  edge: { name: 'Edge', in: 'Edge', address: 'edge://extensions' },
+  firefox: { name: 'Firefox', in: 'Firefoksie', address: 'about:addons' }
+}
+export const ADDON_WHEN = 'Zmiana działa od ponownego uruchomienia Eksploratora albo od następnego logowania.'
+
+/** Our own tasks behind „Opóźnij”. */
+const OURS = '\\RegulatedSpace\\'
+
+/** Why a thing that starts a program cannot be switched off here, null when it can. */
+export function switchBlock({ kind, entry }: Pick<Starter, 'kind' | 'entry'>): string | null {
+  if (kind === 'service') {
+    const s = entry as ServiceEntry
+    if (s.changeable === 'nie') return s.why ?? 'Tej usługi program nie zmienia.'
+    if (s.only) return 'To usługa Windowsa. Da się tylko zmienić to, kiedy rusza, w zakładce „Usługi”.'
+  }
+  const never = untouchable(entry)
+  if (never) return never
+  if (kind === 'task') {
+    const t = entry as TaskEntry
+    if (t.path.startsWith(OURS)) return 'To opóźniony start, który ustawił RegulatedSpace. Cofniesz go w zakładce „Zmiany”.'
+    if (t.microsoft) return 'To zadanie Windowsa. Program go nie zmienia.'
+  }
+  return entry.changeId ? 'RegulatedSpace już to zmienił. Żeby to wyłączyć, najpierw cofnij tę zmianę w zakładce „Zmiany”.' : null
+}
+
+const STARTER = { startup: 'autostart', task: 'zadanie', service: 'usługa' } as const
+export const starterKind = (kind: Starter['kind']): string => STARTER[kind].replace(/^./, (c) => c.toUpperCase())
+
+/** „autostart „Gra” (opóźniony o 3 min)” */
+function starterWords({ kind, entry }: Starter): string {
+  const more = kind === 'startup' && entry.delayMinutes !== null ? ` (opóźniony o ${entry.delayMinutes}\u00a0min)` : kind === 'service' && entry.start === 'manual' ? ' (na żądanie)' : ''
+  return `${STARTER[kind]} „${entry.name}”${more}`
+}
+/** The rest is counted: the window with the list has them all. */
+const MOST_STARTERS = 3
+const listWords = (all: readonly Starter[]): string => all.slice(0, MOST_STARTERS).map(starterWords).join(', ') + (all.length > MOST_STARTERS ? ` i jeszcze ${all.length - MOST_STARTERS}` : '')
+
+/** Gaps beyond these are counted: each tab has its own above its list. */
+const MOST_GAPS = 2
+
+/** What of the three lists is missing, null = they are whole. A list with a gap may lack the very entry that matters. */
+export function unreadWords(lists: readonly { data: { gaps: readonly string[] } | null; error: string | null }[]): string | null {
+  const all = [...new Set(lists.flatMap((l) => (l.error ? [l.error] : (l.data?.gaps ?? []))))]
+  const more = all.length - MOST_GAPS
+  return all.slice(0, MOST_GAPS).join(' ') + (more > 0 ? ` Takich braków jest jeszcze ${more}: są nad listami „Autostart”, „Zadania” i „Usługi”.` : '') || null
+}
+
+/** What starts a program. `unread`: what of the three lists could not be read, and why. */
+export function startersWords(program: string | null, starters: readonly Starter[], unread: string | null): string {
+  const sure = starters.filter((s) => s.how === 'plik')
+  const maybe = starters.filter((s) => s.how !== 'plik')
+  const out: string[] = []
+  if (sure.length) out.push(`Uruchamia go: ${listWords(sure)}.`)
+  if (maybe.length) out.push(`${sure.length ? 'Może go też' : 'Może go'} uruchamiać: ${listWords(maybe)}.`)
+  if (unread) out.push(starters.length ? `To może nie być wszystko. ${unread}` : `Nie wiadomo, co go uruchamia. ${unread}`)
+  else if (!starters.length) out.push(program ? 'Nie znaleziono wpisu autostartu, zadania ani usługi, które by go uruchamiały. Mógł ruszyć od Ciebie, z Windowsem albo od innego programu.' : 'Nie wiadomo, z którego pliku działa, więc nie wiadomo też, co go uruchamia.')
+  return out.join(' ')
 }
 
 export const changeableWords = (c: ServiceEntry['changeable']): string => ({ tak: 'można', zgoda: 'za zgodą Windowsa', nie: 'nie' })[c]
@@ -167,6 +236,41 @@ export function momentWords(m: Moment, markedAt: number): MomentText {
     culprit,
     also: m.also.length ? `W tej samej chwili u granicy były też: ${m.also.map((c) => CAUSE[c]).join(', ')}.` : null
   }
+}
+
+/** A program a recording blames, and every process of it that was blamed. */
+export interface Blamed {
+  name: string
+  /** Null = the recording does not say. */
+  program: string | null
+  seen: { pid: number; born?: string }[]
+}
+
+/** Two files of one name are two programs. */
+export const blamedKey = (c: Blamed): string => `${c.name} ${c.program?.toLowerCase() ?? ''}`
+
+/** Every program the moments blame, once. */
+export function culpritsOf(moments: readonly Moment[]): Blamed[] {
+  const out = new Map<string, Blamed>()
+  for (const { pid, name, born, program = null } of moments.flatMap((m) => m.culprits)) {
+    const one: Blamed = { name, program, seen: [] }
+    const known = out.get(blamedKey(one)) ?? one
+    if (!known.seen.some((s) => s.pid === pid && s.born === born)) known.seen.push({ pid, ...(born && { born }) })
+    out.set(blamedKey(one), known)
+  }
+  return [...out.values()]
+}
+
+/**
+ * The culprit among what runs now. Only the very process the recording saw is `sure`: its number, its time of birth where
+ * the recording has it, and its file. Another one of that name may belong to another program, so the only one is but a
+ * guess to be said as such, and of several nobody knows which (`others`).
+ */
+export function culpritNow(c: Blamed, rows: readonly ProcessRow[]): { row: ProcessRow | null; sure: boolean; others: number } {
+  const named = rows.filter((r) => (c.program && r.program ? r.program.toLowerCase() === c.program.toLowerCase() : hasFileName(r, c.name)))
+  const seen = c.seen.map((s) => named.find((r) => r.pid === s.pid && (s.born === undefined || r.born === s.born))).find(Boolean)
+  if (seen) return { row: seen, sure: true, others: 0 }
+  return named.length === 1 ? { row: named[0]!, sure: false, others: 0 } : { row: null, sure: false, others: named.length }
 }
 
 /** Why a pressed shortcut cannot be the recording's one, null when it can. */

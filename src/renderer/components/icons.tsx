@@ -35,6 +35,12 @@ export const ProgramsIcon = () => (
   </Icon>
 )
 
+export const CleanIcon = () => (
+  <Icon>
+    <path d="M10.5 1.5 8.5 6M5 6h6.5l1.5 8.5H3zM6 14.5V11M9.5 14.5V11" />
+  </Icon>
+)
+
 export const QuarantineIcon = () => (
   <Icon>
     <path d="M1.5 3h13v3h-13zM2.5 6v7.5h11V6M6 9h4" />

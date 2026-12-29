@@ -10,8 +10,11 @@ namespace RegulatedSpace
     public static class ServiceSettings
     {
         public const string Root = "SYSTEM\\CurrentControlSet\\Services";
+        /// <summary>The word of the protocol for a start that never happens.</summary>
+        public const string Off = "disabled";
         const string None = "-";
-        const uint NO_CHANGE = 0xFFFFFFFF, AUTO_START = 2, DEMAND_START = 3;
+        public const int StartOff = 4;
+        const uint NO_CHANGE = 0xFFFFFFFF, DEMAND_START = 3;
         const int CONFIG_DELAYED_AUTO_START = 3;
 
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -58,10 +61,10 @@ namespace RegulatedSpace
             return a != null && b != null && Start(a) == Start(b) && Delayed(a) == Delayed(b);
         }
 
-        /// <summary>What will be written for `delayed` or `manual`, for the journal.</summary>
+        /// <summary>What will be written for `delayed`, `manual` or `disabled`, for the journal.</summary>
         public static string Planned(string now, string start)
         {
-            return start == "delayed" ? Raw(now, 0) + "|" + RawKey.OfNumber(1) : RawKey.OfNumber((int)DEMAND_START) + "|" + now.Split('|')[1];
+            return start == "delayed" ? Raw(now, 0) + "|" + RawKey.OfNumber(1) : RawKey.OfNumber(start == Off ? StartOff : (int)DEMAND_START) + "|" + now.Split('|')[1];
         }
 
         /// <summary>Makes the service start as `setting` says, then its two values the same to the byte.</summary>

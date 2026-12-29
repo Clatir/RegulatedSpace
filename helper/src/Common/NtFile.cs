@@ -13,14 +13,14 @@ namespace RegulatedSpace
     public static class NtFile
     {
         public const uint FILE_OPEN = 1, FILE_CREATE = 2;
-        public const uint FILE_DIRECTORY_FILE = 1, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40;
+        public const uint FILE_DIRECTORY_FILE = 1, FILE_WRITE_THROUGH = 2, FILE_SYNCHRONOUS_IO_NONALERT = 0x20, FILE_NON_DIRECTORY_FILE = 0x40;
         /// <summary>Another program may hold a file so that whoever opens it waits for that program; with this the answer is STATUS_SHARING_VIOLATION.</summary>
         public const uint FILE_COMPLETE_IF_OPLOCKED = 0x100;
         public const uint FILE_OPEN_FOR_BACKUP_INTENT = 0x4000, FILE_OPEN_REPARSE_POINT = 0x200000, FILE_OPEN_NO_RECALL = 0x400000;
 
         const uint OBJ_CASE_INSENSITIVE = 0x40, OBJ_DONT_REPARSE = 0x1000;
         const int FileRenameInformation = 10, FileDispositionInformation = 13, FileAlternateNameInformation = 21, FileShortNameInformation = 40;
-        const int FileHardLinkInformation = 46, FileProcessIdsUsingFileInformation = 47, FileDispositionInformationEx = 64;
+        const int FileHardLinkInformation = 46, FileProcessIdsUsingFileInformation = 47, FileDispositionInformationEx = 64, FileRenameInformationEx = 65;
 
         public const int STATUS_REPARSE_POINT_ENCOUNTERED = unchecked((int)0xC000050B);
         public const int STATUS_OBJECT_NAME_INVALID = unchecked((int)0xC0000033);
@@ -160,9 +160,25 @@ namespace RegulatedSpace
         /// </summary>
         public static int Move(SafeFileHandle file, SafeFileHandle folder, string newName)
         {
+            return Move(file, folder, newName, FileRenameInformation, 0);
+        }
+
+        /// <summary>
+        /// Renames by the handle within the same folder, in place of the file that has the name now, also when somebody reads
+        /// that one: they keep what they have opened.
+        /// </summary>
+        public static int Replace(SafeFileHandle file, string name)
+        {
+            const int REPLACE_IF_EXISTS = 1, POSIX_SEMANTICS = 2;
+            return Move(file, null, name, FileRenameInformationEx, REPLACE_IF_EXISTS | POSIX_SEMANTICS);
+        }
+
+        static int Move(SafeFileHandle file, SafeFileHandle folder, string newName, int what, int flags)
+        {
             byte[] name = Raw(newName);
             int lengthAt = IntPtr.Size * 2;
             byte[] info = new byte[lengthAt + 4 + name.Length + 8];
+            BitConverter.GetBytes(flags).CopyTo(info, 0);
             BitConverter.GetBytes(name.Length).CopyTo(info, lengthAt);
             name.CopyTo(info, lengthAt + 4);
             bool held = false;
@@ -174,7 +190,7 @@ namespace RegulatedSpace
                     BitConverter.GetBytes(folder.DangerousGetHandle().ToInt64()).CopyTo(info, IntPtr.Size);
                 }
                 IO_STATUS_BLOCK io;
-                return NtSetInformationFile(file, out io, info, info.Length, FileRenameInformation);
+                return NtSetInformationFile(file, out io, info, info.Length, what);
             }
             finally { if (held) folder.DangerousRelease(); }
         }

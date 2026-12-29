@@ -25,6 +25,13 @@ function ask(...questions: Record<string, unknown>[]): Answer[] {
 }
 const one = (q: Record<string, unknown>): Answer => ask(q)[0]!
 
+it.skipIf(!able)('nazwa, która znika z rejestru w trakcie czytania, nie kończy polecenia', () => {
+  expect(one({ of: 'names', gone: 30 })).toEqual(expect.objectContaining({ names: ['a', 'b'] }))
+  expect(() => one({ of: 'names', gone: 1000 })).toThrow('No more data is available')
+  // Any other trouble does not go away by asking again.
+  expect(() => one({ of: 'names', gone: 1, code: 1018 })).toThrow('No more data is available')
+})
+
 describe.skipIf(!able)('command line of a startup entry', () => {
   const app = 'C:\\Program Files\\App\\app.exe'
   const split = (command: string, files = [app]): Answer => one({ of: 'split', command, files })
@@ -133,7 +140,7 @@ describe.skipIf(!able)('shortcut read without the shell', () => {
 })
 
 describe.skipIf(!able)('protected programs', () => {
-  const guard = (service: string | null, program: string | null, publisher: string | null): unknown => one({ of: 'guard', service, program, publisher }).guard
+  const guard = (service: string | null, program: string | null, publisher: string | null, more: object = {}): unknown => one({ of: 'guard', service, program, publisher, ...more }).guard
 
   it('security of any maker, by its service, folder or publisher', () => {
     const PF = 'C:\\Program Files'
@@ -149,6 +156,25 @@ describe.skipIf(!able)('protected programs', () => {
       [null, `${PF}\\ESET\\ESET Security\\ekrn.exe`, null], [null, `${PF}\\Malwarebytes\\Anti-Malware\\mbam.exe`, null], [null, `${PF}\\Bitdefender\\Bitdefender Security\\bdagent.exe`, null]
     ]
     for (const row of known) expect([...row, guard(...row)]).toEqual([...row, 'zabezpieczenia'])
+  })
+
+  it('a maker nobody could read is no proof of an ordinary program', () => {
+    const unread = { unread: true }
+    expect(guard('Spotify', 'C:\\x\\Spotify.exe', null, unread)).toBe('nie-wiadomo')
+    // The warning of another one would hide what is not known.
+    expect(guard(null, 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', null, unread)).toBe('nie-wiadomo')
+    // What is known without the maker stays known.
+    expect(guard('WinDefend', null, null, unread)).toBe('zabezpieczenia')
+    expect(guard(null, 'C:\\Program Files\\ESET\\ESET Security\\ekrn.exe', null, unread)).toBe('zabezpieczenia')
+  })
+
+  it('of two answers the stricter one counts, whichever comes first', () => {
+    const [app, tailscale, eset] = ['C:\\x\\a.exe', 'C:\\Program Files\\Tailscale\\a.exe', 'C:\\Program Files\\ESET\\a.exe']
+    for (const [a, b, both] of [[app, tailscale, 'tailscale'], [tailscale, eset, 'zabezpieczenia'], [app, eset, 'zabezpieczenia'], [app, app, null]]) for (const [x, y] of [[a, b], [b, a]]) expect([x, y, guard(null, x!, null, { and: y })]).toEqual([x, y, both])
+    for (const [a, both] of [[app, 'nie-wiadomo'], [tailscale, 'nie-wiadomo'], [eset, 'zabezpieczenia']]) {
+      expect([a, guard(null, a!, null, { and: app, unreadToo: true })]).toEqual([a, both])
+      expect([a, guard(null, app, null, { unread: true, and: a })]).toEqual([a, both])
+    }
   })
 
   it('an ordinary program stays ordinary', () => {
@@ -320,5 +346,241 @@ describe('places of the autostart', () => {
     expect(agent).toContain(`"${run}Run"`)
     expect(agent).toContain(`"${run}Explorer\\\\StartupApproved\\\\"`)
     expect(service).toContain(`const string Current = "${run}"`)
+  })
+})
+
+describe.skipIf(!able)('which process may be ended', () => {
+  const WIN = 'C:\\Windows'
+  type Facts = { name?: string; program?: string | null; pid?: number; session?: number; ours?: boolean; critical?: boolean; shielded?: boolean; services?: string[]; publisher?: string; version?: string; package?: string; network?: boolean; unread?: boolean; allowed?: boolean; judgedAgain?: boolean }
+  const judge = (f: Facts): { endable: string; why: string | null; askable: boolean; code: string } => {
+    const r = one({ of: 'process', name: String(f.program).split('\\').pop(), pid: 100, session: 1, allowed: true, ...f, windows: WIN })
+    if (r.error) throw new Error(r.error)
+    return r as unknown as { endable: string; why: string | null; askable: boolean; code: string }
+  }
+  /** Every sentence is a whole one: a capital at the beginning, a full stop at the end. */
+  const never = (f: Facts, word: string): void => {
+    const r = judge(f)
+    expect({ ...f, ...r }).toMatchObject({ endable: 'nie', why: expect.stringMatching(/^[A-ZŻ].*\.$/) as unknown })
+    expect(r.why).toContain(word)
+  }
+
+  it('a program of the user, also one from the folder of Windows', () => {
+    for (const program of ['C:\\Program Files\\App\\app.exe', `${WIN}\\System32\\notepad.exe`, `${WIN}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, `${WIN}\\SysWOW64\\wscript.exe`, `${WIN}\\System32\\mmc.exe`]) {
+      expect(judge({ program })).toMatchObject({ endable: 'tak', why: null, askable: true })
+      expect(judge({ program, allowed: false })).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, askable: true })
+    }
+    // A worker of a service, on Windows' own account: not a part of Windows.
+    expect(judge({ program: 'C:\\Program Files\\App\\worker.exe', session: 0, allowed: false }).endable).toBe('zgoda')
+  })
+
+  it('never the shell, the session and the logon, in any letters', () => {
+    const names = ['csrss', 'wininit', 'winlogon', 'services', 'lsass', 'lsaiso', 'smss', 'svchost', 'dwm', 'fontdrvhost', 'sihost', 'ctfmon', 'taskhostw', 'LogonUI', 'userinit', 'consent', 'RuntimeBroker', 'ApplicationFrameHost', 'ShellHost', 'conhost', 'rdpclip', 'AtBroker', 'audiodg', 'atieclxx']
+    for (const n of names) never({ program: `${WIN}\\System32\\${n}.exe` }, 'Windowsa')
+    never({ program: `${WIN}\\explorer.exe` }, 'Windowsa')
+    never({ program: `c:\\WINDOWS\\EXPLORER.EXE` }, 'Windowsa')
+    for (const n of ['StartMenuExperienceHost', 'ShellExperienceHost', 'SearchHost', 'SearchApp', 'TextInputHost', 'LockApp']) never({ program: `${WIN}\\SystemApps\\${n}_cw5n1h2txyewy\\${n}.exe` }, 'Windowsa')
+    // Windows did not say where it lies: the name is enough to leave it alone.
+    never({ name: 'csrss.exe', program: null }, 'Windowsa')
+  })
+
+  it('only the name of such a part does not make one', () => {
+    for (const program of ['C:\\Users\\Test\\AppData\\Local\\Temp\\csrss.exe', 'C:\\WindowsApp\\explorer.exe', 'D:\\Windows\\System32\\lsass.exe']) expect({ program, ...judge({ program }) }).toMatchObject({ endable: 'tak' })
+  })
+
+  it('never the kernel, what works in the background of Windows, and what nobody can name', () => {
+    never({ name: 'System', program: null, pid: 4, session: 0 }, 'jądro')
+    for (const name of ['Registry', 'Memory Compression', 'Secure System']) never({ name, program: null, session: 0 }, 'jądro')
+    never({ program: `${WIN}\\System32\\WUDFHost.exe`, session: 0 }, 'Windowsa')
+    never({ program: `${WIN}\\System32\\nowy skladnik.exe`, session: 0, allowed: false }, 'Windowsa')
+    never({ name: 'vmmemWSL', program: null }, 'nie wiadomo')
+  })
+
+  it('never a part of a driver, also one with an icon beside the clock', () => {
+    for (const n of ['nv_dispi.inf_amd64_0123456789abcdef\\Display.NvContainer\\NVDisplay.Container.exe', 'cui_dch.inf_amd64_0123456789abcdef\\igfxEM.exe']) for (const session of [0, 1]) never({ program: `${WIN}\\System32\\DriverStore\\FileRepository\\${n}`, session }, 'sterownik')
+    expect(judge({ program: 'D:\\Kopia\\System32\\DriverStore\\a.exe' }).endable).toBe('tak')
+  })
+
+  it('never one whose maker nobody could read, and a part of Windows is still called one', () => {
+    const program = 'C:\\Program Files\\App\\app.exe'
+    for (const allowed of [true, false]) {
+      never({ program, unread: true, allowed }, 'nie wiadomo, czy to zabezpieczenia')
+      expect(judge({ program, unread: true, allowed })).toMatchObject({ askable: false, code: 'zajete' })
+    }
+    expect(judge({ program: 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', unread: true })).toMatchObject({ endable: 'nie', askable: false, code: 'zajete' })
+    never({ program: `${WIN}\\System32\\csrss.exe`, unread: true }, 'To część Windowsa')
+    expect(judge({ program: `${WIN}\\System32\\csrss.exe`, unread: true }).code).toBe('odmowa')
+    never({ program, unread: true, services: ['Usługa Żółwia'] }, 'usługi „Usługa Żółwia”')
+  })
+
+  it('of another account and with a file only that one may read: Windows asks, and the service has the last word', () => {
+    const theirs = { program: 'C:\\Users\\Test\\AppData\\Local\\App\\app.exe', unread: true, judgedAgain: true }
+    expect(judge({ ...theirs, allowed: false })).toMatchObject({ endable: 'zgoda', why: expect.stringContaining('zgod') as unknown, askable: true })
+    // With the right to end it nobody would look at it again.
+    expect(judge({ ...theirs, allowed: true })).toMatchObject({ endable: 'nie', code: 'zajete' })
+    expect(judge({ ...theirs, allowed: false, judgedAgain: false })).toMatchObject({ endable: 'nie', code: 'zajete' })
+    for (const program of ['C:\\Program Files\\ESET\\ESET Security\\egui.exe', `${WIN}\\System32\\csrss.exe`]) expect(judge({ ...theirs, program, allowed: false }).endable).toBe('nie')
+  })
+
+  it('from a network and with more rights than this account has: never, and the reason is the network', () => {
+    for (const unread of [true, false]) for (const judgedAgain of [true, false]) never({ program: '\\\\nas\\apps\\tool.exe', network: true, allowed: false, unread, judgedAgain }, 'z sieci')
+    expect(judge({ program: '\\\\nas\\apps\\tool.exe', network: true })).toMatchObject({ endable: 'tak' })
+  })
+
+  it('a part of Windows outside its folder is one by its version, when it works in the background', () => {
+    const setup = { program: 'C:\\$WINDOWS.~BT\\Sources\\SetupHost.exe', publisher: 'Microsoft Corporation', version: '10.0.26100.1 (WinBuild.160101.0800)' }
+    for (const allowed of [true, false]) never({ ...setup, session: 0, allowed }, 'To część Windowsa, która działa w tle')
+    expect(judge({ ...setup, session: 1 }).endable).toBe('tak')
+    expect(judge({ ...setup, version: '10.0.1.1', session: 0, allowed: false }).endable).toBe('zgoda')
+  })
+
+  it('an app of a package whose file nobody may read is an ordinary program, unless its name is one of security', () => {
+    const game = { program: 'C:\\XboxGames\\Gra\\Content\\Gra.exe', unread: true }
+    expect(judge(game)).toMatchObject({ endable: 'nie', code: 'zajete' })
+    for (const p of ['Studio.Gra_1.0.0.0_x64__0123456789abc', '1234ABCD.EuropejskaGra_1.0.0.0_x64__0123456789abc', 'Studio.NieMcAfee_1_x64__0']) expect({ p, ...judge({ ...game, package: p }) }).toMatchObject({ endable: 'tak', why: null })
+    for (const p of ['5A894077.McAfeeSecurity_2.1.0.0_x64__0123456789abc', 'ESET.Aplikacja_1.0.0.0_x64__0', 'TrendMicro.App_1.0.0.0_x64__0', 'microsoft.sechealthui_1000.1.0.0_x64__8wekyb3d8bbwe', 'Microsoft.6365217CE6EB4_1.0.0.0_x64__8wekyb3d8bbwe']) never({ ...game, package: p }, 'zabezpieczeń')
+    // The other lists still count.
+    expect(judge({ program: 'C:\\Program Files\\Tailscale\\a.exe', unread: true, package: 'A.B_1_x64__0' })).toMatchObject({ endable: 'nie', askable: true })
+  })
+
+  it('never what Windows itself guards, whoever it belongs to', () => {
+    const program = 'C:\\Program Files\\App\\app.exe'
+    never({ program, critical: true }, 'Windows')
+    never({ program, shielded: true }, 'Windows')
+  })
+
+  it('never this program, wherever it lies', () => {
+    for (const n of ['RegulatedSpace.exe', 'rs-agent.exe', 'rs-service.exe', 'rs-admin.exe', 'rs-setup.exe']) never({ program: `C:\\Users\\Test\\AppData\\Local\\Programs\\RegulatedSpace\\${n}` }, 'RegulatedSpace')
+    never({ program: 'C:\\dev\\electron.exe', ours: true }, 'RegulatedSpace')
+  })
+
+  it('a service is named, because it is stopped elsewhere', () => {
+    const program = 'C:\\Program Files\\App\\service.exe'
+    never({ program, session: 0, services: ['Usługa Żółwia'] }, 'usługi „Usługa Żółwia”')
+    never({ program: `${WIN}\\System32\\svchost.exe`, session: 0, services: ['A', 'B', 'C', 'D', 'E'] }, '„A”, „B”, „C” i jeszcze 2')
+    never({ program: `${WIN}\\System32\\svchost.exe`, session: 0, services: ['A', 'B'] }, '„A” i „B”')
+    expect(judge({ program, services: ['A'] }).askable).toBe(false)
+  })
+
+  it('security never, another protected program may only be asked to close', () => {
+    const security = judge({ program: 'C:\\Program Files\\ESET\\ESET Security\\egui.exe' })
+    expect(security).toMatchObject({ endable: 'nie', askable: false, why: expect.stringContaining('zabezpiecze') as unknown })
+    for (const n of ['smartscreen.exe', 'SecurityHealthHost.exe', 'SecurityHealthSystray.exe', 'SecHealthUI.exe']) expect({ n, ...judge({ program: `${WIN}\\System32\\${n}` }) }).toMatchObject({ endable: 'nie', askable: false, why: expect.stringContaining('zabezpiecze') as unknown })
+    expect(judge({ program: 'C:\\x\\a.exe', publisher: 'Malwarebytes' })).toMatchObject({ endable: 'nie', askable: false })
+    for (const program of ['C:\\Program Files\\Riot Vanguard\\vgtray.exe', 'C:\\Program Files\\Tailscale\\tailscale-ipn.exe', 'C:\\Users\\Test\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe', 'C:\\Program Files\\ArgusMonitor\\ArgusMonitor.exe']) {
+      for (const allowed of [true, false]) expect({ program, ...judge({ program, allowed }) }).toMatchObject({ endable: 'nie', askable: true, why: expect.stringContaining('poprosić o zamknięcie') as unknown })
+    }
+    // What nobody may end is not asked either, protected program or not.
+    expect(judge({ program: 'C:\\Program Files\\Tailscale\\tailscaled.exe', services: ['Tailscale'], session: 0 }).askable).toBe(false)
+    expect(judge({ program: `${WIN}\\explorer.exe` }).askable).toBe(false)
+  })
+})
+
+describe.skipIf(!able)('the page of add-ons of a browser', () => {
+  const page = (where: string, profile: string): Answer => one({ of: 'browser', where, profile, home: 'C:\\Users\\Test\\Profile' })
+
+  it('has one address for each browser and takes only the name of a folder', () => {
+    expect(page('chrome', 'Profile 1')).toEqual({ program: 'chrome.exe', address: 'chrome://extensions', arguments: '--profile-directory="Profile 1" chrome://extensions' })
+    expect(page('edge', 'Default')).toEqual({ program: 'msedge.exe', address: 'edge://extensions', arguments: '--profile-directory="Default" edge://extensions' })
+    expect(page('firefox', 'ab12.default-release')).toEqual({ program: 'firefox.exe', address: 'about:addons', arguments: '-profile "C:\\Users\\Test\\Profile\\ab12.default-release" about:addons' })
+  })
+
+  it('refuses every name that could be more than a folder', () => {
+    for (const profile of ['', '.', '..', 'a\\b', 'a/b', 'C:', 'a"b', 'Default" --load-extension="C:\\x', 'a\nb', '%APPDATA%', 'a:b', 'a*', ' ', 'a.', 'a ', 'x'.repeat(200)]) expect([profile, page('chrome', profile).error]).toEqual([profile, expect.any(String)])
+    for (const where of ['', 'opera', 'chrome.exe', 'CHROME']) expect(page(where, 'Default').error).toBeTruthy()
+  })
+})
+
+describe.skipIf(!able)('the library of an add-on of .NET', () => {
+  const path = (uri: string | null): unknown => one({ of: 'uri', uri }).path
+
+  it('is the file its address names', () => {
+    expect(path('file:///C:/Program Files/Żółw/a b.dll')).toBe('C:\\Program Files\\Żółw\\a b.dll')
+    expect(path('file:///C:/Program%20Files/%C5%BB%C3%B3%C5%82w/50%25%23.dll')).toBe('C:\\Program Files\\Żółw\\50%#.dll')
+    expect(path('FILE:///c:/x/100%.dll')).toBe('c:\\x\\100%.dll')
+  })
+
+  it('is unknown when the address leads to a network or is no address', () => {
+    for (const uri of [null, '', 'C:\\a.dll', 'file://server/share/a.dll', 'file:////server/share/a.dll', 'http://x/a.dll', 'file:///C:', 'file:///a/b.dll']) expect([uri, path(uri)]).toEqual([uri, null])
+  })
+})
+
+/** helper/src/Common/ServiceFollow.cs on a made-up service (100 = its process before, 200 = started again): tests/slow-cli/Computer.cs. */
+describe.skipIf(!able)('what a change of a service still has to do with the service', () => {
+  const follow = (q: Record<string, unknown>): Answer => one({ of: 'follow', ...q })
+  const STILL = 'Usługa nadal działa. Zatrzyma się najpóźniej przy ponownym uruchomieniu komputera.'
+
+  it('„Cofnij” in the middle of a stop: not stopped any more, or started again, and never a sentence that is not true', () => {
+    // Before the order: the same process goes on.
+    expect(follow({ stop: [['undo'], ['order', 'down']] })).toMatchObject({ did: ['stop'], pid: 100, answer: 'undone', said: null, state: 'undone', listed: null })
+    // „Cofnij” saw it running, and only then the order came.
+    expect(follow({ stop: [['undo', 'order', 'down']], start: [['up']] })).toMatchObject({ did: ['stop', 'start'], pid: 200, answer: 'undone', said: null, state: 'undone', listed: null, due: false })
+    // The order was there first, and it is still stopping.
+    expect(follow({ stop: [['order'], ['undo'], ['down']], start: [['down'], ['up']] })).toMatchObject({ did: ['stop', 'start'], pid: 200, answer: 'undone', said: null, state: 'undone', listed: null })
+    // And when it does not start again, both say so.
+    expect(follow({ stop: [['order'], ['undo']], start: [['down']] })).toMatchObject({ pid: 0, said: 'Start usługi jest przywrócony. Nie ruszyła.', listed: 'Start usługi jest przywrócony. Nie ruszyła.', due: true })
+  })
+
+  it('an older „Cofnij” does not start the service against the new change', () => {
+    expect(follow({ stop: [['order', 'down']] })).toMatchObject({ older: false, did: ['stop'], pid: 0 })
+  })
+
+  it('what came of it is written into the entry as it is by then, not over it', () => {
+    expect(follow({ stop: [['admin', 'order', 'down']] })).toMatchObject({ state: 'active', listed: null, ticket: 'nowy' })
+  })
+
+  it('a stop that did not work is said as long as the same process runs', () => {
+    expect(follow({ stop: [['order']] })).toMatchObject({ said: 'Nadal działa. Zmiana jej startu jest zapisana.', listed: 'Nadal działa. Zmiana jej startu jest zapisana.' })
+    expect(follow({ stop: [['order']], then: ['down'] })).toMatchObject({ state: 'active', listed: null })
+    expect(follow({ stop: [['order']], then: ['down', 'up'] })).toMatchObject({ state: 'active', listed: null })
+    // Broken off right after the change itself.
+    expect(follow({ run: false })).toMatchObject({ state: 'active', listed: STILL })
+    expect(follow({ run: false, then: ['down'] })).toMatchObject({ listed: null })
+    // One that is not to be stopped, or did not run, has nothing to say.
+    expect(follow({ stopNow: false })).toMatchObject({ did: [], listed: null })
+    expect(follow({ pid: 0 })).toMatchObject({ did: [], listed: null })
+    // Never made, although it was meant to be.
+    expect(follow({ run: false, state: 'undone' })).toMatchObject({ listed: null })
+  })
+
+  it('a „Cofnij” broken off says the service does not run yet, until it does', () => {
+    const before = { stop: [['order', 'down']] }
+    const yet = expect.stringMatching(/^Start usługi jest przywrócony\. Usługa jeszcze nie działa\./) as unknown
+    expect(follow({ ...before, then: ['undo'] })).toMatchObject({ state: 'undone', due: true, listed: yet })
+    expect(follow({ ...before, then: ['undo', 'look'] })).toMatchObject({ due: true, listed: yet })
+    expect(follow({ ...before, start: [['up']], then: ['undo', 'follow'] })).toMatchObject({ did: ['stop', 'start'], due: false, listed: null })
+    // Somebody else has started it, so a later stop is not ours.
+    expect(follow({ ...before, then: ['undo', 'up', 'look', 'down'] })).toMatchObject({ due: false, listed: null })
+    expect(follow({ pid: 0, then: ['undo'] })).toMatchObject({ state: 'undone', due: false, listed: null })
+  })
+
+  it('what „Cofnij” still owes the service ends with the service, with another start of it and with this run of Windows', () => {
+    const failed = { stop: [['order', 'down']], start: [['down']] }
+    expect(follow({ ...failed, then: ['undo', 'follow', 'look'] })).toMatchObject({ due: true, listed: 'Start usługi jest przywrócony. Nie ruszyła.' })
+    for (const later of ['gone', 'off', 'restart']) {
+      expect([later, follow({ ...failed, then: ['undo', 'follow', later, 'look'] })]).toMatchObject([later, { state: 'undone', due: false, listed: null }])
+      expect([later, follow({ ...failed, then: ['undo', later, 'look'] })]).toMatchObject([later, { state: 'undone', due: false, listed: null }])
+    }
+    // Prepared for a consent nobody gave: the same.
+    expect(follow({ ...failed, then: ['prepare', 'look'] })).toMatchObject({ state: 'active', due: true })
+    expect(follow({ ...failed, then: ['prepare', 'restart', 'look'] })).toMatchObject({ state: 'active', due: false })
+    // One only stopped had no start to put back, so another start of it says nothing.
+    const only = { ...failed, kind: 'stop' }
+    expect(follow({ ...only, then: ['undo', 'follow', 'off', 'look'] })).toMatchObject({ due: true, listed: 'Nie ruszyła.' })
+    for (const later of ['gone', 'restart']) expect([later, follow({ ...only, then: ['undo', 'follow', later, 'look'] })]).toMatchObject([later, { due: false, listed: null }])
+  })
+
+  it('one only stopped: „Cofnij” starts it, and when there is nothing to undo the list says why', () => {
+    const only = { kind: 'stop', stop: [['order', 'down']] }
+    expect(follow(only)).toMatchObject({ answer: 'active', said: null, state: 'active', listed: null, dropped: false })
+    expect(follow({ ...only, start: [['up']], then: ['look', 'undo', 'follow'] })).toMatchObject({ pid: 200, state: 'undone', listed: null })
+    expect(follow({ ...only, then: ['up', 'look', 'down', 'look'] })).toMatchObject({ state: 'changed-elsewhere', listed: 'Usługa znowu działa, więc nie ma czego cofać.' })
+    expect(follow({ ...only, then: ['restart', 'look'] })).toMatchObject({ state: 'changed-elsewhere', listed: 'Od tego czasu komputer uruchomiono ponownie i usługa rusza według swoich ustawień, więc nie ma czego cofać.' })
+    expect(follow({ ...only, then: ['gone', 'look'] })).toMatchObject({ state: 'changed-elsewhere', listed: 'Tej usługi już nie ma, więc nie ma czego cofać.' })
+    // It has taken the order and hangs: the same process is not a new start.
+    expect(follow({ kind: 'stop', stop: [['order']], then: ['look'] })).toMatchObject({ dropped: false, state: 'active', listed: 'Nadal działa.' })
+    // Broken off before anybody knew. A start of Windows from its sleep would not stop it, so nothing is promised.
+    expect(follow({ kind: 'stop', run: false })).toMatchObject({ state: 'active', listed: 'Usługa nadal działa.' })
+    // Refused: nothing has happened, so there is no entry.
+    expect(follow({ kind: 'stop', stop: [[]] })).toMatchObject({ dropped: true, state: null, said: 'Nadal działa.' })
   })
 })

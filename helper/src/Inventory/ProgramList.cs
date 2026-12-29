@@ -17,6 +17,8 @@ namespace RegulatedSpace
         public string Through;
         /// <summary>The program's own command for removing it; for the Store the full name of the package.</summary>
         public string Uninstall;
+        /// <summary>Its warning (D22) is said before the uninstaller starts; null = an ordinary program.</summary>
+        public Guarded Guard;
         public long InstalledAt = -1, ClaimedBytes = -1, LastPlayed = -1;
         public List<string> Executables = new List<string>();
 
@@ -24,7 +26,8 @@ namespace RegulatedSpace
         {
             return new JObj().Set("id", Id).Set("name", Name).Set("publisher", Publisher).Set("version", Version).Set("source", Source)
                 .Set("installedAt", InstalledAt < 0 ? null : (object)InstalledAt).Set("folder", Folder).Set("executables", Executables)
-                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("quiet", Uninstall != null && Uninstaller.Quiet(this)).Set("essential", Essential);
+                .Set("claimedBytes", ClaimedBytes < 0 ? null : (object)ClaimedBytes).Set("canUninstall", Uninstall != null).Set("quiet", Uninstall != null && Uninstaller.Quiet(this)).Set("essential", Essential)
+                .Set("protected", Guard == null ? null : Guard.ToJson());
         }
     }
 
@@ -71,6 +74,7 @@ namespace RegulatedSpace
             {
                 Real(p, places);
                 if (p.Folder != null) Fold(p);
+                p.Guard = GuardOf(p);
                 if (p.Essential == null) p.Essential = Kind(p, background);
             }
             return all;
@@ -98,12 +102,22 @@ namespace RegulatedSpace
 
         static bool Same(string a, string b) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
 
+        static Guarded GuardOf(Installed p)
+        {
+            // Known by either place: where it lies, or where its entry says when a link leads away from there.
+            return GuardOf(p, p.Folder) ?? (p.Through == null ? null : GuardOf(p, p.Through));
+        }
+
+        static Guarded GuardOf(Installed p, string folder)
+        {
+            string inside = folder == null ? null : folder + "\\";
+            return Guarded.Find(null, p.Executables.Count > 0 ? p.Executables[0] : inside, inside, new Maker(p.Publisher, null));
+        }
+
         /// <summary>What works without being opened is never „unused”, whatever its traces say (D31).</summary>
         static string Kind(Installed p, Dictionary<string, bool> background)
         {
-            string any = p.Executables.Count > 0 ? p.Executables[0] : p.Folder == null ? null : p.Folder + "\\";
-            Guarded g = Guarded.Find(null, any, p.Folder == null ? null : p.Folder + "\\", p.Publisher);
-            if (g != null) return g.Id == Guarded.Security || g.Id == "vanguard" ? "zabezpieczenia" : "w-tle";
+            if (p.Guard != null) return p.Guard.Id == Guarded.Security || p.Guard.Id == "vanguard" ? "zabezpieczenia" : "w-tle";
             if (Driver.IsMatch(p.Name)) return "sterownik";
             if (Part.IsMatch(p.Name)) return "skladnik";
             if (p.Folder != null)
@@ -118,7 +132,7 @@ namespace RegulatedSpace
             Dictionary<string, bool> r = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             using (RegistryKey root = Registry.LocalMachine.OpenSubKey("SYSTEM\\CurrentControlSet\\Services"))
             {
-                foreach (string key in root.GetSubKeyNames())
+                foreach (string key in RegistryNames.Keys(root))
                 {
                     try
                     {
@@ -149,7 +163,7 @@ namespace RegulatedSpace
             using (RegistryKey list = root.OpenSubKey(UninstallKey))
             {
                 if (list == null) return;
-                foreach (string key in list.GetSubKeyNames())
+                foreach (string key in RegistryNames.Keys(list))
                 {
                     using (RegistryKey k = list.OpenSubKey(key))
                     {
@@ -304,7 +318,7 @@ namespace RegulatedSpace
             using (RegistryKey packages = Registry.CurrentUser.OpenSubKey(Repository + "\\Packages"))
             {
                 if (packages == null) return;
-                foreach (string full in packages.GetSubKeyNames())
+                foreach (string full in RegistryNames.Keys(packages))
                 {
                     string[] part = full.Split('_');
                     if (part.Length != 5) continue;

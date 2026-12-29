@@ -63,6 +63,6 @@ describe('add-ons of browsers', () => {
     ] })
     const r = await read()
     expect(r.gaps).toEqual(['Nie udało się odczytać dodatków przeglądarki Chrome w profilu „Osoba 1”.'])
-    expect(r.entries).toEqual([{ id: 'firefox:x1.default-release:a@b', where: 'firefox', profile: 'default-release', name: 'Notatki', version: '3', enabled: true, program: null }])
+    expect(r.entries).toEqual([{ id: 'firefox:x1.default-release:a@b', where: 'firefox', profile: 'default-release', name: 'Notatki', version: '3', enabled: true, program: null, changeable: 'nie', why: 'Ten dodatek włącza się i wyłącza tylko w przeglądarce.', protected: null, changeId: null }])
   })
 })

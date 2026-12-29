@@ -4,6 +4,10 @@ import type { CloudPlace, CrowdPlace, DamagedScan, Growth, KindId, KindRow, MapT
 import type { AwayPlace } from '@shared/bin'
 import { compareScans } from '@scan/growth'
 import { specialRows } from '@scan/balance'
+import { CATALOG } from '@shared/catalog'
+import type { Places } from '@shared/catalog/types'
+import type { CrowdCategory } from '@shared/clean'
+import { categoriesOf, type CleanFound, findCategory } from '@scan/catalog'
 import { findPath, fold } from '@scan/tree'
 import { ScanView } from '@scan/view'
 import { diskKey } from '@shared/scanFormat'
@@ -20,6 +24,16 @@ export interface ScanItem {
   keep: boolean
   inBin: boolean
   gone: boolean
+}
+
+/** What the categories found in the newest scan of one disk. */
+export interface CleanDisk {
+  at: number
+  /** What came to the disk after this moment may be missing from the scan. */
+  startedAt: number
+  letter: string | null
+  scanId: string
+  found: CleanFound[]
 }
 
 export interface ScanPlace {
@@ -192,6 +206,22 @@ export class ScanEngine {
       const r = v.row(this.node(v, n))
       return { node: n, path: r.path, record: v.s.record[n]!, seq: v.s.seq[n]!, bytes: r.alloc, files: r.files, keep: r.keep, inBin: r.inBin, gone: r.gone }
     })
+  }
+
+  /** What the categories find in these scans; `days` = the age chosen for those picked one by one. All of them come without their items. */
+  clean(scans: string[], places: Places, now: number, days: number, only?: string[]): CleanDisk[] {
+    return this.list().filter((s) => scans.includes(s.id)).map((s) => {
+      const v = this.view(s.id)
+      const found = CATALOG.filter((c) => !only || only.includes(c.id)).map((c) => findCategory(v, c, places, now, c.pick ? days : c.minAgeDays))
+      return { at: s.finishedAt, startedAt: s.startedAt, letter: s.volume.letter, scanId: s.id, found: only ? found : found.map((f) => ({ ...f, items: [] })) }
+    })
+  }
+
+  /** The folders of „Małe pliki” that a category of the cleaning would empty. */
+  crowdCategories(id: string, places: Places, now: number): CrowdCategory[] {
+    const v = this.view(id)
+    const nodes = v.crowds().map((c) => c.row.id)
+    return categoriesOf(v, nodes, CATALOG, places, now).flatMap((category, i) => (category ? [{ node: nodes[i]!, category }] : []))
   }
 
   /**

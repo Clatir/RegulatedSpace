@@ -178,6 +178,7 @@ interface Measured {
   bytes: number
   files: number
   stamp?: string
+  newest?: number
   code?: string
   error?: string
 }
@@ -502,7 +503,7 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
     const r = view.row(i)
     return { path, dir: r.dir, record: view.s.record[i], seq: view.s.seq[i], bytes: r.alloc, files: r.files }
   })
-  expect(measured.map(({ stamp: _, ...m }) => m)).toEqual(scanned)
+  expect(measured.map(({ stamp: _, newest: __, ...m }) => m)).toEqual(scanned)
   say(`files.measure = skan: ${measured.map((m) => `${m.path.slice(dir.length) || '\\'} ${m.files}/${m.bytes}`).join(', ')}`)
 
   // Through the agent, as the window asks; what cannot be counted says why.
@@ -514,6 +515,22 @@ test('files.measure podaje te same liczby co skan: strumienie, twarde dowiązani
   const [whole] = await putAs([wish(scanned[0] as Measured)])
   expect(whole!.error).toBeUndefined()
   await back(whole!.id!)
+})
+
+test('files.measure mówi, kiedy ostatnio coś tam powstało albo się zmieniło, także głęboko i przy starej dacie zmiany', async () => {
+  const dir = fresh('Daty')
+  mkdirSync(`${dir}\\a\\b`, { recursive: true })
+  const deep = file(`${dir}\\a\\b\\stary`, 100)
+  const copied = file(`${dir}\\a\\b\\skopiowany`, 100)
+  ps(`
+    Get-ChildItem -LiteralPath '${dir}' -Recurse -Force | Sort-Object { -$_.FullName.Length } | ForEach-Object { $_.CreationTime = '2019-01-02 03:04:05'; $_.LastWriteTime = '2020-02-03 04:05:06' }
+    (Get-Item -LiteralPath '${copied}').CreationTime = '2023-05-06 07:08:09'`)
+  ps('Write-VolumeCache T')
+  const [written, created] = [statSync(deep).mtimeMs, statSync(copied).birthtimeMs]
+  expect((await measure(`${dir}\\a`, deep, copied)).map((m) => m.newest)).toEqual([created, written, created])
+  // Something came into the folder: the folder itself says so.
+  rmSync(file(`${dir}\\a\\b\\chwilowy`, 1))
+  expect((await measure(`${dir}\\a`))[0]!.newest).toBeGreaterThan(created)
 })
 
 // ------------------------------------------------------------------ the guard
@@ -1735,6 +1752,20 @@ test('rzecz administratora cofana zaraz po przeniesieniu: antywirus jej nie zatr
   expect.soft(stays!.error).not.toContain('można ją stamtąd przywrócić')
   expect.soft(returned(stays!.id!)).toMatchObject({ code: 'odmowa' })
   expect(purge(await ticket(stays!.id!))).toBe(0)
+})
+
+test('rzecz cofnięta i zmieniona, której Windows nie daje zabrać z powrotem: jedno zdanie, gdzie naprawdę leży', async () => {
+  const path = `${programFiles('Nie do zabrania')}\\Program`
+  mkdirSync(path)
+  const inner = file(`${path}\\w.dll`)
+  // Windows moves no folder with a file open in it.
+  const done = meanwhile('restore.moved', `$h = [IO.File]::Open('${inner}', 'Open', 'Read', 'ReadWrite, Delete'); icacls '${inner}' /grant '*${owner.sid}:F' | Out-Null; Start-Sleep 15; $h.Dispose()`, 6000, { fail: 'seal.write', passes: 0 })
+  const [r] = await takenAs([path])
+  await done()
+  expect.soft(r).toEqual({ path, code: 'zmienione', error: expect.stringMatching(/^Nie wiadomo, czy ta rzecz .* Leży w „[^”]+”: sprawdź ją albo usuń\.$/) })
+  expect.soft(r!.error).toContain(`Leży w „${path}”`)
+  expect.soft(existsSync(inner)).toBe(true)
+  for (const id of held()) rmSync(`${HOLD}\\${id}`, { recursive: true })
 })
 
 test('plik, którego druga nazwa została poza kwarantanną: pytanie mówi o tym od razu, a odmowa powrotu nie zwala na kwarantannę', async () => {

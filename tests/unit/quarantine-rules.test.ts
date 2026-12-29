@@ -1,5 +1,7 @@
 /** What may go to the quarantine, how its description is read back, and what a cut-off leaves (docs/kontrakty.md 6). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { segmentsOf } from '@scan/catalog'
+import { CATALOG } from '@shared/catalog'
 import { counted, formatSize } from '@shared/format'
 import { able, Tool, type Answer } from './quarantine-tool'
 
@@ -21,12 +23,33 @@ const allowed = (paths: string[], facts?: Facts, keep?: string[]): void => {
   expect(reasons(paths, facts, keep).map((w, i) => w && `${paths[i]}: ${w}`).filter(Boolean)).toEqual([])
 }
 const home = 'C:\\Users\\Test'
+const PLACES = { LOCALAPPDATA: `${home}\\AppData\\Local`, APPDATA: `${home}\\AppData\\Roaming`, USERPROFILE: home, PROGRAMDATA: 'C:\\ProgramData', WINDIR: 'C:\\Windows', sid: null }
 
 describe.skipIf(!able)('guard of the quarantine', () => {
   it('never lets go of a disk, Windows, what it starts from and what belongs to the system', () => {
-    refused(['C:\\', 'D:\\', 'C:\\Windows', 'C:\\WINDOWS\\Temp\\x', 'c:\\windows.old\\x', 'C:\\System Volume Information', 'D:\\System Volume Information\\x', 'C:\\$Recycle.Bin', 'D:\\$RECYCLE.BIN\\S-1-5-21\\$R1.txt',
+    refused(['C:\\', 'D:\\', 'C:\\Windows', 'C:\\WINDOWS\\System32\\x', 'c:\\windows.old\\x', 'C:\\System Volume Information', 'D:\\System Volume Information\\x', 'C:\\$Recycle.Bin', 'D:\\$RECYCLE.BIN\\S-1-5-21\\$R1.txt',
       'C:\\$WinREAgent', 'C:\\Boot', 'C:\\EFI\\x', 'C:\\Recovery', 'C:\\bootmgr', 'C:\\pagefile.sys', 'C:\\hiberfil.sys', 'C:\\swapfile.sys', 'C:\\Config.Msi\\x', 'C:\\Documents and Settings', 'D:\\WindowsApps\\x', 'C:\\PerfLogs', 'D:\\$Extend\\x'])
     allowed(['D:\\Dane\\Windows\\x', 'C:\\Windowsy\\x', 'C:\\Gry\\Boot\\x'])
+  })
+
+  it('lets the places of the cleaning catalog through both guards, there and back, and nothing beside them', () => {
+    const catalog = CATALOG.filter((c) => c.how === 'kwarantanna').flatMap((c) => c.places).map((p) => `C:\\${segmentsOf(p, PLACES, 'C:\\')!.map((s) => s.replaceAll('*', 'x')).join('\\')}`)
+    expect(catalog).toEqual(expect.arrayContaining(['C:\\Windows\\Temp\\x', 'C:\\Windows\\MEMORY.DMP', 'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue\\x']))
+    const guards = (path: string): (string | null)[] => tool.ask({ of: 'guard', path }, { of: 'reason', path, facts: {}, keep: [] }, { of: 'system', path, facts: {} }).map((a) => a.why as string | null)
+    for (const path of [...catalog, 'c:\\windows\\temp\\Folder\\x.tmp']) expect(guards(path), path).toEqual([null, null, null])
+    const beside = ['C:\\Windows\\Temp', 'C:\\Windows\\Tempo\\x', 'C:\\Windows\\x', 'C:\\Windows\\SoftwareDistribution\\Download', 'C:\\Windows\\SoftwareDistribution\\DataStore\\x', 'C:\\Windows\\Logs\\x', 'C:\\Windows\\Logs\\CBS', 'C:\\Windows\\Logs\\CBS2\\x',
+      'C:\\Windows\\MEMORY.DMP\\x', 'C:\\Windows\\MEMORY.DMP2', 'C:\\Windows\\Minidump', 'C:\\Windows\\WinSxS\\x', 'D:\\Windows\\Temp\\x']
+    for (const path of beside) for (const why of guards(path).slice(1)) expect(why, path).toBeTruthy()
+    for (const path of beside.slice(0, -1)) expect(guards(path)[0], path).toBeTruthy()
+    // The first guard never knew the data of Windows in ProgramData, so here the second one decides.
+    const wer = 'C:\\ProgramData\\Microsoft\\Windows\\WER'
+    for (const path of [wer, `${wer}\\ReportQueue`, `${wer}\\ReportArchive`, `${wer}\\Temp\\x`, `${wer}\\ReportQueue2\\x`, 'C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\x']) for (const why of guards(path).slice(1)) expect(why, path).toBeTruthy()
+  })
+
+  it('still asks who uses a thing in those places', () => {
+    refused(['C:\\Windows\\Temp\\Instalator'], { running: ['C:\\Windows\\Temp\\Instalator\\setup.exe|setup.exe'] })
+    refused(['C:\\Windows\\Temp\\Sterownik'], { services: ['C:\\Windows\\Temp\\Sterownik\\x.sys|Sterownik'] })
+    refused(['C:\\Windows\\Temp\\Mój'], {}, ['C:\\Windows\\Temp\\Mój'])
   })
 
   it('keeps the folders Windows needs whole, but not what is inside', () => {

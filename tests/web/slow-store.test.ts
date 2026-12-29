@@ -1,15 +1,16 @@
 /** The one change under way on „Co zamula”: nothing pressed is lost, and nothing is done twice. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Outcome } from '@shared/api'
-import type { Change } from '@shared/slow'
-import { change, showAll, undoChange, useSlow } from '../../src/renderer/features/slow/store'
+import type { Change, ProcessRow, ServiceEntry, SlowApi, StartupEntry, TaskEntry } from '@shared/slow'
+import type { Starter } from '@shared/starters'
+import { change, endProcess, forceProcess, openAddons, showAll, stopService, switchOffAll, undoChange, useSlow, type Switched } from '../../src/renderer/features/slow/store'
 import { pressToast, useToasts } from '../../src/renderer/store/toasts'
 
 const made: Outcome<Change> = { ok: true, value: { id: 'c1', at: 1, what: 'startup', target: 'run-user:A', name: 'A', summary: 'Wyłączono „A” z autostartu.', delayMinutes: null, state: 'active' } }
 const entry = { name: 'A', protected: null }
 
 let lists: () => void
-const slow = { undo: vi.fn(async (): Promise<Outcome> => ({ ok: true, value: undefined })) }
+const slow = { undo: vi.fn(async (): Promise<Outcome<{ trouble: string | null }>> => ({ ok: true, value: { trouble: null } })) }
 beforeEach(() => {
   slow.undo.mockClear()
   useToasts.setState({ toasts: [] })
@@ -65,10 +66,176 @@ describe('one change after another', () => {
   })
 })
 
+it('what is not as before after „Cofnij” is said', async () => {
+  slow.undo.mockResolvedValueOnce({ ok: true, value: { trouble: 'Usługa „A” nie ruszyła.' } })
+  const back = undoChange('c1')
+  lists()
+  expect(await back).toEqual({ trouble: 'Usługa „A” nie ruszyła.' })
+  expect(useToasts.getState().toasts.map((t) => t.text)).toEqual(['Cofnięto zmianę. Usługa „A” nie ruszyła.'])
+})
+
+it('a service is stopped without a warning only when it is not protected, and with `ack` only after the yes', async () => {
+  const stop = vi.fn(async () => ({ ok: true, value: { running: false, trouble: null, changeId: 'c4' } }))
+  const list = async () => ({ ok: true, value: { entries: [], gaps: [] } })
+  vi.stubGlobal('window', { rs: { slow: { stopService: stop, changes: list, startup: list, tasks: list, services: list } } })
+  const service = (o: Partial<ServiceEntry>) => ({ id: 'service:a', name: 'A', protected: null, ...o }) as ServiceEntry
+  const idle = () => vi.waitFor(() => expect(useSlow.getState().busy).toBe(false))
+  stopService(service({}))
+  await idle()
+  expect(stop.mock.calls).toEqual([['service:a', false]])
+  stopService(service({ protected: { id: 'argus', warning: 'Wentylatory.' } }))
+  expect(useSlow.getState().warn).toMatchObject({ warning: 'Wentylatory.' })
+  expect(stop).toHaveBeenCalledTimes(1)
+  useSlow.getState().warn!.go()
+  await idle()
+  expect(stop.mock.calls[1]).toEqual(['service:a', true])
+  // „Cofnij” starts it again.
+  const said = useToasts.getState().toasts.at(-1)!
+  expect(said).toMatchObject({ text: 'Zatrzymano usługę „A”. Jej start się nie zmienił.', action: { label: 'Cofnij' } })
+  const undo = vi.fn(async () => ({ ok: true, value: { trouble: null } }))
+  Object.assign(window.rs.slow, { undo })
+  pressToast(said.id)
+  await vi.waitFor(() => expect(undo).toHaveBeenCalledExactlyOnceWith('c4'))
+  await idle()
+})
+
+it('what was not stopped by us has no „Cofnij”, and is not called stopped', async () => {
+  const list = async () => ({ ok: true, value: { entries: [], gaps: [] } })
+  const a = { id: 'service:a', name: 'A', protected: null } as ServiceEntry
+  for (const [trouble, text] of [[null, 'Usługa „A” już nie działała.'], ['Usługa znowu działa, więc nie ma czego cofać.', 'Usługa znowu działa, więc nie ma czego cofać.']]) {
+    useToasts.setState({ toasts: [] })
+    vi.stubGlobal('window', { rs: { slow: { stopService: async () => ({ ok: true, value: { running: false, trouble, changeId: null } }), changes: list, startup: list, tasks: list, services: list } } })
+    stopService(a)
+    await vi.waitFor(() => expect(useSlow.getState().busy).toBe(false))
+    expect(useToasts.getState().toasts).toMatchObject([{ text }])
+    expect(useToasts.getState().toasts[0]!.action).toBeUndefined()
+  }
+})
+
 it('„Pokaż wszystkie” of one tab leaves the filters of the others', () => {
   useSlow.setState({ filters: { services: 'windows', tasksAtStart: true, tasksOfWindows: false } })
   showAll('startup')
   expect(useSlow.getState().filters).toEqual({ services: 'windows', tasksAtStart: true, tasksOfWindows: false })
   showAll('tasks')
   expect(useSlow.getState().filters).toEqual({ services: 'windows', tasksAtStart: false, tasksOfWindows: true })
+})
+
+describe('ending a process', () => {
+  const row = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '123', name: 'gra.exe', program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, windows: 1, endable: 'tak', why: null, service: null, cpuPercent: 0, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
+  const cloud = row({ name: 'OneDrive.exe', protected: { id: 'onedrive', warning: 'Przestanie synchronizować.' }, endable: 'nie', why: 'Można go tylko poprosić o zamknięcie.' })
+  type Close = Awaited<ReturnType<SlowApi['closeProcess']>>
+  const with_ = (close: Close, now: ProcessRow[] = []) => {
+    const calls = { closeProcess: vi.fn(async () => close), killProcess: vi.fn(async (): Promise<Outcome> => ({ ok: true, value: undefined })), processes: vi.fn(async () => ({ ok: true, value: { rows: now } })) }
+    vi.stubGlobal('window', { rs: { slow: calls } })
+    return calls
+  }
+  const texts = (): string[] => useToasts.getState().toasts.map((t) => t.text)
+  const quiet = () => vi.waitFor(() => expect(useSlow.getState().closing).toBeNull())
+  beforeEach(() => useSlow.setState({ closing: null, forced: null, warn: null }))
+
+  it('a program that closes needs no force', async () => {
+    const calls = with_({ ok: true, value: { closed: true } })
+    endProcess(row())
+    await quiet()
+    expect(calls.closeProcess).toHaveBeenCalledExactlyOnceWith({ pid: 7, born: '123' }, false)
+    expect(texts()).toEqual(['Zakończono „gra.exe”.'])
+    expect(useSlow.getState().forced).toBeNull()
+    expect(calls.killProcess).not.toHaveBeenCalled()
+  })
+
+  it('force is a question of its own, asked when the program stays or has no window', async () => {
+    const calls = with_({ ok: true, value: { closed: false } })
+    endProcess(row())
+    await quiet()
+    expect(useSlow.getState().forced).toMatchObject({ why: 'dziala', consent: false })
+    expect(calls.killProcess).not.toHaveBeenCalled()
+    await forceProcess(row())
+    expect(calls.killProcess).toHaveBeenCalledExactlyOnceWith({ pid: 7, born: '123' })
+    calls.closeProcess.mockClear()
+    endProcess(row({ windows: 0, endable: 'zgoda' }))
+    expect(useSlow.getState().forced).toMatchObject({ why: 'bez-okien', consent: true })
+    expect(calls.closeProcess).not.toHaveBeenCalled()
+  })
+
+  it('a window of an administrator’s program: force with a consent', async () => {
+    with_({ ok: false, code: 'uprawnienia', error: 'Okno administratora.' })
+    endProcess(row())
+    await quiet()
+    // It never got the request, so nobody says that it did not listen.
+    expect(useSlow.getState().forced).toMatchObject({ why: 'prawa', consent: true })
+    expect(texts()).toEqual([])
+  })
+
+  it('„brak” is told apart: it ended by itself, or it only has no window any more', async () => {
+    with_({ ok: false, code: 'brak', error: 'Nie ma.' })
+    endProcess(row())
+    await quiet()
+    expect(texts()).toEqual(['Zakończono „gra.exe”.'])
+    // Another process under the same number is not the one that was asked.
+    with_({ ok: false, code: 'brak', error: 'Nie ma.' }, [row({ born: '999' })])
+    endProcess(row())
+    await quiet()
+    expect(useSlow.getState().forced).toBeNull()
+    with_({ ok: false, code: 'brak', error: 'Nie ma.' }, [row()])
+    endProcess(row())
+    await quiet()
+    expect(useSlow.getState().forced).toMatchObject({ why: 'bez-okien' })
+  })
+
+  it('force for one that has just ended by itself is no failure; without the helper it is', async () => {
+    const calls = with_({ ok: true, value: { closed: false } })
+    calls.killProcess.mockResolvedValue({ ok: false, code: 'brak', error: 'Ten proces już się zakończył.' })
+    const before = useSlow.getState().ended
+    await forceProcess(row())
+    expect(useToasts.getState().toasts).toMatchObject([{ kind: 'info', text: 'Zakończono „gra.exe”.' }])
+    expect(useSlow.getState().ended).toBe(before + 1)
+    useToasts.setState({ toasts: [] })
+    with_({ ok: true, value: { closed: false } }, [row()]).killProcess.mockResolvedValue({ ok: false, code: 'brak', error: 'Nie ma pomocnika.' })
+    await forceProcess(row())
+    expect(useToasts.getState().toasts).toMatchObject([{ kind: 'error', text: 'Nie ma pomocnika.' }])
+  })
+
+  it('a protected program is asked after its warning, and never forced', async () => {
+    const calls = with_({ ok: true, value: { closed: false } })
+    endProcess(cloud)
+    expect(calls.closeProcess).not.toHaveBeenCalled()
+    useSlow.getState().warn!.go()
+    await quiet()
+    expect(calls.closeProcess).toHaveBeenCalledExactlyOnceWith({ pid: 7, born: '123' }, true)
+    expect(useSlow.getState().forced).toBeNull()
+    expect(texts()[0]).toContain('nie kończy go siłą')
+    calls.closeProcess.mockClear()
+    endProcess({ ...cloud, windows: 0 })
+    endProcess({ ...cloud, protected: { id: 'zabezpieczenia', warning: 'Zabezpieczenia.' } })
+    endProcess(row({ endable: 'nie' }))
+    expect(calls.closeProcess).not.toHaveBeenCalled()
+    expect(useSlow.getState()).toMatchObject({ warn: null, forced: null })
+  })
+})
+
+it('what starts a program is switched off one by one, and a refusal of one does not stop the rest', async () => {
+  const order: string[] = []
+  const list = async () => ({ ok: true, value: { entries: [], gaps: [] } })
+  const setStartup = async (id: string, _wish: unknown, ack: boolean) => {
+    order.push(`${id} ${ack}`)
+    return id === 'b' ? { ok: false, error: 'Wpis się zmienił.' } : made
+  }
+  const disableTask = async (id: string, ack: boolean) => (order.push(`${id} ${ack}`), Promise.reject(new Error('Nie odpowiada.')))
+  vi.stubGlobal('window', { rs: { slow: { changes: list, startup: list, tasks: list, services: list, setStartup, disableTask } } })
+  const startup = (id: string, warning?: string): Starter => ({ kind: 'startup', how: 'plik', entry: { id, name: id, protected: warning ? { id: 'argus', warning } : null } as StartupEntry })
+  const told: [string, Switched][] = []
+  await switchOffAll([startup('a', 'Wentylatory.'), startup('b'), { kind: 'task', how: 'plik', entry: { id: 'z', name: 'z', protected: null } as TaskEntry }], (id, r) => told.push([id, r]))
+  expect(order).toEqual(['a true', 'b false', 'z false'])
+  expect(told.map(([id, r]) => [id, r.changeId, r.text])).toEqual([['a', 'c1', 'Wyłączono „A” z autostartu.'], ['b', null, 'Wpis się zmienił.'], ['z', null, 'Nie odpowiada.']])
+})
+
+it('a browser that does not open its page by itself: the address is said and can be copied', async () => {
+  const open = vi.fn(async (page: boolean) => ({ ok: true, value: { page, address: 'chrome://extensions' } }))
+  vi.stubGlobal('window', { rs: { slow: { openAddons: () => open(false) } } })
+  await openAddons('chrome:Default:a', 'Chrome')
+  expect(useToasts.getState().toasts).toMatchObject([{ text: 'Chrome jest otwarty. Wklej w pasku adresu: chrome://extensions', action: { label: 'Kopiuj' } }])
+  useToasts.setState({ toasts: [] })
+  vi.stubGlobal('window', { rs: { slow: { openAddons: () => open(true) } } })
+  await openAddons('edge:Default:a', 'Edge')
+  expect(useToasts.getState().toasts).toEqual([])
 })

@@ -48,7 +48,41 @@ static class Raw
 
     sealed class Quiet : ServiceBase
     {
-        protected override void OnStart(string[] args) { }
+        public int StartMs, StopMs;
+        protected override void OnStart(string[] args) { Thread.Sleep(StartMs); }
+        protected override void OnStop() { Thread.Sleep(StopMs); }
+    }
+
+    // A service without .NET around it: only one like this can keep Windows waiting for the answer to an order.
+    delegate void Started(int count, IntPtr names);
+    delegate int Ordered(int order, int type, IntPtr data, IntPtr context);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Row { public string Name; public Started Main; }
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool StartServiceCtrlDispatcher([In] Row[] table);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr RegisterServiceCtrlHandlerEx(string name, Ordered handler, IntPtr context);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool SetServiceStatus(IntPtr service, int[] status);
+
+    /// <summary>Stops when it is told to, but says so only after so many milliseconds.</summary>
+    static void Deaf(int ms)
+    {
+        const int own = 0x10, stopped = 1, running = 4, stop = 1;
+        ManualResetEvent done = new ManualResetEvent(false);
+        IntPtr service = IntPtr.Zero;
+        Ordered ordered = delegate(int order, int type, IntPtr data, IntPtr context)
+        {
+            if (order != stop) return 0;
+            Thread.Sleep(ms);
+            SetServiceStatus(service, new[] { own, stopped, 0, 0, 0, 0, 0 });
+            done.Set();
+            return 0;
+        };
+        Started started = delegate(int count, IntPtr names)
+        {
+            service = RegisterServiceCtrlHandlerEx("", ordered, IntPtr.Zero);
+            SetServiceStatus(service, new[] { own, running, stop, 0, 0, 0, 0 });
+            done.WaitOne();
+        };
+        if (!StartServiceCtrlDispatcher(new[] { new Row { Name = "", Main = started }, new Row() })) throw new Exception("usługa " + Marshal.GetLastWin32Error());
+        GC.KeepAlive(ordered);
     }
 
     static void Check(int e, string what) { if (e != 0) throw new Exception(what + ": " + e); }
@@ -195,6 +229,24 @@ static class Raw
             case "service":
                 ServiceBase.Run(new Quiet());
                 return 0;
+            case "stubborn":
+                // Takes no order to stop.
+                ServiceBase.Run(new Quiet { CanStop = false });
+                return 0;
+            case "slow":
+                // Starts for so many milliseconds. An order to stop it gets meanwhile is taken and forgotten.
+                ServiceBase.Run(new Quiet { StartMs = int.Parse(a[1]) });
+                return 0;
+            case "hang":
+                // Takes the order to stop and goes on for so many milliseconds.
+                ServiceBase.Run(new Quiet { StopMs = int.Parse(a[1]) });
+                return 0;
+            case "deaf":
+                Deaf(int.Parse(a[1]));
+                return 0;
+            case "wait":
+                System.Threading.Thread.Sleep(600000);
+                return 0;
             case "touch":
                 File.WriteAllText(a[1], string.Join("|", a, 2, a.Length - 2) + "|" + Environment.CurrentDirectory);
                 return 0;
@@ -275,13 +327,34 @@ static class Raw
                 Remap(a[1], a[2], File.ReadAllText(a[3]), a[4]);
                 return 0;
             case "hold":
-                // Nobody can replace or remove the file meanwhile; „alone”: nor read it. The lock too, because rs-setup has been
-                // seen to open and read a file that was only not shared.
-                using (FileStream held = new FileStream(a[1], FileMode.Open, FileAccess.Read, a.Length > 3 ? FileShare.None : FileShare.ReadWrite))
+                // Nobody can replace or remove the file meanwhile; „sam”: nor read it. The lock too, because rs-setup has been
+                // seen to open and read a file that was only not shared. „pisze”: it is open for writing, and others may read it.
+                bool alone = a.Length > 3 && a[3] == "sam", writes = a.Length > 3 && a[3] == "pisze";
+                if (a.Length > 3 && !alone && !writes) throw new ArgumentException("hold: " + a[3]);
+                using (FileStream held = new FileStream(a[1], FileMode.Open, writes ? FileAccess.ReadWrite : FileAccess.Read, alone ? FileShare.None : writes ? FileShare.Read : FileShare.ReadWrite))
                 {
-                    if (a.Length > 3) held.Lock(0, long.MaxValue);
+                    if (alone) held.Lock(0, long.MaxValue);
                     Console.WriteLine("trzyma");
                     Thread.Sleep(int.Parse(a[2]));
+                }
+                return 0;
+            case "alias":
+                // What an app of the Store leaves in its folder WindowsApps, so that it can be started by a name
+                // (IO_REPARSE_TAG_APPEXECLINK): a file that is there and that nobody can open.
+                File.WriteAllText(a[1], "");
+                byte[] package = Encoding.Unicode.GetBytes("Rs.Test_0123456789abc\0Rs.Test_0123456789abc!App\0C:\\nie ma\\app.exe\0" + "0\0");
+                byte[] sign = new byte[12 + package.Length];
+                BitConverter.GetBytes(0x8000001Bu).CopyTo(sign, 0);
+                BitConverter.GetBytes((ushort)(4 + package.Length)).CopyTo(sign, 4);
+                BitConverter.GetBytes(3).CopyTo(sign, 8);
+                package.CopyTo(sign, 12);
+                // FILE_FLAG_OPEN_REPARSE_POINT
+                using (SafeFileHandle f = CreateFile(a[1], 0x40000000, 0, IntPtr.Zero, 3, 0x200000, IntPtr.Zero))
+                {
+                    IntPtr input = Marshal.AllocHGlobal(sign.Length), got = Marshal.AllocHGlobal(4);
+                    Marshal.Copy(sign, 0, input, sign.Length);
+                    // FSCTL_SET_REPARSE_POINT
+                    if (f.IsInvalid || !DeviceIoControl(f, 0x900A4, input, sign.Length, IntPtr.Zero, 0, got, IntPtr.Zero)) throw new Exception("nazwa aplikacji " + Marshal.GetLastWin32Error());
                 }
                 return 0;
             case "oplock":

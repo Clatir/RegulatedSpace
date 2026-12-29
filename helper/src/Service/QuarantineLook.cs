@@ -72,10 +72,10 @@ namespace RegulatedSpace
             catch (UnauthorizedAccessException e) { Log.Warn("zaplanowane zadania: " + e.Message); }
         }
 
-        /// <summary>Below the folder of Windows nothing is ever touched, so nothing there has to be known.</summary>
+        /// <summary>A place that can never be asked about need not be known.</summary>
         static void Note(List<QuarantinePlace> into, string place, string name, QuarantineFacts f, QuarantineNames names)
         {
-            if (place != null && !Protected.Within(place, f.Windows)) names.Note(into, place, name);
+            if (place != null && MayGo(place, f)) names.Note(into, place, name);
         }
 
         /// <summary>Only whose folder is whose: quick, for a list.</summary>
@@ -100,7 +100,7 @@ namespace RegulatedSpace
             using (RegistryKey k = root.OpenSubKey(path))
             {
                 if (k == null) return;
-                foreach (string name in k.GetSubKeyNames())
+                foreach (string name in RegistryNames.Keys(k))
                 {
                     try { using (RegistryKey one = k.OpenSubKey(name)) if (one != null) look(name, one); }
                     catch (SecurityException) { }
@@ -125,7 +125,7 @@ namespace RegulatedSpace
         {
             Action<RegistryKey> values = delegate(RegistryKey k)
             {
-                foreach (string name in k.GetValueNames()) names.Note(f.Synced, names.Place(Text(k, name)));
+                foreach (string name in RegistryNames.Values(k)) names.Note(f.Synced, names.Place(Text(k, name)));
             };
             Each(machine, CurrentVersion + "\\Explorer\\SyncRootManager", delegate(string name, RegistryKey k)
             {
@@ -138,7 +138,7 @@ namespace RegulatedSpace
             });
             Each(user, "Software\\SyncEngines\\Providers", delegate(string name, RegistryKey k)
             {
-                foreach (string s in k.GetSubKeyNames())
+                foreach (string s in RegistryNames.Keys(k))
                     using (RegistryKey one = k.OpenSubKey(s)) names.Note(f.Synced, names.Place(Text(one, "MountPoint")));
             });
         }
@@ -186,6 +186,12 @@ namespace RegulatedSpace
             return names.Place(c);
         }
 
+        /// <summary>Below the Windows folder only what is cleaned can be asked about, for example a driver a tool left in Temp.</summary>
+        static bool MayGo(string file, QuarantineFacts f)
+        {
+            return !Protected.Within(file, f.Windows) || WindowsPlaces.Allowed(file, f.Windows, f.ProgramData);
+        }
+
         static void Services(RegistryKey machine, QuarantineFacts f, QuarantineNames names)
         {
             Each(machine, "SYSTEM\\CurrentControlSet\\Services", delegate(string key, RegistryKey k)
@@ -198,8 +204,8 @@ namespace RegulatedSpace
                 {
                     if (raw == null) continue;
                     string c = raw.Trim();
-                    // Relative to Windows, and below its folder nothing is ever touched.
-                    if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase) || c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (c.StartsWith("system32\\", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (c.StartsWith("\\SystemRoot\\", StringComparison.OrdinalIgnoreCase)) c = f.Windows + c.Substring("\\SystemRoot".Length);
                     string file = Exe(c, names);
                     Note(f.Services, file, shown, f, names);
                 }
@@ -212,7 +218,7 @@ namespace RegulatedSpace
                 using (p)
                 {
                     string file = FileOf(p.Id);
-                    if (file != null && !Protected.Within(file, f.Windows)) f.Running.Add(new QuarantinePlace(file, file.Substring(file.LastIndexOf('\\') + 1)));
+                    if (file != null && MayGo(file, f)) f.Running.Add(new QuarantinePlace(file, file.Substring(file.LastIndexOf('\\') + 1)));
                 }
         }
 

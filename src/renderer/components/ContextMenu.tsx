@@ -1,11 +1,12 @@
 // adapted from RD src/renderer/components/ContextMenu.tsx @ 36452d6
 /**
  * The menu of the right button, Shift+F10 and the menu key: the program's own, over the page, cut to the window. Keys:
- * ↑ ↓ (skipping what is off), Home, End, Enter, space; Esc, Tab, a press outside, a scroll and a resize close it. The
+ * ↑ ↓ (skipping what is off), Home, End, Enter, space; Esc, Tab, a press outside, the wheel and a resize close it. The
  * focus goes back where it was.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { shownName } from '@shared/format'
 import { isEditable, onModal, useEscapeLayer } from '../lib/escape'
 import { cx } from './ui'
 
@@ -75,9 +76,11 @@ export function moveIndex(enabled: readonly boolean[], from: number, step: 1 | -
   return -1
 }
 
+/** What an item is, wherever it stands: the items may change while the menu is open. */
+const keyOf = (e: MenuEntry | undefined, i: number): string => (e && e.kind !== 'separator' && e.testId) || `${i}`
 const usable = (e: MenuEntry): boolean => e.kind !== 'separator' && !e.disabled
 
-export function ContextMenu({ at, items, onClose, label }: { at: Point; items: readonly MenuEntry[]; onClose: () => void; label: string }) {
+export function ContextMenu({ at, items, onClose, label, heading = false }: { at: Point; items: readonly MenuEntry[]; onClose: () => void; label: string; /** Shows the label too: over a list that moves it says whose menu this is. */ heading?: boolean }) {
   const [origin] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
   const closing = useRef(onClose)
   closing.current = onClose
@@ -85,7 +88,13 @@ export function ContextMenu({ at, items, onClose, label }: { at: Point; items: r
   const root = useRef<HTMLDivElement>(null)
   const nodes = useRef<Array<HTMLElement | null>>([])
   const enabled = items.map(usable)
-  const [active, setActive] = useState(() => moveIndex(enabled, -1, 1))
+  const [chosen, setChosen] = useState(() => {
+    const first = moveIndex(enabled, -1, 1)
+    return first < 0 ? null : keyOf(items[first], first)
+  })
+  // Kept by what it is: an item that went away or was switched off never hands the focus, and the next Enter, to another.
+  const active = items.findIndex((e, i) => keyOf(e, i) === chosen)
+  const setActive = (i: number) => setChosen(keyOf(items[i], i))
   const [place, setPlace] = useState({ left: at.x, top: at.y })
 
   useLayoutEffect(() => {
@@ -96,7 +105,7 @@ export function ContextMenu({ at, items, onClose, label }: { at: Point; items: r
   })
   useEffect(() => {
     ;(nodes.current[active] ?? root.current)?.focus({ preventScroll: true })
-  }, [active])
+  }, [active, chosen])
   useEffect(() => {
     const modal = onModal()
     const away = (e: Event) => {
@@ -104,13 +113,14 @@ export function ContextMenu({ at, items, onClose, label }: { at: Point; items: r
       closing.current()
     }
     document.addEventListener('pointerdown', away, true)
-    window.addEventListener('scroll', away, true)
+    // Not `scroll`: a list also moves by itself, when a row goes away or the bar under it grows with the row just chosen.
+    window.addEventListener('wheel', away, { capture: true, passive: true })
     window.addEventListener('resize', away)
     window.addEventListener('blur', away)
     return () => {
       modal.off()
       document.removeEventListener('pointerdown', away, true)
-      window.removeEventListener('scroll', away, true)
+      window.removeEventListener('wheel', away, true)
       window.removeEventListener('resize', away)
       window.removeEventListener('blur', away)
       // Back to where it was – unless something the pick opened has the focus already.
@@ -162,12 +172,17 @@ export function ContextMenu({ at, items, onClose, label }: { at: Point; items: r
         }
       }}
     >
+      {heading && (
+        <p aria-hidden="true" className="mb-1 w-0 min-w-full border-b border-line px-3 pt-0.5 pb-1.5 text-[12px] font-medium [overflow-wrap:anywhere]" data-testid="menu-heading">
+          {shownName(label)}
+        </p>
+      )}
       {items.map((e, i) =>
         e.kind === 'separator' ? (
           <div key={i} role="separator" className="my-1 border-t border-line" />
         ) : (
           <div
-            key={i}
+            key={keyOf(e, i)}
             ref={(el) => void (nodes.current[i] = el)}
             role="menuitem"
             tabIndex={-1}

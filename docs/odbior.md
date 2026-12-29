@@ -108,6 +108,48 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Po starcie każdy plik jest w folderze albo na liście kwarantanny. Program mówi, co zostało przerwane.
 - **Co oznacza błąd:** Pliku nie ma w żadnym z dwóch miejsc: niczego nie usuwaj i zgłoś, to błąd blokujący.
 
+### O34 Poprzedni Windows (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Gdy na C: jest folder `Windows.old`, zeskanuj dysk i wyczyść „Poprzedni Windows”. Nie zamykaj programu i patrz na okno.
+- **Oczekiwany efekt:** Jedno okno zgody Windowsa, potem widać, że sprzątanie trwa i jak długo. Na końcu jest zmierzone wolne miejsce, a w skanie „usunięte”.
+- **Co oznacza błąd:** Po 30 minutach zdanie „Windows nadal sprząta w tle”: zajrzyj na dysk za godzinę. Folder nadal pełny: Windows go nie oddał, program sam go nie ruszy.
+
+### O35 Zamknięcie przeglądarki i ciasteczka (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Przy otwartym Chrome albo Edge kliknij „Zamknij” przy jego kategorii. Potem wyczyść ciasteczka i od razu „Cofnij”.
+- **Oczekiwany efekt:** Przeglądarka zamyka się jak po kliknięciu „×”. Po czyszczeniu strony wylogowują, a po „Cofnij” konta znów są zalogowane.
+- **Co oznacza błąd:** Po „Cofnij” nadal wylogowane: napisz, która przeglądarka. Kwarantanna nadal ma te pliki.
+
+### O36 Otwarty Steam i programy Adobe (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Otwórz Steam i program Adobe, wejdź w „Czyszczenie” i sprawdź ich kategorie.
+- **Oczekiwany efekt:** Przy obu jest napisane, że program jest otwarty, i kategoria jest pomijana.
+- **Co oznacza błąd:** Kategorię da się zaznaczyć mimo otwartego programu: nie czyść jej i napisz, jak nazywa się proces w Menedżerze zadań.
+
+### O43 Jedna zgoda na kilka kategorii (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Czyszczenie” → zaznacz dwie kategorie, przy których jest napisane, że Windows zapyta o zgodę → „Wyczyść”. Drugi raz to samo, ale w oknie Windowsa kliknij „Nie”.
+- **Oczekiwany efekt:** Windows pyta raz o wszystko. Po „Nie” rzeczy administratora zostają na miejscu z tym powodem, reszta jest w kwarantannie, a drugie pytanie się nie pojawia.
+- **Co oznacza błąd:** Kilka okien zgody pod rząd: zgłoś, ile ich było i przy jakich kategoriach.
+
+### O44 Zamknięcie i zakończenie programu (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Na żywo”. Otwórz Notatnik, wpisz coś bez zapisywania i wybierz przy nim „Zakończ”. Potem to samo z programem uruchomionym jako administrator.
+- **Oczekiwany efekt:** Notatnik najpierw sam pyta o zapis. Zakończenie siłą to osobne okno z ostrzeżeniem, a przy programie administratora pyta też Windows.
+- **Co oznacza błąd:** Notatnik znika bez pytania: zgłoś, to błąd blokujący.
+
+### O45 Wyłączenie usługi, od której zależą inne (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → usługa programu, której nie potrzebujesz (np. aktualizator) → „Wyłącz”. Uruchom komputer ponownie i wybierz „Cofnij”.
+- **Oczekiwany efekt:** Usługa staje od razu i nie rusza po starcie. Gdy coś od niej zależy, okno mówi co. „Cofnij” przywraca poprzedni sposób startu.
+- **Co oznacza błąd:** Po starcie działa: program sam ją włącza, zgłoś jaki.
+
+### O46 Dodatki przeglądarek i Eksploratora (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Dodatki”. Przy dodatku Chrome, Edge i Firefoksa otwórz stronę dodatków. Wyłącz jeden dodatek Eksploratora i zaloguj się ponownie.
+- **Oczekiwany efekt:** Otwiera się strona dodatków w tym profilu, z którego jest dodatek. Dodatek Eksploratora znika z menu, a „Cofnij” go przywraca.
+- **Co oznacza błąd:** Otwiera się inny profil albo pusta karta: podaj przeglądarkę.
+
 ### O33 Opóźniony wpis wspólny na dwóch kontach (0.2.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Na komputerze z dwoma kontami opóźnij o 2 min program, który startuje dla wszystkich, i zaloguj się kolejno na oba konta.
@@ -120,8 +162,20 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - **Oczekiwany efekt:** Oba postępy idą równolegle, „Przerwij” działa osobno, a oba wyniki są „pełne”, z „Niewyjaśnione” najwyżej 0,1%. Dwie partycje jednego dysku idą po kolei („czeka na inny dysk”).
 - **Co oznacza błąd:** Skan C: „niepełny” tylko wtedy, gdy idzie razem z innym: zgłoś, to błąd kolejki zapisu.
 
+### O48 Zatrzymanie usługi i ponowny start komputera (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** „Co zamula” → „Usługi” → „Zatrzymaj teraz” przy usłudze programu. Wybierz „Uruchom ponownie” i otwórz „Zmiany”. Potem to samo jeszcze raz, ale z „Zamknij” i włączonym szybkim uruchamianiem.
+- **Oczekiwany efekt:** Po „Uruchom ponownie” wpis mówi, że nie ma czego cofać, i nie ma „Cofnij”. Po „Zamknij”, jeśli usługa nadal stoi, „Cofnij” ją uruchamia.
+- **Co oznacza błąd:** „Cofnij” przy działającej usłudze albo zdanie o ponownym uruchomieniu, którego nie było: zgłoś.
+
 ### O47 Skan dysku, na którym właśnie coś się dzieje (0.3.0)
 - [ ] Odebrane
 - **Jak sprawdzić:** Uruchom skan C: w trakcie pobierania gry albo dużej aktualizacji, a potem skan dysku talerzowego, jeśli go masz.
 - **Oczekiwany efekt:** Skan jest „pełny”, „Niewyjaśnione” najwyżej 0,1%. Może trwać dłużej, bo czyta dysk drugi raz.
 - **Co oznacza błąd:** „Niewyjaśnione” powyżej 0,1% mimo spokojnego dysku przy powtórzeniu albo skan dłuższy niż kilka minut na dysku talerzowym: zgłoś czas i rozmiar dysku.
+
+### O50 Gra z Game Pass i „Zabezpieczenia Windows” (0.4.0)
+- [ ] Odebrane
+- **Jak sprawdzić:** Uruchom grę z Game Pass → „Co zamula” → „Na żywo” → zaznacz jej proces. Potem otwórz okno „Zabezpieczenia Windows” i zaznacz jego proces.
+- **Oczekiwany efekt:** Przy grze „Zakończ” jest czynne, bez zdania o nieodczytanym pliku. Przy zabezpieczeniach jest odmowa.
+- **Co oznacza błąd:** Gry nie da się zakończyć albo zabezpieczenia można: zgłoś.

@@ -1,11 +1,18 @@
 /** What the tabs of „Co zamula” share: what could not be read, a list with the chosen row's bar, the warning dialog. */
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { formatNumber, plural, shortPath } from '@shared/format'
+import type { Protected } from '@shared/slow'
+import { ContextMenu, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { Dialog } from '../../components/Dialog'
+import { cx } from '../../components/ui'
 import { useApp } from '../../store/app'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { matches, nextOrder, ordered, type By, type Order } from '../../lib/lists'
 import { useToastLift } from '../../lib/useToastLift'
+import { uninstallsAt } from '../programs/owners'
+import { uninstallHere, usePrograms } from '../programs/store'
+import { copyPath } from '../scan/store'
+import { offerMenu, uninstallActions, type Action, type Now, type Offer } from './offers'
 import { load, showAll, useSlow, type Loaded, type ReadingId, type TabId } from './store'
 
 /** Sentences about what is missing from a list: the list is then not the whole truth. */
@@ -28,9 +35,15 @@ export function useChangeBlock(): string | null {
   return busy ? 'Trwa zmiana.' : null
 }
 
+export function useNow(): Now {
+  const block = useChangeBlock()
+  const busy = useSlow((s) => s.busy)
+  return { block, told: busy ? null : block }
+}
+
 /** A reason that stays on view: a disabled button says nothing by itself. */
 export const Why = ({ children }: { children: ReactNode }) => (
-  <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted" data-testid="slow-why">
+  <p className="min-w-0 grow basis-[320px] text-[12px] leading-snug text-muted" data-testid="slow-why">
     {children}
   </p>
 )
@@ -49,10 +62,10 @@ export function Waiting({ of, id }: { of: Loaded<unknown>; id: ReadingId }) {
   )
 }
 
-export function Bar({ children }: { children: ReactNode }) {
+export function Bar({ children, className }: { children: ReactNode; className?: string }) {
   const bar = useToastLift<HTMLElement>()
   return (
-    <section ref={bar} className="flex min-h-[60px] max-h-[45%] shrink-0 flex-col justify-center gap-1.5 overflow-y-auto border-t border-line bg-side px-5 py-2" aria-label="Zaznaczona pozycja" data-testid="slow-bar">
+    <section ref={bar} className={cx('flex max-h-[45%] shrink-0 flex-col justify-center gap-1.5 overflow-y-auto border-t border-line bg-side px-5 py-2', className ?? 'min-h-[60px]')} aria-label="Zaznaczona pozycja" data-testid="slow-bar">
       {children}
     </section>
   )
@@ -103,6 +116,8 @@ interface EntryListProps<R> {
   by: Readonly<Record<string, By<R>>>
   columns: Column<R>[]
   bar: (row: R) => ReactNode
+  /** The menu of the right button: the same actions as in the bar. */
+  menu: (row: R) => MenuEntry[]
   gaps?: readonly string[]
   empty: string
 }
@@ -111,7 +126,7 @@ interface EntryListProps<R> {
  * A list whose chosen row has its details and buttons below it. At first the top row is chosen, and that choice stays with
  * it: whatever moves on the list later, the buttons never come to stand for another entry by themselves.
  */
-export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
+export function EntryList<R extends { id: string; name: string }>(p: EntryListProps<R>) {
   const { tab } = p
   const chosen = useSlow((s) => s.selected[tab])
   const jump = useSlow((s) => s.jump)
@@ -128,6 +143,8 @@ export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
     if (top !== undefined) useSlow.setState((s) => ({ selected: { [tab]: top, ...s.selected } }))
   }, [tab, top])
   const at = top === undefined ? found : 0
+  const [menu, setMenu] = useState<{ id: string; at: Point } | null>(null)
+  const inMenu = menu && rows.find((r) => r.id === menu.id)
   const row = rows[at]
   const select = (i: number) => useSlow.setState((s) => ({ selected: { ...s.selected, [tab]: rows[i]!.id } }))
   return (
@@ -151,6 +168,7 @@ export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
             rowHeight={44}
             selected={at}
             onSelect={select}
+            onMenu={(i, at) => setMenu({ id: rows[i]!.id, at })}
             showKey={found < 0 ? undefined : jump}
             onShown={() => useSlow.setState({ jump: undefined })}
             initialScroll={useSlow.getState().scroll[tab]}
@@ -163,6 +181,7 @@ export function EntryList<R extends { id: string }>(p: EntryListProps<R>) {
         </div>
       )}
       {rows.length > 0 && <Bar>{row ? p.bar(row) : <p className="text-muted">Zaznacz pozycję, żeby zobaczyć szczegóły.</p>}</Bar>}
+      {menu && inMenu && <ContextMenu label={inMenu.name} heading at={menu.at} items={p.menu(inMenu)} onClose={() => setMenu(null)} />}
     </>
   )
 }
@@ -188,22 +207,87 @@ export function Name({ name, below, tags }: { name: string; below: string; tags?
   )
 }
 
+/** The buttons of an offer; `beside` goes with the one it is named after. */
+export function Buttons({ offer, beside = {} }: { offer: Offer; beside?: Record<string, ReactNode> }) {
+  return (
+    <>
+      {offer.actions.map((a) => {
+        const button = (
+          <button key={a.testId} type="button" className={cx('btn', a.main && 'btn-accent')} disabled={a.off !== null} title={a.off ?? a.note} onClick={a.run} data-testid={a.testId}>
+            {a.label}
+          </button>
+        )
+        return beside[a.testId] ? (
+          <span key={a.testId} className="flex items-center gap-1.5">
+            {button}
+            {beside[a.testId]}
+          </span>
+        ) : (
+          button
+        )
+      })}
+      {offer.why && <Why>{offer.why}</Why>}
+    </>
+  )
+}
+
+/** „Odinstaluj program” for the file of a chosen thing, and what is known of its program. `guarded`: of that thing. */
+export function useUninstall(program: string | null, guarded: Protected | null): { actions: Action[]; words: string | null } {
+  const data = usePrograms((s) => s.data)
+  const uninstalling = usePrograms((s) => s.uninstalling)
+  const error = usePrograms((s) => s.error)
+  if (!program) return { actions: [], words: null }
+  if (!data) return { actions: [], words: error ? `Nie wiadomo, do którego programu należy ten plik. ${error}` : null }
+  const choices = uninstallsAt(program, { data, uninstalling })
+  if (!choices.length) return { actions: [], words: null }
+  const names = `Program: ${choices.map((c) => c.program.name).join(', ')}.`
+  const never = choices.length === 1 && !choices[0]!.program.canUninstall ? ` ${choices[0]!.why}` : ''
+  return { actions: uninstallActions(choices, (p) => uninstallHere(p, guarded)), words: names + never }
+}
+
+/** What stands in the bar of a chosen entry: its details, then what can be done with it. */
+export function EntryBar({ children, offer, program, guarded, beside }: { children: ReactNode; offer: Offer; program: string | null; guarded: Protected | null; beside?: Record<string, ReactNode> }) {
+  const uninstall = useUninstall(program, guarded)
+  return (
+    <>
+      <div className="min-w-0">
+        {children}
+        {guarded && guarded.warning !== offer.why && <p className="text-[12px] leading-snug text-warn">{guarded.warning}</p>}
+        {uninstall.words && (
+          <p className="text-[12px] text-muted" data-testid="slow-program">
+            {uninstall.words}
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Buttons offer={{ ...offer, actions: [...offer.actions, ...uninstall.actions] }} beside={beside} />
+      </div>
+    </>
+  )
+}
+
+/** The menu of a row: what its bar offers, and the path. */
+export const rowMenu = (offer: Offer, program: string | null, guarded: Protected | null): MenuEntry[] => {
+  const uninstall = program ? uninstallActions(uninstallsAt(program), (p) => uninstallHere(p, guarded)) : []
+  return [...offerMenu(offer), ...offerMenu({ actions: uninstall, why: null }).filter(() => uninstall.length > 0), ...(program ? [{ kind: 'separator' } as const, { label: 'Kopiuj ścieżkę', onPick: () => copyPath(program), testId: 'menu-copy' }] : [])]
+}
+
 export function WarnDialog() {
   const warn = useSlow((s) => s.warn)
   if (!warn) return null
   const close = () => useSlow.setState({ warn: null })
   return (
     <Dialog
-      title={`Zmienić „${warn.name}”?`}
+      title={warn.title}
       onClose={close}
       data-testid="warn-dialog"
       actions={
         <>
           <button type="button" className="btn" onClick={close} data-autofocus="">
-            Zostaw bez zmian
+            {warn.no}
           </button>
           <button type="button" className="btn btn-accent" onClick={warn.go} data-testid="warn-confirm">
-            Mimo to zmień
+            {warn.yes}
           </button>
         </>
       }
@@ -211,7 +295,7 @@ export function WarnDialog() {
       <p className="leading-snug" data-testid="warn-text">
         {warn.warning}
       </p>
-      <p className="leading-snug text-muted">Zmianę można potem cofnąć w zakładce „Zmiany”.</p>
+      {warn.note && <p className="leading-snug text-muted">{warn.note}</p>}
     </Dialog>
   )
 }

@@ -31,6 +31,8 @@ namespace RegulatedSpace
             table["usage.system"] = delegate(Client c, Dictionary<string, object> a, JObj r) { UsageReader.Fill(r, config.Owner); return null; };
             table["scan.cancel"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Cancel(ScanId(a)); return null; };
             table["scan.release"] = delegate(Client c, Dictionary<string, object> a, JObj r) { scans.Release(ScanId(a)); return null; };
+            table["clean.ticket"] = delegate(Client c, Dictionary<string, object> a, JObj r) { CleanTickets.Create(a, r); return null; };
+            table["clean.result"] = delegate(Client c, Dictionary<string, object> a, JObj r) { CleanTickets.Freed(a, r); return null; };
             new SlowCommands(config).AddTo(delegate(string name, Action<Client, Dictionary<string, object>, JObj> work)
             {
                 table[name] = delegate(Client c, Dictionary<string, object> a, JObj r) { work(c, a, r); return null; };
@@ -67,7 +69,7 @@ namespace RegulatedSpace
                 // The rights can change while the service runs: „Kontynuuj” in the Explorer. A scan can be stopped all the same.
                 if (cmd != "scan.cancel" && Folders.DistrustData() != null) throw new Refusal(Codes.Failed, ExitCode.Text(ExitCode.ServiceFolder));
                 Func<Client, Dictionary<string, object>, Action<JObj>> question;
-                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, question(client, m)); return; }
+                if (cmd != null && beside.TryGetValue(cmd, out question)) { Beside(client, id, delegate() { return question(client, m); }); return; }
                 if (cmd == null || !table.TryGetValue(cmd, out command)) answer = Lines.No(id, Codes.Unknown, "Pomocnik nie zna takiego polecenia.");
                 else
                 {
@@ -86,12 +88,20 @@ namespace RegulatedSpace
             if (after != null) after();
         }
 
-        void Beside(Client client, long id, Action<JObj> work)
+        /// <summary>A place is taken before the question is asked: one that has already changed something may not be turned away.</summary>
+        void Beside(Client client, long id, Func<Action<JObj>> question)
         {
             if (Interlocked.Increment(ref working) > MostBeside)
             {
                 Interlocked.Decrement(ref working);
                 throw new Refusal(Codes.Busy, "Pomocnik odpowiada już na kilka takich pytań. Spróbuj za chwilę.");
+            }
+            Action<JObj> work;
+            try { work = question(); }
+            catch
+            {
+                Interlocked.Decrement(ref working);
+                throw;
             }
             Thread t = new Thread(delegate()
             {

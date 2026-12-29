@@ -163,7 +163,7 @@ namespace RegulatedSpace
         static Guarded Judge(string command, out string program, out string arguments)
         {
             CommandLine.Split(command, There, out program, out arguments);
-            return Guarded.Find(null, program ?? CommandLine.Named(command), command, ProgramFile.Publisher(program));
+            return Guarded.Find(null, program ?? CommandLine.Named(command), command, ProgramFile.MakerOf(program));
         }
 
         static void Take(StartupEntry e, string command)
@@ -243,7 +243,7 @@ namespace RegulatedSpace
 
         static Guarded JudgeFile(string target, string program, string arguments)
         {
-            return Guarded.Find(null, program ?? target, arguments.Length == 0 ? target : target + " " + arguments, ProgramFile.Publisher(program));
+            return Guarded.Find(null, program ?? target, arguments.Length == 0 ? target : target + " " + arguments, ProgramFile.MakerOf(program));
         }
 
         /// <summary>The file in the Startup folder and what it leads to; the answer: the shortcut, null = another file.</summary>
@@ -321,14 +321,14 @@ namespace RegulatedSpace
             if (cut < 0 || name.IndexOf('\\', cut + 1) >= 0 || cut == name.Length - 1) throw Bad();
             e.Family = name.Substring(0, cut);
             if (!FamilyName(e.Family)) throw Bad();
-            e.Guard = Guarded.Find(null, null, e.Family + "!" + name.Substring(cut + 1), null);
+            e.Guard = Guarded.Find(null, null, e.Family + "!" + name.Substring(cut + 1), Maker.Nobody);
             e.NoDelay = "Aplikacji ze Sklepu nie da się opóźnić: Windows uruchamia ją sam. Możesz ją wyłączyć.";
             bool there = false;
             SafeRegistryHandle packages = RawKey.Open(RawKey.Classes, who.Sid, Model + "Repository\\Packages", RawKey.Read, false);
             if (packages == null) throw None();
             using (RegistryKey all = RegistryKey.FromHandle(packages, RegistryView.Registry64))
             {
-                foreach (string full in all.GetSubKeyNames())
+                foreach (string full in RegistryNames.Keys(all))
                 {
                     // Name_Version_Architecture_Resource_Publisher → Name_Publisher
                     string[] part = full.Split('_');

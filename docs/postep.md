@@ -25,7 +25,7 @@ startu mierzy od zalogowania, bo po szybkim uruchamianiu zadania „przy starcie
 | W29 Zasilanie, monitor, hibernacja, budzenie | Opus xhigh | `claude/w-ustawienia` | T576–T583 | gotowe (dwa przeglądy) |
 | W30 Pomiar następnego startu | Opus xhigh | `claude/w-start` | T584–T591 | gotowe (dwa przeglądy) |
 | W31 Wielkość interfejsu i kolejka odinstalowania | Opus high | `claude/w-kolejka` | T592–T599 | gotowe (dwa przeglądy) |
-| W32 Klatki gry (PresentMon) | Opus xhigh | `claude/w-klatki` | T600–T607 | połączone; przegląd |
+| W32 Klatki gry (PresentMon) | Opus xhigh | `claude/w-klatki` | T600–T607 | połączone, poprawki po przeglądzie też; drugi przegląd |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |

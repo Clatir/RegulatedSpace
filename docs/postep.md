@@ -19,13 +19,13 @@ startu mierzy od zalogowania, bo po szybkim uruchamianiu zadania „przy starcie
 ## Zadania
 | Zadanie | Wykonawca | Gałąź | Zakres T | Stan |
 | --- | --- | --- | --- | --- |
-| W26 Kwarantanna na dysku sieciowym: agent i zgoda | Opus xhigh | `claude/w-siec-pomocnik` | T552–T559 | w toku |
-| W27 Przenoszenie z dysku sieciowego i na niego | Opus xhigh | `claude/w-siec-przenoszenie` | T560–T567 | w toku |
-| W28 Dyski sieciowe w oknie: kierowanie, dziennik, ekrany | Opus xhigh | `claude/w-siec-okno` | T568–T575 | gotowe (trzy przeglądy); próba z prawdziwym agentem po W26 |
-| W29 Zasilanie, monitor, hibernacja, budzenie | Opus xhigh | `claude/w-ustawienia` | T576–T583 | gotowe (dwa przeglądy) |
+| W26 Kwarantanna na dysku sieciowym: agent i zgoda | Opus xhigh | `claude/w-siec-pomocnik` | T552–T559 | połączone (trzeci przegląd w toku) |
+| W27 Przenoszenie z dysku sieciowego i na niego | Opus xhigh | `claude/w-siec-przenoszenie` | T560–T567 | gotowe (trzy przeglądy) |
+| W28 Dyski sieciowe w oknie: kierowanie, dziennik, ekrany | Opus xhigh | `claude/w-siec-okno` | T568–T575 | gotowe (trzy przeglądy), z prawdziwym agentem też |
+| W29 Zasilanie, monitor, hibernacja, budzenie | Opus xhigh | `claude/w-ustawienia` | T576–T583 | gotowe (trzy przeglądy) |
 | W30 Pomiar następnego startu | Opus xhigh | `claude/w-start` | T584–T591 | gotowe (dwa przeglądy) |
 | W31 Wielkość interfejsu i kolejka odinstalowania | Opus high | `claude/w-kolejka` | T592–T599 | gotowe (dwa przeglądy) |
-| W32 Klatki gry (PresentMon) | Opus xhigh | `claude/w-klatki` | T600–T607 | połączone, poprawki po przeglądzie też; drugi przegląd |
+| W32 Klatki gry (PresentMon) | Opus xhigh | `claude/w-klatki` | T600–T607 | gotowe (trzy przeglądy) |
 
 ## Decyzje w trybie samodzielnym
 | Co | Opcje | Wybór i powód | Commit | Jak cofnąć |
@@ -75,6 +75,10 @@ Z przeglądów 0.1.0 i z porównania z wcześniejszymi programami właściciela 
 - **0.5.0:** krótka nazwa po zmiennej (`%ProgramFiles%\TAILSC~1`) w środku polecenia nie jest rozwijana; zostaje sprawdzenie wydawcy.
 - **1.0.0:** niezależna wyrocznia i porównanie przeniesionego kodu ze źródłem: zrobione (wyrocznia w `tests/unit/wyrocznia`; pliki pochodzą
   z najnowszego stanu źródeł, więc nie ma nowszych poprawek do wzięcia).
+- **1.1.0, dyski sieciowe:** na serwerze, który zmyśla numery plików, folder z zawartością nie daje się usunąć trwale; własny Kosz serwera
+  poznajemy tylko po nazwach `#recycle`, `@Recycle` i `.recycle`; folder na serwerze innym niż Windows z czymś otwartym w środku zostaje cały.
+  Prawdziwy NAS nie był próbowany: O51, O52, O57 i O60 w `docs/odbior.md`.
+- **1.1.0, pomiar startu:** zmianę zegara w trakcie poznajemy po dzienniku Windowsa; pewniejsze byłoby porównanie z zegarem, którego nikt nie przestawia.
 - **Bez terminu:** odinstalowanie programu z drugiego konta usuwa, za zgodą Windowsa, także pomocnika używanego przez pierwsze; wersja pliku
   programu przy opóźnianiu czytana bez limitu czasu; wynik skanu powyżej 2 GB (około 20 mln plików) nie wczyta się w całości.
 

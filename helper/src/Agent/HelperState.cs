@@ -14,9 +14,6 @@ namespace RegulatedSpace
             ServiceState s = ServiceControl.Look();
             string state, detail = null;
             if (!s.Exists) { state = "missing"; installed = null; }
-            // rs-setup of this program would refuse. The account that has the helper goes on working with a newer one: commands are
-            // only added, and what one side does not know it refuses.
-            else if (!s.Allowed && bundled != null && HelperVersion.Compare(HelperVersion.Installed(), bundled) > 0) { state = "newer"; detail = "Na tym komputerze jest już nowszy pomocnik (wersja " + installed + "), zainstalowany przez inne konto Windowsa. Zaktualizuj program na tym koncie."; }
             else if (!s.Allowed) { state = "error"; detail = "Pomocnika zainstalowało inne konto Windowsa. Instalacja z tego konta przejmie go dla siebie."; }
             else if (installed == null) { state = "error"; detail = "Usługa pomocnika jest, ale brakuje jej programu. Zainstaluj pomocnika jeszcze raz."; }
             else if (s.Command != null && !string.Equals(s.Command, "\"" + Places.ServiceExe + "\"", StringComparison.OrdinalIgnoreCase)) { state = "error"; detail = "Usługa pomocnika uruchamia inny program niż powinna. Zainstaluj pomocnika jeszcze raz."; }
@@ -24,6 +21,16 @@ namespace RegulatedSpace
             // Two different versions: an update was cut off between the two files.
             else if (admin != installed) { state = "outdated"; detail = ExitCode.Text(ExitCode.OtherVersion); }
             else state = bundled != null && HelperVersion.Compare(installed, bundled) < 0 ? "outdated" : "ready";
+            // rs-setup of this program would refuse, so nobody is sent to it. The account that has the helper goes on working with a
+            // newer one that is whole: commands are only added, and what one side does not know it refuses.
+            string lowest = HelperVersion.Lowest();
+            if (s.Exists && state != "ready" && bundled != null && HelperVersion.Compare(lowest, bundled) > 0)
+            {
+                state = "newer";
+                detail = s.Allowed
+                    ? "Pomocnik nie działa, a jego pliki są nowsze (wersja " + lowest + ") niż ten program, więc ten program go nie naprawi. Zaktualizuj program."
+                    : "Na tym komputerze jest już nowszy pomocnik (wersja " + lowest + "), zainstalowany przez inne konto Windowsa. Zaktualizuj program na tym koncie.";
+            }
             r.Set("state", state).Set("installed", installed).Set("bundled", bundled).Set("detail", detail);
         }
     }

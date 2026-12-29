@@ -2232,6 +2232,7 @@ test('czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń
     task('Sprzątanie testowe', `-Execute 'powershell.exe' -Argument '-NoProfile -File "${dir}\\Skrypty\\sprzątaj.ps1"'`),
     task('Nocne testowe', `-Execute 'cmd.exe' -Argument '/c nocne.cmd' -WorkingDirectory '${dir}\\Start'`)
   ].join('\n'))
+  const leaving = async (path: string): Promise<Measured> => ((await good('files.measure', { paths: [path], leaving: true })).items as Measured[])[0]!
   try {
     const from = Date.now()
     for (const [path, name] of [['Dostawca', 'Aktualizacja'], ['Dostawca\\bin', 'Aktualizacja'], ['Dostawca\\bin\\aktualizacja.exe', 'Aktualizacja'], ['Dostawca\\bin\\obok.dll', 'Aktualizacja'], ['Skrypty', 'Sprzątanie'], ['Skrypty\\sprzątaj.ps1', 'Sprzątanie'], ['Start', 'Nocne'], ['Start\\nocne.cmd', 'Nocne']] as const) {
@@ -2239,8 +2240,11 @@ test('czego używa zaplanowane zadanie, zostaje: program, skrypt z jego poleceń
       expect(r, path).toMatchObject({ code: 'odmowa' })
       expect(r.error, path).toMatch(new RegExp(`zadani.*„${name} testow`))
       expect(existsSync(`${dir}\\${path}`), path).toBe(true)
+      // Before a move to another disk it is said at once, not after an hour of copying.
+      expect.soft(await leaving(`${dir}\\${path}`), path).toMatchObject({ code: 'odmowa', error: r.error })
     }
     say(`zaplanowane zadania: 8 odmów w ${Date.now() - from} ms`)
+    for (const path of ['Inny', 'Dostawca\\dane']) expect((await leaving(`${dir}\\${path}`)).stamp, path).toMatch(/^[0-9a-f]{48}$/)
     // No consent of Windows is asked for it either.
     const [m] = await measure(`${dir}\\Dostawca`)
     expect(asOwner('q.allow', { items: [exact(m!)], reason: 'Test', keep: [] })).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringMatching(/Aktualizacja testowa/) })

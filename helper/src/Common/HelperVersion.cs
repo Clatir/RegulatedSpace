@@ -13,11 +13,14 @@ namespace RegulatedSpace
             return File.Exists(file) ? FileVersionInfo.GetVersionInfo(file).ProductVersion : null;
         }
 
-        /// <summary>null = there is none, or an update was cut off between the two files.</summary>
-        public static string Installed()
+        /// <summary>
+        /// What rs-setup may not be older than. After an update cut off between the two files that is the older of them: either
+        /// version may finish, but none from before both. null = one of the files is missing.
+        /// </summary>
+        public static string Lowest()
         {
-            string service = Of(Places.ServiceExe);
-            return service == Of(Places.AdminExe) ? service : null;
+            string service = Of(Places.ServiceExe), admin = Of(Places.AdminExe);
+            return Compare(service, admin) < 0 ? service : admin;
         }
 
         /// <summary>Less than zero = `a` is older. Something unreadable is older than everything.</summary>

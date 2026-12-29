@@ -89,15 +89,15 @@ namespace RegulatedSpace
         // ------------------------------------------------------------ install
 
         /// <summary>
-        /// Never over a newer helper that is whole: another account with an older program would bring back what was mended since.
-        /// The same version is a repair, and after an update cut off between the two files either version may finish.
+        /// Never over a newer helper: another account with an older program would bring back what was mended since. The same
+        /// version is a repair, and after an update cut off between the two files either of the two versions may finish.
         /// </summary>
         static int Install(string owner, string testRoot)
         {
             Folder(Places.ProgramFiles, Names.Folder, Folders.ProgramRights, ExitCode.ProgramFolder, null);
             using (FileStream alone = Alone())
             {
-                if (ServiceControl.Look().Exists && HelperVersion.Compare(HelperVersion.Installed(), Build.Version) > 0)
+                if (ServiceControl.Look().Exists && HelperVersion.Compare(HelperVersion.Lowest(), Build.Version) > 0)
                 {
                     alone.Dispose();
                     DropFile(LockFile);

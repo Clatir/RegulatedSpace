@@ -159,7 +159,7 @@ namespace RegulatedSpace.Files
                     catch (Refusal x) { Log.Warn("wpis kwarantanny " + id + ": " + x.Message); }
                     return;
                 }
-                if (gone.Things > before) throw new Refusal(QuarantineExit.Partly, "Części nie udało się usunąć i nadal leży w kwarantannie. " + stayed.Message);
+                if (gone.Things > before) throw new Refusal(QuarantineExit.Partly, stayed.Message);
                 // Nothing went, so it is still whole.
                 if (!e.Purging) NetFile.RemoveFile(note);
                 throw stayed;

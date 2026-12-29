@@ -107,7 +107,7 @@ interface Page {
   total: number
   version: string
   gaps: string[]
-  gapsOf: { share: string; text: string }[]
+  gapsOf: { share: string; text: string; others?: true }[]
 }
 
 async function good(cmd: string, args: Record<string, unknown> = {}): Promise<Line> {
@@ -494,9 +494,9 @@ test('sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a
     const seen = left.find((i) => i.id === film)
     if (seen) expect(seen.files, `punkt ${n}`).toBe(Object.values(rest).filter((v) => v !== 'folder').length)
     if (seen && seen.files < 4) expect(seen.partial).toBe(true)
-    // The old consent is used up, or it is about something else by now.
     if (left.length) {
-      expect(await purge(ticketId, ...left.map((i) => i.id))).toMatchObject({ ok: false })
+      // Cut off before the question, it is still good for exactly this; later it is used up, or something else lies there.
+      if (n > 1) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
       const r = await purge(await allowed(...left.map((i) => i.id)), ...left.map((i) => i.id))
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: left.reduce((a, i) => a + i.files, 0), bytes: left.reduce((a, i) => a + i.bytes, 0) })
     }
@@ -624,6 +624,7 @@ test('sieć: cudze i nieczytelne rzeczy to zdanie, a nie pozycja, i nic ich nie 
   rmSync(`${held(link)}\\item`)
   symlinkSync(`${ROOT}\\cudze`, `${held(link)}\\item`, 'junction')
   mkdirSync(`${HOLD}\\nie nasze`)
+  mkdirSync(`${HOLD}\\@eaDir`)
   const before = tree(HOLD)
   const p = await page()
   expect(p.items.map((i) => i.id)).toEqual([mine])
@@ -632,6 +633,8 @@ test('sieć: cudze i nieczytelne rzeczy to zdanie, a nie pozycja, i nic ich nie 
   expect(p.gaps, words).toHaveLength(5)
   expect(words).toContain(`W „N:\\${FOLDER}” leży 1 rzecz z innego konta.`)
   expect(new Set(p.gapsOf.map((g) => g.share))).toEqual(new Set([SHARE]))
+  // Of these two nobody has to think that something of this account may be missing.
+  expect(p.gapsOf.filter((g) => g.others).map((g) => g.text)).toEqual([expect.stringContaining('z innego konta'), expect.stringContaining('leży coś, czego program tam nie położył')])
   for (const id of [broken, bare, link]) expect(words).toContain(`„N:\\${FOLDER}\\${id.slice(5)}”`)
   for (const id of [other, broken, bare, link]) {
     expect(await restore(id), id).toMatchObject([{ id, code: expect.stringMatching(/^(brak|odmowa)$/) }])
@@ -892,7 +895,7 @@ test('sieć: okno i agent mówią jednym językiem: skan, kwarantanna, powrót, 
   await new Promise((r) => hold.stdout!.once('data', r))
   const part = await bin.purge([id], { files: m!.files, bytes: m!.bytes })
   hold.kill()
-  expect(part, JSON.stringify(part)).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringMatching(/tylko część: 1 plik/) })
+  expect(part, JSON.stringify(part)).toMatchObject({ ok: false, code: 'czesciowo', error: expect.stringMatching(/tylko część: 1\splik/) })
   expect(await bin.list()).toMatchObject({ ok: true, value: { items: [{ id, partial: true, files: 1 }] } })
   // A service that cannot be asked: nothing has gone, and the window does not say that it does not know.
   await sleep(500)

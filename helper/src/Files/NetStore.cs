@@ -211,7 +211,8 @@ namespace RegulatedSpace.Files
             strange = 0;
             foreach (FolderEntry e in disk.List(store.Folder, store.Folder))
                 if (Tickets.ValidId(e.Name) && (e.Attributes & Native.ATTR_DIRECTORY) != 0 && !NetEntry.Link(e)) ids.Add(e.Name);
-                else strange++;
+                // Its server writes what it likes into any folder.
+                else if (!NetRules.OfServer(e.Name)) strange++;
             return ids;
         }
 

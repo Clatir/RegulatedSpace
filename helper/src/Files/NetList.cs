@@ -174,13 +174,13 @@ namespace RegulatedSpace.Files
             string me = NetCommands.Account();
             Found[] found = All(new NetDisks(me, new string[0]).All(), me);
 
-            List<KeyValuePair<NetDisk, string>> said = new List<KeyValuePair<NetDisk, string>>(), unread = new List<KeyValuePair<NetDisk, string>>();
+            List<Gap> said = new List<Gap>(), unread = new List<Gap>();
             List<JObj> all = new List<JObj>();
             Dictionary<string, Found> stores = new Dictionary<string, Found>();
             Dictionary<string, KeyValuePair<string, NetDisk>> known = new Dictionary<string, KeyValuePair<string, NetDisk>>();
             foreach (Found f in found)
             {
-                if (f.Silent != null) { Tell(said, f.Disk, f.Silent); continue; }
+                if (f.Silent != null) { said.Add(new Gap(f, f.Silent, false)); continue; }
                 if (f.Folder == null) continue;
                 // One share under two names of its server.
                 if (stores.ContainsKey(f.Mark)) continue;
@@ -198,11 +198,11 @@ namespace RegulatedSpace.Files
                     SeenOn(row.Id, f.Disk);
                     all.Add(row.Shown);
                 }
-                if (copyOf != null) Tell(said, f.Disk, "Dysk " + Named(f.Disk) + " ma kopię kwarantanny z dysku " + Named(copyOf) + ". Rzeczy z tej kopii nie ma na liście.");
-                if (f.Others > 0) Tell(said, f.Disk, OthersWhy(f));
-                for (int i = 0; i < f.Gaps.Count && i < MostGaps; i++) Tell(unread, f.Disk, f.Gaps[i]);
-                if (f.Gaps.Count > MostGaps) Tell(unread, f.Disk, "W „" + f.Folder + "” jest jeszcze więcej rzeczy, których nie da się odczytać (" + (f.Gaps.Count - MostGaps) + "). Nadal tam leżą.");
-                if (f.Strange > 0) Tell(unread, f.Disk, "W „" + f.Folder + "” leży coś, czego program tam nie położył. Nie rusza tego.");
+                if (copyOf != null) said.Add(new Gap(f, "Dysk " + Named(f.Disk) + " ma kopię kwarantanny z dysku " + Named(copyOf) + ". Rzeczy z tej kopii nie ma na liście.", false));
+                if (f.Others > 0) said.Add(new Gap(f, OthersWhy(f), true));
+                for (int i = 0; i < f.Gaps.Count && i < MostGaps; i++) unread.Add(new Gap(f, f.Gaps[i], false));
+                if (f.Gaps.Count > MostGaps) unread.Add(new Gap(f, "W „" + f.Folder + "” jest jeszcze więcej rzeczy, których nie da się odczytać (" + (f.Gaps.Count - MostGaps) + "). Nadal tam leżą.", false));
+                if (f.Strange > 0) unread.Add(new Gap(f, "W „" + f.Folder + "” leży coś, czego program tam nie położył. Nie rusza tego.", true));
                 if (f.Left.Count > 0 || f.Rows.Count + f.Others + f.Gaps.Count + f.Strange == 0) Clean(f, me);
             }
             said.AddRange(unread);
@@ -223,21 +223,34 @@ namespace RegulatedSpace.Files
             }
             List<object> gaps = new List<object>(), of = new List<object>();
             text = 0;
-            foreach (KeyValuePair<NetDisk, string> s in said)
+            foreach (Gap g in said)
             {
-                text += 100 + 6 * s.Value.Length + 3 * s.Key.Address.Length;
+                text += 100 + 6 * g.Text.Length + 3 * g.Share.Length;
                 if (text > MostGapText)
                 {
                     gaps.Add("Takich miejsc na dyskach sieciowych jest więcej, ale nie mieszczą się na tej liście.");
                     break;
                 }
-                gaps.Add(s.Value);
-                of.Add(new JObj().Set("share", s.Key.Address).Set("text", s.Value));
+                gaps.Add(g.Text);
+                JObj o = new JObj().Set("share", g.Share).Set("text", g.Text);
+                of.Add(g.Others ? o.Set("others", true) : o);
             }
             r.Set("items", page).Set("total", all.Count).Set("version", VersionOf(all)).Set("gaps", gaps).Set("gapsOf", of);
         }
 
-        static void Tell(List<KeyValuePair<NetDisk, string>> all, NetDisk disk, string text) { all.Add(new KeyValuePair<NetDisk, string>(disk, text)); }
+        sealed class Gap
+        {
+            public readonly string Share, Text;
+            /// <summary>It is about what is not of this account, so nothing of it is missing on the list.</summary>
+            public readonly bool Others;
+
+            public Gap(Found f, string text, bool others)
+            {
+                Share = f.Disk.Address;
+                Text = text;
+                Others = others;
+            }
+        }
 
         static void Clean(Found f, string me)
         {

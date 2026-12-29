@@ -8,7 +8,7 @@ import { isOwn, queueOrder, type ProgramEntry, type ProgramsApi, type QueueRow, 
 import { errorSentence } from '@shared/systemErrors'
 import type { Busy } from '../features'
 
-type QueueApi = Pick<ProgramsApi, 'uninstall' | 'uninstallMany' | 'stopQueue' | 'skipInQueue' | 'queue' | 'onQueue'>
+type QueueApi = Pick<ProgramsApi, 'leftovers' | 'uninstall' | 'uninstallMany' | 'stopQueue' | 'skipInQueue' | 'queue' | 'onQueue'>
 
 export interface QueueDeps {
   uninstall: ProgramsApi['uninstall']
@@ -124,6 +124,16 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
   }
 
   return {
+    /** Also for the page: a game it finds gone later is written into the result kept here. */
+    leftovers: async (id) => {
+      const r = await d.leftovers(id)
+      const row = taken === 'kolejka' ? undefined : rows.find((x) => x.id === id)
+      if (row && r.ok && r.value.gone) {
+        delete row.error
+        Object.assign(row, { state: 'odinstalowany', result: r.value })
+      }
+      return r
+    },
     uninstall: async (id) => {
       if (taken) return refused()
       taken = 'jeden'

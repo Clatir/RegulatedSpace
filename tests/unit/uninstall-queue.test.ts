@@ -310,6 +310,20 @@ describe('kolejka odinstalowania', () => {
     expect([`hkcu:${nsis.guid}`, `hklm64:${nsis.guid.toLowerCase()}`, 'hkcu:RegulatedSpace', `hkcu:${nsis.guid}-inny`, `store:${nsis.guid}`].map(isOwn)).toEqual([true, true, false, false, false])
   })
 
+  it('gra usunięta po końcu kolejki jest dopisana do jej wyniku', async () => {
+    const t = computer(['a'], { a: 'steam' })
+    const all = t.q.uninstallMany(['a'])
+    await settled()
+    await t.end('a', stays(true))
+    await t.q.skipInQueue()
+    await all
+    expect(await t.q.leftovers('a')).toMatchObject({ ok: true, value: { gone: false } })
+    expect(await t.states()).toBe('a:biblioteka')
+    t.listed.delete('a')
+    await t.q.leftovers('a')
+    expect(await t.q.queue()).toMatchObject([{ id: 'a', state: 'odinstalowany', result: { leftovers: [{ path: 'C:\\Dane\\a' }] } }])
+  })
+
   it('wynik zostaje do następnej kolejki', async () => {
     const t = computer()
     const all = t.q.uninstallMany(['a'])

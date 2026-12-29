@@ -1,6 +1,6 @@
 // adapted from RD src/renderer/components/Dialog.tsx @ 36452d6
 /**
- * A dialog: over the page, closed by Esc and by its own buttons. It opens only on a click. Tab stays inside it, the focus
+ * A dialog: over the page, closed by Esc and by its own buttons. It opens on a click, or by itself with a result somebody waits for (`unasked`). Tab stays inside it, the focus
  * goes back where it was when it closes (lib/focus when that is gone), and the pages' shortcuts wait meanwhile.
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react'
@@ -16,6 +16,7 @@ export function Dialog({
   actions,
   onClose,
   wide,
+  unasked,
   ...rest
 }: {
   title: ReactNode
@@ -23,6 +24,8 @@ export function Dialog({
   actions?: ReactNode
   onClose: () => void
   wide?: boolean
+  /** Appears while the person may be typing: the focus goes to the window itself, so that no key presses anything in it. */
+  unasked?: boolean
   'data-testid'?: string
 }) {
   useEscapeLayer(true, onClose)
@@ -37,7 +40,7 @@ export function Dialog({
     mine.current = modal.id
     const named = box.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])')
     const first = named ?? box.current?.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])')
-    ;(first ?? box.current)?.focus()
+    ;((!unasked && first) || box.current)?.focus()
     // Tab of the whole document while this is the newest dialog: with the focus gone to the body it comes back in.
     const onKey = (e: KeyboardEvent) => {
       const b = box.current

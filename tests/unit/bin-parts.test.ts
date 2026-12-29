@@ -520,6 +520,20 @@ describe('programs', () => {
     const last: ReturnType<typeof programs> = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? ok({ gone: true, launcher: false, waited: false }) : null) })
     expect(await last.api.uninstall('hklm64:A')).toMatchObject({ ok: true, value: { gone: true, waited: false, gaps: [expect.stringContaining('nadal działa')] } })
   })
+  it('leaves out of the kept result the folders that are gone since', async () => {
+    const data = join(dir, 'dane')
+    // The path is made with „\\”, which on Linux is one name beside the folder that is listed; on Windows both are the same.
+    const path = `${data}\\Edytor`
+    mkdirSync(join(data, 'Edytor'), { recursive: true })
+    mkdirSync(path, { recursive: true })
+    const agent = (cmd: string): HelperReply | null => (cmd === 'programs.list' ? ok({ entries: t.gone() ? [] : [entry({ folder: 'C:\\Programy\\Edytor' })], gaps: [] }) : null)
+    const t: ReturnType<typeof programs> = programs({ agent, dataFolders: [data] })
+    await t.api.uninstallMany(['hklm64:A'])
+    const found = async () => (await t.api.queue())[0]!.result!.leftovers.map((l) => l.path)
+    expect(await found()).toEqual([path])
+    rmSync(path, { recursive: true })
+    expect(await found()).toEqual([])
+  })
   it('tells a lost agent from an uninstaller that failed', async () => {
     const lost = programs({ agent: (cmd) => (cmd === 'programs.uninstall' ? no('blad', 'Program pomocniczy rs-agent.exe przestał działać.', { lost: true }) : null) })
     expect(await lost.api.uninstall('hklm64:A')).toMatchObject({ ok: false, code: 'agent', error: 'Program pomocniczy rs-agent.exe przestał działać. Nie wiadomo, czy deinstalator programu „Edytor” się skończył. Jego okno może być nadal otwarte.' })

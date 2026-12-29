@@ -9,14 +9,15 @@ import { DEFAULT_UNUSED_MONTHS, SOURCE_NAME } from '@shared/usage'
 import { ContextMenu, menuPoint, type MenuEntry, type Point } from '../../components/ContextMenu'
 import { cx, EmptyState, PageFrame, Segmented } from '../../components/ui'
 import { SaveList } from '../../components/SaveList'
+import { keepFocus } from '../../lib/focus'
 import { useToastLift } from '../../lib/useToastLift'
 import { VirtualTable, type Column } from '../../components/VirtualTable'
 import { useApp } from '../../store/app'
 import { go } from '../../store/nav'
 import { copyPath, loadDisk, openTodo } from '../scan/store'
 import { BUILT_IN_WORDS, FinishedDialog, KeepDialog, QueueDialog, UninstallDialog, Uninstalling } from './Dialogs'
-import { keepProgram, loadPrograms, reloadPrograms, setMonths, tick, tickRange, untick, usePrograms } from './store'
-import { afterMonths, diskOf, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, totalWords, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
+import { keepProgram, loadPrograms, reloadPrograms, setMonths, showLastQueue, tick, tickRange, untick, usePrograms } from './store'
+import { afterMonths, diskOf, ESSENTIAL_WORDS, filterPrograms, monthsWords, sizeWhy, SOURCE_LABEL, sortPrograms, STATE_LABEL, tickBlock, totalWords, uninstallBlock, type ProgramFilter, type ProgramSortKey } from './words'
 
 type Asked = { what: 'uninstall' | 'keep'; row: ProgramRow }
 
@@ -144,7 +145,7 @@ function Ticked({ rows, hidden, onAsk }: { rows: readonly ProgramRow[]; hidden: 
           </span>
         )}
       </span>
-      <button type="button" className="btn" onClick={untick} data-testid="programs-untick">
+      <button type="button" className="btn" onClick={(e) => (keepFocus(e.currentTarget), untick())} data-testid="programs-untick">
         Odznacz
       </button>
       <button type="button" className="btn btn-accent" disabled={!!blocked} title={blocked || undefined} onClick={onAsk} data-testid="programs-queue">
@@ -166,8 +167,8 @@ const columnsWith = (ticked: ReadonlySet<string>): Column<ProgramRow>[] => [
         className="accent-accent"
         aria-label={`Zaznacz: ${r.name}`}
         checked={ticked.has(r.id)}
-        disabled={!r.canUninstall}
-        title={r.canUninstall ? undefined : (uninstallBlock(r, null) ?? undefined)}
+        disabled={tickBlock(r) !== null}
+        title={tickBlock(r) ?? undefined}
         // The row takes the click, so that a range with Shift starts here.
         readOnly
         data-testid="program-tick"
@@ -335,7 +336,6 @@ function List({ data }: { data: ProgramsList }) {
         </p>
         <About data={data} />
       </div>
-      <Uninstalling />
       <div className="flex min-h-[180px] flex-1 flex-col">
         {rows.length === 0 ? (
           <EmptyState
@@ -394,6 +394,7 @@ export function ProgramsPage() {
   const data = usePrograms((s) => s.data)
   const error = usePrograms((s) => s.error)
   const loading = usePrograms((s) => s.loading)
+  const last = usePrograms((s) => s.lastQueue !== null)
   return (
     <PageFrame
       title="Programy"
@@ -401,6 +402,11 @@ export function ProgramsPage() {
       actions={
         <>
           {loading && data && <span className="text-[12px] text-muted">Czytam od nowa…</span>}
+          {last && (
+            <button type="button" className="btn" onClick={showLastQueue} data-testid="queue-last">
+              Pokaż ostatni wynik
+            </button>
+          )}
           <button type="button" className="btn" disabled={loading} onClick={() => void reloadPrograms()}>
             Odśwież
           </button>
@@ -408,6 +414,8 @@ export function ProgramsPage() {
       }
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {/* Also over a list that could not be read: the queue goes on, and so does its „Zatrzymaj”. */}
+        <Uninstalling />
         {data ? (
           data.rows.length ? (
             <List data={data} />

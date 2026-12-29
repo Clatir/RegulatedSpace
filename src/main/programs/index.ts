@@ -188,6 +188,15 @@ export function createPrograms(d: ProgramsDeps): ProgramsApi & { busy(): Busy | 
       return { ok: true, value: undefined }
     },
     ...queue,
-    leftovers
+    // The result is shown again also to a page loaded anew, which does not know what has been moved or removed since.
+    queue: async () => {
+      const rows = await queue.queue()
+      if (rows.some((r) => r.state === 'trwa')) return rows
+      const there = async (all: Leftover[]): Promise<Leftover[]> => {
+        const missing = await Promise.all(all.map((l) => lstat(l.path).then(() => false, (e: NodeJS.ErrnoException) => e.code === 'ENOENT')))
+        return all.filter((_l, i) => !missing[i])
+      }
+      return Promise.all(rows.map(async (r) => (r.result ? { ...r, result: { ...r.result, leftovers: await there(r.result.leftovers) } } : r)))
+    }
   }
 }

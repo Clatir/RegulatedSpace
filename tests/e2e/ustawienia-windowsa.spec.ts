@@ -84,6 +84,27 @@ test('laptop na baterii: zmienia się tryb dla baterii, a drugi zostaje', async 
   await expect(now(page, 'mode')).toHaveText('Teraz: oszczędny')
 })
 
+test('laptop podłączony tuż przed wyborem trybu: nic się nie zmienia, a lista pokazuje tryb dla prądu', async () => {
+  const run = await diagnosis({ RS_FAKE_LAPTOP: '1', RS_FAKE_SOURCE: 'zmiana' })
+  const { page } = run
+  await page.getByTestId('choose-mode').selectOption('Wydajny')
+  await page.getByTestId('set-mode').click()
+  await expect(message(page, 'Komputer przeszedł w tym czasie na zasilanie z prądu')).toBeVisible()
+  await expect(now(page, 'mode')).toHaveText('Teraz: zrównoważony')
+  expect(await plain(row(page, 'mode'))).toContain('Komputer działa teraz z prądu')
+})
+
+test('mały plik hibernacji służy tylko do szybkiego uruchamiania, i tylko ono znika', async () => {
+  const run = await diagnosis({ RS_FAKE_HIBERNATION: 'mala' })
+  const { page } = run
+  expect(await plain(now(page, 'hibernation'))).toBe('Włączona tylko do szybkiego uruchamiania. Jej plik hiberfil.sys zajmuje 2,6 GB.')
+  await page.getByTestId('set-hibernation').click()
+  const ask = page.getByTestId('warn-dialog')
+  await expect(ask).toContainText('Samej hibernacji i tak nie ma')
+  await expect(ask).not.toContainText('nie da się też wtedy hibernować')
+  await shot(run, 'ustawienia-hibernacja-mala')
+})
+
 test('hibernacja: pytanie mówi, ile się zwolni i co zniknie, a „Cofnij” ją przywraca', async () => {
   const run = await diagnosis()
   const { page } = run
@@ -177,6 +198,43 @@ test('odświeżanie na próbę: „Przywróć” pod klawiszem, „Zostaw” na 
   await page.getByTestId('trial-keep').click()
   await expect(message(page, 'Cofnięto zmianę.')).toBeVisible()
   await expect(card).toContainText('cofnięta')
+})
+
+test('dwa monitory do zmiany: „Zmień tutaj” prowadzi do tego, o którym mowa', async () => {
+  const { page } = await diagnosis({ RS_FAKE_SCREENS: '2' })
+  for (const [device, at] of [['DISPLAY2', 1], ['DISPLAY1', 0]] as const) {
+    await page.getByTestId(`here-ekran-\\\\.\\${device}`).click()
+    await expect(page.getByTestId(`choose-display-${at}`)).toBeFocused()
+  }
+})
+
+test('„Przywróć” nie mówi, że wróciło, gdy nie wróciło', async () => {
+  for (const [end, text] of [['nie', 'próbuje dalej co sekundę, aż wróci'], ['obcy', 'zmienił w tym czasie ktoś inny']] as const) {
+    const run = await diagnosis({ RS_FAKE_TRIAL_END: end })
+    const { page } = run
+    await page.getByTestId('choose-display-0').selectOption({ label: '144\u00a0Hz' })
+    await page.getByTestId('set-display-0').click()
+    await page.getByTestId('trial-back').click()
+    await expect(message(page, text)).toBeVisible()
+    await shot(run, `ustawienia-proba-${end}`)
+    await expect(message(page, 'Wróciło poprzednie')).toHaveCount(0)
+    await run.app.close()
+  }
+})
+
+test('usunięcie pomocnika nie dotyczy zmian monitora: cofa je sam program', async () => {
+  const { page } = await diagnosis()
+  await page.getByTestId('choose-display-0').selectOption({ label: '144\u00a0Hz' })
+  await page.getByTestId('set-display-0').click()
+  await page.getByTestId('trial-keep').click()
+  await expect(now(page, 'display-0')).toContainText('144')
+  await page.getByTestId('set-hibernation').click()
+  await page.getByTestId('warn-confirm').click()
+  await expect(now(page, 'hibernation')).toHaveText('Wyłączona.')
+  await page.getByTestId('nav-settings').click()
+  await page.getByTestId('helper-remove').click()
+  // Hibernation and the one change the made-up computer begins with.
+  await expect(page.getByTestId('helper-remove-changes')).toContainText(/Zostają w mocy 2\szmiany/)
 })
 
 test('próba bez odpowiedzi: okno samo się zamyka, a obraz jest jak przedtem', async () => {

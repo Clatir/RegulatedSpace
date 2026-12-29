@@ -497,7 +497,8 @@ export async function endTrial(keep: boolean): Promise<void> {
   await inTurn(async () => {
     try {
       const r = await (keep ? window.rs.slow.keepRefresh() : window.rs.slow.dropRefresh())
-      if (!r.ok) said(r)
+      // Somebody else has changed the picture meanwhile: nothing went wrong, and nothing has come back.
+      if (!r.ok) void (r.code === 'zmienione' ? toast(r.error) : said(r))
       else if (r.value) madeOf(r.value)
       else toast(`Wróciło poprzednie odświeżanie: ${trial.before}\u00a0Hz.`)
     } finally {

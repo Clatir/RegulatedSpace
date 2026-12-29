@@ -12,6 +12,8 @@ export interface PowerPlan {
 
 export interface RefreshDisplay {
   id: string
+  /** `\\.\DISPLAY1`, as „Diagnoza” names it; Windows gives it anew, so nothing is remembered by it. */
+  device: string
   name: string | null
   width: number
   height: number
@@ -41,14 +43,20 @@ export interface SystemSettings {
    */
   mode: { now: PowerChoice | null; choices: PowerChoice[]; source: 'prad' | 'bateria' | null; other: PowerChoice | null } | null
   displays: RefreshDisplay[] | null
-  /** `fileBytes`: hiberfil.sys on the disk now. `fastStart`: the fast startup, which hibernation carries. */
-  hibernation: { on: boolean; possible: boolean; fileBytes: number | null; fastStart: boolean | null } | null
+  /**
+   * `fileBytes`: hiberfil.sys on the disk now. `fastStart`: the fast startup, which hibernation carries. `file`: the small one is
+   * only for the fast startup, so the computer cannot be hibernated with it; null = it is off, or Windows does not say.
+   */
+  hibernation: { on: boolean; possible: boolean; fileBytes: number | null; fastStart: boolean | null; file: 'pelny' | 'maly' | null } | null
   wake: WakeDevice[] | null
   gaps: string[]
 }
 
-/** The service reads the value before by itself; a wish names only what is to be. */
-export type SystemWish = { what: 'plan'; plan: string } | { what: 'mode'; mode: PowerChoice } | { what: 'hibernation'; on: boolean } | { what: 'wake'; device: string; on: false }
+/**
+ * The service reads the value before by itself; a wish names only what is to be. `source` is `SystemSettings.mode.source` as it was
+ * on view: when the computer has gone over to the other one since, the service answers `zmienione` and changes nothing.
+ */
+export type SystemWish = { what: 'plan'; plan: string } | { what: 'mode'; mode: PowerChoice; source: 'prad' | 'bateria' | null } | { what: 'hibernation'; on: boolean } | { what: 'wake'; device: string; on: false }
 
 /** The new refresh rate is on trial: without `keepRefresh` the agent itself puts the old one back at `until`, even when the window is gone. */
 export interface RefreshTrial {
@@ -61,6 +69,9 @@ export interface RefreshTrial {
 export const REFRESH_TRIAL_MS = 15_000
 /** The changes of a monitor belong to the session of the user, so the window keeps their journal: their ids begin with this. */
 export const DISPLAY_CHANGE = 'ekran-'
+
+/** Windows says of one rate 59 once and 60 another time (59.94 Hz): `now` is still `meant`, and not `other`, when both are near. */
+export const stillRate = (now: number, meant: number, other: number): boolean => now === meant || (Math.abs(now - meant) <= 1 && now !== other)
 
 /** `Change.target` of each setting, as the service and the window's own journal write it. */
 export const PLAN_TARGET = 'power:plan'

@@ -108,6 +108,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
     return kept ? { ok: false, code: 'odmowa', error: keptWords(kept) } : null
   }
 
+  const barred = async (item: ScanItem): Promise<Outcome<never> | null> => refusal(item.path, item.keep) ?? (item.network ? await keptBehind(item.path) : null)
+
   const said = (r: HelperReply, or: string): { ok: false; error: string; code?: string } => ({ ok: false, error: r.error ?? or, ...(r.code && { code: r.code }) })
 
   /** The thing and its new path, or why it does not even come to asking the agent. */
@@ -117,7 +119,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
     if (!item || node === 0) return { ok: false, code: 'argument', error: 'Całego dysku nie da się przenieść.' }
     if (item.gone) return { ok: false, code: 'brak', error: 'Usunięte trwale po tym skanie.' }
     if (item.inBin) return { ok: false, code: 'brak', error: 'Już jest w kwarantannie.' }
-    const no = refusal(item.path, item.keep) ?? (item.network ? await keptBehind(item.path) : null)
+    const no = await barred(item)
     if (no) return no
     // Games of Epic and Steam are not on the list of Windows, the only one the helper compares with.
     const { folders, whole } = await d.programs()
@@ -266,7 +268,7 @@ export function createRelocate(d: RelocateDeps): Relocate {
     free: async (scanId, node) => {
       const [item] = await d.engine.items(scanId, [node])
       if (!item) return { ok: false, code: 'argument', error: 'Nie ma takiego miejsca w skanie.' }
-      const no = refusal(item.path, item.keep)
+      const no = await barred(item)
       if (no) return no
       const r = await d.link.agent('cloud.free', { path: item.path }, LONG_MS)
       if (!r.ok) return said(r, 'Nie udało się zostawić tego tylko w chmurze.')

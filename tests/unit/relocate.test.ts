@@ -130,7 +130,8 @@ describe('przenoszenie na inny dysk', () => {
       const t = setup({ network: true, keep: ['C:\\Dane\\filmy'], volumes })
       t.relocate.trust('D:\\Archiwum')
       expect(await t.relocate.move(S, t.node('Z:\\filmy'), 'D:\\Archiwum')).toEqual({ ok: false, code: 'odmowa', error: 'To może być to samo miejsce, które oznaczono „nie ruszać”: C:\\Dane\\filmy.' })
-      expect(t.calls.map((c) => c[0])).toEqual(['volumes'])
+      expect(await t.relocate.free(S, t.node('Z:\\filmy'))).toMatchObject({ ok: false, code: 'odmowa', error: expect.stringContaining('C:\\Dane\\filmy') })
+      expect(t.calls.map((c) => c[0])).toEqual(['volumes', 'volumes'])
     }
     const other = setup({ network: true, keep: ['C:\\Dane\\filmy'], volumes: own(false) })
     other.relocate.trust('D:\\Archiwum')

@@ -280,6 +280,54 @@ namespace RegulatedSpace.Files
             NetAsk.Beat();
         }
 
+        sealed class Opened : INetOpen
+        {
+            readonly NetDisk disk;
+            readonly SafeFileHandle handle;
+            readonly string path;
+
+            public Opened(NetDisk disk, SafeFileHandle handle, string path)
+            {
+                this.disk = disk;
+                this.handle = handle;
+                this.path = path;
+            }
+
+            public bool Same(FolderEntry listed) { return NetFile.Same(Info(handle, path), listed); }
+            public FolderPlace Place() { return disk.PlaceOf(handle, path); }
+            public int Remove(uint attributes) { return NetFile.Remove(handle, attributes); }
+            public int Rename(string to) { return NetFile.Rename(handle, to); }
+            public void Dispose() { handle.Dispose(); }
+        }
+
+        sealed class Hands_ : INetHands
+        {
+            readonly NetDisk disk;
+            public Hands_(NetDisk disk) { this.disk = disk; }
+
+            public INetOpen Open(string path, NetHold hold, uint attributes, out int error)
+            {
+                uint access = Native.FILE_READ_ATTRIBUTES | (hold == NetHold.Place ? 0 : Native.DELETE) | (hold == NetHold.Loose ? 0 : Native.FILE_READ_DATA);
+                if ((attributes & ReadOnly) != 0 && hold != NetHold.Place) access |= Native.FILE_WRITE_ATTRIBUTES;
+                SafeFileHandle h = Try(path, access, hold == NetHold.Loose ? Native.SHARE_ALL : Stay, out error);
+                if (h == null) return null;
+                bool passed = false;
+                try
+                {
+                    OfflineFiles.Refuse(h);
+                    passed = true;
+                    return new Opened(disk, h, path);
+                }
+                finally { if (!passed) h.Dispose(); }
+            }
+
+            public bool? Exists(string path) { return NetFile.Exists(path); }
+            public Refusal Problem(int error, string shown) { return NetFile.Problem(error, shown); }
+        }
+
+        /// <summary>For NetRemoval.</summary>
+        public static INetHands Hands(NetDisk disk) { return new Hands_(disk); }
+
         // ------------------------------------------------------------ small files
 
         /// <summary>A new file with this text, on the disk of the server and not only on the way there; still open, and nobody else may change it.</summary>
@@ -370,23 +418,28 @@ namespace RegulatedSpace.Files
     /// <summary>The folders that lead to one thing, each looked at and held, so its path cannot lead elsewhere while this lives.</summary>
     sealed class NetWay : IDisposable
     {
+        readonly NetDisk disk;
         readonly List<SafeFileHandle> held = new List<SafeFileHandle>();
         readonly List<string> made = new List<string>();
         /// <summary>The folders above it without the root of the disk, as their folders list them.</summary>
         public readonly List<FolderEntry> Above = new List<FolderEntry>();
+        /// <summary>Where the last of them lies.</summary>
+        public FolderPlace Place;
         /// <summary>The path of the folder the way leads to, without a backslash at the end.</summary>
         public string Folder;
         /// <summary>The same below the root of the disk.</summary>
         public string Rest = "";
 
         /// <summary>`rest` = a folder below the root of the disk; "" = the root. `make` = what is not there is made anew.</summary>
-        public NetWay(NetPlace disk, string rest, bool make)
+        public NetWay(NetDisk disk, string rest, bool make)
         {
-            Folder = disk.Root.TrimEnd('\\');
+            this.disk = disk;
+            Folder = disk.Shown;
             bool passed = false;
             try
             {
-                held.Add(NetFile.Hold(disk.Root, disk.Root));
+                held.Add(NetFile.Hold(disk.Place.Root, disk.Place.Root));
+                Place = disk.PlaceOf(held[0], disk.Place.Root);
                 if (rest.Length > 0) foreach (string name in rest.Split('\\')) Down(name, make);
                 passed = true;
             }
@@ -406,7 +459,11 @@ namespace RegulatedSpace.Files
             if (!there) throw new Refusal(Codes.Missing, "Nie ma takiego pliku ani folderu.");
             Named(e, name);
             if ((e.Attributes & Native.ATTR_DIRECTORY) == 0) throw make ? new Refusal(Codes.Refused, "Tam, gdzie był folder „" + path + "”, leży teraz plik.") : new Refusal(Codes.Missing, "Nie ma takiego pliku ani folderu.");
-            held.Add(NetFile.Hold(path, path));
+            SafeFileHandle h = NetFile.Hold(path, path);
+            held.Add(h);
+            FolderPlace place = disk.PlaceOf(h, path);
+            if (disk.Linked(e, path, place, Place)) throw new Refusal(Codes.Refused, "Na tej ścieżce serwer idzie za dowiązaniem do innego miejsca („" + path + "”). Program nic tam nie rusza.");
+            Place = place;
             Above.Add(e);
             Folder += "\\" + e.Name;
             Rest += (Rest.Length > 0 ? "\\" : "") + e.Name;

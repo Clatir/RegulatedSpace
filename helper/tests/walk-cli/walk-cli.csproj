@@ -16,7 +16,11 @@
     <Compile Include="*.cs" />
     <Compile Include="../../src/Walk/WalkScan.cs" />
     <Compile Include="../../src/Walk/FolderReader.cs" />
+    <Compile Include="../../src/Walk/ServerLinks.cs" />
     <Compile Include="../../src/Files/NetContent.cs" />
+    <Compile Include="../../src/Files/NetRemoval.cs" />
+    <Compile Include="../../src/Files/NetAsk.cs" />
+    <Compile Include="../../src/Common/QuarantinePoints.cs" />
     <Compile Include="../../src/Common/NetRules.cs" />
     <Compile Include="../../src/Common/NetPlace.cs" />
     <Compile Include="../../src/Common/NetMeta.cs" />

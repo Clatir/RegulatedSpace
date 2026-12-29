@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Win32.SafeHandles;
 using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.Files
@@ -27,6 +28,14 @@ namespace RegulatedSpace.Files
                 NetAsk.Beat();
                 return place;
             }
+
+            public FolderPlace PlaceOf(SafeFileHandle folder)
+            {
+                NetAsk.Beat();
+                FolderPlace place = inner.PlaceOf(folder);
+                NetAsk.Beat();
+                return place;
+            }
         }
 
         /// <summary>The root of the disk.</summary>
@@ -36,6 +45,8 @@ namespace RegulatedSpace.Files
         NetRules rules;
         Reader reader;
         string fs;
+        readonly object once = new object();
+        bool? trusted;
 
         public NetDisk(NetPlace root, Func<NetDisk, NetRules> rulesOf)
         {
@@ -62,18 +73,54 @@ namespace RegulatedSpace.Files
 
         public List<FolderEntry> List(string folder, string shown)
         {
+            FolderPlace place;
+            return List(folder, shown, out place);
+        }
+
+        public List<FolderEntry> List(string folder, string shown, out FolderPlace place)
+        {
             Ask();
             List<FolderEntry> all = new List<FolderEntry>();
-            try { reader.Read(folder + "\\", all); }
+            try { place = reader.Read(folder + "\\", all); }
             catch (FolderException e) { throw NetContent.Problem(e, shown); }
             return all;
         }
 
-        /// <summary>`rules` = refuse for something in it, as when it is to be taken away.</summary>
-        public NetContent Count(FolderEntry top, string path, IList<FolderEntry> way, bool rules)
+        /// <summary>Of a folder that is held.</summary>
+        public FolderPlace PlaceOf(SafeFileHandle folder, string shown)
         {
             Ask();
-            return NetContent.Count(reader, fs, top, path, way, rules ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
+            try { return reader.PlaceOf(folder); }
+            catch (FolderException e) { throw NetContent.Problem(e, shown); }
+        }
+
+        /// <summary>Whether this server tells the truth about where its folders lie.</summary>
+        bool Trusted()
+        {
+            lock (once)
+            {
+                if (trusted == null)
+                    try { trusted = ServerLinks.Trusted(reader, Place.Root); }
+                    catch (FolderException e) { throw NetContent.Problem(e, Shown); }
+                return trusted.Value;
+            }
+        }
+
+        /// <summary>A folder on the way that is a link the server follows by itself. `held` = the folder at `path`, `from` = the one it was found in.</summary>
+        public bool Linked(FolderEntry facts, string path, FolderPlace held, FolderPlace from)
+        {
+            if (held.In(from) != false || !ServerLinks.Plain(facts)) return false;
+            return ServerLinks.Honest(reader, path + "\\", List(path, path), held) ?? Trusted();
+        }
+
+        /// <summary>
+        /// `rules` = refuse for something in it, as when it is to be taken away. `from` = the folder it lies in, `proven` = that one
+        /// has told the truth about where it lies itself.
+        /// </summary>
+        public NetContent Count(FolderEntry top, string path, IList<FolderEntry> way, FolderPlace from, bool proven, bool rules)
+        {
+            Ask();
+            return NetContent.Count(reader, fs, top, path, way, from, delegate() { return proven || Trusted(); }, rules ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
         }
 
         /// <summary>A repository or a folder in step with others above the thing; asked once for each folder. null = there is none.</summary>

@@ -248,6 +248,7 @@ namespace RegulatedSpace.Files
                     using (NetThing t = new NetThing(disks[i], rests[i], leaving))
                     {
                         NetContent c = t.Count(leaving);
+                        if (c.Unsure != null) one.Set("note", NetPurge.UnsureNote);
                         one.Set("dir", t.Directory).Set("record", 0).Set("seq", 0).Set("bytes", c.Bytes).Set("files", c.Files).Set("stamp", c.Stamp).Set("newest", (c.NewestDate - UnixEpoch) / 10000);
                     }
                 });
@@ -336,6 +337,7 @@ namespace RegulatedSpace.Files
                     meta.Content = c.Content;
                     meta.Directory = t.Directory;
                     meta.Shared = shared;
+                    meta.Links = c.Link != null;
                     string id = Guid.NewGuid().ToString("N");
                     JObj done = new JObj().Set("path", w.Path).Set("id", Prefix + id);
                     if (shared) done.Set("shared", true);
@@ -417,7 +419,7 @@ namespace RegulatedSpace.Files
                     if (h == null) throw NetFile.Problem(error, disk.Place.Root + meta.Rel);
                     OfflineFiles.Refuse(h);
                     if (!NetFile.Same(NetFile.Info(h, item), entry.Thing)) throw Changed("Ta rzecz zmienia się w tej chwili. Spróbuj jeszcze raz.");
-                    using (NetWay way = new NetWay(disk.Place, cut < 0 ? "" : meta.Rel.Substring(0, cut), true))
+                    using (NetWay way = new NetWay(disk, cut < 0 ? "" : meta.Rel.Substring(0, cut), true))
                     {
                         QuarantinePoints.At("net.back.folders");
                         string back = null;
@@ -475,7 +477,7 @@ namespace RegulatedSpace.Files
         {
             this.disk = disk;
             int cut = rest.LastIndexOf('\\');
-            way = new NetWay(disk.Place, cut < 0 ? "" : rest.Substring(0, cut), false);
+            way = new NetWay(disk, cut < 0 ? "" : rest.Substring(0, cut), false);
             bool passed = false;
             try
             {
@@ -490,7 +492,7 @@ namespace RegulatedSpace.Files
 
         public NetContent Count(bool rules)
         {
-            NetContent c = disk.Count(Top, Path, way.Above, rules);
+            NetContent c = disk.Count(Top, Path, way.Above, way.Place, false, rules);
             if (Directory && c.Top.Inside == null) throw new Refusal(Codes.Refused, "To dowiązanie do innego miejsca, a nie plik ani folder.");
             return c;
         }

@@ -5,7 +5,11 @@
 //   U|real, U|root, U|self   what the server says in `..`: where the folder lies, always the root (1), the folder itself; without a line: 0
 //   B|path|base64            the list of a folder as a server has sent it, in place of all of the above
 //   P|path             the numbers the list of a folder tells of itself and of the one it lies in, on stdout: id|up|how many names
-//   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content, or code|sentence
+//   N|path[|check]   what the quarantine of network disks counts there, on stdout: files|bytes|stamp|content|link|unsure, or code|sentence
+//   K              „yes” to the removal of a link, and nothing happens, as Samba does with `wide links`
+//   X|path[|W|target]   removes it for good, on stdout: what went and what stayed, files|bytes|things|sentence, or code|sentence of a
+//                    refusal; then the files left on the disk. `W` = when it has been counted, the folder at the first path under
+//                    it becomes a link to the target
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,7 +19,7 @@ using RegulatedSpace.Walk;
 
 namespace RegulatedSpace.WalkCli
 {
-    sealed class Made : IFolderReader
+    sealed class Made : IFolderReader, INetHands
     {
         public readonly Dictionary<string, List<FolderEntry>> Folders = new Dictionary<string, List<FolderEntry>>();
         public readonly Dictionary<string, string> Fail = new Dictionary<string, string>();
@@ -38,7 +42,7 @@ namespace RegulatedSpace.WalkCli
         }
 
         /// <summary>A server gives up on a path with too many links in it, as Linux does.</summary>
-        string Follow(string path)
+        public string Follow(string path)
         {
             for (int hops = 0; ; hops++)
             {
@@ -50,10 +54,96 @@ namespace RegulatedSpace.WalkCli
             }
         }
 
+        // ------------------------------------------------------------ removing
+
+        string Real(string path)
+        {
+            int cut = path.LastIndexOf('\\') + 1;
+            return Follow(path.Substring(0, cut)) + path.Substring(cut);
+        }
+
+        public FolderEntry? Listed(string path)
+        {
+            int cut = path.LastIndexOf('\\') + 1;
+            List<FolderEntry> list = new List<FolderEntry>();
+            Read(path.Substring(0, cut), list);
+            foreach (FolderEntry e in list) if (e.Name == path.Substring(cut)) return e;
+            return null;
+        }
+
+        public void Take(string path)
+        {
+            path = Real(path);
+            int cut = path.LastIndexOf('\\') + 1;
+            Folders[path.Substring(0, cut)].RemoveAll(delegate(FolderEntry e) { return e.Name == path.Substring(cut); });
+            if (!Links.Remove(path + "\\")) Folders.Remove(path + "\\");
+        }
+
+        static void Keys<T>(Dictionary<string, T> of, string from, string to)
+        {
+            foreach (string key in new List<string>(of.Keys))
+                if (key.StartsWith(from, StringComparison.Ordinal))
+                {
+                    of[to + key.Substring(from.Length)] = of[key];
+                    of.Remove(key);
+                }
+        }
+
+        public void Move(string from, string to)
+        {
+            from = Real(from);
+            to = Real(to);
+            int cut = from.LastIndexOf('\\') + 1;
+            List<FolderEntry> list = Folders[from.Substring(0, cut)];
+            int at = list.FindIndex(delegate(FolderEntry x) { return x.Name == from.Substring(cut); });
+            FolderEntry e = list[at];
+            e.Name = to.Substring(cut);
+            list[at] = e;
+            Keys(Links, from + "\\", to + "\\");
+            Keys(Folders, from + "\\", to + "\\");
+            Keys(Ids, from + "\\", to + "\\");
+        }
+
+        public void Swap(string path, string target)
+        {
+            Move(path, path + " przedtem");
+            FolderEntry e = Listed(target.TrimEnd('\\')).Value;
+            e.Name = path.Substring(path.LastIndexOf('\\') + 1);
+            Folders[path.Substring(0, path.LastIndexOf('\\') + 1)].Add(e);
+            Links[path + "\\"] = target;
+        }
+
+        public bool KeepsLinks;
+        public readonly List<Opened> Now = new List<Opened>();
+
+        public INetOpen Open(string path, NetHold hold, uint attributes, out int error)
+        {
+            FolderEntry? e = Listed(path);
+            error = e == null ? 2 : 0;
+            if (e == null) return null;
+            Opened o = new Opened(this, path, (e.Value.Attributes & 0x10) != 0, hold);
+            // Held without leave to remove it, under whatever name.
+            if (o.Real != null && Now.Exists(delegate(Opened other) { return other.Real == o.Real && other.Hold != NetHold.Loose; })) { error = 32; return null; }
+            Now.Add(o);
+            return o;
+        }
+
+        public bool? Exists(string path) { return Listed(path) != null; }
+        public Refusal Problem(int error, string shown) { return new Refusal(Codes.Failed, "błąd " + error + " („" + shown + "”)"); }
+
+        public string Left()
+        {
+            List<string> all = new List<string>();
+            foreach (KeyValuePair<string, List<FolderEntry>> f in Folders) foreach (FolderEntry e in f.Value) if ((e.Attributes & 0x10) == 0 || Links.ContainsKey(f.Key + e.Name + "\\")) all.Add(f.Key.Substring(3) + e.Name);
+            all.Sort(StringComparer.Ordinal);
+            return string.Join(",", all.ToArray());
+        }
+
         public FolderPlace Read(string path, List<FolderEntry> into)
         {
             lock (Folders)
             {
+                string asked = path;
                 path = Follow(path);
                 string why;
                 if (Fail.TryGetValue(path, out why))
@@ -74,10 +164,53 @@ namespace RegulatedSpace.WalkCli
                 }
                 List<FolderEntry> list;
                 if (!Folders.TryGetValue(path, out list)) throw new FolderException("changed", "nie ma");
-                into.AddRange(list);
+                // As Samba does: a link that leads nowhere is not shown.
+                foreach (FolderEntry e in list) if (!Links.ContainsKey(asked + e.Name + "\\") || Folders.ContainsKey(Follow(asked + e.Name + "\\"))) into.Add(e);
                 return PlaceOf(path);
             }
         }
+    }
+
+    /// <summary>A file, a folder or a link the server follows, opened on the made-up disk; a link by what it leads to, as Samba opens it.</summary>
+    sealed class Opened : INetOpen
+    {
+        readonly Made made;
+        readonly bool folder;
+        string path;
+        public readonly string Real;
+        public readonly NetHold Hold;
+
+        public Opened(Made made, string path, bool folder, NetHold hold)
+        {
+            this.made = made;
+            this.path = path;
+            this.folder = folder;
+            Real = folder ? made.Follow(path + "\\") : null;
+            Hold = hold;
+        }
+
+        FolderEntry Facts { get { return made.Listed(path).Value; } }
+        public bool Same(FolderEntry e) { return (Facts.Attributes & 0x410) == (e.Attributes & 0x410) && (folder || Facts.Size == e.Size && Facts.Modified == e.Modified); }
+        public FolderPlace Place() { return made.Read(path + "\\", new List<FolderEntry>()); }
+
+        public int Remove(uint attributes)
+        {
+            if (folder && made.Folders[made.Follow(path + "\\")].Count > 0) return 145;
+            if (!made.KeepsLinks || !made.Links.ContainsKey(path + "\\")) made.Take(path);
+            return 0;
+        }
+
+        public int Rename(string to)
+        {
+            // As Samba and Windows: not into a folder that somebody has open to be removed.
+            string into = made.Follow(to.Substring(0, to.LastIndexOf('\\') + 1));
+            if (made.Now.Exists(delegate(Opened o) { return o.Real == into && o.Hold != NetHold.Place; })) return 32;
+            made.Move(path, to);
+            path = to;
+            return 0;
+        }
+
+        public void Dispose() { made.Now.Remove(this); }
     }
 
     static class Program
@@ -100,8 +233,9 @@ namespace RegulatedSpace.WalkCli
                     made.Times[root + p[1]] = times == 0 ? 0 : times + 1;
                     continue;
                 }
-                if (p[0] == "N" || p[0] == "P") { asked.Add(p); continue; }
+                if (p[0] == "N" || p[0] == "P" || p[0] == "X") { asked.Add(p); continue; }
                 if (p[0] == "U") { made.Up = p[1]; continue; }
+                if (p[0] == "K") { made.KeepsLinks = true; continue; }
                 if (p[0] == "B") { made.Raw[root + p[1]] = Convert.FromBase64String(p[2]); continue; }
                 int cut = p[1].LastIndexOf('\\');
                 FolderEntry e = new FolderEntry();
@@ -136,7 +270,8 @@ namespace RegulatedSpace.WalkCli
                 WalkScan.Run(made, f, delegate { return new WalkAfter { UsedAfter = 7, FreeAfter = 8, FinishedAtMs = 2000 }; }, s, delegate { }, delegate { return false; }, 4, 1);
             foreach (string[] q in asked)
             {
-                if (q[0] == "N") continue;
+                if (q[0] == "X") Removed(made, args[1], q);
+                if (q[0] != "P") continue;
                 List<FolderEntry> list = new List<FolderEntry>();
                 FolderPlace at = made.Read(root + q[1], list);
                 Console.WriteLine(at.Id + "|" + at.Up + "|" + list.Count);
@@ -145,25 +280,54 @@ namespace RegulatedSpace.WalkCli
             return 0;
         }
 
-        static string Counted(Made made, string fs, string path, bool check)
+        static NetContent Count(Made made, string fs, string path, bool check, out FolderPlace from, out bool proven)
         {
             List<FolderEntry> above = new List<FolderEntry>();
             FolderEntry top = new FolderEntry();
             string folder = "N:\\";
+            from = new FolderPlace();
+            proven = false;
             foreach (string name in path.Split('\\'))
             {
                 if (folder.Length > 3) above.Add(top);
                 List<FolderEntry> list = new List<FolderEntry>();
-                made.Read(folder, list);
+                FolderPlace place = made.Read(folder, list);
+                proven = place.In(from) == true;
+                from = place;
                 top = list.Find(delegate(FolderEntry e) { return e.Name == name; });
                 folder += name + "\\";
             }
+            bool known = proven;
+            return NetContent.Count(made, fs, top, "N:\\" + path, above, from, delegate() { return known || ServerLinks.Trusted(made, "N:\\"); }, check ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
+        }
+
+        static string Counted(Made made, string fs, string path, bool check)
+        {
             try
             {
-                NetContent c = NetContent.Count(made, fs, top, "N:\\" + path, above, check ? QuarantineRules.InsideReason : (Func<string, bool, uint, uint, string>)null);
-                return c.Files + "|" + c.Bytes + "|" + c.Stamp + "|" + c.Content;
+                FolderPlace from;
+                bool proven;
+                NetContent c = Count(made, fs, path, check, out from, out proven);
+                return c.Files + "|" + c.Bytes + "|" + c.Stamp + "|" + c.Content + "|" + (c.Link ?? "-") + "|" + (c.Unsure ?? "-");
             }
             catch (Refusal e) { return e.Code + "|" + e.Message; }
+        }
+
+        static void Removed(Made made, string fs, string[] q)
+        {
+            try
+            {
+                FolderPlace from;
+                bool proven;
+                NetContent c = Count(made, fs, q[1], false, out from, out proven);
+                NetRemoval.Check(c, q[1].Substring(q[1].LastIndexOf('\\') + 1), proven, false);
+                if (q.Length > 2) made.Swap("N:\\" + q[1] + "\\" + c.Top.Inside.Find(delegate(NetEntry e) { return e.Directory; }).Facts.Name, "N:\\" + q[3] + "\\");
+                NetRemoval.Gone gone = new NetRemoval.Gone();
+                Refusal stayed = NetRemoval.Remove(made, c.Top, "N:\\" + q[1], from, gone);
+                Console.WriteLine(gone.Files + "|" + gone.Bytes + "|" + gone.Things + "|" + (stayed == null ? "" : stayed.Message));
+            }
+            catch (Refusal e) { Console.WriteLine(e.Code + "|" + e.Message); }
+            Console.WriteLine(made.Left());
         }
     }
 }

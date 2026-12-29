@@ -659,13 +659,13 @@ test('sieć: Windows mówi, czy odpowiada serwer, czy kopia na tym komputerze', 
   expect([flags('N:\\plik.txt'), flags(`${DISK}\\plik.txt`)]).toEqual(['1', 'nie mówi'])
 })
 
-/** „id|up” of each folder, as the agent's own reader finds them in its list. */
+/** „id|up” of each folder with whether it lies in the one before, as the agent's own reader finds them. */
 const placesOf = (fs: string, ...paths: string[]): string[] =>
-  ps(`[void][Reflection.Assembly]::LoadFrom('${exe('helper-test', 'rs-agent')}'); foreach ($p in @(${paths.map((p) => `'${p}'`).join(', ')})) { $l = New-Object 'Collections.Generic.List[RegulatedSpace.Walk.FolderEntry]'; $n = (New-Object RegulatedSpace.Walk.FolderReader '${fs}').Read($p, $l); "$($n.Id)|$($n.Up)" }`).split(/\r?\n/)
+  ps(`[void][Reflection.Assembly]::LoadFrom('${exe('helper-test', 'rs-agent')}'); $r = New-Object RegulatedSpace.Walk.FolderReader '${fs}'; $b = $null; foreach ($p in @(${paths.map((p) => `'${p}'`).join(', ')})) { $l = New-Object 'Collections.Generic.List[RegulatedSpace.Walk.FolderEntry]'; $n = $r.Read($p, $l); $in = if ($null -eq $b) { 'korzeń' } else { $w = $n.In($b); if ($null -eq $w) { 'nie mówi' } elseif ($w) { 'w środku' } else { 'gdzie indziej' } }; "$in|$($n.IdHigh)-$($n.Id)|$($n.UpHigh)-$($n.Up)"; $b = $n }`).split(/\r?\n/)
 
 test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', async () => {
   lay({ 'a\\b\\c\\plik.txt': 'plik' })
-  const chain = (places: string[]): string[] => places.slice(1).map((p, i) => (p.split('|')[1] === '0' ? 'nie mówi' : p.split('|')[1] === places[i]!.split('|')[0] ? 'w środku' : 'gdzie indziej'))
+  const chain = (places: string[]): string[] => places.slice(1).map((p) => p.split('|')[0]!)
   for (const root of ['N:\\', `${SHARE}\\`]) {
     const places = placesOf('NTFS', root, `${root}a\\`, `${root}a\\b\\`, `${root}a\\b\\c\\`)
     say(`Numery folderów (${root}): ${places.join(' ')}`)
@@ -674,7 +674,7 @@ test('sieć: serwer Windows mówi, w którym folderze leży każdy folder', asyn
   // The whole disk shared, and what is no NTFS: the answer decides what may be removed for good there, so it is written down.
   const disk = placesOf('NTFS', '\\\\localhost\\C$\\', '\\\\localhost\\C$\\Windows\\', '\\\\localhost\\C$\\Windows\\System32\\')
   say(`Numery folderów (cały dysk): ${disk.join(' ')} = ${chain(disk).join(', ')}`)
-  expect(chain(disk)[1]).toBe('w środku')
+  expect(chain(disk)).toEqual(['w środku', 'w środku'])
   for (const fs of ['exfat', 'fat32', 'refs']) {
     const file = `${ROOT}\\siec-${fs}.vhdx`
     const part = (...lines: string[]): string => ps(`$f = New-TemporaryFile; '${lines.join("','")}' | Out-File $f -Encoding ascii; diskpart /s $f | Out-Null; $c = $LASTEXITCODE; Remove-Item $f; if ($c) { throw "diskpart $c" }`)

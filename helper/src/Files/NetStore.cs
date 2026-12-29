@@ -26,22 +26,27 @@ namespace RegulatedSpace.Files
         public readonly long PurgingSince;
         /// <summary>The same number on two disks is one folder seen twice when this is the same too, and otherwise a copy.</summary>
         public readonly string Mark;
+        /// <summary>Where its folder lies.</summary>
+        public readonly FolderPlace Place;
+        /// <summary>It says that it lies in the quarantine, where the agent has made it: then the server's words about places are true.</summary>
+        public readonly bool Proven;
         readonly SafeFileHandle handle;
 
         /// <summary>Descriptions read before, by the folder, the date and the size: a list asks for all of them again and again.</summary>
         static readonly Dictionary<string, NetMeta> Read_ = new Dictionary<string, NetMeta>();
 
-        /// <summary>`store` = the folder of the quarantine, held by the caller. `quick` = a description that looks unchanged is not read again.</summary>
-        public NetHeld(NetDisk disk, string store, string id, string owner, bool quick)
+        /// <summary>`store` = the way to the quarantine, held by the caller. `quick` = a description that looks unchanged is not read again.</summary>
+        public NetHeld(NetDisk disk, NetWay store, string id, string owner, bool quick)
         {
             Id = id;
-            Folder = store + "\\" + id;
+            Folder = store.Folder + "\\" + id;
             handle = NetFile.Hold(Folder, Folder);
             bool passed = false;
             try
             {
                 Mark = NetFile.MarkOf(handle, Folder);
-                List<FolderEntry> all = disk.List(Folder, Folder);
+                List<FolderEntry> all = disk.List(Folder, Folder, out Place);
+                Proven = Place.In(store.Place) == true;
                 Empty = all.Count == 0;
                 Plain = true;
                 bool described = false;
@@ -120,7 +125,7 @@ namespace RegulatedSpace.Files
         public NetRoom(NetDisk disk, string id, NetMeta description)
         {
             owner = description.Owner;
-            root = new NetWay(disk.Place, "", false);
+            root = new NetWay(disk, "", false);
             store = root.Folder + "\\" + NetKept.FolderName;
             Folder = store + "\\" + id;
             Item = Folder + "\\" + NetMeta.Item;
@@ -130,6 +135,8 @@ namespace RegulatedSpace.Files
                 if (NetFile.MakeFolder(store, store)) NetFile.Hide(store);
                 QuarantinePoints.At("net.put.store");
                 storeHeld = NetFile.Hold(store, store);
+                // A quarantine that is elsewhere would take the thing there.
+                if (disk.PlaceOf(storeHeld, store).In(root.Place) == false) using (NetStore.Open(disk)) { }
                 if (!NetFile.MakeFolder(Folder, Folder)) throw new Refusal(Codes.Failed, "Nie udało się założyć miejsca w kwarantannie na tym dysku.");
                 QuarantinePoints.At("net.put.folder");
                 folderHeld = NetFile.Hold(Folder, Folder);
@@ -178,7 +185,7 @@ namespace RegulatedSpace.Files
         /// <summary>The way to the quarantine of this disk; null = there is none.</summary>
         public static NetWay Open(NetDisk disk)
         {
-            try { return new NetWay(disk.Place, NetKept.FolderName, false); }
+            try { return new NetWay(disk, NetKept.FolderName, false); }
             catch (Refusal e) { if (e.Code == Codes.Missing) return null; throw; }
         }
 
@@ -196,7 +203,7 @@ namespace RegulatedSpace.Files
         public static NetHeld Mine(NetDisk disk, NetWay store, string id, string owner)
         {
             NetHeld e;
-            try { e = new NetHeld(disk, store.Folder, id, owner, false); }
+            try { e = new NetHeld(disk, store, id, owner, false); }
             catch (Refusal x) { if (x.Code == Codes.Missing) throw None(); throw; }
             string why = !e.Item || e.Meta != null && e.Meta.Owner != owner ? "" : e.Meta == null ? "Opis tej rzeczy nie daje się odczytać (" + e.Why + "), więc nie wiadomo, czyja jest." : NetEntry.Link(e.Thing) ? "W kwarantannie na miejscu tej rzeczy leży dowiązanie do innego miejsca." : null;
             if (why == null) return e;
@@ -240,115 +247,6 @@ namespace RegulatedSpace.Files
             bool clear = entry.Clear(owner);
             entry.Dispose();
             if (clear) NetFile.RemoveFolder(entry.Folder);
-        }
-
-        // ------------------------------------------------------------ removing
-
-        /// <summary>What has gone so far, told also when the server falls silent.</summary>
-        public sealed class Gone
-        {
-            public long Files, Bytes, Things;
-        }
-
-        sealed class Open_
-        {
-            public NetEntry Entry;
-            public string Path;
-            public SafeFileHandle Handle;
-            public int Next;
-        }
-
-        /// <summary>
-        /// Removes `top` with everything below it, but only what was weighed: what came or changed later stays, and so do the
-        /// folders around it. What cannot be removed is left and the rest goes on. The refusal says what stayed first and why;
-        /// null = everything is gone.
-        /// </summary>
-        public static Refusal Remove(NetEntry top, string path, Gone gone)
-        {
-            Refusal stayed = null;
-            List<Open_> open = new List<Open_>();
-            try
-            {
-                Open_ f = Enter(top, path, gone, ref stayed);
-                if (f != null) open.Add(f);
-                while (open.Count > 0)
-                {
-                    f = open[open.Count - 1];
-                    if (f.Next < f.Entry.Inside.Count)
-                    {
-                        NetEntry e = f.Entry.Inside[f.Next++];
-                        Open_ below = Enter(e, f.Path + "\\" + e.Facts.Name, gone, ref stayed);
-                        if (below != null) open.Add(below);
-                        continue;
-                    }
-                    Drop(f.Entry, f.Handle, f.Path, gone, ref stayed);
-                    open.RemoveAt(open.Count - 1);
-                }
-            }
-            finally { foreach (Open_ f in open) f.Handle.Dispose(); }
-            return stayed;
-        }
-
-        static string Shown(string path)
-        {
-            int at = path.IndexOf("\\" + NetMeta.Item + "\\", StringComparison.Ordinal);
-            return at < 0 ? path : path.Substring(at + NetMeta.Item.Length + 2);
-        }
-
-        static void Drop(NetEntry e, SafeFileHandle h, string path, Gone gone, ref Refusal stayed)
-        {
-            int error = NetFile.Remove(h, e.Facts.Attributes);
-            h.Dispose();
-            if (FolderReader.Gone(error)) throw NetFile.Problem(error, path);
-            if (error != 0)
-            {
-                if (stayed == null) stayed = error == 145 ? new Refusal(Codes.Changed, "W tym folderze jest coś, czego nie było przy ważeniu („" + Shown(path) + "”).") : NetFile.Problem(error, Shown(path));
-                return;
-            }
-            NetAsk.Say(delegate()
-            {
-                gone.Things++;
-                if (e.Directory || e.Again) return;
-                gone.Files++;
-                gone.Bytes += Math.Max(0, e.Facts.Alloc);
-            });
-            QuarantinePoints.At("net.purge.deleted");
-        }
-
-        /// <summary>Removes a file or a link and returns null; a folder is returned open, for what has to go first.</summary>
-        static Open_ Enter(NetEntry e, string path, Gone gone, ref Refusal stayed)
-        {
-            bool folder = e.Inside != null;
-            int error;
-            SafeFileHandle h = NetFile.Try(path, Native.DELETE | Native.FILE_READ_ATTRIBUTES | (folder ? Native.FILE_READ_DATA : 0) | ((e.Facts.Attributes & 1) != 0 ? Native.FILE_WRITE_ATTRIBUTES : 0), folder ? NetFile.Stay : Native.SHARE_ALL, out error);
-            if (h == null)
-            {
-                if (FolderReader.Gone(error)) throw NetFile.Problem(error, path);
-                if (!NetFile.NotThere(error) && stayed == null) stayed = NetFile.Problem(error, Shown(path));
-                return null;
-            }
-            bool kept = false;
-            try
-            {
-                OfflineFiles.Refuse(h);
-                if (!NetFile.Same(NetFile.Info(h, path), e.Facts))
-                {
-                    if (stayed == null) stayed = new Refusal(Codes.Changed, "Ta rzecz zmieniła się po ważeniu („" + Shown(path) + "”).");
-                    return null;
-                }
-                kept = true;
-                if (!folder)
-                {
-                    Drop(e, h, path, gone, ref stayed);
-                    return null;
-                }
-                Open_ f = new Open_();
-                f.Entry = e;
-                f.Path = path;
-                f.Handle = h;
-                return f;
-            }
-            finally { if (!kept) h.Dispose(); }
         }
     }
 }

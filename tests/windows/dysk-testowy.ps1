@@ -201,18 +201,32 @@ function Zbuduj {
   Write-VolumeCache -DriveLetter $Litera
 }
 
+# Free bytes and reserved clusters, as Windows tells them now.
+function Windows {
+  $info = Uruchom fsutil @('fsinfo', 'ntfsinfo', $d)
+  [IO.DriveInfo]::new($d).TotalFreeSpace
+  [long](([regex]'Total Reserved Clusters\s*:\s*([\d,.\s]+?)\s*\(').Match($info).Groups[1].Value -replace '\D')
+}
+
 function Sprawdz {
   $py = "$PSScriptRoot\..\ntfs\drugi\drugi_skaner.py"
   $json = if ($Wynik) { $Wynik } else { "$Plik.drugi.json" }
   $argumenty = @($py, "\\.\$d", '--pliki', '--wynik', $json)
   if ($Zablokuj) { Pusc; $argumenty += '--zablokuj' }
-  # Nothing writes to this disk any more; the flush puts on the disk what Windows still keeps in memory.
-  Write-VolumeCache -DriveLetter $Litera
-  $wolne = [IO.DriveInfo]::new($d).TotalFreeSpace; $rozmiar = [IO.DriveInfo]::new($d).TotalSize
-  Write-Host (Uruchom fsutil @('volume', 'diskfree', $d))
-  $info = Uruchom fsutil @('fsinfo', 'ntfsinfo', $d)
-  $zarezerwowane = [long](([regex]'Total Reserved Clusters\s*:\s*([\d,.\s]+?)\s*\(').Match($info).Groups[1].Value -replace '\D')
-  Uruchom python ($argumenty + '--wolne', "$wolne") | Write-Host
+  $rozmiar = [IO.DriveInfo]::new($d).TotalSize
+  # Nothing writes to this disk any more, but Windows itself may still turn what it used into what it reserves. The numbers
+  # speak of one moment only when Windows says the same before the scan and after it.
+  foreach ($raz in 1..5) {
+    # What Windows still keeps in memory goes to the disk.
+    Write-VolumeCache -DriveLetter $Litera
+    $wolne, $zarezerwowane = Windows
+    Write-Host (Uruchom fsutil @('volume', 'diskfree', $d))
+    Uruchom python ($argumenty + '--wolne', "$wolne") | Write-Host
+    $potem = Windows
+    if ($potem[0] -eq $wolne -and $potem[1] -eq $zarezerwowane) { break }
+    Write-Host "Windows zmienił dysk w trakcie ($raz): wolne $wolne -> $($potem[0]) B, zarezerwowane $zarezerwowane -> $($potem[1]) klastrów"
+    if ($raz -eq 5) { throw 'Windows zmieniał dysk przy każdym z 5 odczytów' }
+  }
   $w = Get-Content $json -Raw | ConvertFrom-Json -AsHashtable
   $w.konta.GetEnumerator() | ForEach-Object { Write-Host ('{0,-12} {1,14:N0} B' -f $_.Key, $_.Value.bajty) }
   Write-Host "pliki i konta: $($w.suma) B, mapa zajętości: $($w.mapa.bajty) B, różnica: $($w.mapa.roznica) klastrów"

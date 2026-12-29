@@ -19,6 +19,12 @@ namespace RegulatedSpace
         const int ConnectMs = 30000, AnswerMs = 15000;
 #if RS_TEST
         static bool allIsQuiet;
+        /// <summary>When what happened, for the test of the clock: ms of the stopwatch of Windows, and of its clock.</summary>
+        static readonly List<string> Trace = new List<string>();
+        static void Mark(string what)
+        {
+            Trace.Add(what + " " + Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency + " " + DateTime.UtcNow.ToString("o"));
+        }
 #endif
 
         [StructLayout(LayoutKind.Sequential)]
@@ -81,6 +87,9 @@ namespace RegulatedSpace
                 if (File.Exists(part)) return BootRunTask.Second;
                 // From now on this measurement has begun, and nothing begins it again.
                 to = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+#if RS_TEST
+                Mark("part");
+#endif
             }
             catch (IOException) { return BootRunTask.NoPlace; }
             catch (UnauthorizedAccessException) { return BootRunTask.NoPlace; }
@@ -103,6 +112,9 @@ namespace RegulatedSpace
                 catch (IOException) { return BootRunTask.NoPlace; }
                 if (error != null) return BootRunTask.Broken;
             }
+#if RS_TEST
+            File.WriteAllLines(Path.GetDirectoryName(file) + "\\slad.txt", Trace.ToArray());
+#endif
             try { File.Move(part, file); }
             catch (IOException) { return BootRunTask.NoPlace; }
             catch (UnauthorizedAccessException) { return BootRunTask.NoPlace; }
@@ -118,6 +130,9 @@ namespace RegulatedSpace
                 int dumb = DiskMeter.Open(drives);
                 long signIn = SignIn() ?? 0, began = DateTime.UtcNow.ToFileTimeUtc(), working = CpuTimes.Awake();
                 Stopwatch clock = Stopwatch.StartNew();
+#if RS_TEST
+                Mark("poczatek");
+#endif
                 BootRunWatch w = new BootRunWatch(signIn, began, drives.Count);
 #if RS_TEST
                 if (allIsQuiet) w.AllIsQuiet();
@@ -152,6 +167,9 @@ namespace RegulatedSpace
                 LogQuestion log = EventLogs.Questions();
                 // Windows often sets its clock right in the first minutes, and nobody knows then by which one the sign-in was written down.
                 string doubt = !w.KnowsSignIn ? null : BootRunWatch.ClockSet(began, DateTime.UtcNow.ToFileTimeUtc(), clock.ElapsedMilliseconds) ? BootRunWatch.SetMeanwhile : w.Doubt(working, log);
+#if RS_TEST
+                Mark("powod=" + (doubt == null ? "brak" : doubt == BootRunWatch.SetMeanwhile ? "stoper" : "dziennik-albo-licznik"));
+#endif
                 if (doubt != null)
                 {
                     w.ForgetSignIn();

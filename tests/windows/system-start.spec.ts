@@ -363,18 +363,42 @@ test('pomiar startu: aktualizacja pomocnika go nie przerywa, a odinstalowanie za
   expect(install().code).toBe(0)
 })
 
+/** What Windows itself keeps about its clock: the sum of all its settings, and the birth of processes by a clock nobody can set. */
+const PROBE = `Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices;
+public static class P {
+  [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int c, byte[] b, int n, out int got);
+  [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int c, byte[] b, int n, out int got);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int a, bool i, int pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernelbase.dll")] static extern void QueryInterruptTimePrecise(out ulong t);
+  static long L(byte[] b, int at) { return BitConverter.ToInt64(b, at); }
+  public static long Sw() { return Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency; }
+  public static string Bias() { byte[] b = new byte[48]; int n; int s = NtQuerySystemInformation(3, b, 48, out n); return "bias status=" + s + " dl=" + n + " boot=" + DateTime.FromFileTimeUtc(L(b, 0)).ToString("o") + " bias=" + L(b, 32) / 10000 + " ms sen=" + L(b, 40) / 10000 + " ms stoper=" + Sw(); }
+  public static string Born() { ulong now; QueryInterruptTimePrecise(out now); long off = (DateTime.UtcNow.ToFileTimeUtc() - (long)now) / 10000; List<string> all = new List<string>(); int no = 0;
+    foreach (Process p in Process.GetProcesses()) { IntPtr h = OpenProcess(0x1000, false, p.Id); if (h == IntPtr.Zero) { no++; continue; } byte[] b = new byte[2048]; int n; int s = NtQueryInformationProcess(h, 64, b, b.Length, out n); CloseHandle(h);
+      if (s != 0) { all.Add("~ " + p.ProcessName + " status=" + s.ToString("x")); continue; } all.Add(DateTime.FromFileTimeUtc(L(b, 16)).ToString("o") + " " + p.ProcessName + " s" + BitConverter.ToInt32(b, 56) + " " + ((L(b, 16) - L(b, 24)) / 10000 - off)); }
+    all.Sort(StringComparer.Ordinal); return "nieotwartych=" + no + "\\n" + string.Join("\\n", all.GetRange(0, Math.Min(all.Count, 60)).ToArray()); }
+}
+'@
+`
 // The last two: Windows writes down every change of its clock, and until the next start no measurement here knows its sign-in.
 test('pomiar startu: zegar przestawiony w trakcie odbiera wynikowi zalogowanie, a nie resztę', async () => {
   await begun()
   // Windows' clock against its stopwatch, ms. Asked in PowerShell: Date.now() here looks at the clock once a minute.
   const clock = (): number => Number(ps(`[Math]::Round(([DateTime]::UtcNow.Ticks / 1e4) - ([Diagnostics.Stopwatch]::GetTimestamp() * 1e3 / [Diagnostics.Stopwatch]::Frequency))`))
   const before = clock()
-  ps(`Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null`)
+  console.log(
+    ps(`${PROBE}
+      [P]::Bias(); $was = [P]::Sw(); Set-Date -Adjust ([TimeSpan]::FromSeconds(10)) | Out-Null; "zmiana $was"; [P]::Bias(); $s = [Diagnostics.Stopwatch]::StartNew(); $n = 0
+      do { $n++; $x = Get-WinEvent -LogName System -MaxEvents 4 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]" -ErrorAction SilentlyContinue | ? { $d = @{}; ([xml]$_.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; [Math]::Abs((([DateTime]$d.NewTime) - ([DateTime]$d.OldTime)).TotalSeconds - 10) -lt 1 }; if (-not $x) { Start-Sleep -Milliseconds 200 } } while (-not $x -and $s.Elapsed.TotalSeconds -lt 60)
+      "zdarzenie w dzienniku po $($s.ElapsedMilliseconds) ms, pytan $n"; [P]::Born()`)
+  )
   let moved = 0
   try {
     await until('brak wyniku', () => results(), (f) => f.length === 1)
     moved = clock() - before
-    console.log(`zegar przestawiony o ${moved} ms`)
+    console.log(`zegar przestawiony o ${moved} ms\n${readFileSync(`${RESULTS}\\slad.txt`, 'utf8')}`)
   } finally {
     const off = clock() - before
     if (Math.abs(off) > 1000) ps(`Set-Date -Adjust ([TimeSpan]::FromMilliseconds(${-off})) | Out-Null`)
@@ -393,6 +417,10 @@ test('pomiar startu: zegar przestawiony po zalogowaniu, ale przed pomiarem, też
   // Windows writes to its log a moment after the change: once the way back was still missing a second later. A measurement asks at its end.
   const moves = (): string => psAs(owner, `$x = Get-WinEvent -LogName System -MaxEvents 5 -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=1]]"; foreach ($e in $x) { $d = @{}; ([xml]$e.ToXml()).Event.EventData.Data | % { $d[$_.Name] = $_.'#text' }; Say "$($d.OldTime) $($d.NewTime)" }`)
   const by = (seen: string): number[] => seen.split(/\r?\n/).map((l) => l.split(' ').map((t) => Date.parse(t))).map(([from, to]) => to! - from!)
+  const plainly = performance.now()
+  psAs(owner, `Say 'x'`)
+  console.log(`samo psAs ${Math.round(performance.now() - plainly)} ms`)
+  console.log(psAs(owner, `${PROBE}\nSay ([P]::Bias()); Say ([P]::Born())`))
   const asked = performance.now()
   const seen = await until('w dzienniku nie ma obu zmian zegara', moves, (s) => by(s).some((ms) => ms > 9000 && ms < 11_000) && by(s).some((ms) => ms < -9000 && ms > -11_000), 30_000)
   console.log(`obie zmiany zegara w dzienniku po ${Math.round(performance.now() - asked)} ms\n${seen}`)

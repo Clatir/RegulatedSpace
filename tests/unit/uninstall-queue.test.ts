@@ -206,6 +206,24 @@ describe('kolejka odinstalowania', () => {
     for (const rows of t.told.slice(0, -1)) expect(rows.filter((x) => x.state === 'trwa')).toHaveLength(1)
   })
 
+  it('biblioteka otwarta na noc nie każe czytać listy programów co kilka sekund', async () => {
+    vi.useFakeTimers()
+    try {
+      const leftovers = vi.fn(async () => stays(true))
+      const q = createQueue({ uninstall: async () => stays(true), leftovers, after: vi.fn(), names: async () => ({ ok: true, value: [program('a', 'steam')] }), log: () => undefined })
+      const all = q.uninstallMany(['a'])
+      await vi.advanceTimersByTimeAsync(60_000)
+      // Somebody who works in the window of the library does not wait for the queue.
+      expect(leftovers.mock.calls.length).toBeGreaterThanOrEqual(9)
+      await vi.advanceTimersByTimeAsync(3_600_000)
+      expect(leftovers.mock.calls.length).toBeLessThan(150)
+      await q.skipInQueue()
+      await all
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('„Dalej” nie czeka na bibliotekę, a gra usunięta tam później i tak pokazuje, co zostało', async () => {
     const t = computer(['a', 'b'], { a: 'steam', b: 'steam' })
     const all = t.q.uninstallMany(['a', 'b'])

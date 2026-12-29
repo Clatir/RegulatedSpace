@@ -19,15 +19,17 @@ export interface QueueDeps {
   /** The programs installed now. */
   names(): Promise<Outcome<ProgramEntry[]>>
   log: (level: 'warn', message: string, e?: unknown) => void
-  /** How often the list is read while a library of games is open. */
+  /** How soon the list is read again while a library of games is open. */
   pollMs?: number
 }
 
 /** The end of a row; `halt` = why nothing may be started after it. */
 type End = Partial<QueueRow> & { halt?: string }
 
-/** The person works in the window of the library for minutes, so a few seconds later is soon enough. */
+/** The person works in the window of the library for minutes, so a few seconds later is soon enough. A window left open for the night is asked about less and less often: each look reads the folders of all programs. */
 const POLL_MS = 4000
+const POLL_MOST_MS = 30_000
+const POLL_GROWS = 1.1
 const NOT_LISTED = 'Tego programu już nie ma na liście zainstalowanych.'
 const OWN = 'RegulatedSpace nie odinstaluje się w środku własnej kolejki, bo jego deinstalator zamyka program. Odinstaluj go osobno.'
 const BY_PERSON = 'Kolejka została zatrzymana wcześniej, więc nic się z nim nie stało.'
@@ -68,9 +70,10 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
       row.inLibrary = true
       tell()
     }
+    let pause = d.pollMs ?? POLL_MS
     while (waiting) {
       await new Promise<void>((done) => {
-        const timer = setTimeout(done, d.pollMs ?? POLL_MS)
+        const timer = setTimeout(done, pause)
         goOn = () => {
           waiting = false
           clearTimeout(timer)
@@ -78,6 +81,7 @@ export function createQueue(d: QueueDeps): QueueApi & { busy(): Busy | null; dis
         }
       })
       if (!waiting) break
+      pause = Math.min(pause * POLL_GROWS, POLL_MOST_MS)
       // A look that failed says nothing about the game: there is the next one.
       const r = await d.leftovers(row.id).catch(() => null)
       if (r?.ok && r.value.gone) {

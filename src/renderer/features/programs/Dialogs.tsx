@@ -156,7 +156,7 @@ function QueueStrip() {
       <div className="min-w-[200px] flex-1">
         <p className="mb-1" role="status" data-testid="uninstalling">
           Odinstalowanie po kolei, {at + 1} z {queue.length}: <b className="font-medium [overflow-wrap:anywhere]">{shownName(now.name)}</b>.{' '}
-          {now.inLibrary ? `Dokończ w oknie ${libraryWindow(now.source)}. Kolejka czeka, aż gra zniknie z listy.` : 'Dokończ w oknie deinstalatora.'}
+          {now.inLibrary ? `Dokończ w oknie ${libraryWindow(now.source)}. Kolejka czeka, aż gra zniknie z listy.` : `Dokończ w oknie deinstalatora${isGame({ source: now.source ?? 'windows' }) ? ', a jeśli otworzyło się okno biblioteki, zamknij je na końcu' : ''}.`}
           {skipped > 0 && ` Potem kolejka się zatrzyma. Pominięte: ${programs(skipped)}.`}
         </p>
         <ProgressBar value={(at / queue.length) * 100} label={`Odinstalowanie po kolei: ${at + 1} z ${queue.length}`} />

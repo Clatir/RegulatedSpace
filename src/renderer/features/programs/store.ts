@@ -202,17 +202,17 @@ export function tick(row: ProgramRow): void {
   set((s) => ({ ticked: s.ticked.includes(row.id) ? s.ticked.filter((id) => id !== row.id) : [...s.ticked, row.id], leftOut: 0 }))
 }
 
-/** What the last range added, and on which list: the next one there takes its place, as on „Dysk”. A box pressed by hand closes it. */
-let lastRange: { list: string; ids: readonly string[] } | null = null
+/** What the last range added, on which list and from which row: the next one from there takes its place, as on „Dysk”. A box pressed by hand closes it. */
+let lastRange: { list: string; from: string; ids: readonly string[] } | null = null
 
 /** A range takes only programs with nothing else at stake; the others need a click of their own. */
-export function tickRange(rows: readonly ProgramRow[]): void {
+export function tickRange(rows: readonly ProgramRow[], from: string): void {
   set((s) => {
     const list = `${s.filter}\n${s.query}`
-    const before = lastRange?.list === list ? s.ticked.filter((id) => !lastRange!.ids.includes(id)) : s.ticked
+    const before = lastRange?.list === list && lastRange.from === from ? s.ticked.filter((id) => !lastRange!.ids.includes(id)) : s.ticked
     const fresh = rows.filter((r) => !tickBlock(r) && !before.includes(r.id))
     const ids = fresh.filter((r) => !guarded(r)).map((r) => r.id)
-    lastRange = { list, ids }
+    lastRange = { list, from, ids }
     return { ticked: [...before, ...ids], leftOut: fresh.filter(guarded).length }
   })
 }

@@ -317,4 +317,4 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 - [ ] Odebrane
 - **Jak sprawdzić:** „Programy” → zaznacz cztery zbędne, w tym dwie gry ze Steama → „Odinstaluj zaznaczone”. W deinstalatorze drugiego programu kliknij „Anuluj”. Na laptopie zostaw raz otwarty deinstalator i uśpij komputer na ponad godzinę.
 - **Oczekiwany efekt:** Otwarty jest zawsze tylko jeden deinstalator, także po uśpieniu. Gry idą na końcu, a okno drugiej otwiera się dopiero po usunięciu pierwszej albo po „Dalej”. Jedno okno pokazuje wynik każdego programu i foldery, które po nich zostały.
-- **Co oznacza błąd:** Dwa deinstalatory naraz albo wynik niezgodny z listą programów w Windowsie: zgłoś, przy którym programie.
+- **Co oznacza błąd:** Dwa deinstalatory naraz albo wynik niezgodny z listą programów w Windowsie: zgłoś, przy którym programie. Gra z innej biblioteki zniknęła, a kolejka stoi: zamknij okno biblioteki i zgłoś, której.

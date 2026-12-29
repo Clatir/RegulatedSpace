@@ -416,9 +416,12 @@ test('samo zatrzymanie usługi jest na liście zmian: „Cofnij” uruchamia ją
 })
 
 test('zatrzymanie usługi, która nie odpowiada Windowsowi: wpis zostaje, bo usługa może jeszcze stanąć', async () => {
-  const id = await make(HANGS, 'deaf 40000')
+  // How long Windows waits for an answer is a setting of the computer: 30 seconds unless it says otherwise, and CI does.
+  const set = /^4:(..)(..)(..)(..)$/.exec(raw('get', 'HKLM', 'SYSTEM\\CurrentControlSet\\Control', 'ServicesPipeTimeout'))
+  const waits = set ? parseInt(set.slice(1).reverse().join(''), 16) : 30_000
+  const id = await make(HANGS, `deaf ${waits + 15_000}`)
   await begin(HANGS)
-  const r = await ask('service.stop', { target: id })
+  const r = (await agent.ask('svc', { call: { cmd: 'service.stop', target: id } }, waits + 60_000)) as Did
   expect(r, JSON.stringify(r)).toMatchObject({ ok: true, running: true, trouble: expect.stringContaining('nie odpowiada') as unknown, change: { what: 'stop', target: id } })
   says(r.change, 'active', 'nie odpowiada')
   expect((await untilState(named(HANGS), 1)).state).toBe(1)

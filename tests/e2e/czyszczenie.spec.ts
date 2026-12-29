@@ -229,8 +229,8 @@ test('Kosz i składniki Windowsa: bez cofnięcia, za zgodą, a wolne miejsce tyl
   const { app, page, errors } = await cleaning({ RS_FAKE_FREED: String(2 * GB) })
   await expect(page.getByTestId('clean-component-store-size')).toHaveText('nie wiadomo')
   await expect(page.getByTestId('clean-component-store')).toContainText('Ile się zwolni, wiadomo dopiero po sprzątaniu')
-  // D: is in the computer and has no scan: the number is not of every bin.
-  await expect(page.getByTestId('clean-recycle-bin-partial')).toHaveText('Bez dysku D:, bo nie ma jego skanu.')
+  // D: is in the computer and has no scan: the number is not of every bin. N: has none to count.
+  await expect(page.getByTestId('clean-recycle-bin-partial')).toHaveText('Bez dysku D:, bo nie ma jego skanu. Bez dysku sieciowego N:, bo Windows nie ma na nim Kosza.')
   await page.getByTestId('clean-component-store-box').check()
   await page.getByTestId('clean-recycle-bin-box').check()
   await expect(page.getByTestId('clean-chosen')).toContainText('i więcej')

@@ -28,6 +28,12 @@ namespace RegulatedSpace
             catch (Win32Exception) { return false; }
         }
 
+        /// <summary>
+        /// It still runs in the process that has taken our order to stop, and may stop at any time: one that hangs does it when
+        /// it comes back. Nothing tells whether it will, so nothing is said until it has.
+        /// </summary>
+        static bool Told(ChangeRecord r) { return r.StopTaken && r.StopPid != 0 && Pid(r.OfService.Key) == r.StopPid; }
+
         /// <summary>Before the change is written down, and only when it is made at once: until a consent the service goes on as it is.</summary>
         public static void Expect(ChangeRecord r)
         {
@@ -49,7 +55,7 @@ namespace RegulatedSpace
         public static void ExpectBack(ChangeRecord r)
         {
             ChangePart p = r.OfService;
-            r.StartDue = p != null && p.Running && !Runs(p.Key);
+            r.StartDue = p != null && p.Running && (!Runs(p.Key) || Told(r));
             r.StartWhy = null;
             if (r.StartDue) r.Run = WindowsRun.Now();
         }
@@ -85,12 +91,13 @@ namespace RegulatedSpace
                 {
                     Func<bool> wanted = delegate() { return Of(ChangeJournal.Load(id)) == next; };
                     bool asked = false;
-                    why = next == Next.Stop ? ServicePower.Stop(key, wanted, out asked) : ServicePower.Start(key, wanted);
+                    why = next == Next.Stop ? ServicePower.Stop(key, wanted, out asked) : ServicePower.Start(key, wanted, Told(r) ? r.StopPid : 0);
                     if (!string.IsNullOrEmpty(why)) Log.Warn("zmiana " + id + ", " + r.Target + ": " + why);
                     using (ChangeJournal.Alone())
                     {
                         ChangeRecord now = ChangeJournal.Load(id);
                         if (now == null) return r;
+                        if (next == Next.Stop) now.StopTaken = asked && Pid(key) == now.StopPid;
                         if (Of(now) == next && why != ServicePower.NotWanted)
                         {
                             Result(now, next, why);
@@ -128,15 +135,15 @@ namespace RegulatedSpace
             }
             else
             {
-                r.StartDue = why != null;
+                r.StartDue = why != null || Told(r);
                 r.StartWhy = why;
             }
         }
 
         /// <summary>
         /// Before a change is shown or undone: what has happened to the service meanwhile. „Cofnij” owes it a start only until it
-        /// runs, goes, gets another start or Windows is started anew; one that was only stopped has nothing to undo when it runs
-        /// again. true = to be saved.
+        /// runs in a process that was not told to stop, goes, gets another start or Windows is started anew; one that was only
+        /// stopped has nothing to undo when it runs again. true = to be saved.
         /// </summary>
         public static bool Look(ChangeRecord r)
         {
@@ -144,7 +151,7 @@ namespace RegulatedSpace
             bool dropped = false;
             if (r.StartDue && (r.State == ChangeState.Undone || r.State == ChangeState.Active))
             {
-                r.StartDue = !Runs(p.Key) && Pid(p.Key) != Gone && r.Run == WindowsRun.Now() && (r.OnlyStop || ServiceSettings.Same(ServiceSettings.Now(p.Key), p.Before));
+                r.StartDue = (!Runs(p.Key) || Told(r)) && Pid(p.Key) != Gone && r.Run == WindowsRun.Now() && (r.OnlyStop || ServiceSettings.Same(ServiceSettings.Now(p.Key), p.Before));
                 dropped = !r.StartDue;
             }
             if (r.State != ChangeState.Active || !r.OnlyStop) return dropped;

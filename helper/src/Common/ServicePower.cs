@@ -124,8 +124,11 @@ namespace RegulatedSpace
             }
         }
 
-        /// <summary>null = it runs; otherwise why it does not. `wanted` as in Stop.</summary>
-        public static string Start(string key, Func<bool> wanted)
+        /// <summary>
+        /// null = it runs; otherwise why it does not. `wanted` as in Stop. `told`: the process that has taken the order to stop,
+        /// 0 = none; its end is waited for as long as a start is, and then it is left running.
+        /// </summary>
+        public static string Start(string key, Func<bool> wanted, long told)
         {
             try
             {
@@ -138,7 +141,7 @@ namespace RegulatedSpace
                     while (wanted())
                     {
                         SERVICE_STATUS_PROCESS now = ServiceControl.Status(s);
-                        if (Up(now)) return null;
+                        if (Up(now) && now.ProcessId != told) return null;
                         if (now.State == ServiceControl.STOPPED)
                         {
                             // A program that has nothing to do may end by itself right after its start: that is not a failure.
@@ -150,7 +153,7 @@ namespace RegulatedSpace
                                 if (e != ERROR_SERVICE_ALREADY_RUNNING && e != ERROR_SERVICE_CANNOT_ACCEPT_CTRL) return WhyStands(e);
                             }
                         }
-                        if (time.ElapsedMilliseconds > WaitMs) return "Usługa nie uruchomiła się w 30 sekund.";
+                        if (time.ElapsedMilliseconds > WaitMs) return Up(now) ? null : "Usługa nie uruchomiła się w 30 sekund.";
                         Thread.Sleep(100);
                     }
                     return NotWanted;

@@ -218,6 +218,8 @@ test('„Przywróć” nie mówi, że wróciło, gdy nie wróciło', async () =>
     await expect(message(page, text)).toBeVisible()
     await shot(run, `ustawienia-proba-${end}`)
     await expect(message(page, 'Wróciło poprzednie')).toHaveCount(0)
+    // Somebody else's picture is no failure of anything.
+    await expect(message(page, text).filter({ hasText: 'Błąd' })).toHaveCount(end === 'nie' ? 1 : 0)
     await run.app.close()
   }
 })

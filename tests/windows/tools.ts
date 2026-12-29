@@ -53,6 +53,20 @@ export function psLater(script: string): Promise<string> {
   )
 }
 
+/** The same while the test goes on; the answer comes with its end. */
+export function psMeanwhile(script: string): Promise<string> {
+  const p = spawn('powershell.exe', encoded(script), { env: PLAIN, timeout: 180_000, windowsHide: true })
+  let out = ''
+  for (const from of [p.stdout, p.stderr]) from.setEncoding('utf8').on('data', (text: string) => (out += text))
+  const end = new Promise<string>((done, fail) => {
+    p.on('error', fail)
+    p.on('close', (code) => (code === 0 ? done(out.trim()) : fail(new Error(`PowerShell (${code}): ${script.slice(0, 300)}\n${out}`))))
+  })
+  // Whoever waits for it hears of a failure; a test that has failed already does not wait.
+  end.catch(() => undefined)
+  return end
+}
+
 export function run(file: string, args: string[], env: NodeJS.ProcessEnv = {}, ms = 180_000): Ran {
   const r = spawnSync(file, args, { encoding: 'utf8', timeout: ms, env: { ...process.env, ...env }, windowsHide: true })
   return { code: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}` }

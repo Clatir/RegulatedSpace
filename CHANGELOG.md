@@ -4,12 +4,14 @@
 
 Dyski sieciowe z pełną obsługą i kilka rzeczy, o które wcześniej pytał program.
 
-- Dyski sieciowe działają tak jak zwykłe: usuwanie przez kwarantannę, przywracanie, duplikaty, przenoszenie w obie strony, czyszczenie,
+- Dyski sieciowe działają tak jak zwykłe: usuwanie przez kwarantannę, przywracanie, duplikaty, przenoszenie, czyszczenie,
   „Stare pliki” i „Do zrobienia”. Kwarantanna i dziennik są wspólne dla wszystkich dysków. Czego na dysku sieciowym nie ma, program mówi i podaje powód.
   Ten sam plik widziany dwiema drogami liczy się raz. Rzecz, którą do kwarantanny przeniósł inny komputer, wraca dopiero po osobnym pytaniu.
   „Nie ruszać” chroni folder udostępniony w sieci także na zwykłym dysku. Program mówi, gdy serwer ma własny Kosz albo nie podaje, czy w folderze są
   skróty do innych miejsc. Przy trwałym usuwaniu nie rusza plików z innych miejsc podłączonych na serwerze w środku folderu. Skan dysku USB
   podłączonego do serwera nie gubi folderów, a folder, do którego nie wszedł, jest na liście pominiętych z powodem.
+- „Przenieś na inny dysk” działa też z dysku sieciowego, na niego i między dwoma. Kopia jest porównana z oryginałem bajt po bajcie, a program przed startem
+  mówi, czego serwer nie zachowa. Gdy serwer przestanie odpowiadać, oryginał zostaje, a program mówi, gdzie może leżeć niedokończona kopia.
 - „Diagnoza” zmienia plan i tryb zasilania, odświeżanie monitora, hibernację i to, które urządzenia budzą komputer. Każdą zmianę cofniesz.
   Nowe odświeżanie działa najpierw na próbę: bez „Zostaw” poprzednie wraca po 15 sekundach.
 - „Diagnoza” umie zmierzyć następny start Windowsa: jednorazowy pomiar po zalogowaniu. Mówi, po ilu sekundach komputer się uspokoił i które programy zajmowały procesor

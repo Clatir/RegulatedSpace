@@ -256,6 +256,8 @@ export function createRelocate(d: RelocateDeps): Relocate {
       if (!found.ok) return found
       const it = found.value.find((i) => i.id === id)
       if (!it) return { ok: false, code: 'brak', error: 'Tej kopii już tu nie ma.' }
+      // The helper gives the address of the server only when no letter leads there, and the list of the quarantine asks letters.
+      if (it.path.startsWith('\\\\')) return { ok: false, code: 'offline', error: 'Ten folder na serwerze nie ma teraz litery dysku. Podłącz go pod literę, a potem spróbuj ponownie. Kopia zostaje na miejscu.' }
       const m = await measure(it.path)
       if (!m.ok) return m
       const r = await d.put([m.value], it.from ? reasonOf(`${LEFT}: `, it.from) : `${LEFT}.`)

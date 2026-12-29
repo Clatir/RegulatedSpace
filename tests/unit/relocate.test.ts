@@ -410,6 +410,11 @@ describe('kopia po przerwanym przenoszeniu', () => {
     const silent = setup({ left, results: [] })
     expect(await silent.relocate.putLeft('0123')).toMatchObject({ ok: false, error: expect.stringContaining('Nie wiadomo') })
   })
+  it('na serwerze bez litery zostaje na miejscu, bo kwarantanna jest tylko na podłączonych dyskach', async () => {
+    const t = setup({ left: { re: 1, ok: true, items: [{ id: '0123', path: '\\\\serwer\\dane\\Filmy\\kopia.tmp', from: FILMY }] } })
+    expect(await t.relocate.putLeft('0123')).toEqual({ ok: false, code: 'offline', error: 'Ten folder na serwerze nie ma teraz litery dysku. Podłącz go pod literę, a potem spróbuj ponownie. Kopia zostaje na miejscu.' })
+    expect([t.put, t.calls.map((c) => c[0])]).toEqual([[], ['move.left']])
+  })
 })
 
 describe('tylko w chmurze', () => {

@@ -273,9 +273,9 @@ Tylko to, czego nie sprawdzi CI. Lista nie wstrzymuje pracy. Do repozytorium tra
 
 ### O52 Przeniesienie na NAS i z powrotem (1.1.0)
 - [ ] Odebrane
-- **Jak sprawdzić:** „Przenieś na inny dysk” na folderze z kilkoma plikami, cel na dysku sieciowym. Potem w drugą stronę. Przy trzeciej próbie wyłącz Wi-Fi albo odłącz kabel w połowie i kliknij „Przerwij”. Jeśli używasz plików trybu offline, spróbuj też wtedy, gdy Windows pracuje bez połączenia.
+- **Jak sprawdzić:** „Przenieś na inny dysk” na folderze z kilkoma plikami, cel na dysku sieciowym. Potem w drugą stronę. Przy trzeciej próbie wyłącz Wi-Fi albo odłącz kabel w połowie i kliknij „Przerwij”. Jeśli używasz plików trybu offline, spróbuj też wtedy, gdy Windows pracuje bez połączenia. Jeśli do NAS-a jest podłączony dysk USB (exFAT), powtórz próbę na nim.
 - **Oczekiwany efekt:** Kopia jest porównana z oryginałem, a oryginał trafia do kwarantanny na swoim dysku. Po zerwaniu połączenia oryginał zostaje, program odpowiada zwykle do dwóch minut, najdłużej około trzech (po „Przerwij” do pół minuty) i mówi, gdzie leży niedokończona kopia. W trybie offline odmawia.
-- **Co oznacza błąd:** Brak oryginału i pełnej kopii naraz: nie używaj przenoszenia przez sieć i zgłoś.
+- **Co oznacza błąd:** Brak oryginału i pełnej kopii naraz: nie używaj przenoszenia przez sieć i zgłoś. „Oryginał zmienił się” bez powodu: serwer numeruje pliki inaczej, niż zakładamy; zgłoś.
 
 ### O53 Pomiar następnego startu (1.1.0)
 - [ ] Odebrane

@@ -107,12 +107,13 @@ namespace RegulatedSpace
                 bool update = File.Exists(Places.ServiceExe) && File.Exists(Places.AdminExe);
                 try
                 {
+                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in
+                    // use. While it runs, it also holds its folders (Folders.Hold), and one that has to be set aside would stay.
+                    ServiceSetup.Block();
+                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                     DataFolders(owner);
                     Log.Info("instalacja " + Build.Version + " dla " + owner);
                     Unpack();
-                    // Until the new files lie in place nobody can start the service: whoever kept starting it would keep its file in use.
-                    ServiceSetup.Block();
-                    if (!ServiceSetup.Stop()) throw new Stop(ExitCode.ServiceStop, "usługa nie zatrzymała się");
                     Swap(update);
                     Config c = new Config();
                     c.Owner = owner;
@@ -173,8 +174,8 @@ namespace RegulatedSpace
                 // Only the rights of the folders and the start of the service were touched.
                 try
                 {
-                    if (before != null) DataFolders(before.Owner);
-                    ServiceSetup.Allow();
+                    try { if (before != null) DataFolders(before.Owner); }
+                    finally { ServiceSetup.Allow(); }
                 }
                 catch (Exception e) { Log.Error("cofnięcie: " + e.Message); }
             }

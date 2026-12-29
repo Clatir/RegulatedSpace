@@ -716,9 +716,9 @@ test('folder pieczęci, do którego pisze zwykłe konto: usługa nie rusza, a in
   }
 })
 
-test('prawa folderu danych zmienione, gdy usługa działa: nie ma biletu, a usługa się kończy', async () => {
+test('prawa folderu danych zmienione, gdy usługa działa: nie ma biletu, a ponowna instalacja pomaga bez zamykania programu', async () => {
   await ready('helper-test-next')
-  const pipe = await Pipe.open(TEST), tickets = (): string[] => readdirSync(`${TEST.data}\\tickets`)
+  const pipe = await Pipe.open(TEST), tickets = (): string[] => readdirSync(`${TEST.data}\\tickets`), old = aside(TEST)
   try {
     expect(await pipe.ask('ticket.test', { summary: 'przed' })).toMatchObject({ ok: true })
     const from = Date.now()
@@ -731,10 +731,13 @@ test('prawa folderu danych zmienione, gdy usługa działa: nie ma biletu, a usł
     expect(r).toMatchObject({ ok: false, code: 'blad' })
     expect(r.error).toContain('zmienione uprawnienia')
     expect(tickets()).toEqual(before)
-    expect(await untilState(TEST, 1, 5000)).toMatchObject({ state: 1 })
     const agent = Agent.open('helper-test-next')
     expect(await agent.service('hello')).toMatchObject({ ok: false, code: 'blad', error: r.error })
-    expect(install('helper-test-next').code).toBe(0)
+    // The program is open, so the service runs and holds the very folder that has to be set aside.
+    expect(service(TEST).state).toBe(4)
+    const again = install('helper-test-next')
+    expect(again.code, again.out).toBe(0)
+    expect(aside(TEST).filter((f) => !old.includes(f))).toHaveLength(1)
     expect(await agent.service('hello')).toMatchObject({ ok: true })
     await agent.close()
   } finally {

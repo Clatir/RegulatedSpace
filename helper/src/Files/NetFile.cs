@@ -273,7 +273,7 @@ namespace RegulatedSpace.Files
             // Only for a test: the disks there know this way.
             try
             {
-                QuarantinePoints.At("net.delete.now");
+                QuarantinePoints.Asked("net.delete.now");
                 status = NtFile.DeleteNow(h);
             }
             catch (IOException) { status = STATUS_NOT_SUPPORTED; }

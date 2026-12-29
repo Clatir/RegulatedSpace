@@ -528,8 +528,8 @@ test('sieć: przerwane w każdym punkcie trwałe usuwanie da się dokończyć, a
     if (seen) expect(seen.files, `punkt ${n}`).toBe(Object.values(rest).filter((v) => v !== 'folder').length)
     if (seen && seen.files < 4) expect(seen.partial).toBe(true)
     if (left.length) {
-      // The disk is asked, both are marked, each in two steps, and weighed; until then the consent is still good for exactly this. Later it is used up.
-      if (n > 6) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
+      // Both are marked, each in two steps, and weighed; until then the consent is still good for exactly this. Later it is used up.
+      if (n > 5) expect(await purge(ticketId, ...left.map((i) => i.id)), `punkt ${n}`).toMatchObject({ ok: false })
       const r = await purge(await allowed(...left.map((i) => i.id)), ...left.map((i) => i.id))
       expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: left.reduce((a, i) => a + i.files, 0), bytes: left.reduce((a, i) => a + i.bytes, 0) })
     }
@@ -699,11 +699,13 @@ test('sieć: folder, który nie daje się nazwać inaczej, zostaje, a imię, kt�
 test('sieć: plik tylko do odczytu, który ma drugą nazwę poza rzeczą, zostaje pod nią tylko do odczytu', async () => {
   lay({ 'rzecz\\plik.txt': 'x' })
   linkSync(`${DISK}\\rzecz\\plik.txt`, `${DISK}\\druga.txt`)
-  ps(`(Get-Item '${DISK}\\druga.txt').IsReadOnly = $true`)
+  // By the name in the thing: the list of the other folder learns of it only when somebody opens the file there.
+  ps(`(Get-Item '${DISK}\\rzecz\\plik.txt').IsReadOnly = $true`)
   const [id] = (await put('N:\\rzecz')) as [string]
   // As with Samba, which knows only the older way to remove a file.
   point({ fail: 'net.delete.now', times: 9999 })
-  expect(await purge(await allowed(id), id)).toMatchObject({ ok: true, files: 1, results: [{ id }] })
+  const r = await purge(await allowed(id), id)
+  expect(r, JSON.stringify(r)).toMatchObject({ ok: true, files: 1, results: [{ id }] })
   expect(existsSync(HOLD)).toBe(false)
   expect(ps(`(Get-Item '${DISK}\\druga.txt').IsReadOnly`)).toBe('True')
   ps(`(Get-Item '${DISK}\\druga.txt').IsReadOnly = $false`)

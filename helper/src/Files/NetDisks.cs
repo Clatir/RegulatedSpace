@@ -99,7 +99,7 @@ namespace RegulatedSpace.Files
             NetAsk.Beat();
             marks = Volumes.MarksLinks(Place.Root);
             // Only for a test: there is no other server than Windows there.
-            try { QuarantinePoints.At("net.disk.marks"); }
+            try { QuarantinePoints.Asked("net.disk.marks"); }
             catch (IOException) { marks = false; }
             NetAsk.Beat();
             reader = new Reader(fs);

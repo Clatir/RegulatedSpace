@@ -5,7 +5,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash, createHmac } from 'node:crypto'
-import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { expect, test } from '@playwright/test'
@@ -906,6 +906,23 @@ test('dziennik: pełna wartość przed zmianą, uszkodzony wpis nie zasłania in
     for (const [name] of broken) rmSync(`${JOURNAL}\\${name}`, { force: true })
   }
   expect(await gaps()).toEqual([])
+})
+
+test('wpis dziennika: dowiązanie pod nazwą pliku roboczego nie prowadzi zapisu gdzie indziej', async () => {
+  makeEntries()
+  const p = PLACES[1]!, other = `${HERE}\\cudzy plik.txt`
+  for (const [what, link] of [['druga nazwa pliku', linkSync], ['dowiązanie', symlinkSync]] as const) {
+    writeFileSync(other, 'cudze')
+    const c = await done('startup.set', { target: p.id, state: 'off' })
+    const entry = `${JOURNAL}\\${c.id}`
+    link(other, `${entry}.new`)
+    expect.soft(await done('change.undo', { changeId: c.id }), what).toEqual({ ...c, state: 'undone' })
+    expect.soft(readFileSync(other, 'utf8'), what).toBe('cudze')
+    expect.soft(existsSync(`${entry}.new`), what).toBe(false)
+    const now = lstatSync(`${entry}.json`)
+    expect.soft([now.isSymbolicLink(), now.nlink], what).toEqual([false, 1])
+  }
+  rmSync(other)
 })
 
 // ------------------------------------------------------------------ with Windows' consent

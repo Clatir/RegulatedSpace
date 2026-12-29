@@ -1,5 +1,20 @@
 # Zmiany
 
+## 0.5.0
+
+Dlaczego komputer zwalnia: co zmierzono, co to znaczy i gdzie to zmienić.
+
+- „Diagnoza” w „Co zamula”: monitor, pamięć, dysk z Windowsem, tryb zasilania, temperatura, ostatni pełny restart i data BIOS-u. „W normie” też jest wynikiem.
+- Kto opóźnił start, zamykanie i wybudzenie, tak jak zapisał to Windows.
+- Awarie i zawieszenia z 30 dni, nagłe wyłączenia i chwile, gdy zabrakło pamięci.
+- Dyski w czasie: program zapamiętuje liczniki i mówi, gdy w ostatnich 30 dniach przybyło błędów.
+- Autostart pokazuje, co doszło od ostatniego otwarcia, czego pliku już nie ma, oraz rzadsze miejsca, z których Windows coś uruchamia.
+- „Na żywo” mówi, jakie usługi działają w svchost.exe.
+- Na laptopie: ile bateria mieści dziś, a ile mieściła nowa.
+- „Diagnoza” tylko czyta. Niczego w Windowsie nie zmienia.
+- Programy zapisane w autostarcie i zadaniach krótką nazwą (`TAILSC~1`) są rozpoznawane jako chronione. Wpis prowadzący na obcy serwer
+  nie jest sprawdzany w sieci.
+
 ## 0.4.0
 
 Co można wyczyścić, z jakim skutkiem i skąd to wiadomo.

@@ -3,8 +3,6 @@ import { useEffect, useState } from 'react'
 import type { ScanOverview } from '@shared/api'
 import { errorText } from '../../lib/errors'
 import { formatDuration } from '@shared/format'
-import type { BootRow, SensorRow, StartupEntry, StartupImpactRow } from '@shared/slow'
-import { slowTodos, uncheckedWords } from '@shared/slowTodo'
 import { binTodos, cleanTodos, programTodos, scanTodos, sortTodos, takesNow, type TodoItem } from '@shared/todo'
 import { Size } from '../../components/Size'
 import { EmptyState, PageFrame, Section } from '../../components/ui'
@@ -17,6 +15,7 @@ import { openSlow } from '../slow/store'
 import { loadPrograms, usePrograms } from '../programs/store'
 import { loadClean, useClean } from '../clean/store'
 import { loadBin, useBin } from '../quarantine/store'
+import { speed, type Speed } from './speed'
 
 let visits = 0
 
@@ -51,21 +50,6 @@ function Item({ item, path }: { item: TodoItem; path: string | null }) {
       </button>
     </li>
   )
-}
-
-/** What the helper measured about speed. A reading that fails gives no item, so the page has to say that it was not checked. */
-interface Speed {
-  boots: BootRow[]
-  impact: StartupImpactRow[]
-  startup: StartupEntry[]
-  sensors: SensorRow[]
-  /** What could not be checked, and why. */
-  unchecked: string | null
-}
-
-async function speed(): Promise<Speed> {
-  const [boots, impact, startup, sensors] = await Promise.all([window.rs.slow.boots(), window.rs.slow.impact(), window.rs.slow.startup(), window.rs.slow.sensors()])
-  return { boots: boots.ok ? boots.value : [], impact: impact.ok ? impact.value : [], startup: startup.ok ? startup.value.entries : [], sensors: sensors.ok ? sensors.value : [], unchecked: uncheckedWords({ boots, impact, startup, sensors }) }
 }
 
 export function TodoPage() {
@@ -106,12 +90,13 @@ export function TodoPage() {
   const hidden = useBin((s) => s.gaps)
   // The list of places does not wait for the measurements or the programs; they join it when they come.
   const space = ready && asked.data ? sortTodos([...scanTodos({ volumes, scans, silent, ...asked.data, settings: problem, now: Date.now() }), ...binTodos(binned ?? []), ...(programs ? programTodos(programs) : []), ...(clean ? cleanTodos(clean.rows) : [])]) : null
-  const items = space ? [...space, ...(fast.data ? slowTodos(fast.data) : [])] : null
+  const items = space ? [...space, ...(fast.data?.todos ?? [])] : null
   // Without the agent nothing more is coming.
   const settled = ((fast.data !== null || fast.error !== null) && (programs !== null || noPrograms !== null) && (binned !== null || noBin !== null)) || (agent !== undefined && agent !== 'running')
   const pathOf = (item: TodoItem): string | null => overviews?.find((o) => o.id === item.open?.scanId)?.places.find((p) => p.id === item.open?.node)?.path ?? null
   const unchecked = [
-    fast.error ?? fast.data?.unchecked,
+    fast.error,
+    ...(fast.data?.unchecked ?? []),
     noPrograms && `Nie udało się sprawdzić programów. ${noPrograms}`,
     programs?.gaps.length ? `Lista programów może być niepełna. ${programs.gaps.join(' ')}` : null,
     noBin && `Nie udało się sprawdzić kwarantanny. ${noBin}`,

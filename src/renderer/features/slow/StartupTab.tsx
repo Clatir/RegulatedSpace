@@ -1,13 +1,15 @@
 /** What starts with Windows: switch off, start a few minutes later, and back (D19). */
 import { useEffect, useState } from 'react'
+import { blamedFor, delayGroups, secondsWords, type DelayRow } from '@shared/diagnosis'
+import { formatDate, formatNumber, shownName } from '@shared/format'
 import { impactOf, impactWords } from '@shared/slowTodo'
-import type { StartupEntry } from '@shared/slow'
+import type { StartupEntry, StartupList } from '@shared/slow'
 import { startupOffer } from './offers'
 import { EntryBar, EntryList, Name, rowMenu, useNow, Waiting } from './parts'
 import { load, useSlow } from './store'
 import { guardTag, sourceWords, startupState } from './words'
 
-function Details({ entry, unknown }: { entry: StartupEntry; unknown?: string }) {
+function Details({ entry, delayed, unknown }: { entry: StartupEntry; delayed: string | null; unknown?: string }) {
   const now = useNow()
   const [minutes, setMinutes] = useState(3)
   return (
@@ -35,23 +37,68 @@ function Details({ entry, unknown }: { entry: StartupEntry; unknown?: string }) 
       </p>
       <p className="text-[12px] text-muted">
         {sourceWords(entry.source)}
-        {!entry.program && ' · nie wiadomo, który plik uruchamia ten wpis, albo go nie ma'}
+        {entry.gone ? ' · pliku, który uruchamia ten wpis, już nie ma na dysku' : !entry.program && ' · nie wiadomo, który plik uruchamia ten wpis, albo go nie ma'}
       </p>
+      {delayed && (
+        <p className="text-[12px] leading-snug" data-testid="startup-delayed">
+          {delayed}
+        </p>
+      )}
     </EntryBar>
   )
+}
+
+/** Names enough for a line; the marks in the list show the rest. */
+const MOST_NAMED = 4
+const named = (all: readonly string[]): string => `${all.slice(0, MOST_NAMED).join(', ')}${all.length > MOST_NAMED ? ` i jeszcze ${formatNumber(all.length - MOST_NAMED)}` : ''}`
+
+/** What is new since the last opening and what Windows blames for the last start: above the list, or not there at all. */
+function News({ list, delays }: { list: StartupList; delays: readonly DelayRow[] | null }) {
+  const last = useSlow((s) => s.read.boots.data?.[0])
+  const fresh = list.entries.filter((e) => e.isNew)
+  const blamed = last && delays ? blamedFor(delays, last.at) : []
+  if (!fresh.length && !blamed.length) return null
+  return (
+    <div className="flex shrink-0 flex-col gap-0.5 border-b border-line px-5 py-1.5 text-[12px] leading-snug">
+      {fresh.length > 0 && list.newSince !== null && (
+        <p data-testid="startup-new">
+          Nowe od {formatDate(list.newSince)}, gdy program był ostatnio otwarty: <b className="font-medium">{named(fresh.map((e) => shownName(e.name)))}</b>.
+        </p>
+      )}
+      {blamed.length > 0 && (
+        <p data-testid="startup-blamed">
+          Windows zapisał, że ostatni start trwał dłużej przez: <b className="num font-medium">{named(blamed.map((b) => (b.extraMs === null ? shownName(b.name) : `${shownName(b.name)} (o ${secondsWords(b.extraMs)})`)))}</b>.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** What Windows wrote about this program's own delays, null when it wrote nothing. */
+function delayedBy(program: string | null, rows: readonly DelayRow[] | null): string | null {
+  if (!program || !rows) return null
+  const g = delayGroups(
+    rows.filter((r) => r.path?.toLowerCase() === program.toLowerCase()),
+    'start'
+  )[0]
+  if (!g) return null
+  const most = g.mostMs === null ? '' : `, ${g.count > 1 ? 'najdłużej ' : ''}o ${secondsWords(g.mostMs)}`
+  return `Windows zapisał, że ten program opóźnił start: ${g.count === 1 ? 'raz' : `${formatNumber(g.count)}\u00a0razy`}${most}, ostatnio ${formatDate(g.last)}.`
 }
 
 export function StartupTab() {
   const read = useSlow((s) => s.read.startup)
   const impact = useSlow((s) => s.read.impact)
+  const delays = useSlow((s) => s.read.delays)
   const now = useNow()
-  useEffect(() => void load('startup', 'impact'), [])
+  useEffect(() => void load('startup', 'impact', 'delays'), [])
   if (!read.data) return <Waiting of={read} id="startup" />
   const unknown = read.data.changesUnknown
   const state = (e: StartupEntry) => startupState(e, !unknown)
   const used = (e: StartupEntry) => impactOf(e.program, impact.data ?? [])
   return (
     <>
+      <News list={read.data} delays={delays.data?.rows ?? null} />
       <EntryList
         tab="startup"
         label="Programy, które ruszają z Windowsem"
@@ -67,11 +114,11 @@ export function StartupTab() {
         }}
         empty="Z Windowsem nie rusza żaden program."
         columns={[
-          { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca nieznany'} tags={[guardTag(e, 'chroniony'), !e.program && 'bez pliku']} /> },
+          { id: 'name', header: 'Program', width: 'minmax(0,1fr)', cell: (e) => <Name name={e.name} below={e.publisher ?? 'wydawca nieznany'} tags={[e.isNew ? 'nowy' : null, guardTag(e, 'chroniony'), e.gone ? 'pliku już nie ma' : !e.program && 'bez pliku']} /> },
           { id: 'state', header: 'Stan', width: '210px', cell: (e) => <span className={e.enabled ? undefined : 'leading-tight whitespace-normal text-muted'}>{state(e)}</span> },
           { id: 'impact', header: 'Przy ostatnim starcie', width: '210px', cell: (e) => <span className={used(e) ? 'num' : 'text-muted'}>{impact.data ? impactWords(used(e)) : 'nie wiadomo'}</span> }
         ]}
-        bar={(e) => <Details key={e.id} entry={e} unknown={unknown} />}
+        bar={(e) => <Details key={e.id} entry={e} delayed={delayedBy(e.program, delays.data?.rows ?? null)} unknown={unknown} />}
         menu={(e) => rowMenu(startupOffer(e, now, 3, unknown), e.program, e.protected)}
       />
     </>

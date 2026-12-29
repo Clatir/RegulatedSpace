@@ -32,6 +32,18 @@ it.skipIf(!able)('nazwa, która znika z rejestru w trakcie czytania, nie kończy
   expect(() => one({ of: 'names', gone: 1, code: 1018 })).toThrow('No more data is available')
 })
 
+it.skipIf(!able)('polecenie do usługi, która właśnie skończyła, idzie do następnej; wysłane i bez odpowiedzi się nie powtarza', () => {
+  const link = (...ends: string[]): Answer => {
+    const r = one({ of: 'pipe', ends }) as { lines: string[]; links: number; heard: string[] }
+    return { ...r, lines: r.lines.map((l) => JSON.parse(l) as unknown) }
+  }
+  const broken = { re: 7, ok: false, code: 'blad', error: 'Usługa pomocnika przerwała połączenie.' }
+  expect(link()).toEqual({ lines: [{ re: 7, ok: true }], links: 1, heard: ['changes.list'] })
+  expect(link('przed')).toEqual({ lines: [{ re: 7, ok: true }], links: 2, heard: ['changes.list'] })
+  expect(link('przed', 'przed', 'przed')).toEqual({ lines: [broken], links: 3, heard: [] })
+  expect(link('po')).toEqual({ lines: [broken], links: 1, heard: ['changes.list'] })
+})
+
 describe.skipIf(!able)('command line of a startup entry', () => {
   const app = 'C:\\Program Files\\App\\app.exe'
   const split = (command: string, files = [app]): Answer => one({ of: 'split', command, files })
@@ -286,7 +298,7 @@ describe.skipIf(!able)('health of a disk', () => {
   }
 
   it('NVMe: good with its wear and temperature', () => {
-    expect(nvme({})).toEqual({ health: 'dobry', celsius: 40, detail: 'Zużycie według producenta: 3%, zapas: 100%.' })
+    expect(nvme({})).toMatchObject({ health: 'dobry', celsius: 40, detail: 'Zużycie według producenta: 3%, zapas: 100%.' })
   })
 
   it('NVMe: each warning of the disk has its sentence', () => {
@@ -306,6 +318,37 @@ describe.skipIf(!able)('health of a disk', () => {
     expect(one({ of: 'nvme', hex: '00'.repeat(512) })).toMatchObject({ health: null, celsius: null })
     expect(one({ of: 'nvme', hex: '01' })).toMatchObject({ health: null })
     expect(nvme({ celsius: -273 }).celsius).toBeNull()
+  })
+
+  it('the counters are given as they are, and only those the disk has', () => {
+    expect(nvme({ errors: 12n }).numbers).toEqual({ used: 3, spare: 100, errors: 12, written: 0, moved: null, waiting: null, lost: null })
+    expect(smart([[5, [3, 1]], [197, [0]]]).numbers).toEqual({ used: null, spare: null, errors: null, written: null, moved: 259, waiting: 0, lost: null })
+    // One data unit of NVMe is a thousand blocks of 512 bytes.
+    const b = Buffer.alloc(512)
+    b.writeUInt16LE(273 + 40, 1)
+    b[3] = 100
+    b[4] = 10
+    b.writeBigUInt64LE(1_000_000n, 48)
+    expect(one({ of: 'nvme', hex: b.toString('hex') }).numbers).toMatchObject({ written: 512e9 })
+  })
+
+  it('a disk that has no serial number is not a disk that did not answer', () => {
+    /** STORAGE_DEVICE_DESCRIPTOR with the places of the maker, the model and the serial number. */
+    const about = (...texts: string[]): string => {
+      const head = Buffer.alloc(36)
+      let at = head.length
+      const parts = texts.map((t, i) => {
+        if (t) head.writeUInt32LE(at, [12, 16, 24][i]!)
+        at += t.length + 1
+        return Buffer.from(`${t}\0`, 'latin1')
+      })
+      return Buffer.concat([head, ...parts]).toString('hex')
+    }
+    const named = (hex: string | null): Answer => one({ of: 'named', hex })
+    expect(named(about('Dyski', 'Model X', 'SN123'))).toEqual({ key: expect.stringMatching(/^[0-9a-f]{16}$/) as unknown, serial: true })
+    expect(named(about('Dyski', 'Model X', ''))).toEqual({ key: null, serial: false })
+    expect(named(about('Dyski', 'Model X', '0000 0000'))).toEqual({ key: null, serial: false })
+    expect(named(null)).toEqual({ key: null, serial: null })
   })
 
   const smart = (attributes: [number, number[]][], failing = false, broken = false): Answer => {
@@ -330,6 +373,313 @@ describe.skipIf(!able)('health of a disk', () => {
   it('SMART: a table with a wrong sum is not read', () => {
     expect(smart([[5, [3]], [194, [38]]], false, true)).toMatchObject({ health: 'dobry', celsius: null, detail: expect.stringContaining('Szczegółów nie podał') as unknown })
     expect(one({ of: 'smart', failing: true, hex: null })).toMatchObject({ health: 'zly', celsius: null })
+  })
+})
+
+/** An event as Windows writes it as XML; a value without a name is one of an old source. */
+const event = (provider: string, id: number, data: [string | null, string | number][], level = 3): string =>
+  `<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='${provider}'/><EventID Qualifiers='0'>${id}</EventID><Version>0</Version><Level>${level}</Level><TimeCreated SystemTime='2026-12-20T08:00:00.1234567Z'/><Channel>X</Channel><Security/></System><EventData>${data.map(([n, v]) => `<Data${n === null ? '' : ` Name='${n}'`}>${v}</Data>`).join('')}</EventData></Event>`
+const AT = Date.UTC(2026, 11, 20, 8, 0, 0, 123)
+
+describe.skipIf(!able)('what delayed a start', () => {
+  const delay = (id: number, data: [string | null, string | number][]) => one({ of: 'delay', xml: event('Microsoft-Windows-Diagnostics-Performance', id, data) })
+  const about: [string, string | number][] = [
+    ['StartTime', '2026-12-20T07:55:00.5000000Z'],
+    ['NameLength', 8],
+    ['Name', 'gra.exe'],
+    ['FriendlyName', 'Zmyślona gra'],
+    ['TotalTime', 14200],
+    ['DegradationTime', 9300],
+    ['Path', 'C:\\Gry\\gra.exe'],
+    ['ProductName', 'Gry']
+  ]
+
+  it('names the program, its file and how much longer it took', () => {
+    expect(delay(101, about).row).toEqual({ at: Date.UTC(2026, 11, 20, 7, 55, 0, 500), phase: 'start', kind: 'program', name: 'Zmyślona gra', path: 'C:\\Gry\\gra.exe', totalMs: 14200, extraMs: 9300 })
+  })
+
+  it('the number says when and what', () => {
+    const of = (id: number) => delay(id, about).row as { phase: string; kind: string } | null
+    expect([102, 103, 109, 201, 203, 301, 351].map((id) => [of(id)!.phase, of(id)!.kind])).toEqual([
+      ['start', 'sterownik'],
+      ['start', 'usluga'],
+      ['start', 'urzadzenie'],
+      ['zamykanie', 'program'],
+      ['zamykanie', 'usluga'],
+      ['usypianie', 'program'],
+      ['wybudzanie', 'sterownik']
+    ])
+    // These three are about the whole, not about somebody.
+    expect([100, 200, 300, 400].map(of)).toEqual([null, null, null, null])
+  })
+
+  it('what is missing or impossible is null, and the time of the event stands in', () => {
+    expect(delay(101, [['Name', 'gra.exe'], ['TotalTime', -1], ['DegradationTime', 'dużo']]).row).toEqual({ at: AT, phase: 'start', kind: 'program', name: 'gra.exe', path: null, totalMs: null, extraMs: null })
+    expect(delay(101, [['TotalTime', 5]]).row).toBeNull()
+  })
+
+  it('a part of Windows is told in our words, and a driver with the device it kept waiting', () => {
+    expect(delay(107, [['Name', 'MachinePolicy'], ['TotalTime', 5]]).row).toMatchObject({ name: 'Zasady komputera ustawione przez administratora', kind: 'inne' })
+    expect(delay(351, [...about, ['DeviceName', 'USB\\X'], ['DeviceFriendlyName', 'Drukarka X'], ['DeviceTotalTime', 6141]]).row).toMatchObject({ name: 'Zmyślona gra (Drukarka X)', extraMs: 9300 })
+    // Every file of Windows has the product „Windows”: that names nobody.
+    expect(delay(101, [['Name', 'a.exe'], ['FriendlyName', ''], ['ProductName', 'Windows']]).row).toMatchObject({ name: 'a.exe' })
+  })
+})
+
+describe.skipIf(!able)('what delayed a start: whose it is and whether the log is to be believed', () => {
+  const row = (id: number, data: [string | null, string | number][], at = 'delay') => one({ of: at, own: 'C:\\Konta\\Test', profiles: 'C:\\Konta', others: ['C:\\Konta\\Inne', 'D:\\Dalej\\Inne'], xml: event('Microsoft-Windows-Diagnostics-Performance', id, data) }).row
+  const program = (path: string, name = 'tajne.exe', friendly = 'Tajne') => row(101, [['Name', name], ['FriendlyName', friendly], ['Path', path], ['TotalTime', 5000], ['DegradationTime', 4000]])
+
+  const SOMEBODY = 'Program z folderu konta, którego nie da się ustalić'
+  const hidden = { at: AT, phase: 'start', kind: 'program', name: 'Program innego konta Windowsa', path: null, totalMs: 5000, extraMs: 4000 }
+
+  it('a program from the folder of another account keeps its time, not its name', () => {
+    for (const path of ['C:\\Konta\\Inne\\AppData\\Local\\Tajne\\tajne.exe', 'c:\\KONTA\\inne\\tajne.exe', 'C:/Konta/Inne/tajne.exe', '\\\\?\\C:\\Konta\\Inne\\tajne.exe', '\\Device\\HarddiskVolume3\\Konta\\Inne\\tajne.exe', 'D:\\Dalej\\Inne\\tajne.exe']) expect([path, program(path)]).toEqual([path, hidden])
+    // The log may have the path in place of the name, and no path at all.
+    expect(row(101, [['Name', 'C:\\Konta\\Inne\\tajne.exe'], ['TotalTime', 5000], ['DegradationTime', 4000]])).toEqual(hidden)
+    expect(row(351, [['Name', 'x.sys'], ['Path', 'C:\\Konta\\Inne\\x.sys'], ['DeviceFriendlyName', 'Tajne urządzenie']])).toMatchObject({ name: 'Program innego konta Windowsa', path: null })
+  })
+
+  it('the own ones, those of all accounts and those outside the folders of accounts stay as they are', () => {
+    for (const path of ['C:\\Konta\\Test\\AppData\\a.exe', '\\Device\\HarddiskVolume3\\Konta\\Test\\a.exe', 'C:\\Konta\\Public\\a.exe', 'C:\\Program Files\\A\\a.exe', 'D:\\Konta\\Inne\\a.exe']) expect([path, program(path)]).toMatchObject([path, { name: 'Tajne', path }])
+  })
+
+  it('a folder of accounts that is nobody\'s for certain gives neither the name nor a verdict', () => {
+    // A short name may be the own one; a path cut after the folder of an account would tell its name; an account may be gone.
+    for (const path of ['C:\\Konta\\TE~1\\AppData\\Local\\Temp\\a.exe', 'C:\\Konta\\Inne', 'D:\\Dalej\\Inne', 'C:\\Konta\\Test2\\a.exe', 'C:\\Konta\\Default\\a.exe', 'C:\\Konta']) expect([path, program(path, 'Inne', '')]).toEqual([path, { ...hidden, name: SOMEBODY }])
+  })
+
+  it('a path written in another way hides the same folders', () => {
+    const ways = ['\\\\?\\GLOBALROOT\\Device\\HarddiskVolume3', '\\\\localhost\\C$', '', '\\\\?\\UNC\\localhost\\C$', '\\Device\\Mup\\localhost\\C$', '\\\\.\\C:', '\\\\?\\Volume{0}']
+    for (const way of ways) {
+      const of = (rest: string) => [way, program(`${way}${rest}`)]
+      expect(of('\\Konta\\Inne\\tajne.exe')).toEqual([way, hidden])
+      expect(of('\\Konta\\Anna\\tajne.exe')).toEqual([way, { ...hidden, name: SOMEBODY }])
+      // The own folder's name deeper in the folder of another account does not make it the own one.
+      expect(of('\\Konta\\Inne\\Konta\\Test\\tajne.exe')).toEqual([way, hidden])
+      for (const open of ['\\Konta\\Test\\a.exe', '\\Konta\\Public\\a.exe', '\\Program Files\\A\\a.exe']) expect(of(open)).toMatchObject([way, { name: 'Tajne', path: `${way}${open}` }])
+    }
+  })
+
+  it('without the folder of the own account nobody is taken for it', () => {
+    expect(one({ of: 'delay', own: null, profiles: 'C:\\Konta', others: [], xml: event('X', 101, [['Name', 'a.exe'], ['Path', 'C:\\Konta\\Test\\a.exe']]) }).row).toMatchObject({ name: SOMEBODY, path: null })
+  })
+
+  it('a name Windows cut is told as cut, and its path is no file', () => {
+    // From a real log: „De”, „Devi” and „Devic” were one and the same program.
+    expect(program('C:\\Devic', 'Devic', '')).toMatchObject({ name: 'Devic… (Windows zapisał tylko początek nazwy)', path: null, extraMs: 4000 })
+    expect(program('C:\\De', 'De', '')).toMatchObject({ name: 'De… (Windows zapisał tylko początek nazwy)', path: null })
+    expect(program('C:\\Gry\\gra.e', 'gra.e', '')).toMatchObject({ name: 'gra.e… (Windows zapisał tylko początek nazwy)', path: null })
+    expect(program('C:\\Gry\\gra', 'gra', 'Zmyślona gra')).toMatchObject({ name: 'Zmyślona gra', path: null })
+    // The beginning of the own folder or of another one: nobody knows whose.
+    expect(program('C:\\Konta\\Te', 'Te', '')).toMatchObject({ name: SOMEBODY, path: null })
+    // A driver or a service may have a file without an extension.
+    expect(row(103, [['Name', 'usluga'], ['Path', 'C:\\Uslugi\\usluga']])).toMatchObject({ name: 'usluga', path: 'C:\\Uslugi\\usluga' })
+  })
+
+  it('a time far from that of the event is a clock gone wrong', () => {
+    const at = (id: number, start: string) => (row(id, [['StartTime', start], ['Name', 'a.exe']]) as { at: number }).at
+    expect(at(101, '1601-01-01T00:00:00.0000000Z')).toBe(AT)
+    expect(at(101, '2099-01-01T00:00:00Z')).toBe(AT)
+    expect(at(101, '2026-12-10T08:00:00Z')).toBe(AT)
+    expect(at(101, '2026-12-20T07:55:00Z')).toBe(Date.UTC(2026, 11, 20, 7, 55))
+    // The end of Windows is written down at its next start, which may be after a holiday.
+    expect(at(201, '2026-11-20T08:00:00Z')).toBe(Date.UTC(2026, 10, 20, 8))
+  })
+})
+
+describe.skipIf(!able)('reading the log of delays', () => {
+  const slow = event('Microsoft-Windows-Diagnostics-Performance', 101, [['Name', 'gra.exe'], ['TotalTime', 5000]])
+  const read = (then: string | null, ...events: string[]) => one({ of: 'delays', own: 'C:\\Konta\\Test', events, then }) as unknown as { rows: { name: string }[]; gaps: string[] }
+  const UNREAD = ['Dziennik wydajności Windowsa jest wyłączony albo nieczytelny, więc nie wiadomo, co opóźniało start.']
+
+  it('all of it, or an error', () => {
+    expect(read(null, slow)).toMatchObject({ rows: [{ name: 'gra.exe' }], gaps: [] })
+    expect(read(null)).toEqual({ rows: [], gaps: [] })
+    expect(read('blad', slow).gaps).toEqual(UNREAD)
+    // Windows gives a call it broke off back as an error of another kind.
+    expect(read('odmowa', slow).gaps).toEqual(UNREAD)
+  })
+
+  it('a time that ran out keeps what came, and nobody knows whether there was more', () => {
+    for (const then of ['czas', 'przerwane']) expect([then, read(then, slow)]).toMatchObject([then, { rows: [{ name: 'gra.exe' }], gaps: ['Pokazane są najnowsze zapisy o opóźnieniach. Wcześniejsze mogły zostać pominięte.'] }])
+    // None of what came is about anybody.
+    expect(read('czas', event('X', 101, []))).toEqual({ rows: [], gaps: UNREAD })
+  })
+})
+
+describe.skipIf(!able)('what holds a card back', () => {
+  it('a slowdown without its reason is told as such', () => {
+    const held = (why: number) => one({ of: 'card', why }).row
+    expect(held(0x8)).toEqual({ name: 'Karta', heat: false, power: false, slowed: true, idle: false })
+    expect(held(0x8 | 0x40)).toMatchObject({ heat: true, slowed: false })
+    expect(held(0x8 | 0x80)).toMatchObject({ power: true, slowed: false })
+    expect(held(0x1)).toEqual({ name: 'Karta', heat: false, power: false, slowed: false, idle: true })
+  })
+})
+
+describe.skipIf(!able)('reading the logs of trouble', () => {
+  const NOW = AT + 86_400_000, DAY = 86_400_000
+  const WHEA = 'Microsoft-Windows-WHEA-Logger'
+  type Entry = { log: 'System' | 'Application'; xml: string }
+  const entry = (log: Entry['log'], provider: string, id: number, data: [string | null, string][], level: number, ago: number): Entry => ({ log, xml: event(provider, id, data, level).replace('2026-12-20T08:00:00.1234567Z', new Date(NOW - ago).toISOString()) })
+  const blue = (ago: number): Entry => entry('System', 'Microsoft-Windows-Kernel-Power', 41, [['BugcheckCode', '159']], 1, ago)
+  const read = (events: Entry[], extra: Record<string, unknown> = {}) => one({ of: 'troubles', now: NOW, events, ...extra }) as unknown as { rows: { kind: string; at: number; fixed?: boolean; what?: string }[]; since: number; partial: { id: string; since: number }[]; gaps: string[] }
+
+  it('a flood of one event hides no other, and says how far it reaches', () => {
+    const flood = Array.from({ length: 5000 }, (_, i) => entry('System', WHEA, 17, [], 3, 1000 * (i + 1)))
+    const t = read([...flood, entry('System', 'disk', 153, [[null, '\\Device\\Harddisk1\\DR1']], 3, 6 * DAY), entry('System', WHEA, 18, [], 2, 7 * DAY), entry('System', WHEA, 19, [], 3, 8 * DAY), blue(9 * DAY)])
+    const kinds = t.rows.filter((r) => r.kind !== 'sprzet' || !r.fixed || r.at < NOW - DAY)
+    expect(kinds.map((r) => r.kind).sort()).toEqual(['dysk', 'sprzet', 'sprzet', 'wylaczenie'])
+    expect(t.rows.filter((r) => r.fixed)).toHaveLength(501)
+    expect(t.partial).toEqual([{ id: 'sprzet-naprawiony', since: NOW - 500_000 }])
+    expect(t.gaps).toEqual([])
+    expect(t.since).toBe(NOW - 30 * DAY)
+  })
+
+  it('a source that was cut before anything it shows is one that was not read', () => {
+    // The driver of a network card uses the number of a reset disk.
+    const net = Array.from({ length: 600 }, (_, i) => entry('System', 'e1iexpress', 129, [[null, '\\Device\\NDMP4']], 3, 1000 * (i + 1)))
+    const reset = entry('System', 'storahci', 129, [[null, '\\Device\\RaidPort0']], 3, DAY)
+    expect(read([...net, reset])).toMatchObject({ rows: [], partial: [], gaps: ['Nie udało się odczytać z dziennika Windowsa zapisów o: kłopotach dysków.'] })
+    expect(read([...net.slice(0, 100), reset])).toMatchObject({ rows: [{ what: 'reset' }], partial: [], gaps: [] })
+  })
+
+  it('a time that ran out after the first event is a source read in part', () => {
+    expect(read([blue(5), blue(DAY)], { slow: 'Kernel-Power', after: 1 })).toMatchObject({ rows: [{ at: NOW - 5 }], partial: [{ id: 'wylaczenie', since: NOW - 5 }], gaps: [] })
+  })
+
+  it('two questions of one source: whole only since the later of the two dates', () => {
+    const mended = (id: number, n: number, step: number) => Array.from({ length: n }, (_, i) => entry('System', WHEA, id, [], 3, step * (i + 1)))
+    expect(read([...mended(17, 600, 1000), ...mended(19, 600, 60_000)]).partial).toEqual([{ id: 'sprzet-naprawiony', since: NOW - 500_000 }])
+  })
+
+  it('every event has exactly one question', () => {
+    const all = [blue(1), entry('System', 'Display', 4101, [[null, 'x']], 3, 2), entry('System', WHEA, 1, [], 2, 3), entry('System', WHEA, 29, [], 3, 4), entry('System', WHEA, 17, [], 3, 5), entry('System', WHEA, 47, [], 3, 6), entry('System', 'Microsoft-Windows-Resource-Exhaustion-Detector', 2004, [], 3, 7), entry('System', 'disk', 153, [[null, '\\Device\\Harddisk1\\DR1']], 3, 8), entry('System', 'storahci', 129, [[null, '\\Device\\RaidPort0']], 3, 9), entry('Application', 'Application Error', 1000, [[null, 'a.exe']], 2, 10), entry('Application', 'Application Hang', 1002, [[null, 'a.exe']], 2, 11)]
+    expect(read(all).rows.map((r) => NOW - r.at).sort((a, b) => a - b)).toEqual(all.map((_, i) => i + 1))
+    // Not of the last month, or not in the log this source writes to.
+    expect(read([entry('Application', 'Microsoft-Windows-Kernel-Power', 41, [], 1, 5), entry('System', WHEA, 1, [], 4, 5)]).rows).toEqual([])
+  })
+
+  it('the log that is shorter than a month moves the date', () => {
+    expect(read([blue(5)], { oldest: { System: NOW - 3 * DAY } }).since).toBe(NOW - 3 * DAY)
+  })
+
+  it('one source that does not read is named, and the others stay', () => {
+    const t = read([blue(5), entry('Application', 'Application Error', 1000, [[null, 'a.exe']], 2, 10)], { fails: 'EventID=1000' })
+    expect(t.rows.map((r) => r.kind)).toEqual(['wylaczenie'])
+    expect(t.gaps).toEqual(['Nie udało się odczytać z dziennika Windowsa zapisów o: awariach programów.'])
+    expect(read([blue(5)], { fails: 'EventID' }).gaps).toHaveLength(1)
+    // Broken off before the first event: nothing is known about it either.
+    expect(read([blue(5)], { slow: 'EventID=41' })).toMatchObject({ partial: [], gaps: [expect.stringContaining('nagłych wyłączeniach')] })
+  })
+
+  it('entries nobody can read are counted', () => {
+    expect(read([blue(5)], { broken: 3 }).gaps).toEqual(['Części zapisów w dzienniku Windowsa nie da się odczytać: 3.'])
+  })
+})
+
+describe.skipIf(!able)('what went wrong', () => {
+  const trouble = (provider: string, id: number, data: [string | null, string | number][], level = 3) => one({ of: 'trouble', xml: event(provider, id, data, level) }).row
+
+  it('a crash by names and by places', () => {
+    const names = ['AppName', 'AppVersion', 'AppTimeStamp', 'ModuleName', 'ModuleVersion', 'ModuleTimeStamp', 'ExceptionCode', 'FaultingOffset', 'ProcessId', 'ProcessCreationTime', 'AppPath', 'ModulePath']
+    const values = ['gra.exe', '1.0', '5f', 'karta.dll', '2.0', '5e', 'c0000005', '00001', '0x1f', '0x1', 'C:\\Gry\\gra.exe', 'C:\\Gry\\karta.dll']
+    const row = { at: AT, kind: 'awaria', program: 'gra.exe', path: 'C:\\Gry\\gra.exe', module: 'karta.dll' }
+    expect(trouble('Application Error', 1000, values.map((v, i) => [names[i]!, v]))).toEqual(row)
+    expect(trouble('Application Error', 1000, values.map((v) => [null, v]))).toEqual(row)
+    expect(trouble('Application Error', 1000, [[null, 'gra.exe'], [null, ''], [null, ''], [null, 'unknown']])).toMatchObject({ module: null, path: null })
+  })
+
+  it('a program that stopped answering', () => {
+    expect(trouble('Application Hang', 1002, ['gra.exe', '1.0', '1f', '01d', '4294967295', 'C:\\Gry\\gra.exe'].map((v) => [null, v]))).toEqual({ at: AT, kind: 'zawieszenie', program: 'gra.exe', path: 'C:\\Gry\\gra.exe' })
+  })
+
+  it('a sudden end: the code of a blue screen, the button and sleep', () => {
+    const end = (code: number, pressed: number, extra: [string, string | number][] = []) => trouble('Microsoft-Windows-Kernel-Power', 41, [['BugcheckCode', code], ['SleepInProgress', 0], ['PowerButtonTimestamp', pressed], ...extra], 1)
+    expect(end(159, 0)).toEqual({ at: AT, kind: 'wylaczenie', stopCode: 159, button: false, sleeping: false })
+    expect(end(0, 133_000_000_000)).toMatchObject({ stopCode: 0, button: true })
+    expect(end(0, 0, [['LongPowerButtonPressDetected', 'true']])).toMatchObject({ button: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [['SleepInProgress', 'true']], 1)).toMatchObject({ sleeping: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [['SleepInProgress', 4]], 1)).toMatchObject({ sleeping: true })
+    expect(trouble('Microsoft-Windows-Kernel-Power', 41, [], 1)).toEqual({ at: AT, kind: 'wylaczenie', stopCode: null, button: null, sleeping: null })
+  })
+
+  it('the card, the hardware and the memory', () => {
+    expect(trouble('Display', 4101, [[null, 'nvlddmkm'], [null, '']])).toEqual({ at: AT, kind: 'karta', driver: 'nvlddmkm' })
+    expect([1, 2, 3, 4].map((level) => trouble('Microsoft-Windows-WHEA-Logger', 18, [], level))).toEqual([{ at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: false }, { at: AT, kind: 'sprzet', fixed: true }, null])
+    expect(trouble('Microsoft-Windows-WHEA-Logger', 29, [])).toMatchObject({ fixed: false })
+    // As Windows Server 2025 writes it: the tags of the pool come first and have names too, and the places nobody took are empty.
+    const process = (n: number, name: string, charge: number): string => `<Process_${n}><Name>${name}</Name><ID>5</ID><CommitCharge>${charge}</CommitCharge><HandleCount>7</HandleCount></Process_${n}>`
+    const memory = (...all: [string, number][]): unknown => {
+      const xml = event('Microsoft-Windows-Resource-Exhaustion-Detector', 2004, []).replace('<EventData></EventData>', `<UserData><MemoryExhaustionInfo><SystemInfo><SystemCommitCharge>1</SystemCommitCharge></SystemInfo><PagedPoolInfo><Tag_1><Name>CM31</Name><PoolUsed>4096</PoolUsed></Tag_1></PagedPoolInfo><ProcessInfo>${all.map(([n, c], i) => process(i + 1, n, c)).join('')}</ProcessInfo></MemoryExhaustionInfo></UserData>`)
+      expect(xml).toContain('<UserData>')
+      return one({ of: 'trouble', xml }).row
+    }
+    expect(memory(['a.exe', 9000], ['b.exe', 8000], ['c.exe', 7000], ['d.exe', 6000])).toEqual({ at: AT, kind: 'pamiec', programs: [{ name: 'a.exe', bytes: 9000 }, { name: 'b.exe', bytes: 8000 }, { name: 'c.exe', bytes: 7000 }] })
+    expect((memory(['a'.repeat(200_000), 9000]) as { programs: { name: string }[] }).programs[0]!.name).toHaveLength(1024)
+    expect(memory(['a.exe', 9000], ['', 0])).toMatchObject({ programs: [{ name: 'a.exe', bytes: 9000 }] })
+  })
+
+  it('a disk only when a disk wrote it: the clock and the card use the same numbers', () => {
+    expect(trouble('disk', 153, [[null, '\\Device\\Harddisk2\\DR2'], [null, '0x1']])).toEqual({ at: AT, kind: 'dysk', what: 'powtorka', disk: 2, driver: 'disk' })
+    expect(trouble('stornvme', 129, [[null, '\\Device\\RaidPort0']])).toEqual({ at: AT, kind: 'dysk', what: 'reset', disk: null, driver: 'stornvme' })
+    expect(trouble('Microsoft-Windows-Time-Service', 129, [['DomainPeer', 'x']])).toBeNull()
+    expect(trouble('nvlddmkm', 153, [[null, '\\Device\\Video3']])).toBeNull()
+    // Drivers of the network name their devices the same way.
+    expect(trouble('e1iexpress', 129, [[null, '\\Device\\NDMP4'], [null, 'Karta sieciowa']])).toBeNull()
+    for (const device of ['RaidPort12', 'Scsi\\stary1', 'Ide\\IdePort0', 'Harddisk0\\DR0']) expect(trouble('iaStorVD', 129, [[null, `\\Device\\${device}`]])).toMatchObject({ what: 'reset', driver: 'iaStorVD' })
+  })
+
+  it('text of a program in its event is only text, and what is not an event is refused', () => {
+    expect(trouble('Application Error', 1000, [[null, '&lt;b&gt;gra&lt;/b&gt;'], [null, '&#x2;']])).toMatchObject({ program: '<b>gra</b>' })
+    expect(one({ of: 'trouble', xml: '<Event/>' }).error).toBeTruthy()
+    expect(one({ of: 'trouble', xml: 'nie xml' }).error).toBeTruthy()
+    expect(one({ of: 'trouble', xml: `<!DOCTYPE x [<!ENTITY a 'b'>]>${event('Display', 4101, [])}` }).error).toBeTruthy()
+  })
+})
+
+describe.skipIf(!able)('the table of the firmware', () => {
+  /** One structure of SMBIOS: type, its length, a handle, the fields, then the texts. */
+  const structure = (type: number, length: number, fill: (b: Buffer) => void, texts: string[] = []): Buffer => {
+    const b = Buffer.alloc(length)
+    b[0] = type
+    b[1] = length
+    fill(b)
+    return Buffer.concat([b, Buffer.from(texts.length ? texts.map((t) => `${t}\0`).join('') : '\0', 'latin1'), Buffer.alloc(1)])
+  }
+  const module = (o: { mb?: number; kind?: number; declared?: number; running?: number; large?: number; length?: number }): Buffer =>
+    structure(17, o.length ?? 92, (b) => {
+      b.writeUInt16LE(o.large ? 0x7fff : (o.mb ?? 8192), 0x0c)
+      if (o.large) b.writeUInt32LE(o.large, 0x1c)
+      b[0x10] = 1
+      b[0x12] = o.kind ?? 0x1a
+      b.writeUInt16LE(Math.min(o.declared ?? 3200, 0xffff), 0x15)
+      if (b.length > 0x22) b.writeUInt16LE(Math.min(o.running ?? 2133, 0xffff), 0x20)
+      if (b.length > 0x5b) {
+        b.writeUInt32LE(o.declared ?? 0, 0x54)
+        b.writeUInt32LE(o.running ?? 0, 0x58)
+      }
+    }, ['DIMM 0', 'BANK 0'])
+  const bios = (date: string): Buffer => structure(0, 24, (b) => b.set([1, 2, 0, 0, 3], 4), ['Producent', '1.40', date])
+  const array = (slots: number, use = 3): Buffer => structure(16, 23, (b) => { b[5] = use; b.writeUInt16LE(slots, 0x0d) })
+  const read = (...parts: Buffer[]) => one({ of: 'firmware', hex: Buffer.concat([...parts, structure(127, 4, () => {})]).toString('hex') })
+
+  it('the modules, the places for them and the date of the BIOS', () => {
+    expect(read(bios('05/14/2023'), array(4), module({}), module({ mb: 0 }), module({}))).toEqual({ modules: [1, 2].map(() => ({ bytes: 8 * 1024 ** 3, declared: 3200, running: 2133, place: 'DIMM 0' })), slots: 4, date: '2023-05-14', version: '1.40' })
+  })
+
+  it('large modules, large speeds and a short old structure', () => {
+    expect(read(module({ large: 65536 })).modules).toMatchObject([{ bytes: 64 * 1024 ** 3 }])
+    expect(read(module({ declared: 70_000, running: 66_000 })).modules).toMatchObject([{ declared: 70_000, running: 66_000 }])
+    expect(read(module({ declared: 0, length: 27 })).modules).toMatchObject([{ declared: null, running: null }])
+  })
+
+  it('the chip of the BIOS and an array of a card are not memory; a broken table ends the reading', () => {
+    expect(read(module({ kind: 0x09 }), array(8, 4))).toMatchObject({ modules: [], slots: null, date: null })
+    expect(read(bios('kiedyś')).date).toBeNull()
+    expect(one({ of: 'firmware', hex: '11ff0000' })).toMatchObject({ modules: [] })
+    expect(one({ of: 'firmware', hex: '' })).toMatchObject({ modules: [] })
   })
 })
 
@@ -567,6 +917,27 @@ describe.skipIf(!able)('what a change of a service still has to do with the serv
     const only = { ...failed, kind: 'stop' }
     expect(follow({ ...only, then: ['undo', 'follow', 'off', 'look'] })).toMatchObject({ due: true, listed: 'Nie ruszyła.' })
     for (const later of ['gone', 'restart']) expect([later, follow({ ...only, then: ['undo', 'follow', later, 'look'] })]).toMatchObject([later, { due: false, listed: null }])
+  })
+
+  it('a service that has taken the order and says nothing may still stop after „Cofnij”: then it is started again, or the list says it stands', () => {
+    const yet = expect.stringContaining('Usługa jeszcze nie działa.') as unknown
+    for (const kind of ['service', 'stop']) {
+      const deaf = { kind, stop: [['deaf']] }
+      // It comes back while „Cofnij” is at it, or was in the middle of the order when „Cofnij” came.
+      for (const q of [{ ...deaf, then: ['undo', 'follow'] }, { kind, stop: [['undo', 'deaf']] }])
+        expect([kind, follow({ ...q, start: [['down'], ['up']] })]).toMatchObject([kind, { did: ['stop', 'start'], pid: 200, state: 'undone', due: false, listed: null }])
+      // Later. As long as it runs there is nothing to say, and nothing at all if it never stops.
+      for (const then of [['undo'], ['undo', 'follow']]) {
+        expect([kind, follow({ ...deaf, then: [...then, 'look'] })]).toMatchObject([kind, { pid: 100, state: 'undone', listed: null }])
+        expect([kind, follow({ ...deaf, then: [...then, 'look', 'down', 'look'] })]).toMatchObject([kind, { pid: 0, state: 'undone', due: true, listed: yet }])
+        // Another process has never heard of the order.
+        expect([kind, follow({ ...deaf, then: [...then, 'up', 'look', 'down', 'look'] })]).toMatchObject([kind, { state: 'undone', due: false, listed: null }])
+      }
+    }
+    // One that did not take the order goes on as if nobody had asked: „Cofnij” waits for nothing, and a later stop is not ours.
+    expect(follow({ stop: [[]], then: ['undo', 'follow', 'look', 'down', 'look'] })).toMatchObject({ did: ['stop'], state: 'undone', due: false, listed: null })
+    // The one that runs after the order is another one already.
+    expect(follow({ stop: [['deaf', 'up']], then: ['undo', 'follow'] })).toMatchObject({ did: ['stop'], pid: 200, due: false, listed: null })
   })
 
   it('one only stopped: „Cofnij” starts it, and when there is nothing to undo the list says why', () => {

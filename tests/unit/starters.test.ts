@@ -5,7 +5,7 @@ import { hasFileName, startersOf, type StarterLists } from '../../src/shared/sta
 
 const GAME = 'C:\\Program Files\\Gra\\gra.exe'
 const entry = { publisher: null, protected: null, changeId: null }
-const startup = (name: string, program: string | null, o: Partial<StartupEntry> = {}): StartupEntry => ({ ...entry, id: `run-user:${name}`, name, program, source: 'run-user', command: program ?? name, enabled: true, delayMinutes: null, ...o })
+const startup = (name: string, program: string | null, o: Partial<StartupEntry> = {}): StartupEntry => ({ ...entry, id: `run-user:${name}`, name, program, source: 'run-user', command: program ?? name, enabled: true, delayMinutes: null, gone: false, ...o })
 const task = (path: string, program: string | null, o: Partial<TaskEntry> = {}): TaskEntry => ({ ...entry, id: `task:${path}`, name: path.slice(path.lastIndexOf('\\') + 1), path, program, command: program, enabled: true, running: false, hidden: false, microsoft: false, atStart: true, lastRun: null, nextRun: null, ...o })
 const service = (key: string, program: string | null, o: Partial<ServiceEntry> = {}): ServiceEntry => ({ ...entry, id: `service:${key}`, key, name: key, program, description: null, start: 'auto', triggered: false, running: true, pid: null, windows: false, changeable: 'tak', why: null, ...o })
 const lists = (o: Partial<StarterLists>): StarterLists => ({ startup: [], tasks: [], services: [], ...o })

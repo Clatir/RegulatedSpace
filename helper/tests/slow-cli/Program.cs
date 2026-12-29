@@ -1,9 +1,12 @@
 // The pure parts of the service's „Co zamula”, asked line by line (JSON in, JSON out): tests/unit/slow-helper.test.ts.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.Eventing.Reader;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml;
 
 namespace RegulatedSpace.SlowCli
 {
@@ -89,23 +92,53 @@ namespace RegulatedSpace.SlowCli
                     string data = Json.Str(q, "hex");
                     Disk(r, DiskReport.Smart(Json.Bool(q, "failing", false), data == null ? null : Hex(data)));
                     break;
+                case "delay":
+                    DelayEvent delay = DelayEvent.From(LogEvent.Read(Json.Str(q, "xml")), Accounts(q));
+                    r.Set("row", delay == null ? null : new JObj().Set("at", delay.At).Set("phase", delay.Phase).Set("kind", delay.Kind).Set("name", delay.Name).Set("path", delay.Path).Set("totalMs", delay.TotalMs).Set("extraMs", delay.ExtraMs));
+                    break;
+                case "delays":
+                    EventLogReader.Events.Clear();
+                    foreach (object x in (List<object>)q["events"]) EventLogReader.Events.Add((string)x);
+                    EventLogReader.Then = Json.Str(q, "then");
+                    BootDelays.Fill(r, Accounts(q));
+                    break;
+                case "trouble":
+                    r.Set("row", TroubleEvent.From(LogEvent.Read(Json.Str(q, "xml"))));
+                    break;
+                case "troubles":
+                    Troubles(q, r);
+                    break;
+                case "card":
+                    r.Set("row", CardLimits.Row("Karta", (ulong)Json.Long(q, "why", 0)));
+                    break;
+                case "named":
+                    DiskReport named = new DiskReport();
+                    named.Name(Json.Str(q, "hex") == null ? null : Hex(Json.Str(q, "hex")));
+                    r.Set("key", named.Key).Set("serial", named.Serial);
+                    break;
+                case "firmware":
+                    FirmwareFacts f = FirmwareFacts.Read(Hex(Json.Str(q, "hex")));
+                    List<object> modules = new List<object>();
+                    foreach (MemoryModule m in f.Modules) modules.Add(new JObj().Set("bytes", m.Bytes).Set("declared", m.Declared).Set("running", m.Running).Set("place", m.Place));
+                    r.Set("modules", modules).Set("slots", f.Slots).Set("date", f.BiosDate).Set("version", f.BiosVersion);
+                    break;
                 case "process":
-                    ProcessFacts f = new ProcessFacts();
-                    f.Pid = Json.Long(q, "pid", 0);
-                    f.Name = Json.Str(q, "name");
-                    f.Program = Json.Str(q, "program");
-                    f.Windows = Json.Str(q, "windows");
-                    f.Session = (uint)Json.Long(q, "session", 0);
-                    f.Ours = Json.Bool(q, "ours", false);
-                    f.Critical = Json.Bool(q, "critical", false);
-                    f.Shielded = Json.Bool(q, "shielded", false);
-                    f.Allowed = Json.Bool(q, "allowed", false);
-                    f.JudgedAgain = Json.Bool(q, "judgedAgain", false);
-                    f.Network = Json.Bool(q, "network", false);
-                    f.OfWindows = MakerOf(q, "unread").OfWindows;
-                    f.Guard = Guarded.OfProcess(f.Program ?? f.Name, MakerOf(q, "unread"), Json.Str(q, "package"));
-                    if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) f.Services.Add((string)x);
-                    ProcessAnswer a = ProcessRules.Judge(f);
+                    ProcessFacts facts = new ProcessFacts();
+                    facts.Pid = Json.Long(q, "pid", 0);
+                    facts.Name = Json.Str(q, "name");
+                    facts.Program = Json.Str(q, "program");
+                    facts.Windows = Json.Str(q, "windows");
+                    facts.Session = (uint)Json.Long(q, "session", 0);
+                    facts.Ours = Json.Bool(q, "ours", false);
+                    facts.Critical = Json.Bool(q, "critical", false);
+                    facts.Shielded = Json.Bool(q, "shielded", false);
+                    facts.Allowed = Json.Bool(q, "allowed", false);
+                    facts.JudgedAgain = Json.Bool(q, "judgedAgain", false);
+                    facts.Network = Json.Bool(q, "network", false);
+                    facts.OfWindows = MakerOf(q, "unread").OfWindows;
+                    facts.Guard = Guarded.OfProcess(facts.Program ?? facts.Name, MakerOf(q, "unread"), Json.Str(q, "package"));
+                    if (q.ContainsKey("services")) foreach (object x in (List<object>)q["services"]) facts.Services.Add((string)x);
+                    ProcessAnswer a = ProcessRules.Judge(facts);
                     r.Set("endable", a.Endable).Set("why", a.Why).Set("askable", a.Askable).Set("code", a.Code);
                     break;
                 case "names":
@@ -115,6 +148,9 @@ namespace RegulatedSpace.SlowCli
                         if (gone-- > 0) throw new IOException("No more data is available.", (int)Json.Long(q, "code", 259));
                         return new[] { "a", "b" };
                     })));
+                    break;
+                case "pipe":
+                    FakeService.Ask(q, r);
                     break;
                 case "follow":
                     Computer.Answer(q, r);
@@ -135,6 +171,55 @@ namespace RegulatedSpace.SlowCli
 
         static Maker MakerOf(Dictionary<string, object> q, string unread) { return Json.Bool(q, unread, false) ? Maker.Unread : new Maker(Json.Str(q, "publisher"), Json.Str(q, "version")); }
 
-        static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail); }
+        static OtherAccounts Accounts(Dictionary<string, object> q)
+        {
+            List<string> others = new List<string>();
+            if (q.ContainsKey("others")) foreach (object o in (List<object>)q["others"]) others.Add((string)o);
+            return new OtherAccounts(Json.Str(q, "own"), Json.Str(q, "profiles") ?? "C:\\Users", others);
+        }
+
+        /// <summary>The logs of a made-up computer, the newest event first, asked with the very queries Windows gets.</summary>
+        static void Troubles(Dictionary<string, object> q, JObj r)
+        {
+            List<KeyValuePair<string, XmlDocument>> events = new List<KeyValuePair<string, XmlDocument>>();
+            foreach (object o in (List<object>)q["events"])
+            {
+                Dictionary<string, object> e = (Dictionary<string, object>)o;
+                XmlDocument d = new XmlDocument();
+                // XPath of Windows knows nothing of namespaces.
+                d.LoadXml(Regex.Replace(Json.Str(e, "xml"), " xmlns='[^']*'", ""));
+                events.Add(new KeyValuePair<string, XmlDocument>(Json.Str(e, "log"), d));
+            }
+            string fails = Json.Str(q, "fails"), slow = Json.Str(q, "slow");
+            int broken = (int)Json.Long(q, "broken", 0);
+            object oldest;
+            q.TryGetValue("oldest", out oldest);
+            TroubleList.Fill(r, delegate(string log, string query, int most, Action<LogEvent> take)
+            {
+                LogRead got = new LogRead();
+                got.Broken = broken;
+                broken = 0;
+                got.Failed = fails != null && query.Contains(fails);
+                got.All = slow == null || !query.Contains(slow);
+                if (got.Failed) return got;
+                // The time of a slow one ends after `after` events.
+                int end = got.All ? most : (int)Json.Long(q, "after", 0);
+                // The age of an event is the only thing plain XPath cannot ask for.
+                string plain = Regex.Replace(query, "TimeCreated\\[[^\\]]*\\]", "true()");
+                if (plain == query) throw new FormatException("pytanie bez terminu");
+                int taken = 0;
+                foreach (KeyValuePair<string, XmlDocument> e in events)
+                {
+                    if (e.Key != log || e.Value.SelectSingleNode(plain) == null) continue;
+                    if (taken++ == end) { got.All = false; break; }
+                    LogEvent read = LogEvent.Read(e.Value.OuterXml);
+                    got.Oldest = read.At;
+                    take(read);
+                }
+                return got;
+            }, delegate(string log) { return oldest == null || !((Dictionary<string, object>)oldest).ContainsKey(log) ? null : (long?)Json.Long((Dictionary<string, object>)oldest, log, 0); }, Json.Long(q, "now", 0));
+        }
+
+        static void Disk(JObj r, DiskReport d) { r.Set("health", d.Health).Set("celsius", d.Celsius).Set("detail", d.Detail).Set("numbers", new JObj().Set("used", d.Used).Set("spare", d.Spare).Set("errors", d.Errors).Set("written", d.Written).Set("moved", d.Moved).Set("waiting", d.Waiting).Set("lost", d.Lost)); }
     }
 }

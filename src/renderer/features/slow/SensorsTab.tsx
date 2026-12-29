@@ -2,7 +2,7 @@
 import { useEffect } from 'react'
 import type { SensorRow } from '@shared/slow'
 import { cx } from '../../components/ui'
-import { Waiting } from './parts'
+import { Again, Waiting } from './parts'
 import { load, useSlow } from './store'
 
 const KIND = { karta: 'Karta graficzna', dysk: 'Dysk', procesor: 'Procesor' } as const
@@ -32,9 +32,7 @@ export function SensorsTab() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-20">
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button type="button" className="btn" onClick={() => void load('sensors')} data-testid="sensors-again">
-          Odczytaj ponownie
-        </button>
+        <Again ids={['sensors']} data-testid="sensors-again" />
         <p className="text-[12px] text-muted">To same pomiary, więc nie ma tu czego wyłączać.</p>
       </div>
       {read.data.length === 0 ? (

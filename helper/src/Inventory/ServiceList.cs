@@ -13,6 +13,20 @@ namespace RegulatedSpace
         /// <summary>A copy Windows makes of a user's service at every logon, with a number in its name.</summary>
         const int CopyForUser = 0x80;
 
+        /// <summary>Process → the names, as Windows shows them, of the services that run in it now.</summary>
+        public static Dictionary<long, List<string>> ByProcess()
+        {
+            Dictionary<long, List<string>> r = new Dictionary<long, List<string>>();
+            foreach (ServiceNow s in ServiceTable.All())
+            {
+                if (s.Pid == 0) continue;
+                List<string> names;
+                if (!r.TryGetValue(s.Pid, out names)) r[s.Pid] = names = new List<string>();
+                names.Add(s.Name);
+            }
+            return r;
+        }
+
         static object Value(RegistryKey k, string name) { return k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames); }
         static int Number(RegistryKey k, string name, int otherwise)
         {

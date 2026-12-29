@@ -5,6 +5,7 @@
 //   RS_FAKE_BOOT=brak     Windows wrote no measurement of the newest start
 //   RS_FAKE_TROUBLE=<text>  every change in force has this trouble
 //   RS_FAKE_BUSY=<name>   the services, tasks and startup entries of this name answer a change with „zmienione”
+//   The rest of „Diagnoza” has its own switches: tests/fakes/diagnosis-data.mjs.
 //
 // „Stan drukarki domowej” never stops when it is told to. Of the processes VirtualBoxVM.exe and czat.exe do not close when
 // they are asked, notatki.exe has a window that belongs to an administrator, and czat.exe can be ended only with Windows' consent.
@@ -12,6 +13,7 @@
 // a recording always has the name of the file.
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { createDiagnosisData } from './diagnosis-data.mjs'
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
@@ -56,6 +58,7 @@ const startup = (source, name, shown, program, publisher, extra = {}) => ({
   command: program ? `"${program}"` : name,
   enabled: true,
   delayMinutes: null,
+  gone: false,
   ...extra
 })
 
@@ -111,7 +114,7 @@ export function createSlowData(env = process.env) {
     startup('run-machine-32', 'CzytnikKanalow', 'Czytnik kanałów', PROGRAMS.reader, 'Zmyślona Firma'),
     startup('folder-user', 'Notatki na pulpicie.lnk', 'Notatki na pulpicie', PROGRAMS.notes, null),
     startup('folder-common', 'Panel drukarki.lnk', 'Panel drukarki', PROGRAMS.printer, 'Drukarka domowa SA'),
-    startup('run-user', 'StaryAktualizator', 'StaryAktualizator', null, null, { command: `${PF}\\Stary program\\aktualizator.exe /w-tle` }),
+    startup('run-user', 'StaryAktualizator', 'StaryAktualizator', null, null, { command: `${PF}\\Stary program\\aktualizator.exe /w-tle`, gone: true }),
     startup('run-machine', 'ArgusMonitor', 'Argus Monitor', PROGRAMS.argus, 'Argotronic UG', { protected: guarded('argus') }),
     startup('store', 'Zmyslony.Komunikator', 'Komunikator', PROGRAMS.messenger, 'Zmyślony Komunikator', { enabled: false }),
     startup('run-user', 'StaryCzat', 'Stary czat', PROGRAMS.oldChat, 'Zmyślony Czat Inc.', { enabled: false }),
@@ -182,6 +185,9 @@ export function createSlowData(env = process.env) {
     { at: now - 15 * DAY, ms: 91_200, mainMs: 57_000, kind: 'pelny' },
     { at: now - 19 * DAY, ms: 99_500, mainMs: 63_000, kind: 'pelny' }
   ]
+
+  const diagnosis = createDiagnosisData(env, { now, lastStart: boots[0].at })
+  for (const row of health) Object.assign(row, diagnosis.disks[row.id])
 
   const impact = [
     { program: PROGRAMS.games, diskBytes: 310 * MB, cpuMs: 6200 },
@@ -320,6 +326,8 @@ export function createSlowData(env = process.env) {
     ['Indeksator wyszukiwania', 'C:\\Windows\\System32\\SearchIndexer.exe', 0.6, 75 * MB, 3.1 * MB, 1.4 * MB, { ...IN_WINDOWS, why: 'To proces usługi „Windows Search”.', service: 'service:WSearch' }],
     ['Microsoft OneDrive', PROGRAMS.onedrive, 0.3, 190 * MB, 0, 0.2 * MB, { publisher: 'Microsoft Corporation', protected: guarded('onedrive'), ...ASKED }],
     ['System', null, 1.4, 12 * MB, 0.8 * MB, 2.2 * MB, { endable: 'nie', why: 'To część Windowsa. Bez niej komputer przestaje działać.' }],
+    ['Proces hosta dla usług systemu Windows', svchost, 0.2, 48 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usług „Klient DHCP” i „Dziennik zdarzeń systemu Windows”.', service: 'service:Dhcp', services: ['Klient DHCP', 'Dziennik zdarzeń systemu Windows'] }],
+    ['Proces hosta dla usług systemu Windows', svchost, 0.1, 21 * MB, 0, 0, { ...IN_WINDOWS, why: 'To proces usługi „Bufor wydruku”.', service: 'service:Spooler', services: ['Bufor wydruku'] }],
     ['Argus Monitor', PROGRAMS.argus, 0.2, 60 * MB, 0, 0, { publisher: 'Argotronic UG', protected: guarded('argus'), windows: 1, ...ASKED }],
     ['status', `${PF}\\Drukarka domowa\\status.exe`, 0.1, 18 * MB, 0, 0, { publisher: 'Drukarka domowa SA', endable: 'nie', why: 'To proces usługi „Stan drukarki domowej”.', service: 'service:DrukarkaStatus' }]
   ].map(([name, program, cpu, memory, read, write, more], i) => ({
@@ -329,10 +337,12 @@ export function createSlowData(env = process.env) {
     program,
     publisher: null,
     protected: null,
+    unread: false,
     windows: 0,
     endable: 'tak',
     why: null,
     service: null,
+    services: [],
     ...more,
     cpu,
     memoryBytes: Math.round(memory),
@@ -391,6 +401,8 @@ export function createSlowData(env = process.env) {
       switch (m.cmd) {
         case 'startup.list':
           return { ok: true, entries: startupList, gaps: ['Nie udało się odczytać skrótu „Stary skrót.lnk” w folderze Autostart.'] }
+        case 'startup.other':
+          return { ok: true, entries: diagnosis.other, gaps: [] }
         case 'tasks.list':
           return { ok: true, entries: tasks, gaps: ['Windows nie pozwala odczytać zadań w folderze „\\Zmyślony dostawca”.'] }
         case 'services.list':
@@ -435,7 +447,7 @@ export function createSlowData(env = process.env) {
           writeFileSync(m.out, JSON.stringify(recording(Date.now() - 120_000)))
           return { ok: true }
         default:
-          return null
+          return m.cmd === 'boot.delays' ? null : diagnosis.answer(m.cmd)
       }
     },
     /** Windows' consent to a prepared change, only with the words the service gave it. */
@@ -450,7 +462,7 @@ export function createSlowData(env = process.env) {
     active: () => changes.filter((c) => c.state === 'active' && c.what !== 'stop').length,
     /** The answer of the service, null = not a command of „Co zamula”. */
     service(call) {
-      return commands[call?.cmd]?.(call) ?? null
+      return commands[call?.cmd]?.(call) ?? (call?.cmd === 'boot.delays' ? diagnosis.answer(call.cmd) : null)
     }
   }
 }

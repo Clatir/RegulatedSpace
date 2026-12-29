@@ -121,7 +121,7 @@ it('„Pokaż wszystkie” of one tab leaves the filters of the others', () => {
 })
 
 describe('ending a process', () => {
-  const row = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '123', name: 'gra.exe', program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, windows: 1, endable: 'tak', why: null, service: null, cpuPercent: 0, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
+  const row = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '123', name: 'gra.exe', program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, unread: false, windows: 1, endable: 'tak', why: null, service: null, services: [], cpuPercent: 0, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
   const cloud = row({ name: 'OneDrive.exe', protected: { id: 'onedrive', warning: 'Przestanie synchronizować.' }, endable: 'nie', why: 'Można go tylko poprosić o zamknięcie.' })
   type Close = Awaited<ReturnType<SlowApi['closeProcess']>>
   const with_ = (close: Close, now: ProcessRow[] = []) => {
@@ -164,6 +164,16 @@ describe('ending a process', () => {
     // It never got the request, so nobody says that it did not listen.
     expect(useSlow.getState().forced).toMatchObject({ why: 'prawa', consent: true })
     expect(texts()).toEqual([])
+  })
+
+  it('one whose file nobody could read is not asked to close: only the service may judge it, after a consent', () => {
+    const calls = with_({ ok: true, value: { closed: true } })
+    for (const windows of [0, 1]) {
+      useSlow.setState({ forced: null })
+      endProcess(row({ endable: 'zgoda', unread: true, windows }))
+      expect(useSlow.getState().forced).toMatchObject({ why: 'nieczytelny', consent: true })
+    }
+    expect(calls.closeProcess).not.toHaveBeenCalled()
   })
 
   it('„brak” is told apart: it ended by itself, or it only has no window any more', async () => {

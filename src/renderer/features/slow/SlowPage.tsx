@@ -7,6 +7,7 @@ import { loadPrograms, usePrograms } from '../programs/store'
 import { HelperBanner } from '../scan/HelperBanner'
 import { AddonsTab } from './AddonsTab'
 import { ChangesTab } from './ChangesTab'
+import { DiagnosisTab } from './DiagnosisTab'
 import { LiveTab } from './LiveTab'
 import { WarnDialog } from './parts'
 import { ForceDialog, StartersDialog } from './ProcessCard'
@@ -24,6 +25,7 @@ const TABS: { value: TabId; label: string }[] = [
   { value: 'services', label: 'Usługi' },
   { value: 'addons', label: 'Dodatki' },
   { value: 'live', label: 'Na żywo' },
+  { value: 'diagnosis', label: 'Diagnoza' },
   { value: 'sensors', label: 'Dyski i temperatury' },
   { value: 'recording', label: 'Nagrywanie' },
   { value: 'changes', label: 'Zmiany' }
@@ -35,6 +37,7 @@ const VIEW: Record<TabId, () => React.ReactNode> = {
   services: () => <ServicesTab />,
   addons: () => <AddonsTab />,
   live: () => <LiveTab />,
+  diagnosis: () => <DiagnosisTab />,
   sensors: () => <SensorsTab />,
   recording: () => <RecordingTab />,
   changes: () => <ChangesTab />

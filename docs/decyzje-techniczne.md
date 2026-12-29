@@ -202,10 +202,40 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T383 | Folder o numerze i datach swojego rodzica jest dowiązaniem, nie pominiętym miejscem. |
 | T384 | Usługa sprawdza miejsce przed zapisem wyniku i zostawia na dysku 16 MB ponad niego. |
 | T385 | Gdy suma jest dalej od liczby Windowsa niż 0,05% (połowa progu), a dysk dał się przeczytać w całości, skan czyta go drugi, ostatni raz (jak: T505). Próg 0,1% zostaje. Powód: na maszynie testowej w trakcie skanu zniknęło 195 MB z 134 GB. Skan zaraz po usunięciu 240 MB zgadza się co do bajta (bieg 52391115210). |
+| T400 | **Dzienniki Windowsa**: jeden czytnik (`EventLogs`, `LogEvent`), od najnowszych, najwyżej 3 s na pytanie i 20 s na polecenie, z określoną liczbą wpisów. Koniec czekania ma zapas 100 ms. Tekst zdarzenia to dane: do 1024 znaków, bez DTD, nieczytelny wpis nie zasłania innych. |
+| T401 | Diagnostics-Performance czyta tylko usługa (`boot.delays`, do 300 wpisów). System i Application czyta agent (`troubles.list`, 30 dni, do 500 wpisów na pytanie), bo może je czytać każde konto. |
+| T402 | Opóźnienie łączy się ze startem po `StartTime` (do 3 minut różnicy). Część Windowsa ma nazwę po polsku, sterownik podaje też urządzenie, na które czekał. |
+| T403 | `extraMs` to o ile dłużej niż zwykle według Windowsa. Program nie obiecuje, że bez winnego start skróci się o tyle samo. |
+| T404 | „Nowe w autostarcie” to różnica od poprzedniego otwarcia (`startup-seen.json`), zapis tylko przy otwarciu. RunOnce nie bywa „nowe”, a wpis nieprzeczytany jednego dnia nie jest nowy następnego. |
+| T405 | RunOnce, `Policies\Explorer\Run` i Winlogon są tylko do odczytu. Z Winlogon widać tylko to, co odbiega od `explorer.exe` i `userinit.exe`. |
+| T406 | „Pliku już nie ma” dopiero, gdy Windows mówi to o pliku na stałym dysku lokalnym. Sieć, odłączony dysk i brak dostępu to nie dowód. |
+| T407 | Awarie grupują się po programie i pliku, w którym był błąd, bez wskazywania winy. WHEA: ostrzeżenie = naprawione samo, wyżej = nie; zdarzenie 29 jest poważne mimo poziomu ostrzeżenia. |
+| T408 | Zdarzenie 2004 czyta się z zagnieżdżonej postaci (`Process_1/Name`, `CommitCharge`), do 3 programów. Płaskie nazwy są tylko w opisie szablonu. |
+| T409 | 129 i 153 liczą się tylko, gdy pierwsza wartość to `\Device\…`, a 153 tylko od źródła `disk`, bo tych numerów używają też inne składniki. |
+| T410 | Dysk poznaje się po skrócie producenta, modelu i numeru seryjnego (16 znaków SHA-256). Sam numer nie wychodzi z usługi. Bez numeru, bez odpowiedzi albo gdy dwa dyski mają ten sam skrót, nie ma porównania, a okno mówi dlaczego. |
+| T411 | Liczniki dysku: jeden zapis na 20 godzin, do 120, w kolejności odczytów, najstarszy zostaje (`disk-health.json`). Błędy porównuje się z ostatnim odczytem sprzed ponad 30 dni, a gdy go nie ma, z najstarszym. Licznik, który zmalał, zaczyna porównanie od nowa. Bez przewidywania awarii. |
+| T412 | Pamięć i BIOS z tabeli SMBIOS, bez WMI. Gdy płyta podaje dwie szybkości w różnych miarach (jedna dwa razy mniejsza), jest „nie wiadomo”. |
+| T413 | Monitor porównuje się z trybami tej samej rozdzielczości i głębi kolorów, które podaje Windows. Różnica poniżej 10% to ta sama częstotliwość; dynamiczna jest w normie. |
+| T414 | Tryb zasilania z powiadomienia Windowsa o trybie efektywnym, a obok osobno starszy plan „Oszczędzanie energii” (`savingPlan`). Gdy działają oba, rada obejmuje oba. Oszczędzanie na baterii to fakt, nie usterka. |
+| T415 | Dławienie to stan z chwili odczytu: angielskie liczniki PDH „Thermal Zone Information” i powody z NVML. Limit mocy to informacja, tylko ciepło jest „do sprawdzenia”. |
+| T416 | Bateria przez IOCTL sterownika. UPS i bateria myszy nie są baterią komputera; 0 cykli to „nie wiadomo”. |
+| T417 | Ustawienia Windowsa otwierają się tylko z zamkniętej listy: `display-advanced`, `powersleep`, `startupapps`. Okno podaje nazwę strony, nie adres. |
+| T418 | Do „Do zrobienia” idą: pogarszający się dysk, zdarzenia dysku, niebieski ekran, poważny błąd sprzętu, brak pamięci, za niska częstotliwość monitora i oszczędzanie energii na prądzie. |
+| T419 | svchost.exe pokazuje nazwy działających w nim usług. `services: null` = nie wiadomo, pusta lista = to nie svchost. |
 | T440 | Zestaw bazy to pliki, które leżą na dysku teraz, a nie te ze skanu: `-wal` rodzi się po skanie. Idzie cały albo wcale, a przeniesiona część wraca, gdy druga została. Program nie sprawdza, czy plik jest bazą: pyta o trzy nazwy obok każdego pliku. |
 | T441 | Rzeczy administratora ze wszystkich kategorii idą na końcu, po jednej zgodzie. Po „Nie” kwarantanna nie pyta o resztę także wtedy, gdy nie zmieściła się w jednym pytaniu (2000 rzeczy albo 1 MB). |
 | T442 | Trwałe usunięcie przez Windowsa wymaga całej listy „nie ruszać”. Składniki Windowsa nie, bo nie ma w nich rzeczy użytkownika. |
 | T443 | Numer dysku do `removed.json` podaje lista dysków z chwili usunięcia, nie skan. |
+| T450 | Każde z 10 źródeł „Awarii” ma własne zapytanie, limit 500 wpisów i 3 s, razem 20 s. Zastępuje wspólny limit z T400 i T401: zalew drobnych błędów nie ukryje niebieskiego ekranu. Gdy limit zadziałał, okno mówi „co najmniej” i że wcześniejsze zapisy mogły zostać pominięte. Źródło ucięte bez żadnego wiersza jest nieprzeczytane. |
+| T451 | „Przybywa błędów” liczy się z 30 dni, a po spadku licznika od nowa. Zużycie i zapisane TB pokazuje cała historia, bez oceny. |
+| T452 | Programy z profili innych kont wychodzą z usługi bez nazwy i ścieżki. Gdy profil pytającego jest nieznany, każdy profil jest cudzy. |
+| T453 | Nazwa ucięta przez Windowsa jest opisana jako ucięta i nie ma ścieżki. |
+| T454 | Zdarzenie 129 liczy się tylko od `RaidPort`, `ScsiPort`, `Scsi`, `Ide` i `Harddisk`. |
+| T455 | Temperatura jest „w normie” tylko wtedy, gdy sterownik pracującej karty mówi, że nic jej nie ogranicza. |
+| T456 | Plan „Oszczędzanie energii” liczy się jak tryb oszczędny, niezależnie od trybu z Ustawień. |
+| T457 | Pole, którego starsza usługa nie zna, to „nie wiadomo” ze zdaniem o nowszym pomocniku. Jeden nieudany odczyt nie zabiera innych. |
+| T458 | Powtórzony numer seryjny wyłącza historię tych dysków. Zapisy z przyszłości zostają w pliku, ale nie są porównywane. |
+| T459 | Program w „Awariach” poznaje się po ścieżce bez numeru wersji w folderze. Wpis bez ścieżki dołącza tylko, gdy znana jest dokładnie jedna. |
 | T460 | O tym, czy proces wolno zakończyć, decyduje lista w danych; sama nazwa liczy się tylko dla pliku z folderu Windowsa albo o nieznanej ścieżce. |
 | T461 | Proces jest trzymany jednym uchwytem od sprawdzenia do końca, a numer otwartego procesu musi być równy podanemu, bo Windows pomija dwa najniższe bity. |
 | T462 | Fakty o procesie czytamy raz na parę pid i `born`; ponownie tylko dla młodszych niż 10 s i nieodczytanych. |
@@ -231,8 +261,9 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T482 | Usługa Windowsa z zatwierdzonej listy niesie w `only` jedyną sprawdzoną zmianę. Okno pokazuje tylko ją i jej skutek. |
 | T483 | Ostrzeżenie D22 idzie z listą programów, więc przed deinstalatorem jest takie samo z każdego ekranu. |
 | T484 | Menu wiersza zamyka kółko myszy, a nie samo przesunięcie listy. Wybór w menu trzyma się pozycji, nie jej numeru. |
+| T485 | „Program innego konta Windowsa” mówi się tylko o folderze konta, które Windows zna. Inny folder pod folderem kont to „konto, którego nie da się ustalić”. Ścieżka zapisana inaczej niż `X:\` jest ukrywana, gdy ma w sobie folder kont i nie jest własna. |
 | T495 | Wpis zmiany usługi mówi przed zmianą, który proces ma się skończyć i czy „Cofnij” ma jeszcze uruchomić usługę. Zdanie dla człowieka powstaje przy czytaniu listy, więc po przerwaniu w dowolnym miejscu jest prawdziwe. |
-| T496 | Usługa pomocnika i `rs-admin` zmieniają dziennik po kolei, pod blokadą `journal\changes.lock`. Na zatrzymanie i start usługi czekają bez niej, a przed każdym krokiem czytają wpis na nowo. Wpis w połowie znaleziony pod blokadą jest przerwany. |
+| T496 | Usługa pomocnika i `rs-admin` zmieniają dziennik po kolei, pod blokadą `journal\changes.lock`. Na zatrzymanie i start usługi czekają bez niej, a przed każdym krokiem czytają wpis na nowo. Wpis w połowie znaleziony pod blokadą jest przerwany. Plik usługi `rs-admin` też otwiera przed blokadą, a pod nią powtarza odczyt wpisu i porównanie startu. |
 | T497 | „Cofnij”, które ma uruchomić usługę wymagającą zgody, zawsze pyta Windowsa, także gdy start przywrócił już ktoś inny. Opis zgody mówi o starcie i o uruchomieniu; `rs-admin` nie robi więcej. |
 | T498 | Zatrzymanie usługi jest osobną zmianą (`what: 'stop'`). Nie blokuje zmiany startu, nie ma pomiaru i nie liczy się przy usuwaniu pomocnika. Gdy usługa ruszyła sama, zniknęła albo Windows wystartował od nowa, nie ma czego cofać. Start od nowa poznaje się po ulotnym kluczu rejestru `Session`. |
 | T499 | Polecenie zatrzymania dostaje tylko usługa, która już działa, bo usługa w .NET przyjęte w trakcie startu zapomina. |
@@ -255,4 +286,8 @@ Rozstrzygnięcia wykonawcze. Szukaj po numerze. Nowy zakres dla każdego wykonaw
 | T531 | Proces z pakietu, którego pliku nikt nie odczyta, jest zwykłym programem, chyba że nazwa pakietu pasuje do listy zabezpieczeń. Tak chroni swoje pliki Game Pass. |
 | T532 | Program otwarty przez inny program do zapisu zostaje „nie wiadomo”, bo Windows nie podaje wtedy jego wersji; plik bez `MZ` nie ma wydawcy. |
 | T533 | Przy „nie wiadomo” okno zostawia tylko deinstalator samego programu, zawsze z pytaniem. |
+| T534 | Proces, którego pliku agent nie odczytał, nie dostaje prośby o zamknięcie. Można go tylko zakończyć za zgodą, po osądzie usługi i `rs-admin`. |
+| T535 | Ścieżkę z polecenia prostuje sam tekst (`GetFullPathName`), nie `Path.GetFullPath`: ta rozwija nazwy z `~` także na obcym serwerze, a usługa przedstawia się tam kontem komputera. Krótkie nazwy rozwija `ProgramFile.Long`, tylko na dysku tego komputera. |
 | T536 | Nazwy kluczy i wartości rejestru czyta jedno miejsce (`RegistryNames`) i ponawia, gdy któraś zniknie w trakcie: .NET liczy je przed czytaniem, więc taka kończyłaby całe polecenie. Pilnuje tego `scripts/check-code.mjs`. |
+| T537 | Wpis pamięta, że proces usługi przyjął polecenie zatrzymania (`stopTaken`). „Cofnij” uznaje usługę za uruchomioną dopiero w innym procesie. Windows nie mówi, czy taka usługa jeszcze stanie, więc lista milczy, dopóki ona działa. |
+| T538 | Polecenie, którego nie udało się zapisać w całości, agent wysyła nowym połączeniem: usługa właśnie się skończyła i go nie widziała. Wysłane i bez odpowiedzi mogło się wykonać, więc się nie powtarza. |

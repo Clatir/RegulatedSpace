@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CH, type Channel } from '@shared/channels'
+import { SETTINGS_PAGES, type SettingsPage } from '@shared/diagnosis'
 import type { SlowFeature } from '../features'
 import type { Handle } from './handle'
 
@@ -29,6 +30,11 @@ export function registerSlow(d: SlowDeps): void {
   d.handle(CH.slowFacts, none, () => s.facts())
   d.handle(CH.slowBoots, none, () => s.boots())
   d.handle(CH.slowImpact, none, () => s.impact())
+  d.handle(CH.slowDelays, none, () => s.delays())
+  d.handle(CH.slowDiagnosis, none, () => s.diagnosis())
+  d.handle(CH.slowTroubles, none, () => s.troubles())
+  d.handle(CH.slowDisks, none, () => s.disks())
+  d.handle(CH.slowOpenSettings, z.tuple([z.enum(Object.keys(SETTINGS_PAGES) as [SettingsPage, ...SettingsPage[]])]), (page) => s.openSettings(page))
   d.handle(CH.slowSetStartup, z.tuple([EntryId, Wish, z.boolean()]), (id, wish, ack) => s.setStartup(id, wish, ack))
   d.handle(CH.slowDisableTask, z.tuple([EntryId, z.boolean()]), (id, ack) => s.disableTask(id, ack))
   d.handle(CH.slowSetService, z.tuple([EntryId, z.enum(['delayed', 'manual', 'disabled']), z.boolean(), z.boolean()]), (id, start, stopNow, ack) => s.setService(id, start, stopNow, ack))

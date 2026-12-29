@@ -4,7 +4,8 @@
  */
 import { create } from 'zustand'
 import type { Outcome } from '@shared/api'
-import type { AddonEntry, BootRow, Change, Listed, ProcessRow, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, SystemFacts, TaskEntry } from '@shared/slow'
+import type { DelayRow, DiagnosisFacts, DiskTrend, Troubles } from '@shared/diagnosis'
+import type { AddonEntry, BootRow, Change, Listed, ProcessRow, RecorderState, SavedRecording, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, StartupList, SystemFacts, TaskEntry } from '@shared/slow'
 import { errorText } from '../../lib/errors'
 import type { Starter } from '@shared/starters'
 import type { Order } from '../../lib/lists'
@@ -14,7 +15,7 @@ import { toast, toastError, toastUndo } from '../../store/toasts'
 import { copyPath } from '../scan/store'
 import { CAUSE, spanWords, untouchable } from './words'
 
-export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'sensors' | 'recording' | 'changes'
+export type TabId = 'startup' | 'tasks' | 'services' | 'addons' | 'live' | 'diagnosis' | 'sensors' | 'recording' | 'changes'
 
 export interface Loaded<T> {
   data: T | null
@@ -24,7 +25,7 @@ export interface Loaded<T> {
 }
 
 interface Readings {
-  startup: Listed<StartupEntry>
+  startup: StartupList
   tasks: Listed<TaskEntry>
   services: Listed<ServiceEntry>
   addons: Listed<AddonEntry>
@@ -32,6 +33,10 @@ interface Readings {
   impact: StartupImpactRow[]
   facts: SystemFacts
   sensors: SensorRow[]
+  delays: { rows: DelayRow[]; gaps: string[] }
+  diagnosis: DiagnosisFacts
+  troubles: Troubles
+  disks: DiskTrend[]
   changes: Listed<Change>
 }
 export type ReadingId = keyof Readings
@@ -57,8 +62,8 @@ type Asking = Pick<Warn, 'title' | 'note' | 'yes' | 'no'>
 /** A process that did not close when it was asked, or cannot be asked: only by force, and only after a yes. */
 export interface Forced {
   row: ProcessRow
-  /** `prawa`: Windows did not pass the request on, so the program never got it. */
-  why: 'dziala' | 'bez-okien' | 'prawa'
+  /** `prawa`: Windows did not pass the request on, so the program never got it; `nieczytelny`: it is not asked, because nobody here knows what it is. */
+  why: 'dziala' | 'bez-okien' | 'prawa' | 'nieczytelny'
   /** Windows has to be asked. */
   consent: boolean
 }
@@ -116,7 +121,7 @@ const unread = { data: null, error: null }
 
 export const useSlow = create<SlowState>(() => ({
   tab: 'startup',
-  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, changes: unread },
+  read: { startup: unread, tasks: unread, services: unread, addons: unread, boots: unread, impact: unread, facts: unread, sensors: unread, delays: unread, diagnosis: unread, troubles: unread, disks: unread, changes: unread },
   selected: {},
   search: {},
   scroll: {},
@@ -139,7 +144,7 @@ export const useSlow = create<SlowState>(() => ({
 
 const set = useSlow.setState
 
-const TABS: readonly TabId[] = ['startup', 'tasks', 'services', 'addons', 'live', 'sensors', 'recording', 'changes']
+const TABS: readonly TabId[] = ['startup', 'tasks', 'services', 'addons', 'live', 'diagnosis', 'sensors', 'recording', 'changes']
 const ORDERS: Partial<Record<TabId, string[]>> = {
   startup: ['name', 'state', 'impact'],
   tasks: ['name', 'state', 'last', 'next'],
@@ -168,6 +173,10 @@ const ASK: { [K in ReadingId]: () => Promise<Outcome<Readings[K]>> } = {
   impact: () => window.rs.slow.impact(),
   facts: () => window.rs.slow.facts(),
   sensors: () => window.rs.slow.sensors(),
+  delays: () => window.rs.slow.delays(),
+  diagnosis: () => window.rs.slow.diagnosis(),
+  troubles: () => window.rs.slow.troubles(),
+  disks: () => window.rs.slow.disks(),
   changes: () => window.rs.slow.changes()
 }
 
@@ -294,7 +303,7 @@ const ended = (text: string): void => {
 }
 
 /** Protected programs too can be asked to close, but never the computer's protection. */
-export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && (row.endable !== 'nie' || (row.protected !== null && !untouchable(row)))
+export const canAsk = (row: ProcessRow): boolean => row.windows > 0 && !row.unread && (row.endable !== 'nie' || (row.protected !== null && !untouchable(row)))
 
 /** Asks the program to close, as a click on its × does. Force is a question of its own, and never comes for a protected one. */
 export function endProcess(row: ProcessRow): void {
@@ -304,7 +313,7 @@ export function endProcess(row: ProcessRow): void {
     else toastError(`„${row.name}” nadal działa. To program chroniony, więc RegulatedSpace nie kończy go siłą: zamknij go w jego własnym oknie.`)
   }
   if (!canAsk(row)) {
-    if (row.endable !== 'nie' && !row.protected) force('bez-okien')
+    if (row.endable !== 'nie' && !row.protected) force(row.unread ? 'nieczytelny' : 'bez-okien')
     return
   }
   acked(

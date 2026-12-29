@@ -9,11 +9,11 @@ import { culpritNow, culpritsOf, startersWords, switchBlock, unreadWords, type B
 
 const free = { block: null, told: null }
 const base = { program: 'C:\\Gra\\gra.exe', publisher: null, protected: null, changeId: null }
-const startup = (o: Partial<StartupEntry> = {}): StartupEntry => ({ ...base, id: 's', name: 'Gra', source: 'run-user', command: 'gra', enabled: true, delayMinutes: null, ...o })
+const startup = (o: Partial<StartupEntry> = {}): StartupEntry => ({ ...base, id: 's', name: 'Gra', source: 'run-user', command: 'gra', enabled: true, delayMinutes: null, gone: false, ...o })
 const task = (o: Partial<TaskEntry> = {}): TaskEntry => ({ ...base, id: 't', name: 'Gra', path: '\\Gra', command: 'gra', enabled: true, running: false, hidden: false, microsoft: false, atStart: true, lastRun: null, nextRun: null, ...o })
 const service = (o: Partial<ServiceEntry> = {}): ServiceEntry => ({ ...base, id: 'u', name: 'Gra', key: 'gra', description: null, start: 'auto', triggered: false, running: true, pid: 1, windows: false, changeable: 'tak', why: null, ...o })
 const addon = (o: Partial<AddonEntry> = {}): AddonEntry => ({ id: 'd', where: 'eksplorator', profile: null, name: 'Menu', version: null, enabled: true, program: null, changeable: 'tak', why: null, protected: null, changeId: null, ...o })
-const process = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '1', name: 'gra.exe', program: null, publisher: null, protected: null, windows: 1, endable: 'tak', why: null, service: null, cpuPercent: 0, memoryBytes: 0, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
+const process = (o: Partial<ProcessRow> = {}): ProcessRow => ({ pid: 7, born: '1', name: 'gra.exe', program: null, publisher: null, protected: null, unread: false, windows: 1, endable: 'tak', why: null, service: null, services: [], cpuPercent: 0, memoryBytes: 0, readBytesPerSec: 0, writeBytesPerSec: 0, ...o })
 const can = (o: Offer): string[] => o.actions.filter((a) => !a.off).map((a) => a.label)
 const security = { id: 'zabezpieczenia', warning: 'Bez niej wirusy…' } as const
 const unread = { id: 'nie-wiadomo', warning: 'Nie udało się odczytać pliku tego programu.' } as const
@@ -29,6 +29,8 @@ describe('every thing has an action or a reason', () => {
   const offers: [string, Offer][] = [
     ['wyłączony gdzie indziej', startupOffer(startup({ enabled: false }), free, 3)],
     ['autostart zabezpieczeń', startupOffer(startup({ protected: security }), free, 3)],
+    ['wpis jednorazowy', startupOffer(startup({ source: 'once-user' }), free, 3)],
+    ['wpis administratora', startupOffer(startup({ source: 'policy-machine' }), free, 3)],
     ['autostart, którego pliku nie dało się odczytać', startupOffer(startup({ protected: unread }), free, 3)],
     ['zadanie, którego pliku nie dało się odczytać', taskOffer(task({ protected: unread }), free)],
     ['proces z oknem, którego pliku nie dało się odczytać', live({ endable: 'nie', protected: unread })],
@@ -48,6 +50,12 @@ describe('every thing has an action or a reason', () => {
     expect(offer.why).toBeTruthy()
     // The menu says the same in its own way.
     expect(offerMenu(offer).every((e) => e.kind !== 'separator' && !!e.disabled)).toBe(true)
+  })
+
+  it('what is only shown in „Autostart” cannot be switched off from the list of what starts a program either', () => {
+    const entry = startup({ source: 'once-user' })
+    expect(switchBlock({ kind: 'startup', entry })).toBe(startupOffer(entry, free, 3).why)
+    expect(switchBlock({ kind: 'startup', entry: startup() })).toBeNull()
   })
 
   it('and what can be done has the same words everywhere', () => {

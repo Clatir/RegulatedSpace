@@ -17,7 +17,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const reply = (r: Record<string, unknown>): HelperReply => ({ re: 1, ok: true, ...r })
 const no = (code: string, error: string): HelperReply => ({ re: 1, ok: false, code: code as never, error })
 const change = (id: string, target: string, extra: Partial<Change> = {}): Change => ({ id, at: 1000, what: 'startup', target, name: target, summary: '', delayMinutes: null, state: 'active', ...extra })
-const sample = (at: number, rows: [string, number][] = []): ProcessSample => ({ at, ms: 5000, cpuPercent: 3, memoryUsed: 8e9, memoryTotal: 16e9, rows: rows.map(([name, cpuPercent], i) => ({ pid: i + 1, born: '1', name, program: null, publisher: null, protected: null, windows: 0, endable: 'tak', why: null, service: null, cpuPercent, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0 })) })
+const sample = (at: number, rows: [string, number][] = []): ProcessSample => ({ at, ms: 5000, cpuPercent: 3, memoryUsed: 8e9, memoryTotal: 16e9, rows: rows.map(([name, cpuPercent], i) => ({ pid: i + 1, born: '1', name, program: null, publisher: null, protected: null, unread: false, windows: 0, endable: 'tak', why: null, service: null, services: [], cpuPercent, memoryBytes: 1, readBytesPerSec: 0, writeBytesPerSec: 0 })) })
 
 type Answers = Record<string, HelperReply | ((args: Record<string, unknown>) => HelperReply)>
 function api(answers: Answers) {

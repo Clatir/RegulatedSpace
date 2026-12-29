@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { FeatureDeps, SlowFeature } from '../features'
 import type { HelperLink } from '../helper'
 import { browserAddons } from './addons'
+import { createDiagnosis, sharing } from './diagnosis'
 import { createMeasure } from './measure'
 import { createRecorder } from './recorder'
 import { createSlowApi } from './service'
@@ -21,12 +22,22 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
     log: d.log,
     now: Date.now
   })
+  const ask = sharing(link, 'disks.health', 'sensors.read')
   const api = createSlowApi({
-    link,
+    link: { ...link, ...ask },
     browsers: () => browserAddons({ local: process.env.LOCALAPPDATA ?? '', roaming: process.env.APPDATA ?? '' }),
     // With fast startup „Zamknij” only puts the core of Windows to sleep, and the time it counts goes on: its log knows better.
     measure: (sample, lastStart) => createMeasure({ file: join(d.userData, 'measurements.json'), sample, bootedAt: async () => Math.max(Date.now() - uptime() * 1000, (await lastStart()) ?? 0), now: Date.now, log: d.log }),
     now: Date.now
+  })
+  const diagnosis = createDiagnosis({
+    link: ask,
+    startup: api.startup,
+    seenFile: join(d.userData, 'startup-seen.json'),
+    disksFile: join(d.userData, 'disk-health.json'),
+    open: (address) => shell.openExternal(address),
+    now: Date.now,
+    log: d.log
   })
   // Not in the way of the window that is just opening.
   const first = setTimeout(() => void api.catchUp(), 60_000)
@@ -35,6 +46,7 @@ export function createSlow(d: FeatureDeps, link: HelperLink): SlowFeature {
   const { dispose: stop, ...recording } = recorder
   return {
     ...calls,
+    ...diagnosis,
     ...recording,
     dispose: async () => {
       clearTimeout(first)

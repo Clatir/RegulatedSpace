@@ -62,6 +62,20 @@ export function Waiting({ of, id }: { of: Loaded<unknown>; id: ReadingId }) {
   )
 }
 
+/** Reads again and says that it does: some readings take ten seconds, and what is on view stays as it was. */
+export function Again({ ids, className, ...rest }: { ids: readonly ReadingId[]; className?: string; 'data-testid': string }) {
+  const [reading, setReading] = useState(false)
+  const read = (): void => {
+    setReading(true)
+    void load(...ids).finally(() => setReading(false))
+  }
+  return (
+    <button type="button" className={cx('btn', className)} disabled={reading} aria-busy={reading} onClick={read} data-testid={rest['data-testid']}>
+      {reading ? 'Czytam…' : 'Odczytaj ponownie'}
+    </button>
+  )
+}
+
 export function Bar({ children, className }: { children: ReactNode; className?: string }) {
   const bar = useToastLift<HTMLElement>()
   return (

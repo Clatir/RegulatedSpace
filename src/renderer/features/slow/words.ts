@@ -3,6 +3,7 @@ import { formatDateTime, formatDuration, formatNumber, formatSize, counted, plur
 import type { Moment, Cause, Culprit } from '@shared/recording'
 import { shortcutAllowed } from '@shared/shortcut'
 import type { AddonEntry, BootRow, ChangeEffect, ProcessRow, Protected, RestSample, ServiceEntry, StartupEntry, SystemFacts, TaskEntry } from '@shared/slow'
+import { isOther } from '@shared/slowTodo'
 import { hasFileName, type Starter } from '@shared/starters'
 
 const KIND = { pelny: 'pełny start', szybki: 'szybkie uruchamianie', hibernacja: 'wybudzenie z hibernacji' } as const
@@ -40,6 +41,12 @@ export const NEVER_SECURITY = 'To część zabezpieczeń komputera. Program nigd
 export function untouchable({ protected: p }: { protected: Protected | null }): string | null {
   return p?.id === 'zabezpieczenia' ? NEVER_SECURITY : p?.id === 'nie-wiadomo' ? p.warning : null
 }
+/**
+ * What is known of the program of a process, against everything but „Zakończ”: where this account could not read the file,
+ * only the service may still find out what it is, and it is asked only to end the process.
+ */
+export const guardOf = (row: ProcessRow): Protected | null =>
+  row.protected ?? (row.unread ? { id: 'nie-wiadomo', warning: 'Nie udało się odczytać pliku tego programu, więc nie wiadomo, czy to zabezpieczenia komputera.' } : null)
 /** „chroniony” only where it is known. */
 export const guardTag = (e: { protected: Protected | null }, word: string): string | false => (!e.protected ? false : e.protected.id === 'nie-wiadomo' ? 'plik nieodczytany' : word)
 
@@ -47,6 +54,7 @@ export const guardTag = (e: { protected: Protected | null }, word: string): stri
 export function startupState(e: StartupEntry, known = true): string {
   if (e.changeTrouble) return 'zmieniony, wymaga uwagi'
   if (e.delayMinutes !== null && e.changeId) return `opóźniony o ${e.delayMinutes}\u00a0min`
+  if (e.source?.startsWith('once-')) return 'raz, przy następnym logowaniu'
   if (e.enabled) return 'włączony'
   return e.changeId ? 'wyłączony przez RegulatedSpace' : known ? 'wyłączony poza programem' : 'wyłączony, nie wiadomo przez kogo'
 }
@@ -69,9 +77,31 @@ const SOURCE: Record<StartupEntry['source'], string> = {
   'run-machine-32': 'autostart wszystkich kont w rejestrze (programy 32-bitowe)',
   'folder-user': 'Twój folder Autostart',
   'folder-common': 'folder Autostart wszystkich kont',
-  store: 'aplikacja ze Sklepu'
+  store: 'aplikacja ze Sklepu',
+  'once-user': 'jednorazowo przy następnym logowaniu',
+  'once-machine': 'jednorazowo przy następnym logowaniu, dla wszystkich kont',
+  'once-machine-32': 'jednorazowo przy następnym logowaniu, dla wszystkich kont (programy 32-bitowe)',
+  'policy-user': 'zasady Windowsa dla Twojego konta',
+  'policy-machine': 'zasady Windowsa dla wszystkich kont',
+  'logon-shell-user': 'pulpit Twojego konta (wpis Winlogon)',
+  'logon-shell': 'pulpit wszystkich kont (wpis Winlogon)',
+  'logon-init': 'początek logowania (wpis Winlogon)'
 }
 export const sourceWords = (source: StartupEntry['source']): string => SOURCE[source]
+
+/** Why this program leaves an entry of the rarer places alone. */
+export function otherWords(source: StartupEntry['source']): string {
+  if (source.startsWith('once-')) return 'Uruchomi się raz i sam zniknie z listy. Zwykle kończy instalację albo aktualizację, więc program go nie zmienia.'
+  if (source.startsWith('policy-')) return 'Ustawiły to zasady Windowsa, zwykle administrator albo inny program. Tutaj tego nie zmienisz.'
+  return 'Windows uruchamia to przy każdym logowaniu zamiast swojego zwykłego programu albo obok niego. Zwykle nic tu nie ma, więc sprawdź, skąd się wzięło. Tutaj tego nie zmienisz.'
+}
+
+/** Of a host of services, which services it is running: its own name is the same for all of them. */
+export function belowProcess(r: Pick<ProcessRow, 'program' | 'services'>): string {
+  if (r.services === null) return `usługi: nie wiadomo jakie${r.program ? ` · ${r.program}` : ''}`
+  if (r.services.length) return `${plural(r.services.length, 'usługa', 'usługi', 'usługi')}: ${r.services.join(', ')}`
+  return r.program ?? 'nie wiadomo, z którego pliku'
+}
 
 export function serviceStartWords(s: Pick<ServiceEntry, 'start' | 'triggered'>): string {
   const base = { auto: 'od razu', delayed: 'z opóźnieniem', manual: 'na żądanie', disabled: 'wyłączona' }[s.start]
@@ -96,6 +126,7 @@ export function switchBlock({ kind, entry }: Pick<Starter, 'kind' | 'entry'>): s
     if (s.changeable === 'nie') return s.why ?? 'Tej usługi program nie zmienia.'
     if (s.only) return 'To usługa Windowsa. Da się tylko zmienić to, kiedy rusza, w zakładce „Usługi”.'
   }
+  if (kind === 'startup' && isOther(entry as StartupEntry)) return otherWords((entry as StartupEntry).source)
   const never = untouchable(entry)
   if (never) return never
   if (kind === 'task') {

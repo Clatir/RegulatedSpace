@@ -9,6 +9,7 @@ import { copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync,
 import { dirname } from 'node:path'
 import { createInterface } from 'node:readline'
 import { expect, test } from '@playwright/test'
+import type { DelayRow, DiskNumbers } from '../../src/shared/diagnosis'
 import type { BootRow, Change, SensorRow, ServiceEntry, StartupEntry, StartupImpactRow, TaskEntry } from '../../src/shared/slow'
 import { Agent, agentAs, aside, PLACE, PROGRAMS, SHARED, TEST, exe, makeAccount, prepare, ps, run, service, sleep, psAs, startService, stopService, untilState, type Account, type Line } from './tools'
 
@@ -1088,6 +1089,15 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   expect(rows.every((r) => r.ms === null || r.ms > 0)).toBe(true)
   if (rows.every((r) => r.ms === null)) expect(gaps.join(' ')).toMatch(/pomiar|ile trwał/)
 
+  // Windows Server has no such log at all: no rows, and a sentence instead of a guess.
+  const delays = await ask('boot.delays')
+  console.log(`boot.delays: ${JSON.stringify(delays).slice(0, 2000)}`)
+  expect(delays).toMatchObject({ ok: true })
+  const known = ps("if (Get-WinEvent -ListLog 'Microsoft-Windows-Diagnostics-Performance/Operational' -ErrorAction SilentlyContinue) { 'jest' }") === 'jest'
+  expect(delays.gaps).toEqual(known ? [] : [expect.stringContaining('nie wiadomo, co opóźniało start')])
+  if (!known) expect(delays.rows).toEqual([])
+  for (const d of delays.rows as DelayRow[]) expect(d.name.length).toBeGreaterThan(0)
+
   const folder = 'C:\\Windows\\System32\\wdi\\LogFiles\\StartupInfo'
   const file = `${folder}\\${me}_StartupInfo9.xml`, made = !existsSync(folder)
   expect(existsSync(file)).toBe(false)
@@ -1115,12 +1125,20 @@ test('historia startu, wpływ programów i stan dysków', async () => {
   const disks = await ask('disks.health')
   expect(disks).toMatchObject({ ok: true })
   console.log(`disks.health: ${JSON.stringify(disks.rows)}`)
-  const health = disks.rows as (Pick<SensorRow, 'id' | 'celsius' | 'detail'> & { health: string | null })[]
+  const health = disks.rows as (Pick<SensorRow, 'id' | 'celsius' | 'detail'> & { health: string | null; key: string | null; serial: boolean | null; numbers: DiskNumbers })[]
   expect(health.map((d) => d.id).sort()).toEqual(ps("Get-CimInstance Win32_DiskDrive | % { 'dysk:' + $_.Index }").split(/\r?\n/).sort())
+  // Two disks are one and the same in the history only when Windows cannot tell them apart by their numbers either: some of the
+  // machines of CI have such a pair, and the window then compares neither of them.
+  const theirNumbers = new Map(ps(`Get-CimInstance Win32_DiskDrive | % { "dysk:$($_.Index)|$($_.Model)|$("$($_.SerialNumber)".Trim())" }`).split(/\r?\n/).map((l) => [l.slice(0, l.indexOf('|')), l.slice(l.indexOf('|'))]))
+  for (const a of health) for (const b of health) if (a.key !== null && a.key === b.key) expect(theirNumbers.get(a.id), `${a.id} i ${b.id}`).toBe(theirNumbers.get(b.id))
   for (const d of health) {
     expect(['dobry', 'uwaga', 'zly', null]).toContain(d.health)
     expect(d.detail).toMatch(/^[A-ZŁŚŻ].*\.$/)
     if (d.celsius !== null) expect(d.celsius).toBeGreaterThan(0)
+    if (d.key !== null) expect(d.key).toMatch(/^[0-9a-f]{16}$/)
+    expect([true, false, null]).toContain(d.serial)
+    if (d.key !== null) expect(d.serial).toBe(true)
+    for (const [name, n] of Object.entries(d.numbers)) expect(n === null || n >= 0, name).toBe(true)
   }
 })
 
@@ -1134,7 +1152,7 @@ test('dysk, który nie odpowiada: wiersz z powodem po 10 s, a inne polecenia nie
   })
   await changes()
   expect(Date.now() - started).toBeLessThan(2000)
-  const silent = { id: 'dysk:0', celsius: null, health: null, detail: 'Dysk nie odpowiada.' }
+  const silent = { id: 'dysk:0', celsius: null, health: null, detail: 'Dysk nie odpowiada.', key: null, serial: null, numbers: { used: null, spare: null, errors: null, written: null, moved: null, waiting: null, lost: null } }
   const rows = (r: Did): Record<string, unknown>[] => r.rows as Record<string, unknown>[]
   const first = rows(await health)
   expect(first).toContainEqual(silent)

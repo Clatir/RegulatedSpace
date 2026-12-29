@@ -21,6 +21,8 @@ namespace RegulatedSpace
         static extern uint GetFileAttributes(string path);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern int GetLongPathName(string path, StringBuilder full, int size);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int GetFullPathName(string path, int size, StringBuilder full, IntPtr name);
 
         const int FileNotFound = 2, PathNotFound = 3;
 
@@ -65,14 +67,22 @@ namespace RegulatedSpace
                 if (!Path.IsPathRooted(path)) return null;
                 // Made plain first: Windows reads `//server/share` as an address of a network too. The service works as Windows
                 // itself, so only looking whether such a file is there would greet that server with the account of the computer.
-                string full = Path.GetFullPath(path);
-                if (full.Length < 4 || full[1] != ':' || (places != null && places.Of(full) == null)) return null;
+                string full = Plain(path);
+                if (full == null || full.Length < 4 || full[1] != ':' || (places != null && places.Of(full) == null)) return null;
                 if (File.Exists(full)) return Long(full);
                 return File.Exists(full + ".exe") ? Long(full + ".exe") : null;
             }
             catch (ArgumentException) { return null; }
             catch (NotSupportedException) { return null; }
             catch (PathTooLongException) { return null; }
+        }
+
+        /// <summary>Only the text is changed. Path.GetFullPath looks up every name with „~”, also on a network.</summary>
+        static string Plain(string path)
+        {
+            StringBuilder sb = new StringBuilder(path.Length + 1024);
+            int n = GetFullPathName(path, sb.Capacity, sb, IntPtr.Zero);
+            return n > 0 && n < sb.Capacity ? sb.ToString(0, n) : null;
         }
 
         /// <summary>

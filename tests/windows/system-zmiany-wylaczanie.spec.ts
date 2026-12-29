@@ -451,9 +451,9 @@ test('krótka nazwa pliku w usłudze, autostarcie i zadaniu to nadal program chr
 })
 
 test('krótka nazwa na drodze do sieci: usługa nie szuka jej, bo przedstawiłaby się tam kontem komputera', async () => {
-  // An address for documentation, where nobody answers: whoever asks there waits.
+  // Addresses for documentation, where nobody answers: whoever asks there waits. Two, because Windows remembers a silent one.
   const far = '\\\\192.0.2.1\\dane', link = `${HERE}\\siec`, t = `task:${TASKS}\\daleko`
-  expect(run('cmd.exe', ['/c', 'mklink', '/D', link, far])).toMatchObject({ code: 0 })
+  expect(run('cmd.exe', ['/c', 'mklink', '/D', link, '\\\\198.51.100.1\\dane'])).toMatchObject({ code: 0 })
   try {
     for (const [file, args] of [[`${far}\\RSDANE~1\\rs.exe`, ''], [`${link}\\RSDANE~1\\rs.exe`, ''], [PROGRAM, `wait ${link}\\RSDANE~1\\rs.exe`]] as const) {
       ps(`Register-ScheduledTask -TaskPath '${TASKS}\\' -TaskName 'daleko' -Action (New-ScheduledTaskAction -Execute '${file}'${args && ` -Argument '${args}'`}) -Force | Out-Null`)

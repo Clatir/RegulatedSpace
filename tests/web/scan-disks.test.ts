@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CrowdPlace, NodeRow, ScanSummary, VolumeInfo } from '@shared/api'
 import { F } from '@shared/scanFormat'
-import { diskKey, diskList, scansOf } from '../../src/renderer/features/scan/disks'
+import { diskKey, diskList, scansOf, weekBefore } from '../../src/renderer/features/scan/disks'
 import { crowdsWords, flagWords, phaseWords, skipWords, warningFor } from '../../src/renderer/features/scan/words'
 
 const volume = (letter: string, serial: string, extra: Partial<VolumeInfo> = {}): VolumeInfo => ({ letter, path: `${letter}:\\`, label: '', fs: 'NTFS', serial, clusterBytes: 4096, totalBytes: 100, kind: 'internal', system: letter === 'C', usedBytes: 60, freeBytes: 40, method: 'mft', drives: [0], ...extra })
@@ -105,4 +105,21 @@ describe('„Małe pliki”: suma nad listą', () => {
     )
   })
   it('bez chmury o niej nie mówi', () => expect(crowdsWords([crowd(1000, 1000, MB)])).toMatch(/^1\u00a0folder, w którym .* razem 1\u00a0000\u00a0plików, 1,0\u00a0MB\. Z tego/))
+})
+
+describe('„W tym tygodniu”', () => {
+  const DAY = 24 * 60 * 60_000
+  const seen = 100 * DAY
+  const older = (...ages: number[]): ScanSummary[] => ages.map((ms) => scan(`${ms}`, 'C', 'A', seen - ms))
+  it('bierze skan starszy od oglądanego o dokładnie 7 dni, a o milisekundę młodszego nie', () => {
+    expect(weekBefore(older(7 * DAY), seen)?.id).toBe(`${7 * DAY}`)
+    expect(weekBefore(older(7 * DAY - 1), seen)).toBeNull()
+  })
+  it('z kilku dość starych bierze najnowszy, w jakiejkolwiek kolejności przyjdą', () => {
+    expect(weekBefore(older(30 * DAY, DAY, 9 * DAY), seen)?.id).toBe(`${9 * DAY}`)
+  })
+  it('gdy żaden nie jest dość stary, nie bierze innego', () => {
+    expect(weekBefore(older(DAY, 6 * DAY), seen)).toBeNull()
+    expect(weekBefore([], seen)).toBeNull()
+  })
 })

@@ -1,10 +1,11 @@
 /** One scan: its summary, the views of the same result and the chosen place. */
 import { useState } from 'react'
 import type { ScanSummary } from '@shared/api'
+import { formatDateTime } from '@shared/format'
 import { EmptyState, Segmented } from '../../components/ui'
 import { DoublesView } from '../doubles/DoublesView'
 import { DetailsBar } from './DetailsBar'
-import { scansOf, diskKey } from './disks'
+import { scansOf, diskKey, weekFrom } from './disks'
 import { LoadError } from './LoadError'
 import { RemoveScanDialog } from './RemoveScanDialog'
 import { Summary } from './Summary'
@@ -81,7 +82,7 @@ export function ScanResult({ scan }: { scan: ScanSummary }) {
         {view === 'cloud' && cloud.data && <CloudView key={id} overview={overview.data} places={cloud.data} />}
         {view === 'growth' && charted && <UsageChart points={usage} />}
         {view === 'growth' && older.length > 0 && <GrowthView key={id} overview={overview.data} older={older} />}
-        {view === 'growth' && older.length === 0 && <EmptyState why="Nie ma wcześniejszego skanu tego dysku, z którym można porównać ten." />}
+        {view === 'growth' && older.length === 0 && <EmptyState why={`Nie ma wcześniejszego skanu tego dysku, z którym można porównać ten. To, co urosło w tym tygodniu, pokaże skan zrobiony od ${formatDateTime(weekFrom(scan.finishedAt))}.`} />}
         {kinds.error && view !== 'folders' && <LoadError>{kinds.error}</LoadError>}
       </div>
       {view !== 'doubles' && <DetailsBar overview={overview.data} several={view === 'folders' || view === 'largest' || view === 'search'} />}

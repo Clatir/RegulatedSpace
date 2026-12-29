@@ -65,6 +65,7 @@ export interface DiskState {
   mapNode: number
   largestKind: KindId | ''
   kindsOpen: KindId[]
+  /** The scan „Co przybyło” compares with: its id, 'week' = „W tym tygodniu”, null = the last one before. */
   growthOlder: string | null
   /** What „Szukaj” looks for; never kept for the next start. */
   search: Search

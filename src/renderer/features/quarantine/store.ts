@@ -3,11 +3,12 @@
  * It is read from the service, never guessed: null = not read yet, an error = nobody knows what is there.
  */
 import { create } from 'zustand'
-import { STOPPED, type BinProgress, type BinTotals } from '@shared/bin'
+import { STOPPED, type BinProgress, type RemovedTotals } from '@shared/bin'
 import { counted, formatSize } from '@shared/format'
 import { onNetwork } from '@shared/net'
 import type { PutResult, QuarantineItem } from '@shared/quarantine'
 import { errorText } from '../../lib/errors'
+import { goneWord } from './words'
 import { useApp } from '../../store/app'
 import { toast, toastError, toastUndo, UNDO_LABEL } from '../../store/toasts'
 
@@ -20,12 +21,14 @@ export interface BinState {
   progress: BinProgress | null
   /** What did not come back, until it is read; `gone` = it was not in the quarantine any more. */
   stayed: { path: string; error: string; gone: boolean }[]
+  /** What was asked to come back and this computer did not move there: each needs an answer of its own. */
+  asks: QuarantineItem[]
   /** Grows with every change of the content, so that the journal is read again. */
   changes: number
   tab: 'content' | 'journal'
 }
 
-export const useBin = create<BinState>(() => ({ items: null, error: null, gaps: [], progress: null, stayed: [], changes: 0, tab: 'content' }))
+export const useBin = create<BinState>(() => ({ items: null, error: null, gaps: [], progress: null, stayed: [], asks: [], changes: 0, tab: 'content' }))
 
 let round = 0
 export async function reloadBin(): Promise<void> {
@@ -80,9 +83,27 @@ const PATIENCE = 60 * 60_000
 
 let turn: Promise<void> = Promise.resolve()
 let restoring = 0
-/** From a button of the page: a second click of the same hand is no second wish. */
+/** From a button of the page: a second click of the same hand is no second wish. What this computer did not move is asked about apart. */
 export async function restore(ids: string[]): Promise<void> {
-  if (restoring === 0) await restoreInTurn(ids)
+  if (restoring !== 0) return
+  const want = new Set(ids)
+  const asks = (useBin.getState().items ?? []).filter((i) => i.foreign && want.has(i.id))
+  if (asks.length) useBin.setState({ asks })
+  for (const i of asks) want.delete(i.id)
+  if (want.size) await restoreInTurn([...want])
+}
+/** After „Przywróć” in the question: only what still says the same place, for the one who laid it there may change that too. */
+export async function restoreForeign(shown: readonly QuarantineItem[]): Promise<void> {
+  await reloadBin()
+  const { items, error, asks } = useBin.getState()
+  const now = new Map((items ?? []).map((i) => [i.id, i]))
+  const asked = new Set(shown.map((i) => i.id))
+  useBin.setState({ asks: asks.filter((i) => !asked.has(i.id)) })
+  const same = shown.filter((i) => now.get(i.id)?.path === i.path)
+  const other = shown.filter((i) => !same.includes(i))
+  if (error) return void toastError(`Nic nie wróciło, bo nie udało się odczytać kwarantanny. ${error}`)
+  if (other.length) toastError(`Nie przywrócono, bo od pytania coś się w kwarantannie zmieniło: ${other.slice(0, 3).map((i) => i.path).join(', ')}${other.length > 3 ? ` i ${other.length - 3} więcej` : ''}. Sprawdź listę jeszcze raz.`)
+  if (same.length) await restoreInTurn(same.map((i) => i.id))
 }
 /** „Cofnij” of a message is gone once pressed, so it waits for its turn and is never dropped. */
 export function restoreInTurn(ids: string[], paths: ReadonlyMap<string, string> = new Map()): Promise<void> {
@@ -144,5 +165,7 @@ export function apartFromStopped(refused: readonly PutResult[]): PutResult[] {
 }
 
 /** `places`: how many things, for when there was no file in them. */
-export const removedWords = (t: BinTotals & { places?: number }, shared = false): string =>
-  t.places && !t.files && !t.bytes ? `Usunięto trwale: ${counted(t.places, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : `Usunięto trwale: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}`
+export const removedWords = (t: RemovedTotals & { places?: number }, shared = false): string => {
+  const removed = goneWord(t.note)
+  return t.places && !t.files && !t.bytes ? `${removed}: ${counted(t.places, 'pusty folder', 'puste foldery', 'pustych folderów')}. Miejsca od tego nie przybędzie.` : `${removed}: ${counted(t.files, 'plik', 'pliki', 'plików')}, ${formatSize(t.bytes)}.${shared ? STAYS_TAKEN : ''}${t.note ? ` ${t.note}` : ''}`
+}

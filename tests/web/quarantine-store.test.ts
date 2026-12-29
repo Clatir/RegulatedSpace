@@ -4,18 +4,20 @@ import type { BinProgress } from '@shared/bin'
 
 type Reply = { ok: true; value: { id: string; path?: string; renamed?: true; code?: string; error?: string }[] } | { ok: false; code?: string; error: string }
 let answer: (ids: string[]) => Promise<Reply>
+let listed: unknown
 let progress: (p: BinProgress | null) => void = () => undefined
 ;(globalThis as { window?: unknown }).window = {
-  rs: { bin: { restore: (ids: string[]) => answer(ids), list: async () => ({ ok: true, value: { items: [], gaps: [] } }), onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
+  rs: { bin: { restore: (ids: string[]) => answer(ids), list: async () => listed, onChange: () => 0, onProgress: (cb: typeof progress) => void (progress = cb) } }
 }
 const { pressToast, useToasts } = await import('../../src/renderer/store/toasts')
-const { removedWords, restore, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
+const { removedWords, restore, restoreForeign, restoreInTurn, toastMoved, useBin } = await import('../../src/renderer/features/quarantine/store')
 
 const texts = (): string[] => useToasts.getState().toasts.map((t) => t.text)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 beforeEach(() => {
   useToasts.setState({ toasts: [] })
-  useBin.setState({ stayed: [], items: null, progress: null })
+  useBin.setState({ stayed: [], asks: [], items: null, progress: null })
+  listed = { ok: true, value: { items: [], gaps: [] } }
 })
 
 describe('„Cofnij” of a move', () => {
@@ -37,6 +39,32 @@ describe('„Cofnij” of a move', () => {
     answer = async () => ({ ok: true, value: [{ id: 'siec-1', path: 'Z:\\a (1).mkv', renamed: true }, { id: 'q1', path: 'C:\\b (1).mkv' }] })
     await restore(['siec-1', 'q1'])
     expect(texts()).toEqual(['Przywrócono: 1\u00a0pozycja.', 'Przywrócono: 2\u00a0pozycje. Stara nazwa była zajęta, więc pod nową: Z:\\a (1).mkv, C:\\b (1).mkv'])
+  })
+  it('what this computer did not move comes back only after a question of its own; the rest does not wait for it', async () => {
+    const own = { id: 'siec-1', path: 'Z:\\a.mkv' }
+    const other = { id: 'siec-2', path: 'Z:\\Wspólne\\start.exe', foreign: 'obca' }
+    const asked: string[][] = []
+    answer = async (ids) => (asked.push(ids), { ok: true, value: ids.map((id) => ({ id })) })
+    useBin.setState({ items: [own, other] as never })
+    await restore(['siec-1', 'siec-2'])
+    expect(asked).toEqual([['siec-1']])
+    expect(useBin.getState().asks).toEqual([other])
+    // Whoever laid it there changed the place while the question was on view.
+    listed = { ok: true, value: { items: [{ ...other, path: 'Z:\\Inne\\start.exe' }], gaps: [] } }
+    await restoreForeign([other] as never)
+    expect(asked).toHaveLength(1)
+    expect(texts().at(-1)).toContain('od pytania coś się w kwarantannie zmieniło: Z:\\Wspólne\\start.exe')
+    listed = { ok: true, value: { items: [other], gaps: [] } }
+    useBin.setState({ asks: [other] as never })
+    await restoreForeign([other] as never)
+    expect(asked).toEqual([['siec-1'], ['siec-2']])
+    expect(useBin.getState().asks).toEqual([])
+    listed = { ok: false, error: 'Dysk nie odpowiada.' }
+    await restoreForeign([other] as never)
+    expect(asked).toHaveLength(2)
+  })
+  it('of a server with a bin of its own nothing is said to be gone for good', () => {
+    expect(removedWords({ files: 1, bytes: 4096, note: 'Serwer ma własny Kosz.' })).toBe('Usunięto: 1\u00a0plik, 4,0\u00a0KB. Serwer ma własny Kosz.')
   })
   it('pressed twice in a row brings back both', async () => {
     const asked: string[][] = []

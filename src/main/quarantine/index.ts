@@ -4,7 +4,7 @@
  * they are one list, one journal and one operation.
  */
 import type { Outcome, Settings } from '@shared/api'
-import { STOPPED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erased, type Erasure, type RemovedTotals } from '@shared/bin'
+import { NOTED, STOPPED, type AwayPlace, type BinApi, type BinContent, type BinProgress, type BinTotals, type Erased, type Erasure, type RemovedTotals } from '@shared/bin'
 import { counted, formatNumber, formatSize } from '@shared/format'
 import { onNetwork, type NetWeighed } from '@shared/net'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
@@ -421,11 +421,14 @@ export function createBin(d: BinDeps): Bin {
   let gone: ReadonlySet<string> = new Set()
   /** What was said of the server in it, for the word about the end. */
   let note: string | undefined
+  /** The removal whose `note` was told and not yet answered. */
+  let toldNote: string | null = null
   /**
    * One removal, though Windows asks once about this computer and once about the network. The network goes first: its „Tak” is
-   * only written down, so until both are said nothing has left, and a „Nie” to either leaves everything.
+   * only written down, so until both are said nothing has left, and a „Nie” to either leaves everything. `first`: what there is to
+   * know of the server is said before any question; without it only while Windows asks.
    */
-  const purge = async (ids: string[], seen: BinTotals): Promise<Outcome<RemovedTotals>> => {
+  const purge = async (ids: string[], seen: BinTotals, first = false): Promise<Outcome<RemovedTotals>> => {
     const parts = split(ids, sideOf)
     gone = new Set()
     note = undefined
@@ -448,6 +451,14 @@ export function createBin(d: BinDeps): Bin {
     }
     const sum = sumOf([near, far].filter((x) => x !== null))
     if (sum.files !== seen.files || sum.bytes !== seen.bytes) return { ok: false, code: 'zmienione', error: 'Zawartość kwarantanny zmieniła się od otwarcia tego okna. Nic nie zostało usunięte. Sprawdź listę jeszcze raz.' }
+    if (first && note !== undefined) {
+      const same = [note, ...ids].join('\n')
+      if (toldNote !== same) {
+        toldNote = same
+        return { ok: false, code: NOTED, error: note }
+      }
+      toldNote = null
+    }
     const asked = Date.now()
     let ticket = far && (await net.ticket(parts.far.length, far))
     if (ticket && !ticket.ok) return ticket
@@ -661,7 +672,7 @@ export function createBin(d: BinDeps): Bin {
     put: (scanId, nodes) => alone(() => put(scanId, nodes)),
     putMeasured: (items, reason, ask) => alone(() => move(items, reason, ask)),
     restore: (ids, ask) => alone(() => restore(ids, ask)),
-    purge: (ids, seen) => alone(() => purge(ids, seen)),
+    purge: (ids, seen) => alone(() => purge(ids, seen, true)),
     erase: (scanId, nodes, seen) => alone(() => erase(scanId, nodes, seen)),
     eraseMeasured: (items, reason) => alone(() => eraseMeasured(items, reason)),
     noErase,

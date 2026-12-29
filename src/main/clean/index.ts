@@ -9,6 +9,7 @@ import type { CleanCategory, Places } from '@shared/catalog/types'
 import { whereOf, type CleanApi, type CleanDone, type CleanReady, type CleanRow, type CleanStep, type Closed, type LeftWhy, type RunningApp } from '@shared/clean'
 import { counted } from '@shared/format'
 import type { CommandArgs, HelperReply } from '@shared/protocol'
+import { onNetwork } from '@shared/net'
 import type { PutItem, PutResult } from '@shared/quarantine'
 import type { Busy } from '../features'
 import type { Bin, BinSteps } from '../quarantine'
@@ -431,7 +432,7 @@ export function createClean(d: CleanDeps): CleanApi & { busy(): Busy | null } {
     const lying = new Set(went.filter((p) => p.id && p.error).map((p) => p.id!))
     for (const o of those) {
       const ids = o.ids.filter((id) => lying.has(id))
-      if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length }
+      if (r.ok) o.removed = { ...o.moved, places: o.ids.length - ids.length, ...(r.value.removed.note && o.ids.some(onNetwork) && { note: r.value.removed.note }) }
       // Where all of it lies in the quarantine, nothing of this one came back.
       else if (ids.length < o.ids.length) o.skipped = [o.skipped, r.error].filter(Boolean).join(' ')
       o.moved = { files: 0, bytes: 0 }

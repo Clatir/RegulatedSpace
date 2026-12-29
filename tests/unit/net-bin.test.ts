@@ -413,6 +413,10 @@ describe('the journal of network disks', () => {
     const r = await t.b.list()
     expect(r.ok && r.value.items[0]!.foreign).toBe('obca')
   })
+  it('of a removal from a scan has the word of the server in its result', async () => {
+    const t = computer({ says: { 'net.weigh': () => ok({ files: 1, bytes: 5 * MB, paths: [], proof: 'skrót', note: 'Kosz serwera.' }) } })
+    expect(await t.b.erase(FAR, [t.node('Z:\\film\\a.mkv')], { files: 1, bytes: 5 * MB })).toMatchObject({ ok: true, value: { removed: { files: 1, note: 'Kosz serwera.' } } })
+  })
   it('that cannot be read now, or does not reach so far back, does not call a thing another’s', async () => {
     const t = computer()
     mkdirSync(t.files.journal)
@@ -429,6 +433,9 @@ describe('the journal of network disks', () => {
     await t.b.list()
     const told: (string | undefined)[] = []
     t.b.onProgress((p) => p?.what === 'zgoda' && told.push(p.note))
+    // Said before any question, and only the second click goes on to it.
+    expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: false, code: 'uwaga', error: NOTE })
+    expect(t.acts()).toEqual(['net.weigh'])
     expect(await t.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })).toEqual({ ok: true, value: { files: 1, bytes: 5 * MB, note: NOTE } })
     expect(told).toEqual([NOTE])
     // The service signs numbers and paths, and takes nothing else.
@@ -438,7 +445,7 @@ describe('the journal of network disks', () => {
     const lost: ReturnType<typeof computer> = computer(weighed({ 'net.purge': () => (lost.lie([]), no('blad', 'Program pomocniczy nie odpowiedział na czas.')) }))
     lost.lie(both().slice(1))
     await lost.b.list()
-    await lost.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })
+    for (let click = 0; click < 2; click++) await lost.b.purge(['siec-1'], { files: 1, bytes: 5 * MB })
     expect((await rows(lost)).rows).toMatchObject([{ what: 'usuniecie', ok: true, mayStay: true }])
   })
 })

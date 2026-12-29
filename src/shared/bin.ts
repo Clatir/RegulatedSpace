@@ -56,6 +56,8 @@ export interface BinProgress {
 
 /** The code of what „Przerwij” left alone. */
 export const STOPPED = 'przerwane'
+/** The code of a removal that has something to say before Windows asks (`error`): the same removal asked for again goes on. */
+export const NOTED = 'uwaga'
 
 export interface BinApi {
   /** The content of every disk's quarantine, newest first. */

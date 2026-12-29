@@ -164,7 +164,7 @@ describe.skipIf(!able)('czym kończy się odinstalowanie pomocnika', () => {
 
   it('każdy koniec ma swój kod, a dawne kody się nie zmieniły', () => {
     const codes = [false, true].flatMap((task) => [false, true].flatMap((files) => [-1, 0, 2].map((changes) => text({ task, files, changes }).code)))
-    expect(codes).toEqual([25, 0, 1002, 50, 20, 24, 51, 28, 29, 51, 28, 29])
+    expect(codes).toEqual([25, 0, 1002, 44, 20, 24, 45, 28, 29, 45, 28, 29])
   })
 })
 

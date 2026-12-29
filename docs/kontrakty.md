@@ -594,7 +594,7 @@ Typy: `src/shared/bootRun.ts`. Usługa: `bootrun.arm`, `bootrun.disarm`, `bootru
 logowaniu **tego konta**, bez podniesienia, które uruchamia `rs-agent.exe` z folderu pomocnika w trybie pomiaru. Pomiar trwa do spokoju (procesor i dyski poniżej 10% przez 30 s), najdłużej 5 minut, i zapisuje
 wynik w folderze danych użytkownika. Potem zadanie znika: usuwa je usługa po sygnale agenta, a gdy sygnału nie było, przy swoim najbliższym starcie; ma też datę końca. Jedno uzbrojenie = najwyżej jeden pomiar.
 W wyniku `at`, `startedAt` i `firstMs` mogą być `null`; kolejność wyznacza `savedAt`.
-Kody instalatora 28 i 29: pomocnik odinstalowany, ale zadanie zostało. Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
+Kody instalatora 28, 29 i 45: pomocnik odinstalowany, ale zadanie zostało (44: pliki zostały, a zmian nie da się policzyć); deinstalator programu czyta to z `HKLM\SOFTWARE\RegulatedSpace`, wartość `TaskLeft`. Bez okna i bez dźwięku; ≤ 2% procesora. Nic nie zostaje w tle.
 
 ### Klatki gry (D55)
 `PresentMon-<wersja>-x64.exe` (GameTechDev, MIT) leży obok usługi, w folderze, do którego pisze tylko administrator; budowanie pobiera go i sprawdza SHA-256, instalator pomocnika i usługa sprawdzają ją jeszcze raz przed

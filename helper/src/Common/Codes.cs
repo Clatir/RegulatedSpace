@@ -80,8 +80,8 @@ namespace RegulatedSpace
         public const int NoSpace = 43;
 
         /// <summary>As LeftoversKept and TaskLeftKept, only that nobody can say whether any change is in force.</summary>
-        public const int LeftoversUnknown = 50;
-        public const int TaskLeftUnknown = 51;
+        public const int LeftoversUnknown = 44;
+        public const int TaskLeftUnknown = 45;
 
         public const int OtherAccount = 60;
         public const int BinChanged = 61;
